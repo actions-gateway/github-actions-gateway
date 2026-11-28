@@ -112,7 +112,7 @@ It was failing the second half too, and by more: the completeness rule read only
 The three store gates joined last, held there by a rule of their own rather than by a derivation, because a gate that hands its store path to a Python entry point shows neither a pathspec nor a hardcoded subject (Q1040); the target runs 23 gates in about 9 seconds.
 
 **A shell edit needs `make shellcheck` on its own.** Neither subset target includes it.
-The gate is 37 s over all 210 scripts, against a whole fast fan-out to learn the same thing from `make check` (measured 2026-08-15, Q870).
+Uncached it re-lints all 354 scripts (190 s at load 47 to 65, measured 2026-11-28); with [the verdict cache](#the-shellcheck-gate) a run that changed one script takes about a second, against a whole fast fan-out to learn the same thing from `make check`.
 What makes this worth its own call rather than trusting the eye: a `# shellcheck disable=` directive covers **only the next command**, so one placed above a block of four silences the first and leaves three live, and the source reads as if the whole block is covered.
 
 It covers the lint, unit-test *logic*, and coverage gates the `.github/workflows/unit-test.yml` + `coverage` CI jobs enforce — run it once when the work is done, not after every edit ([the inner loop](#the-inner-loop-cheap-checks-while-iterating-make-check-once-pre-pr) above is what you iterate with).
@@ -703,6 +703,13 @@ This complements [the actionlint gate](#the-actionlint-gate), which covers the i
 
 Including untracked files is load-bearing (Q432): a tracked-only gate cannot see a brand-new script, so its first `make check` is a false green — same class as Q404 (the gate that compiled no build-tagged file), and it cost a real session on 2026-07-26.
 The mechanism, the gitignore opt-out it implies, and the three other gates Q619 swept onto the same selection are covered in full above: [Gates scan present files, not just tracked ones](#gates-scan-present-files-not-just-tracked-ones).
+
+**Local runs re-lint only what changed.** A passing verdict is recorded per script in a machine-wide cache (`~/Library/Caches/github-actions-gateway/shellcheck/` on macOS, `${XDG_CACHE_HOME:-~/.cache}/github-actions-gateway/shellcheck/` on Linux), so every worktree skips a script whose verdict another one already earned.
+The key covers the shellcheck version, the script, and every script it reaches through a `# shellcheck source=` directive or a literal `source path/x.sh`, transitively: a sourced file's declarations change what shellcheck reports about the script that sources it, and only when both are in the same invocation.
+So an edit to `scripts/lib/common.sh` re-lints everything that sources it, and a partial run passes each pending script together with that closure, which keeps its verdict the same as a full run's.
+Only passes are recorded, so a failing script is re-linted on every run until it is fixed, and entries unused for 30 days are pruned.
+The summary line says how much was skipped: `==> shellcheck 3 of 354 script(s), 351 cached in …`.
+CI never reads the cache, and `SHELLCHECK_CACHE=off make shellcheck` turns it off locally.
 
 Accepted findings carry a targeted `# shellcheck disable=SCxxxx` directive with a justifying comment immediately above the line (see the dynamic-name `read`/`export` in `scripts/dev/probe-investigations-cd.sh`); everything else is fixed to match the repo bash conventions listed in [`scripts/README.md`](../../scripts/README.md).
 
