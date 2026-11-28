@@ -165,7 +165,7 @@ func TestScaleSetAcquisitionOverFakegithub(t *testing.T) {
 		t.Errorf("messageType = %q, want %q", got.MessageType, scaleset.MessageTypeJobAssigned)
 	}
 	// The assignment is the only place this tier learns the run identity, and the
-	// worker pod's recovery annotations are stamped from it (Q417) — so assert it
+	// worker pod's recovery annotations are stamped from it — so assert it
 	// against what the control API said would be delivered, not against a restatement.
 	if got.JobID != job.JobID {
 		t.Errorf("jobId = %q, want %q", got.JobID, job.JobID)
@@ -286,7 +286,7 @@ func TestScaleSetControlAPIRejectsUnknownScaleSet(t *testing.T) {
 
 // TestScaleSetRunnerRecordsAreReachableOverREST pins the route the listener's sweep and
 // the reaper depend on: a scale-set record minted on the Actions Service is listed and
-// deleted through the /api/v3 REST prefix (Q1290). A classic-only listing would leave
+// deleted through the /api/v3 REST prefix. A classic-only listing would leave
 // every sweep with nothing to examine.
 func TestScaleSetRunnerRecordsAreReachableOverREST(t *testing.T) {
 	c, _, control := scaleSetHarness(t)

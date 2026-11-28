@@ -88,7 +88,7 @@ type AcquireJobResponse struct {
 	} `json:"plan"`
 	// Resources carries the job's service endpoints, including the
 	// SystemVssConnection endpoint whose AccessToken is the job-scoped bearer
-	// token for per-job operations — see JobAuthToken (Q247).
+	// token for per-job operations — see JobAuthToken.
 	Resources struct {
 		Endpoints []ServiceEndpoint `json:"endpoints"`
 	} `json:"resources"`
@@ -99,7 +99,7 @@ type AcquireJobResponse struct {
 // "" when the response carries no such endpoint. The run service accepts the
 // broker session token to *claim* a job but rejects it for per-job operations
 // (renewjob, completejob) with 401 "Not authorized for this job", so callers
-// must present this token instead, as the real runner does (Q247).
+// must present this token instead, as the real runner does.
 func (r *AcquireJobResponse) JobAuthToken() string {
 	for i := range r.Resources.Endpoints {
 		if !strings.EqualFold(r.Resources.Endpoints[i].Name, systemVssConnectionName) {
@@ -107,7 +107,7 @@ func (r *AcquireJobResponse) JobAuthToken() string {
 		}
 		// Match the parameter key case-insensitively: it is a well-known constant
 		// ("AccessToken") but a case quirk in the wire form must not silently drop
-		// the token and re-trigger the Q247 401 loop.
+		// the token and fall back into the 401 loop the job-scoped token avoids.
 		for k, v := range r.Resources.Endpoints[i].Authorization.Parameters {
 			if strings.EqualFold(k, accessTokenParam) {
 				return v
@@ -125,7 +125,7 @@ type RenewJobRequest struct {
 	// JobID is RunnerJobRequestBody.RunnerRequestID.
 	JobID string `json:"jobId"`
 	// AuthToken authorizes this renewal — the job-scoped token, see
-	// AcquireJobResponse.JobAuthToken (Q247). Empty falls back to Client.Token.
+	// AcquireJobResponse.JobAuthToken. Empty falls back to Client.Token.
 	// Never serialized into the request body.
 	AuthToken string `json:"-"`
 }
@@ -140,13 +140,13 @@ type RenewJobResponse struct {
 // POST {run_service_url}/completejob. The values mirror the runner SDK's
 // TaskResult enum (Microsoft.TeamFoundation.DistributedTask.WebApi.TaskResult).
 // The AGC itself sends the winner's pod-phase proxy when it fans completion out
-// to the deduped sibling deliveries of a fanned-out job (Q260 Option A). The
-// remaining values are defined for wire fidelity.
+// to the deduped sibling deliveries of a fanned-out job (winner-driven completion
+// fan-out). The remaining values are defined for wire fidelity.
 //
-// Wire format live-confirmed 2026-08-04: the run service accepted this lowercase
-// camelCase serialization with a 204 (Investigation H, the Q645 probe). Value
-// semantics measured for an acquired-but-never-run WINNER's-own delivery
-// (Q645/Q676; docs/design/04-operational-flows.md § Stuck-Pending Worker Pod):
+// Wire format measured live 2026-08-04: the run service accepted this lowercase
+// camelCase serialization with a 204. Value semantics measured for an
+// acquired-but-never-run WINNER's-own delivery
+// (docs/design/04-operational-flows.md § Stuck-Pending Worker Pod):
 // abandoned and canceled are accepted and conclude the whole run as SUCCESS one
 // second later, a false green for a job that never executed, and failed is
 // refused with a 401. The listener therefore never completes its own unrun
@@ -164,31 +164,33 @@ const (
 	TaskResultCanceled TaskResult = "canceled"
 	// TaskResultSkipped is a job assignment the runner acquired but did not
 	// execute. The AGC reports this for a deduplicated duplicate delivery (the
-	// Q260 loser): honest (acquired, ran nothing) and the smallest blast radius if
-	// the run service maps a delivery's completion onto the whole job.
+	// fan-out dedup's loser): honest (acquired, ran nothing) and the smallest blast
+	// radius if the run service maps a delivery's completion onto the whole job.
 	TaskResultSkipped TaskResult = "skipped"
 	// TaskResultAbandoned is a job the runner gave up without a conclusion. A
 	// JobHandler returns it for a delivery whose worker pod was removed before any
 	// container ran — an unschedulable worker reaped at spec.pendingPodDeadline,
-	// say (Q628). It is never sent to completejob for the winner's own delivery:
-	// measured (Q645), that concludes the run as SUCCESS, a false green.
+	// say. It is never sent to completejob for the winner's own delivery:
+	// as measured live (docs/design/04-operational-flows.md § Stuck-Pending Worker
+	// Pod), that concludes the run as SUCCESS, a false green.
 	TaskResultAbandoned TaskResult = "abandoned"
 )
 
 // CompleteJobRequest is the request body for POST {run_service_url}/completejob.
 // A runner sends it to report a job's terminal result. In GAG the worker pod's
 // runner binary makes this call for a job it actually ran; the AGC itself sends it
-// only for a deduplicated sibling delivery of a fanned-out job (Q260 Option A).
-// Measured caveat (Q645/Q676): for the winner's own (sole) delivery this call does
+// only for a deduplicated sibling delivery of a fanned-out job (winner-driven
+// completion fan-out). Measured caveat (docs/design/04-operational-flows.md
+// § Stuck-Pending Worker Pod): for the winner's own (sole) delivery this call does
 // not release the job back to the queue — it concludes the run immediately, as
 // success for abandoned and canceled, while failed is refused (401) — so the AGC
 // never completes its own unrun delivery. The deduped-sibling case, where the
-// winner still reports the real result, is unmeasured live (the 2026-07-04 dogfood
-// re-route #5 confirmed per-delivery scoping).
+// winner still reports the real result, is unmeasured live (a dogfood re-route measured
+// 2026-07-04 confirmed per-delivery scoping).
 //
 // JobID is the delivery's own RunnerRequestID — distinct per sibling under GitHub's
-// broker fan-out — so, under the per-delivery lock model the renew path relies on
-// (Q247), completing it resolves only this phantom assignment and not the winner's.
+// broker fan-out — so, under the per-delivery lock model the renew path relies on,
+// completing it resolves only this phantom assignment and not the winner's.
 type CompleteJobRequest struct {
 	// PlanID comes from the acquirejob response (AcquireJobResponse.Plan.PlanID).
 	PlanID string `json:"planId"`
@@ -197,7 +199,7 @@ type CompleteJobRequest struct {
 	// Result is the terminal result reported for the job assignment.
 	Result TaskResult `json:"result"`
 	// AuthToken authorizes this call — the job-scoped token, see
-	// AcquireJobResponse.JobAuthToken (Q247). Empty falls back to Client.Token.
+	// AcquireJobResponse.JobAuthToken. Empty falls back to Client.Token.
 	// Never serialized into the request body.
 	AuthToken string `json:"-"`
 }

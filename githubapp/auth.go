@@ -63,8 +63,8 @@ const defaultAPIBaseURL = "https://api.github.com"
 //
 //   - pemSigner — the possession model: the App private key lives in-process (a
 //     namespace Secret mounted into the AGC). Built by NewInstallationTokenProvider.
-//   - an external signer (e.g. githubapp/vaultsigner) — the delegation model
-//     (Q197): the key lives in an external trust anchor and never enters the
+//   - an external signer (e.g. githubapp/vaultsigner) — the delegation model:
+//     the key lives in an external trust anchor and never enters the
 //     cluster; the AGC proves its identity to the anchor, which signs on its
 //     behalf. Built by NewInstallationTokenProviderWithSigner.
 //
@@ -157,7 +157,7 @@ func NewInstallationTokenProvider(creds Credentials, httpClient *http.Client, al
 
 // NewInstallationTokenProviderWithSigner returns an ExpiringTokenProvider that
 // mints installation access tokens by signing the App JWT through the given
-// Signer — the no-PEM delegation path (Q197). The App private key never enters
+// Signer — the no-PEM delegation path. The App private key never enters
 // this process: the Signer (e.g. githubapp/vaultsigner) delegates the sign to an
 // external trust anchor.
 //
@@ -191,11 +191,9 @@ func NewInstallationTokenProviderWithSigner(appID, installationID int64, signer 
 // It is exported because the token exchange is NOT the only GitHub REST call the
 // control plane makes, and resolving the base URL in one place is what keeps the
 // others from silently defaulting past a GHES deployment's configured endpoint.
-// Q504 was exactly that: the AGC's eviction/preemption auto-retry built its
-// rerun-failed-jobs URL from a field nothing ever assigned, so it addressed
-// api.github.com even when GITHUB_API_BASE_URL pointed somewhere else — the
-// recovery could never work on GHES, and the failure surfaced only as a 401 from
-// a host the operator never configured.
+// A call that builds its own URL can address api.github.com even when
+// GITHUB_API_BASE_URL points somewhere else, and on GHES it then fails only as a
+// 401 from a host the operator never configured.
 //
 // allowInsecure is the explicit dev/test opt-in for a plaintext base URL; callers
 // must gate it on a signal production never carries (the AGC uses STUB_AUTH_URL).
@@ -222,8 +220,8 @@ func ResolveAPIBaseURL(allowInsecure bool) (string, error) {
 // This is the single answer to "which GitHub API does this gateway address?". The GMC
 // injects it as GITHUB_API_BASE_URL so the AGC's token exchange resolves the same host
 // through ResolveAPIBaseURL; the runner registrar and the scale-set client call it
-// directly. Three call sites each derived it their own way before Q506, and the
-// substring test one of them used read a GHES org path named github.com as public SaaS.
+// directly. Call sites must not derive it themselves: a substring test reads a GHES org
+// path named github.com as public SaaS.
 func DeriveAPIBaseURL(githubURL string) string {
 	u, err := url.Parse(githubURL)
 	if err != nil || u.Host == "" {

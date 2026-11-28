@@ -15,7 +15,7 @@ import (
 // cmd/probe is the motivating caller. Its job is to report what the live wire
 // actually did, and it must be able to do that while driving this package rather
 // than a parallel reimplementation of it — an observer is what makes "use the
-// shipping client" and "report the raw wire" compatible (Q362).
+// shipping client" and "report the raw wire" compatible.
 //
 // Implementations are called synchronously on the request path, so they must not
 // block, and must not retain the Header map beyond the call.
@@ -28,7 +28,7 @@ type ResponseObserver interface {
 // The request URL is split into Host and Path deliberately: the message-queue URL
 // carries a signed query string, so no observer is ever handed a query. Response
 // headers carry no credential and are passed through whole — they are the
-// rate-limit evidence (Q264 plan §2a-5).
+// rate-limit evidence (feasibility spike §2a-5).
 type ResponseInfo struct {
 	// Op names the client operation that issued the request. One of
 	// "RegistrationToken", "RunnerRegistration", "ServiceCall", "GetMessage",

@@ -197,7 +197,7 @@ func TestAcquireJob_FallsBackToPlanIDFromBody(t *testing.T) {
 	assert.Equal(t, "plan-from-body", result.Plan.PlanID)
 }
 
-// Fixed, non-secret token values for the Q247 RenewJob/AcquireJob auth tests.
+// Fixed, non-secret token values for the RenewJob/AcquireJob job-token auth tests.
 // Referenced as identifiers at every use site so gosec's hardcoded-credential
 // heuristic (G101) fires only on these declarations, suppressed here — rather than
 // at each map/struct literal that carries the value.
@@ -211,7 +211,7 @@ func TestAcquireJob_ExtractsJobAuthToken(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		// The run service returns the job-scoped token in the SystemVssConnection
-		// endpoint's AccessToken authorization parameter (Q247).
+		// endpoint's AccessToken authorization parameter.
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"plan": map[string]string{"planId": "plan-1"},
 			"resources": map[string]any{
@@ -354,7 +354,7 @@ func TestRenewJob_UsesJobAuthToken(t *testing.T) {
 	})
 	require.NoError(t, err)
 	// The job-scoped token authorizes per-job renewal; the broker session token is
-	// rejected 401 "Not authorized for this job" (Q247).
+	// rejected 401 "Not authorized for this job".
 	assert.Equal(t, "Bearer "+jobAuthToken, gotAuth)
 }
 
@@ -414,7 +414,7 @@ func TestRenewJob_JobNotFound(t *testing.T) {
 	t.Parallel()
 	// 404 and 410 both mean the job's lock is gone server-side; RenewJob must
 	// surface a typed JobNotFoundError so the renew loop can tear the worker down
-	// instead of retrying an unrecoverable lock (Q254).
+	// instead of retrying an unrecoverable lock.
 	for _, status := range []int{http.StatusNotFound, http.StatusGone} {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(status)
@@ -476,7 +476,7 @@ func TestCompleteJob_UsesJobAuthToken(t *testing.T) {
 	})
 	require.NoError(t, err)
 	// Per-job completion is authorized with the job-scoped token, not the session
-	// token, exactly as renewjob is (Q247).
+	// token, exactly as renewjob is.
 	assert.Equal(t, "Bearer "+jobAuthToken, gotAuth)
 }
 
@@ -593,7 +593,7 @@ func TestDeleteSession_IssuesDELETE(t *testing.T) {
 // connection but never sends response headers cannot block GetMessage until the
 // OS TCP timeout: the client's ResponseHeaderTimeout fires, GetMessage returns
 // promptly, and the failure is a retryable client-side timeout (net.Error with
-// Timeout() == true) rather than a session-level error (Q108). A short
+// Timeout() == true) rather than a session-level error. A short
 // ResponseHeaderTimeout stands in for the production value
 // (broker.LongPollResponseHeaderTimeout) so the test does not wait 55s.
 func TestGetMessage_StalledResponseBounded(t *testing.T) {
@@ -634,8 +634,7 @@ func TestGetMessage_StalledResponseBounded(t *testing.T) {
 
 // TestNewHTTPClient_BoundsLongPoll verifies the production broker client carries
 // a ResponseHeaderTimeout sized just above the broker's 50s long-poll hold, so a
-// healthy long-poll is never cut short while a black-holed connection is bounded
-// (Q108).
+// healthy long-poll is never cut short while a black-holed connection is bounded.
 func TestNewHTTPClient_BoundsLongPoll(t *testing.T) {
 	t.Parallel()
 	hc := broker.NewHTTPClient()
@@ -683,7 +682,7 @@ func TestGetMessage_Retry429_ExponentialFallback(t *testing.T) {
 }
 
 // TestBrokerErrors_ShareTheHTTPXTaxonomy covers this package's half of the unified
-// error taxonomy (Q369): broker.RateLimitError and broker.UnauthorizedError are the
+// error taxonomy: broker.RateLimitError and broker.UnauthorizedError are the
 // githubapp/httpx declarations, so an error raised by this client matches the shared
 // type — while its message keeps the "broker: " prefix it carried when the types
 // were package-local.

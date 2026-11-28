@@ -8,7 +8,7 @@ import (
 )
 
 // The runnerscalesets name filter is the Actions service's, and whether it is exact
-// is unmeasured (Q1325). The AGC adopts whatever this lookup returns, sessions on it
+// is unmeasured. The AGC adopts whatever this lookup returns, sessions on it
 // and PATCHes its runner group, so a looser filter must never hand it a set under
 // another name. Each case widens the stub's filter and asserts what the client makes
 // of the answer.

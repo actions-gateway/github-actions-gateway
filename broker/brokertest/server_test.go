@@ -118,13 +118,13 @@ func TestServer_SessionLifecycle(t *testing.T) {
 
 // TestServer_ActiveSessionsForOwnerScoping pins what the owner filter separates.
 // Name: a stem that extends another's owns its own bucket, which is what lets two
-// CRs in one namespace be asserted on independently. Kind: separable since Q677 put
-// the registered runner name on the wire, so a RunnerSet owns "rs-<set>-<index>"
+// CRs in one namespace be asserted on independently. Kind: separable because the
+// listener sends the registered runner name, so a RunnerSet owns "rs-<set>-<index>"
 // while its same-named RunnerGroup owns "<set>-<index>".
 //
-// The kind half is this file's regression cover for Q677 and was written to fail
-// before it: until the listener sent the registered name, both kinds emitted a
-// byte-identical owner and shared one bucket with nothing to read them apart.
+// The kind half pins that the two owner shapes land in separate buckets: were both
+// kinds to emit a byte-identical owner, they would share one bucket with nothing to
+// read them apart.
 func TestServer_ActiveSessionsForOwnerScoping(t *testing.T) {
 	s := New()
 	defer s.Close()
@@ -152,7 +152,7 @@ func TestServer_ActiveSessionsForOwnerScoping(t *testing.T) {
 }
 
 // TestServer_FailCreateSessionForOwner covers the owner-scoped CreateSession
-// failure injection used to drive the controller's baseline-revival path (Q137):
+// failure injection that drives the controller's baseline-revival path:
 // POST /session must 401 only for in-scope owners and recover when cleared.
 func TestServer_FailCreateSessionForOwner(t *testing.T) {
 	s := New()

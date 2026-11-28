@@ -41,7 +41,7 @@ func TestNewClientWithTimeout(t *testing.T) {
 	}
 }
 
-// TestNewClient_ReflectsPostInitDefaultTransport guards Q219: the AGC patches
+// TestNewClient_ReflectsPostInitDefaultTransport guards lazy client builds: the AGC patches
 // http.DefaultTransport with the per-tenant egress proxy's CA early in main(),
 // AFTER package-level vars initialize. Any client that must traverse that proxy
 // (the runner registrar, the worker provisioner) therefore has to be built lazily,
@@ -70,8 +70,8 @@ func TestNewClient_ReflectsPostInitDefaultTransport(t *testing.T) {
 	}
 }
 
-// TestNewClient_OverallTimeoutFires proves the failure mode Q138 fixes: a peer
-// that accepts the connection but never responds makes the call fail promptly
+// TestNewClient_OverallTimeoutFires proves the failure mode the overall timeout
+// fixes: a peer that accepts the connection but never responds makes the call fail promptly
 // instead of hanging until the OS TCP timeout. We override the overall Timeout
 // to keep the test fast.
 func TestNewClient_OverallTimeoutFires(t *testing.T) {

@@ -74,7 +74,7 @@ func newObservedClient(t *testing.T, srv *scalesettest.Server, obs scaleset.Resp
 // probe depends on: an observer must see the two bootstrap hops, the service calls,
 // and — critically — a queue poll that GetMessage reports as (nil, nil) because it
 // answered 202. Without that, a caller driving the client cannot report what the wire
-// actually did (Q362).
+// actually did.
 func TestObserver_ReportsEveryHopIncludingTheOnesTheTypedAPIHides(t *testing.T) {
 	srv := scalesettest.New()
 	defer srv.Close()

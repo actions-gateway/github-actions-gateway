@@ -1,6 +1,6 @@
 // Package scalesetstub is the single implementation of GitHub's
 // runner-scale-set protocol shared by the in-repo scale-set test doubles. It
-// encodes the semantics the live probes settled (Q264 plan §2a/§2b):
+// encodes the semantics the live probes settled (feasibility spike §2a/§2b):
 // auto-assign under an advertised capacity, the GHES-style JobAvailable→acquire
 // flow, cursor-based at-least-once message replay (including replay to a
 // re-created session), message-queue token expiry, claim-once acquisition, and
@@ -41,7 +41,7 @@ import (
 // 202 ("nothing to deliver") — the long-poll window. The real message queue blocks
 // ~50s; the stub uses a far shorter window so a test that *wants* to observe a 202
 // (a capacity-gated poll, say) does not stall, while an idle listener still issues
-// ~1 request per second instead of hot-looping (Q287).
+// ~1 request per second instead of hot-looping.
 //
 // The window is only a ceiling: a poll parked on an empty queue wakes the instant the
 // queue changes (a job enqueued, acquired, or completed, or the session dropped), so
@@ -79,7 +79,7 @@ type job struct {
 	// Run identity, delivered on every job message by the protocol's JobMessageBase.
 	// The fake populates it because the real backend does: a client that reads
 	// ownerName/repositoryName/workflowRunId off an assignment (scale-set eviction
-	// recovery does — Q417) would otherwise be exercised against a fake that answers
+	// recovery does) would otherwise be exercised against a fake that answers
 	// with fields the wire actually carries left empty, and the gap would only surface
 	// live. A test that needs the no-identity degrade path seeds a raw body instead
 	// (SeedRawMessage).
@@ -106,7 +106,7 @@ const (
 	DefaultJobRepository = "widgets"
 	// DefaultJobEvent is the eventName every assignment carries, as live ones do. It is
 	// not a pull request event, so a set refusing fork pull requests admits the job
-	// without reading its run (Q1330).
+	// without reading its run.
 	DefaultJobEvent = "workflow_dispatch"
 )
 
@@ -166,20 +166,20 @@ type Stub struct {
 
 	// conflictJITNames holds exact runner names generatejitconfig rejects with 409, and
 	// conflictJITPrefixes holds name prefixes it always rejects — the levers for the
-	// Q270 runner-name-conflict path (a stale registered runner name).
+	// runner-name-conflict path (a stale registered runner name).
 	conflictJITNames    map[string]bool
 	conflictJITPrefixes []string
 
 	// runnerIDs maps a registered runner name to its REST id, and busyRunners marks
 	// names whose REST DELETE answers 422 "still running a job" — the levers for the
-	// Q334 deregister-on-conflict path. FailJITConfigName registers a stale runner here
+	// deregister-on-conflict path. FailJITConfigName registers a stale runner here
 	// so the client can resolve and delete it; a successful delete clears the matching
 	// conflictJITNames entry so the re-registration under the base name then succeeds.
 	// onlineRunners marks names the listing reports as status "online" (a runner has
 	// connected); every other registered name lists as "offline", which is what a
 	// generatejitconfig record looks like until its worker starts. hiddenRunners marks
 	// names the exact-name filter omits while the unfiltered listing still returns them
-	// — the shape a record that DeregisterRunnerByName cannot resolve would have (Q550).
+	// — the shape a record that DeregisterRunnerByName cannot resolve would have.
 	runnerIDs     map[string]int64
 	busyRunners   map[string]bool
 	onlineRunners map[string]bool
@@ -187,7 +187,7 @@ type Stub struct {
 	nextRunnerID  int64
 
 	// rateLimitPolls makes every message poll answer 429 (no Retry-After) while set —
-	// the lever for the sustained-rate-limit condition path (Q325).
+	// the lever for the sustained-rate-limit condition path.
 	rateLimitPolls bool
 	// rateLimitRemaining, when positive, is echoed as X-RateLimit-Remaining on every
 	// message-poll response — see SetRateLimitRemaining.
@@ -202,8 +202,8 @@ type Stub struct {
 	// see SetScaleSetNameMatch.
 	scaleSetNameMatch func(stored, query string) bool
 	// labelPatchMode is what a labels PATCH does to the stored set — see
-	// LabelPatchMode. The zero value is LabelPatchIgnore, which is both what this
-	// stub modelled before Q793 and what Q793 measured github.com to do.
+	// LabelPatchMode. The zero value is LabelPatchIgnore, which is what github.com
+	// was measured to do on 2026-08-24 (docs/operations/troubleshooting.md).
 	labelPatchMode LabelPatchMode
 	// runnerGroups, when non-nil, is the set of runner groups the installation has,
 	// by name → id; any other name resolves empty. Nil resolves every name — see
@@ -218,18 +218,18 @@ type Stub struct {
 	// failSessionRefresh makes session refresh (PATCH) answer 401 while set, and
 	// failSessionCreate does the same for session create (POST) — modelling revoked
 	// credentials at each call site, the levers for the Degraded/Unauthorized
-	// condition paths (Q325).
+	// condition paths.
 	failSessionRefresh bool
 	failSessionCreate  bool
 	// failDeleteMessageStatus, when non-zero, is the status the message-DELETE ack
 	// answers instead of acting. The status matters rather than just the failure: the
 	// client reports a 404/410 as a benign ack, so 404 models a backend that does not
 	// serve the endpoint (invisible to a caller reading only the error) while a 5xx
-	// models one that is momentarily unable to (Q583).
+	// models one that is momentarily unable to.
 	failDeleteMessageStatus int
 	// deleteWithoutPruning makes the ack answer 204 while leaving the message in the
 	// log, modelling a backend that accepts the call and does not act on it — which a
-	// caller reading only the status cannot tell from a real prune (Q583).
+	// caller reading only the status cannot tell from a real prune.
 	deleteWithoutPruning bool
 
 	// adminTokens holds every admin JWT the registration hop has minted. A new mint
@@ -372,11 +372,12 @@ func (s *Stub) SetGHESAcquireFlow(on bool) {
 
 // FailJITConfigName makes generatejitconfig reject the exact runner name with 409
 // Conflict, modelling a stale registered runner name. It also registers a REST runner
-// record under that name (a resolvable id) so the listener's Q334 recovery can delete
-// it: a successful DELETE clears this conflict, so the re-registration under the same
-// base name then succeeds. Failing only the base name (and not its suffixed retries)
-// models a conflict the listener clears — by deleting the stale record and reusing the
-// base name (Q334), or by retrying under a fresh suffixed name (Q270) if it cannot.
+// record under that name (a resolvable id) so the listener's deregister-on-conflict
+// recovery can delete it: a successful DELETE clears this conflict, so the
+// re-registration under the same base name then succeeds. Failing only the base
+// name (and not its suffixed retries) models a conflict the listener clears — by
+// deleting the stale record and reusing the base name, or by retrying under a fresh
+// suffixed name if it cannot.
 func (s *Stub) FailJITConfigName(name string) {
 	s.mu.Lock()
 	s.conflictJITNames[name] = true
@@ -389,7 +390,7 @@ func (s *Stub) FailJITConfigName(name string) {
 
 // SetRunnerBusy makes the REST DELETE for the runner registered under name answer 422
 // "is still running a job" (surfaced as *scaleset.RunnerBusyError) while set, modelling
-// a live runner that must not be deleted — the lever for the Q334 busy-record path.
+// a live runner that must not be deleted — the lever for the busy-record path.
 func (s *Stub) SetRunnerBusy(name string) {
 	s.mu.Lock()
 	s.busyRunners[name] = true
@@ -399,7 +400,7 @@ func (s *Stub) SetRunnerBusy(name string) {
 // SetRunnerOnline makes the listing report name with status "online", modelling a
 // runner that has connected. Every registered name is "offline" until then — the state
 // a generatejitconfig record sits in while its worker pod is still Pending, which is
-// why the start-up sweep cannot treat "offline" alone as sweepable (Q550).
+// why the start-up sweep cannot treat "offline" alone as sweepable.
 func (s *Stub) SetRunnerOnline(name string) {
 	s.mu.Lock()
 	s.onlineRunners[name] = true
@@ -409,8 +410,8 @@ func (s *Stub) SetRunnerOnline(name string) {
 // HideRunnerFromNameFilter keeps name registered (and returned by the unfiltered
 // listing) while making the exact-name filter report no match, so
 // DeregisterRunnerByName resolves nothing and reports (false, nil). It models the
-// suspected live behaviour behind Q550's accumulation: a record the per-name reclaim
-// can never clear, leaving the sweep as the only path that collects it.
+// suspected live behaviour behind registration-record accumulation: a record the
+// per-name reclaim can never clear, leaving the sweep as the only path that collects it.
 func (s *Stub) HideRunnerFromNameFilter(name string) {
 	s.mu.Lock()
 	s.hiddenRunners[name] = true
@@ -419,7 +420,7 @@ func (s *Stub) HideRunnerFromNameFilter(name string) {
 
 // RegisteredRunners returns the names currently registered at the stub, sorted. It is
 // the assertion surface for the registration leak: a scale set that has finished its
-// jobs and reaped its workers must leave none behind (Q550).
+// jobs and reaped its workers must leave none behind.
 func (s *Stub) RegisteredRunners() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -435,7 +436,7 @@ func (s *Stub) RegisteredRunners() []string {
 // the given prefix with 409 Conflict, modelling a *persistent* conflict even fresh-name
 // retries cannot clear (the base name and every numeric-suffixed retry share the
 // prefix). Scoped to one job's names, it proves a permanently stuck assignment does not
-// wedge the queue cursor behind it, so the other jobs still provision (Q270).
+// wedge the queue cursor behind it, so the other jobs still provision.
 func (s *Stub) FailJITConfigNamePrefix(prefix string) {
 	s.mu.Lock()
 	s.conflictJITPrefixes = append(s.conflictJITPrefixes, prefix)
@@ -445,7 +446,7 @@ func (s *Stub) FailJITConfigNamePrefix(prefix string) {
 // ClearJITConfigConflicts drops every configured runner-name conflict, exact and
 // prefixed, modelling the stale registrations finally clearing. It is the lever for the
 // re-offer path: a job deferred because its name would not register must provision once
-// the conflict goes away, rather than staying queued at GitHub forever (Q551).
+// the conflict goes away, rather than staying queued at GitHub forever.
 func (s *Stub) ClearJITConfigConflicts() {
 	s.mu.Lock()
 	s.conflictJITNames = map[string]bool{}
@@ -469,7 +470,7 @@ func (s *Stub) jitConfigConflicts(name string) bool {
 
 // SetRateLimitPolls makes every message poll answer 429 Too Many Requests (no
 // Retry-After header — the common case, §2a-5) while on, modelling a sustained rate
-// limit — the lever for the RateLimited condition path (Q325). Parked polls wake and
+// limit — the lever for the RateLimited condition path. Parked polls wake and
 // 429 immediately.
 func (s *Stub) SetRateLimitPolls(on bool) {
 	s.mu.Lock()
@@ -481,7 +482,7 @@ func (s *Stub) SetRateLimitPolls(on bool) {
 // FailSessionRefresh makes session refresh (PATCH sessions/{sid}) answer 401
 // Unauthorized while on, modelling credentials revoked after the session opened —
 // combined with ExpireQueueToken it drives the poll-401 → refresh-401 path that must
-// surface Degraded/Unauthorized (Q325).
+// surface Degraded/Unauthorized.
 func (s *Stub) FailSessionRefresh(on bool) {
 	s.mu.Lock()
 	s.failSessionRefresh = on
@@ -490,7 +491,7 @@ func (s *Stub) FailSessionRefresh(on bool) {
 
 // FailSessionCreate makes session create (POST sessions) answer 401 Unauthorized
 // while on, modelling revoked credentials at session creation — the lever for the
-// Start-path and session-re-create Degraded/Unauthorized paths (Q325).
+// Start-path and session-re-create Degraded/Unauthorized paths.
 func (s *Stub) FailSessionCreate(on bool) {
 	s.mu.Lock()
 	s.failSessionCreate = on
@@ -500,8 +501,8 @@ func (s *Stub) FailSessionCreate(on bool) {
 // FailDeleteMessage makes the message-DELETE ack answer status instead of acting;
 // zero restores it. Pass 404 for a backend that does not serve the endpoint — which
 // Client.DeleteMessage reports as a completed ack that deleted nothing, visible only
-// in its first result (Q609) — or a 5xx for one that is momentarily unable to, which
-// surfaces as an error the caller must retry (Q583).
+// in its first result — or a 5xx for one that is momentarily unable to, which
+// surfaces as an error the caller must retry.
 func (s *Stub) FailDeleteMessage(status int) {
 	s.mu.Lock()
 	s.failDeleteMessageStatus = status
@@ -511,7 +512,7 @@ func (s *Stub) FailDeleteMessage(status int) {
 // AcceptDeleteWithoutPruning makes the message-DELETE ack answer 204 while leaving
 // the message in the queue log. It models the backend a status check alone cannot
 // distinguish from a working delete, and is the lever for the one verdict that would
-// rule delete-acking out as the Q583 fix (Q583).
+// rule delete-acking out as the restart-replay fix.
 func (s *Stub) AcceptDeleteWithoutPruning(on bool) {
 	s.mu.Lock()
 	s.deleteWithoutPruning = on
@@ -541,11 +542,10 @@ func (s *Stub) FailRunnerGroups(on bool) {
 // SetRunnerGroups pins which runner groups exist, by name → id. While set, a lookup
 // of any other name answers the empty result the real backend gives for a group the
 // installation does not have — the lever for a caller that must fail closed rather
-// than fall back to the default group (Q712).
+// than fall back to the default group.
 //
-// Unset (the default) resolves EVERY name to defaultStubGroupID, which is what the
-// pre-Q712 suites assume: they name a group only to prove the id reaches the
-// scale-set create call.
+// Unset (the default) resolves EVERY name to defaultStubGroupID, for suites that name
+// a group only to prove the id reaches the scale-set create call.
 func (s *Stub) SetRunnerGroups(byName map[string]int) {
 	s.mu.Lock()
 	s.runnerGroups = byName
@@ -554,8 +554,8 @@ func (s *Stub) SetRunnerGroups(byName map[string]int) {
 
 // FailStaticAcquireRoute makes the static _apis/runtime acquirejobs route answer 404
 // while on, leaving the queue-host route (the acquireJobUrl delivered on a
-// JobAvailable) working. It models the broker-host tenant observed live in Q264
-// §2a-3, and is the lever for proving a caller notices that divergence rather than
+// JobAvailable) working. It models the broker-host tenant observed live in feasibility
+// spike §2a-3, and is the lever for proving a caller notices that divergence rather than
 // silently failing to claim. The refused attempt is still recorded, so a test can
 // assert the static route was tried first.
 func (s *Stub) FailStaticAcquireRoute(on bool) {
@@ -650,7 +650,7 @@ func (s *Stub) AddScaleSet(name string, groupID int) int {
 // without DistributedTask.AllowRunnerScaleSetCustomLabels: a create keeps only the
 // label matching the scale set's name and discards the rest, answering 200 as though
 // it had taken them all. It is the silent half of the multi-label failure mode, and
-// the only way a client learns of it is by reading the labels back (Q726).
+// the only way a client learns of it is by reading the labels back.
 func (s *Stub) DropExtraScaleSetLabels(on bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -660,7 +660,7 @@ func (s *Stub) DropExtraScaleSetLabels(on bool) {
 // SetScaleSetNameMatch replaces the exact compare behind the runnerscalesets name
 // filter with match, so a test can model a service whose filter is looser than
 // equality: case-insensitive, prefix or substring. Whether github.com's filter is
-// exact is unmeasured (Q1325); the client must not adopt a set on the filter's word.
+// exact is unmeasured; the client must not adopt a set on the filter's word.
 // nil restores the exact compare.
 func (s *Stub) SetScaleSetNameMatch(match func(stored, query string) bool) {
 	s.mu.Lock()
@@ -670,7 +670,7 @@ func (s *Stub) SetScaleSetNameMatch(match func(stored, query string) bool) {
 
 // LabelPatchMode is what a labels PATCH does to the stored label set. Investigation I
 // measured github.com on 2026-08-24: LabelPatchIgnore, and not even an echo — the
-// response carries the stored set (Q793). The other modes stay because a test states
+// response carries the stored set. The other modes stay because a test states
 // which backend it is modelling rather than inheriting one, and because the probe's
 // own verdict logic has to be exercised against the answers github.com does not give.
 type LabelPatchMode int
@@ -729,7 +729,7 @@ func (s *Stub) SetAdminTokenTTL(ttl time.Duration) {
 
 // Job is the identity the stub delivers on a job's assignment messages, which is
 // where a client reading ownerName/repositoryName/workflowRunId off an assignment
-// gets them (scale-set eviction recovery does — Q417).
+// gets them (scale-set eviction recovery does).
 type Job struct {
 	RunnerRequestID int64  `json:"runnerRequestId"`
 	JobID           string `json:"jobId"`
@@ -867,7 +867,7 @@ func (s *Stub) StartAssignedJob(scaleSetID int, jobID, runnerName string) bool {
 
 // DropAssignedJob ends an assignment WITHOUT delivering a JobCompleted — the way the
 // backend loses a job a client is still holding. The statistics stop counting it and
-// nothing else is said, so a client that waits for a completion waits forever (Q553).
+// nothing else is said, so a client that waits for a completion waits forever.
 //
 // This is not a hypothetical shape the fake invented: a scale set whose statistics
 // report zero assigned jobs while the AGC still held fifteen is what the v1.3.0-rc.3
@@ -908,8 +908,8 @@ func (s *Stub) completeJobLocked(ss *scaleSet, j *job, result string) {
 // ReissueJob models GitHub withdrawing a scale-set assignment no runner took and
 // re-issuing the workflow job under a new job ID: the assigned job completes with result
 // and no runner, and a new job carrying its run ID and display name is queued. Measured
-// on dogfood on 2026-11-18, where the withdrawal came five minutes after the assignment
-// (Q1361); the live withdrawal's result was not recorded, so the caller names one. It
+// on dogfood on 2026-11-18, where the withdrawal came five minutes after the assignment;
+// the live withdrawal's result was not recorded, so the caller names one. It
 // returns the new job's ID, or "" when jobID is not assigned on that scale set.
 func (s *Stub) ReissueJob(scaleSetID int, jobID, result string) string {
 	s.mu.Lock()
@@ -1014,7 +1014,7 @@ func (s *Stub) GenerateJITCalls() int {
 }
 
 // DeleteRunnerCalls returns how many REST delete-runner calls the stub served — the
-// Q334 deregister-on-conflict recovery drives one per reclaimed stale record.
+// deregister-on-conflict recovery drives one per reclaimed stale record.
 func (s *Stub) DeleteRunnerCalls() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -1038,7 +1038,7 @@ func (s *Stub) ScaleSetIDByName(name string) (int, bool) {
 
 // ScaleSetGroupID returns the runner group id the scale set with the given id is
 // registered in, and whether that scale set exists. It is how a controller test reads
-// back the GitHub-side boundary the reconciler asked for (Q712) — the group is not
+// back the GitHub-side boundary the reconciler asked for — the group is not
 // otherwise observable from outside the create/patch calls.
 func (s *Stub) ScaleSetGroupID(scaleSetID int) (int, bool) {
 	s.mu.Lock()
@@ -1162,7 +1162,7 @@ func (s *Stub) handleRegistrationToken(w http.ResponseWriter, r *http.Request) {
 // JobCompleted on the owning scale set.
 //
 // It exists because cancelling a run is the only way to drive a job terminal
-// without a live runner, which is what the Q468 retention probe does to produce
+// without a live runner, which is what the retention probe does to produce
 // the JobCompleted whose retention it measures. Modelling the causal chain — REST
 // call in, queue message out — means a test covers that wiring instead of
 // stubbing around it.
@@ -1171,7 +1171,7 @@ func (s *Stub) handleRegistrationToken(w http.ResponseWriter, r *http.Request) {
 // for an already-terminal run.
 //
 // The result string is "canceled", one L — the spelling observed on a live
-// JobCompleted (Q468, 2026-07-28), not Go's or English's preference.
+// JobCompleted (measured 2026-07-28), not Go's or English's preference.
 func (s *Stub) handleCancelRun(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -1283,7 +1283,7 @@ func (s *Stub) handleGetScaleSetByName(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// No name filter lists every scale set in the scope, which is the route
-	// ListRunnerScaleSets uses; measured against github.com 2026-08-24 (Q344).
+	// ListRunnerScaleSets uses; measured against github.com 2026-08-24.
 	// Ordered by id so a list assertion does not depend on map iteration order.
 	ids := make([]int, 0, len(s.scaleSets))
 	for id := range s.scaleSets {
@@ -1494,15 +1494,15 @@ func (s *Stub) handleGenerateJIT(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewDecoder(r.Body).Decode(&in)
 	// A record already under this name — whether a configured stale one or one an
 	// earlier mint left behind — is the runner-name 409 the client maps to
-	// *RunnerNameConflictError (Q270), distinct from a session-create conflict. The
-	// second case is Q550's cycle: a job whose provision failed collides with its own
-	// leftover on the retry, because the name derives from the job ID.
+	// *RunnerNameConflictError, distinct from a session-create conflict. The
+	// second case is the provision-retry cycle: a job whose provision failed collides
+	// with its own leftover on the retry, because the name derives from the job ID.
 	if s.jitConfigConflicts(in.Name) || s.runnerIDs[in.Name] != 0 {
 		http.Error(w, `{"message":"runner name already exists"}`, http.StatusConflict)
 		return
 	}
 	// Minting pre-registers the runner server-side, which is what makes the record
-	// outlive a worker that never runs its job (Q550). The record is offline until a
+	// outlive a worker that never runs its job. The record is offline until a
 	// runner connects under it, and holds the name against a re-mint.
 	if _, ok := s.runnerIDs[in.Name]; !ok {
 		s.nextRunnerID++
@@ -1517,8 +1517,8 @@ func (s *Stub) handleGenerateJIT(w http.ResponseWriter, r *http.Request) {
 
 // handleListRunners serves the REST list-runners endpoint in both the shapes the
 // client uses: the exact-name filter DeregisterRunnerByName resolves a stale record
-// with (Q334), and the unfiltered paginated listing the start-up sweep walks to find
-// records no live worker claims (Q550). A name hidden by HideRunnerFromNameFilter is
+// with, and the unfiltered paginated listing the start-up sweep walks to find
+// records no live worker claims. A name hidden by HideRunnerFromNameFilter is
 // omitted from the filtered form only, so the two can disagree the way the live API is
 // suspected to.
 func (s *Stub) handleListRunners(w http.ResponseWriter, r *http.Request) {
@@ -1581,7 +1581,7 @@ func atoiOr(v string, def int) int {
 // handleDeleteRunner serves the REST DELETE used by Client.DeregisterRunnerByName. A
 // runner marked busy answers 422 (a live runner that must not be deleted); otherwise the
 // record is removed and any matching generatejitconfig conflict is cleared, so a
-// re-registration under the same base name then succeeds (Q334).
+// re-registration under the same base name then succeeds.
 func (s *Stub) handleDeleteRunner(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -1640,8 +1640,8 @@ func (s *Stub) handleAcquireJobs(w http.ResponseWriter, r *http.Request) {
 
 // handleQueueHostAcquireJobs serves the acquire verb on the message-queue host — the
 // route family a JobAvailable's acquireJobUrl points at, outside /_apis/runtime. The
-// broker-host tenant honours it even when the static route 404s (Q264 §2a-3), so
-// modelling both is what lets a caller measure one against the other. It claims
+// broker-host tenant honours it even when the static route 404s (feasibility spike
+// §2a-3), so modelling both is what lets a caller measure one against the other. It claims
 // identically and is authorized by the same queue token.
 func (s *Stub) handleQueueHostAcquireJobs(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()

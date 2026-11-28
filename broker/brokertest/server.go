@@ -41,7 +41,7 @@ type Server struct {
 	msgCounter         atomic.Int64
 	getMessageCount    atomic.Int64
 
-	// Fan-out job-accounting model (Q260). Off by default so existing tests are
+	// Fan-out job-accounting model. Off by default so existing tests are
 	// unaffected; EnableFanoutAccounting turns it on. It models the one property
 	// the default stub omits and the one that wedged production: GitHub fans a
 	// single logical job (one planID) out to N sibling sessions as N deliveries
@@ -57,7 +57,7 @@ type Server struct {
 }
 
 // fanoutDelivery is one per-delivery assignment of a logical fan-out job — one
-// RunnerRequestID GitHub minted for the job's planID (Q260).
+// RunnerRequestID GitHub minted for the job's planID.
 type fanoutDelivery struct {
 	reqID    string
 	handed   bool              // returned to a poller via GET /message
@@ -66,7 +66,7 @@ type fanoutDelivery struct {
 }
 
 // fanoutJob is the accounting state of one logical job (planID) across all the
-// sibling deliveries GitHub fanned it out to (Q260).
+// sibling deliveries GitHub fanned it out to.
 type fanoutJob struct {
 	planID     string
 	deliveries []*fanoutDelivery
@@ -95,7 +95,7 @@ func New() *Server {
 	// pool path: DELETE {poolBase}/messages/{id}. The probe calls it immediately
 	// after AcquireJob returns client-side, so it is an observable "acquire
 	// returned" signal (AcknowledgeCalls) that a test can wait on without racing
-	// the still-in-flight AcquireJob request (Q258).
+	// the still-in-flight AcquireJob request.
 	mux.HandleFunc("/_apis/distributedtask/pools/", s.handleDeleteMessage)
 	s.server = httptest.NewServer(mux)
 	s.URL = s.server.URL + "/"
@@ -104,9 +104,9 @@ func New() *Server {
 
 // HTTPClient returns an *http.Client suitable for use with the stub server.
 // Since the stub uses a real TCP listener via httptest, the unbounded read
-// timeout is harmless — the test bounds the call (Q138). The client has its own
+// timeout is harmless — the test bounds the call. The client has its own
 // transport rather than http.DefaultTransport, whose idle connections every
-// parallel sibling's httptest.Server.Close drops mid-request (Q1164).
+// parallel sibling's httptest.Server.Close drops mid-request.
 func (s *Server) HTTPClient() *http.Client {
 	return s.server.Client()
 }
@@ -129,9 +129,8 @@ func (s *Server) RegisteredSessions() []string {
 // for exact-count assertions.
 //
 // The stem is the registered name's, not the CR's, and the two differ by kind: pass
-// "<name>" for a RunnerGroup and "rs-<name>" for a RunnerSet, matching what Q466
-// kind-scoped and Q677 carried onto the wire. A same-named group and set are now
-// separable, which they were not before Q677.
+// "<name>" for a RunnerGroup and "rs-<name>" for a RunnerSet, matching the
+// kind-scoped name the listener sends. A same-named group and set are separable.
 func (s *Server) ActiveSessionsForOwner(name string) []string {
 	prefix := name + "-"
 	ids := s.sessions.ActiveIDs(prefix)
@@ -247,7 +246,7 @@ func (s *Server) AcquireJobCalls() int {
 // AcknowledgeCalls returns the number of delete-message ("acknowledge") calls
 // served — DELETE {poolBase}/messages/{id}. The probe issues this call only
 // after AcquireJob has returned client-side, so observing it reach 1 guarantees
-// the AcquireJob round-trip completed and its context is safe to cancel (Q258).
+// the AcquireJob round-trip completed and its context is safe to cancel.
 func (s *Server) AcknowledgeCalls() int {
 	return int(s.ackCount.Load())
 }
@@ -269,13 +268,13 @@ func (s *Server) RenewJobCalls() int {
 // SERVED — the counter is published only after the call's effects are committed,
 // so waiting on it and then reading LastCompleteJob or the fan-out accounting is
 // race-free. The AGC issues completejob for a deduplicated duplicate delivery it
-// abandons (Q260 follow-up), so a test can assert the loser released its dangling
+// abandons, so a test can assert the loser released its dangling
 // assignment.
 //
 // It counts calls, not resolved deliveries: a call whose body never arrives (the
 // client's context was cancelled mid-request) is served and counted, yet resolves
 // nothing. Assert on DeliveryResults when what you mean is "these deliveries are
-// resolved" (Q490).
+// resolved".
 func (s *Server) CompleteJobCalls() int {
 	return int(s.completeJobCount.Load())
 }
@@ -291,12 +290,12 @@ func (s *Server) LastCompleteJob() (broker.CompleteJobRequest, bool) {
 	return v.(broker.CompleteJobRequest), true
 }
 
-// EnableFanoutAccounting turns on the per-delivery fan-out job-accounting model
-// (Q260). Off by default. Call once before enqueuing a fan-out job. When on, the
+// EnableFanoutAccounting turns on the per-delivery fan-out job-accounting model.
+// Off by default. Call once before enqueuing a fan-out job. When on, the
 // server tracks a logical job per planID with one assignment per delivery and only
 // concludes the job when the accounting is reconciled — modeling GitHub's real
 // fan-out completion semantics that the default stub omits (the gap that let the
-// Q260 dedup pass envtest yet wedge production).
+// fan-out dedup pass envtest yet wedge production).
 func (s *Server) EnableFanoutAccounting() {
 	s.acctMu.Lock()
 	s.fanout = true
@@ -328,7 +327,8 @@ func (s *Server) EnqueueFanoutJob(planID string, n int) []string {
 // resolved completejob result keyed by its RunnerRequestID — only deliveries a
 // completejob has resolved appear. Empty when the job is unknown or none resolved.
 // It lets a test assert the winner completed each deduped sibling delivery keyed on
-// its OWN RunnerRequestID with the expected result (Q260 Option A). Read-only.
+// its OWN RunnerRequestID with the expected result (winner-driven completion
+// fan-out). Read-only.
 func (s *Server) DeliveryResults(planID string) map[string]broker.TaskResult {
 	s.acctMu.Lock()
 	defer s.acctMu.Unlock()
@@ -360,7 +360,7 @@ func (s *Server) JobState(planID string) string {
 // never resolved with a terminal result, the whole job is CANCELLED — GitHub is
 // still waiting on that phantom assignment even though a sibling already ran the
 // job. A no-op once the job has concluded. This is the mechanism that turns the
-// Q260 dedup's silently-abandoned sibling deliveries into a cancelled job.
+// fan-out dedup's silently-abandoned sibling deliveries into a cancelled job.
 func (s *Server) ExpireUnstartedDeliveries(planID string) {
 	s.acctMu.Lock()
 	defer s.acctMu.Unlock()
@@ -376,9 +376,9 @@ func (s *Server) ExpireUnstartedDeliveries(planID string) {
 // (non-skipped) terminal result. Completing a single sibling's own delivery is not
 // enough — the other acquired-but-unresolved siblings keep the job open, and at the
 // unstarted timeout (expire=true) they cancel it. A delivery resolved as "skipped"
-// (the #513 dead-end) acks the assignment but contributes no real conclusion, so a
-// skipped-contaminated job never goes green — matching the live flag-ON result
-// (indefinite in_progress rather than completed).
+// (the immediate-loser-skipped dead end) acks the assignment but contributes no
+// real conclusion, so a skipped-contaminated job never goes green — matching the
+// live flag-ON result (indefinite in_progress rather than completed).
 func (s *Server) reconcileLocked(job *fanoutJob, expire bool) {
 	switch job.state {
 	case "completed", "failed", "cancelled":
@@ -422,7 +422,7 @@ func (s *Server) reconcileLocked(job *fanoutJob, expire bool) {
 	}
 	switch {
 	case allSkipped:
-		job.state = "in_progress" // skipped-only never concludes (models #513)
+		job.state = "in_progress" // skipped-only never concludes (immediate-loser-skipped)
 	case hasFailed:
 		job.state = "failed"
 	case hasSucceeded:
@@ -487,10 +487,10 @@ func (s *Server) SetAcquireJobResponse(v any) {
 // session whose ownerName has the given prefix, simulating a broker that rejects
 // a tenant's session creation. createSession maps the 401 to a NonRetriableError,
 // so the listener's permanent baseline exits without being auto-restarted —
-// letting a test drive the controller's baseline-revival path (Q137). An empty
+// letting a test drive the controller's baseline-revival path. An empty
 // prefix clears the override. The prefix is matched against ownerName, which is
 // the listener's registered runner name and so kind-scoped: pass "<name>-" for a
-// RunnerGroup and "rs-<name>-" for a RunnerSet (Q677) to scope it to one CR's pool.
+// RunnerGroup and "rs-<name>-" for a RunnerSet to scope it to one CR's pool.
 func (s *Server) FailCreateSessionForOwner(prefix string) {
 	s.mu.Lock()
 	s.failSessionOwner = prefix
@@ -521,7 +521,7 @@ func (s *Server) handleSession(w http.ResponseWriter, r *http.Request) {
 		bearer := brokerstub.Bearer(r)
 
 		// Parse ownerName — the listener's registered runner name, kind-scoped as
-		// "<name>-<agentIndex>" or "rs-<name>-<agentIndex>" (Q677) — so tests can
+		// "<name>-<agentIndex>" or "rs-<name>-<agentIndex>" — so tests can
 		// scope session assertions to one CR via ActiveSessionsForOwner.
 		// Best-effort: a missing or unparsable body simply leaves the owner empty.
 		var reqBody struct {
@@ -533,7 +533,7 @@ func (s *Server) handleSession(w http.ResponseWriter, r *http.Request) {
 		// consumed single-use credential). createSession maps 401 to a
 		// NonRetriableError, so the listener's permanent baseline exits and is not
 		// auto-restarted — the precondition for the controller's baseline-revival
-		// path (Q137). Scoped by owner prefix so one test's failure injection does
+		// path. Scoped by owner prefix so one test's failure injection does
 		// not affect other RunnerGroups sharing this stub.
 		s.mu.Lock()
 		fail := s.failSessionOwner
@@ -604,7 +604,7 @@ func (s *Server) handleMessage(w http.ResponseWriter, r *http.Request) {
 	sessionID := r.URL.Query().Get("sessionId")
 	s.getMessageCount.Add(1)
 
-	// Fan-out accounting (Q260): hand the next pending fan-out delivery to whichever
+	// Fan-out accounting: hand the next pending fan-out delivery to whichever
 	// session polls, one per poll. Takes precedence over the per-session queue so a
 	// burst of concurrent pollers each receives one delivery of the same logical job.
 	s.acctMu.Lock()
@@ -670,7 +670,7 @@ func (s *Server) handleRenewJob(w http.ResponseWriter, r *http.Request) {
 
 // handleCompleteJob serves POST /completejob — records the call and its request
 // body, and replies 200. The AGC issues this only to release a deduplicated
-// duplicate delivery's assignment (Q260 follow-up).
+// duplicate delivery's assignment.
 func (s *Server) handleCompleteJob(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -680,7 +680,7 @@ func (s *Server) handleCompleteJob(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewDecoder(r.Body).Decode(&req)
 	s.lastCompleteJob.Store(req)
 
-	// Fan-out accounting (Q260): resolve this delivery with its reported result and
+	// Fan-out accounting: resolve this delivery with its reported result and
 	// recompute the logical job's state. A single sibling's completion does not
 	// conclude the job while other acquired deliveries remain unresolved.
 	s.acctMu.Lock()
@@ -703,7 +703,7 @@ func (s *Server) handleCompleteJob(w http.ResponseWriter, r *http.Request) {
 	// committed, so the counter is a valid happens-before gate: a test that waits on
 	// CompleteJobCalls() and then reads LastCompleteJob or the fan-out accounting is
 	// guaranteed to see this call's effects. Incrementing first let a waiter observe
-	// the count and then read state the handler had not written yet — the Q490 flake,
+	// the count and then read state the handler had not written yet — a flake
 	// where the winner's Nth sibling completion was counted but not yet resolved when
 	// ExpireUnstartedDeliveries ran, cancelling a job every delivery had completed.
 	s.completeJobCount.Add(1)
@@ -719,7 +719,7 @@ func (s *Server) handleAcquireJob(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 
-	// Fan-out accounting (Q260): map this delivery (jobMessageId == RunnerRequestID)
+	// Fan-out accounting: map this delivery (jobMessageId == RunnerRequestID)
 	// to its logical job, mark the delivery acquired, and return the SHARED planID —
 	// so every sibling that acquires its own distinct delivery resolves to one planID
 	// (the collision the dedup must collapse). The response embeds runnerRequestId so
@@ -743,7 +743,7 @@ func (s *Server) handleAcquireJob(w http.ResponseWriter, r *http.Request) {
 		}
 		s.acctMu.Unlock()
 		// Publish the counter only after the delivery's acquired flag and the job
-		// state are committed (the handleCompleteJob / Q490 rule), so a waiter on
+		// state are committed (the handleCompleteJob rule), so a waiter on
 		// AcquireJobCalls is a valid happens-before gate for the accounting.
 		s.acquireCount.Add(1)
 		_ = json.NewEncoder(w).Encode(map[string]any{

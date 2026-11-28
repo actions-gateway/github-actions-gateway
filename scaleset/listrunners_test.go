@@ -12,7 +12,7 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/scaleset/scalesettest"
 )
 
-// The discovery half of the registration-record sweep (Q550). DeregisterRunnerByName
+// The discovery half of the registration-record sweep. DeregisterRunnerByName
 // can only clear a record whose exact name resolves, which leaves nothing to collect
 // records the AGC has forgotten the names of; ListRunnersWithPrefix is what finds them.
 

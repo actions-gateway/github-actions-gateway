@@ -1,4 +1,4 @@
-// Package vaultsigner implements the workload-identity external signer (Q197): it
+// Package vaultsigner implements the workload-identity external signer: it
 // signs the GitHub App JWT with a key held in HashiCorp Vault's transit secrets
 // engine, so the App private key never enters the cluster. It satisfies
 // githubapp.Signer.

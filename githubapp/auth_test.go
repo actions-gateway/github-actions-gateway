@@ -182,7 +182,7 @@ func TestToken_ExpiresAtParsed(t *testing.T) {
 // Each client gets its own transport: every httptest.Server.Close calls
 // http.DefaultTransport.CloseIdleConnections, which can break a parallel
 // sibling's in-flight request whose header-only response has already
-// parked its connection as idle (Q1164).
+// parked its connection as idle.
 func testClientRedirectingTo(baseURL string) *http.Client {
 	return &http.Client{
 		Transport: &redirectTransport{
@@ -338,7 +338,7 @@ func TestToken_UnsupportedPEMType(t *testing.T) {
 	assert.Contains(t, err.Error(), "unsupported PEM block type")
 }
 
-// ── GITHUB_API_BASE_URL scheme validation (Q146) ─────────────────────────────
+// ── GITHUB_API_BASE_URL scheme validation ────────────────────────────────────
 
 // TestBaseURL_HTTPSAccepted confirms an explicit HTTPS GITHUB_API_BASE_URL is
 // accepted with no dev/test opt-in (the production-default path).
@@ -400,12 +400,12 @@ func TestBaseURL_HTTPAcceptedWithOptIn(t *testing.T) {
 	require.NoError(t, err)
 }
 
-// ── ResolveAPIBaseURL (Q504) ─────────────────────────────────────────────────
+// ── ResolveAPIBaseURL ────────────────────────────────────────────────────────
 
 // TestResolveAPIBaseURL covers the exported resolver directly. It exists because
 // the token exchange is not the only GitHub REST caller in the control plane: the
 // AGC's disruption auto-retry builds its rerun-failed-jobs URL from the same
-// answer, and Q504 was that call defaulting past a configured GHES endpoint to
+// answer, and that call must not default past a configured GHES endpoint to
 // api.github.com. The resolver is what makes those two agree by construction, so
 // its contract is pinned on its own rather than only through a constructor.
 func TestResolveAPIBaseURL(t *testing.T) {
@@ -456,7 +456,7 @@ func TestResolveAPIBaseURL(t *testing.T) {
 	}
 }
 
-// ── DeriveAPIBaseURL (Q506) ──────────────────────────────────────────────────
+// ── DeriveAPIBaseURL ─────────────────────────────────────────────────────────
 
 // TestDeriveAPIBaseURL pins the gitHubURL → API base derivation the GMC, the runner
 // registrar, and the scale-set client now share. The github.com-in-the-path case is

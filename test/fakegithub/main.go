@@ -15,16 +15,16 @@
 //	POST /api/v3/{orgs/{org}|repos/{o}/{r}}/actions/runners/generate-jitconfig
 //	GET  /api/v3/.../actions/runners?name=<n>    — list runners (name filter)
 //	DELETE /api/v3/.../actions/runners/{id}      — deregister runner
-//	GET  /api/v3/repos/{o}/{r}/actions/runs/{id}  — run status/conclusion (Q811)
-//	GET  /api/v3/repos/{o}/{r}/actions/runs/{id}/attempts/{n} — one attempt's conclusion (Q1401)
-//	GET  /api/v3/repos/{o}/{r}/actions/workflows/{id}/runs — newer runs, always none (Q1181)
-//	GET  /api/v3/repos/{o}/{r}/actions/runs/{id}/jobs — a run's jobs, always none (Q1375)
-//	GET  /api/v3/repos/{o}/{r}/actions/runs/{id}/attempts/{n}/jobs — an attempt's jobs, always none (Q1320)
+//	GET  /api/v3/repos/{o}/{r}/actions/runs/{id}  — run status/conclusion
+//	GET  /api/v3/repos/{o}/{r}/actions/runs/{id}/attempts/{n} — one attempt's conclusion
+//	GET  /api/v3/repos/{o}/{r}/actions/workflows/{id}/runs — newer runs, always none
+//	GET  /api/v3/repos/{o}/{r}/actions/runs/{id}/jobs — a run's jobs, always none
+//	GET  /api/v3/repos/{o}/{r}/actions/runs/{id}/attempts/{n}/jobs — an attempt's jobs, always none
 //	POST /api/v3/repos/{o}/{r}/actions/runs/{id}/rerun-failed-jobs — eviction auto-retry
-//	POST /api/v3/repos/{o}/{r}/actions/jobs/{id}/rerun — out-of-memory auto-retry of one job (Q1319)
-//	POST /api/v3/repos/{o}/{r}/actions/runs/{id}/force-cancel — abandoned-run fast ending (Q683)
-//	POST /api/v3/repos/{o}/{r}/check-runs        — fork pull request refusal reason (Q1330)
-//	GET  /api/v3/repos/{o}/{r}/check-runs/{id}/annotations — a cancelled job's, always none (Q1374)
+//	POST /api/v3/repos/{o}/{r}/actions/jobs/{id}/rerun — out-of-memory auto-retry of one job
+//	POST /api/v3/repos/{o}/{r}/actions/runs/{id}/force-cancel — abandoned-run fast ending
+//	POST /api/v3/repos/{o}/{r}/check-runs        — fork pull request refusal reason
+//	GET  /api/v3/repos/{o}/{r}/check-runs/{id}/annotations — a cancelled job's, always none
 //	POST /api/v3/.../actions/runners/registration-token — scale-set bootstrap, hop 1
 //	POST /api/v3/actions/runner-registration     — scale-set bootstrap, hop 2 (RemoteAuth)
 //	     /_apis/runtime/...                      — scale-set Actions Service
@@ -43,7 +43,7 @@
 //	GET  /control/scaleset/state?name=<set>        — session/assignment/call state, registered runners
 //	POST /control/scaleset/seedrunner?name=<runner> — register a stale, offline runner record
 //
-// # The scale-set protocol (Q528)
+// # The scale-set protocol
 //
 // The scale-set half is scaleset/scalesetstub — the same protocol model the
 // scaleset client's own unit tests run against, so the two doubles cannot drift.
@@ -58,22 +58,23 @@
 // registry, which the AGC reads through them to sweep and to reap, except for a
 // classic record they are addressed to by its own name or id.
 //
-// # Eviction auto-retry observability (Q421)
+// # Eviction auto-retry observability
 //
 // The AGC's automatic recovery from a worker-pod eviction is a POST to GitHub's
 // rerun-failed-jobs endpoint, and it is the only externally visible signal that
 // recovery fired. fakegithub answers that call like GitHub does (201, empty body)
 // and records it, so a fake-GitHub spec can assert recovery both ways: that it fires
-// for a kubelet eviction, and — the Q421 measurement — that it does NOT fire for a
-// node drain, whose Eviction API call deletes the pod rather than failing it.
+// for a kubelet eviction, and — measured on both tiers, 2026-07-27 — that it does
+// NOT fire for a node drain, whose Eviction API call deletes the pod rather than failing it.
 // Without this the absence of a rerun is indistinguishable from a 404 nobody read.
 //
-// # Run-conclusion gating on re-runs (Q517)
+// # Run-conclusion gating on re-runs
 //
 // Real GitHub refuses rerun-failed-jobs with `403 This workflow is already
 // running` until it has concluded the original run — after an ungraceful kill
 // that takes until the job lock's TTL lapses, ~10 minutes (measured 9m36s,
-// Q503) — and the AGC's recovery keys its retry loop on exactly that refusal.
+// docs/design/04-operational-flows.md § Worker Pod Eviction and Auto-Retry)
+// — and the AGC's recovery keys its retry loop on exactly that refusal.
 // A run marked not-yet-concluded via /control/runstate gets the same answer
 // here, with the measured message the AGC discriminates on; concluding it
 // (concluded=true) flips the answer back to 201. Refused calls are recorded
@@ -83,7 +84,7 @@
 // instantly-concluding model — so only a spec that opts its own run in sees
 // refusals, and parallel specs are unaffected.
 //
-// # Single-use JIT runner simulation (Q114)
+// # Single-use JIT runner simulation
 //
 // With single-use mode on (SINGLE_USE_RUNNERS=true or the control toggle),
 // fakegithub mimics GitHub deleting a JIT runner record once it acquires a
@@ -100,30 +101,30 @@
 // lost: it is carried to the owner's pending pool and delivered to the next
 // live session of that owner, mirroring GitHub's pool-wide delivery (M1
 // Investigation C/D). This keeps the post-job re-registration of single-use
-// agents (Q114) from stranding jobs that race a session's recycle window.
+// agents from stranding jobs that race a session's recycle window.
 //
 // That carry rides the session's DELETE, which is best-effort: an AGC whose
 // DeleteSession times out logs the session as leaked and moves on, leaving a
 // session that is registered but polled by nobody. A job addressed to one
 // session therefore also ages out on its own — after defaultSessionQueueGrace
 // undelivered it moves to the owner pool, from where any live session of that
-// owner picks it up (Q436). A session that is actually polling drains its queue
+// owner picks it up. A session that is actually polling drains its queue
 // within one longPollTick, so a healthy targeted delivery is never diverted.
 // Together the two paths hold the invariant the real broker has by
 // construction: an enqueued job is always reachable by *some* session.
 //
-// # Lease / acquire-vs-redeliver fidelity (Q154)
+// # Lease / acquire-vs-redeliver fidelity
 //
 // Opt-in via /control/redelivery?enabled=true. When on for an in-scope owner,
 // GET /message no longer drops a delivered job: it *leases* it, holding it out
 // of circulation until one of two things happens, which models the GitHub
-// broker contract the Q59 admission gate rests on:
+// broker contract the pre-acquire admission gate rests on:
 //
 //   - AcquireJob claims the job → it is consumed and never delivered again,
 //     even though the runner may then abandon it at the worker pod-capacity
 //     ceiling. This is GitHub keeping an *acquired* job (the runner owns it; an
 //     unrenewed lock is cancelled, not handed to a sibling) — the assumption
-//     Q59's pre-acquire gate is designed around.
+//     the pre-acquire gate is designed around.
 //   - the lease expires unclaimed → the job returns to the owner pool and is
 //     redelivered. This is GitHub returning a *delivered-but-not-acquired* job
 //     (the gate skipped it for lack of capacity) to the queue, so a skipped job
@@ -176,7 +177,7 @@ func main() {
 	}
 	// MESSAGE_LONGPOLL_HOLD enables the broker long-poll on GET /message (e.g.
 	// "30s"). Empty or unparseable leaves it at zero (immediate 202). See the
-	// server.longPollHold field doc (Q148).
+	// server.longPollHold field doc.
 	if v := os.Getenv("MESSAGE_LONGPOLL_HOLD"); v != "" {
 		if d, err := time.ParseDuration(v); err == nil {
 			s.longPollHold = d
@@ -216,7 +217,7 @@ type server struct {
 	sessions *brokerstub.Sessions
 	// scaleSet is the runner-scale-set protocol, served alongside the classic
 	// broker one from the same listener. It carries its own state and lock; the
-	// two tiers share nothing but the process (Q528).
+	// two tiers share nothing but the process.
 	scaleSet  *scalesetstub.Stub
 	jobQueues map[string][]message // sessionID → jobs enqueued directly to it
 	// ownerPending holds jobs awaiting opportunistic delivery to any live
@@ -227,14 +228,14 @@ type server struct {
 	// already dead. handleMessage drains a session's own queue first, then the
 	// owner pool. Without it, a job stranded on a recycled session's queue
 	// would be lost — fakegithub's per-session queue would otherwise be a
-	// fidelity gap relative to GitHub's pool-wide delivery (Q114). A job whose
+	// fidelity gap relative to GitHub's pool-wide delivery. A job whose
 	// target session simply stops polling — without ever being deleted — ages
-	// into the pool on sessionQueueGrace instead (Q436).
+	// into the pool on sessionQueueGrace instead.
 	ownerPending    map[string][]message // owner ("<group>-…" prefix-keyed) → jobs
 	acquireResponse any                  // nil = default
 	acquireCount    atomic.Int64
 
-	// single-use JIT runner simulation (Q114)
+	// single-use JIT runner simulation
 	singleUse atomic.Bool
 	// singleUseOwnerPrefix scopes the simulation to sessions whose ownerName
 	// has this prefix ("" = all sessions). Lets one e2e spec opt its own
@@ -251,10 +252,10 @@ type server struct {
 	// jobTokens maps a job's runner_request_id to the job-scoped token issued in
 	// its acquirejob response (the SystemVssConnection AccessToken). RenewJob must
 	// present it: the real run service rejects the broker session token for per-job
-	// renewal with 401 "Not authorized for this job" (Q247). Guarded by mu.
+	// renewal with 401 "Not authorized for this job". Guarded by mu.
 	jobTokens map[string]string
 
-	// Lease / acquire-vs-redeliver fidelity (Q154). Opt-in, owner-scoped. When
+	// Lease / acquire-vs-redeliver fidelity. Opt-in, owner-scoped. When
 	// enabled, a delivered job is leased rather than dropped: AcquireJob consumes
 	// it permanently (an acquired job is never redelivered), while an unclaimed
 	// lease expiry returns it for redelivery (a skipped job is not lost). See the
@@ -274,36 +275,36 @@ type server struct {
 	// empty-poll loop spins at network speed and a replacement listener reaches
 	// its 50-empty-poll idle-shutdown threshold within milliseconds, collapsing a
 	// RunnerGroup's pool back to one listener while the busy listener's worker pod
-	// runs — which stranded the next job and flaked E2E_AGC_SingleUseSelfHeal
-	// (Q148). The real broker holds ~50s, so in production those 50 empty polls
+	// runs — which stranded the next job and flaked E2E_AGC_SingleUseSelfHeal.
+	// The real broker holds ~50s, so in production those 50 empty polls
 	// span ~40min and never fire mid-job. Set once at startup; read without mu.
 	longPollHold time.Duration
 
 	// sessionQueueGrace is how long a job may sit undelivered on a specific
-	// session's queue before it ages into the owner's pending pool (Q436). Set
+	// session's queue before it ages into the owner's pending pool. Set
 	// once at startup; read without mu. See sweepStaleQueuesLocked.
 	sessionQueueGrace time.Duration
 
 	// forceCancelPaths records the request path of every force-cancel call — the
-	// provisioner's fast honest ending for a worker removed before it ran (Q683).
+	// provisioner's fast honest ending for a worker removed before it ran.
 	// Always accepted 202, the answer live GitHub gave the standalone call.
 	forceCancelPaths []string
 	// rerunPaths records the request path of every accepted (201) rerun-failed-jobs or
-	// single-job re-run call the AGC has made, in order — the auto-retry signal (Q421).
+	// single-job re-run call the AGC has made, in order — the auto-retry signal.
 	// Guarded by mu.
 	rerunPaths []string
 	// refusedRerunPaths records the rerun-failed-jobs calls refused with the 403
 	// still-running answer, separately from rerunPaths so the accepted count keeps
-	// meaning "the run was re-run" while a spec asserts the refusal window (Q517).
+	// meaning "the run was re-run" while a spec asserts the refusal window.
 	// Guarded by mu.
 	refusedRerunPaths []string
 	// nonConcludedRuns holds run_ids whose original run has not concluded:
-	// rerun-failed-jobs for one is refused like real GitHub refuses it (Q517).
+	// rerun-failed-jobs for one is refused like real GitHub refuses it.
 	// Marked per run via /control/runstate. Guarded by mu.
 	nonConcludedRuns map[string]bool
 	// cancelledRuns holds run_ids the run read reports as concluded `cancelled`,
 	// the state that stands a graceful-deletion recovery down instead of re-running
-	// it (Q811). Marked per run via /control/runstate. Real GitHub still ACCEPTS
+	// it. Marked per run via /control/runstate. Real GitHub still ACCEPTS
 	// rerun-failed-jobs for such a run (measured 2026-08-05), so this deliberately
 	// does not refuse the POST: what must not happen is the AGC making the call at
 	// all, and a fake that refused it would hide a regression rather than fail on
@@ -317,7 +318,7 @@ type server struct {
 const longPollTick = 50 * time.Millisecond
 
 // defaultSessionQueueGrace bounds how long a job enqueued onto one specific
-// session may stay reachable only through that session (Q436).
+// session may stay reachable only through that session.
 //
 // A session that is polling drains its own queue within one longPollTick, so a
 // job only ages if its target session has stopped polling — it is running a
@@ -334,7 +335,7 @@ const defaultSessionQueueGrace = 30 * time.Second
 // the AcquireJob the admission gate issues when it admits.
 const defaultRedeliveryLease = 2 * time.Second
 
-// leasedJob is a job delivered under the Q154 redelivery model but not yet
+// leasedJob is a job delivered under the lease/redelivery model but not yet
 // acquired: it is held out of circulation until AcquireJob claims it (terminal)
 // or its lease expires and it is redelivered.
 type leasedJob struct {
@@ -347,13 +348,13 @@ type message struct {
 	MessageID   int64  `json:"messageId"`
 	MessageType string `json:"messageType"`
 	Body        string `json:"body"`
-	// reqID is the job's runner_request_id, captured at enqueue so the Q154 lease
+	// reqID is the job's runner_request_id, captured at enqueue so the lease
 	// model can correlate a delivered message with the later AcquireJob (which
 	// references the job by jobMessageId == runner_request_id). Unexported, so it
 	// is never serialised to the broker client.
 	reqID string
 	// queuedAt is when the job was placed on a specific session's queue, so an
-	// undelivered job can age into the owner pool (Q436). Zero once the job is
+	// undelivered job can age into the owner pool. Zero once the job is
 	// in the owner pool — pooled jobs are already deliverable to any session.
 	// Unexported, so it is never serialised to the broker client.
 	queuedAt time.Time
@@ -390,7 +391,7 @@ func (s *server) mainMux() http.Handler {
 	mux.HandleFunc("/api/v3/", s.handleRunnerAPI)
 	// REST endpoints the AGC addresses relative to GITHUB_API_BASE_URL itself
 	// rather than through the GHES /api/v3 prefix — the eviction auto-retry is
-	// the only one today (Q421). Both shapes route to the same handler because
+	// the only one today. Both shapes route to the same handler because
 	// which one the AGC uses depends on how its API base is configured.
 	mux.HandleFunc("/repos/", s.handleReposAPI)
 	// Broker endpoints
@@ -399,7 +400,7 @@ func (s *server) mainMux() http.Handler {
 	mux.HandleFunc("/message", s.handleMessage)
 	mux.HandleFunc("/acquirejob", s.handleAcquireJob)
 	mux.HandleFunc("/renewjob", s.handleRenewJob)
-	// Runner-scale-set protocol (Q528). The Actions Service and message-queue
+	// Runner-scale-set protocol. The Actions Service and message-queue
 	// routes are scale-set-only, so they mount straight onto the stub; the two
 	// REST bootstrap hops live under the GHES /api/v3 prefix the scaleset client
 	// derives for a non-github.com host, and reach the stub through
@@ -416,7 +417,7 @@ func (s *server) mainMux() http.Handler {
 // path, as opposed to a handler's own 404 for a resource that does not exist.
 // The two are the same status, and the endpoint-parity gate has to tell them
 // apart: deleting an unregistered runner 404s from a route that exists, while
-// Q811's run read 404'd from a route that did not, and only the second is a
+// a read of a path no handler claims 404s from a route that does not, and only the second is a
 // venue that has drifted from the code (devtools/e2e/endpointparity).
 const unservedHeader = "X-Fakegithub-Unserved"
 
@@ -509,7 +510,7 @@ func (s *server) handleRunnerAPI(w http.ResponseWriter, r *http.Request) {
 		handleAnnotations(w)
 		return
 	}
-	// The run read (Q811) is served on both prefixes for the same reason the two
+	// The run read is served on both prefixes for the same reason the two
 	// calls above are: the AGC addresses GITHUB_API_BASE_URL, which the e2e venue
 	// points at /api/v3, while the unprefixed form stays reachable for a caller
 	// configured without it.
@@ -751,7 +752,7 @@ func (s *server) handleSession(w http.ResponseWriter, r *http.Request) {
 		// the same base — so an out-of-scope tenant's freshly recycled agent can
 		// collide by ID with an in-scope tenant's consumed agent in the global
 		// consumedAgents map. Without the owner guard that collision 401s a healthy
-		// session creation, killing the non-single-use tenant's baseline (Q135). An
+		// session creation, killing the non-single-use tenant's baseline. An
 		// out-of-scope owner therefore behaves exactly as non-single-use mode.
 		if s.singleUse.Load() && s.inSingleUseScopeLocked(reqBody.OwnerName) {
 			if s.consumedAgents[reqBody.Agent.ID] {
@@ -779,7 +780,7 @@ func (s *server) handleSession(w http.ResponseWriter, r *http.Request) {
 		// Record agent.version (the runnerVersion the AGC pins) alongside the
 		// owner and agent ID in the shared registry. GitHub validates the version
 		// at session creation; capturing it lets specs assert it is non-empty and
-		// correct (Q71/Q118 runner-version contract).
+		// correct (the runner-version contract).
 		id := s.sessions.Create(reqBody.OwnerName, reqBody.Agent.ID, reqBody.Agent.Version, bearer)
 		brokerstub.WriteJSON(w, http.StatusOK, map[string]string{"sessionId": id})
 
@@ -810,7 +811,7 @@ func (s *server) handleSession(w http.ResponseWriter, r *http.Request) {
 // enqueued) before answering 202. The consumed-session signature is never
 // held — the AGC detects a dead single-use session by the prompt
 // 200-empty-then-401 sequence. See the longPollHold field doc for why the hold
-// matters (Q148).
+// matters.
 func (s *server) handleMessage(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -835,7 +836,7 @@ func (s *server) handleMessage(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, `{"message":"unauthorized"}`, http.StatusUnauthorized)
 			return
 		}
-		// Under the Q154 redelivery model, first return any of this owner's leases
+		// Under the lease/redelivery model, first return any of this owner's leases
 		// that expired unclaimed to the deliverable pool, so a skipped job becomes
 		// redeliverable on this very poll.
 		inRedeliver := s.redelivery.Load() && s.inRedeliveryScopeLocked(owner)
@@ -843,7 +844,7 @@ func (s *server) handleMessage(w http.ResponseWriter, r *http.Request) {
 			s.expireLeasesLocked(owner)
 		}
 		// Likewise pool any of this owner's jobs left undelivered on a session
-		// that stopped polling (Q436), so this poll can carry them.
+		// that stopped polling, so this poll can carry them.
 		s.sweepStaleQueuesLocked(owner, time.Now())
 		// Deliver from the session's own queue first, then fall back to the owner's
 		// pending pool (a job whose original session was recycled away, or one
@@ -921,7 +922,7 @@ func (s *server) handleAcquireJob(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Q154: an acquired job is terminal — drop its lease and record the claim so
+	// Lease model: an acquired job is terminal — drop its lease and record the claim so
 	// it is never redelivered. This is the GitHub behaviour the admission gate
 	// assumes: once acquired, the runner owns the job (an unrenewed lock is
 	// cancelled, not handed back), so a ceiling-held acquired job does not return
@@ -934,7 +935,7 @@ func (s *server) handleAcquireJob(w http.ResponseWriter, r *http.Request) {
 
 	// Bumped only after the single-use consumption and the acquire claim are
 	// committed, so the counter never signals an acquisition whose state is still
-	// in flight (the Q490 rule; today it only mints the plan/token IDs below).
+	// in flight (today it only mints the plan/token IDs below).
 	n := s.acquireCount.Add(1)
 
 	w.Header().Set("Content-Type", "application/json")
@@ -947,7 +948,7 @@ func (s *server) handleAcquireJob(w http.ResponseWriter, r *http.Request) {
 	}
 	// Issue a job-scoped token in the SystemVssConnection endpoint — the shape the
 	// real run service returns and the runner uses to renew the job lock. RenewJob
-	// must present it, not the broker session token (Q247). Record it keyed by the
+	// must present it, not the broker session token. Record it keyed by the
 	// job's runner_request_id (== jobMessageId) so handleRenewJob can enforce it.
 	jobToken := fmt.Sprintf("jobtoken-%d", n)
 	if reqBody.JobMessageID != "" {
@@ -973,7 +974,7 @@ func (s *server) handleAcquireJob(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// handleRenewJob serves POST /renewjob. It enforces the Q247 contract: a job's
+// handleRenewJob serves POST /renewjob. It enforces the job-token contract: a job's
 // lock is renewed with the job-scoped token issued in its acquirejob response (the
 // SystemVssConnection AccessToken), not the broker session token. When a token was
 // recorded for the job, a mismatching Authorization header is rejected 401 "Not
@@ -1021,7 +1022,7 @@ func (s *server) handleRenewJob(w http.ResponseWriter, r *http.Request) {
 // across tenants, so an out-of-scope tenant's recycled agent can collide by ID
 // with an in-scope tenant's consumed agent in the global consumedAgents map.
 // Scoping the rejection by owner keeps one tenant's single-use simulation from
-// spuriously rejecting another tenant's session creation (Q135). Caller must
+// spuriously rejecting another tenant's session creation. Caller must
 // hold s.mu.
 func (s *server) inSingleUseScopeLocked(ownerName string) bool {
 	return s.singleUseOwnerPrefix == "" || strings.HasPrefix(ownerName, s.singleUseOwnerPrefix)
@@ -1082,7 +1083,7 @@ func pooled(msgs []message) []message {
 // s.mu.
 //
 // This is what keeps a job reachable when its target session stops polling
-// without being deleted (Q436): a listener recycling a single-use agent deletes
+// without being deleted: a listener recycling a single-use agent deletes
 // the old session first, and requeueLocked hands the jobs over — but that
 // DELETE is best-effort. When it fails (three timed-out attempts against a
 // loaded broker), the AGC logs the session as leaked and moves on, and before
@@ -1095,7 +1096,7 @@ func pooled(msgs []message) []message {
 // Scoped to one owner so a shared fakegithub never moves another tenant's work,
 // and because an owner's own sessions are the only ones that can deliver it:
 // ownerName is the listener's registered runner name, kind-scoped as
-// "<name>-<agentIndex>" or "rs-<name>-<agentIndex>" (Q677) and stable across
+// "<name>-<agentIndex>" or "rs-<name>-<agentIndex>" and stable across
 // recycles either way, so the session that replaced the stranded one sweeps its
 // predecessor's queue on its next poll.
 func (s *server) sweepStaleQueuesLocked(owner string, now time.Time) {
@@ -1172,7 +1173,7 @@ func (s *server) handleEnqueue(w http.ResponseWriter, r *http.Request) {
 		// Target session is live: queue it there so a specific session can be
 		// addressed (the single-use spec relies on this to consume one session).
 		// Stamped so the job ages into the owner pool if that session turns out
-		// to be registered-but-not-polling (Q436) — "Active" only means the
+		// to be registered-but-not-polling — "Active" only means the
 		// broker still holds the session, not that anyone is polling it.
 		msg.queuedAt = time.Now()
 		s.jobQueues[id] = append(s.jobQueues[id], msg)
@@ -1203,7 +1204,7 @@ func (s *server) handleListSessions(w http.ResponseWriter, r *http.Request) {
 // handleSessionVersions is the control API: GET /control/session-versions[?owner=<prefix>]
 // It returns a JSON object mapping each active session ID to the agent.version
 // (runnerVersion) the AGC sent on CreateSession, so a spec can assert the
-// version is non-empty and matches the pinned runner version (Q71/Q118). The
+// version is non-empty and matches the pinned runner version. The
 // optional owner prefix scopes the result to one RunnerGroup on a shared
 // instance, mirroring handleListSessions.
 func (s *server) handleSessionVersions(w http.ResponseWriter, r *http.Request) {
@@ -1267,7 +1268,7 @@ func (s *server) handleSetSingleUse(w http.ResponseWriter, r *http.Request) {
 //
 //	POST /control/redelivery?enabled=true|false[&owner=<prefix>][&leaseMs=<n>]
 //
-// Toggles the Q154 lease / acquire-vs-redeliver model. The owner prefix scopes
+// Toggles the lease / acquire-vs-redeliver model. The owner prefix scopes
 // it (so parallel specs are unaffected) and leaseMs sets the unclaimed-lease
 // window (default 2s). See the package doc.
 func (s *server) handleSetRedelivery(w http.ResponseWriter, r *http.Request) {
@@ -1403,7 +1404,7 @@ func (s *server) handleScaleSetSeedRunner(w http.ResponseWriter, r *http.Request
 }
 
 // handleJobStats is the control API: GET /control/jobstats?requestId=<id>
-// Returns the Q154 lease state for a job, keyed by its runner_request_id:
+// Returns the lease state for a job, keyed by its runner_request_id:
 // {"deliveries": <count>, "leased": <bool>, "acquired": <bool>}. A test asserts
 // `acquired` with `deliveries` staying flat (acquired job not redelivered) or
 // `deliveries` climbing while `acquired` is false (skipped job redelivered).
@@ -1481,7 +1482,7 @@ func isWorkflowRunsPath(path string) bool {
 }
 
 // handleWorkflowRuns serves the list the scale-set tier's superseded check reads before
-// a re-run (Q1181):
+// a re-run:
 //
 //	GET /api/v3/repos/{owner}/{repo}/actions/workflows/{workflow_id}/runs
 //
@@ -1514,10 +1515,10 @@ func isJobsPath(path string) bool {
 //	GET /api/v3/repos/{owner}/{repo}/actions/runs/{run_id}/jobs
 //	GET /api/v3/repos/{owner}/{repo}/actions/runs/{run_id}/attempts/{attempt}/jobs
 //
-// Both always list no jobs. Flaky-job detection (Q1375) then pairs no completion with a
-// failure, and the already_rerun check (Q1320) reads no answer, so a second recovery of a
+// Both always list no jobs. Flaky-job detection then pairs no completion with a
+// failure, and the already_rerun check reads no answer, so a second recovery of a
 // run the AGC has re-run still stands down on the attempt alone. A parked out-of-memory
-// re-run (Q1319) finds no job to re-run alone, and calls rerun-failed-jobs.
+// re-run finds no job to re-run alone, and calls rerun-failed-jobs.
 func handleJobs(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
@@ -1543,7 +1544,7 @@ func runFromPath(path string) (id string, attempt int, ok bool) {
 }
 
 // handleRunStatus serves the run read the deletion arm's cancel check makes before
-// it asks for a re-run (Q811):
+// it asks for a re-run:
 //
 //	GET /api/v3/repos/{owner}/{repo}/actions/runs/{run_id}
 //	GET /api/v3/repos/{owner}/{repo}/actions/runs/{run_id}/attempts/{n}
@@ -1552,7 +1553,9 @@ func runFromPath(path string) (id string, attempt int, ok bool) {
 // calls cannot disagree about one run: a run marked not-yet-concluded reads
 // in_progress with a null conclusion, exactly as it refuses the re-run with 403; any
 // other run reads completed/failure, the conclusion a disrupted run reaches at live
-// GitHub (measured, Q459), which is what lets the recovery proceed to its re-run.
+// GitHub (measured; docs/design/04-operational-flows.md § Why re-running a
+// preempted job is not a double report), which is what lets the recovery proceed
+// to its re-run.
 //
 // A cancelled conclusion — the state that stands the recovery down — is reachable by
 // marking the run cancelled through /control/runstate, so a spec asserting the
@@ -1560,8 +1563,8 @@ func runFromPath(path string) (id string, attempt int, ok bool) {
 //
 // run_attempt is 1 plus the re-runs accepted for the run, as live GitHub starts a
 // new attempt for each: the scale-set tier keys its re-run budget on the attempt
-// and refuses a run that names none (Q1182). want is the attempt asked for, or 0 for the
-// latest. One before the latest (Q1401) reads completed/failure, and one past it is a 404.
+// and refuses a run that names none. want is the attempt asked for, or 0 for the
+// latest. One before the latest reads completed/failure, and one past it is a 404.
 func (s *server) handleRunStatus(w http.ResponseWriter, runID string, want int) {
 	s.mu.Lock()
 	status, conclusion := "completed", "failure"
@@ -1601,10 +1604,10 @@ func (s *server) handleRunStatus(w http.ResponseWriter, runID string, want int) 
 //
 // A run marked non-concluded via /control/runstate is refused 403 "This workflow
 // is already running" — real GitHub's answer until it concludes the original run,
-// and the refusal the AGC's retry loop discriminates by message (Q503/Q517).
+// and the refusal the AGC's retry loop discriminates by message.
 // Otherwise GitHub answers 201 with an empty object, and so does this. Accepted
 // and refused paths are recorded separately so /control/reruns can report which
-// runs were re-run vs still being refused (Q421/Q517).
+// runs were re-run vs still being refused.
 func (s *server) handleRerunFailedJobs(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	refused := s.nonConcludedRuns[rerunRunID(r.URL.Path)]
@@ -1639,7 +1642,7 @@ func isJobRerunPath(path string) bool {
 	return ok && id != "" && rest == "rerun"
 }
 
-// handleRerunJob serves the re-run of one job (Q1319):
+// handleRerunJob serves the re-run of one job:
 //
 //	POST /api/v3/repos/{owner}/{repo}/actions/jobs/{job_id}/rerun
 //
@@ -1655,13 +1658,14 @@ func (s *server) handleRerunJob(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]any{})
 }
 
-// handleForceCancel serves the abandoned-run fast ending (Q683):
+// handleForceCancel serves the abandoned-run fast ending:
 //
 //	POST /api/v3/repos/{owner}/{repo}/actions/runs/{run_id}/force-cancel
 //
 // Always 202 Accepted — the answer live GitHub gave the standalone call in the
-// told-nothing state (measured 2026-08-05, the Q645 plan doc). Calls are recorded
-// for /control/reruns so a spec can assert the ending was requested.
+// told-nothing state (measured 2026-08-05, docs/design/04-operational-flows.md
+// § Stuck-Pending Worker Pod). Calls are recorded for /control/reruns so a spec
+// can assert the ending was requested.
 func (s *server) handleForceCancel(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	s.forceCancelPaths = append(s.forceCancelPaths, r.URL.Path)
@@ -1671,7 +1675,7 @@ func (s *server) handleForceCancel(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]any{})
 }
 
-// handleCreateCheckRun serves the check run a fork pull request refusal writes (Q1330):
+// handleCreateCheckRun serves the check run a fork pull request refusal writes:
 //
 //	POST /api/v3/repos/{owner}/{repo}/check-runs
 //
@@ -1692,7 +1696,7 @@ func isAnnotationsPath(path string) bool {
 }
 
 // handleAnnotations serves the annotations the AGC reads of a cancelled job that a re-run
-// has passed since (Q1374):
+// has passed since:
 //
 //	GET /api/v3/repos/{owner}/{repo}/check-runs/{check_run_id}/annotations
 //
@@ -1716,11 +1720,12 @@ func rerunRunID(path string) string {
 //
 // concluded=false marks the run as not yet concluded, so rerun-failed-jobs for it
 // is refused the way real GitHub refuses it until it concludes the original run —
-// after an ungraceful kill that takes ~10 minutes (measured 9m36s, Q503).
+// after an ungraceful kill that takes ~10 minutes (measured 9m36s,
+// docs/design/04-operational-flows.md § Worker Pod Eviction and Auto-Retry).
 // concluded=true restores acceptance. Runs never marked are concluded, so only a
-// spec that opts its own run in sees refusals (Q517).
+// spec that opts its own run in sees refusals.
 //
-// conclusion=cancelled additionally makes the run read `cancelled` (Q811), the state
+// conclusion=cancelled additionally makes the run read `cancelled`, the state
 // the graceful-deletion arm stands down on rather than re-queueing a job a human
 // stopped. It is only meaningful with concluded=true, since a run still in progress
 // has no conclusion; any other conclusion value restores the default `failure`.
@@ -1756,13 +1761,13 @@ func (s *server) handleSetRunState(w http.ResponseWriter, r *http.Request) {
 
 // handleReruns is the control API: GET /control/reruns[?run=<substring>]
 // Returns {"count": <n>, "paths": [...], "refusedCount": <n>, "refusedPaths": [...]}:
-// accepted (201) rerun-failed-jobs calls in count/paths — the Q421 "the run was
+// accepted (201) rerun-failed-jobs calls in count/paths — the "run was
 // re-run" signal — and the 403 still-running refusals separately, so a spec can
-// assert the refusal window without inflating its accepted count (Q517). Both are
+// assert the refusal window without inflating its accepted count. Both are
 // optionally filtered to paths containing `run`. The filter is what makes the
 // endpoint usable from a spec running beside others on the shared instance: an
 // unfiltered count is process-wide, so a spec asserting "no rerun fired for MY run"
-// scopes to its own owner/repo (Q421).
+// scopes to its own owner/repo.
 func (s *server) handleReruns(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
