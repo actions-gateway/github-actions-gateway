@@ -930,7 +930,7 @@ Whoever can write `pods/status` can write such a condition, so in the record it 
 `Record`, the default, leaves it to the record.
 `Act` is what an operator sets once the reporter is installed, and the GMC threads it to the AGC as `AGC_OOM_KILL_REASONS`, set only off the default, so a gateway left at `Record` keeps its pod template.
 
-Under `Act`, a runner's kill waits until its condition carries one of the counters' five reasons or 30 seconds have passed since the pod ended, whichever comes first.
+Under `Act`, a runner's kill waits until its condition names a limit (`ContainerLimit`, `PodLimit`, `PodsLimit` or `AbovePods`) or 30 seconds have passed since the pod ended, whichever comes first.
 The wait runs from the pod's end, beside the start wait where both apply, so an AGC restart does not extend it.
 The reaper keeps the pod for it whether or not the class would retry the kill, the condition's update starts the recovery, and a pod deleted while it waits is recovered at once with no reason.
 The 30 seconds is a guess at several times the reporter's delay, 10 of which are its hold of an answer that rests on a container's end time ([the design](../plan/q1403-oom-kill-reporter.md#timing)).
@@ -943,6 +943,7 @@ The 30 seconds is a guess at several times the reporter's delay, 10 of which are
 | `Unknown`, a reason read from the kernel log alone, any other, or none in time | As with no reason, with Q1400's text |
 
 A reason from the kernel log alone ends no wait and changes no action, since a job can write such a line before the counters answer.
+`Unknown` ends no wait either, since a later report of the reporter's can replace it with a limit.
 Because whoever can write `pods/status` can write the condition, `Act` lets them withhold a re-run the job would otherwise get, and nothing more: no reason gets a kill a raise or a re-run it would not get without one.
 Re-running a kill made above the pods is not built (Q1408).
 

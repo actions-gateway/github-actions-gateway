@@ -56,16 +56,21 @@ func TestOOMReasonWait_WaitsForTheRunnersReason(t *testing.T) {
 	f.scan(t)
 	f.requireNothing(t)
 
+	f.say(t, runnerContainer, "Unknown")
+	assert.False(t, f.p.OOMReasonEndsWait(f.live(t)), "an Unknown a later report can replace ends no wait")
+	f.watch(t)
+	f.requireNothing(t)
+
 	f.say(t, runnerContainer, "PodsLimit")
 	assert.True(t, f.p.OOMReasonEndsWait(f.live(t)))
 	f.watch(t)
 	f.requireWithheldAbove(t, oomReasonWords["PodsLimit"])
 }
 
-// TestOOMReasonWait_EndsOnlyOnTheCountersReasons: a reason the kernel log alone gave, one
+// TestOOMReasonWait_EndsOnlyOnANamedLimit: Unknown, a reason the kernel log alone gave, one
 // the AGC does not know, or one about another container leaves the wait running, and the
 // kill is then handled as with no reason.
-func TestOOMReasonWait_EndsOnlyOnTheCountersReasons(t *testing.T) {
+func TestOOMReasonWait_EndsOnlyOnANamedLimit(t *testing.T) {
 	// The kernel-log option's reasons, which have words in the record but end no wait.
 	for _, reason := range []string{"LogContainerLimit", "LogPodLimit", "LogPodsLimit", "LogAbovePods"} {
 		if _, had := oomReasonWords[reason]; !had {
@@ -74,6 +79,7 @@ func TestOOMReasonWait_EndsOnlyOnTheCountersReasons(t *testing.T) {
 		}
 	}
 	for _, tc := range []struct{ name, container, reason string }{
+		{"unknown", runnerContainer, "Unknown"},
 		{"a reason from the kernel log alone", runnerContainer, "LogPodsLimit"},
 		{"a reason it does not know", runnerContainer, "SomebodySaysPodsLimit"},
 		{"another container's reason", "dind", "PodsLimit"},
@@ -108,7 +114,6 @@ func TestOOMReasonWait_ByReason(t *testing.T) {
 		{"the pod's limit", "PodLimit", nil, true, oomReasonWords["PodLimit"]},
 		{"the pods' limit", "PodsLimit", nil, true, oomReasonWords["PodsLimit"]},
 		{"above the pods", "AbovePods", nil, true, oomReasonWords["AbovePods"]},
-		{"unknown is retried as with no reason", "Unknown", nil, false, ""},
 		{"above the pods, on a set whose profile derives no limit", "AbovePods",
 			func(p *corev1.Pod) { delete(p.Annotations, AnnotationSizingProfile) }, true, oomReasonWords["AbovePods"]},
 		{"above the pods, on a runner with no limit", "PodsLimit",

@@ -48,14 +48,14 @@ kubectl patch actionsgateway <name> -n <namespace> \
   --type merge -p '{"spec":{"oomKillReasons":"Act"}}'
 ```
 
-Under `Act`, a runner killed for memory waits up to 30 seconds after its pod ends for the runner's condition, and then:
+Under `Act`, a runner killed for memory waits up to 30 seconds after its pod ends for the runner's condition to name a limit, and then:
 
 | Reason | What the AGC does |
 |---|---|
 | `ContainerLimit` | What it does with no reporter: [raises the limit and re-runs](worker-rightsizing.md#when-a-job-runs-out-of-memory), or withholds; its Events now say the container's limit ran out |
 | `PodLimit` | Raises nothing and re-runs nothing. A Normal `EvictionRerunWithheld` Event says the pod's limit ran out, and to raise it in the RunnerTemplate |
 | `PodsLimit`, `AbovePods` | Raises nothing and re-runs nothing, and the kill does not count toward the retry pause. The Event says memory ran out above the pod; re-run the job by hand |
-| `Unknown`, or no condition in 30 seconds | What it does with no reporter |
+| `Unknown`, or no limit named in 30 seconds | What it does with no reporter, once the 30 seconds are up |
 
 The two withholds count in `actions_gateway_eviction_rerun_withheld_total{cause="oom", reason="above_container"}`.
 Changing the setting restarts the AGC.

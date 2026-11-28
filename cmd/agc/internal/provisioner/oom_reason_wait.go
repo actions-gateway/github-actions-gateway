@@ -39,18 +39,19 @@ func ParseOOMKillReasonsMode(s string) OOMKillReasonsMode {
 // that rests on a container's end time.
 const oomReasonWait = 30 * time.Second
 
-// oomCounterReasons are the reasons a reporter reads off the cgroup counters, the only
-// ones that end the wait or change an action. A reason from the kernel log alone can be a
-// line a job wrote before the counters answered.
-var oomCounterReasons = map[string]bool{
-	"ContainerLimit": true, "PodLimit": true, "PodsLimit": true, "AbovePods": true, oomReasonUnknown: true,
+// oomLimitReasons are the reasons a reporter reads off the cgroup counters that name a
+// limit, the only ones that end the wait or change an action. A reason from the kernel log
+// alone can be a line a job wrote before the counters answered, and a reporter can replace
+// an Unknown with one of these.
+var oomLimitReasons = map[string]bool{
+	"ContainerLimit": true, "PodLimit": true, "PodsLimit": true, "AbovePods": true,
 }
 
-// runnerOOMReason returns the counters' reason a reporter wrote for pod's runner, "" where
-// there is none.
+// runnerOOMReason returns the limit a reporter named for pod's runner, "" where it named
+// none.
 func runnerOOMReason(pod *corev1.Pod) string {
 	for _, c := range pod.Status.Conditions {
-		if container, reason, ok := oomReason(c); ok && container == runnerContainer && oomCounterReasons[reason] {
+		if container, reason, ok := oomReason(c); ok && container == runnerContainer && oomLimitReasons[reason] {
 			return reason
 		}
 	}
@@ -63,10 +64,7 @@ func (p *Provisioner) oomReasonToActOn(pod *corev1.Pod) string {
 	if p.OOMKillReasons != OOMKillReasonsAct {
 		return ""
 	}
-	if reason := runnerOOMReason(pod); reason != oomReasonUnknown {
-		return reason
-	}
-	return ""
+	return runnerOOMReason(pod)
 }
 
 // awaitingOOMReason returns when pod's wait for its runner's reason ends, and whether it

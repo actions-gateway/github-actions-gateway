@@ -88,7 +88,7 @@ The third row is where the option adds an answer, and it has names of its own so
 **The AGC never acts on a `Log` reason.** To PR 7 it is no condition at all, and it does not end [the wait](#timing), since a forged line can be there before the counters' answer.
 A counters' reason replaces a `Log` one for the same container ID, and a `Log` one replaces nothing but `Unknown`.
 PR 6's record can say it, with four more sets of words.
-A reader that does not know the names takes them as `Unknown`, as it does any other, and PR 7's wait ends on the counters' five names alone.
+A reader that does not know the names takes them as `Unknown`, as it does any other, and PR 7's wait ends only on the four counters' names that name a limit.
 
 **Both witnesses go through [the rule](#the-rule).** The kernel names a cgroup, and the limit it stands for is a question for the pod's spec: for every one-container worker it is expected to name the pod's slice (read, `ResourceConfigForPod`), which is `ContainerLimit` there and `PodLimit` only where the spec sets one.
 So the reader sends the cgroup's level (in the pod, the pod's own, the QoS slice or the pods' root, above them), and the controller applies the same rows to it.
@@ -483,7 +483,7 @@ It bounds the wait below and is required for any change of action, so a cluster 
 ### Timing
 
 The class decides when the pod is `Failed` and the job's start is recorded.
-With the setting on, it would also wait until a condition with one of the counters' five reasons is there or 30 seconds have passed since the pod ended, whichever is first, then do what it does today.
+With the setting on, it would also wait until a condition naming a limit from the counters is there (any of the five but `Unknown`, which a later report can replace) or 30 seconds have passed since the pod ended, whichever is first, then do what it does today.
 
 - **The re-run loses nothing.** It already waits for the run to conclude, and GitHub concluded a killed job 10 minutes after it started (measured, three kills, each in the job's first 17 s; `oom_start_wait.go`).
 - **The hold exists.** Q1389's start wait keeps such a pod for 15 minutes, and this wait would run beside it, from the pod's own end, so a restart of the AGC does not extend it.
