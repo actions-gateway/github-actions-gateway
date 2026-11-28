@@ -21,7 +21,7 @@ import (
 // CONNECT specs, the direct-egress specs (whose NP ipBlock peers also depend on
 // the GMC's live /meta fetch), and the live-GitHub real-dispatch container. It is
 // not a filter label — the attribution AfterEach below uses it to decide which
-// failures warrant a runner-host GitHub preflight (Q352).
+// failures warrant a runner-host GitHub preflight.
 const realGitHubEgressLabel = "real-github-egress"
 
 // runnerHostGitHubPreflight probes https://api.github.com/zen from the process
@@ -88,9 +88,9 @@ func logRunnerHostGitHubBaseline() {
 // When a real-GitHub spec fails, immediately re-probe GitHub from the runner
 // host and stamp the verdict into the spec's failure output. The runner host is
 // the network segment every in-cluster path NATs through, so GitHub refusing it
-// at failure time attributes the failure to egress (observed 2026-07-14 kindnet
-// CONNECT 502, 2026-07-19 calico curl 28, and 2026-08-03 an HTTP 403 on the
-// probe itself — all rerun-green) instead of leaving it indistinguishable from a
+// at failure time attributes the failure to egress (observed as a kindnet
+// CONNECT 502, a calico curl 28, and an HTTP 403 on the probe itself, all
+// rerun-green) instead of leaving it indistinguishable from a
 // proxy/NP regression. Registered at top level so it runs after each container's
 // own AfterEach diagnostics (Ginkgo orders AfterEach innermost-first).
 var _ = AfterEach(func() {

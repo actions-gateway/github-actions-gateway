@@ -15,7 +15,7 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/gmc/test/utils"
 )
 
-// E2E_V2_ProxyAttribution proves proxy failure attribution (Q1184) live: a pool in
+// E2E_V2_ProxyAttribution proves proxy failure attribution live: a pool in
 // one namespace gives each of two consumer namespaces its own CONNECT port, and the
 // proxy learns the consumer from that port alone. So the per-port ingress rule is
 // the whole boundary between one tenant's failure records and another's, and the
@@ -274,7 +274,7 @@ spec:
 // two consumer namespaces. Each holds a gateway opted in to PerJob whose
 // defaultProxyRef names the pool, and a RunnerSet resolving to it, since the AGC
 // reads the pools its RunnerSets resolve to. The cross-namespace defaultProxyRef
-// also carries the AGC's own egress through the pool (Q1209).
+// also carries the AGC's own egress through the pool.
 func v2ProxyAttributionManifest(poolNS, pool, alphaNS, betaNS, secretName, image, runnerSet string) string {
 	consumer := func(ns, gateway, org, set string) string {
 		return fmt.Sprintf(`---

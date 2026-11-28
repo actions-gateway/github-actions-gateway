@@ -16,7 +16,7 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/gmc/test/utils"
 )
 
-// E2E_V2_MultiGateway proves the M3b headline (Q167) live on kind: two v2
+// E2E_V2_MultiGateway proves the M3b headline live on kind: two v2
 // ActionsGateways in ONE namespace each provision their own AGC control plane
 // under disjoint per-gateway names, and each AGC reconciles only its own gateway's
 // RunnerSet — the field-selector scoping isolation boundary. It also proves v2
@@ -54,7 +54,7 @@ var _ = Describe("E2E_V2_MultiGateway", Ordered, func() {
 		// Retry rather than one-shot: the ActionsGateway/RunnerTemplate/RunnerSet
 		// validating-webhook POSTs can transiently time out under the parallel suite
 		// even with the GMC 1/1 Running, and failurePolicy: Fail turns that blip into
-		// a hard BeforeAll failure (Q391). A genuine denial still fails fast.
+		// a hard BeforeAll failure. A genuine denial still fails fast.
 		Expect(utils.ApplyManifestWithWebhookRetry(v2MultiGatewayManifest(tenantNS, secretName, agcImage))).To(Succeed())
 
 		By("granting workload pods egress to fakegithub in e2e-infra (both gateways' AGCs)")
@@ -76,8 +76,8 @@ var _ = Describe("E2E_V2_MultiGateway", Ordered, func() {
 			utils.DumpAGCSessionDiagnostics(tenantNS, alphaAGC, infraNamespace, fakegithubServiceName)
 			utils.DumpAGCSessionDiagnostics(tenantNS, betaAGC, infraNamespace, fakegithubServiceName)
 			// The AGC dumps reach their own Deployments only, so a CONNECT 502
-			// out of ProxyConnectWorks used to leave nothing proxy-side in the
-			// output at all (Q1119). Gated on the label rather than on Failed()
+			// out of ProxyConnectWorks would otherwise leave nothing proxy-side in
+			// the output at all. Gated on the label rather than on Failed()
 			// alone, as the sibling preflight AfterEach is: PROXY-NOT-REACHED is
 			// a positive verdict with a directive, not an abstention, so a
 			// failing non-egress spec would be told to inspect a hop it never
@@ -227,7 +227,7 @@ func agcGatewayNameEnv(ns, deploy string) string {
 // asserts the worker pod for THAT job appears running as wantSA, the per-gateway
 // worker ServiceAccount that only the gateway's scoped AGC carries. The job's pod is
 // found by its run-id annotation and must be absent from the set's pods listed before
-// the enqueue, so a pod left by an earlier job cannot stand in for it (Q1289).
+// the enqueue, so a pod left by an earlier job cannot stand in for it.
 func assertGatewayJobYieldsScopedWorker(ns, runnerSet, scaleSet, wantSA string) {
 	GinkgoHelper()
 	waitForScaleSetSession(scaleSet)

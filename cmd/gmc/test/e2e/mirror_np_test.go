@@ -48,13 +48,13 @@ var mirrorScaledDown = []string{
 }
 
 // E2E_Mirror_SharedTenantsNP grades the registry mirror's SHARED-topology ingress
-// peer against live traffic (Q1039).
+// peer against live traffic.
 //
 // The peer is one `from` element with two selectors, which ANDs them: a namespace
 // carrying `actions-gateway.com/tenant: managed` AND a pod carrying
-// `actions-gateway/component: workload` (Q1026). Both halves ship enforced on
+// `actions-gateway/component: workload`. Both halves ship enforced on
 // operator clusters and neither had ever been driven: check-registry-mirror-render.sh
-// (Q1024) renders the overlay, and a render proves the YAML composes — it cannot
+// renders the overlay, and a render proves the YAML composes — it cannot
 // show that the peers admitted match the pods that connect. That failure is
 // fail-closed and total: a client the peer misses black-holes every pull it makes.
 //
@@ -64,7 +64,7 @@ var mirrorScaledDown = []string{
 // admits everyone, so both negatives would go red.
 //
 // Calico-only, via the BeforeAll skip. kindnet accepts NetworkPolicy objects and
-// does not reliably drop the traffic (Q7b/Q119), and that holds for ingress as
+// does not reliably drop the traffic, and that holds for ingress as
 // well as egress — manager_np_test.go gates its metrics-ingress specs on the same
 // read for the same reason. Keeping the apply in the suite rather than in
 // e2e-reusable.yml is what leaves the kindnet lane paying nothing for it.
@@ -74,10 +74,10 @@ var mirrorScaledDown = []string{
 // here is a curl pod, so the lane grades the peer EXPRESSION and not that a real
 // worker's source address resolves to its workload-labelled pod under GKE
 // Dataplane V2 across the Kata bridge. That reading is
-// scripts/dogfood/e2e-mirror-clients.sh (Q1048).
+// scripts/dogfood/e2e-mirror-clients.sh.
 // ContinueOnFailure: the two negatives read different halves of one AND, so the
 // default Ordered behaviour -- stop after the first failure -- loses the second
-// reading exactly when the first says the peer is wrong. Measured on the Q1039
+// reading exactly when the first says the peer is wrong. Measured on an
 // inversion run: with the peer's podSelector dropped, DeniesUnlabeledPod failed
 // and DeniesUnmarkedNamespace reported `skipped 0s`, which reads like a pass in
 // any count over the report and is not one. With the decorator it reports
@@ -102,8 +102,8 @@ var _ = Describe("E2E_Mirror_SharedTenantsNP", Ordered, ContinueOnFailure, func(
 
 	// The anti-vacuity gate for the two negatives, run in the SAME pod ahead of the
 	// blocked leg. Calico programs a new pod's endpoint after the container can
-	// already run, and a CI-side window has outlasted a 10 s connect-timeout
-	// (Q1015), so a bare negative can report a drop that is the window rather than
+	// already run, and a CI-side window has outlasted a 10 s connect-timeout,
+	// so a bare negative can report a drop that is the window rather than
 	// the policy. Reaching the apiserver first disqualifies that: the probe
 	// namespaces carry no egress policy, so this is admitted from any endpoint that
 	// is programmed at all.
@@ -165,7 +165,7 @@ var _ = Describe("E2E_Mirror_SharedTenantsNP", Ordered, ContinueOnFailure, func(
 	})
 
 	// Two of the three specs assert a drop, so a spurious allow is a claim about the
-	// enforcer as much as the policy (Q747, #1417).
+	// enforcer as much as the policy.
 	AfterEach(func() {
 		if CurrentSpecReport().Failed() {
 			utils.DumpProvisioningDiagnostics(mirrorNamespace, mirrorLiveDeploy,
@@ -176,7 +176,7 @@ var _ = Describe("E2E_Mirror_SharedTenantsNP", Ordered, ContinueOnFailure, func(
 
 	It("E2E_Mirror_SharedTenantsNP_AdmitsMarkedNamespaceWorkloadPod: a workload pod in a marked namespace reaches the mirror on 5000", func() {
 		// Gate and assertion share the URL: the gate is the "poll until the allow is
-		// live in the dataplane" loop Q159 added for the metrics positive, folded into
+		// live in the dataplane" loop the metrics positive uses, folded into
 		// the asserting pod so a freshly scheduled source never re-races Calico's
 		// per-endpoint programming. A peer that never admits exhausts the budget and
 		// reports GATE_RC≠0, so it cannot pass vacuously.

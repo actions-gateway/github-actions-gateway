@@ -27,8 +27,8 @@ import (
 // that this is safe *because* a displaced job recovers automatically. The packing half
 // was already covered elsewhere; this spec is the recovery half.
 //
-// kube-scheduler DELETES its victim rather than producing PodFailed/Evicted (the
-// Q423 measurement), so recovery is keyed on the DisruptionTarget condition (Q497)
+// kube-scheduler DELETES its victim rather than producing PodFailed/Evicted (measured
+// live), so recovery is keyed on the DisruptionTarget condition
 // and this spec asserts exactly one re-run. The never-Evicted assertion stays:
 // recovery here must be reached by the scheduler's marker rather than by the pod
 // taking the kubelet shape, and a failure of that assertion means this spec is no
@@ -36,7 +36,7 @@ import (
 //
 // Why the mechanism works this way, and why the worker's disruption-safety annotations
 // and PodDisruptionBudgets cannot deflect it: docs/design/04-operational-flows.md §4.2,
-// which also carries the Q423 measurement this spec produced and the Q497 verdict.
+// which also carries the measurement this spec produced and the verdict it led to.
 //
 // # How the preemption is forced
 //
@@ -73,8 +73,7 @@ import (
 //
 // The operator-facing behaviour is docs/operations/troubleshooting.md — "A Preempted
 // Worker's Job Is Not Re-Run" for this path, and "Draining a Worker Auto-Re-Runs the
-// Jobs It Interrupts" for the drain slice, recovered separately via the deletion mark
-// (Q502).
+// Jobs It Interrupts" for the drain slice, recovered separately via the deletion mark.
 //
 // Serial and multi-node: it advertises a resource on a named node, creates
 // cluster-scoped PriorityClasses, and edits the cluster-scoped PriorityClassAllowlist.
@@ -85,15 +84,15 @@ var _ = Describe("E2E_AGC_WorkerPreemption", Ordered, Serial, Label("multi-node"
 		secretName = "github-app-secret" //nolint:gosec // G101: the NAME of a Kubernetes Secret object, not a credential value.
 
 		// preemptionConditionReason is the DisruptionTarget reason kube-scheduler writes
-		// on a preemption victim, and the discriminator the AGC's recovery keys on
-		// (Q497). Spelled out here rather than imported so the spec asserts the literal
+		// on a preemption victim, and the discriminator the AGC's recovery keys on.
+		// Spelled out here rather than imported so the spec asserts the literal
 		// Kubernetes contract rather than whatever constant the AGC happens to compare.
 		preemptionConditionReason = "PreemptionByScheduler"
 
 		// unpullableImage holds the worker pod scheduled-but-Pending (see the note
 		// above). `.invalid` is a reserved TLD, so the pull can never succeed.
 		unpullableImage = "registry.invalid/preempt-probe-runner:none"
-		// pendingDeadline must outlast the spec: the Q95 reaper deletes a stuck-Pending
+		// pendingDeadline must outlast the spec: the stuck-Pending reaper deletes a stuck-Pending
 		// worker once it elapses, and a reaped pod would remove the preemption's subject
 		// before the preemption ran.
 		pendingDeadline = "30m"
@@ -156,7 +155,7 @@ var _ = Describe("E2E_AGC_WorkerPreemption", Ordered, Serial, Label("multi-node"
 		Expect(utils.ApplyManifest(priorityClassManifest(platformPriorityClass, 1_000_000, "PreemptLowerPriority"))).To(Succeed())
 
 		By("allowlisting the tenant's class so the gateway is admitted")
-		// The CR augments --allowed-priority-classes and is watched (Q188), so this
+		// The CR augments --allowed-priority-classes and is watched, so this
 		// takes effect without a GMC restart. It is also the paramKind of the
 		// priorityclass-allowlist-guard policy, so one edit satisfies both gates.
 		setAllowedPriorityClasses(allowlistName, []string{tenantPriorityClass})
@@ -245,10 +244,10 @@ var _ = Describe("E2E_AGC_WorkerPreemption", Ordered, Serial, Label("multi-node"
 		By("marking the run as not yet concluded, as a just-disrupted real run is")
 		// Real GitHub refuses rerun-failed-jobs with 403 "This workflow is already
 		// running" until it concludes the original run — after an ungraceful kill,
-		// ~10 minutes away (measured 9m36s, Q503). fakegithub gives this spec's run
+		// ~10 minutes away (measured 9m36s). fakegithub gives this spec's run
 		// the same answer, so the assertions below cover the retry loop that live
-		// measurement forced: an AGC that fires once and gives up on the refusal —
-		// the pre-Q503 behaviour, which passed every fake-backed tier — fails here.
+		// measurement forced: an AGC that fires once and gives up on the refusal
+		// fails here, though it would pass every fake-backed tier.
 		setRunConcluded(runID, false)
 		DeferCleanup(func() { setRunConcluded(runID, true) })
 
@@ -289,9 +288,9 @@ var _ = Describe("E2E_AGC_WorkerPreemption", Ordered, Serial, Label("multi-node"
 		// The measurement. Each sample carries four fields at once, because what decides
 		// recovery is not any one of them but their combination at the moment the pod
 		// leaves: the phase/reason pair is the kubelet-eviction shape, which this path
-		// must never take, and the DisruptionTarget condition is the discriminator Q497
-		// keys recovery on. deletionTimestamp is sampled alongside because it is the
-		// candidate Q459 is still weighing for the rest of the graceful-removal path.
+		// must never take, and the DisruptionTarget condition is the discriminator
+		// recovery keys on. deletionTimestamp is sampled alongside because it is the
+		// discriminator the rest of the graceful-removal path keys on.
 		observed := newFieldRecorder(tenantNS, podName,
 			`{.status.phase}/{.status.reason}/{.metadata.deletionTimestamp}/`+
 				`{.status.conditions[?(@.type=="DisruptionTarget")].reason}`)
@@ -339,7 +338,7 @@ var _ = Describe("E2E_AGC_WorkerPreemption", Ordered, Serial, Label("multi-node"
 				"measurements of the graceful-removal path: re-read the experiment before trusting either")
 
 		By("asserting the preemption marker the recovery keys on was actually published")
-		// The premise of Q497: PreemptionByScheduler is written only by kube-scheduler,
+		// The premise of DisruptionTarget-keyed recovery: PreemptionByScheduler is written only by kube-scheduler,
 		// so it is safe to recover on where deletionTimestamp is not. If the marker never
 		// appeared, a passing rerun assertion would mean the AGC re-ran for some other
 		// reason entirely.
@@ -348,11 +347,11 @@ var _ = Describe("E2E_AGC_WorkerPreemption", Ordered, Serial, Label("multi-node"
 				"for recovering this path, so recovery cannot be attributed to it", preemptionConditionReason)
 
 		By("asserting the recovery's first re-run attempt was refused, not accepted")
-		// The behaviour Q497 added, and the half of the oversubscription claim that was
-		// unbacked before it: displaced work comes back without a human. Eviction recovery
+		// The behaviour DisruptionTarget-keyed recovery provides, and the half of the
+		// oversubscription claim it backs: displaced work comes back without a human. Eviction recovery
 		// waits out evictionRetryDelay before calling GitHub, so the attempt needs room
 		// to appear — Eventually, not an immediate read. With the run non-concluded the
-		// attempt lands as a refusal, which the AGC must treat as "not yet" (Q503).
+		// attempt lands as a refusal, which the AGC must treat as "not yet".
 		Eventually(func(g Gomega) {
 			g.Expect(refusedRerunCountForRun(runID)).To(BeNumerically(">=", 1),
 				"a preempted worker's run was never re-run; the safety half of the oversubscription "+
@@ -364,8 +363,8 @@ var _ = Describe("E2E_AGC_WorkerPreemption", Ordered, Serial, Label("multi-node"
 
 		By("concluding the run and asserting the retried re-run is then accepted")
 		// GitHub concluding the original run is what flips its answer to 201; the AGC's
-		// next paced retry (30s interval) must then land — a pre-Q503 AGC already gave
-		// up on the refusal above and never reaches this branch.
+		// next paced retry (30s interval) must then land — an AGC that fires once has
+		// already given up on the refusal above and never reaches this branch.
 		setRunConcluded(runID, true)
 		Eventually(func(g Gomega) {
 			g.Expect(rerunCountForRun(runID)).To(BeNumerically(">=", 1),
@@ -390,10 +389,10 @@ var _ = Describe("E2E_AGC_WorkerPreemption", Ordered, Serial, Label("multi-node"
 
 	// The spec above cannot answer what phase a preempted worker publishes on its way
 	// out, because its victim is held Pending and so has no container to terminate. That
-	// question decides whether recovery could ever key on the phase, and Q459 answered a
-	// neighbouring version of it: a gracefully deleted RUNNING worker lands in PodFailed
+	// question decides whether recovery could ever key on the phase, and the graceful-deletion
+	// spec answers a neighbouring version of it: a gracefully deleted RUNNING worker lands in PodFailed
 	// with an empty reason — the same shape a genuinely failing job produces, which is
-	// why that plan reaches for `deletionTimestamp` instead.
+	// why drained-worker recovery reaches for `deletionTimestamp` instead.
 	//
 	// This spec shows the phase is weaker still. Its victim is worker-shaped — the same
 	// disruption-safety annotations, no PodDisruptionBudget — and running a process that

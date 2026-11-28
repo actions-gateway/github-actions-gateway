@@ -23,7 +23,7 @@ var cniEnforcerSelectors = []string{"app=kindnet", "k8s-app=calico-node"}
 // kindnetd is alive: kindnetd runs kube-network-policies with FailOpen, which
 // puts `queue flags bypass` on its nftables rules, so with no process bound to
 // the nfqueue every packet is accepted and NetworkPolicy is not enforced at all
-// (Q747 — measured: an enforcer kill produced 664 accepted cross-tenant
+// (measured: an enforcer kill produced 664 accepted cross-tenant
 // connections in ~1 s, and enforcement returned when it restarted). A changed
 // fingerprint therefore means the observation says nothing about the policy.
 //
@@ -56,10 +56,9 @@ func CNIEnforcerGeneration() string {
 // output: which pods are running where, why the last container died, and the
 // resource pressure that kills them.
 //
-// The restart evidence is what attributes a spurious allow. Q747's dump carried
-// the restart count but not the termination reason, so the crash-loop was
-// visible and its cause was not; `lastState.terminated` is captured here for
-// exactly that reason. memory.events is the leading suspect: kind ships
+// The restart evidence is what attributes a spurious allow. A restart count
+// alone shows a crash-loop but not its cause, so `lastState.terminated` is
+// captured too. memory.events is the leading suspect: kind ships
 // kindnetd with a 50Mi limit and the e2e cluster ran it at 47-49Mi.
 //
 // Best-effort, like the rest of this file: call it only from a failure path.

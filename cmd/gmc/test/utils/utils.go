@@ -20,7 +20,7 @@ func warnError(err error) {
 // next command as a value — a jsonpath result, a resource name — so anything
 // kubectl writes to stderr must not reach them: a CRD deprecationWarning is
 // emitted on every read of a deprecated version, and folding it in spliced the
-// notice into label selectors and rendered manifests (Q633).
+// notice into label selectors and rendered manifests.
 //
 // On failure it returns both streams. Diagnosis wants everything, and an
 // admission rejection an e2e spec asserts on arrives on stderr.

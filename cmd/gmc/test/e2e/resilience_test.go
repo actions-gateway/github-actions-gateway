@@ -30,13 +30,13 @@ var _ = Describe("E2E_GMC_Resilience", Ordered, Serial, func() {
 
 		By("waiting for initial provisioning")
 		utils.WaitForDeploymentReady(tenantNS, proxyName, 4*time.Minute)
-		// The AGC is provisioned in a pass unordered against the proxy (Q1277), and
+		// The AGC is provisioned in a pass unordered against the proxy, and
 		// GMCRestartPreservesState reads it once.
 		utils.WaitForDeploymentReady(tenantNS, agcName, 4*time.Minute)
 	})
 
 	// Dump before AfterAll deletes the namespace; a recovery that never lands
-	// shows up in the pod events and the manager's log (Q666).
+	// shows up in the pod events and the manager's log.
 	AfterEach(func() {
 		if CurrentSpecReport().Failed() {
 			utils.DumpProvisioningDiagnostics(gmcNamespace, managerDeployment, tenantNS)

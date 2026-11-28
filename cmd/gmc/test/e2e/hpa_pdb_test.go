@@ -51,16 +51,16 @@ var _ = Describe("E2E_GMC_HPA_PDB", Ordered, Serial, func() {
 		Expect(out).To(Equal(proxyName))
 	})
 
-	// This test used to patch the HPA's spec.minReplicas directly, which made it
-	// flaky (Q176) for a reason no timeout increase could fix. The GMC owns the
+	// Patching the HPA's spec.minReplicas directly would make this test flaky for a
+	// reason no timeout increase can fix. The GMC owns the
 	// HPA's whole spec, derived from the EgressProxy's spec.minReplicas
 	// (1 here) — and it reconciles on every proxy Deployment event because it
-	// Owns(&appsv1.Deployment{}). So the HPA's own scale-out write was what
-	// triggered the reconcile that reset spec.minReplicas back to 1 (and, before
-	// Q283, the Deployment's replicas along with it). desiredReplicas==2 was true
+	// Owns(&appsv1.Deployment{}). So the HPA's own scale-out write would
+	// trigger the reconcile that resets spec.minReplicas back to 1.
+	// desiredReplicas==2 would then be true
 	// only inside the window between the HPA's scale-out and its next sync, and
-	// the assertion polled every 5s hoping to land in it. Once the window closed
-	// it never reopened, so a longer Eventually could not help.
+	// an assertion polling every 5s has to land in it. Once the window closes
+	// it never reopens, so a longer Eventually cannot help.
 	//
 	// Drive the floor through the EgressProxy CR instead: that is the supported
 	// path, the GMC keeps the HPA's minReplicas at 2 rather than fighting it, and
@@ -129,7 +129,7 @@ var _ = Describe("E2E_GMC_HPA_PDB", Ordered, Serial, func() {
 			g.Expect(out).To(Equal("2"), "HPA desired replicas have not reached 2 yet")
 		}, 5*time.Minute, 5*time.Second).Should(Succeed())
 
-		// Q283 regression guard: the reconciler must not claim .spec.replicas back
+		// Regression guard: the reconciler must not claim .spec.replicas back
 		// from the HPA. Every proxy pod that reaches Ready re-triggers a reconcile
 		// via the Owns(Deployment) watch, so this window covers many passes.
 		//
@@ -138,7 +138,7 @@ var _ = Describe("E2E_GMC_HPA_PDB", Ordered, Serial, func() {
 		// rate is what determines whether a revert would be caught, not the
 		// wall-clock window — and at 2s polling this still samples the
 		// Deployment eight times across many reconcile passes. Widen it again if
-		// a Q283-shaped regression ever slips through.
+		// a replica-reclaiming regression ever slips through.
 		By("asserting the reconciler leaves the HPA's replica count alone")
 		Consistently(func(g Gomega) {
 			cmd := exec.Command("kubectl", "get", "deployment", proxyName,

@@ -18,7 +18,7 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/gmc/test/utils"
 )
 
-// E2E_AGC_ScaleSetAcquisition is the Q528 gate: the scale-set tier's ACQUISITION
+// E2E_AGC_ScaleSetAcquisition gates the scale-set tier's ACQUISITION
 // half, run end-to-end on a real cluster.
 //
 // Its sibling E2E_AGC_ScaleSetRecovery covers the other half and says plainly that
@@ -158,7 +158,7 @@ var _ = Describe("E2E_AGC_ScaleSetAcquisition", Ordered, func() {
 		By("asserting the pod carries the assignment's run identity")
 		// This is the only place the scale-set tier learns which run a job belongs to,
 		// and the pod is where it has to survive for eviction recovery to read it back
-		// after the pod is gone (Q417). Asserted against what fakegithub said it would
+		// after the pod is gone. Asserted against what fakegithub said it would
 		// deliver, not against restated literals.
 		Expect(podAnnotation(tenantNS, podName, annotationRunID)).
 			To(Equal(fmt.Sprintf("%d", job.WorkflowRunID)))

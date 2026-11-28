@@ -15,7 +15,7 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/gmc/test/utils"
 )
 
-// E2E_AGC_ScaleSetSweep is the Q1290 gate: a listener's start-up sweep collects its own
+// E2E_AGC_ScaleSetSweep pins that a listener's start-up sweep collects its own
 // stale record and leaves the record of a set whose first label extends its own, across
 // namespaces under one org. Admission admits the pair, and the extending set's worker
 // sits Pending on a nodeSelector no node carries, so its record stays offline and is

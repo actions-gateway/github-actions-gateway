@@ -14,7 +14,7 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/gmc/test/utils"
 )
 
-// E2E_VaultWorkloadIdentity proves the no-PEM delegation path (Q197/Q201) live on
+// E2E_VaultWorkloadIdentity proves the no-PEM delegation path live on
 // kind: a gateway with credentials.type=WorkloadIdentity holds NO GitHub App
 // Secret, yet its AGC authenticates to the GitHub broker by having an in-cluster
 // TEST Vault sign the App JWT via transit — the AGC proving its pod identity to
@@ -61,7 +61,7 @@ var _ = Describe("E2E_VaultWorkloadIdentity", Ordered, Label("vault-workload-ide
 		// under the parallel suite (--procs 6) the RunnerTemplate/RunnerSet
 		// validating-webhook POSTs can hit `context deadline exceeded` while the
 		// GMC is 1/1 Running with programmed endpoints, and failurePolicy: Fail
-		// then hard-fails a single apply (Q391). ApplyManifestWithWebhookRetry
+		// then hard-fails a single apply. ApplyManifestWithWebhookRetry
 		// self-heals that blip; a genuine webhook denial still fails fast.
 		Expect(utils.ApplyManifestWithWebhookRetry(vaultWorkloadIdentityManifest(
 			tenantNS, gwName, runnerSet, vaultAddr, transitKey, vaultRole, agcImage, infraNamespace))).To(Succeed())
@@ -69,7 +69,7 @@ var _ = Describe("E2E_VaultWorkloadIdentity", Ordered, Label("vault-workload-ide
 		By("granting the AGC egress to fakegithub (Vault egress is GMC-provisioned, Q202)")
 		// kindnet does not enforce egress drops, but apply this so the spec is correct
 		// under a policy-enforcing CNI too. The AGC→Vault egress rule is auto-provisioned
-		// by the GMC from signer.vault.networkPolicy (Q202), so no hand-applied NP here.
+		// by the GMC from signer.vault.networkPolicy, so no hand-applied NP here.
 		utils.ApplyFakegithubEgressNetworkPolicy(tenantNS)
 
 		By("waiting for the workload-identity AGC Deployment to become ready")
@@ -183,7 +183,7 @@ vault write auth/kubernetes/role/%[2]s \
 //
 // The pod deliberately requests NO IPC_LOCK capability and sets SKIP_SETCAP=true: a
 // dev-mode Vault keeps everything in memory and does not mlock, and on the
-// unprivileged Kata e2e runner (Q286) the nested runc cannot grant IPC_LOCK at all —
+// unprivileged Kata e2e runner the nested runc cannot grant IPC_LOCK at all —
 // `unable to apply caps: operation not permitted` crashlooped the pod and failed the
 // suite's BeforeAll deterministically. SKIP_SETCAP stops the image entrypoint from
 // running setcap on the vault binary (which would fail the same way for the non-root
@@ -265,7 +265,7 @@ spec:
 // ActionsGateway (no Secret, direct egress), a RunnerTemplate, and a RunnerSet bound
 // to it so the AGC opens a scale-set session (the no-PEM round-trip under test). The
 // gateway declares signer.vault.networkPolicy so the GMC auto-provisions the scoped
-// AGC→Vault egress rule (Q202) — no hand-applied NetworkPolicy is needed.
+// AGC→Vault egress rule — no hand-applied NetworkPolicy is needed.
 func vaultWorkloadIdentityManifest(ns, gw, runnerSet, vaultAddr, key, role, workerImage, vaultNS string) string {
 	return fmt.Sprintf(`apiVersion: actions-gateway.com/v2
 kind: ActionsGateway

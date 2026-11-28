@@ -9,7 +9,7 @@ import (
 	"github.com/onsi/gomega"
 )
 
-// rerunCallsOnAcceptance turns a log line into the number the Q503 assertion rests on,
+// rerunCallsOnAcceptance turns a log line into the number the re-run retry assertion rests on,
 // and a parser that returns a plausible wrong value does it silently: reading 1 off a
 // recovery that made 19 calls would fail the spec against a working build, and reading
 // 30 off a terminal-failure line would pass it against a broken one. Both are text-to-

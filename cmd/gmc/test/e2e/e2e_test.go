@@ -213,7 +213,7 @@ var _ = Describe("Manager", Ordered, func() {
 			// The controller pod being Ready (probes on :8081) does not imply the
 			// metrics Service (:8443) has a programmed, ready backend yet — the
 			// EndpointSlice can still be empty/not-ready when curl runs, so its
-			// connect stalls. Gate on a ready endpoint to shrink that window (Q299).
+			// connect stalls. Gate on a ready endpoint to shrink that window.
 			verifyMetricsEndpointsReady := func(g Gomega) {
 				cmd := exec.Command("kubectl", "get", "endpointslices.discovery.k8s.io", "-n", namespace,
 					"-l", "kubernetes.io/service-name="+metricsServiceName,
@@ -235,7 +235,7 @@ var _ = Describe("Manager", Ordered, func() {
 			// hanging on the OS retransmit timeout (~130s) — a dropped SYN (an
 			// NP-programming race where the CNI enforces it, or an endpoint not yet
 			// ready) would otherwise let this 30-iteration loop burn the whole 5-minute
-			// budget on just two attempts (Q299).
+			// budget on just two attempts.
 			cmd = exec.Command("kubectl", "run", "curl-metrics", "--restart=Never",
 				"--namespace", namespace,
 				"--image="+curlImage,
@@ -364,7 +364,7 @@ func serviceAccountToken() (string, error) {
 	return out, err
 }
 
-// getMetricsOutput retrieves and returns the logs from the curl pod used to access the metrics endpoint.
+// getMetricsOutput retrieves and returns the logs from the curl pod that accesses the metrics endpoint.
 func getMetricsOutput() (string, error) {
 	By("getting the curl-metrics logs")
 	cmd := exec.Command("kubectl", "logs", "curl-metrics", "-n", namespace)

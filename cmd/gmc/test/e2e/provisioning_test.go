@@ -32,18 +32,18 @@ var _ = Describe("E2E_GMC_Provisioning", Ordered, func() {
 		tenant.ApplyWithWebhookRetry()
 	})
 
-	// Dump before AfterAll deletes the namespace (Q666). The enforcer state goes
+	// Dump before AfterAll deletes the namespace. The enforcer state goes
 	// with it because this container holds two of the egress negatives, and a
 	// connection that should have been dropped is as much a claim about the
-	// enforcer as about the policy (Q747, #1417).
+	// enforcer as about the policy.
 	AfterEach(func() {
 		if CurrentSpecReport().Failed() {
 			utils.DumpProvisioningDiagnostics(gmcNamespace, managerDeployment, tenantNS)
 			utils.DumpCNIEnforcerState()
 			// The provisioning dump already carries the proxy pods' logs, but as
-			// 150 lines of JSON a reader has to classify by hand: on 2026-09-16
+			// 150 lines of JSON a reader has to classify by hand: on one run
 			// nine "upstream dial failed" lines sat in it and the failure was
-			// still triaged off the HTTP-layer preflight banner (Q1119). This
+			// still triaged off the HTTP-layer preflight banner. This
 			// scores the same lines into a verdict. Label-gated for the reason
 			// the v2 sibling is, and that gate is also what keeps the duplicate
 			// log dump to the one spec the proxy's account is about.
@@ -207,15 +207,14 @@ var _ = Describe("E2E_GMC_Provisioning", Ordered, func() {
 	// GitHub endpoint, exercising in one shot: kindnet workload-NP egress to
 	// the proxy pods, the proxy's HTTPS+CONNECT path, the proxy egress NP's
 	// IP-range allowlist (populated by the IPRangeReconciler at startup), and
-	// the proxy TLS cert+SAN chain. This is the test that would have caught
-	// 4 of the 5 PR #59 bugs at local-iteration speed.
+	// the proxy TLS cert+SAN chain, at local-iteration speed.
 	It("E2E_GMC_TenantProvisioning_ProxyConnectWorks: curl through proxy reaches GitHub", Label(realGitHubEgressLabel), func() {
 		By("waiting for proxy NetworkPolicy to be populated with GitHub IP ranges")
 		// The IPRangeReconciler refreshes the cache on Manager start, which both
 		// seeds the proxy NP's ipBlock allowlist at creation and patches existing
 		// NPs. Until that first fetch lands the NP only permits DNS — CONNECT to
 		// api.github.com would silently drop. The initial fetch is retried on a
-		// capped backoff (Q61 fix) so a transient outage self-heals in seconds
+		// capped backoff so a transient outage self-heals in seconds
 		// rather than waiting the 24h refresh interval. Wait for at least one
 		// ipBlock egress peer to appear.
 		Eventually(func(g Gomega) {
@@ -240,11 +239,11 @@ var _ = Describe("E2E_GMC_Provisioning", Ordered, func() {
 		//   served by the proxy. We mount only tls.crt (not tls.key) and pass it
 		//   to curl via --proxy-cacert so the CONNECT handshake to the proxy is
 		//   TLS-verified end-to-end.
-		// 403-tolerance (Q160):
+		// 403-tolerance:
 		//   We deliberately do NOT pass curl --fail-with-body. The property under
 		//   test is "egress traversed the proxy and reached GitHub", not "GitHub
 		//   authorized the request". api.github.com rate-limits unauthenticated
-		//   requests from the shared CI runner IP with HTTP 403 (observed PR #336
+		//   requests from the shared CI runner IP with HTTP 403 (observed in CI
 		//   run 27889017317) — a transient external-reputation flake unrelated to
 		//   the proxy path. Without --fail-with-body, an HTTP 403 (or 200) is a
 		//   *successful* curl transfer (exit 0): the body downloaded only because
@@ -255,7 +254,7 @@ var _ = Describe("E2E_GMC_Provisioning", Ordered, func() {
 		//   fails; the egress assertion is preserved, not weakened. The HTTP code
 		//   itself is asserted as 200-or-403 below, so a persistent non-{200,403}
 		//   response (e.g. a stuck 5xx after retries) still fails the test.
-		// Retry (Q139):
+		// Retry:
 		//   This CONNECT can fail transiently in two distinct ways, and the retry
 		//   must cover BOTH:
 		//   (a) Upstream HTTP 5xx through an already-established tunnel. The tunnel
@@ -285,11 +284,10 @@ var _ = Describe("E2E_GMC_Provisioning", Ordered, func() {
 		//   fails on every retry and still fails the test — --retry-all-errors only
 		//   adds bounded retries, it cannot turn a deterministic failure green.
 		//   --retry-max-time caps total retrying so a real persistent failure still
-		//   terminates well inside the 4-minute pod-phase wait. The budget was
-		//   widened (60s→150s, ceiling 2m→4m) after this spec red-flaked in a set
-		//   with the other two real-GitHub egress specs on the e2e-calico lane
-		//   (Q291): the transient Felix-ipBlock-programming / GitHub-dial window
-		//   under CI load outlasted the old 60s budget.
+		//   terminates well inside the 4-minute pod-phase wait. The budget is
+		//   150s (ceiling 4m) because on the e2e-calico lane the transient
+		//   Felix-ipBlock-programming / GitHub-dial window under CI load can
+		//   outlast 60s.
 		manifest := fmt.Sprintf(`apiVersion: v1
 kind: Pod
 metadata:
@@ -363,7 +361,7 @@ spec:
 		// tunnel establishment, curl exits non-zero, and the pod ends Failed here.
 		Expect(finalPhase).To(Equal("Succeeded"),
 			"curl pod ended in phase %s; logs:\n%s", finalPhase, logs)
-		// Accept 200 or a rate-limit 403 (see "403-tolerance (Q160)" above): both
+		// Accept 200 or a rate-limit 403 (see "403-tolerance" above): both
 		// prove the request reached GitHub through the tunnel. The HTTP status code
 		// is GitHub's authorization decision, not the egress property under test.
 		Expect(logs).To(MatchRegexp(`HTTP_CODE=(200|403)`),
@@ -411,7 +409,7 @@ spec:
 			"workload NP missing Egress in policyTypes:\n%s", workloadYAML)
 
 		// policyTypes must include Ingress with no ingress rules — default-deny
-		// all inbound to worker pods (Q128). Worker pods run untrusted job code
+		// all inbound to worker pods. Worker pods run untrusted job code
 		// and accept no inbound by design; without Ingress in policyTypes they
 		// are default-allow, letting any pod connect to untrusted code.
 		Expect(workloadYAML).To(ContainSubstring("- Ingress"),
@@ -421,14 +419,14 @@ spec:
 
 		// DNS egress rule: port 53 on both UDP and TCP. DNS is confined to
 		// cluster DNS (kube-dns / CoreDNS in kube-system) plus the node-local
-		// link-local block — not "any resolver" (Q105/Q136); the peer shape is
+		// link-local block — not "any resolver"; the peer shape is
 		// asserted below.
 		Expect(workloadYAML).To(MatchRegexp(`(?s)port:\s*53\b.*protocol:\s*UDP`),
 			"workload NP missing DNS UDP egress rule:\n%s", workloadYAML)
 		Expect(workloadYAML).To(MatchRegexp(`(?s)port:\s*53\b.*protocol:\s*TCP`),
 			"workload NP missing DNS TCP egress rule:\n%s", workloadYAML)
 		// DNS peers must include both kube-dns and the node-local-dns redirect
-		// backend used on GKE Dataplane V2 (Q229). Asserted here at the YAML level;
+		// backend used on GKE Dataplane V2. Asserted here at the YAML level;
 		// the per-peer shape is locked by TestBuildNetworkPolicy_DNSEgressRestrictedToKubeDNS.
 		Expect(workloadYAML).To(ContainSubstring("k8s-app: kube-dns"),
 			"workload NP DNS rule missing the kube-dns peer:\n%s", workloadYAML)
@@ -446,9 +444,9 @@ spec:
 
 		// The workload NP must NOT contain egress to GitHub CIDRs — that is the
 		// proxy NP's job. The only ipBlock permitted is the link-local block
-		// 169.254.0.0/16 used for NodeLocal DNSCache DNS egress (Q136): it is
+		// 169.254.0.0/16 used for NodeLocal DNSCache DNS egress: it is
 		// non-routable and node-scoped, so it cannot reach GitHub or an external
-		// resolver and preserves the per-tenant egress-IP attribution (Q105).
+		// resolver and preserves the per-tenant egress-IP attribution.
 		// Any other (routable) cidr — e.g. a GitHub CIDR leaking onto the
 		// workload NP — is a regression.
 		Expect(workloadYAML).To(ContainSubstring("cidr: 169.254.0.0/16"),
@@ -608,7 +606,7 @@ func runEgressProbe(ns, name string, workloadLabeled bool, curlArgs string) stri
 // The gate rides the CNI's per-endpoint policy-programming window: a fresh
 // pod's egress is dropped until Felix has programmed its endpoint, and under
 // the 6-way parallel suite that window has outlasted one 10 s connect-timeout
-// (Q1015: e2e-calico run 33080749313, CURL_RC=28 from a pod whose node had
+// (e2e-calico run 33080749313, CURL_RC=28 from a pod whose node had
 // the destination listening; the unlabelled control in a passing run waited
 // 12 s). An IP-literal destination is the shape that meets the window with no
 // retry at all: every other runEgressProbe target is a hostname, whose first
@@ -620,7 +618,7 @@ func runEgressProbe(ns, name string, workloadLabeled bool, curlArgs string) stri
 // pass for the wrong reason. The budget is bounded so a destination that is
 // genuinely unreachable still reports GATE_RC≠0 and the caller's assertion
 // still fails: 30 × (3 s connect-timeout + 2 s) = 150 s when every attempt
-// is dropped (the Q291 figure), 30 × (5 s max-time + 2 s) = 210 s if every
+// is dropped, 30 × (5 s max-time + 2 s) = 210 s if every
 // connect succeeds and the response hangs, plus the one-shot's 20 s, inside
 // the 5-minute pod-phase ceiling.
 func runGatedEgressProbe(ns, name string, workloadLabeled bool, gateURL, curlArgs string) string {

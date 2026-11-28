@@ -20,7 +20,7 @@ import (
 
 // This file holds the v2 tenant fixture the e2e suite applies: a typed struct with
 // chainable presets, so a new tenant shape is a few fields rather than another copy
-// of the whole document (Q414).
+// of the whole document.
 //
 // The objects are built from the real API types and marshalled, not string-formatted,
 // so a field renamed in api/v2 breaks the compile instead of silently applying
@@ -50,13 +50,13 @@ type RunnerSetFixture struct {
 	// RunnerLabels are the runs-on labels this set matches after its scale-set name.
 	// The first one also names the set (see TenantFixture.RunnerSetName).
 	RunnerLabels []string
-	// MaxWorkers, when non-zero, sets the worker pod-capacity ceiling the Q59
-	// admission gate enforces. Zero omits the field (unbounded).
+	// MaxWorkers, when non-zero, sets the worker pod-capacity ceiling the
+	// pre-claim gate enforces. Zero omits the field (unbounded).
 	MaxWorkers int32
 	// WorkerImage is the runner image the AGC provisions worker pods from. It is also
 	// the image of the template's `runner` container, so the two never disagree.
 	WorkerImage string
-	// CompletedPodTTL and PendingPodDeadline are the Q95 worker-pod lifecycle knobs.
+	// CompletedPodTTL and PendingPodDeadline are the worker-pod lifecycle knobs.
 	// Empty omits the field. Both are Kubernetes durations ("5m", "90s").
 	CompletedPodTTL    string
 	PendingPodDeadline string
@@ -87,11 +87,10 @@ type TenantFixture struct {
 	// LogLevel defaults to debug for every fixture tenant, on the gateway and the
 	// proxy pool alike. The session/job specs gate a DumpAGCSessionDiagnostics dump on
 	// failure, but the listener's per-session lifecycle trail — session start, job
-	// received, heal, single-use recycle, idle shutdown — was demoted to Debug in the
-	// logging audit (Q87, Theme D). At info a "no worker pod scheduled yet" timeout
-	// (Q134/Q148) dumps only AGC startup logs and gives no hint why a job was never
+	// received, heal, single-use recycle, idle shutdown — is at Debug. At info a
+	// "no worker pod scheduled yet" timeout dumps only AGC startup logs and gives no hint why a job was never
 	// acquired. The extra volume is negligible at these sizes and the dump is only
-	// consumed on failure (Q148).
+	// consumed on failure.
 	LogLevel string
 	// ProxyMinReplicas/ProxyMaxReplicas size the EgressProxy pool.
 	ProxyMinReplicas int32
@@ -180,7 +179,7 @@ func (f TenantFixture) RunnerSetName(i int) string {
 // a label common to all of them would collide at admission and at fakegithub alike.
 func (f TenantFixture) ScaleSetName(i int) string { return f.RunnerSetName(i) }
 
-// WithLifecycle sets the Q95 worker-pod lifecycle knobs on every runner set, so a
+// WithLifecycle sets the worker-pod lifecycle knobs on every runner set, so a
 // spec can prove reaping on a short clock instead of the production defaults. Both
 // values are Kubernetes durations; an empty string leaves that knob unset.
 func (f TenantFixture) WithLifecycle(completedPodTTL, pendingPodDeadline string) TenantFixture {
@@ -237,7 +236,7 @@ func (f TenantFixture) WithPriorityTier(priorityClassName string, threshold int3
 }
 
 // WithNodePressureHeadroom gives every runner container the memory footprint the
-// node-pressure eviction lever needs (Q1177): a request well below what the spec will
+// node-pressure eviction lever needs: a request well below what the spec will
 // make the worker use, and a limit well above it.
 //
 // Both halves are load-bearing. The kubelet's node-pressure ranking puts the pods using
@@ -249,7 +248,7 @@ func (f TenantFixture) WithPriorityTier(priorityClassName string, threshold int3
 //
 // It is the eviction lever because a pod-level ephemeral-storage limit, the lever before
 // it, evicts the pod for its own limit: the kubelet writes that as Failed/Evicted too,
-// but recovery withholds it (Q1177), so it can no longer prove a re-run lands.
+// but recovery withholds it, so it can no longer prove a re-run lands.
 //
 // CPU is declared because the provisioner's resource defaulting is gap-fill and
 // all-or-nothing (applyResourceDefaults): a container that sets *any* resource keeps the
@@ -293,9 +292,9 @@ func cloneSets(in []RunnerSetFixture) []RunnerSetFixture {
 
 // ApplyWithWebhookRetry renders the fixture and applies it through
 // ApplyManifestWithWebhookRetry, failing the spec on error. It is the ONLY fixture
-// apply on purpose (Q392): every object in it goes through a GMC validating webhook,
+// apply on purpose: every object in it goes through a GMC validating webhook,
 // so every apply can hit the transient webhook-unreachable stall the parallel suite
-// provokes (Q391) — there is no fixture apply that should skip the retry. A genuine
+// provokes — there is no fixture apply that should skip the retry. A genuine
 // webhook denial still fails on the first attempt. A spec that deliberately wants a
 // one-shot apply — to assert on the admission outcome itself, the way
 // manager_np_test.go does — should call ApplyManifest/ApplyManifestOutput with

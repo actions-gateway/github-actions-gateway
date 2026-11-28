@@ -22,7 +22,7 @@ func TestScoreGitHubEgress(t *testing.T) {
 		{"204 served", 204, nil, EgressReachable},
 		{"299 served", 299, nil, EgressReachable},
 
-		// Q648: /zen needs no credentials, so a refusal is about the source
+		// /zen needs no credentials, so a refusal is about the source
 		// address, not the request — the in-cluster path shares that address.
 		{"403 refused", 403, nil, EgressBlocked},
 		{"429 rate limited", 429, nil, EgressBlocked},
@@ -51,10 +51,10 @@ func TestScoreGitHubEgress(t *testing.T) {
 }
 
 // The guidance is the half of the banner that tells the reader what to do, and
-// on 2026-09-16 it told them the wrong thing: a 403 scored BLOCKED and its
+// on one run it told them the wrong thing: a 403 scored BLOCKED and its
 // instruction attributed a dial-level CONNECT 502 to runner egress. What
 // separates the two cases is whether a response arrived, so the split is what
-// these cases pin (Q1126).
+// these cases pin.
 func TestGitHubEgressGuidanceSplitsByLayer(t *testing.T) {
 	const dialClause = "evidence AGAINST a dial-level cause"
 

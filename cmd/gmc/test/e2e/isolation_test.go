@@ -38,9 +38,9 @@ var _ = Describe("E2E_GMC_Isolation", Ordered, func() {
 
 	// Dump both tenants before AfterAll deletes them: a cross-tenant block that
 	// never lands is a claim about nsB's policy observed from nsA, so neither
-	// side alone explains it (Q666). The enforcer state goes with them: on the
+	// side alone explains it. The enforcer state goes with them: on the
 	// kindnet lane a spurious allow is as much a claim about kindnetd being alive
-	// as about the policy (Q747).
+	// as about the policy.
 	AfterEach(func() {
 		if CurrentSpecReport().Failed() {
 			utils.DumpProvisioningDiagnostics(gmcNamespace, managerDeployment, nsA, nsB)
@@ -105,7 +105,7 @@ var _ = Describe("E2E_GMC_Isolation", Ordered, func() {
 		// node. An allow observed across such a window says kindnetd was dead, not
 		// that the policy is wrong, so it is discarded and re-measured. An allow
 		// observed with the enforcer fingerprint unchanged is a real isolation
-		// regression and fails immediately. Q747: kindnetd crash-looped on the node
+		// regression and fails immediately. One such window: kindnetd crash-looped on the node
 		// hosting all three pods and was down for ~25 s, which is when the
 		// asserting curl ran.
 		const crossTenantAttempts = 2
@@ -161,7 +161,7 @@ func crossTenantProbe(ns, clusterIP string, attempt int) string {
 	// nsB's proxy-ingress NetworkPolicy is programmed asynchronously by the CNI.
 	// calico programs it synchronously enough that the first connection is already
 	// blocked, but kindnet (the default lane) has programming latency — a lone
-	// connection can race ahead of enforcement and succeed, which used to flake the
+	// connection can race ahead of enforcement and succeed, which flakes the
 	// asserting curl. So first drive a probe pod that loops curl against the nsB
 	// proxy and exits 0 only after it observes the connection blocked on several
 	// consecutive attempts: a deterministic "policy is enforced now" signal. If
@@ -171,7 +171,7 @@ func crossTenantProbe(ns, clusterIP string, attempt int) string {
 	// Loop budget (150 iters × ~2s connected ≈ 5 min) is sized to span the outer
 	// Eventually window below — kindnet's NP programming latency under a loaded CI
 	// runner has exceeded the old ~2-min (60-iter) budget, ending the probe Failed
-	// before enforcement landed even though calico (synchronous) passed (Q179).
+	// before enforcement landed even though calico (synchronous) passed.
 	gatePodName := "cross-tenant-gate" + suffix
 
 	By("deploying a probe pod in nsA that polls until the nsB proxy is blocked in the dataplane")

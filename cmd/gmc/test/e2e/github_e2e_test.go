@@ -33,7 +33,7 @@ import (
 //	GITHUB_E2E_ORG                — GitHub org owning the test repo
 //	GITHUB_E2E_REPO               — name of the repo containing the workflow
 //	GITHUB_E2E_WORKFLOW           — optional; workflow filename (default: test-job.yml)
-//	GITHUB_E2E_LONG_WORKFLOW      — optional; the long-running workflow the Q459
+//	GITHUB_E2E_LONG_WORKFLOW      — optional; the long-running workflow the
 //	                                graceful-deletion measurement interrupts
 //	                                (default: drain-probe.yml)
 
@@ -43,14 +43,14 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 		agName     = "real-ag"
 		secretName = "real-github-app-secret" //nolint:gosec // G101: the NAME of a Kubernetes Secret object, not a credential value.
 
-		// The Q422 sibling gateway: a second AGC on the same GitHub runner group, in
+		// The sibling gateway: a second AGC on the same GitHub runner group, in
 		// its own namespace because a ResourceQuota is namespaced and the experiment
 		// needs one tenant with headroom and one without.
 		//
 		// The name is agName plus a suffix, and both halves of that matter. It must
 		// DIFFER from agName because agentpool derives its runner names from the
 		// gateway name, and two gateways registering one name take the 409 conflict
-		// path where each deregisters the other (Q511). It must EXTEND agName because
+		// path where each deregisters the other. It must EXTEND agName because
 		// the runner names this suite is accountable for are identified by that
 		// prefix — a sibling named independently would be invisible to a
 		// stranded-runner sweep and register runners nothing knows to clean up.
@@ -151,9 +151,9 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 			_, _ = fmt.Fprintln(GinkgoWriter, out)
 
 			// The scale-set tenant runs its own AGC in its own namespace, and dumping
-			// only the classic one is why a scale-set failure on 2026-08-03 could not be
-			// diagnosed after the cluster was gone: the log that would have said whether
-			// the runner reported was never captured. Best-effort — the tenant does not
+			// only the classic one leaves a scale-set failure undiagnosable once the
+			// cluster is gone: the log that would say whether the runner reported is
+			// never captured. Best-effort — the tenant does not
 			// exist unless its spec got far enough to create it.
 			cmd = exec.Command("kubectl", "logs", "-n", scaleSetTenantNS,
 				"deployment/"+scaleSetAGCDeploy, "--tail=300")
@@ -268,13 +268,13 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 		}, 10*time.Minute, 15*time.Second).Should(Succeed())
 	})
 
-	// The Q396 measurement: what a real eviction costs, and whether recovery fires.
+	// The eviction-latency measurement: what a real eviction costs, and whether recovery fires.
 	//
 	// The one eviction-latency figure the project has is unusable: the U5 probe's ~9.5
 	// minutes coincided with the job's own 10-minute `timeout-minutes` boundary, so the
 	// job lock's TTL, GitHub's liveness detection, and the workflow timeout are
 	// indistinguishable in it. Everything downstream — the "at worst ~10 minutes" in
-	// docs/design/04-operational-flows.md §4.2, the blog post, and Q418's whole premise
+	// docs/design/04-operational-flows.md §4.2, the blog post, and the premise
 	// that there is latency worth short-circuiting — rests on that one confounded
 	// number.
 	//
@@ -286,7 +286,7 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 	//
 	// The eviction arm re-runs the kubelet's node-pressure kill: PodFailed with reason
 	// "Evicted" and a DisruptionTarget=TerminationByKubelet condition. A pod-level
-	// ephemeral-storage overshoot, this spec's lever until Q1177, writes the same
+	// ephemeral-storage overshoot writes the same
 	// phase and reason, but it is an eviction for the pod's own limit, which recovery
 	// withholds because a re-run fails the same way. So the spec makes genuine node
 	// pressure on the worker's own node instead (applyNodeMemoryPressureThreshold): the
@@ -297,9 +297,9 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 	//
 	// The zero grace period is the point, not a side effect. It is what makes this the
 	// *ungraceful* case: the runner is killed outright, the wrapper's SIGTERM relay
-	// (Q385) never runs, nothing reports to GitHub, and GitHub has to notice by itself.
+	// never runs, nothing reports to GitHub, and GitHub has to notice by itself.
 	// That is the case the latency question is about. The graceful counterpart, where
-	// the runner does get its own report out, is Q459's and is measured directly below.
+	// the runner does get its own report out, is measured directly below.
 	//
 	// # What is asserted versus what is recorded
 	//
@@ -308,18 +308,16 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 	// from when this spec's polling happened to notice. Poll cadence must not appear in
 	// a published latency figure.
 	//
-	// The re-run half is asserted outright, and a refused re-run FAILS the spec
-	// (Q510): the AGC retries a refused re-run until GitHub concludes the run and
-	// accepts it (Q503), so "the re-run landed and a second attempt ran" is a
+	// The re-run half is asserted outright, and a refused re-run FAILS the spec:
+	// the AGC retries a refused re-run until GitHub concludes the run and
+	// accepts it, so "the re-run landed and a second attempt ran" is a
 	// property this tier is required to have — a spec that records a refusal and
 	// passes can neither verify that nor catch its regression (testing.md §
 	// negative assertions).
 	//
-	// Placed ahead of the Q459 spec below on purpose: a re-run this spec triggers
-	// would hold a worker for the fixture's full ten-minute sleep, and with no run-id
-	// annotation to disambiguate by, the spec below could not tell that worker from
-	// its own. The Q495 fix that makes this branch reachable is the same one that
-	// makes both lookups exact.
+	// Placed ahead of the graceful-deletion spec below on purpose: a re-run this spec
+	// triggers holds a worker for the fixture's full ten-minute sleep, and only the
+	// run-id annotation lets the spec below tell that worker from its own.
 	It("E2E_GitHub_EvictedWorkerLatencyAndRerun: eviction to GitHub's conclusion, unconfounded", func() {
 		repoSlug := creds.org + "/" + creds.repo
 
@@ -371,7 +369,7 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 		AddReportEntry("Q396 evicted worker pod", podName)
 
 		By("confirming the worker carries the run identity recovery needs")
-		// Q544. The run-id half is proven by the lookup above having resolved at all;
+		// The run-id half is proven by the lookup above having resolved at all;
 		// this is the other key handleEviction reads. The re-run assertions at the
 		// bottom of this spec cannot pass without both, so checking here attributes the
 		// cause rather than leaving it to be inferred from a silent recovery.
@@ -387,8 +385,8 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 		By("streaming the worker's logs, so anything it manages to say on the way out is captured")
 		// Whether the runner says anything is the outcome under measurement, not a
 		// foregone conclusion: a hard-threshold eviction leaves a window measured at about
-		// two seconds under the ephemeral-storage lever, which the runner sometimes clears
-		// (Q657); the node-pressure lever kills on the same immediate grace period. "The runner said
+		// two seconds under the ephemeral-storage lever, which the runner sometimes clears;
+		// the node-pressure lever kills on the same immediate grace period. "The runner said
 		// nothing" is what makes GitHub's own detection the only thing that can conclude
 		// the job, so it has to be observed rather than assumed. The stream loses the last
 		// instant before the kill; evictedWorkerLog re-reads the log whole afterwards.
@@ -407,7 +405,7 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 
 		By("waiting for the kubelet to evict the worker")
 		// The eviction manager acts on its housekeeping cycle, so this is not instant —
-		// 17s on kind for a 1GiB fill (Q1177). The wait is bounded well past that; blowing
+		// 17s on kind for a 1GiB fill. The wait is bounded well past that; blowing
 		// it means the lever did not work and nothing below would be measuring an eviction.
 		Eventually(func(g Gomega) {
 			g.Expect(podPhaseReason(tenantNS, podName)).To(Equal("Failed/Evicted"),
@@ -418,7 +416,7 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 
 		evictedAt, exitCode, evictionMessage := evictionFacts(tenantNS, podName)
 		// A limit eviction carries the same phase and reason and is withheld, so the
-		// re-run assertions below would fail for a reason that is not theirs (Q1177).
+		// re-run assertions below would fail for a reason that is not theirs.
 		Expect(evictionMessage).To(HavePrefix(nodePressureEvictionPrefix),
 			"the kubelet evicted the worker for something other than node memory pressure")
 		AddReportEntry("Q396 observed pod phase/reason sequence", strings.Join(observed.sequence(), " -> "))
@@ -426,7 +424,7 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 		AddReportEntry("Q396 runner container exit code", strconv.Itoa(exitCode))
 		AddReportEntry("Q396 fill to kubelet eviction", evictedAt.Sub(filledAt).Round(time.Second).String())
 		// Two captures that fail in different ways, so the verdict can tell "the relay did
-		// not run" from "nothing was readable" (Q657). The follower is the one that reaches
+		// not run" from "nothing was readable". The follower is the one that reaches
 		// the last instant before the kill; the post-hoc read corroborates it when the
 		// kubelet has not already reclaimed the container.
 		followerLog := relayLog.stopAndRead()
@@ -444,8 +442,8 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 		// other than the eviction it performed.
 		//
 		// It does NOT say the runner was silent. A runner that reports and then overruns
-		// its grace is SIGKILLed too, and both 2026-08-03 scale-set runs exited 137 while
-		// splitting 9m38s against 17s to conclusion. What escaped is recorded below, from
+		// its grace is SIGKILLed too, and both scale-set runs measured 2026-08-03 exited
+		// 137 while splitting 9m38s against 17s to conclusion. What escaped is recorded below, from
 		// the runner's own log and GitHub's step records, rather than inferred from here.
 		Expect(exitCode).To(Equal(137),
 			"the evicted runner exited %d, not SIGKILL; the kubelet did not take this container", exitCode)
@@ -454,8 +452,8 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 		// The measurement. Bounded at 20 minutes: the design puts the job lock's TTL at
 		// ~10 minutes from the last renewal, so anything beyond this is a finding in
 		// its own right rather than a wait worth extending. Pinned to attempt 1: the
-		// AGC's re-run starts a second attempt as soon as GitHub concludes the run
-		// (Q503), at which point the "latest" filter stops naming the job under
+		// AGC's re-run starts a second attempt as soon as GitHub concludes the run,
+		// at which point the "latest" filter stops naming the job under
 		// measurement.
 		var jobConclusion string
 		Eventually(func(g Gomega) {
@@ -485,20 +483,19 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 		AddReportEntry("Q396 AGC eviction log lines", agcLog)
 
 		By("asserting the AGC observed the eviction and reached recovery")
-		// "run_id unknown" was a recorded Q495 confirmation while that defect was open;
-		// it shipped fixed in #967, so a worker the AGC cannot attribute to its run is
-		// a regression now, not an outcome (Q510).
+		// A worker the AGC cannot attribute to its run ("run_id unknown") is a
+		// regression, not an outcome.
 		Expect(agcLog).NotTo(ContainSubstring("worker pod disrupted but run_id unknown"),
 			"the AGC saw the eviction but had no run identity to recover with — "+
 				"the Q495 regression. Log:\n%s", agcLog)
 
 		By("asserting the retry budget was spent exactly once")
-		// The Q106 sharded-reservation invariant, at the one tier that can exercise it
+		// The sharded-reservation invariant, at the one tier that can exercise it
 		// against real GitHub. One eviction must reserve one slot: a second
 		// "scheduling auto-retry" for this run would mean the budget is being refilled
 		// or the eviction counted twice, which is precisely the over-budget bug that
 		// invariant exists to prevent. The budget counts recoveries, not HTTP calls —
-		// one recovery may retry a refused re-run several times (Q503) and still holds
+		// one recovery may retry a refused re-run several times and still holds
 		// one slot.
 		scheduled := strings.Count(agcLog, "worker pod disrupted; scheduling auto-retry")
 		Expect(scheduled).To(Equal(1),
@@ -512,12 +509,12 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 			"a single eviction exhausted the retry budget. Log:\n%s", agcLog)
 
 		By("waiting for the AGC's re-run to be accepted by GitHub")
-		// The second half of what Q396 was filed to answer, now an assertion (Q510).
+		// The second half of the eviction-latency question, asserted.
 		// GitHub refuses rerun-failed-jobs until the conclusion measured above, so the
-		// AGC retries on its re-run interval (Q503) and logs the acceptance; a refusal
+		// AGC retries on its re-run interval and logs the acceptance; a refusal
 		// that outlasts the AGC's re-run window, or a terminal API error, logs a
 		// terminal failure instead and must fail this spec rather than become a report
-		// entry — that pass-through is exactly how Q503 went unverified.
+		// entry, or the retry loop goes unverified.
 		Eventually(func(g Gomega) {
 			agcLog := agcEvictionLogFor(tenantNS, agcName)
 			if strings.Contains(agcLog, "disruption auto-retry failed") {
@@ -529,7 +526,7 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 		}, 5*time.Minute, 10*time.Second).Should(Succeed())
 
 		By("asserting the accepted re-run is the one the retry loop landed, not the first call")
-		// The distinction Q503 is actually about. An accepted re-run alone does not
+		// The distinction the re-run retry is actually about. An accepted re-run alone does not
 		// separate "the loop outlasted GitHub's refusal" from "GitHub accepted
 		// immediately", and only the first is the behaviour that shipped. The check is
 		// conditional on the latency measured above, because whether there was a refusal
@@ -549,10 +546,9 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 				"and a second attempt ran (Q503 verified)")
 	})
 
-	// The Q459 measurement. Q421 established at fake-GitHub that a graceful worker-pod
-	// removal reaches no eviction recovery on either tier, and left two questions
-	// it could not ask there, because its drained worker was deliberately held
-	// Pending and so had no live runner to report anything:
+	// The graceful-deletion measurement. E2E_AGC_WorkerNodeDrain drives a real drain
+	// at fake-GitHub, but two questions cannot be asked there, because its drained
+	// worker is deliberately held Pending and so has no live runner to report anything:
 	//
 	//  1. Does the SIGTERM relay's report leave the run re-runnable? The AGC
 	//     recovers a run by rerun-failed-jobs and nothing else, so if GitHub
@@ -565,7 +561,7 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 	// this tier and only this tier.
 	//
 	// It deletes the pod rather than draining its node on purpose. Whether an
-	// admitted eviction is a graceful delete is already settled — Q421 measured it
+	// admitted eviction is a graceful delete is already settled — E2E_AGC_WorkerNodeDrain measures it
 	// at fake-GitHub — and what is open here is everything downstream of the delete.
 	// A bare delete reaches that identically while dropping the cordon, the node
 	// scoping and the --force from a measurement none of them are about. The spec
@@ -573,7 +569,7 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 	// performed is on the record as the graceful kind.
 	//
 	// The measured result and the reasoning live in docs/design/04-operational-flows.md
-	// §4.2; Q459 carries the decision that follows from it.
+	// §4.2.
 	It("E2E_GitHub_GracefullyDeletedWorkerReportsAndIsRerunnable: what GitHub does with a relayed report", func() {
 		repoSlug := creds.org + "/" + creds.repo
 
@@ -655,13 +651,13 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 		By("asking GitHub to re-run the failed jobs, exactly as eviction recovery would")
 		// The load-bearing step. This is the call handleEviction makes and the only
 		// recovery the AGC has; whether GitHub accepts it for the state the relayed
-		// report produced IS the answer to Q459.
+		// report produced IS the answer this spec exists for.
 		rerunStatus, rerunBody := rerunFailedJobsStatus(repoSlug, runID)
 		AddReportEntry("Q459 rerun-failed-jobs response", fmt.Sprintf("%s %s", rerunStatus, rerunBody))
 
 		if rerunStatus != "201" {
 			// Recorded, not asserted away: a decline is a legitimate outcome of the
-			// experiment and decides Q459 toward "accept" rather than failing it.
+			// experiment and decides the question toward "accept" rather than failing it.
 			AddReportEntry("Q459 outcome", "rerun-failed-jobs DECLINED — no automatic recovery is available on this path")
 			return
 		}
@@ -686,7 +682,7 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 		// spec's result depend on that is what turns a clean measurement into a flake.
 	})
 
-	// Q459's second question, and the one that decides whether the gap can be closed
+	// The graceful-deletion measurement's second question, and the one that decides whether the gap can be closed
 	// safely rather than merely usefully.
 	//
 	// The spec above establishes that a disrupted worker's job concludes `failure`
@@ -708,17 +704,17 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 	// Failed//deleting= — the same phase and empty reason as a disruption, without
 	// the deletion mark. It also took 10m02s to get there, running the fixture's
 	// whole 600s sleep after the cancel, because nothing relays the cancellation to
-	// the pod (Q501). That is why this wait is budgeted past the sleep rather than
+	// the pod. That is why this wait is budgeted past the sleep rather than
 	// past GitHub's ~5-minute cancellation grace.
 	//
-	// # The second measurement it now carries (Q501 candidate A)
+	// # The second measurement it carries: candidate A
 	//
 	// The cheapest candidate trigger for relaying a cancellation is the renew loop the
 	// AGC already runs every 60s: if the run service stops honouring renewjob once
-	// GitHub concludes a cancelled job, Q254's teardown fires on its own and Q501's
-	// actuator reclaims the worker, and no new mechanism is needed. The 2026-07-29 run
-	// cannot answer that — the actuator did not exist yet, so a renew-loop teardown at
-	// ~5 minutes and no teardown at all looked identical from outside. This spec now
+	// GitHub concludes a cancelled job, the renew loop's teardown fires on its own, the
+	// AGC's actuator reclaims the worker, and no new mechanism is needed. A run without
+	// the actuator cannot answer that: a renew-loop teardown at ~5 minutes and no
+	// teardown at all look identical from outside. This spec
 	// records the renew loop's own lines across the cancel window, and the pod carries
 	// the corroborating half: a reclaim stamps the worker job_abandoned before deleting
 	// it, so the answer is positive either way rather than an absent log line.
@@ -728,13 +724,10 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 	// with no deletionTimestamp" stops being the only safe shape, and demanding it
 	// would fail the spec for the gateway working.
 	//
-	// It was pending until 2026-07-29 for a reason that has since been removed: it
-	// could not tell its own worker from the one the spec above leaves behind, since
+	// It has to tell its own worker from the one the spec above leaves behind, since
 	// that spec triggers a re-run whose worker occupies the tenant for the fixture's
-	// full sleep and the run-id annotation that would disambiguate it is absent on
-	// this tier (Q495). Both specs now snapshot the Running workers before
-	// dispatching, so each identifies its own worker by its not having been there
-	// before — no annotation, and no waiting for the namespace to fall quiet.
+	// full sleep. Both specs match their worker on the run-id annotation
+	// (runningWorkerForRun), so neither waits for the namespace to fall quiet.
 	It("E2E_GitHub_CancelledRunLeavesNoDeletionMark: a human cancel is distinguishable from a disruption", func() {
 		repoSlug := creds.org + "/" + creds.repo
 
@@ -767,8 +760,8 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 		// true of the pod at the moment its terminal phase publishes, which is a
 		// state that exists only briefly and cannot be read afterwards. The
 		// deletion-reason stamp joins the other three because a deletion mark alone no
-		// longer says "disruption" — the AGC issues its own deletes on this path since
-		// Q501's actuator, and only the stamp tells the two apart.
+		// longer says "disruption" — the AGC's actuator issues its own deletes on this
+		// path, and only the stamp tells the two apart.
 		observed := newFieldRecorder(tenantNS, podName,
 			"{.status.phase}/{.status.reason}"+
 				"/deleting={.metadata.deletionTimestamp}"+
@@ -776,7 +769,7 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 		stopSampling := observed.start(200 * time.Millisecond)
 
 		By("baselining the renew loop's failure lines before the cancel")
-		// Q501 candidate A. The AGC's log is cumulative across every spec in this
+		// Candidate A. The AGC's log is cumulative across every spec in this
 		// container, so the window this spec is accountable for is the suffix past
 		// these counts. Renewal SUCCESS is silent, so there is no pre-cancel control
 		// line to read — what makes the outcome positive either way is the pod, below.
@@ -797,7 +790,7 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 		// wait expired one second before the pod would have been observable at all — so
 		// anything shorter than the sleep measures the timeout rather than the pod.
 		//
-		// The empty phase is the other outcome, and the one Q501 candidate A predicts:
+		// The empty phase is the other outcome, and the one candidate A predicts:
 		// if renewjob starts failing definitively once GitHub concludes the cancelled
 		// job, the renew loop abandons it and the actuator deletes the worker, so the
 		// pod is gone rather than terminal. Both end this wait; which one happened is
@@ -824,14 +817,14 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 
 		By("asserting the cancelled worker published no deletion mark the gateway cannot account for")
 		// The discriminator, and the property that must hold whichever way the
-		// measurement above goes. Q502 re-runs a worker it finds terminal carrying a
+		// measurement above goes. Drained-worker recovery re-runs a worker it finds terminal carrying a
 		// deletionTimestamp that no AGC delete stamped; a cancelled run whose worker
 		// published that shape would be re-run against an operator's explicit stop.
 		//
 		// Two shapes are safe, and both are real outcomes on this path. A terminal
-		// phase with no deletion mark is the 2026-07-29 result — nothing reached the
+		// phase with no deletion mark means nothing reached the
 		// worker and the runner ran the fixture's sleep out. A mark stamped
-		// job_abandoned is the renew loop giving up on the job (Q254) and Q501's
+		// job_abandoned is the renew loop giving up on the job and the
 		// actuator reclaiming its pod, which is candidate A answering yes; the pod may
 		// then be gone before any terminal phase publishes, so that shape counts
 		// wherever in the sequence it appears.
@@ -883,10 +876,10 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 			fmt.Sprintf("%s / %s", cancelledAt.UTC().Format(time.RFC3339), firstJobCompletedAt(Default, repoSlug, runID)))
 	})
 
-	// Experiment 4 half B (Q422): the premise the pre-claim quota rung rests on, at
+	// Experiment 4 half B: the premise the pre-claim quota rung rests on, at
 	// the only tier that can be asked about it.
 	//
-	// The rung (#784) refuses to CLAIM a job the namespace ResourceQuota cannot house,
+	// The rung refuses to CLAIM a job the namespace ResourceQuota cannot house,
 	// on the premise that GitHub then redelivers it to a sibling session with room.
 	// Half A (cmd/agc/internal/controller/integration/q422_quota_admission_test.go)
 	// proved the refusal against a real apiserver — acquirejob is never called,
@@ -919,7 +912,7 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 	// It is the one quota key that constrains a worker without also constraining how
 	// the tenant's control plane is admitted: a `requests.cpu` quota rejects any pod
 	// that declares no CPU request, which is what makes a LimitRange a prerequisite
-	// for quota'd tenants (Q262). Filling `pods` to the namespace's current occupancy
+	// for quota'd tenants. Filling `pods` to the namespace's current occupancy
 	// models a busy namespace the way half A's `hard − used` arithmetic does, rather
 	// than declaring a ceiling too small to ever fit a worker.
 	It("E2E_GitHub_QuotaBlockedJobRunsOnSibling: a declined job is redelivered to a sibling gateway", func() {
@@ -929,7 +922,7 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 		// The quota below is sized from live occupancy, so it must be taken when
 		// occupancy is at its floor. A worker left over from an earlier spec — the
 		// re-runs above outlive their own specs, since cancelling a run does not stop
-		// its runner (Q501) — would be counted in, and its later exit would hand the
+		// its runner — would be counted in, and its later exit would hand the
 		// gate exactly the one pod of headroom this spec needs it not to have.
 		Eventually(func(g Gomega) {
 			g.Expect(liveWorkerPods(g, tenantNS)).To(BeEmpty(), "worker pods from an earlier spec are still running")
@@ -1023,7 +1016,7 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 			// The CR first and the namespace second, while the AGC is still up: the
 			// agentpool-cleanup finalizer is what deregisters this gateway's runners,
 			// and only its own AGC can clear it. Deleting the namespace first strands
-			// registrations that go on taking job assignments (Q511).
+			// registrations that go on taking job assignments.
 			if CurrentSpecReport().Failed() {
 				out, _ := utils.Run(exec.Command("kubectl", "logs", "-n", siblingNS,
 					"deployment/"+siblingTenant.AGCName(), "--tail=300"))
@@ -1035,7 +1028,7 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 		utils.WaitForDeploymentReady(siblingNS, siblingTenant.AGCName(), 5*time.Minute)
 		// Deployment readiness is only the health server binding. The sibling cannot be
 		// offered anything until its token fetch, agent registration and listener
-		// multiplexer are all up, which is what observedGeneration reports (Q134) — and
+		// multiplexer are all up, which is what observedGeneration reports — and
 		// without this gate that whole startup would be charged to the worker wait below
 		// and surface as "the sibling never picked the job up".
 		utils.WaitForRunnerSetReconciled(siblingNS, 5*time.Minute)
@@ -1073,12 +1066,12 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 				"and a sibling gateway on the same runner group ran it to success")
 	})
 
-	// The scale-set half of Q396's experiment 1. The classic half is measured above; this
+	// The scale-set half of the eviction-latency experiment. The classic half is measured above; this
 	// runs the same disruption against the other acquisition tier and asks whether the
 	// two findings that came out of it — GitHub's ~10-minute conclusion latency after an
 	// ungraceful kill, and the re-run refusal that latency implies — reproduce there.
 	//
-	// Q417 plumbed recovery onto scale-set from the owning reconciler rather than from a
+	// Scale-set recovery runs from the owning reconciler rather than from a
 	// job goroutine, so the detection path is genuinely different code. The 403 is
 	// tier-independent by construction — it is a property of the API and of the delay,
 	// not of how the AGC noticed — but that is reasoning, and this is the tier where it
@@ -1097,7 +1090,7 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 	//
 	// Being last in an Ordered container means everything ahead of it is a gate: Ginkgo
 	// skips the remainder of the container after a failure, so one unrelated spec failing
-	// costs this measurement the whole run. That happened twice on 2026-08-03 — once to
+	// costs this measurement the whole run. That has happened twice — once to
 	// the suite budget elapsing, once to the cancel spec resolving the wrong worker — and
 	// both times the ~55 minutes ahead of it were spent for nothing. The scaleset-live
 	// label lets it be run on its own (SUITE=live-github-scaleset) once the container
@@ -1248,14 +1241,14 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 		restoreNode()
 
 		evictedAt, exitCode, evictionMessage := evictionFacts(scaleSetTenantNS, podName)
-		// See the classic spec: a limit eviction would be withheld (Q1177).
+		// See the classic spec: a limit eviction would be withheld.
 		Expect(evictionMessage).To(HavePrefix(nodePressureEvictionPrefix),
 			"the kubelet evicted the worker for something other than node memory pressure")
 		AddReportEntry("Q396 scale-set observed pod phase/reason sequence", strings.Join(observed.sequence(), " -> "))
 		AddReportEntry("Q396 scale-set kubelet eviction message", evictionMessage)
 		AddReportEntry("Q396 scale-set runner container exit code", strconv.Itoa(exitCode))
 		AddReportEntry("Q396 scale-set fill to kubelet eviction", evictedAt.Sub(filledAt).Round(time.Second).String())
-		// Two captures, read together — see the classic spec above (Q657).
+		// Two captures, read together — see the classic spec above.
 		followerLog := relayLog.stopAndRead()
 		AddReportEntry("Q396 scale-set worker log tail across the eviction", followerLog)
 		podLog, podLogOK := evictedWorkerLog("Q396 scale-set", scaleSetTenantNS, podName)
@@ -1306,7 +1299,7 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 		agcLog := agcEvictionLogFor(scaleSetTenantNS, scaleSetAGCDeploy)
 		AddReportEntry("Q396 scale-set AGC eviction log lines", agcLog)
 		// The filtered view above is what the assertions below read, and it drops
-		// everything about the job's own lifecycle — which is why the 2026-08-03 runs left
+		// everything about the job's own lifecycle — so without this a run leaves
 		// no way to see what the listener made of the disruption. The unfiltered tail is
 		// for diagnosis only; it is bounded because this tenant runs at logLevel: debug.
 		AddReportEntry("Q396 scale-set AGC log tail, unfiltered",
@@ -1315,7 +1308,7 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 			"the AGC saw the eviction but had no run identity to recover with. Log:\n%s", agcLog)
 
 		By("asserting the retry budget was spent exactly once, on the scale-set tier")
-		// The Q106 budget invariant again, and additionally the tier label: each tier
+		// The sharded-reservation budget invariant again, and additionally the tier label: each tier
 		// keeps its own budget, so a recovery attributed to the wrong tier would spend
 		// the wrong tier's slot and tell an operator the wrong path detected it.
 		scheduled := strings.Count(agcLog, "worker pod disrupted; scheduling auto-retry")
@@ -1427,7 +1420,7 @@ func nonEmptyLines(out string) []string {
 // and registers its own. Both runs then hold a listener the other has deregistered
 // underneath it, and each acquires jobs the other dispatched. Nothing errors on either
 // side — the conflict path is the intended recovery for an AGC restart, where deleting
-// the incumbent is correct. Diagnosing it from inside one run cost ~2.5 h (Q511).
+// the incumbent is correct. Diagnosing it from inside one run cost ~2.5 h.
 //
 // The check cannot tell a live peer from wreckage left by a killed run, so it reports
 // what it saw and names both remedies rather than guessing.
@@ -1455,7 +1448,7 @@ func preflightFixtureRepoIdle(repoSlug, gateway string) {
 }
 
 // admissionDeclinedLine is the listener's per-delivery decline (listener/job.go), and
-// quotaRetryLine is the post-claim backstop's (provisioner/capacity.go). The Q422
+// quotaRetryLine is the post-claim backstop's (provisioner/capacity.go). The quota-rung
 // spec reads them as a pair: the first must appear and the second must not, which
 // together say the rung refused BEFORE acquirejob rather than after.
 const (
@@ -1464,10 +1457,10 @@ const (
 )
 
 // The renew loop's two failure lines (listener/renew.go). The cancel-path spec reads
-// them as Q501's candidate-A measurement: whether the run service stops honouring
+// them as the candidate-A measurement: whether the run service stops honouring
 // renewjob once GitHub has concluded a cancelled job. renewNonFatalLine is any single
 // failure; renewTeardownLine is the definitive loss that cancels the job context and,
-// since Q501's actuator, reclaims the worker pod.
+// through the actuator, reclaims the worker pod.
 const (
 	renewNonFatalLine = "RenewJob error (non-fatal)"
 	renewTeardownLine = "RenewJob: job lock definitively lost"
@@ -1480,7 +1473,7 @@ const (
 const annotationDeletionReason = `actions-gateway\.com/deletion-reason`
 
 // reapReasonJobAbandoned is the stamp value the AGC writes before deleting the worker
-// of a job its listener gave up on (Q501).
+// of a job its listener gave up on.
 const reapReasonJobAbandoned = "job_abandoned"
 
 // deletionMark splits a `<phase>/<reason>/deleting=<ts>/by=<stamp>` sample from the
@@ -1652,18 +1645,16 @@ func dispatchAndResolveRun(repoSlug, workflow string, inputs ...string) string {
 // for a specific workflow run, or "" and a diagnostic when none exists yet.
 //
 // Matching is on the run-id annotation the AGC stamps on every worker pod
-// (provisioner.AnnotationRunID) and on nothing else. There used to be a fallback —
-// "the sole Running worker that was not there before this spec dispatched" — from when
-// Q495 left the annotation absent on this tier and identity-by-freshness was the only
-// thing available. On a build that stamps the annotation the fallback is not a safety
-// net but a way to resolve the WRONG pod, so it is gone.
+// (provisioner.AnnotationRunID) and on nothing else. A freshness fallback — "the sole
+// Running worker that was not there before this spec dispatched" — is not a safety
+// net but a way to resolve the WRONG pod.
 //
-// It failed live on 2026-08-03. The cancel-path spec dispatched run 30856065695 and was
+// A live run showed how: the cancel-path spec dispatched run 30856065695 and was
 // handed a worker annotated 30856024324: an earlier spec's re-run had reached its second
 // attempt and provisioned a worker AFTER this spec took its snapshot, which made someone
 // else's pod "fresh". The spec would have cancel-tested a pod belonging to another run.
-// Freshness stopped being an identity signal the moment these specs started triggering
-// re-runs, and every spec here now does.
+// Freshness is no identity signal once a spec triggers re-runs, and every spec here
+// does.
 //
 // preexisting is kept for the diagnostic alone: which workers appeared since the
 // dispatch is useless for choosing one but sharpens the message when none matches.
@@ -1683,7 +1674,7 @@ func runningWorkerForRun(g Gomega, ns, runID string, preexisting map[string]bool
 	}
 
 	// No match yet. Separate the two reasons, because they need opposite responses: an
-	// unannotated worker is a Q495 regression and waiting will not fix it, whereas
+	// unannotated worker is a regression and waiting will not fix it, whereas
 	// workers annotated for other runs mean this run's worker simply has not been
 	// provisioned yet and the caller should keep polling.
 	var unannotated, otherRuns []string
@@ -1724,9 +1715,9 @@ func runningWorkerForRun(g Gomega, ns, runID string, preexisting map[string]bool
 //
 // The run-id half needs no assertion: runningWorkerForRun matches on it and nothing
 // else, so a worker that resolved at all has one. Repository is the other key, read from
-// the same acquire-payload github context — Q495 was the two arriving together or not at
-// all — and rerun-failed-jobs needs owner/repo as well as the run id, so a worker with
-// one and not the other is one recovery still cannot act on (Q544).
+// the same acquire-payload github context, and rerun-failed-jobs needs owner/repo as
+// well as the run id, so a worker with one and not the other is one recovery still
+// cannot act on.
 func assertWorkerCarriesRepository(ns, podName string) {
 	GinkgoHelper()
 	Expect(podAnnotation(ns, podName, "actions-gateway.com/repository")).NotTo(BeEmpty(),
@@ -1735,7 +1726,7 @@ func assertWorkerCarriesRepository(ns, podName string) {
 }
 
 // runningWorkers returns every Running worker pod in the namespace as
-// "<name>=<run-id annotation>", the annotation being empty when absent (Q495).
+// "<name>=<run-id annotation>", the annotation being empty when absent.
 func runningWorkers(g Gomega, ns string) []string {
 	out, err := utils.Run(exec.Command("kubectl", "get", "pods",
 		"-n", ns,
@@ -1809,7 +1800,7 @@ func firstJobCompletedAt(g Gomega, repoSlug, runID string) string {
 }
 
 // firstJobStateForAttempt is firstJobState pinned to one attempt. The eviction spec
-// reads attempt 1 while the AGC's accepted re-run (Q503) may already be starting
+// reads attempt 1 while the AGC's accepted re-run may already be starting
 // attempt 2, at which point the "latest" filter stops naming the job under
 // measurement.
 func firstJobStateForAttempt(g Gomega, repoSlug, runID string, attempt int) (status, conclusion string) {
@@ -1875,7 +1866,7 @@ func evictedWorkerNames(ns string) []string {
 //
 // The exit code says the kubelet killed rather than asked: 137 is SIGKILL. It does not
 // say the runner was silent — a runner that gets its report out and then overruns its
-// grace is SIGKILLed too, and both 2026-08-03 scale-set runs exited 137 while concluding
+// grace is SIGKILLed too, and both scale-set runs measured 2026-08-03 exited 137 while concluding
 // 9m38s and 17s after the kill. What the runner managed to say is read from its log and
 // from GitHub's step records instead (recordEvictionOutcome).
 func evictionFacts(ns, name string) (killedAt time.Time, exitCode int, message string) {
@@ -1926,7 +1917,7 @@ const relayRanMarker = "forwarding termination signal to child"
 // keeps a failed read from being mistaken for a silent runner.
 //
 // It reports at the point of capture rather than leaving that to the caller's verdict,
-// because a capture is worth most on the runs that fail: the 2026-08-03 re-measurement
+// because a capture is worth most on the runs that fail: one re-measurement
 // took this log and then lost it to an assertion that fired before the verdict was
 // written. The one thing a diagnostic must not do is depend on the spec getting further.
 func evictedWorkerLog(prefix, ns, name string) (log string, ok bool) {
@@ -1966,7 +1957,7 @@ func scaleSetJobRunnerName(g Gomega, repoSlug, runID string) string {
 // truncated.
 //
 // This exists because the run-id annotation alone put the wrong pod under the eviction
-// lever on 2026-08-03 (Q657). The diagnostic lists every worker in the namespace, because
+// lever once. The diagnostic lists every worker in the namespace, because
 // "the annotation matched a different pod than GitHub named" is only actionable next to
 // the set it was chosen from.
 func assertWorkerRunsTheJob(ns, podName, runnerName string) {
@@ -2033,7 +2024,7 @@ func firstJobStepRecords(repoSlug, runID string, attempt int) string {
 // choose which: measured 2026-08-03 under the ephemeral-storage lever, two runs of one spec on one build split 9m38s to
 // conclusion against 17s. Latency is what separates them (see reportedItsOwnLoss), but
 // latency alone cannot say *why*, and neither of those runs captured enough to tell —
-// which is the whole of Q657. So every run states its verdict and its evidence in one
+// which is what a repeat measurement has to settle. So every run states its verdict and its evidence in one
 // place, and a later run's observation can be pooled with this one's instead of read
 // alone.
 //
@@ -2042,7 +2033,7 @@ func firstJobStepRecords(repoSlug, runID string, attempt int) string {
 // of the split.
 //
 // relayRan is three-valued on purpose. The marker's absence only means the relay did not
-// run if a log was actually read, and on 2026-08-03 the post-hoc read came back empty
+// run if a log was actually read, and one post-hoc read came back empty
 // because the kubelet had reclaimed the container — which an unguarded Contains would
 // have rendered as a measured `false`.
 func recordEvictionOutcome(prefix string, evictionToConclusion time.Duration, exitCode int,
@@ -2106,7 +2097,7 @@ func agcEvictionLogFor(ns, deployment string) string {
 // job lock.
 //
 // The two populations sit either side of a wide gap — 15–26s when a disrupted runner
-// does report (Q459), 9m36–9m38s when it does not (Q396) — so any threshold between them
+// does report, 9m36–9m38s when it does not — so any threshold between them
 // separates the cases, and 60s is comfortably inside it.
 const reportedItsOwnLoss = 60 * time.Second
 
@@ -2120,7 +2111,7 @@ const reportedItsOwnLoss = 60 * time.Second
 // correct behaviour — in the second the runner reported, so there was never a refusal to
 // out-wait — and an unconditional "at least two calls" fails the healthy case.
 //
-// What must hold either way is that the re-run landed at all. The Q503 negative assertion
+// What must hold either way is that the re-run landed at all. The re-run retry's negative assertion
 // is kept exactly where it means something: on the ungraceful path, where a fire-once
 // recovery would have been refused and given up.
 func assertRerunLanded(agcLog string, evictionToConclusion time.Duration, entryPrefix string) {

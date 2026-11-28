@@ -113,7 +113,7 @@ var _ = SynchronizedBeforeSuite(
 		wrapperImage = wrapperImg
 		curlImage = curlImg
 
-		// Baseline runner-host GitHub reachability for the log (Q352). Non-fatal —
+		// Baseline runner-host GitHub reachability for the log. Non-fatal —
 		// see logRunnerHostGitHubBaseline; the failure-time AfterEach in
 		// github_egress_preflight_test.go does the authoritative attribution.
 		logRunnerHostGitHubBaseline()
@@ -184,7 +184,7 @@ var _ = SynchronizedAfterSuite(
 // setupGMC deploys the GMC controller via the Helm chart and waits for it to be
 // ready. `make deploy` runs `helm upgrade --install` of charts/actions-gateway —
 // the SAME chart published to the OCI registry — so the artifact we ship is the
-// one e2e exercises (Q142). The chart sets allowFloatingImageTags=true (the
+// one e2e exercises. The chart sets allowFloatingImageTags=true (the
 // dev/CI image refs are tag-only, not digest-pinned) and renders the gmc/agc/proxy
 // image values from GMC_IMG/AGC_IMG/PROXY_IMG.
 func setupGMC() {
@@ -280,7 +280,7 @@ func setupGMC() {
 
 // seedGitHubIPRanges seeds the GMC's persisted IP-range ConfigMap from the GitHub
 // /meta response in $E2E_GITHUB_META_FILE, so the proxy NetworkPolicy has its 443
-// rule even when the GMC's own unauthenticated /meta fetch is refused (Q1119).
+// rule even when the GMC's own unauthenticated /meta fetch is refused.
 // That fetch spends the runner address's API quota, which other tenants of the
 // address spend too; once it is gone the fetch answers 403 for the length of the
 // reset window and both [real-github-egress] specs see `CONNECT tunnel failed,
@@ -330,7 +330,7 @@ func seedGitHubIPRanges() {
 // that and the 256 KB client-side apply ceiling.
 //
 // A cluster reused from a 1.x suite still holds the conversion webhook, and a caBundle
-// another manager set refuses the apply even when forced (Q1167), so the patch runs first.
+// another manager set refuses the apply even when forced, so the patch runs first.
 //
 // Installed before the GMC so its v2 informers sync on first start.
 func setupV2CRDs() {
@@ -379,7 +379,7 @@ const tenantNamespaceMarker = "actions-gateway.com/tenant=managed"
 // which removes those controllers. A tenant namespace still Terminating at that
 // point strands its finalizer with nothing left to clear it: the namespace
 // never finishes deleting, and the next local back-to-back run's BeforeAll
-// `create namespace` collides on the still-Terminating namespace (Q301). CI is
+// `create namespace` collides on the still-Terminating namespace. CI is
 // unaffected — it deletes the whole kind cluster per run, so nothing is reused.
 //
 // A spec's own AfterAll issues DeleteNamespace with --wait=false, so most tenant
@@ -487,7 +487,7 @@ func setupMetricsServer() {
 	//
 	// Pinned (not /latest/) for reproducibility and so the CI e2e workflow can
 	// pre-pull + kind-load the exact metrics-server image onto the nodes,
-	// keeping kubelet off registry.k8s.io at test time (Q150). Bump deliberately
+	// keeping kubelet off registry.k8s.io at test time. Bump deliberately
 	// and keep in sync with METRICSSERVER_VERSION in
 	// .github/workflows/e2e-reusable.yml.
 	const metricsServerVersion = "v0.8.1"
@@ -505,7 +505,7 @@ func setupMetricsServer() {
 	// also has to exceed kubelet's housekeeping interval (10s by default), or
 	// metrics-server keeps re-reading unchanged cAdvisor samples, discards them
 	// as duplicate timestamps, and never serves usage at all. The result is not
-	// a slower HPA but a dead one: on PR #874 both specs that gate on
+	// a slower HPA but a dead one: both specs that gate on
 	// ScalingActive=True (E2E_GMC_HPADrivesScaleUp and
 	// E2E_AGC_SkippedJobIsRedeliveredAfterCapacityFrees) timed out at 300s and
 	// 240s with "metrics-server not serving metrics".
@@ -523,7 +523,7 @@ func setupMetricsServer() {
 // context to kind-$KIND_CLUSTER. Setup, specs and teardown all act on whatever
 // context kubectl resolves, so a context switched to a shared cluster would get
 // cert-manager, the CRDs and the GMC installed into it, and teardown's
-// `make undeploy` run against it (Q1201). A context that is unset or unreadable
+// `make undeploy` run against it. A context that is unset or unreadable
 // fails the same way. Ginkgo runs SynchronizedAfterSuite even when the
 // BeforeSuite fails, so teardown calls this too.
 func requireKindContext(action string) {

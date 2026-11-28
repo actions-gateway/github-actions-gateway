@@ -15,28 +15,27 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/gmc/test/utils"
 )
 
-// E2E_AGC_ScaleSetRecovery is the Q519 gate: scale-set disruption recovery run
+// E2E_AGC_ScaleSetRecovery gates scale-set disruption recovery, run
 // end-to-end under the chart's REAL agc-tenant-role, on a cluster that enforces
 // RBAC. The envtest pair (TestAGC_Drain_ScaleSetWorkerTerminalWithMark_Recovers and
 // its preemption twin) proves the same mechanism against a real apiserver — but
-// envtest's client runs as admin, which is exactly how Q502's claim and
-// completed-at pod patches shipped without their `pods` `patch` grant and silently
-// 403'd on every real install. This spec exists so that failure class fails a CI
-// gate: if a future controller change needs an RBAC verb the chart role does not
-// grant, the claim patch is refused, no rerun ever fires, and the rerun assertion
-// below goes red.
+// envtest's client runs as admin, so a claim or completed-at pod patch missing its
+// `pods` `patch` grant passes there and silently 403s on every real install. This
+// spec exists so that failure class fails a CI gate: if a future controller change
+// needs an RBAC verb the chart role does not grant, the claim patch is refused, no
+// rerun ever fires, and the rerun assertion below goes red.
 //
 // # What is and is not exercised, stated plainly
 //
 // The recovery half of the scale-set tier runs for real: the deployed AGC's
 // RunnerSet reconciler (under the chart role), its worker-pod watch, the
-// Failed-with-deletion-mark discriminator (Q502), the optimistic-lock claim patch,
+// Failed-with-deletion-mark discriminator, the optimistic-lock claim patch,
 // and the rerun-failed-jobs call to fakegithub. The ACQUISITION half does not: this
 // spec's gateway points at a host that does not resolve (see below), so the
 // listener's session never opens here and the worker pod is staged by the
 // spec rather than provisioned from an assignment. That is now a property of this
-// spec rather than of the venue — fakegithub serves the scale-set protocol as of
-// Q528, and E2E_AGC_ScaleSetAcquisition drives the acquisition half through it. The
+// spec rather than of the venue — fakegithub serves the scale-set protocol,
+// and E2E_AGC_ScaleSetAcquisition drives the acquisition half through it. The
 // deliberately-failing bootstrap is retained here because this spec's subject is the
 // recovery scan running on a set whose listener is NOT up (see below), which is the
 // harder case. The pod restates the recovery-relevant shape
@@ -72,7 +71,7 @@ import (
 // Do not "fix" that URL to something reachable. The condition wait below is the
 // spec's precondition, not a formality: point it at the stub and the listener comes
 // up, the wait times out after four minutes, and the spec fails having tested
-// nothing (which is how Q528 first broke it).
+// nothing.
 var _ = Describe("E2E_AGC_ScaleSetRecovery", Ordered, func() {
 	const (
 		tenantNS   = "tenant-ss-recovery"
@@ -93,11 +92,10 @@ var _ = Describe("E2E_AGC_ScaleSetRecovery", Ordered, func() {
 
 		// An attempt that never exercised the chart role is re-staged rather than
 		// asserted on: the AGC was replaced inside the claim window, or the recovery
-		// scan never saw the disruption at all (Q549). Bounded — the same miss in every
+		// scan never saw the disruption at all. Bounded — the same miss in every
 		// one of three consecutive windows is not churn, it is a defect worth failing
-		// on. A pod gone before the claim landed used to be a third of these and is
-		// not any more: since Q1108 the claim outlives the pod, so that attempt is one
-		// the AGC must recover from.
+		// on. A pod gone before the claim landed is not one of these: the claim
+		// outlives the pod, so that attempt is one the AGC must recover from.
 		maxAttempts = 3
 
 		// The recovery-relevant shape ProvisionScaleSetWorker stamps, restated as
@@ -187,7 +185,7 @@ var _ = Describe("E2E_AGC_ScaleSetRecovery", Ordered, func() {
 		// produce the re-run — the deletion arm is deliberately not restart-safe
 		// (provisioner/eviction_scaleset.go). The window is not the spec's to control:
 		// the GMC owns the AGC Deployment and rolls it when its rendered pod template
-		// changes (Q549, measured on run 30658951388). So each attempt pins the control
+		// changes (measured on run 30658951388). So each attempt pins the control
 		// plane it is testing, and a broken pin means the attempt measured nothing.
 		// Reasoning: testing.md § Pin the process when the signal comes out of its memory.
 		var runID string
@@ -226,7 +224,7 @@ var _ = Describe("E2E_AGC_ScaleSetRecovery", Ordered, func() {
 			// shells out to kubectl per sample, so a teardown that completes inside one
 			// invocation leaves it empty — a fact about the sampler, not about the AGC.
 			// Requiring it non-empty reddened run 32934571793, whose AGC had already
-			// claimed the disruption and called rerun-failed-jobs (Q549). The claim's
+			// claimed the disruption and called rerun-failed-jobs. The claim's
 			// proof is the rerun — the reconciler calls GitHub only after the claim patch
 			// succeeds, so a rerun landing IS the claim landing.
 			observed := newFieldRecorder(tenantNS, probePod,
@@ -259,7 +257,7 @@ var _ = Describe("E2E_AGC_ScaleSetRecovery", Ordered, func() {
 			// The whole point. If the chart role were missing a verb the recovery path
 			// needs — the pods patch behind the claim above all — the claim is refused
 			// with a Forbidden and no rerun ever fires, which is exactly the 403-broken
-			// shipping mode Q502 found and this spec exists to catch. handleEviction
+			// shipping mode this spec exists to catch. handleEviction
 			// waits out evictionRetryDelay (5s here) before calling GitHub, so the rerun
 			// needs room to appear.
 			if waitForRerun(runID, 90*time.Second, 2*time.Second) {
@@ -270,9 +268,9 @@ var _ = Describe("E2E_AGC_ScaleSetRecovery", Ordered, func() {
 			// entirely on whether the attempt got a window in which the recovery could
 			// have run at all. Two ways it does not, both re-staged rather than failed.
 			//
-			// A third used to sit here and is gone with Q1108: the pod being deleted
-			// before the claim landed. The claim no longer lives on the pod, so that is
-			// now a case the AGC must recover from rather than one the spec excuses.
+			// The pod being deleted before the claim landed is not one of them: the
+			// claim does not live on the pod, so that is a case the AGC must recover
+			// from rather than one the spec excuses.
 
 			if nowAGC := agcPodIdentity(tenantNS, agcDeploy); nowAGC != pinnedAGC {
 				AddReportEntry("Q549 re-staging", fmt.Sprintf(
@@ -309,9 +307,8 @@ var _ = Describe("E2E_AGC_ScaleSetRecovery", Ordered, func() {
 
 		By("asserting the run was re-run exactly once")
 		// The recovery-claim ledger is what makes recovery at-most-once per disrupted
-		// pod, across however many reconciles observe the terminating pod — and, since
-		// Q1108, across the pod's own removal, which is what took the claim with it
-		// when the claim was an annotation on the pod.
+		// pod, across however many reconciles observe the terminating pod — and across
+		// the pod's own removal, since the claim does not live on the pod.
 		Consistently(func(g Gomega) {
 			g.Expect(rerunCountForRun(runID)).To(Equal(1),
 				"one deletion produced more than one rerun; the at-most-once claim on the "+
@@ -326,7 +323,7 @@ var _ = Describe("E2E_AGC_ScaleSetRecovery", Ordered, func() {
 // else the AGC logs about a worker pod does.
 //
 // It is the second "this attempt proves nothing" discriminator, beside a replaced
-// control plane (Q549). The scan lists from the informer cache
+// control plane. The scan lists from the informer cache
 // at the top of a reconcile, so a drained worker is judged only if a reconcile begins
 // inside the seconds between the kubelet publishing the terminal phase and the kubelet
 // removing the object. Measured on the two sightings that reached Fail: runs
@@ -356,10 +353,9 @@ func agcReachedNoDisruptionVerdict(ns, deploy, probePod string) bool {
 // on NXDOMAIN — never a dial timeout that would stall the reconcile loop this spec
 // depends on (see the package comment).
 //
-// It used to name the fakegithub service over https, failing on the TLS handshake
-// against the plaintext port. That stopped working when Q528 taught the AGC to swap
-// exactly that scheme for exactly that host: the bootstrap started succeeding and
-// this spec's precondition evaporated. An unresolvable host is outside the rewrite's
+// It must not name the fakegithub service over https: the AGC swaps exactly that
+// scheme for exactly that host, so the bootstrap would succeed and this spec's
+// precondition would evaporate. An unresolvable host is outside the rewrite's
 // scope (cmd/agc/internal/controller.scaleSetStubURLs) and cannot be re-pointed by
 // anything, which is the property this spec actually needs.
 //
@@ -415,7 +411,7 @@ spec:
 // code is load-bearing twice over: a non-zero exit is what lands the pod in
 // PodFailed (the only phase the deletion arm recovers), and the recorded
 // finishedAt it produces is what the scan orders the deletion mark against — a
-// worker that never ran has no exit record and must not be recovered (Q502).
+// worker that never ran has no exit record and must not be recovered.
 func scaleSetWorkerProbeManifest(ns, name, runnerSet, runID, repository, image string) string {
 	return fmt.Sprintf(`apiVersion: v1
 kind: Pod

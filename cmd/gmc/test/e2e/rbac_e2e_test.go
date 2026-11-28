@@ -31,7 +31,7 @@ var _ = Describe("E2E_GMC_RBAC", Ordered, func() {
 	})
 
 	// Dump before AfterAll deletes the namespace; the RBAC objects these specs
-	// probe are in the inventory (Q666).
+	// probe are in the inventory.
 	AfterEach(func() {
 		if CurrentSpecReport().Failed() {
 			utils.DumpProvisioningDiagnostics(gmcNamespace, managerDeployment, tenantNS)
@@ -45,7 +45,7 @@ var _ = Describe("E2E_GMC_RBAC", Ordered, func() {
 
 	// BeforeAll waits only for the proxy, which the EgressProxy reconciler owns;
 	// the ActionsGateway reconciler applies the AGC RoleBinding in its own pass,
-	// unordered against it (Q1277), so both AGC specs poll.
+	// unordered against it, so both AGC specs poll.
 	It("E2E_GMC_AGCServiceAccountHasRole: AGC ServiceAccount is bound to expected Role", func() {
 		By("checking RoleBinding subjects include the AGC ServiceAccount")
 		Eventually(func(g Gomega) {
