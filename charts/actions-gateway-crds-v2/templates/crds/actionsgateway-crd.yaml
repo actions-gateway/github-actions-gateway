@@ -688,25 +688,33 @@ spec:
                 default: Record
                 description: |-
                   OOMKillReasons selects what this tenant's AGC does with the reason an
-                  out-of-memory reporter writes on a worker pod whose runner was killed for
-                  memory: a pod condition of type oom.actions-gateway.com/<container>, whose
-                  reason names the limit that ran out. The reporter is its own chart, which
-                  the gateway's does not install.
+                  out-of-memory reporter gives for a runner killed for memory. The reporter
+                  writes it on the worker pod as a condition of type
+                  oom.actions-gateway.com/<container>, whose reason names the limit that ran
+                  out. The reporter is its own chart, which the gateway's does not install.
 
-                  Record (the default) repeats the reason in the failed job's record and its
-                  PlatformFaultOnFailedJob Event and changes nothing the AGC does. Act also
-                  waits up to 30 seconds after the pod ends for the runner's condition to
-                  name a limit, then acts on it: where the limit that ran out was the pod's
-                  (PodLimit) or above the pod (PodsLimit, AbovePods), no limit is raised and
-                  no automatic re-run is requested, an EvictionRerunWithheld Event says which
-                  ran out, and actions_gateway_eviction_rerun_withheld_total counts it with
-                  reason="above_container". ContainerLimit is handled as with no reason, and
-                  its Event names the limit. Unknown, a reason read from the kernel log
-                  alone, or none in time leaves the AGC acting as under Record.
+                  Record, the default, changes nothing the AGC does. The reason is repeated
+                  in the failed job's record and its PlatformFaultOnFailedJob Event.
 
-                  Set Act only where the reporter is installed and trusted: whoever can
-                  write a pod's status can write the condition, and under Act a forged
-                  reason above the container withholds a re-run the job would otherwise get.
+                  Act also acts on the reason. After a runner's pod ends, the AGC waits up to
+                  30 seconds for the runner's condition to name a limit, and then handles the
+                  kill by that limit:
+
+                  PodLimit, PodsLimit or AbovePods: the pod's own limit ran out, or memory
+                  above the pod did. No limit is raised and no automatic re-run is requested.
+                  An EvictionRerunWithheld Event says which limit ran out, and
+                  actions_gateway_eviction_rerun_withheld_total counts the kill with
+                  reason="above_container".
+
+                  ContainerLimit: handled as with no reason, except that its Event names the
+                  limit.
+
+                  Unknown, a reason read from the kernel log alone, or no limit named within
+                  30 seconds: handled as under Record.
+
+                  Set Act only where the reporter is installed and trusted. Whoever can write
+                  a pod's status can write the condition, and under Act a forged reason above
+                  the container withholds a re-run the job would otherwise get.
 
                   Switching it between Record and Act is a rolling restart of the AGC.
                 enum:
