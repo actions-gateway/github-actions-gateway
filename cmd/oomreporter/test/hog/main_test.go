@@ -26,6 +26,7 @@ func TestNest_LeavesItsCgroupAndNamesTheRest(t *testing.T) {
 	leaf := []string{"x,task_memcg=", "kubepods.slice"}
 	assert.Equal(t, strconv.Itoa(32<<20), read(append(leaf, "memory.max")...))
 	assert.Equal(t, "1", read(append(leaf, "memory.oom.group")...))
+	assert.Equal(t, "0", read(append(leaf, "memory.swap.max")...))
 	assert.Equal(t, pid, read(append(leaf, "cgroup.procs")...))
 	assert.Equal(t, filepath.Join(append([]string{cgroupRoot}, leaf...)...), dir)
 

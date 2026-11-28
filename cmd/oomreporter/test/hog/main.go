@@ -91,6 +91,10 @@ func nest(names []string) (string, error) {
 	if err := write(filepath.Join(dir, "memory.max"), strconv.Itoa(32<<20)); err != nil {
 		return "", err
 	}
+	// Else a node with swap pages the hog out at its limit and never kills it.
+	if err := write(filepath.Join(dir, "memory.swap.max"), "0"); err != nil {
+		return "", err
+	}
 	// The kernel then prints the group it kills whole, as it does for a container.
 	if err := write(filepath.Join(dir, "memory.oom.group"), "1"); err != nil {
 		return "", err
