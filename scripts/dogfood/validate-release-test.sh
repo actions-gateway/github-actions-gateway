@@ -6,27 +6,27 @@
 # smoke) — plus dispatch_e2e_run (the run-scoped e2e dispatch) and the
 # teardown-time failure diagnostics.
 #
-# Why the pre-billable steps are tested: both used to fail LATE. A run
+# Why the pre-billable steps are tested: both can fail LATE. A run
 # dispatched into a busy concurrency group parks in its single pending slot,
 # where the next push to main cancels it — and the latest run usually is in
 # flight, minutes after a merge — which would abort the gate *after* the node
-# scale-up, RC deploy, and on-demand e2e AGC (PR #710 hit the rerun-era analog);
+# scale-up, RC deploy, and on-demand e2e AGC;
 # a missing .build/cosign aborted the CRD-smoke leg ~25 minutes in, after a full
-# cluster cycle (Q356). Both now run before any billable work, and the paths
+# cluster cycle. Both now run before any billable work, and the paths
 # that regress (in-flight wait, timeout, missing/overridden cosign) are
 # asserted here. dispatch_e2e_run is tested because it carries the run-scoped
 # routing (the `runner` input) that replaced the repo-wide GAG_E2E_RUNNER flip
-# (2026-07-31 incident) — a dispatch that silently dropped the input would
+# — a dispatch that silently dropped the input would
 # re-run the matrix on GitHub-hosted runners and validate nothing.
 #
 # Why the diagnostics are tested: teardown's scale-to-0 evicts every pod and so
 # destroys the evidence (FailedScheduling reasons above all) that explains a
-# failed gate (Q355). Both directions matter: the snapshot must run on failure
+# failed gate. Both directions matter: the snapshot must run on failure
 # BEFORE the stop scripts, and a broken snapshot (e.g. no cluster credentials)
 # must never block the teardown that keeps billable nodes from stranding.
 #
 # Why the reclaim is tested: it is the one path here that tears down a cluster
-# the running process never scaled up (Q640), so its trigger has to be exactly
+# the running process never scaled up, so its trigger has to be exactly
 # an orphaned lease and nothing else — a free target and a live gate must both
 # leave the cluster alone, and the lease has to survive a reclaim that could not
 # finish, or the leak it records is lost. lease-test.sh covers the lease states
@@ -51,7 +51,7 @@ RELEASE_PROGRESS_FILE=""
 export RELEASE_PROGRESS_FILE
 # Scoped as well as disabled: progress_init removes RELEASE_STATUS_FILE whether
 # or not the stream is on, so disabling the stream alone leaves the live default
-# reachable from here (Q777).
+# reachable from here.
 RELEASE_STATUS_FILE="${REPO_ROOT}/tmp/validate-release-test-status.$$.json"
 export RELEASE_STATUS_FILE
 # shellcheck source=scripts/dogfood/validate-release.sh
@@ -198,7 +198,7 @@ settle_e2e_lane >"${WORKDIR}/out"
 check_contains "E2E_WORKFLOW selects the lane" "e2e-calico.yml" "$(cat "${WORKDIR}/out")"
 unset E2E_WORKFLOW
 
-# --- Q854: a transient gh read is retried; the dispatch is not ---------------
+# --- a transient gh read is retried; the dispatch is not --------------------
 #
 # One `HTTP 401: Bad credentials` at 645s of the settle wait killed a
 # v1.5.0-rc.1 run after 43 good polls, with twenty-odd calls succeeding
@@ -360,7 +360,7 @@ else
 	echo "ok   a non-executable cosign fails the preflight"
 fi
 
-# --- Q631: the e2e pool's CPU budget is reserved before CI can compete for it -
+# --- the e2e pool's CPU budget is reserved before CI can compete for it ------
 #
 # The gate is its own competitor: the deploy leg routes CI to GAG, whose
 # `workers` pool autoscales out of the same project-wide CPUS_ALL_REGIONS budget
@@ -594,13 +594,13 @@ else
 fi
 check_contains "an unvalidated Throughput is called out" "NOT VALIDATED THIS RUN" "${out}"
 check_contains "the sample counts are printed" "sampleCounts=[4 6]" "${out}"
-# Q488: AwaitingSamples is the ONLY state whose cause is short history, so it is
+# AwaitingSamples is the ONLY state whose cause is short history, so it is
 # the only one allowed to say so — and it must not repeat the old advice to
 # deploy spec.sizing ahead of the RC window, which sampling never depended on.
 check_contains "an immature history names the sample shortfall" "short of ${MIN_SAMPLES_FOR_DRIFT} samples" "${out}"
 check_contains "an immature history denies the soak requirement" "not a multi-day soak" "${out}"
 
-# Q488: an EMPTY ci state is a different defect — spec.sizing never reached the
+# An EMPTY ci state is a different defect — spec.sizing never reached the
 # cluster — and must not be reported as a sample shortfall. The distinction is
 # load-bearing: start.sh cannot deploy a CR edit, so an operator sent to wait for
 # samples would wait forever on a tenant that has no profile configured at all.
@@ -622,7 +622,7 @@ else
 	echo "ok   an undeployed Throughput is not blamed on sample history"
 fi
 
-# --- Q355: failure diagnostics are captured before teardown evicts them ---
+# --- failure diagnostics are captured before teardown evicts them ---
 
 # Stub the cluster touchpoints. kubectl records its argv (proving which
 # snapshots run) and prints nothing, so the unhealthy-pod describe loop has no
@@ -684,7 +684,7 @@ else
 fi
 check_contains "a green teardown still stops" "stub stop" "${out}"
 
-# --- Q640: an orphaned run is reclaimed; nothing else is ---------------------
+# --- an orphaned run is reclaimed; nothing else is --------------------------
 #
 # The killed-gate state is a lease for this target whose owning process is gone.
 # The stop scripts are stubbed through SCRIPT_DIR and log to a file (they run as
@@ -750,7 +750,7 @@ run_reclaim
 check "an unclaimed target reclaims nothing" 0 "${RECLAIM_RC}"
 check "an unclaimed target runs no teardown" "" "$(cat "${STOP_LOG}")"
 
-# The Q640 state itself.
+# The killed-gate state itself.
 arm_lease orphaned
 run_reclaim
 check "an orphaned gate's cluster is torn back down" 0 "${RECLAIM_RC}"
@@ -780,7 +780,7 @@ remote_lease() {
 }
 
 # A gate on another host renewing its lease owns the cluster as surely as one
-# here does: the case Q1158 exists for, a CI run and a local one at once.
+# here does: the case a shared lease exists for, a CI run and a local one at once.
 arm_lease free
 remote_lease 30
 run_reclaim
@@ -849,8 +849,8 @@ check "the lease is still held while the stop scripts run" \
 
 # A stop script that refuses and returns leaves nodes up exactly as a kill
 # mid-drain does, so the lease must outlive it: --reclaim keys on nothing else,
-# and dropping it reported "nothing to reclaim" while three instances billed
-# (Q1155). Each stop script is failed on its own, since either refusal strands.
+# and dropping it reported "nothing to reclaim" while three instances
+# billed. Each stop script is failed on its own, since either refusal strands.
 for failing in RECLAIM_E2E_STOP_RC RECLAIM_STOP_RC; do
 	script="stop.sh"
 	[[ "${failing}" == RECLAIM_E2E_STOP_RC ]] && script="e2e-stop.sh"
@@ -880,7 +880,7 @@ OWNER_ALIVE=""
 check "a kept lease is reclaimable once the gate exits" "orphaned" \
 	"$(lease_state "${PROJECT}" "${ZONE}" "${CLUSTER}")"
 
-# --- Q1157: a pass whose teardown left nodes up does not exit 0 ---------------
+# --- a pass whose teardown left nodes up does not exit 0 --------------------
 #
 # The status is the gate's process status after its EXIT trap, which only a child
 # bash can observe: calling teardown in a subshell never fires the trap, and a
@@ -921,7 +921,7 @@ done
 
 # A gate whose renewals lapsed can find another holder on its lease: a host
 # reclaimed it and may be running its own gate. That teardown must leave the
-# cluster alone and the successor's lease intact, and must not exit 0 (Q1158).
+# cluster alone and the successor's lease intact, and must not exit 0.
 arm_lease free
 remote_lease 30
 out="$(
@@ -1210,7 +1210,7 @@ check "a declined drive leaves nothing to undo" "" "${E2E_QUOTA_RESTORE}"
 check_contains "a declined drive says so in the progress stream" "NOT driven" "${CAPACITY_DRIVEN}"
 
 # A rung missing from withheldCapacity is the regression this leg exists for —
-# an absent reason means the rung was never evaluated on this tier (Q443), which
+# an absent reason means the rung was never evaluated on this tier, which
 # is a different statement from it not binding.
 CAP_RUNGS="capacity scaleup"
 cap_reset
@@ -1387,7 +1387,7 @@ check "an untightened ceiling is left alone" "6" "$(cap_hard)"
 check "a no-op restore issues no patch" "0" "$(cap_patches)"
 
 
-# --- the soak reading and the mirror census (Q1048, Q1059) -------------------
+# --- the soak reading and the mirror census -------------------
 #
 # Both legs are READINGS: they must report what they found and must never fail
 # the gate, because a negative reading is evidence the release exists to gather.
@@ -1536,7 +1536,7 @@ check "soak: a failed apply does not fail the gate" "0" "${rc}"
 check "soak: a failed apply still records Q1059" "Q1059" "$(reading_for Q1059 id)"
 check "soak: a failed apply records Q1059 as not-taken" "not-taken" "$(reading_for Q1059 verdict)"
 
-# --- the DinD leg (Q1159) -----------------------------------------------------
+# --- the DinD leg -----------------------------------------------------
 #
 # e2e_leg runs whatever E2E_VARIANT names, Kata by default. dind_leg must take
 # the Kata tenant down before e2e-start.sh re-applies the dind overlay over the
@@ -1576,7 +1576,7 @@ else
 	check "dind leg: takes the Kata tenant down before starting the DinD one" "stop before start" "stop at ${stop_at}, start at ${start_at}"
 fi
 
-# --- the Dragonfly leg (Q1160) -----------------------------------------------
+# --- the Dragonfly leg -----------------------------------------------
 #
 # dragonfly_leg follows dind_leg, so it must take the DinD tenant down, put the
 # variant back to Kata (dind_leg exported dind), and hand e2e-start.sh the
@@ -1679,7 +1679,7 @@ check_contains "probe: a failed create still deletes the pod, detached" \
 
 df_reading() { jq -r --arg c "$1" --arg f "$2" 'select(.id=="Q539" and .criterion==$c)|.[$f]' "${RELEASE_READINGS_FILE}" | tail -1; }
 
-# dfdaemon's routing lines, in the shape the Q539 plan measured on kind.
+# dfdaemon's routing lines, in the shape the Dragonfly back-end plan measured on kind.
 p2p_log() {
 	local i
 	for ((i = 0; i < $1; i++)); do echo "INFO proxy HTTPS request via dfdaemon by rule config"; done
@@ -1735,7 +1735,7 @@ check "connect: a refusal behind a dead control is not-taken" "not-taken" "$(df_
 FAKE_PROBE_OUT=""; run_net dragonfly_connect_reading
 check "connect: no probe output is not-taken" "not-taken" "$(df_reading connect-upstream-tls verdict)"
 
-# The node client's readings (Q540), recorded under Q540.
+# The node client's readings.
 node_reading() { jq -r --arg c "$1" --arg f "$2" 'select(.id=="Q540" and .criterion==$c)|.[$f]' "${RELEASE_READINGS_FILE}" | tail -1; }
 node_log() {
 	local i
@@ -1836,7 +1836,7 @@ check "readings: no node-client reading without the node client" "" "$(node_read
 check "readings: all four are recorded" "4" "$(jq -s 'map(select(.id=="Q539"))|length' "${RELEASE_READINGS_FILE}")"
 check "readings: none of them reads as a pass" "0" "$(jq -s 'map(select(.id=="Q539" and .verdict=="pass"))|length' "${RELEASE_READINGS_FILE}")"
 
-# Q1366: the readings run at once. Each of the three slow probes holds until it
+# The readings run at once. Each of the three slow probes holds until it
 # has seen the other two start, so a serial run times the first one out, and the
 # battery holds until both worker probes are done, so a record written as it is
 # taken would land them ahead of it. One worker probe reports nothing while the
@@ -2029,7 +2029,7 @@ rc=0
 leg_selected kata || rc=$?
 check "legs: an unnamed leg is not" "1" "${rc}"
 
-# Q1217: every leg's JUnit report is downloaded and summarised. The gh stub
+# Every leg's JUnit report is downloaded and summarised. The gh stub
 # fails the way the real CLI does when e2e-report.xml already exists in --dir
 # ("error extracting"), so legs sharing one folder lose every report after the
 # first; the summary script is stubbed to log which report it was handed.
@@ -2058,7 +2058,7 @@ check_contains "e2e report: the second leg's report is its own file" "/e2e-repor
 check_contains "e2e report: the header names the run" "=== e2e report: run 222, e2e-junit-report-kindnet ===" "$(cat "${SCRATCH}/report.out")"
 check "e2e report: no leg is skipped as missing" "0" "$(grep -c 'skipping the report' "${SCRATCH}/report.out" || true)"
 
-# The evidence publish reads (Q880): the candidate's commit, then each leg as it
+# The evidence publish reads: the candidate's commit, then each leg as it
 # passes. The commit is the remote's answer for the tag.
 EVIDENCE_COMMIT=1111111111111111111111111111111111111111
 # shellcheck disable=SC2329  # reached through retry_backoff in gh_retry
@@ -2120,7 +2120,7 @@ check "evidence: a non-candidate tag writes none" "absent" "$([[ -e "${SCRATCH}/
 GATE_EVIDENCE_FILE=""
 gh() { scripted_gh "$@"; }
 
-# --- Q1171: the storage leg runs the RC's signed sweep and reads storedVersions -
+# --- the storage leg runs the RC's signed sweep and reads storedVersions -
 #
 # Stubbed at the edges — release download, cosign, helm, kubectl, the binary —
 # so each case is the evidence one tool hands back. What is asserted is that an
@@ -2287,7 +2287,7 @@ crd_smoke_case >"${STORAGE_DIR}/out" 2>&1 || rc=$?
 check "crd-smoke: a verified manifest is applied and checked" "0" "${rc}"
 check_contains "  ...server-side" "kubectl apply --server-side -f ${STORAGE_DIR}/work/actions-gateway-crds-v2.yaml" "$(cat "${STORAGE_LOG}")"
 
-# Q1365: the CI wait returns on the images, so a leg that reads what chart-publish
+# The CI wait returns on the images, so a leg that reads what chart-publish
 # produces waits for the whole run itself, and a red run stops it before any read.
 AWAIT_DIR="${STORAGE_DIR}/await"
 mkdir -p "${AWAIT_DIR}"
@@ -2319,7 +2319,7 @@ for leg in crd_smoke storage; do
 	check "  ...and never calls the wait" "" "$(cat "${AWAIT_DIR}/calls")"
 done
 
-# Q1364: the e2e node is started during deploy, after the CPU reservation and
+# The e2e node is started during deploy, after the CPU reservation and
 # before CI is routed, and only when the Kata leg will use it.
 DEPLOY_DIR="${SCRATCH}/deploy"
 mkdir -p "${DEPLOY_DIR}"
@@ -2353,7 +2353,7 @@ prewarm_rc=0
 check "e2e node: a refused resize does not fail the gate" 0 "${prewarm_rc}"
 check_contains "  ...and says what it costs" "e2e-prewarm: warning:" "$(cat "${SCRATCH}/prewarm.out")"
 
-# Q1363: the Dragonfly leg empties the e2e pool after the DinD tenant is down and
+# The Dragonfly leg empties the e2e pool after the DinD tenant is down and
 # before its own e2e_leg dispatches, and a pool that will not empty is a warning.
 DF_DIR="${SCRATCH}/dragonfly"
 mkdir -p "${DF_DIR}"

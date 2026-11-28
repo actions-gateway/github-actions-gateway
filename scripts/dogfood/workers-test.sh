@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Unit tests for scripts/dogfood/lib/workers.sh — the worker-pod occupancy
-# probes the dogfood teardown scripts gate on (Q434).
+# probes the dogfood teardown scripts gate on.
 #
 # Why this is tested: the drain gate decides whether a billable scale-down is
 # allowed to proceed, and both of its failure modes are silent and expensive.
@@ -243,7 +243,7 @@ esac
 
 # --- count_queued_scale_set_jobs / wait_for_scale_set_idle ------------------
 #
-# The GitHub-side probes (2026-07-31 incident): a job still queued at GitHub
+# The GitHub-side probes: a job still queued at GitHub
 # has no pod, so the pod probes cannot see it — and deleting the AGC under it
 # strands it. Stubbed like kubectl: one reading per gh call, `|` separating
 # lines within a reading, FAIL a gh that cannot reach GitHub.
@@ -331,8 +331,8 @@ check "scopes to a namespace when WORKER_POD_NAMESPACE is set" \
 	"$(cat "${ARGS_FILE}")"
 WORKER_POD_NAMESPACE=""
 
-# The drain-timeout diagnostic names the pod: a broken column spec printed
-# '<none>' for every pod name in the 2026-07-31 incident's output, hiding
+# The drain-timeout diagnostic names the pod: a broken column spec can print
+# '<none>' for every pod name in the drain output, hiding
 # exactly the thing an operator needed to chase.
 describe_inflight_workers >/dev/null
 check_args="$(cat "${ARGS_FILE}")"

@@ -4,13 +4,13 @@
 # autoscaler's own schedule, which this script neither drives nor waits for.
 # See the GKE dogfood plan (indexed in docs/plan/README.md), Part F.
 #
-# On-demand (Q231): deleting the ActionsGateway makes the GMC tear down the
+# On-demand: deleting the ActionsGateway makes the GMC tear down the
 # per-tenant AGC pod, freeing its standing ~500m CPU on the system node. The
 # namespace, App Secret, ResourceQuota, ClusterRunnerTemplate, RunnerSet, and
 # NetworkPolicy are left in place — inert without the gateway and cheap to keep,
 # so a later e2e-start.sh re-applies the gateway and the AGC comes back.
 #
-# Drain BEFORE delete (2026-07-31 incident): the AGC is the only thing that
+# Drain BEFORE delete: the AGC is the only thing that
 # serves jobs already queued on the scale set and the only thing that reaps
 # worker pods. Deleting it under either strands them — a queued job waits
 # forever (wedging its workflow's concurrency group), and an orphaned worker pod
@@ -18,7 +18,7 @@
 # this script waits for both to clear first, and on timeout fails BEFORE the
 # delete, leaving the AGC alive to finish the work.
 #
-# Capacity (Q335/Q357): e2e-start.sh scaled the system pool up for the e2e
+# Capacity: e2e-start.sh scaled the system pool up for the e2e
 # window; this script scales it back to the running size dogfood/start.sh
 # leaves it in (derived from the deployed always-on tenants — lib/pool.sh).
 # dogfood/stop.sh later takes the whole system pool to 0 for the
@@ -37,7 +37,7 @@
 #   SKIP_E2E_DRAIN=1   Skip both drains and delete the AGC regardless. Anything
 #                      still queued or running is knowingly stranded.
 #   GAG_ROUTE_VARS=0   Leave vars.GAG_E2E_RUNNER untouched, for a caller that
-#                      never opened the repo-wide window; see start.sh (Q880).
+#                      never opened the repo-wide window; see start.sh.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -55,7 +55,7 @@ source "${REPO_ROOT}/scripts/dogfood/lib/workers.sh"
 E2E_SCALE_SET_LABEL="gag-ci-e2e"
 E2E_DRAIN_TIMEOUT="${E2E_DRAIN_TIMEOUT:-1500}"
 
-# System pool sizing (Q335/Q357). After the e2e window this script restores the
+# System pool sizing. After the e2e window this script restores the
 # running size dogfood/start.sh computes — derived from the deployed always-on
 # ActionsGateways (lib/pool.sh), so both scripts agree by construction and a
 # third tenant is not re-evicted here. SYSTEM_POOL_AT_REST_NODES pins the
@@ -127,20 +127,20 @@ main() {
 	kubectl delete actionsgateway dogfood-e2e \
 		--namespace "${E2E_TENANT_NAMESPACE}" --ignore-not-found
 
-	# Same argument for the registry pull-through cache (Q408): five idle pods
-	# would sit on the system pool that Q231 keeps the e2e AGC off. Scale rather
+	# Same argument for the registry pull-through cache: five idle pods
+	# would sit on the system pool the e2e AGC is kept off. Scale rather
 	# than delete, so the namespace, the NetworkPolicies and any PVC-backed layer
 	# cache survive the window — e2e-start.sh's apply restores replicas to 1.
-	# `kubectl scale` has no --ignore-not-found, and a cluster set up before Q408
-	# has no such namespace, so the presence read is what keeps this teardown from
+	# `kubectl scale` has no --ignore-not-found, and a cluster set up before the
+	# mirrors existed has no such namespace, so the presence read is what keeps this teardown from
 	# aborting there; skipping it only leaves pods running.
 	local mirrors
 	mirrors="$(kubectl get deployment --namespace gag-registry-mirror \
 		-l app=registry-mirror -o name 2>/dev/null || true)"
 	if [[ -n "${mirrors}" ]]; then
 		# The pods go, and their access logs go with them. That log is the only
-		# reading that says whether the job's pulls rode the mirror (Q408
-		# Phase 3), so say so before it is gone rather than after.
+		# reading that says whether the job's pulls rode the mirror, so
+		# say so before it is gone rather than after.
 		echo "Scaling the registry pull-through cache back to zero..."
 		echo "  (their access logs go with the pods; scripts/dogfood/e2e-mirror-hits.sh reads them)"
 		kubectl scale deployment --namespace gag-registry-mirror \
@@ -149,7 +149,7 @@ main() {
 		echo "No registry pull-through cache deployed — nothing to scale down."
 	fi
 
-	# The Dragonfly back end (Q539), present only after an
+	# The Dragonfly back end, present only after an
 	# E2E_MIRROR_BACKEND=dragonfly window: same lifecycle and the same presence
 	# read. Its CA Secret and the mirrors' copy of the certificate stay, so the
 	# next window reuses them rather than minting a new key.
@@ -162,7 +162,7 @@ main() {
 			-l app=dragonfly --replicas=0
 	fi
 
-	# The Dragonfly node client (Q540), present only after an
+	# The Dragonfly node client, present only after an
 	# E2E_DRAGONFLY_NODES=1 window. Deleted rather than kept, so the next window
 	# runs without it unless it asks again. dfinit's containerd edits stay on any
 	# e2e node still up until the pool scales it away; a pull there finds no
@@ -176,7 +176,7 @@ main() {
 	fi
 
 	# Restore the system pool to the running size now the e2e window is over
-	# (Q335/Q357) — derived from the deployed always-on ActionsGateways unless
+	# — derived from the deployed always-on ActionsGateways unless
 	# pinned. The e2e gateway was deleted above (and its namespace is excluded
 	# from the count anyway), so the derivation sees only the always-on tenants.
 	# --project/--zone are pinned per call so the resize never relies on the
@@ -193,7 +193,7 @@ main() {
 	# No duration here. Scale-down belongs to the cluster autoscaler, which this
 	# script neither drives nor waits for, and a number invites reading a pool
 	# that is merely slow as a pool that is stuck: measured 2026-08-28, a node
-	# took ~35 minutes against the "~10 min" this line used to print, and the
+	# took ~35 minutes against a printed "~10 min", and the
 	# gap nearly bought a hand-run `kubectl delete` and a pool resize against
 	# the prod-classified dogfood cluster to fix nothing.
 	echo "e2e pool nodes scale to 0 once in-flight jobs finish, on the cluster"

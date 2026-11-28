@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Assertions for the release-validation status renderer (Q616).
+# Assertions for the release-validation status renderer.
 #
 # The status object is what an agent reads to tell an operator where an
 # hour-long billable gate is, and the sentinel's every decision is derived from
@@ -188,7 +188,7 @@ echo '== the status file defaults beside the stream, so scoping one scopes both 
 # Both defaults name paths a live gate is writing. A suite that scopes only
 # RELEASE_PROGRESS_FILE would inherit the operator's real status file and
 # progress_init would unlink it, so the default is derived from the stream
-# rather than fixed (Q786). Every suite here scopes both already, which is why
+# rather than fixed. Every suite here scopes both already, which is why
 # these run a fresh source instead of asserting on the sourced state: a test
 # that reads this suite's own variables passes no matter what the library does.
 want_eq 'a scoped stream scopes the status file' \

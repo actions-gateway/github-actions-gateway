@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ci-identity-setup.sh — give GitHub Actions a keyless identity on the dogfood
 # project, so the release-candidate gate can run in CI instead of on a
-# maintainer's machine (Q880, milestone 1).
+# maintainer's machine.
 #
 # CI has no GCP access today, and a service-account key would contradict the
 # no-PEM workload identity this project ships as a feature. So the job proves who
@@ -23,7 +23,7 @@
 # before any GCP write, because a workflow naming a missing environment creates
 # it with no protection rules at all.
 #
-# ROLES are the gate's (Q880 milestone 3): it resizes node pools, updates the
+# ROLES are the gate's: it resizes node pools, updates the
 # cluster, writes the GMC's Helm release and the CRDs, and reads the project's
 # CPU quota and managed instance groups. The list is derived from the gcloud and
 # kubectl calls the dogfood scripts make, so the gate's first CI run confirms it.

@@ -7,12 +7,12 @@
 # Why it is tested: the script is idempotent by design, which is what makes its
 # failures durable. Every create is guarded by an exists check, so a flag left
 # off the first run is skipped by every run after it and can only be repaired by
-# deleting the resource. Q380 is the recorded instance — --workload-pool went
+# deleting the resource. --workload-pool is the recorded instance: it went
 # missing from the cluster create while the runbook documented it, and nobody
 # saw it because every subsequent run took the already-exists branch. The pool
 # flags below are the same shape: --disk-type=pd-standard is what keeps worker
-# capacity off the 500 GB regional SSD quota that capped the pool at ~4 nodes
-# (Q248).
+# capacity off the 500 GB regional SSD quota that capped the pool at
+# ~4 nodes.
 #
 # The other class is ordering. GAG_IMAGE_TAG is used twice — as the image tag
 # and as the git ref the CRD chart is archived from — and the whole point is
@@ -173,7 +173,7 @@ gmc_ready() { return "${GMC_IS_READY}"; }
 wait_for_gmc() { printf 'wait_for_gmc %s\n' "$*" >>"${CALL_LOG}"; }
 
 # reset_stubs — restore the default knobs: a first run against a project with no
-# cluster, a keychain holding a key, post-Q74 Webhook CRDs with a mintable CA,
+# cluster, a keychain holding a key, Webhook CRDs with a mintable CA,
 # and no RunnerTemplate to read an image back from.
 reset_stubs() {
 	: >"${CALL_LOG}"
@@ -296,7 +296,7 @@ cluster_create="$(call_line 'clusters create')"
 # Workload Identity is control-plane-wide and a HARD prerequisite of the Part F
 # e2e pool, whose --workload-metadata=GKE_METADATA is rejected with a 400
 # without it. Its absence is invisible until e2e-setup.sh runs, months later,
-# and is then repairable only by a separate control-plane update (Q380).
+# and is then repairable only by a separate control-plane update.
 check_contains "enables Workload Identity on the cluster" \
 	"--workload-pool=${PROJECT}.svc.id.goog" "${cluster_create}"
 # GAG's whole tenant-isolation story is NetworkPolicy, which the default GKE
@@ -310,8 +310,8 @@ worker_create="$(call_line 'node-pools create workers ')"
 # Spot is the right default for routine CI: cheap, and a preemption just re-runs.
 check_contains "makes the routine worker pool spot" "--spot" "${worker_create}"
 # pd-balanced boot disks count against the 500 GB regional SSD quota, which
-# capped this pool at ~4 nodes — a self-inflicted ceiling, not a real shortage
-# (Q248). pd-standard counts against the 4096 GB DISKS_TOTAL_GB instead.
+# capped this pool at ~4 nodes — a self-inflicted ceiling, not a real
+# shortage. pd-standard counts against the 4096 GB DISKS_TOTAL_GB instead.
 check_contains "keeps worker disks off the regional SSD quota" \
 	"--disk-type=pd-standard" "${worker_create}"
 check_contains "autoscales the worker pool from zero" "--min-nodes=0" "${worker_create}"
@@ -323,7 +323,7 @@ check_contains "taints the worker pool for worker pods only" \
 	"--node-taints=dedicated=workers:NoSchedule" "${worker_create}"
 
 od_create="$(call_line 'node-pools create workers-od')"
-# A benchmark wants a fixed, known node count. Q260 chased a job-starvation
+# A benchmark wants a fixed, known node count. One run chased a job-starvation
 # signal that turned out to be spot preemption dropping nodes 3->1 mid-burst;
 # the run only became readable once it was pinned to a non-preemptible pool.
 check_not_contains "keeps the benchmark pool off spot" "--spot" "${od_create}"
@@ -378,7 +378,7 @@ reset_stubs
 run_main
 # With a single GMC replica the chart's minAvailable: 1 permits zero voluntary
 # disruptions, so the scale-to-0 stop can never drain the system node — it
-# lingers Ready,SchedulingDisabled and keeps billing (Q236).
+# lingers Ready,SchedulingDisabled and keeps billing.
 check_contains "disables the PodDisruptionBudget that would block scale-to-0" \
 	"enabled: false" "$(grep -A1 '^podDisruptionBudget:' "${HELM_VALUES}")"
 check_contains "runs a single GMC replica" "replicaCount: 1" "$(cat "${HELM_VALUES}")"
@@ -394,7 +394,7 @@ check_before "preflights the cluster before installing anything" \
 # controllers, so this order must not be reversed.
 check_before "installs the v2 CRDs before the GMC that serves them" \
 	"archive" "upgrade --install gag"
-# A 1.x CRD's conversion webhook refuses the v2 apply until it is gone (Q1167).
+# A 1.x CRD's conversion webhook refuses the v2 apply until it is gone.
 check_before "drops a 1.x conversion webhook before applying the v2 CRDs" \
 	"patch crd actionsgateways.actions-gateway.com" "apply --server-side --force-conflicts"
 # A failed render must not leave the webhook gone with no apply to follow it.
@@ -414,7 +414,7 @@ check_not_contains "never installs onto a cluster that failed preflight" \
 	"upgrade --install gag" "$(cat "${CALL_LOG}")"
 
 # A CRD still storing an old version refuses the apply, and the webhook must still be
-# there when it does (Q1167).
+# there when it does.
 reset_stubs
 CRD_STORED='["v2beta1","v2"]'
 run_main
@@ -486,7 +486,7 @@ pem_file="$(printf '%s\n' "${secret_call}" | sed -n 's/.*--from-file=privateKey=
 check_contains "names the key file it created the Secret from" "/" "${pem_file}"
 check "cleans up the key temp file" "" "$(ls "${pem_file}" 2>/dev/null || true)"
 
-# --- the App key without a keychain (Q880): CI reuses the cluster's Secret ----
+# --- the App key without a keychain: CI reuses the cluster's Secret ----
 
 reset_stubs
 run_main
@@ -532,7 +532,7 @@ check_contains "pins the runner image when one is given" \
 
 # 2. Unset, with a toolchain-pinned image already live. Resetting that back to
 # the image-less upstream default makes `make` and Go vanish from every worker —
-# the Q295 footgun that cost a full validation cycle.
+# a footgun that has cost a full validation cycle.
 reset_stubs
 EXISTING_RUNNER_IMAGE="ghcr.io/octo/runner:pinned-by-hand"
 run_main
@@ -546,7 +546,7 @@ check_contains "pins the context on the runner image read-back" \
 	"--context gke_${PROJECT}_${ZONE}_${CLUSTER}" "$(call_line 'get runnertemplate')"
 
 # 3. Unset with nothing live: stay image-less so the AGC gap-fills
-# DefaultWorkerImage and injects the wrapper (the Q235 injection default).
+# DefaultWorkerImage and injects the wrapper (the injection default).
 reset_stubs
 run_main
 check_not_contains "stays image-less on a first run" \
@@ -560,7 +560,7 @@ manifests="$(cat "${MANIFESTS}")"
 # v2 is ScaleSet-only and has no acquisitionProtocol field at all, so the
 # protocol this tenant runs is now the API's by construction rather than a line
 # in the manifest. Asserting the absence, because the field's presence is what
-# broke the 2026-09-13 window: #1919 moved these CRs to v2beta1 and left the
+# broke a validation window: moving these CRs to v2beta1 left the
 # v2alpha1 knob behind, and the apply died on strict decoding after the nodes
 # were already up. See the reconciliation below for the general form.
 # Matched as a spec key rather than as a substring: the heredoc reaches kubectl
@@ -613,7 +613,7 @@ check_contains "authors the tenant CRs at v2" \
 # Every spec field these CRs author must exist on the v2 Go type.
 #
 # The assertion above reads the apiVersion and not the schema, and the same shape
-# passed for the whole life of the defect that took the 2026-09-13 window down: a
+# passed for the whole life of the defect that took that window down: a
 # field another version had, sitting in a v2 spec. The apiserver's strict decoding
 # catches it an hour in, with billable nodes already up. So this reconciles the
 # rendered manifests against the committed types instead of against a remembered

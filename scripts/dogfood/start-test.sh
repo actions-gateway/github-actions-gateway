@@ -154,7 +154,7 @@ check "propagates a failed rollout" "1" "${rc}"
 # --- routing: every dispatch carries its runner; the variable is optional -----
 #
 # A workflow's GITHUB_TOKEN cannot write repository variables, so the release
-# gate running in CI (Q880) sets GAG_ROUTE_VARS=0. The dispatches must still
+# gate running in CI sets GAG_ROUTE_VARS=0. The dispatches must still
 # reach the scale set, which is why each one names it through `runner` rather
 # than relying on vars.GAG_RUNNER having been set first.
 

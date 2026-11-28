@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/dogfood/e2e-mirror-hits.sh: the Q408 Phase 3 reading
+# Unit tests for scripts/dogfood/e2e-mirror-hits.sh: the Phase 3 reading
 # that says whether the job's pulls actually rode the mirror.
 #
 # Why it is tested. Phase 3 ran with an allow-all `e2e-open-egress` still on the

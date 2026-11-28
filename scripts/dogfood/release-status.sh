@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Print where the release-validation gate is, as one JSON object (Q616).
+# Print where the release-validation gate is, as one JSON object.
 #
 # The gate keeps this rendered at tmp/release-validation-status.json, so an
 # operator or an agent usually just reads that file. This is the same renderer

@@ -5,7 +5,7 @@
 #   # shellcheck source=scripts/dogfood/lib/workers.sh
 #   source "$REPO_ROOT/scripts/dogfood/lib/workers.sh"
 #
-# Why this exists (Q434): worker pods are reaped by their tenant AGC and by
+# Why this exists: worker pods are reaped by their tenant AGC and by
 # nothing else. Take the system pool to 0 while a CI job is in flight and the
 # AGC is evicted with nowhere to reschedule, so its workers keep running, their
 # `workers`-pool nodes stay pinned by pods no controller will ever delete, and
@@ -221,7 +221,7 @@ explain_inflight_workers() {
 		# `|| true` is what makes "best-effort" true: under pipefail a failed
 		# read fails the assignment, and errexit then aborts the whole
 		# diagnostic at the first unreadable pod — dropping every pod after it
-		# and, in stop.sh, the warning about not scaling the pool down (Q733).
+		# and, in stop.sh, the warning about not scaling the pool down.
 		why="$(worker_kubectl get events --namespace="${ns}" \
 			--field-selector="involvedObject.name=${pod},type=Warning" \
 			-o 'jsonpath={range .items[*]}{.reason}{": "}{.message}{"\n"}{end}' \
@@ -263,7 +263,7 @@ drain_progress_summary() {
 # read. Worker pods only exist for jobs an AGC has already acquired; a job still
 # queued at GitHub has no pod, so the pod probes above cannot see it — yet
 # deleting the AGC strands it just as surely (nothing is left to acquire it, and
-# its run wedges the workflow's concurrency group; 2026-07-31 incident). Reads
+# its run wedges the workflow's concurrency group). Reads
 # REPO from the environment like the callers' other gh touchpoints.
 #
 # A read failure is "unknown", never 0: callers gate an AGC delete on this, and

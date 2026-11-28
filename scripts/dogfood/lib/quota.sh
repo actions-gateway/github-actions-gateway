@@ -4,7 +4,7 @@
 #   # shellcheck source=scripts/dogfood/lib/quota.sh
 #   source "$REPO_ROOT/scripts/dogfood/lib/quota.sh"
 #
-# Why this exists (Q631): the release gate runs two legs that draw on one
+# Why this exists: the release gate runs two legs that draw on one
 # project-wide CPU limit. Its deploy leg routes CI to GAG, whose `workers` pool
 # autoscales to 8 e2-standard-4 nodes; its e2e leg then needs 2 n2-standard-8
 # nodes the autoscaler cannot get, and reports `FailedScaleUp: GCE quota
@@ -17,7 +17,7 @@
 # what is left.
 #
 # The budget is read live on purpose. A limit transcribed into a script or a doc
-# is a number that ages — CPUS_ALL_REGIONS was 32 until 2026-08-03 and is 64 now
+# is a number that ages — CPUS_ALL_REGIONS has already gone from 32 to 64
 # — and the arithmetic that depends on it ages with it.
 #
 # Callers must have `set -euo pipefail` active and PROJECT, CLUSTER and ZONE set.
@@ -93,7 +93,7 @@ pool_machine_type() {
 # GKE omits minNodeCount when it holds its 0 default, so the row arrives with a
 # leading empty field — ",8", not "0,8" — and the max lands in min unless the
 # split preserves it. An absent min is printed as the 0 it stands for. Same
-# proto3 omission as currentNodeCount (Q779).
+# proto3 omission as currentNodeCount.
 #
 # The separator is a comma rather than value()'s default tab because tab is an
 # IFS *whitespace* character: `read` drops leading runs of it whatever IFS is

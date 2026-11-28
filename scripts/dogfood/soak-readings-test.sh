@@ -155,7 +155,7 @@ want_eq "a re-read collapses to one row" 1 "$(wc -l <<<"$dup_rows" | tr -d ' ')"
 want_contains "the newest record wins" "second" "$dup_rows"
 want_lacks "the superseded record is not rendered" "first" "$dup_rows"
 
-# Two criteria under one id are two readings, not a re-read: Q539 records three,
+# Two criteria under one id are two readings, not a re-read: the Dragonfly back end records three,
 # and the census records one per mirror back end. Keyed on the id alone, the
 # newest would hide the rest.
 multi="${WORK}/multi.jsonl"

@@ -12,8 +12,8 @@
 # Identity leaves a runner able to mint the node service account's token from
 # the metadata server — a cluster that comes up, passes e2e, and is wrong. The
 # pool is created once and `node-pools describe` then short-circuits every
-# re-run, so the flag can only be fixed by deleting the pool. Q380 is the same
-# shape one level up: --workload-pool went missing from the cluster create for
+# re-run, so the flag can only be fixed by deleting the pool. setup.sh's
+# --workload-pool is the same shape one level up: it went missing from the cluster create for
 # months because every run took the already-exists branch.
 #
 # The secret is the other one. The App private key comes off the keychain
@@ -198,7 +198,7 @@ pool_create="$(call_line 'node-pools create e2e')"
 check_contains "creates the pool with nested virtualization" \
 	"--enable-nested-virtualization" "${pool_create}"
 # Without the explicit image type GKE defaults to COS, onto which kata-deploy
-# cannot install at all (Q226).
+# cannot install at all.
 check_contains "pins an image type kata-deploy can install onto" \
 	"--image-type=UBUNTU_CONTAINERD" "${pool_create}"
 # The security prerequisite: Kata isolates the kernel, not the pod network, so
@@ -207,7 +207,7 @@ check_contains "pins an image type kata-deploy can install onto" \
 check_contains "binds the pool to Workload Identity" \
 	"--workload-metadata=GKE_METADATA" "${pool_create}"
 # n2 for quota headroom, not performance: the regional C2_CPUS default is 8, one
-# node of this shape, so a refused scale-up has nowhere to retry (Q627).
+# node of this shape, so a refused scale-up has nowhere to retry.
 check_contains "uses the n2 family the regional quota can grow into" \
 	"--machine-type=n2-standard-8" "${pool_create}"
 # kata-deploy is scoped to the pool by this label; without it the installer
@@ -312,14 +312,14 @@ check_not_contains "leaves the PSA level to the variant overlay" \
 
 # `scheduling` accepts only nodeSelector and tolerations; an earlier revision
 # nested them under scheduling.nodeClassification and the API server rejected
-# the object outright (Q226).
+# the object outright.
 check_not_contains "never re-introduces the rejected nodeClassification field" \
 	"nodeClassification" "$(cat "${WORKDIR}/manifests.yaml")"
 check_contains "aliases kata onto the chart-owned kata-qemu handler" \
 	"handler: kata-qemu" "$(cat "${WORKDIR}/manifests.yaml")"
 # The pool is tainted dedicated=e2e:NoSchedule and the chart ships no
 # tolerations, so without these the installer can never reach the only nodes it
-# targets (found live under Q286).
+# targets.
 check_contains "tolerates the e2e taint so kata-deploy can land" \
 	"tolerations[0].value=e2e" "$(call_line 'kata-deploy')"
 

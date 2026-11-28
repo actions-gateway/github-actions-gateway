@@ -101,7 +101,7 @@ run timeout-with-no-run-fails 1 'timed out' v1.9.0-rc.3 "$NONE"
 run timeout-with-gh-down-fails 1 'gh run list failed' v1.9.0-rc.3 FAIL
 run unknown-tag-fails 1 'not in this checkout' v9.9.9-rc.1 "$GREEN"
 
-# --images (Q1365): returns once the image jobs have succeeded, whatever
+# --images: returns once the image jobs have succeeded, whatever
 # chart-publish is doing, and still refuses every other state.
 FLAG=--images
 VIEW="$VIEW_IMAGES_GREEN" run images-green-chart-publish-running 0 'images of v1.9.0-rc.3 were published' v1.9.0-rc.3 "$RUNNING"

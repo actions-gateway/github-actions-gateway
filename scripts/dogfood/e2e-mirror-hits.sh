@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Q408 Phase 3 validation: did the job's image pulls actually ride the mirror?
+# Phase 3 validation: did the job's image pulls actually ride the mirror?
 #
 # Phase 3 wires the clients (dockerd's daemon.json, the rewritten non-Hub refs,
 # helm's OCI ref, buildkit's config) while the Kata overlay's allow-all
@@ -26,13 +26,12 @@
 #   127.0.0.1 - - [29/Aug/2026:07:02:22 +0000] "GET /v2/ HTTP/1.1" 200 2 "" "curl/8.7.1"
 #   127.0.0.1 - - [29/Aug/2026:07:02:28 +0000] "GET /v2/library/alpine/manifests/3.20 HTTP/1.1" 200 9226 "" "curl/8.7.1"
 #
-# The 2026-08-28 capture the earlier version of this header quoted was taken
-# against an unfronted registry and carried a real client address; the lines
-# above are a separate reading, not that one restamped.
+# A capture against an unfronted registry carries a real client address; the
+# lines above are a reading of the fronted one.
 #
 # THE REMOTE ADDRESS IS THE POD'S OWN LOOPBACK, and reading it as the client is
 # the mistake this shape invites. Every pod fronts its registry with the
-# catalog-deny proxy (Q1022), so the registry sees 127.0.0.1 for every request
+# catalog-deny proxy, so the registry sees 127.0.0.1 for every request
 # and the source address survives only in that container's log. Nothing below
 # reads it: what discriminates is the request path and the user agent, and the
 # proxy forwards both unchanged.

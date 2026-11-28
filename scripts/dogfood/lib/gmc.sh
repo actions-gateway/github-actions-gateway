@@ -14,7 +14,7 @@
 #
 # The same resize gives GKE's konnectivity agents a node. They carry the API
 # server's calls to pods, so with none up every webhook call fails with `No agent
-# available` while the GMC and its endpoints read healthy (Q1016).
+# available` while the GMC and its endpoints read healthy.
 
 # shellcheck shell=bash
 

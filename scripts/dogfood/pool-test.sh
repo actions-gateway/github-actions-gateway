@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Unit tests for scripts/dogfood/lib/pool.sh — the derived system-pool sizing
-# the dogfood scripts share (Q357).
+# the dogfood scripts share.
 #
 # Why this is tested: the sizing decides a billable GKE resize AND whether every
 # tenant AGC can schedule. The two regressions that matter are silent — a count
@@ -75,7 +75,7 @@ FAKE_KUBECTL_FAIL=1
 check "unanswerable cluster derives the floor" 2 "$(required_system_nodes)"
 unset FAKE_KUBECTL_FAIL
 
-# --- pool_node_count: nodes listed by pool label, unknown when unreadable (Q1364) ---
+# --- pool_node_count: nodes listed by pool label, unknown when unreadable ---
 
 kubectl() {
 	[[ -z "${FAKE_KUBECTL_FAIL:-}" ]] || return 1
@@ -90,7 +90,7 @@ FAKE_KUBECTL_FAIL=1
 check "an unreadable cluster is unknown, never 0" unknown "$(pool_node_count e2e)"
 unset FAKE_KUBECTL_FAIL
 
-# --- empty_node_pool: resize to 0, then wait for the cluster to list none (Q1363) ---
+# --- empty_node_pool: resize to 0, then wait for the cluster to list none ---
 
 # empty_case NODE_COUNTS RESIZE_RC — the pool lists NODE_COUNTS' nodes on successive
 # reads (the last repeats; "fail" is an unreadable cluster), and the resize

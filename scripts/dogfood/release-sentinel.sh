@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# release-sentinel.sh — wake a session when the release-validation gate moves (Q616).
+# release-sentinel.sh — wake a session when the release-validation gate moves.
 #
 # Launched as a BACKGROUND TASK beside `validate-release.sh`, which runs for
 # roughly an hour. It sleeps between polls (no idle tokens) and EXITS when the
@@ -25,7 +25,7 @@
 # Every event exits 0: the exit is the wake, not a verdict. The gate's own exit
 # status is the verdict, and the gate is a separate background task.
 #
-# Quiet on its own is not evidence of a wedge (Q630). Through the e2e leg the
+# Quiet on its own is not evidence of a wedge. Through the e2e leg the
 # stream's only writer is the relayed spec heartbeat, which needs a fetchable
 # job log; GitHub served `BlobNotFound` for the whole of one 30-minute run that
 # PASSED, and since the stall threshold is shorter than a healthy leg that made
@@ -108,7 +108,7 @@ classify() {
 # This reads the run record, not the job log: `gh run view` resolves
 # repos/{repo}/actions/runs/{id}, while the heartbeat relay reads
 # repos/{repo}/actions/jobs/{id}/logs, which redirects to blob storage. They
-# fail independently — measured in the Q630 incident, where the gate watched a
+# fail independently — measured on a gate that watched a
 # run through to `completed`/`success` on this same call while the log endpoint
 # served nothing for its entire duration. So this is not a signal derived from
 # the log that would put the detector back where it started.
@@ -125,7 +125,7 @@ sentinel_run_status() {
 # later, or no answer at all because gh is unauthenticated or unreachable — is
 # not positive evidence of a wedge, and this detector's expensive failure is
 # crying wolf. A gate genuinely stuck on a run that never concludes is already
-# owned elsewhere: e2e-run-watch.sh's own deadline (Q629) fails the gate, which
+# owned elsewhere: e2e-run-watch.sh's own deadline fails the gate, which
 # reaches this watcher as a `failed` event.
 waiting_on_live_run_p() {
 	local json="$1" repo id

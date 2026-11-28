@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Assertions for scripts/dogfood/release-sentinel.sh (Q616).
+# Assertions for scripts/dogfood/release-sentinel.sh.
 #
 # The sentinel is what turns an hour-long billable gate into something a session
 # can walk away from, and both of its failure directions are silent. Too eager
@@ -119,7 +119,7 @@ echo '== quiet is only a wedge once the run agrees (Q630) =='
 # false stall was certain, not merely possible.
 quiet_e2e='{"gate":"running","phase":"e2e","state":"start","idle":1500,"updatedAt":1000,"runRepo":"owner/repo","runId":"42"}'
 
-# Positive control on the OLD predicate: the fixture must be one the pre-Q630
+# Positive control on the OLD predicate: the fixture must be one the old
 # detector reported, or the assertions below prove nothing. This is verbatim
 # what stalled_p was before the run-status check was added.
 old_stalled_p() {
@@ -166,7 +166,7 @@ want_true 'quiet with no run reference still stalls' \
 
 # Unaskable is not evidence. This detector's expensive failure is crying wolf,
 # and a gate truly stuck on a run that never concludes is caught by
-# e2e-run-watch.sh's own deadline (Q629) failing the gate instead.
+# e2e-run-watch.sh's own deadline failing the gate instead.
 fake_run_status=''
 want_false 'an unreachable gh does not manufacture a stall' stalled_p "$quiet_e2e"
 fake_run_status=some_future_status
@@ -259,8 +259,8 @@ echo '== live: the watcher exits when the stream transitions under it =='
 # The two clocks are what made this suite fail only under a loaded `make check`:
 # the window was `sleep`, a timer, while the watch budget was `date +%s`, wall
 # clock. Any forward step of the clock between them retires a 60s budget inside
-# a 3s window, and the watcher reports `timeout` before the window is up (Q690,
-# and testing.md § Two clocks in one assertion).
+# a 3s window, and the watcher reports `timeout` before the window is up (see
+# testing.md § Two clocks in one assertion).
 mkdir -p "${WORK}/bin" "${WORK}/hooks"
 
 # Resolved before ${WORK}/bin goes on PATH, so the stub can still reach the real
@@ -308,7 +308,7 @@ fake_gh() {
 	chmod +x "${WORK}/bin/gh"
 }
 
-# `watcher_rc` is deliberately left unguarded by die_if_killed (Q1023, Q1055):
+# `watcher_rc` is deliberately left unguarded by die_if_killed:
 # the stub `sleep` caps the loop with SIGKILL, so 137 is how a watcher that
 # should have reported and did not fails these cases. A guard would report that
 # as KILLED rather than as the failure it is.
@@ -387,7 +387,7 @@ fi
 echo
 echo '== live: an unreadable log does not wake the watcher, a finished run does =='
 # The helpers above decide it; this asserts the watcher is actually wired to
-# them, which is where Q630 went wrong.
+# them, which the helpers' own cases cannot show.
 
 # A gate 25 minutes into the e2e leg with nothing relayed: exactly the shape a
 # BlobNotFound log leaves behind.

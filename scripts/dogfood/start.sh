@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Bring the dogfood GKE cluster online and dispatch an isolated CI validation
 # burst onto GAG. Ordinary push/PR CI is NOT re-routed — only the explicit
-# workflow_dispatch runs below target GAG (opt-in model; see Q224/Q264 P4).
+# workflow_dispatch runs below target GAG (opt-in model).
 # See the GKE dogfood plan (indexed in docs/plan/README.md), Part D.
 #
 # Required env vars (export before running):
@@ -13,7 +13,7 @@
 # Optional env vars:
 #   GAG_ROUTE_VARS=0  Leave the repository's routing variables untouched. A
 #             workflow's GITHUB_TOKEN cannot write repository variables, so the
-#             release gate sets this when it runs in CI (Q880); dispatches are
+#             release gate sets this when it runs in CI; dispatches are
 #             routed per run through the workflows' `runner` input either way.
 set -euo pipefail
 shopt -s inherit_errexit
@@ -26,7 +26,7 @@ source "${REPO_ROOT}/scripts/dogfood/lib/pool.sh"
 # shellcheck source=scripts/dogfood/lib/gmc.sh
 source "${REPO_ROOT}/scripts/dogfood/lib/gmc.sh"
 
-# System pool sizing for the running state (Q335/Q357). One e2-standard-2 fits
+# System pool sizing for the running state. One e2-standard-2 fits
 # only one 500m tenant AGC beside the kube-system baseline, so at a fixed size
 # the tenant AGCs race for nodes and a loser stays Pending indefinitely — when
 # dogfoodss wins, the dogfood-agc rollout wait below times
@@ -74,7 +74,7 @@ route_ci() {
 	# workflow_dispatch run with target_gag=true.
 	#
 	# A single JSON *string*, not an array: the workflows evaluate
-	# fromJSON(vars.GAG_RUNNER) into runs-on, and the ScaleSet RunnerSet (Q399)
+	# fromJSON(vars.GAG_RUNNER) into runs-on, and the ScaleSet RunnerSet
 	# matches exactly one label: the scale set's own name. Must stay identical to
 	# spec.runnerLabels[0] in setup.sh, or dispatches queue forever unmatched.
 	if [[ "${GAG_ROUTE_VARS:-1}" != 0 ]]; then
@@ -111,7 +111,7 @@ main() {
 	# against another cluster.
 	gke_get_credentials_and_verify "${PROJECT}" "${ZONE}" "${CLUSTER}"
 
-	# Size the pool from the deployed tenant AGCs (Q357) unless the operator
+	# Size the pool from the deployed tenant AGCs unless the operator
 	# pinned SYSTEM_NODES. A pin below the derived need is honored but flagged —
 	# the failure it causes (an AGC Pending forever) is otherwise silent.
 	local needed

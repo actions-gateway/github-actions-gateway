@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Unit tests for scripts/dogfood/lib/nodes.sh — the instance-occupancy probes
-# that answer "is the dogfood cluster back at rest?" (Q779).
+# that answer "is the dogfood cluster back at rest?".
 #
 # Why this is tested: the answer gates whether an operator walks away from a
 # billable GKE cluster, and the failure mode it replaces is silent in the
