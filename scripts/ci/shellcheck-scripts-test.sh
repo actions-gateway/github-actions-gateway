@@ -134,6 +134,92 @@ else
 		"$(script_candidates | select_present_files | wc -l | tr -d ' ')"
 fi
 
+# --- verdict cache: closures, keys, cache dir --------------------------------
+
+CACHE_FIXTURE="$FIXTURE_DIR/cache"
+mkdir -p "$CACHE_FIXTURE/scripts/lib"
+(
+	cd "$CACHE_FIXTURE"
+	cat >scripts/a.sh <<'SH'
+# shellcheck source=scripts/lib/x.sh
+source "$R/x.sh"
+SH
+	cat >scripts/lib/x.sh <<'SH'
+# shellcheck disable=SC1090 source=scripts/lib/y.sh
+source "$R/y.sh"
+SH
+	printf 'y=1\n' >scripts/lib/y.sh
+	cat >scripts/b.sh <<'SH'
+# shellcheck source=/dev/null
+source "$Q"
+# shellcheck source=scripts/not-a-candidate.sh
+SH
+	printf 'echo\n' >scripts/not-a-candidate.sh
+
+	expect closure-transitive $'scripts/a.sh\tscripts/a.sh scripts/lib/x.sh scripts/lib/y.sh' \
+		"$(source_closures scripts/a.sh scripts/lib/x.sh scripts/lib/y.sh scripts/b.sh | head -1)"
+	expect closure-non-candidates $'scripts/b.sh\tscripts/b.sh' \
+		"$(source_closures scripts/a.sh scripts/lib/x.sh scripts/lib/y.sh scripts/b.sh | tail -1)"
+	printf '  . "scripts/lib/y.sh"\nsource scripts/b.sh; echo\n' >scripts/literal.sh
+	: >scripts/empty.sh
+	expect closure-literal-paths $'scripts/literal.sh\tscripts/literal.sh scripts/lib/y.sh scripts/b.sh\nscripts/empty.sh\tscripts/empty.sh' \
+		"$(source_closures scripts/literal.sh scripts/empty.sh scripts/lib/y.sh scripts/b.sh | head -2)"
+
+	set_files=(scripts/a.sh scripts/lib/x.sh scripts/lib/y.sh scripts/b.sh)
+	before="$(verdict_keys v1 "${set_files[@]}")"
+	expect keys-one-per-file 4 "$(cut -f1 <<<"$before" | sort -u | wc -l | tr -d ' ')"
+	printf 'y=2\n' >scripts/lib/y.sh
+	after="$(verdict_keys v1 "${set_files[@]}")"
+	# A change two hops down re-keys every script that reaches it and nothing else.
+	expect keys-follow-closure 'scripts/a.sh scripts/lib/x.sh scripts/lib/y.sh' \
+		"$(join -t $'\t' -1 2 -2 2 <(sort -t $'\t' -k2 <<<"$before") <(sort -t $'\t' -k2 <<<"$after") |
+			awk -F'\t' '$2 != $3 { print $1 }' | paste -sd ' ' -)"
+	expect keys-cover-version '' \
+		"$(comm -12 <(cut -f1 <<<"$after" | sort) <(verdict_keys v2 "${set_files[@]}" | cut -f1 | sort))"
+)
+
+expect cache-off-on-ci '' "$(CI=true SHELLCHECK_CACHE_DIR=/x verdict_cache_dir)"
+expect cache-off-by-flag '' "$(CI='' SHELLCHECK_CACHE=off SHELLCHECK_CACHE_DIR=/x verdict_cache_dir)"
+expect cache-dir-override /x "$(CI='' SHELLCHECK_CACHE='' SHELLCHECK_CACHE_DIR=/x verdict_cache_dir)"
+
+# --- verdict cache end to end, with the real shellcheck ----------------------
+
+# summary DIR — run the gate in fixture repo DIR; print its exit status and its
+# "N of M" count, which says how many scripts it actually linted.
+summary() {
+	local out rc=0
+	out="$(cd "$1" && CI='' SHELLCHECK_CACHE='' SHELLCHECK_CACHE_DIR="$1.cache" \
+		bash scripts/ci/shellcheck-scripts.sh 2>&1)" || rc=$?
+	printf 'rc=%s %s\n' "$rc" "$(sed -n 's/^==> shellcheck \([0-9]* of [0-9]*\).*/\1/p' <<<"$out")"
+}
+
+E2E="$FIXTURE_DIR/e2e"
+mkdir -p "$E2E/scripts/lib" "$E2E/scripts/ci"
+cp "$REPO_ROOT/scripts/lib/common.sh" "$E2E/scripts/lib/"
+cp "$REPO_ROOT/scripts/ci/shellcheck-scripts.sh" "$E2E/scripts/ci/"
+(
+	cd "$E2E"
+	git init -q -b main .
+	git config maintenance.auto false
+	cat >scripts/uses.sh <<'SH'
+#!/usr/bin/env bash
+# shellcheck source=scripts/lib/defs.sh
+source "$0.d/defs.sh"
+echo "$shared"
+SH
+	printf '#!/usr/bin/env bash\n# shellcheck disable=SC2034\nshared=1\n' >scripts/lib/defs.sh
+	printf '#!/usr/bin/env bash\necho ok\n' >scripts/plain.sh
+)
+expect e2e-cold 'rc=0 5 of 5' "$(summary "$E2E")"
+expect e2e-warm 'rc=0 0 of 5' "$(summary "$E2E")"
+# Dropping the definition breaks uses.sh through its closure, so both re-run.
+printf '#!/usr/bin/env bash\n' >"$E2E/scripts/lib/defs.sh"
+expect e2e-dep-change-fails 'rc=1 2 of 5' "$(summary "$E2E")"
+expect e2e-failure-not-cached 'rc=1 2 of 5' "$(summary "$E2E")"
+printf '#!/usr/bin/env bash\n# shellcheck disable=SC2034\nshared=2\n' >"$E2E/scripts/lib/defs.sh"
+expect e2e-fixed 'rc=0 2 of 5' "$(summary "$E2E")"
+rm -rf "$E2E.cache"
+
 if (( fails > 0 )); then
 	echo "shellcheck-scripts-test: $fails failure(s)" >&2
 	exit 1
