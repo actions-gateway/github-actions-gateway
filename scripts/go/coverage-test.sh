@@ -165,7 +165,7 @@ expect_tol() {
 # The tolerance is the larger of the fixed pp floor and TOLERANCE_STMT statements,
 # and BOTH directions matter: a rule that always took the statement figure would
 # tighten every large module (0.17pp on 1800 statements), and one that always took
-# the fixed figure hides a small module's lost statements. With the defaults
+# the fixed figure would fail a small module on one flipped block. With the defaults
 # (0.5pp, 3 statements) the crossover is at 600 statements.
 expect_tol large-module-fixed-pp 1800 0.50   # 3 stmt = 0.17pp, so 0.5pp wins
 expect_tol crossover 600 0.50                # 3 stmt = 0.50pp exactly

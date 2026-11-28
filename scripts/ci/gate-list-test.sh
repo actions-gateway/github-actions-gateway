@@ -276,9 +276,9 @@ expect_check queue-gates-not-subset 1 --fast 'alpha beta' --heavy 'heavy-one' \
 assert_output queue-gates-not-subset 'heavy-one'
 
 # And the direction rule 4 cannot see: a fast gate that selects a backlog item
-# while QUEUE_GATES omits it. em-dash-check and
-# page-density-check both selected the store from the day each was written, so
-# the fixture gate is scoped the same way, through a `docs/*.md` pathspec.
+# while QUEUE_GATES omits it. em-dash-check and page-density-check both select
+# the store through a `docs/*.md` pathspec, so the fixture gate is scoped the
+# same way.
 expect_check queue-gates-incomplete 1 --fast 'alpha beta' --heavy 'heavy-one' \
 	--queue 'alpha' --docs 'alpha beta' --makefile "$FIXTURE_DIR/Makefile.wide"
 assert_output queue-gates-incomplete 'docs/queue/'

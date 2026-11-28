@@ -33,7 +33,7 @@ API_GROUPS=(
 	"$MOD/api/v2"
 )
 BASELINE="api/unconsumed-fields.txt"
-# 140 fields, with `v2` the one package. A floor under that catches a walk that stops matching
+# About 140 fields when this floor was set, with `v2` the one package. A floor under that catches a walk that stops matching
 # (a renamed ObjectMeta embed, a group that loads empty) without taxing a PR that
 # removes a few fields.
 MIN_FIELDS=120

@@ -71,7 +71,7 @@ esac
 # CI/headless), the same machine-wide semaphore `make check` takes. The
 # integration tier needs the slot, or a sibling worktree's gate lands
 # on a suite already in flight. Two suites cost each other 4-8%, well short of
-# the excursion on record, so this bounds a wider dispatch wave rather than
+# the breach described above, so this bounds a wider dispatch wave rather than
 # fixing a measured cause.
 serialize_heavy_build "$module" "$@"
 

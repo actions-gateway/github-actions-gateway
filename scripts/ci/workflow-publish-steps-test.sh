@@ -7,7 +7,8 @@
 #
 # WHY THIS WORKFLOW HAS ITS OWN SUITE.
 # workflow-acting-steps-test.sh drives the acting bodies of
-# release-freeze-watch.yml and pages.yml, and classifies publish.yml as deferred:
+# release-freeze-watch.yml and pages.yml, and registers publish.yml as driven-elsewhere,
+# pointing at this suite, because
 # its bodies shell out to helm, cosign, yq, docker and gh, several recording
 # multi-line output a later line parses, which is a stub set that does not fit
 # beside a `gh issue create` recorder. That is the only reason the two suites are

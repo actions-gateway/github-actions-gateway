@@ -392,8 +392,8 @@ expect_red "an undocumented entry is caught" "$F" "does not name library entry"
 
 build_fixture "$F"
 # The substring trap: an entry named `dind` must not count as documented on the
-# strength of a sentence about `kata-dind`. The same trap applies to the
-# scripts/README.md gate (`start.sh` matched by `e2e-start.sh`).
+# strength of a sentence about `kata-dind`. The scripts/README.md gate had the
+# same trap (`start.sh` matched by `e2e-start.sh`).
 mkdir -p "$F/templates/dind"
 cp "$F/templates/plain/kustomization.yaml" "$F/templates/dind/kustomization.yaml"
 sed 's/^  name: plain$/  name: dind/' "$F/templates/plain/template.yaml" >"$F/templates/dind/template.yaml"
