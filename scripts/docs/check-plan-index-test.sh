@@ -152,10 +152,9 @@ expect() {
 
 # --- invariant 1: a row claiming open work must be backed by a live item ----
 #
-# Both directions are asserted: a claim with
-# nothing behind it is rejected, and each of the three ways a row can be legal
-# is accepted on its own, so a rule that stopped reading any one of them fails
-# here rather than passing quietly.
+# Both directions are asserted: a claim with nothing behind it is rejected, and
+# each of the three ways a row can be legal is accepted on its own, so a rule
+# that stopped reading any one of them fails here rather than passing quietly.
 
 new_repo 'Q10' ''
 unback

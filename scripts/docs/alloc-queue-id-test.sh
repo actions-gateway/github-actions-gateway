@@ -16,9 +16,9 @@
 #     of per-worker IDs, not on a total.
 #   - A first-try green proves nothing until the mechanism is deleted. The last
 #     case reruns the identical fleet against a `gh` stub whose create-ref
-#     reports success and reserves nothing and
-#     requires the fleet to collide. Without that case a suite asserting
-#     "distinct IDs" passes just as happily on eight serialised runs.
+#     reports success and reserves nothing and requires the fleet to collide.
+#     Without that case a suite asserting "distinct IDs" passes just as
+#     happily on eight serialised runs.
 #
 # Nothing here touches the real remote: `origin` is a bare repo under a temp
 # dir, and the `gh` stub — which shadows any real gh on PATH — writes refs only

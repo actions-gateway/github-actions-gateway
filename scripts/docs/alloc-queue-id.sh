@@ -6,8 +6,8 @@
 # mutable line, so two sessions filing a row concurrently always take the same
 # ID and always conflict on the same line — by construction, not by luck.
 # Resolving it means renumbering: the row, its `<a id="QN"></a>` anchor, every
-# `(#QN)` cross-reference, the plan doc, the PR body, the commit subject, and
-# once per rebase.
+# `(#QN)` cross-reference, the plan doc, the PR body, the commit subject — and
+# again on every rebase.
 #
 # A ref name is a compare-and-swap register: creating one that already exists
 # fails server-side, atomically, with no lock to acquire or release. Claiming
