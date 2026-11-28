@@ -918,10 +918,10 @@ Whoever can write `pods/status` can write such a condition, so in the record it 
 - It adds words to a fault that is there: the container its type names, `OOMKilled` in the pod's status, and for any container but the runner with exit code 137.
   Whoever can write `pods/status` can write that too, as they could before this.
   It raises no Event of its own.
-- The words are the AGC's, one set for each of `ContainerLimit`, `PodLimit`, `PodsLimit`, `AbovePods` and `Unknown`, and say that a pod condition reported it.
+- The words are the AGC's, one set for each of `ContainerLimit`, `PodLimit`, `PodsLimit`, `AbovePods`, `Unknown`, and the kernel log's `LogContainerLimit`, `LogPodLimit`, `LogPodsLimit` and `LogAbovePods`, and say that a pod condition reported it.
   Any other reason is ignored, as is the condition's message.
 - A container that restarted is recorded as without one, since its condition may be an earlier kill's.
-- The first reason read for a container's ID stands, except that any other replaces `Unknown`.
+- The first reason read for a container's ID stands, except that a kernel log's reason replaces `Unknown`, and a counters' limit replaces either.
 - A condition that comes after the completion is not recorded, nor one whose update reaches the AGC in one event with the pod's deletion, and an AGC restart drops the snapshots that wait.
 
 #### Acting on the limit a pod condition names (Q1406)
