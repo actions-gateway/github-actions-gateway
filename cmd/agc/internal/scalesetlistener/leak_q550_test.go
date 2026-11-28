@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// The registration-leak class (Q550). Every generatejitconfig pre-registers a runner
+// The registration-leak class. Every generatejitconfig pre-registers a runner
 // record; the tests here pin what must and must not be left behind at GitHub, because
 // a leftover record holds the deterministic {scaleSet}-{jobID} name that the job's own
 // retries need.
@@ -72,7 +72,7 @@ func (p *flakyProvisioner) succeeded() int {
 
 // TestListener_RetryReclaimsItsOwnLeftoverRegistration pins the case that already
 // works, so the boundary of the leak is explicit: when the leftover record RESOLVES by
-// name, the Q334 reclaim deletes it and re-registers under the same base name, and a
+// name, the reclaim deletes it and re-registers under the same base name, and a
 // job that fails to provision several times still ends with exactly one record.
 func TestListener_RetryReclaimsItsOwnLeftoverRegistration(t *testing.T) {
 	srv := scalesettest.New()
@@ -174,7 +174,7 @@ func TestListener_SweepsUnclaimedRecordsOnStart(t *testing.T) {
 		"a claimed, an online, and another scale set's record must all survive the sweep")
 }
 
-// TestListener_SweepLeavesAnExtendingSetsRecords is Q1290: a set whose first label extends
+// TestListener_SweepLeavesAnExtendingSetsRecords: a set whose first label extends
 // this one's has offline, unclaimed records under this set's prefix, and the claim set
 // cannot protect them because it reads this set's pods only. Each name below is what a
 // real set would mint, so the only thing separating them from a stale record of this set

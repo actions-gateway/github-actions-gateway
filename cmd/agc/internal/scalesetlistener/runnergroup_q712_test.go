@@ -14,7 +14,7 @@ import (
 )
 
 // The runner group is GitHub's authorization point for which repositories may target a
-// scale set (Q712). These tests pin the four answers that boundary depends on: a
+// scale set. These tests pin the four answers that boundary depends on: a
 // declared group is registered, an undeclared one changes nothing, a group the
 // installation does not have fails closed instead of widening to the default group, and
 // a scale set adopted from an earlier run is moved into the group now declared.
@@ -56,7 +56,7 @@ func groupOf(t *testing.T, srv *scalesettest.Server, ssID int) int {
 	return ss.RunnerGroupID
 }
 
-// TestListener_RegistersScaleSetInDeclaredRunnerGroup is the wiring Q712 was filed for:
+// TestListener_RegistersScaleSetInDeclaredRunnerGroup pins the wiring itself:
 // a declared group reaches the scale-set create call, so the set is not registered into
 // the installation's default group.
 func TestListener_RegistersScaleSetInDeclaredRunnerGroup(t *testing.T) {
@@ -83,8 +83,8 @@ func TestListener_NoDeclaredRunnerGroupUsesGitHubDefault(t *testing.T) {
 }
 
 // TestListener_UnknownRunnerGroupFailsClosed is the security half. A name the
-// installation has no group for used to fall through to the default group, which
-// silently widens the set of repositories that may target these runners to the whole
+// installation has no group for must not fall through to the default group, which
+// would silently widen the set of repositories that may target these runners to the whole
 // installation — the opposite of what declaring a group asks for.
 func TestListener_UnknownRunnerGroupFailsClosed(t *testing.T) {
 	srv := scalesettest.New()

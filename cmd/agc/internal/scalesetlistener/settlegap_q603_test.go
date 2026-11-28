@@ -10,14 +10,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Tests for Q603, the seam Q583's fix left. Acking is two halves: settle concludes a
+// Tests for the settle-to-delete gap. Acking is two halves: settle concludes a
 // job in memory, and a later flushDeletes removes its message from the queue. A process
 // that stops in between leaves the message behind, and the next one reads it with
-// provisioned/completed/abandoned all empty — the Q583 defect, arriving through the fix.
+// provisioned/completed/abandoned all empty — the restart-replay defect, arriving
+// through the ack itself.
 //
-// The row came off Q602's flake: the Q583 regression test stopped on the abandoned
-// counter, which rises at settle, and sometimes took the listener away before the
-// delete. Q602 taught the test to wait. Production cannot.
+// A test that waits on the abandoned counter, which rises at settle, can stop the
+// listener before the delete. A test can wait for the delete; production cannot.
 
 // parkInPoll raises the stub's poll window and waits until the listener is inside a
 // poll held open by it, where it cannot reach its own flushDeletes. That is what makes
@@ -72,11 +72,11 @@ func TestListener_StopIssuesTheDeleteForAConcludedJob(t *testing.T) {
 		"a listener stopped holding a settled message must issue its delete on the way out")
 }
 
-// TestListener_StopBetweenAbandonAndDeleteDoesNotReprovision is the row's scenario end
-// to end. Q553 gives up on an assignment GitHub no longer holds and settles its
-// message; the delete follows separately. Stopping in that window used to leave the
-// assignment in the queue, where a restart — abandoned set empty — provisions the
-// worker with nothing to run that Q553 exists to prevent.
+// TestListener_StopBetweenAbandonAndDeleteDoesNotReprovision is the gap end to end. The
+// assignment check gives up on an assignment GitHub no longer holds and settles its
+// message; the delete follows separately. Without the exit flush, stopping in that window
+// would leave the assignment in the queue, where a restart — abandoned set empty —
+// provisions the worker with nothing to run that the assignment check exists to prevent.
 func TestListener_StopBetweenAbandonAndDeleteDoesNotReprovision(t *testing.T) {
 	srv := newQuickPollServer(t)
 	// Refused for now, so the abandon settles the message but cannot remove it: the

@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Tests for the Q551 re-offer path. A job whose runner name will not register is acked
-// past so it cannot wedge the queue cursor (Q270) — and nothing else will ever deliver
+// Tests for the re-offer path. A job whose runner name will not register is acked
+// past so it cannot wedge the queue cursor — and nothing else will ever deliver
 // it again, so the Listener holding it is the only thing between the conflict clearing
 // and the workflow run staying queued at GitHub forever.
 
@@ -20,10 +20,10 @@ import (
 // time; production waits 30s before the first re-offer.
 func fastDeferredRetry(c *scalesetlistener.Config) { c.DeferredRetryBackoff = 20 * time.Millisecond }
 
-// TestListener_DeferredJobIsReOfferedUntilItProvisions is the core Q551 fix: a job that
-// exhausts the runner-name conflict ladder is re-offered on a backoff, so when the
-// conflicting registration finally clears the job runs — where before, four attempts in
-// the first few seconds were all it ever got.
+// TestListener_DeferredJobIsReOfferedUntilItProvisions is the re-offer path's core case:
+// a job that exhausts the runner-name conflict ladder is re-offered on a backoff, so when
+// the conflicting registration finally clears the job runs — where before, four attempts
+// in the first few seconds were all it ever got.
 func TestListener_DeferredJobIsReOfferedUntilItProvisions(t *testing.T) {
 	srv := scalesettest.New()
 	t.Cleanup(srv.Close)
@@ -89,8 +89,9 @@ func TestListener_DeferredJobStopsOnCompletion(t *testing.T) {
 }
 
 // TestListener_DeferredJobDoesNotBlockOtherJobs pins that the re-offer machinery keeps
-// the Q270 property it was built on top of: a held job is retried between polls, and the
-// jobs behind it in the queue still provision at their normal cadence.
+// the property it was built on top of, that a stuck job never wedges the queue: a held
+// job is retried between polls, and the jobs behind it in the queue still provision at
+// their normal cadence.
 func TestListener_DeferredJobDoesNotBlockOtherJobs(t *testing.T) {
 	srv := scalesettest.New()
 	t.Cleanup(srv.Close)

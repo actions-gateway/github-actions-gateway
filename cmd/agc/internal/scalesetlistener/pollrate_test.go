@@ -12,7 +12,7 @@ import (
 // poll windows so the measurement is not dominated by the in-flight poll at either edge.
 const pollRateWindow = 1500 * time.Millisecond
 
-// TestListener_IdlePollRate is the Q287 guard: an idle listener must not hot-loop the
+// TestListener_IdlePollRate: an idle listener must not hot-loop the
 // message queue. The fake long-polls an empty queue (holding the request until a message
 // lands or its poll window elapses), so an idle listener issues roughly one request per
 // window rather than spinning as fast as the TCP stack allows.

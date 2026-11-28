@@ -14,7 +14,7 @@ import (
 // TestListener_PublishesAvailableJobsOnSessionOpen covers the reading a set with nothing
 // to deliver would otherwise never get. The session response carries statistics and a
 // 202 does not, so without this the demand gauge stays unpublished — and "unpublished"
-// and "zero queued" are the same absence to a scrape (Q720).
+// and "zero queued" are the same absence to a scrape.
 func TestListener_PublishesAvailableJobsOnSessionOpen(t *testing.T) {
 	srv := scalesettest.New()
 	t.Cleanup(srv.Close)
@@ -55,7 +55,7 @@ func TestListener_PublishesAvailableJobsFromDelivery(t *testing.T) {
 	// that instant. Nothing would republish: the slot is full so no further message is
 	// delivered, and refreshDemand is gated on advertising zero capacity, which a fixed
 	// non-zero CapacityFunc never does. The gauge would hold that stale value for the
-	// rest of the run and `n == queued-1` would never come true (Q1005 mode B).
+	// rest of the run and `n == queued-1` would never come true.
 	capacity.set(1)
 
 	require.Eventually(t, func() bool {
@@ -67,7 +67,7 @@ func TestListener_PublishesAvailableJobsFromDelivery(t *testing.T) {
 	// The gauge above rides on statistics arrival, which handleMessage publishes ahead of
 	// provisioning the job the same message assigned — so waiting on it says a message
 	// landed, not that its job reached the provisioner, and on a busy box the count below
-	// was read in that gap (Q1005). Wait on prov.count() itself, and hold it rather than
+	// was read in that gap. Wait on prov.count() itself, and hold it rather than
 	// sampling once: a listener that ignored capacity provisions the rest of the batch a
 	// moment later, which a single read taken as the first one lands would pass.
 	require.Eventually(t, func() bool { return prov.count() == 1 }, 5*time.Second, 10*time.Millisecond,

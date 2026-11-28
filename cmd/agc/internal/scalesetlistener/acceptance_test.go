@@ -9,18 +9,18 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestListener_FanoutFreeAcceptance is the scale-set twin of the Q260 acceptance test
+// TestListener_FanoutFreeAcceptance is the scale-set twin of the classic tier's acceptance test
 // TestAGC_Q260_FanoutCompletionReconciles: N concurrent jobs against the scalesettest
 // fake, and EVERY one concludes completed — with ZERO dedup involved.
 //
 // The payoff of Option E is that this holds by construction, not by reconciliation.
 // The classic tier needed fan-out completion reconciliation because GitHub fanned one
 // logical job out to N sibling sessions (shared planID) that all acquired it, leaving
-// N−1 dangling deliveries to cancel the job at the unstarted-job timeout (Q260/Q224).
+// N−1 dangling deliveries to cancel the job at the unstarted-job timeout.
 // Under the scale-set protocol each job is enqueued once in the scale set's single
 // serialized queue and claimed by this listener's single session: there are no sibling
 // deliveries, no planID to dedup, and nothing to reconcile. This test is the offline
-// proof that the fan-out starvation class is gone — the analog of the Q260 twin, but
+// proof that the fan-out starvation class is gone — the analog of the classic test, but
 // with no dedup machinery in the path at all.
 func TestListener_FanoutFreeAcceptance(t *testing.T) {
 	const n = 8

@@ -12,16 +12,16 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Tests for Q689, the third window in the restart-replay family. Q583 bounds replay with
-// the delete half of the ack, Q603 issues that delete on the way out, and Q606 persists
-// the conclusion the delete rests on. All three start from a conclusion the Listener has
-// already read. This one does not: the job concluded at GitHub, its JobCompleted is in
-// the queue, and the process goes away before the poll loop reads it. Nothing the
-// Listener holds says the job is over, so its assignment replays and a restart builds a
-// worker for a job that already ran.
+// Tests for the third window in the restart-replay family. The delete half of the ack
+// bounds replay, the exit flush issues that delete on the way out, and the GuardStore
+// persists the conclusion the delete rests on. All three start from a conclusion the
+// Listener has already read. This one does not: the job concluded at GitHub, its
+// JobCompleted is in the queue, and the process goes away before the poll loop reads it.
+// Nothing the Listener holds says the job is over, so its assignment replays and a
+// restart builds a worker for a job that already ran.
 //
 // It needs no hard kill. A graceful stop is enough, which is what makes it wider than
-// the residual Q606 closed.
+// the hard-kill window the GuardStore closes.
 
 // blockingProvisioner holds the poll loop inside Provision until the Listener's context
 // is cancelled, which is how these tests put the loop where it cannot read the queue.

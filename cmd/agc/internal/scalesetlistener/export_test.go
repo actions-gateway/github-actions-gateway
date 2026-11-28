@@ -3,7 +3,7 @@ package scalesetlistener
 // GuardedJobIDs returns the jobIDs the three replay guards currently hold, each sorted.
 // It exists so a test can assert on WHICH entries a delete retired rather than on a
 // count: a total that fell says nothing about the specific job whose guard had to
-// survive (Q597).
+// survive.
 func (l *Listener) GuardedJobIDs() (provisioned, completed, abandoned []string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()

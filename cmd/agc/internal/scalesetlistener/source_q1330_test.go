@@ -17,7 +17,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// Q1330: a set refusing fork pull requests checks each job's source before the mint. A
+// A set refusing fork pull requests checks each job's source before the mint. A
 // refused job registers no runner and is never checked again; a check that cannot be
 // made holds the job rather than admitting it.
 

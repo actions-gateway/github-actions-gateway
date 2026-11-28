@@ -11,16 +11,16 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Tests for the Q575 ordering. A worker pod's JIT-config Secret is reclaimed by the
-// job's terminal JobCompleted, so provisioning a worker for a job already reported
+// Tests for the completions-first ordering. A worker pod's JIT-config Secret is reclaimed
+// by the job's terminal JobCompleted, so provisioning a worker for a job already reported
 // complete builds a pod that can never mount its Secret — it sits Pending until the
-// pendingPodDeadline reaper collects it ten minutes later, which is what the
-// v1.3.0-rc.3 dogfood gate recorded (eight pods at once).
+// pendingPodDeadline reaper collects it ten minutes later, which is what the v1.3.0-rc.3
+// dogfood gate recorded (eight pods at once).
 //
-// The batch is the lever. handleMessage used to provision a batch's assignments before
-// handling its completions, so a batch carrying both messages for one job — a run
-// cancelled between two polls, and every job in the queue when a re-created session
-// replays from cursor 0 — provisioned a doomed worker deterministically, not on a race.
+// The batch is the lever. handleMessage handles a batch's completions before its
+// assignments, because a batch carrying both messages for one job — a run cancelled
+// between two polls, and every job in the queue when a re-created session replays from
+// cursor 0 — would otherwise provision a doomed worker deterministically, not on a race.
 
 // seedAssignedThenCompleted seeds one message carrying a JobAssigned and a JobCompleted
 // for the same job, in that wire order: the batch shape the gate captured. SeedMessage is
@@ -35,7 +35,7 @@ func seedAssignedThenCompleted(srv *scalesettest.Server, jobID string) {
 	})
 }
 
-// TestListener_DoesNotProvisionAJobCompletedInTheSameBatch is the core Q575 fix at the
+// TestListener_DoesNotProvisionAJobCompletedInTheSameBatch pins that ordering at the
 // listener seam. The completion in the batch says the job is over and its Secret is
 // reclaimed, so no worker may be built for it — the pod would have nothing to run and
 // nothing to mount.
@@ -64,7 +64,7 @@ func TestListener_DoesNotProvisionAJobCompletedInTheSameBatch(t *testing.T) {
 
 // TestListener_DoesNotProvisionAnAssignmentReplayedAfterItsCompletion covers the
 // ordering the same-batch rule cannot reach: the completion arrives in one batch and the
-// assignment in a later one. The listener has never provisioned this job, so the Q553
+// assignment in a later one. The listener has never provisioned this job, so the
 // `abandoned` set and the `provisioned` set are both empty — only the completion record
 // stands between the replayed assignment and a worker for a job that is over.
 func TestListener_DoesNotProvisionAnAssignmentReplayedAfterItsCompletion(t *testing.T) {

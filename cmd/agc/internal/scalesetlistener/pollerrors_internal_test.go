@@ -50,7 +50,7 @@ func (timeoutError) Timeout() bool { return true }
 func (timeoutError) Temporary() bool { return false }
 
 // TestHandlePollError_ReasonLabels pins the classic tier's reason vocabulary onto the
-// scale-set tier's poll failures (Q446): a 429 is "rate_limited", a client-side
+// scale-set tier's poll failures: a 429 is "rate_limited", a client-side
 // timeout is "timeout" (the black-holed long poll), and everything else is "other".
 func TestHandlePollError_ReasonLabels(t *testing.T) {
 	tests := []struct {

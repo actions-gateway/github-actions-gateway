@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// Q726 — a runner set's runnerLabels are the scale set's runs-on match targets, all of
+// A runner set's runnerLabels are the scale set's runs-on match targets, all of
 // them, and the Listener reports what the server actually kept rather than what it
 // asked for.
 

@@ -16,7 +16,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// Tests for the Q576 ceiling path. A saturated set on the rc.3 dogfood gate retried one
+// Tests for the worker-ceiling path. A saturated set on the rc.3 dogfood gate retried one
 // assigned job at ~0.8/s for 14 minutes and issued a GitHub deregister call per attempt
 // (704 of them), because a worker-ceiling rejection came back from Provision as an
 // undifferentiated error: the listener read it as transient, held the queue cursor, and
@@ -58,7 +58,7 @@ func (g *ceilingGate) checkCount() int {
 // test time; production waits 5s between re-offers.
 func fastCapacityRetry(c *scalesetlistener.Config) { c.CapacityRetryInterval = 20 * time.Millisecond }
 
-// TestListener_CeilingBlockedJobRegistersNoRunner is the root half of the Q576 fix:
+// TestListener_CeilingBlockedJobRegistersNoRunner pins the worker-ceiling path's ordering:
 // minting a JIT config REGISTERS a runner at GitHub, so the capacity check has to run
 // before the mint. However many times a ceiling-blocked job is re-offered, it must cost
 // zero registrations — and therefore zero deregisters, which is what the gate observed
@@ -211,10 +211,11 @@ func TestListener_CeilingStallReportsItsOwnConditionAndEvent(t *testing.T) {
 		"the conflict must record its Warning even though the episode was already open")
 }
 
-// TestListener_TransientProvisionErrorStillRedelivers pins the distinction Q576 turns on.
-// An API blip or an apiserver 500 is exactly what the cursor hold is for — it may well be
-// gone by the next delivery — so only a capacity rejection may be diverted onto the
-// backoff. Collapsing the two would trade one bug for the opposite one.
+// TestListener_TransientProvisionErrorStillRedelivers pins the distinction the
+// worker-ceiling path turns on. An API blip or an apiserver 500 is exactly what the
+// cursor hold is for — it may well be gone by the next delivery — so only a capacity
+// rejection may be diverted onto the backoff. Collapsing the two would trade one bug for
+// the opposite one.
 func TestListener_TransientProvisionErrorStillRedelivers(t *testing.T) {
 	srv := scalesettest.New()
 	t.Cleanup(srv.Close)

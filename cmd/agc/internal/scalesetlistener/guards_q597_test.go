@@ -11,23 +11,23 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Tests for Q597: the provisioned/completed/abandoned replay guards are bounded by the
-// messages still in the queue, not by the jobs the listener has handled.
+// Tests for the replay-guard bound: the provisioned/completed/abandoned replay guards are
+// bounded by the messages still in the queue, not by the jobs the listener has handled.
 //
-// Q583 made the bound available. The guards answer exactly one delivery — a redelivered
-// JobAssigned — and a redelivery can only carry a message still in the queue. The cursor
-// never advances past a message the listener is not holding for delete, so an entry is
-// dead once every held message carrying an assignment for its job has been deleted. What
-// makes that safe rather than merely plausible is the other half of Q583: a message is
-// deleted only once every job it names has concluded, so the delete cannot outrun the
-// work.
+// The delete half of the ack makes the bound available. The guards answer exactly one
+// delivery — a redelivered JobAssigned — and a redelivery can only carry a message still
+// in the queue. The cursor never advances past a message the listener is not holding for
+// delete, so an entry is dead once every held message carrying an assignment for its job
+// has been deleted. What makes that safe rather than merely plausible is the delete's own
+// rule: a message is deleted only once every job it names has concluded, so the delete
+// cannot outrun the work.
 //
 // "Carrying an assignment", not "naming the job", is load-bearing, and the repo already
 // has the test that says so:
 // TestListener_DoesNotProvisionAnAssignmentReplayedAfterItsCompletion hands the listener
 // a completion whose assignment arrives afterwards, and a rule that retired on the
 // completion's delete would meet that assignment with an empty completed set and build a
-// worker for a job that is over (Q575).
+// worker for a job that is over.
 //
 // The tests below pin the population deliberately. A guard set that shrank says nothing
 // on its own — the question is always which entry went and which one had to stay.
@@ -109,7 +109,7 @@ func TestListener_KeepsGuardsWhileTheDeleteIsRefused(t *testing.T) {
 // nothing left to delete — but it is also how a backend that does not serve the endpoint
 // answers, and there the message is still in the queue. Retiring on the ack rather than
 // on the wire's answer would drop the guard in exactly the situation where it is the only
-// thing left that would recognise the replay (Q609).
+// thing left that would recognise the replay.
 //
 // So the message leaves `pending` (nothing more can be done about it) while the guards
 // stay. The cost is that a job whose delete 404s keeps its entries — the unbounded
@@ -147,7 +147,7 @@ func TestListener_KeepsGuardsWhenTheDeleteRemovedNothing(t *testing.T) {
 //
 // This is the case that makes the "no other held message assigns it" check load-bearing
 // rather than defensive: drop that check and the completion's delete takes the guard with
-// it, leaving the queued assignment to build a worker for a job that is over (Q575).
+// it, leaving the queued assignment to build a worker for a job that is over.
 func TestListener_KeepsAGuardWhoseAssignmentIsStillQueued(t *testing.T) {
 	srv := newQuickPollServer(t)
 	// One envelope naming two assignments. The stub's own model emits one job per
@@ -187,9 +187,10 @@ func TestListener_KeepsAGuardWhoseAssignmentIsStillQueued(t *testing.T) {
 	assert.Equal(t, []string{"batch-over"}, completed)
 }
 
-// TestListener_RetiresTheAbandonedGuardWithItsMessage covers the third set. Q553's
-// give-up marks a job gone and settles its assignment; once that assignment is deleted
-// no session can deliver it again, so the guard has nothing left to answer.
+// TestListener_RetiresTheAbandonedGuardWithItsMessage covers the third set. The
+// assignment check's give-up marks a job gone and settles its assignment; once that
+// assignment is deleted no session can deliver it again, so the guard has nothing left to
+// answer.
 func TestListener_RetiresTheAbandonedGuardWithItsMessage(t *testing.T) {
 	srv := newQuickPollServer(t)
 

@@ -13,13 +13,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Tests for Q606, the residual Q603 left. A hard kill — SIGKILL at grace expiry, OOM,
-// node loss — between concluding a job and its message's DELETE landing loses the
-// conclusion with the process, and the next listener replays the assignment and
-// provisions a worker for a job that is over. No ordering closes that (the conclusion
-// is in memory, the ack is at GitHub), so the conclusion is persisted through a
-// GuardStore, written ahead of every delete: once a DELETE is even attempted, the
-// state it rested on survives the process.
+// Tests for the hard-kill window, which the exit flush cannot close. A hard kill —
+// SIGKILL at grace expiry, OOM, node loss — between concluding a job and its message's
+// DELETE landing loses the conclusion with the process, and the next listener replays the
+// assignment and provisions a worker for a job that is over. No ordering closes that (the
+// conclusion is in memory, the ack is at GitHub), so the conclusion is persisted through
+// a GuardStore, written ahead of every delete: once a DELETE is even attempted, the state
+// it rested on survives the process.
 //
 // The queue's DELETE being refused is the hard-kill window held open: the message is
 // certainly still in the queue when the process goes away, exactly as it is when the
@@ -64,8 +64,8 @@ func withGuards(f *fakeGuardStore) func(*scalesetlistener.Config) {
 	return func(c *scalesetlistener.Config) { c.Guards = f }
 }
 
-// TestListener_HardKillBetweenAbandonAndDeleteDoesNotReprovision is the row's scenario:
-// the Q603 exit flush cannot run (every DELETE is refused, before and through the
+// TestListener_HardKillBetweenAbandonAndDeleteDoesNotReprovision is the core case:
+// the exit flush cannot run (every DELETE is refused, before and through the
 // stop), so only the persisted conclusion separates the restart from re-provisioning
 // the abandoned assignment. Waiting for a delete *attempt* before the stop is the
 // write-ahead ordering doing the synchronizing: an attempt exists only after the save
@@ -113,7 +113,7 @@ func TestListener_HardKillBetweenAbandonAndDeleteDoesNotReprovision(t *testing.T
 // away, and the restart must not provision a worker for it. (The completion metric may
 // still count once more across the restart — delivery order can retire the loaded
 // guard with the assignment's message before the completion replays — which is the
-// pre-Q606 at-least-once behaviour, deliberately not pinned here.)
+// at-least-once behaviour of a process-scoped guard, deliberately not pinned here.)
 func TestListener_HardKillBetweenCompleteAndDeleteDoesNotReprovision(t *testing.T) {
 	srv := newQuickPollServer(t)
 	srv.FailDeleteMessage(http.StatusInternalServerError)

@@ -10,7 +10,7 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/scaleset"
 )
 
-// Q1360: GitHub withdraws an assignment no runner took in five minutes and re-issues the
+// GitHub withdraws an assignment no runner took in five minutes and re-issues the
 // job under a new job ID, which an idle runner of the set can take within seconds. The
 // re-issue's start can then arrive in the same batch as its assignment.
 

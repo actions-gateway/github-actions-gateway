@@ -13,7 +13,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// Tests for the Q553 assignment check. The Q551 re-offer machinery holds an assignment
+// Tests for the assignment check. The re-offer machinery holds an assignment
 // until it provisions or the queue reports it complete, and the backend does not always
 // report a completion for a job it has stopped honouring — so the Listener re-offered a
 // job that no longer existed, forever. Every re-offer that got through provisioned a
@@ -56,10 +56,10 @@ func stallJob(t *testing.T, srv *scalesettest.Server, ssID int, m *countingMetri
 	return jobID
 }
 
-// TestListener_AbandonsAssignmentGitHubNoLongerHas is the core Q553 fix. Once the scale
-// set reports no assigned jobs at all, the assignment the Listener is still holding
-// cannot exist, so it stops re-offering it — and never provisions the worker that a
-// successful re-offer would otherwise create for a job with nothing to run.
+// TestListener_AbandonsAssignmentGitHubNoLongerHas is the assignment check's core case.
+// Once the scale set reports no assigned jobs at all, the assignment the Listener is
+// still holding cannot exist, so it stops re-offering it — and never provisions the
+// worker that a successful re-offer would otherwise create for a job with nothing to run.
 func TestListener_AbandonsAssignmentGitHubNoLongerHas(t *testing.T) {
 	srv := newQuickPollServer(t)
 
