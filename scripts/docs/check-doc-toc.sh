@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # check-doc-toc.sh — hold every hand-kept Table of Contents in docs/ to the
-# headings it indexes (Q865, widened to the tree by Q911).
+# headings it indexes.
 #
 # doc-links resolves every `#anchor` that is written, which leaves it blind to
 # a heading the index never mentions: there is no link to fail. This gate asks

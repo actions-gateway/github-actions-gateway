@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# check-queue-rules.sh — entry point for the backlog store rules (Q889).
+# check-queue-rules.sh — entry point for the backlog store rules.
 #
 # The logic is check-queue-rules.py. This wrapper exists because every gate in
 # this repo is a scripts/ file: the Makefile recipe, the workflow step and

@@ -126,7 +126,7 @@ print(' '.join(m.discover(Path(sys.argv[2]))))
         "page discovery maps a built tree to the served URL paths"
 
     # A failed load is retried on a fresh page, closing the old one, and a
-    # failure that persists past the last attempt still fails the run (Q1165).
+    # failure that persists past the last attempt still fails the run.
     # GITHUB_ACTIONS is unset because it moves the retry warning onto stdout.
     got="$(env -u GITHUB_ACTIONS python3 -c "
 import asyncio, importlib.util, sys

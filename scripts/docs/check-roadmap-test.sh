@@ -26,7 +26,7 @@ fails=0
 # An entry may carry labels as `ID:label,label` (`Q1:1.5-gate`). A bare ID gets
 # the neutral `infra` label. The arguments are unchanged from when this wrote a
 # STATUS.md with two tables, so every case below still asserts the same thing
-# about the same IDs; only the container moved (Q889).
+# about the same IDs; only the container moved.
 status() {
     local queue="$1" deferred="$2" dir="$WORKDIR/queue" entry
     rm -rf "$dir"
@@ -172,7 +172,7 @@ expect "multi-ID, one shipped" 1 \
     "$(status "Q1" "Q2")" 'names Q3'
 
 # Rule 14: one row backs one bullet. The shape a clean three-way merge leaves
-# when two edits each rebind a different bullet to the same ID (Q1247), here in
+# when two edits each rebind a different bullet to the same ID, here in
 # both sections so the rule is not scoped to one.
 expect "one ID on two near-term bullets" 1 \
     "$(roadmap "$NEAR" '- **Other thing.** <!-- q:Q1,Q3 --> Body. [d](plan/t.md)' -- "$EXPL")" \
@@ -225,11 +225,11 @@ expect "a bullet spanning line breaks is counted whole" 1 \
 #
 # Deleting a bullet and leaving its indented continuation attaches the
 # continuation to the bullet above, which the caps then measure as part of it.
-# Hit 2026-08-11 closing Q726: the cap message was accurate, the bullet it named
-# was innocent, and nothing pointed at the line that had actually changed.
+# The cap message is then accurate, the bullet it names is innocent, and
+# nothing points at the line that actually changed.
 
 # Sized past the 60-word roadmap cap on its own, so this fixture reproduces
-# both halves of the Q726 sighting: the cap breaking, and nothing saying why.
+# both halves: the cap breaking, and nothing saying why.
 orphan="$(printf 'orphan %.0s' $(seq 1 62))"
 ORPHANED="$(roadmap "$NEAR" '' "  $orphan" -- "$EXPL")"
 
@@ -350,7 +350,7 @@ expect "roadmap cap is looser than features" 0 \
 # The one promise this page makes with a date on it. Rule 7 is the load-bearing
 # half and reads only the `<!-- q:QN -->` binding and the label, both
 # machine-readable, so it survives the commitment being re-rendered from prose
-# into a derived chip (Q770). Rule 8 is the narrower guard on a version typed
+# into a derived chip. Rule 8 is the narrower guard on a version typed
 # by hand; it is expected to find nothing once the chip is derived, which is why
 # it is not the half the reconciliation rests on.
 
@@ -364,7 +364,7 @@ expect "gate label bound to a bullet" 0 \
 # Every gated bullet carries the <!-- q:QN --> annotation rule 1 requires, and
 # mdreflow declines any paragraph holding a raw `<!` opener, so `make md-reflow`
 # skips this page entirely (18 of 18 markers on v0.3.0, 2026-09-10). The rule
-# below is the only thing reading line breaks here (Q832).
+# below is the only thing reading line breaks here.
 
 # shellcheck disable=SC2016 # backticks are Markdown code spans in the fixture
 TWO_SENTENCES='- **Near thing.** <!-- q:Q1 --> Committed, not started. It removes all four. [detail](plan/thing.md)'
@@ -424,8 +424,8 @@ expect "a gated security row still needs one" 1 \
 
 # ...and it is indifferent to how the bullet states the release. A bullet with
 # no prose claim at all still covers the label, because the binding is what
-# rule 7 reads. Without this, rule 7 would fail the page the moment Q770
-# replaces the sentence with a chip.
+# rule 7 reads. Without this, rule 7 would fail the page the moment the
+# sentence is replaced with a chip.
 expect "coverage does not require prose" 0 \
     "$(roadmap "$NEAR" -- "$EXPL")" "$(status "Q1:feature,1.5-gate" "Q2")"
 
@@ -455,13 +455,13 @@ V_PATCH_NEAR='- **Near thing.** <!-- q:Q1 --> [d](plan/t.md) Gating the `v2.0.0`
 expect "a v-prefixed patch version normalizes" 0 \
     "$(roadmap "$V_PATCH_NEAR" -- "$EXPL")" "$(status "Q1:feature,2.0-gate" "Q2")"
 
-# The Q273 trap, and the reason rule 8 keys on a gating verb rather than on a
-# version appearing anywhere. Q273's bullet names `v1.3.0` and `v2.0.0` to say
-# where the removal lands, not to promise the page carries that gate. A rule
-# reading "a bullet naming a version must carry the matching label" fails this
-# page as written, which is the false fire that would have forced a wrong edit.
-# The fixture row is deliberately unlabelled, so what it holds green is the
-# verb keying alone; the real Q273 has carried `2.0-gate` since 2026-09-08.
+# The API-retirement trap, and the reason rule 8 keys on a gating verb rather
+# than on a version appearing anywhere. That bullet names `v1.3.0` and `v2.0.0`
+# to say where the removal lands, not to promise the page carries that gate. A
+# rule reading "a bullet naming a version must carry the matching label" fails
+# this page as written, which is the false fire that would have forced a wrong
+# edit. The fixture row is deliberately unlabelled, so what it holds green is
+# the verb keying alone.
 # shellcheck disable=SC2016 # backticks are Markdown code spans in the fixture
 Q273_SHAPE=$'- **[Retiring the old APIs](operations/v1alpha1-deprecation.md)** <!-- q:Q2 --> Committed, but not yet started.\n  `v1.3.0` is the one-release-ahead announcement; **`v2.0.0`** is the named release that removes all three together.\n  Gated on the `v2` GA API being validated, not on a date.'
 expect "naming a release is not claiming one" 0 \
@@ -485,8 +485,8 @@ expect "Gateway is not a gating verb" 0 \
 # A claim wraps across a line break in the real page, and the parser fuses the
 # words either side of one, so "Gating the" + "1.5 release." reads as
 # "Gating the1.5 release." The rule must not depend on where an author wrapped,
-# and both seams inside the claim are separate cases: docs/roadmap.md wraps at
-# the first for Q712 and at the second for Q713.
+# and both seams inside the claim are separate cases: docs/roadmap.md has
+# wrapped at each.
 expect "a claim wrapped before the version" 0 \
     "$(roadmap '- **Near thing.** <!-- q:Q1 --> [d](plan/t.md) Gating the' '  1.5 release.' -- "$EXPL")" \
     "$(status "Q1:feature,1.5-gate" "Q2")"

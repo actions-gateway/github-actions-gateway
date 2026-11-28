@@ -5,7 +5,7 @@
 # devtools/docs/doclinks); this suite covers the half that lives in shell —
 # which files are selected, and what the gate does with what it finds.
 #
-# The first case is the defect the rewrite closed (Q612): a badge-wrapped link
+# The first case is the defect the Go rewrite closed: a badge-wrapped link
 # `[![x](img)](target)`, whose outer target the old awk collector never saw
 # because its regex matched the inner image first. The plain-link control
 # beside it points at the same missing target, so a red badge case cannot be
@@ -139,12 +139,12 @@ ln -s CLAUDE.md "$WORK/AGENTS.md"
 git -C "$WORK" add -A
 run_gate 'a symlinked doc is skipped, not scanned twice' 0
 
-# --- the existence oracle (Q663) -------------------------------------------
+# --- the existence oracle --------------------------------------------------
 #
 # The oracle is built from the same candidate set as the scan list, so both
 # halves of that set have to hold: a deleted-but-tracked path must stop
 # answering "exists" (`--cached` still lists it), and an untracked, non-ignored
-# path must keep answering it (Q619). The present-target control sits between
+# path must keep answering it. The present-target control sits between
 # them so a red deleted case cannot be credited to the link rather than the
 # deletion.
 

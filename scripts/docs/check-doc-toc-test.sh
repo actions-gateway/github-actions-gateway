@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/docs/check-doc-toc.sh — the hand-kept-index gate
-# (Q865, widened to the tree by Q911).
+# Unit tests for scripts/docs/check-doc-toc.sh — the hand-kept-index gate.
 #
 # The first pair is the injected defect and its control: a TOC that has lost an
 # entry must go red, and the same page with the entry restored must go green. A

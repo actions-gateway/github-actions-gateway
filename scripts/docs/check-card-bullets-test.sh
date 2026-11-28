@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Unit tests for scripts/docs/check-card-bullets.sh — the card-bullet column
-# gate (Q711).
+# gate.
 #
 # The checker's own rules are tested in Go, beside the code that holds them
 # (devtools/docs/cardbullets/main_test.go). What only this layer can answer is

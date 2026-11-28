@@ -4,22 +4,21 @@
 # of a row about to be filed.
 #
 # The "search before you file" rule in docs/development/maintaining-backlog.md
-# has been tripped three times: Q442 and Q456 both duplicated Q440, and Q635
-# duplicated Q619. Every one satisfied the lint (a semantic duplicate is
-# well-formed), and every one was filed mid-task, when the doc carrying the rule
-# was not in context. `make queue-id` is the one chokepoint every row passes
-# through, so the search runs there.
+# has been tripped three times, twice against one live row. Every one satisfied
+# the lint (a semantic duplicate is well-formed), and every one was filed
+# mid-task, when the doc carrying the rule was not in context. `make queue-id`
+# is the one chokepoint every row passes through, so the search runs there.
 #
 # What the matcher keys on comes from those pairs, not from a guess:
 #
-#   Q456 "The GMC CRD manifests are stale and no gate notices"
-#   Q440 "GMC CRD manifest drifts from the AGC types it embeds"
+#   "The GMC CRD manifests are stale and no gate notices"
+#   "GMC CRD manifest drifts from the AGC types it embeds"
 #        -> 3 shared content words, and the SAME Item-cell link target.
-#   Q635 "`doc-links` never reads a new doc's own links until it is staged..."
-#   Q619 "Three gates scan tracked files only, so a new file misses its own..."
+#   "`doc-links` never reads a new doc's own links until it is staged..."
+#   "Three gates scan tracked files only, so a new file misses its own..."
 #        -> 4 shared content words, and the same Item-cell link target.
-#   Q511 "Two live-GitHub runs collide invisibly, and a killed one poisons..."
-#   Q500 "Two concurrent live-GitHub runs collide on the fixture repo"
+#   "Two live-GitHub runs collide invisibly, and a killed one poisons..."
+#   "Two concurrent live-GitHub runs collide on the fixture repo"
 #        -> 5 shared content words, different targets.
 #
 # So neither signal alone covers the evidence: two pairs agreed on the target
@@ -202,10 +201,10 @@ audit() {
 		"$rows" "$((rows * (rows - 1) / 2))" "$flagged"
 }
 
-# audit_bodies is the body-reading counterpart of the audit above (Q1045).
+# audit_bodies is the body-reading counterpart of the audit above.
 #
 # The title matcher cannot reach two rows that describe one defect at different
-# altitudes: Q922 ("docs name the deleted lint-backlog.sh as live") and Q924
+# altitudes: "docs name the deleted lint-backlog.sh as live" and its twin
 # shared one content word, `backlog`, and scored 0.143 where the bar is 0.25.
 # Their bodies did overlap. Whether that generalises is what this measures.
 #
@@ -217,10 +216,10 @@ audit() {
 # bodies flags 1 pair at 0.30 and hubs on nothing.
 #
 # So this stays a measurement rather than a second live signal. The pairs it
-# surfaces that the title matcher misses (Q264/Q273, Q1023/Q1055, Q11/Q351 on
-# 2026-09-10) are topical adjacency worth a cross-link, not duplicates worth
-# blocking a filing, and folding it into the live path would re-raise every
-# score for no new cut. Re-run it before anyone proposes changing a threshold.
+# surfaces that the title matcher misses are topical adjacency worth a
+# cross-link, not duplicates worth blocking a filing, and folding it into the
+# live path would re-raise every score for no new cut. Re-run it before anyone
+# proposes changing a threshold.
 audit_bodies() {
 	local store=$1 floor=${2:-0.30}
 	awk -v floor="$floor" '

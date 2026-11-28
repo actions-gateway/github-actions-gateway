@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # check-script-docs.sh — fail when a script under scripts/ has no entry in
-# scripts/README.md (Q688).
+# scripts/README.md.
 #
 # That page is the only map from a script to the gate that runs it, and nothing
 # held it to the tree: sixteen *-test.sh files and check-page-density.sh had
@@ -15,7 +15,7 @@
 #
 # File selection is the same query the shellcheck gate uses — tracked files PLUS
 # untracked-and-not-gitignored ones — so a brand-new script is checked by its own
-# first `make check` rather than from the commit that tracks it (Q432/Q619).
+# first `make check` rather than from the commit that tracks it.
 #
 # Usage:
 #   check-script-docs.sh [--readme PATH] [script.sh ...]

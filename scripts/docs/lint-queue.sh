@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# lint-queue.sh — entry point for the backlog store's own format lint (Q889).
+# lint-queue.sh — entry point for the backlog store's own format lint.
 #
 # The checker is the vendored queue.py, whose `lint` is a pure function of the
 # store directory: frontmatter shape, rank shape, filename/id agreement, the

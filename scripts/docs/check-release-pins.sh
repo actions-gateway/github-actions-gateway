@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # check-release-pins.sh — fail when an install/upgrade page still pins a release
-# the project has moved past (Q638).
+# the project has moved past.
 #
 # A release publishes a chart version, an image tag, and a release-notes URL, and
 # the adopter-facing pages transcribe all three by hand. Nothing bumped them: after
@@ -57,7 +57,7 @@ DEFAULT_PIN_FILES=(
 # Versions in the pin-bearing set that are deliberately not the current release,
 # and the extractor that finds every literal — both in scripts/lib/common.sh, so
 # verify-published-docs.sh means the same thing by "a pin" when it reads the
-# rendered pages this gate's files publish as (Q784). Lines whose versions record
+# rendered pages this gate's files publish as. Lines whose versions record
 # a measurement rather than a pin are skipped there too.
 EXEMPT_VERSIONS_RE="$(release_pin_exempt_versions_regexp)"
 

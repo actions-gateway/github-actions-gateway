@@ -25,14 +25,14 @@ is why it is here rather than in the vendored checker:
  14. A link a row carries resolves for MkDocs. `docs/queue/` publishes at
      `/dev/queue/`, so a link that leaves `docs/` and points back into it is one
      MkDocs cannot serve, and `mkdocs --strict` aborts the build. No local gate
-     builds the site, so the whole class was invisible until CI (Q1054).
+     builds the site, so the whole class is invisible until CI.
 
 Rule 13 is the one rule here that shells out. `find-duplicate-rows.sh` already
 scores a candidate title against a store, and `make queue-id` prints its verdict
-at filing time, but that verdict was advisory and left no trace: Q987 was filed
-while the matcher scored Q922 at 0.50 and shipped citing it zero times, which is
-how three rows came to describe one defect and two sessions collided on it
-(Q1045). The matcher is quiet enough to gate on: 25 flagged pairs out of 17,955
+at filing time, but that verdict is advisory and leaves no trace: a row filed
+while the matcher scored a live one at 0.50 shipped citing it zero times, which is
+how three rows came to describe one defect and two sessions collided on it.
+The matcher is quiet enough to gate on: 25 flagged pairs out of 17,955
 across the 190 items at 2eec06d51, measured 2026-08-31 with `--audit`. It names
 a commit rather than "the merge base", which is what a rebase moves underneath
 it -- this figure was already stale once that way.
@@ -203,10 +203,9 @@ def plan_file_of(body):
     """The plan file a target names, with any `#anchor` dropped.
 
     A target may point at a section rather than the whole doc, and that is
-    still a reference to the doc: Q539 and Q540 both target
-    q408-untrusted-pr-egress.md#6-follow-on-validations-q539-q540. Comparing
-    raw target strings made those invisible, so closing Q408 read as the
-    plan's last item leaving while two live rows still pointed at it.
+    still a reference to the doc. Comparing raw target strings makes those
+    invisible, so closing an item reads as the plan's last item leaving while
+    live rows still point at a section of it.
     """
     target = target_of(body)
     return Path(target.split("#", 1)[0]).name if target else ""
@@ -332,7 +331,8 @@ def rule13(base_items, head_items, root, base_dir, failures):
             continue
         # Citing any one is enough. What this asks is that the warning was read,
         # not that every candidate is a duplicate: the matcher's own calibration
-        # expects false positives, and Q922 answering Q830 is the shape wanted.
+        # expects false positives, and a row citing an unrelated candidate is the
+        # shape wanted.
         #
         # Prose only. A `target:` naming the flagged item would otherwise clear
         # the rule without a word written, and a target is chosen for where the

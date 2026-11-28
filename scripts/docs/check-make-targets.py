@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail when a make target named in prose exists in no Makefile (Q1012).
+"""Fail when a make target named in prose exists in no Makefile.
 
 `make next-task` was taught by CLAUDE.md and had no rule behind it, so a session
 following the entrypoint the repo names ran `make -n next-task` and got

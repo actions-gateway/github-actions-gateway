@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Unit tests for hooks/release_version.py — the MkDocs hook that derives the
-# docs-site announce bar's release from the git tags (Q393). The banner is
+# docs-site announce bar's release from the git tags. The banner is
 # published permanently under a stable tag, so the tag it names has to be right
 # the first time; this asserts that selection in hermetic throwaway repos so no
 # assumption about the caller's tree leaks in. Runs under `make check` (via
@@ -37,7 +37,7 @@ setup_repo() {
 	(
 		cd "$d"
 		git init -q -b main
-		# Q820: no detached maintenance racing the next command in a fixture repo.
+		# No detached maintenance racing the next command in a fixture repo.
 		git config maintenance.auto false
 		git config user.email t@t.t
 		git config user.name t

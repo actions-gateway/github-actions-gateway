@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Assertions for scripts/docs/check-release-pins.sh — the gate that keeps the
-# install/upgrade pages naming the current release (Q638).
+# install/upgrade pages naming the current release.
 #
 # The gate's whole value is that it fires when a page goes stale, so the cases
 # below are mostly planted failures: a checker that silently matches nothing
@@ -106,7 +106,7 @@ fail_case 'the measurement exemption does not leak to other lines' \
 
 # A version attributed to a third-party project is that project's, not a pin.
 # The release pre-flight asks for the ARC-side re-measurement every cycle, and
-# before Q728 the only way to record one was a commit SHA.
+# a version is how one is recorded.
 pass_case 'a version attributed to a third-party project is not a pin' \
     "$(fixture "Pin \`--version 1.3.0\`." \
                'ARC-side claims re-read against ARC 0.14.0 on 2026-09-10.')"
@@ -197,7 +197,7 @@ setup_repo() {
     (
         cd "$d"
         git init -q -b main
-        # Q820: no detached maintenance racing the next command in a fixture repo.
+        # No detached maintenance racing the next command in a fixture repo.
         git config maintenance.auto false
         git config user.email t@t.t
         git config user.name t
@@ -332,7 +332,7 @@ fi
 # that IS present reads as absent, the spent candidate looks live, and the gate
 # waves through a version that shipped weeks ago. Only a PRESENT value is
 # falsified and only past the buffer, which is why every small fixture above
-# passes either way -- the padding is what makes this case able to fail (Q982).
+# passes either way -- the padding is what makes this case able to fail.
 pad_tags() {
     local dir="$1" sha i
     sha="$(git -C "$dir" rev-parse HEAD)"

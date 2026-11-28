@@ -2,7 +2,7 @@
 #
 # check-comparison-stamps.sh — fail when a competitor-side cell in the GAG vs ARC
 # comparison table renders a verdict without an ARC version and a measurement
-# date (Q801).
+# date.
 #
 # The table is a green-check/red-X verdict table, and a verdict table needs a
 # definite cell in every row. The working notes it was built from had marked most

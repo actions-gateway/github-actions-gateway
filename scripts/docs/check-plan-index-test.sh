@@ -3,7 +3,7 @@
 # Unit tests for scripts/docs/check-plan-index.sh, the docs/plan/README.md
 # consistency gate.
 #
-# The cases here cover invariant 3, the Status-cell/Queue-row rule (Q800): a
+# The cases here cover invariant 3, the Status-cell/Queue-row rule: a
 # QNNN in an active row's Status cell must be linked while its row is live and
 # bare once it is gone. Both directions are asserted, because the bare form is
 # the common one — 92 of the 96 QNNN mentions in the real file name closed rows
@@ -16,17 +16,17 @@
 # Archive-row cases pin what must stay green, which is where a rule this shape
 # gets noisy first.
 #
-# The next block covers invariant 4, the shipped-release rule (Q812). Its red
+# The next block covers invariant 4, the shipped-release rule. Its red
 # cases replay the cell invariant 3 was green on for nine days, so they are also
 # the assertion that the two rules do not overlap.
 #
-# The last block covers invariant 5, the plan doc's own Status paragraph (Q893).
+# The last block covers invariant 5, the plan doc's own Status paragraph.
 # Its green cases carry the weight: the rule reads free prose rather than a table
 # cell, so what must *not* trip it — a status paragraph below a heading, an ID
 # under the blank line, an ID inside a link to somewhere else — is where a rule
 # this shape goes noisy first, and every one of them is a real shape on `main`.
 #
-# The block before it covers invariant 7, the shared-line rule (Q1185). Each red
+# The block before it covers invariant 7, the shared-line rule. Each red
 # case has a green twin that differs in the tag or in where the ID sits, so a rule
 # that stopped reading either fails here.
 #
@@ -62,8 +62,8 @@ trap cleanup EXIT
 # cases point at a release-X.Y.md.
 #
 # Every item's body targets the plan, which keeps invariant 1 satisfied so a case
-# only ever fails on the rule it is testing — the job the Progress row did before
-# Q889 deleted it. A case testing invariant 1 itself calls unback to take it away.
+# only ever fails on the rule it is testing. A case testing invariant 1 itself
+# calls unback to take it away.
 new_repo() {
     local queue="$1" deferred="$2" plan="${3:-alpha.md}" id
     WORK="$(mktemp -d)"
@@ -130,7 +130,7 @@ body_of() {
 # status with WANT, and require SUBSTRING in its output when given. The gate
 # resolves its own root, so running it from the fixture scopes it there, and
 # $TAG hands it the release: an empty value falls through to the fixture's own
-# (absent) tags, which is how the pre-Q812 cases keep meaning what they did.
+# (absent) tags, so invariant 4 skips in every case that does not set one.
 expect() {
     local name="$1" want="$2" want_text="${3:-}" got=0
     ( cd "$WORK" && GAG_RELEASE_TAG="$TAG" "$GATE" ) >"$WORK/gate.out" 2>&1 || got=$?
@@ -152,11 +152,9 @@ expect() {
 
 # --- invariant 1: a row claiming open work must be backed by a live item ----
 #
-# Untested before Q889, because the fixture's Progress row satisfied the old
-# form of this rule in every case. Both directions are asserted: a claim with
-# nothing behind it is rejected, and each of the three ways a row can be legal
-# is accepted on its own, so a rule that stopped reading any one of them fails
-# here rather than passing quietly.
+# Both directions are asserted: a claim with nothing behind it is rejected, and
+# each of the three ways a row can be legal is accepted on its own, so a rule
+# that stopped reading any one of them fails here rather than passing quietly.
 
 new_repo 'Q10' ''
 unback
@@ -173,7 +171,7 @@ index '| [alpha.md](alpha.md) | Alpha scope | ⚠️ Open, gated on [Q10](../que
 expect 'an open-marked row linking a live item is accepted' 0
 
 # A done row needs no *backing* item for invariant 1 — it claims nothing open —
-# but from Q894 it is invariant 6's subject instead: done and referenced by
+# but it is invariant 6's subject instead: done and referenced by
 # nothing is the definition of archive-ready.
 new_repo 'Q10' ''
 unback
@@ -256,7 +254,7 @@ new_repo 'Q10' ''
 index '| [alpha.md](alpha.md) | Alpha scope | ⚠️ Q99 landed 2026-01-01; [Q10](../queue/Q10.md) remains |'
 expect 'a cell mixing a landed bare ID and a live linked one is accepted' 0
 
-# --- invariant 4: a shipped release must not read as open (Q812) ------------
+# --- invariant 4: a shipped release must not read as open ------------------
 
 # The head of the real cell at ed8160c48^, which sat on `main` for the nine days
 # after v1.3.0 shipped. Q484 is bare and no row anchors it, so invariant 3 holds
@@ -343,7 +341,7 @@ expect 'a done non-release plan is still archive-ready while a release is untagg
 TAG=
 
 
-# --- invariant 7: an untagged release plan's shared lines name no item (Q1185)
+# --- invariant 7: an untagged release plan's shared lines name no item
 
 CLEAN_2_1='| [release-2.1.md](release-2.1.md) | The 2.1 release, Q20 | ❌ Scoped; the [scope ledger](release-2.1.md#scope-ledger) says what gates |'
 
@@ -432,13 +430,12 @@ expect 'a non-release plan naming a row is accepted while a release is untagged'
 TAG=
 
 
-# --- invariant 5: the plan doc's own Status paragraph (Q893) ----------------
+# --- invariant 5: the plan doc's own Status paragraph ----------------------
 #
 # 5a is invariant 3's rule one file lower, so its cases mirror that block. 5b
 # has no counterpart there: it charges a paragraph that pins its claim to no
-# live row at all, which is the only half that could have caught Q893's own
-# instance — merge-drivers-go.md read "Phase 1 in progress" for four days after
-# Phase 1 merged, under an index cell invariant 1 was correctly green on.
+# live row at all: a plan doc reading "Phase 1 in progress" after Phase 1
+# merged, under an index cell invariant 1 is correctly green on.
 
 # Each 5a case links a live row as well, so 5b is satisfied and the only thing
 # that can turn the case red is the rule it names. Without that the fixture goes
@@ -458,7 +455,8 @@ index '| [alpha.md](alpha.md) | Alpha scope | ✅ Done |'
 plan_body '**Status:** phase 1 is [Q20](../queue/Q20.md); phase 2 is [Q10](../queue/Q20.md).'
 expect 'a Status paragraph link labelling one row and targeting another is rejected' 1 'links Q10 -> Q20'
 
-# Q893's own shape: the claim names no row, so nothing dies when the work lands.
+# The unpinned shape: the claim names no row, so nothing dies when the work
+# lands.
 new_repo 'Q10' ''
 index '| [alpha.md](alpha.md) | Alpha scope | 🚧 In progress |'
 plan_body '**Status:** filed 2026-08-30.' 'Phase 1 in progress.'
@@ -473,7 +471,7 @@ expect 'a Status paragraph linking the live row is accepted' 0
 
 # 5b fires on the store backing the plan, not on the prose. With nothing naming
 # the plan there is no work in flight for the paragraph to go stale about.
-# ⓘ rather than ✅ so invariant 6 (Q894) is not what this case measures: a done
+# ⓘ rather than ✅ so invariant 6 is not what this case measures: a done
 # row referenced by nothing is archive-ready, which is a different finding.
 new_repo 'Q10' ''
 unback
@@ -489,7 +487,7 @@ expect 'an ⓘ Status paragraph is exempt even naming a live row bare' 0
 # The paragraph ends at the blank line. Below it the doc states its scope and
 # method, which describe the work rather than claim its state — the same cut
 # invariant 3 makes when it reads column 3 and leaves the Scope cell alone.
-# v2-api-gap-analysis.md names Q273 that way in its Goal sentence.
+# v2-api-gap-analysis.md names an item that way in its Goal sentence.
 new_repo 'Q10' ''
 index '| [alpha.md](alpha.md) | Alpha scope | ✅ Done |'
 plan_body '**Status:** phase 1 is [Q10](../queue/Q10.md).' '' 'Goal: the thing Q10 was about.'

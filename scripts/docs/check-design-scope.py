@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail a branch that states an operator-visible scope in docs/design/ and nowhere else (Q774).
+"""Fail a branch that states an operator-visible scope in docs/design/ and nowhere else.
 
 [doc-update-matrix.md](../../docs/development/doc-update-matrix.md) calls this "the
 classic miss" in so many words — "A design-doc-only update is the classic miss: the
@@ -58,8 +58,8 @@ import sys
 DESIGN_DIR = "docs/design/"
 OPERATOR_DIR = "docs/operations/"
 
-# Calibrated over docs/design/ on 2026-09-12; see the module docstring for the counts
-# and for why three further categories were cut.
+# Calibrated over docs/design/ (measured 2026-09-12); see the module docstring for
+# the counts and for why three further categories were cut.
 SCOPE_PATTERNS = {
     "admission-reject": re.compile(
         r"\b(is rejected|are rejected|rejects the|admission (?:rejects|rejection)"

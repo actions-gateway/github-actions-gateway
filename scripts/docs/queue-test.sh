@@ -393,7 +393,7 @@ fi
 
 # The quiet half. The file has to exist under the store's parent for the
 # resolve branch to be the reason for the silence, and it has to be long enough
-# to hold the cited line: since the Q956 re-vendor, lint also reads the line the
+# to hold the cited line: lint also reads the line the
 # citation names, so a zero-line file is a citation past the end of the file
 # rather than one that resolved.
 S="$TMP/dotok"
@@ -429,7 +429,7 @@ fi
 G="$TMP/repo"
 mkdir -p "$G/docs/queue"
 git -C "$G" init -q
-# Q820: no detached maintenance racing the next command in a fixture repo.
+# No detached maintenance racing the next command in a fixture repo.
 git -C "$G" config maintenance.auto false
 git -C "$G" config user.email t@example.com
 git -C "$G" config user.name Test
@@ -851,7 +851,7 @@ expect_eq "Slice 1 (next) (1 row, 6 sessions)|Slice 2 (1 row, 1 sessions)|" \
 expect_eq "Release 1.9 (1)|Unscheduled (2)|" "$(heads "$K")" \
     "render --capacity: omitting it leaves the section headers alone"
 
-# --- next: the open-PR check (Q990) ---------------------------------------
+# --- next: the open-PR check ---------------------------------------------
 #
 # A stub gh rather than the real one: the check reaches the network by design,
 # and this suite runs in a gate that has none. FAKE_GH_CLAIMED is the set of

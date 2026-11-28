@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# check-design-scope.sh — entry point for the design-doc scope rule (Q774).
+# check-design-scope.sh — entry point for the design-doc scope rule.
 #
 # The logic is check-design-scope.py. This wrapper exists for the same reason
 # check-queue-rules.sh does: every gate in this repo is a scripts/ file, which

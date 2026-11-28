@@ -3,7 +3,7 @@
 # backlog-metrics.sh — replay the backlog's git history into per-item events and
 # summary flow metrics, across both storage eras.
 #
-# The backlog was a single table at docs/STATUS.md until Q889 moved it to one
+# The backlog was a single table at docs/STATUS.md before it moved to one
 # file per item under docs/queue/. The series is continuous across that move:
 # this script runs one git log per era and hands both to the reporter, which
 # suppresses the two bulk seam commits and marks where the storage changed.
@@ -11,7 +11,7 @@
 # deleted — deletion ends the era, it does not end the record.
 #
 # The replay is done by devtools/docs/backlogmetrics, a Go program reading the
-# rows through a real Markdown parser (Q614); this script is the entry point
+# rows through a real Markdown parser; this script is the entry point
 # that runs the git logs, so the gate map stays in scripts/. What the replay
 # counts, how removal reasons are derived, and what happens at the seam are
 # documented in that program's package comment.

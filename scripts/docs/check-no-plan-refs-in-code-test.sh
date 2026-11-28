@@ -10,7 +10,7 @@
 # exceptions that must NOT trip it: a workflow `paths:` filter, a plan file a
 # script opens as data, the inline opt-out marker, a bare directory reference
 # and the plan index. A last group covers file *selection* rather than matching
-# — an untracked file is scanned and a gitignored one is not (Q619).
+# — an untracked file is scanned and a gitignored one is not.
 #
 # The fixtures are built with printf from the variables below rather than
 # written as literal comment lines, because this file is itself a tracked shell
@@ -159,9 +159,9 @@ expect 'a doc or a message string naming the path stays green' 0
 # --- file selection: untracked is scanned, gitignored is the opt-out ---------
 #
 # The cases above stage before running, so they only ever measured the tracked
-# half. Both lists listed `--cached` only until Q619, which made a brand-new
-# script, workflow or Go file invisible to its own first `make check` — the
-# citation surfaced on the next run, after the gate had been reported green.
+# half. Listing `--cached` only would make a brand-new script, workflow or Go
+# file invisible to its own first `make check` — the citation would surface on
+# the next run, after the gate had been reported green.
 
 new_repo
 printf '#!/usr/bin/env bash\n# See %s Part F.\nset -euo pipefail\n' "$plan_ref" \

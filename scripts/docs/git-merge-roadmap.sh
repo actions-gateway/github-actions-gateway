@@ -12,7 +12,7 @@
 # concentrated in the same two sections, on every gate PR. Measured on
 # docs/roadmap.md at 61cf54e7b: two branches each deleting their own bullet from
 # the "In progress / near-term" list conflict under a plain three-way merge,
-# while the same two deletions ten bullets apart merge clean. Q715's PR met that
+# while the same two deletions ten bullets apart merge clean. One PR met that
 # shape three times in one session, each an eviction followed by a hand-resolved
 # rebase. This makes that rebase silent; it does not make the eviction rarer
 # (see LIMITS).

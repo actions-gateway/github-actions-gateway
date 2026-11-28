@@ -60,7 +60,7 @@ expect_rc "shipped tree is clean (default paths)" 0 -- "$GATE"
 expect_rc "shipped tree is clean (explicit paths)" 0 -- "$GATE" "$ADMISSION_SRC" "$FLOWS_DOC"
 
 # Seed the regression: swap Ceiling and Rate in the doc's ladder, which is the
-# order that shipped from Q717 until Q972. The swap is asserted to have applied
+# order the doc once shipped. The swap is asserted to have applied
 # before the gate is run on it — an edit that silently matched nothing would
 # leave the doc clean, and the gate would then pass for the wrong reason, which
 # is the one outcome this case cannot distinguish from success on its own.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# check-row-commits.sh — entry point for the row-deletion commit rule (Q1100).
+# check-row-commits.sh — entry point for the row-deletion commit rule.
 #
 # The logic is check-row-commits.py. This wrapper exists for the same reason
 # check-agc-names.sh does: every gate in this repo is a scripts/ file, which the

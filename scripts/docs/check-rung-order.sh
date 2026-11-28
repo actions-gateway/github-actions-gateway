@@ -6,11 +6,11 @@
 # The order is load-bearing rather than presentational: the rate rung is last so
 # nothing refuses after the bucket has been charged, and Provisioner.Admit's own
 # godoc records a transient that exists only because the ceiling rung reserves
-# before the rate rung refuses (Q977). A doc listing them the other way round describes a system with
-# different failure modes from the one that ships.
+# before the rate rung refuses. A doc listing them the other way round describes
+# a system with different failure modes from the one that ships.
 #
-# It drifted for real. 04-operational-flows.md listed Rate before Ceiling from
-# Q717 until Q972 happened to edit that paragraph, and nothing reported it —
+# It drifted for real. 04-operational-flows.md listed Rate before Ceiling until
+# an unrelated edit to that paragraph caught it, and nothing reported it —
 # prose and evaluation order are two halves nobody paired.
 #
 # What the checker asserts, and why the code side is read from the AST rather

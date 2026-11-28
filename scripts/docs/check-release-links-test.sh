@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Assertions for scripts/docs/check-release-links.sh — the gate that resolves a
-# release note's absolute site links against a local docs-site build (Q636).
+# release note's absolute site links against a local docs-site build.
 #
 # The gate's value is entirely in the failures it produces, so most cases below
 # plant one: a resolver that quietly matches nothing passes a broken note exactly

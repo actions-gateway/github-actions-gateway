@@ -66,7 +66,7 @@ expect_green() {
 
 # expect_red_output NAME FIXTURE_BODY SUBSTRING — red, and the message says why.
 # A gate that fails with the wrong reason sends the reader to the wrong block,
-# which is the failure mode Q958 set out to avoid.
+# which is the failure mode this gate exists to avoid.
 expect_red_output() {
 	local name="$1" body="$2" want="$3" out rc
 	printf '%s\n' "$body" >"$WORK/case.md"

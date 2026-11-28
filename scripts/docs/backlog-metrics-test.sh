@@ -4,12 +4,12 @@
 #
 # The replay reads raw diff lines with no section context, so the assertion
 # that matters is a negative one: a Progress-table anchor must never register
-# as a backlog item (Q509 — Q248's ✅ plan anchor sat at the top of the
+# as a backlog item (a ✅ plan anchor would otherwise sit at the top of the
 # aging-WIP report, the groom's staleness signal). A negative assertion needs
 # positive controls, so the same fixture proves a real Queue row IS counted,
 # a Deferred row counts as open but stays out of the aging list, and a commit
 # that deletes a Queue row while adding a Progress anchor for the same ID
-# still records the removal (the exact shape that kept Q248 "open").
+# still records the removal (the shape that would keep the item "open").
 #
 # Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
 set -euo pipefail
@@ -30,7 +30,7 @@ GIT_ID=(-c user.email=test@example.invalid -c user.name=test)
 # --- fixtures -----------------------------------------------------------------
 
 # prow ID — a Progress-table row: the anchor carries a Q-ID but the next cell
-# is a plan link, not the bare ID (the Q248 shape).
+# is a plan link, not the bare ID.
 prow() {
 	printf '| <a id="%s"></a>[Some plan](plan/p.md) | infra | ✅ |' "$1"
 }
@@ -79,7 +79,7 @@ status_md() {
 REPO="$WORKDIR/repo"
 mkdir -p "$REPO"
 git -C "$REPO" init -q -b trunk
-# Q820: no detached maintenance racing the next command in a fixture repo.
+# No detached maintenance racing the next command in a fixture repo.
 git -C "$REPO" config maintenance.auto false
 
 status_md "$(prow Q3)" -- "$(qrow Q1)" "$(qrow Q2)" -- "$(drow Q4)" \
@@ -172,7 +172,7 @@ expect_eq 'a fenced example row is not parked in Deferred' \
 expect_eq 'the replay itself sees the fenced row (line-based by construction)' \
 	open "$(field Q9 5)"
 
-# --- the seam: one series across the storage move (Q889) ----------------------
+# --- the seam: one series across the storage move ----------------------------
 #
 # The two bulk commits at the cutover are storage, not flow, and each fails in
 # its own direction if unsuppressed: the migration would re-file every live item
@@ -237,8 +237,8 @@ col3() {
 expect_eq 'the cutover deletion is not a removal' open "$(col3 Q3 5)"
 expect_eq 'a table-era item keeps its filing date across the migration' \
 	2020-01-01 "$(col3 Q1 2)"
-# 2020-01-01 to 2020-02-11. The number is the whole point: a series that
-# restarted at the migration would say 10 days (filed 2020-02-01), and one that
+# The fixture's filing and completion commits span 41 days. The number is the
+# whole point: a series that restarted at the migration would say 10, and one that
 # stopped at the cutover would say open.
 expect_eq 'an item filed before the seam and completed after it is one span' \
 	41 "$(col3 Q1 4)"

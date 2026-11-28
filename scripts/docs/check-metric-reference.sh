@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # check-metric-reference.sh — hold the AGC's metrics to the metrics reference an
-# operator reads and to the source that emits them (Q776). What each check asserts,
+# operator reads and to the source that emits them. What each check asserts,
 # and why the emission analysis reads the AST rather than the type graph, are in the
 # package comment beside devtools/docs/metricreference.
 #
