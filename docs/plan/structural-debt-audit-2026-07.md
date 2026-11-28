@@ -215,7 +215,7 @@ The `funlen`/`nolintlint` gates that would lock this in stay with Q371.
 
 **F9 — `broker` and `scaleset` duplicate the error taxonomy verbatim.** ✅ **Shipped** (Q369)
 
-`RateLimitError` and `UnauthorizedError` are each declared twice ([broker/client.go:33,47](../../broker/client.go) and [scaleset/errors.go:90,12](../../scaleset/errors.go)), and `parseRateLimitError` exists in both ([broker/client.go:647](../../broker/client.go), [scaleset/client.go:789](../../scaleset/client.go)) with identical bodies differing only in parameter type (`*http.Response` vs `http.Header`).
+`RateLimitError` and `UnauthorizedError` are each declared twice ([broker/client.go:33,47](../../broker/client.go) and [scaleset/errors.go:90,12](../../scaleset/errors.go)), and `parseRateLimitError` exists in both ([broker/client.go:647](../../broker/client.go), [scaleset/client.go:790](../../scaleset/client.go)) with identical bodies differing only in parameter type (`*http.Response` vs `http.Header`).
 Callers handling both protocols must type-switch on two unrelated types with the same name.
 `githubapp/httpx/` already exists as the natural home.
 
