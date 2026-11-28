@@ -4,8 +4,9 @@ import (
 	"bytes"
 	"errors"
 	"log/slog"
-	"os"
+	"runtime"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -145,12 +146,44 @@ func TestReader_LogsEachRefusalOnce(t *testing.T) {
 	assert.NotContains(t, logs.String(), "oom-kill:", "no text of the line")
 }
 
-func TestReader_RefusesNoReadOffLinux(t *testing.T) {
-	if _, err := os.Stat("/proc/kmsg"); err == nil {
-		t.Skip("on Linux")
+func TestReadAll_ReadsTheKernelsLogOrSaysWhyNot(t *testing.T) {
+	log, err := ReadAll()
+	switch {
+	case runtime.GOOS != "linux":
+		assert.Error(t, err)
+	case err != nil:
+		assert.ErrorIs(t, err, syscall.EPERM, "refused without CAP_SYSLOG where dmesg_restrict is 1")
+	default:
+		assert.NotEmpty(t, log)
 	}
-	_, err := ReadAll()
-	assert.Error(t, err)
-	wall, _ := Now()
+	wall, boot := Now()
 	assert.False(t, wall.IsZero())
+	assert.GreaterOrEqual(t, boot, time.Duration(0))
+}
+
+func TestReadAll_SizesTheBufferThenReadsIt(t *testing.T) {
+	var asked []int
+	log, err := readAll(func(action int, buf []byte) (int, error) {
+		asked = append(asked, action)
+		if action == actionSizeBuffer {
+			return 64, nil
+		}
+		return copy(buf, "<6>[1.000000] a line\n"), nil
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "<6>[1.000000] a line\n", log)
+	assert.Equal(t, []int{actionSizeBuffer, actionReadAll}, asked)
+}
+
+func TestReadAll_SaysWhyTheKernelRefused(t *testing.T) {
+	refused := errors.New("operation not permitted")
+	for _, at := range []int{actionSizeBuffer, actionReadAll} {
+		_, err := readAll(func(action int, _ []byte) (int, error) {
+			if action == at {
+				return 0, refused
+			}
+			return 8, nil
+		})
+		assert.ErrorIs(t, err, refused, "refused at action %d", at)
+	}
 }
