@@ -224,6 +224,9 @@ type ActionsGatewaySpec struct {
 	// Unknown, a reason read from the kernel log alone, or no limit named within
 	// 30 seconds: handled as under Record.
 	//
+	// Neither value needs the reporter. Without one, Record changes nothing, and
+	// Act handles each kill as Record does, up to 30 seconds later.
+	//
 	// Set Act only where the reporter is installed and trusted. Whoever can write
 	// a pod's status can write the condition, and under Act a forged reason above
 	// the container withholds a re-run the job would otherwise get.
