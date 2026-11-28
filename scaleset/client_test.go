@@ -119,7 +119,7 @@ func TestClient_AutoAssignCapacityGating(t *testing.T) {
 	ss, sess := setupScaleSet(t, ctx, c)
 
 	// This test asserts the capacity-0 poll's 202 directly, so disable the stub's
-	// long-poll window — otherwise that one call would park for it (Q287). Every other
+	// long-poll window — otherwise that one call would park for it. Every other
 	// poll here has a message waiting and returns at once either way.
 	srv.SetPollTimeout(0)
 
@@ -388,7 +388,7 @@ func TestClient_JobCompletedDelivered(t *testing.T) {
 	}
 }
 
-// TestClient_DeleteMessageReportsWhatTheWireDid pins the distinction Q609 asked for:
+// TestClient_DeleteMessageReportsWhatTheWireDid pins the distinction:
 // a 404/410 completes an ack but deletes nothing, and a backend that never serves the
 // endpoint answers the same way — so a caller reading only the error cannot tell a
 // pruned queue from an untouched one. Each case fixes a status the stub answers and
@@ -513,7 +513,7 @@ func TestClient_CreateSessionConflict(t *testing.T) {
 
 // TestClient_GenerateJITConfigRunnerNameConflict maps a generatejitconfig 409 to
 // *RunnerNameConflictError — distinct from a session-create 409's *SessionConflictError,
-// so the mislabel is gone (Q270).
+// so the mislabel is gone.
 func TestClient_GenerateJITConfigRunnerNameConflict(t *testing.T) {
 	srv := scalesettest.New()
 	defer srv.Close()
@@ -535,7 +535,7 @@ func TestClient_GenerateJITConfigRunnerNameConflict(t *testing.T) {
 	}
 }
 
-// TestClient_DeregisterRunnerByName covers the Q334 REST deregister path: a stale record
+// TestClient_DeregisterRunnerByName covers the REST deregister path: a stale record
 // is resolved by name and deleted (clearing the generatejitconfig conflict), a missing
 // name is a no-op, and a busy record surfaces *RunnerBusyError without being deleted.
 func TestClient_DeregisterRunnerByName(t *testing.T) {
@@ -654,7 +654,7 @@ func TestClient_RegistrationTokenScope(t *testing.T) {
 	}
 }
 
-// TestClient_ListRunnerScaleSets covers the list-all route (Q344): the only way to
+// TestClient_ListRunnerScaleSets covers the list-all route: the only way to
 // reach a scale set whose name nobody recorded, which is exactly the state an orphan
 // is in.
 //

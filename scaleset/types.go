@@ -1,20 +1,21 @@
 // Package scaleset implements a GAG-owned client for GitHub's runner-scale-set
 // message-queue protocol — the protocol modern Actions Runner Controller (ARC)
 // uses to acquire jobs, adopted here to remove the classic broker protocol's
-// many-acquirers fan-out race by construction (Q264, Option E).
+// many-acquirers fan-out race by construction (Option E of the scale-set protocol
+// feasibility spike, whose plan sections the §-numbers in this package cite).
 //
 // The client mirrors the wire TYPES of the official, Public-Preview
 // github.com/actions/scaleset package for wire parity, but is a clean
-// reimplementation rather than a vendored dependency (decision U6-C, Q264 plan
-// §5a): GAG must own the auto-assign semantics upstream neither documents nor
-// answers for (upstream issue #107), so the fake, the tests, and the invariants
-// encode what the live probes settled (Q264 plan §2a/§2b). Every wire flow here
-// was implemented and live-validated first in cmd/probe/scaleset.go
-// (Investigations E and E2, 2026-07-04); this package promotes those flows.
+// reimplementation rather than a vendored dependency (decision U6-C, feasibility
+// spike §5a): GAG must own the auto-assign semantics upstream neither documents nor
+// answers for (actions/scaleset#107), so the fake, the tests, and the invariants
+// encode what the live probes settled (feasibility spike §2a/§2b). Every wire flow
+// here was implemented and live-validated first in cmd/probe/scaleset.go
+// (Investigations E and E2, measured 2026-07-04); this package promotes those flows.
 //
 // That relationship is now the other way round: cmd/probe drives this package
 // rather than its own copy of it, so a live probe run is evidence about the code
-// GAG ships (Q362). The probe reports the raw wire the typed API hides through
+// GAG ships. The probe reports the raw wire the typed API hides through
 // ResponseObserver, and compares un-modelled routes against this client's own
 // construction through RawServiceCall — both exist for that caller.
 //
@@ -31,7 +32,7 @@
 // Everything else targets {actionsServiceURL}/_apis/runtime/... with
 // "Authorization: Bearer <admin JWT>" and api-version=6.0-preview.
 //
-// # Token matrix (Q264 plan §2.5)
+// # Token matrix (feasibility spike §2.5)
 //
 //	App installation token — minted by githubapp; authorizes the registration-token call.
 //	Registration token     — authorizes the RemoteAuth runner-registration hop.
@@ -47,10 +48,10 @@
 //
 // All endpoints are GitHub-hosted and must traverse the per-tenant egress proxy
 // exactly as the classic broker client does: the client's HTTP clients clone
-// http.DefaultTransport (which main() patches with the proxy CA early — Q219), so
+// http.DefaultTransport (which main() patches with the proxy CA early), so
 // they inherit the proxy trust bundle rather than bypassing it. The App/admin/queue
 // tokens never leave the AGC; only the per-job JIT config reaches a worker pod
-// (staged into its Secret by the provisioner, today's surface — Q264 plan §3).
+// (staged into its Secret by the provisioner, today's surface — feasibility spike §3).
 package scaleset
 
 import (
@@ -78,12 +79,12 @@ type AdminConnection struct {
 // Service matches the way it matches a plain self-hosted runner's labels. Measured
 // 2026-08-11 against ARC 0.14.0 (2026-03-19), which added them upstream in
 // actions/actions-runner-controller#4408; before that the name label was the only one,
-// which is what Q264 plan §2.1 recorded.
+// which is what feasibility spike §2.1 recorded.
 //
 // A GitHub Enterprise Server appliance below 3.21 keeps only the name label unless a
 // site admin enables DistributedTask.AllowRunnerScaleSetCustomLabels, and drops the
 // rest with no error — so a caller that needs them must compare the returned label set
-// against the one it sent (Q726).
+// against the one it sent.
 type Label struct {
 	Name string `json:"name"`
 	Type string `json:"type"` // "System" for every runs-on match target
@@ -107,7 +108,7 @@ type RunnerScaleSet struct {
 
 // RunnerGroup is a runner-group reference resolved by name. Org-scoped scale sets
 // are gated by the group's policy (a public repo needs allows_public_repositories);
-// repo-scoped scale sets bypass groups entirely (Q264 plan §2a-6).
+// repo-scoped scale sets bypass groups entirely (feasibility spike §2a-6).
 type RunnerGroup struct {
 	ID   int    `json:"id"`
 	Name string `json:"name"`
@@ -128,7 +129,7 @@ type RunnerScaleSetSession struct {
 // RunnerScaleSetStatistic is the server-authoritative snapshot carried on every
 // session response and queue message. Scale on TotalAssignedJobs — the ARC
 // listener's formula is clamp(TotalAssignedJobs, minRunners, maxRunners) — rather
-// than by counting individual messages (Q264 plan §2.2).
+// than by counting individual messages (feasibility spike §2.2).
 type RunnerScaleSetStatistic struct {
 	TotalAvailableJobs     int `json:"totalAvailableJobs"`
 	TotalAcquiredJobs      int `json:"totalAcquiredJobs"`
@@ -146,7 +147,7 @@ const (
 	// MessageTypeJobAvailable offers a queued job for claiming. On GHES the client
 	// must respond with acquirejobs for the offered RunnerRequestID; on the dotcom
 	// broker-host backend this message does not appear (jobs auto-assign) — see
-	// Client.AcquireJobs and the one-rule acquisition model (Q264 plan §5a-U8).
+	// Client.AcquireJobs and the one-rule acquisition model (feasibility spike §5a-U8).
 	MessageTypeJobAvailable MessageType = "JobAvailable"
 	// MessageTypeJobAssigned confirms a job is assigned to this scale set — the
 	// authoritative "provision a runner" signal, whether it followed an explicit
@@ -155,14 +156,15 @@ const (
 	// MessageTypeJobStarted reports that a runner picked up its assigned job.
 	MessageTypeJobStarted MessageType = "JobStarted"
 	// MessageTypeJobCompleted reports a job's terminal result back to the
-	// listener — a signal the classic protocol never gives the AGC (Q264 plan §2b-6).
+	// listener — a signal the classic protocol never gives the AGC (feasibility
+	// spike §2b-6).
 	MessageTypeJobCompleted MessageType = "JobCompleted"
 )
 
 // RunnerScaleSetMessage is one envelope returned by the queue long-poll. Body is a
 // JSON array of JobMessage entries (batched typed job messages); Statistics is the
 // snapshot to reconcile against. MessageID is the cursor: advance lastMessageId past
-// it AND delete the message to acknowledge (Q264 plan §2.2).
+// it AND delete the message to acknowledge (feasibility spike §2.2).
 type RunnerScaleSetMessage struct {
 	MessageID   int64                    `json:"messageId"`
 	MessageType string                   `json:"messageType"`
@@ -192,7 +194,7 @@ type JobMessage struct {
 	RunnerRequestID int64 `json:"runnerRequestId"`
 	// AcquireJobURL, when present on a JobAvailable entry, is the authoritative
 	// acquire endpoint for that job — preferred over the static _apis/runtime route,
-	// which 404s on the broker-host backend (Q264 plan §2a-3, jobTest note).
+	// which 404s on the broker-host backend (feasibility spike §2a-3, jobTest note).
 	AcquireJobURL string `json:"acquireJobUrl,omitempty"`
 	// JobID is the job's UUID (present on JobAssigned/JobStarted/JobCompleted).
 	JobID string `json:"jobId,omitempty"`
@@ -234,7 +236,7 @@ type JobMessage struct {
 // carries ownerName, repositoryName, and workflowRunId. The live probe of the
 // dotcom broker-host backend corroborates that the raw body really is a
 // JobMessageBase: it observed scaleSetAssignTime, another base field this client
-// does not model (Q264 plan §2a-3).
+// does not model (feasibility spike §2a-3).
 //
 // A live probe against the dotcom broker-host backend confirmed all three on a real
 // JobAssigned on 2026-07-26, with workflowRunId matching the dispatched run exactly
@@ -254,7 +256,7 @@ func (j JobMessage) RunIdentity() (owner, repo, runID string, ok bool) {
 // AvailableJobIDs returns the RunnerRequestIDs of the JobAvailable entries in jobs
 // — exactly the ids to claim via Client.AcquireJobs. On the auto-assign backend
 // there are none (jobs arrive as JobAssigned directly); this is the GHES path of
-// the one-rule acquisition model (Q264 plan §5a-U8).
+// the one-rule acquisition model (feasibility spike §5a-U8).
 func AvailableJobIDs(jobs []JobMessage) []int64 {
 	var ids []int64
 	for _, j := range jobs {
@@ -269,7 +271,7 @@ func AvailableJobIDs(jobs []JobMessage) []int64 {
 // "provision a runner" set, regardless of whether they followed an explicit
 // acquire (GHES) or auto-assignment (dotcom). Treating JobAssigned as
 // authoritative is what makes the dotcom-vs-GHES skew one code path, not a fork
-// (Q264 plan §5a-U8).
+// (feasibility spike §5a-U8).
 func AssignedJobs(jobs []JobMessage) []JobMessage {
 	var out []JobMessage
 	for _, j := range jobs {

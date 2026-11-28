@@ -169,7 +169,7 @@ func TestServer_AckStopsReplay(t *testing.T) {
 		t.Fatalf("re-CreateSession: %v", err)
 	}
 	// The replay poll finds an empty queue, which is the point — skip the long-poll
-	// window rather than waiting it out for a 202 (Q287).
+	// window rather than waiting it out for a 202.
 	srv.SetPollTimeout(0)
 	replay, err := c.GetMessage(ctx, fresh, 1, 0)
 	if err != nil {
@@ -180,8 +180,8 @@ func TestServer_AckStopsReplay(t *testing.T) {
 	}
 }
 
-// TestServer_PollHoldsEmptyQueueUntilDeadline is the Q287 contract: a poll with nothing
-// to deliver is held for the poll window before answering 202, rather than returning
+// TestServer_PollHoldsEmptyQueueUntilDeadline is the poll-window contract: a poll
+// with nothing to deliver is held for the poll window before answering 202, rather than returning
 // instantly and letting a looping client spin at thousands of requests per second.
 func TestServer_PollHoldsEmptyQueueUntilDeadline(t *testing.T) {
 	srv := scalesettest.New()
@@ -283,7 +283,7 @@ func TestServer_CloseReleasesParkedPoll(t *testing.T) {
 
 // TestServer_CancelRunCompletesItsJobs covers the REST run-cancel route: cancelling
 // a run drives its assigned jobs terminal and queues their JobCompleted, which is
-// how the Q468 retention probe produces a completion with no runner in play.
+// how the retention probe produces a completion with no runner in play.
 func TestServer_CancelRunCompletesItsJobs(t *testing.T) {
 	srv := scalesettest.New()
 	defer srv.Close()

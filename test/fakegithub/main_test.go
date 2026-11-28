@@ -75,7 +75,7 @@ func createSession(t *testing.T, baseURL string, agentID int64, bearer string) (
 }
 
 // createSessionWithOwner is createSession with an explicit ownerName, so a test
-// can exercise the single-use simulation's owner scoping (Q135).
+// can exercise the single-use simulation's owner scoping.
 func createSessionWithOwner(t *testing.T, baseURL string, agentID int64, owner, bearer string) (string, int) {
 	t.Helper()
 	body, _ := json.Marshal(map[string]any{
@@ -112,7 +112,7 @@ func getMessage(t *testing.T, baseURL, sessionID string) (status int, body []byt
 	return resp.StatusCode, b
 }
 
-// TestSingleUseLifecycle exercises the full Q114 reproduction loop over HTTP:
+// TestSingleUseLifecycle exercises the full single-use reproduction loop over HTTP:
 // register → session → job delivery → acquire (consumes the runner) →
 // EOF-then-401 on the dead session → 401 on a new session for the dead agent →
 // 409 re-registering the surviving name of an *unconsumed* runner →
@@ -230,7 +230,7 @@ func TestSingleUseLifecycle(t *testing.T) {
 }
 
 // TestSingleUseDisabledKeepsSessionsAlive verifies the default mode is
-// unchanged pre-Q114 behavior: acquisition does not kill the session.
+// multi-use: acquisition does not kill the session.
 func TestSingleUseDisabledKeepsSessionsAlive(t *testing.T) {
 	s := newServer()
 	main := httptest.NewServer(s.mainMux())
@@ -275,7 +275,7 @@ func TestSingleUseDisabledKeepsSessionsAlive(t *testing.T) {
 	}
 }
 
-// TestSingleUseRejectionIsOwnerScoped is the Q135 regression: the single-use
+// TestSingleUseRejectionIsOwnerScoped pins the owner scoping: the single-use
 // simulation's session-creation 401 must honour the configured owner scope.
 // fakegithub is shared across parallel e2e specs, and agent IDs are not unique
 // across tenants — each AGC's StubRegistrar counts from the same base — so an
@@ -338,7 +338,7 @@ func deleteSessionByBearer(t *testing.T, baseURL, bearer string) {
 // TestOpportunisticRedelivery verifies that a job whose session is recycled
 // away before it polls is redelivered to another live session of the same
 // owner, rather than being stranded — fakegithub modelling GitHub's pool-wide
-// delivery so the Q114 post-job recycle does not lose jobs that race the
+// delivery so the single-use post-job recycle does not lose jobs that race the
 // recycle window.
 func TestOpportunisticRedelivery(t *testing.T) {
 	s := newServer() // single-use off; redelivery is independent of it
@@ -388,7 +388,7 @@ func TestOpportunisticRedelivery(t *testing.T) {
 	})
 }
 
-// setRedelivery toggles the Q154 lease/redelivery model via the control API.
+// setRedelivery toggles the lease/redelivery model via the control API.
 func setRedelivery(t *testing.T, controlURL, query string) {
 	t.Helper()
 	resp, err := http.Post(controlURL+"/control/redelivery?"+query, "", nil)
@@ -446,9 +446,9 @@ func getJobStats(t *testing.T, controlURL, reqID string) jobStats {
 	return js
 }
 
-// TestRedeliveryLeaseModel is the Q154 fidelity test: with the lease model on,
+// TestRedeliveryLeaseModel is the lease-model fidelity test: with the lease model on,
 // an *acquired* job is consumed and never redelivered (the GitHub contract the
-// Q59 admission gate assumes — a ceiling-held acquired job is cancelled, not
+// pre-acquire admission gate assumes — a ceiling-held acquired job is cancelled, not
 // handed back), while a *delivered-but-not-acquired* job is redelivered once its
 // lease expires (so a job the gate skips for lack of capacity is not lost).
 func TestRedeliveryLeaseModel(t *testing.T) {
@@ -547,7 +547,7 @@ func TestRedeliveryLeaseModel(t *testing.T) {
 
 // TestSessionVersionCapture verifies fakegithub records the agent.version
 // (runnerVersion) from POST /session and exposes it via the control API, so a
-// spec can assert the AGC sent a non-empty, correct version (the Q71/Q118
+// spec can assert the AGC sent a non-empty, correct version (the
 // runner-version contract). A real GitHub validates this field at session
 // creation.
 func TestSessionVersionCapture(t *testing.T) {
@@ -595,8 +595,8 @@ func TestSessionVersionCapture(t *testing.T) {
 	}
 }
 
-// TestLongPollHoldsIdlePollAndDeliversPromptly verifies the broker long-poll
-// (Q148): an empty GET /message holds the connection for ~longPollHold instead
+// TestLongPollHoldsIdlePollAndDeliversPromptly verifies the broker long-poll:
+// an empty GET /message holds the connection for ~longPollHold instead
 // of returning 202 at network speed, while a job enqueued mid-hold is delivered
 // promptly rather than after the full hold. The fast spin is what let a
 // replacement listener idle-shut-down within milliseconds and collapse the pool.
@@ -660,7 +660,7 @@ func TestLongPollHoldsIdlePollAndDeliversPromptly(t *testing.T) {
 	}
 }
 
-// TestStrandedSessionQueueAgesIntoPool is the Q436 regression: a job enqueued
+// TestStrandedSessionQueueAgesIntoPool: a job enqueued
 // onto a session that never polls again must still reach the owner's pool, even
 // though that session is never deleted.
 //
@@ -760,7 +760,7 @@ func TestStrandedSessionQueueAgesIntoPool(t *testing.T) {
 }
 
 // TestRerunFailedJobsIsRecordedAndScoped covers the eviction auto-retry
-// observability the Q421 drain experiment reads (see the package doc): the call
+// observability the drain experiment reads (see the package doc): the call
 // is answered like GitHub answers it, recorded, and reportable per run — the last
 // part being what lets one spec assert "no rerun for MY run" while another spec's
 // rerun sits in the same list.
@@ -842,7 +842,7 @@ func TestRerunFailedJobsIsRecordedAndScoped(t *testing.T) {
 	}
 
 	// An unimplemented /repos endpoint must still 404 rather than be silently
-	// counted as a rerun. The run itself is served since Q811, so this probes a
+	// counted as a rerun. The run itself is served, so this probes a
 	// sub-resource that is not: the point is that an unserved path answers 404,
 	// not that this particular one is unserved.
 	resp, err := http.Get(main.URL + "/repos/o/r/actions/runs/4210/logs")
@@ -855,10 +855,10 @@ func TestRerunFailedJobsIsRecordedAndScoped(t *testing.T) {
 	}
 }
 
-// TestRerunFailedJobsRefusedUntilRunConcludes covers the run-conclusion gate
-// (Q517): real GitHub refuses rerun-failed-jobs with 403 "This workflow is
+// TestRerunFailedJobsRefusedUntilRunConcludes covers the run-conclusion gate:
+// real GitHub refuses rerun-failed-jobs with 403 "This workflow is
 // already running" until it concludes the original run — the refusal the AGC's
-// Q503 retry loop keys on — so a spec must get both branches from the fake:
+// retry loop keys on — so a spec must get both branches from the fake:
 // refused while its run is marked non-concluded, accepted once concluded, with
 // the two recorded separately so an accepted-count assertion is not inflated by
 // the refusals.
@@ -955,7 +955,7 @@ func TestRerunFailedJobsRefusedUntilRunConcludes(t *testing.T) {
 }
 
 // TestRunStatusReadTracksRunState pins the run read the deletion arm's cancel check
-// makes before it asks for a re-run (Q811). The endpoint did not exist when that
+// makes before it asks for a re-run. The endpoint did not exist when that
 // check shipped, so the AGC's GET 404'd, the check read the run as unanswerable, and
 // the drained-worker recovery never made its re-run call: the e2e spec that asserts
 // the re-run failed for a reason no unit tier could see.
@@ -993,12 +993,12 @@ func TestRunStatusReadTracksRunState(t *testing.T) {
 	}
 
 	// An unmarked run is the disrupted shape a recovery must be allowed to re-run:
-	// completed/failure, which live GitHub reaches for a drained worker (Q459).
+	// completed/failure, which live GitHub reaches for a drained worker.
 	if status, s, c := readRun("4242"); status != http.StatusOK || s != "completed" || c != "failure" {
 		t.Fatalf("unmarked run read %d %q/%v, want 200 completed/failure", status, s, c)
 	}
 
-	// Marked not-yet-concluded, the read agrees with the 403 the POST gives (Q517).
+	// Marked not-yet-concluded, the read agrees with the 403 the POST gives.
 	setState("4242", "concluded=false")
 	if status, s, c := readRun("4242"); status != http.StatusOK || s != "in_progress" || c != nil {
 		t.Fatalf("non-concluded run read %d %q/%v, want 200 in_progress/null", status, s, c)
@@ -1029,7 +1029,7 @@ func TestRunStatusReadTracksRunState(t *testing.T) {
 }
 
 // TestRunStatusReadCountsAttempts pins run_attempt, which the scale-set tier keys
-// its re-run budget on and refuses a run without (Q1182): it starts at 1 and each
+// its re-run budget on and refuses a run without: it starts at 1 and each
 // accepted re-run of the run starts the next, while a refused one does not.
 func TestRunStatusReadCountsAttempts(t *testing.T) {
 	s := newServer()

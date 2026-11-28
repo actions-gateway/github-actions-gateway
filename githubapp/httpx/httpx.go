@@ -5,7 +5,7 @@
 // headers wedges the calling goroutine until the OS TCP timeout, which is
 // minutes long. In this system that goroutine is a listener acquiring a job or
 // a controller reconcile, so a single slow GitHub or broker endpoint stalls
-// real work — the Q108 / Q134 failure class.
+// real work.
 //
 // Production code that makes short request/response HTTP calls (the GitHub REST
 // and OAuth APIs, the GitHub meta IP-range endpoint, the broker control plane)
@@ -18,7 +18,7 @@
 // The package is also the home of the error taxonomy shared by the GitHub
 // protocol clients: RateLimitError and UnauthorizedError are declared here once
 // and aliased by the broker and scaleset packages, so a caller spanning both
-// protocols matches one type rather than two same-named ones (Q369).
+// protocols matches one type rather than two same-named ones.
 package httpx
 
 import (

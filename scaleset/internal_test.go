@@ -38,7 +38,7 @@ func TestStatusError_Mapping(t *testing.T) {
 }
 
 // TestStatusError_SharedTaxonomy covers this package's half of the unified error
-// taxonomy (Q369): RateLimitError and UnauthorizedError are the httpx
+// taxonomy: RateLimitError and UnauthorizedError are the httpx
 // declarations, statusError attributes them to this protocol, and their messages
 // keep the "scaleset: " prefix they carried when the types were package-local.
 // Retry-After parsing itself is tested in githubapp/httpx.

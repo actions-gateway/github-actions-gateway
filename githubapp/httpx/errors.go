@@ -36,8 +36,8 @@ func (s Source) prefix() string {
 // that the caller should apply exponential backoff.
 //
 // This is the single declaration shared by every GitHub protocol client in the
-// repo — broker.RateLimitError and scaleset.RateLimitError are aliases for it
-// (Q369). A caller spanning both protocols therefore matches one type, and an
+// repo — broker.RateLimitError and scaleset.RateLimitError are aliases for it.
+// A caller spanning both protocols therefore matches one type, and an
 // errors.As against either name matches a rate limit raised by either protocol.
 type RateLimitError struct {
 	// Source names the protocol that was rate limited. It only prefixes
@@ -61,7 +61,7 @@ func (e *RateLimitError) Error() string {
 //
 // This is the single declaration shared by every GitHub protocol client in the
 // repo — broker.UnauthorizedError and scaleset.UnauthorizedError are aliases for
-// it (Q369), so an errors.As against either name matches an auth failure raised
+// it, so an errors.As against either name matches an auth failure raised
 // by either protocol.
 type UnauthorizedError struct {
 	// Source names the protocol that rejected the credential. It only prefixes

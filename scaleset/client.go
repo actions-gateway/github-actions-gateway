@@ -31,12 +31,12 @@ const defaultAPIBase = "https://api.github.com"
 // defaultAdminRefreshLead is how far before the admin JWT's expiry the client
 // re-mints it. The live probe proved the admin JWT expires within ~17 minutes and
 // that ARC's parse-exp-and-refresh (60s pre-expiry) is mandatory, not defensive
-// polish (Q264 plan §2b-7).
+// polish (feasibility spike §2b-7).
 const defaultAdminRefreshLead = 60 * time.Second
 
 // longPollHold is the queue's server-side long-poll window: GetMessage holds the
 // connection open for up to this long before returning 202. Observed live at ~51s
-// (Q264 plan §2a-4). Any client response deadline must sit above it so a healthy
+// (feasibility spike §2a-4). Any client response deadline must sit above it so a healthy
 // long-poll is never severed.
 const longPollHold = 50 * time.Second
 
@@ -44,12 +44,12 @@ const longPollHold = 50 * time.Second
 // ResponseHeaderTimeout — absorbing scheduling/network jitter so a healthy poll is
 // never cut short, while still tearing down a black-holed connection shortly after
 // the hold instead of blocking for the multi-minute OS TCP timeout (mirrors the
-// broker long-poll client, Q108).
+// broker long-poll client).
 const longPollResponseHeaderSlack = 5 * time.Second
 
 // NewPollHTTPClient returns an *http.Client tuned for the queue long-poll. Like
 // broker.NewHTTPClient it clones http.DefaultTransport (preserving the per-tenant
-// egress proxy's patched transport and CA — Q219) and sets ResponseHeaderTimeout
+// egress proxy's patched transport and CA) and sets ResponseHeaderTimeout
 // just above longPollHold, deliberately setting no overall Timeout, because such a
 // deadline would sever a healthy long-poll. Short control-plane calls use
 // githubapp/httpx.NewClient instead (bounded by their per-call context).
@@ -63,12 +63,13 @@ func NewPollHTTPClient() *http.Client {
 type Config struct {
 	// TokenProvider mints the GitHub App installation access token that authorizes
 	// the registration-token bootstrap hop. Reuse the AGC's existing githubapp
-	// provider — the App token never leaves the AGC (Q264 plan §4 security check).
+	// provider — the App token never leaves the AGC (feasibility spike §4 security
+	// check).
 	TokenProvider githubapp.TokenProvider
 	// ConfigURL is the org or repo URL the scale set registers against. Its shape
 	// selects scope: an org URL (…/org) registers org-scoped (runner-group gated);
 	// an owner/repo URL (…/owner/repo) registers repo-scoped (bypasses groups —
-	// the recommended path for public repos, Q264 plan §2a-6).
+	// the recommended path for public repos, feasibility spike §2a-6).
 	ConfigURL string
 	// APIBase is the REST API root. Empty selects the public GitHub API. Set it to
 	// a GHES API base for GHES tenants (which also require the JobAvailable→acquire
@@ -382,7 +383,7 @@ func (c *Client) svcCall(ctx context.Context, method, path string, in, out any) 
 // live backend answers a route this client deliberately does not speak (an alternative
 // acquire route, say). Routing those comparisons through the shipping client keeps them
 // measured against its real auth and framing instead of a parallel reimplementation of
-// them, which is the whole point of the probe (Q362). The admin JWT never leaves the
+// them, which is the whole point of the probe. The admin JWT never leaves the
 // Client.
 //
 // Production code must use the typed methods instead: RawServiceCall applies no
@@ -403,7 +404,7 @@ func statusError(status int, header http.Header, body []byte) error {
 	case status == http.StatusConflict:
 		// A generic 409 — the caller (CreateSession, GenerateJITConfig, …) translates
 		// it into the endpoint-specific conflict type. A 409 means different things per
-		// call, so this shared helper must not presume one (Q270).
+		// call, so this shared helper must not presume one.
 		return &ConflictError{StatusCode: status}
 	case status == http.StatusNotFound || status == http.StatusGone:
 		return &NotFoundError{StatusCode: status}
@@ -459,7 +460,7 @@ func (c *Client) GetRunnerScaleSet(ctx context.Context, id int) (*RunnerScaleSet
 // recover one leaked by an interrupted run).
 //
 // The name query is the service's filter, and whether it is exact is unmeasured, so
-// only a set whose name equals name is returned (Q1325). A set whose name differs only
+// only a set whose name equals name is returned. A set whose name differs only
 // by case is an error rather than a miss: adopting it would drive another controller's
 // scale set, and creating beside it would register a name runs-on cannot tell apart.
 // So are two sets of exactly that name, since the lookup cannot say which is this one;
@@ -500,7 +501,7 @@ func (c *Client) GetRunnerScaleSetByName(ctx context.Context, name string) (*Run
 //
 // It is the same route GetRunnerScaleSetByName uses with the name filter dropped;
 // measured 2026-08-24 against github.com, an unfiltered GET answers 200 with the full
-// {count, value} envelope rather than rejecting the missing filter (Q344).
+// {count, value} envelope rather than rejecting the missing filter.
 //
 // This is the only way to find a scale set whose name nobody recorded. A scale set
 // outlives the cluster that registered it, so an interrupted run, a deleted
@@ -529,7 +530,7 @@ func (c *Client) ListRunnerScaleSets(ctx context.Context) ([]RunnerScaleSet, err
 // a labels array answers 200, stores none of it, and returns the STORED label set
 // rather than the requested one — so a caller cannot even detect the discard from the
 // response. A scale set's labels are fixed at create; changing them needs a new scale
-// set (Q793). Name and runnerGroupId are honoured, which is what the Q712 runner-group
+// set. Name and runnerGroupId are honoured, which is what the runner-group
 // reconcile in the AGC listener relies on.
 func (c *Client) UpdateRunnerScaleSet(ctx context.Context, id int, patch RunnerScaleSet) (*RunnerScaleSet, error) {
 	var out RunnerScaleSet
@@ -550,7 +551,7 @@ func (c *Client) DeleteRunnerScaleSet(ctx context.Context, id int) error {
 // run.sh --jitconfig. name is the runner's name; workFolder its work directory
 // (conventionally "_work"). A 409 surfaces as *RunnerNameConflictError (the runner
 // name is already registered) — distinct from CreateSession's SessionConflictError;
-// the caller should retry under a fresh name rather than replay the same one (Q270).
+// the caller should retry under a fresh name rather than replay the same one.
 func (c *Client) GenerateJITConfig(ctx context.Context, scaleSetID int, name, workFolder string) (*JITRunnerConfig, error) {
 	if workFolder == "" {
 		workFolder = "_work"
@@ -573,7 +574,7 @@ func (c *Client) GenerateJITConfig(ctx context.Context, scaleSetID int, name, wo
 // (false, nil) when none matched. It clears a stale registration a reaped
 // never-started worker left behind: that record is offline but keeps the deterministic
 // {scaleSet}-{jobID} runner name taken, so every re-provision of the same job 409s at
-// generatejitconfig and the job is stranded until the AGC restarts (Q334). Deleting it
+// generatejitconfig and the job is stranded until the AGC restarts. Deleting it
 // lets the job re-register under the same name — and stops the offline records from
 // piling up. A record still running a job cannot be deleted (422) and surfaces as
 // *RunnerBusyError so the caller keeps it. The records generatejitconfig pre-registers
@@ -607,7 +608,7 @@ func (c *Client) DeregisterRunnerByName(ctx context.Context, name string) (bool,
 // Runner is one registered runner record as the REST list-runners endpoint reports it.
 // Status is GitHub's "online"/"offline"; a record generatejitconfig pre-registered is
 // offline until its runner connects, so Status alone does not distinguish a stale
-// record from one whose worker pod has not started yet (Q550).
+// record from one whose worker pod has not started yet.
 type Runner struct {
 	ID     int64
 	Name   string
@@ -627,12 +628,12 @@ const maxRunnerListPages = 20
 
 // ListRunnersWithPrefix returns every registered runner whose name starts with prefix,
 // which can include another scale set's when its name extends this one's, so a caller
-// deleting from the result checks the rest of the name (Q1290).
+// deleting from the result checks the rest of the name.
 // The REST API filters only by exact name, so this pages through the owner's full
 // runner listing and filters client-side — the sweep's cost is one listing per listener
 // start, not per job.
 //
-// It is the discovery half of the registration-record sweep (Q550):
+// It is the discovery half of the registration-record sweep:
 // DeregisterRunnerByName can only clear a record whose exact name is known and
 // resolvable, which leaves nothing to collect the records of jobs the AGC has forgotten
 // (a listener restart) or names it never re-derives (the suffixed conflict-retry names).
@@ -713,7 +714,7 @@ func (c *Client) listRunnersPage(ctx context.Context, installToken, restPrefix s
 // already resolved it through ListRunnersWithPrefix. It exists alongside
 // DeregisterRunnerByName because the sweep must be able to delete a record the exact-name
 // filter cannot resolve — the case that leaves DeregisterRunnerByName reporting
-// (false, nil) with nothing collected (Q550). A record still running a job surfaces as
+// (false, nil) with nothing collected. A record still running a job surfaces as
 // *RunnerBusyError, exactly as the by-name path reports it.
 func (c *Client) DeregisterRunnerByID(ctx context.Context, id int64, name string) error {
 	installToken, err := c.provider.Token(ctx)
@@ -815,12 +816,12 @@ func (c *Client) CreateSession(ctx context.Context, scaleSetID int, ownerName st
 // RefreshSession refreshes the session's message-queue access token via PATCH,
 // updating sess.MessageQueueAccessToken (and URL, if the server returns one) in
 // place. Call it after GetMessage or AcquireJobs returns *UnauthorizedError — the
-// queue token expired (Q264 plan §2b-2).
+// queue token expired (feasibility spike §2b-2).
 //
 // The response also carries the scale set's current statistics, which makes this the
 // only call that answers "what does the server still consider assigned" without a
 // delivery: a poll with nothing to deliver answers 202, and a 202 carries no
-// statistics (Q553).
+// statistics.
 func (c *Client) RefreshSession(ctx context.Context, scaleSetID int, sess *RunnerScaleSetSession) error {
 	var out RunnerScaleSetSession
 	if err := c.svcCall(ctx, http.MethodPatch,
@@ -845,7 +846,7 @@ func (c *Client) RefreshSession(ctx context.Context, scaleSetID int, sess *Runne
 }
 
 // DeleteSession tears down the scale set's session on shutdown, allowing a later
-// re-create to replay unacked messages (Q264 plan §2b-3).
+// re-create to replay unacked messages (feasibility spike §2b-3).
 func (c *Client) DeleteSession(ctx context.Context, scaleSetID int, sessionID string) error {
 	return c.svcCall(ctx, http.MethodDelete,
 		fmt.Sprintf("/_apis/runtime/runnerscalesets/%d/sessions/%s", scaleSetID, sessionID), nil, nil)
@@ -853,7 +854,7 @@ func (c *Client) DeleteSession(ctx context.Context, scaleSetID int, sessionID st
 
 // GetMessage issues one message-queue long-poll advertising capacity as the
 // X-ScaleSetMaxCapacity header — the admission gate that bounds how many jobs the
-// backend auto-assigns (Q264 plan §2b-1). lastMessageID is the cursor; pass 0 to
+// backend auto-assigns (feasibility spike §2b-1). lastMessageID is the cursor; pass 0 to
 // re-read from the queue head (e.g. on a freshly re-created session, which replays
 // unacked messages). Returns (nil, nil) on 202 (no message — poll again).
 //
@@ -914,7 +915,7 @@ func (c *Client) GetMessage(ctx context.Context, sess *RunnerScaleSetSession, ca
 // transactional batch and returns the subset actually won. This is the GHES path of
 // the one-rule acquisition model: on the dotcom broker-host backend jobs auto-assign
 // and this call is never made; on GHES the client must claim each offered id
-// (Q264 plan §5a-U8). The QUEUE token authorizes it (not the admin JWT — §2.5).
+// (feasibility spike §5a-U8). The QUEUE token authorizes it (not the admin JWT — §2.5).
 //
 // The URL is the scale set's _apis/runtime acquirejobs route (the ARC-era route
 // GHES serves). Passing already-claimed ids simply omits them from the returned
@@ -965,7 +966,7 @@ func (c *Client) AcquireJobs(ctx context.Context, scaleSetID int, sess *RunnerSc
 }
 
 // DeleteMessage acknowledges a message by deleting it from the queue. The full ack
-// is "advance lastMessageId past it AND delete it" (Q264 plan §2.2); GetMessage's
+// is "advance lastMessageId past it AND delete it" (feasibility spike §2.2); GetMessage's
 // cursor handles the first half, this the second, so a redelivery on a re-created
 // session (which polls from cursor 0) no longer replays an acked message.
 //
@@ -974,11 +975,11 @@ func (c *Client) AcquireJobs(ctx context.Context, scaleSetID int, sess *RunnerSc
 // already gone is nothing left to do — but a backend that does not serve the DELETE
 // endpoint at all answers 404 too, so the two cannot be folded into one success. A
 // caller that only needs the message absent may ignore it; one whose conclusion
-// rests on the delete having happened must read it rather than the error (Q609).
+// rests on the delete having happened must read it rather than the error.
 //
 // The endpoint ({messageQueueUrl}/{messageId}) is source-derived from the official
-// actions/scaleset listener and confirmed live by Q583 Investigation G, which
-// measured it answering 204 and pruning the queue log.
+// actions/scaleset listener and confirmed live by Investigation G, which measured
+// it answering 204 and pruning the queue log (docs/design/02-architecture.md).
 func (c *Client) DeleteMessage(ctx context.Context, sess *RunnerScaleSetSession, messageID int64) (bool, error) {
 	u, err := url.Parse(sess.MessageQueueURL)
 	if err != nil {

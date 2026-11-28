@@ -35,7 +35,7 @@ func TestMessage_Jobs(t *testing.T) {
 
 // TestJobMessage_RunIdentity decodes a JobAssigned body in the wire shape the official
 // actions/scaleset client models (JobMessageBase embedded in every job message) and
-// checks the run identity comes out whole. It is the decode half of Q417: without
+// checks the run identity comes out whole. Without
 // ownerName/repositoryName/workflowRunId there is nothing for scale-set eviction
 // recovery to re-run, so the field names and types are load-bearing, not cosmetic.
 //

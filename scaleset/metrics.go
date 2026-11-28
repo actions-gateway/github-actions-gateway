@@ -1,7 +1,7 @@
 package scaleset
 
 // MetricsRecorder records scale-set client statistics. The AGC listener tier
-// (Q264 P3) wires this to a Prometheus CounterVec; unit tests and the probe use a
+// wires this to a Prometheus CounterVec; unit tests and the probe use a
 // stub. A nil recorder is safe — the client skips every metrics call — so the
 // zero-value Client works without one.
 //

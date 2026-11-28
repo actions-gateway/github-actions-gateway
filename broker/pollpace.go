@@ -16,8 +16,7 @@ import (
 // does hold the poll (the real broker blocks ~50s) never waits on it: only a 202
 // that came back faster than the floor is padded out to it. The cost on such a
 // server is exactly zero, and the delay it can add to a job assignment is
-// bounded by MinPollInterval. It matches the ScaleSet queue client's own floor
-// (Q287).
+// bounded by MinPollInterval. It matches the ScaleSet queue client's own floor.
 const MinPollInterval = 100 * time.Millisecond
 
 // PaceEmptyPoll waits out whatever is left of MinPollInterval after an empty

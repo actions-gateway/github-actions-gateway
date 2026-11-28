@@ -43,7 +43,7 @@ func TestParseRateLimitError_RetryAfter(t *testing.T) {
 }
 
 // TestRateLimitError_Message pins the exact strings the broker and scaleset
-// packages produced before their taxonomies were unified (Q369) — the Source
+// packages produced before their taxonomies were unified — the Source
 // prefix is what preserves them.
 func TestRateLimitError_Message(t *testing.T) {
 	t.Parallel()
