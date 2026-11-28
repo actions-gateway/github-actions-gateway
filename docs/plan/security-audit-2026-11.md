@@ -269,7 +269,7 @@ The proxy side lists gateways and `RunnerSet`s cluster-wide only for a proxy tha
 Each side's update judges only the pairs that write can newly bind, so a stored pair passes an unrelated edit.
 The other two blockers stay open and the rule does not depend on them; the envtest assertion on the projected share ConfigMap proposed below was not added, because it tests the downstream effect and not the rule.
 
-validateGitHubHostAgainstProxy takes a single namespace argument and its three callers (actionsgateway_webhook.go:78 and :96, runnerset_webhook.go:201) pass the referrer's namespace with ref.Name only; referrerGitHubHosts matches on ref.Name alone and scopes both Lists to the proxy's namespace.
+validateGitHubHostAgainstProxy takes a single namespace argument and its three callers (actionsgateway_webhook.go:78 and :95, runnerset_webhook.go:201) pass the referrer's namespace with ref.Name only; referrerGitHubHosts matches on ref.Name alone and scopes both Lists to the proxy's namespace.
 Neither was updated when ProxyObjectRef gained Namespace for cross-namespace sharing, unlike the reconcile-side resolveReferrerGitHubHosts.
 
 **Blocked on:**
@@ -614,7 +614,7 @@ They are not gated here because both are unvalidated, they need two mutually unt
 `agc/reaper/deregister-by-unverified-runner-name-annotation`: needs validation.
 Starts at `cmd/agc/internal/provisioner/target.go:53`.
 
-reapTarget.delete (cmd/agc/internal/controller/runner_shared.go:356) passes a mutable pod annotation, unvalidated, as the selector for a credentialed DELETE, and Client.DeregisterRunnerByName / resolveRunnerID (scaleset/client.go:564, 710) match that name across the whole org or repo listing with no scale-set, runner-group, minted-name-shape, online or claimed test.
+reapTarget.delete (cmd/agc/internal/controller/runner_shared.go:356) passes a mutable pod annotation, unvalidated, as the selector for a credentialed DELETE, and Client.DeregisterRunnerByName / resolveRunnerID (scaleset/client.go:564, 711) match that name across the whole org or repo listing with no scale-set, runner-group, minted-name-shape, online or claimed test.
 The ownership test the sweep applies (mintedRunnerSuffix, cmd/agc/internal/scalesetlistener/listener.go:1053) is absent on this path.
 
 **Blocked on:**
@@ -773,7 +773,7 @@ Do not dispatch publish.yml against the real registry to test this.
 `release-signing-identity-not-bound-to-version`: needs validation.
 Starts at `scripts/release/verify-release.sh:32`.
 
-release_identity_regexp (scripts/lib/common.sh:358-361) takes only the owner/repo slug and ends in `@refs/tags/v.*$`. verify-release.sh:49 computes it once with no VERSION argument and check() passes it to every cosign verify, verify-attestation and verify-blob call; validate-release.sh:1589 and 1631 and the operator docs use the same wildcard.
+release_identity_regexp (scripts/lib/common.sh:358-361) takes only the owner/repo slug and ends in `@refs/tags/v.*$`. verify-release.sh:49 computes it once with no VERSION argument and check() passes it to every cosign verify, verify-attestation and verify-blob call; validate-release.sh:1589 and 1634 and the operator docs use the same wildcard.
 The verifier proves a signature came from publish.yml at some v* tag, and does not bind the signing ref to the version under verification.
 
 **Blocked on:**
