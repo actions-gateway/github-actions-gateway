@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 #
 # Fail if committed controller-gen output is stale relative to the Go types it is
-# generated from (Q440, Q477).
+# generated from.
 #
 # Each module's `make generate` regenerates its CRD/RBAC/webhook YAML and its
 # zz_generated.deepcopy.go from the kubebuilder markers, but nothing ran that on a
 # contributor's behalf — the committed output was only ever as fresh as the last
-# person who remembered. #793 edited a quotaRetryDelay doc comment and the CRD
+# person who remembered. When a quotaRetryDelay doc comment changed, the CRD
 # never caught up, so every later contributor got that hunk as unrelated diff
-# noise the moment they regenerated (Q440).
+# noise the moment they regenerated.
 #
 # This regenerates every registered module's output into a scratch tree and diffs
 # it against the committed copies. It NEVER writes into the working tree, so it
@@ -30,9 +30,9 @@
 #      module's controller-gen run or listed in EXEMPT with a reason; and every
 #      committed zz_generated.deepcopy.go is still produced, with the same bytes.
 #
-# The DeepCopy half was unguarded until Q477, on the reasoning that a type needing
+# The DeepCopy half is guarded too, against the reasoning that a type needing
 # new DeepCopy code fails to compile without it. That is false for an ADDED type:
-# ClusterCapacity (Q470, #917) shipped with no DeepCopy methods at all and an
+# ClusterCapacity shipped with no DeepCopy methods at all and an
 # ActionsGatewaySpec.DeepCopyInto that never copied the field, so
 # ActionsGateway.DeepCopy() returned an object aliasing the caller's pointer into
 # the shared informer cache. Nothing failed to compile, and nothing failed CI.
@@ -156,7 +156,7 @@ deepcopy_generator() {
 # Without this, a commented-out call folded in as live text: its '#' and its
 # generators read as generators this gate does not regenerate, so the module was
 # reported unfaithful for running a generator named '#', and a commented-out
-# output: rule satisfied the dir match that the live rule should have (Q464).
+# output: rule satisfied the dir match that the live rule should have.
 module_recipe() {
 	local module="$1" target="$2"
 	awk -v target="$target" '

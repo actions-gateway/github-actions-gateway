@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Fail when cmd/oomreporter imports another module of this repository, or one of
-# them imports it (Q1403). The reporter is a tool of its own with its own image
+# them imports it. The reporter is a tool of its own with its own image
 # and chart, and moving it to a repository of its own stays a move only while
 # nothing imports across.
 #

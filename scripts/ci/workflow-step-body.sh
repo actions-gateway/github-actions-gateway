@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # workflow-step-body.sh — print one workflow step's `run:` body, dedented, so a
-# driver can execute it (Q1006).
+# driver can execute it.
 #
 # `make check` runs targets over the tree and no target enters a workflow step's
 # shell, so a `run:` body is first executed by the runner on the event that

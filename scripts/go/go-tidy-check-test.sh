@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Unit tests for scripts/go/go-tidy-check.sh and the go_retry_transient helper
-# it shares with vendor-check.sh (Q1314). One property: a dropped
+# it shares with vendor-check.sh. One property: a dropped
 # module-proxy stream during the tidy flow is retried, and never reads as
 # untidy module files.
 #
@@ -25,7 +25,7 @@ mkdir -p "$WORK/bin"
 REAL_GO="$(command -v go)"
 CALLS="$WORK/tidy-calls"
 
-# Verbatim from unit-test.yml run 44003152766, job tidy-check (2026-11-17).
+# Verbatim from unit-test.yml run 44003152766, job tidy-check.
 STREAM_ERR='go: gonum.org/v1/gonum/stat/distuv: gonum.org/v1/gonum@v0.17.0: read "https://proxy.golang.org/gonum.org/v1/gonum/@v/v0.17.0.zip": stream error: stream ID 241; INTERNAL_ERROR; received from peer'
 OTHER_ERR='go: example.com/missing@v1.0.0: reading example.com/missing/go.mod: 404 Not Found'
 

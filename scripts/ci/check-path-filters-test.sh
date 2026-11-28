@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/ci/check-path-filters.sh (Q429). The gate exists to fail on
+# Unit tests for scripts/ci/check-path-filters.sh. The gate exists to fail on
 # a filter that has drifted from the repo, so every case here breaks a fixture and
 # asserts it is caught — the standing form of the invert-the-fix verification
 # (docs/development/testing.md § Diagnosing failures). Fixtures rather than the
@@ -12,21 +12,21 @@
 #      comment-only lines, and the dedent that ends the block.
 #   2. pattern_covers_dir counts only patterns that match a module's WHOLE tree.
 #      Its false negatives are fixable failures; a false positive would silently
-#      reopen Q400, so the partial-cover cases are the important ones.
+#      leave a module ungated, so the partial-cover cases are the important ones.
 #   3. literal_prefix extracts what a pattern actually pins.
 #   4. The assertions fail on a module a workspace-covering filter omits, on an
 #      unregistered filter, and on a pattern whose path no longer exists — each
 #      naming what to fix.
 #   5. Every TWICE_WRITTEN pair is held to one set of paths, in each of its three
-#      shapes: two lanes' filters compared under a scope (Q571), a push list
-#      against its changes filter (the drift Q571 itself shipped), and a
-#      pull_request list against a push list (Q574). A stale side fails too.
+#      shapes: two lanes' filters compared under a scope, a push list
+#      against its changes filter, and a
+#      pull_request list against a push list. A stale side fails too.
 #   6. The trigger-list parsers read `on.push.paths` and `on.pull_request.paths`
 #      out of real YAML, and every trigger list that shares a workflow with
-#      another list must be registered — a single list must not be (Q574).
+#      another list must be registered — a single list must not be.
 #   7. A `**` sits where picomatch still expands it. Both sides are pinned: the
 #      sound shapes must not be flagged (a false positive fails the tracked
-#      tree, which carries '**.go') and the degraded one must be (Q659).
+#      tree, which carries '**.go') and the degraded one must be.
 #
 # Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
 set -euo pipefail
@@ -153,7 +153,7 @@ expect_covers covers-everything '**' 'cmd/agc'
 # A bare directory path matches the literal path and nothing beneath it: picomatch
 # does not expand a directory to its tree, so this is NOT coverage.
 expect_no_cover no-cover-bare-dir 'api' 'api'
-# The Q400 shape: a filter naming a subdirectory leaves the rest of the module
+# A filter naming a subdirectory leaves the rest of the module
 # ungated. manifest-validate.yml uses exactly this pattern, deliberately.
 expect_no_cover no-cover-subdir 'api/config/**' 'api'
 # A sibling module is not covered by another's glob.
@@ -161,8 +161,8 @@ expect_no_cover no-cover-sibling 'broker/**' 'api'
 # A prefix of the name, not of the path: 'scale/**' must not match 'scaleset'.
 expect_no_cover no-cover-name-prefix 'scale/**' 'scaleset'
 # An extglob prefix has an unknowable covered set, so it counts as no coverage
-# rather than being assumed to match. No tracked filter uses one since Q571
-# regrouped scripts/, but picomatch still accepts them.
+# rather than being assumed to match. No tracked filter uses one, but
+# picomatch still accepts them.
 expect_no_cover no-cover-extglob 'scripts/!(dogfood)/**' 'scripts/dogfood'
 
 # --- 3. literal prefixes ------------------------------------------------------
@@ -201,7 +201,7 @@ WORKFLOW_DIR="$FIXTURE_ROOT/workflows"
 WORKSPACE_FILTERS=('gate.yml:code')
 NARROW_FILTERS=('gate.yml:extra')
 
-# The Q429 failure itself: a module in the workspace that a workspace-covering
+# The gate's target: a module in the workspace that a workspace-covering
 # filter does not list. One failure per uncovered module, naming the module and
 # the pattern to add.
 expect_assertion coverage-fails-on-missing-module 1 "does not cover go.work module 'broker'" \
@@ -266,7 +266,7 @@ expect_assertion lanes-pass-when-sets-match 0 '' assert_twice_written_agree
 TWICE_WRITTEN=('filter:lanes.yml:kindnet|filter:lanes.yml:calico-same')
 expect_assertion lanes-unscoped-compares-everything 1 'cmd/gmc/\*\*' assert_twice_written_agree
 
-# The Q571 shape: the second lane names a subset, so a scripts/fetch/ change runs
+# The second lane names a subset, so a scripts/fetch/ change runs
 # one lane and skips the other.
 TWICE_WRITTEN=('filter:lanes.yml:kindnet|filter:lanes.yml:calico-short|scripts/')
 expect_assertion lanes-fail-on-subset 1 'different scripts/ paths' assert_twice_written_agree
@@ -286,7 +286,7 @@ expect_assertion twice-fails-on-stale-side 1 "filter 'renamed' lists no paths" a
 TWICE_WRITTEN=('filter:lanes.yml:kindnet|filter:no-such-workflow.yml:calico')
 expect_assertion twice-fails-on-unreadable-side 1 'could not read' assert_twice_written_agree
 
-# The shape Q533 found in autoscaler-drift.yml, now spelled with an anchor so the
+# The autoscaler-drift.yml shape, spelled with an anchor so the
 # shared patterns are written once. The parser must splice the alias into each
 # arm, or every assertion over those arms would miss the shared patterns.
 cat >"$FIXTURE_ROOT/workflows/anchor.yml" <<'YAML'
@@ -358,7 +358,7 @@ TWICE_WRITTEN=('push:push.yml|filter:push.yml:same')
 # Order need not agree — the filter lists the same two paths reversed.
 expect_assertion push-passes-when-sets-match 0 '' assert_twice_written_agree
 
-# The Q571 regression itself: the filter gained paths the push list did not, so
+# The filter gained paths the push list did not, so
 # merging one of them skips the post-merge leg while every PR looked correct.
 TWICE_WRITTEN=('push:push.yml|filter:push.yml:extra')
 expect_assertion push-fails-on-filter-only 1 'one scoping decision written twice' assert_twice_written_agree
@@ -368,7 +368,7 @@ expect_assertion push-names-the-missing-path 1 'scripts/fetch/\*\*' assert_twice
 TWICE_WRITTEN=('push:push.yml|filter:push.yml:short')
 expect_assertion push-fails-on-push-only 1 'one scoping decision written twice' assert_twice_written_agree
 
-# The shape Q572 left ungated: both legs scoped by their own trigger list, the
+# Both legs scoped by their own trigger list, the
 # way dockerfile-lint.yml and the four docs-tier workflows are. `drifted` is the
 # same workflow with one path added to its PR leg only.
 cat >"$FIXTURE_ROOT/workflows/prpush.yml" <<'YAML'
@@ -484,7 +484,7 @@ expect_globstar_ok globstar-nested 'charts/**/templates/**'
 expect_globstar_ok globstar-absent '*.go'
 expect_globstar_ok globstar-literal 'go.work'
 
-# The Q659 shape: a mid-pattern `**` beside non-'/' characters.
+# A mid-pattern `**` beside non-'/' characters.
 expect_globstar_broken globstar-mid-pattern 'cmd/**.go' 'cmd/**/*.go'
 expect_globstar_broken globstar-deep 'cmd/agc/**.go' 'cmd/agc/**/*.go'
 # A prefix on the globstar degrades it just the same, leading or not.
@@ -525,7 +525,7 @@ expect_assertion globstar-names-the-fix 1 "cmd/\*\*/\*\.go" \
 #
 # Unlike the fixtures above, this reads live state, so its failure need not be
 # the condition asserted. Keep the report: "re-run it yourself" is no help in CI,
-# and none at all if the cause was transient (Q596).
+# and none at all if the cause was transient.
 tracked_rc=0
 tracked_out="$( (scripts/ci/check-path-filters.sh 2>&1) )" || tracked_rc=$?
 die_if_killed tracked-workflows-pass "$tracked_rc"

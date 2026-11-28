@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 #
-# Reconcile every `*-gate` aggregator job's `needs:` with its workflow's job ids
-# (Q856).
+# Reconcile every `*-gate` aggregator job's `needs:` with its workflow's job ids.
 #
 # A path-gated workflow reports one required check: a `*-gate` job that `needs:`
 # every real job and passes when they all did. The branch protection names the
@@ -11,7 +10,7 @@
 # filter that omits a path makes a gate green by SKIPPING, and a `needs:` that
 # omits a job makes it green by NOT WAITING.
 #
-# Q845 fixed the one live instance (`uses-pinned`, absent from unit-test.yml's
+# One instance has shipped (`uses-pinned`, absent from unit-test.yml's
 # gate). A sweep of the aggregators found no other, so this is a recurrence
 # guard rather than a repair, which is exactly the kind that has to be mechanical:
 # the defect is invisible on a green PR, and the list grows by hand every time
@@ -30,7 +29,7 @@
 # One tolerance, which is the other side of the same coin: a file that has
 # disappeared between the listing and the open is skipped rather than fatal. The
 # directory is shared and unlocked, so this gate races every writer of it (a
-# rebase, a branch switch, an editor, a test probe: Q1106), and a path that is
+# rebase, a branch switch, an editor, a test probe), and a path that is
 # gone tells this gate nothing about any gate's `needs:`. A file that is still
 # there and still unreadable is a refusal, as before.
 #
@@ -112,7 +111,7 @@ main() {
 		parsed="$("$PATHFILTERS_BIN" jobs "$f")" || {
 			# The directory is not locked, so the listing above and this open
 			# are two reads of a tree any other process may be writing: a file
-			# the glob returned can be gone by the time it is opened (Q1106).
+			# the glob returned can be gone by the time it is opened.
 			# A path that no longer exists is skipped; every other read failure
 			# is still fatal, because an unparseable workflow must never read
 			# as one that was checked.

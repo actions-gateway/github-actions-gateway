@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Behavioural tests for the workflow `run:` bodies that ACT (Q1006): the steps
+# Behavioural tests for the workflow `run:` bodies that ACT: the steps
 # that open an issue or push a branch, driven with stubs on PATH and asserted on
 # what the stubs were asked to do.
 #
@@ -592,8 +592,8 @@ fi
 # ============================================================================
 #
 # The decision under test: a stable tag's site deploy is dispatched on `main`
-# with `docs_ref` naming the tag (Q1355), carrying the alias the tag's own ref
-# used to resolve, and a prerelease dispatches nothing, because that dispatch
+# with `docs_ref` naming the tag and the alias computed from the tag itself,
+# and a prerelease dispatches nothing, because that dispatch
 # publishes the site and moves `stable`. The version and alias come from
 # scripts/pages/tag-deploy-inputs.sh, which the sandbox carries a real copy of.
 

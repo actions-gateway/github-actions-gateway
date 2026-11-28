@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/ci/load-pins.sh (Q1166): a well-formed pins file lands
+# Unit tests for scripts/ci/load-pins.sh: a well-formed pins file lands
 # in both $GITHUB_ENV and $GITHUB_OUTPUT, and every line that could set
 # something other than a pin — a key outside the three suffixes, a value
 # carrying whitespace or shell syntax, a duplicate — fails the job with nothing

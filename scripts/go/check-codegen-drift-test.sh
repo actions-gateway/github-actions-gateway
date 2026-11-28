@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Unit tests for the make-recipe parsing in scripts/go/check-codegen-drift.sh (Q457,
-# Q477): module_recipe (tab folding, line continuations, comment stripping, which
+# Unit tests for the make-recipe parsing in scripts/go/check-codegen-drift.sh:
+# module_recipe (tab folding, line continuations, comment stripping, which
 # target a recipe belongs to, where a recipe ends), recipe_generators (which
 # tokens count as controller-gen generators), deepcopy_generator (turning the
 # registered `object` call into the argument controller-gen receives),
@@ -12,7 +12,7 @@
 # The gate reads `manifests:` and `deepcopy:` recipes straight out of Makefiles,
 # and make recipes
 # are tab-sensitive — a class of bug that is invisible to review and obvious to a
-# fixture. #886, the PR that added the gate, nearly shipped a parser that folded
+# fixture. The gate's first draft nearly shipped a parser that folded
 # continuation lines without converting their tabs, which hides every generator
 # that begins a wrapped line; see the tab-wrapped-generator cases below. Both
 # real recipes happen to put every generator on the first line today, so that bug
@@ -132,9 +132,9 @@ expect_recipe single-line \
 	'manifests:\n\t$(CONTROLLER_GEN) crd paths="./..." output:crd:artifacts:config=config/crd\n' \
 	' $(CONTROLLER_GEN) crd paths="./..." output:crd:artifacts:config=config/crd '
 
-# REGRESSION (#886): a generator that begins a wrapped continuation line. The
+# REGRESSION: a generator that begins a wrapped continuation line. The
 # parser this suite guards converts the continuation's leading tabs to spaces; the
-# one #886 nearly shipped did not, leaving 'rbac:roleName=agc-role' preceded by a
+# gate's first draft did not, leaving 'rbac:roleName=agc-role' preceded by a
 # literal tab. assert_registry_fidelity matches generators as " $gen " with
 # grep -F, so a tab-prefixed generator is simply not found and the row is called
 # unfaithful — a gate that fails every build the moment someone rewraps a recipe.
@@ -173,12 +173,12 @@ expect_recipe target-with-prerequisites \
 	'manifests: $(CONTROLLER_GEN) ## regenerate\n\t$(CONTROLLER_GEN) crd paths="./..."\n' \
 	' $(CONTROLLER_GEN) crd paths="./..." '
 
-# --- manifests_recipe: comment stripping (Q464) -------------------------------
+# --- manifests_recipe: comment stripping --------------------------------------
 #
 # A recipe line is handed to the shell, so the shell's comment rule is the one
 # that decides what make actually runs: an unquoted '#' at the start of a word
-# begins a comment. manifests_recipe strips exactly that much. Before Q464 it
-# stripped nothing, so a commented-out call contributed its '#' and its
+# begins a comment. manifests_recipe strips exactly that much. Stripping
+# nothing would let a commented-out call contribute its '#' and its
 # generators to the fold as live tokens.
 
 # The motivating shape: a call commented out in favour of a hand-maintained
@@ -251,7 +251,7 @@ expect_generators tabs-split-like-spaces $' $(CONTROLLER_GEN)\tcrd\twebhook ' $'
 expect_generators empty-recipe '' ''
 
 # This classifier is deliberately dumb about comments: by the time it runs,
-# manifests_recipe has already stripped them (Q464), so a '#' can only reach here
+# manifests_recipe has already stripped them, so a '#' can only reach here
 # from a caller passing raw make source. Pinned so the responsibility stays in
 # one place — comment syntax is a line-level concern, and duplicating it in a
 # whitespace-split token filter is where the two would drift apart.
@@ -261,7 +261,7 @@ expect_generators raw-comment-not-filtered-here \
 
 # --- assert_registry_fidelity: the parse in service of the gate ---------------
 
-# REGRESSION (#886), end to end: a row that faithfully describes a tab-wrapped
+# REGRESSION, end to end: a row that faithfully describes a tab-wrapped
 # recipe must pass. This is the assertion that would have caught the dropped
 # gsub — with it, 'rbac:roleName=agc-role' is invisible and the row is rejected.
 wrapped="$(fixture fidelity-tab-wrapped \
@@ -295,7 +295,7 @@ defaulted="$(fixture fidelity-defaulted-output \
 expect_fidelity defaulted-output-kind-allowed pass "$defaulted" manifests \
 	'crd webhook' 'crd=config/crd webhook=config/webhook'
 
-# REGRESSION (Q464), end to end: a commented-out call must contribute nothing.
+# REGRESSION, end to end: a commented-out call must contribute nothing.
 # Before the fix the fold made this row unfaithful for omitting the generators
 # '#' and 'webhook' — a gate failing over a call make never runs, and naming a
 # generator that does not exist.
@@ -328,12 +328,12 @@ gone="$(fixture fidelity-no-target 'generate:\n\t$(CONTROLLER_GEN) object paths=
 expect_fidelity no-manifests-recipe fail "$gone" manifests 'crd' 'crd=config/crd'
 expect_message no-manifests-recipe "no 'manifests:' recipe"
 
-# --- the deepcopy half (Q477) -------------------------------------------------
+# --- the deepcopy half --------------------------------------------------------
 #
 # The DeepCopy half reuses the same parser and the same fidelity assertion against
 # each module's `deepcopy:` recipe. That reuse is the whole reason these cases
-# exist: before Q477 the parser was hardcoded to `^manifests:`, so a second target
-# could only be read by teaching it which target it is being asked for — and a
+# exist: a parser hardcoded to `^manifests:` reads a second target only once
+# it is taught which target it is being asked for — and a
 # parser that returns the wrong target's recipe fails silently, by regenerating
 # something plausible.
 
@@ -343,7 +343,7 @@ expect_recipe deepcopy-recipe \
 	' GOWORK=$(CURDIR)/go.work.gen $(CONTROLLER_GEN) object:headerFile="hack/boilerplate.go.txt",year=$(YEAR) paths="./..." ' \
 	deepcopy
 
-# REGRESSION (Q477): each target must yield ITS OWN recipe out of a Makefile that
+# REGRESSION: each target must yield ITS OWN recipe out of a Makefile that
 # defines both, in either order. A parser that ignored the requested target would
 # hand the deepcopy half the crd call — which regenerates cleanly and diffs
 # against nothing, so the gate would pass while checking the wrong thing.

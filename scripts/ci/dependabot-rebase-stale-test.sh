@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/ci/dependabot-rebase-stale.sh (Q427, Q1118). Covers the
+# Unit tests for scripts/ci/dependabot-rebase-stale.sh. Covers the
 # pure half of the script: bump extraction from a pair of go.mod files, which
 # decides *which* version each module is replayed at and is therefore the only
 # place a wrong answer could downgrade a dependency; candidate selection from
@@ -301,7 +301,7 @@ expect_checks checks-cancelled-is-not-red '[
 
 # --- rescue verdict --------------------------------------------------------
 #
-# The whole eligibility decision, as a pure function of three readings (Q1118).
+# The whole eligibility decision, as a pure function of three readings.
 # Two arms rescue and everything else is left alone; both arms and every skip
 # branch are asserted here, because a rescue that fires on a PR nobody can help
 # force-pushes and comments for no reason.
@@ -319,13 +319,13 @@ expect_verdict() {
 	fi
 }
 
-# Arm 1, Q427's original case: a branch that cannot merge at all, whatever its
+# Arm 1: a branch that cannot merge at all, whatever its
 # checks say. Nothing about this arm changed when the second one was added.
 expect_verdict verdict-conflicting CONFLICTING 0 PASSING rescue
 expect_verdict verdict-conflicting-red CONFLICTING 7 FAILING rescue
 
-# Arm 2, Q1118: mergeable, behind the base branch, and red. #1878 and #1880 were
-# both MERGEABLE and failing release-pins because v1.8.0 was tagged after their
+# Arm 2: mergeable, behind the base branch, and red. A branch can be
+# MERGEABLE and fail release-pins because a release was tagged after its
 # base - a gate whose verdict is a function of wall-clock time rather than of
 # the branch. Nothing heals that but a rebase, and this is the arm that does it.
 expect_verdict verdict-behind-and-red MERGEABLE 12 FAILING rescue

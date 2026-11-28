@@ -9,14 +9,14 @@
 # status. The status is what tells an assertion failure (small rc) apart from a
 # command the kernel killed (128+n; 137 is the OOM killer's) or one that was
 # never found (127). Five flakes in this family went undiagnosed while the
-# summary named only a label (Q703).
+# summary named only a label.
 #
 # The status also decides the verdict: a signal death is reported under KILLED
 # and exits with its own 128+n status, because it reached no verdict and is not
-# a defect to go and read (Q837). The cases below pin both halves, since
+# a defect to go and read. The cases below pin both halves, since
 # silencing a kill and calling it a failure are both wrong.
 #
-# Wall time is the second claim (Q819): a fan-out's total is its slowest member,
+# Wall time is the second claim: a fan-out's total is its slowest member,
 # so every run reports per-label seconds slowest-first. The timing sits inside
 # the same subshell whose exit status `wait` collects, so the cases below pin
 # that it costs no verdict — a failure, a kill and a missing command each keep
@@ -90,7 +90,7 @@ want 'a second command keeps its own label' '^\[beta\] world$'
 rp "noisy:sh -c 'echo oops >&2'"
 want 'stderr is labeled, not dropped' '^\[noisy\] oops$'
 
-# A failure names the label AND the exit status (Q703). Without the status,
+# A failure names the label AND the exit status. Without the status,
 # an assertion failure and a killed command read identically.
 rp "ok-one:true" "boom:sh -c 'exit 3'"
 want_rc 'one failure fails the fan-out' 1
@@ -106,7 +106,7 @@ want 'a signal death is named as a signal' 'KILLED:.*killed \(signal 9, exit 137
 want_no 'a kill is not counted as a failure' 'FAILED'
 want 'the summary says a kill is not a gate failure' 'not a gate failure'
 
-# Q837's measurement: SIGTERM under host contention. An external kill must not
+# SIGTERM under host contention. An external kill must not
 # read as a real gate failure, and must not vanish from the output either.
 rp "term:sh -c 'kill -15 \$\$'"
 want_rc 'a SIGTERM kill exits 143, not 1' 143
@@ -127,8 +127,8 @@ want_rc 'two kills exit with the first status' 143
 want 'a second kill is reported too' 'KILLED:.*second \(signal 9, exit 137\)'
 
 # 128 is not a signal death: git spends it on any fatal error, which is what
-# Q820's temp-file signature looks like. It stays a primary failure, so the
-# split is rc > 128 rather than the row's rc >= 128.
+# a fixture repo's temp-file failure looks like. It stays a primary failure, so
+# the split is rc > 128 rather than rc >= 128.
 rp "gitfatal:sh -c 'exit 128'"
 want_rc 'exit 128 still fails the fan-out' 1
 want 'exit 128 is a failure, not a kill' 'FAILED:.*gitfatal \(exit 128\)'
@@ -139,8 +139,8 @@ want_no 'exit 128 is not reported as a kill' 'KILLED'
 rp "absent:this-command-does-not-exist-q703"
 want 'a missing command reports 127' 'absent \(exit 127\)'
 
-# Every pid is waited, so a red suite is never collateral from a sibling — the
-# claim the Q703 row had to make by reading the source. The later command
+# Every pid is waited, so a red suite is never collateral from a sibling — a
+# claim reading the source cannot settle. The later command
 # outlives the earlier failure, so its status is reported only if the wait loop
 # keeps going past one. Asserting a survivor's side effect instead would prove
 # nothing: the EXIT trap kills the wrapper subshells, not the commands under
@@ -176,13 +176,13 @@ want_order() {
 	fi
 }
 
-# Q819: a slow gate hid behind a label for three CI-speed rounds because the
-# fan-out never timed anything. Every run now reports each label's wall time.
+# A fan-out that times nothing lets a slow gate hide behind its label, so
+# every run reports each label's wall time.
 # The seconds are asserted as ranges, not exact values: the duration truncates
 # both endpoints, so a command spanning a second boundary reports one more.
 # Every bound is a floor and none a ceiling: the timed span wraps four forks and
 # a pipeline teardown, so an upper bound asserts host load rather than the
-# runner (Q970). Hence `slow`'s alternation over a plain `[3-9][0-9]*`, which
+# runner. Hence `slow`'s alternation over a plain `[3-9][0-9]*`, which
 # would reject the two-digit duration a contended host reports.
 rp "quick:true" "mid:sleep 1" "slow:sleep 3"
 want_rc 'a timed run still exits 0' 0
@@ -195,7 +195,7 @@ want 'the run reports its own elapsed time' 'elapsed [0-9]+s across 3 command\(s
 # read. Ordering is by duration, not spawn order: the three are passed fastest
 # first and come back reversed. The claim runs between the two sleepers —
 # ordering `quick` would rest on fork overhead staying under a sibling's — and
-# their two-second gap is the margin a flip has to cross (Q970).
+# their two-second gap is the margin a flip has to cross.
 want_order 'the slowest command is listed first' '[0-9]+s +slow$' '[0-9]+s +mid$'
 
 # The trap this change had to avoid: the timing sits inside the same subshell
@@ -219,7 +219,7 @@ want 'a killed command still reports its seconds' '^\[run-parallel\] +[1-9][0-9]
 rp "absent-timed:this-command-does-not-exist-q819"
 want 'a missing command still appears in the timing' '^\[run-parallel\] +[0-9]+s +absent-timed$'
 
-# RUN_PARALLEL_JOBS caps how many commands run at once (Q822). Each child counts
+# RUN_PARALLEL_JOBS caps how many commands run at once. Each child counts
 # the live markers it can see and records the figure, so the cap is asserted on
 # observed concurrency rather than on wall time, which a loaded host stretches.
 # The ceiling is exact and host-independent: a child removes its marker before
@@ -275,7 +275,7 @@ RUN_PARALLEL_JOBS=1 cap_run 0
 want_peak 'a cap of 1 serializes' '==' 1
 
 # The width is announced BEFORE the first spawn, so a run its job timeout
-# cancels mid-fan-out still says what it ran at (Q1105) — the summary never
+# cancels mid-fan-out still says what it ran at — the summary never
 # prints in that case, and the width is the first thing the cancelled log is
 # read for. Both directions, because a capped run reporting "unbounded" and an
 # uncapped one reporting a cap are each a wrong answer to the only question
@@ -305,7 +305,7 @@ want_rc 'a non-integer cap is rejected' 1
 want 'a non-integer cap names the variable' 'RUN_PARALLEL_JOBS must be a non-negative integer'
 
 # RUN_PARALLEL_GIT_TRACE_DIR gives each child its own GIT_TRACE, so a fan-out
-# doubles as the measurement behind check-fixture-maintenance.sh (Q921). Both
+# doubles as the measurement behind check-fixture-maintenance.sh. Both
 # directions: unset must leave GIT_TRACE alone, because the trace is opt-in and a
 # child that inherits one silently is a behaviour change to every gate. The file
 # is named for the label, which is what makes a finding attributable to a suite.
@@ -378,7 +378,7 @@ else
 	fails=$((fails + 1))
 fi
 
-# The exit trap signals only children still running (Q1173). A reaped child's
+# The exit trap signals only children still running. A reaped child's
 # pid is free for reuse, and one fan-out of `make scripts-test` measured the host
 # wrapping the whole pid space before it exited, so signalling the list it
 # spawned sends SIGTERM to whatever process holds those pids now. An exported
@@ -432,7 +432,7 @@ else
 	fails=$((fails + 1))
 fi
 # A cleanup filtered on idx_of alone and run from both the TERM and EXIT traps
-# signals the child a second time after bash has reaped it (Q1173 review).
+# signals the child a second time after bash has reaped it.
 if grep -q ' gone$' "$KILL_LOG"; then
 	printf 'FAIL %-42s kill log: %s\n' 'a TERM signals no pid already gone' \
 		"$(tr '\n' ' ' <"$KILL_LOG")" >&2

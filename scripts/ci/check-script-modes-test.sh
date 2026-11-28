@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/ci/check-script-modes.sh (Q1013).
+# Unit tests for scripts/ci/check-script-modes.sh.
 #
 # Why it is tested: a mode gate is exposed to the same false green as any
 # reconciliation gate — a selection that quietly returns nothing reports "ok"
@@ -42,7 +42,7 @@ repo() {
 	local dir="$WORKDIR/$1"
 	mkdir -p "$dir/scripts/dogfood/lib"
 	git -C "$dir" init -q
-	# Q820: no detached maintenance racing the next command in a fixture repo.
+	# No detached maintenance racing the next command in a fixture repo.
 	git -C "$dir" config maintenance.auto false
 	printf '#!/usr/bin/env bash\ntrue\n' >"$dir/scripts/dogfood/go.sh"
 	chmod +x "$dir/scripts/dogfood/go.sh"
@@ -83,7 +83,7 @@ expect "a correct tree passes" 0 "$clean" 'ok ('
 
 # --- direction 1: an entrypoint that lost its bit ----------------------------
 #
-# The Q1013 shape: six of these were invoked bare by release.md and exited 126.
+# An entrypoint invoked bare without its bit exits 126.
 
 demoted="$(repo demoted)"
 chmod -x "$demoted/scripts/dogfood/go.sh"
@@ -153,7 +153,7 @@ expect "a staged 644 fails though the file is executable" 1 "$staged" 'go.sh'
 # --- an untracked script is checked by its own first run ---------------------
 #
 # Otherwise the gate does not see a new script until the commit that tracks it,
-# by which point `make check` has already gone green on it (Q432/Q619).
+# by which point `make check` has already gone green on it.
 
 untracked="$(repo untracked)"
 printf '#!/usr/bin/env bash\ntrue\n' >"$untracked/scripts/dogfood/new.sh"

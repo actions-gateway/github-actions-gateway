@@ -5,7 +5,7 @@
 #
 # deploy/templates/ ships golden ClusterRunnerTemplates an operator applies
 # directly. A shipped golden template is an implicit claim that it works, so the
-# library's admission rule is "only what CI exercises" (Q554). That rule is worth
+# library's admission rule is "only what CI exercises". That rule is worth
 # nothing if nothing enforces it: an entry added with no CI touching it looks
 # identical to a validated one, and the library rots one plausible-looking
 # addition at a time.
@@ -48,8 +48,8 @@
 #      selector matches nothing and exits 0, so a template moved to a new
 #      apiVersion leaves the overlay's cluster specifics unapplied while rule 7
 #      still holds (the base is intact). Measured on kubectl v1.36.3.
-#   9. Every overlay sets its own workerImage to the build-capable e2e runner
-#      (Q980). No library entry sets one, so an overlay without the patch
+#   9. Every overlay sets its own workerImage to the build-capable e2e runner.
+#      No library entry sets one, so an overlay without the patch
 #      gap-fills the AGC's default runner, which has no helm, kubectl or jq, and
 #      the suite dies mid-run instead of at image pull. Read twice: from the
 #      overlay's patches, which needs no kubectl and is blind to an entry that
@@ -132,7 +132,7 @@ fail() {
 # Deliberately not `printf '%s\n' "${arr[@]}" | grep -qx`: `grep -q` exits on the
 # match, the writer takes SIGPIPE, and under `set -o pipefail` the dead pipeline
 # reads as no-match — falsifying a value that IS present once the list outgrows
-# the 64 KiB pipe buffer, and only then (Q982). Deliberately literal equality
+# the 64 KiB pipe buffer, and only then. Deliberately literal equality
 # too, where `-x` anchored a regex: an entry name is a directory name, so a `.`
 # in one was never meant to match any character.
 contains() {

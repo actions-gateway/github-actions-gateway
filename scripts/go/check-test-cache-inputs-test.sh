@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Assertions for the out-of-module test read gate (Q895).
+# Assertions for the out-of-module test read gate.
 #
 # Both directions matter and both fail silently. A detector that stops matching
 # lets the original bug back in — a unit test asserting against a repo file its
@@ -108,7 +108,7 @@ func read() { _, _ = os.ReadFile("../sibling/f.txt") }
 GO
 assert_gate "$d" 0 "a ../ read staying inside the module root passes"
 
-# --- red: the integration tier is in scope too (Q902) ------------------------
+# --- red: the integration tier is in scope too -------------------------------
 # `go test` caches this tier, and a bare `scripts/go/go-test-integration.sh` run
 # deliberately replays from that cache, so an escaping read replays stale there
 # exactly as it does in the unit tier.
@@ -124,7 +124,7 @@ func read() { _, _ = os.ReadFile("../../outside.txt") }
 GO
 assert_gate "$d" 1 "an //go:build integration file is checked"
 
-# --- green: the e2e tier consults no test-result cache (Q902) ----------------
+# --- green: the e2e tier consults no test-result cache -----------------------
 # `ginkgo run` compiles with `go test -c` and execs the binary itself, so there
 # is no cached result for an escaping read to replay.
 d="$(fixture e2e)"
@@ -142,7 +142,7 @@ assert_gate "$d" 0 "an //go:build e2e file is skipped"
 # --- red: a root derived at runtime, which carries no ".." to sweep for -------
 # os.Getwd()/runtime.Caller(0) walked up to a marker file escapes the module
 # root with nothing lexical to match, and the reads it drives are dropped from
-# the cache key exactly as a literal's are (Q936).
+# the cache key exactly as a literal's are.
 d="$(fixture getwd)"
 cat >"$d/mod/pkg/x_test.go" <<'GO'
 package pkg
@@ -246,7 +246,7 @@ if [[ "$derivations" -gt 3 ]]; then
 fi
 
 # go-test.sh reads this list to build its forced -count=1 pass. An empty one
-# means that pass covers nothing, which is how the Q936 defect looked.
+# means that pass covers nothing and a runtime-rooted test replays `(cached)`.
 uncached="$("$GATE" --uncached-packages | grep -c .)"
 if [[ "$uncached" -lt 1 || "$uncached" -gt 3 ]]; then
 	echo "FAIL: $uncached uncached package(s) — expected 1..3; go-test.sh forces -count=1 over exactly these" >&2

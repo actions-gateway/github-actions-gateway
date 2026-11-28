@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/ci/check-publish-digest.sh (Q899): a release build
+# Unit tests for scripts/ci/check-publish-digest.sh: a release build
 # whose retry can supersede the digest a later step signs must fail, and the
 # tracked publish.yml must pass.
 #
@@ -122,7 +122,7 @@ expect() {
 # so a fixture that could not pass at all would make the rest vacuous.
 expect compliant 0 "$(write_workflow compliant)" 'publish-digest: ok'
 
-# --- the defect Q899 names --------------------------------------------------
+# --- the defect this gate exists for ----------------------------------------
 #
 # A later step reading the first attempt's digest. After a retry that digest
 # names an index the tag no longer serves, so the signature would be valid over
@@ -140,7 +140,7 @@ expect retry-runs-always 1 "$(write_workflow noif no-retry-if)" 'republish every
 # publishes something the first attempt was not building.
 expect attempts-diverged 1 "$(write_workflow divergent divergent-with)" 'set different with: values'
 
-# `no-cache: true` is the Q127 supply-chain property, and dropping it from the
+# `no-cache: true` is a supply-chain property, and dropping it from the
 # retry alone is the shape that reads as a harmless copy-paste slip.
 expect retry-lost-no-cache 1 "$(write_workflow cached retry-cached)" 'no-cache'
 

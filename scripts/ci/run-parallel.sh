@@ -20,15 +20,15 @@
 # contention that is SIGTERM. Both are still reported and both still exit
 # non-zero — a killed command did not do its work, and 137 is the OOM killer's.
 #
-# Every run ends with per-label wall time, slowest first (Q819). Uncapped, a
+# Every run ends with per-label wall time, slowest first. Uncapped, a
 # fan-out's total is its slowest member. Capped, it can be the queue draining
 # instead, and a member's wall time then includes the cores it shared, so the
-# block ranks waiting as well as work (Q1196).
+# block ranks waiting as well as work.
 #
 # RUN_PARALLEL_JOBS — how many commands may run at once. Unset or 0 starts every
 # command immediately, so a 130-suite fan-out is 130 concurrent processes by
-# construction (Q822). The Makefile exports the throttle's `fanout-jobs` as the
-# default: physical cores minus two on a GUI dev shell, and since Q1105 four
+# construction. The Makefile exports the throttle's `fanout-jobs` as the
+# default: physical cores minus two on a GUI dev shell, and four
 # times the vCPU count on CI, where the uncapped width was 32x a runner's
 # cores. The width in force is announced before the first spawn. A cap inherits
 # into a nested fan-out, so `make check` at N holds each level to N rather than
@@ -40,7 +40,7 @@
 # RUN_PARALLEL_GIT_TRACE_DIR — when set to an absolute, existing directory, each
 # child runs under GIT_TRACE=$dir/<label>.trace. `make scripts-test` sets it so
 # check-fixture-maintenance.sh can hold every suite to the no-background-git
-# invariant off the run that already happens (Q921). The variable reaches one
+# invariant off the run that already happens. The variable reaches one
 # level only; GIT_TRACE itself cascades, so every git a child runs at any depth
 # lands in that child's one file.
 #
@@ -65,7 +65,7 @@ fi
 
 # Announced before the first spawn rather than in the summary: a run its job
 # timeout cancels mid-fan-out never reaches the summary, and the width it ran at
-# is the first thing anyone reading that cancelled log needs (Q1105).
+# is the first thing anyone reading that cancelled log needs.
 if (( jobs > 0 )); then
     printf '[run-parallel] %d command(s), at most %d at once\n' "$#" "$jobs"
 else
@@ -105,7 +105,7 @@ timings="$(mktemp -d)"
 # reap_one) and in `jobs -rp`. bash reaps an exited child from its SIGCHLD
 # handler before `wait` collects it, so idx_of alone can name a pid the kernel
 # has already freed, and the host allocates pids fast enough to wrap within one
-# fan-out, so signalling it sends SIGTERM to an unrelated process (Q1173).
+# fan-out, so signalling it sends SIGTERM to an unrelated process.
 # `jobs -rp` read in the EXIT trap omits a child bash has reaped (measured on
 # bash 5.3.15). A child that exits between that read and its kill can still be
 # reaped in between; bash offers no way to close that window. It runs once, at
@@ -156,7 +156,7 @@ for spec in "$@"; do
     (
         started="$(date +%s)"
         # Opt-in per-child git trace, so a fan-out can measure what git its
-        # children spawned without running them a second time (Q921). One file
+        # children spawned without running them a second time. One file
         # per label, because a shared one interleaves under concurrency. The
         # caller's dir must be absolute: git 2.55.0 answers a relative GIT_TRACE
         # with `unknown trace value` and traces to stderr, which this runner
@@ -193,10 +193,10 @@ for i in "${!pids[@]}"; do
     (( rc == 0 )) && continue
     # A bare label cannot separate an assertion failing (small rc) from a
     # command the kernel killed (128+n; 137 is the OOM killer's) or one that was
-    # never found (127), so the status goes in the summary (Q703).
+    # never found (127), so the status goes in the summary.
     #
     # 128 itself is not a signal death — git spends it on any fatal error — so
-    # the split is rc > 128, not rc >= 128 (Q837).
+    # the split is rc > 128, not rc >= 128.
     if (( rc > 128 )); then
         killed+=("${labels[$i]} (signal $(( rc - 128 )), exit $rc)")
         (( kill_rc == 0 )) && kill_rc=$rc

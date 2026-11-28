@@ -3,15 +3,15 @@
 # gate-list.sh - Render, or reconcile, the lists `make check` derives from: the
 # gates it runs, and the scripts/ suites its `scripts-test` gate fans out over.
 #
-# The gate list used to exist in three hand-kept copies: a bulk `.PHONY` block at
+# Kept by hand, the gate list took three copies: a bulk `.PHONY` block at
 # the top of the Makefile, the prose enumeration in `check:`'s own `##` help, and
 # a second prose enumeration in docs/development/testing.md. Every gate-adding PR
 # edited all three and concurrent branches conflicted on all three, while the
 # copies still drifted — testing.md never named license-header-check or
-# conflict-markers-check, both of which `make check` had been running (Q649).
+# conflict-markers-check, both of which `make check` had been running.
 # SCRIPTS_TESTS carried the same defect in the same file: a `##` help line naming
 # every suite in prose, so two suite-adding PRs conflicted by construction, and
-# it had already drifted to 50 names for 55 suites (Q671).
+# it had already drifted to 50 names for 55 suites.
 #
 # The source of truth is now CHECK_FAST_GATES + CHECK_HEAVY_GATES (gates) and
 # SCRIPTS_TESTS (suites) in the root Makefile, which the caller passes in already
@@ -42,21 +42,21 @@
 #      selects a backlog item. Rule 4 alone let em-dash-check and
 #      page-density-check scan the file from the day each was written while the
 #      list called itself complete, so `make queue-gates` reported a green
-#      `make check` would not (Q749). Two derivations, of different strength.
+#      `make check` would not. Two derivations, of different strength.
 #      The pathspec git is handed is the same question the gate itself asks, so
 #      a hit there is a failure outright. A subject the script hardcodes -- a
 #      literal assigned to a variable, which is how a page-scoped gate names the
 #      page it reads -- is weaker, because a script names its instruments the
-#      same way it names its subject, so a hit there can be declared away
-#      (Q930). A gate that runs no scripts/ file has no derivable file set and
+#      same way it names its subject, so a hit there can be declared away.
+#      A gate that runs no scripts/ file has no derivable file set and
 #      declares as well. Both declarations are one `# queue-scope: none` comment
 #      with its reason, directly above the gate's .PHONY.
 #   8. Every gate also runs in CI. A gate can join CHECK_FAST_GATES and be run
 #      by no workflow, and rules 1-7 all stay green: `make check` enforces it
 #      locally while every PR merges without it. comparison-stamps-check
-#      shipped that way (#1440), and by 2026-08-13 five gates were in that
+#      shipped that way, and a sweep measured 2026-08-13 found five gates in that
 #      state — license-header-check, page-density-check,
-#      semver-floor-sources-check, md-reflow-check and promql-check (Q831).
+#      semver-floor-sources-check, md-reflow-check and promql-check.
 #      A gate is covered when a workflow runs its own `make` target, or when
 #      every scripts/ file its recipe runs is run by CI some other way: through
 #      another make target a workflow invokes (manifest-validate runs the three
@@ -67,19 +67,19 @@
 #   9. DOCS_GATES is a subset of CHECK_FAST_GATES, the claim its comment makes.
 #      Rule 4, one list over — and the list nothing was passing in:
 #      release-notes-check sat in DOCS_GATES and in neither gate list, so
-#      `make docs-gates` ran a gate `make check` did not (Q920).
+#      `make docs-gates` ran a gate `make check` did not.
 #  10. DOCS_GATES is complete, not only a subset: no fast gate outside it is one
 #      a change to a page under docs/ can fail. Rule 7's derivations one list
 #      over, both of them, and this is where the second one earns its keep: a
 #      page-scoped gate hands git nothing, so reading pathspecs alone left seven
 #      such gates invisible at once and `make docs-gates` green on prose edits
-#      to nine pages `make check` can fail (Q930). `# docs-scope: none` is the
+#      to nine pages `make check` can fail. `# docs-scope: none` is the
 #      declaration, carrying the same two meanings rule 7's does.
 #  11. The workflow that covers a gate is one the merge queue evaluates. Rule 8
 #      asks whether some workflow runs the gate and stops there, so a gate whose
 #      only workflow triggers on `pull_request` alone satisfies it while never
 #      running on the queue's candidate merge — and the candidate is the only
-#      commit that carries the merge result (Q942). The tree-visible half of
+#      commit that carries the merge result. The tree-visible half of
 #      that question is the trigger: a workflow with no `merge_group` in its
 #      `on:` block provably never reports there. Whether the check it does
 #      report is *required*, and so blocking, is a repo-settings question this
@@ -91,7 +91,7 @@
 #      Python entry point rather than to git, on an `exec` line rather than in an
 #      assignment, so neither derivation sees a subject and all three passed in
 #      silence while `make docs-gates` stayed green on a committed row wearing an
-#      undeclared label (Q1040). Asserted directly rather than derived.
+#      undeclared label. Asserted directly rather than derived.
 #
 # Usage:
 #   gate-list.sh --list        --fast '<names>' --heavy '<names>'
@@ -328,7 +328,7 @@ selection_pathspecs() {
 # directly, as a `${N:-...}` argument default, or as an array element. What a
 # gate hands git is the whole question for one that walks a tree and no question
 # at all for one whose subject is a constant, which is how every page-scoped
-# gate here is written -- rules 7 and 10 could see none of them (Q930).
+# gate here is written -- rules 7 and 10 could see none of them.
 # Assignment operands only, the same line selection_pathspecs draws, and a line
 # carrying a command substitution is skipped whole: its quoting does not survive
 # this tokenizer, and one of the fragments that fell out was `.`, which selects
@@ -672,7 +672,7 @@ done
 
 # 8. Every gate also runs in CI, so `make check` is not the only thing enforcing
 # it. A gate nobody wired gates nothing on a PR while every rule above stays
-# green — the failure reports as a clean gate list (Q831).
+# green — the failure reports as a clean gate list.
 ci_text="$(workflow_text "$WORKFLOWS_DIR"/*.yml)"
 ci_targets="$(ci_make_targets "$ci_text")"
 ci_scripts="$(ci_target_scripts "$ci_text")"
@@ -747,7 +747,7 @@ done
 # 11. The workflow covering it is one the merge queue evaluates. Rule 8 stops at
 # `some workflow runs it`, which a `pull_request`-only workflow satisfies while
 # the queue's candidate merge — the one commit carrying the merge result — runs
-# nothing (Q942). Only gates rule 8 passed are asked: a gate no workflow runs at
+# nothing. Only gates rule 8 passed are asked: a gate no workflow runs at
 # all has one defect, not two.
 mq_workflows=()
 while IFS= read -r wf; do

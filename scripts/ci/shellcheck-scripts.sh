@@ -8,7 +8,7 @@
 # The file set is `git ls-files --cached --others --exclude-standard`: tracked
 # files PLUS untracked ones that are not gitignored. `--cached` alone made a
 # brand-new script invisible to its own first `make check` — a false green until
-# the commit that tracked it (Q432). So a scratch script you don't want linted
+# the commit that tracked it. So a scratch script you don't want linted
 # has to be *gitignored*, not merely left untracked: write it under the
 # gitignored tmp/ at the repo root, per the repo temp-file convention.
 #
@@ -26,7 +26,7 @@ source "$REPO_ROOT/scripts/lib/common.sh"
 
 # script_candidates — the git-known candidate scripts. The query and the
 # existence/de-dupe filter it feeds are shell_candidates and select_present_files
-# in scripts/lib/common.sh, shared with the errexit-prologue gate (Q1088).
+# in scripts/lib/common.sh, shared with the errexit-prologue gate.
 script_candidates() {
 	shell_candidates
 }

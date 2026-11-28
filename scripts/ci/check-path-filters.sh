@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Reconcile the hand-maintained `dorny/paths-filter` lists in .github/workflows/
-# against what the repo actually contains (Q429).
+# against what the repo actually contains.
 #
 # The path-gated workflows classify each PR's diff and skip their expensive jobs
 # when nothing they cover changed, so a filter that omits a directory makes its
@@ -10,8 +10,8 @@
 # Nothing reconciled those lists with `go.work`, and both modules added after the
 # filters were first written hit it: `api/` and `scaleset/` were absent from the
 # integration, e2e, and security filters, so an api- or scaleset-only change
-# skipped envtest, e2e, govulncheck, and trivy entirely. Q400 fixed four
-# workflows by hand; this gate is the recurrence guard.
+# skipped envtest, e2e, govulncheck, and trivy entirely. The four
+# workflows were fixed by hand; this gate is the recurrence guard.
 #
 # Five assertions, cheapest first:
 #
@@ -30,14 +30,14 @@
 #      trigger and a `changes` filter, a pull_request trigger and a push trigger,
 #      or two lanes' filters over one reusable workflow — and drift between the
 #      two is invisible on a PR, because only one leg silently stops running.
-#      Q571 shipped both of the shapes then gated, and merged green each time.
+#      This drift has shipped before, and merged green each time.
 #   5. Twice-written completeness. A workflow scoping a trigger with a path list
 #      beside any other path list registers that trigger list in TWICE_WRITTEN,
-#      so a new duplicate fails here instead of shipping unchecked (Q574).
+#      so a new duplicate fails here instead of shipping unchecked.
 #   6. Globstar placement. Every `filters:` pattern spells `**` somewhere
 #      picomatch still reads as recursive. `cmd/**.go` reads as every Go file
 #      under cmd/ and matches nothing, so it gates on nothing — and assertion 3
-#      passes it, because the literal prefix `cmd` exists (Q659).
+#      passes it, because the literal prefix `cmd` exists.
 #
 # Costs a fraction of a second: it parses YAML and stats paths, it compiles
 # nothing. Backs `make path-filters-check` (part of `make check`) and the
@@ -82,7 +82,7 @@ WORKSPACE_FILTERS=(
 NARROW_FILTERS=(
 	'unit-test.yml:scripts'           # the scripts/ + hooks/ trees shellcheck and scripts-test gate
 	'unit-test.yml:vendor'            # only what determines committed vendor/ contents
-	'unit-test.yml:modules'           # the module files, the import graph (Q545), and the tidy scripts
+	'unit-test.yml:modules'           # the module files, the import graph, and the tidy scripts
 	'unit-test.yml:workflows'         # the workflow filters this gate itself lints
 	'unit-test.yml:claude_usage'      # the claude-usage/ Python module and its stdlib-only suite
 	'security-scan.yml:chart'         # the Helm chart the Polaris posture scan renders
@@ -98,7 +98,7 @@ NARROW_FILTERS=(
 	'status-lint.yml:status'          # docs/queue/, docs/roadmap.md, and their linters
 	'plan-hygiene.yml:plan'           # the whole docs/plan/ tree plus any .go file (for plan-ref scanning)
 	'autoscaler-drift.yml:autoscaler' # the CA/kwok pins, the kwok manifests, and the matcher under test
-	'autoscaler-drift.yml:karpenter'  # the Karpenter pins/recipe and its live test (Q479)
+	'autoscaler-drift.yml:karpenter'  # the Karpenter pins/recipe and its live test
 	'autoscaler-drift.yml:drift_shared' # the anchor both arms splice in; no job reads its output
 )
 

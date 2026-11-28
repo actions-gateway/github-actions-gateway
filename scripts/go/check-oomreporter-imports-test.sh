@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Assertions for the oomreporter import gate (Q1403), against throwaway fixture
+# Assertions for the oomreporter import gate, against throwaway fixture
 # repos: the red directions cannot be staged in this tree. Runs under
 # `make check` (via `make scripts-test`).
 set -euo pipefail

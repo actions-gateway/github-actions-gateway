@@ -4,14 +4,13 @@
 # (the seven-char <<<<<<< / ======= / >>>>>>> forms, or diff3's |||||||).
 # An edit-based conflict resolution can miss a marker sitting just outside
 # the text it replaced, and format-aware linters skip lines they don't
-# parse — exactly that combination let a stray marker merge to main via
-# PR #724 (Q379; fixed same day in PR #730). Backs `make
+# parse — and that combination can let a stray marker merge to main. Backs `make
 # conflict-markers-check` and the `conflict-markers` CI workflow.
 #
 # Usage: check-conflict-markers.sh [file...]
 #   With no args, scans every present file — tracked, or untracked and not
 #   gitignored, so a brand-new file's markers are caught by its own first `make
-#   check` (Q619) — except the vendored trees (vendor/, tools/vendor/ —
+#   check` — except the vendored trees (vendor/, tools/vendor/ —
 #   third-party files may legitimately contain marker-shaped fixture lines).
 #   Explicit file args override the file set (used by
 #   check-conflict-markers-test.sh).

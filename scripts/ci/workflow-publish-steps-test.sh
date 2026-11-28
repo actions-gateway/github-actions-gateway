@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 #
-# Behavioural tests for publish.yml's acting `run:` bodies (Q1056): the release
+# Behavioural tests for publish.yml's acting `run:` bodies: the release
 # lane's steps that push a chart, sign it, and create, fill and publish the
 # GitHub Release — driven with stubs on PATH and asserted on what the stubs were
 # asked to do.
 #
 # WHY THIS WORKFLOW HAS ITS OWN SUITE.
-# Q1006 drives the acting bodies of release-freeze-watch.yml and pages.yml in
-# workflow-acting-steps-test.sh, and classified publish.yml as deferred there:
+# workflow-acting-steps-test.sh drives the acting bodies of
+# release-freeze-watch.yml and pages.yml, and registers publish.yml as driven-elsewhere,
+# pointing at this suite, because
 # its bodies shell out to helm, cosign, yq, docker and gh, several recording
 # multi-line output a later line parses, which is a stub set that does not fit
 # beside a `gh issue create` recorder. That is the only reason the two suites are
@@ -28,7 +29,7 @@
 #   * `gh release edit --draft=false` claims `--latest` from the tag's
 #     prerelease state alone.
 #
-# THE POSITIVE CONTROLS ARE THE LOAD-BEARING HALF, as in the Q1006 suite. A body
+# THE POSITIVE CONTROLS ARE THE LOAD-BEARING HALF, as in that suite. A body
 # that stopped acting passes every "must not act" case, so each subject carries a
 # case that must STILL act, and three `regression` cases re-apply a deleted guard
 # to the extracted body and require the assertions to go red.
@@ -675,11 +676,11 @@ fi
 # Completeness: every acting step in publish.yml is driven or classified
 # ============================================================================
 #
-# One rung below the Q1006 suite's whole-workflow registry, which holds
+# One rung below that suite's whole-workflow registry, which holds
 # publish.yml to being covered somewhere. This holds each of its acting STEPS,
 # so a seventh added to the release lane cannot publish uncovered.
 #
-# The scan is line-based within each step, over the same pattern the Q1006 suite
+# The scan is line-based within each step, over the same pattern that suite
 # uses one rung up, and over-reports at worst: a spurious match costs one
 # registry line and a decision, which is the outcome this assertion wants.
 #

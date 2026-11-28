@@ -8,7 +8,7 @@
 #   with GOWORK=off, discovered via nonworkspace_modules() rather than named
 #   here.
 #
-#   Deriving the whole list from go.work is what disarmed tidy-check in Q667:
+#   Deriving the whole list from go.work once disarmed tidy-check:
 #   the gate diffs '**/go.mod' across the repo, so it covered devtools/ and
 #   tools/ already — but nothing in the flow ever rewrote them, and a real
 #   defect committed in both passed the gate. A non-workspace module resolves

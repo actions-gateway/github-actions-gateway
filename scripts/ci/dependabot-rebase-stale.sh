@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 #
 # dependabot-rebase-stale.sh - rebase a stranded Dependabot Go-module PR onto
-# current main by replaying its version bumps (Q427, Q1118).
+# current main by replaying its version bumps.
 #
 # WHY THIS EXISTS INSTEAD OF `@dependabot recreate`
-# dependabot-go-sync.yml (Q111) pushes a `chore(deps): sync ...` commit onto the
+# dependabot-go-sync.yml pushes a `chore(deps): sync ...` commit onto the
 # bot's branch. That marks the branch as modified by someone else, so Dependabot
 # disowns it and never rebases it again; once main moves under the branch the PR
 # goes permanently conflicting. The documented manual remedy is a maintainer
@@ -16,7 +16,7 @@
 #
 # WHY A REPLAY AND NOT A MERGE
 # Hand-merging a stale Go bump can silently DOWNGRADE a module main has since
-# moved forward: PRs #733/#734/#735 each conflicted only in api/go.mod + go.sum,
+# moved forward: three Go bumps each conflicted only in api/go.mod + go.sum,
 # yet merging any as-is would have reverted golang.org/x/text v0.39.0 back to
 # v0.38.0 across three modules. So the conflicted tree is discarded outright:
 # the branch is reset to current main, each version bump the PR introduced is
@@ -209,7 +209,7 @@ behind_by() {
 # under them - so the rollup is built from nothing and comes back null. Measured
 # 2026-09-18 on 88ebcaa9 and 8a1c6c4c: 16 suites each at completed/
 # action_required with latest_check_runs_count 0, 0 check runs, 0 statuses, and
-# `statusCheckRollup` null over GraphQL. Q1052 owns that measurement; the
+# `statusCheckRollup` null over GraphQL. The
 # rescue arm needs FAILING, so NONE skips.
 #
 # ACTION_REQUIRED is classified PENDING as defence in depth only. It is not the
@@ -250,14 +250,14 @@ checks_state() {
 # Two arms, because a Dependabot branch strands two ways and they are different
 # states wanting the same remedy:
 #
-#   conflicting     the branch cannot merge at all - Q427's original case.
+#   conflicting     the branch cannot merge at all.
 #   behind-and-red  the branch merges cleanly, but it is behind the base branch
 #                   and its checks are failing. A required gate whose verdict
 #                   reads state that moves on its own fails a branch whose own
 #                   tree is fine: release-pins-check compares the install pins
 #                   against the newest stable tag, so tagging a release reddens
 #                   every branch based before it. Nothing heals it - Dependabot
-#                   disowned the branch when the sync commit landed (Q1118).
+#                   disowned the branch when the sync commit landed.
 #
 # Behind ALONE is not enough: a behind-but-green PR merges through the merge
 # queue, which rebases it there, so force-pushing it would be noise nobody

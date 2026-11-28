@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/ci/check-errexit-prologue.sh (Q733). Both directions
+# Unit tests for scripts/ci/check-errexit-prologue.sh. Both directions
 # are asserted: a script missing `shopt -s inherit_errexit` after its
 # `set -euo pipefail` must fail the gate, and every legal shape must pass — a
 # rule that stops matching fails as silently as one that matches everything,
@@ -144,7 +144,7 @@ mkdir -p "$SELECT_REPO/scripts/ci" "$SELECT_REPO/docs" "$SELECT_REPO/vendor" "$S
 (
 	cd "$SELECT_REPO"
 	git init -q -b main .
-	# Q820: no detached maintenance racing the next command in a fixture repo.
+	# No detached maintenance racing the next command in a fixture repo.
 	git config maintenance.auto false
 	printf 'scripts/ignored.sh\n' >.gitignore
 	printf '#!/usr/bin/env bash\nset -euo pipefail\nshopt -s inherit_errexit\n' >scripts/ci/clean.sh
@@ -181,7 +181,7 @@ echo hi'
 selection_case gitignored-skipped 0 scripts/ignored.sh '#!/usr/bin/env bash
 set -euo pipefail
 echo hi'
-# Q1088: the selection is every script in the tree, not only scripts/ — an
+# The selection is every script in the tree, not only scripts/ — an
 # operator example missing the shopt fails — while the vendored trees and test
 # fixtures, which this repo may not rewrite, stay out.
 selection_case outside-scripts-scanned 1 docs/bad.sh '#!/usr/bin/env bash

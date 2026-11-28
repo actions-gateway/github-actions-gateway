@@ -12,9 +12,9 @@
 #   6. gen-third-party-notices.sh   - regenerate THIRD-PARTY-NOTICES from vendor/
 #
 # This is the single command that clears all three drift gates at once —
-# tidy-check (Q94), vendor-check (Q126), and license-notices. It is the remedy a
+# tidy-check, vendor-check, and license-notices. It is the remedy a
 # human runs after changing a dependency, and the action the dependabot-go-sync
-# workflow (Q111) runs to auto-repair a Dependabot Go bump, which updates a
+# workflow runs to auto-repair a Dependabot Go bump, which updates a
 # module's go.mod/go.sum but cannot run `go work vendor` itself.
 #
 # It mutates the working tree (unlike the read-only *-check siblings); pair it

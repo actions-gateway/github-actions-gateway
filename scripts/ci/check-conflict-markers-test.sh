@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/ci/check-conflict-markers.sh (Q379): the four marker
+# Unit tests for scripts/ci/check-conflict-markers.sh: the four marker
 # forms are rejected, near-misses (setext underlines, mid-line mentions,
 # six/eight-char runs) stay legal, the no-args file selection covers untracked
-# files while honouring the gitignore opt-out (Q619), and the current tree
+# files while honouring the gitignore opt-out, and the current tree
 # passes. The marker strings are assembled at runtime so this file never
 # contains one.
 # Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
@@ -78,17 +78,17 @@ fi
 
 # --- file selection in the no-args default mode -----------------------------
 #
-# Reading the pathspec predicts coverage; planting the marker measures it. The
-# gate listed `--cached` only until Q619, so a brand-new file's markers were
-# invisible to its own first `make check` and only surfaced once the commit that
-# tracked it had landed. A throwaway repo scopes the gate — it resolves its root
+# Reading the pathspec predicts coverage; planting the marker measures it. A
+# gate listing `--cached` only leaves a brand-new file's markers invisible to
+# its own first `make check`, surfacing only once the commit that tracks it
+# has landed. A throwaway repo scopes the gate — it resolves its root
 # with `git rev-parse --show-toplevel`.
 SELECT_REPO="$FIXTURE_DIR/repo"
 mkdir -p "$SELECT_REPO"
 (
 	cd "$SELECT_REPO"
 	git init -q -b main .
-	# Q820: no detached maintenance racing the next command in a fixture repo.
+	# No detached maintenance racing the next command in a fixture repo.
 	git config maintenance.auto false
 	printf 'ignored.txt\n' >.gitignore
 	printf 'clean\n' >tracked.txt

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/go/go-work-tidy.sh (Q667). One property: the script
+# Unit tests for scripts/go/go-work-tidy.sh. One property: the script
 # tidies every Go module the repo tracks, not just the go.work members.
 #
 # That property is the whole of tidy-check's reach. The gate re-runs this script
@@ -78,7 +78,7 @@ expect_member() {
 
 # Asserted per module discovered from the checkout rather than by naming
 # devtools and tools, so a module added later is covered without editing this
-# file — the shape Q670 settled on for go-lint's scoping.
+# file — the shape go-lint's scoping uses.
 module_count=0
 while IFS= read -r dir; do
 	[[ -n "$dir" ]] || continue

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # check-cosign-pin.sh — hold the Makefile's COSIGN_VERSION to the cosign
-# publish.yml signs with (Q903).
+# publish.yml signs with.
 #
 # Two pins name the same binary from opposite ends of the release: publish.yml
 # installs cosign through sigstore/cosign-installer to SIGN the images and
@@ -10,7 +10,7 @@
 # verify-release` running a verifier the publish job never signed with — a
 # silent divergence, since cosign verifies across versions until it doesn't.
 #
-# The signer's version lives in scripts/ci/pins.env (Q1166), and every
+# The signer's version lives in scripts/ci/pins.env, and every
 # cosign-installer step must read it as `${{ steps.pins.outputs.COSIGN_VERSION }}`.
 # So the gate holds pins.env's COSIGN_VERSION to the Makefile's, and refuses an
 # installer step whose `cosign-release` is anything else: a literal version would
@@ -18,7 +18,7 @@
 # that reference names is checked by actionlint, which rejects a reference to a
 # step id the job does not define.
 #
-# From cosign v3 it also holds the signer to the v2 format (Q1218): every
+# From cosign v3 it also holds the signer to the v2 format: every
 # `cosign sign`, `attest`, `sign-blob` and `attest-blob` in publish.yml must pass
 # --new-bundle-format=false --use-signing-config=false, because v3's default
 # image signatures are invisible to the cosign v2 verifiers operators run.
@@ -107,7 +107,7 @@ if ((drift)); then
 	exit 1
 fi
 
-# From cosign v3 the signer must also be told to write the v2 format (Q1218):
+# From cosign v3 the signer must also be told to write the v2 format:
 # v3's default image signatures are invisible to a cosign v2 verifier, and v2
 # rejects the two flags as unknown, so they are required from v3 and only there.
 # Continuation lines are joined first, so a flag on a wrapped line still counts.

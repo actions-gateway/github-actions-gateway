@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/ci/gate-list.sh (Q649, Q671). The gate is only worth
+# Unit tests for scripts/ci/gate-list.sh. The gate is only worth
 # having if it goes red on the drift it exists to catch, so every assertion here
 # injects one defect into a healthy fixture and requires a failure: a gate that
 # runs without a .PHONY or a `##` line, a heavy phase in the recipe that is not in
@@ -13,7 +13,7 @@
 # whose symptom is a green `make scripts-test` that never ran it. Reading the
 # Makefile predicts these; only running the checker measures them.
 #
-# The DOCS_GATES pair (rules 9 and 10, Q920) is asserted in three directions
+# The DOCS_GATES pair (rules 9 and 10) is asserted in three directions
 # rather than two. A subset assertion is satisfied by a list that is empty or
 # misspelled, so proving it goes red on a bad member says nothing about whether
 # it can be disarmed: the empty case must refuse as well, which is the defect
@@ -50,7 +50,7 @@ SUITES='one/first-test one/second-test'
 # directory separators, so `docs/*.md` selects every item under docs/queue/
 # there and the wide gate below is scoped the way em-dash-check and
 # page-density-check are. That is not hypothetical — page-density-check was
-# exactly this shape when the rule was repointed at the store (Q889).
+# exactly this shape when the rule was repointed at the store.
 printf "git_candidates '*.go' | select_present_files\n" >"$SCRIPTS/one/alpha.sh"
 printf "git_candidates '*.go' ':!:vendor/*' | select_present_files\n" >"$SCRIPTS/one/beta.sh"
 printf "git_candidates 'docs/*.md' | select_present_files\n" >"$SCRIPTS/one/wide.sh"
@@ -58,7 +58,7 @@ printf "git_candidates 'docs/*.md' | select_present_files\n" >"$SCRIPTS/one/wide
 # rule fires on its own: `docs/development/*.md` reaches no docs/queue/ item, so
 # the QUEUE_GATES rules stay quiet and the red below has one cause.
 printf "git_candidates 'docs/development/*.md' | select_present_files\n" >"$SCRIPTS/one/prose.sh"
-# The Q930 shapes: a gate whose subject is a constant hands git nothing, so the
+# A gate whose subject is a constant hands git nothing, so the
 # pathspec derivation above sees none of these. Each names a real tracked path,
 # because the answer is resolved against this repo the way a pathspec is.
 # shellcheck disable=SC2016 # the body is the fixture's shell source, not an expansion
@@ -205,7 +205,7 @@ write_extra_workflow() {
 
 WF_ALL="$FIXTURE_DIR/wf-all"
 write_workflow "$WF_ALL" '      - run: make alpha\n      - run: make beta\n      - run: make heavy-one\n'
-# beta reaches no workflow: the Q831 shape, green under every other rule.
+# beta reaches no workflow, a shape green under every other rule.
 WF_NO_BETA="$FIXTURE_DIR/wf-no-beta"
 write_workflow "$WF_NO_BETA" '      - run: make alpha\n      - run: make heavy-one\n'
 # beta named only in a comment. A gate a workflow merely mentions gates nothing,
@@ -222,7 +222,7 @@ write_workflow "$WF_WRAPPER" '      - run: make wrapper\n      - run: make alpha
 # beta covered only by a workflow the merge queue never evaluates: rule 8's
 # question is answered and the candidate merge is held to alpha and heavy-one
 # alone. Split across two files because that is the shape in the tree — four
-# gates each sat in a `pull_request`-only workflow of their own (Q942).
+# gates each sat in a `pull_request`-only workflow of their own.
 WF_NO_MQ="$FIXTURE_DIR/wf-no-mq"
 write_workflow "$WF_NO_MQ" '      - run: make alpha\n      - run: make heavy-one\n'
 write_extra_workflow "$WF_NO_MQ" pr-only 'on:\n  pull_request:\n' '      - run: make beta\n'
@@ -276,9 +276,9 @@ expect_check queue-gates-not-subset 1 --fast 'alpha beta' --heavy 'heavy-one' \
 assert_output queue-gates-not-subset 'heavy-one'
 
 # And the direction rule 4 cannot see: a fast gate that selects a backlog item
-# while QUEUE_GATES omits it. This is Q749's defect — em-dash-check and
-# page-density-check both selected the file from the day each was written — so
-# the fixture gate is scoped the same way, through a `docs/*.md` pathspec.
+# while QUEUE_GATES omits it. em-dash-check and page-density-check both select
+# the store through a `docs/*.md` pathspec, so the fixture gate is scoped the
+# same way.
 expect_check queue-gates-incomplete 1 --fast 'alpha beta' --heavy 'heavy-one' \
 	--queue 'alpha' --docs 'alpha beta' --makefile "$FIXTURE_DIR/Makefile.wide"
 assert_output queue-gates-incomplete 'docs/queue/'
@@ -294,7 +294,7 @@ assert_output queue-scope-underivable 'queue-scope'
 expect_check queue-scope-declared 0 --fast 'alpha beta' --heavy 'heavy-one' \
 	--queue 'alpha' --docs 'alpha beta' --makefile "$FIXTURE_DIR/Makefile.marked"
 
-# Rule 7's second derivation (Q930): a gate whose subject is a hardcoded literal
+# Rule 7's second derivation: a gate whose subject is a hardcoded literal
 # rather than a pathspec. Nothing in the tree is in this state — the only real
 # gate the derivation reaches declares itself out — so the fixture is the whole
 # assertion, and it has to go red on its own.
@@ -308,7 +308,7 @@ expect_check queue-subject-complete 0 --fast 'alpha beta' --heavy 'heavy-one' \
 expect_check queue-subject-declared 0 --fast 'alpha beta' --heavy 'heavy-one' \
 	--queue 'alpha' --docs 'alpha beta' --makefile "$FIXTURE_DIR/Makefile.subject-queue-marked"
 
-# And the half that keeps Q749 intact: the same declaration must NOT silence a
+# And the other half: the same declaration must NOT silence a
 # real pathspec. Without this, adding the hatch would quietly hand every gate a
 # way out of the rule that caught em-dash-check and page-density-check.
 expect_check queue-pathspec-not-declarable 1 --fast 'alpha beta' --heavy 'heavy-one' \
@@ -324,7 +324,7 @@ expect_check subject-cmdsub-ignored 0 --fast 'alpha beta' --heavy 'heavy-one' \
 # DOCS_GATES must stay a subset of CHECK_FAST_GATES (rule 9). It was not:
 # release-notes-check sat in DOCS_GATES and in neither gate list, so
 # `make docs-gates` ran a gate `make check` did not, for the whole life of the
-# list — nothing passed it in to notice (Q920).
+# list — nothing passed it in to notice.
 expect_check docs-gates-not-subset 1 --fast 'alpha beta' --heavy 'heavy-one' \
 	--docs 'alpha heavy-one'
 assert_output docs-gates-not-subset 'heavy-one'
@@ -349,8 +349,8 @@ expect_check docs-scope-declared 0 --fast 'alpha beta' --heavy 'heavy-one' \
 	--docs 'alpha' --queue 'alpha' --makefile "$FIXTURE_DIR/Makefile.docs-marked"
 
 # Rule 10's second derivation, where it earns its keep: every page-scoped gate
-# in the tree hardcodes its page, and seven were invisible to rule 10 at once
-# (Q930). Both spellings a real gate uses — an argument default and an array.
+# in the tree hardcodes its page, and seven were invisible to rule 10 at once.
+# Both spellings a real gate uses — an argument default and an array.
 expect_check docs-subject-incomplete 1 --fast 'alpha beta' --heavy 'heavy-one' \
 	--docs 'alpha' --queue 'alpha beta' --makefile "$FIXTURE_DIR/Makefile.subject-prose"
 assert_output docs-subject-incomplete 'as its subject'
@@ -376,7 +376,7 @@ expect docs-absent-refused 2 --check --makefile "$MK" --doc "$DOC" \
 	--scripts-dir "$SCRIPTS" --suites "$SUITES" --workflows "$WF_ALL" \
 	--fast 'alpha beta' --heavy 'heavy-one'
 
-# Rule 12 (Q1040): a QUEUE_GATES member outside DOCS_GATES. Rules 9 and 10 hold
+# Rule 12: a QUEUE_GATES member outside DOCS_GATES. Rules 9 and 10 hold
 # DOCS_GATES in both directions and still passed the three real queue gates, so
 # this one is asserted rather than derived and needs its own pair.
 expect_check queue-not-in-docs 1 --fast 'alpha beta' --heavy 'heavy-one' \
@@ -386,7 +386,7 @@ assert_output queue-not-in-docs beta
 expect_check queue-in-docs 0 --fast 'alpha beta' --heavy 'heavy-one' \
 	--queue 'alpha beta' --docs 'alpha beta'
 
-# Rule 8 (Q831): a gate can join CHECK_FAST_GATES and be run by no workflow,
+# Rule 8: a gate can join CHECK_FAST_GATES and be run by no workflow,
 # which every rule above reports as healthy — `make check` enforces it locally
 # while every PR merges without it. Five gates were in that state when this was
 # written, and the one that made it visible (md-reflow-check) had let four
@@ -421,7 +421,7 @@ expect_check ci-scope-declared 0 --fast 'alpha beta' --heavy 'heavy-one' \
 	--makefile "$FIXTURE_DIR/Makefile.ci-marked" --workflows "$WF_NO_BETA" \
 	--queue 'alpha beta' --docs 'alpha beta'
 
-# Rule 11 (Q942): a gate whose only workflow the merge queue never evaluates.
+# Rule 11: a gate whose only workflow the merge queue never evaluates.
 # Rule 8 reports it healthy — some workflow does run it — while the candidate
 # merge, the one commit that carries the merge result, is never held to it.
 # Four gates were in that state when this was written.
@@ -456,7 +456,7 @@ expect_check doc-lost-suites-pointer 1 --fast 'alpha beta' --heavy 'heavy-one' \
 	--doc "$FIXTURE_DIR/half.md"
 assert_output doc-lost-suites-pointer 'list-script-tests'
 
-# The suite rules (Q671). A *-test.sh on disk that SCRIPTS_TESTS omits is the
+# The suite rules. A *-test.sh on disk that SCRIPTS_TESTS omits is the
 # case that matters: `make scripts-test` reports green having never run it, so
 # the failure is invisible from the gate's own output.
 expect_check suite-on-disk-unlisted 1 --fast 'alpha beta' --heavy 'heavy-one' \

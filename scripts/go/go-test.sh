@@ -6,7 +6,7 @@
 # do). One invocation lets Go schedule the whole workspace as a single build
 # graph: modules no longer compile and test one after another, so the many
 # small modules overlap with the big cmd/agc / cmd/gmc dependency compiles.
-# Measured on the CI -race unit gate: 189s → 163s (Q17) — the 4-vCPU runner
+# Measured on the CI -race unit gate: 189s → 163s — the 4-vCPU runner
 # was already near CPU-bound during the big compiles, so the win is the
 # removal of the serial inter-module barriers, not a multiple.
 # A second, forced `-count=1` pass covers the packages go's test cache cannot
@@ -21,10 +21,10 @@
 # Env:
 #   RUN          Non-empty narrows the run to tests whose name matches this
 #                regex (`go test -run`), the spelling cmd/agc and cmd/gmc
-#                already use on their integration targets (Q592). A value that
+#                already use on their integration targets. A value that
 #                matches nothing FAILS the run: `go test -run` exits 0 with
 #                "[no tests to run]", so a mistyped name otherwise reports a
-#                green suite — the knob's whole purpose inverted (Q680).
+#                green suite — the knob's whole purpose inverted.
 #   V / VERBOSE  Non-empty streams test output live (-v), bypassing the
 #                heartbeat renderer below — the two want opposite things, one
 #                showing every line as it is produced and the other showing
@@ -158,7 +158,7 @@ run_tests "${patterns[@]}"
 
 # A second, forced pass over the packages `go test` cannot key a result for: a
 # test that derives its root at runtime, or whose reads happen in a subprocess
-# the testlog never sees. Measured 2026-08-21 (Q936) on cmd/probe/compat —
+# the testlog never sees. Measured 2026-08-21 on cmd/probe/compat —
 # warm, `(cached)`, then an `_ "net/http/httptest"` import added to cmd/proxy's
 # package main still replayed `(cached)` and exited 0, while -count=1 failed.
 # The symlink fix does not reach these, because there is no path to rewrite.

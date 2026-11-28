@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Typecheck and vet the build-tagged Go files that no other fast gate compiles
-# (Q404). `make lint` (golangci-lint) and `make test` both build the workspace
+# Typecheck and vet the build-tagged Go files that no other fast gate compiles.
+# `make lint` (golangci-lint) and `make test` both build the workspace
 # with the DEFAULT tag set, so every `//go:build integration|e2e|load` file is
 # invisible to them: a refactor can leave an unused import or a stale call
 # signature in an envtest suite, `make check` passes green, and the break only
@@ -15,11 +15,11 @@
 #      BUILD_TAGS. golangci-lint reads its own list, so a tag added here and
 #      not there leaves every linter blind to the tagged tree — assertion 2
 #      cannot see that, because it reads the Go tree rather than the lint
-#      config (Q532).
+#      config.
 #   2. Tag coverage. Every first-party .go file is compiled by SOME tag in
 #      BUILD_TAGS. Asserted from `go list`'s IgnoredGoFiles, so introducing a
 #      new build tag fails this gate until it is added to BUILD_TAGS below,
-#      rather than silently carving another hole in the same shape as Q404.
+#      rather than silently carving another hole of the same shape.
 #   3. Vet. One workspace-wide `go vet -tags "$BUILD_TAGS"` over every go.work
 #      module.
 #
@@ -84,14 +84,13 @@ lint_build_tags() {
 
 # assert_lint_tags_match TAGS CONFIG — fail unless CONFIG's run.build-tags names
 # exactly the comma-separated TAGS. golangci-lint compiles the tagged trees from
-# its own list (Q430), so a tag added to BUILD_TAGS and not to CONFIG leaves
-# gosec/errcheck/staticcheck/unused blind to every file behind it — the Q404
+# its own list, so a tag added to BUILD_TAGS and not to CONFIG leaves
+# gosec/errcheck/staticcheck/unused blind to every file behind it — the same
 # blind spot in the linters rather than in vet. assert_tags_cover_tree cannot
 # report it: it reads the Go tree, where the tag is now covered.
 #
 # Both lists are required non-empty. A comparison of two empty sets is the
-# failure mode this gate is most likely to have, because it succeeds silently
-# (Q532).
+# failure mode this gate is most likely to have, because it succeeds silently.
 assert_lint_tags_match() {
 	local tags="$1" config="$2" want got missing extra
 	want="$(tr ',' '\n' <<<"$tags" | awk 'NF' | sort)"

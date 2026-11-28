@@ -4,7 +4,7 @@
 # runner. Dispatch-only, driven by .github/workflows/q822-fs-probe.yml; it is
 # an instrument, not a gate, and never fails on what it measures.
 #
-# WHY. Before #1898 every merge driver built into one shared .build/mergedriver
+# WHY. The pre-fix merge drivers all built into one shared .build/mergedriver
 # and exec'd it, so a second driver rebuilding under a concurrent exec could
 # strike the destination mid-exec. That is a hazard only on go's copy path: go
 # links into its temp work dir and then calls moveOrCopyFile, which is

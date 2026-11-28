@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # check-publish-digest.sh — hold publish.yml's retried image build to the one
-# digest it actually published (Q899).
+# digest it actually published.
 #
 # The release build is `no-cache: true`, so a second attempt rebuilds every
 # layer and its index digest does NOT match the first attempt's. Four steps bind

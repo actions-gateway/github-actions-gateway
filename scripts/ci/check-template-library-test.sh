@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/ci/check-template-library.sh (Q554).
+# Unit tests for scripts/ci/check-template-library.sh.
 #
 # The gate exists to fail when the shipped runner template library and the set CI
 # exercises stop agreeing, so every rule is asserted in BOTH directions: a
@@ -325,7 +325,7 @@ cat >>"$F/overlays/kata/kustomization.yaml" <<-'EOF'
 EOF
 expect_red "a targeted non-op body is caught" "$F" "is not a JSON 6902 op list"
 
-# --- patches items off the two-space indent (Q1250) -------------------------
+# --- patches items off the two-space indent ---------------------------------
 
 # dedent_patches FILE — move every line under `patches:` left two spaces, so the
 # items sit at column 0. kustomize accepts that form; the rule 5 and 8 parsers
@@ -392,8 +392,8 @@ expect_red "an undocumented entry is caught" "$F" "does not name library entry"
 
 build_fixture "$F"
 # The substring trap: an entry named `dind` must not count as documented on the
-# strength of a sentence about `kata-dind`. Same defect class #1343 found in the
-# scripts/README.md gate (`start.sh` matched by `e2e-start.sh`).
+# strength of a sentence about `kata-dind`. The scripts/README.md gate had the
+# same trap (`start.sh` matched by `e2e-start.sh`).
 mkdir -p "$F/templates/dind"
 cp "$F/templates/plain/kustomization.yaml" "$F/templates/dind/kustomization.yaml"
 sed 's/^  name: plain$/  name: dind/' "$F/templates/plain/template.yaml" >"$F/templates/dind/template.yaml"
@@ -456,7 +456,7 @@ else
 	printf 'skip %-46s %s\n' "render assertions" "kubectl not on PATH"
 fi
 
-# --- rule 9: an overlay supplies its own workerImage (Q980) ------------------
+# --- rule 9: an overlay supplies its own workerImage -------------------------
 
 # strip_worker_image KUSTOMIZATION — drop the three lines of the op that sets it.
 strip_worker_image() {

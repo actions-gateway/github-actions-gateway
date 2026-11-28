@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Unit tests for scripts/ci/check-fixture-maintenance.sh — the gate holding every
-# scripts/ suite to "a fixture repo must not run background git" (Q820, Q921).
+# scripts/ suite to "a fixture repo must not run background git".
 #
 # Both directions, because a gate that has stopped matching fails exactly as
 # silently as one that matches everything: this one reads traces, and an empty
@@ -73,8 +73,8 @@ want() {
 # its own GIT_TRACE, reaches the trace the gate reads.
 #
 # A blanket redirect of the suite's GIT_TRACE would also have silenced it, and
-# would have exempted every future git added here along with it. Q878 set the
-# same precedent, re-enabling per command to verify each assertion could fail.
+# would have exempted every future git added here along with it. Re-enabling
+# per command is how each assertion here is shown to be able to fail.
 trace_of() {
 	local repo="$1" out_file="$2"
 	local -a cfg=()

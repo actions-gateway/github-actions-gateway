@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 #
 # check-api-fields.sh — fail when a served API field has no consumer: a spec
-# field no controller reads, or a status field no controller writes (Q573).
+# field no controller reads, or a status field no controller writes.
 #
 # The API server stores a served field whether or not anything acts on it, so an
 # unconsumed one is accepted silently and then ignored. `sharing.allowedNamespaces`
-# shipped that way in v2beta1 and only a manual docs sweep caught it (Q166);
-# v1alpha1's `status.activeSessions` shipped described and never set (Q526).
+# shipped that way in v2beta1 and only a manual docs sweep caught it;
+# v1alpha1's `status.activeSessions` shipped described and never set.
 #
 # The checking is devtools/ci/apifields, which type-checks every workspace module
 # and classifies each use of each field; its package comment has the rules. The
@@ -33,7 +33,7 @@ API_GROUPS=(
 	"$MOD/api/v2"
 )
 BASELINE="api/unconsumed-fields.txt"
-# 140 fields at Q1167, with `v2` the one package. A floor under that catches a walk that stops matching
+# About 140 fields when this floor was set, with `v2` the one package. A floor under that catches a walk that stops matching
 # (a renamed ObjectMeta embed, a group that loads empty) without taxing a PR that
 # removes a few fields.
 MIN_FIELDS=120

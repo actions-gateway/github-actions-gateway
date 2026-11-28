@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 #
-# Assertions for the envtest suite wrapper: the -timeout budget (Q741) and the
-# zero-match guard on the `-run` filter (Q736).
+# Assertions for the envtest suite wrapper: the -timeout budget and the
+# zero-match guard on the `-run` filter.
 #
 # The budget has two halves and both have to be pinned, because each fails
 # silently in the shape of the other: a run that finishes inside its budget must
 # report the total and say nothing alarming, and a run that exceeds it must say
 # the SUITE ran out of time — naming the panic's test as a bystander, since that
-# misattribution is the whole reason the wrapper exists (Q166 spent two wrong
-# hypotheses on it). A banner that stopped firing and one that fires on every
+# misattribution is the whole reason the wrapper exists (it has cost two wrong
+# hypotheses). A banner that stopped firing and one that fires on every
 # green run are equally wrong, so every case asserts presence and absence.
 #
 # The guard is the same shape: it must fail a `-run` that selected nothing, and
@@ -217,7 +217,7 @@ run_gate fast 0 -- cmd/proxy
 expect_status unknown-module 2
 expect_argv unknown-module 'go test' no
 
-# --- the zero-match guard on `-run` (Q736) ------------------------------------
+# --- the zero-match guard on `-run` -------------------------------------------
 # A filter that selects something: it reaches `go test`, and -v -count=1 ride
 # along so the run is uncached and its per-test markers are visible.
 run_gate matched 0 -- cmd/gmc -run TestSelected ./...
@@ -227,7 +227,7 @@ expect_argv run-matches '-count=1' yes
 expect_argv run-matches ' -v ' yes
 expect_output run-matches stderr 'matched no tests' no
 
-# The defect Q736 names: `go test` reports success on a filter that matched
+# The guard's target: `go test` reports success on a filter that matched
 # nothing, so the guard has to be the one to fail, and it has to say why.
 run_gate filtered 0 -- cmd/gmc -run TestNoSuchThing ./...
 expect_status run-matches-nothing 1
