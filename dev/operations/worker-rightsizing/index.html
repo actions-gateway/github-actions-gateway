@@ -3323,17 +3323,23 @@ The raised limit stays with that job of that run for up to 7 days, so a manual r
 <td>More than 10 runs were re-run for memory within 10 minutes, so retries are paused for 30, with one Warning <code>AutoRetryPaused</code> Event</td>
 <td>Look for a shared cause first: a dependency that grew every job, or nodes packed past their memory</td>
 </tr>
+<tr>
+<td><code>above_container</code></td>
+<td>Under <a href="../oom-reporter/#what-the-gateway-does-with-it"><code>oomKillReasons: Act</code></a>, the pod's condition says the pod's limit ran out (<code>PodLimit</code>), or memory above the pod (<code>PodsLimit</code>, <code>AbovePods</code>). Decided before any other row, so a runner with no limit or a <code>Static</code> set gets it too</td>
+<td>Raise the template's pod-level memory limit where the Event names it; otherwise look at the node's other pods, and re-run by hand</td>
+</tr>
 </tbody>
 </table>
 <p>A sidecar killed for memory, such as <code>dind</code>, is not retried: the runner survives it and reports the job's own result.
-Neither is a runner with no memory limit, since there is none to raise; it gets no Event from the retry, and <code>PlatformFaultOnFailedJob</code> reports its job.</p>
+Neither is a runner with no memory limit, since there is none to raise; it gets no Event from the retry, but for <code>above_container</code>, and <code>PlatformFaultOnFailedJob</code> reports its job.</p>
 <p><strong>What it hides.</strong> A change that doubles a job's memory gets the memory on its one retry instead of failing.
 Watch <code>actions_gateway_eviction_retries_total{cause="oom"}</code> and the <code>MemoryLimitRaisedForRetry</code> Events; <code>actions_gateway_eviction_rerun_outcomes_total{cause="oom"}</code> says how often the raised retry passed, and the <code>ActionsGatewayRetryCauseMisclassified</code> alert fires when more than half of them fail over 7 days (Q1245).
 <code>actions_gateway_auto_retry_paused{cause="oom"}</code> reads 1 while the breaker has retries paused.
 The re-run's worker pods carry <code>actions-gateway.com/rerun-cause: oom</code>, so <a href="../cost-attribution/#the-labels-and-namespaces-to-query">cost attribution</a> can count what the retries cost.</p>
 <h4 id="which-limit-ran-out">Which limit ran out<a class="headerlink" href="#which-limit-ran-out" title="Permanent link">&para;</a></h4>
 <p><code>OOMKilled</code> says the runner was killed for memory, and a runner is expected to read that way too when its node ran out, or the pod reached a limit of its own (Q1400).
-The AGC cannot tell them apart, so its Events name no cause and give you the node, the memory request and the limit.</p>
+With no <a href="../oom-reporter/">oom-reporter</a> the AGC cannot tell them apart, so its Events name no cause and give you the node, the memory request and the limit.
+Under <code>oomKillReasons: Act</code> its Events say what the pod's condition names, and a limit above the runner's gets no raise (<code>above_container</code>, above).</p>
 <ul>
 <li><strong>A <code>PlatformFaultOnFailedJob</code> Event that says <code>(a pod condition says …)</code></strong> names the limit, as the pod's condition did (<a href="../troubleshooting/#flaky-jobs-and-platform-faults-on-failed-jobs">what that rests on</a>).</li>
 <li><strong>The runner's own limit is likely</strong> where the template sets no pod-level <code>spec.resources</code>, and either the request equals the limit, as <code>Binpack</code> sets them, or the pod's <code>status.qosClass</code> is <code>Guaranteed</code>.

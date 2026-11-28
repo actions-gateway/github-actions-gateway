@@ -2396,6 +2396,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#what-the-gateway-does-with-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the gateway does with it
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#installing-it" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2838,6 +2849,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#what-the-gateway-does-with-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the gateway does with it
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#installing-it" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2940,6 +2962,43 @@ A job and its neighbours can each fill the limit the node's pods share, so <code
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>events<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>--field-selector<span class="w"> </span>involvedObject.name<span class="o">=</span>&lt;pod&gt;
 </code></pre></div>
 <p>A pod that is deleted takes its condition with it, and an Event expires after an hour by default.</p>
+<h2 id="what-the-gateway-does-with-it">What the gateway does with it<a class="headerlink" href="#what-the-gateway-does-with-it" title="Permanent link">&para;</a></h2>
+<p>A failed job's <code>PlatformFaultOnFailedJob</code> Event and its record repeat a worker's reason, whatever the gateway is set to.
+Acting on it is a setting on the <code>ActionsGateway</code>, off by default:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>kubectl<span class="w"> </span>patch<span class="w"> </span>actionsgateway<span class="w"> </span>&lt;name&gt;<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span>--type<span class="w"> </span>merge<span class="w"> </span>-p<span class="w"> </span><span class="s1">'{"spec":{"oomKillReasons":"Act"}}'</span>
+</code></pre></div>
+<p>Under <code>Act</code>, a runner killed for memory waits up to 30 seconds after its pod ends for the runner's condition to name a limit, and then:</p>
+<table>
+<thead>
+<tr>
+<th>Reason</th>
+<th>What the AGC does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ContainerLimit</code></td>
+<td>What it does with no reporter: <a href="../worker-rightsizing/#when-a-job-runs-out-of-memory">raises the limit and re-runs</a>, or withholds; its Events now say the container's limit ran out</td>
+</tr>
+<tr>
+<td><code>PodLimit</code></td>
+<td>Raises nothing and re-runs nothing. A Normal <code>EvictionRerunWithheld</code> Event says the pod's limit ran out, and to raise it in the RunnerTemplate</td>
+</tr>
+<tr>
+<td><code>PodsLimit</code>, <code>AbovePods</code></td>
+<td>Raises nothing and re-runs nothing, and the kill does not count toward the retry pause. The Event says memory ran out above the pod; re-run the job by hand</td>
+</tr>
+<tr>
+<td><code>Unknown</code>, or no limit named in 30 seconds</td>
+<td>What it does with no reporter, once the 30 seconds are up</td>
+</tr>
+</tbody>
+</table>
+<p>The two withholds count in <code>actions_gateway_eviction_rerun_withheld_total{cause="oom", reason="above_container"}</code>.
+Changing the setting restarts the AGC.</p>
+<p>Set <code>Act</code> only where this chart is installed and you trust who can write pod status in the tenant's namespace.
+Anyone who can write a pod's status can write the condition, and under <code>Act</code> a false <code>PodsLimit</code> withholds a re-run the job would have had; it cannot get a job a raise it would not have had.</p>
 <h2 id="installing-it">Installing it<a class="headerlink" href="#installing-it" title="Permanent link">&para;</a></h2>
 <p>The <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/charts/oom-reporter/README.md">chart's README</a> has the install command, the values, and what an install that fails partway leaves.
 It runs an agent on every node, which reads the node's cgroup counters through a read-only <code>hostPath</code>, and one controller, which writes the conditions and Events.

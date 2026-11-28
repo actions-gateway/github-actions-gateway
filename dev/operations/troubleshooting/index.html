@@ -8071,7 +8071,7 @@ It is covered in <a href="#worker-pod-reaped-while-pending-workerpodstuckpending
   No slot is spent: <code>eviction_rerun_withheld_total{cause="eviction", reason="own_limit"}</code> increments, and a Normal <code>EvictionRerunWithheld</code> Event quotes the kubelet's message.
   Raise the limit, or reduce what the job writes, then re-run it by hand (Q1177).</li>
 <li><strong>A runner killed for memory that a re-run would repeat.</strong> Without a <code>Binpack</code> or <code>Throughput</code> profile, at the profile's memory ceiling, or a second kill after a retry already raised the job's limit, a re-run may get the limit the killed runner had.
-  No slot is spent: <code>eviction_rerun_withheld_total{cause="oom"}</code> increments with <code>reason="own_limit"</code> or <code>"same_class_again"</code>, and a Normal <code>EvictionRerunWithheld</code> Event says what to do (Q1183).
+  No slot is spent: <code>eviction_rerun_withheld_total{cause="oom"}</code> increments with <code>reason="own_limit"</code>, <code>"same_class_again"</code>, or, under <code>oomKillReasons: Act</code>, <code>"above_container"</code> where the pod's condition names a limit above the runner's, and a Normal <code>EvictionRerunWithheld</code> Event says what to do (Q1183, Q1406).
   Where the node ran out rather than the job, re-running it by hand may be all it needs; <a href="../worker-rightsizing/#which-limit-ran-out">which limit ran out</a> says how to tell.</li>
 <li><strong>A cancelled run.</strong> A cancel is the intended stop — it is the supported way to end a job without triggering recovery (delete the worker pod instead and the job <em>is</em> re-run; see <a href="#cancelling-a-run-does-not-stop-its-worker-pod">Cancelling a Run Does Not Stop Its Worker Pod</a>).</li>
 <li><strong>A node that goes <code>NotReady</code> and keeps its Node object, untainted.</strong> The taint manager stamps <code>DeletionByTaintManager</code> and deletes the worker gracefully without failing it, and the kubelet cannot finish that delete while the node stays unreachable, so the pod stays <code>Running</code> and no arm fires.
@@ -8203,6 +8203,7 @@ A job recorded while its worker still ran is logged twice: at its completion, an
 At its own limit, the job needs more memory than the worker template gives it.
 Where the Warning goes on <code>(a pod condition says …)</code>, a condition of type <code>oom.actions-gateway.com/runner</code> on the pod named the limit.
 It is the out-of-memory reporter's (Q1403), which is not released yet, and the AGC repeats what it names and checks nothing: whoever can write <code>pods/status</code> in the namespace could have written it.
+Under <code>ActionsGateway.spec.oomKillReasons: Act</code> the AGC also acts on it, and a limit above the runner's gets no raise and no re-run (<a href="../oom-reporter/#what-the-gateway-does-with-it">what it does</a>).
 Without one, nothing GAG reads separates the two (<a href="../worker-rightsizing/#which-limit-ran-out">how to tell</a>).
 On a sidecar it means the sidecar was killed with that reason, usually for its own memory limit.
 A sidecar killed while the runner works on is restarted, and a kill before a restart is recorded with no limit named.

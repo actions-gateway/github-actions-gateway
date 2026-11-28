@@ -1304,6 +1304,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#acting-on-the-limit-a-pod-condition-names-q1406" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Acting on the limit a pod condition names (Q1406)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#why-preemption-deletes-rather-than-evicts-and-what-that-costs-us" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3366,6 +3377,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#acting-on-the-limit-a-pod-condition-names-q1406" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Acting on the limit a pod condition names (Q1406)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#why-preemption-deletes-rather-than-evicts-and-what-that-costs-us" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4231,8 +4253,8 @@ Nothing the AGC reads tells them apart:</p>
 </tbody>
 </table>
 <p>So the class acts on the limit the next attempt would get, and its Events give the worker, its node, its request and its limit, and name no cause.
-Where an out-of-memory reporter's condition is on the pod, the failed job's record and Event say what it names (<a href="#the-limit-a-pod-condition-names-q1403">below</a>), and the class does not act on it.
-For a runner killed because its node ran out, that has a cost.
+Where an out-of-memory reporter's condition is on the pod, the failed job's record and Event say what it names (<a href="#the-limit-a-pod-condition-names-q1403">below</a>), and the class acts on it only where the gateway opts in (<a href="#acting-on-the-limit-a-pod-condition-names-q1406">below</a>).
+Otherwise, for a runner killed because its node ran out, that has a cost.
 Withheld as <code>own_limit</code>, it is not re-run where a fresh node might have passed it.
 Raised, it gets memory it did not need: under <code>Binpack</code> a request no node may hold, under <code>Throughput</code> a limit that overcommits nodes further.
 A raised run also counts toward the breaker, which can then withhold kills that more memory would fix.</p>
@@ -4274,6 +4296,11 @@ A raised run also counts toward the breaker, which can then withhold kills that 
 <td>The runner had no memory limit</td>
 <td>Not this class: there is no limit to raise. No re-run, and no Event of its own; the job's failure still raises <code>PlatformFaultOnFailedJob</code></td>
 <td>none: not recognised</td>
+</tr>
+<tr>
+<td>Under <code>oomKillReasons: Act</code>, the runner's condition says <code>PodLimit</code>, <code>PodsLimit</code> or <code>AbovePods</code></td>
+<td>Withheld ahead of every row above, a runner with no limit included: raising the runner's limit does not reach the one that ran out</td>
+<td><code>above_container</code></td>
 </tr>
 </tbody>
 </table>
@@ -4545,7 +4572,7 @@ The condition follows the worker's failure, and the pod is usually gone before i
 That event starts no recovery and queues no reconcile, and the snapshot's other readings stay those of the failure.
 A condition the pod already has when it fails, or when a completion reads it, is in the snapshot.</p>
 <p>The reason is <code>oomReason</code> beside the container in the record, and words of the AGC's in the Event and the log line.
-Whoever can write <code>pods/status</code> can write such a condition, so it changes no action, and what it can change in a record is bounded:</p>
+Whoever can write <code>pods/status</code> can write such a condition, so in the record it changes no action, and what it can change there is bounded:</p>
 <ul>
 <li>It adds words to a fault that is there: the container its type names, <code>OOMKilled</code> in the pod's status, and for any container but the runner with exit code 137.
   Whoever can write <code>pods/status</code> can write that too, as they could before this.
@@ -4556,6 +4583,44 @@ Whoever can write <code>pods/status</code> can write such a condition, so it cha
 <li>The first reason read for a container's ID stands, except that any other replaces <code>Unknown</code>.</li>
 <li>A condition that comes after the completion is not recorded, nor one whose update reaches the AGC in one event with the pod's deletion, and an AGC restart drops the snapshots that wait.</li>
 </ul>
+<h4 id="acting-on-the-limit-a-pod-condition-names-q1406">Acting on the limit a pod condition names (Q1406)<a class="headerlink" href="#acting-on-the-limit-a-pod-condition-names-q1406" title="Permanent link">&para;</a></h4>
+<p><code>ActionsGateway.spec.oomKillReasons</code> decides whether the class acts on the reason too.
+<code>Record</code>, the default, leaves it to the record.
+<code>Act</code> is what an operator sets once the reporter is installed, and the GMC threads it to the AGC as <code>AGC_OOM_KILL_REASONS</code>, set only off the default, so a gateway left at <code>Record</code> keeps its pod template.</p>
+<p>Under <code>Act</code>, a runner's kill waits until its condition names a limit (<code>ContainerLimit</code>, <code>PodLimit</code>, <code>PodsLimit</code> or <code>AbovePods</code>) or 30 seconds have passed since the pod ended, whichever comes first.
+The wait runs from the pod's end, beside the start wait where both apply, so an AGC restart does not extend it.
+The reaper keeps the pod for it whether or not the class would retry the kill, the condition's update starts the recovery, and a pod deleted while it waits is recovered at once with no reason.
+The 30 seconds is a guess at several times the reporter's delay, 10 of which are its hold of an answer that rests on a container's end time (<a href="../../plan/q1403-oom-kill-reporter/#timing">the design</a>).</p>
+<table>
+<thead>
+<tr>
+<th>Reason</th>
+<th>What the class does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ContainerLimit</code></td>
+<td>As with no reason, and its Events say the container's limit ran out</td>
+</tr>
+<tr>
+<td><code>PodLimit</code></td>
+<td>No raise and no re-run, withheld as <code>above_container</code>; the Event names the template's pod-level limit</td>
+</tr>
+<tr>
+<td><code>PodsLimit</code>, <code>AbovePods</code></td>
+<td>No raise and no re-run, withheld as <code>above_container</code>, and not counted by the breaker; the job is re-run by hand</td>
+</tr>
+<tr>
+<td><code>Unknown</code>, a reason read from the kernel log alone, any other, or none in time</td>
+<td>As with no reason, with Q1400's text</td>
+</tr>
+</tbody>
+</table>
+<p>A reason from the kernel log alone ends no wait and changes no action, since a job can write such a line before the counters answer.
+<code>Unknown</code> ends no wait either, since a later report of the reporter's can replace it with a limit.
+Because whoever can write <code>pods/status</code> can write the condition, <code>Act</code> lets them withhold a re-run the job would otherwise get, and nothing more: no reason gets a kill a raise or a re-run it would not get without one.
+Re-running a kill made above the pods is not built (Q1408).</p>
 <h4 id="why-preemption-deletes-rather-than-evicts-and-what-that-costs-us">Why preemption <em>deletes</em> rather than <em>evicts</em>, and what that costs us<a class="headerlink" href="#why-preemption-deletes-rather-than-evicts-and-what-that-costs-us" title="Permanent link">&para;</a></h4>
 <p>A recurring question, because the answer decides three things we measured and could not change: why the worker's disruption-safety annotations did not deflect the preemption, why adding a <code>PodDisruptionBudget</code> would not either, and why scale-set preemption recovery cannot be made restart-safe.</p>
 <p><strong>"Evict" and "delete" are not a gracefulness distinction.</strong> The Eviction API (<code>pods/&lt;name&gt;/eviction</code>) is essentially <em>a DELETE that checks PodDisruptionBudgets first</em> and returns <code>429</code> if the budget would be violated.

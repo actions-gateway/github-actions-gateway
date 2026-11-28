@@ -3070,8 +3070,9 @@
 
 <h1 id="a-node-reporter-for-out-of-memory-kills-q1403">A node reporter for out-of-memory kills: Q1403<a class="headerlink" href="#a-node-reporter-for-out-of-memory-kills-q1403" title="Permanent link">&para;</a></h1>
 <blockquote>
-<p><strong>Status (2026-11-26): decided, D1 to D6 each as recommended.
-<a href="#build-size">PRs 1 to 6</a> are built: the reader and the rule, the two programs, the chart, the image, and the AGC's record; the operator's page, GKE's readings, and PR 5's kind e2e lane, which runs both programs from the chart and holds a kill at each of four limits to its condition and Event.</strong></p>
+<p><strong>Status (2026-11-27): decided, D1 to D6 each as recommended.
+<a href="#build-size">PRs 1 to 7</a> are built: the reader and the rule, the two programs, the chart, the image, and the AGC's record and its action; the operator's page, GKE's readings, and PR 5's kind e2e lane, which runs both programs from the chart and holds a kill at each of four limits to its condition and Event.
+PR 7 has unit tests and an envtest, and no e2e of its own.</strong></p>
 </blockquote>
 <p>A container killed for memory reads <code>OOMKilled</code> with exit code 137 whichever limit ran out: its own, its pod's, the one all pods share, or the node's memory.
 The AGC therefore names no cause (Q1400), and neither does anything else in the Kubernetes API that a tenant's operator can read on the pod.
@@ -3287,7 +3288,7 @@ The third row is where the option adds an answer, and it has names of its own so
 <strong>The AGC never acts on a <code>Log</code> reason.</strong> To PR 7 it is no condition at all, and it does not end <a href="#timing">the wait</a>, since a forged line can be there before the counters' answer.
 A counters' reason replaces a <code>Log</code> one for the same container ID, and a <code>Log</code> one replaces nothing but <code>Unknown</code>.
 PR 6's record can say it, with four more sets of words.
-A reader that does not know the names takes them as <code>Unknown</code>, as it does any other, and PR 7's wait ends on the counters' five names alone.</p>
+A reader that does not know the names takes them as <code>Unknown</code>, as it does any other, and PR 7's wait ends only on the four counters' names that name a limit.</p>
 <p><strong>Both witnesses go through <a href="#the-rule">the rule</a>.</strong> The kernel names a cgroup, and the limit it stands for is a question for the pod's spec: for every one-container worker it is expected to name the pod's slice (read, <code>ResourceConfigForPod</code>), which is <code>ContainerLimit</code> there and <code>PodLimit</code> only where the spec sets one.
 So the reader sends the cgroup's level (in the pod, the pod's own, the QoS slice or the pods' root, above them), and the controller applies the same rows to it.
 The container must be the one the line's <code>task_memcg</code> is in, <code>OOMKilled</code> with exit 137, and named by the kernel's <code>Tasks in … are going to be killed due to memory.oom.group set</code>, which is outside the rate limit (read, <code>mem_cgroup_print_oom_group</code>), so a nested kill writes no <code>Log</code> reason either.</p>
@@ -3841,11 +3842,11 @@ That changes no action, and needs no setting within these limits, each with a te
 </ul>
 <p>The record's JSON holds the type and reason of every condition its snapshot saw, as written (read, <code>snapshotOf</code>), in a log line and the ledger; of them only <code>DisruptionTarget</code>'s reason reaches an Event (read, <code>faultsBy</code>).
 Two losses stay: an AGC restart drops a snapshot whose job has not concluded, and a condition that comes after the completion is not recorded.</p>
-<p>For acting on it, a setting, off by default, says that a reporter is installed.
+<p>For acting on it, a setting, off by default, says that a reporter is installed: <code>ActionsGateway.spec.oomKillReasons: Act</code>, beside the default <code>Record</code>.
 It bounds the wait below and is required for any change of action, so a cluster that happens to carry one changes what a record says and nothing the AGC does.</p>
 <h3 id="timing">Timing<a class="headerlink" href="#timing" title="Permanent link">&para;</a></h3>
 <p>The class decides when the pod is <code>Failed</code> and the job's start is recorded.
-With the setting on, it would also wait until a condition with one of the counters' five reasons is there or 30 seconds have passed since the pod ended, whichever is first, then do what it does today.</p>
+With the setting on, it would also wait until a condition naming a limit from the counters is there (any of the five but <code>Unknown</code>, which a later report can replace) or 30 seconds have passed since the pod ended, whichever is first, then do what it does today.</p>
 <ul>
 <li><strong>The re-run loses nothing.</strong> It already waits for the run to conclude, and GitHub concluded a killed job 10 minutes after it started (measured, three kills, each in the job's first 17 s; <code>oom_start_wait.go</code>).</li>
 <li><strong>The hold exists.</strong> Q1389's start wait keeps such a pod for 15 minutes, and this wait would run beside it, from the pod's own end, so a restart of the AGC does not extend it.</li>
@@ -4307,7 +4308,7 @@ PRs 1 to 6 are Q1403, which gates 2.1; the three that do not gate it have rows o
 </tr>
 <tr>
 <td>7</td>
-<td>(<a href="../../queue/Q1406/">Q1406</a>) AGC, the action: the setting through the GMC, the wait, text by reason, no raise and no re-run above the container; its e2e and docs</td>
+<td>(Q1406, built) AGC, the action: the setting through the GMC, the wait, text by reason, no raise and no re-run above the container; its e2e and docs</td>
 <td>M</td>
 <td>D3</td>
 </tr>

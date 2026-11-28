@@ -3024,10 +3024,10 @@ Beside any other disruption, a job that failed on its own is re-run with the dis
 <td>✅ landed: <a href="../q1403-oom-kill-reporter/">a node reporter</a> writes the limit as a condition and an Event, and the failed job's record names it; CI's kind lane holds one kill at each of four limits to both, and the operator's page states what GKE has not shown; not whose memory it was</td>
 </tr>
 <tr>
-<td><a href="../../queue/Q1406/">Q1406</a></td>
+<td>Q1406</td>
 <td>Act on the limit a killed runner's condition names</td>
 <td>rides</td>
-<td>🔲 open</td>
+<td>✅ landed, opt-in: under <code>oomKillReasons: Act</code> a kill waits up to 30 s for its reason, and one above the runner's limit is withheld as <code>above_container</code>; unit- and envtest-tested, with no e2e and not run on a cluster</td>
 </tr>
 <tr>
 <td><a href="../../queue/Q1407/">Q1407</a></td>

@@ -4726,14 +4726,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>The controller counts a kill for a container only when the kill is within 5 seconds before to 6 after the container's end; the design calls …</td>
 </tr>
 <tr>
-<td><a href="Q1406/">Q1406</a></td>
-<td><a href="../plan/q1403-oom-kill-reporter/#what-the-agc-does-with-it">Act on the limit a killed runner's condition names</a></td>
-<td><code>feature</code></td>
-<td>🔲</td>
-<td>M</td>
-<td>PR 7 of Q1403's design: a setting, off by default, through the GMC; a wait for the condition; text by reason; and no raise and no re-run …</td>
-</tr>
-<tr>
 <td><a href="Q1407/">Q1407</a></td>
 <td><a href="../plan/q1403-oom-kill-reporter/#the-kernel-log-as-an-option">Read the kernel log beside the counters, as a reporter option</a></td>
 <td><code>feature</code></td>
@@ -4747,7 +4739,7 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td><code>feature</code></td>
 <td>🚫</td>
 <td>M</td>
-<td>Blocked on <a href="Q1406/">Q1406</a>, on v2.1.0 shipping, and on a dogfood reproduction of its own (reading 9 of Q1403's design): Q1316's victims …</td>
+<td>Blocked on v2.1.0 shipping, and on a dogfood reproduction of its own (reading 9 of Q1403's design): Q1316's victims are <code>privileged-dind</code> …</td>
 </tr>
 <tr>
 <td><a href="Q1410/">Q1410</a></td>

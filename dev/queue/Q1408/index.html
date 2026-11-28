@@ -2734,7 +2734,7 @@
 
 
 <h1 id="re-run-a-job-killed-at-the-limit-all-pods-share-with-no-tenant-cause">Re-run a job killed at the limit all pods share, with no tenant cause<a class="headerlink" href="#re-run-a-job-killed-at-the-limit-all-pods-share-with-no-tenant-cause" title="Permanent link">&para;</a></h1>
-<p>Blocked on <a href="../Q1406/">Q1406</a>, on v2.1.0 shipping, and on a dogfood reproduction of its own (reading 9 of Q1403's design): Q1316's victims are <code>privileged-dind</code>, which this class could never reach.</p>
+<p>Blocked on v2.1.0 shipping, and on a dogfood reproduction of its own (reading 9 of Q1403's design): Q1316's victims are <code>privileged-dind</code>, which this class could never reach.</p>
 <p>PR 8 of Q1403's design.
 Being killed above the pod does not mean the tenant did not cause it, so <code>PodsLimit</code> would qualify only where no tenant pod on the node fails Pod Security <code>baseline</code>, the victim stayed within its memory request, and no other pod of the tenant passed its own.
 <code>AbovePods</code> could never qualify.
