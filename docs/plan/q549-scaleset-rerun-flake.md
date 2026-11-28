@@ -17,9 +17,9 @@ Three failures on `main` or in the merge queue in three days, after the 228-run 
 
 | When | Lane | Run | Failed at | Reaches |
 |---|---|---|---|---|
-| 2026-08-26 05:25 UTC | `e2e-calico` merge_group | [32933225396](https://github.com/actions-gateway/github-actions-gateway/actions/runs/32933225396) | `cmd/gmc/test/e2e/worker_scaleset_recovery_test.go:299` | the `Fail()` branch |
-| 2026-08-26 05:41 UTC | `e2e-test` merge_group | [32934571793](https://github.com/actions-gateway/github-actions-gateway/actions/runs/32934571793) | `cmd/gmc/test/e2e/worker_scaleset_recovery_test.go:264` | the sampler assertion, before the claim window |
-| 2026-08-28 15:35 UTC | `e2e-test` push to `main` | [33185281929](https://github.com/actions-gateway/github-actions-gateway/actions/runs/33185281929) | `cmd/gmc/test/e2e/worker_scaleset_recovery_test.go:299` | the `Fail()` branch |
+| 2026-08-26 05:25 UTC | `e2e-calico` merge_group | [32933225396](https://github.com/actions-gateway/github-actions-gateway/actions/runs/32933225396) | `cmd/gmc/test/e2e/worker_scaleset_recovery_test.go:297` | the `Fail()` branch |
+| 2026-08-26 05:41 UTC | `e2e-test` merge_group | [32934571793](https://github.com/actions-gateway/github-actions-gateway/actions/runs/32934571793) | `cmd/gmc/test/e2e/worker_scaleset_recovery_test.go:262` | the sampler assertion, before the claim window |
+| 2026-08-28 15:35 UTC | `e2e-test` push to `main` | [33185281929](https://github.com/actions-gateway/github-actions-gateway/actions/runs/33185281929) | `cmd/gmc/test/e2e/worker_scaleset_recovery_test.go:297` | the `Fail()` branch |
 
 **The two line-299 failures clear both discriminators**, which is what makes them a new mode rather than a recurrence of either.
 Reaching `Fail()` requires `evictionRecoveryEvidenceLost()` to be false (so mode B's unwinnable half did not apply and the disruption record was still there to claim) and then `agcPodIdentity() == pinnedAGC` (so mode A's replaced control plane did not apply).
