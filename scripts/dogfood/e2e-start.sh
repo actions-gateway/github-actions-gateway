@@ -92,7 +92,7 @@ E2E_SYSTEM_NODES="${E2E_SYSTEM_NODES:-2}"
 # per upstream registry, plus the additive NetworkPolicy that gives workload pods
 # their only registry path. Applied here rather than in e2e-setup.sh so it shares
 # the tenant's on-demand lifecycle: five standing pods on the contended system
-# pool is exactly the cost the e2e AGC is kept off it to avoid. e2e-stop.sh
+# pool is exactly the cost the e2e AGC's on-demand lifecycle avoids. e2e-stop.sh
 # scales them back to zero.
 #
 # Idempotent server-side apply. Both overlays wire dockerd, the docker-client

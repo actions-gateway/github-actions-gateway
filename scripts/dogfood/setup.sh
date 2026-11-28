@@ -40,7 +40,7 @@
 #                    chart on the SAME code, so the v2 alpha schema can never drift
 #                    between them. Dogfood deliberately exercises PRE-RELEASE code,
 #                    so this is NOT limited to cut `v*` releases: point it at any
-#                    v2-CRD-chart ref whose control-plane image has been built + pushed
+#                    ref whose CRD chart stores v2 and whose control-plane image has been built + pushed
 #                    to GHCR. Build one for a ref with (amd64 GKE nodes):
 #                      SHA=<ref>; GIT_SHA="$SHA" docker buildx bake gmc agc proxy wrapper \
 #                        --set '*.platform=linux/amd64' \

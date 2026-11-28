@@ -128,7 +128,7 @@ main() {
 		--namespace "${E2E_TENANT_NAMESPACE}" --ignore-not-found
 
 	# Same argument for the registry pull-through cache: five idle pods
-	# would sit on the system pool the e2e AGC is kept off. Scale rather
+	# would sit on the system pool the on-demand e2e AGC stays off. Scale rather
 	# than delete, so the namespace, the NetworkPolicies and any PVC-backed layer
 	# cache survive the window — e2e-start.sh's apply restores replicas to 1.
 	# `kubectl scale` has no --ignore-not-found, and a cluster set up before the

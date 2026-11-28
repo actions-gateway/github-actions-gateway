@@ -6,7 +6,7 @@
 # smoke) — plus dispatch_e2e_run (the run-scoped e2e dispatch) and the
 # teardown-time failure diagnostics.
 #
-# Why the pre-billable steps are tested: both can fail LATE. A run
+# Why the pre-billable steps are tested: a failure in either is costly LATE. A run
 # dispatched into a busy concurrency group parks in its single pending slot,
 # where the next push to main cancels it — and the latest run usually is in
 # flight, minutes after a merge — which would abort the gate *after* the node

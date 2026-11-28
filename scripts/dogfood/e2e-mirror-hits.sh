@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Phase 3 validation: did the job's image pulls actually ride the mirror?
+# Untrusted-PR egress plan, Phase 3: did the job's image pulls ride the mirror?
 #
 # Phase 3 wires the clients (dockerd's daemon.json, the rewritten non-Hub refs,
 # helm's OCI ref, buildkit's config) while the Kata overlay's allow-all

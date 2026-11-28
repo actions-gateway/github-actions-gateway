@@ -890,7 +890,7 @@ dragonfly_readings() {
 	return 0
 }
 
-# dragonfly_battery_reading — the egress plan's §3.7 battery against mirrors fetching
+# dragonfly_battery_reading — the untrusted-PR egress plan's §3.7 battery against mirrors fetching
 # through the seed peer: every instance serves a real manifest and refuses a
 # push. Phase 3 of the Dragonfly back-end plan lists it beside the readings below, and nothing
 # else in the gate runs it. Its probe must ride a worker's path, so it is pinned
@@ -1177,7 +1177,7 @@ capture_worker_sizing() {
 # real workers. Without this the gate can pass having exercised NONE of them:
 # a profile that falls back to Static still provisions a healthy pod and still
 # runs the matrix green, so every other leg here would report success while the
-# release's headline feature sat inert: a
+# release's headline feature sat inert, the shape of a
 # gate that cannot observe the thing it gates.
 #
 # The two profiles are asserted differently ON PURPOSE:
