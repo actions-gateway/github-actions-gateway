@@ -205,8 +205,9 @@ type ActionsGatewaySpec struct {
 	// oom.actions-gateway.com/<container>, whose reason names the limit that ran
 	// out. The reporter is its own chart, which the gateway's does not install.
 	//
-	// Record, the default, changes nothing the AGC does. The reason is repeated
-	// in the failed job's record and its PlatformFaultOnFailedJob Event.
+	// Record, the default, copies the reason into the failed job's record and its
+	// PlatformFaultOnFailedJob Event, and changes nothing the AGC does with the
+	// kill.
 	//
 	// Act also acts on the reason. After a runner's pod ends, the AGC waits up to
 	// 30 seconds for the runner's condition to name a limit, and then handles the
@@ -224,8 +225,8 @@ type ActionsGatewaySpec struct {
 	// Unknown, a reason read from the kernel log alone, or no limit named within
 	// 30 seconds: handled as under Record.
 	//
-	// Neither value needs the reporter. Without one, Record changes nothing, and
-	// Act handles each kill as Record does, up to 30 seconds later.
+	// Neither value needs the reporter. Without one, Record has no reason to
+	// copy, and Act handles each kill as Record does, up to 30 seconds later.
 	//
 	// Set Act only where the reporter is installed and trusted. Whoever can write
 	// a pod's status can write the condition, and under Act a forged reason above

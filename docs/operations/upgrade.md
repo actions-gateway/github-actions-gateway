@@ -1375,7 +1375,7 @@ Where a pod condition names the limit that ran out, the fault of that container 
 ### Non-breaking: `ActionsGateway.spec.oomKillReasons`, off by default
 
 **Who is affected:** nobody until it is set.
-The field defaults to `Record`, which changes nothing the AGC does, and the GMC adds nothing to the AGC's pod template for it, so the upgrade rolls no AGC on its account.
+The field defaults to `Record`, which copies a reporter's reason into the failed job's record and changes nothing the AGC does with the kill, and the GMC adds nothing to the AGC's pod template for it, so the upgrade rolls no AGC on its account.
 
 **What changed.** `Act` has the AGC act on the [oom-reporter](oom-reporter.md)'s condition: a runner's kill waits up to 30 seconds for it, and one at the pod's limit or above the pod raises no limit and re-runs nothing ([what it does](oom-reporter.md#what-the-gateway-does-with-it), Q1406).
 
