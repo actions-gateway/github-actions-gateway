@@ -4238,7 +4238,7 @@ Status legend: ✅ done, ⚠️ partial (residual accepted), ❌ open, ⓘ infor
 </ul>
 <h3 id="m-16-safename-collapses-arbitrary-characters-collisions-possible">M-16. <code>safeName</code> collapses arbitrary characters; collisions possible<a class="headerlink" href="#m-16-safename-collapses-arbitrary-characters-collisions-possible" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong>Location:</strong> <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/provisioner/provisioner.go">cmd/agc/internal/provisioner/provisioner.go:508-526</a>, cmd/gmc/internal/controller/builder.go:454-466</li>
+<li><strong>Location:</strong> <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/provisioner/provisioner.go">cmd/agc/internal/provisioner/provisioner.go:507-525</a>, cmd/gmc/internal/controller/builder.go:454-466</li>
 <li><strong>Category:</strong> OWASP A04:2025 — Insecure Design</li>
 <li><strong>Description:</strong> Both <code>safeName</code> variants replace any non-DNS character with <code>-</code>.
   Two distinct inputs (e.g.
