@@ -181,8 +181,9 @@ func TestServer_AckStopsReplay(t *testing.T) {
 }
 
 // TestServer_PollHoldsEmptyQueueUntilDeadline is the poll-window contract: a poll
-// with nothing to deliver is held for the poll window before answering 202, rather than returning
-// instantly and letting a looping client spin at thousands of requests per second.
+// with nothing to deliver is held for the poll window before answering 202, rather
+// than returning instantly and letting a looping client spin at thousands of
+// requests per second.
 func TestServer_PollHoldsEmptyQueueUntilDeadline(t *testing.T) {
 	srv := scalesettest.New()
 	defer srv.Close()

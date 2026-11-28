@@ -171,7 +171,8 @@ const (
 	// JobHandler returns it for a delivery whose worker pod was removed before any
 	// container ran — an unschedulable worker reaped at spec.pendingPodDeadline,
 	// say. It is never sent to completejob for the winner's own delivery:
-	// as measured live, that concludes the run as SUCCESS, a false green.
+	// as measured live (docs/design/04-operational-flows.md § Stuck-Pending Worker
+	// Pod), that concludes the run as SUCCESS, a false green.
 	TaskResultAbandoned TaskResult = "abandoned"
 )
 
@@ -179,7 +180,8 @@ const (
 // A runner sends it to report a job's terminal result. In GAG the worker pod's
 // runner binary makes this call for a job it actually ran; the AGC itself sends it
 // only for a deduplicated sibling delivery of a fanned-out job (winner-driven
-// completion fan-out). Measured caveat: for the winner's own (sole) delivery this call does
+// completion fan-out). Measured caveat (docs/design/04-operational-flows.md
+// § Stuck-Pending Worker Pod): for the winner's own (sole) delivery this call does
 // not release the job back to the queue — it concludes the run immediately, as
 // success for abandoned and canceled, while failed is refused (401) — so the AGC
 // never completes its own unrun delivery. The deduped-sibling case, where the

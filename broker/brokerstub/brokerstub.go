@@ -40,7 +40,8 @@ type Session struct {
 	// Owner is the ownerName the listener sent: its own registered runner name,
 	// which is kind-scoped — "<name>-<agentIndex>" for a RunnerGroup and
 	// "rs-<name>-<agentIndex>" for a RunnerSet. Empty when the double does not
-	// model owners. Used for prefix-scoped listing so a test asserts on only its own CR's sessions on a shared instance.
+	// model owners. Used for prefix-scoped listing so a test asserts on only its own
+	// CR's sessions on a shared instance.
 	Owner string
 	// AgentID is the runner agent ID the session was created for (the
 	// single-use doubles map this back to a consumable runner record); 0 when

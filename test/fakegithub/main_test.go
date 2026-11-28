@@ -760,7 +760,7 @@ func TestStrandedSessionQueueAgesIntoPool(t *testing.T) {
 }
 
 // TestRerunFailedJobsIsRecordedAndScoped covers the eviction auto-retry
-// observability the drain experiment reads (see the package doc): the call
+// observability (see the package doc): the call
 // is answered like GitHub answers it, recorded, and reportable per run — the last
 // part being what lets one spec assert "no rerun for MY run" while another spec's
 // rerun sits in the same list.

@@ -64,15 +64,16 @@
 // rerun-failed-jobs endpoint, and it is the only externally visible signal that
 // recovery fired. fakegithub answers that call like GitHub does (201, empty body)
 // and records it, so a fake-GitHub spec can assert recovery both ways: that it fires
-// for a kubelet eviction, and — the drain measurement — that it does NOT fire for a
-// node drain, whose Eviction API call deletes the pod rather than failing it.
+// for a kubelet eviction, and — measured on both tiers, 2026-07-27 — that it does
+// NOT fire for a node drain, whose Eviction API call deletes the pod rather than failing it.
 // Without this the absence of a rerun is indistinguishable from a 404 nobody read.
 //
 // # Run-conclusion gating on re-runs
 //
 // Real GitHub refuses rerun-failed-jobs with `403 This workflow is already
 // running` until it has concluded the original run — after an ungraceful kill
-// that takes until the job lock's TTL lapses, ~10 minutes (measured 9m36s)
+// that takes until the job lock's TTL lapses, ~10 minutes (measured 9m36s,
+// docs/design/04-operational-flows.md § Worker Pod Eviction and Auto-Retry)
 // — and the AGC's recovery keys its retry loop on exactly that refusal.
 // A run marked not-yet-concluded via /control/runstate gets the same answer
 // here, with the measured message the AGC discriminates on; concluding it
@@ -123,7 +124,7 @@
 //     even though the runner may then abandon it at the worker pod-capacity
 //     ceiling. This is GitHub keeping an *acquired* job (the runner owns it; an
 //     unrenewed lock is cancelled, not handed to a sibling) — the assumption
-//     pre-acquire gate is designed around.
+//     the pre-acquire gate is designed around.
 //   - the lease expires unclaimed → the job returns to the owner pool and is
 //     redelivered. This is GitHub returning a *delivered-but-not-acquired* job
 //     (the gate skipped it for lack of capacity) to the queue, so a skipped job
@@ -416,7 +417,7 @@ func (s *server) mainMux() http.Handler {
 // path, as opposed to a handler's own 404 for a resource that does not exist.
 // The two are the same status, and the endpoint-parity gate has to tell them
 // apart: deleting an unregistered runner 404s from a route that exists, while
-// an unserved run read 404s from a route that does not, and only the second is a
+// a read of a path no handler claims 404s from a route that does not, and only the second is a
 // venue that has drifted from the code (devtools/e2e/endpointparity).
 const unservedHeader = "X-Fakegithub-Unserved"
 
@@ -1552,7 +1553,9 @@ func runFromPath(path string) (id string, attempt int, ok bool) {
 // calls cannot disagree about one run: a run marked not-yet-concluded reads
 // in_progress with a null conclusion, exactly as it refuses the re-run with 403; any
 // other run reads completed/failure, the conclusion a disrupted run reaches at live
-// GitHub (measured), which is what lets the recovery proceed to its re-run.
+// GitHub (measured; docs/design/04-operational-flows.md § Why re-running a
+// preempted job is not a double report), which is what lets the recovery proceed
+// to its re-run.
 //
 // A cancelled conclusion — the state that stands the recovery down — is reachable by
 // marking the run cancelled through /control/runstate, so a spec asserting the
@@ -1661,7 +1664,8 @@ func (s *server) handleRerunJob(w http.ResponseWriter, r *http.Request) {
 //
 // Always 202 Accepted — the answer live GitHub gave the standalone call in the
 // told-nothing state (measured 2026-08-05, docs/design/04-operational-flows.md
-// § Stuck-Pending Worker Pod). Calls are recorded for /control/reruns so a spec can assert the ending was requested.
+// § Stuck-Pending Worker Pod). Calls are recorded for /control/reruns so a spec
+// can assert the ending was requested.
 func (s *server) handleForceCancel(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	s.forceCancelPaths = append(s.forceCancelPaths, r.URL.Path)
@@ -1716,7 +1720,8 @@ func rerunRunID(path string) string {
 //
 // concluded=false marks the run as not yet concluded, so rerun-failed-jobs for it
 // is refused the way real GitHub refuses it until it concludes the original run —
-// after an ungraceful kill that takes ~10 minutes (measured 9m36s).
+// after an ungraceful kill that takes ~10 minutes (measured 9m36s,
+// docs/design/04-operational-flows.md § Worker Pod Eviction and Auto-Retry).
 // concluded=true restores acceptance. Runs never marked are concluded, so only a
 // spec that opts its own run in sees refusals.
 //

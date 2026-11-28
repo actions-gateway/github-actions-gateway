@@ -203,7 +203,7 @@ type Stub struct {
 	scaleSetNameMatch func(stored, query string) bool
 	// labelPatchMode is what a labels PATCH does to the stored set — see
 	// LabelPatchMode. The zero value is LabelPatchIgnore, which is what github.com
-	// was measured to do.
+	// was measured to do on 2026-08-24 (docs/operations/troubleshooting.md).
 	labelPatchMode LabelPatchMode
 	// runnerGroups, when non-nil, is the set of runner groups the installation has,
 	// by name → id; any other name resolves empty. Nil resolves every name — see
@@ -373,10 +373,11 @@ func (s *Stub) SetGHESAcquireFlow(on bool) {
 // FailJITConfigName makes generatejitconfig reject the exact runner name with 409
 // Conflict, modelling a stale registered runner name. It also registers a REST runner
 // record under that name (a resolvable id) so the listener's deregister-on-conflict
-// recovery can delete it: a successful DELETE clears this conflict, so the re-registration under the same
-// base name then succeeds. Failing only the base name (and not its suffixed retries)
-// models a conflict the listener clears — by deleting the stale record and reusing the
-// base name, or by retrying under a fresh suffixed name if it cannot.
+// recovery can delete it: a successful DELETE clears this conflict, so the
+// re-registration under the same base name then succeeds. Failing only the base
+// name (and not its suffixed retries) models a conflict the listener clears — by
+// deleting the stale record and reusing the base name, or by retrying under a fresh
+// suffixed name if it cannot.
 func (s *Stub) FailJITConfigName(name string) {
 	s.mu.Lock()
 	s.conflictJITNames[name] = true
