@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -28,8 +29,9 @@ func main() {
 		fmt.Fprintln(os.Stderr, "hog:", err)
 		os.Exit(2)
 	}
+	var leaf string
 	if names := os.Args[2:]; len(names) > 0 {
-		if err := nest(names); err != nil {
+		if leaf, err = nest(names); err != nil {
 			fmt.Fprintln(os.Stderr, "hog:", err)
 			os.Exit(1)
 		}
@@ -46,6 +48,9 @@ func main() {
 		time.Sleep(50 * time.Millisecond)
 	}
 	fmt.Printf("hog: holding %d MiB, not killed\n", len(held)*step>>20)
+	if leaf != "" {
+		fmt.Print(state(leaf))
+	}
 	for {
 		time.Sleep(time.Hour)
 		_ = held
@@ -64,31 +69,45 @@ func parse(args []string) (mib int, err error) {
 
 // nest moves the hog into a cgroup with a memory limit at the path names make. A cgroup v2 with
 // processes in it can enable no controller for its children, so it leaves its own first.
-func nest(names []string) error {
+func nest(names []string) (string, error) {
 	write := func(file, data string) error { return os.WriteFile(file, []byte(data), 0o600) }
 	pid := strconv.Itoa(os.Getpid())
 	if err := os.Mkdir(filepath.Join(cgroupRoot, "hog"), 0o750); err != nil {
-		return err
+		return "", err
 	}
 	if err := write(filepath.Join(cgroupRoot, "hog", "cgroup.procs"), pid); err != nil {
-		return err
+		return "", err
 	}
 	dir := cgroupRoot
 	for _, name := range names {
 		if err := write(filepath.Join(dir, "cgroup.subtree_control"), "+memory"); err != nil {
-			return err
+			return "", err
 		}
 		dir = filepath.Join(dir, name)
 		if err := os.Mkdir(dir, 0o750); err != nil {
-			return err
+			return "", err
 		}
 	}
 	if err := write(filepath.Join(dir, "memory.max"), strconv.Itoa(32<<20)); err != nil {
-		return err
+		return "", err
 	}
 	// The kernel then prints the group it kills whole, as it does for a container.
 	if err := write(filepath.Join(dir, "memory.oom.group"), "1"); err != nil {
-		return err
+		return "", err
 	}
-	return write(filepath.Join(dir, "cgroup.procs"), pid)
+	return dir, write(filepath.Join(dir, "cgroup.procs"), pid)
+}
+
+// state is what the cgroup at dir says of its memory, for a hog its limit did not kill.
+func state(dir string) string {
+	var b strings.Builder
+	for _, f := range []string{"memory.max", "memory.current", "memory.swap.max", "memory.swap.current", "memory.events"} {
+		data, err := os.ReadFile(filepath.Join(dir, f))
+		if err != nil {
+			fmt.Fprintf(&b, "hog: %s: %v\n", f, err)
+			continue
+		}
+		fmt.Fprintf(&b, "hog: %s: %s\n", f, strings.Join(strings.Fields(string(data)), " "))
+	}
+	return b.String()
 }

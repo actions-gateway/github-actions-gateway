@@ -12,7 +12,8 @@ import (
 
 func TestNest_LeavesItsCgroupAndNamesTheRest(t *testing.T) {
 	cgroupRoot = t.TempDir()
-	require.NoError(t, nest([]string{"x,task_memcg=", "kubepods.slice"}))
+	dir, err := nest([]string{"x,task_memcg=", "kubepods.slice"})
+	require.NoError(t, err)
 	read := func(path ...string) string {
 		data, err := os.ReadFile(filepath.Join(append([]string{cgroupRoot}, path...)...))
 		require.NoError(t, err)
@@ -26,8 +27,20 @@ func TestNest_LeavesItsCgroupAndNamesTheRest(t *testing.T) {
 	assert.Equal(t, strconv.Itoa(32<<20), read(append(leaf, "memory.max")...))
 	assert.Equal(t, "1", read(append(leaf, "memory.oom.group")...))
 	assert.Equal(t, pid, read(append(leaf, "cgroup.procs")...))
+	assert.Equal(t, filepath.Join(append([]string{cgroupRoot}, leaf...)...), dir)
 
-	assert.Error(t, nest([]string{"again"}), "a second hog cgroup")
+	_, err = nest([]string{"again"})
+	assert.Error(t, err, "a second hog cgroup")
+}
+
+func TestState_SaysWhatTheCgroupHolds(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "memory.max"), []byte("33554432\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "memory.events"), []byte("low 0\noom 2\n"), 0o600))
+	got := state(dir)
+	assert.Contains(t, got, "hog: memory.max: 33554432\n")
+	assert.Contains(t, got, "hog: memory.events: low 0 oom 2\n")
+	assert.Contains(t, got, "hog: memory.swap.max: open ")
 }
 
 func TestParse(t *testing.T) {
