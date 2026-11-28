@@ -1,5 +1,5 @@
 // Package scalesetscope holds the GitHub-scope half of the ScaleSet name-uniqueness
-// guard (Q791): the scope key, the per-RunnerSet claim on a scale-set name, and the
+// guard: the scope key, the per-RunnerSet claim on a scale-set name, and the
 // cluster-wide inventory both consumers read.
 //
 // A scale set's name is unique per GitHub config URL — the org, enterprise, or repo a
@@ -14,16 +14,16 @@
 // Two consumers read the inventory, at the two moments a collision can be seen:
 //
 //   - Admission (cmd/gmc/internal/webhook/v2) rejects a write that would create
-//     one. Like the Q322 GitHub-bypass guard, the pair is assembled from two objects —
+//     one. Like the noProxyCIDRs GitHub-bypass guard, the pair is assembled from two objects —
 //     the label lives on the RunnerSet, the scope on its gateway — so both paths
 //     consult the other side. RunnerSet create/update resolves its own gateway's scope
 //     and rejects a first label already claimed anywhere in that scope; ActionsGateway
 //     create/update resolves the scope its RunnerSet referrers would land in, closing
 //     the create-order gap (a RunnerSet applied before its gateway admits unchecked,
 //     §H.7, leaving the arriving gateway the first object that can see the conflict).
-//   - Reconcile (cmd/gmc/internal/controller) reports one that already exists (Q849).
+//   - Reconcile (cmd/gmc/internal/controller) reports one that already exists.
 //     Admission fires on write, so a pair that predates the guard — an upgrade from a
-//     release before Q791, or a window with the webhook uninstalled — is never
+//     release without the guard, or a window with the webhook uninstalled — is never
 //     re-validated and runs on silently.
 //
 // A RunnerSet whose gateway is not stored contributes no scope (§H.7). Errors are the

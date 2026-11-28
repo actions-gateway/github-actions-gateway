@@ -2,8 +2,8 @@
 // worker-facing allowlist is the set of cluster-scoped PriorityClass names a tenant
 // may cause a WORKER pod to reference, from ANY tenant-authorable surface —
 // priorityTiers on a RunnerGroup / ActionsGateway, and podTemplate.spec.priorityClassName
-// on a RunnerTemplate or a v1 runnerGroups[] entry (Q289). The infra-facing allowlist
-// (Q284) is a SEPARATE instance gating spec.scheduling.priorityClassName on the
+// on a RunnerTemplate or a v1 runnerGroups[] entry. The infra-facing allowlist
+// is a SEPARATE instance gating spec.scheduling.priorityClassName on the
 // EgressProxy and v2 ActionsGateway INFRA pods (--allowed-infra-priority-classes).
 //
 // The same PriorityClassAllowlist type backs both, but the two instances must stay
@@ -16,7 +16,7 @@
 // overlap into an admitted pod.
 //
 // Each allowlist is the union of a static base (a flag) and a dynamic set sourced
-// from a watched PriorityClassAllowlist CR (Q188 worker, Q298 infra), so a platform
+// from a watched PriorityClassAllowlist CR, so a platform
 // admin can grow either without editing the flag and rolling out the GMC.
 package allowlist
 
@@ -28,7 +28,7 @@ import (
 // PriorityClassAllowlist is the effective set of cluster-scoped PriorityClass
 // names a tenant may reference from one family of surfaces. It is the union of an
 // immutable static set (from a GMC flag) and a dynamic set sourced from the watched
-// PriorityClassAllowlist CR (Q188).
+// PriorityClassAllowlist CR.
 //
 // The dynamic set is strictly ADDITIVE: it can only ever widen the allowlist
 // beyond the static base, never narrow or replace it. This is the fail-safe
@@ -109,7 +109,7 @@ func (a *PriorityClassAllowlist) contains(name string) bool {
 //
 // Use this for any field whose zero value means unset — RunnerTemplate /
 // ClusterRunnerTemplate podTemplate.spec.priorityClassName, and the v1
-// runnerGroups[].podTemplate.spec.priorityClassName that feeds it (Q289). Use
+// runnerGroups[].podTemplate.spec.priorityClassName that feeds it. Use
 // Allowed for priorityTiers[].priorityClassName, where the name is required and an
 // empty value is itself a misconfiguration.
 func (a *PriorityClassAllowlist) AllowedPodPriorityClass(name string) bool {
@@ -203,7 +203,7 @@ func (a *PriorityClassAllowlist) DynamicNames() []string {
 }
 
 // Intersection returns the sorted set of names present in the effective sets of
-// BOTH allowlists. It powers the GMC startup disjointness check (Q284): the
+// BOTH allowlists. It powers the GMC startup disjointness check: the
 // worker allowlist (--allowed-priority-classes) and the infra allowlist
 // (--allowed-infra-priority-classes) must not share a class. If they did, a class
 // added to the infra set so an EgressProxy/ActionsGateway pod may name it would also
@@ -230,7 +230,7 @@ func Intersection(a, b *PriorityClassAllowlist) []string {
 }
 
 // ApplyDynamicPair replaces the dynamic halves of the worker and infra allowlists
-// from one watched PriorityClassAllowlist CR (Q188 worker, Q298 infra), refusing
+// from one watched PriorityClassAllowlist CR, refusing
 // the update wholesale if the two effective sets would overlap.
 //
 // The CRD's CEL rule already rejects a CR whose own two lists intersect, but it

@@ -39,8 +39,8 @@ func TestDeploymentOwnerRef(t *testing.T) {
 	}
 }
 
-// TestSeedIPRanges pins the startup order the e2e chart-reinstall check relies on
-// (Q1386): a GMC that never completes a fetch still owns the ConfigMap it seeded
+// TestSeedIPRanges pins the startup order the e2e chart-reinstall check relies on:
+// a GMC that never completes a fetch still owns the ConfigMap it seeded
 // from, and one it refused for age is adopted too.
 func TestSeedIPRanges(t *testing.T) {
 	owner := metav1.OwnerReference{APIVersion: "apps/v1", Kind: "Deployment", Name: "gmc", UID: "d-uid"}

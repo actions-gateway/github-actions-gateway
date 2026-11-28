@@ -6,9 +6,9 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/gmc/internal/scalesetscope"
 )
 
-// This file holds the admission half of the ScaleSet label-uniqueness guard (Q791).
+// This file holds the admission half of the ScaleSet label-uniqueness guard.
 // The scope key, the claim, and the cluster-wide inventory live in scalesetscope,
-// which the reconciler also reads to report a pair admission never saw (Q849); that
+// which the reconciler also reads to report a pair admission never saw; that
 // package's doc comment carries why the scale-set name is scoped to the GitHub
 // binding rather than the namespace, and why both admission paths consult the other
 // side of the pair.

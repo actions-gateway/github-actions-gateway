@@ -12,8 +12,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// This file holds the referrer-graph half of the noProxyCIDRs GitHub-bypass guard
-// (Q322). Unlike v1 — where the gitHubURL and the noProxyCIDRs live on the same
+// This file holds the referrer-graph half of the noProxyCIDRs GitHub-bypass guard.
+// Unlike v1 — where the gitHubURL and the noProxyCIDRs live on the same
 // ActionsGateway CR and one webhook sees both — the v2 decomposition splits them:
 // the EgressProxy carries the noProxyCIDRs, while the GitHub host (including a
 // GitHub Enterprise Server host) lives on the referring ActionsGateway's gitHubURL.

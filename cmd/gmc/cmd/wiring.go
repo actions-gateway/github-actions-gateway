@@ -34,7 +34,7 @@ func newManager(cfg *gmcFlags, rc *resolvedConfig, metricsOpts metricsserver.Opt
 	// Dedupe API server warnings to one log line per unique message per process.
 	// The default handler logs every occurrence, and an API-version
 	// deprecation warning repeats on every read/write of a deprecated-version CR —
-	// under reconcile churn they dominate the log (Q515).
+	// under reconcile churn they dominate the log.
 	restCfg := ctrl.GetConfigOrDie()
 	restCfg.WarningHandlerWithContext = logf.NewKubeAPIWarningLogger(
 		logf.KubeAPIWarningLoggerOptions{Deduplicate: true})
@@ -75,9 +75,9 @@ func newManager(cfg *gmcFlags, rc *resolvedConfig, metricsOpts metricsserver.Opt
 // returns an error instead of exiting so the flow stays test-reachable and main
 // owns the single exit. The v2 detection must happen before NewMetrics so the
 // scrape-time collectors can count v2 gateways without spinning a failed informer
-// on a cluster without the v2 CRDs (Q320).
+// on a cluster without the v2 CRDs.
 func registerControllers(mgr ctrl.Manager, cfg *gmcFlags, rc *resolvedConfig, img gmcImages) error {
-	// Bounded client for the GitHub meta IP-range fetch (Q138): an overall 60s
+	// Bounded client for the GitHub meta IP-range fetch: an overall 60s
 	// deadline plus a transport ResponseHeaderTimeout, so a slow api.github.com
 	// cannot wedge the reconcile.
 	httpClient := httpx.NewClientWithTimeout(60 * time.Second)
@@ -92,7 +92,7 @@ func registerControllers(mgr ctrl.Manager, cfg *gmcFlags, rc *resolvedConfig, im
 	// actions-gateway-crds-v2 chart. Detect them once at startup: on an install
 	// without that chart the kinds are absent, so registering the v2 controllers
 	// unconditionally would spin a source.Kind retry loop. Installing the v2 CRDs
-	// later requires a GMC restart to enable the v2 controllers (Q228).
+	// later requires a GMC restart to enable the v2 controllers.
 	v2Enabled, err := controller.V2Installed(mgr.GetRESTMapper())
 	if err != nil {
 		return fmt.Errorf("detect actions-gateway.com/v2 CRDs: %w", err)
@@ -106,7 +106,7 @@ func registerControllers(mgr ctrl.Manager, cfg *gmcFlags, rc *resolvedConfig, im
 
 	// The kinds being served says nothing about their SCHEMA being current, and the
 	// v2 CRDs are applied out-of-band, so `helm upgrade` never carries a field
-	// change into them (Q852). A field the stored schema does not declare is pruned
+	// change into them. A field the stored schema does not declare is pruned
 	// on write with no error, so a boundary a tenant declared can be inert. Refuse
 	// to start on one rather than provision against it. Bounded so a wedged
 	// apiserver cannot hold startup open indefinitely.
@@ -117,7 +117,7 @@ func registerControllers(mgr ctrl.Manager, cfg *gmcFlags, rc *resolvedConfig, im
 	}
 
 	// A worker class at or above a controller's lets the scheduler preempt that
-	// controller in any tenant namespace (Q1351). Refuse to start on one; the
+	// controller in any tenant namespace. Refuse to start on one; the
 	// priorityclass-allowlist reconciler keeps the order on every later edit.
 	if err := controller.VerifyPriorityOrder(crdCtx, mgr.GetAPIReader(),
 		rc.priorityClassAllowlist, rc.infraPriorityClassAllowlist, rc.controlPlanePriorityClass); err != nil {
@@ -126,10 +126,10 @@ func registerControllers(mgr ctrl.Manager, cfg *gmcFlags, rc *resolvedConfig, im
 
 	// Register the GMC's custom metrics. The scrape-time collectors list the
 	// relevant CRs from the manager cache, so they must be given a cached reader;
-	// v2Enabled gates the v2 ActionsGateway/EgressProxy passes (Q320).
+	// v2Enabled gates the v2 ActionsGateway/EgressProxy passes.
 	gmcMetrics := controller.NewMetrics(mgr.GetClient(), v2Enabled)
 	// Emit actions_gateway_build_info{component="gmc",version=…} 1 so the running
-	// binary version is correlatable straight from metrics during an incident (Q318).
+	// binary version is correlatable straight from metrics during an incident.
 	registerBuildInfo(ctrlmetrics.Registry, "gmc", version)
 
 	parsedAPIServerCIDRs, err := parseAPIServerCIDRs(cfg.apiServerCIDRs)
@@ -137,13 +137,13 @@ func registerControllers(mgr ctrl.Manager, cfg *gmcFlags, rc *resolvedConfig, im
 		return fmt.Errorf("invalid --apiserver-cidrs value: %w", err)
 	}
 
-	// IP-range refresh cadence; EgressRulesStale (Q157) trips when a gateway's
+	// IP-range refresh cadence; EgressRulesStale trips when a gateway's
 	// allowlist goes unrefreshed for just over two of these intervals.
 	ipInterval := 24 * time.Hour
 	egressStaleThreshold := 2*ipInterval + time.Hour
 
 	// The GMC reads Secrets only through a RoleBinding it creates in each tenant
-	// namespace, naming its own ServiceAccount (Q1188); without that identity no
+	// namespace, naming its own ServiceAccount; without that identity no
 	// gateway could read its credential, so refuse to start.
 	if rc.podNamespace == "" || rc.podServiceAccount == "" {
 		return fmt.Errorf("POD_NAMESPACE and POD_SERVICE_ACCOUNT must both be set: " +
@@ -151,7 +151,7 @@ func registerControllers(mgr ctrl.Manager, cfg *gmcFlags, rc *resolvedConfig, im
 	}
 	// Seed the IP-range cache from the last persisted fetch before any controller
 	// reconciles, so a restart does not strip GitHub egress from every CIDR-mode pool
-	// until a fresh /meta fetch lands (Q1227). A copy too old to trust seeds nothing.
+	// until a fresh /meta fetch lands. A copy too old to trust seeds nothing.
 	ipStore := &controller.IPRangeStore{
 		Reader:    mgr.GetAPIReader(),
 		Writer:    mgr.GetClient(),
@@ -213,7 +213,7 @@ func registerControllers(mgr ctrl.Manager, cfg *gmcFlags, rc *resolvedConfig, im
 		// EgressProxy reconciler (v2 M2): reconciles a standalone EgressProxy into a
 		// proxy pool it owns. Shares the GitHub IP-range cache so the proxy
 		// NetworkPolicy's GitHub-CIDR egress allowlist stays current, and the platform
-		// egress allowlist that gates which referrer GitHub hosts it emits (Q1322).
+		// egress allowlist that gates which referrer GitHub hosts it emits.
 		if err := (&controller.EgressProxyReconciler{
 			EgressAllowlist:           rc.egressDestinationAllowlist,
 			Client:                    mgr.GetClient(),
@@ -231,7 +231,7 @@ func registerControllers(mgr ctrl.Manager, cfg *gmcFlags, rc *resolvedConfig, im
 			return fmt.Errorf("create egressproxy controller: %w", err)
 		}
 
-		// NamespacePSA reconciler (v2 Q175): stamps the namespace Pod Security
+		// NamespacePSA reconciler: stamps the namespace Pod Security
 		// Admission labels from its actions-gateway.com/security-profile label.
 		if err := (&controller.NamespacePSAReconciler{
 			Client:   mgr.GetClient(),
@@ -251,16 +251,16 @@ func registerControllers(mgr ctrl.Manager, cfg *gmcFlags, rc *resolvedConfig, im
 		Store:          ipStore,
 		APIServerCIDRs: parsedAPIServerCIDRs,
 		// Without the v2 CRDs the EgressProxy / ActionsGateway refresh passes
-		// are disabled to avoid a "no matches for kind" error on every tick (Q228).
+		// are disabled to avoid a "no matches for kind" error on every tick.
 		V2Enabled: v2Enabled,
 	}); err != nil {
 		return fmt.Errorf("register IP range reconciler: %w", err)
 	}
 
-	// PriorityClass allowlist watch (Q188 worker, Q298 infra): when enabled,
+	// PriorityClass allowlist watch (worker and infra): when enabled,
 	// reconcile the designated cluster-scoped PriorityClassAllowlist into the
 	// dynamic halves of both shared allowlists, keeping them disjoint. The same
-	// object is the priorityclass-allowlist-guard policy's paramKind (Q492), so the
+	// object is the priorityclass-allowlist-guard policy's paramKind, so the
 	// webhook and the policy cannot drift. Runs in every replica (the reconciler
 	// disables leader election) because every replica serves the admission webhook.
 	// Disabled by default (empty flag).
@@ -278,7 +278,7 @@ func registerControllers(mgr ctrl.Manager, cfg *gmcFlags, rc *resolvedConfig, im
 }
 
 // runnerTemplateValidator builds the namespaced RunnerTemplate validator from the
-// resolved config: the worker PriorityClass allowlist (Q289) and the pod-shape
+// resolved config: the worker PriorityClass allowlist and the pod-shape
 // opt-out (--allow-unchecked-runner-template-pod-shape).
 func runnerTemplateValidator(rc *resolvedConfig) *webhookv2.RunnerTemplateCustomValidator {
 	return &webhookv2.RunnerTemplateCustomValidator{
@@ -292,7 +292,7 @@ func runnerTemplateValidator(rc *resolvedConfig) *webhookv2.RunnerTemplateCustom
 // exiting so the flow stays test-reachable and main owns the single exit.
 func registerWebhooks(mgr ctrl.Manager, rc *resolvedConfig) error {
 	// v2 M2: reserved-pod-field validating webhooks for the RunnerTemplate data
-	// kinds. Q289: the namespaced kind's podTemplate.spec.priorityClassName is gated
+	// kinds. The namespaced kind's podTemplate.spec.priorityClassName is gated
 	// against the same platform PriorityClass allowlist as priorityTiers.
 	if rc.allowUncheckedRunnerTemplatePodShape {
 		setupLog.Info("WARNING: --allow-unchecked-runner-template-pod-shape is set; a namespaced RunnerTemplate is not held to Pod Security baseline or to the restricted volume types, so a host-reaching pod shape and a node-mounted nfs or iscsi volume are refused only if the platform's own admission policy refuses them")
@@ -300,21 +300,21 @@ func registerWebhooks(mgr ctrl.Manager, rc *resolvedConfig) error {
 	if err := webhookv2.SetupRunnerTemplateWebhooksWithManager(mgr, runnerTemplateValidator(rc)); err != nil {
 		return fmt.Errorf("create RunnerTemplate webhook: %w", err)
 	}
-	// Q242 G.1: gate tenant-authored EgressProxy destinationFQDNs/destinationCIDRs
-	// against the platform egress allowlist. Q245: reject FQDN intent when the
-	// cluster declares no --fqdn-policy-backend. Q284: gate
+	// Gate tenant-authored EgressProxy destinationFQDNs/destinationCIDRs
+	// against the platform egress allowlist, reject FQDN intent when the
+	// cluster declares no --fqdn-policy-backend, and gate
 	// spec.scheduling.priorityClassName against the infra-only allowlist.
 	if err := webhookv2.SetupEgressProxyWebhookWithManager(
 		mgr, rc.egressDestinationAllowlist, rc.fqdnBackend, rc.infraPriorityClassAllowlist); err != nil {
 		return fmt.Errorf("create EgressProxy webhook: %w", err)
 	}
-	// Q284: gate the v2 ActionsGateway spec.scheduling.priorityClassName on the AGC
+	// Gate the v2 ActionsGateway spec.scheduling.priorityClassName on the AGC
 	// control-plane pod against the infra-only allowlist.
 	if err := webhookv2.SetupActionsGatewayWebhookWithManager(mgr, rc.infraPriorityClassAllowlist); err != nil {
 		return fmt.Errorf("create ActionsGateway webhook: %w", err)
 	}
-	// Q264 P3: reject two ScaleSet-protocol RunnerSets sharing a runnerLabel under
-	// one gateway. Q289: gate priorityTiers[].priorityClassName against the platform
+	// Reject two ScaleSet-protocol RunnerSets sharing a runnerLabel under
+	// one gateway, and gate priorityTiers[].priorityClassName against the platform
 	// PriorityClass allowlist.
 	if err := webhookv2.SetupRunnerSetWebhookWithManager(mgr, rc.priorityClassAllowlist); err != nil {
 		return fmt.Errorf("create RunnerSet webhook: %w", err)
@@ -354,7 +354,7 @@ func deploymentOwnerRef(ctx context.Context, r client.Reader, namespace, name st
 
 // seedIPRanges seeds cache from the persisted GitHub IP ranges, then adds the GMC's
 // Deployment as owner of that ConfigMap whether or not the copy was usable, so the
-// owner does not wait on a fetch that a rate-limited /meta can withhold (Q1386).
+// owner does not wait on a fetch that a rate-limited /meta can withhold.
 // Neither step's failure stops startup, and the adoption is tried once per start.
 func seedIPRanges(ctx context.Context, store *controller.IPRangeStore, cache *controller.IPRangeCache) {
 	if n, err := store.SeedCache(ctx, cache, time.Now()); err != nil {

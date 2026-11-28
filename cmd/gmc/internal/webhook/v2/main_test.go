@@ -9,7 +9,7 @@ import (
 
 // TestMain fulfills controller-runtime's root logger before any test runs — the
 // admission-denied path logs through it, so without this the binary's output
-// depends on how long it takes to finish. See package logtest (Q455).
+// depends on how long it takes to finish. See package logtest.
 func TestMain(m *testing.M) {
 	logtest.Install()
 	os.Exit(m.Run())

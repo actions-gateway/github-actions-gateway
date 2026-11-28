@@ -48,7 +48,7 @@ func newV2Gateway(ns, name, priorityClass string) *agcv2.ActionsGateway {
 	ag := &agcv2.ActionsGateway{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns},
 		// gitHubURL is required (CRD MinLength=1) and the webhook now validates it
-		// structurally (Q323), so the helper carries a well-formed value.
+		// structurally, so the helper carries a well-formed value.
 		Spec: agcv2.ActionsGatewaySpec{GitHubURL: "https://github.com/example-org"},
 	}
 	if priorityClass != "" {
@@ -99,10 +99,10 @@ func TestActionsGatewayCustomValidator_ValidateUpdate(t *testing.T) {
 	})
 }
 
-// TestV2GatewayAndEgressProxy_DeletionOnlyUpdateExemption covers the Q518
+// TestV2GatewayAndEgressProxy_DeletionOnlyUpdateExemption covers the deletion-only
 // exemption on the infra-allowlist kinds: narrowing
 // --allowed-infra-priority-classes must not wedge teardown of a gateway or proxy
-// still naming a removed class (Q499). Deletion-only writes are admitted; live
+// still naming a removed class. Deletion-only writes are admitted; live
 // objects and spec changes on deleting ones stay denied.
 func TestV2GatewayAndEgressProxy_DeletionOnlyUpdateExemption(t *testing.T) {
 	now := metav1.Now()
@@ -166,7 +166,7 @@ func TestActionsGatewayCustomValidator_ValidateDelete(t *testing.T) {
 	require.NoError(t, err, "delete is a no-op regardless of allowlist state")
 }
 
-// TestEgressProxyCustomValidator_InfraPriorityClass covers the Q284 gate on the
+// TestEgressProxyCustomValidator_InfraPriorityClass covers the infra PriorityClass gate on the
 // EgressProxy path: the same shared helper, wired through the EgressProxy validator.
 func TestEgressProxyCustomValidator_InfraPriorityClass(t *testing.T) {
 	v := &EgressProxyCustomValidator{

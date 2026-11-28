@@ -20,36 +20,35 @@ import (
 
 // ActionsGatewayCustomValidator validates the v2 (actions-gateway.com) ActionsGateway
 // kind. It gates spec.scheduling.priorityClassName — the priority class the AGC
-// control-plane pod runs at — against the infra-only PriorityClass allowlist (Q284),
+// control-plane pod runs at — against the infra-only PriorityClass allowlist,
 // rejects a gitHubURL whose host falls in a bound EgressProxy's noProxyCIDRs
-// (Q322 — the gateway is the object that binds the GitHub host, so a gateway write
+// (the gateway is the object that binds the GitHub host, so a gateway write
 // can assemble the GitHub-bypass pair from its side), rejects a gitHubURL whose
-// GitHub scope would put two ScaleSet RunnerSets on one scale-set name (Q791 — the
+// GitHub scope would put two ScaleSet RunnerSets on one scale-set name (the
 // same both-sides shape, since the gateway binds the scope the label is unique in),
 // rejects a structurally malformed gitHubURL, and rejects creation in a reserved
-// namespace (both Q323 — the same guards the v1 webhook enforces, via the shared
-// validation package). A new gateway may not spell public GitHub www.github.com or
-// api.github.com (Q1322).
+// namespace (both via the shared validation package). A new gateway may not spell
+// public GitHub www.github.com or api.github.com.
 //
 // +kubebuilder:object:generate=false
 type ActionsGatewayCustomValidator struct {
 	// InfraPriorityClasses is the infra-only PriorityClass allowlist
-	// (--allowed-infra-priority-classes, Q284), disjoint from the worker allowlist. A
+	// (--allowed-infra-priority-classes), disjoint from the worker allowlist. A
 	// nil allowlist forbids every named class (the secure default), so only an
 	// empty/unset spec.scheduling.priorityClassName passes.
 	InfraPriorityClasses *allowlist.PriorityClassAllowlist
 
 	// reader resolves the EgressProxies this gateway's gitHubURL host is bound to —
 	// via its own defaultProxyRef and via the proxyRef of every RunnerSet under it —
-	// for the noProxyCIDRs GitHub-bypass guard (Q322, noproxy_referrers.go), and the
-	// cluster's ScaleSet claims for the label-uniqueness guard (Q791,
-	// scaleset_scope.go). It is the manager's uncached API reader in production (wired
+	// for the noProxyCIDRs GitHub-bypass guard (noproxy_referrers.go), and the
+	// cluster's ScaleSet claims for the label-uniqueness guard
+	// (scaleset_scope.go). It is the manager's uncached API reader in production (wired
 	// by SetupActionsGatewayWebhookWithManager). A nil reader disables both checks
 	// (direct-construction unit tests not exercising them).
 	reader client.Reader
 
 	// reservedNamespaces is the set of namespaces where a v2 ActionsGateway may
-	// not be created (Q323): a gateway makes the GMC provision an AGC control
+	// not be created: a gateway makes the GMC provision an AGC control
 	// plane into its namespace, which must never land in kube-system/kube-public
 	// or the GMC's own install namespace. Built by
 	// SetupActionsGatewayWebhookWithManager from validation.ReservedNamespaces;
@@ -121,9 +120,9 @@ func (v *ActionsGatewayCustomValidator) validateGitHubHostVsProxies(ctx context.
 }
 
 // validateScaleSetLabelsVsScope rejects a gateway write whose GitHub scope would put
-// two ScaleSet RunnerSets on one scale-set name (Q791). The gateway is the object that
+// two ScaleSet RunnerSets on one scale-set name. The gateway is the object that
 // binds the scope — the label lives on the RunnerSet — so this closes the create-order
-// gap the way the Q322 guard's RunnerSet half does: a RunnerSet applied before its
+// gap the way the GitHub-bypass guard's RunnerSet half does: a RunnerSet applied before its
 // gateway has no resolvable scope and admits unchecked (§H.7), leaving the arriving
 // gateway the first object that can see the conflict. Only this gateway's own
 // referrers are judged; a collision between two sets elsewhere is not this write's to
@@ -232,7 +231,7 @@ func (v *ActionsGatewayCustomValidator) ValidateCreate(ctx context.Context, obj 
 // the structural gitHubURL check re-runs as version-agnostic defense even though
 // the CRD's immutability CEL should make it unreachable on update. Deletion-only
 // updates — deletionTimestamp set, spec unchanged — are admitted without
-// re-validation (Q518; see validation.DeletionOnlyUpdate).
+// re-validation (see validation.DeletionOnlyUpdate).
 func (v *ActionsGatewayCustomValidator) ValidateUpdate(ctx context.Context, oldObj, newObj *agcv2.ActionsGateway) (admission.Warnings, error) {
 	if validation.DeletionOnlyUpdate(newObj, oldObj.Spec, newObj.Spec) {
 		return nil, nil
@@ -261,9 +260,9 @@ func (v *ActionsGatewayCustomValidator) ValidateUpdate(ctx context.Context, oldO
 }
 
 // scaleSetScopeSettled reports whether an update is exempt from the scale-set scope
-// guard (Q1342): it keeps gitHubURL, so it binds no new scope, and the GMC has written
+// guard: it keeps gitHubURL, so it binds no new scope, and the GMC has written
 // the stored gateway's status, so its update that gates provisioning already passed
-// this webhook (Q1358). Refusing such a write cannot undo a stored collision, and would
+// this webhook. Refusing such a write cannot undo a stored collision, and would
 // let whoever created the other side freeze this gateway against its own edits. Status
 // cannot be set on create (status subresource), so neither a finalizer set at create
 // nor a restored object reaches the exemption: that refusal is what holds a raced
@@ -278,9 +277,9 @@ func (v *ActionsGatewayCustomValidator) ValidateDelete(_ context.Context, _ *agc
 }
 
 // SetupActionsGatewayWebhookWithManager registers the validating webhook for the v2
-// ActionsGateway kind, wired to the infra-only PriorityClass allowlist (Q284), the
-// manager's uncached API reader for the noProxyCIDRs GitHub-bypass guard (Q322), and
-// the reserved-namespace set (Q323) — the GMC's own install namespace is read from
+// ActionsGateway kind, wired to the infra-only PriorityClass allowlist, the
+// manager's uncached API reader for the noProxyCIDRs GitHub-bypass guard, and
+// the reserved-namespace set — the GMC's own install namespace is read from
 // the POD_NAMESPACE env var (populated by the Deployment via the downward API),
 // matching the v1 webhook. The manager's scheme must already include agcv2
 // (the GMC registers it at startup).

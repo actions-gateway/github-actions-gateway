@@ -17,22 +17,22 @@ import (
 // +kubebuilder:webhook:path=/validate-actions-gateway-com-v2-runnerset,mutating=false,failurePolicy=fail,sideEffects=None,groups=actions-gateway.com,resources=runnersets,verbs=create;update,versions=v2,name=vrunnerset-v2.kb.io,admissionReviewVersions=v1
 
 // The validator lists RunnerSets cluster-wide to enforce ScaleSet label uniqueness
-// within a GitHub scope (Q791), so the GMC ServiceAccount needs read access to them
+// within a GitHub scope, so the GMC ServiceAccount needs read access to them
 // (the AGC — not the GMC — owns their lifecycle, hence read-only here). The GMC's
 // role is already a ClusterRole, so the existing rule covers the wider read. Since a
 // ScaleSet set fails closed if this List is denied, the permission is mandatory once
-// ScaleSet is the default (Q264 P5): without it every ScaleSet RunnerSet is rejected
+// ScaleSet is the default: without it every ScaleSet RunnerSet is rejected
 // `cannot list resource "runnersets"`.
 // +kubebuilder:rbac:groups=actions-gateway.com,resources=runnersets,verbs=get;list;watch
 
 // RunnerSetCustomValidator enforces the RunnerSet invariants a spec-scoped CRD CEL
 // rule cannot express:
 //
-//   - No two RunnerSets in one GitHub scope may claim the same first runnerLabel
-//     (Q264 §5a-U7). The scale set's name IS that label, so two such sets would
+//   - No two RunnerSets in one GitHub scope may claim the same first runnerLabel.
+//     The scale set's name IS that label, so two such sets would
 //     register the same scale-set name at GitHub and collide.
 //   - Every priorityTiers[].priorityClassName must be on the platform PriorityClass
-//     allowlist (Q132/Q289): the allowlist is dynamic platform config CEL cannot read.
+//     allowlist: the allowlist is dynamic platform config CEL cannot read.
 //
 // +kubebuilder:object:generate=false
 type RunnerSetCustomValidator struct {
@@ -42,8 +42,8 @@ type RunnerSetCustomValidator struct {
 	PriorityClasses *allowlist.PriorityClassAllowlist
 
 	// reader lists RunnerSets and the ActionsGateways that give them a GitHub scope
-	// for the label-uniqueness guard (Q791), and resolves the gatewayRef/proxyRef pair
-	// for the noProxyCIDRs GitHub-bypass guard (Q322, validateProxyGitHubBypass). It is
+	// for the label-uniqueness guard, and resolves the gatewayRef/proxyRef pair
+	// for the noProxyCIDRs GitHub-bypass guard (validateProxyGitHubBypass). It is
 	// the manager's uncached API reader in production (wired by
 	// SetupRunnerSetWebhookWithManager): a just-created sibling may not be in the
 	// informer cache yet, and admitting a colliding scale-set label through a stale
@@ -76,7 +76,7 @@ func (v *RunnerSetCustomValidator) ValidateCreate(ctx context.Context, obj *agcv
 // and proxyRef can still change, so an update can still move a set onto a colliding
 // label or bind the gateway's GitHub host to a proxy that excludes it. Deletion-only
 // updates — deletionTimestamp set, spec unchanged — are admitted without
-// re-validation (Q518; see validation.DeletionOnlyUpdate).
+// re-validation (see validation.DeletionOnlyUpdate).
 func (v *RunnerSetCustomValidator) ValidateUpdate(ctx context.Context, oldObj, newObj *agcv2.RunnerSet) (admission.Warnings, error) {
 	if validation.DeletionOnlyUpdate(newObj, oldObj.Spec, newObj.Spec) {
 		return nil, nil
@@ -94,7 +94,7 @@ func (v *RunnerSetCustomValidator) ValidateUpdate(ctx context.Context, oldObj, n
 }
 
 // validatePriorityTiers rejects any priorityTiers[].priorityClassName not on the
-// platform PriorityClass allowlist (Q132/Q289). The RunnerSet is tenant-authored —
+// platform PriorityClass allowlist. The RunnerSet is tenant-authored —
 // it is the v2 front door — and the AGC stamps the matched tier's class verbatim
 // onto worker pods (provisioner.buildPod), so an ungated tier is a direct route to
 // the escalation the allowlist exists to stop: Kubernetes ships
@@ -127,7 +127,7 @@ func (v *RunnerSetCustomValidator) ValidateDelete(_ context.Context, _ *agcv2.Ru
 // or repo its gateway's githubURL names. The first label is the scale set's name at
 // GitHub, so two sets sharing it are two controllers driving one scale-set object.
 //
-// The scope, NOT the namespace, is the uniqueness boundary (Q791): the AGC adopts a
+// The scope, NOT the namespace, is the uniqueness boundary: the AGC adopts a
 // scale set by name against the Actions service the gateway's githubURL reaches, so
 // two tenants in different namespaces under one org collide. A same-gateway claim also
 // counts even when that gateway is not yet applied — two sets naming one gateway share
@@ -137,7 +137,7 @@ func (v *RunnerSetCustomValidator) ValidateDelete(_ context.Context, _ *agcv2.Ru
 // Labels after the first are deliberately NOT checked. They are ordinary match
 // targets, so "linux" on a dozen sets is the expected shape, and which set an
 // ambiguous runs-on reaches is GitHub's decision rather than an admission-time
-// collision (Q726). For a single-label set this is the same comparison it has
+// collision. For a single-label set this is the same comparison it has
 // always been.
 //
 // The check is fail-closed: if a List errors, the request is rejected rather than admitted on
@@ -198,8 +198,8 @@ func scaleSetClaimUnchanged(oldObj, newObj *agcv2.RunnerSet) bool {
 
 // validateProxyGitHubBypass rejects a RunnerSet whose proxyRef names an EgressProxy
 // whose noProxyCIDRs would route the set's GitHub host — its gateway's gitHubURL
-// host, a GitHub Enterprise Server host in particular — around that proxy (Q322,
-// noproxy_referrers.go). A set with no proxyRef inherits the gateway's
+// host, a GitHub Enterprise Server host in particular — around that proxy
+// (noproxy_referrers.go). A set with no proxyRef inherits the gateway's
 // defaultProxyRef, a pair the gateway's own admission already validates, so only an
 // explicit proxyRef is checked here. A missing gateway or proxy admits the write
 // (§H.7): the pair is re-checked from the arriving object's side when it is created.
@@ -234,8 +234,8 @@ func (v *RunnerSetCustomValidator) validateProxyGitHubBypass(ctx context.Context
 // namespaced RunnerSet. The manager's scheme must already include agcv2 (the
 // GMC registers it at startup). The uncached API reader backs the sibling-uniqueness
 // guard, matching the v1 ActionsGateway singleton webhook. priorityClasses is the
-// shared platform PriorityClass allowlist priorityTiers are gated against
-// (Q132/Q289); nil forbids every named class, the secure default.
+// shared platform PriorityClass allowlist priorityTiers are gated against;
+// nil forbids every named class, the secure default.
 func SetupRunnerSetWebhookWithManager(mgr ctrl.Manager, priorityClasses *allowlist.PriorityClassAllowlist) error {
 	v := &RunnerSetCustomValidator{reader: mgr.GetAPIReader(), PriorityClasses: priorityClasses}
 	if err := ctrl.NewWebhookManagedBy(mgr, &agcv2.RunnerSet{}).

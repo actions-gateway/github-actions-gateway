@@ -16,9 +16,9 @@ import (
 )
 
 // fakeReader returns a client.Reader preloaded with the given objects, standing in
-// for the manager's uncached API reader in the Q322 referrer-graph guards.
+// for the manager's uncached API reader in the referrer-graph guards.
 //
-// It registers every kind the validators read: the label-uniqueness guard (Q791) is
+// It registers every kind the validators read: the label-uniqueness guard is
 // fail-closed, so an unregistered kind fails admission with a List error rather
 // than exercising the guard under test.
 func fakeReader(t *testing.T, objs ...client.Object) client.Reader {
@@ -28,7 +28,7 @@ func fakeReader(t *testing.T, objs ...client.Object) client.Reader {
 	return fake.NewClientBuilder().WithScheme(scheme).WithObjects(objs...).Build()
 }
 
-// failingReader errors every read, for the fail-closed paths of the Q322 guards.
+// failingReader errors every read, for the fail-closed paths of the referrer-graph guards.
 type failingReader struct{ client.Reader }
 
 func (failingReader) Get(context.Context, client.ObjectKey, client.Object, ...client.GetOption) error {
@@ -61,8 +61,8 @@ func proxyWithNoProxy(namespace, name string, entries ...string) *agcv2.EgressPr
 }
 
 // TestV2ActionsGatewayWebhook_RejectsGHESHostExcludedByDefaultProxy is the referrer
-// side of the Q322 guard: creating (or re-pointing) a gateway whose gitHubURL host —
-// here a GitHub Enterprise Server host — falls in its defaultProxyRef proxy's
+// side of the GitHub-bypass guard: creating (or re-pointing) a gateway whose
+// gitHubURL host — here a GitHub Enterprise Server host — falls in its defaultProxyRef proxy's
 // noProxyCIDRs must be rejected, or the pair would route GHES traffic around the
 // per-tenant proxy.
 func TestV2ActionsGatewayWebhook_RejectsGHESHostExcludedByDefaultProxy(t *testing.T) {
@@ -223,7 +223,7 @@ func TestV2ActionsGatewayWebhook_FailsClosedOnReadError(t *testing.T) {
 }
 
 // TestV2ActionsGatewayWebhook_RejectsReservedNamespaces is the v2 half of the v1
-// reserved-namespace guard (Q323): a gateway makes the GMC provision an AGC control
+// reserved-namespace guard: a gateway makes the GMC provision an AGC control
 // plane into its namespace, so creation in kube-system/kube-public, the default
 // install namespace, or the POD_NAMESPACE-derived install namespace must be denied.
 func TestV2ActionsGatewayWebhook_RejectsReservedNamespaces(t *testing.T) {
@@ -242,7 +242,7 @@ func TestV2ActionsGatewayWebhook_RejectsReservedNamespaces(t *testing.T) {
 }
 
 // TestV2ActionsGatewayWebhook_RejectsMalformedGitHubURL is the v2 half of the v1
-// structural gitHubURL check (Q323): the CRD Pattern only guards the https scheme,
+// structural gitHubURL check: the CRD Pattern only guards the https scheme,
 // so the webhook must reject a URL with no host or no org/enterprise/owner path
 // segment — on update too (version-agnostic defense; the CRD immutability CEL
 // normally makes the update path unreachable).
@@ -281,8 +281,8 @@ func TestV2ActionsGatewayWebhook_RejectsMalformedGitHubURL(t *testing.T) {
 	}
 }
 
-// TestV2ActionsGatewayWebhook_PublicGitHubAlias pins both halves of the alias rule
-// (Q1322). A gateway may not take www.github.com or api.github.com as its host, on
+// TestV2ActionsGatewayWebhook_PublicGitHubAlias pins both halves of the alias rule.
+// A gateway may not take www.github.com or api.github.com as its host, on
 // create or by an update that changes githubURL. A gateway already stored under one
 // stays editable, because githubURL is immutable and a rule that ran on every update
 // would refuse every edit to it.
@@ -333,9 +333,9 @@ func TestV2ActionsGatewayWebhook_PublicGitHubAlias(t *testing.T) {
 	}
 }
 
-// TestV2ActionsGatewayWebhook_ScaleSetLabelScope is the gateway corner of the Q791
-// guard. A RunnerSet applied before its gateway has no resolvable GitHub scope and
-// admits unchecked (§H.7), so without this half the guard is bypassable by apply
+// TestV2ActionsGatewayWebhook_ScaleSetLabelScope is the gateway corner of the
+// label-uniqueness guard. A RunnerSet applied before its gateway has no resolvable
+// GitHub scope and admits unchecked (§H.7), so without this half the guard is bypassable by apply
 // order: the arriving gateway is the first object that can see the conflict.
 func TestV2ActionsGatewayWebhook_ScaleSetLabelScope(t *testing.T) {
 	ctx := context.Background()
@@ -381,7 +381,7 @@ func TestV2ActionsGatewayWebhook_ScaleSetLabelScope(t *testing.T) {
 
 	t.Run("a stored public GitHub alias holds the same scope", func(t *testing.T) {
 		// The apply-order gap again, with the holder stored under an alias before
-		// v2.0.0. The AGC addresses it as public GitHub (Q1322), so a gateway arriving
+		// v2.0.0. The AGC addresses it as public GitHub, so a gateway arriving
 		// on github.com binds the scope the alias gateway's set already holds a name in.
 		for _, alias := range []string{"https://www.github.com/acme", "https://api.github.com/acme"} {
 			v := &ActionsGatewayCustomValidator{reader: fakeReader(t,
@@ -436,7 +436,7 @@ func TestV2ActionsGatewayWebhook_ScaleSetLabelScope(t *testing.T) {
 	})
 
 	t.Run("a reconciled gateway stays editable through a stored collision", func(t *testing.T) {
-		// Q1342: a second tenant's raced pair, or any other route into a stored
+		// A second tenant's raced pair, or any other route into a stored
 		// collision, must not freeze an established gateway against its own edits.
 		held := v2Gateway("tenant-a", "gw-a", "https://github.com/acme", "")
 		held.Finalizers = []string{agcv2.ActionsGatewayFinalizer}
@@ -458,7 +458,7 @@ func TestV2ActionsGatewayWebhook_ScaleSetLabelScope(t *testing.T) {
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "racer")
 
-		// Q1358: a finalizer set at create, or kept by a restore, is not the GMC's
+		// A finalizer set at create, or kept by a restore, is not the GMC's
 		// handshake, so the GMC's first update to such a gateway is still judged.
 		_, err = v.ValidateUpdate(ctx, finalized, finalized)
 		require.Error(t, err)

@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// EgressDestinationAllowlist is the platform-owned gate (Q242 G.1) on which
+// EgressDestinationAllowlist is the platform-owned gate on which
 // non-GitHub destinations a tenant-authored EgressProxy may request via
 // spec.destinationFQDNs / spec.destinationCIDRs. It holds two allowlists, FQDN
 // host suffixes and IP CIDRs, fixed at construction from the GMC

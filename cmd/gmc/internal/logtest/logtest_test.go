@@ -42,7 +42,7 @@ func (s *captureSink) messages() []string {
 // and splitting them into separate top-level tests would let a -run filter
 // reorder or skip the first one.
 //
-// The property under test is the one Q455 turns on: after Install, a
+// The property under test: after Install, a
 // logf.FromContext call on a plain context reaches the installed sink. That can
 // only happen once controller-runtime's root logger promise is fulfilled — and
 // a fulfilled root logger is exactly what stops eventuallyFulfillRoot from

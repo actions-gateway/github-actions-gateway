@@ -27,7 +27,7 @@ func shrinkRetryPacing(t *testing.T, budget, gap time.Duration) {
 // and time stands still until the op calls the returned expire, which moves it to the
 // end of the budget. The op therefore decides which attempt is the last, so the
 // attempt count is exact on a loaded host and an idle one alike. A real budget asks
-// only whether N attempts fit inside it, which is a property of the host (Q1111).
+// only whether N attempts fit inside it, which is a property of the host.
 //
 // Exactly one select case is ever ready at a pass, so the loop has no race to lose.
 func pinRetryClock(t *testing.T) (expire func()) {
@@ -44,7 +44,7 @@ func pinRetryClock(t *testing.T) (expire func()) {
 }
 
 // unreachableErr is the apiserver's text when it could not COMPLETE a webhook call.
-// This is the string the fix keys on, reproduced verbatim from the Q391/Q461 e2e
+// This is the string the fix keys on, reproduced verbatim from e2e
 // failures rather than paraphrased — a paraphrase would let the regex rot silently.
 func unreachableErr() error {
 	return fmt.Errorf(`Internal error occurred: failed calling webhook ` +
