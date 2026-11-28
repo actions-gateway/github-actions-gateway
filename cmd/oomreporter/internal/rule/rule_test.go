@@ -627,3 +627,35 @@ func halfCounted(was, now string) string {
 }
 
 const local = "memory.events.local"
+
+func TestOfLevel_NamesTheLimitTheKernelsLineDoes(t *testing.T) {
+	for _, tc := range []struct {
+		level    cgroup.Level
+		podLimit bool
+		want     Reason
+	}{
+		{cgroup.InPod, false, ContainerLimit},
+		{cgroup.InPod, true, ContainerLimit},
+		{cgroup.PodLevel, false, ContainerLimit},
+		{cgroup.PodLevel, true, PodLimit},
+		{cgroup.QoSLevel, false, PodsLimit},
+		{cgroup.RootLevel, true, PodsLimit},
+		{cgroup.Above, false, AbovePods},
+		{0, false, Unknown},
+	} {
+		assert.Equal(t, tc.want, OfLevel(tc.level, tc.podLimit), "level %d, pod limit %t", tc.level, tc.podLimit)
+	}
+}
+
+func TestLog_NamesTheLogsReasonAndBack(t *testing.T) {
+	for counters, log := range map[Reason]Reason{
+		ContainerLimit: LogContainerLimit, PodLimit: LogPodLimit, PodsLimit: LogPodsLimit, AbovePods: LogAbovePods,
+	} {
+		assert.Equal(t, log, counters.Log())
+		assert.Equal(t, counters, log.Counters())
+		assert.Equal(t, counters, counters.Counters())
+	}
+	assert.Equal(t, Unknown, Unknown.Log())
+	assert.Equal(t, Unknown, LogContainerLimit.Log(), "a log's reason is not one twice")
+	assert.Equal(t, Reason("LogUnknown"), Reason("LogUnknown").Counters())
+}

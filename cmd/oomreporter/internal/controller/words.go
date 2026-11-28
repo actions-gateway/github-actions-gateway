@@ -20,24 +20,38 @@ const eventPrefix = "OOM"
 // reasonProcess is that of an Event of a kill that ended no container.
 const reasonProcess = eventPrefix + "ProcessKilled"
 
-var words = map[rule.Reason]string{
+var words = withLog(map[rule.Reason]string{
 	rule.ContainerLimit: "The container's own memory limit ran out, or those of the pod's containers together.",
 	rule.PodLimit:       "The memory limit in the pod's spec.resources ran out.",
 	rule.PodsLimit:      "The memory limit that all pods of the node share ran out, or that of those of this pod's QoS class.",
 	rule.AbovePods:      "No limit of the pod's or the pods' ran out: memory ran out above them, which on an ordinary node is the node's.",
 	rule.Unknown:        "Which limit ran out is not known.",
+})
+
+// withLog adds the words of the kernel's log's reasons to those of the counters'.
+func withLog(words map[rule.Reason]string) map[rule.Reason]string {
+	for _, r := range []rule.Reason{rule.ContainerLimit, rule.PodLimit, rule.PodsLimit, rule.AbovePods} {
+		words[r.Log()] = wordsLog + words[r]
+	}
+	return words
 }
 
 const (
+	wordsLog     = "The kernel's log says, where the counters say nothing: "
+	wordsLogSays = " The kernel's log names another: "
 	wordsNone    = " No limit of the pod's, or of a container's, ran out with it."
 	wordsProcess = "The kernel killed a process in the pod's cgroup for memory, and no container whole. Which limit ran out is not known."
 )
 
 func (v verdict) text() string {
+	t := words[v.reason]
 	if v.none {
-		return words[v.reason] + wordsNone
+		t += wordsNone
 	}
-	return words[v.reason]
+	if v.logSays != "" {
+		t += wordsLogSays + words[v.logSays]
+	}
+	return t
 }
 
 func (e ended) ref() string { return "container ID " + e.id }
@@ -57,7 +71,9 @@ func (v verdict) condition(pod *corev1.Pod, now time.Time) (c corev1.PodConditio
 		if was.Type != c.Type {
 			continue
 		}
-		if v.weak && was.Status == corev1.ConditionTrue && strings.Contains(was.Message, v.ended.ref()) {
+		// A log's reason replaces nothing but Unknown, and only the counters' reason replaces it.
+		keeps := v.weak || v.reason == rule.Unknown && rule.Reason(was.Reason).Counters() != rule.Reason(was.Reason)
+		if keeps && was.Status == corev1.ConditionTrue && strings.Contains(was.Message, v.ended.ref()) {
 			return was, false
 		}
 		if was.Status == c.Status {
