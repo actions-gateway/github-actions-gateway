@@ -1,5 +1,5 @@
-// Package scalesetlistener implements the AGC's runner-scale-set acquisition tier
-// (Option E, P3). One Listener runs per ScaleSet-protocol RunnerSet: it holds a
+// Package scalesetlistener implements the AGC's runner-scale-set acquisition tier.
+// One Listener runs per ScaleSet-protocol RunnerSet: it holds a
 // single message-queue session against the scale set and provisions exactly one
 // worker pod per assigned job, replacing — for ScaleSet sets only — the classic
 // multiplexer/maxListeners/planID-dedup/SpawnReplacement machinery. The classic tier
@@ -682,9 +682,9 @@ type Listener struct {
 	// Secret that job's completion reclaimed.
 	completed map[string]bool
 	// abandoned holds the jobIDs concluded gone at GitHub, and the jobs
-	// CheckSource refused. Without it the fix would be undone by the ordinary 404
-	// heal: a re-created session polls from cursor 0 and replays the very JobAssigned the
-	// check acted on, and a jobID is a job's UUID — one GitHub has stopped holding is not
+	// CheckSource refused. Without it the assignment check's give-up would be undone by
+	// the ordinary 404 heal: a re-created session polls from cursor 0 and replays the very
+	// JobAssigned the give-up acted on, and a jobID is a job's UUID — one GitHub has stopped holding is not
 	// coming back under the same id.
 	abandoned map[string]bool
 	// inFlight holds the run identity of every job whose worker this listener built and

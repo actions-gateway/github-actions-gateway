@@ -5,7 +5,7 @@ import (
 )
 
 // Metrics holds the Prometheus counters the scale-set acquisition tier emits, mirroring
-// the classic listener.Metrics for the Option E path. The scale-set tier runs
+// the classic listener.Metrics for the scale-set path. The scale-set tier runs
 // one Listener session per ScaleSet-protocol RunnerSet, so every counter is labelled by
 // (namespace, runner_set); job-completion additionally carries the server-reported
 // result. These are distinct from the classic actions_gateway_* series — a Classic
