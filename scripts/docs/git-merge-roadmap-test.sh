@@ -38,7 +38,7 @@ TARGET='docs/roadmap.md'
 WORKDIR="$(mktemp -d)"
 trap 'rm -rf "$WORKDIR"' EXIT
 
-# Q820: the plan-index sibling dies under the parallel runner on a git temp-file
+# The plan-index sibling dies under the parallel runner on a git temp-file
 # error whose message names no command, and passes on rerun. This suite shares
 # its scaffolding, so it gets the same instrumentation before a sighting rather
 # than after one. errtrace is what reaches run_merge's two commits; the other
@@ -106,7 +106,7 @@ roadmap_page() {
 
 # no_auto_maintenance REPO — stop this throwaway repo running background git.
 #
-# Q820: every commit otherwise spawns a detached `git maintenance run --auto`
+# Every commit otherwise spawns a detached `git maintenance run --auto`
 # that outlives it and prunes while the next command writes to the same repo.
 # A fixture repo has nothing to maintain, so the fix is not to start it.
 no_auto_maintenance() {
@@ -439,7 +439,7 @@ expect_conflict 'reorder on both sides            -> markers' \
 	=== "$C" "$A" "$B" -- "$E" "$F" \
 	=== "$B" "$C" "$A" -- "$E" "$F"
 
-# Q1240: two branches each ship a different row behind one bullet and drop its
+# Two branches each ship a different row behind one bullet and drop its
 # ID. Keyed by the whole binding, the base bullet reads as deleted on both sides
 # and each side's rebinding as a new bullet, so the page listed it twice.
 expect_conflict 'rebind/rebind the same bullet    -> markers' \
@@ -681,7 +681,7 @@ fi
 
 # --- no background git in a fixture repo --------------------------------------
 
-# Q820's cause, asserted on behaviour rather than on the config key that
+# Detached maintenance, asserted on behaviour rather than on the config key that
 # currently delivers it: a commit in a fixture repo must spawn nothing that
 # outlives it. Dropping the no_auto_maintenance call turns this red.
 maint_repo="$(plain_repo maintenance)"

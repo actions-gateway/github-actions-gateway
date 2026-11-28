@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 #
-# check-make-targets.sh — entry point for the named-but-absent make target gate
-# (Q1012).
+# check-make-targets.sh — entry point for the named-but-absent make target gate.
 #
 # The logic is check-make-targets.py. This wrapper exists because every gate in
 # this repo is a scripts/ file: the Makefile recipe, the workflow step and

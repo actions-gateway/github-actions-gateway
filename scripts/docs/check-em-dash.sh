@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 #
-# check-em-dash.sh — enforce the em-dash density rule (Q654).
+# check-em-dash.sh — enforce the em-dash density rule.
 #
 # docs/development/documentation-standards.md rations the em-dash and names a
 # threshold ("above roughly 3 per 1,000 words, rewrite"), but nothing enforced
 # it, so it drifted the way the prose-only rule before it did.
 #
 # The counting is done by devtools/docs/emdash over the parsed document
-# (Q612's devtools/docs/markdown); this script is the entry point that selects
+# (devtools/docs/markdown); this script is the entry point that selects
 # the files, so the gate map stays in scripts/. What it excludes from the count
 # — code, headings, link text, raw HTML — and why each is legitimate is in that
 # program's package comment.
@@ -15,7 +15,7 @@
 # It walks the same file set as check-doc-links.sh: every present, non-vendored
 # Markdown file, tracked or untracked-and-not-gitignored, minus symlinks.
 #
-# On top of the ceilings it runs a diff ratchet (Q742): a whole-file ceiling is
+# On top of the ceilings it runs a diff ratchet: a whole-file ceiling is
 # slack wherever a file sits under it, and two PRs can each spend that same slack
 # on their own base and merge to a total above it, which per-PR CI never sees.
 # So the files that changed since the base revision are also measured there, and
@@ -116,16 +116,15 @@ fi
 # went red whenever its inputs were missing would be turned off.
 #
 # A caller that knows it arranged a base sets EM_DASH_REQUIRE_BASE=1, and the
-# skip becomes a hard error. Q742 is a gate that was silently not checking what
-# it claimed to, so the run that is supposed to ratchet must not report the
+# skip becomes a hard error. A skipped ratchet is a gate silently not checking
+# what it claims to, so the run that is supposed to ratchet must not report the
 # ceilings as the whole verdict when it could not. The doc-links workflow sets
 # it beside the fetch that provides the base.
 #
 # Deliberately not keyed on `CI`. That reads an ambient variable the caller did
 # not set, which made the gate behave one way under `make check` and another on
 # a runner, and it fired inside this gate's own fixtures, whose repos have no
-# origin/main on purpose (measured on PR #1681: 12 assertions red on the runner,
-# green locally). An explicit opt-in cannot be tripped by an environment.
+# origin/main on purpose. An explicit opt-in cannot be tripped by an environment.
 resolve_base() {
     local base
     if [[ -n "$BASE_REV" ]]; then

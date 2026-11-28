@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # check-event-runbook.sh — hold every Event reason the AGC emits to its runbook
-# entry (Q850). An Event is met in `kubectl describe`, where a reason with no remedy
+# entry. An Event is met in `kubectl describe`, where a reason with no remedy
 # is no help. What the checks assert is in the package comment beside
 # devtools/docs/eventreasons.
 #

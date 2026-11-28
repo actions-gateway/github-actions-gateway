@@ -9,16 +9,17 @@
 #      linked from the cell itself. A ✅/💤/ⓘ row is exempt — it is claiming no
 #      open work, so there is nothing for an item to back.
 #
-#      This read the Progress table until Q889 deleted it, asking the mirror
-#      question: is this plan referenced anywhere in the backlog? Progress
-#      answered it for 21 plans whose work had finished, and the ✅ it answered
-#      with is the same marker docs/plan/README.md carries in its own Status
-#      cell — so the signal survives the table, one file closer to the claim it
-#      guards. The direction reverses with it, and gains rather than loses: a
-#      finished plan no longer has to be referenced to stay legal, and a plan
-#      *claiming* open work now has to prove it, which is the case that goes
-#      stale silently. Both rows this found on arrival said "all phases shipped"
-#      under a ⚠️ (Q893's class, caught by reading rather than by a gate).
+#      This read the Progress table before the item store replaced it, asking
+#      the mirror question: is this plan referenced anywhere in the backlog?
+#      Progress answered it for 21 plans whose work had finished, and the ✅ it
+#      answered with is the same marker docs/plan/README.md carries in its own
+#      Status cell — so the signal survives the table, one file closer to the
+#      claim it guards. The direction reverses with it, and gains rather than
+#      loses: a finished plan no longer has to be referenced to stay legal, and
+#      a plan *claiming* open work now has to prove it, which is the case that
+#      goes stale silently. Both rows this found on arrival said "all phases
+#      shipped" under a ⚠️ (invariant 5's class, caught by reading rather than
+#      by a gate).
 #
 #      A plan that has genuinely finished is archived — see
 #      docs/development/maintaining-backlog.md#archiving-completed-plan-docs.
@@ -32,7 +33,7 @@
 #
 #      Measured 2026-09-12: 39 of the 68 active rows carried ✅, and 24 of those
 #      were referenced by no live item, i.e. were archive-ready and had been for
-#      some time (Q894). `make plan-index-check` passed over all 24 and always
+#      some time. `make plan-index-check` passed over all 24 and always
 #      would have.
 #
 #      Escape hatch is the same ⓘ the other invariants respect: a plan retained
@@ -50,7 +51,7 @@
 #      matching section (docs/plan/*.md → an active row; docs/plan/archive/*.md →
 #      an Archive row), and every README row must point at a file that exists.
 #      A plan doc on disk but missing from the index is invisible —
-#      q264-scale-set-protocol.md was, for its whole life (Q290). A README row
+#      q264-scale-set-protocol.md was, for its whole life. A README row
 #      whose file is gone is a stale link. Direction 1 only sees plans that made
 #      it into README; this direction catches the ones that never did.
 #
@@ -63,8 +64,8 @@
 #      dies with the row and `make doc-links` says so, on the cell that now
 #      summarizes work that finished. Nothing else can see this. A plan's rollup
 #      only changes when its last Queue row closes, and the worker closing that
-#      row has no way to know it was the last (Q800: three stale cells across
-#      1.4 and 1.5, every individual row updated correctly).
+#      row has no way to know it was the last (three stale cells across 1.4
+#      and 1.5, every individual row updated correctly).
 #
 #      Column 3 only. A bare ID in the Scope cell describes what the plan was
 #      about and stays true after the row closes; the Status cell is the claim
@@ -74,9 +75,9 @@
 #      the project has already published cannot carry an open marker (❌/🔲/🚧).
 #      Invariant 3 reads the *form of an ID*; the staleness lives in the prose
 #      around it, so the two never overlap. `release-1.3.md` read "❌ Open — one
-#      gate left ... Q484" with Q484 bare and its row gone: invariant 3 held and
+#      gate left" with that gate's ID bare and its row gone: invariant 3 held and
 #      the gate passed on `main` every day for the nine days after `v1.3.0`
-#      shipped (Q802, Q812). The tag is a fact the cell cannot argue with.
+#      shipped. The tag is a fact the cell cannot argue with.
 #
 #      Skipped when no stable tag resolves (a fresh fork), because there is then
 #      no release to contradict. ⚠️ stays legal on a shipped release: a residual
@@ -96,8 +97,7 @@
 #      5b mirrors invariant 1, in its direction: a paragraph whose plan the store
 #      still backs with a live item must link at least one live row. An unpinned
 #      claim has no anchor to lose, which is how merge-drivers-go.md read
-#      "Phase 1 in progress" for the four days after Phase 1 merged in #1819 —
-#      Q893's own instance, and the only live one when this was written.
+#      "Phase 1 in progress" for the four days after Phase 1 merged.
 #      Invariant 1 cannot see it: that rule reads the index cell, which said
 #      "🚧 In progress" and was true of the plan as a whole.
 #
@@ -110,7 +110,7 @@
 #      at it. Every PR that closes a gating item would otherwise rewrite the same
 #      two lines, so each merge leaves the next PR conflicted and a release batch
 #      merges one at a time. Measured on the 2.1 plan: 12 of the 15 commits that
-#      touched it rewrote its index row, and 12 edited its banner (Q1185).
+#      touched it rewrote its index row, and 12 edited its banner.
 #
 #      Invariant 5 leaves an untagged release plan to this rule, since 5b would
 #      demand the link this one refuses. Once the tag resolves, 5 applies again
@@ -369,10 +369,9 @@ fi
 # Invariant 3: a Status cell links a QNNN iff that item is still in the store.
 # One awk pass over both files — the live-ID list first, then the active part of
 # README. Escaped pipes are protected before the column split: a `\|` inside a
-# cell shifts every column after it, which is the defect the backlog lint
-# carried until Q625.
+# cell shifts every column after it.
 #
-# The live set is the store's filenames (Q889). It is written to a file rather
+# The live set is the store's filenames. It is written to a file rather
 # than passed with -v because awk's two-file FNR == NR idiom is what the second
 # pass already uses, and an ID list is exactly one ID per line.
 ids_file="$(mktemp)"
@@ -594,7 +593,7 @@ fi
 # doc's scope, method and verdict, which describe the work rather than claim its
 # state — the same cut invariant 3 makes when it reads column 3 and leaves the
 # Scope cell alone, and the reason v2-api-gap-analysis.md is not charged for
-# naming Q273 in its Goal sentence. Requiring the paragraph to sit above the
+# naming an item in its Goal sentence. Requiring the paragraph to sit above the
 # first heading is what keeps a mid-doc one out: security.md carries a `**Status`
 # line at 1035, a thousand lines below anything a reader takes as the rollup.
 #

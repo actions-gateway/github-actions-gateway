@@ -28,7 +28,7 @@ TARGET='docs/plan/README.md'
 WORKDIR="$(mktemp -d)"
 trap 'rm -rf "$WORKDIR"' EXIT
 
-# Q820: under the parallel runner this suite occasionally dies on a git
+# Under the parallel runner this suite occasionally dies on a git
 # temp-file error whose message names no command, and it passes on rerun, so the
 # next occurrence is the only chance to see which call failed. errtrace carries
 # the ERR trap into run_merge, whose two commits it would otherwise miss.
@@ -39,7 +39,7 @@ q820_dirstate() {
 }
 
 # q820_report RC LINE COMMAND — the ERR trap. Names the failing call, then
-# records whether the throwaway trees are still on disk. git reaches the Q820
+# records whether the throwaway trees are still on disk. git reaches that
 # signature from its loose-object write path, which it enters long after
 # validating the repository, so the message itself cannot say whether anything
 # was removed; only a reading taken here can. RC/LINE/COMMAND are arguments
@@ -118,7 +118,7 @@ plan_index() {
 
 # no_auto_maintenance REPO — stop this throwaway repo running background git.
 #
-# Q820: every commit otherwise spawns `git maintenance run --auto --detach`, and
+# Every commit otherwise spawns `git maintenance run --auto --detach`, and
 # roughly nine per suite run reach `git repack --cruft`, pruning the objects they
 # packed and removing each fanout directory that empties. Detached, that gc
 # outlives its commit and runs while the next command writes to the same repo; a
@@ -325,8 +325,8 @@ ARCH="$(arow old.md '2026-07-01 — Q1')"
 # --- what the plan workflow produces by construction ---------------------------
 
 # Two branches each file a plan and append its row to the same table. Adjacent
-# adds are the case a plain three-way merge cannot absorb, and the one the Q611
-# history measurement found four times in a single day.
+# adds are the case a plain three-way merge cannot absorb, and the one a history
+# measurement found four times in a single day.
 expect_resolved 'add/add adjacent rows            -> both present' \
 	'a.md b.md c.md d.md sec.md archive/old.md' \
 	=== "$A" "$B" -- "$SEC" -- "$ARCH" \
@@ -600,11 +600,11 @@ fi
 # conflicts by construction — and the gate runs over the merged tree.
 #
 # The fixture is a replica of this repo, so it has to carry whatever the gate
-# reads. That set is not stable: Q889 changed it twice in one cutover, gaining
-# docs/queue/ in phase 3 and losing docs/STATUS.md in phase 6, and both times
-# the only thing that noticed was this suite going red -- a suite named for the
-# driver, which nobody editing the gate has reason to open. So the set is read
-# out of the gate rather than restated here.
+# reads. That set is not stable: the item-store migration changed it twice,
+# gaining docs/queue/ in phase 3 and losing docs/STATUS.md in phase 6, and both
+# times the only thing that noticed was this suite going red -- a suite named
+# for the driver, which nobody editing the gate has reason to open. So the set
+# is read out of the gate rather than restated here.
 #
 # Read as text, never run: this suite asserts the driver, and asking the gate
 # what it needs would let the fixture be defined by a script the same block
@@ -647,7 +647,7 @@ cp "$REPO_ROOT/scripts/lib/merge-driver-common.sh" "$gate_repo/scripts/lib/"
 # the module and somewhere to cache the binary.
 ln -s "$REPO_ROOT/devtools" "$gate_repo/devtools"
 ln -s "$REPO_ROOT/.build" "$gate_repo/.build"
-# The gate sources common.sh for resolve_release_tag (Q812), and resolves it from
+# The gate sources common.sh for resolve_release_tag, and resolves it from
 # its own location, so the copy has to come along or it dies before it checks
 # anything — which the baseline below reads as a red tree.
 cp "$REPO_ROOT/scripts/lib/common.sh" "$gate_repo/scripts/lib/"
@@ -715,7 +715,7 @@ fi
 
 # --- no background git in a fixture repo --------------------------------------
 
-# Q820's cause, asserted on behaviour rather than on the config key that
+# Detached maintenance, asserted on behaviour rather than on the config key that
 # currently delivers it: a commit in a fixture repo must spawn nothing that
 # outlives it. Dropping the no_auto_maintenance call turns this red.
 maint_repo="$(plain_repo maintenance)"

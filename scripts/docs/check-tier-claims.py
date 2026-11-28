@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Fail when a prose tier claim drifts from the canonical section it paraphrases (Q848).
+"""Fail when a prose tier claim drifts from the canonical section it paraphrases.
 
 `docs/why-gag.md` summarises boundaries that `docs/operations/` states canonically, and
 a summary of a tier boundary goes stale in a way no existing gate sees. Measured
 2026-08-14: `why-gag.md` called the Pending-reap re-run classic-only for the whole
-`v1.4.0` cycle after Q766 had made it reach both tiers. The paragraph's upkeep comment
-asked the author to re-read it when a case was *added or removed*, and Q766 neither
-added nor removed one, so the instruction never fired. Q776 gates the metric half of
-tier drift and the roadmap checker gates the `gag-tier-badge`; prose had nothing.
+`v1.4.0` cycle after a change had made it reach both tiers. The paragraph's upkeep
+comment asked the author to re-read it when a case was *added or removed*, and that
+change neither added nor removed one, so the instruction never fired.
+check-metric-reference gates the metric half of tier drift and the roadmap checker gates
+the `gag-tier-badge`; prose had nothing.
 
 The rule is a stamp, not a semantic judgement. A paragraph making a tier claim carries
 

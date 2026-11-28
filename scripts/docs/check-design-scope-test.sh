@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/docs/check-design-scope.sh — the design-doc scope rule
-# (Q774).
+# Unit tests for scripts/docs/check-design-scope.sh — the design-doc scope rule.
 #
 # The gate reads a branch rather than a tree, so each case builds a throwaway
 # repo with a base commit and a branch commit on top, and the assertion is about
@@ -52,7 +51,7 @@ new_repo() {
     git -C "$WORK" config user.name Test
     # git spawns a detached `git maintenance run --auto` from commit, which
     # outlives it and prunes the fixture while the next command writes to it
-    # (Q820). check-fixture-maintenance.sh holds every suite to this.
+    # check-fixture-maintenance.sh holds every suite to this.
     git -C "$WORK" config maintenance.auto false
     mkdir -p "$WORK/docs/design" "$WORK/docs/operations"
     printf '# Design\n\nThe reconciler owns the pod template.\n' >"$WORK/docs/design/arch.md"

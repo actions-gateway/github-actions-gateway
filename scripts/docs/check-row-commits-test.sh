@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Unit tests for scripts/docs/check-row-commits.sh — the row-deletion commit
-# rule (Q1100).
+# rule.
 #
 # The gate reads a branch's commits rather than its tree, so each case builds a
 # throwaway repo with a base commit, an origin/main pointing at it, and one or
@@ -52,7 +52,7 @@ new_repo() {
     git -C "$WORK" config user.name Test
     # git spawns a detached `git maintenance run --auto` from commit, which
     # outlives it and prunes the fixture while the next command writes to it
-    # (Q820). check-fixture-maintenance.sh holds every suite to this.
+    # check-fixture-maintenance.sh holds every suite to this.
     git -C "$WORK" config maintenance.auto false
     mkdir -p "$WORK/docs/queue" "$WORK/scripts/docs" "$WORK/docs/development"
     cp "$REPO_ROOT/scripts/docs/queue.py" "$WORK/scripts/docs/queue.py"

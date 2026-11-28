@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 #
 # Unit tests for scripts/docs/check-tier-claims.sh — the prose tier-claim stamp
-# gate (Q848).
+# gate.
 #
 # Each case builds a throwaway repo holding a summary page and the canonical page
 # it paraphrases, so the assertions are about the rules rather than about whatever
 # the shipped pages happen to say today.
 #
-# The case that matters is the third: it replays the Q766 tier move — the measured
+# The case that matters is the third: it replays a real tier move — the measured
 # failure this gate exists to catch — against a stamp taken before it, and requires
 # red. Its control is the fourth, a non-tier edit to the same section, which must
 # stay green. A digest gate that fired on every edit to a long section would be
@@ -155,7 +155,7 @@ Eviction and preemption both come back, on both acquisition tiers.
 MD
 run_gate "a current stamp passes" 0
 
-# Replay a tier move in the canonical section, the Q766 shape: the stamp is now
+# Replay a tier move in the canonical section: the stamp is now
 # stale and the paraphrase must be re-read.
 awk '{ sub(/on \*\*both acquisition tiers\*\*/, "on the **classic tier** only"); print }' \
     "$WORK/docs/operations/canonical.md" >"$WORK/canonical.new"

@@ -98,7 +98,7 @@ async def retry(attempt, page, new_page, path: str, error: type[Exception], atte
     """Run `attempt(page)`, retrying any Playwright error on a fresh page; returns (page, result).
 
     A retry rather than a longer timeout, and not a block on off-host requests:
-    Q1165's sighting timed out on a page whose only off-host requests are XHRs,
+    an observed timeout was on a page whose only off-host requests are XHRs,
     which never delay `load` (hanging every off-host request left it loading in
     0.4s, measured 2026-10-09). A fresh page because retrying the same one did
     not recover: a merge-group run timed out twice on one path, then failed

@@ -41,12 +41,12 @@ item() {  # item <repo> <id>
 # and files Q10, then a branch off the base that files Q20 and Q21. Both sides
 # edit shared.txt, so the rebase and the merge below always conflict there and
 # never inside the store: the store's row set is collateral of a hunk elsewhere,
-# which is the shape #1471 met.
+# which is the shape a real rebase met.
 newrepo() {
     local r="$1"
     mkdir -p "$r"
     git init -q -b main "$r"
-    # Q820: no detached maintenance racing the next command in a fixture repo.
+    # No detached maintenance racing the next command in a fixture repo.
     git -C "$r" config maintenance.auto false
     git -C "$r" config user.email t@e.com
     git -C "$r" config user.name T

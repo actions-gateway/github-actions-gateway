@@ -17,7 +17,7 @@
 # What that buys is a trivial rebase instead of a hand-resolved one. It does NOT
 # reduce merge-queue evictions, and no local driver can: GitHub performs the
 # queue's merge itself and never runs a per-clone driver. docs/STATUS.md is the
-# standing demonstration — it has had an ID-keyed driver since Q611, local
+# standing demonstration — it has an ID-keyed driver, local
 # rebases resolve it silently, and PRs still go CONFLICTING on GitHub.
 #
 # WHAT IT DOES. Each table's data rows are merged as a set keyed on the link in

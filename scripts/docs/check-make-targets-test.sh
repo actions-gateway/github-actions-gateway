@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Unit tests for scripts/docs/check-make-targets.sh — the named-but-absent make
-# target gate (Q1012).
+# target gate.
 #
 # The first pair is the injected defect and its control: a page naming a target
 # no Makefile declares must go red, and the same page naming a real one must go

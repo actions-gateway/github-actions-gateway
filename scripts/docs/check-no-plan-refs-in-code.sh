@@ -48,7 +48,7 @@ cd "$REPO_ROOT" || exit 2
 
 # Both lists cover present files — tracked or untracked-and-not-gitignored — so
 # a brand-new script, workflow or Go file is scanned by its own first `make
-# check` (Q619). Command substitution, not `mapfile < <(...)`: it keeps the
+# check`. Command substitution, not `mapfile < <(...)`: it keeps the
 # selection under `set -o pipefail`, so a failing `git ls-files` aborts the gate
 # rather than reducing it to a silently green empty file set.
 
@@ -70,8 +70,8 @@ fi
 # The plan index is exempt in Go for the same reason it is in a shell comment,
 # below: it never moves, archival only re-bases a row inside it, so naming it
 # cannot rot. Everything else in the plan tree stays rejected in Go anywhere in
-# the file, comment or string literal. The merge driver for that index is Go
-# (Q1046), which is what first needed this.
+# the file, comment or string literal. The merge driver for that index is Go,
+# which is what needs this.
 go_hits=""
 if (( ${#go_files[@]} > 0 )); then
     go_hits="$(grep -nE 'docs/plan/|\.\./plan/' -- "${go_files[@]}" \

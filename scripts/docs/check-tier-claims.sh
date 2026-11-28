@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# check-tier-claims.sh — entry point for the prose tier-claim stamps (Q848).
+# check-tier-claims.sh — entry point for the prose tier-claim stamps.
 #
 # The logic is check-tier-claims.py. This wrapper exists for the same reason
 # check-queue-rules.sh does: every gate in this repo is a scripts/ file, which

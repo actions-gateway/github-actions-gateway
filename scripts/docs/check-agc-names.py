@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Hold every AGC Deployment reference in the operator docs to a stated API version (Q1098).
+"""Hold every AGC Deployment reference in the operator docs to a stated API version.
 
 The AGC is one Deployment per namespace under v1, named `actions-gateway-controller`,
 and one per gateway under v2, named `<gateway>-agc` from `AGCResourceSuffix`. A command
 written with the v1 name names nothing on a v2 tenant, and a reader on the recommended
 path gets no signal that it does not apply to them. Thirty such references across eight
 pages were measured on 2026-09-12, of which one was correct — a page applying a v1 CR —
-and four were bare-name forms (`get deploy … <name>`) that Q1098's own `deploy/` pattern
+and four were bare-name forms (`get deploy … <name>`) that a `deploy/` pattern alone
 could not see.
 
 Three rules, all functions of the tree alone:
@@ -22,7 +22,7 @@ Three rules, all functions of the tree alone:
    `<gateway>-agc` in the docs is checked against `AGCResourceSuffix` in the GMC
    builder, so renaming the suffix in code cannot leave the docs silently wrong.
 
-3. **Every v1 AGC `app=` selector is version-labelled** (Q1099). The bare `app` label
+3. **Every v1 AGC `app=` selector is version-labelled**. The bare `app` label
    carries `<gateway>-agc` under v2 and the fixed name under v1, so
    `-l app=actions-gateway-controller` selects nothing on a v2 tenant. Unlike a
    Deployment name, this one has a version-neutral answer: `app.kubernetes.io/name`

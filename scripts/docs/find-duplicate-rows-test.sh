@@ -142,7 +142,8 @@ expect 'the same pair without the link stays silent' '' -- \
 
 # --- green: what must stay silent ------------------------------------------
 
-# The control: Q634 as filed, against the rows that were live at the time.
+# The control: a real novel title as filed, against the rows that were live at
+# the time.
 backlog "Q619|[Three gates scan tracked files only, so a new file misses its own \`make check\`]($doclinks_link)|ci" \
 	'Q650|[Em-dash density in the design and operations docs](development/documentation-standards.md)|docs' \
 	'Q500|[Two concurrent live-GitHub runs collide on the fixture repo](plan/q459.md)|tests'
@@ -166,7 +167,7 @@ backlog 'Q595|[Unrelated row](operations/troubleshooting.md)|bug'
 expect 'Flake watch rows are searched too' Q549 -- \
 	'Provisioner eviction tests flake under parallel load'
 
-# Q509's case — a Progress anchor naming a plan rather than an item — has no
+# A Progress anchor naming a plan rather than an item has no
 # equivalent here and is deliberately gone rather than ported. It existed
 # because plan rows and item rows shared one file and only their shape told
 # them apart; the store holds Q*.md items and nothing else, so the matcher has
@@ -298,7 +299,7 @@ fi
 # assertion is on the scoring choice rather than on a count: Jaccard charges a
 # short body for being short, where containment would let it match everything.
 # The planted pair shares body vocabulary and NO title vocabulary, which is the
-# shape the title matcher provably cannot reach (Q1045).
+# shape the title matcher provably cannot reach.
 
 mkdir -p "$WORK/bodies"
 cat >"$WORK/bodies/Q800.md" <<'MD'

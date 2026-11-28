@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
 # check-release-ladder.sh — bind the release ladder's punted table to the
-# backlog status of the items it names (Q932), and each rung's scope ledger to
-# the `X.Y-gate` labels (Q1087). The page is
+# backlog status of the items it names, and each rung's scope ledger to the
+# `X.Y-gate` labels. The page is
 # docs/plan/release-ladder.md  no-plan-refs: it is this gate's subject, so naming it is the point
 #
 # The page partitions seven items: a table of what is punted past `v2.0.0`,
@@ -12,8 +12,7 @@
 # `check-plan-index` is the neighbouring gate and does not cover this: its
 # invariants bind a Status cell to a row *existing* (`[[ -f "$store/$id.md" ]]`),
 # never to what that row's status says. So a revived item stays in the punted
-# table indefinitely — Q408 and Q564 sat there for five days after both came
-# back on 2026-08-13, and the page went on calling them punted.
+# table indefinitely, and the page goes on calling it punted.
 #
 # Three assertions, two of them directions of each other:
 #   1. Every item the punted table names is `status: deferred`. This is the
@@ -34,13 +33,13 @@
 # Every count reads `is|are`, and so does the marker that finds the paragraph at
 # all. A section down to one item takes the singular, and pinning the plural left
 # "One of the original M are back" as the only sentence this gate would accept
-# (Q965). The verb is still required rather than wildcarded: dropping it must
+# The verb is still required rather than wildcarded: dropping it must
 # refuse, so a rewrite cannot quietly take the count out of the gate's reach.
 #
 # Assertion 1 alone would pass a tree where every punted row is correctly
 # deferred and the revived paragraph still named one of them.
 #
-# Three more bind each rung's plan to the store (Q1087, Q1185); 4 and 5 are each the
+# Three more bind each rung's plan to the store; 4 and 5 are each the
 # other's direction:
 #   4. An item labelled `X.Y-gate` is marked `X.Y-gate` in the scope ledger of
 #      the plan the ladder's X.Y rung links. A label with no rung, a rung with no
@@ -54,7 +53,7 @@
 #      is closed. A closed item's row does not read as open (🔲 ❌ 🚧), and a live
 #      one's does not read ✅ unless the item is deferred, which is how a fixed
 #      flake is watched. The ledger is the one place that says what a release waits
-#      for (Q1185), so its Status column is held to the store the way a plan's
+#      for, so its Status column is held to the store the way a plan's
 #      Status cell is.
 # "Names as gating" is the ledger's `Gates?` column, which every release plan
 # already carries by convention; the rest of a plan mentions many rows.
@@ -107,7 +106,7 @@ done
 PUNTED_HEADING='## What is punted past'
 # `is|are` for the same reason the counts below take it: a single revived item
 # takes a singular verb, and pinning the plural here made the paragraph itself
-# unfindable, so the count fix alone would have left the gate refusing (Q965).
+# unfindable, so the count fix alone would leave the gate refusing.
 REVIVED_MARKER='(is|are) back\.\*\*'
 
 # The Q-IDs inside the punted table: the rows between its heading and the next
@@ -129,8 +128,8 @@ punted_ids() {
 # The Q-IDs in the revived paragraph, up to its first colon. That boundary is
 # the prose's own: the clause before it names the items whose triggers fired,
 # and the clause after gives the evidence they fired on, which cites other
-# items. Reading the whole paragraph collects the evidence too — Q725 is named
-# there as the demand behind Q564's trigger, and is neither punted nor revived.
+# items. Reading the whole paragraph collects the evidence too, and an item named
+# there as the demand behind a trigger is neither punted nor revived.
 revived_ids() {
 	awk -v marker="$REVIVED_MARKER" '
 		$0 ~ marker {
@@ -235,7 +234,7 @@ count_word() {
 # class needs no escaping in either awk.
 # `is|are` in all three: a section down to a single item takes a singular verb,
 # and pinning the plural made the only grammatical sentence one the gate rejected
-# (Q965). `(is|are)` rather than a wildcard, so a rewrite that drops the verb
+# `(is|are)` rather than a wildcard, so a rewrite that drops the verb
 # still fails to match and the refusal below fires rather than the count drifting.
 still_word="$(count_word '[(][a-z]+ of them still (is|are)[)]' '[(]')"
 back_word="$(count_word '[*][*][A-Za-z]+ of the original [a-z]+ (is|are) back[.][*][*]' '[*][*]')"
@@ -266,7 +265,7 @@ if ((still_n != ${#punted[@]})); then
 fi
 # An empty revived paragraph is legal only when the prose says so. Every revived
 # item eventually ships, and the last one to do it leaves the paragraph naming
-# nobody -- Q408 was that item. Reading the emptiness as a shape change would
+# nobody. Reading the emptiness as a shape change would
 # then make the page ungateable at exactly the moment the ladder is working. So
 # the declared count decides: a page claiming "None ... are back" has said the
 # set is empty, and a page claiming a number while naming no ID has drifted.
@@ -283,7 +282,7 @@ if ((${#punted[@]} + ${#revived[@]} != total_n)); then
 fi
 
 # 4 and 5. A gate label and its release plan's scope ledger, each direction of the
-# other (Q1087). The rung-to-plan mapping is read off the ladder table's links,
+# other. The rung-to-plan mapping is read off the ladder table's links,
 # never templated from the version: the 2.0 rung's plan is not named for 2.0, and
 # a template passes every release whose plan is named the way it guesses.
 declare -A rung_plan=()

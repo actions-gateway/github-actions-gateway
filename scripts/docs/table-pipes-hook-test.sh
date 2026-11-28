@@ -3,7 +3,7 @@
 # Unit tests for hooks/table_pipes.py — the MkDocs hook that renders `\|` inside
 # a table cell's code span as `|`, the way GitHub does, and warns (a failed
 # `--strict` build) on any `\|` a table cell's code still renders. A missed
-# rewrite publishes a PromQL query that matches a literal pipe (Q1269).
+# rewrite publishes a PromQL query that matches a literal pipe.
 # Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
 #
 # python3 is an extended-tier prerequisite (scripts/ci/check-tools.sh), not a

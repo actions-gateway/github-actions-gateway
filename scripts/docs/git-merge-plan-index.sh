@@ -12,7 +12,7 @@
 # top of the Archive table, and the topical sections concentrate those edits on
 # the same few neighbours — so two branches routinely rewrite adjacent lines.
 # Measured over the seven changes to the file that merged on 2026-08-03, four
-# conflict when replayed from a common base (Q611).
+# conflict when replayed from a common base.
 #
 # WHAT IT DOES. Each table's data rows are merged as a set keyed on the plan
 # path in column 1 — the same cell scripts/docs/check-plan-index.sh reads, so

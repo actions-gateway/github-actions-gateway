@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # check-release-links.sh — resolve a release note's absolute site links against a
-# local docs-site build (Q636).
+# local docs-site build.
 #
 # Release notes are the one doc whose links are all absolute. They point into the
 # versioned site (https://actions-gateway.com/X.Y.Z/…) so an operator reading the

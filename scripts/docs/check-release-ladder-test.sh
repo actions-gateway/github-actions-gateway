@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/docs/check-release-ladder.sh (Q932): a punted item that
+# Unit tests for scripts/docs/check-release-ladder.sh: a punted item that
 # revived fails, a revived item that was re-parked fails, the prose counts are
 # held to what the sections hold, and every read that would leave the gate
 # verifying nothing refuses with rc 2.
 #
 # Both directions are asserted because each half of this gate is the other's
 # blind spot. Checking only that punted items are Deferred passes a page whose
-# revived paragraph still names one of them, which is the five-day state Q932
-# was filed for; checking only the revived half passes the table going stale.
+# revived paragraph still names one of them, which is the state that stood for
+# five days; checking only the revived half passes the table going stale.
 #
 # The evidence-ID case is a regression, not a hypothetical. The revived
 # paragraph cites another item as the demand behind a trigger, and reading the
@@ -69,7 +69,7 @@ write_page() {
 #
 # Every fixture is built in an assignment, never inside expect's argument list:
 # an argument drops the substitution's status, so a builder that failed or was
-# killed hands the checker an empty path and reads as its rc 2 (Q1145). As an
+# killed hands the checker an empty path and reads as its rc 2. As an
 # assignment, errexit ends the suite with the builder's own status instead.
 expect() {
 	local name="$1" want="$2" desc="$3" page="$4" store="$5" rc=0 out
@@ -99,7 +99,7 @@ store="$(write_store evid Q565:deferred Q566:deferred Q765:deferred Q408:ready Q
 expect evidence-id 0 'an item cited as evidence is not counted as revived' \
 	"$page" "$store"
 
-# Q932's defect: a trigger fired, the item came back, the table still calls it
+# The defect: a trigger fired, the item came back, the table still calls it
 # punted. This is the state that stood for five days.
 page="$(write_page rev "$TWO_ROWS" three "$BACK")"
 store="$(write_store rev Q565:ready Q566:deferred Q765:deferred Q408:ready Q564:ready Q725:ready)"
@@ -157,9 +157,9 @@ store="$(write_store rce Q565:deferred Q566:deferred Q765:deferred)"
 expect revived-claimed-empty 2 'a paragraph claiming revived items while naming none refuses' \
 	"$page" "$store"
 
-# A section down to one item takes a singular verb, which the gate used to reject
-# outright: the only grammatical sentence was unmatchable, so the page had to say
-# "One ... are back" to stay green (Q965). Both counts, because the punted aside
+# A section down to one item takes a singular verb, so a gate pinning the plural
+# makes the only grammatical sentence unmatchable and the page would have to say
+# "One ... are back" to stay green. Both counts, because the punted aside
 # carries the identical wording and would otherwise be half-fixed.
 ONE_ROW='| Demand | [Q565](../queue/Q565.md) rate limiting |'
 SINGULAR_BACK='**One of the original two is back.** [Q408](../queue/Q408.md) waited on an ask, and it fired.'
@@ -184,7 +184,7 @@ store="$(write_store vb Q565:deferred Q408:ready)"
 expect verbless 2 'a sentence with no verb at all still refuses' \
 	"$page" "$store"
 
-# Q1087: a gate label and its rung's scope ledger, each direction of the other.
+# A gate label and its rung's scope ledger, each direction of the other.
 # The ladder links each rung to a plan file beside the page, and the 2.0 rung's
 # plan is deliberately not named for 2.0, so a filename template would miss it.
 # write_ladder NAME — a page whose punted half is valid, with a two-rung ladder.
@@ -257,7 +257,6 @@ expect label-unnamed 1 'a gate-labelled row its ledger does not name fails' \
 	"$page" "$store"
 
 # The second inversion: a row the ledger calls gating that carries no label.
-# Q264 and Q273 stood this way until 2026-09-08.
 write_plan unlabelled 19 "$LEDGER_19"
 write_plan unlabelled ga "$LEDGER_GA"
 page="$(write_ladder unlabelled)"

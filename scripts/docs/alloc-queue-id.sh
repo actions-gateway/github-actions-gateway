@@ -2,13 +2,12 @@
 #
 # alloc-queue-id.sh — allocate backlog Q-IDs by claiming a ref on the remote.
 #
-# Replaces the `**Next ID:** QN` counter that used to live in docs/STATUS.md.
-# That counter was a single mutable line, so two sessions filing a row
-# concurrently always took the same ID and always conflicted on the same line
-# — by construction, not by luck. Resolving it meant renumbering: the row, its
-# `<a id="QN"></a>` anchor, every `(#QN)` cross-reference, the plan doc, the
-# PR body, the commit subject. Q382 recorded three such renumberings across a
-# single PR's rebases.
+# A shared `**Next ID:** QN` counter cannot do this job. A counter is a single
+# mutable line, so two sessions filing a row concurrently always take the same
+# ID and always conflict on the same line — by construction, not by luck.
+# Resolving it means renumbering: the row, its `<a id="QN"></a>` anchor, every
+# `(#QN)` cross-reference, the plan doc, the PR body, the commit subject, and
+# once per rebase.
 #
 # A ref name is a compare-and-swap register: creating one that already exists
 # fails server-side, atomically, with no lock to acquire or release. Claiming
@@ -38,13 +37,12 @@
 # There is NO no-reserve report. `--peek` printed the next free ID and claimed
 # nothing, which is the `**Next ID:** QN` counter this script replaced, reborn
 # as a flag: two sessions reading it concurrently read the same answer, and the
-# one that merged second paid the renumber. Q656 measured that collision — a row
-# carrying Q644 was committed 43 minutes before any Q644 claim existed. Knowing
-# the next ID without taking it has no use that survives the session, so the
-# only way to learn an ID is to hold it.
+# one that merged second paid the renumber. Knowing the next ID without taking
+# it has no use that survives the session, so the only way to learn an ID is to
+# hold it.
 #
 # Every ID takes a title, because this is the one place every row passes through
-# and the near-duplicate search needs text to match on (Q639). An optional
+# and the near-duplicate search needs text to match on. An optional
 # argument would be a gate nobody passes through, so titles are mandatory and
 # `-n <count>` is gone: the count is however many titles you give, and each gets
 # its own search. The search runs BEFORE the claim, so noticing a duplicate
@@ -105,7 +103,7 @@ highest_in_store() {
 		printf '0\n'
 		return
 	}
-	# The ID is the filename now, not an anchor inside a shared table (Q889).
+	# The ID is the filename, not an anchor inside a shared table.
 	# An empty store is a legitimate floor of 0, the same case a table with no
 	# rows was, so nullglob rather than a failed glob reaching the loop.
 	shopt -s nullglob
@@ -139,7 +137,7 @@ search_duplicates() {
 	script="$(dirname "$0")/find-duplicate-rows.sh"
 	[[ -x "$script" ]] || return 0
 	# No source argument: the matcher defaults to docs/queue/ and resolves it
-	# from the repo root (Q889). Passing the old --file here would die into the
+	# from the repo root. Passing the old --file here would die into the
 	# `|| true` below, which is the failure this call is least able to show —
 	# the allocation still succeeds and the search just stops happening.
 	"$script" ${target:+--target "$target"} "$title" >&2 || true
@@ -192,7 +190,7 @@ main() {
 	# it: a rank is a position between two neighbours, which only the filer
 	# knows. What it can do is say where the mint lives, because nothing else on
 	# this path did — 33 rows shared a rank at 25edfb0c4, all hand-written, and
-	# `queue.py rank` warns about exactly that at mint time (Q1096). Stderr, so
+	# `queue.py rank` warns about exactly that at mint time. Stderr, so
 	# `ID=$(...)` still captures only the id.
 	printf 'alloc-queue-id: rank the row with: make queue-rank ARGS="--after <rank> --before <rank>"  (also --head / --tail)\n' >&2
 	printf '                It warns when the key it mints is one the store already holds, which a hand-written rank cannot.\n' >&2

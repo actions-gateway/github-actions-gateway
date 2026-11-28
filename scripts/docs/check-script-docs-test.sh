@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/docs/check-script-docs.sh (Q688) — the shell half:
+# Unit tests for scripts/docs/check-script-docs.sh — the shell half:
 # file selection, the --readme-relative argument contract, and the exit
 # statuses. What counts as a mention is asserted in Go beside the package, where
 # the fenced-code and filename-boundary cases live.
@@ -9,7 +9,7 @@
 # that silently checks nothing passes a drifted tree exactly like a clean one,
 # and the specific way this one could stop checking is by missing the file that
 # was just added — an untracked script is precisely the shape of a script whose
-# README entry was forgotten (Q432/Q619). So both directions are planted in
+# README entry was forgotten. So both directions are planted in
 # throwaway repos: an untracked script must be caught, a gitignored one must not.
 #
 # Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
@@ -43,7 +43,7 @@ repo() {
     local dir="$WORKDIR/$1"
     mkdir -p "$dir/scripts/go"
     git -C "$dir" init -q
-    # Q820: no detached maintenance racing the next command in a fixture repo.
+    # No detached maintenance racing the next command in a fixture repo.
     git -C "$dir" config maintenance.auto false
     printf '#!/usr/bin/env bash\ntrue\n' >"$dir/scripts/go/go-lint.sh"
     # shellcheck disable=SC2016 # backticks are Markdown code spans, not shell
@@ -139,7 +139,7 @@ expect "unknown flag is a hard error" 2 "$clean" 'unknown argument' --nope
 # --- the reconciliation this gate exists for --------------------------------
 #
 # The real tree, checked by the real selection. This is the assertion that goes
-# red when a script is added without an entry, which is the drift Q688 recorded.
+# red when a script is added without an entry.
 
 expect "this repo's own scripts/ tree is documented" 0 "$REPO_ROOT" 'all mentioned in'
 

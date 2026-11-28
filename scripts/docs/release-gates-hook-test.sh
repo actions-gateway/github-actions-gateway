@@ -2,7 +2,7 @@
 #
 # Unit tests for hooks/release_gates.py — the MkDocs hook that renders each
 # roadmap bullet's release commitment as a chip derived from the backlog's
-# `X.Y-gate` labels (Q770).
+# `X.Y-gate` labels.
 #
 # The whole point of deriving the chip is that the page cannot promise a release
 # the backlog does not, so the cases that matter are the ones where a chip must
@@ -214,8 +214,8 @@ labels:
 # --- the real tree ------------------------------------------------------------
 # A lookup that stops matching renders a chipless page, which is indistinguishable
 # from "nothing is gated" by eye. Assert the real backlog still resolves gates --
-# but only while it holds any, which the tree between releases does not. Q408 was
-# the last `1.7-gate` row and closing it emptied the set, so an unconditional
+# but only while it holds any, which the tree between releases does not. Closing
+# a release's last gate row empties the set, so an unconditional
 # canary would read the ladder working as the store's format having moved. The
 # frontmatter is counted here independently of the hook, so the two can disagree,
 # which is the whole point of the check.

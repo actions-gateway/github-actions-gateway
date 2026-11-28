@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # gen-api-reference.sh - Generate docs/reference/api.md from the api/v2
-# kubebuilder markers (Q632).
+# kubebuilder markers.
 #
 # The CRD schemas were the only field-level authority, so an operator asking what
 # a field does had `kubectl explain` and nothing on the docs site. crd-ref-docs
@@ -88,7 +88,7 @@ if [[ "$config_version" != "1.${api_minor}" ]]; then
 fi
 
 # Per-invocation, because `make check` and `make docs-gates` both run the check
-# and a shared directory lets one run delete the other's output mid-check (Q1175).
+# and a shared directory lets one run delete the other's output mid-check.
 mkdir -p tmp
 work_dir="$(mktemp -d tmp/api-reference.XXXXXX)"
 # shellcheck disable=SC2329 # invoked by `trap cleanup EXIT`; shellcheck 0.11 misses

@@ -4,7 +4,7 @@
 # keep the feature index from regrowing into prose.
 #
 # The checking is done by devtools/docs/roadmapcheck, a Go program over a real
-# Markdown parser (Q614); this script is the entry point that selects the files,
+# Markdown parser; this script is the entry point that selects the files,
 # so the gate map stays in scripts/. The rules, the `<!-- q:QN -->` annotation
 # format, and the word caps are documented in that program's package comment.
 #
@@ -36,7 +36,7 @@ DEVTOOLS_DIR="$SCRIPT_DIR/../../devtools"
 
 repo_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 ROADMAP="${1:-$repo_root/docs/roadmap.md}"
-# The backlog is a directory of item files since Q889, not one table.
+# The backlog is a directory of item files, not one table.
 STORE="${2:-$repo_root/docs/queue}"
 FEATURES="${3:-$repo_root/docs/features.md}"
 

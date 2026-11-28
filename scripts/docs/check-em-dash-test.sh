@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/docs/check-em-dash.sh — the em-dash density gate
-# (Q654). What the counter excludes is asserted in Go
+# Unit tests for scripts/docs/check-em-dash.sh — the em-dash density gate.
+# What the counter excludes is asserted in Go
 # (devtools/docs/emdash/main_test.go); this suite covers the half that lives in
 # shell — which files are selected, and how the baseline of per-file ceilings
 # changes the verdict.
@@ -44,7 +44,7 @@ new_repo() {
     WORK="$(mktemp -d)"
     workdirs+=("$WORK")
     git -C "$WORK" init -q
-    # Q820: no detached maintenance racing the next command in a fixture repo.
+    # No detached maintenance racing the next command in a fixture repo.
     git -C "$WORK" config maintenance.auto false
     : >"$WORK/baseline.txt"
 }
@@ -81,10 +81,10 @@ prose_page() {
 #   GITHUB_ACTIONS      switches findings between `file:` and `::error`
 #   EM_DASH_REQUIRE_BASE turns the no-base skip into a hard error, and every
 #                       fixture repo here is deliberately without a base
-# The second cost PR #1681 a red runner: the gate keyed on `CI` instead, which
-# no caller here sets and the runner sets for everything, so 12 assertions went
-# red on CI and green locally. Pin what the gate reads; a gate that reads an
-# ambient variable cannot be tested where that variable is ambient.
+# The second matters on a runner: a gate keyed on `CI` instead would read a
+# variable no caller here sets and the runner sets for everything, so the suite
+# would go red on CI and stay green locally. Pin what the gate reads; a gate
+# that reads an ambient variable cannot be tested where that variable is ambient.
 run_gate() {
     local name="$1" want="$2" mode="${3:-plain}" got=0
     if [[ "$mode" == "gha" ]]; then
@@ -164,7 +164,7 @@ prose_page "$WORK/a.md" 'One — two.'
 git -C "$WORK" add -A
 run_gate 'two em-dashes on a page are punctuation, not a signature' 0
 
-# --- the diff ratchet (Q742) -----------------------------------------------
+# --- the diff ratchet -----------------------------------------------------
 #
 # A ceiling is a whole-file total, so a file sitting under its entry carries
 # slack, and two PRs can each spend the same slack on the same base. Every
@@ -189,8 +189,8 @@ run_gate 'control: with no base the ceiling alone passes the same tree' 0
 expect_out 'the skipped ratchet is announced, not silent' 'diff ratchet skipped'
 
 # Same tree, same missing base, with the caller opting in: the skip is the shape
-# of the defect Q742 is about, so a job that arranged a base refuses rather than
-# reporting the ceilings as the whole verdict.
+# of a gate silently not checking what it claims, so a job that arranged a base
+# refuses rather than reporting the ceilings as the whole verdict.
 new_repo
 prose_page "$WORK/a.md" 'One — two — three — four.'
 printf '4 a.md\n' >"$WORK/baseline.txt"
@@ -208,9 +208,9 @@ fi
 expect_out 'the failure names the checkout fault, not the prose' 'checkout fault, not a prose finding'
 expect_out 'the failure points at the job rather than the docs' 'Fix the job'
 
-# The regression that cost PR #1681 a red runner. A runner sets CI=true for
-# every step, so a gate keyed on it refuses inside these fixtures, whose repos
-# have no origin/main by construction. Nothing ambient may reach that branch.
+# A runner sets CI=true for every step, so a gate keyed on it refuses inside
+# these fixtures, whose repos have no origin/main by construction. Nothing
+# ambient may reach that branch.
 new_repo
 prose_page "$WORK/a.md" 'One — two.'
 commit_all base
@@ -258,7 +258,7 @@ run_gate 'the base is the merge-base, not the previous commit' 1
 # The merge queue's candidate commit. Two branches each gain one em-dash inside
 # the same ceiling; the candidate merging both is up two from the base it was
 # built on. The ratchet reaches that base through the merge, which is the view
-# Q743 put this workflow's gates in front of.
+# this workflow's gates run against.
 new_repo
 printf 'Head — line.\n' >"$WORK/a.md"
 prose_page "$WORK/a.md"

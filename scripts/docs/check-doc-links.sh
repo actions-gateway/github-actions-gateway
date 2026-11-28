@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 #
-# check-doc-links.sh — GitHub-slug-aware markdown link & anchor checker (Q52).
+# check-doc-links.sh — GitHub-slug-aware markdown link & anchor checker.
 #
 # The checking is done by devtools/docs/doclinks, a Go program over a real
-# Markdown parser (Q612); this script is the entry point that selects the files
+# Markdown parser; this script is the entry point that selects the files
 # and builds the existence oracle, so the gate map stays in scripts/. What the
 # checker fails on, and what it deliberately ignores, is documented in that
 # program's package comment.
 #
 # It walks every present, non-vendored Markdown file — tracked or
 # untracked-and-not-gitignored, so a brand-new doc's links are checked by its
-# own first `make check` (Q619).
+# own first `make check`.
 #
 # Usage:
 #   scripts/docs/check-doc-links.sh
@@ -57,7 +57,7 @@ fi
 
 # Existence oracle for relative-link resolution: the same present-file set the
 # scan list is drawn from, so a link to a brand-new file resolves before it is
-# staged (Q619) and a link to one deleted from the worktree does not (Q663);
+# staged and a link to one deleted from the worktree does not;
 # `--cached` keeps listing a deleted-but-tracked path, which unfiltered answers
 # "exists" for every link to it. The checker derives ancestor directories from
 # these so directory links resolve too.
@@ -78,7 +78,7 @@ mkdir -p "$(dirname "$bin")"
 
 # `target` is the backlog store's own frontmatter field: a relative path with an
 # optional heading anchor, written where no Markdown parser looks. A one-character
-# anchor typo passed every gate that runs on a pull request (Q1081), and the two
+# anchor typo passed every gate that runs on a pull request, and the two
 # CI jobs that happened to catch one did so only because a row renders into
 # docs/queue/README.md — a target naming a page they do not build would have
 # merged broken. Which key holds a link is this script's knowledge rather than the

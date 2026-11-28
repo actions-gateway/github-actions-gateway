@@ -11,12 +11,12 @@
 #
 # Two traps this repo has already paid for shape the fleet:
 #
-#   - An aggregate counter cannot count distinct participants (Q601). Each
+#   - An aggregate counter cannot count distinct participants. Each
 #     worker writes its OWN id/rc/stderr files, and the assertion is on the set
 #     of per-worker IDs, not on a total.
 #   - A first-try green proves nothing until the mechanism is deleted. The last
 #     case reruns the identical fleet against a `gh` stub whose create-ref
-#     reports success and reserves nothing — the Q656 defect, verbatim — and
+#     reports success and reserves nothing and
 #     requires the fleet to collide. Without that case a suite asserting
 #     "distinct IDs" passes just as happily on eight serialised runs.
 #
@@ -131,7 +131,7 @@ fixture() {
 	mkdir -p "$dir/bin" "$dir/out" "$dir/repo/docs"
 	git init -q --bare "$dir/origin.git"
 	git init -q "$dir/repo"
-	# Q820: no detached maintenance racing the next command in a fixture repo.
+	# No detached maintenance racing the next command in a fixture repo.
 	git -C "$dir/origin.git" config maintenance.auto false
 	git -C "$dir/repo" config maintenance.auto false
 	mkdir -p "$dir/repo/docs/queue"
@@ -171,10 +171,10 @@ fleet() {
 
 	# Bound on the signal the workers actually publish — their readiness files —
 	# with a cap only a fleet that never started can reach. The 10s cap this
-	# replaces was inside the distribution it was bounding: Q642 measured worker
+	# replaces was inside the distribution it was bounding: worker
 	# startup at p99 469ms but 0.45% still starting at 10s, so across FLEET
 	# workers roughly one run in 28 had a straggler past it, and the suite
-	# reported the scheduler as a subject failure (Q706, and testing.md § A
+	# reported the scheduler as a subject failure (testing.md § A
 	# backstop shorter than the subject's own budget is not a backstop). 300s is
 	# well outside it.
 	while ((ready < FLEET)); do
@@ -240,9 +240,9 @@ fi
 
 # --- Delete the mechanism: the same fleet must now collide ------------------
 #
-# The claim reports success and reserves nothing, which is Q656's defect
-# exactly. Every worker then reads the same floor — the namespace stays empty,
-# so timing cannot save it — and prints the same ID.
+# The claim reports success and reserves nothing. Every worker then reads the
+# same floor — the namespace stays empty, so timing cannot save it — and prints
+# the same ID.
 
 fixture "$WORK/noop"
 FIXTURE_CLAIM_MODE=noop
@@ -258,10 +258,10 @@ else
 		"$FLEET workers still took $FLEET distinct IDs, so the assertion above does not test the claim"
 fi
 
-# --- the seam to the duplicate matcher (Q889) ------------------------------
+# --- the seam to the duplicate matcher -------------------------------------
 #
-# The near-duplicate search has its own suite, and this one used to stop at
-# that boundary — so neither side covered the arguments passed across it. That
+# The near-duplicate search has its own suite, and a suite that stops at that
+# boundary leaves neither side covering the arguments passed across it. That
 # is how the search kept working for a while after it stopped: the store moved
 # to docs/queue/, the caller went on passing the retired --file, and the `|| true`
 # guarding the call turned the error into silence. The allocation still
@@ -289,7 +289,7 @@ else
 		"nothing about Q901 on stderr; the search is being swallowed: $(head -2 "$dup_err")"
 fi
 
-# --- The no-reserve report is gone (Q656) ----------------------------------
+# --- The no-reserve report is gone ----------------------------------------
 
 if out="$("$ALLOC" --peek 2>&1)"; then
 	bad '--peek is rejected' "expected a non-zero exit, got 0 and: $out"

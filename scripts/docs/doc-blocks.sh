@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # doc-blocks.sh — read the `gag:verify` annotations on a doc's fenced blocks,
-# and hand them to whatever executes them (Q958).
+# and hand them to whatever executes them.
 #
 # docs/getting-started.md is the install procedure an operator follows verbatim,
 # and until now nothing ran a line of it: `make check` held it to link and prose
@@ -68,7 +68,7 @@ shopt -s inherit_errexit
 # REPO_ROOT before the source, and the source keyed off it rather than off this
 # file's own directory: the GMC integration suite execs this script through a
 # committed testdata/ symlink (so the read lands inside its module root and go's
-# test cache keys on it, Q895/Q902), and a $SCRIPT_DIR-relative source resolves
+# test cache keys on it), and a $SCRIPT_DIR-relative source resolves
 # to the symlink's directory, where scripts/lib/ does not exist.
 REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 # shellcheck source=scripts/lib/common.sh

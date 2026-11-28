@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # reconcile-queue-rows.sh — name every backlog item a merge or rebase resolution
-# removed, and say which removals the two sides account for (Q858).
+# removed, and say which removals the two sides account for.
 #
 # Usage: scripts/docs/reconcile-queue-rows.sh [--base REF] [--onto REF]
 # Or:    make queue-reconcile

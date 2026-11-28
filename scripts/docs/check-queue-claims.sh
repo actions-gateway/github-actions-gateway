@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# check-queue-claims.sh — entry point for backlog rule 12 (Q889, wired by Q1042).
+# check-queue-claims.sh — entry point for backlog rule 12.
 #
 # The checker is the vendored queue.py, whose `claims` asserts that every id
 # this branch *adds* to the store holds a `refs/queue-ids/QN` on the remote.

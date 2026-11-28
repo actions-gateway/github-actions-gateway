@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # check-card-bullets.sh — hold every bullet inside a `.gag-pillars` card to the
-# width of the column it renders in (Q711).
+# width of the column it renders in.
 #
 # The card grid is a scanning surface: one wrapped bullet reads as prose among
 # labels. website.md states the invariant and the two column budgets it was

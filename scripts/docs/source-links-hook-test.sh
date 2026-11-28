@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Unit tests for hooks/source_links.py — the MkDocs hook that absolutizes
-# relative links escaping docs/ against repo_url (Q558). Publishing the
+# relative links escaping docs/ against repo_url. Publishing the
 # repo-internal docs on the `dev` site made those links load-bearing: 724 of
 # them pointed at source files MkDocs cannot serve. The rewrite has to be exact
 # in both directions — a missed link is a 404, and a link rewritten when it
@@ -125,7 +125,7 @@ expect 'nonexistent path with a line suffix untouched' \
 # normpath escapes the repo entirely — there is no URL to build.
 expect 'target above the repo root untouched' \
 	'[o](../../../elsewhere.md)' plan '[o](../../../elsewhere.md)'
-# --- scope-dependent: the same link, both publication scopes (Q561) ----------
+# --- scope-dependent: the same link, both publication scopes ----------------
 #
 # Publication is per version: `plan/`, `development/` and `STATUS.md` are pages
 # on `dev` and absent from every release, so an operator page citing one must

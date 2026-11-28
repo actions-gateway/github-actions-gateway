@@ -131,8 +131,8 @@ main() {
   fi
 
   # --strict fails on the link/anchor warnings mkdocs.yml's `validation` block
-  # raises (Q560), and on a published page listed in neither `nav` nor
-  # `not_in_nav` (Q563, `validation.nav.omitted_files`). Both scopes matter for
+  # raises, and on a published page listed in neither `nav` nor
+  # `not_in_nav` (`validation.nav.omitted_files`). Both scopes matter for
   # that one: a page's nav coverage is per build, so a dev-only page can only be
   # caught by the second build.
   # Both publication scopes are built, matching pages.yml's PR

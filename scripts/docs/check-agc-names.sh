@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# check-agc-names.sh — entry point for the AGC Deployment-name rules (Q1098).
+# check-agc-names.sh — entry point for the AGC Deployment-name rules.
 #
 # The logic is check-agc-names.py. This wrapper exists for the same reason
 # check-queue-rules.sh does: every gate in this repo is a scripts/ file, which

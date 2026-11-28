@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/docs/check-agc-names.sh — the AGC Deployment-name gate
-# (Q1098).
+# Unit tests for scripts/docs/check-agc-names.sh — the AGC Deployment-name gate.
 #
 # The gate reads the tree it is pointed at, so each case builds a throwaway repo
 # holding just the two inputs it consumes: the GMC builder the v2 suffix is read
@@ -14,7 +13,7 @@
 # demonstrated nothing, because a checker whose pattern stopped matching passes
 # those too.
 #
-# Rule 3 (Q1099) carries its own red case and two controls, because its remedy
+# Rule 3 carries its own red case and two controls, because its remedy
 # differs from rule 1's: the `app=` selector has a version-neutral answer in
 # `app.kubernetes.io/name`, so that form must pass unmarked, while the bare label
 # a NetworkPolicy selects on still takes the v1 marker.
@@ -170,7 +169,7 @@ worker ServiceAccount is `<gateway>-worker`.
 MD
 run_gate "the builder's sibling suffixes are left alone" 0
 
-# --- rule 3: the app= selector (Q1099) --------------------------------------
+# --- rule 3: the app= selector ---------------------------------------------
 
 new_repo <<'MD'
 # Page

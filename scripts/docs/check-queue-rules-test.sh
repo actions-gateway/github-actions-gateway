@@ -39,7 +39,7 @@ newrepo() {  # newrepo <dir>  -> a repo with a store, a vocabulary and a base re
     local r="$1"
     mkdir -p "$r/docs/queue" "$r/docs/development" "$r/docs/plan"
     git init -q -b main "$r"
-    # Q820: no detached maintenance racing the next command in a fixture repo.
+    # No detached maintenance racing the next command in a fixture repo.
     git -C "$r" config maintenance.auto false
     git -C "$r" config user.email t@e.com
     git -C "$r" config user.name T
@@ -85,7 +85,7 @@ seal() {  # seal <repo> — commit the base and make it the merge base
 # The marker is written literally. `printf` expands \uXXXX only in a UTF-8
 # locale, and bash 5.2 on a runner image that sets none emits the escape text
 # instead -- measured on ghcr.io/actions/actions-runner, where LANG is unset and
-# `printf '\u26a0'` yields the six characters back (Q1116). The row then carries
+# `printf '\u26a0'` yields the six characters back. The row then carries
 # no marker the checker recognizes, so rule 9 reads the plan as already closed.
 #
 # The grep is the point rather than a belt: the case below that expects a PASS
@@ -180,8 +180,7 @@ git -C "$R" commit -qm "complete one of two"
 expect 0 "$R" "rule 9 control: a plan with an item left stays open"
 
 # An anchored target still points at the plan, so a live item carrying one keeps
-# the row legal. Q408 closing while Q539 and Q540 targeted its section 6 is the
-# case: raw string comparison made those two invisible.
+# the row legal: raw string comparison makes an anchored target invisible.
 R="$TMP/r9c"; newrepo "$R"
 item "$R" Q1 "ci" "../plan/thing.md"
 item "$R" Q2 "ci" "../plan/thing.md#6-follow-on"
@@ -228,9 +227,8 @@ GAG_RELEASE_TAG=v1.9.0 expect 1 "$R" "rule 9: a tagged release plan must flip af
 # A plan is named all over the index -- another plan's Status cell links it, and
 # so does the Archive table's prose. The rule must read the row the plan is
 # *about*, which is the one whose first cell links it, not whichever line
-# mentioning it sorts earliest. Closing Q1085 hit this: v2beta1-retirement.md
-# resolved to the v2-ga.md row above it, whose ⚠️ is correct and about a
-# different plan.
+# mentioning it sorts earliest: v2beta1-retirement.md would resolve to the
+# v2-ga.md row above it, whose ⚠️ is correct and about a different plan.
 R="$TMP/r9e"; newrepo "$R"
 item "$R" Q1 "ci" "../plan/thing.md"
 item "$R" Q2 "docs"
@@ -301,9 +299,9 @@ expect 0 "$R" "an absent store reports 0 checked" "0 checked"
 
 # --- rule 13: a filed item answers the near-duplicate search ---------------
 #
-# The pair is the one that bought the rule. Q987 was filed while the matcher
-# scored Q922 at 0.50 and named it zero times, so three rows described one
-# defect and two sessions collided (Q1045). These are those two titles.
+# The pair is the one that bought the rule: a row filed while the matcher scored
+# a live one at 0.50, citing it zero times, so three rows described one defect
+# and two sessions collided. These are those two titles.
 #
 # Every case commits: the checker reads HEAD, so an uncommitted file is not an
 # added item and the red case would pass for the wrong reason.
@@ -402,9 +400,8 @@ expect 0 "$R" "rule 13 control: a pair already at the base is not this branch's"
 # The published `/dev/queue/` page and every item page live in `docs/queue/`,
 # so MkDocs resolves their links from `queue/` inside `docs/`. A target with
 # enough `../` to leave `docs/` and point back into it is one MkDocs cannot
-# serve, and `mkdocs --strict` aborts on it -- three checks went red on one
-# such target in #1839 after `make check` twice and `make docs-gates` once, all
-# structurally blind because no local gate builds the site (Q1054).
+# serve, and `mkdocs --strict` aborts on it -- in CI only, after `make check`
+# and `make docs-gates` have passed, because no local gate builds the site.
 
 R="$TMP/r14"; newrepo "$R"
 item "$R" Q1 "docs" "../../docs/development/thing.md"
@@ -440,7 +437,7 @@ fi
 # leaves docs/ and STAYS out is the ordinary case -- five shipped in one wave --
 # and source_links.py rewrites each into a repo_url blob URL. A rule banning
 # `../../` would redden all of them.
-# All five are targets Q1054 measured on real rows in that wave.
+# All five are targets real rows carried.
 R="$TMP/r14-out"; newrepo "$R"
 item "$R" Q1 "docs" "../../scripts/go/coverage.sh"
 item "$R" Q2 "docs" "../../.mdreflow.yaml"

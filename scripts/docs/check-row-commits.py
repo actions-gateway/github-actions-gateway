@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Require a deleted backlog row to be recorded by a commit that names it (Q1100).
+"""Require a deleted backlog row to be recorded by a commit that names it.
 
 `queue.py metrics` attributes each removal to a closure verb, read off the
 `docs(queue):`/`docs(status):` line that names the row. A `git rm` committed inline
@@ -23,13 +23,14 @@ sibling's and is declined for this one, an unnamed row line is the single-row ca
 the verb table is whatever upstream ships. A re-vendor that renames the function is a
 refusal here (exit 2), never a silent pass.
 
-Measured 2026-09-12 at `fb0ca1aa5`, after the Q959 re-vendor made the metric readable:
-33 of 221 removals are unclassified. Twenty have no row line at all, and the rate there
-has fallen off, the last one landing 2026-09-04. The other thirteen carry a row line
-naming other rows, and **five of those are one pull request merged the same morning
-this gate was written** (#1913, which deleted five rows inside their feature commits
-while its only `docs(queue):` line filed a sixth). That is the case for the gate: the
-shape recurs from an author who knows the rule, which is the shape prose cannot hold.
+Measured 2026-09-12 at `fb0ca1aa5`, once a re-vendor of queue.py made the metric
+readable: 33 of 221 removals are unclassified. Twenty have no row line at all, and the
+rate there has fallen off, the last one landing eight days before that reading. The
+other thirteen carry a row line naming other rows, and **five of those are one pull
+request merged the same morning this gate was written**, which deleted five rows inside
+their feature commits while its only `docs(queue):` line filed a sixth. That is the case
+for the gate: the shape recurs from an author who knows the rule, which is the shape
+prose cannot hold.
 
 Usage:
     check-row-commits.py [--base REV]
