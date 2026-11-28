@@ -679,6 +679,51 @@ spec:
                 - info
                 - debug
                 type: string
+              oomKillReasons:
+                default: Record
+                description: |-
+                  OOMKillReasons selects what this tenant's AGC does with the reason an
+                  out-of-memory reporter gives for a runner killed for memory. The reporter
+                  writes it on the worker pod as a condition of type
+                  oom.actions-gateway.com/<container>, whose reason names the limit that ran
+                  out. The reporter is its own chart, which the gateway's does not install.
+
+                  Record, the default, copies the reason into the failed job's record and its
+                  PlatformFaultOnFailedJob Event, and changes nothing the AGC does with the
+                  kill.
+
+                  Act also uses the reason to skip automatic retries that a higher runner
+                  limit cannot fix. Without it, a runner killed because its pod's limit, the
+                  limit the node's pods share, or the node itself ran out can still be retried
+                  with a higher limit on the runner's container, which leaves the limit that
+                  ran out as it was. After a runner's pod ends, the AGC waits up to 30 seconds
+                  for the runner's condition to name a limit, and then handles the kill by
+                  that limit:
+
+                  PodLimit, PodsLimit or AbovePods: the pod's own limit ran out, or memory
+                  above the pod did. No limit is raised and no automatic re-run is requested.
+                  An EvictionRerunWithheld Event says which limit ran out, and
+                  actions_gateway_eviction_rerun_withheld_total counts the kill with
+                  reason="above_container".
+
+                  ContainerLimit: handled as with no reason, except that its Event names the
+                  limit.
+
+                  Unknown, a reason read from the kernel log alone, or no limit named within
+                  30 seconds: handled as under Record.
+
+                  Neither value needs the reporter. Without one, Record has no reason to
+                  copy, and Act handles each kill as Record does, up to 30 seconds later.
+
+                  Set Act only where the reporter is installed and trusted. Whoever can write
+                  a pod's status can write the condition, and under Act a forged reason above
+                  the container withholds a re-run the job would otherwise get.
+
+                  Switching it between Record and Act is a rolling restart of the AGC.
+                enum:
+                - Record
+                - Act
+                type: string
               proxyFailureAttribution:
                 default: Disabled
                 description: |-
