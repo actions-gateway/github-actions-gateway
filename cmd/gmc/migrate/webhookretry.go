@@ -16,7 +16,7 @@ import (
 // matches none of them, so a denial is never retried.
 //
 // The signatures are deliberately identical to the e2e helper's
-// (cmd/gmc/test/utils/resources.go, Q392) so the two lists cannot drift into
+// (cmd/gmc/test/utils/resources.go) so the two lists cannot drift into
 // disagreeing about what "transient" means.
 var webhookTransportErrorRe = regexp.MustCompile(
 	`(?i)failed calling webhook|failed to call webhook|context deadline exceeded|` +
@@ -36,7 +36,7 @@ var (
 )
 
 // Clock seams, nil outside tests. A test fills them so the op decides which attempt
-// is the last, rather than racing the wall clock for an attempt count (Q1111).
+// is the last, rather than racing the wall clock for an attempt count.
 var (
 	webhookRetryNow   func() time.Time
 	webhookRetryAfter func(time.Duration) <-chan time.Time

@@ -142,7 +142,7 @@ func podShapeCases() []podShapeCase {
 		}, errBaseline},
 		{"root user", runnerSecurityContext(&corev1.SecurityContext{RunAsUser: &root}), ""},
 
-		// Placement past the default scheduler (Q1347).
+		// Placement past the default scheduler.
 		{"nodeName", func(t *corev1.PodTemplateSpec) { t.Spec.NodeName = "controller-node" }, errNodeName},
 		{"another schedulerName", func(t *corev1.PodTemplateSpec) { t.Spec.SchedulerName = "other-scheduler" }, errScheduler},
 		{"schedulerName default-scheduler", func(t *corev1.PodTemplateSpec) { t.Spec.SchedulerName = corev1.DefaultSchedulerName }, ""},

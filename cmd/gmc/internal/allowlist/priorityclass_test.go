@@ -130,7 +130,7 @@ func TestAllowedPodPriorityClass(t *testing.T) {
 		t.Errorf("off-allowlist class must be rejected (Q289)")
 	}
 
-	// The dynamic (ConfigMap, Q188) half applies to pod-level references too.
+	// The dynamic half applies to pod-level references too.
 	a.SetDynamic([]string{"runner-burst"})
 	if !a.AllowedPodPriorityClass("runner-burst") {
 		t.Errorf("dynamic class must be permitted")

@@ -1,9 +1,9 @@
 // Command gag-migrate carries the one-shot migrations an upgrade needs. Its one
 // command, `gag-migrate storage-version`, is the 1.10 sweep that rewrites every
-// stored actions-gateway.com object at v2 (storageversion.go, Q1086).
+// stored actions-gateway.com object at v2 (storageversion.go).
 //
 // The v1alpha1 → v2alpha1 fan-out it carried through 1.x left with the
-// actions-gateway.github.com group in v2.0.0 (Q273): a v1 tenant migrates with a
+// actions-gateway.github.com group in v2.0.0: a v1 tenant migrates with a
 // 1.x gag-migrate before the upgrade (docs/operations/migration-v1-to-v2.md).
 package main
 

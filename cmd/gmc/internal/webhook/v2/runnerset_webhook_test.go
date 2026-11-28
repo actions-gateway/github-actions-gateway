@@ -19,7 +19,7 @@ import (
 // apiserver. Production wires mgr.GetAPIReader().
 //
 // Every kind the validator reads is registered, not only the RunnerSet: the
-// label-uniqueness guard (Q791) lists the gateways too and is fail-closed, so a
+// label-uniqueness guard lists the gateways too and is fail-closed, so a
 // scheme missing one fails every admission with a List error rather than
 // exercising the check under test.
 func runnerSetValidatorWith(t *testing.T, existing ...client.Object) *RunnerSetCustomValidator {
@@ -54,9 +54,9 @@ func labelledRS(name, namespace, gateway string, labels ...string) *agcv2.Runner
 	}
 }
 
-// TestRunnerSetWebhook_ProxyGitHubBypass covers the RunnerSet corner of the Q322
-// guard: a proxyRef naming an EgressProxy whose noProxyCIDRs exclude the gateway's
-// GitHub host (a GHES host in particular) is rejected; missing referents admit
+// TestRunnerSetWebhook_ProxyGitHubBypass covers the RunnerSet corner of the
+// GitHub-bypass guard: a proxyRef naming an EgressProxy whose noProxyCIDRs exclude
+// the gateway's GitHub host (a GHES host in particular) is rejected; missing referents admit
 // (§H.7 — the arriving object's own admission closes the pair); a set with no
 // proxyRef is never checked (the inherited defaultProxyRef pair is the gateway's own
 // admission's job); and read errors fail closed.
@@ -188,7 +188,7 @@ func TestRunnerSetWebhook_AllowsDistinctScaleSetLabels(t *testing.T) {
 func TestRunnerSetWebhook_SameLabelDifferentGatewayIsAllowed(t *testing.T) {
 	// Two gateways bound to DIFFERENT GitHub orgs register into different scale-set
 	// namespaces, so the same label under each cannot collide. The distinct githubURLs
-	// are what makes this safe — same-org gateways are rejected (Q791, below).
+	// are what makes this safe — same-org gateways are rejected (below).
 	v := &RunnerSetCustomValidator{reader: fakeReader(t,
 		v2Gateway("tenant", "gw-a", "https://github.com/org-a", ""),
 		v2Gateway("tenant", "gw-b", "https://github.com/org-b", ""),
@@ -199,7 +199,7 @@ func TestRunnerSetWebhook_SameLabelDifferentGatewayIsAllowed(t *testing.T) {
 
 func TestRunnerSetWebhook_SameLabelDifferentNamespaceIsAllowed(t *testing.T) {
 	// Different namespaces AND different GitHub orgs. The namespace alone does not
-	// make this safe; the distinct orgs do (Q791).
+	// make this safe; the distinct orgs do.
 	v := &RunnerSetCustomValidator{reader: fakeReader(t,
 		v2Gateway("tenant-a", "gw", "https://github.com/org-a", ""),
 		v2Gateway("tenant-b", "gw", "https://github.com/org-b", ""),
@@ -208,11 +208,11 @@ func TestRunnerSetWebhook_SameLabelDifferentNamespaceIsAllowed(t *testing.T) {
 	require.NoError(t, err)
 }
 
-// TestRunnerSetWebhook_ScaleSetLabelScope covers Q791: a scale set is adopted BY NAME
-// against the Actions service the gateway's githubURL reaches, so the uniqueness
-// boundary is that GitHub scope and not the namespace. Two tenants under one org
-// claiming one first runnerLabel would drive a single scale set, each AGC acquiring
-// the other's jobs.
+// TestRunnerSetWebhook_ScaleSetLabelScope covers the label-uniqueness guard: a
+// scale set is adopted BY NAME against the Actions service the gateway's githubURL
+// reaches, so the uniqueness boundary is that GitHub scope and not the namespace.
+// Two tenants under one org claiming one first runnerLabel would drive a single
+// scale set, each AGC acquiring the other's jobs.
 func TestRunnerSetWebhook_ScaleSetLabelScope(t *testing.T) {
 	ctx := context.Background()
 
@@ -264,7 +264,7 @@ func TestRunnerSetWebhook_ScaleSetLabelScope(t *testing.T) {
 
 	t.Run("a public GitHub alias is the same scope", func(t *testing.T) {
 		// The AGC addresses www.github.com and api.github.com as public GitHub, so a
-		// claim under either spelling lands in github.com's scale-set namespace (Q1322).
+		// claim under either spelling lands in github.com's scale-set namespace.
 		for _, alias := range []string{"https://www.github.com/acme", "https://api.github.com/acme"} {
 			v := &RunnerSetCustomValidator{reader: fakeReader(t,
 				v2Gateway("tenant-a", "gw-a", "https://github.com/acme", ""),
@@ -455,9 +455,9 @@ func TestRunnerSetWebhook_UpdateCannotSmuggleTierClass(t *testing.T) {
 	assert.Contains(t, err.Error(), "priorityTiers[0]")
 }
 
-// TestRunnerSetWebhook_DeletionOnlyUpdateExemption covers the Q518 exemption: the
+// TestRunnerSetWebhook_DeletionOnlyUpdateExemption covers the deletion-only exemption: the
 // AGC's finalizer-removal write on a deleting RunnerSet naming a since-removed
-// class must be admitted, or teardown wedges (Q499). Only deletion-only writes
+// class must be admitted, or teardown wedges. Only deletion-only writes
 // are exempt — live objects and spec changes on deleting ones stay denied.
 func TestRunnerSetWebhook_DeletionOnlyUpdateExemption(t *testing.T) {
 	v := &RunnerSetCustomValidator{PriorityClasses: allowlist.New([]string{"runner-standard"})}

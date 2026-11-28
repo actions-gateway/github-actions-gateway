@@ -128,7 +128,7 @@ func TestEgressProxyCustomValidator_ValidateCreate(t *testing.T) {
 }
 
 // TestEgressProxyCustomValidator_RejectsReservedNamespaces is the EgressProxy half
-// of the Q323 reserved-namespace guard: the CR makes the GMC provision a proxy
+// of the reserved-namespace guard: the CR makes the GMC provision a proxy
 // Deployment and NetworkPolicies into its namespace, so creation in
 // kube-system/kube-public, the default install namespace, or the
 // POD_NAMESPACE-derived install namespace must be denied. Create-only: updates to a
@@ -236,8 +236,8 @@ func TestEgressProxyCustomValidator_UpdateRejectsGitHubHostInNoProxyCIDRs(t *tes
 }
 
 // TestEgressProxyCustomValidator_RejectsReferrerGHESHostInNoProxyCIDRs is the proxy
-// side of the Q322 guard: the EgressProxy carries no gitHubURL, so the validator
-// resolves its referrers and protects THEIR GitHub hosts — a noProxyCIDRs entry
+// side of the GitHub-bypass guard: the EgressProxy carries no gitHubURL, so the
+// validator resolves its referrers and protects THEIR GitHub hosts — a noProxyCIDRs entry
 // matching a referring gateway's GitHub Enterprise Server host must be rejected,
 // whether the gateway refers via defaultProxyRef or a RunnerSet binds it via proxyRef.
 func TestEgressProxyCustomValidator_RejectsReferrerGHESHostInNoProxyCIDRs(t *testing.T) {
@@ -470,7 +470,7 @@ func TestEgressProxyCustomValidator_UpdateJudgesOnlyWhatItChanges(t *testing.T) 
 }
 
 // epWithMode builds a minimal EgressProxy carrying only an egressPolicyMode, for the
-// Q245 intent/backend admission cases.
+// FQDN intent/backend admission cases.
 func epWithMode(mode agcv2.EgressPolicyMode) *agcv2.EgressProxy {
 	return &agcv2.EgressProxy{
 		ObjectMeta: metav1.ObjectMeta{Name: "ep", Namespace: "team-a"},
@@ -478,7 +478,7 @@ func epWithMode(mode agcv2.EgressPolicyMode) *agcv2.EgressProxy {
 	}
 }
 
-// TestEgressProxyCustomValidator_FQDNBackend covers the Q245 intent/backend split at
+// TestEgressProxyCustomValidator_FQDNBackend covers the FQDN intent/backend split at
 // admission: FQDN intent is rejected when the cluster declares no backend (fail-closed
 // and loud), admitted when a backend is configured, and CIDR is never gated by the
 // backend.

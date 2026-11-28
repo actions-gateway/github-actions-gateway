@@ -1,7 +1,6 @@
 // Package validation holds the platform checks shared by the GMC's versioned
 // webhook packages, so each version's validator enforces one copy of each
-// platform invariant rather than a copy per version (the drift the Q323 audit
-// found).
+// platform invariant rather than a copy per version.
 package validation
 
 import (
@@ -43,13 +42,13 @@ func ReservedNamespaces(podNamespace string) map[string]bool {
 // object already carries a deletionTimestamp (set only by the API server on
 // delete, immutable once set) and the incoming spec is deep-equal to the stored
 // spec — the shape of a finalizer removal or any other metadata-only teardown
-// write. ValidateUpdate admits such writes without re-running the platform gates
-// (Q518): an object whose spec is identical to the already-stored spec cannot
+// write. ValidateUpdate admits such writes without re-running the platform gates:
+// an object whose spec is identical to the already-stored spec cannot
 // reference anything the stored object does not, so skipping re-validation
 // widens nothing — while denying the write wedges teardown whenever a dynamic
 // gate has tightened since the object was stored (a PriorityClass allowlist
 // narrowed, an eligibility label removed), leaving finalizers permanently stuck
-// and the tenant namespace in Terminating (the Q499 wedge). A spec CHANGE on a
+// and the tenant namespace in Terminating. A spec CHANGE on a
 // deleting object is not exempt and stays fully validated. The
 // priorityclass-allowlist-guard VAP carries the same exemption as a
 // matchCondition, so the two admission layers agree.

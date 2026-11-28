@@ -13,7 +13,7 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/gmc/internal/migrate"
 )
 
-// storageVersionCommand is the subcommand that runs the 1.10 storage sweep (Q1086).
+// storageVersionCommand is the subcommand that runs the 1.10 storage sweep.
 const storageVersionCommand = "storage-version"
 
 type storageVersionOptions struct {

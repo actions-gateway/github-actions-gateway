@@ -109,12 +109,12 @@ func rtWithPriorityClass(priorityClassName string) *agcv2.RunnerTemplate {
 	return rt
 }
 
-// TestRunnerTemplate_PodTemplatePriorityClassBypass is the Q289 regression test for
-// the v2 surface. podTemplate is a full PodTemplateSpec the AGC copies verbatim into
-// the worker pod, so an ungated priorityClassName let a tenant name
-// system-cluster-critical (value 2000000000, PreemptLowerPriority — shipped in every
-// cluster, not restricted to kube-system) and preempt other tenants' pods. The
-// reserved-field CEL rules never covered it.
+// TestRunnerTemplate_PodTemplatePriorityClassBypass pins the podTemplate
+// PriorityClass gate on the v2 surface. podTemplate is a full PodTemplateSpec the
+// AGC copies verbatim into the worker pod, so an ungated priorityClassName let a
+// tenant name system-cluster-critical (value 2000000000, PreemptLowerPriority —
+// shipped in every cluster, not restricted to kube-system) and preempt other
+// tenants' pods. The reserved-field CEL rules never covered it.
 func TestRunnerTemplate_PodTemplatePriorityClassBypass(t *testing.T) {
 	t.Run("system-cluster-critical rejected under the secure default", func(t *testing.T) {
 		v := &RunnerTemplateCustomValidator{} // nil allowlist == secure default
@@ -168,9 +168,9 @@ func TestRunnerTemplate_PodTemplatePriorityClassBypass(t *testing.T) {
 	})
 }
 
-// TestRunnerTemplate_DeletionOnlyUpdateExemption covers the Q518 exemption: a
+// TestRunnerTemplate_DeletionOnlyUpdateExemption covers the deletion-only exemption: a
 // deletion-only write (deletionTimestamp set, spec unchanged) on a template
-// naming a since-removed class is admitted so teardown cannot wedge (Q499);
+// naming a since-removed class is admitted so teardown cannot wedge;
 // live objects and spec changes on deleting ones stay denied.
 func TestRunnerTemplate_DeletionOnlyUpdateExemption(t *testing.T) {
 	v := &RunnerTemplateCustomValidator{} // nil allowlist: every named class is off-allowlist
@@ -314,9 +314,9 @@ func TestClusterRunnerTemplateCustomValidator_ValidateDelete(t *testing.T) {
 	require.NoError(t, err, "delete is a no-op")
 }
 
-// TestReapBlockingSidecarWarning asserts the Q249 admission warning is emitted for a
-// regular sidecar, suppressed by a native sidecar or the opt-out annotation, and —
-// critically — never blocks admission in any case.
+// TestReapBlockingSidecarWarning asserts the reap-blocking-sidecar admission
+// warning is emitted for a regular sidecar, suppressed by a native sidecar or the
+// opt-out annotation, and — critically — never blocks admission in any case.
 func TestReapBlockingSidecarWarning(t *testing.T) {
 	runner := corev1.Container{Name: "runner"}
 	dind := corev1.Container{Name: "dind"}

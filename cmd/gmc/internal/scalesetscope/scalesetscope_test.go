@@ -48,7 +48,7 @@ func scaleSetRS(name, namespace, gw, label string) *agcv2.RunnerSet {
 }
 
 // TestGitHubScope pins the normalization that decides whether two gateways share a
-// scale-set namespace at GitHub (Q791). Owner and repo names are case-insensitive
+// scale-set namespace at GitHub. Owner and repo names are case-insensitive
 // there, so casing and a trailing slash must not split one scope into two — that
 // direction of error would admit the collision the guard exists to reject.
 func TestGitHubScope(t *testing.T) {
@@ -66,7 +66,7 @@ func TestGitHubScope(t *testing.T) {
 			"https://github.com/acme/Repo", "https://github.com/Acme/repo",
 		}},
 		// The AGC addresses all three hosts as public GitHub, so a scope keyed on the
-		// spelling would let two tenants claim one name in one org (Q1322).
+		// spelling would let two tenants claim one name in one org.
 		{"public GitHub aliases", []string{
 			"https://github.com/acme", "https://www.github.com/acme", "https://api.github.com/acme",
 			"https://WWW.GitHub.com/Acme/", "https://api.github.com:443/acme",
@@ -224,7 +224,7 @@ func TestClaimCollidesWith(t *testing.T) {
 		// The AGC refuses to adopt a set whose name differs from its own only by case
 		// (scaleset.Client.GetRunnerScaleSetByName), so the pair can never drive one
 		// scale set; which of them a runs-on reaches is the runner group's question,
-		// as it is for any overlapping label (Q1325).
+		// as it is for any overlapping label.
 		a := claim("tenant-a", "a", "gw-a", "ci", acme)
 		b := claim("tenant-b", "b", "gw-b", "CI", acme)
 		assert.False(t, a.CollidesWith(b))

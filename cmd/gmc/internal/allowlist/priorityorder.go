@@ -30,7 +30,7 @@ func (i Inversion) String() string {
 
 // Misordered returns every worker-reachable class whose value is at or above the
 // lowest control-plane class, each paired with that lowest class, sorted by worker
-// name (Q1351). A worker that outranks a controller can have the scheduler evict it,
+// name. A worker that outranks a controller can have the scheduler evict it,
 // in any namespace.
 //
 // Worker-reachable is workerNames plus the globalDefault class; control plane is

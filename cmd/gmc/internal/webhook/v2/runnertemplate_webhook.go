@@ -83,12 +83,12 @@ func isPrivileged(sc *corev1.SecurityContext) bool {
 }
 
 // validatePodTemplatePriorityClass rejects a namespaced RunnerTemplate whose
-// podTemplate.spec.priorityClassName is not on the platform allowlist (Q289).
+// podTemplate.spec.priorityClassName is not on the platform allowlist.
 //
 // podTemplate is a full corev1.PodTemplateSpec and the AGC copies it verbatim into
 // the worker pod (provisioner.buildPod), overriding priorityClassName only when a
 // priorityTiers tier matches. So this field is a SECOND, previously ungated route to
-// the very escalation the Q132 allowlist exists to stop: a tenant naming a
+// the very escalation the PriorityClass allowlist exists to stop: a tenant naming a
 // high-priority, preempting cluster-scoped PriorityClass has the scheduler evict
 // OTHER tenants' running worker pods — and their egress proxies — to place its own.
 //
@@ -96,7 +96,7 @@ func isPrivileged(sc *corev1.SecurityContext) bool {
 // system-cluster-critical (value 2000000000, preemptionPolicy PreemptLowerPriority)
 // in every cluster, and — verified against a real apiserver, not assumed — nothing
 // restricts it to kube-system: a pod naming it in a tenant namespace is admitted and
-// resolves to that value. Gating the field here is what makes the Q132 guarantee
+// resolves to that value. Gating the field here is what makes the allowlist's guarantee
 // ("a tenant cannot preempt another tenant") actually hold.
 //
 // The empty string means the pod names no PriorityClass and is always permitted, so
@@ -123,8 +123,8 @@ func validatePodTemplatePriorityClass(spec *agcv2.RunnerTemplateSpec, list *allo
 
 // reapBlockingSidecarWarnings returns a NON-BLOCKING admission warning when a
 // template carries a regular (non-native) sidecar container that may keep the worker
-// pod alive after the runner container exits, stranding the runner slot (Q249, the
-// Q247 stranding class). It is deliberately a warning, never a rejection: the
+// pod alive after the runner container exits, stranding the runner slot.
+// It is deliberately a warning, never a rejection: the
 // heuristic is undecidable (nothing in a pod spec says a container "runs forever"), so
 // a hard block would punish legitimate self-exiting sidecars. The
 // SelfExitingSidecarsAnnotation opt-out silences it per named sidecar. Returns nil
@@ -156,9 +156,8 @@ func logRejection(ctx context.Context, kind, op, namespace, name string, err err
 
 // RunnerTemplateCustomValidator validates the namespaced RunnerTemplate data kind.
 // It rejects the reserved per-container pod fields, including privileged containers,
-// gates podTemplate.spec.priorityClassName against the platform allowlist (Q289), and
-// holds podTemplate to the pod-shape rules in runnertemplate_podshape.go (Q1322,
-// Q1347).
+// gates podTemplate.spec.priorityClassName against the platform allowlist, and
+// holds podTemplate to the pod-shape rules in runnertemplate_podshape.go.
 //
 // +kubebuilder:object:generate=false
 type RunnerTemplateCustomValidator struct {
@@ -177,7 +176,7 @@ type RunnerTemplateCustomValidator struct {
 
 // ValidateCreate rejects a RunnerTemplate carrying reserved pod fields or an
 // off-allowlist priorityClassName, and emits a non-blocking reap-blocking-sidecar
-// warning (Q249).
+// warning.
 func (v *RunnerTemplateCustomValidator) ValidateCreate(ctx context.Context, obj *agcv2.RunnerTemplate) (admission.Warnings, error) {
 	if err := v.validate(nil, &obj.Spec); err != nil {
 		return nil, logRejection(ctx, "RunnerTemplate", "create", obj.Namespace, obj.Name, err)
@@ -188,7 +187,7 @@ func (v *RunnerTemplateCustomValidator) ValidateCreate(ctx context.Context, obj 
 // ValidateUpdate applies the same checks on update, so an existing RunnerTemplate
 // cannot be edited to smuggle in a reserved field or an off-allowlist PriorityClass.
 // Deletion-only updates — deletionTimestamp set, spec unchanged — are admitted
-// without re-validation (Q518; see validation.DeletionOnlyUpdate). The pod-shape
+// without re-validation (see validation.DeletionOnlyUpdate). The pod-shape
 // rules alone are skipped while podTemplate is unchanged.
 func (v *RunnerTemplateCustomValidator) ValidateUpdate(ctx context.Context, oldObj, newObj *agcv2.RunnerTemplate) (admission.Warnings, error) {
 	if validation.DeletionOnlyUpdate(newObj, oldObj.Spec, newObj.Spec) {
@@ -240,9 +239,9 @@ func (v *RunnerTemplateCustomValidator) ValidateDelete(_ context.Context, _ *agc
 // kind is platform-authored (a tenant cannot create cluster-scoped objects), and its
 // documented purpose is golden privileged templates. Gating the PriorityClass here
 // would only constrain the platform against itself — the allowlist exists to stop a
-// TENANT naming a preempting class (Q132/Q289). PSA remains the runtime backstop.
+// TENANT naming a preempting class. PSA remains the runtime backstop.
 //
-// Of the Q1322 pod-shape rules only the projected API-credential one binds
+// Of the pod-shape rules only the projected API-credential one binds
 // this kind: no Kubernetes API credential in a worker pod is a floor on every
 // profile, where the baseline and volume-type rules decide who may author a shape.
 //
@@ -250,7 +249,7 @@ func (v *RunnerTemplateCustomValidator) ValidateDelete(_ context.Context, _ *agc
 type ClusterRunnerTemplateCustomValidator struct{}
 
 // ValidateCreate rejects a ClusterRunnerTemplate carrying reserved proxy env vars and
-// emits a non-blocking reap-blocking-sidecar warning (Q249).
+// emits a non-blocking reap-blocking-sidecar warning.
 func (v *ClusterRunnerTemplateCustomValidator) ValidateCreate(ctx context.Context, obj *agcv2.ClusterRunnerTemplate) (admission.Warnings, error) {
 	if err := validateClusterTemplate(nil, &obj.Spec); err != nil {
 		return nil, logRejection(ctx, "ClusterRunnerTemplate", "create", obj.Namespace, obj.Name, err)

@@ -20,7 +20,7 @@ import (
 // validateFQDNBackend rejects an EgressProxy whose egressPolicyMode requests the FQDN
 // intent on a cluster that declares no FQDN egress backend (--fqdn-policy-backend=none,
 // the secure default). This is the fail-closed-and-loud contract of the intent/backend
-// split (Q245): the operator learns at apply time, not from a stranded proxy pool that
+// split: the operator learns at apply time, not from a stranded proxy pool that
 // silently goes Degraded.
 func validateFQDNBackend(mode agcv2.EgressPolicyMode, backend controller.FQDNBackend) error {
 	// Only an explicitly-configured cilium/calico/gke backend admits FQDN intent; none,
@@ -37,7 +37,7 @@ func validateFQDNBackend(mode agcv2.EgressPolicyMode, backend controller.FQDNBac
 }
 
 // validateEgressDestinations rejects any EgressProxy.spec.destinationFQDNs /
-// destinationCIDRs entry the platform allowlist does not cover (Q242 G.1). The
+// destinationCIDRs entry the platform allowlist does not cover. The
 // EgressProxy is a namespace-scoped, tenant-authorable CR, so opening egress beyond
 // the implicit GitHub set is an admin decision: a tenant may *request* a destination
 // for GitOps ergonomics, but only the platform-owned --allowed-egress-fqdns /
@@ -76,7 +76,7 @@ func validateEgressDestinations(spec *agcv2.EgressProxySpec, list *allowlist.Egr
 // beyond the static public GitHub host set, the guard resolves every referrer's
 // gitHubURL host (including a GitHub Enterprise Server host, and referrers in a
 // namespace the proxy grants) through the uncached API reader and protects those
-// too (Q322; see noproxy_referrers.go). The referrer half fails closed on read
+// too (see noproxy_referrers.go). The referrer half fails closed on read
 // errors. A nil reader skips only that half (direct-construction unit tests);
 // production and envtest always wire one.
 //
@@ -125,9 +125,9 @@ func (v *EgressProxyCustomValidator) validateNoProxyCIDRs(ctx context.Context, o
 
 // EgressProxyCustomValidator validates the namespaced, tenant-authorable EgressProxy
 // data kind, gating its destinationFQDNs/destinationCIDRs against the platform-owned
-// egress allowlist (Q242 G.1), its noProxyCIDRs against the GitHub proxy-bypass
+// egress allowlist, its noProxyCIDRs against the GitHub proxy-bypass
 // footgun, and its spec.scheduling.priorityClassName against the infra-only
-// PriorityClass allowlist (Q284).
+// PriorityClass allowlist.
 //
 // +kubebuilder:object:generate=false
 type EgressProxyCustomValidator struct {
@@ -136,17 +136,17 @@ type EgressProxyCustomValidator struct {
 	Allowlist *allowlist.EgressDestinationAllowlist
 	// FQDNBackend is the cluster's operator-selected FQDN egress backend (the GMC
 	// --fqdn-policy-backend flag). The secure default (none) rejects FQDN intent at
-	// admission (Q245).
+	// admission.
 	FQDNBackend controller.FQDNBackend
 	// InfraPriorityClasses is the infra-only PriorityClass allowlist
-	// (--allowed-infra-priority-classes, Q284), disjoint from the worker allowlist. A
+	// (--allowed-infra-priority-classes), disjoint from the worker allowlist. A
 	// nil allowlist forbids every named class (the secure default), so only an
 	// empty/unset spec.scheduling.priorityClassName passes.
 	InfraPriorityClasses *allowlist.PriorityClassAllowlist
 
 	// reader resolves the proxy's referrers (ActionsGateways/RunnerSets) so their
 	// gitHubURL hosts — a GitHub Enterprise Server host in particular — join the
-	// noProxyCIDRs protected set (Q322). It is the manager's uncached API reader in
+	// noProxyCIDRs protected set. It is the manager's uncached API reader in
 	// production (wired by SetupEgressProxyWebhookWithManager): admitting a bypass
 	// through a stale cache is the failure mode the guard prevents, mirroring the
 	// RunnerSet uniqueness guard. A nil reader skips only the referrer half of the
@@ -155,7 +155,7 @@ type EgressProxyCustomValidator struct {
 	reader client.Reader
 
 	// reservedNamespaces is the set of namespaces where an EgressProxy may not be
-	// created (Q323): the CR makes the GMC provision a proxy Deployment/HPA/PDB and
+	// created: the CR makes the GMC provision a proxy Deployment/HPA/PDB and
 	// NetworkPolicies into its namespace, which must never land in
 	// kube-system/kube-public or the GMC's own install namespace. Built by
 	// SetupEgressProxyWebhookWithManager from validation.ReservedNamespaces; a nil
@@ -183,7 +183,7 @@ func (v *EgressProxyCustomValidator) validate(ctx context.Context, verb string, 
 	return nil, nil
 }
 
-// ValidateCreate rejects an EgressProxy created in a reserved namespace (Q323),
+// ValidateCreate rejects an EgressProxy created in a reserved namespace,
 // requesting an off-allowlist destination, or carrying an FQDN intent with no operator
 // backend. The reserved-namespace guard is create-only, matching the v1 gateway webhook
 // (namespace is immutable).
@@ -197,7 +197,7 @@ func (v *EgressProxyCustomValidator) ValidateCreate(ctx context.Context, obj *ag
 
 // ValidateUpdate applies the same gates on update, so widening the destinations or
 // switching mode on an existing EgressProxy is checked too. Deletion-only updates —
-// deletionTimestamp set, spec unchanged — are admitted without re-validation (Q518; see
+// deletionTimestamp set, spec unchanged — are admitted without re-validation (see
 // validation.DeletionOnlyUpdate).
 func (v *EgressProxyCustomValidator) ValidateUpdate(ctx context.Context, oldObj, newObj *agcv2.EgressProxy) (admission.Warnings, error) {
 	if validation.DeletionOnlyUpdate(newObj, oldObj.Spec, newObj.Spec) {
@@ -213,9 +213,9 @@ func (v *EgressProxyCustomValidator) ValidateDelete(_ context.Context, _ *agcv2.
 
 // SetupEgressProxyWebhookWithManager registers the validating webhook for the
 // EgressProxy data kind, wired to the shared platform egress allowlist, the cluster's
-// FQDN egress backend, the infra-only PriorityClass allowlist (Q284), the manager's
-// uncached API reader for the referrer-aware noProxyCIDRs guard (Q322), and the
-// reserved-namespace set (Q323).
+// FQDN egress backend, the infra-only PriorityClass allowlist, the manager's
+// uncached API reader for the referrer-aware noProxyCIDRs guard, and the
+// reserved-namespace set.
 // The manager's scheme must already include agcv2 (the GMC registers it at
 // startup).
 func SetupEgressProxyWebhookWithManager(mgr ctrl.Manager, list *allowlist.EgressDestinationAllowlist, backend controller.FQDNBackend, infraPriorityClasses *allowlist.PriorityClassAllowlist) error {
@@ -224,9 +224,9 @@ func SetupEgressProxyWebhookWithManager(mgr ctrl.Manager, list *allowlist.Egress
 		FQDNBackend:          backend,
 		InfraPriorityClasses: infraPriorityClasses,
 		reader:               mgr.GetAPIReader(),
-		// Q323: the GMC's own install namespace comes from the POD_NAMESPACE env
-		// var (populated by the Deployment via the downward API), matching the v1
-		// gateway webhook.
+		// The GMC's own install namespace comes from the POD_NAMESPACE env
+		// var (populated by the Deployment via the downward API), as in the
+		// ActionsGateway webhook.
 		reservedNamespaces: validation.ReservedNamespaces(os.Getenv("POD_NAMESPACE")),
 	}
 	if err := ctrl.NewWebhookManagedBy(mgr, &agcv2.EgressProxy{}).

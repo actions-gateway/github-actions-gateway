@@ -9,10 +9,10 @@ import (
 
 // validateSchedulingPriorityClass rejects a spec.scheduling.priorityClassName on an
 // INFRA pod — the EgressProxy pool pod or the v2 ActionsGateway control-plane pod —
-// that is not on the infra-only allowlist (--allowed-infra-priority-classes, Q284).
+// that is not on the infra-only allowlist (--allowed-infra-priority-classes).
 //
 // This is a SEPARATE gate from the worker-facing PriorityClass allowlist that
-// validatePodTemplatePriorityClass (Q289) applies. The two allowlists are disjoint by
+// validatePodTemplatePriorityClass applies. The two allowlists are disjoint by
 // construction (the GMC refuses to start if they intersect): an infra class must not be
 // nameable from a worker pod, or a tenant could lift its workers to infra priority and
 // preempt other tenants' proxy pods, inverting the ordering the infra gate protects.

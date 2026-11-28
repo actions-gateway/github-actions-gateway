@@ -46,7 +46,7 @@ func init() {
 // concern-scoped steps live in flags.go (addFlags), config.go (resolveConfig,
 // resolveImages, the option builders), and wiring.go (newManager,
 // registerControllers, registerWebhooks, setupHealthChecks) so each concern is
-// test-reachable (Q367). The ordering here is load-bearing: config validation
+// test-reachable. The ordering here is load-bearing: config validation
 // and manager construction precede image resolution and controller/webhook
 // registration.
 func main() {
@@ -149,7 +149,7 @@ func parseAllowedPriorityClasses(raw string) []string {
 
 // parseAllowedEgressCIDRs splits the --allowed-egress-cidrs flag value
 // (comma-separated CIDRs) into parsed networks, failing on any malformed entry so a
-// typo fails startup rather than silently dropping a guardrail entry (Q242 G.1). An
+// typo fails startup rather than silently dropping a guardrail entry. An
 // empty or whitespace-only value yields a nil slice — the secure default that, with
 // an empty --allowed-egress-fqdns, forbids every non-GitHub destination.
 func parseAllowedEgressCIDRs(raw string) ([]*net.IPNet, error) {
@@ -174,7 +174,7 @@ func parseAllowedEgressCIDRs(raw string) ([]*net.IPNet, error) {
 // GMC fails closed at startup rather than reconciling a NetworkPolicy the
 // apiserver rejects or that silently mis-scopes AGC apiserver egress. An empty
 // or whitespace-only value yields a nil slice, which keeps the AGC NetworkPolicy
-// apiserver-egress rule any-destination (the secure default for Q145).
+// apiserver-egress rule any-destination (the secure default; scoping it is opt-in).
 func parseAPIServerCIDRs(raw string) ([]string, error) {
 	var cidrs []string
 	for _, part := range strings.Split(raw, ",") {

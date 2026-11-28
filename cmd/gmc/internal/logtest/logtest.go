@@ -14,7 +14,7 @@
 // exit code 0, and near-indistinguishable at a glance from a panic. Which test
 // wears it is whichever one makes the first log call after the 30-second mark,
 // so the attribution is decided by host load rather than by anything in the
-// test. That is how Q455 was reported: a stack through reconcileDelete →
+// test. One such report: a stack through reconcileDelete →
 // deleteIfExists in a cover-check run with two concurrent `make check` runs
 // saturating the host. Under heavier load the same package hands the stack to
 // an entirely different test. Fulfilling the root logger up front removes the

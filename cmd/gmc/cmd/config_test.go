@@ -16,7 +16,7 @@ func fakeGetenv(env map[string]string) func(string) string {
 
 // TestAddFlags verifies the flag surface binds with the documented defaults and
 // parses overrides, so the ~25 declarations extracted from main() stay
-// test-reachable (F8 / Q367).
+// test-reachable.
 func TestAddFlags(t *testing.T) {
 	t.Run("defaults", func(t *testing.T) {
 		fs := flag.NewFlagSet("gmc", flag.ContinueOnError)
@@ -214,7 +214,7 @@ func TestResolveConfig(t *testing.T) {
 		}
 	})
 
-	// The PriorityClassAllowlist watch reads a CLUSTER-scoped CR (Q492), so it needs
+	// The PriorityClassAllowlist watch reads a CLUSTER-scoped CR, so it needs
 	// no POD_NAMESPACE to locate its object.
 	t.Run("PriorityClassAllowlist watch without POD_NAMESPACE starts", func(t *testing.T) {
 		cfg := &gmcFlags{
@@ -229,8 +229,7 @@ func TestResolveConfig(t *testing.T) {
 
 // TestBuildCacheOptions verifies that the watched PriorityClass allowlist narrows
 // its informer to the single object it reads: no watch → no ByObject, and the
-// cluster-scoped PriorityClassAllowlist watch is pinned by name with no namespace
-// (Q492).
+// cluster-scoped PriorityClassAllowlist watch is pinned by name with no namespace.
 func TestBuildCacheOptions(t *testing.T) {
 	t.Run("no watch yields empty options", func(t *testing.T) {
 		opts, err := buildCacheOptions(&gmcFlags{}, "gmc-system")
@@ -329,7 +328,7 @@ func TestResolveImages(t *testing.T) {
 		if got["WRAPPER_IMAGE"] != env["WRAPPER_IMAGE"] || got["WRAPPER_DELIVERY"] != "imagevolume" {
 			t.Errorf("WRAPPER_IMAGE/WRAPPER_DELIVERY not forwarded: %v", got)
 		}
-		// Order is load-bearing: the slice lands in the AGC pod template (Q587).
+		// Order is load-bearing: the slice lands in the AGC pod template.
 		// environ() hands FOO over before BAZ; the sort must undo that, leaving
 		// WRAPPER_* after the AGC_EXTRA_* block.
 		var names []string

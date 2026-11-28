@@ -10,7 +10,7 @@ import (
 // gmcFlags holds every command-line flag the GMC binds. Declaring them into a
 // struct via addFlags (rather than inline in main) makes the ~25-flag surface and
 // its defaults visible in one place and unit-testable against a throwaway
-// flag.FlagSet (Q367).
+// flag.FlagSet.
 type gmcFlags struct {
 	metricsAddr     string
 	metricsCertPath string

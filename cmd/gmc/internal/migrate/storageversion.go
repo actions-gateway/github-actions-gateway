@@ -18,7 +18,7 @@ import (
 )
 
 // StorageVersion is the version every actions-gateway.com CustomResourceDefinition
-// stores from 1.10 (Q1086). v2.0.0 removes the other served versions, which the
+// stores from 1.10. v2.0.0 removes the other served versions, which the
 // apiserver refuses while a CRD's status.storedVersions still lists one.
 const StorageVersion = "v2"
 
@@ -95,7 +95,7 @@ func (r KindReport) Pruned() bool { return slices.Equal(r.StoredAfter, []string{
 // Two preconditions are checked before anything is written: every CRD already marks
 // StorageVersion as its storage version (the 1.10 CRDs are applied), and no
 // EgressProxy names a CiliumFQDN/CalicoFQDN alias, which StorageVersion cannot
-// represent (Q1085).
+// represent.
 func SweepStorageVersion(ctx context.Context, c client.Client, opts SweepOptions) ([]KindReport, error) {
 	if opts.Out == nil {
 		opts.Out = io.Discard

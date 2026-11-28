@@ -7,7 +7,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// TestDeletionOnlyUpdate pins the Q518 exemption predicate: only an update that
+// TestDeletionOnlyUpdate pins the deletion-only exemption predicate: only an update that
 // changes no spec field on an object already carrying a deletionTimestamp is a
 // deletion-only write. Every webhook's ValidateUpdate decides on this one
 // function, mirroring the VAP matchCondition.

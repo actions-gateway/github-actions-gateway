@@ -24,7 +24,7 @@ import (
 // and environment that the manager, controllers, and webhooks all consume. It is
 // produced once by resolveConfig so the cross-flag validation (allowlist
 // disjointness, CIDR/FQDN parsing, ConfigMap-informer scoping) lives in one
-// test-reachable place rather than inline in main (F8 / Q367). The allowlists are
+// test-reachable place rather than inline in main. The allowlists are
 // the SAME live instances wired into both the reconcilers and the admission
 // webhooks — the ConfigMap watches mutate them in place.
 type resolvedConfig struct {
@@ -48,26 +48,26 @@ type resolvedConfig struct {
 // objects the rest of startup consumes: construct
 // both PriorityClass allowlists and reject an intersection (a class nameable from
 // both a worker and an infra pod would let a tenant lift its workers to infra
-// priority and preempt other tenants' proxies, Q284); parse the egress-CIDR
-// allowlist and build the egress-destination allowlist (Q242 G.1); parse the FQDN
-// backend (Q245); then scope the ConfigMap informer cache to the GMC's own
-// namespace when either allowlist watch is enabled (Q188/Q242 G.1). getenv reads
+// priority and preempt other tenants' proxies); parse the egress-CIDR
+// allowlist and build the egress-destination allowlist; parse the FQDN
+// backend; then scope the ConfigMap informer cache to the GMC's own
+// namespace when either allowlist watch is enabled. getenv reads
 // POD_NAMESPACE (os.Getenv in production; a fake in tests). Any malformed value
 // returns an error so the GMC fails closed at startup. POD_SERVICE_ACCOUNT is read
-// too, for the tenant Secret reader RoleBinding's subject (Q1188).
+// too, for the tenant Secret reader RoleBinding's subject.
 func resolveConfig(cfg *gmcFlags, getenv func(string) string) (*resolvedConfig, error) {
-	// The PriorityClass allowlist (Q188): a live, shared set the admission webhook
+	// The PriorityClass allowlist: a live, shared set the admission webhook
 	// reads and the ConfigMap watch augments. Seeded from the static
 	// --allowed-priority-classes flag; the dynamic half starts empty until a
 	// ConfigMap is applied.
 	priorityClassAllowlist := allowlist.New(parseAllowedPriorityClasses(cfg.allowedPriorityClasses))
 
-	// The infra PriorityClass allowlist (Q284): gates spec.scheduling.priorityClassName
+	// The infra PriorityClass allowlist: gates spec.scheduling.priorityClassName
 	// on the EgressProxy and v2 ActionsGateway INFRA pods, seeded from the static
 	// --allowed-infra-priority-classes flag. It is a SEPARATE instance from the worker
 	// allowlist and MUST be disjoint from it. A boot-time intersection check converts
 	// that silent priority inversion into a hard startup failure.
-	// The control-plane class (Q1351) joins the infra set, so the same disjointness
+	// The control-plane class joins the infra set, so the same disjointness
 	// checks keep it off every worker surface.
 	controlPlanePriorityClass := strings.TrimSpace(cfg.controlPlanePriorityClass)
 	if controlPlanePriorityClass != "" {
@@ -86,13 +86,13 @@ func resolveConfig(cfg *gmcFlags, getenv func(string) string) (*resolvedConfig, 
 			"--allowed-infra-priority-classes plus --control-plane-priority-class must be disjoint: a class on both "+
 			"would let a tenant lift its worker pods to infra priority and preempt other tenants' proxy pods", shared)
 	}
-	// Both allowlists also take a watched dynamic half (Q188/Q298), so the flags are
+	// Both allowlists also take a watched dynamic half, so the flags are
 	// no longer the only route to an overlap. Pairing makes the invariant hold at
 	// READ time: a name that reaches both sets is admitted by neither webhook,
 	// whatever let it through.
 	allowlist.Pair(priorityClassAllowlist, infraPriorityClassAllowlist)
 
-	// The platform egress destination allowlist (Q242 G.1): the EgressProxy admission
+	// The platform egress destination allowlist: the EgressProxy admission
 	// webhook reads it and the ConfigMap watch augments it. A malformed
 	// --allowed-egress-cidrs value fails startup rather than silently dropping a
 	// guardrail entry.
@@ -103,7 +103,7 @@ func resolveConfig(cfg *gmcFlags, getenv func(string) string) (*resolvedConfig, 
 	egressDestinationAllowlist := allowlist.NewEgressDestination(
 		parseAllowedPriorityClasses(cfg.allowedEgressFQDNs), egressCIDRs)
 
-	// The FQDN egress backend (Q245): the operator's install-wide choice of how an
+	// The FQDN egress backend: the operator's install-wide choice of how an
 	// FQDN egressPolicyMode intent is enforced. An unrecognized value fails startup.
 	fqdnBackend, err := controller.ParseFQDNBackend(cfg.fqdnPolicyBackend)
 	if err != nil {
@@ -139,11 +139,10 @@ func resolveConfig(cfg *gmcFlags, getenv func(string) string) (*resolvedConfig, 
 }
 
 // buildCacheOptions narrows the informer the watched PriorityClass allowlist needs
-// (Q188) to the single object it reads, so the GMC needs no broad read grant for
-// it. The allowlist is a cluster-scoped PriorityClassAllowlist CR (Q492, replacing
-// the ConfigMap that Q444's apiserver defect made unusable as a VAP paramKind), so
-// it needs no namespace, only a name-pinned field selector. With no allowlist name
-// configured this returns empty options (a no-op).
+// to the single object it reads, so the GMC needs no broad read grant for it. The
+// allowlist is a cluster-scoped PriorityClassAllowlist CR (a VAP paramKind must be
+// a CRD, not a ConfigMap), so it needs no namespace, only a name-pinned field
+// selector. With no allowlist name configured this returns empty options (a no-op).
 func buildCacheOptions(cfg *gmcFlags, podNamespace string) (cache.Options, error) {
 	cacheOptions := cache.Options{}
 	byObject := map[client.Object]cache.ByObject{}
@@ -203,7 +202,7 @@ func resolveImages(cfg *gmcFlags, getenv func(string) string, environ func() []s
 	// accidental capability escalation in production deployments.
 	// Sorted by name below: the slice lands in the AGC pod template, whose hash
 	// decides whether a tenant's control plane rolls, and os.Environ's order is
-	// unspecified (Q587).
+	// unspecified.
 	var agcExtraEnv []corev1.EnvVar
 	if cfg.allowAgcExtraEnv {
 		for _, kv := range environ() {
@@ -222,7 +221,7 @@ func resolveImages(cfg *gmcFlags, getenv func(string) string, environ func() []s
 		slices.SortFunc(agcExtraEnv, func(a, b corev1.EnvVar) int { return strings.Compare(a.Name, b.Name) })
 	}
 
-	// WRAPPER_IMAGE (optional) enables runtime worker-wrapper injection (Q235):
+	// WRAPPER_IMAGE (optional) enables runtime worker-wrapper injection:
 	// forwarded to every AGC so its provisioner injects the GAG wrapper into each
 	// worker pod, letting the runner image be the unmodified upstream
 	// actions-runner. Empty disables injection. Digest-pinned like AGC_IMAGE unless
