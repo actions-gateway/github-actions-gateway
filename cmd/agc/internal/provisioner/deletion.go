@@ -15,14 +15,15 @@ import (
 // reason can carry recovery. What separates them, measured at live GitHub on both halves,
 // is metadata.deletionTimestamp at the moment the terminal phase publishes: set
 // on a drained/deleted worker, absent on a cancel (nothing in the gateway deletes a
-// cancelled run's pod) and on a real failure (nothing issued a delete). The
-// design boundary is the table in
-// docs/design/04-operational-flows.md §4.2.
+// cancelled run's pod) and on a real failure (nothing issued a delete). The design
+// boundary is the table in docs/design/04-operational-flows.md §4.2.
 //
 // The cancel exclusion holds only while nothing deletes the pod. An operator who
 // hand-deletes a cancelled run's worker to reclaim its slot supplies the mark
-// themselves, and the re-run lands: a cancelled conclusion accepts rerun-failed-jobs
-// (measured 2026-08-05) where a false green refuses it.
+// themselves, so this predicate is true for it. The re-run is withheld later:
+// attemptRerun reads the run's conclusion first and stands down on `cancelled`,
+// because a cancelled conclusion accepts rerun-failed-jobs (measured 2026-08-05)
+// where a false green refuses it.
 //
 // The one deleter that must NOT trigger recovery is the AGC itself: the reaper deletes
 // pods it gave up on (a stuck-Pending worker, an orphaned Running one), and the

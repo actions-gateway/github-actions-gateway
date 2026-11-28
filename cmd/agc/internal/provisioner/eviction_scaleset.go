@@ -223,8 +223,8 @@ func (p *Provisioner) recoverDisruptedScaleSetWorker(ctx context.Context, target
 		default:
 			// No durable claim could be recorded, so re-running would risk a second
 			// claimant spending another slot of the run's budget for one disruption.
-			// This is the only way a detected disruption goes unrecovered, and it
-			// keeps the counter and the Event: what an
+			// This is the only way a detected disruption goes unrecovered. It counts
+			// EvictionRecoveryEvidenceLost and records a Warning Event, and what an
 			// operator does about it is a manual re-run.
 			podLog.Warn("scale-set worker disruption could not be claimed durably; its run will not be re-run automatically",
 				"cause", cause, "error", err)

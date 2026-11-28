@@ -668,13 +668,10 @@ func TestHandleEviction_UnanswerableConclusionIsTerminal(t *testing.T) {
 	}
 }
 
-// TestRerunFailedJobs_RequiresAnExplicitBaseURL pins the explicit endpoint.
-//
-// The bug was not a wrong URL — it was an UNSET field with a silent default:
-// nothing in cmd/agc assigned Provisioner.GitHubAPIURL, so rerunFailedJobs
-// quietly used api.github.com no matter what GITHUB_API_BASE_URL said, posting
-// an installation token to a host that had never issued it (a bare 401 on
-// GHES). An unconfigured provisioner must REFUSE rather than guess.
+// TestRerunFailedJobs_RequiresAnExplicitBaseURL pins the explicit endpoint: with
+// Provisioner.GitHubAPIURL unset, a silent api.github.com default would post an
+// installation token to a host that never issued it (a bare 401 on GHES). An
+// unconfigured provisioner must REFUSE rather than guess.
 func TestRerunFailedJobs_RequiresAnExplicitBaseURL(t *testing.T) {
 	var called atomic.Bool
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

@@ -658,7 +658,7 @@ func TestPruneRecoveryClaims_BoundsTheLedger(t *testing.T) {
 		"the oldest claim must be the one dropped")
 }
 
-// drainedWorker builds the drain disruption arm: a scale-set worker
+// drainedWorker builds the deletion arm's drain shape: a scale-set worker
 // deleted while running, whose container then recorded an exit — the drain shape
 // externallyDeletedBeforeTerminal admits.
 func drainedWorker(name string) *corev1.Pod {

@@ -15,10 +15,9 @@ import (
 
 // Scheduler preemption reaches the same automatic re-run a kubelet eviction does.
 //
-// A priorityTiers preemption deletes its victim rather
-// than failing it, so neither tier's Evicted-shaped detection sees anything.
-// These tests pin the discriminator that closes
-// it, both tiers' use of it, and — as importantly — the removals it must still NOT fire
+// A priorityTiers preemption deletes its victim rather than failing it, so neither
+// tier's Evicted-shaped detection sees anything. These tests pin the discriminator
+// that detects it, both tiers' use of it, and — as importantly — the removals it must still NOT fire
 // on, since over-firing would re-run work an operator deliberately stopped.
 
 // drained marks a pod as a graceful external removal (a drain, a `kubectl delete pod`)
@@ -450,7 +449,7 @@ func TestDisruptionAwaitingRecovery(t *testing.T) {
 			pod:  deleted(scaleSetWorkerPod("p", identityAnnotations())),
 		},
 		{
-			// The drain arm: an external graceful deletion whose victim reached Failed
+			// The deletion arm: an external graceful deletion whose victim reached Failed
 			// before the object went away. The mark predates the container exit, which
 			// is what separates a disrupting delete from a later cleanup.
 			name:      "drained worker that reached a terminal phase",
@@ -571,7 +570,7 @@ func TestRecoverScaleSetWorkers_PreemptionIsAtMostOnce(t *testing.T) {
 }
 
 // TestRecoverScaleSetWorkers_DeleteWithoutTerminalPhaseIsNotRecovered pins the boundary
-// of the drain arm: a deletion whose victim never published a terminal phase never ran
+// of the deletion arm: a deletion whose victim never published a terminal phase never ran
 // its job to a reportable end, so there is no failed job for rerun-failed-jobs to act
 // on. This is also the shape the reaper's pending-deadline deletions take.
 func TestRecoverScaleSetWorkers_DeleteWithoutTerminalPhaseIsNotRecovered(t *testing.T) {
