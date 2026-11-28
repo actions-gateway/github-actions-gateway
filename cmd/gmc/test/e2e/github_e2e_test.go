@@ -546,10 +546,9 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 				"and a second attempt ran (Q503 verified)")
 	})
 
-	// The graceful-deletion measurement. E2E_AGC_WorkerNodeDrain established at fake-GitHub that a graceful worker-pod
-	// removal reaches no eviction recovery on either tier, and left two questions
-	// it could not ask there, because its drained worker was deliberately held
-	// Pending and so had no live runner to report anything:
+	// The graceful-deletion measurement. E2E_AGC_WorkerNodeDrain drives a real drain
+	// at fake-GitHub, but two questions cannot be asked there, because its drained
+	// worker is deliberately held Pending and so has no live runner to report anything:
 	//
 	//  1. Does the SIGTERM relay's report leave the run re-runnable? The AGC
 	//     recovers a run by rerun-failed-jobs and nothing else, so if GitHub
@@ -1716,8 +1715,9 @@ func runningWorkerForRun(g Gomega, ns, runID string, preexisting map[string]bool
 //
 // The run-id half needs no assertion: runningWorkerForRun matches on it and nothing
 // else, so a worker that resolved at all has one. Repository is the other key, read from
-// the same acquire-payload github context as the run id, and rerun-failed-jobs needs owner/repo as well as the run id, so a worker with
-// one and not the other is one recovery still cannot act on.
+// the same acquire-payload github context, and rerun-failed-jobs needs owner/repo as
+// well as the run id, so a worker with one and not the other is one recovery still
+// cannot act on.
 func assertWorkerCarriesRepository(ns, podName string) {
 	GinkgoHelper()
 	Expect(podAnnotation(ns, podName, "actions-gateway.com/repository")).NotTo(BeEmpty(),

@@ -20,10 +20,10 @@ import (
 // RBAC. The envtest pair (TestAGC_Drain_ScaleSetWorkerTerminalWithMark_Recovers and
 // its preemption twin) proves the same mechanism against a real apiserver — but
 // envtest's client runs as admin, so a claim or completed-at pod patch missing its
-// `pods` `patch` grant passes there and silently 403s on every real install. This spec exists so that failure class fails a CI
-// gate: if a future controller change needs an RBAC verb the chart role does not
-// grant, the claim patch is refused, no rerun ever fires, and the rerun assertion
-// below goes red.
+// `pods` `patch` grant passes there and silently 403s on every real install. This
+// spec exists so that failure class fails a CI gate: if a future controller change
+// needs an RBAC verb the chart role does not grant, the claim patch is refused, no
+// rerun ever fires, and the rerun assertion below goes red.
 //
 // # What is and is not exercised, stated plainly
 //

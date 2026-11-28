@@ -51,13 +51,13 @@ var _ = Describe("E2E_GMC_HPA_PDB", Ordered, Serial, func() {
 		Expect(out).To(Equal(proxyName))
 	})
 
-	// Patching the HPA's spec.minReplicas directly makes this test flaky for a
+	// Patching the HPA's spec.minReplicas directly would make this test flaky for a
 	// reason no timeout increase can fix. The GMC owns the
 	// HPA's whole spec, derived from the EgressProxy's spec.minReplicas
 	// (1 here) — and it reconciles on every proxy Deployment event because it
-	// Owns(&appsv1.Deployment{}). So the HPA's own scale-out write is what
-	// triggers the reconcile that resets spec.minReplicas back to 1.
-	// desiredReplicas==2 is then true
+	// Owns(&appsv1.Deployment{}). So the HPA's own scale-out write would
+	// trigger the reconcile that resets spec.minReplicas back to 1.
+	// desiredReplicas==2 would then be true
 	// only inside the window between the HPA's scale-out and its next sync, and
 	// an assertion polling every 5s has to land in it. Once the window closes
 	// it never reopens, so a longer Eventually cannot help.

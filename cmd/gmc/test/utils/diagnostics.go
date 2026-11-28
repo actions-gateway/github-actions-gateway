@@ -80,8 +80,8 @@ func DumpAGCSessionDiagnostics(tenantNS, agcDeployment, infraNS, fakegithubDeplo
 // enforcement timeouts. It is the GMC-side counterpart to
 // DumpAGCSessionDiagnostics, which covers broker-session registration instead.
 //
-// The suites that call it delete their namespace in teardown, so a timeout used
-// to leave nothing behind. Per namespace it captures the signals that
+// The suites that call it delete their namespace in teardown, so a timeout would
+// otherwise leave nothing behind. Per namespace it captures the signals that
 // separate the failure modes: the namespace object (the pod-security and
 // selector labels several specs assert on), the workload inventory, the
 // ActionsGateway status (conditions and observedGeneration separate "GMC never
