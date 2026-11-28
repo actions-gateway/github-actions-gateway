@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/ci/check-vendored-skills.sh (Q890): a vendored file
+# Unit tests for scripts/ci/check-vendored-skills.sh: a vendored file
 # edited without its digest moving fails, one that matches passes, and every
 # read that would leave the gate checking nothing refuses with rc 2.
 #

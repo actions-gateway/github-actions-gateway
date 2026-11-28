@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 #
 # check-tool-pins.sh — assert every `.build/` tool rule declares the file that
-# carries its version pin as a prerequisite (Q904).
+# carries its version pin as a prerequisite.
 #
-# Q842 set the pattern and a Makefile comment states it: without such a
+# A Makefile comment states the pattern: without such a
 # prerequisite make treats an existing binary as up to date forever, so a bump
 # serves the old binary against the new target. A stale mdreflow met an unknown
 # --explain flag (loud), then reported four false reflow failures on a clean
 # tree (silent). Only the comment asked for it, so cosign was added with no
-# prerequisite at all and served a stale verifier until Q857 — the next non-Go
+# prerequisite at all and served a stale verifier — the next non-Go
 # pinned tool repeats it.
 #
 # check-cosign-pin.sh is not this gate. It holds two version *strings* to each
-# other across two files (Q903) and never asks whether a rule fires on a bump.
+# other across two files and never asks whether a rule fires on a bump.
 #
 # The database, not a regexp. `make -pnq` dumps the resolved rules, so variable
 # expansion, backslash continuations and the eight-target rule the Go tools
@@ -31,7 +31,7 @@
 # produce is asserted, and nothing else about 4.x formatting is vouched for.
 # There is deliberately no make version floor in check-tools.sh: brew installs
 # GNU make 4.x as `gmake`, so a floor probing `make --version` would stay red
-# after the registry's own install instruction was followed (Q945).
+# after the registry's own install instruction was followed.
 #
 # A tool binary is a `.build/` target that is not a prerequisite of another
 # `.build/` target. That is what separates the tools from the pin sentinels
@@ -40,14 +40,14 @@
 # Two assertions per tool, because the second is the one the first cannot make:
 #   1. It declares at least one NORMAL prerequisite. Order-only prerequisites —
 #      everything after the `|` — never make a target out of date when they are
-#      newer, so a rule carrying only those has the Q857 defect while appearing
+#      newer, so a rule carrying only those serves a stale tool while appearing
 #      to have a prerequisite.
 #   2. Every normal prerequisite either is tracked in git, a manifest that moves
 #      on a bump (tools/go.mod, tools/vendor/modules.txt, cmd/gmc/go.sum), or is
 #      version-keyed. Version-keyed is measured rather than pattern-matched: the
 #      database is read a second time with every makefile `*_VERSION` variable
 #      overridden, and the path must move. A `.build/trivy.stamp` that is
-#      touched once and never again is the Q857 defect wearing a prerequisite,
+#      touched once and never again serves a stale tool behind a prerequisite,
 #      and assertion 1 alone passes it.
 #
 # Usage:

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # check-fixture-maintenance.sh — hold every scripts/ suite to the invariant that
-# a throwaway fixture repo never spawns background git (Q820, Q921).
+# a throwaway fixture repo never spawns background git.
 #
 # Usage:
 #   scripts/ci/check-fixture-maintenance.sh <trace-dir>
@@ -16,13 +16,13 @@
 # outlives the command that started it and runs while the next one writes to the
 # same fixture; once the fixture crosses gc.auto it reaches a prune that removes
 # an object fanout directory between the next command's mkdir and the open under
-# it — `unable to create temporary file`, exit 128, green on rerun (Q820).
+# it — `unable to create temporary file`, exit 128, green on rerun.
 #
 # The assertion is on behaviour, never on the config key: a suite that sets the
 # key and greps for the key has tested its own setup. It also reaches the one
 # suite no text query can: pr-requeue-eligible-test.sh drives git from embedded
 # Python as git(["init", "-q", "-b", "main"], repo), so no search for a command
-# string sees its fixture (Q878).
+# string sees its fixture.
 #
 # Refuses with rc 2 rather than reporting a clean tier whenever the evidence
 # cannot bear the verdict: a missing directory, or no trace carrying any git at

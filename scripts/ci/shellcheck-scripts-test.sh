@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 #
 # Unit tests for the file-selection helpers scripts/ci/shellcheck-scripts.sh
-# runs on (Q432): select_present_files (existence filter, de-dupe, order) and
+# runs on: select_present_files (existence filter, de-dupe, order) and
 # the script_candidates + select_present_files pair end-to-end against a
-# throwaway git repo. The regression they lock down is coverage, not style — the
-# gate used to list `--cached` only, so a newly written script was skipped and
-# its first `make check` was a false green.
+# throwaway git repo. The regression they lock down is coverage, not style — a
+# gate listing `--cached` only skips a newly written script, so its first
+# `make check` is a false green.
 #
-# git_candidates and select_present_files live in scripts/lib/common.sh since
-# Q619 swept the same query into the doc-link, conflict-marker and plan-ref
-# gates, so these assertions now defend all four. Runs under `make check` (via
+# git_candidates and select_present_files live in scripts/lib/common.sh and
+# also serve the doc-link, conflict-marker and plan-ref
+# gates, so these assertions defend all four. Runs under `make check` (via
 # `make scripts-test`) and the CI shellcheck job.
 set -euo pipefail
 shopt -s inherit_errexit
@@ -66,7 +66,7 @@ mkdir -p "$SELECT_DIR/adir.sh" # a directory, not a script
 
 # A throwaway repo covering every state the gate has to classify: tracked,
 # tracked-in-a-subdir, untracked-and-not-ignored, untracked-but-gitignored,
-# deleted-but-tracked, scripts outside scripts/ that must match (Q1088), plus
+# deleted-but-tracked, scripts outside scripts/ that must match, plus
 # non-.sh, vendored and testdata paths that must not.
 GIT_DIR_FIXTURE="$FIXTURE_DIR/repo"
 mkdir -p "$GIT_DIR_FIXTURE/scripts/lib" "$GIT_DIR_FIXTURE/docs/examples" \
@@ -75,7 +75,7 @@ mkdir -p "$GIT_DIR_FIXTURE/scripts/lib" "$GIT_DIR_FIXTURE/docs/examples" \
 (
 	cd "$GIT_DIR_FIXTURE"
 	git init -q -b main .
-	# Q820: no detached maintenance racing the next command in a fixture repo.
+	# No detached maintenance racing the next command in a fixture repo.
 	git config maintenance.auto false
 	printf 'scripts/scratch.sh\n' >.gitignore
 	: >scripts/tracked.sh
@@ -112,8 +112,8 @@ missing="$(
 expect real-tree-covers-tracked '' "$missing"
 
 # A failing candidate query must surface, not degrade the gate to a silent "no
-# scripts to shellcheck" pass — that is the same false-green shape as Q432
-# itself. select_present_files drains all of stdin, so pipefail sees the real status
+# scripts to shellcheck" pass — the false-green shape this whole suite guards
+# against. select_present_files drains all of stdin, so pipefail sees the real status
 # instead of a SIGPIPE from an early return.
 failing_candidates() {
 	printf 'scripts/ci/shellcheck-scripts.sh\n'

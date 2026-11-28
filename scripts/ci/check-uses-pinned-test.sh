@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/ci/check-uses-pinned.sh (Q644).
+# Unit tests for scripts/ci/check-uses-pinned.sh.
 #
 # Every `uses:` in the tree is already a SHA, so the gate's real verdict is green
 # and stays green — which makes it unfalsifiable unless something drives it red
@@ -19,7 +19,7 @@
 #      that would let an unparseable workflow through.
 #   3. The empty-extraction tripwire. A file set yielding no `uses:` at all is an
 #      error, not a pass — that is what tells "the tree is clean" apart from "the
-#      walk stopped matching", the failure this repo has shipped before (Q571).
+#      walk stopped matching", the failure this repo has shipped before.
 #   4. Default file selection covers the whole tree, including the three
 #      cmd/gmc/.github/workflows/ scaffolding files that actionlint never sees,
 #      picks up an untracked new workflow and scans it rather than only listing
@@ -38,7 +38,7 @@ source "$REPO_ROOT/scripts/lib/common.sh"
 GATE="$REPO_ROOT/scripts/ci/check-uses-pinned.sh"
 FIXTURE_ROOT="$REPO_ROOT/tmp/check-uses-pinned-test.$$"
 # Group 4 needs an untracked workflow in the real tree to prove the selection
-# sees one. Two things about it are load-bearing, both of them Q1106.
+# sees one. Two things about it are load-bearing.
 #
 # It lives under cmd/gmc/ rather than the root .github/workflows/. That root
 # directory is read concurrently by actionlint, check-gate-needs.sh and

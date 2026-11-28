@@ -89,8 +89,8 @@ owning_module() {
 # or nothing to leave the environment alone. Local runs get a per-worktree dir:
 # the user-level default is shared across worktrees and a cached entry keeps
 # the absolute path of the worktree that produced it, so a hit produced by a
-# since-deleted sibling makes the postprocessors report phantom findings
-# (Q516). Sharing is cheap to lose — off a warm GOCACHE the analysis re-runs
+# since-deleted sibling makes the postprocessors report phantom findings.
+# Sharing is cheap to lose — off a warm GOCACHE the analysis re-runs
 # in ~1 s per module. CI keeps the default (runners are fresh, and
 # unit-test.yml caches that path); an explicit GOLANGCI_LINT_CACHE wins.
 lint_cache_dir() {
@@ -167,7 +167,7 @@ module_dirs() {
 # scoped_module_dirs — every first-party module dir change-scoping must be able
 # to name: the go.work members plus the modules outside the workspace.
 #
-# Deriving this from go.work alone is what disarmed the gate in Q670: a branch
+# Deriving this from go.work alone once disarmed the gate: a branch
 # adding six files under devtools/ owned no workspace module, so lint_scope
 # printed an empty module set, main() reported "no module changes" and returned
 # 0 — a green that had linted nothing, while CI's full sweep found twelve. Both

@@ -37,7 +37,7 @@
 # it into an immediate exit, and the only message is `invalid shell option
 # name`. This script is the one that has to name the real problem, so it must
 # run on the shell that has it: 3.2-safe syntax only, above the prologue. The
-# floor itself is 5.1: run-parallel.sh reaps with `wait -n -p` (Q822).
+# floor itself is 5.1: run-parallel.sh reaps with `wait -n -p`.
 if (( BASH_VERSINFO[0] < 5 || (BASH_VERSINFO[0] == 5 && BASH_VERSINFO[1] < 1) )); then
   printf 'check-tools.sh: bash %s is too old; this project requires bash 5.1+.\n' "${BASH_VERSION%%(*}" >&2
   printf '  install: brew install bash   (Apple will not update /bin/bash past 3.2)\n' >&2
@@ -111,7 +111,7 @@ shopt -s inherit_errexit
 # followed, and macOS's 3.81 builds every target here regardless. What the
 # version DOES change is the `make -p` database, which check-tool-pins.sh parses
 # — that divergence is asserted by its own test seam and written up in
-# docs/development/testing.md § The probe is not the gate (Q945).
+# docs/development/testing.md § The probe is not the gate.
 tools_registry() {
   cat <<'EOF'
 bash|required|bash|bash|https://www.gnu.org/software/bash/||5.1|

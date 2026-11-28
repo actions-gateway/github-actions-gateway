@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 #
 # check-no-license-headers.sh — forbid per-file Apache license headers in
-# first-party Go source (Q331).
+# first-party Go source.
 #
 # The repository's root LICENSE (Apache-2.0) is the canonical, sufficient license
 # grant, so the per-file boilerplate header that Kubebuilder/controller-gen
 # scaffolds onto Go files is redundant. Coverage of that scaffolded header was
 # also inconsistent across the tree (cmd/gmc carried it, cmd/agc largely did
-# not). Q331 stripped it from every first-party file and empties the codegen
-# `hack/boilerplate.go.txt` header sources so regeneration adds none; this gate
-# keeps it from creeping back in.
+# not). It is stripped from every first-party file, and the codegen
+# `hack/boilerplate.go.txt` header sources are empty so regeneration adds none;
+# this gate keeps it from creeping back in.
 #
 # It fails if any tracked, non-vendored .go file contains the Apache boilerplate
 # marker line. Third-party code under vendor/ and tools/vendor/ keeps its

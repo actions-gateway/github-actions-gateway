@@ -11,8 +11,8 @@
 #
 # The shellcheck check below is load-bearing, not a convenience: with shellcheck
 # absent from PATH actionlint silently DISABLES the run: integration and still
-# exits 0, so half this gate would report green having linted nothing (the Q404 /
-# Q432 false-green class). shellcheck is a `required`-tier tool in
+# exits 0, so half this gate would report green having linted nothing. shellcheck
+# is a `required`-tier tool in
 # scripts/ci/check-tools.sh, so `make doctor` already covers it.
 #
 # Backs `make actionlint` and the `actionlint` job in unit-test.yml.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # check-uses-pinned.sh — fail when a GitHub Actions `uses:` reference is pinned
-# to anything a third party can move (Q644).
+# to anything a third party can move.
 #
 # actionlint does not close this. Measured against v1.7.12, the version tools/
 # pins: `actions/checkout@v7.0.1`, `@v4` and `@main` all exit 0, and it resolves
@@ -25,8 +25,8 @@
 # GitHub runs. That is wider than actionlint, which lints only the 24 files under
 # the root .github/workflows/ and never sees cmd/gmc/.github/workflows/ — three
 # tracked scaffolding workflows whose `uses:` refs no gate had ever read. A gate
-# narrower than the claim it makes is how this repo has been bitten before
-# (Q400/Q429/Q571), so the selection below is derived from the tree rather than
+# narrower than the claim it makes is how this repo has been bitten before,
+# so the selection below is derived from the tree rather than
 # hand-listed, and the checker fails when it finds no references at all.
 #
 # Usage:
@@ -49,7 +49,7 @@ files=("$@")
 if ((${#files[@]} == 0)); then
 	# Untracked-but-not-ignored files are included on purpose: a brand-new
 	# workflow must be checked by its own first `make check`, not first by the
-	# commit that tracks it (the Q432 / Q619 false-green class). Vendored
+	# commit that tracks it. Vendored
 	# action.yml files belong to third-party modules and are not ours to pin.
 	mapfile -t files < <(
 		git_candidates \

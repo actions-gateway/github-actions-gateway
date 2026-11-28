@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # check-script-modes.sh — fail when a script under scripts/ carries the wrong
-# executable bit for how it is used (Q1013).
+# executable bit for how it is used.
 #
 # The rule is positional, because position is what the tree already encodes:
 #
@@ -38,7 +38,7 @@
 # catches. An untracked-but-not-gitignored script is read from the filesystem
 # instead, so a new script is checked by its own first `make check` rather than
 # from the commit that tracks it — the same selection the shellcheck and
-# script-docs gates use (Q432/Q619).
+# script-docs gates use.
 #
 # Usage:
 #   check-script-modes.sh [script.sh ...]

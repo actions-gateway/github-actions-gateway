@@ -19,7 +19,7 @@
 # against rather than the shape the repo has. That is not hypothetical: the
 # driver named STATUS_GATES after mk/gate-lists.mk stopped assigning it, which
 # made it refuse every merge of that file, and this suite passed throughout
-# because its fixture still declared STATUS_GATES (Q915).
+# because its fixture still declared STATUS_GATES.
 #
 # Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
 set -euo pipefail
@@ -424,7 +424,7 @@ setup_rc=0
 (
 	cd "$REPO"
 	git init -q -b main
-	# Q820: no detached maintenance racing the next command in a fixture repo.
+	# No detached maintenance racing the next command in a fixture repo.
 	git config maintenance.auto false
 	git config user.email t@example.com
 	git config user.name Test
@@ -479,7 +479,7 @@ fi
 
 # --- no background git in a fixture repo --------------------------------------
 
-# Q820's cause, asserted on behaviour rather than on the config key that
+# Detached maintenance, asserted on behaviour rather than on the config key that
 # currently delivers it: a commit in a fixture repo must spawn nothing that
 # outlives it. Dropping the `maintenance.auto false` call turns this red.
 MAINT_REPO="$FIXTURE_DIR/maintenance"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/ci/check-tools.sh's version floors (Q751). Both
+# Unit tests for scripts/ci/check-tools.sh's version floors. Both
 # directions are asserted throughout: a tool below its registered minimum must
 # fail the check, and one at or above it must pass — a floor that stops firing
 # is as silent a failure as one that fires on everything.
@@ -43,7 +43,7 @@ fail() { printf 'FAIL %-32s %s\n' "$1" "$2" >&2; fails=$((fails + 1)); }
 # flattened so a report stays one line per subject. The two probes below run
 # against the real binaries, where a failure is rare and unreproducible by
 # hand; naming the subject alone cannot tell a binary that failed to run from
-# one that ran and answered without a version (Q951). ERR is appended labelled
+# one that ran and answered without a version. ERR is appended labelled
 # when given, for a probe whose stderr is the whole story.
 evidence() {
 	local flat="${3//$'\n'/; }" err="${4-}"
@@ -62,7 +62,7 @@ evidence() {
 # that is load-bearing rather than tidiness: `[0-9]+(\.[0-9]+)+` matches an IPv4
 # address, so `dial tcp 10.96.0.1:443` in a connection error would score as a
 # version report — a kubectl that never reached a cluster reading as one that
-# answered. The assertions below pin it (Q951).
+# answered. The assertions below pin it.
 tool_reports_version() {
 	local tool="$1" args="$2"
 	probe_rc=0
@@ -73,7 +73,7 @@ tool_reports_version() {
 	# into `grep -q` reports no-match for a banner that DOES carry a version once
 	# it outgrows the 64 KiB pipe buffer (grep exits on the match, the writer
 	# takes SIGPIPE, pipefail reports the corpse). A `--version` banner is far
-	# under that today; swept with the two live sites (Q982).
+	# under that today; swept with the two live sites.
 	grep -qE -- '[0-9]+(\.[0-9]+)+' <<<"$probe_out"
 }
 
@@ -102,7 +102,7 @@ version_case() {
 	pass "$name" "rc=$got_rc"
 }
 
-# The floor is 5.1, where `wait -n -p` arrived (Q822); inherit_errexit's 4.4 is
+# The floor is 5.1, where `wait -n -p` arrived; inherit_errexit's 4.4 is
 # below it, so a 4.4 that clears the shopt still fails the fan-out.
 version_case below-floor-3.2 'GNU bash, version 3.2.57(1)-release (arm64-apple-darwin25)' 1 'need 5.1+'
 version_case below-floor-4.4 'GNU bash, version 4.4.20(1)-release (x86_64-pc-linux-gnu)' 1 'need 5.1+'

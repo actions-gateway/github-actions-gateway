@@ -65,8 +65,8 @@ expect_slice agc example.com/repo/agc \
 expect_slice prefix-sibling example.com/repo/agcutil \
 	$'mode: set\nexample.com/repo/agcutil/b.go:1.1,2.2 1 1'
 
-# Both helper conventions are excluded — `<pkg>test` (Q110) and the `<pkg>stub`
-# protocol model it is built on (Q528) — while the production package is not.
+# Both helper conventions are excluded — `<pkg>test` and the `<pkg>stub`
+# protocol model it is built on — while the production package is not.
 expect_slice pkgtest-helper example.com/repo/broker \
 	$'mode: set\nexample.com/repo/broker/broker.go:1.1,2.2 1 1'
 
@@ -91,7 +91,7 @@ expect_stmts() {
 # The denominator is per distinct BLOCK, not per row. A workspace-wide profile
 # writes a block once per instrumented test binary that reported it, so an
 # uncached package repeats and a cached one does not — summing rows sizes the
-# tolerance off the test cache rather than the tree (Q989). Same blocks, two
+# tolerance off the test cache rather than the tree. Same blocks, two
 # multiplicities, one answer.
 SINGLE="$WORKDIR/single.out"
 cat >"$SINGLE" <<'EOF'
@@ -165,14 +165,14 @@ expect_tol() {
 # The tolerance is the larger of the fixed pp floor and TOLERANCE_STMT statements,
 # and BOTH directions matter: a rule that always took the statement figure would
 # tighten every large module (0.17pp on 1800 statements), and one that always took
-# the fixed figure is the Q803 defect. With the defaults (0.5pp, 3 statements) the
-# crossover is at 600 statements.
+# the fixed figure hides a small module's lost statements. With the defaults
+# (0.5pp, 3 statements) the crossover is at 600 statements.
 expect_tol large-module-fixed-pp 1800 0.50   # 3 stmt = 0.17pp, so 0.5pp wins
 expect_tol crossover 600 0.50                # 3 stmt = 0.50pp exactly
 expect_tol small-module-statements 348 0.86  # a small module: 3 stmt = 0.86pp wins
 expect_tol tiny-module 100 3.00              # 3 stmt = 3pp
 
-# What the Q989 denominator was worth: cmd/proxy measured 386 statements on
+# What counting each block once is worth: cmd/proxy measured 386 statements on
 # 2026-09-04, and the same module counted once per reporting test binary reads
 # 772, which crosses the 600-statement boundary and hands it the fixed floor.
 expect_tol proxy-per-block 386 0.78          # 3 stmt = 0.78pp wins
@@ -252,8 +252,8 @@ else
 	fails=$((fails + 1))
 fi
 
-# The forced `-count=1` pass over the packages `go test` cannot key a result for
-# (Q992). Two properties, and each needs its own assertion: that the list is the
+# The forced `-count=1` pass over the packages `go test` cannot key a result for.
+# Two properties, and each needs its own assertion: that the list is the
 # read gate's rather than a copy, and that -count=1 actually reaches `go test`.
 #
 # Neither can be established by running cover-check twice and watching it pass.

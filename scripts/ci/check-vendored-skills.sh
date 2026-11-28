@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #
 # check-vendored-skills.sh — hold each file vendored from karlkfi/claude-skills
-# to the digest that declares it (Q890).
+# to the digest that declares it.
 #
-# Q889 phase 1 vendored four files byte-identical so an upstream fix would land
+# Four files were vendored byte-identical so an upstream fix would land
 # as a clean overwrite, and nothing held them there. Measured 2026-08-21: all
 # four matched an upstream commit exactly at vendor time, and none had been
 # edited here since — the drift was entirely upstream's, 8 commits on queue.py

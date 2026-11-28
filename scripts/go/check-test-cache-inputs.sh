@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# check-test-cache-inputs.sh — entry point for the out-of-module test read gate (Q895).
+# check-test-cache-inputs.sh — entry point for the out-of-module test read gate.
 #
 # The logic is check-test-cache-inputs.py. This wrapper exists because every
 # gate in this repo is a scripts/ file: the Makefile recipe, the workflow step

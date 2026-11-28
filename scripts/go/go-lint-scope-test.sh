@@ -10,7 +10,7 @@
 #
 # Fixture assertions come first, then a block run against the checkout's own
 # module graph — a scoping input that names the wrong module set looks correct
-# to every fixture (Q670).
+# to every fixture.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -129,7 +129,7 @@ expect_cache explicit-wins '/wt/a' '' '/custom/cache' ''
 # modules, and that is the failure this gate has actually shipped: scoping fed
 # on go.work alone mapped a devtools-only branch to no module at all, so the
 # gate printed "no module changes", skipped golangci-lint and exited 0 while
-# twelve findings sat in the diff (Q670). These assertions run against the
+# twelve findings sat in the diff. These assertions run against the
 # checkout's own module graph, so they go red the moment a first-party module
 # stops being scoped — including one added after this test was written.
 REAL_MODULES="$(scoped_module_dirs)"

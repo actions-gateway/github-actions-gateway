@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/ci/check-cosign-pin.sh (Q903, Q1166): drift between
+# Unit tests for scripts/ci/check-cosign-pin.sh: drift between
 # the Makefile's COSIGN_VERSION and scripts/ci/pins.env's fails, agreement
 # passes, an installer step whose cosign-release is not the pins reference fails
 # (a literal, or no input at all), a v3 signing call without the v2-format
-# flags fails (Q1218), and every shape that would leave the gate comparing
+# flags fails, and every shape that would leave the gate comparing
 # nothing refuses with rc 2 instead of reporting green.
 #
 # Both directions are asserted because the gate's own failure mode is silence:
@@ -109,7 +109,7 @@ wf_in_step="$(write_workflow in-step "$REF" "$REF")"
 
 expect in-step 0 "$mk_in_step" "$wf_in_step" "$pins_in_step" 'v2.5.2'
 
-# The defect Q903 names: the workflow signs with one cosign, `make
+# The defect this gate exists for: the workflow signs with one cosign, `make
 # verify-release` verifies with another.
 expect pins-ahead-of-makefile 1 "$mk_in_step" "$wf_in_step" \
 	"$(write_pins ahead 'COSIGN_VERSION=v2.6.0')" 'v2.6.0'
@@ -156,7 +156,7 @@ expect makefile-missing 2 "$FIXTURE_DIR/no-such-Makefile" "$wf_in_step" "$pins_i
 expect workflow-missing 2 "$mk_in_step" "$FIXTURE_DIR/no-such.yml" "$pins_in_step" 'does not exist'
 expect pins-env-missing 2 "$mk_in_step" "$wf_in_step" "$FIXTURE_DIR/no-such.env" 'does not exist'
 
-# --- the v2 signing format, from cosign v3 (Q1218) --------------------------
+# --- the v2 signing format, from cosign v3 ----------------------------------
 #
 # write_signing_workflow NAME LINE... — one pinned installer step and a run
 # block holding each LINE verbatim, so wrapped calls and comments can be built.

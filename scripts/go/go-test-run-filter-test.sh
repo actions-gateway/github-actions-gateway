@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Assertions for the RUN= spec filter on the test make targets (Q679, Q680).
+# Assertions for the RUN= spec filter on the test make targets.
 # One contract spans them: RUN narrows the run, and a RUN that selects nothing
 # FAILS. `go test -run` and `ginkgo --focus` both exit 0 when their filter
 # matches no test, so a mistyped name otherwise reports a green suite — the
@@ -116,7 +116,7 @@ expect_argv() {
 
 # expect_argv_line NAME N NEEDLE WANT — as expect_argv, but against the Nth
 # recorded argv alone. go-test.sh makes several `go test` calls per run and the
-# forced -count=1 pass (Q936) is one of them, so a claim about the workspace
+# forced -count=1 pass is one of them, so a claim about the workspace
 # invocation has to name which call it means or the joined form answers for it.
 expect_argv_line() {
 	local name="$1" n="$2" needle="$3" want="$4" got=no line
@@ -140,7 +140,7 @@ expect_argv run-matches '-count=1' yes
 expect_argv run-matches ' -v ' yes
 expect_argv run-matches '-race' no
 
-# The defect Q680 names: `go test` reports success on a filter that matched
+# The guard's target: `go test` reports success on a filter that matched
 # nothing, so the guard has to be the one to fail, and it has to say why.
 run_gate empty empty RUN=TestNoSuchThing
 expect_status run-matches-nothing 1
@@ -162,7 +162,7 @@ expect_status match-outside-workspace 0
 # -count=1 over the whole workspace, and the pre-existing caching and progress
 # behaviour intact. TEST_PROGRESS_INTERVAL=0 takes the plain path, so the shim
 # never has to stand in for the heartbeat renderer's build.
-# The -count=1 claim is scoped to that first invocation: since Q936 an unfiltered
+# The -count=1 claim is scoped to that first invocation: an unfiltered
 # run makes a second, targeted one that does force it, so the joined form would
 # report the pass below and say nothing about the workspace.
 run_gate matched matched TEST_PROGRESS_INTERVAL=0
@@ -173,7 +173,7 @@ expect_argv_line run-unset 1 '-count=1' no
 # ...and that second invocation is the forced pass over the packages go's test
 # cache cannot key a result for. Its package list is read from the gate that
 # owns it rather than written here, so a package entering or leaving UNCACHED
-# cannot leave this suite asserting a stale set (Q936).
+# cannot leave this suite asserting a stale set.
 expect_argv_line run-unset 2 '-count=1' yes
 while IFS= read -r pkg; do
 	[[ -n "$pkg" ]] || continue

@@ -7,17 +7,17 @@
 # graph) and drops unused ones. When the committed go.sum is not in that canonical
 # shape, the documented dependency-change flow (scripts/go/go-work-tidy.sh +
 # `go work sync`) re-adds those rows, producing a spurious diff that contributors
-# keep reverting. This gate closes that gap (Q94): it re-runs the tidy flow and
+# keep reverting. This gate closes that gap: it re-runs the tidy flow and
 # fails on any drift in the workspace module files, so the committed tree is
 # already in tidy-canonical form.
 #
 # Scope: go.mod / go.sum / go.work.sum only. The committed vendor/ tree is the
-# concern of the sibling vendor-check gate (Q126) — it re-runs `go work vendor`
+# concern of the sibling vendor-check gate — it re-runs `go work vendor`
 # and verifies the vendored source against go.sum — so this gate deliberately
 # stops at `go work sync` and does not re-vendor. Together: this gate makes the
 # module files canonical; vendor-check makes vendor/ match them.
 #
-# Dependabot interaction (Q111): a bot go.mod/go.sum bump that does not re-run the
+# Dependabot interaction: a bot go.mod/go.sum bump that does not re-run the
 # tidy flow can land non-canonical go.sum rows and fail here — which is the desired
 # signal. The remedy is the follow-up tidy sync (see
 # docs/development/go-workspaces.md § Changing dependencies), not an exemption.

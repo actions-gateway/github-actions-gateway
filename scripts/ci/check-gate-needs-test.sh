@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Unit tests for scripts/ci/check-gate-needs.sh — the `*-gate` needs
-# reconciliation (Q856).
+# reconciliation.
 #
 # Each case writes a throwaway workflow directory, so the assertions are about
 # the rule rather than about whichever jobs this repo happens to ship today.
@@ -17,7 +17,7 @@
 # runs, a lone scalar `needs:` is read the same as a sequence, and a second gate
 # job is not itself required to be waited on.
 #
-# The last pair covers the vanish tolerance (Q1106) and its control. Driving it
+# The last pair covers the vanish tolerance and its control. Driving it
 # with a real race would give a test that mostly passes for the wrong reason, so
 # the reader binary is stubbed instead: one stub reproduces the state a vanish
 # leaves behind (the open failed AND the path is gone), the other a plain read

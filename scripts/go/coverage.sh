@@ -30,8 +30,8 @@
 #   check    Run coverage and fail if any module is below its baseline floor
 #            minus TOLERANCE. This is the gate CI and `make cover-check` run.
 #
-# The -timeout below is 5m, not Go's 10m default and not the 2m this used to
-# carry. It is a hang canary, and on this machine it was measuring scheduling
+# The -timeout below is 5m: not Go's 10m default, and not as tight as 2m.
+# It is a hang canary, and at 2m on this machine it was measuring scheduling
 # instead: `go test -timeout` is per-test-binary WALL clock, so a binary that is
 # not scheduled spends the budget doing nothing. Measured 2026-08-24, api/apinames
 # reported 37.983s and 0.645s across two runs at an identical 98.6% coverage, and
@@ -70,10 +70,10 @@ BASELINE_FILE="${BASELINE_FILE:-coverage-baseline.txt}"
 # Two units because a statement is worth 100/N pp, so a flat pp figure buys the
 # 5,523-statement cmd/agc 27.6 statements of slack and the 192-statement api
 # 0.96. Both knobs are needed: pp alone fails a small module on one flipped
-# block (Q803), statements alone would tighten cmd/agc to 0.05pp. Rationale and
+# block, statements alone would tighten cmd/agc to 0.05pp. Rationale and
 # the measurement: docs/development/testing.md (§"Coverage measurement and the
-# ratchet"). TOLERANCE_STMT sits above the observed noise (Q803's two
-# statements; Q377's 1-3 load-dependent blocks) and under any real regression.
+# ratchet"). TOLERANCE_STMT sits above the observed noise (two
+# statements, and 1-3 load-dependent blocks) and under any real regression.
 TOLERANCE="${COVERAGE_TOLERANCE:-0.5}"
 TOLERANCE_STMT="${COVERAGE_TOLERANCE_STMT:-3}"
 
@@ -92,12 +92,12 @@ TOLERANCE_STMT="${COVERAGE_TOLERANCE_STMT:-3}"
 # helpers; test/fakegithub).
 # Their own coverage is partial and irrelevant to shipped code, so folding it
 # into a module's floor made the ratchet track helper code — e.g. broker measured
-# ~48% blended while its production package was ~80% (Q110, sibling of Q77).
+# ~48% blended while its production package was ~80%.
 # Excluding them makes each floor track the production packages it's meant to
 # defend.
 #
-# The `<pkg>stub` half was added with Q528, which moved 1,400 lines of scale-set
-# protocol model out of scalesettest into scalesetstub so a `package main` could
+# The `<pkg>stub` half covers scalesetstub, which holds 1,400 lines of scale-set
+# protocol model moved out of scalesettest so a `package main` could
 # link it. Nothing about how well that code is tested changed — it is driven by
 # the AGC listener suite, cmd/probe, and the fakegithub tests — but those live in
 # other modules, and per-package coverage credits none of them. Counting it sank
@@ -174,7 +174,7 @@ module_profile() {
 # tree, and effective_tolerance is sized off it. Measured 2026-09-04 over one
 # unchanged tree: a colder run gave cmd/proxy 456 rows over 228 blocks (772
 # statements by line sum, 0.5000pp of tolerance) and a fully cached run 228 rows
-# (386, 0.7772pp), both reporting 80.8%. Q989.
+# (386, 0.7772pp), both reporting 80.8%.
 #
 # Only the denominator folds. Duplicate rows always agree on NumStmt but not
 # always on the hit count (2 blocks of 11,031 in that run), so dropping the rows
@@ -203,11 +203,10 @@ uncached_packages() {
 # `go test` keys a result on the files the testlog records, so a test that
 # derives its root at runtime, or whose reads happen in a subprocess, has no key
 # that tracks the tree. Measured 2026-09-04 on cmd/probe/compat: warm the cover
-# cache, add Q936's own violation (`_ "net/http/httptest"` in cmd/proxy's package
+# cache, add an import (`_ "net/http/httptest"` in cmd/proxy's package
 # main), and the workspace-wide run replays `(cached)` at 83.5% and exits 0, while
 # -count=1 over that same tree exits 1 naming the import. `make check` runs
-# cover-check rather than go-test.sh, so this is the local gate that needs it
-# (Q992).
+# cover-check rather than go-test.sh, so this is the local gate that needs it.
 #
 # Uninstrumented: it must not clobber the merged profile run_coverage is
 # building, and the package's coverage number already comes from there. The pass
@@ -252,7 +251,7 @@ run_coverage() {
 	# ratchet reads the same number either way, but not the same ROWS: an
 	# uncached package is written once per instrumented test binary linking it,
 	# so the profile's line count tracks the cache rather than the tree. Nothing
-	# downstream may sum those lines; see profile_statements (Q989).
+	# downstream may sum those lines; see profile_statements.
 	echo "==> go test -coverprofile ${patterns[*]}" >&2
 	# shellcheck disable=SC2086  # flag strings and the throttle prefix word-split intentionally
 	$THROTTLE_PREFIX go test -trimpath -timeout 5m $p_flag $verbose_flag \
@@ -418,8 +417,8 @@ cmd_check() {
 			failed=1
 		else
 			printf '  %-20s %s%%  ok (floor %s%%, tolerance %spp)\n' "$dir" "$now" "$floor" "$tol"
-			# Below the floor but inside tolerance. This is the state Q803 sat in
-			# for 13 days: #1013 removed 8 statements from cmd/proxy, its number
+			# Below the floor but inside tolerance. cmd/proxy once sat here for
+			# 13 days: a change removed 8 statements, its number
 			# moved 79.5 -> 79.3, and the gate printed a bare "ok" while the
 			# shortfall ate the budget that transient noise needed. The tolerance
 			# is for noise, so a floor the tree can no longer reach is a stale
@@ -469,7 +468,7 @@ main() {
 	# elsewhere). Host-wide temp is shared across worktrees and sessions, so
 	# concurrent runs collide on the fixed `cover.XXXXXX.*` template; a per-run
 	# directory under this worktree's tmp/ keeps every run's scratch isolated (the
-	# same reason #615 moved the e2e JUnit report here). The trap removes the
+	# e2e JUnit report lives here for the same reason). The trap removes the
 	# directory on any exit — including SIGTERM/SIGINT from an interrupted `make
 	# check` timeout — so a killed run can't strand `cover.XXXXXX.out` files that
 	# would make the next `mktemp` fail (`File exists`) and report spurious "no

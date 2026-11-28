@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/ci/check-tool-pins.sh (Q904): a `.build/` tool rule
+# Unit tests for scripts/ci/check-tool-pins.sh: a `.build/` tool rule
 # with no version-pin prerequisite fails, the two shapes that carry a
 # prerequisite which cannot fire still fail, the two that can fire pass, and
 # every read that would leave the gate checking nothing refuses with rc 2.
@@ -10,7 +10,7 @@
 # yields no tool rules at all — which, without the rc-2 refusals below, is
 # indistinguishable from a tree where every rule is correctly pinned. The
 # order-only and stamp cases are here for the same reason one rung down: both
-# satisfy "declares a prerequisite" while leaving the Q857 defect in place, so a
+# satisfy "declares a prerequisite" while leaving a stale tool in place, so a
 # gate that only counted prerequisites would pass them.
 #
 # Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
@@ -65,7 +65,7 @@ expect() {
 # parser cannot read would otherwise surface as a green fixture run.
 expect real 0 'the tracked Makefile pins every .build/ tool rule' "$REPO_ROOT/Makefile"
 
-# The Q857 shape: no prerequisite at all, so make takes an existing binary as up
+# No prerequisite at all, so make takes an existing binary as up
 # to date forever and a bump keeps serving the old tool.
 expect no-prereq 1 'a tool rule with no prerequisite fails' \
 	"$(write_makefile no-prereq \
@@ -98,7 +98,7 @@ expect tracked 0 'a tool rule keyed on a tracked manifest passes' \
 		'$(TRIVY): tools/go.mod' \
 		'	touch $@')"
 
-# The shape cosign uses since Q857: a sentinel whose name carries the resolved
+# The shape cosign uses: a sentinel whose name carries the resolved
 # version, so the rule fires on a change and only on a change. The sentinel is
 # itself a prerequisite, so the gate must not turn round and report it as a tool
 # rule with no prerequisite of its own.

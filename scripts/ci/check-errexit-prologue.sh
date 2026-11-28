@@ -8,10 +8,10 @@
 # past its own failure and takes the status of f's *last* command, so a builder
 # that died on step one yields a truncated value and exit 0. That is this repo's
 # worst bug class — a gate that checks nothing and reports success. Measured
-# under Q733 on scripts/go/go-lint.sh, whose scoped_module_dirs feeds the lint
+# on scripts/go/go-lint.sh, whose scoped_module_dirs feeds the lint
 # scope: with a fault injected into it the gate announced a full sweep, linted 1
 # module instead of 11, swallowed four 127s and exited 0. With the shopt it
-# exits 127 at the first failure. Q670 is the same hole reached without an
+# exits 127 at the first failure. The same hole has also opened without an
 # injected fault. The forms and their measured exit statuses are tabulated in
 # docs/development/bash-style.md#set--e-stops-at-a-command-substitution.
 #
@@ -46,14 +46,14 @@ SHOPT_LINE='shopt -s inherit_errexit'
 # the shopt fails and `set -e` turns that into a non-zero exit. For a Claude Code
 # PreToolUse hook that breaks a stronger contract than the one this gate
 # enforces: a hook must never block a tool call, so it fails open on any bash.
-# Only the registered hooks may swallow the shopt's own failure (Q733).
+# Only the registered hooks may swallow the shopt's own failure.
 SHOPT_LINE_FAILOPEN='shopt -s inherit_errexit 2>/dev/null || true'
 
 # --- file selection (asserted by check-errexit-prologue-test.sh) -------------
 
 # script_candidates — the git-known candidate scripts. Untracked files count as
 # long as they are not gitignored, so a brand-new script is covered by its own
-# first `make check` rather than only once committed (Q432).
+# first `make check` rather than only once committed.
 script_candidates() {
 	shell_candidates
 }

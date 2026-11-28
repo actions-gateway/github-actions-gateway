@@ -8,19 +8,19 @@ GOROOT root"). A unit test asserting against a repo file one level up is
 therefore invisible to the cache key: change the file alone and `go test`
 replays a cached pass.
 
-Measured 2026-08-17 (Q895): `make check` reported `pipedgate (cached)` and
+Measured 2026-08-17: `make check` reported `pipedgate (cached)` and
 exited 0 while the package run directly failed 5 assertions, as did CI. That
 package has since been retired, so the live instances are the ones below. The
 same shape silently disarmed the root-Dockerfile runner-version lockstep gate —
 bumping the pinned tag left `cmd/agc/names` cached and green, which is the
-drift #197 introduced arriving through the gate written to catch it.
+lockstep drift arriving through the gate written to catch it.
 
 The fix is a committed symlink under the package's own testdata/, so the read
 lands inside the module root and the file becomes a real cache input. This gate
 fails when a cached test reaches out directly instead.
 
 Scope is every tier `go test` caches — the unit tier and the `integration` tier
-alike. Measured 2026-08-18 (Q902) on cmd/gmc/internal/controller/integration:
+alike. Measured 2026-08-18 on cmd/gmc/internal/controller/integration:
 warm, `(cached)`, then a renamed spec.runnerGroup property in the out-of-module
 api/config/crd still replayed `(cached)` and green, while -count=1 over the same
 tree failed. Files behind //go:build e2e are skipped, because `ginkgo run`
@@ -30,7 +30,7 @@ test-result cache at all.
 The sweep above reads path *spellings*, so it is blind to a root a test derives
 at runtime — `os.Getwd()` or `runtime.Caller(0)` walked up to a marker file.
 Such a test carries no `".."` anywhere and escapes the module root regardless.
-Measured 2026-08-21 (Q936) on cmd/probe/compat, which walks up to go.work and
+Measured 2026-08-21 on cmd/probe/compat, which walks up to go.work and
 then shells out to `go list` across every workspace module: warm, `(cached)`,
 then an `_ "net/http/httptest"` import added to cmd/proxy's package main still
 replayed `(cached)` and exited 0, while -count=1 over the same tree failed. A

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/go/go-vet-tags.sh (Q404). Three properties, each
+# Unit tests for scripts/go/go-vet-tags.sh. Three properties, each
 # asserted against a scratch fixture rather than the tracked tree so a case can
 # actually be broken:
 #
@@ -9,13 +9,13 @@
 #      hole this gate closes.
 #   2. `go vet -tags` catches a compile break in a tagged file that an untagged
 #      vet, which is what `make lint` and `make test` see, reports clean. That is
-#      the Q404 failure itself (an unused import in an `integration`-tagged test
+#      the motivating failure (an unused import in an `integration`-tagged test
 #      passed `make check` and failed CI's integration leg) in permanent form.
 #   3. The lint-sync guard fails when .golangci.yml's run.build-tags and
 #      BUILD_TAGS disagree in either direction, and when the key is absent
 #      altogether. That last case is the one worth the fixtures: a gate
 #      comparing two lists is vacuously green the moment both read as empty,
-#      which is the shape that let the lists drift unwatched (Q532).
+#      which is the shape that let the lists drift unwatched.
 #
 # The gate is only worth having if it fails when it should, so these are the
 # standing form of the invert-the-fix verification
@@ -118,8 +118,8 @@ expect_vet() {
 listed="$(fixture listed-tag integration)"
 expect_coverage listed-tag-covered 0 "$listed"
 
-# A tag BUILD_TAGS does not list leaves the file uncompiled, which is the Q404
-# hole in a new shape. Fail, and name the file so the fix is obvious.
+# A tag BUILD_TAGS does not list leaves the file uncompiled, which is the
+# same hole in a new shape. Fail, and name the file so the fix is obvious.
 unlisted="$(fixture unlisted-tag q404unlisted)"
 expect_coverage unlisted-tag-fails 1 "$unlisted"
 expect_output unlisted-tag-names-file 'tagged.go'
@@ -128,7 +128,7 @@ expect_output unlisted-tag-explains 'BUILD_TAGS'
 # --- 2. vet sees tagged files ------------------------------------------------
 
 # The default tag set, which is what `make lint` and `make test` build, cannot
-# see the broken file at all, so it reports clean. This is why Q404 reached CI.
+# see the broken file at all, so it reports clean. So the break reaches CI.
 expect_vet untagged-vet-misses-break 0 "$listed"
 # With the tag applied, the same tree fails to typecheck.
 expect_vet tagged-vet-catches-break 1 "$listed" "$BUILD_TAGS"
@@ -188,7 +188,7 @@ expect_lint_sync reordered-still-in-sync 0 "$(lint_config reordered "${reordered
 
 # A tag BUILD_TAGS carries and the lint config drops: every linter goes blind to
 # the files behind it while `go vet` still covers them, which is why the
-# coverage guard cannot report it. This is Q532 itself.
+# coverage guard cannot report it.
 expect_lint_sync lint-missing-a-tag 1 "$(lint_config missing "${build_tag_list[@]:1}")"
 expect_output lint-missing-names-tag "${build_tag_list[0]}"
 expect_output lint-missing-explains 'missing from the lint config'
@@ -227,7 +227,7 @@ done < <(workspace_modules)
 #
 # Unlike the fixtures above, this reads the live tree, so its failure need not be
 # the condition asserted. Keep the report: "re-run it yourself" is no help in CI,
-# and none at all if the cause was transient (Q596).
+# and none at all if the cause was transient.
 tree_rc=0
 tree_out="$(assert_tags_cover_tree "$BUILD_TAGS" "${tree_patterns[@]}" 2>&1)" || tree_rc=$?
 die_if_killed tree-fully-covered "$tree_rc"
@@ -242,7 +242,7 @@ fi
 
 # The live .golangci.yml against the live BUILD_TAGS — the assertion the gate
 # actually makes on every run. Unlike the fixtures above this reads the tracked
-# tree, so keep its output: "re-run it yourself" is no help in CI (Q596).
+# tree, so keep its output: "re-run it yourself" is no help in CI.
 tracked_rc=0
 tracked_out="$(assert_lint_tags_match "$BUILD_TAGS" "$GOLANGCI_CONFIG" 2>&1)" || tracked_rc=$?
 die_if_killed tracked-lint-config-in-sync "$tracked_rc"
