@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Recurring dogfood/e2e maintenance + debug ops, folded into one reviewed
 # dispatcher so they aren't hand-typed ad hoc with per-command
-# PROD_GUARD_OVERRIDEs each time (Q342). Each subcommand pins --project/--zone
+# PROD_GUARD_OVERRIDEs each time. Each subcommand pins --project/--zone
 # on every gcloud call and verifies the resolved kubectl context (via
 # gke_get_credentials_and_verify) before any mutating kubectl call, exactly like
 # the setup/start/stop lifecycle scripts.
@@ -103,9 +103,9 @@ op_kata_install() {
 # come back. Use after a GMC/AGC config change or when an AGC is wedged.
 #
 # Restarts the control plane only: it deletes no worker pod, so it never clears
-# a stalled stop.sh drain (which counts worker pods). Needs a GMC carrying the
-# Q552 fix — older ones revert the restart annotation and the rollout reports
-# success while nothing rolls.
+# a stalled stop.sh drain (which counts worker pods). Needs a GMC that carries an
+# injected restartedAt through reconcile — older ones revert the restart
+# annotation and the rollout reports success while nothing rolls.
 op_agc_bounce() {
 	local which="${1:-ci}" ns dep
 	case "$which" in
@@ -199,7 +199,7 @@ op_kvm_check() {
 }
 
 # op_at_rest — say whether anything in the project is still billing, the check
-# to run after a teardown, a killed gate, or a `--reclaim` (Q779). Read-only: it
+# to run after a teardown, a killed gate, or a `--reclaim`. Read-only: it
 # touches neither the cluster nor the kubeconfig, so it is safe on a target
 # another session owns.
 #

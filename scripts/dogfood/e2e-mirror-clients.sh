@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Who actually connects to the registry mirrors, and does every one of them carry
-# the workload label? The reading Q1026 asks for, taken BEFORE the shared
+# the workload label? A reading taken BEFORE the shared
 # topology's ingress peer is narrowed to `actions-gateway/component: workload`.
 #
 # WHY IT HAS TO BE TAKEN AT ALL. The narrowing is fail-closed and total: a client
@@ -12,7 +12,7 @@
 # thought of. This checks the clients that connected.
 #
 # WHERE THE SOURCE ADDRESS LIVES. In the deny proxy's log, not the registry's.
-# Every mirror pod fronts its registry with the `catalog-deny` container (Q1022),
+# Every mirror pod fronts its registry with the `catalog-deny` container,
 # so the registry's own access log records 127.0.0.1 for every request and the
 # client address survives only in the proxy's. That is also why this is a
 # separate script from e2e-mirror-hits.sh, which reads the other container to
@@ -27,10 +27,10 @@
 #
 # The kubelet's readiness and liveness probes reach 5000 too, and are exempt.
 # A probe from a node address resolves to that node. On the dogfood cluster
-# (GKE Dataplane V2) the 2026-09-14 window saw no node address at all, only a
+# (GKE Dataplane V2) the window measured 2026-09-14 saw no node address, only a
 # workload pod and `169.254.4.6`, which no pod or node lists. Every request it
-# made in the v1.9.0-rc.2 and v1.10.0-rc.2 windows carried `kube-probe/`
-# (Q1048). Whatever the kubelet's probe source is, it
+# made in the v1.9.0-rc.2 and v1.10.0-rc.2 windows carried
+# `kube-probe/`. Whatever the kubelet's probe source is, it
 # passes the mirror's ingress policy, whose only peer is a namespace selector:
 # e2e-start.sh applies that policy and then waits for Available, which needs
 # those probes. So selectors do not govern it here.

@@ -5,12 +5,12 @@
 #   # shellcheck source=scripts/dogfood/lib/nodes.sh
 #   source "$REPO_ROOT/scripts/dogfood/lib/nodes.sh"
 #
-# Why this exists (Q779): "is the cluster back at rest?" is a billing question,
+# Why this exists: "is the cluster back at rest?" is a billing question,
 # and the obvious probe answers it wrong at exactly the wrong moment.
 # `gcloud container clusters describe --format='value(currentNodeCount)'` prints
 # empty both for a cluster at 0 nodes and for a projection that resolved to
 # nothing, so at-rest and answered-nothing are one reading; a teardown was
-# nearly reported at rest on it through a DNS outage on 2026-08-09. The full
+# nearly reported at rest on it through a DNS outage. The full
 # mechanism is in release.md § Confirming the cluster is actually at rest.
 #
 # So these count instances instead. Every Compute Engine instance carries a

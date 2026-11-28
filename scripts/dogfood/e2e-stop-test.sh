@@ -384,7 +384,7 @@ SYSTEM_POOL_AT_REST_NODES=4
 run_main
 check "honors an explicitly pinned restore size" 4 "$(resize_nodes)"
 
-# --- the registry pull-through cache is scaled down with the tenant (Q408) ---
+# --- the registry pull-through cache is scaled down with the tenant ---
 
 reset_stubs gag-dogfood gag-dogfood-ci
 mirror_deployed
@@ -401,15 +401,15 @@ check_contains "selects the mirror deployments by label" \
 check_not_contains "never deletes the mirror namespace" \
 	"delete namespace" "$(cat "${CALL_LOG}")"
 
-# `kubectl scale` has no --ignore-not-found, so a cluster set up before Q408 has
-# to be read first — an unguarded scale would abort the whole teardown there.
+# `kubectl scale` has no --ignore-not-found, so a cluster set up before the mirrors
+# existed has to be read first — an unguarded scale would abort the whole teardown there.
 reset_stubs gag-dogfood gag-dogfood-ci
 run_main
 check "a cluster with no mirror still tears down cleanly" 0 "${MAIN_RC}"
 check_not_contains "never scales a mirror that is not deployed" \
 	"kubectl scale" "$(cat "${CALL_LOG}")"
 
-# --- the Dragonfly back end goes down with the mirrors (Q539) ----------------
+# --- the Dragonfly back end goes down with the mirrors ----------------
 
 reset_stubs gag-dogfood gag-dogfood-ci
 mirror_deployed
@@ -431,7 +431,7 @@ check_not_contains "never scales a Dragonfly back end that is not deployed" \
 check_not_contains "never deletes a Dragonfly node client that is not deployed" \
 	"deploy/dragonfly-node" "$(cat "${CALL_LOG}")"
 
-# --- the Dragonfly node client is deleted, not kept (Q540) -------------------
+# --- the Dragonfly node client is deleted, not kept -------------------
 
 reset_stubs gag-dogfood gag-dogfood-ci
 mirror_deployed
@@ -456,7 +456,7 @@ check_not_contains "never resizes the wrong cluster" \
 
 # --- GAG_ROUTE_VARS=0: no repository variable write, teardown unchanged ------
 #
-# The release gate in CI (Q880) cannot write repository variables, and it never
+# The release gate in CI cannot write repository variables, and it never
 # opened the repo-wide window this reset closes, so it skips the write.
 
 reset_stubs gag-dogfood gag-dogfood-ci

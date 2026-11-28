@@ -8,7 +8,7 @@
 # and publish.yml starts from the same push, so nothing orders the gate's deploy
 # after the six images it pulls. On v1.9.0-rc.2 the margin was 2m18s, eaten by a
 # slower publish or a free e2e lane; a lost race fails `kubectl rollout status`
-# in start.sh, a gate failure that says nothing about the candidate (Q1162).
+# in start.sh, a gate failure that says nothing about the candidate.
 #
 # The publish run is found by the tag's name and commit and the push event: a tag
 # push records the tag as the run's branch, so a manual dispatch cannot stand in
@@ -19,8 +19,8 @@
 #
 # --images returns as soon as every `publish (…)` image job has succeeded, without
 # waiting for `chart-publish`, which creates the GitHub Release and attaches the
-# CRD manifest and gag-migrate binaries and finishes about 5.5 minutes later
-# (Q1365). The deploy reads only the images: setup.sh installs the chart from the
+# CRD manifest and gag-migrate binaries and finishes about 5.5
+# minutes later. The deploy reads only the images: setup.sh installs the chart from the
 # checkout and git-archives the CRD chart at the tag. A red or cancelled image job
 # returns 1, as does a finished run with no succeeded image set (a stop-ship gate
 # that failed ahead of every image). Whatever reads the release's assets must then

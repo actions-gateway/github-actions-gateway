@@ -11,10 +11,10 @@
 # turns on the wait's shape, on running after the apply that creates the CR, and
 # on a resize that never drops the system pool below the size the deployed
 # tenant AGCs need — undersize it and the on-demand AGC stays Pending for the
-# whole timeout on a cluster that is fine (Q335/Q357). The other direction is
+# whole timeout on a cluster that is fine. The other direction is
 # worse: a wait whose failure does not abort would flip repo-wide e2e routing
-# onto a tenant that never came up, wedging every other session's CI — the
-# 2026-07-31 incident, whose blast radius is why routing is opt-in at all.
+# onto a tenant that never came up, wedging every other session's CI. That
+# blast radius is why routing is opt-in at all.
 #
 # The script is sourced with E2E_START_LIB_ONLY=1 so main() does not run;
 # `kubectl`, `gcloud`, `gh` and require_cmd are stubbed, so no cluster and no
@@ -215,7 +215,7 @@ check_not_contains "never waits on a pod label selector" \
 check_before "applies the overlay before waiting on it" \
 	"apply -k" "kubectl wait --namespace gag-dogfood-e2e"
 # The AGC has nowhere to schedule until the pool has grown, so a resize after
-# the wait leaves it Pending for the whole timeout (Q335).
+# the wait leaves it Pending for the whole timeout.
 check_before "grows the system pool before waiting for the AGC" \
 	"clusters resize" "kubectl wait --namespace gag-dogfood-e2e"
 # Nothing may mutate a cluster before the context is pinned and verified.
@@ -261,7 +261,7 @@ check "a failed readiness wait fails the bring-up" 1 "${MAIN_RC}"
 check_not_contains "never routes e2e jobs at a tenant that is not Ready" \
 	"variable set" "$(cat "${CALL_LOG}")"
 
-# --- routing is opt-in (2026-07-31 incident) ---------------------------------
+# --- routing is opt-in ------------------------------------------------------
 
 reset_stubs gag-dogfood gag-dogfood-ci
 run_main
@@ -285,7 +285,7 @@ check_contains "routes to the scale set as a single JSON string" \
 check_before "flips routing only after the tenant is Ready" \
 	"kubectl wait --namespace gag-dogfood-e2e" "variable set"
 
-# --- the registry pull-through cache comes up with the tenant (Q408) ---------
+# --- the registry pull-through cache comes up with the tenant ---------
 
 reset_stubs gag-dogfood gag-dogfood-ci
 run_main
@@ -372,7 +372,7 @@ check_not_contains "never routes e2e jobs when GMC is down" \
 	"variable set" "$(cat "${CALL_LOG}")"
 
 # With no konnectivity agent the same apply fails while the rollout reads
-# complete (Q1016).
+# complete.
 reset_stubs gag-dogfood gag-dogfood-ci
 run_main
 check_before "waits for a konnectivity agent before the apply its webhook admits" \
@@ -387,7 +387,7 @@ check_not_contains "never applies the tenant with no agent ready" \
 
 # --- the Kata lane's open-egress policy is deleted, not merely unmanifested ---
 #
-# Q408 Phase 4. The Kata overlay ships no additive egress policy, and an absent
+# The Kata overlay ships no additive egress policy, and an absent
 # manifest deletes nothing: `kubectl apply -k` does not prune and e2e-stop.sh
 # leaves the tenant's NetworkPolicies standing between windows. So a cluster
 # that ran this lane before the phase keeps allow-all egress forever while the
@@ -415,7 +415,7 @@ check "the dind bring-up succeeds" 0 "${MAIN_RC}"
 check_not_contains "never deletes the dind lane's own egress policy" \
 	"delete networkpolicy" "$(cat "${CALL_LOG}")"
 
-# --- the Dragonfly back end is opt-in, and comes up before the mirrors (Q539) --
+# --- the Dragonfly back end is opt-in, and comes up before the mirrors --
 
 reset_stubs gag-dogfood gag-dogfood-ci
 run_main
@@ -515,7 +515,7 @@ check "rejects dragonfly with the persistent overlay" 1 "${MAIN_RC}"
 check_not_contains "rejects that combination before any cluster mutation" \
 	"clusters resize" "$(cat "${CALL_LOG}")"
 
-# --- the Dragonfly node client is opt-in on top of the back end (Q540) -------
+# --- the Dragonfly node client is opt-in on top of the back end -------
 
 reset_stubs gag-dogfood gag-dogfood-ci
 E2E_MIRROR_BACKEND=dragonfly

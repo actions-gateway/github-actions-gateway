@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Phase event stream for the release-validation gate, and the status renderer
-# over it (Q615, Q616).
+# over it.
 #
 # The gate is an hour-long walk-away command with a phase per leg. This records
 # each transition as one JSON line so a renderer can answer "where is it" at any
@@ -33,7 +33,7 @@ RELEASE_PROGRESS_FILE="${RELEASE_PROGRESS_FILE-${PROGRESS_REPO_ROOT}/tmp/release
 # rewritten atomically after every event, so a reader never sees a half-written
 # object. Defaults beside the stream rather than to a fixed path, so a suite
 # that points RELEASE_PROGRESS_FILE at its own scratch dir scopes this too, and
-# an empty stream leaves no live path reachable at all (Q786). Set empty to
+# an empty stream leaves no live path reachable at all. Set empty to
 # disable this file alone; the stream is unaffected.
 RELEASE_STATUS_FILE="${RELEASE_STATUS_FILE-${RELEASE_PROGRESS_FILE:+$(dirname "${RELEASE_PROGRESS_FILE}")/release-validation-status.json}}"
 
@@ -131,7 +131,7 @@ progress_heartbeat() {
 
 # progress_run REPO RUN_ID — record the GitHub run the gate is now parked on.
 # The status object surfaces it as .runRepo/.runId so a renderer can ask GitHub
-# whether that run is still live (Q630). The heartbeat above cannot answer that:
+# whether that run is still live. The heartbeat above cannot answer that:
 # it needs a fetchable job log, and a log GitHub will not serve is
 # indistinguishable from a run that has stopped moving.
 progress_run() {

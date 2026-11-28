@@ -249,7 +249,7 @@ check_not_contains "never reports an unreadable instance count as idle" \
 	"Compute instances up:    0" "${MAIN_OUT}"
 
 # The other direction, and the reason the probe counts instances rather than
-# reading `currentNodeCount` off the cluster (Q779): a genuinely idle cluster
+# reading `currentNodeCount` off the cluster: a genuinely idle cluster
 # still has to read as 0 rather than as unknown, or the confirmation cries wolf
 # on the normal at-rest state.
 reset_stubs

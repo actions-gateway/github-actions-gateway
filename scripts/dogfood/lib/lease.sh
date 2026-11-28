@@ -5,11 +5,11 @@
 #   source "$REPO_ROOT/scripts/dogfood/lib/lease.sh"
 #
 # validate-release.sh self-cleans through `trap teardown EXIT`, and traps TERM,
-# INT and HUP to exits so that each reaches it as a failure (Q1392). SIGKILL
+# INT and HUP to exits so that each reaches it as a failure. SIGKILL
 # cannot be trapped at all, a killed parent takes the whole
 # process group with it, a teardown that is itself killed part-way through stops
 # between the two stop scripts, and a CI runner can vanish mid-run. Every one of
-# those leaves the same state: no process, and a cluster still billing (Q640).
+# those leaves the same state: no process, and a cluster still billing.
 #
 # The lease is the out-of-process record that makes that state legible. The gate
 # holds one for exactly the window in which it owns billable cluster state —
@@ -19,7 +19,7 @@
 # operator debugging by hand leaves exactly that state. No lease, no reclaim.
 #
 # The record is a coordination.k8s.io Lease in the target cluster itself, so a
-# maintainer's machine and a CI runner read the same one (Q1158). The control
+# maintainer's machine and a CI runner read the same one. The control
 # plane answers with every node pool at zero, nothing the gate tears down
 # deletes a Lease, and deleting the cluster deletes the record with the billing
 # it described. Writes are compare-and-swap: create fails when one exists, and

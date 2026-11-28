@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Assertions for scripts/dogfood/e2e-run-watch.sh's relay helpers (Q615).
+# Assertions for scripts/dogfood/e2e-run-watch.sh's relay helpers.
 #
 # This watcher decides whether an hour-long billable release gate passes, and it
 # is the operator's only live view of a run happening on someone else's machine.
@@ -8,7 +8,7 @@
 # the wrong exit status passes a red release, a broken already-seen calculation
 # either replays the whole heartbeat every poll or stops relaying it entirely,
 # and a log fetch that propagates its exit status kills the gate outright. The
-# watch's own deadline is asserted here too (Q629): unbounded, it holds the
+# watch's own deadline is asserted here too: unbounded, it holds the
 # cluster on a run that never concludes; too tight, it fails a healthy release.
 #
 # The log fixture is real: lines copied verbatim from run 30751971883, timestamp
@@ -27,10 +27,10 @@ mkdir -p "$WORK"
 trap 'rm -rf "$WORK"' EXIT
 
 # Set before sourcing: progress.sh defaults these only when unset, and watch_run
-# records the run it parks on (progress_run, Q630). Unscoped, that append lands
+# records the run it parks on (progress_run). Unscoped, that append lands
 # in the repo's live release-validation stream and repoints the sentinel's stall
 # check at a run that does not exist — a `make check` during the v1.4.0-rc.2 gate
-# put three owner/repo 42 events there (Q777).
+# put three owner/repo 42 events there.
 RELEASE_PROGRESS_FILE="${WORK}/progress.jsonl"
 RELEASE_STATUS_FILE="${WORK}/status.json"
 export RELEASE_PROGRESS_FILE RELEASE_STATUS_FILE
@@ -159,7 +159,7 @@ unset -f gh
 
 echo
 echo '== the watch is bounded =='
-# Q629. The loop's only other exit is `completed`, so a run that never reaches it
+# The loop's only other exit is `completed`, so a run that never reaches it
 # holds the gate — and the billable nodes it is watching — for as long as the
 # process lives. Measured on the rc.5 re-run: 33 minutes in `queued`, ended by
 # hand. The clock is faked, so this asserts the deadline rather than waiting on
@@ -228,7 +228,7 @@ want_contains 'the timeout error names E2E_RUN_WATCH_TIMEOUT' \
 	'E2E_RUN_WATCH_TIMEOUT' "$(cat "${WORK}/timeout.err")"
 want_contains 'and the run it gave up on' 'run 42' "$(cat "${WORK}/timeout.err")"
 
-# The control that keeps this deadline from becoming #1171 again: a run that is
+# The control that keeps this deadline from failing a healthy run: a run that is
 # slow but still moving must be watched to its conclusion, not killed. That
 # failure — a gate that fails a healthy release — is the worse of the two.
 arm 3 'completed success'
@@ -244,7 +244,7 @@ rc=0
 watch_run 42 >/dev/null 2>&1 || rc=$?
 want_eq 'a failed run fails as a failure, not a timeout' 1 "$rc"
 
-# Q777. Each watch above recorded the run it parked on; assert all three landed
+# Each watch above recorded the run it parked on; assert all three landed
 # in this suite's own stream. Naming the path rather than the variable is the
 # point: read through RELEASE_PROGRESS_FILE this passes just as well when the
 # scoping is gone and the events went to the live stream instead.
@@ -285,7 +285,7 @@ got="$(job_progress 42)" || rc=$?
 want_eq 'an unreachable jobs endpoint yields nothing' '' "$got"
 want_eq 'and does not fail the watcher' 0 "$rc"
 
-# Composition, in this suite's own stream (Q777) rather than the live one.
+# Composition, in this suite's own stream rather than the live one.
 RELEASE_PROGRESS_FILE="${WORK}/fallback.jsonl"
 RELEASE_STATUS_FILE="${WORK}/fallback-status.json"
 progress_init

@@ -4,7 +4,7 @@
 # resetting the label just makes a later dispatch a safe no-op (and undoes any
 # end-state global routing). See the GKE dogfood plan (indexed in docs/plan/README.md), Part D.
 #
-# Order matters (Q434). The system pool carries the tenant AGCs, and an AGC is
+# Order matters. The system pool carries the tenant AGCs, and an AGC is
 # the only thing that reaps its worker pods. Scaling the pool to 0 with a job in
 # flight evicts the AGC with nowhere to reschedule, so its workers keep running
 # on the `workers` pool, those nodes stay pinned by pods no controller will ever
@@ -37,10 +37,10 @@
 #   DRAIN_INTERVAL  Seconds between drain polls (default 15).
 #   SKIP_DRAIN=1    Scale down without waiting. Only for a cluster already known
 #                   idle, or one already broken (an AGC that is down cannot reap,
-#                   so its orphaned workers never drain — see Q435).
+#                   so its orphaned workers never drain).
 #   SYSTEM_POOL     Node pool to take to 0 (default default-pool), matching the
 #                   knob start.sh and e2e-stop.sh size.
-#   GAG_ROUTE_VARS=0  Leave vars.GAG_RUNNER untouched; see start.sh (Q880).
+#   GAG_ROUTE_VARS=0  Leave vars.GAG_RUNNER untouched; see start.sh.
 #
 # Idempotent: a resize to the current node count is a no-op and a cluster that is
 # already at rest drains instantly, so this is safe to re-run.

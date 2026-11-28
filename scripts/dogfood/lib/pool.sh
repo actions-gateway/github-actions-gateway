@@ -5,8 +5,8 @@
 #   source "$REPO_ROOT/scripts/dogfood/lib/pool.sh"
 #
 # Derives how many system-pool nodes the deployed tenant AGCs need, instead of
-# each script hardcoding a count (Q357). The hardcoded predecessors kept
-# re-hitting the same ceiling as tenants were added (Q335, PR #709): a new
+# each script hardcoding a count. The hardcoded predecessors kept
+# re-hitting the same ceiling as tenants were added: a new
 # ~500m AGC no longer fit, the loser of the scheduling race stayed Pending
 # forever, and the cause was only visible by measuring allocatable vs. requests
 # on a live node. Deriving the size makes a new tenant grow the pool instead of
@@ -18,7 +18,7 @@
 # shellcheck shell=bash
 
 # Floor for the running system pool. Two nodes is the live-validated running
-# size (PR #709): the first e2-standard-2 offers 1930m allocatable against a
+# size: the first e2-standard-2 offers 1930m allocatable against a
 # ~1080m kube-system baseline — room for exactly one 500m tenant AGC — while
 # later nodes carry only the DaemonSet share and fit more.
 SYSTEM_POOL_NODE_FLOOR=2
@@ -26,7 +26,7 @@ SYSTEM_POOL_NODE_FLOOR=2
 # The on-demand e2e tenant's namespace, excluded from the always-on count: its
 # AGC exists only inside the e2e window and packs into the larger headroom of
 # the non-first nodes (live-validated: both always-on AGCs plus the e2e AGC on
-# 2 nodes, PR #709), so it does not add a node even when its ActionsGateway is
+# 2 nodes), so it does not add a node even when its ActionsGateway is
 # present.
 E2E_TENANT_NAMESPACE="gag-dogfood-e2e"
 
@@ -85,7 +85,7 @@ pool_node_count() {
 
 
 # empty_node_pool POOL — resize POOL to zero nodes and wait until the cluster
-# lists none, so the next workload placed on it starts a node cold (Q1363).
+# lists none, so the next workload placed on it starts a node cold.
 # Needs PROJECT, ZONE and CLUSTER. Returns 1 when the resize is refused or the
 # pool still has nodes (or cannot be read) after POOL_EMPTY_TIMEOUT seconds
 # (default 600), polling every POOL_EMPTY_INTERVAL (default 15). The resize

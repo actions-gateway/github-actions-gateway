@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/dogfood/e2e-mirror-clients.sh — the Q1026 reading that
+# Unit tests for scripts/dogfood/e2e-mirror-clients.sh — the reading that
 # says who actually reached the mirrors and whether every one of them carries the
 # workload label.
 #
@@ -19,7 +19,7 @@
 #      would bury it.
 #
 # The proxy log lines are HAProxy's, taken from a local run of the pinned image
-# against the config the manifests render (2026-08-29), not invented: the client
+# against the config the manifests render, not invented: the client
 # field is `<address>:<port>` and the proxy's own startup NOTICE lines share the
 # stream.
 #
@@ -99,12 +99,12 @@ check "each address is reported once, however many requests it made" \
 check "the proxy's own log lines are not clients" "" \
 	"$(client_addresses <<<'[NOTICE]   (1) : Loading success.')"
 
-# --- the kubelet's probes, recognised by User-Agent (Q1048) ------------------
+# --- the kubelet's probes, recognised by User-Agent ------------------
 #
 # The shape the pinned haproxy writes once catalog-deny.cfg captures the header,
 # measured on haproxy:3.2.23-alpine: `{<agent>}` before the request line, `{}`
 # when the header is absent. 169.254.4.6 is the address the 2026-09-14 window
-# could not resolve; every request it made in later windows carried `kube-probe/` (Q1048).
+# could not resolve; every request it made in later windows carried `kube-probe/`.
 UA_LOG='169.254.4.6:40112 [14/Sep/2026:07:02:22.008] mirror registry/local 0/0/0/2/2 200 2 - - ---- 1/1/0/0/0 0/0 {kube-probe/1.33} "GET /v2/ HTTP/1.1"
 169.254.4.6:40118 [14/Sep/2026:07:02:32.008] mirror registry/local 0/0/0/2/2 200 2 - - ---- 1/1/0/0/0 0/0 {kube-probe/1.33} "GET /v2/ HTTP/1.1"
 10.36.10.5:51240 [14/Sep/2026:07:02:28.113] mirror registry/local 0/0/1/9/10 200 9226 - - ---- 1/1/0/0/0 0/0 {docker/27.3.1 go/go1.22 os/linux} "GET /v2/library/alpine/manifests/3.20 HTTP/1.1"

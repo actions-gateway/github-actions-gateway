@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Watch a dispatched e2e run and relay its spec-level progress locally (Q615).
+# Watch a dispatched e2e run and relay its spec-level progress locally.
 #
 # Replaces `gh run watch` in the release-validation gate. Not because gh is
 # broken — it degrades to plain append-only text when stdout is not a TTY, so a
@@ -14,7 +14,7 @@
 # still going, but the jobs/<id>/logs REST endpoint returns partial logs for a
 # running job. When it serves nothing — which it did for a whole 22-minute leg
 # that passed — the relay falls back to job-level progress off the run record
-# (job_progress, Q855), so the leg is never silent for its full duration.
+# (job_progress), so the leg is never silent for its full duration.
 #
 # Poll cadence defaults to the heartbeat's own 30 s — the log grows to a few
 # hundred KB and each fetch returns all of it, so polling faster costs transfer
@@ -24,11 +24,11 @@
 #   REPO=owner/repo scripts/dogfood/e2e-run-watch.sh <run-id>
 #
 # Exits with the run's conclusion: 0 for success, non-zero otherwise. A run that
-# never concludes exits 124 once E2E_RUN_WATCH_TIMEOUT elapses (Q629), so the
+# never concludes exits 124 once E2E_RUN_WATCH_TIMEOUT elapses, so the
 # gate fails and its EXIT trap tears the cluster back down instead of the watch
 # holding billable nodes for as long as the process lives.
 #
-# Each relayed heartbeat is also folded into the gate's event stream (Q616), so
+# Each relayed heartbeat is also folded into the gate's event stream, so
 # the status file answers "how far into the e2e leg" rather than only "in the
 # e2e phase, 18 minutes". A standalone run writes nothing: progress_heartbeat
 # appends only to a stream the gate already started.
@@ -48,7 +48,7 @@ source "${E2E_RUN_WATCH_REPO_ROOT}/scripts/dogfood/lib/progress.sh"
 E2E_JOB_FILTER="${E2E_JOB_FILTER:-e2e}"
 E2E_RUN_WATCH_INTERVAL="${E2E_RUN_WATCH_INTERVAL:-30}"
 
-# Upper bound on one watch (Q629). The loop's only other exit is `completed`, so
+# Upper bound on one watch. The loop's only other exit is `completed`, so
 # a run that never gets there — the rc.5 case, stuck `queued` because the AGC
 # stopped provisioning — holds the gate, and its nodes, indefinitely.
 #
@@ -57,7 +57,7 @@ E2E_RUN_WATCH_INTERVAL="${E2E_RUN_WATCH_INTERVAL:-30}"
 # past it, which concludes the run and ends the loop on its own) plus the 30
 # minutes validate-release.sh already allows an e2e run to move in
 # (E2E_WAIT_TIMEOUT). A healthy leg measures 25-33 minutes end to end, so this
-# cannot fire on a run that is merely slow — the failure #1171 fixed.
+# cannot fire on a run that is merely slow.
 E2E_RUN_WATCH_TIMEOUT="${E2E_RUN_WATCH_TIMEOUT:-5400}"
 
 # Exit status for a watch that hit its deadline, distinct from a run that
@@ -130,12 +130,12 @@ collect_heartbeats() {
 # job_progress RUN_ID — one line of job-level progress read off the run record,
 # or nothing while the run has no jobs yet.
 #
-# The fallback for what the heartbeat relay cannot cover (Q855). The relay needs
+# The fallback for what the heartbeat relay cannot cover. The relay needs
 # a fetchable job log, and GitHub served none for the whole 22-minute e2e leg of
 # the v1.5.0-rc.1 run that PASSED — so `heartbeat` stayed null and the operator's
 # only in-flight signal was absent on a healthy run. The jobs endpoint is the run
-# record rather than the log, and the two fail independently: the same split the
-# Q630 measurement turns on.
+# record rather than the log, and the two fail independently: the same split
+# release-sentinel.sh's stall check turns on.
 #
 # `[e2e run]` rather than the suite's `[e2e t+` marker, so a job-level summary is
 # never mistaken for spec-level detail it does not carry — in the terminal or in
@@ -168,7 +168,7 @@ watch_run() {
 
 	echo "  watching https://github.com/${REPO}/actions/runs/${run_id}"
 	# The sentinel consults this run's own status to tell a quiet-but-healthy leg
-	# from a wedged gate (Q630). The heartbeat relay below cannot carry that: when
+	# from a wedged gate. The heartbeat relay below cannot carry that: when
 	# the log endpoint serves nothing the stream stays silent for the whole leg,
 	# which reads exactly like a wedge.
 	progress_run "${REPO}" "${run_id}"

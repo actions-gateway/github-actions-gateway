@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 #
-# Signal tests for scripts/dogfood/validate-release.sh (Q1392): every way a
+# Signal tests for scripts/dogfood/validate-release.sh: every way a
 # signal can end the gate records a failure with that signal's status, dumps the
 # diagnostics, and runs both stop scripts.
 #
 # Bash runs an EXIT trap after an untrapped signal with the last command's
-# status, 0, so before Q1392 a Ctrl-C, a `kill` or a closed terminal reached
-# teardown as a pass: no failure event, no diagnostics, and a stream still
-# reading `running`. A closed terminal also failed teardown's first echo, and
-# errexit ended the trap there with the nodes still billing.
+# status, 0, so without the gate's signal traps a Ctrl-C, a `kill` or a closed
+# terminal reaches teardown as a pass: no failure event, no diagnostics, and a stream still
+# reading `running`. A closed terminal also fails teardown's first echo, and
+# errexit ends the trap there with the nodes still billing.
 #
 # Each case runs a real gate process: validate-release.sh sourced with its
 # teardown armed by arm_teardown, as main() arms it, around one step that
@@ -275,13 +275,13 @@ check "a second HUP while teardown runs" \
 	"129|gate exited 129|failed|diagnostics,e2e-stop,stop" "$(run_ending block HUP-group-twice SECOND=1)"
 
 # e2e_leg's `wait "${capture_pid}" || true`: bash starts the job with INT
-# ignored and `|| true` drops wait's 130, so Ctrl-C there used to carry on and
-# record `passed`.
+# ignored and `|| true` drops wait's 130, so an unguarded Ctrl-C there carries on
+# and records `passed`.
 check "Ctrl-C while e2e_leg waits on its sizing capture" \
 	"130|gate exited 130|failed|diagnostics,e2e-stop,stop" "$(run_ending wait INT-group)"
 
 # dragonfly_readings sets its own interrupt traps for its lanes, and clearing
-# them on the way out used to clear the gate's with them.
+# them on the way out must not clear the gate's with them.
 check "TERM after the Dragonfly readings have returned" \
 	"143|gate exited 143|failed|diagnostics,e2e-stop,stop" "$(run_ending readings TERM-group)"
 

@@ -6,8 +6,8 @@
 #   -> dispatch the e2e matrix on GAG runners (gh workflow run, run-scoped
 #   routing) -> sizing-profile assertion -> signed v2 CRD artifact smoke ->
 #   v2 soak readings -> the storage-version sweep and storedVersions check
-#   (Q1171) -> the e2e matrix again on privileged-dind (Q1159) ->
-#   the e2e matrix on Kata with the Dragonfly mirror back end (Q1160) ->
+#   -> the e2e matrix again on privileged-dind ->
+#   the e2e matrix on Kata with the Dragonfly mirror back end ->
 #   teardown (e2e-stop.sh + stop.sh)
 #
 # It bakes in the env and ordering that the manual runbook
@@ -15,19 +15,19 @@
 # spells out, so the gate is a walk-away command instead of an hour of footguns:
 #   * APP_ID / INSTALLATION_ID resolved, ASSUME_YES=1 for the child scripts (the
 #     App PEM is read from the macOS keychain by setup.sh — never handled here).
-#   * DOGFOOD_RUNNER_IMAGE left untouched so setup.sh (Q295) preserves the live
+#   * DOGFOOD_RUNNER_IMAGE left untouched so setup.sh preserves the live
 #     RunnerTemplate runner image and a re-run can't regress the toolchain.
 #   * The cluster is at 0 nodes at rest — the system pool is scaled up before
 #     setup so setup's GMC-rollout wait has something to schedule on; start.sh
 #     and e2e-start.sh then derive the pool size from the deployed tenant AGCs.
 #   * The e2e leg is a workflow_dispatch of E2E_WORKFLOW with the `runner`
 #     input pinned to the e2e scale set — routing scoped to that ONE run.
-#     vars.GAG_E2E_RUNNER is never touched: the repo-wide flip used to catch
-#     other sessions' PRs and merges mid-window, and a caught job wedged main
-#     CI when teardown deleted the AGC under it (2026-07-31 incident).
+#     vars.GAG_E2E_RUNNER is never touched: the repo-wide flip catches
+#     other sessions' PRs and merges mid-window, and a caught job wedges main
+#     CI when teardown deletes the AGC under it.
 #   * The two legs compete for one project-wide CPU quota, so the e2e pool's
 #     ceiling is reserved out of the live budget before CI is routed and the
-#     `workers` ceiling is capped to what is left (Q631). Without it the deploy
+#     `workers` ceiling is capped to what is left. Without it the deploy
 #     leg's CI traffic can hold the budget the e2e leg then cannot get, which
 #     the autoscaler reports as an unnamed FailedScaleUp — two v1.3.0-rc.5 runs
 #     died that way. Teardown puts the ceiling back.
@@ -37,24 +37,24 @@
 # safe. Self-cleaning: an EXIT trap tears the environment back down to 0 nodes
 # on success AND failure. INT, TERM and HUP are each trapped to an exit with
 # the status the signal would have left (130, 143, 129), so Ctrl-C, a `kill`
-# and a closed terminal tear down as a failure (Q1392). A trapped signal waits
+# and a closed terminal tear down as a failure. A trapped signal waits
 # for the command the gate is running, so stop it by its process group: a TERM
 # to the gate's pid alone waits that command out. On failure the trap first
 # dumps a cluster snapshot (nodes, pods, events) — teardown's scale-to-0 evicts
 # everything, destroying the evidence (e.g. the FailedScheduling reason) a
-# diagnosis needs (Q355). A teardown whose terminal is gone writes to
+# diagnosis needs. A teardown whose terminal is gone writes to
 # tmp/validate-release-teardown.log instead.
 #
 # Self-cleaning cannot cover every ending, though. SIGKILL is untrappable, a
 # killed parent takes the process group with it, and a teardown killed part-way
 # through stops between the two stop scripts — each leaving billable nodes up
 # with no process left to release them, found twice only by hunting for a live
-# teardown process by hand (Q640). A teardown whose stop scripts refuse and
-# return leaves the same nodes up (Q1155). So the gate takes a lease
+# teardown process by hand. A teardown whose stop scripts refuse and
+# return leaves the same nodes up. So the gate takes a lease
 # (lib/lease.sh) for the window in which it owns cluster state, and reclaims an
 # orphaned one — a lease for THIS target whose owner is gone — before it spends
 # anything. The lease lives in the cluster, so a CI runner and a maintainer's
-# machine see each other's (Q1158). Cluster state is never the trigger: a cluster
+# machine see each other's. Cluster state is never the trigger: a cluster
 # that merely has nodes up is what an operator debugging by hand leaves behind,
 # so reclaim acts on the lease and nothing else. `--reclaim` runs that step alone.
 #
@@ -71,7 +71,7 @@
 #
 # With GATE_EVIDENCE_FILE set, the gate writes the candidate's commit and each
 # leg as it passes into that file, and validate-candidate.yml uploads it as the
-# run's artifact. That artifact is the only verdict publish.yml accepts (Q880):
+# run's artifact. That artifact is the only verdict publish.yml accepts:
 # a stable tag publishes once CI gate runs have passed every leg for one
 # candidate commit, in one run or several. So a gate that failed one leg is
 # finished with `--legs <that leg>`, which deploys, runs that leg alone and tears
@@ -89,7 +89,7 @@
 #                    via `gh api` when unset).
 #   DOGFOOD_RUNNER_IMAGE  Build-capable RunnerTemplate image. Deliberately NOT
 #                    reset here — leave unset to let setup.sh preserve the live
-#                    image (Q295); export it only to intentionally re-pin.
+#                    image; export it only to intentionally re-pin.
 #   E2E_WORKFLOW     e2e workflow to dispatch for the matrix (default
 #                    e2e-test.yml). Must have the `runner` workflow_dispatch
 #                    input on E2E_DISPATCH_REF.
@@ -108,9 +108,9 @@
 #   GH_RETRIES       Retries after the first attempt on every `gh` READ the gate
 #                    makes (default 5), on the jittered schedule GH_RETRY_DELAY
 #                    (5) doubles and GH_RETRY_MAX_DELAY (60) clamps. A single
-#                    transient denial mid-poll used to kill the whole run.
+#                    transient denial mid-poll would otherwise kill the whole run.
 #   GATE_EVIDENCE_FILE  Where to write the candidate's commit and each passed
-#                    leg, for validate-candidate.yml to upload (Q880). Unset
+#                    leg, for validate-candidate.yml to upload. Unset
 #                    locally, so a local run writes no evidence.
 #
 # One-time prerequisite (NOT run here): scripts/dogfood/e2e-setup.sh must have
@@ -137,7 +137,7 @@ source "${REPO_ROOT}/scripts/dogfood/lib/gate-legs.sh"
 SCRIPT_DIR="${REPO_ROOT}/scripts/dogfood"
 APP_ID_DEFAULT="3752347"
 
-# The five v2 CRDs the signed manifest registers (Q276) — asserted by the smoke.
+# The five v2 CRDs the signed manifest registers — asserted by the smoke.
 V2_CRDS=(
 	actionsgateways.actions-gateway.com
 	clusterrunnertemplates.actions-gateway.com
@@ -212,7 +212,7 @@ WORKERS_MAX_CAP=""
 WORKERS_MAX_RESTORE=""
 
 # The e2e tenant's ResourceQuota, and the rungs of the pre-acquisition admission
-# ladder its RunnerSet must publish (Q59, Q443, Q721). ci-e2e is authored at
+# ladder its RunnerSet must publish. ci-e2e is authored at
 # v2, which is ScaleSet-only, so it advertises a capacity per long-poll and
 # attributes every withheld slot in status.withheldCapacity — the surface the
 # capacity leg reads. A classic-tier set would publish neither.
@@ -224,7 +224,7 @@ WORKERS_MAX_RESTORE=""
 # This sees the SCALE-SET tier only, because status.withheldCapacity is written
 # by that path alone — it cannot observe a rung missing from the classic tier.
 # The rung roster itself is already gated in both directions by
-# TestAdmissionRungParity_CoversEveryAdmitReason (Q973), which reads the
+# TestAdmissionRungParity_CoversEveryAdmitReason, which reads the
 # AdmitReason* declarations from source. What this adds is that the ladder was
 # evaluated at all against a live cluster, which no unit test can say.
 E2E_QUOTA="dogfood-e2e-quota"
@@ -271,7 +271,7 @@ GH_RETRY_MAX_DELAY="${GH_RETRY_MAX_DELAY:-60}"
 
 # The gate's phase event stream and its rendered status object default in
 # lib/progress.sh (empty either to opt out). Exported so the e2e relay, which
-# runs as a child process, folds its heartbeat into the same stream (Q616).
+# runs as a child process, folds its heartbeat into the same stream.
 export RELEASE_PROGRESS_FILE RELEASE_STATUS_FILE
 
 usage() {
@@ -297,7 +297,7 @@ USAGE
 }
 
 # gh_retry ARGS... — run `gh ARGS...` with bounded retries on an exponential,
-# jittered schedule (Q854). One `HTTP 401: Bad credentials` at 645s of the settle
+# jittered schedule. One `HTTP 401: Bad credentials` at 645s of the settle
 # wait killed a v1.5.0-rc.1 run after 43 good polls, and twenty-odd calls
 # succeeded immediately afterwards: a token that had to be refreshed, not an
 # outage. An hour-long billable gate must absorb that rather than die on it.
@@ -307,7 +307,7 @@ USAGE
 # that failed after GitHub accepted it would queue a second e2e run into the
 # concurrency group, which is the collision settle_e2e_lane exists to avoid.
 #
-# Same schedule as download-verified.sh (Q829) — doubled, clamped, and jittered,
+# Same schedule as download-verified.sh — doubled, clamped, and jittered,
 # because a denial that is really a rate limit is not cleared by re-asking on a
 # fixed cadence.
 gh_retry() {
@@ -342,7 +342,7 @@ scale_system_pool() {
 # project's global budget and derive what is left for `workers`, into
 # WORKERS_MAX_CAP. Runs BEFORE anything billable, like preflight_cosign.
 #
-# The gate is its own competitor (Q631): deploy_leg routes CI to GAG, whose
+# The gate is its own competitor: deploy_leg routes CI to GAG, whose
 # `workers` pool autoscales out of the same CPUS_ALL_REGIONS budget e2e_leg then
 # needs 16 vCPU from. When the budget cannot cover both, the e2e pool is the leg
 # that loses — the autoscaler reports FailedScaleUp, names no quota, and the
@@ -417,8 +417,8 @@ quota_preflight() {
 # A no-op in the ordinary case, which is the intended shape. At today's 64-vCPU
 # budget the reservation leaves room for more `workers` nodes than the pool is
 # configured to run, so nothing is touched; the cap binds only when the budget
-# has shrunk relative to the cluster, which is exactly when the gate used to
-# starve itself.
+# has shrunk relative to the cluster, which is exactly when the gate would
+# otherwise starve itself.
 reserve_cpu_budget() {
 	# quota_preflight always runs first in main(); this is the guard against a
 	# future caller reordering them, since an empty cap would resize the pool to
@@ -469,7 +469,7 @@ restore_cpu_budget() {
 # prewarm_e2e_node — start the e2e pool's first node without waiting for it, so the
 # Kata leg's cold path (node boot, CSI and scheduler placement, image pulls: 3m59s
 # from dispatch to runner on v2.0.1-rc.1) overlaps start.sh and e2e-start.sh
-# instead of following them (Q1364). Called only after reserve_cpu_budget: the
+# instead of following them. Called only after reserve_cpu_budget: the
 # node's vCPUs are inside the ceiling quota_preflight reserved, but `workers` is
 # capped only once reserve_cpu_budget has run, so raising it earlier would let the
 # two draw on the project quota unaccounted. --async returns once the resize is
@@ -494,7 +494,7 @@ deploy_leg() {
 	# up first let the whole of setup's Part B complete in a single idempotent pass.
 	# Size to 2 — the pool floor (scripts/dogfood/lib/pool.sh), enough for setup's
 	# GMC wait. start.sh then derives the running size from the deployed tenant
-	# AGCs (Q357) and resizes again only if a third tenant needs more.
+	# AGCs and resizes again only if a third tenant needs more.
 	scale_system_pool 2
 
 	echo "Deploying RC ${GAG_IMAGE_TAG} to dogfood (setup.sh)..."
@@ -585,10 +585,10 @@ dispatch_e2e_run() {
 # e2e_leg — spin the on-demand e2e AGC, then dispatch the e2e matrix onto the
 # RC's GAG runners (run-scoped routing) and require it green. The e2e-window
 # pool sizing belongs to e2e-start.sh (it resizes to at least the derived
-# running size, Q357) — a fixed pre-resize here could briefly shrink a larger
+# running size) — a fixed pre-resize here could briefly shrink a larger
 # pool and evict a tenant AGC. The AGC comes up before the dispatch: a job
 # queued against a scale set that never registers waits forever.
-# census_mirror_clients — Q1048's reading: every address that reached a registry
+# census_mirror_clients — the mirror census: every address that reached a registry
 # mirror, resolved to a pod or node, and whether each carries the
 # `actions-gateway/component: workload` label the shared topology's ingress peer
 # ANDs into its `from` element. A prediction of who that narrowing cuts off.
@@ -652,7 +652,7 @@ e2e_leg() {
 	echo "Spinning up the on-demand e2e tenant (e2e-start.sh)..."
 	bash "${SCRIPT_DIR}/e2e-start.sh"
 
-	# Whether the early node (Q1364) survived to the moment the job needs it: the
+	# Whether the early node survived to the moment the job needs it: the
 	# autoscaler may remove an idle node it did not add. Grep "e2e-pool-nodes".
 	echo "e2e-pool-nodes: $(pool_node_count "${E2E_POOL}") node(s) in ${E2E_POOL} at dispatch"
 	dispatch_e2e_run
@@ -664,7 +664,7 @@ e2e_leg() {
 	capture_worker_sizing &
 	local capture_pid=$!
 
-	# e2e-run-watch.sh rather than `gh run watch` (Q615): the dispatched run
+	# e2e-run-watch.sh rather than `gh run watch`: the dispatched run
 	# already prints a spec heartbeat every 30s, and gh's watch blocks without
 	# relaying it, leaving the operator on job-level status for ~25 minutes.
 	# Same exit-status contract — a non-success conclusion fails the gate.
@@ -677,7 +677,7 @@ e2e_leg() {
 	# they are cheap to get.
 	report_e2e_run "${run_id}"
 
-	# Q1048's census, here and nowhere later. The AGC reaps a worker pod within
+	# The mirror census, here and nowhere later. The AGC reaps a worker pod within
 	# a TTL of its job ending, and the script resolves every address that
 	# reached a mirror to a pod, so each minute after the run converts a
 	# resolvable client into an exit 2. Before the watch_rc check for
@@ -685,12 +685,12 @@ e2e_leg() {
 	# a green one's, and the booked window is the scarce resource.
 	# Kata only: its tenant is the one whose egress is mirror-only, which is
 	# what makes the client set complete. The DinD tenant is wired to the
-	# mirrors too (Q1193), but a client there that skips them still succeeds,
+	# mirrors too, but a client there that skips them still succeeds,
 	# so its census would be a partial set nothing could size.
 	if [[ "${E2E_VARIANT:-kata}" == kata ]]; then
 		census_mirror_clients
 	fi
-	# Q1160's readings, here for the census's reason and one more: e2e-stop.sh
+	# The Dragonfly readings, here for the census's reason and one more: e2e-stop.sh
 	# scales the seed peer to zero, and its log goes with the pod.
 	if [[ "${E2E_MIRROR_BACKEND:-distribution}" == dragonfly ]]; then
 		dragonfly_readings
@@ -706,7 +706,7 @@ e2e_leg() {
 	wait "${capture_pid}" || true
 }
 
-# dind_leg — Q1159: the same e2e matrix on the shipped privileged-dind library
+# dind_leg — the same e2e matrix on the shipped privileged-dind library
 # template. e2e_leg runs Kata, the variant untrusted pull requests need, so
 # without this leg the other shipped DinD template reaches operators with no job
 # ever having run on it (1.9 moved its daemon from docker 27 to 28 that way).
@@ -723,24 +723,24 @@ dind_leg() {
 	e2e_leg
 }
 
-# dragonfly_leg — Q1160: the e2e matrix on Kata again, with the registry mirrors
-# fetching through the Dragonfly seed peer (Q539) instead of from their upstreams
+# dragonfly_leg — the e2e matrix on Kata again, with the registry mirrors
+# fetching through the Dragonfly seed peer instead of from their upstreams
 # directly. Kata because only its tenant's egress is mirror-only; DinD is wired
-# to the mirrors (Q1193) but keeps open egress, so a pull there that skips the
+# to the mirrors but keeps open egress, so a pull there that skips the
 # back end still succeeds and the leg could not show it was on the path. A red matrix fails the gate, as on the other two legs.
 #
 # A green matrix alone says nothing about Dragonfly, because the mirrors serve
 # either way, so e2e_leg also takes dragonfly_readings. After dind_leg, which
 # leaves the DinD tenant up and E2E_VARIANT exported as dind.
 #
-# It also installs the node client (Q540), so the worker images are pulled
+# It also installs the node client, so the worker images are pulled
 # through it: this leg is the one full e2e run that recipe gets.
 # E2E_DRAGONFLY_NODES=0 runs the leg without it.
 dragonfly_leg() {
 	echo "Taking the DinD e2e tenant down for the Kata + Dragonfly one (e2e-stop.sh)..."
 	bash "${SCRIPT_DIR}/e2e-stop.sh"
 	# The node-p2p reading needs the worker image pulled through the node client,
-	# so the worker must land on a node that has not cached it (Q1363). A node left
+	# so the worker must land on a node that has not cached it. A node left
 	# over from the DinD leg holds the runner image, and the reading would then
 	# report no request by rule for a reason unrelated to Dragonfly. Today the swap
 	# above is slow enough that the autoscaler has already removed it; this keeps
@@ -759,7 +759,7 @@ dragonfly_leg() {
 
 # The seed peer's proxy, as deploy/dragonfly-core/seed-client.yaml serves it, and the
 # lines dfdaemon logs per request routed peer-to-peer and direct. Both strings
-# are v1.5.7's wording as Q539 measured it on kind; a client bump can change
+# are v1.5.7's wording as measured on kind; a client bump can change
 # them, which is why neither line matching is not-taken rather than a pass.
 DRAGONFLY_NAMESPACE="gag-dragonfly"
 DRAGONFLY_SEED_SELECTOR="app=dragonfly,component=seed-client"
@@ -840,12 +840,12 @@ dragonfly_interrupted() {
 }
 
 # dragonfly_readings — the readings that make a Dragonfly leg say something
-# about Dragonfly: Phase 3 of the Q539 plan, beside the matrix and the census. Readings, not gates: each records
+# about Dragonfly: Phase 3 of the Dragonfly back-end plan, beside the matrix and the census. Readings, not gates: each records
 # pass, finding or not-taken and the function returns 0 whatever it finds,
 # because each is evidence about the back end rather than about whether the
 # matrix ran.
 #
-# Taken at once (Q1366), since the two worker probes each wait out a timeout
+# Taken at once, since the two worker probes each wait out a timeout
 # that is the expected answer, and emitted in a fixed order. The seed lane is
 # serial: p2p counts the seed's log lines, which the battery's fetches add to
 # and connect's CONNECTs would. At most three probe pods share the e2e tenant,
@@ -890,9 +890,9 @@ dragonfly_readings() {
 	return 0
 }
 
-# dragonfly_battery_reading — the Q408 §3.7 battery against mirrors fetching
+# dragonfly_battery_reading — the untrusted-PR egress plan's §3.7 battery against mirrors fetching
 # through the seed peer: every instance serves a real manifest and refuses a
-# push. Phase 3 of the Q539 plan lists it beside the readings below, and nothing
+# push. Phase 3 of the Dragonfly back-end plan lists it beside the readings below, and nothing
 # else in the gate runs it. Its probe must ride a worker's path, so it is pinned
 # to the e2e tenant: this script's own TENANT_NAMESPACE is the standing one.
 # The battery exits 1 for a failed check and for one that reported nothing
@@ -953,8 +953,8 @@ dragonfly_p2p_reading() {
 	fi
 }
 
-# The node client (Q540, deploy/dragonfly-node/) and its v1.5.7 log lines, as
-# the Q540 plan §6 read them on dogfood: one per request containerd sent by the
+# The node client (deploy/dragonfly-node/) and its v1.5.7 log lines, as
+# the node-layer P2P plan §6 read them on dogfood: one per request containerd sent by the
 # P2P rule (plain HTTP, the loopback leg), and one per task finished from peers
 # or from the registry.
 DRAGONFLY_NODE_NAMESPACE="gag-dragonfly-node"
@@ -1037,7 +1037,8 @@ curl -s -o /dev/null --connect-timeout 10 --max-time 15 http://${node_ip}:4000/;
 }
 
 # dragonfly_worker_reading — a worker-labelled pod in the e2e tenant must time out
-# on the seed proxy port, which is an open forward proxy (Q539 plan §2). The
+# on the seed proxy port, which is an open forward proxy
+# (the Dragonfly back-end plan §2). The
 # control is the same pod reaching a mirror, which the worker's own egress policy
 # admits; without it a pod that reached nothing at all would read as a timeout.
 # The timeout cannot say WHICH policy held it, the worker's egress or the seed's
@@ -1176,7 +1177,7 @@ capture_worker_sizing() {
 # real workers. Without this the gate can pass having exercised NONE of them:
 # a profile that falls back to Static still provisions a healthy pod and still
 # runs the matrix green, so every other leg here would report success while the
-# release's headline feature sat inert. Same failure shape as Q400/Q404 — a
+# release's headline feature sat inert, the shape of a
 # gate that cannot observe the thing it gates.
 #
 # The two profiles are asserted differently ON PURPOSE:
@@ -1187,7 +1188,7 @@ capture_worker_sizing() {
 #                ordinary traffic supplies, not this gate's ~7-job matrix. A
 #                release must not be blocked on history maturing — but shipping
 #                the profile unvalidated must not be SILENT either.
-# Binpack is already live-validated (2026-07-25) and is not re-asserted here.
+# Binpack is already live-validated and is not re-asserted here.
 #
 # Sampling is UNCONDITIONAL: the sampler tracks every worker pod carrying
 # provisioner.LabelRunnerSet in the namespace and the reconciler persists
@@ -1196,7 +1197,7 @@ capture_worker_sizing() {
 # and survives stop/start rather than being re-earned. That makes the two
 # non-Active states different diagnoses, which is why the report below splits
 # them: an EMPTY state means the CR never reached the cluster, and only
-# AwaitingSamples means history is genuinely short (Q488).
+# AwaitingSamples means history is genuinely short.
 sizing_leg() {
 	gke_get_credentials_and_verify "${PROJECT}" "${ZONE}" "${CLUSTER}"
 	echo "Asserting the v1.3 sizing profiles actuated on real workers..."
@@ -1352,22 +1353,23 @@ capacity_wait_quota_slots() {
 	return 1
 }
 
-# capacity_leg — assert the pre-acquisition admission ladder (Q59) is evaluated
+# capacity_leg — assert the pre-acquisition admission ladder is evaluated
 # on real infra, and drive its quota rung through bind and release.
 #
 # Without this the gate can pass having exercised NONE of the ladder. Every
 # other leg builds an autoscaling cluster with headroom and asks for two
 # workers, which is the one shape under which no rung ever binds — so a ladder
 # that silently stopped being evaluated against real infra would leave every leg
-# here green. Same failure shape as the sizing leg above, and as Q400/Q404: a
+# here green. Same failure shape as the sizing leg above: a
 # gate that cannot observe the thing it gates.
 #
 # The three assert different things ON PURPOSE:
 #   evaluated — hard failure, and cheap: it needs no constraint to detect.
 #               withhold() writes an explicit zero for every rung it evaluates,
-#               so an ABSENT reason means the rung was skipped entirely. Q973's
-#               parity test already gates the rung ROSTER both ways in unit
-#               tests; this says the ladder ran here, on this cluster.
+#               so an ABSENT reason means the rung was skipped entirely.
+#               TestAdmissionRungParity_CoversEveryAdmitReason already
+#               gates the rung ROSTER both ways in unit tests; this says the
+#               ladder ran here, on this cluster.
 #   binding   — hard failure, quota rung only. Driven by tightening the tenant's
 #               own ResourceQuota to zero headroom, which is reversible, costs
 #               no nodes, and needs no scale-up.
@@ -1380,7 +1382,7 @@ capacity_wait_quota_slots() {
 #
 # The placeability rung's NEGATIVE verdict is still not driven: binding it needs a
 # worker pod the cluster cannot place, and an autoscaling cluster answers that by
-# growing a node. Q1025 tracks that half.
+# growing a node. TODO(Q1025): drive that half.
 #
 # Runs AFTER the e2e matrix, never during it: the tenant is idle by then, so
 # tightening its quota starves nothing, and `used` is stable enough that zero
@@ -1492,7 +1494,8 @@ capacity_leg() {
 }
 
 # capacity_gate_verdict — assert the placeability rung published a real verdict for
-# this tenant, which is the half of Q1025 that needs no unplaceable pod.
+# this tenant, which is the half of the placeability check that needs no
+# unplaceable pod.
 #
 # The rung's withheldCapacity zero, asserted above, says the LADDER ran. It does not
 # say the gate did: withhold() writes that zero whether or not the set opted in, and
@@ -1503,9 +1506,9 @@ capacity_leg() {
 #
 # The NEGATIVE verdict is still not driven: it needs a worker pod the cluster cannot
 # place, and this pool autoscales, so it answers unplaceability by growing a node.
-# Q1025 tracks that half.
+# TODO(Q1025): drive that half.
 #
-# What is asserted is PRESENCE, which is what survives Q1035: the condition shares
+# What is asserted is PRESENCE, which survives a stale value: the condition shares
 # applyWorkerCapacityConditions with withheldCapacity, so on an idle set its VALUE
 # can be up to a resync stale. Presence cannot be — the condition is only ever
 # written by a set that opted in, and nothing clears it while the opt-in stands, so
@@ -1577,7 +1580,7 @@ preflight_cosign() {
 	COSIGN_BIN="${cosign}"
 }
 
-# soak_leg — the v2 GA soak reading that every kind reconciles on this cluster (Q1059).
+# soak_leg — the v2 GA soak reading that every kind reconciles on this cluster.
 #
 # This is a READING, not a gate. A criterion closes when evidence exists, and a negative
 # reading is the release working: it names the shape fix still needed. So a reading that
@@ -1586,12 +1589,12 @@ preflight_cosign() {
 #
 # Placed after crd-smoke and before teardown: the readings need the control
 # plane and a live GMC and none needs workers, so this is the cheapest point in
-# the window at which all are available. Q1048's census cannot live here for the opposite reason — it needs
+# the window at which all are available. The mirror census cannot live here for the opposite reason — it needs
 # workers, which are reaped long before this line.
 soak_leg() {
 	gke_get_credentials_and_verify "${PROJECT}" "${ZONE}" "${CLUSTER}"
 
-	# --- Q1059: every v2 kind applied and reconciled here --------------------
+	# --- every v2 kind applied and reconciled here -------------------------
 	#
 	# Four of the five already carry real traffic: setup.sh applies
 	# ActionsGateway, RunnerTemplate and RunnerSet, and deploy/templates applies
@@ -1670,7 +1673,7 @@ EOF
 # await_publish_run — block until the candidate's whole publish.yml run has
 # succeeded, before a leg reads what chart-publish produces: the GitHub Release
 # assets (crd_smoke, fetch_gag_migrate) and the OCI chart (storage_leg's helm
-# pull). The CI wait step returns on the image jobs alone (Q1365), so this is
+# pull). The CI wait step returns on the image jobs alone, so this is
 # where a red chart-publish stops the gate. It runs only when the workflow sets
 # GATE_AWAIT_PUBLISH_RUN=1; unset, a missing asset fails the leg's own download.
 AWAITED_PUBLISH_RUN=0
@@ -1778,7 +1781,7 @@ stored_versions_not_v2() {
 			| "\(.metadata.name) \(.status.storedVersions | tojson)"'
 }
 
-# storage_leg — the 1.10 storage advance on a cluster that has run 1.x (Q1171):
+# storage_leg — the 1.10 storage advance on a cluster that has run 1.x:
 # apply the main chart's PriorityClassAllowlist CRD, which `helm upgrade` never
 # re-applies, run the RC's signed `gag-migrate storage-version`, and assert every
 # actions-gateway.com CRD's storedVersions reads [v2].
@@ -1828,8 +1831,8 @@ storage_leg() {
 # dump_diagnostics — snapshot the cluster's scheduling state to stdout before
 # teardown destroys it. Scaling the pool to 0 cordons the nodes and evicts
 # every pod, which erases the FailedScheduling (or crash-loop) evidence that
-# explains a failed gate — so diagnosing a failure used to need a second
-# billable run just to watch it happen again (Q355). Runs only on failure,
+# explains a failed gate — so without it diagnosing a failure needs a
+# second billable run just to watch it happen again. Runs only on failure,
 # from a subshell in teardown(): the context pin re-runs fail-closed here (the
 # failure may predate any credential fetch, and its `exit` on a wrong context
 # only kills the subshell), and every step is best-effort so a broken or
@@ -1858,7 +1861,7 @@ dump_diagnostics() {
 
 # Where teardown writes once its own output is gone. A closed terminal fails
 # every write, so errexit ended the trap at its first echo, and the stop
-# scripts, which print before they act, died at theirs (Q1392).
+# scripts, which print before they act, died at theirs.
 TEARDOWN_LOG="${TEARDOWN_LOG:-${REPO_ROOT}/tmp/validate-release-teardown.log}"
 
 # teardown_output GATE_RC — print the blank line teardown opens with, on stdout
@@ -1875,8 +1878,8 @@ teardown_output() {
 
 # arm_teardown — run teardown on every ending bash can trap. EXIT alone is not
 # enough: after an untrapped INT, TERM or HUP bash runs it with the last
-# command's status, 0, so the gate recorded no failure and dumped nothing
-# (Q1392). A signal ignored when the gate started, as `nohup` ignores HUP, stays
+# command's status, 0, so the gate would record no failure and dump
+# nothing. A signal ignored when the gate started, as `nohup` ignores HUP, stays
 # ignored: bash cannot trap it.
 arm_teardown() {
 	trap teardown EXIT
@@ -1891,7 +1894,7 @@ arm_teardown() {
 # are captured FIRST — the scale-down below destroys the evidence.
 #
 # stop.sh waits for in-flight workers before scaling down and fails rather than
-# stranding them (Q434), so the guard below can leave the system pool up. That
+# stranding them, so the guard below can leave the system pool up. That
 # is the cheaper failure: two e2-standard-2 nodes still billing beats worker
 # nodes pinned by pods no AGC is left alive to reap. The lease stays held in
 # that case, so --reclaim retries the stop scripts once the drain can finish.
@@ -2078,7 +2081,7 @@ reclaim_orphaned_gate() {
 # local_run_notice — before a local run spends, say that it records nothing
 # publish reads, and name the tag's CI gate run when one is waiting for its
 # approval. Saying it only at the end left two 1.10 candidates validated locally
-# while rc.1's CI run waited eight hours (2026-10-26).
+# while rc.1's CI run waited eight hours.
 local_run_notice() {
 	[[ -z "${GATE_EVIDENCE_FILE:-}" ]] || return 0
 	echo "This is a local run, and it records nothing publish reads: a stable tag needs"
@@ -2303,7 +2306,7 @@ main() {
 	fi
 
 	# Child scripts run unattended past this point. DOGFOOD_RUNNER_IMAGE is
-	# intentionally left as-is (unset => setup.sh preserves the live image, Q295).
+	# intentionally left as-is (unset => setup.sh preserves the live image).
 	export GAG_IMAGE_TAG APP_ID INSTALLATION_ID
 	export ASSUME_YES=1
 

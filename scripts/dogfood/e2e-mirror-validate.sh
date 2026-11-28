@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 #
-# Q408 Phase 2 validation: does the in-cluster registry pull-through cache
+# Phase 2 validation: does the in-cluster registry pull-through cache
 # actually serve? Applies to a cluster `e2e-start.sh` has already brought up —
 # this script only reads and probes, it never applies a manifest.
 #
-# Why a script rather than a hand-typed curl session: Q408 Phase 3 re-runs the
+# Why a script rather than a hand-typed curl session: Phase 3 re-runs the
 # same battery once the clients are wired, and Phase 4 re-runs it again under the
 # tight policy. A booked dogfood session is the scarce resource in all three, so
 # the battery is a command rather than a transcript.
@@ -22,8 +22,8 @@
 #               finding), so the `v2` check alone grades a broken mirror green.
 #   push        POST /v2/<name>/blobs/uploads/ is refused. §3.1's read-only
 #               property, measured on the cluster rather than argued.
-#   catalog     GET /v2/_catalog is refused with 403. Q1022's property: the
-#               deny proxy each pod fronts its registry with is in the path.
+#   catalog     GET /v2/_catalog is refused with 403. This proves
+#               the deny proxy each pod fronts its registry with is in the path.
 #               Graded beside `manifest` on purpose — a deny that also broke
 #               pulls would pass this check on its own, and the pair is what
 #               makes either reading mean anything.
@@ -54,7 +54,7 @@
 # path that is NOT here — every check above is a reachability check, and the
 # posture is a claim about what is unreachable. That half is
 # scripts/e2e/egress-negatives.sh, which runs inside the job because the claim is
-# about a Kata worker and this pod is not one (Q408 Phase 4).
+# about a Kata worker and this pod is not one.
 #
 # Required env vars (export before running):
 #   PROJECT   GCP project ID (e.g. actions-gateway-dogfood)

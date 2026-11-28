@@ -29,7 +29,7 @@
 #   GAG_APP_KEY_FROM_CLUSTER=1  Keep the github-app-v1 Secret already in the
 #                    cluster instead of rebuilding it from the macOS keychain, and
 #                    fail if it is absent or names a different App or installation.
-#                    For CI, which has no keychain (Q880); rotating the key still
+#                    For CI, which has no keychain; rotating the key still
 #                    needs a keychain run.
 #   GAG_IMAGE_TAG    Git ref (SHA, branch, or tag) identifying the GAG control-
 #                    plane build to install (default below). It is used TWICE and
@@ -40,7 +40,7 @@
 #                    chart on the SAME code, so the v2 alpha schema can never drift
 #                    between them. Dogfood deliberately exercises PRE-RELEASE code,
 #                    so this is NOT limited to cut `v*` releases: point it at any
-#                    post-Q1086 ref whose control-plane image has been built + pushed
+#                    ref whose CRD chart stores v2 and whose control-plane image has been built + pushed
 #                    to GHCR. Build one for a ref with (amd64 GKE nodes):
 #                      SHA=<ref>; GIT_SHA="$SHA" docker buildx bake gmc agc proxy wrapper \
 #                        --set '*.platform=linux/amd64' \
@@ -48,8 +48,8 @@
 #                        --set "agc.tags=ghcr.io/actions-gateway/agc:$SHA" \
 #                        --set "proxy.tags=ghcr.io/actions-gateway/proxy:$SHA" \
 #                        --set "wrapper.tags=ghcr.io/actions-gateway/wrapper:$SHA"
-#                    See the GKE dogfood plan § "Tracking post-Q74 pre-release
-#                    builds".
+#                    See the GKE dogfood plan's section on tracking
+#                    pre-release builds.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -59,7 +59,7 @@ source "${REPO_ROOT}/scripts/lib/common.sh"
 # shellcheck source=scripts/dogfood/lib/gmc.sh
 source "${REPO_ROOT}/scripts/dogfood/lib/gmc.sh"
 
-# Default: the first ref whose CRD chart serves and stores v2 (Q1086), which the
+# Default: the first ref whose CRD chart serves and stores v2, which the
 # tenant CRs below are authored at; an older chart serves no v2 and the apply
 # fails. Any git ref with a GHCR image works: a `v*` tag is published by the
 # pipeline, while a plain main SHA has to be built + pushed by hand (see the
@@ -69,14 +69,14 @@ source "${REPO_ROOT}/scripts/dogfood/lib/gmc.sh"
 # cluster BACK. The script is advertised as safe to re-run, so a default older than
 # what is deployed turns an innocuous re-run into a silent downgrade of the whole
 # control plane — CRDs included. That is not hypothetical: the default sat at a
-# 2026-07-07 ref while dogfood ran 2026-07-24 and then 2026-07-31 code, so a
-# defaults run would have withdrawn the capacity-gate rung and re-blocked Q472.
+# ref weeks older than the code dogfood ran, so a defaults run would have
+# withdrawn the capacity-gate rung.
 # When you pin a newer ref by hand, update this line in the same change.
 GAG_IMAGE_TAG="${GAG_IMAGE_TAG:-v1.10.0-rc.2}"
 
-# Optional build-capable worker image for the RunnerTemplate (Q239). When set,
+# Optional build-capable worker image for the RunnerTemplate. When set,
 # the runner container pins this image instead of staying image-less; the AGC
-# then skips its DefaultWorkerImage gap-fill but still injects the Q235 wrapper.
+# then skips its DefaultWorkerImage gap-fill but still injects the wrapper.
 # Build + push one with scripts/dogfood/runner-build.sh. Empty (the default)
 # keeps the bare upstream actions-runner, on which this repo's make-based CI
 # fails make-command-not-found.
@@ -113,9 +113,9 @@ create_cluster() {
 	# --workload-pool: Workload Identity. Control-plane-only here (node pools opt
 	# in per-pool via --workload-metadata), but it is a HARD PREREQUISITE of the
 	# Part F e2e pool, whose --workload-metadata=GKE_METADATA is rejected with a
-	# 400 without it (found live under Q286). Omitting it here is invisible until
+	# 400 without it. Omitting it here is invisible until
 	# e2e-setup.sh runs, and can then only be repaired by a separate control-plane
-	# update — so create the cluster right the first time. Q380: this flag was
+	# update — so create the cluster right the first time. This flag was
 	# missing from the script while the runbook's Part A3 documented it, because
 	# every previous run took the "already exists" branch against a cluster that
 	# had had Workload Identity retrofitted by hand.
@@ -147,7 +147,7 @@ create_worker_pool() {
 	# Taint keeps GMC/AGC/proxy off worker nodes; worker pods tolerate it.
 	# disk-type=pd-standard (HDD), NOT the GKE default pd-balanced (SSD-class):
 	# pd-balanced counts against the 500 GB regional SSD_TOTAL_GB quota, so a
-	# 100 GB balanced boot disk per worker capped the pool at ~4 nodes (Q248) —
+	# 100 GB balanced boot disk per worker capped the pool at ~4 nodes —
 	# a self-inflicted ceiling, not a real quota shortage. pd-standard counts
 	# against DISKS_TOTAL_GB (4096 GB) instead, so worker capacity becomes
 	# CPU/mem-bound (200 CPU quota), not SSD-bound. The CI job classes are Go
@@ -182,11 +182,11 @@ create_worker_od_pool() {
 	echo "Creating on-demand worker node pool (fixed size, starts at 0)..."
 	# The `workers` pool above is spot, which is the right default for routine CI:
 	# cheap, and a preemption just re-runs a job. It is the WRONG shape for a
-	# benchmark. Q260 chased a job-starvation signal that turned out to be spot
+	# benchmark. One run chased a job-starvation signal that turned out to be spot
 	# preemption mid-burst (nodes dropping 3->1) rather than anything in GAG; the
 	# run only became readable once it was pinned to a non-preemptible pool, where
 	# all nodes stayed Ready across 58 monitor samples and the phantom starvation
-	# did not recur. Q264's protocol benchmarks used the same pool for the same
+	# did not recur. The protocol benchmarks used the same pool for the same
 	# reason. See the gke-dogfood-turnup-findings and
 	# q260-fanout-completion-reconciliation plans (indexed in
 	# docs/plan/README.md).
@@ -197,7 +197,7 @@ create_worker_od_pool() {
 	# it to 0 afterwards — at 0 nodes it costs nothing, so it is safe to leave in
 	# place between campaigns.
 	#
-	# pd-standard for the same quota reason as `workers` (Q248): pd-balanced boot
+	# pd-standard for the same quota reason as `workers`: pd-balanced boot
 	# disks count against the 500 GB regional SSD quota and capped this pool at ~4
 	# nodes. Same taint as `workers` so the identical worker-pod toleration
 	# schedules onto either pool.
@@ -252,7 +252,7 @@ preflight() {
 
 # A 1.x CRD's conversion webhook carries a caBundle another field manager set, which
 # no server-side apply removes, even forced, and the apiserver refuses v2's strategy
-# None beside it (measured on 1.36.1, Q1167). A no-op on a CRD with none.
+# None beside it (measured on 1.36.1). A no-op on a CRD with none.
 drop_crd_conversion_webhook() {
 	local crd stored present=()
 	for crd in actionsgateways runnersets runnertemplates egressproxies clusterrunnertemplates; do
@@ -276,7 +276,7 @@ install_crds() {
 	trap 'rm -rf "${crd_src:-}"' EXIT
 	git -C "${REPO_ROOT}" archive "${GAG_IMAGE_TAG}" charts/actions-gateway-crds-v2 \
 		| tar -x -C "${crd_src}"
-	# apply-render, NOT `helm upgrade --install` (Q276/Q277). The rendered chart can
+	# apply-render, NOT `helm upgrade --install`. The rendered chart can
 	# exceed Helm's 1 MiB release-Secret limit, so Helm cannot be relied on to store the
 	# release and `helm install`/`upgrade` fails outright. Render the chart and
 	# apply it server-side instead — the supported, deliberate install≡upgrade
@@ -285,7 +285,7 @@ install_crds() {
 	# the from-source render (not the signed release asset): it installs a locally
 	# git-archived chart at an arbitrary build tag to exercise pre-release code, so
 	# it cannot depend on the release-only `v*` asset. --force-conflicts takes field
-	# ownership from any pre-Q277 helm-installed release of this chart so re-runs stay
+	# ownership from any older helm-installed release of this chart so re-runs stay
 	# idempotent.
 	helm template actions-gateway-crds-v2 \
 		"${crd_src}/charts/actions-gateway-crds-v2" \
@@ -492,7 +492,7 @@ EOF
 }
 
 # ---------------------------------------------------------------------------
-# Part B6b — Athens in-cluster Go module proxy (Q244). Athens caches Go
+# Part B6b — Athens in-cluster Go module proxy. Athens caches Go
 # modules so vendor-check/tidy-check can run on GAG runners without external
 # egress to proxy.golang.org. The Athens pod (app=athens) is not labelled
 # actions-gateway/component=workload, so it is not covered by the workload
@@ -531,14 +531,14 @@ apply_athens() {
 
 apply_cr() {
 	echo "Applying v2 ActionsGateway + RunnerTemplate + RunnerSet..."
-	# Resolve the runner container image (Q239/Q295). Precedence:
+	# Resolve the runner container image. Precedence:
 	#   1. DOGFOOD_RUNNER_IMAGE set          -> pin it (build-capable image).
 	#   2. env unset + existing runner image -> PRESERVE the cluster's current
 	#      image, so an idempotent re-run without the env can't silently reset a
 	#      toolchain-pinned worker back to the image-less upstream default and make
-	#      `make`/Go vanish (the Q295 footgun that cost a full validation cycle).
+	#      `make`/Go vanish (a footgun that has cost a full validation cycle).
 	#   3. env unset + no existing image     -> stay image-less; the AGC gap-fills
-	#      DefaultWorkerImage + injects the Q235 wrapper (today's default).
+	#      DefaultWorkerImage + injects the wrapper (the default).
 	local runner_image="${DOGFOOD_RUNNER_IMAGE}"
 	if [[ -z "${runner_image}" ]]; then
 		# Read back the runner container image from the live RunnerTemplate. Pin the

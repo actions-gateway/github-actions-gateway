@@ -17,8 +17,8 @@
 # shellcheck shell=bash
 
 # Kata is installed from upstream's OCI Helm chart. Kata no longer publishes the
-# kata-deploy-stable.yaml / kata-rbac.yaml release assets this used to fetch —
-# those URLs now return HTTP 404 (verified under Q226). Pin a released version:
+# kata-deploy-stable.yaml / kata-rbac.yaml release assets —
+# those URLs now return HTTP 404. Pin a released version:
 # https://github.com/kata-containers/kata-containers/releases
 KATA_VERSION="${KATA_VERSION:-3.32.0}"
 KATA_CHART="oci://quay.io/kata-containers/kata-deploy-charts/kata-deploy"
@@ -31,7 +31,7 @@ KATA_POOL_LABEL_KEY="gag.dev/kata-ci"
 # create_node_pool), not because the runtime exists at boot — it doesn't — but
 # because cluster-autoscaler scale-from-zero simulates against the pool's
 # configured labels only; without it no Kata pod can ever trigger the 0→N
-# scale-up (found live under Q286). Same pattern GKE uses for its gVisor sandbox
+# scale-up. Same pattern GKE uses for its gVisor sandbox
 # pools. Referenced by e2e-setup.sh's create_node_pool, not here, so shellcheck
 # (which checks files independently) sees it as unused in this file.
 # shellcheck disable=SC2034  # consumed by the sourcing script (e2e-setup.sh)
@@ -49,10 +49,10 @@ kata_install() {
 	echo "Installing kata-deploy ${KATA_VERSION} via Helm (scoped to the e2e pool)..."
 	# The tolerations are load-bearing: the e2e pool is tainted
 	# dedicated=e2e:NoSchedule and the chart ships none by default, so without
-	# them the installer can never reach the only nodes it targets (found live
-	# under Q286). --set-string on the label value: nodeSelector values must be
+	# them the installer can never reach the only nodes it targets.
+	# --set-string on the label value: nodeSelector values must be
 	# strings, and a bare --set types `true` as a boolean, failing the chart's
-	# server-side apply (Q286).
+	# server-side apply.
 	helm upgrade --install kata-deploy "${KATA_CHART}" \
 		--version "${KATA_VERSION}" \
 		--namespace kube-system \
@@ -82,7 +82,7 @@ kata_apply_runtimeclass() {
 	# NOTE: `scheduling` accepts ONLY `nodeSelector` and `tolerations`. An earlier
 	# revision nested them under `scheduling.nodeClassification`, which the API
 	# server rejects outright ("strict decoding error: unknown field
-	# scheduling.nodeClassification") — caught under Q226.
+	# scheduling.nodeClassification").
 	#
 	# nodeSelector pins Kata pods to the e2e pool, not to nodes whose runtime is
 	# ready: the pool's own config carries the label kata-deploy applies on

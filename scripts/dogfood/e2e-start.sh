@@ -4,7 +4,7 @@
 # once (dogfood/e2e-setup.sh — node pool + Kata runtime + GitHub App Secret).
 # See the GKE dogfood plan (indexed in docs/plan/README.md), Part F.
 #
-# Routing is NOT wired by default (2026-07-31 incident): flipping the repo-wide
+# Routing is NOT wired by default: flipping the repo-wide
 # vars.GAG_E2E_RUNNER routes EVERY e2e job — other sessions' PRs and merges
 # included — onto this tenant for as long as it stays set; a job caught mid-
 # window wedged main CI when the teardown deleted the AGC under it. Route a
@@ -12,12 +12,12 @@
 # validate-release.sh does), or opt into the repo-wide window with
 # E2E_ROUTE_VAR=1 for a standing dogfood soak.
 #
-# On-demand (Q231): the e2e tenant's ~500m-CPU AGC pod is NOT kept always-on —
+# On-demand: the e2e tenant's ~500m-CPU AGC pod is NOT kept always-on —
 # it competes with the CI AGC + GMC + Athens on the system pool. This script
 # applies the selected worker-isolation overlay to spin the AGC up per e2e run;
 # e2e-stop.sh deletes the ActionsGateway to tear it back down.
 #
-# Capacity (Q335): a single e2-standard-2 system node no longer has ~500m free
+# Capacity: a single e2-standard-2 system node no longer has ~500m free
 # for the on-demand AGC (DaemonSet/kube-dns growth), so it stays Pending and the
 # Ready wait below times out. This script scales the system pool up for the e2e
 # window; e2e-stop.sh scales it back to the running size dogfood/start.sh
@@ -42,14 +42,14 @@
 #   E2E_MIRROR_BACKEND
 #                What the registry mirrors fetch through: "distribution" (the
 #                default, each mirror fetches its upstream itself) or "dragonfly"
-#                (Q539: the mirrors send their upstream traffic through a
+#                (the mirrors send their upstream traffic through a
 #                Dragonfly seed peer, deploy/dragonfly-core/). Workers reach the same
 #                five mirrors either way. Not combinable with
 #                REGISTRY_MIRROR_PERSISTENT=1. Needs helm, which mints the
-#                seed peer's CA. See deploy/registry-mirror/README.md (Q539).
+#                seed peer's CA. See deploy/registry-mirror/README.md.
 #   E2E_DRAGONFLY_NODES=1
-#                Also install the Dragonfly node client (Q540,
-#                deploy/dragonfly-node/) on the e2e pool, so containerd pulls
+#                Also install the Dragonfly node client
+#                (deploy/dragonfly-node/) on the e2e pool, so containerd pulls
 #                worker images through a loopback dfdaemon that shares blobs
 #                node to node. Needs E2E_MIRROR_BACKEND=dragonfly, whose
 #                scheduler it shares. Restarts containerd on each e2e node it
@@ -59,7 +59,7 @@
 #                webhooks, and then for a konnectivity agent to carry the calls
 #                to them (default: 5m each).
 #   E2E_VARIANT  Worker-isolation overlay: "kata" (unprivileged kind in a Kata
-#                micro-VM — the default, live-validated green under Q286) or
+#                micro-VM — the default, live-validated green) or
 #                "dind" (privileged DinD — explicit opt-in fallback for
 #                environments without nested virtualization, per the
 #                secure-by-default rule). Selects
@@ -79,31 +79,31 @@ source "${REPO_ROOT}/scripts/dogfood/lib/gmc.sh"
 E2E_VARIANT="${E2E_VARIANT:-kata}"
 E2E_MIRROR_BACKEND="${E2E_MIRROR_BACKEND:-distribution}"
 
-# System pool sizing for the e2e window (Q335). 2 nodes was live-validated
+# System pool sizing for the e2e window. 2 nodes was live-validated
 # green with both always-on AGCs plus the on-demand e2e AGC (see
-# the kata-on-gke plan's 2026-07-16 live-session findings, indexed in
+# the kata-on-gke plan's live-session findings, indexed in
 # docs/plan/README.md). The effective size never drops below the derived
-# running size (Q357), so
+# running size, so
 # with a third always-on tenant this resize cannot evict a tenant AGC.
 SYSTEM_POOL="${SYSTEM_POOL:-default-pool}"
 E2E_SYSTEM_NODES="${E2E_SYSTEM_NODES:-2}"
 
-# The in-cluster registry pull-through cache (Q408) — one Distribution instance
+# The in-cluster registry pull-through cache — one Distribution instance
 # per upstream registry, plus the additive NetworkPolicy that gives workload pods
 # their only registry path. Applied here rather than in e2e-setup.sh so it shares
 # the tenant's on-demand lifecycle: five standing pods on the contended system
-# pool is exactly the cost Q231 keeps the e2e AGC off it to avoid. e2e-stop.sh
+# pool is exactly the cost the e2e AGC's on-demand lifecycle avoids. e2e-stop.sh
 # scales them back to zero.
 #
 # Idempotent server-side apply. Both overlays wire dockerd, the docker-client
-# refs, buildkit and helm to these instances (Q408 Phase 3 for Kata, Q1193 for
-# dind; deploy/dogfood-e2e/base/mirror-wiring.yaml), so a worker on either needs
+# refs, buildkit and helm to these instances
+# (deploy/dogfood-e2e/base/mirror-wiring.yaml), so a worker on either needs
 # them up. On the dind overlay, whose allow-all e2e-open-egress remains, the
 # mirror's additive policy is a no-op and the wiring is a route rather than a
-# fence. On the Kata overlay it is the whole of a worker's registry reach (Q408
-# Phase 4).
+# fence. On the Kata overlay it is the whole of a worker's registry reach
+# (the untrusted-PR egress plan, Phase 4).
 # enforce_kata_egress — remove the allow-all `e2e-open-egress` policy when the
-# Kata overlay is selected (Q408 Phase 4).
+# Kata overlay is selected.
 #
 # The Kata overlay ships no additive egress policy, and an absent manifest is
 # not a deletion: `kubectl apply -k` does not prune, and e2e-stop.sh leaves the
@@ -131,7 +131,7 @@ mirror_persistent() {
 }
 
 # apply_dragonfly_backend — bring up the Dragonfly seed peer the mirrors fetch
-# through (Q539), before the mirrors themselves: a registry container pings its
+# through, before the mirrors themselves: a registry container pings its
 # upstream through the seed peer while starting and exits if it cannot.
 #
 # The CA is minted only when its Secret is absent, because every render of
@@ -200,7 +200,7 @@ dragonfly_nodes() {
 	[[ "${E2E_DRAGONFLY_NODES:-0}" == "1" || "${E2E_DRAGONFLY_NODES:-0}" == "true" ]]
 }
 
-# apply_dragonfly_nodes — the node client (Q540), after the mirrors and so after
+# apply_dragonfly_nodes — the node client, after the mirrors and so after
 # the scheduler it registers with. The DaemonSet targets the e2e pool, which is
 # usually empty at this point: its pods land as the autoscaler adds nodes for
 # the first jobs, racing those jobs' pulls, so the rollout below waits only for
@@ -280,9 +280,9 @@ main() {
 	gke_get_credentials_and_verify "${PROJECT}" "${ZONE}" "${CLUSTER}"
 
 	# Scale the system pool up for the e2e window so the on-demand AGC has room
-	# to schedule (Q335), but never below the derived running size — with 3+
+	# to schedule, but never below the derived running size — with 3+
 	# always-on tenants a resize to the bare e2e default would evict a tenant
-	# AGC (Q357). The e2e AGC itself packs into the non-first nodes' headroom
+	# AGC. The e2e AGC itself packs into the non-first nodes' headroom
 	# (live-validated), so the derived size needs no extra node on top.
 	# --project/--zone are pinned per call so the resize never relies on the
 	# active gcloud config; a resize to the current node count is a no-op, so
@@ -323,7 +323,7 @@ main() {
 		apply_dragonfly_nodes
 	fi
 
-	# ScaleSet routing (Q231): the v2 RunnerSet declares exactly one
+	# ScaleSet routing: the v2 RunnerSet declares exactly one
 	# runnerLabel (gag-ci-e2e), which is both the runs-on target and the
 	# scale-set name registered at GitHub. Both routing paths resolve it through
 	# fromJSON — the reusable workflow's `runner` input for a single dispatched

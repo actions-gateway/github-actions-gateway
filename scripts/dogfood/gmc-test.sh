@@ -108,7 +108,7 @@ rc=0
 wait_for_gmc >/dev/null 2>&1 || rc=$?
 check "a failed rollout fails the caller" 1 "${rc}"
 
-# --- a konnectivity agent has to be ready too (Q1016) -------------------------
+# --- a konnectivity agent has to be ready too -------------------------
 #
 # With none, every webhook call fails while the rollout above reads complete.
 

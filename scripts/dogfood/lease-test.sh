@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
 # Unit tests for scripts/dogfood/lib/lease.sh: the ownership lease that lets the
-# release gate tell an orphaned run from a cluster somebody is using (Q640), on
-# any host that can reach the cluster (Q1158).
+# release gate tell an orphaned run from a cluster somebody is using, on
+# any host that can reach the cluster.
 #
 # Why it is tested: the lease is the sole trigger for a destructive teardown of a
 # prod-classified GKE cluster, so every state it can report is a decision about
@@ -174,7 +174,7 @@ check "the loser leaves the winner's record intact" "first" "$(field_rc)"
 
 # --- same host: the orphan is judged by the pid, at once ---------------------
 
-# The Q640 state exactly — the gate was killed, so nothing released the lease.
+# The killed-gate state exactly — the gate was killed, so nothing released the lease.
 # No wait for expiry: this is what CI's same-runner reclaim step relies on.
 reset_leases
 LIVE_PIDS[$$]="${GATE_CMD}"
@@ -212,7 +212,7 @@ remote_lease 600
 check "a lease renewed exactly one duration ago still reads held" "held" "$(state)"
 unset RELEASE_LEASE_NOW
 
-# The window that matters is the lost runner: Q880's own reclaim step never ran,
+# The window that matters is the lost runner: CI's own reclaim step never ran,
 # and this is the only way anyone can see the run is gone.
 reset_leases
 remote_lease 3600 "runnervm-gone/1999"

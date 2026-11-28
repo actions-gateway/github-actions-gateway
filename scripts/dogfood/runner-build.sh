@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Build and push the build-capable dogfood runner image (Q239).
+# Build and push the build-capable dogfood runner image.
 #
 # This is a dev convenience, NOT part of the signed release pipeline: it lets the
 # GKE dogfood run this repo's own make-based CI green by giving the worker pods a
 # runner image that carries make + a C toolchain (the bare upstream
 # actions-runner the AGC gap-fills by default has none, so every `make …` job
-# fails exit 127). The Q235 wrapper is still injected on top at provision time.
+# fails exit 127). The wrapper is still injected on top at provision time.
 # See scripts/dogfood/runner/Dockerfile and the GKE dogfood plan (indexed in
 # docs/plan/README.md).
 #

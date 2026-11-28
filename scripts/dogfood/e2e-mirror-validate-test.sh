@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/dogfood/e2e-mirror-validate.sh: the Q408 Phase 2
+# Unit tests for scripts/dogfood/e2e-mirror-validate.sh: the Phase 2
 # battery that grades whether the in-cluster registry pull-through cache serves.
 #
 # Why it is tested. The script's whole value is that a booked dogfood session
@@ -17,7 +17,7 @@
 #      mirror that cannot cache anything, so the 200/500 split is pinned here.
 #   3. Read-only is the posture's load-bearing property (§3.1). A push that is
 #      ACCEPTED must be a failure, not an unexpected-status note.
-#   4. The catalog deny (Q1022) fails in two directions and only one of them is
+#   4. The catalog deny fails in two directions and only one of them is
 #      loud. A proxy that is not in the path answers the catalog 200, and a deny
 #      that also swallowed pulls answers everything 403 — so the catalog check is
 #      asserted against a transcript whose manifest checks still pass, and the

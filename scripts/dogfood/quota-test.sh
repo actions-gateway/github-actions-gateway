@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Unit tests for scripts/dogfood/lib/quota.sh — the global CPU-budget arithmetic
-# the release gate reserves the e2e pool's capacity with (Q631).
+# the release gate reserves the e2e pool's capacity with.
 #
 # Why this is tested: every way it can be wrong is silent and expensive. A
 # reservation that comes out too large caps CI for no reason; one that comes out
