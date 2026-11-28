@@ -99,7 +99,7 @@ The container must be the one the line's `task_memcg` is in, `OOMKilled` with ex
 - `SYSLOG_ACTION_READ_ALL` needs `CAP_SYSLOG` where `dmesg_restrict` is 1, and no capability where it is 0 (read, `check_syslog_permissions`).
 - containerd's default seccomp profile allows the call where the container has that capability (read, containerd v2.1.0 `seccomp_default.go`).
 - The capability must be held in the host's user namespace (read, `capable`), so not under `hostUsers: false`.
-- A security module can refuse the call as well (read, `check_syslog_permissions`), and the option then reports nothing.
+- A security module can refuse the call as well (read, `check_syslog_permissions`); a reader refused at its first read logs that once and stays up reading nothing, so the option reports nothing and the agent's pod stays ready.
 - uid 0, because an unprivileged uid keeps a capability over `exec` only from an ambient set or a file's, and `no_new_privs` takes the file's back (read, `cap_bprm_creds_from_file`); that Kubernetes sets no ambient one is recall.
 - `READ_ALL` takes no line from anyone, where `SYSLOG_ACTION_READ` shares one position with every `/proc/kmsg` reader (read, `syslog_seq`) and is not used.
 
@@ -128,7 +128,7 @@ Two ways are left:
   It cannot change how a path of its own starts: with its pod, or, for an unsandboxed `privileged-dind` job with `--cgroup-parent`, with whatever slice it named.
   **The reader matches the line against its full form, and refuses one**
   - whose prefix is not the kernel's facility at the priority the kernel prints a kill with, `<6>`;
-  - where a key appears twice; one with both `global_oom` and `oom_memcg` is not in that form, since the kernel prints one of the two after `mems_allowed`;
+  - where a key appears twice; one with both `global_oom` and `oom_memcg` is refused by the form, since the kernel prints one of the two after `mems_allowed`, except a node-wide line where `oom_memcg=` sits in a cgroup's name, which is still the kernel's line about its own victim;
   - where `constraint=CONSTRAINT_MEMCG` and an `oom_memcg` do not come together (read, `constrained_alloc`);
   - that does not end in `,task=…,pid=…,uid=…`, or prints a path as `(name too long)` or without a leading `/`;
   - whose victim is not inside the cgroup whose limit it names, which is where the kernel takes a victim from.
@@ -143,6 +143,7 @@ Two ways are left:
   It prints at priority 4, so the priority check refuses it.
   A segfault prints the process's name, 15 bytes, and one component of a path at priority 6 (read, `show_signal_msg`, x86), and a component holds no `/`, so the leading `/` refuses that.
   `logfc` prints a mount's error text unescaped too (read); the kernel is expected to have split that text at commas first (recall).
+  The kill's own line prints the victim's name, 15 bytes the job chose, and a newline there ends that line early, so a job can give its own kill a pid and uid of its choosing, or have its own line refused; either reaches its own pod alone, and the pid is used only to send a kill once.
   No full search was made for others.
   A privileged job can print what it likes (a module, reasoned).
 

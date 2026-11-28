@@ -79,6 +79,8 @@ func TestRun_NeedsACluster(t *testing.T) {
 // The log reader has no token, so it must start with no cluster to reach.
 func TestRun_TheLogReaderNeedsNoCluster(t *testing.T) {
 	none := errors.New("no cluster")
-	err := run(t.Context(), []string{"logreader", "-socket=/s", "-pods-root=kubepods.slice"}, env(nil), func() (*rest.Config, error) { return nil, none }, noLog)
-	assert.NotErrorIs(t, err, none)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	err := run(ctx, []string{"logreader", "-socket=/s", "-pods-root=kubepods.slice"}, env(nil), func() (*rest.Config, error) { return nil, none }, noLog)
+	assert.NoError(t, err)
 }

@@ -1,12 +1,15 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -17,11 +20,23 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/oomreporter/internal/report"
 )
 
-func TestLogReader_StopsWhereTheLogIsRefused(t *testing.T) {
-	refused := errors.New("operation not permitted")
-	o := logReaderOptions{socket: "/s", root: "kubepods.slice", every: time.Second}
-	err := o.run(t.Context(), func() (string, error) { return "", refused }, logreader.Now, noLog)
-	assert.ErrorIs(t, err, refused)
+func TestLogReader_ReportsNothingAndStaysUpWhereTheLogIsRefused(t *testing.T) {
+	var reads atomic.Int32
+	read := func() (string, error) { reads.Add(1); return "", errors.New("operation not permitted") }
+	var out bytes.Buffer
+	o := logReaderOptions{socket: "/s", root: "kubepods.slice", every: time.Millisecond}
+	ctx, cancel := context.WithCancel(t.Context())
+	ran := make(chan error, 1)
+	go func() { ran <- o.run(ctx, read, logreader.Now, slog.New(slog.NewTextHandler(&out, nil))) }()
+	select {
+	case err := <-ran:
+		t.Fatalf("stopped before it was told to: %v", err)
+	case <-time.After(100 * time.Millisecond):
+	}
+	cancel()
+	require.NoError(t, <-ran)
+	assert.Equal(t, int32(1), reads.Load())
+	assert.Equal(t, 1, strings.Count(out.String(), "operation not permitted"), out.String())
 }
 
 func TestLogReader_HandsTheAgentEachKill(t *testing.T) {

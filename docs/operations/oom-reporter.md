@@ -88,6 +88,8 @@ Turning it on grants more than the counters need:
 | Reaches, taken over | The node's whole kernel log, which names every process in each kill's dump and its size, any tenant's; it can clear that log, and take lines from a reader of `/proc/kmsg` |
 | Is refused by | A policy that refuses added capabilities, a security module that refuses `syslog(2)`, and `hostUsers: false` |
 
+Where a security module or `hostUsers: false` refuses the read, the container logs `cannot read the kernel's log` once and stays running with nothing to read, so the pod stays ready and the option reports nothing.
+
 A container's process can make the kernel print a cgroup name of its choosing in that line, so the reader takes a line only in the form the kernel prints and refuses the rest, logging each refusal by its reason.
 Read them:
 

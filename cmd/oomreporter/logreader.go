@@ -32,10 +32,13 @@ func logReaderFlags(flags *flag.FlagSet) func(context.Context, *slog.Logger) err
 }
 
 // run reads the log every o.every until ctx is done. A log refused at the start is one this
-// container may not read: CAP_SYSLOG is missing, or a security module refuses it.
+// container may not read, CAP_SYSLOG missing or a security module refusing it, so it is logged
+// once and the container waits, since a crash would hold the agent's pod unready.
 func (o logReaderOptions) run(ctx context.Context, read func() (string, error), now func() (time.Time, time.Duration), log *slog.Logger) error {
 	if _, err := read(); err != nil {
-		return err
+		log.Error("cannot read the kernel's log, so reports nothing", "error", err)
+		<-ctx.Done()
+		return nil
 	}
 	sender := &logreader.Sender{Path: o.socket}
 	r := &logreader.Reader{Root: o.root, Log: read, Now: now, Send: sender.Send, Logs: log}
