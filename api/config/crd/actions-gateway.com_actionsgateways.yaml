@@ -692,9 +692,13 @@ spec:
                   PlatformFaultOnFailedJob Event, and changes nothing the AGC does with the
                   kill.
 
-                  Act also acts on the reason. After a runner's pod ends, the AGC waits up to
-                  30 seconds for the runner's condition to name a limit, and then handles the
-                  kill by that limit:
+                  Act also uses the reason to skip automatic retries that a higher runner
+                  limit cannot fix. Without it, a runner killed because its pod's limit, the
+                  limit the node's pods share, or the node itself ran out can still be retried
+                  with a higher limit on the runner's container, which leaves the limit that
+                  ran out as it was. After a runner's pod ends, the AGC waits up to 30 seconds
+                  for the runner's condition to name a limit, and then handles the kill by
+                  that limit:
 
                   PodLimit, PodsLimit or AbovePods: the pod's own limit ran out, or memory
                   above the pod did. No limit is raised and no automatic re-run is requested.
