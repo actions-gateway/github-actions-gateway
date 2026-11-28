@@ -12,7 +12,7 @@ import (
 )
 
 // TestListener_RefreshesDemandGaugeWhileWithholding covers the reading a set advertising
-// no capacity would otherwise never take (Q960). GitHub assigns it nothing, so no message
+// no capacity would otherwise never take. GitHub assigns it nothing, so no message
 // is delivered and no statistics ride in; before the paced refresh the gauge held the zero
 // it published at session open for the whole run, which is a stale zero in exactly the
 // state the gauge exists to explain.
@@ -44,7 +44,7 @@ func TestListener_RefreshesDemandGaugeWhileWithholding(t *testing.T) {
 }
 
 // TestListener_DemandRefreshOnlyWhileWithholding pins the capacity gate that keeps the
-// refresh affordable (Q960): a set with a free slot is delivered a message whenever GitHub
+// refresh affordable: a set with a free slot is delivered a message whenever GitHub
 // has anything to assign, so it already reads statistics and must not spend a session
 // refresh per empty poll on top. Drop the gate and this goes red.
 func TestListener_DemandRefreshOnlyWhileWithholding(t *testing.T) {
@@ -65,7 +65,7 @@ func TestListener_DemandRefreshOnlyWhileWithholding(t *testing.T) {
 		"a set advertising free capacity must not refresh statistics on the empty-poll path")
 }
 
-// TestListener_DemandRefreshIsPaced pins the other half of the budget argument (Q960): the
+// TestListener_DemandRefreshIsPaced pins the other half of the budget argument: the
 // refresh is paced off the last reading, not taken per empty poll. At the shipped interval
 // a set that has just opened its session spends nothing, however many times it polls.
 func TestListener_DemandRefreshIsPaced(t *testing.T) {

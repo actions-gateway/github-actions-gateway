@@ -5,12 +5,12 @@ import (
 )
 
 // Metrics holds the Prometheus counters the scale-set acquisition tier emits, mirroring
-// the classic listener.Metrics for the Option E (Q264) path. The scale-set tier runs
+// the classic listener.Metrics for the scale-set path. The scale-set tier runs
 // one Listener session per ScaleSet-protocol RunnerSet, so every counter is labelled by
 // (namespace, runner_set); job-completion additionally carries the server-reported
 // result. These are distinct from the classic actions_gateway_* series — a Classic
 // RunnerSet never touches them — so an operator can watch either tier independently
-// during the P4 dogfood validation (the Q224 acceptance gate).
+// during the P4 dogfood validation.
 //
 // The Listener's MetricsRecorder interface is label-free (one Listener owns one set):
 // RecorderFor binds a per-RunnerSet adapter over these vectors and is what the
@@ -32,7 +32,7 @@ type Metrics struct {
 	// "why did assignments stop": the classic tier's per-job
 	// actions_gateway_jobs_admission_rejected_total is structurally unreachable here,
 	// because a job the ladder declines is never assigned rather than being claimed and
-	// rejected (Q443).
+	// rejected.
 	AdvertisedCapacity *prometheus.GaugeVec
 	// CapacityWithheld is how many slots each admission rung removed from the declared
 	// ceiling on that same poll, labelled by the rung's AdmitReason*. Every evaluated
@@ -43,9 +43,9 @@ type Metrics struct {
 	// labelled by the DeferReason* it is held under — the alertable mirror of the
 	// RunnerSet's JobProvisionStalled condition. Each one is a workflow run queued at
 	// GitHub with nothing running it, but the reasons want different alerts: a runner
-	// name that will not register needs an operator (Q551), a run the fork check cannot
-	// read is the GitHub API failing (Q1330), while a full worker ceiling is the set doing
-	// what its spec says and clears as workers finish (Q576).
+	// name that will not register needs an operator, a run the fork check cannot
+	// read is the GitHub API failing, while a full worker ceiling is the set doing
+	// what its spec says and clears as workers finish.
 	// Every reason is published on every update, zero included, so a series never
 	// freezes at its last non-zero reading.
 	JobsDeferred *prometheus.GaugeVec
@@ -62,11 +62,11 @@ type Metrics struct {
 	// responses, and a 202 (nothing to deliver) carries none, so the gauge holds its last
 	// reading across an idle stretch rather than tracking one. The readings are the
 	// every session open (the first and the re-create after a 404), every delivered
-	// message, and the assignment check's session refresh while jobs are deferred (Q720).
+	// message, and the assignment check's session refresh while jobs are deferred.
 	AvailableJobs *prometheus.GaugeVec
 	// JobsAbandonedTotal counts assignments the listener gave up on because the scale
 	// set stopped counting them as assigned — GitHub no longer holds the job, and no
-	// JobCompleted was ever delivered for it (Q553). It is the counterpart of
+	// JobCompleted was ever delivered for it. It is the counterpart of
 	// JobsDeferred: the gauge is work still waiting, this is work that will never run.
 	// A non-zero rate means workflow runs are being dropped, so it is alertable on its
 	// own, and it is what distinguishes a deferred set that cleared because the jobs ran
@@ -76,7 +76,7 @@ type Metrics struct {
 	// opening one has failed: Start failing at any step, or the re-create after a 404
 	// failing inside the poll loop. It is this tier's analogue of the classic
 	// actions_gateway_active_sessions, the one signal for a listener that never reaches
-	// the queue, which counts no poll error and is assigned nothing (Q1275).
+	// the queue, which counts no poll error and is assigned nothing.
 	SessionOpen *prometheus.GaugeVec
 }
 

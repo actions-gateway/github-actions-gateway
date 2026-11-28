@@ -186,7 +186,7 @@ func (m *countingMetrics) sessionOpenWrites() []bool {
 }
 
 // availableJobs returns the latest queued-but-unassigned reading and how many times one
-// has been published — the count separates "never written" from "written as zero" (Q720).
+// has been published — the count separates "never written" from "written as zero".
 func (m *countingMetrics) availableJobs() (int, int) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -194,7 +194,7 @@ func (m *countingMetrics) availableJobs() (int, int) {
 }
 
 // abandonedCount returns how many assignments the listener has given up on because
-// GitHub stopped counting them (Q553).
+// GitHub stopped counting them.
 func (m *countingMetrics) abandonedCount() int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -236,8 +236,8 @@ func (m *countingMetrics) deferredFor(reason string) int {
 // provisionedCount returns the provisioned-worker metric. A test that asserts on this
 // counter must also *synchronize* on it — never on the provisioner stub, which records a
 // job at Provision entry while the listener counts the metric only after Provision
-// returns. Waiting on the stub and then reading the metric races the gap between the two
-// (Q350); waiting on the metric implies the stub already recorded, so the stub-side
+// returns. Waiting on the stub and then reading the metric races the gap between the two;
+// waiting on the metric implies the stub already recorded, so the stub-side
 // assertions stay valid.
 func (m *countingMetrics) provisionedCount() int {
 	m.mu.Lock()
@@ -368,7 +368,7 @@ func TestListener_ProvisionsOneWorkerPerAssignedJob(t *testing.T) {
 	assert.Zero(t, errs, "no provision errors on the happy path")
 }
 
-// TestListener_CarriesRunIdentityToProvision covers the Q417 handoff. The assignment
+// TestListener_CarriesRunIdentityToProvision covers the run-identity handoff. The assignment
 // message is the only point at which this tier learns which workflow run a job belongs
 // to, and the listener keeps no per-job state, so an identity dropped here is
 // unrecoverable — the provisioner would stamp an empty run on the worker pod and
@@ -472,7 +472,7 @@ func TestListener_AssignedCountReconciliation(t *testing.T) {
 	// moment the first message is handled (that one poll assigned all n and every
 	// envelope carries the fresh statistics), while the other JobAssigned messages —
 	// one per poll — have not reached the provisioner yet. Completing its short list
-	// leaves the rest assigned forever and the count never drains (Q285).
+	// leaves the rest assigned forever and the count never drains.
 	for _, id := range queued {
 		require.True(t, srv.CompleteAssignedJob(ssID, id, "succeeded"),
 			"job %s must be assigned server-side before it can complete", id)
@@ -481,8 +481,8 @@ func TestListener_AssignedCountReconciliation(t *testing.T) {
 		"completed jobs must drop out of the assigned count")
 }
 
-// TestListener_StatusReportsServerCountAheadOfProvisioning pins the semantic Q285's
-// flake tripped over: Status.AssignedJobs is the server-authoritative
+// TestListener_StatusReportsServerCountAheadOfProvisioning pins a semantic that is easy
+// to misread: Status.AssignedJobs is the server-authoritative
 // statistics.totalAssignedJobs read off every envelope — NOT a count of provisioned
 // workers. It reaches n while only the first job is even in flight, so no test (and no
 // reconciler) may infer "n workers exist" from it.
@@ -569,7 +569,7 @@ func TestListener_GHESAcquireFlow(t *testing.T) {
 	assert.GreaterOrEqual(t, srv.AcquireJobsCalls(), 1, "the GHES path must claim via acquirejobs")
 }
 
-// TestListener_RunnerNameConflictReclaimsBaseNameByDeregister is the Q334 fix: the base
+// TestListener_RunnerNameConflictReclaimsBaseNameByDeregister: the base
 // runner name 409s because a reaped never-started worker left an offline record under it,
 // and the listener recovers by deleting that stale record and re-registering under the
 // SAME base name — so the job provisions once, under the base name (not a suffixed one),
@@ -604,9 +604,9 @@ func TestListener_RunnerNameConflictReclaimsBaseNameByDeregister(t *testing.T) {
 	assert.Zero(t, errs, "a self-healed conflict is not counted as a provision error")
 }
 
-// TestListener_RunnerNameConflictBusyRecordFallsBackToFreshName covers the Q334 busy path:
+// TestListener_RunnerNameConflictBusyRecordFallsBackToFreshName covers the busy path:
 // the base name's record cannot be deleted because a live runner is still using it (422),
-// so the listener falls back to the bounded Q270 fresh-name retry — provisioning once under
+// so the listener falls back to the bounded fresh-name retry — provisioning once under
 // a suffixed name rather than deleting a record that is legitimately in use.
 func TestListener_RunnerNameConflictBusyRecordFallsBackToFreshName(t *testing.T) {
 	srv := scalesettest.New()
@@ -638,7 +638,7 @@ func TestListener_RunnerNameConflictBusyRecordFallsBackToFreshName(t *testing.T)
 	assert.Zero(t, errs, "the fresh-name fallback is not counted as a provision error")
 }
 
-// TestListener_PersistentRunnerNameConflictDoesNotWedgeBatch is the core Q270 fix: a job
+// TestListener_PersistentRunnerNameConflictDoesNotWedgeBatch: a job
 // whose runner name conflicts on every attempt (base AND every fresh-name retry) is skipped
 // after a bounded number of tries, so the queue cursor advances past it and the other jobs
 // still provision — the stuck assignment no longer wedges the batch.
@@ -744,11 +744,11 @@ func (r *recordingCleanup) seen() []string {
 	return append([]string(nil), r.jobIDs...)
 }
 
-// TestListener_ReclaimsCompletedJobResources is the Q373 contract at the listener seam:
-// the per-job JIT-config Secret the provisioner staged cannot be deleted when the pod is
-// created (the pod mounts it), so the terminal JobCompleted is its reclaim point. Every
-// completed job must be handed to Cleanup — otherwise a credential-bearing Secret
-// accumulates per job for the RunnerSet's whole lifetime.
+// TestListener_ReclaimsCompletedJobResources is the Secret-reclaim contract at the
+// listener seam: the per-job JIT-config Secret the provisioner staged cannot be deleted
+// when the pod is created (the pod mounts it), so the terminal JobCompleted is its
+// reclaim point. Every completed job must be handed to Cleanup — otherwise a
+// credential-bearing Secret accumulates per job for the RunnerSet's whole lifetime.
 func TestListener_ReclaimsCompletedJobResources(t *testing.T) {
 	srv := scalesettest.New()
 	t.Cleanup(srv.Close)

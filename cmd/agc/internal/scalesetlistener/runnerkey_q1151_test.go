@@ -14,12 +14,12 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/scaleset"
 )
 
-// Q1151: GitHub hands a scale-set job to whichever of the set's runners asks first, so
-// the worker minted for one job can run another. On 2026-09-30 the AGC stamped the
-// worker minted for a job that finished elsewhere and reaped it five minutes later, mid
-// job. The listener's half of the fix is to hand the reclaim the runner that held the
-// job, and to record each JobStarted so a completion naming no runner can tell a busy
-// worker from an idle one.
+// GitHub hands a scale-set job to whichever of the set's runners asks first, so the
+// worker minted for one job can run another. Without the handling below, the AGC would
+// stamp the worker minted for a job that finished elsewhere and reap it five minutes
+// later, mid job. The listener's half of the fix is to hand the reclaim the runner that
+// held the job, and to record each JobStarted so a completion naming no runner can tell a
+// busy worker from an idle one.
 
 // lifecycleLog records Started and Cleanup calls in one sequence, so a test can assert
 // the order the listener made them in.
@@ -123,7 +123,7 @@ func TestListener_IgnoresAStartReplayedAfterItsCompletion(t *testing.T) {
 		"a start for a job already complete must not be recorded")
 }
 
-// TestListener_StartCarriesTheStartedJobsRun pins the listener's half of Q1152: the
+// TestListener_StartCarriesTheStartedJobsRun: the
 // runner minted for job-a started job-b, so the start hands over job-b's run, which is
 // the one that worker is serving and the one eviction recovery must re-run.
 func TestListener_StartCarriesTheStartedJobsRun(t *testing.T) {
@@ -157,7 +157,7 @@ func TestListener_StartCarriesTheStartedJobsRun(t *testing.T) {
 	}, got[0])
 }
 
-// TestListener_RedeliversAStartItCouldNotRecord covers Q1153's cost bound. The runner
+// TestListener_RedeliversAStartItCouldNotRecord: the runner
 // created for job-x started job-d, and that worker may carry a completion stamp only the
 // start can lift; a start dropped on a transient error leaves the reaper to delete the
 // worker mid-job, so the message must redeliver until the start is recorded.

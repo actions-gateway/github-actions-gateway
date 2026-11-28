@@ -15,7 +15,7 @@ import (
 
 // The session gauge is the only signal for a listener that never reaches the queue: it
 // counts no poll error and is assigned nothing, so ActionsGatewayScaleSetNoSession reads
-// it at 0 (Q1275). Each failure path below must leave it at 0.
+// it at 0. Each failure path below must leave it at 0.
 
 func newSessionTestListener(t *testing.T, srv *scalesettest.Server, m scalesetlistener.MetricsRecorder, group string) *scalesetlistener.Listener {
 	t.Helper()

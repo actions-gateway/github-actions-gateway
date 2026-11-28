@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Tests for the scale-set tier's half of the shared poll-error counter (Q446). The
+// Tests for the scale-set tier's half of the shared poll-error counter. The
 // counter is the classic tier's actions_gateway_message_poll_errors_total series, so
 // these assert on the reason vocabulary the classic listener uses — and on the two
 // heal branches deliberately counting nothing, which is what keeps an operator's

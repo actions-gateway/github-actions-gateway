@@ -9,7 +9,7 @@ import (
 )
 
 // TestListener_PersistsThatARunnerTookTheJob pins the Started mark on the in-flight
-// record (Q1195). The reaper's stranded-job walk reads the record for a job no runner
+// record. The reaper's stranded-job walk reads the record for a job no runner
 // took; a finished job whose pod is deleted before its removal is saved would otherwise
 // read as one, and the walk would force-cancel a run whose other jobs are still running.
 func TestListener_PersistsThatARunnerTookTheJob(t *testing.T) {

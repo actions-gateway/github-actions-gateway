@@ -15,7 +15,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// Q1199: a job replayed while its previous worker pod is still terminating cannot have a
+// A job replayed while its previous worker pod is still terminating cannot have a
 // worker until that pod is gone. A graceful termination lasts seconds to minutes, and a
 // pod on a lost node stays terminating until the node is removed, so the rejection has to
 // go onto the re-offer backoff: a held cursor redelivers immediately, minting a runner
@@ -140,10 +140,10 @@ func (p *terminatingPod) reoffers() int {
 	return p.checks + p.attempts
 }
 
-// Q1233: a job held for a terminating worker is re-offered on the backoff, and minting a
-// JIT config registers a runner at GitHub, so the pod check has to run before the mint.
-// Without it each re-offer registers a runner that the next one's name conflict
-// deregisters.
+// TestListener_TerminatingWorkerRegistersNoRunner: a job held for a terminating worker is
+// re-offered on the backoff, and minting a JIT config registers a runner at GitHub, so
+// the pod check has to run before the mint. Without it each re-offer registers a runner
+// that the next one's name conflict deregisters.
 func TestListener_TerminatingWorkerRegistersNoRunner(t *testing.T) {
 	for _, tc := range []struct {
 		name     string

@@ -1,5 +1,5 @@
-// Package scalesetlistener implements the AGC's runner-scale-set acquisition tier
-// (Q264 Option E, P3). One Listener runs per ScaleSet-protocol RunnerSet: it holds a
+// Package scalesetlistener implements the AGC's runner-scale-set acquisition tier.
+// One Listener runs per ScaleSet-protocol RunnerSet: it holds a
 // single message-queue session against the scale set and provisions exactly one
 // worker pod per assigned job, replacing — for ScaleSet sets only — the classic
 // multiplexer/maxListeners/planID-dedup/SpawnReplacement machinery. The classic tier
@@ -9,11 +9,10 @@
 //
 // The classic tier's many-acquirers topology fans one logical job out to N sibling
 // sessions that all acquire it (shared planID), leaving N−1 dangling deliveries
-// GitHub eventually cancels (Q260/Q224). The scale-set protocol enqueues each job
+// GitHub eventually cancels. The scale-set protocol enqueues each job
 // once in the scale set's single serialized queue, claimed by this Listener's single
 // session: 1 job : 1 queue entry : 1 acquirer : 1 runner. There are no sibling
-// deliveries, so nothing to dedup or reconcile — the entire Q260/Q247-completion/
-// Q259-recycle class cannot occur.
+// deliveries, so nothing to dedup or reconcile, and the fan-out race cannot occur.
 //
 // # The loop
 //
@@ -37,15 +36,15 @@
 //
 // What bounds that replay is the delete half of the ack: a message is deleted once
 // every job it names has concluded, so a restart re-reads only work still owed a worker
-// rather than the scale set's whole history (Q583). The conclusions themselves are
+// rather than the scale set's whole history. The conclusions themselves are
 // persisted through Config.Guards before any delete is issued, so a hard kill between
-// a conclusion and its DELETE does not turn the replay back into a re-provision (Q606).
+// a conclusion and its DELETE does not turn the replay back into a re-provision.
 // A conclusion the loop had not yet read is the third case, and needs no kill at all:
-// the exit path reads what the queue is still holding before it flushes (Q689).
+// the exit path reads what the queue is still holding before it flushes.
 //
 // One job class is outside that replay: an assignment the Listener acked past because it
-// could not be provisioned — a runner name a stale registration holds (Q551), or a worker
-// ceiling already full (Q576). The cursor has moved beyond it, so no session will deliver
+// could not be provisioned — a runner name a stale registration holds, or a worker
+// ceiling already full. The cursor has moved beyond it, so no session will deliver
 // it again — the Listener keeps it and re-offers it until it runs, reporting the stall as
 // JobProvisionStalled meanwhile. Redelivery is reserved for genuinely transient failures,
 // because the queue redelivers immediately: a condition that will still hold a moment
@@ -55,7 +54,7 @@
 // Holding a job is only safe if something ends the hold. A terminal JobCompleted does,
 // but the backend does not always send one for an assignment it has stopped honouring,
 // and a re-offer of a job that no longer exists provisions a worker with nothing to run —
-// which is what livelocks a drain (Q553). So the Listener also reconciles what it holds
+// which is what livelocks a drain. So the Listener also reconciles what it holds
 // against the scale set's server-authoritative statistics: see reconcileDeferred.
 //
 // # Security
@@ -85,7 +84,7 @@ import (
 )
 
 // Label type for every one of the scale set's runs-on match targets. ARC sends System
-// for the name label and each extra label alike (measured against 0.14.0, Q726).
+// for the name label and each extra label alike (measured against 0.14.0).
 const systemLabelType = "System"
 
 // defaultRunnerGroupID is GitHub's default runner group, where a scale set lands when
@@ -115,7 +114,7 @@ const minPollInterval = 100 * time.Millisecond
 // leaves it empty (the actions-runner convention).
 const defaultWorkFolder = "_work"
 
-// sweepTimeout bounds the start-up registration-record sweep (Q550). The sweep runs on
+// sweepTimeout bounds the start-up registration-record sweep. The sweep runs on
 // the reconcile path, and its listing pages over every runner registered for the owner,
 // so a large org or a slow API must not hold a reconcile open: past this the sweep gives
 // up and the next listener start retries it. Nothing depends on it completing — it is
@@ -129,7 +128,7 @@ const sweepTimeout = 30 * time.Second
 // spend the budget the other one needs.
 const teardownBudget = 10 * time.Second
 
-// drainBudget bounds the exit read of conclusions the loop had not got to yet (Q689).
+// drainBudget bounds the exit read of conclusions the loop had not got to yet.
 // Far smaller than teardownBudget, and not for symmetry: the session cannot be deleted
 // until this returns, a scale set allows one session at a time, and a successor's
 // CreateSession answers SessionConflictError until the predecessor's is gone. Every
@@ -144,14 +143,14 @@ const drainBudget = time.Second
 // defaultRateLimitConditionAfter is how long GetMessage must have been answered 429
 // before the Listener surfaces RateLimited=True on the owning RunnerSet — the same
 // ten-minute window the classic listener uses, so a transient burst does not flap
-// the condition (Q325).
+// the condition.
 const defaultRateLimitConditionAfter = 10 * time.Minute
 
 // maxJITNameConflictRetries bounds how many times provisioning re-mints a JIT config
 // under a fresh runner name after a RunnerNameConflictError. Past it, the assignment is
 // acked past (not replayed forever), so a persistently colliding name — a stale registered
-// runner — cannot wedge the queue cursor behind it (Q270). The job is not dropped: it is
-// deferred and re-offered on a backoff, because the queue does not re-assign it (Q551).
+// runner — cannot wedge the queue cursor behind it. The job is not dropped: it is
+// deferred and re-offered on a backoff, because the queue does not re-assign it.
 const maxJITNameConflictRetries = 3
 
 // defaultDeferredRetryBackoff is the wait before the first re-offer of a deferred job,
@@ -166,7 +165,7 @@ const defaultDeferredRetryBackoff = 30 * time.Second
 const maxDeferredRetryBackoff = 5 * time.Minute
 
 // defaultCapacityRetryInterval is the wait between re-offers of a job held because its
-// owner is at its worker ceiling (Q576). Flat rather than exponential, and far shorter
+// owner is at its worker ceiling. Flat rather than exponential, and far shorter
 // than the conflict ladder, because the two stalls clear on different clocks: a runner
 // name is freed by an operator or the offline-record sweep, while a full ceiling frees
 // itself the moment any worker finishes — so backing off to minutes would leave a slot
@@ -176,7 +175,7 @@ const maxDeferredRetryBackoff = 5 * time.Minute
 const defaultCapacityRetryInterval = 5 * time.Second
 
 // defaultAssignmentCheckInterval paces the check that the assignments the Listener is
-// holding still exist at GitHub (Q553). It is deliberately far slower than either
+// holding still exist at GitHub. It is deliberately far slower than either
 // re-offer schedule: a job whose stall is about to clear costs nothing by being checked
 // late, while the check itself is a session refresh rather than a free local read.
 //
@@ -185,7 +184,7 @@ const defaultCapacityRetryInterval = 5 * time.Second
 const defaultAssignmentCheckInterval = 60 * time.Second
 
 // defaultDemandRefreshInterval paces the statistics reading a scale set advertising no
-// capacity takes on the empty-poll path (Q960). A 202 carries no statistics, so a set
+// capacity takes on the empty-poll path. A 202 carries no statistics, so a set
 // withholding capacity is delivered nothing to read a count from — which is the state
 // the demand gauge exists to explain, and the one it would otherwise report a stale
 // zero for.
@@ -216,7 +215,7 @@ type Job struct {
 	// from the assignment message's JobMessageBase fields (scaleset.JobMessage.RunIdentity).
 	// The provisioner stamps them onto the worker pod, which is what lets eviction
 	// recovery name a run to re-run after the pod dies — the scale-set tier has no
-	// acquired payload to read identity from the way the classic tier does (Q417).
+	// acquired payload to read identity from the way the classic tier does.
 	//
 	// All three are empty together when the assignment carried no complete identity.
 	// A worker still provisions and still runs its job; only automatic eviction
@@ -242,11 +241,11 @@ type Job struct {
 // transient failure is retried by holding the queue cursor so the message redelivers,
 // which on a long-poll queue is immediate — correct for an API blip, and a hot spin for
 // a full ceiling, which is still full on the next delivery. A job rejected for capacity
-// is deferred onto the re-offer backoff instead (Q576).
+// is deferred onto the re-offer backoff instead.
 var ErrCapacityUnavailable = errors.New("scalesetlistener: no worker capacity for this job")
 
 // ErrWorkerTerminating means the job's worker pod name is held by an earlier worker that
-// is still being deleted, so the job cannot have a worker until that pod is gone (Q1199).
+// is still being deleted, so the job cannot have a worker until that pod is gone.
 // ProvisionFunc signals it by returning an error that wraps it. Like
 // ErrCapacityUnavailable it defers the job onto the re-offer backoff rather than holding
 // the cursor: a graceful termination lasts seconds to minutes, and a pod on a lost node
@@ -255,7 +254,7 @@ var ErrWorkerTerminating = errors.New("scalesetlistener: the job's previous work
 
 // ErrJobRefused means the job is never to get a worker: SourceCheckFunc signals it, by
 // an error wrapping it, for a fork pull request's job on a set that refuses them, once
-// the job's run has been ended (Q1330). The Listener acks past the job and records it
+// the job's run has been ended. The Listener acks past the job and records it
 // as abandoned, so a replay of the assignment is not checked, or refused, again.
 var ErrJobRefused = errors.New("scalesetlistener: the job is refused on this scale set")
 
@@ -266,7 +265,7 @@ var ErrJobRefused = errors.New("scalesetlistener: the job is refused on this sca
 // Registering into the default group instead would be the convenient answer and the
 // wrong one: the runner group is GitHub's authorization point for which repositories
 // may target these runners, so the fallback silently widens the boundary the operator
-// asked for to the whole installation (Q712).
+// asked for to the whole installation.
 var ErrRunnerGroupNotFound = errors.New("scalesetlistener: no such runner group at GitHub")
 
 // ProvisionFunc provisions one worker pod for an assigned job. It must be idempotent
@@ -283,7 +282,7 @@ type ProvisionFunc func(ctx context.Context, job Job) error
 // because minting one registers a runner at GitHub: without the check, a job the
 // provisioner is about to reject for capacity still costs a registration, which the next
 // attempt's name conflict then has to deregister — 704 deregister calls for one job on
-// the rc.3 dogfood gate (Q576).
+// the rc.3 dogfood gate.
 //
 // A nil return means provision. An error wrapping ErrCapacityUnavailable defers the job
 // onto the re-offer backoff, having registered nothing. Any other error means the check
@@ -298,7 +297,7 @@ type CapacityCheckFunc func(ctx context.Context) error
 // calls it after CapacityCheckFunc and before minting the job's JIT config, for the same
 // reason: a job re-offered while its previous worker pod is still terminating would
 // otherwise register a runner on every re-offer, which the next attempt's name conflict
-// then deregisters (Q1233).
+// then deregisters.
 //
 // A nil return means provision. An error wrapping ErrWorkerTerminating defers the job
 // onto the re-offer backoff, having registered nothing. Any other error is logged and
@@ -309,7 +308,7 @@ type CapacityCheckFunc func(ctx context.Context) error
 type WorkerCheckFunc func(ctx context.Context, jobID string) error
 
 // SourceCheckFunc decides whether the job may run on this set at all, by where it came
-// from (Q1330). The Listener calls it after WorkerCheckFunc and before minting the job's
+// from. The Listener calls it after WorkerCheckFunc and before minting the job's
 // JIT config, so a refused job registers no runner at GitHub.
 //
 // A nil return means provision. An error wrapping ErrJobRefused acks past the job for
@@ -321,24 +320,24 @@ type WorkerCheckFunc func(ctx context.Context, jobID string) error
 type SourceCheckFunc func(ctx context.Context, job Job) error
 
 // CleanupFunc releases the per-job resources ProvisionFunc staged — the worker's
-// JIT-config Secret — once the job is terminally complete (Q373). It is called with
+// JIT-config Secret — once the job is terminally complete. It is called with
 // the jobID and runnerName of every terminal JobCompleted the queue delivers, and must
 // be idempotent: a re-created session replays completions from cursor 0, so the same
 // job may be cleaned up more than once, and a job may complete having never been
 // provisioned by this process. runnerName is the runner that held the job, which need
-// not be the one minted for jobID (Q1151), and is empty when no runner started it. The
+// not be the one minted for jobID, and is empty when no runner started it. The
 // worker pod itself is NOT this hook's concern — the owning reconciler's reaper
 // collects terminal pods on spec.completedPodTTL.
 type CleanupFunc func(ctx context.Context, jobID, runnerName string) error
 
 // StartedFunc records that job.RunnerName has started job.JobID, from a JobStarted. job
 // carries the started job's run identity, which is the run that runner is serving and
-// not necessarily the one its worker was created for (Q1152); JITConfig is empty. It
+// not necessarily the one its worker was created for; JITConfig is empty. It
 // must be idempotent, since a re-created session replays messages from cursor 0.
 type StartedFunc func(ctx context.Context, job Job) error
 
-// CompletedFunc reports a terminal JobCompleted with its result, for flaky-job detection
-// (Q555). job carries the completion's run identity and the runner that held it;
+// CompletedFunc reports a terminal JobCompleted with its result, for flaky-job detection.
+// job carries the completion's run identity and the runner that held it;
 // JITConfig is empty. It is called once per job per process, but a re-created session
 // replays completions from cursor 0, so it must be idempotent per job.JobID. It is
 // best-effort: its error is logged and never holds the message.
@@ -350,8 +349,7 @@ type CompletedFunc func(ctx context.Context, job Job, result string) error
 // path (provisioning is idempotent per jobID), so losing that set costs nothing.
 //
 // InFlight rides along in the same object for a different reader: it is what the owning
-// reconciler consults to recover a worker that went away while no AGC was watching
-// (Q844).
+// reconciler consults to recover a worker that went away while no AGC was watching.
 type GuardState struct {
 	Completed []string      `json:"completed,omitempty"`
 	Abandoned []string      `json:"abandoned,omitempty"`
@@ -360,17 +358,17 @@ type GuardState struct {
 
 // InFlightJob is one job this listener provisioned a worker for and has not seen
 // conclude — the durable record of a run the gateway owes a re-run if its worker
-// disappears unobserved (Q844).
+// disappears unobserved.
 //
 // It carries the run identity rather than a worker pod's name: the job's worker is
-// whichever pod's runner started it, which the provisioner reads off the pods (Q1152),
+// whichever pod's runner started it, which the provisioner reads off the pods,
 // so a name stored at provision time would name the wrong pod whenever GitHub gave the
 // job to another runner. ProvisionedAt bounds the set against a job whose conclusion
 // never arrives at all.
 //
 // Started records that some runner took the job. It is saved in the poll cycle that
 // handled the JobStarted, so a job that has since finished and lost its worker pod
-// does not read as one no runner took while its removal is still unsaved (Q1195).
+// does not read as one no runner took while its removal is still unsaved.
 type InFlightJob struct {
 	JobID         string    `json:"jobID"`
 	Owner         string    `json:"owner"`
@@ -380,7 +378,7 @@ type InFlightJob struct {
 	Started       bool      `json:"started,omitempty"`
 }
 
-// GuardStore persists GuardState across a process boundary (Q606). The in-memory
+// GuardStore persists GuardState across a process boundary. The in-memory
 // guards close every stop the exit flush can reach, but a hard kill — SIGKILL at grace
 // expiry, OOM, node loss — between a conclusion and its message's DELETE loses the
 // conclusion, and the next process replays the assignment and provisions a worker for a
@@ -389,8 +387,8 @@ type InFlightJob struct {
 //
 // Load is called once, before the poll loop starts; a Load error fails Start, because
 // polling without the guards silently reopens the window. Save replaces the whole
-// state — the guards are bounded by the messages still in the queue (Q597) and the
-// in-flight set by the jobs whose workers are still running (Q844), neither by history.
+// state — the guards are bounded by the messages still in the queue and the
+// in-flight set by the jobs whose workers are still running, neither by history.
 // Both are called from the poll goroutine only, which is what lets Save replace rather
 // than merge; the reconciler reads the same object but never writes it. Nil disables
 // persistence.
@@ -405,9 +403,9 @@ type GuardStore interface {
 // to the current assigned count means "no more".
 //
 // It is the scale-set expression of the whole admission ladder — the declared worker
-// ceiling (maxWorkers/priorityTiers), bounded by live namespace-ResourceQuota headroom
-// (Q443), the owner's opt-in capacity gate (Q405), and its opt-in scale-up rate limit
-// (Q717) — evaluated once per poll rather than once per delivered job. Every rung the
+// ceiling (maxWorkers/priorityTiers), bounded by live namespace-ResourceQuota headroom,
+// the owner's opt-in capacity gate, and its opt-in scale-up rate limit —
+// evaluated once per poll rather than once per delivered job. Every rung the
 // classic tier's Provisioner.Admit walks must be represented here too; see
 // provisioner.AdvertiseCapacity, which is what the reconciler wires in.
 //
@@ -419,7 +417,7 @@ type CapacityFunc func(ctx context.Context) int
 // MetricsRecorder, the implementation is owner-bound — the reconciler closes over
 // the RunnerSet identity when wiring it — and must be non-blocking (the reconciler
 // adapts its buffered condition channel, dropping on backpressure), so the poll
-// loop never stalls on status delivery (Q325).
+// loop never stalls on status delivery.
 type ConditionSetter interface {
 	SetCondition(cond metav1.Condition)
 }
@@ -441,25 +439,25 @@ type MetricsRecorder interface {
 	IncJobProvisioned()
 	// IncProvisionError counts a failed provision (the job is retried). A job held for
 	// capacity is not an error and is not counted here — it is backpressure, and
-	// SetDeferredJobs carries it (Q576).
+	// SetDeferredJobs carries it.
 	IncProvisionError()
 	// IncJobCompleted counts a terminal JobCompleted, labelled by result — the
 	// completion signal the classic protocol never delivered (§2b-6).
 	IncJobCompleted(result string)
 	// SetDeferredJobs publishes how many assigned jobs the Listener is holding for a
-	// later re-offer because they cannot be provisioned (Q551) — the alertable mirror
+	// later re-offer because they cannot be provisioned — the alertable mirror
 	// of the JobProvisionStalled condition — keyed by DeferReason*. Every reason is
 	// present on every call, carrying an explicit zero when it holds nothing, so a
 	// reader never has to tell "not deferring for this reason" from a series that
 	// stopped being written.
 	SetDeferredJobs(byReason map[string]int)
 	// SetAvailableJobs publishes the server's totalAvailableJobs from the reading just
-	// taken: jobs GitHub holds queued for this scale set and has assigned to nobody
-	// (Q720). Unlike the counters it is not per-event — it is written wherever a
+	// taken: jobs GitHub holds queued for this scale set and has assigned to nobody.
+	// Unlike the counters it is not per-event — it is written wherever a
 	// statistics snapshot arrives, and an empty poll carries none.
 	SetAvailableJobs(n int)
 	// IncJobsAbandoned counts n assignments the Listener gave up on because the scale
-	// set no longer counts them as assigned (Q553). Each is a workflow run that will
+	// set no longer counts them as assigned. Each is a workflow run that will
 	// never run, so unlike the deferred gauge this is a loss, not backpressure.
 	IncJobsAbandoned(n int)
 	// SetSessionOpen publishes whether the Listener holds an open message session:
@@ -470,28 +468,28 @@ type MetricsRecorder interface {
 // DeferReason* name why the Listener is holding an assigned job, and are the values of
 // the deferred-jobs gauge's reason label. They separate expected backpressure from an
 // anomaly, which is what makes the gauge alertable: a set at its ceiling is working as
-// configured, while a job that cannot register a name needs an operator (Q576).
+// configured, while a job that cannot register a name needs an operator.
 const (
 	// DeferReasonCeiling: the owner is at the worker ceiling its spec declares
 	// (maxWorkers, or the last priorityTiers threshold). Clears as workers finish.
 	DeferReasonCeiling = "ceiling"
 	// DeferReasonNameConflict: the runner name the job needs is held by a registration
-	// that neither a deregister nor a bounded run of fresh names could clear (Q551).
+	// that neither a deregister nor a bounded run of fresh names could clear.
 	DeferReasonNameConflict = "name_conflict"
 	// DeferReasonWorkerTerminating: the job's previous worker pod is still being deleted
-	// and holds the pod name the job's worker needs (Q1199). Clears when that pod is gone.
+	// and holds the pod name the job's worker needs. Clears when that pod is gone.
 	DeferReasonWorkerTerminating = "worker_terminating"
 	// DeferReasonSourceUnverified: the set refuses fork pull request jobs and the job's
-	// run could not be read to tell whether it is one (Q1330). Clears when the read
+	// run could not be read to tell whether it is one. Clears when the read
 	// succeeds.
 	DeferReasonSourceUnverified = "source_unverified"
 )
 
 // PollErrorRecorder counts GetMessage failures into the cross-tier
-// actions_gateway_message_poll_errors_total counter (Q446). It is separate from
+// actions_gateway_message_poll_errors_total counter. It is separate from
 // MetricsRecorder because the counter is not this tier's: it is the shared
 // (namespace, reason) series the classic listener also writes, so parity means an
-// operator's existing dashboards and alerts survive the classic removal (Q264). The
+// operator's existing dashboards and alerts survive the classic removal. The
 // implementation binds the namespace — runnercore.Metrics.PollErrors — leaving the
 // Listener to supply only the reason. Nil is safe.
 type PollErrorRecorder interface {
@@ -512,14 +510,14 @@ type Config struct {
 	// ExtraLabels are the owning RunnerSet's runnerLabels after the first. They are
 	// registered on the scale set alongside the name label so a workflow can target
 	// the set with an array (runs-on: [linux, gpu]); GitHub matches them the way it
-	// matches a plain self-hosted runner's labels (Q726). Empty is the single-label
+	// matches a plain self-hosted runner's labels. Empty is the single-label
 	// shape, which produces the create request this tier has always sent.
 	ExtraLabels []string
 	// RunnerGroupName is the GitHub runner group to place the scale set in, from the
 	// owner's spec.runnerGroup or its gateway's defaultRunnerGroup. Empty leaves a new
 	// scale set in GitHub's default group and an existing one where it already is; a
 	// name that resolves moves an adopted scale set into it, and one that does not
-	// fails Start with ErrRunnerGroupNotFound rather than falling back (Q712).
+	// fails Start with ErrRunnerGroupNotFound rather than falling back.
 	RunnerGroupName string
 	// OwnerName identifies this listener on the session (e.g. "<gateway>/<runnerset>").
 	OwnerName string
@@ -530,31 +528,31 @@ type Config struct {
 	Provision ProvisionFunc
 	// CheckCapacity reports whether another worker fits under the owner's ceiling,
 	// asked before a job's JIT config is minted so a ceiling-blocked job registers no
-	// runner at GitHub (Q576). Nil disables the pre-check.
+	// runner at GitHub. Nil disables the pre-check.
 	CheckCapacity CapacityCheckFunc
 	// CheckWorker reports whether the job's worker pod name is free, asked after
 	// CheckCapacity and before the mint, so a job whose previous worker is still
-	// terminating registers no runner at GitHub (Q1233). Nil disables the pre-check.
+	// terminating registers no runner at GitHub. Nil disables the pre-check.
 	CheckWorker WorkerCheckFunc
 	// CheckSource reports whether the job may run on this set by where it came from,
-	// asked after CheckWorker and before the mint (Q1330). Nil disables the check.
+	// asked after CheckWorker and before the mint. Nil disables the check.
 	CheckSource SourceCheckFunc
 	// Capacity returns the total worker capacity to advertise each poll. Required.
 	Capacity CapacityFunc
 	// Cleanup releases a completed job's staged worker resources (its JIT-config
 	// Secret). Nil disables reclaim, which leaks one Secret per job until the owning
-	// RunnerSet is deleted — so the reconciler always wires it (Q373).
+	// RunnerSet is deleted — so the reconciler always wires it.
 	Cleanup CleanupFunc
 	// Started records which job a worker's runner took, from each JobStarted. Nil
 	// disables it, so a completion that names no runner cannot tell a busy worker from
-	// an idle one (Q1151) — the reconciler always wires it.
+	// an idle one — the reconciler always wires it.
 	Started StartedFunc
 	// Completed reports each terminal completion and its result. Nil disables flaky-job
 	// detection.
 	Completed CompletedFunc
 	// Guards persists the concluded-job guards across a process boundary, closing the
-	// hard-kill half of the settle→DELETE gap (Q606). Nil disables persistence, leaving
-	// the guards process-scoped (the pre-Q606 behaviour).
+	// hard-kill half of the settle→DELETE gap. Nil disables persistence, leaving
+	// the guards process-scoped.
 	Guards GuardStore
 	// Metrics records job accounting. Nil is safe.
 	Metrics MetricsRecorder
@@ -562,7 +560,7 @@ type Config struct {
 	// counter, by reason. Nil is safe.
 	PollErrors PollErrorRecorder
 	// Conditions publishes the Listener's session-failure conditions onto the owning
-	// RunnerSet (Q325): Degraded=True/Unauthorized when a session call is rejected as
+	// RunnerSet: Degraded=True/Unauthorized when a session call is rejected as
 	// unauthorized, and RateLimited=True/SustainedRateLimit when message polling has
 	// been answered 429 past RateLimitConditionAfter — the classic listener's failure
 	// vocabulary. Unlike the classic path, the Listener also publishes the healthy
@@ -580,7 +578,7 @@ type Config struct {
 	// tests to drive the condition deterministically.
 	RateLimitConditionAfter time.Duration
 	// ClaimedRunnerNames returns the runner names currently claimed by live worker
-	// pods, and is what makes the start-up registration sweep safe (Q550): a record is
+	// pods, and is what makes the start-up registration sweep safe: a record is
 	// only deletable if no worker pod is relying on it. A worker that has not started
 	// yet has a legitimately OFFLINE record, so "offline" cannot be the sweep's only
 	// test, and the REST runner object carries no timestamp to age records by.
@@ -604,12 +602,12 @@ type Config struct {
 	// non-positive value selects).
 	CapacityRetryInterval time.Duration
 	// AssignmentCheckInterval is the wait between the server-authoritative checks that
-	// the jobs being re-offered still exist at GitHub (Q553). Non-positive selects
+	// the jobs being re-offered still exist at GitHub. Non-positive selects
 	// defaultAssignmentCheckInterval. Overridable in tests to drive the check
 	// deterministically.
 	AssignmentCheckInterval time.Duration
 	// DemandRefreshInterval is the wait between the statistics readings a set advertising
-	// no capacity takes so its demand gauge does not go stale (Q960). Non-positive selects
+	// no capacity takes so its demand gauge does not go stale. Non-positive selects
 	// defaultDemandRefreshInterval. Overridable in tests to drive the refresh
 	// deterministically.
 	DemandRefreshInterval time.Duration
@@ -628,7 +626,7 @@ type Listener struct {
 	assignmentInterval time.Duration
 	demandInterval     time.Duration
 
-	// Session-failure condition state (Q325), owned by Start and then the run
+	// Session-failure condition state, owned by Start and then the run
 	// goroutine — the goroutine-creation happens-before makes the handoff safe
 	// without mu. Each abnormal condition is pushed once per episode (on the
 	// transition into the state) and cleared on recovery.
@@ -642,18 +640,18 @@ type Listener struct {
 	stalledEventReason string
 
 	// deferred holds assignments that could not be provisioned, keyed by jobID, each
-	// carrying the time of its next re-offer (Q551). Same ownership as the condition
+	// carrying the time of its next re-offer. Same ownership as the condition
 	// flags above: written only by the run goroutine (handleMessage, retryDeferred,
 	// completeJob, reconcileDeferred), so it needs no mu.
 	deferred map[string]*deferredJob
-	// Assignment-check state, same run-goroutine ownership (Q553). nextAssignmentCheck
+	// Assignment-check state, same run-goroutine ownership. nextAssignmentCheck
 	// paces the session refresh the check reads its statistics from;
 	// lastZeroAssignedAt is when the current run of zero-assigned readings began, and
 	// is zero whenever the last reading counted an assignment.
 	nextAssignmentCheck time.Time
 	lastZeroAssignedAt  time.Time
 
-	// lastStatsAt is when statistics last arrived, by whichever path carried them (Q960).
+	// lastStatsAt is when statistics last arrived, by whichever path carried them.
 	// Same run-goroutine ownership. It is what lets the demand refresh share a clock with
 	// every other reading rather than keeping one of its own: a set the assignment check
 	// is already refreshing, or one being delivered messages, has a fresh gauge, so the
@@ -661,55 +659,55 @@ type Listener struct {
 	lastStatsAt time.Time
 
 	// identityWarnOnce bounds the "assignment carried no run identity" warning to one
-	// line per listener (Q417). Unlike the condition flags above it is touched from the
+	// line per listener. Unlike the condition flags above it is touched from the
 	// per-job provision path, so it is a sync.Once rather than a plain bool.
 	identityWarnOnce sync.Once
 
 	mu         sync.Mutex
 	scaleSetID int
 	// registeredLabels is what the server said the scale set carries, recorded when
-	// ensureScaleSet created or found it (Q726). It is the server's answer rather than
+	// ensureScaleSet created or found it. It is the server's answer rather than
 	// the ask, which is the whole point: a GHES appliance that dropped the extra
 	// labels reports the shortfall here and nowhere else.
 	registeredLabels []string
 	// The three replay guards. Each answers a redelivered JobAssigned, and each is retired
 	// by retireGuards once every message carrying one for its job has been deleted — so
 	// they are bounded by the work still in the queue, not by the jobs the listener has
-	// handled over its lifetime (Q597). completed and abandoned — the conclusions — are
+	// handled over its lifetime. completed and abandoned — the conclusions — are
 	// additionally persisted through Config.Guards ahead of each delete, so a hard kill
-	// between a conclusion and its DELETE no longer loses them (Q606).
+	// between a conclusion and its DELETE no longer loses them.
 	provisioned map[string]bool // jobIDs provisioned this process (idempotency + replay guard)
 	// completed holds jobIDs GitHub has reported terminal. It guards double-counting on
 	// replay, and gates provisioning: a worker for a completed job would stall on the
-	// Secret that job's completion reclaimed (Q575).
+	// Secret that job's completion reclaimed.
 	completed map[string]bool
-	// abandoned holds the jobIDs concluded gone at GitHub (Q553), and the jobs
-	// CheckSource refused (Q1330). Without it the fix would be undone by the ordinary 404
-	// heal: a re-created session polls from cursor 0 and replays the very JobAssigned the
-	// check acted on, and a jobID is a job's UUID — one GitHub has stopped holding is not
+	// abandoned holds the jobIDs concluded gone at GitHub, and the jobs
+	// CheckSource refused. Without it the assignment check's give-up would be undone by
+	// the ordinary 404 heal: a re-created session polls from cursor 0 and replays the very
+	// JobAssigned the give-up acted on, and a jobID is a job's UUID — one GitHub has stopped holding is not
 	// coming back under the same id.
 	abandoned map[string]bool
 	// inFlight holds the run identity of every job whose worker this listener built and
 	// has not seen conclude, persisted with the guards so a later process can tell that
-	// a vanished worker owed its run a re-run (Q844). Unlike the guards above it is not
+	// a vanished worker owed its run a re-run. Unlike the guards above it is not
 	// a replay guard: nothing here answers a redelivered JobAssigned. An entry is added
 	// on a successful provision and dropped when the job concludes, either way.
 	inFlight map[string]InFlightJob
 	// pending holds every message acked by cursor but not yet deleted, keyed by message
 	// id. An entry whose unsettled set is empty is settled and awaiting its delete, which
-	// flushDeletes issues and retries (Q583).
+	// flushDeletes issues and retries.
 	pending       map[int64]*pendingMessage
 	lastStats     scaleset.RunnerScaleSetStatistic
 	lastMessageID int64
 	// guardsDirty is set whenever completed/abandoned/inFlight membership changes, and
 	// cleared by a successful GuardStore save. flushDeletes refuses to issue any DELETE
-	// while it is set and the save fails — the write-ahead ordering Q606 rests on, which
-	// an in-flight record's removal needs for the same reason its guard does (Q844).
+	// while it is set and the save fails — the write-ahead ordering the GuardStore rests
+	// on, which an in-flight record's removal needs for the same reason its guard does.
 	guardsDirty bool
 	// retained holds the jobIDs whose guards must survive the drained-queue sweep: a
 	// delete the wire reported as removing nothing dropped their message from pending
 	// while its replay may still be in the queue, so the guards are the only thing left
-	// that would recognise it (the Q609 rule, extended to sweepStaleGuards).
+	// that would recognise it.
 	retained map[string]bool
 }
 
@@ -800,7 +798,7 @@ type Status struct {
 	// server reported them when this Listener ensured the set — not what was asked
 	// for. The two differ whenever a GHES appliance below 3.21 dropped the labels past
 	// the first, or the scale set predates a label the owner has since appended, and
-	// the caller reports that difference (Q726).
+	// the caller reports that difference.
 	//
 	// Nil means no observation — not ensured yet, or a response that did not carry
 	// labels — and a caller must publish nothing rather than a total shortfall.
@@ -826,8 +824,8 @@ func (l *Listener) setLastStats(stats scaleset.RunnerScaleSetStatistic) {
 	l.mu.Lock()
 	l.lastStats = stats
 	l.mu.Unlock()
-	// Every reading lands here, which is what makes this the demand refresh's clock
-	// (Q960). Run-goroutine owned like the rest of the pacing state, so it is set
+	// Every reading lands here, which is what makes this the demand refresh's clock.
+	// Run-goroutine owned like the rest of the pacing state, so it is set
 	// outside mu: Start writes it before the loop goroutine exists.
 	l.lastStatsAt = time.Now()
 	l.metricsSetAvailable(stats.TotalAvailableJobs)
@@ -839,7 +837,7 @@ func (l *Listener) setLastStats(stats scaleset.RunnerScaleSetStatistic) {
 // unrecoverable error). On exit it deletes the session so a later Listener replays the
 // queue to a fresh session.
 //
-// Every failure publishes the session gauge at 0 (Q1275): a listener that never opens
+// Every failure publishes the session gauge at 0: a listener that never opens
 // its session counts no poll error and is assigned nothing, so the gauge is the one
 // signal for it.
 func (l *Listener) Start(ctx context.Context) (<-chan struct{}, error) {
@@ -864,7 +862,7 @@ func (l *Listener) start(ctx context.Context) (<-chan struct{}, error) {
 
 	// Before the session exists: a failure here must not leak a session, and the poll
 	// loop must never run without the persisted guards — that would silently reopen the
-	// very window the store closes (Q606).
+	// very window the store closes.
 	if err := l.loadGuards(ctx); err != nil {
 		return nil, fmt.Errorf("scalesetlistener: load concluded-job guards for %q: %w", l.cfg.ScaleSetName, err)
 	}
@@ -882,8 +880,7 @@ func (l *Listener) start(ctx context.Context) (<-chan struct{}, error) {
 	// The session response carries the same statistics a queue message does, and it is
 	// the only reading a set with nothing to deliver ever gets: without it the demand
 	// gauge would stay unpublished until the first message, which on a set that is
-	// advertising no capacity is exactly the state an operator is trying to diagnose
-	// (Q720).
+	// advertising no capacity is exactly the state an operator is trying to diagnose.
 	if sess.Statistics != nil {
 		l.setLastStats(*sess.Statistics)
 	}
@@ -899,7 +896,7 @@ func (l *Listener) start(ctx context.Context) (<-chan struct{}, error) {
 	// may have been surfaced by a PREVIOUS Listener instance that failed Start and
 	// was discarded: this fresh instance carries no flag for it, and without the
 	// baseline the abnormal condition would sit stale on the RunnerSet forever
-	// after the credentials were fixed (Q325).
+	// after the credentials were fixed.
 	l.setCondition(v2.ConditionDegraded, metav1.ConditionFalse,
 		v2.ReasonSessionAuthorized, "scale-set session established")
 	l.setCondition(v2.ConditionRateLimited, metav1.ConditionFalse,
@@ -944,10 +941,10 @@ func (l *Listener) resolveRunnerGroup(ctx context.Context) (int, bool, error) {
 //
 // Either way it records the label set the SERVER reports back, which is not always the
 // one asked for: a reused scale set predates any label appended since, and a GHES
-// appliance below 3.21 keeps only the name label and drops the rest with no error
-// (Q726). Nothing here corrects that — the caller reports the difference. The runner
+// appliance below 3.21 keeps only the name label and drops the rest with no error.
+// Nothing here corrects that — the caller reports the difference. The runner
 // group is the one property an existing set IS reconciled on, because it is an
-// authorization boundary rather than a match target (Q712).
+// authorization boundary rather than a match target.
 func (l *Listener) ensureScaleSet(ctx context.Context) (int, error) {
 	groupID, pinned, err := l.resolveRunnerGroup(ctx)
 	if err != nil {
@@ -966,7 +963,7 @@ func (l *Listener) ensureScaleSet(ctx context.Context) (int, error) {
 		}
 		// Adoption carries the group the scale set was created in, so declaring
 		// runnerGroup on a set that already registered would otherwise leave the
-		// wider group in force with nothing reporting it (Q712). Reconciling it here
+		// wider group in force with nothing reporting it. Reconciling it here
 		// is what makes the field mean the same thing on an existing set as on a new
 		// one.
 		if _, err := l.cfg.Client.UpdateRunnerScaleSet(ctx, existing.ID, scaleset.RunnerScaleSet{
@@ -1034,7 +1031,7 @@ func (l *Listener) recordRegisteredLabels(ss *scaleset.RunnerScaleSet) {
 }
 
 // sweepUnclaimedRunners deletes this scale set's registration records that no live
-// worker pod claims — the recovery half of the registration-leak fix (Q550).
+// worker pod claims — the recovery half of the registration-leak fix.
 //
 // Every generatejitconfig pre-registers a runner under a name derived from the job ID,
 // and a worker that never runs its job leaves that record behind. Deregistering on reap
@@ -1042,11 +1039,10 @@ func (l *Listener) recordRegisteredLabels(ss *scaleset.RunnerScaleSet) {
 // is already gone (an AGC that crashed between the two) or of the suffixed names the
 // conflict-retry path mints and never revisits. Those records hold the very names the
 // affected jobs need, so a scale set can wedge against its own leftovers until an
-// operator prunes them by hand — which is what happened to the 22 stale `gag-ci-e2e`
-// records in the 2026-07-31 RC window.
+// operator prunes them by hand.
 //
 // A name under the prefix may be another set's, so a record is examined only when what
-// follows the prefix is exactly what runnerName appends (Q1290). One set's first label
+// follows the prefix is exactly what runnerName appends. One set's first label
 // extending another's is admissible, and a pair may already be running.
 //
 // Three tests keep a record: claimed by a live worker pod, busy, or online. Claimed is
@@ -1128,22 +1124,22 @@ func (l *Listener) run(ctx context.Context, ssID int, sess *scaleset.RunnerScale
 	// the session, and a dead one answers the 404 the client reads as a successful ack.
 	defer l.flushDeletesOnExit(sess)
 	// Ordered before the flush, for the same reason the flush is ordered before the
-	// session delete: it is what gives the flush something to delete (Q689).
+	// session delete: it is what gives the flush something to delete.
 	defer l.drainConclusionsOnExit(sess)
 
 	for {
 		if ctx.Err() != nil {
 			return
 		}
-		// Drop what GitHub no longer holds before re-offering the rest (Q553), so a
+		// Drop what GitHub no longer holds before re-offering the rest, so a
 		// dangling assignment is never handed to the provisioner again.
 		l.reconcileDeferred(ctx, ssID, sess)
-		// Delete the messages whose jobs have all concluded (Q583). Called here and again
+		// Delete the messages whose jobs have all concluded. Called here and again
 		// after handleMessage because those are the two places a job concludes, and any
 		// network work between a conclusion and its delete is a window in which a stop
-		// strands the message for the next process to replay (Q603).
+		// strands the message for the next process to replay.
 		l.flushDeletes(ctx, sess)
-		// Re-offer any job the queue will not deliver again (Q551). Once per poll cycle
+		// Re-offer any job the queue will not deliver again. Once per poll cycle
 		// is the natural cadence: each job carries its own backoff deadline, and the
 		// deadlines are minutes while the loop turns over at worst every long-poll window.
 		l.retryDeferred(ctx, ssID)
@@ -1166,10 +1162,10 @@ func (l *Listener) run(ctx context.Context, ssID int, sess *scaleset.RunnerScale
 		l.pollHealthy()
 		if msg == nil { // 202 — nothing to deliver
 			// The queue is drained, so a guard no held message assigns has nothing left
-			// to answer (Q606).
+			// to answer.
 			l.sweepStaleGuards()
 			// A 202 carries no statistics, so a set advertising no capacity would hold
-			// the reading it opened with (Q960).
+			// the reading it opened with.
 			l.refreshDemand(ctx, ssID, sess, capacity)
 			// Pace the empty path: a server that did not actually hold the poll must not
 			// spin the loop (minPollInterval). A real long-poll already outlasts the floor.
@@ -1180,14 +1176,14 @@ func (l *Listener) run(ctx context.Context, ssID int, sess *scaleset.RunnerScale
 		}
 		l.handleMessage(ctx, ssID, sess, msg)
 		// The completions this delivery concluded, deleted before the next long poll
-		// rather than after it (Q603).
+		// rather than after it.
 		l.flushDeletes(ctx, sess)
 	}
 }
 
 // refreshDemand takes a paced statistics reading for a scale set that is advertising no
 // capacity, so its demand gauge tracks GitHub's queue instead of holding whatever the
-// session opened with (Q960).
+// session opened with.
 //
 // Zero capacity is the whole blind spot. A set with a free slot is delivered a message
 // whenever GitHub has anything to assign and every delivery carries the statistics, so
@@ -1243,12 +1239,12 @@ func (l *Listener) paceEmptyPoll(ctx context.Context, elapsed time.Duration) boo
 // and false to stop. A 401/403 refreshes the queue token; a 404/410 re-creates the
 // session; a 429 tracks the sustained-rate-limit condition and waits out any
 // Retry-After; anything else backs off (unless ctx is cancelled). Session calls
-// rejected as unauthorized surface the Degraded condition (Q325); a successful
+// rejected as unauthorized surface the Degraded condition; a successful
 // refresh or re-create clears it.
 //
 // The failures that are poll failures rather than heal triggers — a 429, and the
 // transport/decode errors of the default branch — also increment the shared
-// actions_gateway_message_poll_errors_total counter (Q446), giving the tier the
+// actions_gateway_message_poll_errors_total counter, giving the tier the
 // rate-able signal its conditions cannot carry: a condition only trips once an
 // episode outlasts rateLimitAfter, so a stream of brief episodes is invisible to it.
 // The reason labels are the classic tier's, and the two heal branches deliberately
@@ -1293,7 +1289,7 @@ func (l *Listener) handlePollError(ctx context.Context, ssID int, sess *scaleset
 		l.lastMessageID = 0
 		l.mu.Unlock()
 		// A re-created session answers with the same statistics a first one does, and a
-		// set that is withholding capacity gets no other reading (Q720).
+		// set that is withholding capacity gets no other reading.
 		if fresh.Statistics != nil {
 			l.setLastStats(*fresh.Statistics)
 		}
@@ -1362,7 +1358,7 @@ func (l *Listener) backoffFor(ctx context.Context, d time.Duration) bool {
 }
 
 // pollHealthy resets the failure tracking after a successful poll, clearing any
-// condition pushed for the now-recovered episode (Q325).
+// condition pushed for the now-recovered episode.
 func (l *Listener) pollHealthy() {
 	l.rateLimitedSince = time.Time{}
 	if l.rateLimitedCond {
@@ -1375,7 +1371,7 @@ func (l *Listener) pollHealthy() {
 
 // surfaceUnauthorized publishes Degraded=True/Unauthorized and a SessionUnauthorized
 // Warning event for a session call rejected as unauthorized — invalid or revoked
-// GitHub App credentials (Q325). Pushed once per episode (on the transition into the
+// GitHub App credentials. Pushed once per episode (on the transition into the
 // state), so the retrying poll loop does not spam the event stream; action names the
 // rejected call. clearUnauthorized ends the episode.
 func (l *Listener) surfaceUnauthorized(action string, err error) {
@@ -1455,12 +1451,12 @@ func (l *Listener) handleMessage(ctx context.Context, ssID int, sess *scaleset.R
 	// — a run cancelled between two polls, and every job in the queue when a re-created
 	// session replays from cursor 0 — and provisioning first builds a worker whose
 	// Secret the completion then deletes, stranding the pod Pending on a Secret that no
-	// longer exists (Q575). Handling the completion first lets provisionAssigned ack
+	// longer exists. Handling the completion first lets provisionAssigned ack
 	// past the assignment instead, so no pod is created for a job already over.
 	//
 	// Starts go ahead of both: a batch can carry one runner's JobStarted beside another
 	// job's runnerless JobCompleted, and the start is what keeps that completion off the
-	// busy worker (Q1151).
+	// busy worker.
 	ackable := true
 	for _, sj := range startedJobs(jobs) {
 		if !l.startJob(ctx, sj) {
@@ -1490,14 +1486,14 @@ func (l *Listener) handleMessage(ctx context.Context, ssID int, sess *scaleset.R
 
 	// Ack (advance the cursor) unless a job needs a redelivery retry. A provisioned or
 	// already-provisioned job is ackable; so is a deferred one (advancing past it is what
-	// stops one stuck assignment from wedging the batch — Q270; the Listener re-offers it
+	// stops one stuck assignment from wedging the batch; the Listener re-offers it
 	// itself). Only a transient failure (provisionRetry, or a start not recorded) holds
 	// the cursor so the message redelivers — which on a long-poll queue is immediate, so
-	// nothing that will still be true on the next delivery may take this path (Q576).
+	// nothing that will still be true on the next delivery may take this path.
 	if ackable {
 		l.advanceCursor(msg.MessageID)
 		// The delete half. A message whose jobs have all concluded goes on the next
-		// flush; one still owed a worker is held, so a restart re-reads it (Q583).
+		// flush; one still owed a worker is held, so a restart re-reads it.
 		l.holdForDelete(msg.MessageID, assignedJobIDs(jobs), l.unsettledJobs(jobs, cleaned))
 	}
 }
@@ -1505,7 +1501,7 @@ func (l *Listener) handleMessage(ctx context.Context, ssID int, sess *scaleset.R
 // deferredJob is an assignment the Listener acked past but could not provision, held
 // for a later re-offer. Nothing else will retry it: the queue re-delivers a message
 // only to a re-created session, and even that stops at the advanced cursor — so
-// dropping it here leaves the workflow run queued at GitHub forever (Q551).
+// dropping it here leaves the workflow run queued at GitHub forever.
 type deferredJob struct {
 	job      scaleset.JobMessage
 	reason   string // DeferReason*, selecting the re-offer schedule and the reported stall
@@ -1513,7 +1509,7 @@ type deferredJob struct {
 	nextAt   time.Time
 	// deferredAt is when the job entered the set, which is what the assignment check
 	// compares against: only a job already held when GitHub was first seen holding
-	// nothing can be concluded gone (Q553).
+	// nothing can be concluded gone.
 	deferredAt time.Time
 }
 
@@ -1586,7 +1582,7 @@ func (l *Listener) retryDeferred(ctx context.Context, ssID int) {
 
 // reconcileDeferred gives up on the assignments GitHub no longer holds, so the Listener
 // stops re-offering — and eventually provisioning a worker for — a job that no longer
-// exists (Q553).
+// exists.
 //
 // Until this existed the only thing that ended a re-offer was a terminal JobCompleted,
 // and the backend does not always send one: a run deleted, a job re-queued elsewhere, a
@@ -1669,7 +1665,7 @@ func (l *Listener) abandonDeferredBefore(cutoff time.Time) {
 	l.guardsDirty = true
 	l.mu.Unlock()
 	// A job GitHub has stopped holding has concluded as far as the queue goes, so it
-	// releases the message that was held for it (Q583). Without this the assignment
+	// releases the message that was held for it. Without this the assignment
 	// replays to the next session and the give-up is undone by the restart.
 	for _, id := range gone {
 		l.settle(id)
@@ -1830,7 +1826,7 @@ func (l *Listener) deferredJobIDs(reason string) []string {
 }
 
 // provisionOutcome is the result of trying to provision one assigned job — the signal
-// handleMessage uses to decide whether the message may be acked (Q270).
+// handleMessage uses to decide whether the message may be acked.
 type provisionOutcome int
 
 const (
@@ -1845,13 +1841,13 @@ const (
 	// a later re-offer.
 	provisionDeferConflict
 	// provisionDeferCapacity: the owner is at its worker ceiling — same cursor handling,
-	// on the shorter capacity schedule (Q576).
+	// on the shorter capacity schedule.
 	provisionDeferCapacity
 	// provisionDeferTerminating: the job's previous worker pod is still terminating — same
-	// cursor handling, on the conflict ladder (Q1199).
+	// cursor handling, on the conflict ladder.
 	provisionDeferTerminating
 	// provisionDeferSource: the job's source could not be checked — same cursor handling,
-	// on the conflict ladder (Q1330).
+	// on the conflict ladder.
 	provisionDeferSource
 )
 
@@ -1876,7 +1872,7 @@ func (o provisionOutcome) deferReason() string {
 // idempotently. It returns provisionAcked when the job is provisioned (or already was),
 // provisionRetry on a transient failure that should redeliver, and one of the
 // provisionDefer* outcomes when the job cannot be provisioned now but will be re-offered
-// (ack past it rather than wedge the cursor — Q270; the caller defers it — Q551/Q576).
+// (ack past it rather than wedge the cursor; the caller defers it).
 func (l *Listener) provisionAssigned(ctx context.Context, ssID int, aj scaleset.JobMessage) provisionOutcome {
 	l.mu.Lock()
 	already, gone, over := l.provisioned[aj.JobID], l.abandoned[aj.JobID], l.completed[aj.JobID]
@@ -1886,14 +1882,14 @@ func (l *Listener) provisionAssigned(ctx context.Context, ssID int, aj scaleset.
 	}
 	if gone {
 		// A replay of an assignment the check concluded GitHub no longer holds. Ack past
-		// it rather than build a worker with nothing to run (Q553).
+		// it rather than build a worker with nothing to run.
 		l.log.Debug("scaleset: skipping replayed assignment for a job GitHub no longer has",
 			"scaleSet", l.cfg.ScaleSetName, "jobID", aj.JobID)
 		return provisionAcked
 	}
 	if over {
 		// GitHub already reported this job terminal, so its Secret is reclaimed and a
-		// worker built now would stall Pending on a Secret that no longer exists (Q575).
+		// worker built now would stall Pending on a Secret that no longer exists.
 		// Reached from the same batch (completions are handled first) and from a replay
 		// after the completion.
 		l.log.Debug("scaleset: skipping assignment for a job already completed",
@@ -1903,13 +1899,13 @@ func (l *Listener) provisionAssigned(ctx context.Context, ssID int, aj scaleset.
 
 	// Capacity first, because minting the JIT config below registers a runner at GitHub:
 	// a job the ceiling will reject anyway must not pay for a registration the next
-	// attempt then has to deregister (Q576).
+	// attempt then has to deregister.
 	if l.atCapacity(ctx) {
 		return provisionDeferCapacity
 	}
 	// The same holds for a job whose previous worker pod still holds its pod name: the
-	// provisioner would reject the pod create after the mint (Q1199), so each re-offer
-	// would register a runner for nothing (Q1233).
+	// provisioner would reject the pod create after the mint, so each re-offer
+	// would register a runner for nothing.
 	if l.workerTerminating(ctx, aj.JobID) {
 		return provisionDeferTerminating
 	}
@@ -1923,13 +1919,13 @@ func (l *Listener) provisionAssigned(ctx context.Context, ssID int, aj scaleset.
 	}
 	// Run identity travels with the assignment, not with a payload: it is the only
 	// point at which the AGC learns which workflow run this job belongs to, so it is
-	// handed to the provisioner to stamp durably on the worker pod (Q417). An
+	// handed to the provisioner to stamp durably on the worker pod. An
 	// assignment with no complete identity provisions exactly as before, with the
 	// triple left empty.
 	owner, repo, runID, haveIdentity := aj.RunIdentity()
 	if !haveIdentity {
 		// Warned once per listener, not once per job: a backend that omits the identity
-		// omits it for every assignment, and this is a per-job hot path (Q87 Theme D).
+		// omits it for every assignment, and this is a per-job hot path.
 		// The per-eviction signal is the one that matters operationally, and the
 		// provisioner owns it (a counter plus an owner Event, on the evictions that
 		// actually could not be recovered).
@@ -1949,7 +1945,7 @@ func (l *Listener) provisionAssigned(ctx context.Context, ssID int, aj scaleset.
 	}); err != nil {
 		// The pre-check above passed but the authoritative one did not — a sibling job
 		// took the last slot in between. Backpressure, not a provisioning error: it is
-		// counted by the deferred gauge, not the error counter (Q576).
+		// counted by the deferred gauge, not the error counter.
 		if errors.Is(err, ErrCapacityUnavailable) {
 			return provisionDeferCapacity
 		}
@@ -1963,7 +1959,7 @@ func (l *Listener) provisionAssigned(ctx context.Context, ssID int, aj scaleset.
 	l.mu.Lock()
 	l.provisioned[aj.JobID] = true
 	// Record the run this worker is running, durably, so a later process can recover it
-	// if the pod goes away with nobody watching (Q844). An assignment with no complete
+	// if the pod goes away with nobody watching. An assignment with no complete
 	// identity records nothing: there would be no run for rerun-failed-jobs to address.
 	if haveIdentity {
 		l.inFlight[aj.JobID] = InFlightJob{
@@ -2052,15 +2048,15 @@ func (l *Listener) workerTerminating(ctx context.Context, jobID string) bool {
 // generateJITConfig mints a JIT config for a job, returning the config and the runner
 // name actually registered on success (provisionAcked); provisionDeferConflict when a
 // runner-name conflict persists past the bound (give up on this attempt rather than
-// replay the same request forever — Q270); and provisionRetry on any other error, so the
+// replay the same request forever); and provisionRetry on any other error, so the
 // message redelivers.
 //
 // The deterministic base name ({scaleSet}-{jobID}) collides when a reaped never-started
-// worker left an offline record under it (Q334). The first recovery is to delete that
+// worker left an offline record under it. The first recovery is to delete that
 // stale record and re-register under the SAME base name — clearing the collision at its
 // source so the offline records stop accumulating. Only if the record cannot be reclaimed
 // (a live runner holds it, or a transient delete error) does it fall back to the bounded
-// fresh-name retry (Q270): replaying the same colliding name would 409 indefinitely and
+// fresh-name retry: replaying the same colliding name would 409 indefinitely and
 // wedge the queue cursor, so a suffixed fresh name is the safe last resort — the worker
 // pod's own jobID-deterministic name keeps a fresh-name re-register from double-executing.
 func (l *Listener) generateJITConfig(ctx context.Context, ssID int, jobID string) (*scaleset.JITRunnerConfig, string, provisionOutcome) {
@@ -2075,7 +2071,7 @@ func (l *Listener) generateJITConfig(ctx context.Context, ssID int, jobID string
 		return nil, "", provisionRetry
 	}
 
-	// Base name conflict: try to reclaim it by deleting the stale record (Q334), then
+	// Base name conflict: try to reclaim it by deleting the stale record, then
 	// re-register under the same base name. A self-healed reclaim is not a provision error.
 	if deleted, derr := l.cfg.Client.DeregisterRunnerByName(ctx, base); derr != nil {
 		l.log.Debug("scaleset: deregister stale runner on name conflict failed; falling back to a fresh name",
@@ -2124,7 +2120,7 @@ func (l *Listener) generateJITConfig(ctx context.Context, ssID int, jobID string
 
 // completeJob records a terminal JobCompleted, counting the completion metric at most
 // once per job even if the message replays to a re-created session, and reclaiming the
-// job's staged worker Secret (Q373).
+// job's staged worker Secret.
 //
 // The metric is deduped; the cleanup deliberately is NOT. Re-running an idempotent
 // delete costs one tolerated NotFound, and running it on every delivery makes replay a
@@ -2133,13 +2129,13 @@ func (l *Listener) generateJITConfig(ctx context.Context, ssID int, jobID string
 // when a re-created session replays that completion from cursor 0.
 //
 // It returns whether the job is now fully concluded — reclaim included. A false keeps
-// the completion's message in the queue (Q583), which is what preserves that backstop
+// the completion's message in the queue, which is what preserves that backstop
 // now that a handled message is otherwise deleted.
 func (l *Listener) completeJob(ctx context.Context, cj scaleset.JobMessage) bool {
 	l.mu.Lock()
 	first := !l.completed[cj.JobID]
 	l.completed[cj.JobID] = true
-	// The job reached a reportable end, so nothing is owed for it (Q844). Dropped here
+	// The job reached a reportable end, so nothing is owed for it. Dropped here
 	// rather than on the worker pod's terminal phase, which this goroutine never sees;
 	// the removal is persisted ahead of the message delete that follows, so the record
 	// cannot outlive the conclusion that retired it.
@@ -2151,8 +2147,7 @@ func (l *Listener) completeJob(ctx context.Context, cj scaleset.JobMessage) bool
 	l.mu.Unlock()
 	// A deferred job GitHub has given up on (timed out, or the run was cancelled) stops
 	// being re-offered here. It is the prompt signal that an assignment is gone, but not
-	// the only one — reconcileDeferred covers the losses that arrive as no message at all
-	// (Q553).
+	// the only one — reconcileDeferred covers the losses that arrive as no message at all.
 	l.resolveDeferred(cj.JobID)
 	if first {
 		l.log.Info("scaleset: job completed", "scaleSet", l.cfg.ScaleSetName, "jobID", cj.JobID,
@@ -2169,8 +2164,8 @@ func (l *Listener) completeJob(ctx context.Context, cj scaleset.JobMessage) bool
 		return true
 	}
 	// Best-effort: a failed reclaim leaves the Secret to the RunnerSet's cascade-GC
-	// (the pre-Q373 behaviour) rather than holding the cursor, which would redeliver
-	// the whole batch and re-provision nothing useful.
+	// rather than holding the cursor, which would redeliver the whole batch and
+	// re-provision nothing useful.
 	if err := l.cfg.Cleanup(ctx, cj.JobID, cj.RunnerName); err != nil {
 		l.log.Warn("scaleset: reclaim completed job's worker Secret",
 			"scaleSet", l.cfg.ScaleSetName, "jobID", cj.JobID, "err", err)
@@ -2206,7 +2201,7 @@ func (l *Listener) reportCompleted(ctx context.Context, cj scaleset.JobMessage) 
 // advanceCursor moves lastMessageID past a handled message — the first half of the
 // ack. Within a session the cursor alone prevents redelivery, but it is session-scoped
 // at the backend while the queue log is not, so a cursor-only ack leaves the message to
-// replay to the next session (Q583, measured live 2026-08-01). holdForDelete carries
+// replay to the next session (measured live 2026-08-01). holdForDelete carries
 // the second half.
 func (l *Listener) advanceCursor(messageID int64) {
 	l.mu.Lock()
@@ -2222,10 +2217,10 @@ func (l *Listener) advanceCursor(messageID int64) {
 // flushDeletes removes it.
 //
 // The wait is what keeps replay working where it is the recovery path rather than the
-// bug: a job provisioned but still running, and a Q551 deferred job the previous
+// bug: a job provisioned but still running, and a deferred job the previous
 // process never provisioned at all, both hold their message in the queue, so a restart
 // re-reads them. Only a job that has concluded — completed with its Secret reclaimed,
-// or abandoned (Q553) — releases one.
+// or abandoned — releases one.
 func (l *Listener) holdForDelete(messageID int64, assigned, unsettled map[string]bool) {
 	l.mu.Lock()
 	l.pending[messageID] = &pendingMessage{assigned: assigned, unsettled: unsettled}
@@ -2252,13 +2247,13 @@ func (l *Listener) settle(jobID string) {
 // The guards answer exactly one thing: a redelivered JobAssigned. So an entry is dead
 // once every message carrying a JobAssigned for its job has been deleted — and at least
 // one has, which is why a completion-only message retires nothing (its job's assignment
-// may still be ahead of the cursor; Q575's replayed-after-completion case). Deleting is
+// may still be ahead of the cursor; the replayed-after-completion case). Deleting is
 // itself gated on the job having concluded, so this cannot retire a guard for work still
-// in flight (Q597). The caller gates this on the wire confirming the delete removed
+// in flight. The caller gates this on the wire confirming the delete removed
 // something, so "deleted" here means the queue really no longer holds it.
 //
 // This is the prompt retirement path; sweepStaleGuards is the drained-queue backstop
-// for the entries it structurally cannot reach (Q606).
+// for the entries it structurally cannot reach.
 func (l *Listener) retireGuards(p *pendingMessage) {
 	if p == nil {
 		return
@@ -2269,7 +2264,7 @@ func (l *Listener) retireGuards(p *pendingMessage) {
 		}
 		delete(l.provisioned, jobID)
 		// A retirement is a store change too; the next cycle's save garbage-collects
-		// the entry (Q606). provisioned is not persisted, so it dirties nothing.
+		// the entry. provisioned is not persisted, so it dirties nothing.
 		if l.completed[jobID] || l.abandoned[jobID] {
 			l.guardsDirty = true
 		}
@@ -2300,20 +2295,20 @@ func assignedJobIDs(jobs []scaleset.JobMessage) map[string]bool {
 }
 
 // flushDeletes issues the delete half of the ack for every settled message, dropping
-// each one it deletes along with the replay guards that delete retires (Q597). A failure
+// each one it deletes along with the replay guards that delete retires. A failure
 // leaves the entry in place, so the next poll cycle retries it — which is why this runs
 // per cycle rather than only at settle time.
 //
 // A 404/410 completes the ack too — a message already gone is nothing left to do — so
 // the entry is dropped either way. That is only safe because the endpoint is known
-// served (Investigation G measured it answering 204, Q583), which is why a delete the
+// served (Investigation G measured it answering 204), which is why a delete the
 // wire reports as already-gone is logged: systematic 404s mean the endpoint stopped
 // serving deletes and the queue is no longer being pruned, and nothing else would say
-// so (Q609).
+// so.
 func (l *Listener) flushDeletes(ctx context.Context, sess *scaleset.RunnerScaleSetSession) {
 	// Write-ahead: a DELETE is irreversible at the queue, so the conclusion that
 	// authorised it must be durable before any is issued. A failed save skips the whole
-	// cycle's deletes — they retry next cycle, exactly like a failed delete (Q606).
+	// cycle's deletes — they retry next cycle, exactly like a failed delete.
 	if !l.saveGuards(ctx) {
 		return
 	}
@@ -2347,7 +2342,7 @@ func (l *Listener) flushDeletes(ctx context.Context, sess *scaleset.RunnerScaleS
 		// Retire only on a delete the wire confirms removed something. A 404 completes the
 		// ack, but it is also how a backend that does not serve the endpoint answers — and
 		// there the message is still in the queue, leaving the guards as the only thing
-		// that would recognise its replay (Q609). Such guards are marked retained so the
+		// that would recognise its replay. Such guards are marked retained so the
 		// drained-queue sweep leaves them alone too.
 		if deleted {
 			l.retireGuards(p)
@@ -2364,7 +2359,7 @@ func (l *Listener) flushDeletes(ctx context.Context, sess *scaleset.RunnerScaleS
 // holds it back from the delete half of the ack. cleaned names the jobs whose
 // completion this delivery finished handling, Secret reclaim included — a completion
 // whose reclaim failed is deliberately not settled, so the message replays and the
-// reclaim is retried (the Q373/Q575 backstop).
+// reclaim is retried (the Secret-reclaim backstop).
 func (l *Listener) unsettledJobs(jobs []scaleset.JobMessage, cleaned map[string]bool) map[string]bool {
 	unsettled := make(map[string]bool)
 	l.mu.Lock()
@@ -2384,7 +2379,7 @@ func (l *Listener) unsettledJobs(jobs []scaleset.JobMessage, cleaned map[string]
 
 // loadGuards seeds the completed/abandoned guards from the store before the poll loop
 // starts, so a replayed assignment for a job a hard-killed predecessor concluded is
-// acked past instead of provisioned (Q606). An entry whose assignment does replay is
+// acked past instead of provisioned. An entry whose assignment does replay is
 // retired by that message's confirmed delete; one whose messages are already gone is
 // retired by sweepStaleGuards once the queue proves drained.
 func (l *Listener) loadGuards(ctx context.Context) error {
@@ -2403,11 +2398,11 @@ func (l *Listener) loadGuards(ctx context.Context) error {
 	for _, jobID := range state.Abandoned {
 		l.abandoned[jobID] = true
 	}
-	// state.InFlight is deliberately NOT adopted (Q844). The reconciler has already read
+	// state.InFlight is deliberately NOT adopted. The reconciler has already read
 	// the same object, ahead of this listener starting, and re-run whatever had lost its
 	// worker; carrying those records forward would let a second restart re-run the same
 	// run again off a record nothing here can retire. What rebuilds the set instead is
-	// the assignment replay Q583 rests on: a job still running holds its JobAssigned in
+	// the assignment replay: a job still running holds its JobAssigned in
 	// the queue, so this session re-reads it, re-provisions idempotently, and records it
 	// afresh. A job that is over replays its JobCompleted rather than its assignment, and
 	// is owed nothing.
@@ -2451,11 +2446,11 @@ func (l *Listener) saveGuards(ctx context.Context) bool {
 // judgement sound: it means the queue is drained (an unacked message redelivers
 // instead), so a guard with no pending assignment has no message left anywhere that
 // could replay it. Without this the persisted set would accrete such entries forever —
-// the unbounded set again, in etcd (Q606).
+// the unbounded set again, in etcd.
 //
 // The retained set is the one exemption: a delete the wire reported as removing
 // nothing dropped its message from pending while the message may still be in the
-// queue, and there the guard is the only recognition left (Q609). Between 202s,
+// queue, and there the guard is the only recognition left. Between 202s,
 // nothing here fires — prompt retirement stays the confirmed delete's.
 func (l *Listener) sweepStaleGuards() {
 	l.mu.Lock()
@@ -2477,7 +2472,7 @@ func (l *Listener) sweepStaleGuards() {
 // conclusion never arrives at all — the one way the set could otherwise accrete in etcd
 // over a listener's uptime, since every ordinary exit drops its own entry. It is chosen
 // well beyond a realistic GitHub Actions run lifetime, on the same reasoning as the
-// eviction counters' own TTL (Q141): an entry this old belongs to a job whose worker
+// eviction counters' own TTL: an entry this old belongs to a job whose worker
 // cannot still be running, so nothing live is forgotten by reclaiming it.
 const inFlightRecordTTL = 24 * time.Hour
 
@@ -2519,7 +2514,7 @@ func sortedInFlight(m map[string]InFlightJob) []InFlightJob {
 
 // drainConclusionsOnExit reads the conclusions the queue is already holding for the jobs
 // this Listener still owes a delete, so the flush that follows can release their
-// messages (Q689). A job concludes at GitHub, not here: its JobCompleted sits in the
+// messages. A job concludes at GitHub, not here: its JobCompleted sits in the
 // queue until a poll reads it, and the loop is single-goroutine, so everything it does
 // between two polls — provisioning, re-offering a deferred job, refreshing the session —
 // is a window in which a stop takes the process away with the conclusion unread. The
@@ -2530,7 +2525,7 @@ func sortedInFlight(m map[string]InFlightJob) []InFlightJob {
 // on; the messages it reads go through the same holdForDelete bookkeeping, so one still
 // naming an unconcluded job stays in the queue and replays. An assignment it reads is
 // neither provisioned nor acked — the cursor it walks is local, and a cursor ack is
-// session-scoped at the backend (Q583, measured 2026-08-01), so a message this skips
+// session-scoped at the backend (measured 2026-08-01), so a message this skips
 // still replays to the next session.
 //
 // The poll advertises zero capacity: the process is leaving and must not invite another
@@ -2605,7 +2600,7 @@ func (l *Listener) awaitingConclusion() bool {
 // rule). A job concludes in memory at settle and its message is deleted by a later
 // flushDeletes; a stop in between would otherwise leave that message in the queue for
 // the next process, which polls from cursor 0 with its provisioned/completed/abandoned
-// guards all empty and provisions a worker for a job that is over (Q603).
+// guards all empty and provisions a worker for a job that is over.
 func (l *Listener) flushDeletesOnExit(sess *scaleset.RunnerScaleSetSession) {
 	if sess == nil || sess.SessionID == "" {
 		return
@@ -2648,9 +2643,8 @@ func MintedBy(scaleSetName, runnerName string) bool {
 
 // runnerName derives a deterministic runner name from a jobID: attempt 0 is the base
 // name, so a replay of the same job (attempt 0 again) names the same runner and stays
-// idempotent. A non-zero attempt appends a numeric suffix, the fresh name used to
-// recover from a runner-name conflict — the base name collided with a stale registration
-// (Q270).
+// idempotent. A non-zero attempt appends a numeric suffix, the fresh name that
+// recovers from a runner-name conflict — the base name collided with a stale registration.
 func (l *Listener) runnerName(jobID string, attempt int) string {
 	base := l.cfg.ScaleSetName + "-" + jobID
 	if attempt == 0 {
@@ -2677,22 +2671,21 @@ func (l *Listener) metricsIncProvisionError() {
 	}
 }
 
-// metricsSetDeferred publishes how many jobs are held for a re-offer, by reason (Q551,
-// Q576).
+// metricsSetDeferred publishes how many jobs are held for a re-offer, by reason.
 func (l *Listener) metricsSetDeferred(byReason map[string]int) {
 	if l.cfg.Metrics != nil {
 		l.cfg.Metrics.SetDeferredJobs(byReason)
 	}
 }
 
-// metricsSetAvailable publishes the server's queued-but-unassigned count (Q720).
+// metricsSetAvailable publishes the server's queued-but-unassigned count.
 func (l *Listener) metricsSetAvailable(n int) {
 	if l.cfg.Metrics != nil {
 		l.cfg.Metrics.SetAvailableJobs(n)
 	}
 }
 
-// metricsSetSessionOpen publishes whether the Listener holds an open session (Q1275).
+// metricsSetSessionOpen publishes whether the Listener holds an open session.
 func (l *Listener) metricsSetSessionOpen(open bool) {
 	if l.cfg.Metrics != nil {
 		l.cfg.Metrics.SetSessionOpen(open)
@@ -2700,7 +2693,7 @@ func (l *Listener) metricsSetSessionOpen(open bool) {
 }
 
 // metricsIncAbandoned counts assignments given up on because GitHub no longer holds
-// them (Q553).
+// them.
 func (l *Listener) metricsIncAbandoned(n int) {
 	if l.cfg.Metrics != nil {
 		l.cfg.Metrics.IncJobsAbandoned(n)
@@ -2708,7 +2701,7 @@ func (l *Listener) metricsIncAbandoned(n int) {
 }
 
 // metricsIncPollError counts one GetMessage failure into the shared cross-tier
-// poll-error counter (Q446), when a recorder is wired.
+// poll-error counter, when a recorder is wired.
 func (l *Listener) metricsIncPollError(reason string) {
 	if l.cfg.PollErrors != nil {
 		l.cfg.PollErrors.IncPollError(reason)
@@ -2719,8 +2712,8 @@ func (l *Listener) metricsIncPollError(reason string) {
 // reports false when that failed so the caller holds the cursor and the start
 // redelivers. The record is what lifts a completion stamp from a worker whose runner took
 // a job, so a start left unrecorded lets the reaper delete that worker mid-job once the
-// stamp's grace runs out (Q1153), and it carries the run identity eviction recovery reads
-// (Q1152). The hook's only errors are transient API failures; a worker already gone is
+// stamp's grace runs out, and it carries the run identity eviction recovery reads.
+// The hook's only errors are transient API failures; a worker already gone is
 // not one. A start for a job already seen complete is a replay, and recording it would
 // mark a finished worker busy.
 func (l *Listener) startJob(ctx context.Context, sj scaleset.JobMessage) bool {

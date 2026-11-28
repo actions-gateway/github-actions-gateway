@@ -14,7 +14,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// Tests for the Listener's session-failure condition/event surface (Q325): the
+// Tests for the Listener's session-failure condition/event surface: the
 // ScaleSet path must report the same failure classes the classic listener pushes
 // (Degraded/Unauthorized, RateLimited/SustainedRateLimit) — and, beyond classic
 // parity, publish the healthy baseline on start and clear an abnormal state when
@@ -136,7 +136,7 @@ func TestListener_PublishesHealthyBaselineOnStart(t *testing.T) {
 	assert.Zero(t, sink.eventCount("SessionUnauthorized"), "no warning events on the happy path")
 }
 
-// TestListener_StalledJobSurfacesConditionAndEvent is the Q551 status surface: a job
+// TestListener_StalledJobSurfacesConditionAndEvent is the re-offer's status surface: a job
 // held for a re-offer must be visible on the RunnerSet — before the fix a permanently
 // conflicting job was dropped in silence, with the run left queued at GitHub and the
 // AGC reporting a healthy, idle listener. The condition clears when the job provisions.

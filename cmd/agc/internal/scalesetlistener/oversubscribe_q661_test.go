@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Tests for the Q661 discrimination: which identifier makes two assignments the same
+// Tests for one discrimination: which identifier makes two assignments the same
 // assignment. A live scale-set run left two workers carrying one run id, and the reading
 // on record was that a replayed queue message had built the second. The two readings
 // predict different counts — a replay carries the job's own UUID and yields one worker,
@@ -30,7 +30,7 @@ const (
 	q661RunID     = 30864091648
 )
 
-// seedAssignment appends a message carrying one JobAssigned for the Q661 run, so every
+// seedAssignment appends a message carrying one JobAssigned for the captured run, so every
 // assignment in these tests differs from its siblings in the jobID alone.
 func seedAssignment(srv *scalesettest.Server, jobID string) {
 	srv.SeedMessage([]scaleset.JobMessage{{

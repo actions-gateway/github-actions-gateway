@@ -9,7 +9,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Tests for Q844, the listener's half of the scale-set tier's last restart-safety gap.
+// Tests for the in-flight record, the listener's half of re-running a drained worker's run
+// across an AGC restart.
 //
 // A preempted or drained worker is readable only while it terminates, so an AGC down for
 // that window loses the only record of which run to re-run — the pod. The replacement is

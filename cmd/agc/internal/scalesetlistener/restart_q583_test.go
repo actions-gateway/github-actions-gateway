@@ -14,8 +14,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Tests for Q583: an AGC restart replays the scale-set queue from cursor 0 and
-// provisions workers for jobs that concluded long ago.
+// Tests for restart replay: an AGC restart replays the scale-set queue from cursor 0,
+// and unguarded it provisions workers for jobs that concluded long ago.
 //
 // The two halves of the defect are measured in different places. The backend half is
 // live evidence — Investigation G (2026-08-01) staged a job, acked both its messages
@@ -74,7 +74,7 @@ func startStoppableListener(t *testing.T, srv *scalesettest.Server, prov *record
 	return stop, ssID
 }
 
-// TestListener_RestartDoesNotReprovisionAConcludedJob is the Q583 fix. A job that ran
+// TestListener_RestartDoesNotReprovisionAConcludedJob pins the core case. A job that ran
 // and completed under one listener must not get a second worker when a fresh listener
 // takes over the same scale set — which is what every AGC restart is.
 //
@@ -99,7 +99,7 @@ func TestListener_RestartDoesNotReprovisionAConcludedJob(t *testing.T) {
 	// CompleteAssignedJob runs inside Provision, so it lands while the listener is still
 	// inside handleMessage for the assignment, and the JobCompleted it appends is only
 	// read a poll later. Waiting on the delete attempt waits for that read, because the
-	// assignment's message names an unsettled job until it happens (Q685).
+	// assignment's message names an unsettled job until it happens.
 	require.Eventually(t, func() bool { return srv.AssignedJobCount(ssID) == 0 }, 5*time.Second,
 		10*time.Millisecond, "the job must conclude at the backend before the restart")
 	require.Eventually(t, func() bool { return deleteAttempts(srv) > 0 }, 5*time.Second,
@@ -120,7 +120,7 @@ func TestListener_RestartDoesNotReprovisionAConcludedJob(t *testing.T) {
 // TestListener_RestartStillReadsAnUnprovisionedJob is the other side of the same fix,
 // and the reason a message is deleted only once every job in it is concluded rather
 // than as soon as its cursor advances. Queue replay is how a restart recovers work the
-// previous process accepted and never provisioned — Q551's deferred jobs among them —
+// previous process accepted and never provisioned — deferred jobs among them —
 // so the fix must not prune anything still owed a worker.
 func TestListener_RestartStillReadsAnUnprovisionedJob(t *testing.T) {
 	srv := scalesettest.New()
@@ -163,7 +163,7 @@ func TestListener_UndeletedMessageStillReplays(t *testing.T) {
 		10*time.Millisecond, "the job must conclude at the backend before the restart")
 	// The same precondition as the test above, so the pair differs only in whether the
 	// queue honours the delete: without it this could replay because the completion never
-	// reached the listener, which proves nothing about the refusal (Q685).
+	// reached the listener, which proves nothing about the refusal.
 	require.Eventually(t, func() bool { return deleteAttempts(srv) > 0 }, 5*time.Second,
 		10*time.Millisecond, "the completion must reach the listener and settle its message")
 	stopFirst()
@@ -212,7 +212,7 @@ func TestListener_RetriesADeleteThatFailed(t *testing.T) {
 		"once the retry succeeded the concluded job must not replay")
 }
 
-// TestListener_FailedSecretReclaimKeepsItsMessage protects the Q373/Q575 backstop the
+// TestListener_FailedSecretReclaimKeepsItsMessage protects the Secret-reclaim backstop the
 // delete could otherwise remove. A completion whose Secret reclaim failed is not
 // finished, so its message stays in the queue and a restart retries the reclaim —
 // which was the whole reason replay-from-0 was worth having.
@@ -254,11 +254,11 @@ func deleteAttempts(srv *scalesettest.Server) int {
 	return n
 }
 
-// TestListener_AbandonedJobDoesNotSurviveARestart closes the loop Q553 left open, and
-// is why abandoning a job settles its message. The give-up guard is process-scoped, so
-// without the delete the very assignment the guard acted on replays to the next
-// session — and a restarted listener, with an empty abandoned set, provisions the
-// worker with nothing to run that Q553 exists to prevent.
+// TestListener_AbandonedJobDoesNotSurviveARestart carries the assignment check across a
+// restart, and is why abandoning a job settles its message. The give-up guard is
+// process-scoped, so without the delete the very assignment the guard acted on replays to
+// the next session — and a restarted listener, with an empty abandoned set, provisions
+// the worker with nothing to run that the assignment check exists to prevent.
 func TestListener_AbandonedJobDoesNotSurviveARestart(t *testing.T) {
 	srv := newQuickPollServer(t)
 

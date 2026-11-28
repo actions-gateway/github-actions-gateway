@@ -16,7 +16,7 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/scaleset"
 )
 
-// This file is the regression guard for the unified error taxonomy (Q369).
+// This file is the regression guard for the unified error taxonomy.
 // RateLimitError and UnauthorizedError are declared once in githubapp/httpx and
 // aliased by both broker and scaleset, so this listener's matchers — written
 // against the scaleset names — match an error raised by *either* protocol client.

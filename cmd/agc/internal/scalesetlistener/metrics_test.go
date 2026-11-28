@@ -10,7 +10,7 @@ import (
 // TestMetricsRecorderIncrements verifies that a per-RunnerSet recorder increments the
 // right counter under the right (namespace, runner_set[, result]) labels, and that
 // distinct RunnerSets keep separate series. It registers into a throwaway registry, so
-// the test is isolated and re-runnable under `go test -count=N` (Q288).
+// the test is isolated and re-runnable under `go test -count=N`.
 func TestMetricsRecorderIncrements(t *testing.T) {
 	m := NewMetrics(prometheus.NewRegistry())
 	rec := m.RecorderFor("tenant-a", "set-1")
@@ -28,7 +28,7 @@ func TestMetricsRecorderIncrements(t *testing.T) {
 	// freezing at its last non-zero value.
 	rec.SetDeferredJobs(map[string]int{DeferReasonNameConflict: 1, DeferReasonCeiling: 3})
 	// Likewise a gauge, and one whose zero is load-bearing: "GitHub is holding nothing
-	// for this set" is the reading that clears a queued-job investigation (Q720).
+	// for this set" is the reading that clears a queued-job investigation.
 	rec.SetAvailableJobs(7)
 	rec.SetAvailableJobs(0)
 

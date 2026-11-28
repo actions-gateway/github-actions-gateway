@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestListener_RefusesAScaleSetWhoseNameDiffersOnlyByCase is Q1325's fourth lead at
+// TestListener_RefusesAScaleSetWhoseNameDiffersOnlyByCase pins the refusal of a case-only name match at
 // the listener. The stub's name filter is widened to case-insensitive, which GitHub's
 // may or may not be: the listener asking for "CI" is answered with another
 // controller's "ci", in a different runner group. Adopting it would open a session on

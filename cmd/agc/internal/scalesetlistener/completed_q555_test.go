@@ -15,7 +15,7 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/scaleset/scalesettest"
 )
 
-// Q555: the listener reports each terminal completion, with its result and the run it
+// The listener reports each terminal completion, with its result and the run it
 // belongs to, for flaky-job detection.
 
 type completedLog struct {
