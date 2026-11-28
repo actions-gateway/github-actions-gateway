@@ -2955,6 +2955,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#write-the-godoc-from-the-code-for-the-operator-reading-the-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Write the godoc from the code, for the operator reading the reference
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#if-the-chart-renders-an-instance-of-the-crd-omit-the-new-field-when-empty" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3420,6 +3431,19 @@ Changing how one is derived orphans live objects, which is worse than a field re
 <p>Check the planned-but-unbuilt work the field already anticipates — the Queue and <a href="../../design/appendix-h-v2-api-decomposition/">appendix H</a>.
 If a deferred item extends the same axis, the shape has to accommodate it now.
 Enum values that are <em>not yet accepted</em> are still a design constraint: <code>Probe</code>/<code>Provision</code> are the reason <code>Observe</code> is named the way it is.</p>
+<h3 id="write-the-godoc-from-the-code-for-the-operator-reading-the-reference">Write the godoc from the code, for the operator reading the reference<a class="headerlink" href="#write-the-godoc-from-the-code-for-the-operator-reading-the-reference" title="Permanent link">&para;</a></h3>
+<p>A field's godoc becomes its CRD description and its row in <a href="../../reference/api/">the API reference</a>, which is often all an operator reads before setting it.
+Write it from the code that consumes the field, not from the design that proposed it:</p>
+<ul>
+<li><strong>One paragraph per enum value</strong>, each saying what that value does.
+  The generator puts each paragraph on its own line, so one paragraph comparing every value reads as a single block.</li>
+<li><strong>Say why to choose a value other than the default</strong>: what goes wrong without it, in terms the operator can see.</li>
+<li><strong>Say what each value does when what it depends on is missing</strong>, such as a component that is not installed or a credential that is not set.
+  "Nothing changes" is an answer worth writing down.</li>
+<li><strong>Read every behavioural claim against the code before review.</strong> An Event's reason, a metric's label and a log message are three different names, and an operator searching for the wrong one finds nothing.</li>
+</ul>
+<p><code>oomKillReasons</code> (Q1406) needed all four after two clean reviews.
+Its description said a withheld re-run's Event carried <code>above_container</code>, which is only the metric's <code>reason</code> label, and it said neither why to set <code>Act</code> nor what either value does without the oom-reporter.</p>
 <h3 id="if-the-chart-renders-an-instance-of-the-crd-omit-the-new-field-when-empty">If the chart renders an instance of the CRD, omit the new field when empty<a class="headerlink" href="#if-the-chart-renders-an-instance-of-the-crd-omit-the-new-field-when-empty" title="Permanent link">&para;</a></h3>
 <p>Adding an optional field is additive to the <em>schema</em> and still breaks <code>helm upgrade</code> when the chart also renders an object of that kind.
 Helm applies the chart-root <code>crds/</code> directory on <code>helm install</code> <strong>only</strong>, never on upgrade, so an upgrading cluster still holds the CRD its <em>current</em> release installed.
