@@ -71,13 +71,6 @@ func TestOOMReasonWait_WaitsForTheRunnersReason(t *testing.T) {
 // the AGC does not know, or one about another container leaves the wait running, and the
 // kill is then handled as with no reason.
 func TestOOMReasonWait_EndsOnlyOnANamedLimit(t *testing.T) {
-	// The kernel-log option's reasons, which have words in the record but end no wait.
-	for _, reason := range []string{"LogContainerLimit", "LogPodLimit", "LogPodsLimit", "LogAbovePods"} {
-		if _, had := oomReasonWords[reason]; !had {
-			oomReasonWords[reason] = "a kernel log line says so"
-			t.Cleanup(func() { delete(oomReasonWords, reason) })
-		}
-	}
 	for _, tc := range []struct{ name, container, reason string }{
 		{"unknown", runnerContainer, "Unknown"},
 		{"a reason from the kernel log alone", runnerContainer, "LogPodsLimit"},
