@@ -13,11 +13,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/fields"
+	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/wait"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/tools/clientcmd"
@@ -318,4 +320,100 @@ func hogLogs(t *testing.T, kube kubernetes.Interface, p *corev1.Pod) string {
 		return err.Error()
 	}
 	return string(logs)
+}
+
+// TestE2E_TheLogNamesAKillTheAgentMissed: a kill made while the worker has no agent is one the
+// counters are read late for, and the kernel's line still in its buffer names the limit.
+func TestE2E_TheLogNamesAKillTheAgentMissed(t *testing.T) {
+	require.NotEmpty(t, e2eKubeconfig, "OOM_E2E_KUBECONFIG")
+	cfg, err := clientcmd.BuildConfigFromFlags("", e2eKubeconfig)
+	require.NoError(t, err)
+	kube, err := kubernetes.NewForConfig(cfg)
+	require.NoError(t, err)
+
+	dss, err := kube.AppsV1().DaemonSets(e2eReporter).List(t.Context(), metav1.ListOptions{LabelSelector: "app.kubernetes.io/component=agent"})
+	require.NoError(t, err)
+	require.Len(t, dss.Items, 1)
+	ds := dss.Items[0].Name
+	agents := func(ctx context.Context) int {
+		pods, err := kube.CoreV1().Pods(e2eReporter).List(ctx, metav1.ListOptions{
+			LabelSelector: "app.kubernetes.io/component=agent",
+			FieldSelector: fields.OneTermEqualSelector("spec.nodeName", e2eWorker).String(),
+		})
+		require.NoError(t, err)
+		return len(pods.Items)
+	}
+	away := fmt.Sprintf(`{"spec":{"template":{"spec":{"affinity":{"nodeAffinity":{"requiredDuringSchedulingIgnoredDuringExecution":`+
+		`{"nodeSelectorTerms":[{"matchExpressions":[{"key":"kubernetes.io/hostname","operator":"NotIn","values":[%q]}]}]}}}}}}}`, e2eWorker)
+	back := func(ctx context.Context) error {
+		_, err := kube.AppsV1().DaemonSets(e2eReporter).Patch(ctx, ds, types.JSONPatchType,
+			[]byte(`[{"op":"remove","path":"/spec/template/spec/affinity"}]`), metav1.PatchOptions{})
+		return err
+	}
+	_, err = kube.AppsV1().DaemonSets(e2eReporter).Patch(t.Context(), ds, types.StrategicMergePatchType, []byte(away), metav1.PatchOptions{})
+	require.NoError(t, err)
+	returned := false
+	t.Cleanup(func() {
+		if !returned {
+			assert.NoError(t, back(context.WithoutCancel(t.Context())))
+		}
+	})
+	require.NoError(t, wait.PollUntilContextTimeout(t.Context(), time.Second, 2*time.Minute, true, func(ctx context.Context) (bool, error) {
+		return agents(ctx) == 0, nil
+	}), "the worker's agent did not go")
+
+	var p *corev1.Pod
+	for kill := 1; ; kill++ {
+		p = hogPod(fmt.Sprintf("oom-missed-%d", kill), func(p *corev1.Pod) {
+			p.Spec.Containers[0].Args = []string{"256"}
+			p.Spec.Containers[0].Resources.Limits = memory("64Mi")
+			p.Spec.Containers[1].Resources.Limits = memory("32Mi")
+		})
+		p, err = kube.CoreV1().Pods(e2eNamespace).Create(t.Context(), p, metav1.CreateOptions{})
+		require.NoError(t, err)
+		t.Cleanup(func() {
+			_ = kube.CoreV1().Pods(e2eNamespace).Delete(context.WithoutCancel(t.Context()), p.Name, metav1.DeleteOptions{GracePeriodSeconds: new(int64(0))})
+		})
+		var end string
+		require.NoError(t, wait.PollUntilContextTimeout(t.Context(), time.Second, 3*time.Minute, true, func(ctx context.Context) (bool, error) {
+			read, err := kube.CoreV1().Pods(p.Namespace).Get(ctx, p.Name, metav1.GetOptions{})
+			if err != nil {
+				return false, err
+			}
+			for _, c := range read.Status.ContainerStatuses {
+				if c.Name == "hog" && c.State.Terminated != nil {
+					end = c.State.Terminated.Reason
+					return true, nil
+				}
+			}
+			return false, nil
+		}), "the hog did not end")
+		if end == "OOMKilled" {
+			break
+		}
+		require.Less(t, kill, kills, "the hog ended %s each time", end)
+	}
+
+	require.NoError(t, back(t.Context()))
+	returned = true
+	require.NoError(t, wait.PollUntilContextTimeout(t.Context(), time.Second, 2*time.Minute, true, func(ctx context.Context) (bool, error) {
+		return agents(ctx) == 1, nil
+	}), "the worker's agent did not come back")
+
+	var got corev1.PodCondition
+	err = wait.PollUntilContextTimeout(t.Context(), time.Second, 3*time.Minute, true, func(ctx context.Context) (bool, error) {
+		read, err := kube.CoreV1().Pods(p.Namespace).Get(ctx, p.Name, metav1.GetOptions{})
+		if err != nil {
+			return false, err
+		}
+		for _, c := range read.Status.Conditions {
+			if c.Type == controller.Domain+"/hog" {
+				got = c
+			}
+		}
+		return got.Reason == string(rule.LogContainerLimit), nil
+	})
+	require.NoError(t, err, "the condition reads %s %q", got.Reason, got.Message)
+	require.Equal(t, corev1.ConditionTrue, got.Status)
+	waitForEvent(t, kube, p, "OOM"+string(rule.LogContainerLimit))
 }
