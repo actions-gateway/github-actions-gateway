@@ -83,7 +83,7 @@ Turning it on grants more than the counters need:
 
 | | The log reader's container |
 |---|---|
-| Runs as | The node's uid 0, with every capability dropped but `SYSLOG`, no privilege escalation, and a read-only root filesystem |
+| Runs as | The node's uid 0 in the agent's group, with every capability dropped but `SYSLOG`, no privilege escalation, and a read-only root filesystem |
 | Has | No service-account token, no `hostPath`, no device. The chart moves the agent's token into the agent's container alone |
 | Reaches, taken over | The node's whole kernel log, which names every process in each kill's dump and its size, any tenant's; it can clear that log, and take lines from a reader of `/proc/kmsg` |
 | Is refused by | A policy that refuses added capabilities, a security module that refuses `syslog(2)`, and `hostUsers: false` |

@@ -48,6 +48,11 @@ func Serve(ctx context.Context, path string, got func(report.Line), log *slog.Lo
 	if err != nil {
 		return err
 	}
+	// The log reader is uid 0 with no capability past a file's mode, and in the agent's group.
+	if err := os.Chmod(path, 0o660); err != nil { //nolint:gosec // G302: a socket the reader needs to write
+		_ = ln.Close()
+		return err
+	}
 	var wg sync.WaitGroup
 	defer wg.Wait()
 	stop := context.AfterFunc(ctx, func() { _ = ln.Close() })

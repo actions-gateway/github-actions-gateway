@@ -109,3 +109,13 @@ func TestSender_DialsAgainAfterTheAgentGoes(t *testing.T) {
 	assert.Error(t, err)
 	assert.Nil(t, s.conn, "dialled afresh next time")
 }
+
+func TestServe_LetsTheAgentsGroupWrite(t *testing.T) {
+	path := socketPath(t)
+	var g got
+	serve(t, path, &g)
+	require.Eventually(t, func() bool {
+		info, err := os.Stat(path)
+		return err == nil && info.Mode().Perm() == 0o660
+	}, 5*time.Second, 10*time.Millisecond)
+}

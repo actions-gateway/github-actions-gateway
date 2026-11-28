@@ -184,7 +184,7 @@ func TestChart_TheKernelLogAddsAContainerWithOneCapabilityAndNoToken(t *testing.
 	agentContainer, reader := containers[0].(map[string]any), containers[1].(map[string]any)
 	assert.Equal(t, "log-reader", reader["name"])
 	assert.Equal(t, map[string]any{
-		"runAsNonRoot": false, "runAsUser": int64(0), "runAsGroup": int64(0),
+		"runAsNonRoot": false, "runAsUser": int64(0), "runAsGroup": int64(65532),
 		"readOnlyRootFilesystem": true, "allowPrivilegeEscalation": false,
 		"capabilities": map[string]any{"drop": []any{"ALL"}, "add": []any{"SYSLOG"}},
 	}, reader["securityContext"])

@@ -94,7 +94,7 @@ A reader that does not know the names takes them as `Unknown`, as it does any ot
 So the reader sends the cgroup's level (in the pod, the pod's own, the QoS slice or the pods' root, above them), and the controller applies the same rows to it.
 The container must be the one the line's `task_memcg` is in, `OOMKilled` with exit 137, and named by the kernel's `Tasks in … are going to be killed due to memory.oom.group set`, which is outside the rate limit (read, `mem_cgroup_print_oom_group`), so a nested kill writes no `Log` reason either.
 
-**How it reads.** A second container in the agent's pod: uid 0, every capability dropped but `SYSLOG`, `allowPrivilegeEscalation: false`, `RuntimeDefault` seccomp, no `hostPath`, no device, not privileged, and the pod's `shareProcessNamespace` off.
+**How it reads.** A second container in the agent's pod: uid 0 in the agent's group, every capability dropped but `SYSLOG`, `allowPrivilegeEscalation: false`, `RuntimeDefault` seccomp, no `hostPath`, no device, not privileged, and the pod's `shareProcessNamespace` off.
 
 - `SYSLOG_ACTION_READ_ALL` needs `CAP_SYSLOG` where `dmesg_restrict` is 1, and no capability where it is 0 (read, `check_syslog_permissions`).
 - containerd's default seccomp profile allows the call where the container has that capability (read, containerd v2.1.0 `seccomp_default.go`).
@@ -104,7 +104,7 @@ The container must be the one the line's `task_memcg` is in, `OOMKilled` with ex
 - `READ_ALL` takes no line from anyone, where `SYSLOG_ACTION_READ` shares one position with every `/proc/kmsg` reader (read, `syslog_seq`) and is not used.
 
 It has no service-account token: the pod mounts none by default, and the agent's is projected into the agent's container alone.
-It hands the agent numbers over a socket the two share, a pod UID, a container ID, the level of the cgroup that ran out, a time, and never text.
+It hands the agent numbers over a socket the two share, which the agent makes writable by its group alone, since a uid 0 with no `CAP_DAC_OVERRIDE` is held to the socket's mode (measured on the kind lane: `connect: permission denied` without it), a pod UID, a container ID, the level of the cgroup that ran out, a time, and never text.
 The report marks them as the log's, so a taken-over reader can make a `Log` reason, or a sentence beside a counters' reason, for its own node's pods, and take neither away.
 It reads at start, when a counter rises, and every few seconds, which is what finds a kill no counter showed.
 
