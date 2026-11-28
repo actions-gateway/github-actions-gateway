@@ -37,13 +37,13 @@ const (
 )
 
 // E2E_GMC_ManagerMetricsNP verifies, at runtime on an enforcing CNI, that the
-// default-on manager NetworkPolicy (Q34/E5) restricts the metrics endpoint
+// default-on manager NetworkPolicy restricts the metrics endpoint
 // (:8443) to namespaces labeled `metrics: enabled` while leaving the webhook
-// port (:9443) open so admission keeps working (Q83).
+// port (:9443) open so admission keeps working.
 //
 // The metrics-ingress specs require a CNI that actually enforces NetworkPolicy
 // (Calico/Cilium); kindnet's bundled enforcer does not reliably drop the traffic
-// (see provisioning_test.go's egressEnforcingCNI comment and Q7b/Q119), so they
+// (see provisioning_test.go's egressEnforcingCNI comment), so they
 // self-skip on kindnet. The webhook-admission spec runs everywhere — admission
 // must always succeed — but under an enforcing CNI it additionally proves the NP
 // admits :9443 (a regression that source-restricted that port, combined with
@@ -87,10 +87,10 @@ var _ = Describe("Manager NetworkPolicy", Ordered, func() {
 	// Each spec creates its own probe namespace and deletes it in DeferCleanup.
 	// Ginkgo runs every AfterEach before any DeferCleanup, so this dump sees the
 	// probe pods and the namespace the failing spec used, whichever that is —
-	// the dump skips the two it never created (Q666).
+	// the dump skips the two it never created.
 	// The enforcer state rides along for the same reason as in the provisioning
 	// container: the two ManagerMetricsNP specs assert a scrape is dropped, so a
-	// spurious allow needs the enforcer read alongside the policy (Q747, #1417).
+	// spurious allow needs the enforcer read alongside the policy.
 	AfterEach(func() {
 		if CurrentSpecReport().Failed() {
 			utils.DumpProvisioningDiagnostics(gmcNamespace, managerDeployment,
@@ -137,9 +137,9 @@ var _ = Describe("Manager NetworkPolicy", Ordered, func() {
 		// allow-metrics-traffic NP is programmed asynchronously by the CNI; under
 		// Calico the default-deny half can already be in effect while the
 		// namespaceSelector allow rule for `metrics: enabled` is still propagating,
-		// so a lone scrape can race ahead of the allow and be dropped — which used
-		// to flake this positive assertion (Q159: seen on main + PR #330). Mirror
-		// the deterministic gate Q155 added for the cross-tenant block
+		// so a lone scrape can race ahead of the allow and be dropped, which flakes
+		// this positive assertion. Mirror
+		// the deterministic gate for the cross-tenant block
 		// (isolation_test.go), inverted: drive a probe pod in the labeled namespace
 		// that loops a scrape against :8443 and exits 0 only after the connection
 		// SUCCEEDS on several consecutive attempts — a "policy is live and allowing
@@ -219,8 +219,8 @@ spec:
 		// manager's allow ipset before the namespaceSelector admits it), so a
 		// lone post-gate scrape could be dropped before that completes — the
 		// exact propagation flake the gate exists to absorb, re-incurred per new
-		// pod (Q159 added the gate; the leftover second probe still flaked on
-		// PR #411, e2e-calico, with HTTP_CODE=000). The gate's loop already is
+		// pod (a second probe after the gate flakes on e2e-calico with
+		// HTTP_CODE=000). The gate's loop already is
 		// the "wait until the scrape is consistently allowed" retry, so folding
 		// the positive control into it removes the residual race without
 		// weakening the assertion (3 consecutive allowed scrapes > 1).

@@ -4,7 +4,7 @@ package utils
 // the runner's own GitHub egress at the moment it ran. It answers one question
 // for a failed `real-github-egress` spec: could the runner have reached GitHub,
 // or was it refused? See docs/development/testing.md § Runner→GitHub egress
-// attribution (Q352).
+// attribution.
 type GitHubEgressVerdict int
 
 const (
@@ -57,9 +57,9 @@ func (v GitHubEgressVerdict) String() string {
 //   - 2xx — GitHub served us: reachable.
 //   - 403, 429 — /zen carries no credentials and needs none, so a refusal is not
 //     about who asked; GitHub is throttling or blocking this source address
-//     (primary/secondary rate limit, abuse detection). Blocked. This is the case
-//     Q648 was filed for: scoring it reachable told operators to treat a
-//     rate-limited run as a product regression.
+//     (primary/secondary rate limit, abuse detection). Blocked. Scoring it reachable
+//     would tell operators to treat a rate-limited run as a product
+//     regression.
 //   - 408, 5xx — the path reaches GitHub (or an intermediary) but it will not
 //     serve the request. Not something this repo can regress: blocked.
 //   - anything else (3xx surviving the client's redirect following, 401, 404,
@@ -98,12 +98,12 @@ func ScoreGitHubEgress(status int, err error) GitHubEgressVerdict {
 // means nothing answered, so the dial-level claim ("it was refused too") is the
 // probe's own finding. An HTTP refusal is a response, so the TCP connection and
 // the TLS handshake both completed, and the same sentence then asserts a
-// dial-level cause that this evidence argues against. On the 2026-09-16 kindnet
+// dial-level cause that this evidence argues against. On one kindnet
 // run both proxy-CONNECT specs failed on `curl: (56) CONNECT tunnel failed,
 // response 502` while the proxy logged `dial tcp 172.182.252.137:443: i/o
 // timeout` against api.github.com:443; the probe answered 403 for one and 200
 // for the other, and BLOCKED told the reader the dial-level failure was
-// explained (Q1126).
+// explained.
 //
 // The sibling ProxyConnectGuidance says the same thing from the proxy's side,
 // and the two banners are meant to agree.

@@ -15,7 +15,7 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/gmc/test/utils"
 )
 
-// E2E_AGC_WorkerPodLifecycle proves the Q95 worker-pod cleanup contract on a
+// E2E_AGC_WorkerPodLifecycle proves the worker-pod cleanup contract on a
 // real cluster — the tier where kubelet-set phases, image-pull failures, and
 // the live Kubernetes GC controller exist:
 //
@@ -39,7 +39,7 @@ var _ = Describe("E2E_AGC_WorkerPodLifecycle", Ordered, func() {
 		secretName = "github-app-secret" //nolint:gosec // G101: the NAME of a Kubernetes Secret object, not a credential value.
 
 		// stuckImage never pulls: .invalid is a reserved TLD, so the pod stays
-		// Pending (ErrImagePull/ImagePullBackOff) — the exact Q95 stuck shape.
+		// Pending (ErrImagePull/ImagePullBackOff) — the exact stuck shape the reaper exists for.
 		stuckImage = "registry.invalid/missing-runner:none"
 
 		cleanTTL      = "15s"
@@ -90,9 +90,9 @@ var _ = Describe("E2E_AGC_WorkerPodLifecycle", Ordered, func() {
 	})
 
 	// On failure, dump both tenants' state before AfterAll deletes their
-	// namespaces. Q664's stuck-Pending reap timeout left no evidence at all: the
-	// suite dumped nothing and the teardown below removed the namespace seconds
-	// later, so the CI log carried the timeout and nothing that could explain it.
+	// namespaces. Without the dump a stuck-Pending reap timeout leaves no evidence
+	// at all: the teardown below removes the namespace seconds later, so the CI
+	// log carries the timeout and nothing that could explain it.
 	// Both tenants are dumped because each spec reads a different one and the
 	// AfterEach cannot tell which failed.
 	AfterEach(func() {

@@ -24,7 +24,7 @@ var _ = Describe("E2E_GMC_SecurityProfile", Ordered, func() {
 
 	BeforeAll(func() {
 		// The privileged-profile label is the platform-applied eligibility gate for
-		// the privileged security profile (Q133); the privileged sub-test below
+		// the privileged security profile; the privileged sub-test below
 		// relabels the namespace to privileged, which the
 		// namespace-security-profile-guard policy rejects without it.
 		utils.CreateNamespace(ns, map[string]string{
@@ -35,7 +35,7 @@ var _ = Describe("E2E_GMC_SecurityProfile", Ordered, func() {
 	})
 
 	// Dump before AfterAll deletes the namespace; the dump's namespace object
-	// carries the pod-security labels these specs assert on (Q666).
+	// carries the pod-security labels these specs assert on.
 	AfterEach(func() {
 		if CurrentSpecReport().Failed() {
 			utils.DumpProvisioningDiagnostics(gmcNamespace, managerDeployment, ns)

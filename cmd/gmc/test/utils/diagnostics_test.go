@@ -193,7 +193,7 @@ func TestSampleCIDRsLeavesASmallPolicyIntact(t *testing.T) {
 }
 
 // A superseded ReplicaSet's pod template is the only record of what a mid-run
-// AGC roll changed (Q593): its pods are gone, so no pod-scoped dump holds it.
+// AGC roll changed: its pods are gone, so no pod-scoped dump holds it.
 func TestDumpAGCSessionDiagnosticsCapturesSupersededReplicaSetTemplate(t *testing.T) {
 	fakeKubectl(t, supersededRSDescription)
 	out := captureGinkgoWriter(t)
@@ -260,7 +260,7 @@ func fakeKubectlForProxy(t *testing.T, wantSelector string) {
 // The selector is read from the Deployment rather than assumed, because v1 and
 // v2 do not share one: v1 selects `app: actions-gateway-proxy` and a v2
 // EgressProxy selects `actions-gateway.com/egress-proxy: <name>` and carries no
-// bare `app` key at all (Q582). A selector hardcoded from either side finds no
+// bare `app` key at all. A selector hardcoded from either side finds no
 // pods on the other, and finding no pods is scored NO-EVIDENCE — so the version
 // the banner was added for would have reported nothing, indistinguishably from
 // a dump that failed.

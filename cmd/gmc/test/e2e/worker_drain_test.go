@@ -18,18 +18,18 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/gmc/test/utils"
 )
 
-// E2E_AGC_WorkerNodeDrain is the Q421 measurement: does a node drain reach
-// eviction recovery?
+// E2E_AGC_WorkerNodeDrain measures whether a node drain reaches eviction
+// recovery.
 //
 // The two disruptions are different mechanisms and the AGC only handles one of
 // them. The kubelet's node-pressure eviction leaves the worker pod in PodFailed
-// with Status.Reason "Evicted", which the AGC acts on from the owning reconciler
-// (Q417). `kubectl drain` does
+// with Status.Reason "Evicted", which the AGC acts on from the owning reconciler.
+// `kubectl drain` does
 // something else entirely: it cordons the node and POSTs to each pod's eviction
 // subresource, and an admitted eviction is a graceful DELETE. Reading the code
 // says that never produces reason "Evicted" and so never reaches recovery, and
-// Q417 shipped on exactly that reasoning — that the drain path is already owned
-// by the worker wrapper's SIGTERM relay (Q385). Reading is a hypothesis; this
+// that the drain path is already owned by the worker wrapper's SIGTERM relay.
+// Reading is a hypothesis; this
 // spec is the measurement.
 //
 // It is the tier that has a kubelet, which is what the envtest half
@@ -52,17 +52,17 @@ import (
 //
 // What that costs, stated plainly: this spec does not exercise the wrapper's
 // SIGTERM relay, because there is no live container to signal. That half is
-// Q385's, covered by the wrapper unit tests, and its end-to-end form needs a real
+// covered by the wrapper unit tests, and its end-to-end form needs a real
 // GitHub job to report — a live-GitHub question, not a fake-GitHub one. What is measured
 // here is the half that decides recovery: what a real drain does to the worker
 // *pod object*, which is the only thing the AGC's eviction detection reads.
 //
-// The held-Pending shape also pins this spec on the side of the Q502 boundary that
+// The held-Pending shape also pins this spec on the side of drained-worker recovery's boundary that
 // stays unrecovered — and it is the spec that caught a mark-only rule crossing it: a
 // real kubelet publishes a transient Failed-with-deletionTimestamp even for a deleted
 // worker whose container never started, so recovery must (and does) additionally
 // require a recorded container exit that the mark predates. This worker has none, so it
-// takes the never-started handling instead (Q1231): its run is force-cancelled and
+// takes the never-started handling instead: its run is force-cancelled and
 // re-run only once the group places a worker again, which nothing in this spec does,
 // so "no rerun fired" remains the correct assertion. The
 // recovered side — a running worker publishing Failed with the mark and the exit — is
@@ -84,7 +84,7 @@ var _ = Describe("E2E_AGC_WorkerNodeDrain", Ordered, Serial, Label("multi-node")
 		// reserved TLD, so the pull can never succeed — the same seam
 		// E2E_AGC_WorkerPodLifecycle uses for its stuck-Pending arm.
 		unpullableImage = "registry.invalid/drain-probe-runner:none"
-		// pendingDeadline must outlast the whole spec: the Q95 reaper deletes a
+		// pendingDeadline must outlast the whole spec: the stuck-Pending reaper deletes a
 		// stuck-Pending worker once it elapses, and a reaped pod would remove the
 		// drain's subject before the drain ran.
 		pendingDeadline = "30m"
@@ -353,7 +353,7 @@ func waitForRerun(runID string, timeout, interval time.Duration) bool {
 
 // refusedRerunCountForRun reports how many rerun-failed-jobs calls fakegithub
 // refused with the 403 still-running answer for the given run — the run must
-// have been marked non-concluded via setRunConcluded (Q517).
+// have been marked non-concluded via setRunConcluded.
 func refusedRerunCountForRun(runID string) int {
 	GinkgoHelper()
 	out := fakegithubControlRequest(nil, "GET", "/control/reruns?run=%2Fruns%2F"+runID+"%2F", nil)
@@ -367,7 +367,7 @@ func refusedRerunCountForRun(runID string) int {
 // setRunConcluded marks a workflow run (non-)concluded on fakegithub: a
 // non-concluded run refuses rerun-failed-jobs with 403 "This workflow is
 // already running", the answer real GitHub gives until it concludes the
-// original run (Q503/Q517).
+// original run.
 func setRunConcluded(runID string, concluded bool) {
 	GinkgoHelper()
 	fakegithubControlRequest(nil, "POST",
@@ -393,7 +393,7 @@ func newPhaseRecorder(namespace, podName string) *phaseRecorder {
 
 // newFieldRecorder is newPhaseRecorder over an arbitrary jsonpath, for a spec that
 // needs a different projection of the same "sample it while it is happening"
-// behaviour — Q459 samples the deletionTimestamp alongside the phase, because
+// behaviour — the graceful-deletion spec samples the deletionTimestamp alongside the phase, because
 // whether one is set at the moment a terminal phase is published is exactly what
 // distinguishes a disrupted worker from a job that failed on its own.
 func newFieldRecorder(namespace, podName, jsonPath string) *phaseRecorder {

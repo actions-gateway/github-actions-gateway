@@ -11,18 +11,18 @@ import (
 // DumpAGCSessionDiagnostics writes best-effort cluster state to the Ginkgo
 // output for debugging an AGC broker-session-registration failure — the
 // "no session registered for this RunnerSet yet" / "no worker pod scheduled
-// yet" e2e timeouts (Q134/Q135).
+// yet" e2e timeouts.
 //
 // The session-registration specs poll fakegithub (the source of truth) for a
 // session but capture nothing AGC-side on timeout, so a recurrence in CI gives
 // no hint whether the AGC listener never started, started but failed
 // createSession / the OAuth token exchange and is backing off, or hit a
-// non-retriable exit that nothing revived (Q137). This dumps the signals that
+// non-retriable exit that nothing revived. This dumps the signals that
 // distinguish those: the RunnerSet status (activeSessions, conditions,
 // observedGeneration), the AGC pod logs (where the listener logs broker-call
 // errors), pod/Deployment descriptions (scheduling + image-pull events), every
 // ReplicaSet's pod template (the only surviving record of a revision a mid-run
-// roll superseded — Q593), the namespace event stream, and fakegithub's own
+// roll superseded), the namespace event stream, and fakegithub's own
 // logs/description (to spot a contended or restarting single-replica broker
 // under parallel CI load).
 //
@@ -53,7 +53,7 @@ func DumpAGCSessionDiagnostics(tenantNS, agcDeployment, infraNS, fakegithubDeplo
 	dumpCommand("replicaset pod templates in "+tenantNS,
 		"kubectl", "describe", "replicasets", "-n", tenantNS)
 	// --tail is generous: the session tenants run their AGC at debug (so this dump
-	// captures the listener's per-session/job/recycle trail — Q148), which is far
+	// captures the listener's per-session/job/recycle trail), which is far
 	// more verbose than info, and the trail must not scroll out behind it.
 	dumpCommand("AGC logs in "+tenantNS,
 		"kubectl", "logs", "deploy/"+agcDeployment, "-n", tenantNS, "--tail=2000", "--all-containers")
@@ -81,7 +81,7 @@ func DumpAGCSessionDiagnostics(tenantNS, agcDeployment, infraNS, fakegithubDeplo
 // DumpAGCSessionDiagnostics, which covers broker-session registration instead.
 //
 // The suites that call it delete their namespace in teardown, so a timeout used
-// to leave nothing behind (Q666). Per namespace it captures the signals that
+// to leave nothing behind. Per namespace it captures the signals that
 // separate the failure modes: the namespace object (the pod-security and
 // selector labels several specs assert on), the workload inventory, the
 // ActionsGateway status (conditions and observedGeneration separate "GMC never
@@ -91,7 +91,7 @@ func DumpAGCSessionDiagnostics(tenantNS, agcDeployment, infraNS, fakegithubDeplo
 // (scheduling, image-pull, probe and pod-security rejections), each pod's log
 // tail and its previous container's, and the event stream. It then adds the
 // shared manager's ingress NetworkPolicies — a regression there blocks
-// admission for every tenant at once (Q83), so it presents as nothing
+// admission for every tenant at once, so it presents as nothing
 // provisioning anywhere — and the manager's log tail, the only record of a
 // reconcile that never ran.
 //
@@ -234,9 +234,9 @@ func dumpCommand(label, name string, args ...string) {
 
 // DumpEgressProxyDiagnostics writes the EgressProxy's own account of a failed
 // `real-github-egress` CONNECT spec to the Ginkgo output, and stamps a verdict
-// that names which hop refused (Q1119).
+// that names which hop refused.
 //
-// The two proxy-CONNECT specs failed together on 2026-09-16 with
+// The two proxy-CONNECT specs have failed together with
 // `curl: (56) CONNECT tunnel failed, response 502`, and only one of them
 // captured anything proxy-side: the v1 spec dumps every pod in the namespace
 // via DumpProvisioningDiagnostics and so caught nine "upstream dial failed"
@@ -292,8 +292,8 @@ func DumpEgressProxyDiagnostics(ns, proxyDeployment string) {
 // absence of v1's is deliberate. v1 selects `app: actions-gateway-proxy`; a v2
 // EgressProxy selects `actions-gateway.com/egress-proxy: <name>` and carries no
 // bare `app` key at all, so that a v2 pod is never claimed by v1's PDB, HPA or
-// anti-affinity during a migration's coexistence window (Q582,
-// `egressProxyPodSelector`). A selector hardcoded from either side therefore
+// anti-affinity during a migration's coexistence window
+// (`egressProxyPodSelector`). A selector hardcoded from either side therefore
 // matches nothing on the other, and matching nothing is indistinguishable from
 // a proxy that handled no CONNECT.
 func proxyPodSelector(ns, proxyDeployment string) (string, error) {
@@ -317,8 +317,8 @@ func proxyPodSelector(ns, proxyDeployment string) (string, error) {
 
 // collectProxyReplicaEvidence reads each proxy replica's log and scores it.
 //
-// Per pod rather than `logs deploy/<name>`, which follows one replica only: the
-// 2026-09-16 failure spread its dial failures over both, so a single-replica
+// Per pod rather than `logs deploy/<name>`, which follows one replica only: one
+// failure spread its dial failures over both, so a single-replica
 // read would have reported seven of the nine and no second replica at all. A
 // pod whose log will not fetch is carried as unreadable rather than dropped, so
 // the verdict can tell an empty dump from a silent proxy.

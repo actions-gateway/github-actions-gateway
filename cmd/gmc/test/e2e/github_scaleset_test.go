@@ -14,11 +14,11 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/gmc/test/utils"
 )
 
-// Fixtures for the scale-set half of the Q396 eviction measurement. The spec itself
+// Fixtures for the scale-set half of the eviction measurement. The spec itself
 // lives in the E2E_GitHub_RealDispatch Ordered container in github_e2e_test.go, because
 // every live-GitHub spec must: the suite runs --procs 6, so a second top-level container
 // would run concurrently with that one and put two live gateways on one fixture repo,
-// which is the Q511 collision inside a single process.
+// which is the two-gateway deregistration collision inside a single process.
 const (
 	// scaleSetLiveLabel selects this one spec, so the scale-set measurement can be taken
 	// without re-running the six live specs ahead of it in the Ordered container. It is
@@ -38,7 +38,7 @@ const (
 	// identifies everything this suite registered by the "<agName>-" prefix, and the
 	// preflight and `make e2e-github-cleanup` both work off that: a label chosen
 	// independently would register runners on the shared fixture repo that nothing knows
-	// to sweep. Same reasoning as the Q422 sibling gateway's name.
+	// to sweep. Same reasoning as the sibling gateway's name.
 	//
 	// agName is scoped to the Describe closure and cannot be referenced here, so the spec
 	// asserts the prefix relation rather than this const expressing it.
@@ -154,8 +154,8 @@ func runnerSetConditionDump(ns, name string) string {
 //
 // Unlike the classic path there is no snapshot fallback and none is wanted: the
 // assignment message is the only place this tier ever learns the run identity, so a
-// worker without the annotation is a worker eviction recovery cannot act on at all
-// (Q417). Resolving it by any other means would hide exactly the defect that matters.
+// worker without the annotation is a worker eviction recovery cannot act on at all.
+// Resolving it by any other means would hide exactly the defect that matters.
 func scaleSetWorkerForRun(g Gomega, ns, runID string) (podName, diag string) {
 	out, err := utils.Run(exec.Command("kubectl", "get", "pods",
 		"-n", ns,

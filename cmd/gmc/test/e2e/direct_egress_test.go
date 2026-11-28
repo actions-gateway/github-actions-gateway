@@ -15,7 +15,7 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/gmc/test/utils"
 )
 
-// E2E_V2_DirectEgress is the live-enforcement counterpart to the Q168 envtest
+// E2E_V2_DirectEgress is the live-enforcement counterpart to the envtest
 // coverage (cmd/gmc/internal/controller/integration/v2_direct_egress_test.go).
 // Envtest proves the *shape* of the direct-egress NetworkPolicies but has no CNI,
 // so it cannot prove the default-deny egress lockdown is actually enforced at
@@ -34,7 +34,7 @@ import (
 //
 // The negative MUST gate on an egress-enforcing CNI: kindnet accepts
 // NetworkPolicy objects but its bundled kube-network-policies enforcer does not
-// drop egress (Q7b/Q119), so on kindnet the "non-GitHub blocked" assertion would
+// drop egress, so on kindnet the "non-GitHub blocked" assertion would
 // falsely pass (catching nothing) or fail for the wrong reason. It self-skips
 // there via egressEnforcingCNI() — the Calico lane (e2e-calico.yml) exercises it.
 // The positive runs everywhere: on kindnet it proves the path works under a
@@ -63,7 +63,7 @@ var _ = Describe("E2E_V2_DirectEgress", Ordered, func() {
 		// Retry rather than one-shot: the ActionsGateway/RunnerTemplate/RunnerSet
 		// validating-webhook POSTs can transiently time out under the parallel suite
 		// even with the GMC 1/1 Running, and failurePolicy: Fail turns that blip into
-		// a hard BeforeAll failure (Q391). A genuine denial still fails fast.
+		// a hard BeforeAll failure. A genuine denial still fails fast.
 		Expect(utils.ApplyManifestWithWebhookRetry(directEgressManifest(tenantNS, secretName, agcImage))).To(Succeed())
 
 		// Deployment readiness is decoupled from GitHub reachability (the AGC binds
@@ -79,7 +79,7 @@ var _ = Describe("E2E_V2_DirectEgress", Ordered, func() {
 	})
 
 	// NonGitHubBlocked is the fifth egress negative, so this container needs the
-	// enforcer read on failure too (Q747, #1417).
+	// enforcer read on failure too.
 	AfterEach(func() {
 		if CurrentSpecReport().Failed() {
 			utils.DumpAGCSessionDiagnostics(tenantNS, agcDeploy, infraNamespace, fakegithubServiceName)
@@ -148,10 +148,9 @@ var _ = Describe("E2E_V2_DirectEgress", Ordered, func() {
 		// allow rule can still be propagating on Calico just after the YAML appears).
 		// A 200 or rate-limit 403 both prove the request reached GitHub; a real NP/DNS
 		// regression fails the connection (curl 6/7/28) → pod Failed.
-		// The retry budget was widened (90s→150s, ceiling 3m→4m) after this spec
-		// red-flaked alongside the two proxy-connect egress specs on e2e-calico
-		// (Q291): three 30s attempts exactly exhausted the old 90s budget before
-		// Felix finished programming the ipBlock.
+		// The retry budget is 150s (ceiling 4m) because on e2e-calico three 30s
+		// attempts can exhaust a 90s budget before Felix finishes programming the
+		// ipBlock.
 		manifest := fmt.Sprintf(`apiVersion: v1
 kind: Pod
 metadata:
@@ -233,18 +232,18 @@ spec:
 			"direct-egress workload pod completed an HTTP exchange with a non-GitHub destination — NP did not deny it; logs:\n%s", logs)
 	})
 
-	// Q716. The runtime half of TestBuildNetworkPolicy_DeniesCloudMetadataServer
+	// The runtime half of TestBuildNetworkPolicy_DeniesCloudMetadataServer
 	// (cmd/gmc/internal/controller/metadata_egress_test.go), which pins the same
 	// property at the authoring level on every PR.
 	//
 	// Nothing denies the metadata address by name — NetworkPolicy is allowlist-only.
 	// What keeps it unreachable is that the sole rule admitting its address, the
-	// link-local ipBlock 169.254.0.0/16 that NodeLocal DNSCache needs (Q136), is
+	// link-local ipBlock 169.254.0.0/16 that NodeLocal DNSCache needs, is
 	// scoped to port 53. This spec proves a policy-enforcing CNI actually honours
 	// that port scoping on an ipBlock peer, which the authoring test cannot say.
 	//
 	// Kata is not the control here and asserting Kata isolation would test the wrong
-	// layer: it bounds the kernel, not the pod network. Q226 measured the address
+	// layer: it bounds the kernel, not the pod network. The address was measured
 	// still reachable from inside a Kata micro-VM on GKE with the token endpoint
 	// returning HTTP 200 (docs/operations/kata-dind-workloads.md).
 	It("E2E_V2_DirectEgress_MetadataServerBlocked: a workload pod cannot reach the cloud metadata server", func() {
@@ -264,8 +263,7 @@ spec:
 		// Both probes are gated (runGatedEgressProbe) because the destination is
 		// an IP literal: nothing here resolves a name, so runEgressProbe's curl-6
 		// retry never engages, and a one-shot 10 s connect-timeout met Calico's
-		// per-endpoint programming window as CURL_RC=28 on the anti-vacuity leg
-		// (Q1015).
+		// per-endpoint programming window as CURL_RC=28 on the anti-vacuity leg.
 		By("control: an unlabelled pod reaches the metadata stand-in on :80 (destination is up)")
 		logs := runGatedEgressProbe(tenantNS, "metadata-control", false, metadataHTTP, metadataHTTP)
 		Expect(logs).To(MatchRegexp(`GATE_RC=0(\s|$)`),

@@ -15,7 +15,7 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/gmc/test/utils"
 )
 
-// E2E_AGC_WorkerSecurityContext is the CI guard for Q115: the secure-by-default
+// E2E_AGC_WorkerSecurityContext is the CI guard for the secure-by-default
 // worker SecurityContext must produce a pod kubelet will actually admit.
 //
 // The provisioner stamps pod-level runAsNonRoot:true on the baseline/default
@@ -61,7 +61,7 @@ var _ = Describe("E2E_AGC_WorkerSecurityContext", Ordered, func() {
 		// Deployment-ready only means the health server is up; it is decoupled
 		// from token acquisition. Gate on a reconciled RunnerSet so the session
 		// wait below starts from an operational AGC rather than absorbing the
-		// AGC's whole startup budget (Q134).
+		// AGC's whole startup budget.
 		utils.WaitForRunnerSetReconciled(tenantNS, 4*time.Minute)
 
 		// Distinct port base from job_lifecycle (19090) and worker_lifecycle (19300).
@@ -69,7 +69,7 @@ var _ = Describe("E2E_AGC_WorkerSecurityContext", Ordered, func() {
 	})
 
 	// On failure, dump AGC + fakegithub state before AfterAll tears down the
-	// namespace, so a "no session" / "no worker pod" timeout (Q134)
+	// namespace, so a "no session" / "no worker pod" timeout
 	// is debuggable from CI logs rather than a bare Eventually timeout.
 	AfterEach(func() {
 		if CurrentSpecReport().Failed() {
@@ -103,7 +103,7 @@ var _ = Describe("E2E_AGC_WorkerSecurityContext", Ordered, func() {
 		// AFTER the (large) runner image is pulled — hence the generous timeout.
 		// Success = the container reaches a running OR terminated state (its
 		// runtime fate against fakegithub is irrelevant; what matters is that it
-		// got PAST admission). A Q115 regression instead pins the container in
+		// got PAST admission). A regression there instead pins the container in
 		// state.waiting.reason=CreateContainerConfigError, which we surface
 		// immediately rather than waiting out the full timeout.
 		Eventually(func(g Gomega) {

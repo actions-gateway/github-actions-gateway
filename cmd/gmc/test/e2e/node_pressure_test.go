@@ -17,7 +17,7 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/gmc/test/utils"
 )
 
-// The node-pressure eviction lever (Q1177). The live eviction specs need a genuine
+// The node-pressure eviction lever. The live eviction specs need a genuine
 // kubelet node-pressure kill of one chosen worker: the ungraceful SIGKILL whose
 // conclusion latency they measure, and the shape the eviction arm re-runs. The pod-level
 // ephemeral-storage overshoot they used before is an own-limit eviction, which recovery

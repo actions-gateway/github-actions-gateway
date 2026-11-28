@@ -23,7 +23,7 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/gmc/test/utils"
 )
 
-// E2E_Tracing_CollectorOverTLS is the Q1281 gate: a proxied tenant's spans reach an
+// E2E_Tracing_CollectorOverTLS pins that a proxied tenant's spans reach an
 // in-cluster collector over TLS, through the two fields spec.tracing grew for it, with no
 // NetworkPolicy applied by hand and no CA installed anywhere but the named ConfigMap.
 //

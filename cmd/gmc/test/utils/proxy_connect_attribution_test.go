@@ -5,8 +5,8 @@ import (
 	"testing"
 )
 
-// The three log lines below are copied from the 2026-09-16 kindnet e2e run
-// (job 104998010114), the occurrence Q1119 was filed on. Keeping the real
+// The three log lines below are copied from a failed kindnet e2e run
+// (job 104998010114). Keeping the real
 // encoding matters: the dial error is a nested field inside slog's JSON record,
 // so a scorer that scanned for a bare substring would read the whole record.
 const (
@@ -21,7 +21,7 @@ func logOf(lines ...string) string { return strings.Join(lines, "\n") + "\n" }
 // TestAttributeProxyConnectReachesEveryVerdict drives all four arms. The suite
 // exists because the banner's value is that it can come back with the opposite
 // answer: a classifier that returned UPSTREAM-DIAL-FAILED for everything would
-// have read the 2026-09-16 failure exactly as correctly as this one does, and
+// have read that job's failure exactly as correctly as this one does, and
 // nothing in a green CI run would have said otherwise.
 func TestAttributeProxyConnectReachesEveryVerdict(t *testing.T) {
 	cases := []struct {
@@ -64,7 +64,7 @@ func TestAttributeProxyConnectReachesEveryVerdict(t *testing.T) {
 			want: ProxyConnectUpstreamDialFailed,
 		},
 		{
-			// The 2026-09-16 shape: one replica unreadable, the other carrying
+			// That job's shape: one replica unreadable, the other carrying
 			// the evidence. An unreadable replica must not veto a readable one.
 			name: "one unreadable replica beside one with evidence",
 			evidence: []ProxyReplicaEvidence{
@@ -135,8 +135,8 @@ func TestScoreProxyReplicaLogIgnoresCountsWhenUnreadable(t *testing.T) {
 }
 
 // TestProxyConnectGuidanceRefusesTheHTTPLayerExplanation pins the sentence that
-// separates this banner from the runner-host GitHub preflight (Q352). That
-// probe scored the 2026-09-16 v1 failure BLOCKED on a 403 rate limit and told
+// separates this banner from the runner-host GitHub preflight. That
+// probe scored that job's v1 failure BLOCKED on a 403 rate limit and told
 // the reader to re-run — but a 403 arrives through a completed TCP connection,
 // which is the hop this failure never reached, and the v2 failure minutes later
 // scored REACHABLE on the identical signature.

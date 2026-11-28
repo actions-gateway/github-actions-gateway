@@ -18,7 +18,7 @@ import (
 
 // E2E_V2_SameNameAcrossNamespaces runs two tenants that hold every object name in
 // common, in different namespaces, against one GitHub org. Only the scale-set name,
-// which is the first runner label, differs: the Q791 guard requires that much.
+// which is the first runner label, differs: the ScaleSet name-uniqueness guard requires that much.
 var _ = Describe("E2E_V2_SameNameAcrossNamespaces", Ordered, func() {
 	const (
 		nsA, nsB       = "tenant-v2-samename-a", "tenant-v2-samename-b"

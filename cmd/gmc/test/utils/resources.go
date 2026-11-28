@@ -68,8 +68,8 @@ var webhookTransportErrorRe = regexp.MustCompile(
 // reach the webhook. Under the parallel e2e suite (`--procs 6`) a single
 // webhook POST can transiently hit `context deadline exceeded` even though the
 // GMC pod is `1/1 Running` with programmed endpoints; with `failurePolicy: Fail`
-// and no apiserver-side retry, that one stall hard-fails a plain one-shot apply
-// (Q391). Retrying rides out the blip.
+// and no apiserver-side retry, that one stall hard-fails a plain one-shot apply.
+// Retrying rides out the blip.
 //
 // It is NOT a blind retry: a clean apply returns nil immediately, and a genuine
 // webhook DENIAL (or any non-transport error) is returned on the FIRST attempt
@@ -224,7 +224,7 @@ spec:
 // the gateway's AGC, and v2's gateway teardown deliberately leaves RunnerSets alone
 // (they reference the gateway, they are not owned by it), so deleting the gateway
 // first removes the only controller that could release them and wedges the namespace
-// in Terminating (Q585). Every caller tears down its own namespace, so the RunnerSet
+// in Terminating. Every caller tears down its own namespace, so the RunnerSet
 // delete is namespace-wide. Timeouts prevent hangs if a controller is unavailable.
 func DeleteActionsGatewayCR(ns, name string) {
 	_, _ = Run(exec.Command("kubectl", "delete", "runnersets.actions-gateway.com", "--all",
@@ -266,7 +266,7 @@ func WaitForDeploymentReady(ns, name string, timeout time.Duration) {
 // registration + first session, all round-trips to the shared single-replica
 // fakegithub) into the session budget; under parallel CI load those round-trips
 // slow and the budget is exhausted before any session appears, surfacing as a
-// misleading "no session registered" timeout (Q134). Waiting for this stronger
+// misleading "no session registered" timeout. Waiting for this stronger
 // signal first separates "AGC still starting up" from "session failed to
 // register" and keeps each phase within its own budget.
 func WaitForRunnerSetReconciled(ns string, timeout time.Duration) {

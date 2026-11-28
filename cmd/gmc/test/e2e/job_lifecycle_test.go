@@ -52,7 +52,7 @@ var _ = Describe("E2E_AGC_JobLifecycle", Ordered, func() {
 
 		By("waiting for the AGC to complete a full reconcile")
 		// Deployment-ready only means the health server is up; gate on a reconciled
-		// RunnerSet so the session wait starts from an operational AGC (Q134).
+		// RunnerSet so the session wait starts from an operational AGC.
 		utils.WaitForRunnerSetReconciled(tenantNS, 4*time.Minute)
 
 		fakegithubPFCmd = startFakegithubPortForward(19090)

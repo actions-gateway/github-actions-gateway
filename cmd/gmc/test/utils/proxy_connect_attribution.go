@@ -149,7 +149,7 @@ func AttributeProxyConnect(evidence []ProxyReplicaEvidence) ProxyConnectAttribut
 // ProxyConnectGuidance is the triage instruction stamped under each verdict.
 //
 // UPSTREAM-DIAL-FAILED deliberately says what the runner-host GitHub preflight
-// (Q352) cannot settle. That probe scores an HTTP answer, so a 403 rate limit
+// cannot settle. That probe scores an HTTP answer, so a 403 rate limit
 // scores BLOCKED — yet a 403 arrives through a completed TCP connection and a
 // finished TLS handshake, which is the hop this failure never got past. The two
 // banners answer different questions and the dial-level one is the one that
