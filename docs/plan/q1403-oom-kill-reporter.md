@@ -94,17 +94,18 @@ A reader that does not know the names takes them as `Unknown`, as it does any ot
 So the reader sends the cgroup's level (in the pod, the pod's own, the QoS slice or the pods' root, above them), and the controller applies the same rows to it.
 The container must be the one the line's `task_memcg` is in, `OOMKilled` with exit 137, and named by the kernel's `Tasks in … are going to be killed due to memory.oom.group set`, which is outside the rate limit (read, `mem_cgroup_print_oom_group`), so a nested kill writes no `Log` reason either.
 
-**How it reads.** A second container in the agent's pod: uid 0, every capability dropped but `SYSLOG`, `allowPrivilegeEscalation: false`, `RuntimeDefault` seccomp, no `hostPath`, no device, not privileged, and the pod's `shareProcessNamespace` off.
+**How it reads.** A second container in the agent's pod: uid 0 in the agent's group, every capability dropped but `SYSLOG`, `allowPrivilegeEscalation: false`, `RuntimeDefault` seccomp, no `hostPath`, no device, not privileged, and the pod's `shareProcessNamespace` off.
 
 - `SYSLOG_ACTION_READ_ALL` needs `CAP_SYSLOG` where `dmesg_restrict` is 1, and no capability where it is 0 (read, `check_syslog_permissions`).
 - containerd's default seccomp profile allows the call where the container has that capability (read, containerd v2.1.0 `seccomp_default.go`).
 - The capability must be held in the host's user namespace (read, `capable`), so not under `hostUsers: false`.
-- A security module can refuse the call as well (read, `check_syslog_permissions`), and the option then reports nothing.
+- A security module can refuse the call as well (read, `check_syslog_permissions`); a reader refused at its first read logs that once and stays up reading nothing, so the option reports nothing and the agent's pod stays ready.
 - uid 0, because an unprivileged uid keeps a capability over `exec` only from an ambient set or a file's, and `no_new_privs` takes the file's back (read, `cap_bprm_creds_from_file`); that Kubernetes sets no ambient one is recall.
 - `READ_ALL` takes no line from anyone, where `SYSLOG_ACTION_READ` shares one position with every `/proc/kmsg` reader (read, `syslog_seq`) and is not used.
 
 It has no service-account token: the pod mounts none by default, and the agent's is projected into the agent's container alone.
 It hands the agent numbers over a socket the two share, a pod UID, a container ID, the level of the cgroup that ran out, a time, and never text.
+The agent makes the socket writable by its group alone, which the reader is in, since a uid 0 with no `CAP_DAC_OVERRIDE` is held to the socket's mode (measured on the kind lane: `connect: permission denied` without it).
 The report marks them as the log's, so a taken-over reader can make a `Log` reason, or a sentence beside a counters' reason, for its own node's pods, and take neither away.
 It reads at start, when a counter rises, and every few seconds, which is what finds a kill no counter showed.
 
@@ -128,7 +129,7 @@ Two ways are left:
   It cannot change how a path of its own starts: with its pod, or, for an unsandboxed `privileged-dind` job with `--cgroup-parent`, with whatever slice it named.
   **The reader matches the line against its full form, and refuses one**
   - whose prefix is not the kernel's facility at the priority the kernel prints a kill with, `<6>`;
-  - where a key appears twice, or `global_oom` and `oom_memcg` both do;
+  - where a key appears twice; one with both `global_oom` and `oom_memcg` is refused by the form, since the kernel prints one of the two after `mems_allowed`, except a node-wide line where `oom_memcg=` sits in a cgroup's name, which is still the kernel's line about its own victim;
   - where `constraint=CONSTRAINT_MEMCG` and an `oom_memcg` do not come together (read, `constrained_alloc`);
   - that does not end in `,task=…,pid=…,uid=…`, or prints a path as `(name too long)` or without a leading `/`;
   - whose victim is not inside the cgroup whose limit it names, which is where the kernel takes a victim from.
@@ -143,6 +144,7 @@ Two ways are left:
   It prints at priority 4, so the priority check refuses it.
   A segfault prints the process's name, 15 bytes, and one component of a path at priority 6 (read, `show_signal_msg`, x86), and a component holds no `/`, so the leading `/` refuses that.
   `logfc` prints a mount's error text unescaped too (read); the kernel is expected to have split that text at commas first (recall).
+  The kill's own line prints the victim's name, 15 bytes the job chose, and a newline there ends that line early, so a job can give its own kill a pid and uid of its choosing, or have its own line refused; either reaches its own pod alone, and the pid is used only to send a kill once.
   No full search was made for others.
   A privileged job can print what it likes (a module, reasoned).
 
@@ -673,10 +675,11 @@ PRs 1 to 6 are Q1403, which gates 2.1; the three that do not gate it have rows o
 | 6 | AGC, the record: the edge, and the reason in the failed job's record and Event, with a test for each of [its limits](#reading-it) | S | The answer outliving the worker |
 | 7 | (Q1406, built) AGC, the action: the setting through the GMC, the wait, text by reason, no raise and no re-run above the container; its e2e and docs | M | D3 |
 | 8 | ([Q1408](../queue/Q1408.md)) The re-run class | M, and a dogfood run | After 2.1 |
-| 9 | ([Q1407](../queue/Q1407.md)) The kernel-log option: the second container and its chart value, the parser and its fixtures, the two-witness table in the controller, its words in PR 6's record, an e2e lane with it on (reading 10) and its part of the operator's page | L | D1's option |
+| 9a | The kernel-log option's reader: the parser and its fixtures, the second container and its chart value, the numbers in the agent's report, the e2e lane with it on (reading 10 on kind) and its part of the operator's page | M | D1's option |
+| 9b | ([Q1407](../queue/Q1407.md)) The kernel-log option's witness: the two-witness table in the controller, the four `Log` reasons, their words in PR 6's record, and an e2e kill the counters miss | M | D1's option, after 7 |
 
 **Order.** 1, then 2 and 4 together, 3, 5; 6 any time after 2 fixes the condition's type, and 7 after 6.
-9 after 5 and 6.
+9a after 5 and 6, and 9b after 7 and 9a.
 PRs 1 to 5 have no gateway code and can run beside the 2.1 stream; 6 needs the edge Q1389 landed in the same predicate, and 7 the text Q1400 did.
 PR 1 starts from files a local container gives.
 A kubelet's are the kind run's, which PR 1 carries as its test data.
