@@ -244,6 +244,21 @@ Check the planned-but-unbuilt work the field already anticipates — the Queue a
 If a deferred item extends the same axis, the shape has to accommodate it now.
 Enum values that are *not yet accepted* are still a design constraint: `Probe`/`Provision` are the reason `Observe` is named the way it is.
 
+### Write the godoc from the code, for the operator reading the reference
+
+A field's godoc becomes its CRD description and its row in [the API reference](../reference/api.md), which is often all an operator reads before setting it.
+Write it from the code that consumes the field, not from the design that proposed it:
+
+- **One paragraph per enum value**, each saying what that value does.
+  The generator puts each paragraph on its own line, so one paragraph comparing every value reads as a single block.
+- **Say why to choose a value other than the default**: what goes wrong without it, in terms the operator can see.
+- **Say what each value does when what it depends on is missing**, such as a component that is not installed or a credential that is not set.
+  "Nothing changes" is an answer worth writing down.
+- **Read every behavioural claim against the code before review.** An Event's reason, a metric's label and a log message are three different names, and an operator searching for the wrong one finds nothing.
+
+`oomKillReasons` (Q1406) needed all four after two clean reviews.
+Its description said a withheld re-run's Event carried `above_container`, which is only the metric's `reason` label, and it said neither why to set `Act` nor what either value does without the oom-reporter.
+
 ### If the chart renders an instance of the CRD, omit the new field when empty
 
 Adding an optional field is additive to the *schema* and still breaks `helm upgrade` when the chart also renders an object of that kind.
