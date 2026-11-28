@@ -208,11 +208,11 @@ func TestRunnerSetWebhook_SameLabelDifferentNamespaceIsAllowed(t *testing.T) {
 	require.NoError(t, err)
 }
 
-// TestRunnerSetWebhook_ScaleSetLabelScope covers the label-uniqueness guard: a scale
-// set is adopted BY NAME against the Actions service the gateway's githubURL reaches, so the uniqueness
-// boundary is that GitHub scope and not the namespace. Two tenants under one org
-// claiming one first runnerLabel would drive a single scale set, each AGC acquiring
-// the other's jobs.
+// TestRunnerSetWebhook_ScaleSetLabelScope covers the label-uniqueness guard: a
+// scale set is adopted BY NAME against the Actions service the gateway's githubURL
+// reaches, so the uniqueness boundary is that GitHub scope and not the namespace.
+// Two tenants under one org claiming one first runnerLabel would drive a single
+// scale set, each AGC acquiring the other's jobs.
 func TestRunnerSetWebhook_ScaleSetLabelScope(t *testing.T) {
 	ctx := context.Background()
 

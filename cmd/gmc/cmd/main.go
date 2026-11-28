@@ -174,7 +174,7 @@ func parseAllowedEgressCIDRs(raw string) ([]*net.IPNet, error) {
 // GMC fails closed at startup rather than reconciling a NetworkPolicy the
 // apiserver rejects or that silently mis-scopes AGC apiserver egress. An empty
 // or whitespace-only value yields a nil slice, which keeps the AGC NetworkPolicy
-// apiserver-egress rule any-destination (the default; scoping it is opt-in).
+// apiserver-egress rule any-destination (the secure default; scoping it is opt-in).
 func parseAPIServerCIDRs(raw string) ([]string, error) {
 	var cidrs []string
 	for _, part := range strings.Split(raw, ",") {

@@ -335,8 +335,9 @@ func TestV2ActionsGatewayWebhook_PublicGitHubAlias(t *testing.T) {
 
 // TestV2ActionsGatewayWebhook_ScaleSetLabelScope is the gateway corner of the
 // label-uniqueness guard. A RunnerSet applied before its gateway has no resolvable
-// GitHub scope and admits unchecked (§H.7), so without this half the guard is bypassable by apply
-// order: the arriving gateway is the first object that can see the conflict.
+// GitHub scope and admits unchecked (§H.7), so without this half the guard is
+// bypassable by apply order: the arriving gateway is the first object that can see
+// the conflict.
 func TestV2ActionsGatewayWebhook_ScaleSetLabelScope(t *testing.T) {
 	ctx := context.Background()
 

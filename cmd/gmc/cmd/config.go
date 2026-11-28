@@ -139,10 +139,10 @@ func resolveConfig(cfg *gmcFlags, getenv func(string) string) (*resolvedConfig, 
 }
 
 // buildCacheOptions narrows the informer the watched PriorityClass allowlist needs
-// to the single object it reads, so the GMC needs no broad read grant for
-// it. The allowlist is a cluster-scoped PriorityClassAllowlist CR (a VAP paramKind
-// must be a CRD, not a ConfigMap), so it needs no namespace, only a name-pinned field selector. With no allowlist name
-// configured this returns empty options (a no-op).
+// to the single object it reads, so the GMC needs no broad read grant for it. The
+// allowlist is a cluster-scoped PriorityClassAllowlist CR (a VAP paramKind must be
+// a CRD, not a ConfigMap), so it needs no namespace, only a name-pinned field
+// selector. With no allowlist name configured this returns empty options (a no-op).
 func buildCacheOptions(cfg *gmcFlags, podNamespace string) (cache.Options, error) {
 	cacheOptions := cache.Options{}
 	byObject := map[client.Object]cache.ByObject{}

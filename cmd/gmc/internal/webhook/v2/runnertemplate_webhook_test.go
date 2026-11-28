@@ -110,11 +110,11 @@ func rtWithPriorityClass(priorityClassName string) *agcv2.RunnerTemplate {
 }
 
 // TestRunnerTemplate_PodTemplatePriorityClassBypass pins the podTemplate
-// PriorityClass gate on the v2 surface. podTemplate is a full PodTemplateSpec the AGC copies verbatim into
-// the worker pod, so an ungated priorityClassName let a tenant name
-// system-cluster-critical (value 2000000000, PreemptLowerPriority — shipped in every
-// cluster, not restricted to kube-system) and preempt other tenants' pods. The
-// reserved-field CEL rules never covered it.
+// PriorityClass gate on the v2 surface. podTemplate is a full PodTemplateSpec the
+// AGC copies verbatim into the worker pod, so an ungated priorityClassName let a
+// tenant name system-cluster-critical (value 2000000000, PreemptLowerPriority —
+// shipped in every cluster, not restricted to kube-system) and preempt other
+// tenants' pods. The reserved-field CEL rules never covered it.
 func TestRunnerTemplate_PodTemplatePriorityClassBypass(t *testing.T) {
 	t.Run("system-cluster-critical rejected under the secure default", func(t *testing.T) {
 		v := &RunnerTemplateCustomValidator{} // nil allowlist == secure default
@@ -314,9 +314,9 @@ func TestClusterRunnerTemplateCustomValidator_ValidateDelete(t *testing.T) {
 	require.NoError(t, err, "delete is a no-op")
 }
 
-// TestReapBlockingSidecarWarning asserts the reap-blocking-sidecar admission warning
-// is emitted for a regular sidecar, suppressed by a native sidecar or the opt-out annotation, and —
-// critically — never blocks admission in any case.
+// TestReapBlockingSidecarWarning asserts the reap-blocking-sidecar admission
+// warning is emitted for a regular sidecar, suppressed by a native sidecar or the
+// opt-out annotation, and — critically — never blocks admission in any case.
 func TestReapBlockingSidecarWarning(t *testing.T) {
 	runner := corev1.Container{Name: "runner"}
 	dind := corev1.Container{Name: "dind"}
