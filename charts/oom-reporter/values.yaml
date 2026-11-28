@@ -52,8 +52,8 @@ agent:
 # The agent keeps them in its report. In this release the controller reads none
 # of them, so turning it on changes no condition and no Event.
 #
-# The container is the node's uid 0 with CAP_SYSLOG and no other capability, no
-# token and no hostPath. Taken over, it reads the node's whole kernel log, with
+# The container is the node's uid 0 in the agent's group, with CAP_SYSLOG and no
+# other capability, no token and no hostPath. Taken over, it reads the node's whole kernel log, with
 # the name and size of every process in each kill's dump, any tenant's, and can
 # clear that log. A policy that refuses added capabilities refuses it.
 kernelLog:

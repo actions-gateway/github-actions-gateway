@@ -104,7 +104,8 @@ The container must be the one the line's `task_memcg` is in, `OOMKilled` with ex
 - `READ_ALL` takes no line from anyone, where `SYSLOG_ACTION_READ` shares one position with every `/proc/kmsg` reader (read, `syslog_seq`) and is not used.
 
 It has no service-account token: the pod mounts none by default, and the agent's is projected into the agent's container alone.
-It hands the agent numbers over a socket the two share, which the agent makes writable by its group alone, since a uid 0 with no `CAP_DAC_OVERRIDE` is held to the socket's mode (measured on the kind lane: `connect: permission denied` without it), a pod UID, a container ID, the level of the cgroup that ran out, a time, and never text.
+It hands the agent numbers over a socket the two share, a pod UID, a container ID, the level of the cgroup that ran out, a time, and never text.
+The agent makes the socket writable by its group alone, which the reader is in, since a uid 0 with no `CAP_DAC_OVERRIDE` is held to the socket's mode (measured on the kind lane: `connect: permission denied` without it).
 The report marks them as the log's, so a taken-over reader can make a `Log` reason, or a sentence beside a counters' reason, for its own node's pods, and take neither away.
 It reads at start, when a counter rises, and every few seconds, which is what finds a kill no counter showed.
 
