@@ -1,7 +1,11 @@
 // Package rule names the limit that ran out when a pod's container was killed for memory.
 package rule
 
-import "github.com/actions-gateway/github-actions-gateway/oomreporter/internal/cgroup"
+import (
+	"strings"
+
+	"github.com/actions-gateway/github-actions-gateway/oomreporter/internal/cgroup"
+)
 
 // Reason is the limit that ran out.
 type Reason string
@@ -18,6 +22,50 @@ const (
 	// Unknown claims nothing.
 	Unknown Reason = "Unknown"
 )
+
+// The kernel's log's reasons, where its line names the limit and the counters name none.
+const (
+	LogContainerLimit Reason = "LogContainerLimit"
+	LogPodLimit       Reason = "LogPodLimit"
+	LogPodsLimit      Reason = "LogPodsLimit"
+	LogAbovePods      Reason = "LogAbovePods"
+)
+
+// Log is the kernel's log's reason for r, Unknown for one that names no limit.
+func (r Reason) Log() Reason {
+	switch r {
+	case ContainerLimit, PodLimit, PodsLimit, AbovePods:
+		return "Log" + r
+	}
+	return Unknown
+}
+
+// Counters is the limit a kernel's log's reason names, and r itself for any other.
+func (r Reason) Counters() Reason {
+	if base, ok := strings.CutPrefix(string(r), "Log"); ok && Reason(base).Log() == r {
+		return Reason(base)
+	}
+	return r
+}
+
+// OfLevel names the limit at the level of the cgroup the kernel's line says ran out. The
+// kubelet caps a pod's cgroup without a pod-level limit too, as Decide says.
+func OfLevel(l cgroup.Level, podLimit bool) Reason {
+	switch l {
+	case cgroup.InPod:
+		return ContainerLimit
+	case cgroup.PodLevel:
+		if podLimit {
+			return PodLimit
+		}
+		return ContainerLimit
+	case cgroup.QoSLevel, cgroup.RootLevel:
+		return PodsLimit
+	case cgroup.Above:
+		return AbovePods
+	}
+	return Unknown
+}
 
 // Decide names the limit behind r. podLimit is whether the pod's spec.resources sets a
 // memory limit: the kubelet caps a pod's cgroup without one too, at the sum of its

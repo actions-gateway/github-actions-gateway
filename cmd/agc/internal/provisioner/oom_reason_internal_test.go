@@ -90,6 +90,8 @@ func TestOOMReason_IsSaidBesideTheKill(t *testing.T) {
 		"PodsLimit":      "the memory limit that the node's pods share ran out, or that of those of one QoS class",
 		"AbovePods":      "memory ran out above the pods, which on an ordinary node is the node's",
 		"Unknown":        "which limit ran out is not known",
+		"LogPodLimit":    "by the kernel's log alone, the memory limit in the pod's spec.resources ran out",
+		"LogAbovePods":   "by the kernel's log alone, memory ran out above the pods, which on an ordinary node is the node's",
 	} {
 		t.Run(reason, func(t *testing.T) {
 			pod := oomWorker()
@@ -158,7 +160,7 @@ func TestOOMReason_AddsNothingButWordsToAKill(t *testing.T) {
 		{"a healthy worker", green, saying(green, runnerContainer, "ContainerLimit"), ""},
 		{"a container the pod has not", oomWorker(), saying(oomWorker(), "other", "ContainerLimit"), killedWithNoReason},
 		{"a reason with no words", oomWorker(), withCondition(oomWorker(), runnerCondition, "Anything", corev1.ConditionTrue), killedWithNoReason},
-		{"a log reason, which is PR 9's", oomWorker(), withCondition(oomWorker(), runnerCondition, "LogPodLimit", corev1.ConditionTrue), killedWithNoReason},
+		{"a log reason that is not True", oomWorker(), withCondition(oomWorker(), runnerCondition, "LogPodLimit", corev1.ConditionUnknown), killedWithNoReason},
 		{"a condition that is False", oomWorker(), withCondition(oomWorker(), runnerCondition, "ContainerLimit", corev1.ConditionFalse), killedWithNoReason},
 		{"a condition of another domain", oomWorker(), withCondition(oomWorker(), "oom.example.com/runner", "ContainerLimit", corev1.ConditionTrue), killedWithNoReason},
 		{"a sidecar that survived a nested kill", sidecar(func(cs *corev1.ContainerStatus) { cs.State.Terminated.ExitCode = 143 }),
@@ -192,6 +194,11 @@ func TestOOMReason_TheFirstForAContainerStands(t *testing.T) {
 		{"Unknown, a reason, another", []string{"Unknown", "PodsLimit", "AbovePods"}, "PodsLimit"},
 		{"Unknown twice", []string{"Unknown", "Unknown"}, "Unknown"},
 		{"Unknown, then no condition", []string{"Unknown", ""}, "Unknown"},
+		{"the log's over Unknown", []string{"Unknown", "LogPodsLimit"}, "LogPodsLimit"},
+		{"the counters' over the log's", []string{"LogPodsLimit", "ContainerLimit"}, "ContainerLimit"},
+		{"not the log's over the counters'", []string{"PodLimit", "LogAbovePods"}, "PodLimit"},
+		{"not Unknown over the log's", []string{"LogAbovePods", "Unknown"}, "LogAbovePods"},
+		{"not another log's over the log's", []string{"LogAbovePods", "LogPodLimit"}, "LogAbovePods"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			pod := oomWorker()

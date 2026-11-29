@@ -21,6 +21,8 @@ A condition of type `oom.actions-gateway.com/<container>`, and an Event whose re
 | `AbovePods` | Memory above the node's pods: on an ordinary node, the node's own |
 | `Unknown` | Not known from the counters. The condition's status is `Unknown` |
 
+With [the kernel log](#the-kernel-log-as-an-option) on, the same four limits can also read `LogContainerLimit`, `LogPodLimit`, `LogPodsLimit` and `LogAbovePods`.
+
 A kill that ended no container, such as a build's child process, gets the Event `OOMProcessKilled` alone.
 
 Read the condition of a pod's `runner` container:
@@ -77,7 +79,17 @@ It adds a `hostPath` pod on every node, a namespace at the Pod Security level `p
 `kernelLog.enabled`, off by default, adds a second container to each agent's pod.
 It reads the kernel's own line for each out-of-memory kill, which names the limit outright, and hands the agent four numbers for it: the pod, the container killed, where the limit was, and when.
 The agent keeps them in its report ConfigMap.
-In this release nothing reads them: turning the option on changes no condition, no Event, and nothing the gateway does.
+The controller reads each line beside the counters, for a container its status shows `OOMKilled` with exit code 137:
+
+| Counters | Kernel's line | Reason written |
+|---|---|---|
+| A limit | The same, or none | The counters' |
+| A limit | Another | The counters', and the condition and Event add what the line names |
+| `Unknown`, or the agent missed the kill | A limit | `Log` and the line's limit, such as `LogContainerLimit`, with status `True` and an Event of the same name |
+| `Unknown`, or the agent missed the kill | None | As with the option off |
+
+A `Log` reason replaces nothing but `Unknown`, and the counters' later answer replaces it.
+The gateway acts on none of the four: under `oomKillReasons: Act` they end no wait and change no action, and the failed job's record says the kernel's log alone named the limit.
 
 Turning it on grants more than the counters need:
 
@@ -98,7 +110,8 @@ kubectl logs -n <release-namespace> <agent-pod> -c log-reader
 ```
 
 On the repository's kind lane the option is on, each kill's line is required in the agent's report at the limit the kernel names, and a line a job forged with its own cgroup names is required to be refused.
-A line a job forges about its own pod can still be taken.
+A kill made while the worker had no agent is required to read `LogContainerLimit`.
+A line a job forges about its own pod can still be taken, and then reads as a `Log` reason on that pod alone, which the gateway does not act on.
 
 ## Where its answers have been checked
 

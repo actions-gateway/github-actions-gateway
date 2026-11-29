@@ -676,7 +676,7 @@ PRs 1 to 6 are Q1403, which gates 2.1; the three that do not gate it have rows o
 | 7 | (Q1406, built) AGC, the action: the setting through the GMC, the wait, text by reason, no raise and no re-run above the container; its e2e and docs | M | D3 |
 | 8 | ([Q1408](../queue/Q1408.md)) The re-run class | M, and a dogfood run | After 2.1 |
 | 9a | The kernel-log option's reader: the parser and its fixtures, the second container and its chart value, the numbers in the agent's report, the e2e lane with it on (reading 10 on kind) and its part of the operator's page | M | D1's option |
-| 9b | ([Q1407](../queue/Q1407.md)) The kernel-log option's witness: the two-witness table in the controller, the four `Log` reasons, their words in PR 6's record, and an e2e kill the counters miss | M | D1's option, after 7 |
+| 9b | (Q1407, built) The kernel-log option's witness: the two-witness table in the controller, the four `Log` reasons, their words in PR 6's record, and an e2e kill the counters miss | M | D1's option, after 7 |
 
 **Order.** 1, then 2 and 4 together, 3, 5; 6 any time after 2 fixes the condition's type, and 7 after 6.
 9a after 5 and 6, and 9b after 7 and 9a.

@@ -78,7 +78,7 @@ func TestJudge_SaysWhichAreJoined(t *testing.T) {
 		"one the agent was late for, also": {[]report.Kill{kill(killedAt, cgroup.Rise{Late: true, GroupKills: 1})}, true},
 	} {
 		t.Run(name, func(t *testing.T) {
-			verdicts, _ := judge(p, tc.kills)
+			verdicts, _ := judge(p, tc.kills, nil)
 			require.Len(t, verdicts, 1)
 			assert.Equal(t, "runner", verdicts[0].ended.name)
 			assert.Equal(t, tc.joined, verdicts[0].joined)
@@ -87,7 +87,7 @@ func TestJudge_SaysWhichAreJoined(t *testing.T) {
 }
 
 func judged(p *corev1.Pod, kills ...report.Kill) (got []string, processes []time.Time) {
-	verdicts, processes := judge(p, kills)
+	verdicts, processes := judge(p, kills, nil)
 	for _, v := range verdicts {
 		got = append(got, fmt.Sprintf("%s %s", v.ended.name, v.reason))
 	}
@@ -320,7 +320,7 @@ func TestJudge_SaysWhetherALimitInsideRanOutWithALateKill(t *testing.T) {
 		"nor where needed": {cgroup.Rise{Confirmed: true, GroupKills: 1}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
-			verdicts, _ := judge(pod(dead("runner", 1, killedAt)), []report.Kill{kill(killedAt, tc.rise)})
+			verdicts, _ := judge(pod(dead("runner", 1, killedAt)), []report.Kill{kill(killedAt, tc.rise)}, nil)
 			assert.Len(t, verdicts, 1)
 			assert.Equal(t, tc.want, strings.Contains(verdicts[0].text(), wordsNone))
 		})
@@ -329,7 +329,10 @@ func TestJudge_SaysWhetherALimitInsideRanOutWithALateKill(t *testing.T) {
 
 func TestWords_EveryReasonHasItsOwn(t *testing.T) {
 	seen := map[string]bool{}
-	for _, r := range []rule.Reason{rule.ContainerLimit, rule.PodLimit, rule.PodsLimit, rule.AbovePods, rule.Unknown} {
+	for _, r := range []rule.Reason{
+		rule.ContainerLimit, rule.PodLimit, rule.PodsLimit, rule.AbovePods, rule.Unknown,
+		rule.LogContainerLimit, rule.LogPodLimit, rule.LogPodsLimit, rule.LogAbovePods,
+	} {
 		assert.NotEmpty(t, words[r])
 		assert.False(t, seen[words[r]])
 		seen[words[r]] = true

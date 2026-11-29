@@ -40,6 +40,8 @@ type verdict struct {
 	joined bool
 	// weak: it takes back nothing that another kill says of the container.
 	weak bool
+	// logSays is the other limit the kernel's line names, where the counters name one.
+	logSays rule.Reason
 }
 
 // ended is an end of a container.
@@ -60,8 +62,9 @@ func (l life) at(t time.Time) bool {
 	return l.start.Before(t.Truncate(time.Second)) && (l.end.IsZero() || t.Sub(l.end) <= endedWithin+time.Second)
 }
 
-// judge returns pod's verdicts by container, and when kills ended no container.
-func judge(pod *corev1.Pod, kills []report.Kill) (verdicts []verdict, processes []time.Time) {
+// judge returns pod's verdicts by container, and when kills ended no container. The kernel's
+// lines add words, and an answer only where the counters give none.
+func judge(pod *corev1.Pod, kills []report.Kill, lines []report.Line) (verdicts []verdict, processes []time.Time) {
 	all, lives := containers(pod)
 	// A container whose own counts show a kill is not looked for behind another.
 	shown := map[string]bool{}
@@ -140,17 +143,49 @@ func judge(pod *corev1.Pod, kills []report.Kill) (verdicts []verdict, processes 
 			processes = append(processes, v.at)
 		}
 	}
+	says := logSays(pod, all, lines)
 	for _, e := range all {
 		if !e.oom {
 			continue
 		}
-		if v, ok := by[e.name]; ok {
-			verdicts = append(verdicts, v)
-		} else if v, ok := weak[e.name]; ok {
-			verdicts = append(verdicts, v)
+		v, ok := by[e.name]
+		if !ok {
+			v, ok = weak[e.name]
 		}
+		log, seen := says[e.id]
+		switch {
+		case seen && (!ok || v.reason == rule.Unknown):
+			v = verdict{ended: e, reason: log.Log(), at: e.at, weak: true}
+		case seen && log != v.reason:
+			v.logSays = log
+		case !ok:
+			continue
+		}
+		verdicts = append(verdicts, v)
 	}
 	return verdicts, processes
+}
+
+// logSays returns the limit the kernel's lines name for each of pod's containers killed whole
+// for memory, by its ID, and none for one whose lines disagree.
+func logSays(pod *corev1.Pod, all []ended, lines []report.Line) map[string]rule.Reason {
+	says, torn := map[string]rule.Reason{}, map[string]bool{}
+	for _, l := range lines {
+		for _, e := range all {
+			if !e.oom || e.code != exitSIGKILL || l.Container != e.id || !near(time.UnixMilli(l.At), e.at) {
+				continue
+			}
+			r := rule.OfLevel(l.Level, podLimit(pod))
+			if was, ok := says[e.id]; ok && was != r {
+				torn[e.id] = true
+			}
+			says[e.id] = r
+		}
+	}
+	for id := range torn {
+		delete(says, id)
+	}
+	return says
 }
 
 func near(kill, end time.Time) bool {

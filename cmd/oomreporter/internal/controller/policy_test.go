@@ -16,6 +16,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/actions-gateway/github-actions-gateway/oomreporter/internal/report"
+	"github.com/actions-gateway/github-actions-gateway/oomreporter/internal/rule"
 )
 
 // The chart is outside this module, and the symlink keeps it an input of the test cache.
@@ -72,12 +73,19 @@ func TestPolicies_LeaveRoomForTheLongestConditionAndReport(t *testing.T) {
 		return n
 	}
 	assert.Equal(t, report.MaxSize, most("object.data[k].size()"))
-	v := verdict{ended: ended{name: strings.Repeat("a", 63), id: "containerd://" + strings.Repeat("a", 64), at: killedAt}, none: true}
-	for v.reason = range words {
-		c, _ := v.condition(pod(), killedAt)
-		assert.LessOrEqual(t, len(c.Reason), most("c.?reason.orValue('').size()"))
-		// Another runtime's IDs may be longer.
-		assert.LessOrEqual(t, len(c.Message)+100, most("c.?message.orValue('').size()"))
+	e := ended{name: strings.Repeat("a", 63), id: "containerd://" + strings.Repeat("a", 64), at: killedAt}
+	// Only the counters' answer is told what else the log names, and none of it is one they were
+	// late for.
+	for _, v := range []verdict{{ended: e, none: true}, {ended: e, logSays: rule.AbovePods}} {
+		for v.reason = range words {
+			if v.logSays != "" && (v.reason == rule.Unknown || v.reason.Counters() != v.reason) {
+				continue
+			}
+			c, _ := v.condition(pod(), killedAt)
+			assert.LessOrEqual(t, len(c.Reason), most("c.?reason.orValue('').size()"))
+			// Another runtime's IDs may be longer.
+			assert.LessOrEqual(t, len(c.Message)+100, most("c.?message.orValue('').size()"), c.Message)
+		}
 	}
 }
 

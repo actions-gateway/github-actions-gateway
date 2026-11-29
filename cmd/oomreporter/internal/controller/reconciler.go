@@ -144,12 +144,12 @@ func (r *Reconciler) Reconcile(ctx context.Context, req reconcile.Request) (reco
 	if err != nil {
 		return reconcile.Result{}, err
 	}
-	kills, _, err := report.Decode(cm.Data[report.Key])
+	kills, lines, err := report.Decode(cm.Data[report.Key])
 	if err != nil {
 		log.FromContext(ctx).Info("skipped a report", "node", node, "reason", err.Error())
 		return reconcile.Result{RequeueAfter: left}, nil
 	}
-	wait, err := r.apply(ctx, node, kills)
+	wait, err := r.apply(ctx, node, kills, lines)
 	if err != nil && wait > 0 {
 		log.FromContext(ctx).Error(err, "failed to write to a pod", "node", node)
 		return reconcile.Result{RequeueAfter: min(wait, retryEvery)}, nil
@@ -203,16 +203,27 @@ func (r *Reconciler) expire(ctx context.Context, node string, cm *corev1.ConfigM
 	return 0, nil
 }
 
-// apply says what node's kills say of its pods, and returns how long it waits to say the rest.
-func (r *Reconciler) apply(ctx context.Context, node string, kills []report.Kill) (time.Duration, error) {
+// apply says what node's kills and the kernel's lines say of its pods, and returns how long it
+// waits to say the rest.
+func (r *Reconciler) apply(ctx context.Context, node string, kills []report.Kill, lines []report.Line) (time.Duration, error) {
 	maps.DeleteFunc(r.written, func(_ string, w writes) bool { return r.Now().Sub(w.since) >= writeEvery })
 	var uids []string
+	seen := map[string]bool{}
+	of := func(uid string) {
+		if !seen[uid] {
+			seen[uid] = true
+			uids = append(uids, uid)
+		}
+	}
 	by := map[string][]report.Kill{}
 	for _, k := range kills {
-		if by[k.Pod] == nil {
-			uids = append(uids, k.Pod)
-		}
+		of(k.Pod)
 		by[k.Pod] = append(by[k.Pod], k)
+	}
+	linesOf := map[string][]report.Line{}
+	for _, l := range lines {
+		of(l.Pod)
+		linesOf[l.Pod] = append(linesOf[l.Pod], l)
 	}
 	var wait time.Duration
 	var errs []error
@@ -229,7 +240,7 @@ func (r *Reconciler) apply(ctx context.Context, node string, kills []report.Kill
 				"node", node, "pod", client.ObjectKeyFromObject(pod), "podNode", pod.Spec.NodeName)
 			continue
 		}
-		verdicts, processes := judge(pod, by[uid])
+		verdicts, processes := judge(pod, by[uid], linesOf[uid])
 		verdicts = slices.DeleteFunc(verdicts, func(v verdict) bool {
 			left := v.ended.at.Add(hold).Sub(r.Now())
 			if !v.joined || left <= 0 || left > holdMost {
