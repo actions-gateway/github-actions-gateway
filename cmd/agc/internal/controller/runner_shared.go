@@ -226,8 +226,8 @@ func reconcileRateLimiter() workqueue.TypedRateLimiter[reconcile.Request] {
 // annotation when that start arrives. A start on a running worker is not one.
 //
 // The reason edge exists because a reporter's condition follows the worker's failure.
-// It is for the failed job's record alone, and the handler gives it no recovery
-// and no reconcile.
+// The handler adds it to the failed job's record and queues no reconcile; it starts a
+// recovery only for a kill that was waiting for that reason.
 func workerPodPhaseChangePredicate(labelKey string) predicate.Predicate {
 	hasLabel := func(obj client.Object) bool {
 		_, ok := obj.GetLabels()[labelKey]
