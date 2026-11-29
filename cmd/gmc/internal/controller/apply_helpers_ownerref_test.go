@@ -17,7 +17,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
-// The apply* helpers collapsed onto the shared applyManagedChild path. The
+// Most apply* helpers go through the shared applyManagedChild path. The
 // owner-reference decision is load-bearing for garbage collection: an un-owned
 // child is reclaimed only by the reconcileDelete finalizer, so if that finalizer
 // is force-removed the un-owned children leak. The policy is uniform

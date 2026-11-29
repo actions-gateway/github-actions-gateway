@@ -19,9 +19,9 @@ import (
 
 // The GitHub hosts an EgressProxy's referrers bind to it. The proxy's own
 // spec names no GitHub URL — that lives on the referring ActionsGateway's githubURL —
-// so the FQDN allowlist and the CONNECT suffix list were assembled from six public
-// hostnames alone, and a GitHub Enterprise Server tenant in an FQDN egress mode got an
-// allowlist naming six hosts none of its traffic uses.
+// so without the referrer graph the FQDN allowlist and the CONNECT suffix list would
+// hold only six public hostnames, none of which a GitHub Enterprise Server tenant's
+// traffic uses.
 //
 // This is the reconcile-side twin of the v2 webhook's referrerGitHubHosts, which
 // resolves the same graph in the opposite direction to guard noProxyCIDRs. The

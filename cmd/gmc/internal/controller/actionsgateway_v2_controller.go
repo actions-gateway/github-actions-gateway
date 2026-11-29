@@ -680,7 +680,7 @@ func boolConditionStatus(b bool) metav1.ConditionStatus {
 // --- apply helpers ---
 //
 // All delegate to applyManagedChild (apply_helpers.go), the one shared
-// CreateOrPatch code path. Like v1, the v2 reconciler stamps a
+// CreateOrPatch code path. The v2 reconciler stamps a
 // controller owner reference on every namespaced child; the sole exception is the
 // cluster-scoped applyClusterRunnerTemplateReaderBinding, which cannot be owned by
 // a namespaced ActionsGateway (see the ownerRef policy on applyManagedChild).
