@@ -22,7 +22,7 @@ import (
 // The revoke direction has no other detector. A withdrawn grant deletes a ConfigMap
 // the AGC cannot watch, so the only thing that fails the set closed is this requeue
 // riding out of a *resolved* reconcile — and the integration revoke leg is satisfied
-// by an incidental listener wake, so it stays green with the fold removed (Q999).
+// by an incidental listener wake, so it stays green with the fold removed.
 //
 // Asserted on Reconcile's returned Result rather than on a condition flipping,
 // because the Result is the whole mechanism: nothing else on this path can produce

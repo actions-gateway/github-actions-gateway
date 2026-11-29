@@ -60,8 +60,8 @@ type RunnerSetReconciler struct {
 	ScaleSetMetrics *scalesetlistener.Metrics
 	Log             *slog.Logger
 	Provisioner     *provisioner.Provisioner
-	// ImageResolver reads the runner version out of the worker image in its registry
-	// (Q988). Nil judges the image by its tag alone.
+	// ImageResolver reads the runner version out of the worker image in its registry.
+	// Nil judges the image by its tag alone.
 	ImageResolver RunnerImageResolver
 
 	// GatewayName scopes this AGC to a single ActionsGateway under multi-gateway
@@ -79,7 +79,7 @@ type RunnerSetReconciler struct {
 
 	// EventReader reads Events straight from the apiserver, bypassing the controller
 	// cache (production wires mgr.GetAPIReader()). It serves the capacity gate on a
-	// cluster whose gateway reports nodeAutoscaling: Present (Q406, Q470), where the
+	// cluster whose gateway reports nodeAutoscaling: Present, where the
 	// gate reads a stuck worker pod's Events to learn whether the cluster autoscaler
 	// declined to add a node for it.
 	//
@@ -96,8 +96,8 @@ type RunnerSetReconciler struct {
 	Now func() time.Time
 
 	// Sizing supplies the measured worker sizing recommendation surfaced in
-	// status.sizingRecommendation and judged by the SizingDrift condition (Q359
-	// Phase 2). Production wires the usage.Sampler; nil (e.g. sampling disabled,
+	// status.sizingRecommendation and judged by the SizingDrift condition.
+	// Production wires the usage.Sampler; nil (e.g. sampling disabled,
 	// unit tests) leaves any persisted recommendation untouched.
 	Sizing SizingSource
 
@@ -109,7 +109,7 @@ type RunnerSetReconciler struct {
 	// stopped is set by stopListeners when the manager's shutdown drain begins, and
 	// is never cleared: a reconciler that has drained does not come back. Every
 	// listener start path reads it, because a session opened after the drain is one
-	// nothing will delete (Q968).
+	// nothing will delete.
 	stopped atomic.Bool
 
 	// ownerRefsRestamped records, per RunnerSet, the UID restampConfigMapOwners last
@@ -143,26 +143,26 @@ type RunnerSetReconciler struct {
 	// wakeCh delivers owner-scoped GenericEvents to the source.Channel registered in
 	// SetupWithManager, so a listener/provisioner-pushed condition or event (drained
 	// in Reconcile by drainConditions/drainEvents) wakes the reconciler immediately
-	// rather than waiting for the next worker-Pod event or the resync period (Q333).
+	// rather than waiting for the next worker-Pod event or the resync period.
 	// Best-effort and never closed: senders use a non-blocking send (wakeReconciler),
 	// and the source's reader goroutine stops when the manager's context is cancelled.
 	wakeCh chan event.GenericEvent
 
 	// pendingConds retains listener-pushed conditions drained but not yet persisted, so a
-	// status-write conflict does not lose a one-shot listener condition (Q333).
+	// status-write conflict does not lose a one-shot listener condition.
 	pendingConds pendingConditions
 
 	reconcileCount atomic.Int64
 }
 
 // condUpdater returns a ConditionUpdater that enqueues onto conditionCh and wakes the
-// reconciler (wakeCh) so the pushed condition is drained promptly (Q333).
+// reconciler (wakeCh) so the pushed condition is drained promptly.
 func (r *RunnerSetReconciler) condUpdater() *channelConditionUpdater {
 	return &channelConditionUpdater{ch: r.conditionCh, wake: r.wakeCh}
 }
 
 // eventRecorder returns an EventRecorder that enqueues onto eventCh and wakes the
-// reconciler (wakeCh) so the pushed event is drained promptly (Q333).
+// reconciler (wakeCh) so the pushed event is drained promptly.
 func (r *RunnerSetReconciler) eventRecorder() *channelEventRecorder {
 	return &channelEventRecorder{ch: r.eventCh, wake: r.wakeCh}
 }
@@ -179,14 +179,14 @@ func (r *RunnerSetReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	}
 	r.ensureMaps()
 
-	// Export the worker-capacity conditions (Q303) as gauges from the cached client,
+	// Export the worker-capacity conditions as gauges from the cached client,
 	// so a stalled set is alertable without kube-state-metrics — the v2 twin of the
-	// v1 RunnerGroup registrations (Q319).
+	// v1 RunnerGroup registrations.
 	registerRunnerSetCapacityMetrics(mgr.GetClient())
 	registerRunnerSetEgressAuditMetrics(mgr.GetClient())
 
 	// Drain listener goroutines inside the manager's graceful shutdown so SIGTERM
-	// cannot kill the process mid-DELETE and leak GitHub-side sessions (Q222).
+	// cannot kill the process mid-DELETE and leak GitHub-side sessions.
 	if err := mgr.Add(&listenerShutdown{stop: r.stopListeners, log: r.Log, owner: "RunnerSet"}); err != nil {
 		return fmt.Errorf("add listener shutdown runnable: %w", err)
 	}
@@ -198,7 +198,7 @@ func (r *RunnerSetReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		For(&v2.RunnerSet{}).
 		// Worker pods carry LabelRunnerSet; re-reconcile on their lifecycle events
 		// so status.activeSessions and the reaper track pod phase transitions, and
-		// recover a disrupted scale-set worker off the event itself (Q1029).
+		// recover a disrupted scale-set worker off the event itself.
 		Watches(
 			&corev1.Pod{},
 			r.workerPodHandler(),
@@ -219,7 +219,7 @@ func (r *RunnerSetReconciler) SetupWithManager(mgr ctrl.Manager) error {
 			handler.EnqueueRequestsFromMapFunc(r.templateToRunnerSets),
 		).
 		// Reconcile when an admin changes a namespace ResourceQuota's .spec.hard so
-		// the WorkerQuota{Pressure,Exceeded} conditions refresh promptly (Q82/Q326)
+		// the WorkerQuota{Pressure,Exceeded} conditions refresh promptly
 		// — mirrors the v1 RunnerGroup watch. The predicate ignores .status.used
 		// churn; transient used drift is picked up by the worker-pod watch.
 		Watches(
@@ -228,7 +228,7 @@ func (r *RunnerSetReconciler) SetupWithManager(mgr ctrl.Manager) error {
 			builder.WithPredicates(quotaHardChangedPredicate()),
 		).
 		// Wake the reconciler when a listener/provisioner goroutine pushes a condition
-		// or event onto conditionCh/eventCh (Q333). Without this the pushed update sits
+		// or event onto conditionCh/eventCh. Without this the pushed update sits
 		// in the channel until the next worker-Pod event or the resync period drains it,
 		// so an otherwise-idle RunnerSet could lag a status condition up to 10h. The
 		// GenericEvents carry the owning RunnerSet's namespace/name, which
@@ -244,7 +244,7 @@ func (r *RunnerSetReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	// serves cluster-scoped kinds from a cluster-wide informer.
 	//
 	// Only a test harness reaches this with an empty GatewayName — main.go
-	// declines to register the reconciler on an unscoped AGC (Q466). The guard
+	// declines to register the reconciler on an unscoped AGC. The guard
 	// stays so an unscoped harness never establishes the cluster-scoped informer.
 	if r.GatewayName != "" {
 		b = b.Watches(
@@ -324,7 +324,7 @@ func (r *RunnerSetReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 
 	// The gateway going away takes this AGC with it, and it is the only reaper the
 	// set's worker pods have. Checked before reference resolution so a set whose
-	// template or proxy is also missing still reaps (Q547).
+	// template or proxy is also missing still reaps.
 	terminating, err := gatewayTerminating(ctx, r.Client, &rs)
 	if err != nil {
 		return ctrl.Result{}, err
@@ -334,7 +334,7 @@ func (r *RunnerSetReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 	}
 
 	// Hand the set to the pending sweep where a previous process left re-runs parked in
-	// its ledger (Q1244). Ahead of reference resolution, so a set whose template or proxy
+	// its ledger. Ahead of reference resolution, so a set whose template or proxy
 	// is missing is still swept and its entries expire reported. Once per process per
 	// set; a failed read retries.
 	if r.Provisioner != nil {
@@ -364,10 +364,10 @@ func (r *RunnerSetReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 		clearStaleResolutionMarkers(&rs, reason)
 		r.setReadyCondition(&rs, false, reason, message)
 		// No template resolved, so there is no known reap-blocking sidecar: clear the
-		// Q249 condition and gauge rather than leave a stale True/non-zero behind (e.g.
-		// after the resolved template was deleted).
+		// reap-blocking-sidecar condition and gauge rather than leave a stale
+		// True/non-zero behind (e.g. after the resolved template was deleted).
 		r.setReapBlockingSidecarStatus(&rs, nil, nil)
-		// Likewise clear the worker-capacity conditions (Q303): with no listeners running
+		// Likewise clear the worker-capacity conditions: with no listeners running
 		// no new worker pods are provisioned, so a previously-True quota/unschedulable
 		// alarm must not linger behind the dominant Ready=False/<Ref>NotFound signal.
 		r.clearWorkerCapacityConditions(&rs)
@@ -391,7 +391,7 @@ func (r *RunnerSetReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 		return ctrl.Result{}, nil
 	}
 
-	// References resolved: record the egress mode (Q168, §H.10). A nil resolved proxy
+	// References resolved: record the egress mode (§H.10). A nil resolved proxy
 	// means direct egress — proxyMode Direct + the advisory EgressUnattributed
 	// condition (True), so an operator sees the workload has no per-tenant egress IP
 	// identity. It is advisory only and never gates Ready: direct egress is a
@@ -400,37 +400,37 @@ func (r *RunnerSetReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 	r.setEgressMode(&rs, refs.proxy != nil)
 	r.setEgressAuditStatus(&rs, refs.gateway, refs.proxy)
 
-	// Record which rung of the optional-templateRef chain supplied the pod shape (Q172,
-	// §H.4): the set's own templateRef, the gateway's defaultTemplateRef, or the single
+	// Record which rung of the optional-templateRef chain supplied the pod shape
+	// (§H.4): the set's own templateRef, the gateway's defaultTemplateRef, or the single
 	// cluster-default ClusterRunnerTemplate. Auditable in status.templateSource so an
 	// operator sees whether a set runs on an explicit template or a default.
 	rs.Status.TemplateSource = refs.templateSource
 
 	// Warn (non-blocking) if the resolved template carries a regular sidecar that may
-	// block worker-pod reaping (Q249): surface it as the PossibleReapBlockingSidecar
+	// block worker-pod reaping: surface it as the PossibleReapBlockingSidecar
 	// condition and the reap-blocking-sidecar gauge, gated by the self-exiting-sidecars
 	// opt-out. Advisory only — it never gates Ready.
 	r.setReapBlockingSidecarStatus(&rs, refs.template, refs.templateAnnotations)
 
 	// Judge the runner version the effective worker image ships against GitHub's
-	// enforced minimum (Q715). Advisory like the two above, and the only producer of
+	// enforced minimum. Advisory like the two above, and the only producer of
 	// RunnerVersionTooOld on the ScaleSet tier — the protocol carries no runner version
 	// at session creation, so the listener has no rejection to report.
 	r.setRunnerVersionStatus(&rs, refs.template)
 
 	// Surface the measured worker sizing recommendation and judge the template's
-	// ask against it (Q359 Phase 2). Advisory only; the listener's status write
+	// ask against it. Advisory only; the listener's status write
 	// persists it.
 	r.applySizingStatus(&rs, refs.template)
 
-	// Report a Throughput profile cancelled by an admission-injected CPU limit (Q489)
+	// Report a Throughput profile cancelled by an admission-injected CPU limit
 	// — the one sizing conflict that rejects nothing, read off the worker pods the
 	// profile built rather than inferred from any one policy object. Advisory, and a
 	// no-op under every other profile. The existing worker-pod watch is what keeps it
 	// current: the pod carrying the injected limit re-reconciles this set.
 	r.applySizingProfileOverride(ctx, &rs, refs.template)
 
-	// 2. Recover evicted scale-set workers (Q417). Runs BEFORE the reaper: the
+	// 2. Recover evicted scale-set workers. Runs BEFORE the reaper: the
 	// evicted pod is the only record of which run to re-run, and the reaper deletes
 	// terminal pods once completedPodTTL elapses. It is a no-op for a set with
 	// nothing evicted. Deliberately not waited on — recovery waits out evictionRetryDelay
@@ -440,7 +440,7 @@ func (r *RunnerSetReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 		// the next reconcile retries them. Worth surfacing, not worth requeuing for.
 		log.Warn("scale-set eviction recovery scan failed", "error", err)
 	}
-	// 2b. Recover workers that were already gone when this process started (Q844) —
+	// 2b. Recover workers that were already gone when this process started —
 	// the preemption and drain victims whose pod, the only record of the disruption,
 	// was deleted while no AGC was watching. Reads the in-flight set the listener
 	// persisted; runs once per process per set, and here rather than later because
@@ -452,8 +452,8 @@ func (r *RunnerSetReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 
 	// 3. Reap expired worker pods (terminal past completedPodTTL, Pending past
 	// pendingPodDeadline). Runs before the token fetch so cleanup keeps working
-	// during a GitHub outage. podCounts is the pod phase snapshot used to
-	// populate status.activeJobs/pendingJobs.
+	// during a GitHub outage. podCounts is the pod phase snapshot that
+	// populates status.activeJobs/pendingJobs.
 	var observed observedRunner
 	reapAfter, podCounts, err := r.reapWorkerPods(ctx, log, &rs, &observed)
 	if err != nil {
@@ -522,12 +522,12 @@ func (r *RunnerSetReconciler) cleanupLocalState(key types.NamespacedName) {
 	r.stopScaleSetListener(key)
 	r.pendingConds.forget(key)
 	r.ownerRefsRestamped.Delete(key)
-	// Drop the Q249 reap-blocking-sidecar gauge series so a deleted (or foreign-gateway)
+	// Drop the reap-blocking-sidecar gauge series so a deleted (or foreign-gateway)
 	// RunnerSet does not leave a stale value behind.
 	if r.Metrics != nil {
 		r.Metrics.ReapBlockingSidecarTemplates.DeleteLabelValues(key.Namespace, key.Name)
 	}
-	// Same for the scale-set tier's capacity gauges (Q443): a deleted set that stopped
+	// Same for the scale-set tier's capacity gauges: a deleted set that stopped
 	// polling would otherwise report its last advertised capacity forever.
 	r.ScaleSetMetrics.DeleteRunnerSet(key.Namespace, key.Name)
 }
@@ -535,7 +535,7 @@ func (r *RunnerSetReconciler) cleanupLocalState(key types.NamespacedName) {
 // recordEvent formats note itself rather than handing it to Eventf, so go vet's
 // printf check infers it as a printf wrapper and rejects a non-constant note
 // passed without arguments: a % in a job name or an error would otherwise be
-// read as a verb (Q1405).
+// read as a verb.
 func (r *RunnerSetReconciler) recordEvent(rs *v2.RunnerSet, eventtype, reason, action, note string, args ...any) {
 	if r.Recorder == nil {
 		return
@@ -549,7 +549,7 @@ func (r *RunnerSetReconciler) drainConditions(rs *v2.RunnerSet) {
 	key := types.NamespacedName{Namespace: rs.Namespace, Name: rs.Name}
 	// Re-apply any conditions a prior reconcile drained but did not persist (dropping
 	// those the live status now reflects), then drain fresh pushes over the top so the
-	// latest push per type wins (Q333).
+	// latest push per type wins.
 	r.pendingConds.apply(key, &rs.Status.Conditions)
 	var skipped []conditionUpdate
 	for {
@@ -624,8 +624,8 @@ func (r *RunnerSetReconciler) setReadyCondition(rs *v2.RunnerSet, ready bool, re
 	}
 }
 
-// setEgressMode records how this RunnerSet's worker egress reaches GitHub (Q168,
-// §H.10): proxyMode Proxied + EgressUnattributed=False when a proxy resolved, or
+// setEgressMode records how this RunnerSet's worker egress reaches GitHub
+// (§H.10): proxyMode Proxied + EgressUnattributed=False when a proxy resolved, or
 // proxyMode Direct + EgressUnattributed=True when none did. The condition is advisory
 // (it surfaces the per-tenant-IP-attribution trade an operator opted out of by not
 // attaching a proxy) and does not gate Ready — direct egress is a supported,
@@ -652,11 +652,11 @@ func (r *RunnerSetReconciler) setEgressMode(rs *v2.RunnerSet, proxied bool) {
 }
 
 // proxyAuditConnectionsWithSource is the EgressProxy.spec.auditLogging value whose
-// records carry the source address the egress-audit join keys on (Q986).
+// records carry the source address the egress-audit join keys on.
 const proxyAuditConnectionsWithSource = "ConnectionsWithSource"
 
 // setEgressAuditStatus records whether this RunnerSet's worker egress is attributable
-// to a tenant and a job (Q1069): the per-set twin of the gateway's
+// to a tenant and a job: the per-set twin of the gateway's
 // EgressAuditUnattributed, read off the pool this set actually resolved — its own
 // proxyRef before the gateway's defaultProxyRef — rather than the gateway's default.
 // The worker half is the gateway's spec.auditLogging, the source half the resolved
@@ -720,8 +720,8 @@ func runnerSetEgressAudit(gw *v2.ActionsGateway, proxy *resolvedProxy) (reason, 
 
 // setReapBlockingSidecarStatus surfaces whether the RunnerSet's resolved worker
 // template carries a regular (non-native) sidecar that may keep the worker pod alive
-// after the runner container exits — the Q247 stranding class reproduced by a
-// docker:dind sidecar declared as a regular container (Q249). It sets the advisory
+// after the runner container exits — the worker-stranding class reproduced by a
+// docker:dind sidecar declared as a regular container. It sets the advisory
 // PossibleReapBlockingSidecar condition (abnormal-is-True, never gates Ready) and the
 // reap-blocking-sidecar gauge, both gated by the self-exiting-sidecars opt-out so an
 // acknowledged sidecar fires none of them. A nil template (references unresolved)
@@ -760,7 +760,7 @@ func (r *RunnerSetReconciler) setReapBlockingSidecarStatus(rs *v2.RunnerSet, tem
 
 // setRunnerVersionStatus judges the runner version this set's effective worker image
 // declares against GitHub's enforced registration minimum, and publishes the verdict
-// as RunnerVersionTooOld (Q715). It asks GitHub nothing: the scale-set protocol carries
+// as RunnerVersionTooOld. It asks GitHub nothing: the scale-set protocol carries
 // no runner version, so the listener never sees a rejection to report.
 //
 // A nil template means the references have not resolved; the image the set would run is
@@ -834,7 +834,7 @@ func (r *RunnerSetReconciler) reapWorkerPods(ctx context.Context, log *slog.Logg
 			emitOrphanedRunning: func(podName string, grace time.Duration) {
 				// Operator-visible: on the scale-set tier this is the "registered but
 				// never got its job" worker, which held a concurrency slot and a node
-				// for nothing until this reap (Q420).
+				// for nothing until this reap.
 				r.recordEvent(rs, corev1.EventTypeWarning, "WorkerPodOrphanedRunning", "ReapWorkerPods",
 					"worker pod %s was still Running %s after its job completed and has been deleted; "+
 						"the runner never received its job, or a container in the pod outlived it", podName, grace)
@@ -842,7 +842,7 @@ func (r *RunnerSetReconciler) reapWorkerPods(ctx context.Context, log *slog.Logg
 			emitCompletedPending: func(podName string, grace time.Duration) {
 				// Operator-visible: this is the scale-set tier's own failure mode — the
 				// job completed while its worker was still Pending, so the completion
-				// reclaimed the Secret the pod had not mounted yet (Q575).
+				// reclaimed the Secret the pod had not mounted yet.
 				r.recordEvent(rs, corev1.EventTypeWarning, "WorkerPodCompletedPending", "ReapWorkerPods",
 					"worker pod %s was still Pending %s after its job completed and has been deleted; "+
 						"the job ended before the pod could start, so the pod had nothing to run", podName, grace)
@@ -850,7 +850,7 @@ func (r *RunnerSetReconciler) reapWorkerPods(ctx context.Context, log *slog.Logg
 			emitReplacedBeforeStart: func(pod *corev1.Pod, replacement string) {
 				// Operator-visible: GitHub gave up waiting on this worker and gave its job
 				// to a new one, which on a node or class that cannot run workers sticks the
-				// same way, every five minutes (Q1361).
+				// same way, every five minutes.
 				placed := "not scheduled"
 				if pod.Spec.NodeName != "" {
 					placed = "on node " + pod.Spec.NodeName
@@ -863,7 +863,7 @@ func (r *RunnerSetReconciler) reapWorkerPods(ctx context.Context, log *slog.Logg
 			},
 			emitLifetimeExceeded: func(podName string) {
 				// Operator-visible: name the cause and the field to raise, so a
-				// legitimately long job killed by the cap diagnoses itself (Q438).
+				// legitimately long job killed by the cap diagnoses itself.
 				r.recordEvent(rs, corev1.EventTypeWarning, "WorkerPodLifetimeExceeded", "ReapWorkerPods",
 					"worker pod %s was killed by the kubelet after exceeding the %s worker lifetime "+
 						"(spec.maxWorkerLifetime) and has been deleted; if the job was legitimately "+
@@ -873,7 +873,7 @@ func (r *RunnerSetReconciler) reapWorkerPods(ctx context.Context, log *slog.Logg
 			},
 			emitIdleRunner: func(podName string, grace time.Duration) {
 				// Operator-visible: a worker no completion stamp reached, typically one an
-				// AGC restart built for a job another runner had already taken (Q1360).
+				// AGC restart built for a job another runner had already taken.
 				r.recordEvent(rs, corev1.EventTypeWarning, "WorkerPodRunnerIdle", "ReapWorkerPods",
 					"worker pod %s was Running for more than %s with no job started, GitHub "+
 						"reported its runner idle, and it has been deleted", podName, grace)
@@ -881,14 +881,14 @@ func (r *RunnerSetReconciler) reapWorkerPods(ctx context.Context, log *slog.Logg
 			deregisterRunner:  r.deregisterScaleSetRunner(rs, log),
 			releaseIdleRunner: r.releaseIdleScaleSetRunner(rs, log),
 			recoverAbandoned:  r.recoverAbandonedRun(rs),
-			// v2 only: v1 is terminal and grows no status field for this (Q792).
+			// v2 only: v1 is terminal and grows no status field for this.
 			observeWorkerReport: observed.observe,
 		})
 }
 
 // deregisterScaleSetRunner returns the reaper's deregistration hook for this RunnerSet:
 // it removes the GitHub runner record a reaped worker pre-registered, closing the
-// registration leak at its source (Q550). It returns nil for a set whose listener has
+// registration leak at its source. It returns nil for a set whose listener has
 // not started, because the scale-set client is the listener's.
 //
 // Best-effort by construction: a record the ephemeral runner already removed is a
@@ -903,7 +903,7 @@ func (r *RunnerSetReconciler) deregisterScaleSetRunner(rs *v2.RunnerSet, log *sl
 	return func(ctx context.Context, runnerName string) {
 		// The annotation is a pod field, writable by anyone who can patch the pod, and
 		// the name resolves across the whole org or repo listing, so only a name this
-		// set's listener minted is deregistered — the sweep's ownership test (Q1325).
+		// set's listener minted is deregistered — the sweep's ownership test.
 		if !scalesetlistener.MintedBy(scaleSetName, runnerName) {
 			log.Info("reaper: not deregistering a runner name this scale set did not mint",
 				"runner", runnerName, "scaleSet", scaleSetName)
@@ -919,12 +919,12 @@ func (r *RunnerSetReconciler) deregisterScaleSetRunner(rs *v2.RunnerSet, log *sl
 	}
 }
 
-// releaseIdleScaleSetRunner returns the reaper's idle-runner check for this RunnerSet
-// (Q1360), or nil for a set whose listener has not started. It deletes the runner's
+// releaseIdleScaleSetRunner returns the reaper's idle-runner check for this RunnerSet,
+// or nil for a set whose listener has not started. It deletes the runner's
 // record, which GitHub refuses for a runner running a job.
 //
 // A name the exact-name filter does not resolve is looked up in the full listing before
-// it counts as gone, because the filter can miss a record that exists (Q550), and a
+// it counts as gone, because the filter can miss a record that exists, and a
 // missed busy record read as gone would reap a live job. Any error, and a name this
 // set's listener did not mint, leaves the pod for a later pass.
 func (r *RunnerSetReconciler) releaseIdleScaleSetRunner(rs *v2.RunnerSet, log *slog.Logger) func(context.Context, string) idleRunnerVerdict {
@@ -971,7 +971,7 @@ func deregisterListedRunner(ctx context.Context, ssClient *scaleset.Client, runn
 
 // recoverAbandonedRun returns the reaper's abandoned-run recovery hook: force-cancel the
 // run behind a worker pod the deadline reap just removed while it was still Pending, and
-// queue it for automatic re-run once capacity returns (Q766). The recovery is deliberately
+// queue it for automatic re-run once capacity returns. The recovery is deliberately
 // not waited on — the force-cancel runs bounded on its own detached context, and a
 // reconcile must not stall on GitHub.
 func (r *RunnerSetReconciler) recoverAbandonedRun(rs *v2.RunnerSet) func(context.Context, *corev1.Pod) {
@@ -989,7 +989,7 @@ func (r *RunnerSetReconciler) ReconcileCountForTest() int64 {
 }
 
 // SetConditionForTest enqueues a condition update as if it came from a listener
-// goroutine, exercising the same push path (including the Q333 reconciler wake) so
+// goroutine, exercising the same push path (including the reconciler wake) so
 // integration tests can prove a pushed condition wakes an idle reconciler. Intended
 // for use in tests only.
 func (r *RunnerSetReconciler) SetConditionForTest(ns, name string, cond metav1.Condition) {
@@ -1011,11 +1011,11 @@ func (r *RunnerSetReconciler) podToRunnerSet(_ context.Context, obj client.Objec
 }
 
 // workerPodHandler is the worker-pod watch's handler: the RunnerSet enqueue every
-// event gets, with scale-set disruption recovery run off the event first (Q1029). Why
+// event gets, with scale-set disruption recovery run off the event first. Why
 // the event rather than the reconcile it enqueues is on
 // provisioner.RecoverDisruptedScaleSetWorker. Updates and deletes also snapshot a
-// worker's terminal state for flaky-job detection (Q555): the pod may be gone by the
-// time its job's completion arrives, or finish only after it (Q1376).
+// worker's terminal state for flaky-job detection: the pod may be gone by the
+// time its job's completion arrives, or finish only after it.
 func (r *RunnerSetReconciler) workerPodHandler() handler.EventHandler {
 	enqueue := handler.EnqueueRequestsFromMapFunc(r.podToRunnerSet)
 	return handler.Funcs{
@@ -1172,7 +1172,7 @@ func (r *RunnerSetReconciler) proxyToRunnerSets(ctx context.Context, obj client.
 // templateToRunnerSets enqueues every RunnerSet in the template's namespace that
 // could resolve to this namespaced RunnerTemplate: one whose templateRef names it
 // directly, or — because an unset templateRef inherits the gateway's defaultTemplateRef
-// (Q172) — any set with an unset templateRef in the namespace, which the reconcile
+// — any set with an unset templateRef in the namespace, which the reconcile
 // re-resolves (mirrors proxyToRunnerSets' generous-enqueue-then-re-resolve, simpler
 // than reading each set's gateway here).
 func (r *RunnerSetReconciler) templateToRunnerSets(ctx context.Context, obj client.Object) []ctrl.Request {
@@ -1187,7 +1187,7 @@ func (r *RunnerSetReconciler) templateToRunnerSets(ctx context.Context, obj clie
 // clusterTemplateToRunnerSets enqueues every RunnerSet that could resolve to this
 // ClusterRunnerTemplate: one whose templateRef is a ClusterRunnerTemplate naming it,
 // or — because an unset templateRef may inherit the gateway's defaultTemplateRef or
-// fall through to the cluster-default ClusterRunnerTemplate (Q172) — any set with an
+// fall through to the cluster-default ClusterRunnerTemplate — any set with an
 // unset templateRef, so a set sitting TemplateNotFound/AmbiguousDefault flips the
 // moment a (default-marked) cluster template syncs. The referent is cluster-scoped (no
 // namespace), so it lists from the manager cache — already scoped to this AGC's

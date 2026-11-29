@@ -11,7 +11,7 @@ import (
 // listenerShutdown is a manager.Runnable that drains a reconciler's listener
 // goroutines when the manager's context is cancelled (SIGTERM).
 //
-// It exists because nothing else waits for them (Q222). Listener goroutines are
+// It exists because nothing else waits for them. Listener goroutines are
 // spawned from Reconcile onto the manager's context, so a SIGTERM cancels them —
 // but mgr.Start does not track them, so it returned as soon as the controllers
 // stopped and main() exited out from under every goroutine still unwinding its
@@ -42,8 +42,7 @@ func (s *listenerShutdown) Start(ctx context.Context) error {
 	s.log.Info("draining listener goroutines before shutdown", "owner", s.owner)
 	<-s.stop()
 	// The claim is now the guard's to keep rather than the drain's to hope for: the
-	// stopped flag is set before this returns, so nothing reopens a session behind it
-	// (Q968).
+	// stopped flag is set before this returns, so nothing reopens a session behind it.
 	s.log.Info("listener goroutines drained; every session they held is deleted", "owner", s.owner)
 	return nil
 }
@@ -58,16 +57,15 @@ func (s *listenerShutdown) NeedLeaderElection() bool { return false }
 // the drain is only advisory — the reconciler keeps serving queued reconciles while
 // the manager shuts down, and one of them starting a listener opens a session this
 // process will never delete, because the drain that would have deleted it has already
-// run. That leaks the scale set's single session and locks the successor AGC out
-// (Q968, and the property Q222 exists to hold).
+// run. That leaks the scale set's single session and locks the successor AGC out.
 
 // stopListeners drains every scale-set listener this RunnerSet reconciler owns. It
 // returns a done channel closed once they have all exited (and so have all deleted
 // their sessions), per the repo's async convention.
 //
 // The barrier matters because the poll loop's exit defers read the conclusions the
-// queue is still holding (Q689), delete the messages those conclusions release
-// (Q603), and only then delete the session. A process that exits out from under them
+// queue is still holding, delete the messages those conclusions release,
+// and only then delete the session. A process that exits out from under them
 // strands a concluded job's assignment in the queue, and the next AGC provisions a
 // worker for a job that is over.
 func (r *RunnerSetReconciler) stopListeners() <-chan struct{} {

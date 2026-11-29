@@ -20,7 +20,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
-// Q844: the reconciler half of orphaned-worker recovery. The listener writes the
+// The reconciler half of orphaned-worker recovery. The listener writes the
 // in-flight records; this is what reads them back on the way up and turns one whose
 // worker pod is gone into a re-run.
 //
@@ -71,7 +71,7 @@ func storeInFlight(t *testing.T, r *RunnerSetReconciler, rs *v2.RunnerSet, jobID
 
 // TestRecoverOrphanedScaleSetWorkers_RerunsARecordWhosePodIsGone is the end-to-end
 // reconciler behaviour: a record survives in the ConfigMap, its pod does not, and the run
-// is re-run. Before Q844 nothing read the record and the run needed a manual re-run.
+// is re-run.
 //
 // It exercises the real store, so it also pins the wire shape: the identity the recovery
 // addresses GitHub with has to come back out of the ConfigMap's JSON intact.
@@ -107,17 +107,17 @@ func TestRecoverOrphanedScaleSetWorkers_NoStoredStateIsANoOp(t *testing.T) {
 	assert.Equal(t, int64(0), rerunCount.Load())
 }
 
-// TestRecoverOrphanedScaleSetWorkers_EmptyFirstReadingSpendsTheClaim is Q1064. The
+// TestRecoverOrphanedScaleSetWorkers_EmptyFirstReadingSpendsTheClaim: the
 // verdict is a fact about this PROCESS, and the reconcile that takes it runs ahead of
 // the listener that writes the set — so an empty first reading is the answer "this
 // process inherited nothing", not a reading still to take.
 //
-// Keying the claim on the first NON-EMPTY reading instead adjudicated a record this
-// process's own listener had just added: the pod's Create event enqueues a reconcile
-// that reads the ConfigMap before the entry lands, and the next one is then the first to
-// see a non-empty set — whose pod, by then evicted, is gone. That is exactly the false
-// positive the once-per-process rule exists to prevent, reported as cause="vanished" by
-// an AGC that never restarted.
+// Keying the claim on the first NON-EMPTY reading instead would adjudicate a record
+// this process's own listener had just added: the pod's Create event enqueues a
+// reconcile that reads the ConfigMap before the entry lands, and the next one is then
+// the first to see a non-empty set — whose pod, by then evicted, is gone. That is
+// exactly the false positive the once-per-process rule exists to prevent, reported as
+// cause="vanished" by an AGC that never restarted.
 func TestRecoverOrphanedScaleSetWorkers_EmptyFirstReadingSpendsTheClaim(t *testing.T) {
 	rs := rsObj("linux-large", "tenant-a", nil)
 	r, rerunCount := orphanRecoveryFixture(t, rs)

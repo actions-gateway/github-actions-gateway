@@ -12,10 +12,10 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
-// TestListenerShutdown_BlocksUntilDrainCompletes is the Q222 guard: the Runnable
+// TestListenerShutdown_BlocksUntilDrainCompletes: the Runnable
 // must not return before the drain it triggers has finished, because the
 // manager's graceful shutdown uses Start's return as "safe to exit the process"
-// — and returning early is what let SIGTERM kill listener goroutines mid-DELETE.
+// — and returning early lets SIGTERM kill listener goroutines mid-DELETE.
 func TestListenerShutdown_BlocksUntilDrainCompletes(t *testing.T) {
 	drainStarted := make(chan struct{})
 	releaseDrain := make(chan struct{})
@@ -79,9 +79,9 @@ func TestListenerShutdown_RunsOnEveryReplica(t *testing.T) {
 	assert.False(t, (&listenerShutdown{}).NeedLeaderElection())
 }
 
-// TestStopListeners_WaitsForTheScaleSetTeardown is the Q689 half of the Q222 barrier:
-// without the wait, SIGTERM cancels the poll loop and the process exits before its
-// exit read of outstanding conclusions, the delete half of the ack, and the session
+// TestStopListeners_WaitsForTheScaleSetTeardown is the scale-set half of the shutdown
+// barrier: without the wait, SIGTERM cancels the poll loop and the process exits before
+// its exit read of outstanding conclusions, the delete half of the ack, and the session
 // DELETE.
 func TestStopListeners_WaitsForTheScaleSetTeardown(t *testing.T) {
 	exited := make(chan struct{})

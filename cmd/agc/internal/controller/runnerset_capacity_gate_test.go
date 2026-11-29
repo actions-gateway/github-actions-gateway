@@ -18,7 +18,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
-// The capacity gate reads two inputs from two parties (Q470): the tenant's mode on the
+// The capacity gate reads two inputs from two parties: the tenant's mode on the
 // RunnerSet, and the platform operator's cluster fact on the ActionsGateway. These
 // helpers keep the two visibly separate in every test, because the point of the split
 // is that a set cannot pick a signal — it can only ask to be gated.
@@ -119,7 +119,7 @@ func TestCapacityGate_FixedClusterDeclinesOnAnUnschedulablePod(t *testing.T) {
 	assert.Contains(t, got[1], "WorkerCapacityDeclined")
 }
 
-// TestCapacityGate_LatchesWhenThePodIsReaped is Q512 at the condition layer: the
+// TestCapacityGate_LatchesWhenThePodIsReaped pins the latch at the condition layer: the
 // gate's evidence is the stuck pod itself, and the reaper deletes that pod at
 // pendingPodDeadline. Clearing on the reap is what §9e measured as a no-op on the
 // scale-set tier — the advertisement snapped back to the full ceiling every deadline
@@ -192,9 +192,8 @@ func TestCapacityGate_LatchClearsWhenAProbeStarts(t *testing.T) {
 	assert.Equal(t, v2.ReasonCapacityAvailable, c.Reason)
 }
 
-// TestCapacityGate_LatchHoldsWhileTheProbeHasOnlyBound is Q714's negative control on
-// Q512's latch, and the reason the release evidence had to change from scheduling to
-// starting.
+// TestCapacityGate_LatchHoldsWhileTheProbeHasOnlyBound is the negative control on
+// the latch, and the reason its release evidence is a start rather than a bind.
 //
 // A probe pod binds within a second of creation and only reveals that it cannot start
 // seconds later. Releasing the latch on the bind therefore restores the full
@@ -341,7 +340,7 @@ func TestCapacityGate_ClearedWhenReferencesDoNotResolve(t *testing.T) {
 	assert.Nil(t, meta.FindStatusCondition(rs.Status.Conditions, v2.ConditionWorkerCapacityDeclined))
 }
 
-// --- an elastic cluster: the autoscaler's own declination (Q406) --------------
+// --- an elastic cluster: the autoscaler's own declination --------------
 
 // eventReaderStub stands in for the uncached apiserver reader the gate reads pod Events
 // through. The fake client cannot serve an arbitrary field selector, and the selector is
@@ -615,7 +614,7 @@ func TestCapacityGate_ElasticClusterReadsStuckPodsOnly(t *testing.T) {
 }
 
 // TestCapacityGate_UnrecognizedModeFailsOpen: the CRDs ship as their own chart and can
-// be upgraded ahead of the AGC, so a mode a newer CRD accepts (Q407's Probe/Provision)
+// be upgraded ahead of the AGC, so a mode a newer CRD accepts (Probe or Provision, say)
 // can reach an older AGC. It must fail open rather than fall through to an implemented
 // mode — an operator who asked to *solicit* capacity did not ask to be gated on an
 // observed verdict, and quietly substituting one for the other is the class of silent
@@ -636,7 +635,7 @@ func TestCapacityGate_UnrecognizedModeFailsOpen(t *testing.T) {
 }
 
 // TestCapacityGate_TheDangerousCombinationIsUnrepresentable is the whole reason for the
-// two-axis split (Q470).
+// two-axis split.
 //
 // Before it, a RunnerSet could name its own signal, and naming SchedulerVerdict on an
 // elastic cluster meant refusing jobs on pods the autoscaler was about to rescue — the
@@ -833,7 +832,7 @@ func TestRunnerSetTarget_DeclinedCapacity(t *testing.T) {
 	})
 }
 
-// latchedSet returns a RunnerSet mutator seeding the latched condition (Q512) with a
+// latchedSet returns a RunnerSet mutator seeding the latched condition with a
 // controlled transition time, so a test can place pods before or after the decline.
 func latchedSet(declinedSince time.Time) func(*v2.RunnerSet) {
 	return func(r *v2.RunnerSet) {
@@ -846,7 +845,7 @@ func latchedSet(declinedSince time.Time) func(*v2.RunnerSet) {
 	}
 }
 
-// TestRunnerSetTarget_LatchedDeclinedCapacity pins the probe slot (Q512): a latched
+// TestRunnerSetTarget_LatchedDeclinedCapacity pins the probe slot: a latched
 // gate advertises the set's in-flight pods plus exactly one, and only while no probe
 // pod is outstanding — the integer tier's one-claim-per-window trickle.
 func TestRunnerSetTarget_LatchedDeclinedCapacity(t *testing.T) {
@@ -919,7 +918,7 @@ func TestRunnerSetTarget_LatchedDeclinedCapacity(t *testing.T) {
 }
 
 // TestRunnerSetTarget_LatchedCapacityDeclined pins the classic tier's half of the
-// probe slot (Q512): a latched gate declines every delivery EXCEPT the one that
+// probe slot: a latched gate declines every delivery EXCEPT the one that
 // becomes the probe — without it, a latched classic set would starve, since no probe
 // pod could ever exist to resolve the latch.
 func TestRunnerSetTarget_LatchedCapacityDeclined(t *testing.T) {
@@ -965,13 +964,14 @@ func keyOf(rs *v2.RunnerSet) client.ObjectKey {
 	return client.ObjectKey{Namespace: rs.Namespace, Name: rs.Name}
 }
 
-// --- the kubelet's startup verdict (Q714) ----------------------------------
+// --- the kubelet's startup verdict ----------------------------------
 
-// TestCapacityGate_DeclinesOnAWorkerThatBoundAndCouldNotStart is Q714's headline
-// assertion. `podUnschedulable` reads PodScheduled=False, so a worker that binds to a
-// node and then cannot pull its image trips no rung at all: it sits Pending until the
-// reaper deletes it at pendingPodDeadline, and every job delivered in that window is
-// claimed, spending a single-use JIT runner record and holding a GitHub job lock.
+// TestCapacityGate_DeclinesOnAWorkerThatBoundAndCouldNotStart is the startup verdict's
+// headline assertion. `podUnschedulable` reads PodScheduled=False, so a worker that
+// binds to a node and then cannot pull its image trips no rung at all: it sits Pending
+// until the reaper deletes it at pendingPodDeadline, and every job delivered in that
+// window is claimed, spending a single-use JIT runner record and holding a GitHub job
+// lock.
 //
 // It asserts BOTH cluster facts, which is the design point rather than table padding.
 // The other two signals are selected by clusterCapacity.nodeAutoscaling because an
@@ -1018,7 +1018,7 @@ func TestCapacityGate_DeclinesOnAWorkerThatBoundAndCouldNotStart(t *testing.T) {
 
 // TestCapacityGate_StartupVerdictNeedsNoSchedulingGrace: the scheduling grace is half
 // pendingPodDeadline so WorkersUnschedulable cannot be set in the same pass the reaper
-// deletes its evidence (Q95). Copying that number here would be wrong in both
+// deletes its evidence. Copying that number here would be wrong in both
 // directions — pendingPodDeadline is deliberately generous FOR image pulls, so half of
 // it would admit minutes of doomed claims, while the kubelet reaches its verdict in
 // about two seconds (§9j).

@@ -16,11 +16,11 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
-// TestRunnerSetReaper_NamesAWorkerReplacedBeforeStart is Q1361 at the reap site. A
-// completed_pending reap of a worker that never started, while a newer worker of the set
-// carries its run and job name, is GitHub's withdrawal and re-issue: the Event names the
-// node and the replacement. The same stamp with no replacement is an ordinary
-// cancellation and keeps WorkerPodCompletedPending.
+// TestRunnerSetReaper_NamesAWorkerReplacedBeforeStart pins re-issue naming at the reap
+// site. A completed_pending reap of a worker that never started, while a newer worker
+// of the set carries its run and job name, is GitHub's withdrawal and re-issue: the
+// Event names the node and the replacement. The same stamp with no replacement is an
+// ordinary cancellation and keeps WorkerPodCompletedPending.
 func TestRunnerSetReaper_NamesAWorkerReplacedBeforeStart(t *testing.T) {
 	ns := "team-a"
 	now := time.Now()

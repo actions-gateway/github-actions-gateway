@@ -12,7 +12,7 @@ import (
 
 // The listener re-offers a job only for an error wrapping one of its own sentinels; any
 // other error holds the queue cursor and redelivers immediately. So each provisioner
-// verdict that must wait has to arrive translated (Q576, Q1199), and a transient error
+// verdict that must wait has to arrive translated, and a transient error
 // must not.
 func TestListenerProvisionError(t *testing.T) {
 	ceiling := fmt.Errorf("provision: %w", &provisioner.CeilingReachedError{ActivePods: 8})

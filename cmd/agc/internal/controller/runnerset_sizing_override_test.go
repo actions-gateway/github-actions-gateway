@@ -76,8 +76,8 @@ func runnerTemplate() *v2.RunnerTemplateSpec {
 	return templateWithRunnerResources(corev1.ResourceRequirements{})
 }
 
-// TestSizingOverrideCPULimitInjected is the silent cancellation Q489 exists for: a
-// pod the profile built with no CPU limit is running with one.
+// TestSizingOverrideCPULimitInjected pins the silent cancellation the override check
+// exists for: a pod the profile built with no CPU limit is running with one.
 func TestSizingOverrideCPULimitInjected(t *testing.T) {
 	r := overrideReconciler(t, sizedWorkerPod("runner-abc", v2.SizingProfileThroughput,
 		corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("2")}))

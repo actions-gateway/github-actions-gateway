@@ -22,7 +22,7 @@ func done(version string, found bool) *runnerimage.Lookup {
 		Digest: registryDigest, Platform: "linux/amd64", Version: version, Found: found}}
 }
 
-// Q988: a completed registry reading is the verdict, whatever the tag says.
+// A completed registry reading is the verdict, whatever the tag says.
 func TestRegistryReadingOverridesTag(t *testing.T) {
 	t.Run("digest-only reference becomes checkable", func(t *testing.T) {
 		cond := WorkerRunnerVersionConditionWithRegistry(digestOnlyRef, done("2.335.1", true), 3)
@@ -69,7 +69,7 @@ func TestRegistryReadingOverridesTag(t *testing.T) {
 }
 
 // Until the registry answers, the tag verdict stands — a reachable registry is not a
-// precondition of the signal Q715 already publishes.
+// precondition of the tag-based signal.
 func TestRegistryPendingAndFailedKeepTagVerdict(t *testing.T) {
 	pending := &runnerimage.Lookup{State: runnerimage.Pending}
 	failed := &runnerimage.Lookup{State: runnerimage.Failed, Attempts: 2, Err: "manifest v3-cuda: HTTP 401"}
@@ -94,7 +94,7 @@ func TestRegistryPendingAndFailedKeepTagVerdict(t *testing.T) {
 	assert.Contains(t, failedMsg, "the tag's claim alone")
 }
 
-// A nil lookup is byte-for-byte the pre-Q988 verdict, which is what every caller
+// A nil lookup is byte-for-byte the tag verdict, which is what every caller
 // without a resolver gets.
 func TestNilLookupIsTagVerdict(t *testing.T) {
 	for _, image := range []string{currentTagRef, customTagRef, digestOnlyRef, "ghcr.io/acme/runner:2.328.0"} {

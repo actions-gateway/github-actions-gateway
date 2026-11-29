@@ -1,6 +1,6 @@
 //go:build autoscaler
 
-// Package controller's live cluster-autoscaler test (Q474).
+// Package controller's live cluster-autoscaler test.
 //
 // TestAutoscalerDeclination's table pins the matcher against RECORDED
 // cluster-autoscaler messages. Recorded samples rot: upstream owns those strings,
@@ -19,7 +19,7 @@
 // what it detects is upstream drift, which arrives on upstream's schedule rather
 // than on a pull request's. Run it when bumping CA_VERSION, and on the cadence
 // docs/development/testing.md sets. The Karpenter arm of the same gate is
-// karpenter_verdict_live_test.go (Q479), against its own cluster.
+// karpenter_verdict_live_test.go, against its own cluster.
 package controller
 
 import (

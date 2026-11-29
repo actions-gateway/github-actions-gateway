@@ -78,7 +78,7 @@ func TestResolveRunnerSetRefs_RejectsABadAttributionPort(t *testing.T) {
 
 // ("a-b", "c") and ("a", "b-c") derive one projection name, so the AGC accepts a
 // projection only when its identity keys name the pool it is resolving: a set
-// referencing one pool never takes the other's proxy or port (Q1323).
+// referencing one pool never takes the other's proxy or port.
 func TestResolveRunnerSetRefs_RefusesAProjectionNamingACollidingPool(t *testing.T) {
 	const ns = "team-a"
 	require.Equal(t, proxyShareConfigMapName("a-b", "c"), proxyShareConfigMapName("a", "b-c"), "the premise: the two names collide")

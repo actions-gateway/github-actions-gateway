@@ -19,7 +19,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/event"
 )
 
-// Q1237: a failed job's worker snapshot carries its set's egress proxy readiness,
+// A failed job's worker snapshot carries its set's egress proxy readiness,
 // read from the cache: a colocated pool's Ready condition and readyReplicas, and a
 // shared pool's name alone, since its namespace is outside the cache.
 
@@ -83,9 +83,10 @@ type eventTarget struct {
 
 func (t *eventTarget) RecordEvent(_, reason, _, _ string) { t.reasons = append(t.reasons, reason) }
 
-// TestWorkerPodHandler_SnapshotsTheSetsProxyReadiness is the watch half of Q1237: a
-// worker's terminal transition, seen by the pod handler, snapshots its set's
-// colocated proxy, so the failed job reads as a platform fault after the pod is gone.
+// TestWorkerPodHandler_SnapshotsTheSetsProxyReadiness is the watch half of the
+// proxy-readiness snapshot: a worker's terminal transition, seen by the pod handler,
+// snapshots its set's colocated proxy, so the failed job reads as a platform fault
+// after the pod is gone.
 func TestWorkerPodHandler_SnapshotsTheSetsProxyReadiness(t *testing.T) {
 	ctx := context.Background()
 	pod := &corev1.Pod{
@@ -123,9 +124,9 @@ func TestWorkerPodHandler_SnapshotsTheSetsProxyReadiness(t *testing.T) {
 		"the unready colocated proxy in the snapshot the handler took is a platform fault")
 }
 
-// TestWorkerPodHandler_CompletesAFailedJobsRecordWhenItsWorkerFinishes is the watch half
-// of Q1376: the handler's terminal event rewrites a record its completion made from the
-// still-running pod, on a context that outlives the handler's.
+// TestWorkerPodHandler_CompletesAFailedJobsRecordWhenItsWorkerFinishes is the watch
+// half of the failed-job record: the handler's terminal event rewrites a record its
+// completion made from the still-running pod, on a context that outlives the handler's.
 func TestWorkerPodHandler_CompletesAFailedJobsRecordWhenItsWorkerFinishes(t *testing.T) {
 	ctx := context.Background()
 	running := &corev1.Pod{

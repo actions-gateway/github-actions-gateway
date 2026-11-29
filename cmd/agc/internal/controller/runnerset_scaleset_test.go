@@ -24,8 +24,8 @@ import (
 // turned that spec red in CI.
 //
 // The API base is deliberately not asserted here: it is derived from whatever config
-// URL this returns, by the same githubapp.DeriveAPIBaseURL the production path uses
-// (Q506), so the GHES rule lives in exactly one place.
+// URL this returns, by the same githubapp.DeriveAPIBaseURL the production path uses,
+// so the GHES rule lives in exactly one place.
 func TestScaleSetStubConfigURL(t *testing.T) {
 	const stub = "http://fakegithub.e2e-infra.svc.cluster.local:8080"
 	cases := []struct {
@@ -118,7 +118,7 @@ func TestScaleSetSessionHeld_MatchesThroughTheStartWrap(t *testing.T) {
 	}
 }
 
-// TestResolveRunnerGroupName pins the GitHub-side boundary's resolution chain (Q712):
+// TestResolveRunnerGroupName pins the GitHub-side boundary's resolution chain:
 // the set's own spec.runnerGroup, else its gateway's defaultRunnerGroup, else empty
 // (GitHub's default group). It mirrors templateRef/proxyRef inheritance, so a tenant
 // declares the group once on the gateway and a set overrides it only when it means to.

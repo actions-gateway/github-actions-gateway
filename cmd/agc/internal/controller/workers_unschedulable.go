@@ -10,7 +10,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 )
 
-// workersUnschedulable carries the computed WorkersUnschedulable condition (Q157)
+// workersUnschedulable carries the computed WorkersUnschedulable condition
 // plus the soonest re-check the reconciler should schedule.
 type workersUnschedulable struct {
 	unschedulable bool
@@ -25,7 +25,7 @@ type workersUnschedulable struct {
 	// stuckPods are the worker pods that produced the verdict: Pending past the
 	// scheduling grace with the scheduler reporting Unschedulable, oldest first.
 	//
-	// Carried out so the capacity gate (Q406) reads pod Events for
+	// Carried out so the capacity gate reads pod Events for
 	// exactly these pods and no others — the same "actually stuck" definition the
 	// condition itself uses. Scoping matters: an Event read is uncached, and a broad
 	// Event watch on a busy cluster is a real load problem, so the mode must only ever
@@ -34,18 +34,18 @@ type workersUnschedulable struct {
 	// lastScheduledAt is the newest PodScheduled=True transition among the listed
 	// pods (zero when none has one), whatever their phase — a pod that bound and is
 	// pulling images, running, or already terminal all count. Carried out for the
-	// capacity gate's latch (Q512): a pod that scheduled AFTER the gate declined is
+	// capacity gate's latch: a pod that scheduled AFTER the gate declined is
 	// the evidence that capacity returned, and the transition time rather than the
 	// creation time is what lets a long-stuck pod that finally squeezes in count too.
 	lastScheduledAt time.Time
 	// lastStartedAt is the newest first-container-start among the listed pods (zero
 	// when none ever ran), whatever their phase. It supersedes lastScheduledAt as the
-	// latch's release evidence (Q714): binding was only a proxy for "a worker can run
+	// latch's release evidence: binding was only a proxy for "a worker can run
 	// here", and notStartingPods is the case that falsifies the proxy.
 	lastStartedAt time.Time
 	// notStartingPods are the worker pods the scheduler placed and the kubelet then
 	// could not start — the sibling verdict to stuckPods, disjoint from it by
-	// construction because the two read opposite halves of PodScheduled (Q714).
+	// construction because the two read opposite halves of PodScheduled.
 	//
 	// Carried out for the capacity gate, like stuckPods: nothing else consumes it,
 	// and WorkersUnschedulable deliberately stays silent about it, because a bound
@@ -71,12 +71,12 @@ type notStartingPod struct {
 }
 
 // evalWorkersUnschedulableForPods is the owner-agnostic core of the
-// WorkersUnschedulable computation (Q157): given a worker-pod list, the clock, and
+// WorkersUnschedulable computation: given a worker-pod list, the clock, and
 // the scheduling grace, it reports whether any pod has sat Pending+Unschedulable
 // past the grace and the soonest re-check for a still-within-grace Pending pod. The
 // schedulable/unschedulable reason strings are passed in so the v1 RunnerGroup and
 // v2 RunnerSet reconcilers reuse the identical logic while stamping their own
-// package's reason constants (Q303).
+// package's reason constants.
 func evalWorkersUnschedulableForPods(pods []corev1.Pod, now time.Time, grace time.Duration, schedulableReason, unschedulableReason string) workersUnschedulable {
 	st := workersUnschedulable{
 		reason:  schedulableReason,
@@ -123,7 +123,7 @@ func evalWorkersUnschedulableForPods(pods []corev1.Pod, now time.Time, grace tim
 		}
 	}
 	// Oldest first: a pod that has been stuck longest is the one an autoscaler has had
-	// the most time to reach a verdict on, so the Q406 gate reads the settled ones
+	// the most time to reach a verdict on, so the capacity gate reads the settled ones
 	// first and its per-reconcile read budget is spent where it is most informative.
 	slices.SortStableFunc(st.stuckPods, func(a, b *corev1.Pod) int {
 		return a.CreationTimestamp.Time.Compare(b.CreationTimestamp.Time)

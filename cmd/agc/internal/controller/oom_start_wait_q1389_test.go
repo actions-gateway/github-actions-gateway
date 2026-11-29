@@ -23,7 +23,7 @@ import (
 )
 
 // killedWorkerPod is a worker whose runner was killed for memory at ended with no job start
-// recorded, as the out-of-memory class waits on it (Q1389).
+// recorded, as the out-of-memory class waits on it.
 func killedWorkerPod(ns, set string, ended time.Time) *corev1.Pod {
 	pod := workerPod(ns, set, "killed", corev1.PodFailed, ended.Add(-time.Minute), ended)
 	pod.Labels[provisioner.LabelAcquisitionProtocol] = provisioner.AcquisitionProtocolScaleSet

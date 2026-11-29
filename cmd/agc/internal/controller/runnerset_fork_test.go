@@ -13,7 +13,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
-// Q1330: the fork policy is read from the live RunnerSet per job, and only an explicit
+// The fork policy is read from the live RunnerSet per job, and only an explicit
 // Accept admits a fork pull request's job.
 func TestAcceptsForkPullRequests(t *testing.T) {
 	for _, tc := range []struct {

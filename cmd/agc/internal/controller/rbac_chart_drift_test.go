@@ -22,8 +22,8 @@ import (
 //
 // agc-tenant-role already has a read-back: the GMC integration suite installs it
 // straight from the fragment (installAGCTenantClusterRole), so the RBAC-scope
-// test exercises the shipped rules. agc-clusterrunnertemplate-reader had none
-// (Q454), and it is the role where drift is most expensive: every rule in it is
+// test exercises the shipped rules. agc-clusterrunnertemplate-reader had none,
+// and it is the role where drift is most expensive: every rule in it is
 // a cluster-wide grant bound by a ClusterRoleBinding, not scoped to a tenant
 // namespace. These two tests are that gate.
 const (
@@ -156,7 +156,7 @@ func parseRBACMarkers(t *testing.T, path string) map[grantKey][]string {
 	return markers
 }
 
-// TestClusterReaderFragmentMatchesRBACMarkers is the Q454 drift gate on the
+// TestClusterReaderFragmentMatchesRBACMarkers is the drift gate on the
 // cluster-scoped half of the AGC's permission set: the shipped
 // agc-clusterrunnertemplate-reader rules must name exactly the verbs the doc.go
 // markers declare for the same kinds, and nothing beyond a read.

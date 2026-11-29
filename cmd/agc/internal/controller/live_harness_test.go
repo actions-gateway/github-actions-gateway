@@ -1,8 +1,8 @@
 //go:build autoscaler || karpenter
 
 // Shared plumbing for the live-autoscaler drift tests — the cluster-autoscaler
-// harness (Q474, autoscaler_verdict_live_test.go) and the Karpenter harness
-// (Q479, karpenter_verdict_live_test.go). Each runs against its own throwaway
+// harness (autoscaler_verdict_live_test.go) and the Karpenter harness
+// (karpenter_verdict_live_test.go). Each runs against its own throwaway
 // kind cluster under its own build tag; what they share is how a test reaches
 // its cluster, parks a pod, and reads that pod's events back exactly the way
 // the gate does in production.

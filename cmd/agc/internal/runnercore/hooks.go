@@ -32,7 +32,7 @@ type EventRecorder interface {
 // AdmitOutcome tells the admission gate how an admitted job ended. The gate
 // spends two different things — a refundable ceiling reservation and a scale-up
 // token — and only the reservation can be freed without knowing which happened,
-// so release takes the outcome rather than inferring it (Q972).
+// so release takes the outcome rather than inferring it.
 //
 // The zero value is AdmitProvisioned: a caller that does not distinguish gets
 // today's no-refund behaviour, which is the safe direction for a knob whose
@@ -44,12 +44,12 @@ const (
 	// scale-up token it took bought a pod and is not owed back.
 	AdmitProvisioned AdmitOutcome = iota
 	// AdmitAborted means the admitted job returned without any worker pod being
-	// created — a failed acquire, or a Q260 dedup loser whose planID a sibling had
+	// created — a failed acquire, or a dedup loser whose planID a sibling had
 	// already claimed. The token bought nothing, so it is refunded.
 	AdmitAborted
 )
 
-// AdmitFunc gates job acquisition on available worker capacity (Q59). It is
+// AdmitFunc gates job acquisition on available worker capacity. It is
 // called after a job is delivered but before the acquisition tier claims it from
 // GitHub. ok=false means there is no capacity: the caller skips the acquire,
 // leaving the job queued at GitHub for redelivery to a sibling session — rather

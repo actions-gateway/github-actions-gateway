@@ -6,7 +6,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 )
 
-// The kubelet's startup verdict (Q714) — the third source under the capacity gate,
+// The kubelet's startup verdict — the third source under the capacity gate,
 // and the sibling of the scheduler verdict podUnschedulable reads.
 //
 // podUnschedulable answers "no node can host this pod". This file answers the
@@ -98,8 +98,8 @@ func podBound(pod *corev1.Pod) bool {
 }
 
 // podStartedAt returns when this pod's containers first ran, and whether any ever did.
-// It is the evidence that releases the capacity gate's latch (Q512, corrected by
-// Q714): a pod that started demonstrates the cluster can run a worker, where a pod
+// It is the evidence that releases the capacity gate's latch: a pod that started
+// demonstrates the cluster can run a worker, where a pod
 // that merely bound only suggests it.
 //
 // Every container is considered and the EARLIEST start wins, because the question is

@@ -124,7 +124,7 @@ func TestEvalUnschedulable_NotUnschedulableReason(t *testing.T) {
 	assert.False(t, st.unschedulable)
 }
 
-// TestEvalUnschedulable_QuotaExhaustionDoesNotTrigger documents the Q157
+// TestEvalUnschedulable_QuotaExhaustionDoesNotTrigger documents the
 // non-double-report property: ResourceQuota exhaustion blocks pod admission, so no
 // worker pod is ever created. With no pods the condition stays False even though
 // the WorkerQuota ladder would separately report the exhaustion.

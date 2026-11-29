@@ -11,10 +11,10 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// The AGC half of Q792: the wrapper's self-report reaches status, and the cases where
-// it must NOT are pinned as hard as the case where it must. The field is a diagnostic
-// for an operator debugging a custom image, and every way of turning tenant-controlled
-// bytes into something that reads like a verdict is a defect.
+// The AGC half of the wrapper's runner-version self-report: it reaches status, and the
+// cases where it must NOT are pinned as hard as the case where it must. The field is a
+// diagnostic for an operator debugging a custom image, and every way of turning
+// tenant-controlled bytes into something that reads like a verdict is a defect.
 
 // terminatedWorker builds a terminal worker pod whose runner container carries msg as
 // its termination message, terminated at the given time.

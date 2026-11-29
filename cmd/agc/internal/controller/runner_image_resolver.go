@@ -6,7 +6,7 @@ import (
 )
 
 // RunnerImageResolver answers what runner version a worker image ships, read from
-// the image in its registry (Q988). *runnerimage.Resolver is the production
+// the image in its registry. *runnerimage.Resolver is the production
 // implementation; tests substitute a fake.
 type RunnerImageResolver interface {
 	Lookup(runnerimage.Request) runnerimage.Lookup

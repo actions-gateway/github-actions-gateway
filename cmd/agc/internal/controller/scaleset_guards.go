@@ -23,7 +23,7 @@ import (
 const scaleSetGuardDataKey = "guards.json"
 
 // scaleSetGuardConfigMapName derives the name of the ConfigMap persisting a scale-set
-// listener's concluded-job guards (Q606). Budgeted against the object-name ceiling —
+// listener's concluded-job guards. Budgeted against the object-name ceiling —
 // the name is never a label value.
 func scaleSetGuardConfigMapName(runnerSetName string) string {
 	return apinames.Join(apinames.MaxObjectName, "scaleset-guards", runnerSetName)
@@ -31,7 +31,7 @@ func scaleSetGuardConfigMapName(runnerSetName string) string {
 
 // scaleSetGuardStore persists a scale-set listener's GuardState in a per-RunnerSet
 // ConfigMap, owner-ref'd to the RunnerSet so it is garbage-collected with it. It backs
-// the listener's Config.Guards seam (Q606): Load runs once per listener start, Save on
+// the listener's Config.Guards seam: Load runs once per listener start, Save on
 // each poll cycle that concluded or retired something — both from the poll goroutine,
 // so there is a single writer per ConfigMap.
 //
@@ -125,7 +125,7 @@ func (s *scaleSetGuardStore) Save(ctx context.Context, state scalesetlistener.Gu
 // reference only on create, so one a v1.10.0 AGC created still names v2alpha1. The
 // garbage collector retries a reference whose version it cannot map instead of acting
 // on it, which leaves the ConfigMap behind once the set is deleted (measured on
-// kube-controller-manager 1.36.1, Q1167).
+// kube-controller-manager 1.36.1).
 //
 // A reference to an earlier set of the same name is left alone: naming this set would
 // tie the ConfigMap to this set's lifetime. It does not hide the contents, since Load and
@@ -168,7 +168,7 @@ func (r *RunnerSetReconciler) restampConfigMapOwners(ctx context.Context, log *s
 }
 
 // recoverOrphanedScaleSetWorkers re-runs the workflow runs whose worker pods were
-// already gone when this process started (Q844). The stored in-flight set is the record
+// already gone when this process started. The stored in-flight set is the record
 // a preempted or drained worker cannot leave behind itself; the provisioner decides
 // which entries lost their pod and runs the scan once per process.
 //
@@ -179,7 +179,7 @@ func (r *RunnerSetReconciler) restampConfigMapOwners(ctx context.Context, log *s
 //
 // An empty set is passed on rather than short-circuited, so that it spends the
 // provisioner's once-per-process claim — see RecoverOrphanedScaleSetWorkers for why the
-// verdict is dated to the process (Q1064). Only the read failure above returns without
+// verdict is dated to the process. Only the read failure above returns without
 // claiming, which is what keeps the question open for the next reconcile.
 //
 // The returned channel closes once every recovery this call started has finished. The
@@ -200,7 +200,7 @@ func (r *RunnerSetReconciler) recoverOrphanedScaleSetWorkers(ctx context.Context
 var _ provisioner.InFlightLister = (*runnerSetTarget)(nil)
 
 // InFlightJobs reads the set's persisted in-flight jobs (provisioner.InFlightLister), so
-// abandoned-run recovery can name the job a lost runner left without one (Q1195). Read
+// abandoned-run recovery can name the job a lost runner left without one. Read
 // live, like Load, and read-only: the listener stays the ConfigMap's single writer.
 func (t *runnerSetTarget) InFlightJobs(ctx context.Context) ([]provisioner.OrphanedWorker, error) {
 	reader := t.reader

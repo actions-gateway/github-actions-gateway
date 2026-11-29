@@ -38,12 +38,12 @@ func setWorkerPod(name, ns, set string, phase corev1.PodPhase) *corev1.Pod {
 	}
 }
 
-// TestRunnerSetReconcile_GatewayTerminatingReapsEveryWorker covers Q547. Worker pods
-// are owned by the RunnerSet, which survives gateway deletion by design, so nothing
-// cascades when the gateway goes — and the AGC that is their only reaper is deleted
-// with it. A Running worker with no completion stamp is the exact pod the ordinary
-// reaper retains indefinitely, so it is the one that used to pin a billable node until
-// the kubelet's activeDeadlineSeconds fired up to 12h later.
+// TestRunnerSetReconcile_GatewayTerminatingReapsEveryWorker covers gateway teardown.
+// Worker pods are owned by the RunnerSet, which survives gateway deletion by design, so
+// nothing cascades when the gateway goes — and the AGC that is their only reaper is
+// deleted with it. A Running worker with no completion stamp is the exact pod the
+// ordinary reaper retains indefinitely, so without this reap it pins a billable node
+// until the kubelet's activeDeadlineSeconds fires, up to 12h later.
 func TestRunnerSetReconcile_GatewayTerminatingReapsEveryWorker(t *testing.T) {
 	scheme := runnerSetTestScheme(t)
 	ns := "team-a"

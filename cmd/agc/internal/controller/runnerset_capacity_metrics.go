@@ -12,7 +12,7 @@ import (
 )
 
 // runnerSetCapacityCollector exports the v2 RunnerSet worker-capacity conditions
-// (Q303) as gauges, each family a distinct name plus a runner_set label like every
+// as gauges, each family a distinct name plus a runner_set label like every
 // other RunnerSet-scoped family here.
 //
 // It reads at scrape time from the cached reader, so a deleted
@@ -20,9 +20,9 @@ import (
 // and no stale-series cleanup. Each value mirrors the condition the reconciler wrote
 // to .status.conditions (1 when True, 0 otherwise).
 //
-// WorkerCapacityDeclined (Q643) is the one condition whose value alone does not say
+// WorkerCapacityDeclined is the one condition whose value alone does not say
 // what an operator needs to know, so its family differs from the other four in two
-// ways. It carries a reason label, because the latched AwaitingProbe state (Q512) is a
+// ways. It carries a reason label, because the latched AwaitingProbe state is a
 // True the operator must be able to tell apart from a live decline — it means intake is
 // throttled to one probe job per deadline window rather than gated on present evidence,
 // and it outlives the stuck pod that WorkersUnschedulable reports. The reason set is

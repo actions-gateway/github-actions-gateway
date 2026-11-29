@@ -25,14 +25,14 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// The ScaleSet acquisition tier (Q264 Option E, P3d). A RunnerSet with
+// The ScaleSet acquisition tier. A RunnerSet with
 // spec.acquisitionProtocol == ScaleSet is driven by one scalesetlistener.Listener —
 // a single message-queue session per scale set that provisions one worker pod per
 // assigned job (scalesetlistener.Listener docs) — instead of the classic
 // pool/multiplexer many-acquirers path. This file holds the reconciler branch, the
 // per-set listener lifecycle, and the scaleset.Client factory; the classic path is
-// byte-for-byte unchanged, but is no longer the default — the field defaults to
-// ScaleSet as of Q264 P5, and Classic is a deprecated explicit opt-in.
+// separate and not the default — the field defaults to ScaleSet, and Classic is a
+// deprecated explicit opt-in.
 
 // defaultScaleSetMaxCapacity is the X-ScaleSetMaxCapacity a ScaleSet set advertises
 // when it declares neither maxWorkers nor priorityTiers — the total number of jobs
@@ -66,7 +66,7 @@ func scaleSetSessionHeld(err error) bool {
 }
 
 // scaleSetStatusSink adapts the reconciler's condition/event channels to the
-// scalesetlistener's owner-bound sinks (Q325): the RunnerSet identity is closed over
+// scalesetlistener's owner-bound sinks: the RunnerSet identity is closed over
 // here, mirroring how ScaleSetMetrics.RecorderFor binds the metrics recorder. The
 // underlying channel sends are non-blocking (channelConditionUpdater /
 // channelEventRecorder drop on a full channel), as the listener requires.
@@ -90,12 +90,12 @@ func (s *scaleSetStatusSink) Event(eventtype, reason, action, note string) {
 type scaleSetListenerHandle struct {
 	listener *scalesetlistener.Listener
 	// client is the set's scale-set protocol client, kept so the reaper can deregister
-	// a reaped worker's runner record through it (Q550) — the reaper runs outside the
+	// a reaped worker's runner record through it — the reaper runs outside the
 	// listener and has no other route to GitHub.
 	client *scaleset.Client
 	// scaleSetName is the name this listener registered and sessions on, the first
 	// runnerLabel when it started. A later reconcile compares it with the spec, since
-	// admission releases the old name's claim as soon as the edit is stored (Q1325),
+	// admission releases the old name's claim as soon as the edit is stored,
 	// and the reaper deregisters only runner names minted under it.
 	scaleSetName string
 	cancel       context.CancelFunc
@@ -103,10 +103,10 @@ type scaleSetListenerHandle struct {
 	// runnerGroup is the GitHub runner group this listener registered its scale set
 	// into, kept so a later reconcile can tell that the declared group changed. The
 	// group is read once, at registration, so without this a live listener holds the
-	// old boundary until the AGC restarts (Q712).
+	// old boundary until the AGC restarts.
 	runnerGroup string
 	// capacity carries the most recent advertisement from the listener's poll loop to
-	// the reconcile that publishes it on status (Q721). It hangs off the handle so it
+	// the reconcile that publishes it on status. It hangs off the handle so it
 	// is freed with the listener it belongs to, by the delete this map already does on
 	// stop; a map of its own would need its own teardown and could outlive the set.
 	capacity *capacityRecord
@@ -132,7 +132,7 @@ type capacityRecord struct {
 // is not on status, so a poll that moved only the ceiling has nothing to republish.
 //
 // The caller uses the verdict to wake the reconciler, so status follows a capacity
-// change instead of waiting for the next natural reconcile (Q1035).
+// change instead of waiting for the next natural reconcile.
 func (c *capacityRecord) record(adv provisioner.CapacityAdvertisement) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -195,7 +195,7 @@ func (r *RunnerSetReconciler) reconcileScaleSetListener(ctx context.Context, log
 	}
 	if scaleSetSessionHeld(err) {
 		// A predecessor still holds the scale set's single session — the ordinary shape
-		// of a rollout, where the outgoing AGC is finishing the teardown Q222 bounds
+		// of a rollout, where the outgoing AGC is finishing its shutdown teardown
 		// (reading outstanding conclusions, deleting their messages, then the session).
 		// It is a wait, not a fault: reported as an error it would take the work queue's
 		// exponential backoff, whose ceiling is far longer than the teardown it is
@@ -214,7 +214,7 @@ func (r *RunnerSetReconciler) reconcileScaleSetListener(ctx context.Context, log
 		//
 		// A declared runner group that GitHub does not have gets its own reason: it is
 		// operator misconfiguration of an isolation boundary, not a credential or
-		// registration fault, and the set stays unregistered until it is fixed (Q712).
+		// registration fault, and the set stays unregistered until it is fixed.
 		reason := v2.ReasonNoActiveSessions
 		if errors.Is(err, scalesetlistener.ErrRunnerGroupNotFound) {
 			reason = v2.ReasonRunnerGroupNotFound
@@ -249,7 +249,7 @@ func (r *RunnerSetReconciler) reconcileScaleSetListener(ctx context.Context, log
 
 	r.applyRunnerLabelsCondition(rs, st.RegisteredLabels)
 
-	// Worker-capacity conditions (Q303, Q906), identical to the classic path: the
+	// Worker-capacity conditions, identical to the classic path: the
 	// ScaleSet tier provisions the same worker pods (one per assigned job), so a
 	// namespace-quota, scheduling, or image-pull stall must surface here too rather
 	// than hiding behind rising pendingJobs with Ready=True. capacityRequeue carries
@@ -274,7 +274,7 @@ func (r *RunnerSetReconciler) reconcileScaleSetListener(ctx context.Context, log
 // classic multiplexer's lifecycle.
 func (r *RunnerSetReconciler) ensureScaleSetListener(ctx context.Context, log *slog.Logger, key types.NamespacedName, rs *v2.RunnerSet, refs *resolvedRefs) (*scaleSetListenerHandle, error) {
 	// The drain has run: this process deletes no more sessions, so it must open no
-	// more. Measured (Q968) — without this a reconcile queued before shutdown opens
+	// more. Without this a reconcile queued before shutdown opens
 	// the scale set's single session on its way out, and since GitHub holds a session
 	// until its owner deletes it, the successor AGC can never open its own.
 	if r.stopped.Load() {
@@ -287,8 +287,8 @@ func (r *RunnerSetReconciler) ensureScaleSetListener(ctx context.Context, log *s
 	// The scale set's name and group are settled at registration, so a change to
 	// either means a fresh listener. Stopping the stale one here rather than waiting
 	// for the next AGC rollout is what makes narrowing the boundary take effect when
-	// the operator asks for it (Q712), and what releases a renamed set's old scale set,
-	// whose name admission frees for another tenant once the edit is stored (Q1325).
+	// the operator asks for it, and what releases a renamed set's old scale set,
+	// whose name admission frees for another tenant once the edit is stored.
 	// Outside the lock: the stop waits for the poll loop to exit.
 	if name, group, ok := r.scaleSetListenerRegistration(key); ok && (name != scaleSetName || group != runnerGroup) {
 		log.Info("scale-set registration changed; restarting the listener",
@@ -313,14 +313,14 @@ func (r *RunnerSetReconciler) ensureScaleSetListener(ctx context.Context, log *s
 	target := r.provisionerTarget(rs)
 
 	// The first runs-on label names the scale set; the rest are registered on it as
-	// additional match targets (Q726).
+	// additional match targets.
 	var extraLabels []string
 	if len(rs.Spec.RunnerLabels) > 1 {
 		extraLabels = rs.Spec.RunnerLabels[1:]
 	}
 
-	// Owner-bound sink for the listener's session-failure conditions and events
-	// (Q325); the reconciler drains both channels on its next reconcile.
+	// Owner-bound sink for the listener's session-failure conditions and events;
+	// the reconciler drains both channels on its next reconcile.
 	sink := &scaleSetStatusSink{
 		key:  key,
 		cond: r.condUpdater(),
@@ -337,22 +337,22 @@ func (r *RunnerSetReconciler) ensureScaleSetListener(ctx context.Context, log *s
 		ExtraLabels:  extraLabels,
 		OwnerName:    key.Namespace + "/" + key.Name,
 		// The GitHub-side authorization boundary: which repositories may target this
-		// set's runners (Q712).
+		// set's runners.
 		RunnerGroupName: runnerGroup,
 		// Asked before each assigned job's JIT config is minted, so a job the ceiling
-		// will reject registers no runner at GitHub (Q576). The ceiling verdict is
+		// will reject registers no runner at GitHub. The ceiling verdict is
 		// translated into the listener's own vocabulary; every other error travels
 		// as-is, and the listener treats it as "provision anyway".
 		CheckCapacity: func(ctx context.Context) error {
 			return listenerProvisionError(r.Provisioner.CheckScaleSetCapacity(ctx, target))
 		},
 		// Asked next, so a job whose previous worker pod is still terminating registers
-		// no runner on each re-offer (Q1233).
+		// no runner on each re-offer.
 		CheckWorker: func(ctx context.Context, jobID string) error {
 			return listenerProvisionError(r.Provisioner.CheckScaleSetWorkerPod(ctx, target, jobID))
 		},
 		// Asked last before the mint, so a fork pull request's job on a set that refuses
-		// them registers no runner (Q1330). The policy is re-read per job, so an edit to
+		// them registers no runner. The policy is re-read per job, so an edit to
 		// spec.forkPullRequests applies to the next job without a listener restart.
 		CheckSource: func(ctx context.Context, job scalesetlistener.Job) error {
 			if r.acceptsForkPullRequests(ctx, key) {
@@ -373,12 +373,12 @@ func (r *RunnerSetReconciler) ensureScaleSetListener(ctx context.Context, log *s
 				JITConfig: job.JITConfig,
 				// The runner record is pre-registered before the pod exists and
 				// outlives it, so the name goes onto the pod for the reaper to
-				// deregister and the sweep to recognize as claimed (Q550).
+				// deregister and the sweep to recognize as claimed.
 				RunnerName: job.RunnerName,
 				// The assignment message is the only place this tier learns which
 				// workflow run a job belongs to, and the listener does not retain it —
 				// so it goes onto the worker pod, where eviction recovery reads it back
-				// after the pod is gone (Q417).
+				// after the pod is gone.
 				Owner:      job.Owner,
 				Repository: job.Repository,
 				RunID:      job.RunID,
@@ -389,13 +389,12 @@ func (r *RunnerSetReconciler) ensureScaleSetListener(ctx context.Context, log *s
 			// redelivered.
 			return listenerProvisionError(err)
 		},
-		// Keyed by the runner that held the job, which need not be the one minted for it
-		// (Q1151).
+		// Keyed by the runner that held the job, which need not be the one minted for it.
 		Cleanup: func(ctx context.Context, jobID, runnerName string) error {
 			return r.Provisioner.CleanupScaleSetJob(ctx, target, jobID, runnerName)
 		},
 		// The start names the run the runner is serving, which need not be the one its
-		// worker was created for, so it replaces the pod's run identity (Q1152).
+		// worker was created for, so it replaces the pod's run identity.
 		Started: func(ctx context.Context, job scalesetlistener.Job) error {
 			return r.Provisioner.MarkScaleSetJobStarted(ctx, target, provisioner.ScaleSetJob{
 				JobID:      job.JobID,
@@ -406,8 +405,7 @@ func (r *RunnerSetReconciler) ensureScaleSetListener(ctx context.Context, log *s
 				JobName:    job.JobName,
 			})
 		},
-		// Flaky-job detection: a failure is recorded, and a later attempt paired with it
-		// (Q555).
+		// Flaky-job detection: a failure is recorded, and a later attempt paired with it.
 		Completed: func(ctx context.Context, job scalesetlistener.Job, result string) error {
 			_, err := r.Provisioner.RecordScaleSetJobCompleted(ctx, target, provisioner.ScaleSetJob{
 				JobID:       job.JobID,
@@ -422,23 +420,23 @@ func (r *RunnerSetReconciler) ensureScaleSetListener(ctx context.Context, log *s
 			return err
 		},
 		// Per-RunnerSet ConfigMap persisting the concluded-job guards, so a hard-killed
-		// AGC does not replay an assignment it concluded but had not yet deleted (Q606).
+		// AGC does not replay an assignment it concluded but had not yet deleted.
 		Guards:   r.scaleSetGuardStore(rs),
 		Capacity: r.scaleSetCapacityFunc(key, target, capacity),
-		// Per-RunnerSet Prometheus recorder over the scale-set tier's counters
-		// (Q264 P4 observability). Nil ScaleSetMetrics yields a nil recorder, which
+		// Per-RunnerSet Prometheus recorder over the scale-set tier's counters.
+		// Nil ScaleSetMetrics yields a nil recorder, which
 		// the listener treats as metrics-disabled.
 		Metrics: r.ScaleSetMetrics.RecorderFor(key.Namespace, key.Name),
 		// The shared cross-tier poll-error counter, which is the classic tier's series
 		// rather than this tier's own: a namespace-bound recorder over
 		// actions_gateway_message_poll_errors_total, so poll health stays rate-able on
-		// the same query after classic is removed (Q446).
+		// the same query after classic is removed.
 		PollErrors: r.Metrics.PollErrors(key.Namespace),
 		Conditions: sink,
 		Events:     sink,
 		// The sweep's safety check: which runner records a live worker pod is relying
 		// on, so a record whose worker has not started yet — offline, and otherwise
-		// indistinguishable from a stale one — is never collected (Q550).
+		// indistinguishable from a stale one — is never collected.
 		ClaimedRunnerNames: func(ctx context.Context) (map[string]struct{}, error) {
 			return r.claimedRunnerNames(ctx, key)
 		},
@@ -490,7 +488,7 @@ func resolveRunnerGroupName(rs *v2.RunnerSet, gw *v2.ActionsGateway) string {
 }
 
 // claimedRunnerNames returns the runner names stamped on this set's worker pods that
-// are not already gone — the records the start-up sweep must leave alone (Q550).
+// are not already gone — the records the start-up sweep must leave alone.
 //
 // A pod in ANY phase claims its record, including Pending: that is the whole point, as
 // a worker still waiting to be scheduled has an offline record that looks exactly like
@@ -526,7 +524,7 @@ func (r *RunnerSetReconciler) claimedRunnerNames(ctx context.Context, key types.
 // provisioner.AdvertiseCapacity owns the rungs and their composition (the declared
 // ceiling, then live namespace-ResourceQuota headroom, then placeability, then the
 // opt-in scale-up rate limit), so the two tiers cannot drift apart the way they did
-// while the quota rung was classic-only (Q443). This function
+// while the quota rung was classic-only. This function
 // only supplies the no-ceiling default and publishes the resulting accounting.
 //
 // The provisioner's own ceilingCheck still backstops per pod, so a stale read never
@@ -535,7 +533,7 @@ func (r *RunnerSetReconciler) scaleSetCapacityFunc(key types.NamespacedName, tar
 	advertise := r.Provisioner.AdvertiseCapacity(target, defaultScaleSetMaxCapacity)
 	// Read once here, in the reconcile goroutine that built this closure, rather than
 	// per poll from the listener's: the field is assigned by ensureMaps and the poll
-	// loop must not race it. Same capture channelConditionUpdater makes (Q333).
+	// loop must not race it. Same capture channelConditionUpdater makes.
 	wake := r.wakeCh
 	return func(ctx context.Context) int {
 		adv := advertise(ctx)
@@ -543,16 +541,16 @@ func (r *RunnerSetReconciler) scaleSetCapacityFunc(key types.NamespacedName, tar
 		for reason, slots := range adv.Withheld {
 			r.ScaleSetMetrics.SetCapacityWithheld(key.Namespace, key.Name, reason, slots)
 		}
-		// The same accounting on status, for a tenant who cannot read Prometheus (Q721).
+		// The same accounting on status, for a tenant who cannot read Prometheus.
 		// Recorded here rather than published here: status belongs to the reconcile
 		// goroutine, and a poll that wrote it directly would race every other status
 		// write on the object.
 		//
-		// A change wakes that goroutine (Q333's channel, same non-blocking send). An
-		// idle set requeues after nothing — no pods to reap, no pending workers, no
-		// projected proxy share to re-check — so without the wake the record sits unread
-		// until controller-runtime's 10h default resync, and status keeps reporting
-		// intake as withheld long after the rung released (Q1035).
+		// A change wakes that goroutine on wakeCh, with the non-blocking send a pushed
+		// condition uses. An idle set requeues after nothing — no pods to reap, no
+		// pending workers, no projected proxy share to re-check — so without the wake
+		// the record sits unread until controller-runtime's 10h default resync, and
+		// status keeps reporting intake as withheld long after the rung released.
 		if rec.record(adv) {
 			wakeReconciler(wake, key.Namespace, key.Name)
 		}
@@ -573,7 +571,7 @@ func (r *RunnerSetReconciler) buildScaleSetClient(rs *v2.RunnerSet, gw *v2.Actio
 	}
 	// APIBase is stated rather than left empty for the public case: the client's own
 	// default is the same value, and passing it explicitly keeps one resolver
-	// answering "which GitHub API?" across the AGC and the GMC (Q506). GHES also
+	// answering "which GitHub API?" across the AGC and the GMC. GHES also
 	// needs the JobAvailable→acquire path, which the client already handles by the
 	// one rule (§5a-U8).
 	//
@@ -637,7 +635,7 @@ func (r *RunnerSetReconciler) stopScaleSetListener(key types.NamespacedName) {
 }
 
 // applyRunnerLabelsCondition publishes RunnerLabelsIncomplete: whether the scale set at
-// GitHub carries every label the RunnerSet declares (Q726). registered is what the
+// GitHub carries every label the RunnerSet declares. registered is what the
 // server reported when the listener ensured the set.
 //
 // It is compared on every reconcile rather than once at listener start, because the two
@@ -648,7 +646,7 @@ func (r *RunnerSetReconciler) stopScaleSetListener(key types.NamespacedName) {
 // here catches the second the reconcile after the edit.
 //
 // Reporting is the whole remedy because there is no other one: a labels PATCH is
-// accepted and discarded (Q793), so the divergence cannot be corrected in place at any
+// accepted and discarded, so the divergence cannot be corrected in place at any
 // point in the listener's life.
 //
 // Advisory: it never gates Ready. The set still serves every job targeting the labels
@@ -708,7 +706,7 @@ func scaleSetNameOf(rs *v2.RunnerSet) string {
 }
 
 // applyAdvertisedCapacity publishes the listener's most recent capacity advertisement
-// on status, so a tenant can read why intake is throttled without Prometheus (Q721).
+// on status, so a tenant can read why intake is throttled without Prometheus.
 //
 // Before the first poll it leaves both fields at their zero values rather than writing
 // an advertisement of 0, which would read as "intake fully withheld" — the opposite of
@@ -751,7 +749,7 @@ func clearAdvertisedCapacity(rs *v2.RunnerSet) {
 
 // listenerProvisionError translates the provisioner's verdicts that must not be redelivered
 // into the scale-set listener's vocabulary, so the job is re-offered on a backoff: a full
-// worker ceiling (Q576) and a previous worker pod still terminating (Q1199). Every other
+// worker ceiling and a previous worker pod still terminating. Every other
 // error travels as-is.
 func listenerProvisionError(err error) error {
 	switch {

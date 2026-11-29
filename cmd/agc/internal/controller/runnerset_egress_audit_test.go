@@ -99,7 +99,7 @@ func egressAuditSeries(t *testing.T, c client.Client) (map[string]float64, map[s
 	return values, reasons
 }
 
-// The false 0 is the direction Q1062 exists to prevent: a gateway whose
+// The false 0 is the direction the per-set verdict exists to prevent: a gateway whose
 // defaultProxyRef pool logs ConnectionsWithSource reads joined, while a set that
 // overrides proxyRef to a pool with the source half off sends its workers' traffic
 // through records nothing can join. The sibling set, which inherits the default, is
@@ -249,10 +249,11 @@ func TestRunnerSetEgressAuditCollector_SkipsSetsWithoutTheCondition(t *testing.T
 	assert.Empty(t, values)
 }
 
-// Q1070 plots only tenants that turned on at least one half, and it can filter on
-// nothing but the reason, so the reason alone has to say whether the tenant opted in.
-// Every combination of the gateway half and the set's pool is enumerated: the two
-// not-opted-in reasons appear exactly when neither half is on.
+// The security dashboard's egress-audit panel plots only tenants that turned on at
+// least one half, and it can filter on nothing but the reason, so the reason alone has
+// to say whether the tenant opted in. Every combination of the gateway half and the
+// set's pool is enumerated: the two not-opted-in reasons appear exactly when neither
+// half is on.
 func TestRunnerSetEgressAudit_ReasonSaysWhetherTheTenantOptedIn(t *testing.T) {
 	notOptedIn := map[string]bool{
 		v2.ReasonEgressAuditDisabled: true,

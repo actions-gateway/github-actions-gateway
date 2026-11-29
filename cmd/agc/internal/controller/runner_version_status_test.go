@@ -21,9 +21,8 @@ func versionCondition(conds []metav1.Condition) *metav1.Condition {
 	return meta.FindStatusCondition(conds, v2.ConditionRunnerVersionTooOld)
 }
 
-// TestRunnerSetRunnerVersionStatus covers the tier the Q715 signal exists for: the
-// ScaleSet protocol carries no runner version at session creation, so before this the
-// RunnerSet had no producer of RunnerVersionTooOld at all.
+// TestRunnerSetRunnerVersionStatus covers the tier the RunnerVersionTooOld signal
+// exists for: the ScaleSet protocol carries no runner version at session creation.
 func TestRunnerSetRunnerVersionStatus(t *testing.T) {
 	prov := &provisioner.Provisioner{}
 

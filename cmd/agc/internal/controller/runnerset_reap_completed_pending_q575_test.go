@@ -18,13 +18,13 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
-// TestRunnerSetReaper_ReapsCompletedPendingPods covers Q575, the Pending twin of the
-// Q420 Running arm. A worker pod whose job went terminal at GitHub while it was still
-// Pending can never start: the completion reclaims the JIT-config Secret the pod mounts,
-// and a pod that has not mounted yet cannot mount one that is gone. The reaper read the
-// completion stamp only in the Running arm, so such a pod sat out the whole
-// pendingPodDeadline — ten minutes by default, holding a concurrency slot and a node —
-// and was then reported as a scheduling stall it never had.
+// TestRunnerSetReaper_ReapsCompletedPendingPods covers the Pending twin of the Running
+// arm's completion reap. A worker pod whose job went terminal at GitHub while it was
+// still Pending can never start: the completion reclaims the JIT-config Secret the pod
+// mounts, and a pod that has not mounted yet cannot mount one that is gone. Without
+// this arm such a pod sits out the whole pendingPodDeadline — ten minutes by default,
+// holding a concurrency slot and a node — and is then reported as a scheduling stall it
+// never had.
 func TestRunnerSetReaper_ReapsCompletedPendingPods(t *testing.T) {
 	scheme := runnerSetTestScheme(t)
 	ns := "team-a"
@@ -111,11 +111,12 @@ func TestRunnerSetReaper_ReapsCompletedPendingPods(t *testing.T) {
 	assert.Contains(t, stuckEvent, "worker-stuck")
 }
 
-// TestRunnerSetReaper_CompletedPendingReapIsAttributedToTheAGC pins the Q502 half at
-// this new reap site: the deletion is stamped as the AGC's own before it is issued, so
-// eviction recovery does not read it as a disruption and re-run a job that is already
-// over. The reaper stamps every reason it reaps under, but a new arm is a new chance to
-// bypass that, and the cost of missing it is a spurious workflow re-run.
+// TestRunnerSetReaper_CompletedPendingReapIsAttributedToTheAGC pins the drained-worker
+// recovery exclusion at this reap site: the deletion is stamped as the AGC's own before
+// it is issued, so eviction recovery does not read it as a disruption and re-run a job
+// that is already over. The reaper stamps every reason it reaps under, but a new arm is
+// a new chance to bypass that, and the cost of missing it is a spurious workflow
+// re-run.
 func TestRunnerSetReaper_CompletedPendingReapIsAttributedToTheAGC(t *testing.T) {
 	scheme := runnerSetTestScheme(t)
 	ns := "team-a"

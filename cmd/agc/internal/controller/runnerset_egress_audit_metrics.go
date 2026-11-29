@@ -12,7 +12,7 @@ import (
 )
 
 // runnerSetEgressAuditCollector exports each RunnerSet's EgressAuditUnattributed
-// condition (Q1069) as a gauge: the per-set twin of the GMC's gateway-scoped
+// condition as a gauge: the per-set twin of the GMC's gateway-scoped
 // actions_gateway_egress_audit_unattributed, which reads only defaultProxyRef.
 //
 // It is shaped like the WorkerCapacityDeclined family in runnerSetCapacityCollector,

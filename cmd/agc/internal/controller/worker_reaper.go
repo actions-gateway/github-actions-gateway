@@ -7,28 +7,28 @@ const (
 	reapReasonPendingDeadline = "pending_deadline"
 	// reapReasonOrphanedRunning labels a pod deleted because it was still Running
 	// long after its job went terminal at GitHub — a worker that never received its
-	// job, or one held open past the runner's exit (Q420).
+	// job, or one held open past the runner's exit.
 	reapReasonOrphanedRunning = "orphaned_running"
 	// reapReasonLifetimeExceeded labels a pod deleted after the kubelet killed it
 	// for exceeding spec.maxWorkerLifetime (the pod's activeDeadlineSeconds). It is
 	// split out from completed_ttl so an operator debugging a killed long job sees
-	// the lifetime cap as the cause rather than a mystery termination (Q438).
+	// the lifetime cap as the cause rather than a mystery termination.
 	reapReasonLifetimeExceeded = "lifetime_exceeded"
 	// reapReasonCompletedPending labels a pod deleted because it was still Pending
 	// after its job went terminal at GitHub — a worker that can no longer start,
 	// because the completion reclaimed the JIT-config Secret it mounts. It is split
 	// out from pending_deadline so an operator is not sent after a scheduling problem
-	// that does not exist (Q575).
+	// that does not exist.
 	reapReasonCompletedPending = "completed_pending"
 	// reapReasonIdleRunner labels a scale-set pod deleted because its runner had been
 	// up for idleRunnerGrace without starting a job and GitHub agreed it was idle — a
 	// worker no completion stamp will ever reach, such as one built after an AGC
-	// restart for a job another runner already took (Q1360).
+	// restart for a job another runner already took.
 	reapReasonIdleRunner = "idle_runner"
 	// reapReasonGatewayDeleted labels a pod deleted because its ActionsGateway is
 	// terminating: the AGC is the pods' only reaper and is about to be torn down with
 	// the gateway, so it reaps them itself rather than leave them pinning a node with
-	// nothing left to release them (Q547).
+	// nothing left to release them.
 	reapReasonGatewayDeleted = "gateway_deleted"
 )
 

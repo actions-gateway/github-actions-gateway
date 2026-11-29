@@ -1,6 +1,6 @@
 //go:build karpenter
 
-// Package controller's live Karpenter test (Q479) — the second arm of the
+// Package controller's live Karpenter test — the second arm of the
 // drift gate whose cluster-autoscaler arm is autoscaler_verdict_live_test.go.
 //
 // This is the arm that NEEDS a live counterpart most: Karpenter's declination
@@ -139,7 +139,7 @@ func TestLiveKarpenter_NominationKeepsTheGateOpen(t *testing.T) {
 // TestLiveKarpenter_RecorderGeneration pins WHICH recorder generation
 // Karpenter's events arrive through, because two shipped behaviors depend on
 // the answer: eventTime() must find a usable timestamp on whichever fields are
-// populated, and the concurrency window's effect (Q478) differs at second
+// populated, and the concurrency window's effect differs at second
 // versus microsecond resolution. Karpenter records through client-go's legacy
 // recorder — FirstTimestamp/LastTimestamp set, EventTime null — the same
 // generation as cluster-autoscaler. A failure here means upstream migrated

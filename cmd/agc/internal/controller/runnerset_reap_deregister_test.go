@@ -36,11 +36,11 @@ func newReapScaleSetClient(t *testing.T, srv *scalesettest.Server) *scaleset.Cli
 	return c
 }
 
-// TestRunnerSetReaper_DeregistersReapedWorkersRunnerRecord is the Q550 fix at the reap
-// site. A scale-set worker's runner record is pre-registered before the pod exists and
-// nothing else removes it when the pod is reaped without ever running its job — and
-// because the name derives from the job ID, that leftover is exactly what the job's own
-// retry collides with.
+// TestRunnerSetReaper_DeregistersReapedWorkersRunnerRecord pins runner-record
+// deregistration at the reap site. A scale-set worker's runner record is pre-registered
+// before the pod exists and nothing else removes it when the pod is reaped without ever
+// running its job — and because the name derives from the job ID, that leftover is
+// exactly what the job's own retry collides with.
 //
 // The three pods pin the boundary: a scale-set pod's record goes, a pod with no
 // runner-name annotation (a classic worker, or one provisioned before the annotation
@@ -165,7 +165,7 @@ func reapListenerHandle(c *scaleset.Client, scaleSetName string) *scaleSetListen
 }
 
 // TestRunnerSetReaper_LeavesRunnerRecordsItDidNotMint pins the reap-site half of the
-// sweep's ownership test (Q1325, Q1290). The runner-name annotation is a pod field
+// sweep's ownership test. The runner-name annotation is a pod field
 // anyone who can patch the pod can rewrite, and the delete it drives is credentialed
 // across the whole org or repo listing, so the reaper deregisters only a name this
 // set's listener mints: "<scale set>-<job UUID>[-attempt]".
@@ -185,7 +185,7 @@ func TestRunnerSetReaper_LeavesRunnerRecordsItDidNotMint(t *testing.T) {
 	const (
 		own = "self-hosted-9f3a1c2e-7b4d-4e8f-a1b2-c3d4e5f60718"
 		// Another set's minted name, the persistent runner a person registered, and
-		// a set whose first label extends this one's (Q1290's prefix case).
+		// a set whose first label extends this one's (the prefix case).
 		otherSet   = "other-set-1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d"
 		persistent = "build-box-1"
 		extending  = "self-hosted-gpu-2b3c4d5e-6f70-4b8c-9d0e-1f2a3b4c5d6e"
