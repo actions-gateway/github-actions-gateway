@@ -1,11 +1,11 @@
 """MkDocs hook that derives the release the docs-site announce bar advertises.
 
-The announce bar in `overrides/main.html` used to hard-code "vX.Y.Z is here",
+The announce bar in `overrides/main.html` once hard-coded "vX.Y.Z is here",
 which made bumping it a manual release step that every stable tag missed:
 `v1.0.0` shipped saying "Alpha, pre-1.0", and `v1.1.0` and `v1.2.0` both said
 "v1.0.0 is here". A stable tag deploys that tag's docs wholesale, so a stale
 banner is published permanently under that version and no later fix to `main`
-reaches it (Q393).
+reaches it.
 
 This hook resolves the version instead, and exposes it to the template as
 `config.extra.release.version`:

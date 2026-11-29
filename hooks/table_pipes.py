@@ -4,7 +4,7 @@ A pipe inside a table cell is written `\\|`. GitHub unescapes it everywhere in
 the row, code spans included, so `` `agc\\|proxy` `` shows `agc|proxy`.
 Python-Markdown unescapes it only outside a code span, so the same source
 publishes `agc\\|proxy`, and a PromQL query pasted from the site matches a
-literal pipe (Q1269). Writing a bare `|` instead renders here and splits the
+literal pipe. Writing a bare `|` instead renders here and splits the
 cell on GitHub, so the source keeps GitHub's form and this hook unescapes it.
 
 Two halves:

@@ -1,26 +1,26 @@
 #!/usr/bin/env bash
 #
 # Contract tests for scripts/agent/claude-go-throttle-hook.sh — the PreToolUse
-# hook that auto-throttles raw `go build`/`go test` commands (Q92, Q347).
+# hook that auto-throttles raw `go build`/`go test` commands.
 #
 # The load-bearing property is that a heavy `-race` run never escapes the
 # throttle: a bare form is rewritten and auto-allowed, a compound/redirected/
-# wrapped `-race` form is rewritten and returned as an `ask` (Q347 — no longer
-# blocked), and a `-race` form the hook cannot pin a single go token in is denied
+# wrapped `-race` form is rewritten and returned as an `ask` (not blocked),
+# and a `-race` form the hook cannot pin a single go token in is denied
 # with a specific reason. These are asserted against synthetic hook payloads.
 # Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
 #
-# The decision itself is devtools/agent/gothrottle (Q708) and its table test
+# The decision itself is devtools/agent/gothrottle and its table test
 # carries the case matrix. What this suite covers is everything around it: that
 # the entry point builds and execs the binary, that whatever the probe returns
 # lands in the right place, and that the emitted JSON is the shape Claude Code
 # reads. A failed probe is re-asked rather than read as a decision, and the
-# probe is a stub (Q1031, below), so the one thing that leaves uncovered — that
+# probe is a stub (see below), so the one thing that leaves uncovered — that
 # the entry point reaches the repo's *own* throttle script — is asserted on its
 # own at the end.
 #
-# Both directions are asserted, because both fail silently (Q624). The hook
-# counts a `go` in *command position*, or behind an allowlisted wrapper (Q696),
+# Both directions are asserted, because both fail silently. The hook
+# counts a `go` in *command position*, or behind an allowlisted wrapper,
 # so a command that merely NAMES one — a `git commit` message, a heredoc body —
 # must pass through untouched; but a matcher that stopped matching would let a
 # real unthrottled `-race` run freeze the GUI, which is the more expensive
@@ -28,7 +28,7 @@
 # from the same text.
 #
 # Every assertion here reports the hook's GOTHROTTLE_DEBUG trace alongside its
-# own message (Q703). Without it a failure reads `got decision= reason=`, which
+# own message. Without it a failure reads `got decision= reason=`, which
 # every silent path across the hook and the binary produces identically — the
 # symptom an occurrence under `run-parallel` left behind, and no mechanism. The
 # gothrottle package comment counts those paths and names the trace's contract.
@@ -54,10 +54,10 @@ throttle_env() {
 # each silent path in the hook and the binary name itself there; nothing reads
 # it unless an assertion fails.
 TRACE_FILE="$(mktemp)"
-# Stub throttle probes, standing in for local-throttle.sh in the Q785 cases.
+# Stub throttle probes, standing in for local-throttle.sh in the failed-probe cases.
 STUB_DIR="$(mktemp -d)"
 # A mirror of the repo layout the entry point derives from $0, so the real,
-# unmodified hook runs against a probe this suite controls (Q1031).
+# unmodified hook runs against a probe this suite controls.
 MIRROR="$(mktemp -d)"
 trap 'rm -f "$TRACE_FILE"; rm -rf "$STUB_DIR" "$MIRROR"' EXIT
 
@@ -66,7 +66,7 @@ trap 'rm -f "$TRACE_FILE"; rm -rf "$STUB_DIR" "$MIRROR"' EXIT
 # gothrottle bounds `local-throttle.sh prefix` at 5 s and denies a `-race` it
 # cannot throttle. That is the right production answer and the wrong test input:
 # a starved probe turns 12 of the assertions below into the same probe-failure
-# deny (Q1031).
+# deny.
 #
 # The cost is the exec, not the script. Measured 2026-09-03 under this repo's
 # own `make scripts-test` fan-out at load 57-65, a stub doing no work at all
@@ -76,14 +76,14 @@ trap 'rm -f "$TRACE_FILE"; rm -rf "$STUB_DIR" "$MIRROR"' EXIT
 # both of those are guesses at a number the host is free to exceed.
 #
 # What removes the dependency is reading a failed probe as the absence of a
-# verdict rather than as one, which is Q785's rule pointed at the suite instead
-# of the hook: hook_decision re-runs while the trace says the probe never
+# verdict rather than as one, which is gothrottle's own rule pointed at the suite
+# instead of the hook: hook_decision re-runs while the trace says the probe never
 # answered. The assertions themselves are untouched.
 #
 # The mirror is the other half and does not fix the flake. It makes the probe
 # deterministic in content, so the expected rewrite is a fixed string rather
 # than one derived per-platform from the script under test, and it retires a
-# SKIP that used to pass this suite having asserted nothing wherever
+# SKIP that passed this suite having asserted nothing wherever
 # local-throttle.sh reports throttling off. What it cannot cover — that the
 # entry point reaches the repo's *own* script — is asserted on its own at the
 # end.
@@ -147,11 +147,11 @@ field() {
 	printf '%s' "$out" | jq -r "$expr // empty" 2>/dev/null || true
 }
 
-# diag OUT — what the hook actually produced, for a failure message (Q703).
+# diag OUT — what the hook actually produced, for a failure message.
 #
 # A missing decision is exit 0 with empty stdout, and every silent path across
-# the entry point and the binary shares that one observable — which is why the
-# 2026-08-08 occurrence, reported as `got decision= reason=`, named no
+# the entry point and the binary shares that one observable — which is why a
+# failure reported as `got decision= reason=` names no
 # mechanism. The trace says which path ran; the raw stdout separates a hook that
 # printed nothing from one that printed something field() could not read, since
 # field() swallows jq's status and stderr alike.
@@ -203,7 +203,7 @@ expect_decision 'bare: go test          -> allow + prefix' \
 expect_decision 'bare: env + go test    -> allow, env kept' \
 	'GOFLAGS=-mod=mod go test -race ./...' allow "GOFLAGS=-mod=mod $PREFIX go test -race ./..."
 
-# --- Q347: compound / redirected -race is rewritten and asked, not blocked ----
+# --- compound / redirected -race is rewritten and asked, not blocked ----------
 
 expect_decision 'compound: (cd && -race) -> ask + prefix before go' \
 	'(cd cmd/agc && go test -race ./...)' ask "(cd cmd/agc && $PREFIX go test -race ./...)"
@@ -222,7 +222,7 @@ else
 	fail "safety: -race not throttled by rewrite: [$race_cmd]; $(diag "$race_out")"
 fi
 
-# --- Q347: a -race form we cannot pin a single go token in is denied ----------
+# --- a -race form we cannot pin a single go token in is denied ----------------
 
 deny_out="$(run_hook 'go build ./... && go test -race ./...')"
 deny_decision="$(field "$deny_out" '.hookSpecificOutput.permissionDecision')"
@@ -233,7 +233,7 @@ else
 	fail "unrewritable: want deny w/ specific reason, got decision=$deny_decision reason=$deny_reason; $(diag "$deny_out")"
 fi
 
-# --- Q624: text that only NAMES a go command is not an invocation -------------
+# --- text that only NAMES a go command is not an invocation -------------------
 #
 # Each must-not-match case is followed by a must-match one built from the same
 # text, so a matcher that quietly stopped seeing real invocations fails here.
@@ -313,8 +313,8 @@ git commit -m "docs: go test -race notes"
 CASE
 deny2_out="$(run_hook "$two_real_with_mention")"
 # The reason, not just the decision: gothrottle has a second deny (a probe that
-# could not run, Q785), and `deny` alone is satisfied by it — so this case would
-# have reported green while asserting nothing about the count (Q1031).
+# could not run), and `deny` alone is satisfied by it — so this case would
+# have reported green while asserting nothing about the count.
 if [[ "$(field "$deny2_out" '.hookSpecificOutput.permissionDecision')" == "deny" &&
 	"$(field "$deny2_out" '.hookSpecificOutput.permissionDecisionReason')" == *"more than one go build/test"* ]]; then
 	pass 'two real invocations + a mention -> still deny'
@@ -322,7 +322,7 @@ else
 	fail "two real invocations + a mention: want deny w/ the count reason; $(diag "$deny2_out")"
 fi
 
-# --- Q696: a -race behind a wrapper is throttled, not skipped -----------------
+# --- a -race behind a wrapper is throttled, not skipped -----------------------
 #
 # `go` is an argument to `timeout` rather than a command, so the scanner this
 # replaced reported no invocation and the run escaped the throttle entirely. The
@@ -349,7 +349,7 @@ expect_decision 'newline: cd then -race    -> ask + prefix before go' \
 expect_decision 'chain: cd && -race        -> ask + prefix before go' \
 	'cd cmd/agc && go test -race ./...' ask "cd cmd/agc && $PREFIX go test -race ./..."
 
-# --- Q1326: a flag that runs a caller-named program never rides the allow -----
+# --- a flag that runs a caller-named program never rides the allow ------------
 #
 # `go test -exec PROG` runs PROG (measured on go1.27.1), so the bare shape alone
 # cannot earn an allow; gothrottle's table carries the rest of the flag set.
@@ -366,7 +366,7 @@ expect_unchanged 'compound: no -race        -> unchanged' \
 # An already-throttled compound short-circuits before the compound branch.
 expect_unchanged 'compound: already throttled -> unchanged' \
 	'(cd cmd/agc && nice -n 10 taskpolicy -d throttle go test -race ./...)'
-# The pre-Q441 prefix must still read as throttled: a stale worktree still emits
+# The legacy prefix must still read as throttled: a stale worktree still emits
 # it, and re-wrapping an already-demoted command would stack two prefixes.
 expect_unchanged 'compound: legacy prefix     -> unchanged' \
 	'(cd cmd/agc && taskpolicy -c utility go test -race ./...)'
@@ -374,7 +374,7 @@ expect_unchanged 'compound: legacy prefix     -> unchanged' \
 expect_unchanged 'non-go: cargo test        -> unchanged' \
 	'(cd rust && cargo test)'
 
-# --- Q785: a probe that could not run is not "throttling is off" --------------
+# --- a probe that could not run is not "throttling is off" --------------------
 #
 # Both arrive at the decision as an empty prefix, and reading the failure as the
 # verdict dropped the deny: the -race the hook exists to catch ran at full tilt
@@ -455,7 +455,7 @@ else
 	fi
 fi
 
-# --- Q1031: the entry point reaches the repo's own throttle script ------------
+# --- the entry point reaches the repo's own throttle script -------------------
 #
 # The mirror supplies its own local-throttle.sh, so it catches the entry point
 # reading the wrong path *relative to itself* and cannot catch the real file
@@ -475,8 +475,8 @@ fi
 # The probe's exit status, not its output, is what says the script is there:
 # `prefix` prints nothing on an unsupported OS and exits 0, which is exactly
 # what a missing script's empty output looks like. Reading the two as one is
-# the Q785 defect, and it would have made this case pass on the very tree it
-# exists to catch.
+# the mistake the failed-probe deny guards against, and it would have made this
+# case pass on the very tree it exists to catch.
 if real_prefix="$(throttle_env "$THROTTLE" prefix 2>/dev/null)"; then
 	real_probe_ran=1
 else
@@ -502,7 +502,7 @@ else
 	fail "default path: want a rewrite carrying [$real_prefix] or a deny naming [$THROTTLE]; $(diag "$default_out")"
 fi
 
-# --- Q703: the trace names the silent path, and stays off unless asked --------
+# --- the trace names the silent path, and stays off unless asked --------------
 #
 # Silence is the whole failure contract, so an occurrence under load reports
 # `got decision= reason=` and nothing more: many paths, one observable, no

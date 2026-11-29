@@ -5,7 +5,7 @@
 # The logic is pr-requeue-eligible.py, vendored byte-identical from the
 # session-worker skill. Keeping it unmodified is the point: the shell original
 # was written here, the skill ported it, and the port then closed defects the
-# original still carried (Q694, Q814, Q828) while nothing reported the
+# original still carried while nothing reported the
 # divergence. An unmodified vendor means the next upstream fix lands as a clean
 # overwrite, and this wrapper is the one place a repo specific would live.
 #

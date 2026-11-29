@@ -3,7 +3,7 @@
 The `docs/` tree doubles as in-repo documentation browsed on github.com, where a
 relative link like `../cmd/agc/main.go` resolves to the source file. MkDocs has
 no such file to serve, so it leaves the link untouched and the published page
-404s. Publishing the repo-internal docs on the `dev` version (Q558) made that
+404s. Publishing the repo-internal docs on the `dev` version made that
 load-bearing — the backlog alone carries dozens of source links — but the same links
 already shipped dead from `design/` and `operations/`.
 
@@ -15,9 +15,9 @@ absolute URL under `repo_url`, so one markdown link works in both places:
     ../cmd/gmc/internal/   ->  {repo_url}/tree/{ref}/cmd/gmc/internal
 
 Two kinds of target qualify. Anything escaping `docs_dir` is never a page. So is
-a page this build's own scope drops: publication is per version (Q558), so a
+a page this build's own scope drops: publication is per version, so a
 `design/` page linking `../plan/milestone-4.md` resolves on `dev` and 404s on
-every release (Q561). MkDocs reports the latter below warning level whatever
+every release. MkDocs reports the latter below warning level whatever
 `validation` says, so no gate can catch it — hence deciding it here, per build,
 from the file set.
 

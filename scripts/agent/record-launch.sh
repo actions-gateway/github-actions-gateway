@@ -7,7 +7,7 @@
 # compaction drops it while the process keeps running. What is left is a kill by
 # pattern, which is how `pkill -f 'make scripts-test'` reached the `make check`
 # running in the same worktree for verification: the gate died mid-run and two
-# contaminated results were recorded as genuine red (Q690). See
+# contaminated results were recorded as genuine red. See
 # docs/development/testing.md#stopping-a-run-name-the-target-never-the-program.
 #
 # So the handle goes on disk rather than in context: one record per live run
@@ -115,12 +115,12 @@ prune_records() {
 }
 
 # warn_concurrent COMMAND — warn when a live record already names this exact
-# command in this worktree. Measured 2026-08-29 (Q1035): two `make check` runs
+# command in this worktree. Measured 2026-08-29: two `make check` runs
 # went live in one worktree, both redirected to the same log by habit, and the
 # second launch's truncation left an interleaved file that still read as one
 # coherent gate run — a green status beside a log describing a different tree.
-# Q690 is the same shape one step further on, where two contaminated results
-# were recorded as genuine red.
+# The pattern kill in the header is the same shape one step further on, where
+# two contaminated results were recorded as genuine red.
 #
 # The log path is the caller's redirect and this script is never told it, so the
 # warning names the other run instead: the caller then knows to pick a different

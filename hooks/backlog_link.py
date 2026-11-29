@@ -1,6 +1,6 @@
 """MkDocs hook that tells the theme whether this build carries the backlog page.
 
-The backlog store publishes on the `dev` version only (Q558), so a link to it
+The backlog store publishes on the `dev` version only, so a link to it
 from shared site chrome has to vanish on every other version or it ships a 404.
 Rather than a second flag that can drift out of step with `exclude_docs`, this
 derives the answer from the build itself: the link renders exactly when the page

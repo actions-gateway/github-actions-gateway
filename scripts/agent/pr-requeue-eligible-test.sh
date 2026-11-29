@@ -3,19 +3,19 @@
 # Unit tests for scripts/agent/pr-requeue-eligible.py.
 #
 # The GitHub reads are stubbed by returning *raw JSON*, the same shape gh
-# prints, and the script parses it in-process. That is the point, and it is what
-# closed Q694: a stub returning post-filter text left the parsing untested, so a
-# malformed read reached production instead of the suite.
+# prints, and the script parses it in-process. That is the point: a stub
+# returning post-filter text leaves the parsing untested, so a malformed read
+# reaches production instead of the suite.
 #
 # The merge probe is not stubbed at all. It runs `git merge-tree` against real
 # commits in a real temporary repository, so a conflict here is one git actually
 # found.
 #
-# Q834 is covered by the fixture rather than by a named case: the repo is parked
-# on `main` while the assessed head is `feature`, so an implementation reading
-# the caller's HEAD would measure a clean merge and report no conflict. The
-# control below asserts that parked checkout really does merge clean, without
-# which the coverage would hold only by accident.
+# Reading the caller's HEAD is caught by the fixture rather than by a named
+# case: the repo is parked on `main` while the assessed head is `feature`, so
+# an implementation reading the caller's HEAD would measure a clean merge and
+# report no conflict. The control below asserts that parked checkout really
+# does merge clean, without which the coverage would hold only by accident.
 set -euo pipefail
 shopt -s inherit_errexit
 

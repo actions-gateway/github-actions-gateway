@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 r"""record-launch-guard.py — Claude Code PreToolUse hook that makes the launch
 record fire, so a heavy background run cannot be started without a stop handle
-on disk (Q739).
+on disk.
 
-Q709 shipped record-launch.sh and the doc line telling sessions to use it;
+record-launch.sh and the doc line telling sessions to use it were not enough:
 nothing reached for it, so the handle stayed optional and a run launched
-without it is back to a kill by pattern, the shape that killed a sibling
-worktree's `make check` mid-run in Q690. A prose instruction is the rung that
+without it is back to a kill by pattern, the shape that killed a `make check`
+running in the same worktree mid-run. A prose instruction is the rung that
 already failed here, and CI cannot see the event at all: the launch happens in
 a dev session, not in a workflow. A PreToolUse hook is the only rung that
 observes the moment of launch.
@@ -290,8 +290,9 @@ def simple_commands(command, depth=0):
             # treats as identical: `make  test-race`, a tab, and an escaped
             # newline, which POSIX lexing leaves sitting inside the token after
             # it. The registry has the same gap and cannot be fixed from here,
-            # since it is shared with foreground-guard (Q1123); this closes it
-            # on the hook's own side.
+            # since it is shared with foreground-guard; this closes it
+            # on the hook's own side. TODO(Q1123): redundant once the registry
+            # matches these spellings itself.
             out.append((assignments,
                         WHITESPACE.sub(' ', ' '.join(words)).strip()))
     return out
@@ -300,11 +301,11 @@ def simple_commands(command, depth=0):
 def exempt(assignments, cmd):
     """Whether this one command is already handled, on its own terms.
 
-    Per command, not per string. The exemption used to be `any segment is
-    wrapped`, which let one wrapped member silence every other member:
-    `record-launch.sh true; make test-race` went silent while the tier beside
-    it launched with no handle. Same for the override, which belongs to the
-    command it prefixes.
+    Per command, not per string. An exemption of `any segment is wrapped`
+    would let one wrapped member silence every other member:
+    `record-launch.sh true; make test-race` would go silent while the tier
+    beside it launched with no handle. Same for the override, which belongs to
+    the command it prefixes.
     """
     if cmd.split(' ', 1)[0].endswith(WRAPPER):
         return True
@@ -368,9 +369,9 @@ def fix_clause(command, candidates, hits):
     record-launch.sh only the first member, so `make test-race; echo done`
     wraps correctly, while `make check; make test-race` would wrap `make check`
     and leave the tier running, and `make test-race; make e2e` would wrap one
-    tier and leave the other. All three used to take the paste at some point,
-    and the last is the sharp one: a session that complied with the deny still
-    launched a registered tier with no handle.
+    tier and leave the other. Only the first of the three takes the paste, and
+    the last is the sharp one: a session that complied with a front-paste deny
+    would still launch a registered tier with no handle.
     """
     first = candidates[0][1] if candidates else None
     if len(hits) == 1 and hits[0] == first:

@@ -40,7 +40,7 @@ readonly CANDIDATES=(
 	''                              # unthrottled ceiling
 	'nice -n 10 taskpolicy -d throttle' # current local-throttle.sh prefix
 	'taskpolicy -d throttle'        # ... without the CPU deprioritization
-	'taskpolicy -c utility'         # the pre-Q441 clamp, for contrast
+	'taskpolicy -c utility'         # the former prefix, for contrast
 	'taskpolicy -c background'      # the lower clamp, for contrast
 )
 

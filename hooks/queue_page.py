@@ -2,7 +2,7 @@
 
 `docs/STATUS.md` published its Queue table at `/dev/STATUS/`; the item store has
 no such page, because the order lives in each item's `rank` and exists only once
-something reads all of them (Q889, decision 2).
+something reads all of them.
 
 So the page is rendered at build time rather than committed. It is appended to
 `docs/queue/README.md`, which MkDocs already serves as `/dev/queue/index.html`,

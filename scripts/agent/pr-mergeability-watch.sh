@@ -6,7 +6,7 @@
 # session-orchestrator skill. Keeping it unmodified is the point: the shell
 # original this replaces was written here, the skill ported it, and the port
 # then fixed defects the original still carried — so the copies drifted with
-# nothing reporting it (Q889). An unmodified vendor means the next upstream fix
+# nothing reporting it. An unmodified vendor means the next upstream fix
 # applies as a clean overwrite, and this wrapper is the one place a repo
 # specific lives.
 #

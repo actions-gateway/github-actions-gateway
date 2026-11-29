@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Unit tests for the parsers in scripts/agent/qos-cluster-probe.sh (Q447): summarize
+# Unit tests for the parsers in scripts/agent/qos-cluster-probe.sh: summarize
 # (a powermetrics capture -> per-cluster active residency and effective compute
 # in GHz-cores) and pct_of_max (one candidate's GHz-cores as a share of the
 # unthrottled ceiling).

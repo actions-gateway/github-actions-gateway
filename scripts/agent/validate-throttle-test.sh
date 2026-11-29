@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Unit tests for the instrument parsers in scripts/agent/validate-throttle.sh (Q447):
+# Unit tests for the instrument parsers in scripts/agent/validate-throttle.sh:
 # mean_busy_pct (iostat -> mean CPU busy%), field (the uijitter report line ->
 # one latency statistic), parse_swapins (vm_stat -> the swapin counter) and
 # windowserver_reports (crash-report count). Every fixture below is recorded
