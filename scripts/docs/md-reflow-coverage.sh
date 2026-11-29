@@ -62,9 +62,6 @@ fi
 # Built and exec'd rather than `go run`, matching check-roadmap.sh: `go run`
 # prints its own status line on top of the report. devtools/ is outside the Go
 # workspace, hence GOWORK=off — see docs/development/go-workspaces.md.
-require_cmd go "https://go.dev/dl/"
-bin="$SCRIPT_DIR/../../.build/mdreflowcoverage"
-mkdir -p "$(dirname "$bin")"
-(cd "$DEVTOOLS_DIR" && GOWORK=off go build -o "$bin" ./docs/mdreflowcoverage)
+bin="$(devtool_bin "$DEVTOOLS_DIR" docs/mdreflowcoverage)"
 
 (cd "$repo_root" && "$bin" "$@" "${files[@]}")

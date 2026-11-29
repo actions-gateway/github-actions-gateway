@@ -73,9 +73,6 @@ done
 # verdict, and `go run` prints its own "exit status 1" line on top of the
 # findings. devtools/ is outside the Go workspace, hence GOWORK=off — see
 # docs/development/go-workspaces.md.
-require_cmd go "https://go.dev/dl/"
-bin="$SCRIPT_DIR/../../.build/promqlcheck"
-mkdir -p "$(dirname "$bin")"
-(cd "$DEVTOOLS_DIR" && GOWORK=off go build -o "$bin" ./monitoring/promqlcheck)
+bin="$(devtool_bin "$DEVTOOLS_DIR" monitoring/promqlcheck)"
 
 "$bin" "$RULE_FILE" "$ALERTING_DOC" "$RUNBOOK" "${DASHBOARDS[@]}"

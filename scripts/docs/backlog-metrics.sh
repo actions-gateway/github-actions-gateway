@@ -67,10 +67,7 @@ CUTOVER="$(git -C "$DIR" log -1 --diff-filter=D --format=%as -- "$BASE")"
 # Built and exec'd rather than `go run`, which would print its own status line
 # on top of the report. devtools/ is outside the Go workspace, hence GOWORK=off
 # — see docs/development/go-workspaces.md.
-require_cmd go "https://go.dev/dl/"
-bin="$SCRIPT_DIR/../../.build/backlogmetrics"
-mkdir -p "$(dirname "$bin")"
-(cd "$DEVTOOLS_DIR" && GOWORK=off go build -o "$bin" ./docs/backlogmetrics)
+bin="$(devtool_bin "$DEVTOOLS_DIR" docs/backlogmetrics)"
 
 # The store log goes to a file rather than a second pipe: a process
 # substitution would hide a failing `git log` as an empty era, which reads as

@@ -110,7 +110,7 @@ done
 [[ -n "$THROTTLE_JOBS" ]] && export GOMAXPROCS="$THROTTLE_JOBS"
 
 PROGRESS_INTERVAL="${TEST_PROGRESS_INTERVAL:-30}"
-PROGRESS_BIN="$REPO_ROOT/.build/gotest-progress"
+PROGRESS_BIN=""
 # Trimmed from package names in the heartbeat, so a running test reads
 # `broker.TestLeaseExpiry` rather than a 55-character import path. Every module
 # in go.work and devtools/ sits under it; a stale value costs line width only.
@@ -118,8 +118,7 @@ PROGRESS_STRIP="github.com/actions-gateway/github-actions-gateway/"
 
 progress_args=()
 if [[ -z "$verbose_flag" && "$PROGRESS_INTERVAL" != 0 ]]; then
-	mkdir -p "$REPO_ROOT/.build"
-	if (cd "$REPO_ROOT/devtools" && GOWORK=off go build -o "$PROGRESS_BIN" ./gotest/progress); then
+	if PROGRESS_BIN="$(devtool_bin "$REPO_ROOT/devtools" gotest/progress)"; then
 		progress_args=(-label unit -interval "${PROGRESS_INTERVAL}s" -strip "$PROGRESS_STRIP")
 	else
 		echo "==> heartbeat renderer failed to build; running without progress" >&2

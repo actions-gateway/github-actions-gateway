@@ -591,3 +591,58 @@ go_retry_transient() {
 		attempt=$((attempt + 1))
 	done
 }
+
+# devtool_bin DEVTOOLS_DIR PKG — print the path of a build of PKG from the
+# devtools module that is current for its sources, building it only when none is.
+#
+# The binary is named for a hash of every file that build reads, so one that
+# exists is current and the call runs no go at all. It is built to a sibling
+# and renamed in, so a concurrent caller never execs a partial file.
+# DEVTOOL_BIN_DIR overrides where binaries go, so a test can force a build.
+# Asserted by scripts/lib/common-test.sh.
+devtool_bin() {
+	local dir pkg="${2#./}" name out key bin
+	dir="$(cd "$1" && pwd -P)"
+	out="${DEVTOOL_BIN_DIR:-$(dirname "$dir")/.build}"
+	name="${pkg//\//-}"
+	key="$(_devtool_source_key "$dir")" || key=''
+	if [[ -n "$key" ]]; then
+		bin="$out/$name-$key"
+		if [[ -x "$bin" ]]; then
+			printf '%s\n' "$bin"
+			return 0
+		fi
+	else
+		bin="$out/$name"
+	fi
+	require_cmd go "https://go.dev/dl/"
+	mkdir -p "$out"
+	if ! (cd "$dir" && GOWORK=off go build -o "$bin.build.$$" "./$pkg"); then
+		rm -f "$bin.build.$$"
+		return 1
+	fi
+	mv -f "$bin.build.$$" "$bin"
+	# A source edited mid-build would leave the key naming the wrong binary.
+	if [[ -n "$key" && "$(_devtool_source_key "$dir" || true)" != "$key" ]]; then
+		mv -f "$bin" "$out/$name"
+		bin="$out/$name"
+	fi
+	find "$out" -maxdepth 1 -name "$name-????????????????" ! -name "${bin##*/}" -mmin +60 -delete 2>/dev/null || true
+	printf '%s\n' "$bin"
+}
+
+# _devtool_source_key DIR — a hash of the module's Go files, outside vendor/,
+# and of go.mod, go.sum and vendor/modules.txt, by path and content.
+_devtool_source_key() {
+	local dir="$1" srcs hashes
+	mapfile -t srcs < <(
+		{
+			find "$dir" -path "$dir/vendor" -prune -o -type f -name '*.go' -print
+			find "$dir/go.mod" "$dir/go.sum" "$dir/vendor/modules.txt" -type f 2>/dev/null || true
+		} | LC_ALL=C sort
+	)
+	(( ${#srcs[@]} > 0 )) || return 1
+	hashes="$(printf '%s\n' "${srcs[@]}" | git hash-object --stdin-paths)" || return 1
+	paste -d ' ' <(printf '%s\n' "$hashes") <(printf '%s\n' "${srcs[@]#"$dir/"}") \
+		| git hash-object --stdin | cut -c1-16
+}

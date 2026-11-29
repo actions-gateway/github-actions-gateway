@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 #
-# Unit tests for the assertion helpers in scripts/lib/common.sh.
-#
-# Currently die_if_killed, the guard the scripts/ test suites put in front of a
+# Unit tests for helpers in scripts/lib/common.sh: devtool_bin, at the end, and
+# die_if_killed, the guard the scripts/ test suites put in front of a
 # numeric exit-status comparison so a signal death is reported as a kill rather
 # than as the subject answering wrongly (Q1023).
 #
@@ -141,6 +140,68 @@ if [[ "$fixture_out" != *'expected rc=1'* ]]; then
 	ok 'a killed assertion does not report the gate as having answered wrongly'
 else
 	bad "the false finding survived: '$fixture_out'"
+fi
+
+# --- devtool_bin: a binary named for its sources is reused, never rebuilt -----
+
+FIX="$REPO_ROOT/tmp/common-test.$$"
+trap 'rm -rf "$FIX"' EXIT
+mkdir -p "$FIX/devtools/tool"
+printf 'module fixture\n\ngo 1.26.6\n' >"$FIX/devtools/go.mod"
+tool_source() {
+	printf 'package main\n\nimport "fmt"\n\nfunc main() { fmt.Println("%s") }\n' "$1" >"$FIX/devtools/tool/main.go"
+}
+
+tool_source v1
+b1="$(devtool_bin "$FIX/devtools" tool)" || true
+if [[ "$b1" == "$FIX/.build/tool-"???????????????? && "$("$b1")" == v1 ]]; then
+	ok 'devtool_bin builds a binary named for its sources'
+else
+	bad "devtool_bin builds a binary named for its sources: got '$b1'"
+fi
+
+# A script standing in for the binary shows whether the next call built.
+cat >"$b1" <<'STUB'
+#!/bin/sh
+echo cached
+STUB
+b2="$(devtool_bin "$FIX/devtools" ./tool)" || true
+if [[ "$b2" == "$b1" && "$("$b2")" == cached ]]; then
+	ok 'devtool_bin reuses the binary when the sources are unchanged'
+else
+	bad "devtool_bin reuses the binary when the sources are unchanged: got '$b2'"
+fi
+
+touch -t 200001010000 "$b1"
+tool_source v2
+b3="$(devtool_bin "$FIX/devtools" tool)" || true
+if [[ "$b3" != "$b1" && "$("$b3")" == v2 ]]; then
+	ok 'devtool_bin builds a new binary when a source changes'
+else
+	bad "devtool_bin builds a new binary when a source changes: got '$b3'"
+fi
+if [[ ! -e "$b1" ]]; then
+	ok 'devtool_bin prunes binaries for old sources'
+else
+	bad 'devtool_bin prunes binaries for old sources'
+fi
+
+mkdir -p "$FIX/devtools/vendor"
+printf '# fixture\n' >"$FIX/devtools/vendor/modules.txt"
+b4="$(devtool_bin "$FIX/devtools" tool)" || true
+if [[ -n "$b4" && "$b4" != "$b3" ]]; then
+	ok 'a vendor/modules.txt change gives a new key'
+else
+	bad "a vendor/modules.txt change gives a new key: got '$b4'"
+fi
+
+printf 'package main\n\nfunc main() { this is not go }\n' >"$FIX/devtools/tool/main.go"
+build_rc=0
+devtool_bin "$FIX/devtools" tool >/dev/null 2>"$FIX/build.err" || build_rc=$?
+if (( build_rc != 0 )) && ! compgen -G "$FIX/.build/*.build.*" >/dev/null; then
+	ok 'a failed build returns nonzero and leaves no temp behind'
+else
+	bad "a failed build returns nonzero and leaves no temp behind: rc=$build_rc, $(ls "$FIX/.build")"
 fi
 
 if ((fails > 0)); then

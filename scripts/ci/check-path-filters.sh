@@ -139,24 +139,16 @@ TWICE_WRITTEN=(
 # silently dropped the flow-style `on.push.paths` that q468-retention-probe.yml
 # and scaleset-probe.yml declare today. Rationale and the module layout:
 # docs/development/go-workspaces.md.
-PATHFILTERS_BIN="$REPO_ROOT/.build/pathfilters"
-
-PATHFILTERS_BUILT=0
+PATHFILTERS_BIN=""
 
 # ensure_pathfilters compiles the extractor, at most once per shell. The parsers
 # below run dozens of times, and an exec of the built binary costs ~17ms against
 # ~42ms for a `go run` that re-links on every call. Both main() and the parsers
 # call this: check-path-filters-test.sh sources this file to drive the helpers
 # against fixtures and never reaches main().
-#
-# devtools/ is outside the Go workspace, hence GOWORK=off — see
-# docs/development/go-workspaces.md.
 ensure_pathfilters() {
-	((PATHFILTERS_BUILT)) && return 0
-	require_cmd go "https://go.dev/dl/"
-	mkdir -p "$REPO_ROOT/.build"
-	(cd "$REPO_ROOT/devtools" && GOWORK=off go build -o "$PATHFILTERS_BIN" ./ci/pathfilters)
-	PATHFILTERS_BUILT=1
+	[[ -n "$PATHFILTERS_BIN" ]] && return 0
+	PATHFILTERS_BIN="$(devtool_bin "$REPO_ROOT/devtools" ci/pathfilters)"
 }
 
 # parse_filters WORKFLOW_PATH — one "<filter>\t<pattern>" row per pattern.
