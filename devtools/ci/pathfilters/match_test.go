@@ -51,7 +51,7 @@ func matches(t *testing.T, src, input string) (string, error) {
 	return sb.String(), err
 }
 
-// Q1103's instance: an AGC file is outside the Calico lane, a GMC one inside.
+// An AGC file is outside the Calico lane, a GMC one inside.
 func TestWriteMatchesUnionsFilters(t *testing.T) {
 	got, err := matches(t, literalBlock, "cmd/agc/internal/provisioner/admission.go\napi/v1/types.go\ndocs/x.md\n\n")
 	if err != nil {

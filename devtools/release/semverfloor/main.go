@@ -34,12 +34,12 @@
 // replaces a hand-written scope allow-list in release.md that admitted commits
 // by their scope string, which fails in both directions —
 // across v1.2.0..v1.3.0 it dropped seven shipping fixes whose scopes nobody had
-// listed, and at v1.4.0 it dropped the scopeless `feat:` carrying Q166 while
+// listed, and at v1.4.0 it dropped a scopeless headline `feat:` while
 // keeping a `feat(metrics)` that touched only the usage tooling.
 //
 // Paths close that whole class. What they cannot close is an artifact a release
 // publishes outside an image or chart, which is why the residue is printed
-// rather than summarised: v1.4.0's runner template library (Q554) is a headline
+// rather than summarised: v1.4.0's runner template library is a headline
 // feature living in deploy/templates/, and no surface derived from publish.yml
 // will ever see it. See notes.go for the signal that raises it to the top.
 //

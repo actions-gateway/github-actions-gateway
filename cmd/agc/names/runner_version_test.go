@@ -15,8 +15,8 @@ import (
 var dockerfileFromRE = regexp.MustCompile(
 	`(?m)^FROM\s+ghcr\.io/actions/actions-runner:(\S+?)@(sha256:[0-9a-f]{64})`)
 
-// TestRunnerVersionLockstep is the drift guard for the runner-version pin
-// (Q118). The runner version lives in two places that must move together:
+// TestRunnerVersionLockstep is the drift guard for the runner-version pin.
+// The runner version lives in two places that must move together:
 //
 //   - the root Dockerfile's `worker` stage FROM tag — the runner binary the
 //     worker pod runs.
@@ -24,7 +24,7 @@ var dockerfileFromRE = regexp.MustCompile(
 //     truth that drives the AGC's DefaultWorkerImage.
 //
 // Dependabot bumps the Dockerfile but never the Go constants, so without this
-// test a bump silently desyncs the default worker image from the Dockerfile — exactly the drift #197 introduced. Failing CI here forces the
+// test a bump silently desyncs the default worker image from the Dockerfile. Failing CI here forces the
 // constants to be updated in the same change.
 func TestRunnerVersionLockstep(t *testing.T) {
 	// The repo-root Dockerfile, via an in-module symlink. Reaching it directly
@@ -64,7 +64,7 @@ func TestRunnerVersionLockstep(t *testing.T) {
 	}
 }
 
-// TestRunnerVersionNonEmpty guards the empty-version defect (Q118): an empty value
+// TestRunnerVersionNonEmpty guards the empty-version defect: an empty value
 // yields a DefaultWorkerImage with no tag.
 func TestRunnerVersionNonEmpty(t *testing.T) {
 	if names.RunnerVersion == "" {

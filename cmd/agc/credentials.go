@@ -14,7 +14,7 @@ import (
 )
 
 // buildTokenProvider builds the GitHub App installation-token provider for the
-// gateway's configured credential method (Q196/Q197/Q201). The GMC threads the
+// gateway's configured credential method. The GMC threads the
 // method via CREDENTIAL_TYPE:
 //
 //   - "WorkloadIdentity" (the delegation model): NO App private key is in the

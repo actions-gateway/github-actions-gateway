@@ -280,8 +280,8 @@ func encode(run []string, offset int) (*List, bool, error) {
 // bullet the other side respaced differently is uncertain like anything else.
 //
 // The last surviving record takes the list's trailing count rather than its own
-// recorded separator, because that separator described the bullet that used to
-// follow it. Without the override, deleting a tight list's final bullet would
+// recorded separator, because that separator described the bullet that
+// followed it before the deletion. Without the override, deleting a tight list's final bullet would
 // leave its predecessor welded to the next heading.
 func Decode(base, ours, theirs *List, merged []string) ([]string, error) {
 	hb, ho, ht := base.spacing(), ours.spacing(), theirs.spacing()

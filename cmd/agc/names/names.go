@@ -20,7 +20,7 @@ package names
 //   - the value of app.kubernetes.io/managed-by on worker pods and agent Secrets,
 //     under both API versions, because the AGC creates them either way
 //   - app.kubernetes.io/name on the AGC's own pods, under both versions, which is
-//     what makes it the one selector that reaches a mixed fleet (Q1099)
+//     what makes it the one selector that reaches a mixed fleet
 //   - on v1 ONLY: the AGC Deployment and its app: label, the AGC ServiceAccount,
 //     Role and RoleBinding, and the NetworkPolicy that selects AGC pods. v2 mints
 //     each of those per gateway as <gateway>-agc from AGCResourceSuffix, so the
@@ -39,7 +39,7 @@ const WorkerSAName = "actions-gateway-worker"
 // it for the version label of a worker image whose reference has no tag.
 //
 // The runner version a tenant's spec.workerImage ships is a separate fact, detected
-// per RunnerSet and checked against MinRunnerVersion (Q715).
+// per RunnerSet and checked against MinRunnerVersion.
 //
 // It MUST equal the FROM tag in the root Dockerfile's `worker` stage; the
 // lockstep test in runner_version_test.go enforces that so a future bump cannot
@@ -51,9 +51,9 @@ const RunnerVersion = "2.338.2"
 // image shipping an older runner cannot take jobs.
 //
 // Measured 2026-08-11 against the GitHub Actions changelog of 2026-06-12,
-// "Minimum version enforcement timeline for self-hosted runners": GHEC runs
-// brownouts from 2026-08-24 to 2026-09-18 and enforces fully from 2026-09-25;
-// GHEC with data residency enforced from 2026-07-31; GHES is unaffected.
+// "Minimum version enforcement timeline for self-hosted runners": GHEC enforces
+// it fully after a brownout period, GHEC with data residency enforces it too,
+// and GHES is unaffected.
 //
 // This is the registration floor only. GitHub separately requires each new runner
 // release be installed within 30 days of publication to keep executing jobs — a
@@ -68,9 +68,9 @@ const MinRunnerVersion = "2.329.0"
 const WorkerImageRepo = "ghcr.io/actions/actions-runner"
 
 // WorkerImageDigest is the multi-arch manifest-index digest of WorkerImageRepo
-// at RunnerVersion (covers linux/amd64 + linux/arm64; see the multi-arch
-// image plan, Q97). It MUST equal the @sha256 in the root Dockerfile `worker`
-// stage's FROM line; the lockstep test enforces that.
+// at RunnerVersion (covers linux/amd64 + linux/arm64). It MUST equal the
+// @sha256 in the root Dockerfile `worker` stage's FROM line; the lockstep test
+// enforces that.
 //
 // Re-resolve on a version bump with:
 //

@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-// Failure attribution (Q1184): a CONNECT refused or failed on a consumer
+// Failure attribution: a CONNECT refused or failed on a consumer
 // namespace's own listener is kept in memory, so that namespace's AGC can tell
 // which of its jobs hit it. The posture is docs/design/05-security.md § Proxy
 // failure attribution; nothing here is written to disk or the log.

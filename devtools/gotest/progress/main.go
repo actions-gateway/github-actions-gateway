@@ -1,5 +1,5 @@
 // Command progress renders a `go test -json` stream as an ordinary `go test`
-// log plus a periodic heartbeat naming what is still running (Q618).
+// log plus a periodic heartbeat naming what is still running.
 //
 // The unit tier's silence is measured: the -race gate runs 200 s at 8 % output
 // density with 58 s between lines, and a deadlocked test says nothing at all

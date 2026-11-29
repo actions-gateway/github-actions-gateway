@@ -55,7 +55,7 @@ func TestListItemDestinations(t *testing.T) {
 // continuation to the bullet above as a second paragraph, silently widening
 // what any gate measuring that item reads. ParagraphLines and EndLine are what
 // let a gate say so instead of reporting an inflated count against an innocent
-// bullet (Q798).
+// bullet.
 func TestListItemSpanAndParagraphs(t *testing.T) {
 	const src = "# Roadmap\n\n## Section\n\n" +
 		"- **A bullet.** Its prose wraps\n" +

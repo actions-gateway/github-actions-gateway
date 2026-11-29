@@ -28,7 +28,7 @@ func TestTableCells(t *testing.T) {
 		src  string
 		want []string
 	}{{
-		// The Q613 defect. Splitting on a literal `|` gives nine fields here,
+		// Splitting on a literal `|` gives nine fields here,
 		// so St reads the label cell and Notes reads the size.
 		name: "escaped pipe stays inside its cell",
 		src:  header + `| Q1 | Item | ` + "`ci`" + ` | 🔲 | S | ` + "`make check \\| tail`" + ` lies |` + "\n",

@@ -24,8 +24,8 @@ func TestLinks(t *testing.T) {
 		src  string
 		want []string
 	}{{
-		// The Q612 defect: the collect regex the awk used matched the inner
-		// image, so the outer destination was never seen.
+		// A collect regex matches the inner image, so it never sees the outer
+		// destination.
 		name: "badge-wrapped link yields both the image and the outer target",
 		src:  "[![License](img/badge.svg)](LICENSE)\n",
 		want: []string{"1:LICENSE", "1:img/badge.svg"},

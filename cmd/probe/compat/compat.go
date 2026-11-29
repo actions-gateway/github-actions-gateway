@@ -1,4 +1,4 @@
-// Package compat is the broker-compatibility suite (Q191). It exercises the
+// Package compat is the broker-compatibility suite. It exercises the
 // GitHub Actions broker wire protocol and data contracts end to end against an
 // in-process broker model, asserting conformance to every documented contract
 // in docs/design/03-api-contracts.md (§3.2 credential crypto, §3.3 endpoints,
@@ -445,7 +445,7 @@ func checkRenewJobToken(ctx context.Context) error {
 	)
 	// A stub run service that returns the job token in the SystemVssConnection
 	// endpoint on acquire, and authorizes renewjob only with that token — the real
-	// run service rejects the session token for per-job renewal (Q247).
+	// run service rejects the session token for per-job renewal.
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/acquirejob":
@@ -483,7 +483,7 @@ func checkRenewJobToken(ctx context.Context) error {
 	if _, err := c.RenewJob(ctx, base, broker.RenewJobRequest{PlanID: "plan-1", JobID: "req-1", AuthToken: resp.JobAuthToken()}); err != nil {
 		return fmt.Errorf("RenewJob with job token: %w", err)
 	}
-	// Renewing with only the broker session token is rejected — the Q247 failure.
+	// Renewing with only the broker session token is rejected.
 	if _, err := c.RenewJob(ctx, base, broker.RenewJobRequest{PlanID: "plan-1", JobID: "req-1"}); err == nil {
 		return fmt.Errorf("RenewJob with the session token must be rejected (Q247), got success")
 	}

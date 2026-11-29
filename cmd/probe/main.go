@@ -22,14 +22,14 @@
 // Pipe it to testdata/job_payload.json after a successful run (redact
 // ACTIONS_RUNTIME_TOKEN before committing).
 //
-// Set PROBE_SCALESET_TEST=true to run Investigation E (Q264) instead — the
+// Set PROBE_SCALESET_TEST=true to run Investigation E instead — the
 // runner-scale-set message-queue protocol scenario, which has its own smaller
 // environment contract. See scaleset.go.
 //
-// Set PROBE_LABELPATCH_TEST=true to run Investigation I (Q793) — whether the
+// Set PROBE_LABELPATCH_TEST=true to run Investigation I — whether the
 // Actions Service honours a scale-set labels PATCH. See labelpatch.go.
 //
-// Set PROBE_SSDELETE_TEST=true to run Investigation J (Q1344) — what deleting a
+// Set PROBE_SSDELETE_TEST=true to run Investigation J — what deleting a
 // scale set does to its queued job and runner records. See ssdelete.go.
 package main
 
@@ -64,7 +64,7 @@ func main() {
 }
 
 func run(logger *slog.Logger) error {
-	// ── Investigation E (Q264): runner-scale-set protocol ────────────────────
+	// ── Investigation E: runner-scale-set protocol ──────────────────────────
 	// A self-contained scenario with its own, smaller env contract (no broker
 	// URL or pre-registered agent). See scaleset.go.
 	if os.Getenv("PROBE_SCALESET_TEST") == "true" {
@@ -85,7 +85,7 @@ func run(logger *slog.Logger) error {
 		return runScalesetProbe(ctx, logger, ssCfg, provider, "https://api.github.com")
 	}
 
-	// ── Investigation F (Q468): JobCompleted retention across a session gap ──
+	// ── Investigation F: JobCompleted retention across a session gap ──
 	// One phase per invocation — the gap it measures outlives the process, so the
 	// experiment lives in a state file rather than in memory. See retention.go.
 	if os.Getenv("PROBE_RETENTION_TEST") != "" {
@@ -106,7 +106,7 @@ func run(logger *slog.Logger) error {
 		return runRetentionProbe(ctx, logger, rCfg, provider, "https://api.github.com")
 	}
 
-	// ── Investigation G (Q583): cursor-acked replay + the DeleteMessage ack ──
+	// ── Investigation G: cursor-acked replay + the DeleteMessage ack ──
 	// One run, three session generations. See replay.go.
 	if os.Getenv("PROBE_REPLAY_TEST") == "true" {
 		gCfg, err := parseReplayConfig(os.Getenv)
@@ -126,7 +126,7 @@ func run(logger *slog.Logger) error {
 		return runReplayProbe(ctx, logger, gCfg, provider, "https://api.github.com")
 	}
 
-	// ── Investigation H (Q645): the abandoned-completion outcome ────────────
+	// ── Investigation H: the abandoned-completion outcome ──────────────────
 	// One run, two JIT runners, both on the classic broker v2 flow the AGC's
 	// listener ships. See abandoned.go.
 	if os.Getenv("PROBE_ABANDONED_TEST") == "true" {
@@ -147,7 +147,7 @@ func run(logger *slog.Logger) error {
 		return runAbandonedProbe(ctx, logger, hCfg, provider, "https://api.github.com")
 	}
 
-	// ── Investigation I (Q793): is a labels PATCH honoured? ─────────────────
+	// ── Investigation I: is a labels PATCH honoured? ───────────────────────
 	// One run, one throwaway scale set, five arms. See labelpatch.go.
 	if os.Getenv("PROBE_LABELPATCH_TEST") == "true" {
 		iCfg, err := parseLabelPatchConfig(os.Getenv)
@@ -167,7 +167,7 @@ func run(logger *slog.Logger) error {
 		return runLabelPatchProbe(ctx, logger, iCfg, provider, "https://api.github.com")
 	}
 
-	// ── Investigation J (Q1344): what does deleting a scale set do? ────────
+	// ── Investigation J: what does deleting a scale set do? ───────────────
 	// One arm per run, one throwaway scale set and one fixture job. See ssdelete.go.
 	if os.Getenv("PROBE_SSDELETE_TEST") == "true" {
 		jCfg, err := parseSSDeleteConfig(os.Getenv)
@@ -405,7 +405,7 @@ func runProbe(ctx context.Context, logger *slog.Logger, cfg probeConfig, provide
 		return fmt.Errorf("AcquireJob: %w", err)
 	}
 	// The run service authorizes per-job renewal with the SystemVssConnection
-	// token from this response, not the broker session token (Q247).
+	// token from this response, not the broker session token.
 	jobToken := acqResp.JobAuthToken()
 	logger.Info("job acquired", "planId", acqResp.Plan.PlanID, "hasJobToken", jobToken != "")
 
@@ -488,7 +488,7 @@ func probeAcknowledge(ctx context.Context, logger *slog.Logger, bc *broker.Clien
 	client := bc.HTTPClient
 	if client == nil {
 		// Short one-shot ack; a bounded client keeps the probe from hanging on a
-		// black-holed broker (Q138). This is not the long-poll path.
+		// black-holed broker. This is not the long-poll path.
 		client = httpx.NewClient()
 	}
 	resp, err := client.Do(req)

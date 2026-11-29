@@ -391,7 +391,7 @@ func TestParseCIDRList(t *testing.T) {
 
 // A transport-only proxy permits every destination, so without a guard a worker
 // can CONNECT back into the proxy's own listeners and have its next request
-// arrive from the proxy's address, on whichever port it picked (Q1324).
+// arrive from the proxy's address, on whichever port it picked.
 func TestHandleConnect_RefusesTheProxysOwnListeners(t *testing.T) {
 	t.Cleanup(func() { goleak.VerifyNone(t) })
 

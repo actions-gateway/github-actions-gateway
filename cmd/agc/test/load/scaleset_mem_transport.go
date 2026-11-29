@@ -25,14 +25,13 @@ const scalesetMemScaleSetID = 7
 // resting long poll with canned responses and no server, no socket, and no
 // per-session server-side state.
 //
-// It is the scale-set counterpart of memTransport, and exists for the same reason
-// (Q722, following Q181). scalesettest serves the real protocol model over an
-// httptest.Server, which is the right venue for behaviour — but every parked long
-// poll there holds a server goroutine and its read/write buffers in this same
-// process, so a whole-process sample folds them into the per-session figure the
-// probe is trying to isolate. Stripping the server away leaves only the AGC
-// structures: the Listener, its scaleset.Client and transports, and its live
-// session state.
+// It is the scale-set counterpart of memTransport, and exists for the same reason.
+// scalesettest serves the real protocol model over an httptest.Server, which is the
+// right venue for behaviour — but every parked long poll there holds a server
+// goroutine and its read/write buffers in this same process, so a whole-process
+// sample folds them into the per-session figure the probe is trying to isolate.
+// Stripping the server away leaves only the AGC structures: the Listener, its
+// scaleset.Client and transports, and its live session state.
 //
 // The message-queue GET parks the caller on its request context until teardown
 // cancels it, which is the steady state of a scale set with nothing to deliver:

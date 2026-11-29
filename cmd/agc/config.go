@@ -3,7 +3,7 @@ package main
 // agcConfig is the environment-variable surface run() consumes, snapshotted in
 // one place so the config the GMC threads onto the AGC Deployment is visible
 // and unit-testable rather than strewn through run() as scattered os.Getenv
-// calls (Q367). It holds raw values only; parsing and validation that can error
+// calls. It holds raw values only; parsing and validation that can error
 // or has side effects stays at the point of use to preserve error ordering.
 // The credential env vars (CREDENTIAL_TYPE, GITHUB_APP_*, VAULT_*) and OTEL_*
 // are read by credentials.go and tracing.go respectively, not through here.
@@ -13,7 +13,7 @@ type agcConfig struct {
 	LogLevel string
 	// AuditLogging (AGC_AUDIT_LOGGING, Off|WorkerAddresses) selects the
 	// worker-address audit record the GMC threads from
-	// ActionsGateway.spec.auditLogging. Off with the variable absent (Q986).
+	// ActionsGateway.spec.auditLogging. Off with the variable absent.
 	AuditLogging string
 	// OOMKillReasons (AGC_OOM_KILL_REASONS, Record|Act) is what the AGC does with an
 	// out-of-memory reporter's reason, threaded from ActionsGateway.spec.oomKillReasons.
@@ -36,15 +36,15 @@ type agcConfig struct {
 	GitHubCAConfigMap    string // GITHUB_CA_CONFIGMAP_NAME
 	SecurityProfile      string // SECURITY_PROFILE
 	WorkerImage          string // WORKER_IMAGE (empty keeps the provisioner default)
-	WrapperImage         string // WRAPPER_IMAGE (empty disables wrapper injection, Q235)
+	WrapperImage         string // WRAPPER_IMAGE (empty disables wrapper injection)
 	WrapperDelivery      string // WRAPPER_DELIVERY (imagevolume|init; empty auto-detects)
 
 	// WorkerUsageSampleInterval (WORKER_USAGE_SAMPLE_INTERVAL) tunes the worker
-	// right-sizing sampler (Q359); parsed by workerUsageSampleInterval in run().
+	// right-sizing sampler; parsed by workerUsageSampleInterval in run().
 	WorkerUsageSampleInterval string
 
 	// QuotaAdmission (AGC_QUOTA_ADMISSION, "false" opts out) controls the admission
-	// gate's namespace-ResourceQuota rung (#784). On by default.
+	// gate's namespace-ResourceQuota rung. On by default.
 	QuotaAdmission string
 
 	// Fake-GitHub stub selection (scaleSetStubBaseURL). Testing only.

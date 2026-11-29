@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestInspectFollowsRedirectOffRegistry pins the bound Q1327 records for a tenant-chosen
+// TestInspectFollowsRedirectOffRegistry pins the bounds on a tenant-chosen
 // registry host: the AGC follows a registry's redirect to another endpoint, as it must
 // for registries that serve blobs from a CDN, and reports only the far end's status
 // code, never its body. net/http (measured on go1.27.3 and go1.27.4) keeps the pull secret on the
@@ -89,7 +89,7 @@ func TestInspectFollowsRedirectOffRegistry(t *testing.T) {
 
 // TestInspectNamesTheCertificatesHostsOnAMismatch records the other text a tenant reads
 // back for a host it names: a TLS name mismatch lists the names the endpoint's
-// certificate carries (Q1327).
+// certificate carries.
 func TestInspectNamesTheCertificatesHostsOnAMismatch(t *testing.T) {
 	srv := httptest.NewTLSServer(http.NotFoundHandler())
 	t.Cleanup(srv.Close)

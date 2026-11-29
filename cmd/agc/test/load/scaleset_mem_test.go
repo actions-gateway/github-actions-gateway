@@ -36,7 +36,7 @@ func (scalesetMemTokenProvider) Token(context.Context) (string, error) {
 // TestScaleSetPerListenerMemory isolates the AGC's own per-scale-set memory
 // footprint on the **scale-set** acquisition tier, which is the default protocol
 // and the one the density claim on the marketing surfaces had never been measured
-// against (Q722).
+// against.
 //
 // The unit differs from the classic tier's, which is the substance of the finding
 // rather than a detail of the harness. On the classic tier one listener goroutine

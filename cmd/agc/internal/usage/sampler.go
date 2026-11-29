@@ -98,9 +98,9 @@ type Sampler struct {
 	Now func() time.Time
 
 	// mu guards the mutable state below: tick mutates it from the sampler
-	// goroutine and SizingStatus reads it from reconcile goroutines (Q359
-	// Phase 2). The Kubernetes/metrics API reads in tick happen outside the
-	// lock so a slow list can never block a reconcile.
+	// goroutine and SizingStatus reads it from reconcile goroutines. The
+	// Kubernetes/metrics API reads in tick happen outside the lock so a slow
+	// list can never block a reconcile.
 	mu sync.Mutex
 	// tracked maps worker pod UID → running usage state.
 	tracked map[types.UID]*podUsage
@@ -108,7 +108,7 @@ type Sampler struct {
 	// CPUPeak/MemoryPeak gauges (a gauge alone cannot do a read-modify-max).
 	seenPeak map[[3]string]containerPeak
 	// aggs accumulates per-RunnerSet per-container peak histograms — the source
-	// for status.sizingRecommendation (Q359 Phase 2). Entries are seeded from a
+	// for status.sizingRecommendation. Entries are seeded from a
 	// RunnerSet's persisted status on first sight (restart merge-back) and
 	// dropped when the RunnerSet disappears.
 	aggs map[types.NamespacedName]*setAgg

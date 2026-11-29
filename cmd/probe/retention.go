@@ -1,9 +1,9 @@
-// Investigation F (Q468): how long GitHub holds an unacknowledged JobCompleted
+// Investigation F: how long GitHub holds an unacknowledged JobCompleted
 // when the scale set has no session at all.
 //
 // Set PROBE_RETENTION_TEST to arm, check, or cleanup to run one phase of this
 // scenario instead of the classic broker probe. It settles the one question
-// Q435's restart-orphan measurement left open: a Running worker whose job ended
+// the restart-orphan measurement left open: a Running worker whose job ended
 // while the AGC was down is reclaimed if and only if GitHub redelivers that
 // job's terminal JobCompleted to the restarted AGC's NEW session. The published
 // contract covers only within-session redelivery of unacknowledged messages, so
@@ -49,9 +49,8 @@
 //	PROBE_RETENTION_KEEP_ARMED  - "true" to leave a RETAINED experiment open for a
 //	                              longer-gap check instead of concluding it.
 //
-// The Q468 plan doc carries the experiment's design and, more importantly, what
-// would make a result invalid; developer-facing entry points are indexed from
-// the credential-gated probe scenarios section of docs/development/testing.md.
+// Developer-facing entry points are indexed from the credential-gated probe
+// scenarios section of docs/development/testing.md.
 package main
 
 import (

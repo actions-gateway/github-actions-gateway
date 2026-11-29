@@ -1,7 +1,6 @@
 // Command backlogmetrics replays the backlog's git history into per-item events
 // and summary flow metrics. It is the reporter behind
-// scripts/docs/backlog-metrics.sh, which runs the git logs and hands them over
-// (Q614).
+// scripts/docs/backlog-metrics.sh, which runs the git logs and hands them over.
 //
 // The backlog process makes this possible without any recording step: every
 // mutation is an isolated commit and IDs are stable, so cumulative arrivals
@@ -9,7 +8,7 @@
 //
 // # Two eras, one series
 //
-// The backlog was a single table at docs/STATUS.md until Q889 moved it to one
+// The backlog was a single table at docs/STATUS.md until it moved to one
 // file per item under docs/queue/. Both eras produce the same event — an ID
 // arriving, an ID leaving — so the series is continuous across the move, and
 // the seam is reported rather than hidden: the summary prints an era boundary
@@ -33,8 +32,8 @@
 // reads cells through markdown.ParseRow rather than splitting on `|`: one
 // escaped pipe in any cell shifts every positional field after it. Only
 // Queue/Deferred rows repeat the bare ID right after the anchor
-// (`<a id="Q123"></a>Q123`), so an ID cell reading anything else — a
-// Progress-table row's plan link — is not an item (Q509).
+// (`<a id="QNNN"></a>QNNN`), so an ID cell reading anything else — a
+// Progress-table row's plan link — is not an item.
 //
 // Store era, from -store-log: `git log --reverse --name-status
 // --format='@COMMIT %as %s'` over docs/queue. One path per line, so an add and
@@ -258,14 +257,14 @@ func (r *replay) readStoreLine(line string) {
 }
 
 // idCell returns the index of the row's ID cell — the first cell that renders
-// as nothing but a bare Q-ID, which is what `<a id="Q123"></a>Q123` renders as.
+// as nothing but a bare Q-ID, which is what `<a id="QNNN"></a>QNNN` renders as.
 // Reports -1 when the row has none.
 //
 // It is not pinned to cell 0: history holds rows a botched edit prefixed with a
-// stray delimiter (`|---|---|---|---|| <a id="Q166">…`), and dropping those
+// stray delimiter (`|---|---|---|---|| <a id="QNNN">…`), and dropping those
 // would book a removal for a row that never left. Searching every cell is safe
 // because a Progress-table row carries its ID only inside prose or a link, so
-// no cell of one renders as the bare ID (Q509).
+// no cell of one renders as the bare ID.
 func idCell(cells []string) int {
 	for i, c := range cells {
 		if qIDRE.MatchString(c) {
@@ -315,7 +314,7 @@ func (r *replay) flush() {
 // store era, where the log carries a path and nothing else. A table-era item
 // already has both off the row the diff showed, and keeps them: its title at
 // filing time is the historical fact, and the store may since have rewritten it
-// to fit the 72-character cap (Q889 rewrote 62 of them).
+// to fit the 72-character cap.
 func (r *replay) fill(sm map[string]*meta) {
 	for id, it := range r.filed {
 		m := sm[id]
@@ -380,10 +379,10 @@ func (r *replay) removedDate(id string) string {
 }
 
 func (r *replay) writeSummary(w io.Writer, deferred map[string]bool) {
-	// Cumulative arrivals. This used to read the **Next ID:** counter line, but
-	// that line is gone (IDs are allocated from refs/queue-ids/*), and parsing
-	// it from history would freeze at its final value. The highest ID ever seen
-	// in the replay tracks arrivals on its own.
+	// Cumulative arrivals. Not the **Next ID:** counter line: IDs are allocated
+	// from refs/queue-ids/*, and parsing that line from history would freeze at
+	// its final value. The highest ID ever seen in the replay tracks arrivals
+	// on its own.
 	counter := r.maxID + 1
 
 	var open []*item

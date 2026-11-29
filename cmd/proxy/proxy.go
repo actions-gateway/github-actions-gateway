@@ -39,7 +39,7 @@ type Server struct {
 	// MetricsTLSCertFile / MetricsTLSKeyFile / MetricsClientCAFile configure the
 	// mTLS metrics listener. All three must be set to enable it: the first two
 	// are the server cert+key, the third is the CA that scraper client certs are
-	// verified against (Q69).
+	// verified against.
 	MetricsTLSCertFile  string
 	MetricsTLSKeyFile   string
 	MetricsClientCAFile string
@@ -78,7 +78,7 @@ type Server struct {
 	TLSKeyFile  string
 
 	// AllowedHostSuffixes and AllowedCIDRs are the CONNECT destination allowlist
-	// (Q242 G.1). They hold the FULL permitted set the GMC injects — the GitHub
+	// (design appendix G.1). They hold the FULL permitted set the GMC injects — the GitHub
 	// hosts/ranges PLUS any operator-allowlisted destinationFQDNs/destinationCIDRs.
 	// When BOTH are empty the proxy is transport-only: any CONNECT target is
 	// tunneled and the proxy pod's NetworkPolicy is the sole destination gate (the
@@ -88,10 +88,10 @@ type Server struct {
 	AllowedCIDRs        []*net.IPNet
 
 	// AuditLogging selects the per-connection egress record this proxy writes
-	// (Q564, design appendix G.3). AuditOff — the default, and what an unset or
+	// (design appendix G.3). AuditOff — the default, and what an unset or
 	// unrecognized PROXY_AUDIT_LOGGING resolves to — writes nothing per
 	// connection, and AuditConnectionsWithSource adds the client's source
-	// address to it (Q986). See AuditMode for why each is opt-in.
+	// address to it. See AuditMode for why each is opt-in.
 	AuditLogging AuditMode
 	// Namespace is the namespace THIS POOL runs in, read from the downward API
 	// and stamped on the audit record so the record attributes itself without
@@ -105,7 +105,7 @@ type Server struct {
 	Namespace string
 
 	// AttributedAddrs maps a consumer namespace to the listen address of its own
-	// CONNECT listener (Q1184). A failure on one of these is kept for that
+	// CONNECT listener. A failure on one of these is kept for that
 	// namespace's AGC; the Addr listener stays unattributed and keeps nothing.
 	// Empty disables attribution entirely.
 	AttributedAddrs map[string]string
@@ -159,12 +159,12 @@ type Server struct {
 
 	// tunnels tracks in-flight hijacked CONNECT relays. http.Server.Shutdown
 	// does not wait for hijacked connections, so shutdown waits on this
-	// instead (Q384).
+	// instead.
 	tunnels tunnelTracker
 
 	// lastConnNanos is the wall-clock time (UnixNano) the CONNECT listener last
 	// accepted a NEW connection, stamped from the http.Server ConnState hook.
-	// Shutdown reads it as its endpoint-convergence signal (Q386): new
+	// Shutdown reads it as its endpoint-convergence signal: new
 	// connections are precisely what Service routing controls, so arrivals going
 	// quiet is direct evidence that dataplanes have stopped steering here.
 	// Requests multiplexed onto an already-accepted keep-alive connection do not
@@ -253,7 +253,7 @@ func NewServer(addr, healthAddr string, dialTimeout time.Duration, log *slog.Log
 	reg.MustRegister(active, total, dialErr, tunnelDur, denied, connects)
 	// Emit actions_gateway_build_info{component="proxy",version=…} 1 on the same
 	// registry so the running binary version is correlatable straight from
-	// metrics during an incident (Q318).
+	// metrics during an incident.
 	registerBuildInfo(reg, "proxy", version)
 
 	// Serve from the same registry the metrics were registered on. A
@@ -431,7 +431,7 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 		TLSConfig:    &tls.Config{MinVersion: tls.VersionTLS12, NextProtos: []string{"http/1.1"}},
 		TLSNextProto: map[string]func(*http.Server, *tls.Conn, http.Handler){},
 		// Stamps the arrival of every NEW connection on the CONNECT listener.
-		// This is shutdown's endpoint-convergence signal (Q386) — see
+		// This is shutdown's endpoint-convergence signal — see
 		// lingerForEndpointRemoval. StateNew only, deliberately: a request
 		// arriving on an existing keep-alive connection says nothing about
 		// whether routing still points here.
@@ -512,23 +512,23 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 //	SIGTERM does not mean traffic has stopped arriving. Marking the pod
 //	terminating, removing it from EndpointSlices, and each kube-proxy applying
 //	that removal are independent control loops, so NEW connections can still be
-//	steered here (Q386). /readyz fails immediately and the listener is then held
+//	steered here. /readyz fails immediately and the listener is then held
 //	OPEN for a bounded linger, so those stragglers are served rather than refused.
 //
 //	Do NOT read the /readyz failure as what drives endpoint removal. Measured on
-//	kind (Kubernetes 1.35, Q388): the 1s-period probe failed throughout a full
+//	kind (Kubernetes 1.35): the 1s-period probe failed throughout a full
 //	48s termination, but its result never reached the pod's Ready condition,
 //	which stayed True the whole time. Endpoint removal on the ordinary delete
 //	path is driven by the deletionTimestamp instead, and that happens whether or
 //	not /readyz fails. (kubernetes#124648 is the related but distinct
 //	eviction-path gap — there the probe worker is halted outright; the
-//	delete-path behaviour above is the Q388 measurement, not that issue.)
+//	delete-path behaviour above is the kind measurement, not that issue.)
 //	Failing it stays worthwhile (it is what the upstream design intends, and it
 //	is correct for any consumer that does watch readiness) but it earns no part
 //	of the drain budget, and the linger cannot be justified by it.
 //
 //	http.Server.Shutdown does not wait for hijacked connections, and every
-//	CONNECT tunnel is hijacked, so tunnels are tracked separately (Q384).
+//	CONNECT tunnel is hijacked, so tunnels are tracked separately.
 //
 // The linger is spent INSIDE the drain budget rather than ahead of it: the two
 // waits are for different things and overlap freely, since tunnels opened before
@@ -560,7 +560,7 @@ func (s *Server) shutdown(proxySrv, healthSrv, metricsSrv, attributionSrv *http.
 	// explicitly does NOT close or wait for hijacked connections, so every
 	// CONNECT tunnel is still relaying when this returns — that is what the
 	// tracker below is for. Once it has returned, no new tunnel can be
-	// registered, which makes the drained() snapshot complete (Q384).
+	// registered, which makes the drained() snapshot complete.
 	_ = proxySrv.Shutdown(ctx)
 
 	select {
@@ -593,7 +593,7 @@ func (s *Server) shutdown(proxySrv, healthSrv, metricsSrv, attributionSrv *http.
 
 // lingerForEndpointRemoval holds the CONNECT listener open after SIGTERM until
 // routing has plausibly converged away from this pod, then returns so the drain
-// can close it (Q386).
+// can close it.
 //
 // Kubernetes offers no signal that EndpointSlice removal has propagated — there
 // is no API and no readback aggregated across the N kube-proxies applying it —
@@ -746,7 +746,7 @@ const (
 	destinationAny = "any"
 )
 
-// checkDestination enforces the CONNECT allowlist (Q242 G.1). It returns the
+// checkDestination enforces the CONNECT allowlist (design appendix G.1). It returns the
 // address to dial, the allowlist entry that permitted it as configured, and whether the
 // destination is permitted. With no allowlist configured it is a no-op
 // (transport-only): any destination is permitted and the original host:port is
@@ -812,7 +812,7 @@ var errSelfDial = errors.New("destination is one of this proxy's own listeners")
 // closed: an address it cannot read, or interfaces it cannot list, refuse the
 // dial. A tunnel back into the proxy would arrive from the proxy's own address,
 // past the pod's ingress NetworkPolicy, and an attributed listener reads both
-// the source address and the arrival port as identity (Q1324).
+// the source address and the arrival port as identity.
 func (s *Server) dialSelfGuard(_, address string, _ syscall.RawConn) error {
 	host, portStr, err := net.SplitHostPort(address)
 	if err != nil {
@@ -927,7 +927,7 @@ func (s *Server) handleConnect(w http.ResponseWriter, r *http.Request) {
 	// Register with the tracker BEFORE hijacking. Up to the hijack, net/http
 	// counts this connection as active and Shutdown waits for it; registering
 	// first means shutdown can never observe an empty tracker in the window
-	// between a hijack and its registration (Q384).
+	// between a hijack and its registration.
 	//
 	// The release is deferred ahead of the two Close defers so it runs after
 	// them: a tunnel is reported drained only once both of its connections are

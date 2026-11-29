@@ -11,7 +11,7 @@ func TestLinkKey(t *testing.T) {
 		{"a non-row has no key", "not a row", ""},
 		{"a row with too few cells has no key", "| [a.md](a.md)", ""},
 		// The whole reason the key reads cell 1 alone: an escaped pipe further
-		// along must not shift it (Q613/Q614 are the same class elsewhere).
+		// along must not shift it.
 		{"an escaped pipe in a later cell cannot shift the key", `| [a.md](a.md) | uses \| a pipe | x |`, "a.md"},
 		{"a badge-wrapped link takes the inner target, as the awk did", "| [![b](img.svg)](a.md) | note |", "img.svg"},
 	}

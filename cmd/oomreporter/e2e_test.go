@@ -53,7 +53,7 @@ const (
 var errNotOOMKilled = errors.New("which the runtime did not call OOMKilled")
 
 // kills bounds the hogs each limit gets. One memory kill in 20 ended Error, 137 on a local kind
-// cluster (Q1412), so three such ends in a row would be about 1 in 8,000 if they were independent.
+// cluster, so three such ends in a row would be about 1 in 8,000 if they were independent.
 const kills = 3
 
 func TestE2E_SaysWhichLimitRanOut(t *testing.T) {

@@ -2,14 +2,13 @@
 // as the design doc lists them against the order Provisioner.Admit evaluates
 // them in.
 //
-// The ladder's order is load-bearing, not presentational. The rate rung comes
-// last precisely so that nothing refuses after the bucket has been charged, and
-// the admission ladder's own godoc records a transient that exists only because
-// the ceiling rung reserves before the rate rung refuses (Q977). A doc that lists the two the other way
-// round describes a system with different failure modes from the one that ships.
+// The ladder's order is load-bearing, not presentational. The rate rung comes last
+// precisely so that nothing refuses after the bucket has been charged. A doc that lists
+// the two the other way round describes a system with different failure modes from the
+// one that ships.
 //
-// It drifted undetected: 04-operational-flows.md listed Rate before Ceiling from
-// Q717 until Q972 happened to edit that paragraph. Prose and code are the two
+// It drifted undetected: 04-operational-flows.md listed Rate before Ceiling until an
+// unrelated edit to that paragraph happened to catch it. Prose and code are the two
 // halves nothing paired.
 //
 // The code side is read from the AST rather than by grepping for the constants:

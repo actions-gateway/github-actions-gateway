@@ -157,11 +157,11 @@ type Pod struct {
 	Containers map[string]Events
 	// Single is the containers of which the kernel kills one process and not all: those
 	// the kubelet was told to make so, and on GKE those older than containerd's last start
-	// (6.8.0-1064-gke, containerd 2.2.7, Q1316).
+	// (6.8.0-1064-gke, containerd 2.2.7).
 	Single map[string]bool
 	// Nested is set where a limit inside the pod need not be a container's: where one has had
 	// a cgroup below it, or the pod has one that is none's. A container that has the host's
-	// view of the tree can make that in another's pod (Q1396).
+	// view of the tree can make that in another's pod.
 	Nested bool
 	// Refused is the containers whose files may not be read.
 	Refused map[string]bool
@@ -175,7 +175,7 @@ type Sample struct {
 	// Refused is the pods whose files may not be read, or may not be the pod's, by UID.
 	Refused map[string]bool
 	// Doubled is those of them with two directories. The kubelet makes one, and a container that
-	// has the host's view of the tree can make another (Q1396).
+	// has the host's view of the tree can make another.
 	Doubled map[string]bool
 }
 

@@ -27,7 +27,7 @@ func writeLog(t *testing.T, content string) string {
 
 // The timeout report has to separate a child that ran from one that produced
 // nothing, since both look like silence on the socket and that is the whole
-// question a contended host raises (Q912). Asserted in both directions: the
+// question a contended host raises. Asserted in both directions: the
 // timing clause appears when the child wrote, and is absent when it did not.
 func TestWaitReadyTimeoutReportsWhetherTheChildWrote(t *testing.T) {
 	restore := readyTimeout
@@ -70,7 +70,7 @@ func TestWaitReadyTimeoutReportsWhetherTheChildWrote(t *testing.T) {
 // childLog's three states must stay distinguishable, and the empty one must
 // state the observation rather than concluding from it: an empty log says
 // nothing on its own about how far the child got, since whether that binary
-// writes before it binds is a property of the binary (Q912).
+// writes before it binds is a property of the binary.
 func TestChildLogStatesTheObservation(t *testing.T) {
 	missing := childLog(filepath.Join(t.TempDir(), "absent.log"))
 	empty := childLog(writeLog(t, ""))
@@ -92,7 +92,7 @@ func TestChildLogStatesTheObservation(t *testing.T) {
 }
 
 // A pid ps cannot find is a reading that succeeded, and saying so is what keeps
-// a definite negative distinguishable from ps being absent (Q912). ps exits 1
+// a definite negative distinguishable from ps being absent. ps exits 1
 // with empty output for a reaped pid, so the naive read is an error.
 func TestChildProcReportsAMissingPid(t *testing.T) {
 	if _, err := exec.LookPath("ps"); err != nil {

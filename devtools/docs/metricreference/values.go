@@ -1,6 +1,6 @@
 package main
 
-// Label-value derivation (Q851).
+// Label-value derivation.
 //
 // The series-level checks answer "which tier emits this metric". They cannot
 // see a series that populates on both tiers while one of its label values

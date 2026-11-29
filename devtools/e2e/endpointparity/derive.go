@@ -1,10 +1,10 @@
 package main
 
-// Caller-side derivation (Q871).
+// Caller-side derivation.
 //
 // The set of GitHub REST endpoints the AGC calls has to come from the source
 // that calls them. A hand-kept list is the thing this gate exists to replace:
-// Q811 added a run read and nothing re-walked the fake, so the e2e venue 404'd
+// a run read was added and nothing re-walked the fake, so the e2e venue 404'd
 // an endpoint the AGC had started depending on while the PR stayed green.
 //
 // Every outbound call is built at an http.NewRequest[WithContext] site, so the

@@ -180,7 +180,7 @@ func apiTree(t *testing.T) string {
 // A reason reaches the scanner through whatever identifier the importing file
 // chose, so the package — not that identifier — is what reasonPkgs names. Keying
 // on the identifier left every GMC recorder call unplaceable, because the GMC
-// imports this vocabulary as gmcv2alpha1 (Q925).
+// imports this vocabulary under an alias (agcv2, gmcv2).
 func TestReasonReachedThroughAnImportAliasResolves(t *testing.T) {
 	const aliased = `package controller
 
@@ -202,7 +202,7 @@ func (r *R) degraded(rs *RS) {
 	}
 }
 
-// The AGC imports the vocabulary from api/v2 (Q1263), whose last path segment is
+// The AGC imports the vocabulary from api/v2, whose last path segment is
 // v2, so that package must be one reasonPkgs names or every AGC reason goes
 // unplaced.
 func TestReasonReachedThroughTheV2PackageResolves(t *testing.T) {
@@ -388,7 +388,7 @@ func TestX(t *T) {
 	}
 }
 
-// The release pre-flight diffs list's output between two refs (Q780), so it
+// The release pre-flight diffs list's output between two refs, so it
 // enumerates both kinds and its ordering is the one `comm` needs.
 func TestListEnumeratesBothKinds(t *testing.T) {
 	lines, err := list(srcTree(t, nil), apiTree(t))

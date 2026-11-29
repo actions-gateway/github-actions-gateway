@@ -1,14 +1,13 @@
 // Command usespin fails a build when a GitHub Actions `uses:` reference is not
 // immutably pinned.
 //
-// actionlint — v1.7.12, the version tools/ pins — validates that a `uses:` ref
-// is present and well formed, not that it is a commit SHA. Measured against that
-// build: `actions/checkout@v7.0.1`, `@v4` and `@main` all exit 0, and it resolves
-// the action's `with:` inputs against the tag's metadata while doing so, so it
-// reads the ref and simply never asserts 40-hex (Q579 measured the same gap;
-// Q644 is this gate). A tag is mutable by whoever owns the action, and a step
-// runs with the job's token, so a tag-pinned `uses:` is a supply-chain hole no
-// other gate in this repo closes — Dependabot bumps pins, it cannot stop one
+// actionlint — v1.7.12, the version tools/ pins — validates that a `uses:` ref is
+// present and well formed, not that it is a commit SHA. Measured against that build:
+// `actions/checkout@v7.0.1`, `@v4` and `@main` all exit 0, and it resolves the
+// action's `with:` inputs against the tag's metadata while doing so, so it reads the
+// ref and simply never asserts 40-hex. A tag is mutable by whoever owns the action,
+// and a step runs with the job's token, so a tag-pinned `uses:` is a supply-chain
+// hole no other gate in this repo closes — Dependabot bumps pins, it cannot stop one
 // being written.
 //
 // Rules by reference shape. Every shape GitHub accepts is either matched or

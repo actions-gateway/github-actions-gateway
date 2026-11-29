@@ -1,6 +1,6 @@
 // Package load holds the in-process memory probe for the Actions Gateway
 // Controller (AGC): TestScaleSetPerListenerMemory (scaleset_mem_test.go)
-// isolates the AGC's own cost of one live scale-set session (Q722), driving the
+// isolates the AGC's own cost of one live scale-set session, driving the
 // real scale-set listener through scalesetMemTransport, an in-process
 // http.RoundTripper with no server, socket, or per-session server-side state.
 // It needs no cluster and no real GitHub credentials.

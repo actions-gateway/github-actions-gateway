@@ -39,8 +39,8 @@ const (
 )
 
 // workerReport is the wrapper's structured hand-back to the AGC, written to the
-// termination message path and read off the pod's terminated container status
-// (Q792). JSON rather than a bare version string so a later field does not need a
+// termination message path and read off the pod's terminated container status.
+// JSON rather than a bare version string so a later field does not need a
 // second channel or a format migration.
 //
 // It is a SELF-REPORT, not an attestation. The runner container runs the tenant's
@@ -57,7 +57,7 @@ type workerReport struct {
 
 // detectRunnerVersion reports the actions/runner version the image around the
 // wrapper actually ships, read from the runner's own dependency manifest rather
-// than from the image tag (Q715). The tag is a claim the AGC can check; this is
+// than from the image tag. The tag is a claim the AGC can check; this is
 // what is installed, which is the only answer that holds for a tenant's custom
 // image.
 func detectRunnerVersion(runnerHome string) (string, error) {
@@ -103,7 +103,7 @@ func detectRunnerVersion(runnerHome string) (string, error) {
 
 // reportRunnerVersion records the runner version this image ships, once per worker
 // pod: to the log, where an operator can read it directly, and to the termination
-// message, where the AGC reads it back onto status (Q715, Q792).
+// message, where the AGC reads it back onto status.
 //
 // Never fatal — a version we could not read, or could not hand back, must not cost a
 // job. Both failures degrade to the log line they replaced.

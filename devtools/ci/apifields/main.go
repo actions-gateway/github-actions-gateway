@@ -5,9 +5,8 @@
 // stores it whether or not any controller acts on it, so a field that ships
 // unread is accepted silently and then ignored: `sharing.allowedNamespaces`
 // shipped served-but-unenforced in v2beta1 and only a manual docs sweep caught
-// it (Q166, Q573). The status side fails the same way in the other direction:
-// v1alpha1's `status.activeSessions` was served, described, and never set
-// (Q526).
+// it. The status side fails the same way in the other direction:
+// v1alpha1's `status.activeSessions` was served, described, and never set.
 //
 // Each argument names one API group as a comma-separated list of the packages
 // serving its versions. Versions convert through a JSON round-trip, so they are

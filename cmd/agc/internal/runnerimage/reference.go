@@ -1,7 +1,7 @@
 // Package runnerimage reads the actions/runner version a worker image ships out of
-// the image in its registry, before any pod runs it (Q988).
+// the image in its registry, before any pod runs it.
 //
-// It is the attestable counterpart of the wrapper's self-report (Q792): the registry
+// It is the attestable counterpart of the wrapper's self-report: the registry
 // copy is immutable once addressed by digest and nothing that runs inside the
 // container can rewrite it. The version is read from the same file the wrapper
 // reads, bin/Runner.Listener.deps.json, because it is the only version record the

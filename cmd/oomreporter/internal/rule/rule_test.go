@@ -395,7 +395,7 @@ func TestDecide_ClaimsNothing(t *testing.T) {
 	}
 }
 
-// One run of the local kills recorded on kernel 6.12.76 (Q1316): a sampler's readings of the
+// One run of the local kills recorded on kernel 6.12.76: a sampler's readings of the
 // cgroups each kill moved, in cgroups named as a kubelet's, and the kernel's line for it,
 // which names the limit. The counts run on from one kill to the next.
 func TestDecide_AgreesWithTheKernelOnTheRecordedKills(t *testing.T) {

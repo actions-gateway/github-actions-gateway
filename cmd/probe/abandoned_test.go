@@ -193,7 +193,7 @@ type abandonedRESTStub struct {
 	// the job-level CONCLUDED path.
 	jobStatus atomic.Value // func() (status, conclusion string)
 	// runStatus is consulted on every GET /actions/runs/{id}; swap it to drive
-	// the run-level CONCLUDED path — the one the 2026-08-04 live run took.
+	// the run-level CONCLUDED path — the one the live run measured 2026-08-04 took.
 	runStatus atomic.Value // func() (status, conclusion string)
 	// runners backs GET /actions/runners; seed it to exercise the stale-runner
 	// report and the 409 name-conflict recovery.
@@ -363,9 +363,8 @@ const (
 //
 // A flat bound is what this replaces, and the gap was not academic: seven
 // scenarios here run a 30s window behind a 20s bound, so the assertion expired
-// while the probe was still inside the window it had been configured with. It
-// fired on #1357 at 20.24s under `-race` and was green on rerun (Q761), which is
-// what a test clock shorter than the subject's own always eventually does.
+// while the probe was still inside the window it had been configured with, which
+// is what a test clock shorter than the subject's own always eventually does.
 func verdictBudget(window time.Duration) time.Duration {
 	return 3 * (abandonedTestTimeout + window + abandonedTestJobTail + abandonedTestRerunWait)
 }
@@ -426,7 +425,7 @@ func TestAbandonedProbe_Redispatched(t *testing.T) {
 		t.Fatalf("verdict = %q, want %q", verdict, verdictRedispatched)
 	}
 
-	// The measurement's own claim: the completion the stub saw is the Q628 call.
+	// The measurement's own claim: the completion the stub saw is the release under test.
 	req, ok := bs.LastCompleteJob()
 	if !ok {
 		t.Fatal("no completejob recorded")
@@ -528,7 +527,7 @@ func TestObserve_SiblingRedeliveryFiltering(t *testing.T) {
 	}
 }
 
-// TestAbandonedProbe_RerunCheck drives the Q676 remedy measurement end to end:
+// TestAbandonedProbe_RerunCheck drives the rerun remedy measurement end to end:
 // completejob(failed), the run concludes failure, rerun-failed-jobs is accepted,
 // and the re-queued job reaches the surviving listener.
 func TestAbandonedProbe_RerunCheck(t *testing.T) {
@@ -589,7 +588,7 @@ func TestAbandonedProbe_RerunRefused(t *testing.T) {
 	}
 }
 
-// TestAbandonedProbe_ForceCancel drives the Q683 candidate remedy arm: the
+// TestAbandonedProbe_ForceCancel drives the force-cancel candidate remedy arm: the
 // told-nothing walk-away plus a standalone force-cancel, which the stub answers
 // 202 and concludes the run and job cancelled on. No completejob reaches the
 // wire.
@@ -968,7 +967,7 @@ func TestDeregisterRunner_Statuses(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	// srv.Client, not http.DefaultClient: these header-only answers race a
-	// parallel sibling's srv.Close on the shared transport (Q1164).
+	// parallel sibling's srv.Close on the shared transport.
 	p := newAbandonedProbe(discardLogger(), abandonedConfig{Owner: "o", Repo: "r"},
 		staticTokenProvider{token: "tok"}, srv.URL, srv.Client(), srv.Client())
 
@@ -986,7 +985,7 @@ func TestDeregisterRunner_Statuses(t *testing.T) {
 
 	// A 422 (the record pinned by an orphaned in_progress acquire) leaves the
 	// guard unset, so a later call retries the DELETE — the post-conclusion
-	// deletability datum (Q683/Q418).
+	// deletability datum.
 	status.Store(http.StatusUnprocessableEntity)
 	busy := &jitRunner{ID: 6, Name: "busy"}
 	p.deregisterRunner(context.Background(), busy)

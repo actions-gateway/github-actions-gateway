@@ -12,7 +12,7 @@ import (
 	agcv2 "github.com/actions-gateway/github-actions-gateway/api/v2"
 )
 
-// Confidence minimums for the status-surfaced sizing data (Q359 Phase 2).
+// Confidence minimums for the status-surfaced sizing data.
 const (
 	// MinSamplesForRecommendation is the fewest sampled jobs a container needs
 	// before a recommendation appears in RunnerSet status at all — below this a

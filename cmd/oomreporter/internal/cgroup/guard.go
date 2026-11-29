@@ -10,7 +10,7 @@ import (
 const distrust = 15 * time.Second
 
 // Guard leaves out of a sample the pods whose cgroup may be a copy. A container that has the host's
-// view of the tree can make one beside a pod's own, and have it outlive that (Q1396).
+// view of the tree can make one beside a pod's own, and have it outlive that.
 type Guard struct {
 	// seen is each pod's cgroup at the newest sample, or the last that could be read.
 	seen map[string]string

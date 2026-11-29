@@ -113,10 +113,9 @@ func TestBuildTrustPool_InvalidPEM(t *testing.T) {
 	}
 }
 
-// TestBuildTrustPool_ValidatesProxyLeaf verifies the core regression
-// guard for PR #59's `fix(agc): append proxy CA to system pool instead of
-// replacing it`: a leaf signed by the supplied proxy CA validates against
-// the returned pool.
+// TestBuildTrustPool_ValidatesProxyLeaf verifies the first half of
+// appending the proxy CA to the system pool rather than replacing it: a
+// leaf signed by the supplied proxy CA validates against the returned pool.
 func TestBuildTrustPool_ValidatesProxyLeaf(t *testing.T) {
 	proxyCA, proxyKey, proxyPEM := generateCA(t, "proxy-ca")
 	leaf := generateLeaf(t, "proxy.tenant.svc.cluster.local", proxyCA, proxyKey)
@@ -155,8 +154,8 @@ func TestBuildTrustPool_RejectsUnrelatedCA(t *testing.T) {
 // TestBuildTrustPool_PreservesSystemRoots verifies that the returned
 // pool still trusts certs chaining to the system root store — i.e. the
 // supplied proxy CA is *appended* rather than *replacing* the system
-// roots. This is the second half of PR #59's `fix(agc): append proxy CA
-// to system pool instead of replacing it`: if the system roots were lost,
+// roots. This is the second half of appending the proxy CA rather than
+// replacing the system pool: if the system roots were lost,
 // AGC would be unable to validate api.github.com over the proxy CONNECT
 // tunnel.
 //
@@ -186,7 +185,7 @@ func TestBuildTrustPool_PreservesSystemRoots(t *testing.T) {
 	}
 }
 
-// TestBuildTrustPool_ValidatesGHESLeaf is the Q536 guard: a leaf signed by the
+// TestBuildTrustPool_ValidatesGHESLeaf is the GHES private-CA guard: a leaf signed by the
 // operator-supplied GitHub CA — a GHES appliance's certificate — validates against
 // the pool, and does so alongside the proxy CA rather than in place of it. Before
 // the second source existed, the same leaf was the one

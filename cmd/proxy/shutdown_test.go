@@ -45,12 +45,12 @@ func readyzStatus(t *testing.T, srv *Server) int {
 	return resp.StatusCode
 }
 
-// TestServer_ShutdownWaitsForInFlightTunnel is the Q384 regression test.
+// TestServer_ShutdownWaitsForInFlightTunnel pins the tunnel drain.
 //
 // http.Server.Shutdown neither closes nor waits for hijacked connections, and
-// every CONNECT tunnel is hijacked — so before the fix, ListenAndServe returned
-// (and the process exited) while tunnels were still relaying, cutting live CI
-// egress on every rollout.
+// every CONNECT tunnel is hijacked — so without the tunnel tracker,
+// ListenAndServe returns (and the process exits) while tunnels are still
+// relaying, cutting live CI egress on every rollout.
 //
 // The assertion that matters is not "it shut down cleanly" — a shutdown test
 // asserting only that passes against the bug. It is that bytes still round-trip
@@ -61,7 +61,7 @@ func TestServer_ShutdownWaitsForInFlightTunnel(t *testing.T) {
 	echoAddr := startEchoServer(t)
 
 	srv := NewServer(testListenAddr, testListenAddr, 5*time.Second, nil, prometheus.NewRegistry())
-	// Linger off: this case is about Q384's tunnel drain, and the Q386 linger
+	// Linger off: this case is about the tunnel drain, and the endpoint linger
 	// would only add a fixed delay in front of what it asserts. The linger has
 	// its own cases below.
 	srv.ShutdownLinger = -1
@@ -79,7 +79,7 @@ func TestServer_ShutdownWaitsForInFlightTunnel(t *testing.T) {
 
 	cancel()
 
-	// The direct Q384 assertion. Without tunnel tracking, Shutdown returns as
+	// The direct tunnel-drain assertion. Without tunnel tracking, Shutdown returns as
 	// soon as the (untracked) hijacked connection is out of its way and
 	// ListenAndServe returns within microseconds — in production that is the
 	// process exiting out from under a live tunnel. The window is generous
@@ -181,13 +181,13 @@ func startDrainingServer(t *testing.T, tune func(*Server)) (*Server, context.Can
 	return srv, cancel, served
 }
 
-// TestServer_ShutdownLingerServesLateConnection is the Q386 regression test.
+// TestServer_ShutdownLingerServesLateConnection pins the endpoint linger.
 //
 // Endpoint removal is a control loop concurrent with SIGTERM, not a predecessor,
 // so a kube-proxy that has not yet applied our removal keeps steering NEW
-// connections here. Q384's drain covers only tunnels already established; before
-// the linger, the listener closed as soon as shutdown began and those arrivals
-// were refused outright.
+// connections here. The tunnel drain covers only tunnels already established;
+// without the linger, the listener closes as soon as shutdown begins and those
+// arrivals are refused outright.
 //
 // The assertion that matters is not that shutdown was graceful — it is that a
 // CONNECT opened AFTER shutdown demonstrably began still completes.

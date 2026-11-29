@@ -13,11 +13,11 @@
 //	PROXY_METRICS_TLS_CERT_FILE  - Path to metrics server cert; enables mTLS metrics with the key + client CA below
 //	PROXY_METRICS_TLS_KEY_FILE   - Path to metrics server key
 //	PROXY_METRICS_CLIENT_CA_FILE - Path to CA that scraper client certs are verified against
-//	PROXY_ALLOWED_HOST_SUFFIXES  - Comma-separated CONNECT destination allowlist by DNS host suffix (Q242 G.1); empty ⇒ transport-only (NetworkPolicy is the gate)
+//	PROXY_ALLOWED_HOST_SUFFIXES  - Comma-separated CONNECT destination allowlist by DNS host suffix (design appendix G.1); empty ⇒ transport-only (NetworkPolicy is the gate)
 //	PROXY_ALLOWED_CIDRS          - Comma-separated CONNECT destination allowlist by IP range (CIDR); empty ⇒ no CIDR allowance
-//	PROXY_AUDIT_LOGGING          - Per-connection egress audit record: Off (default), Connections, or ConnectionsWithSource (adds the client source address, Q986); anything unrecognized is Off (Q564 G.3)
+//	PROXY_AUDIT_LOGGING          - Per-connection egress audit record: Off (default), Connections, or ConnectionsWithSource (adds the client source address); anything unrecognized is Off (design appendix G.3)
 //	POD_NAMESPACE                - Pool namespace stamped on the audit record; downward-API supplied, empty omits the field
-//	PROXY_ATTRIBUTION_PORTS      - Comma-separated namespace=port list; each is a CONNECT listener whose failures are kept for that namespace's AGC (Q1184); empty disables attribution
+//	PROXY_ATTRIBUTION_PORTS      - Comma-separated namespace=port list; each is a CONNECT listener whose failures are kept for that namespace's AGC; empty disables attribution
 //	PROXY_ATTRIBUTION_PORT       - mTLS port the AGCs read failures from (default 8444)
 //	PROXY_ATTRIBUTION_TLS_CERT_FILE, PROXY_ATTRIBUTION_TLS_KEY_FILE, PROXY_ATTRIBUTION_CLIENT_CA_FILE - Attribution listener cert, key, and the CA AGC client certs are verified against; required when PROXY_ATTRIBUTION_PORTS is set
 package main
@@ -106,7 +106,7 @@ func run(log *slog.Logger) error {
 	srv.MetricsTLSKeyFile = os.Getenv("PROXY_METRICS_TLS_KEY_FILE")
 	srv.MetricsClientCAFile = os.Getenv("PROXY_METRICS_CLIENT_CA_FILE")
 
-	// CONNECT destination allowlist (Q242 G.1). The GMC injects the full permitted
+	// CONNECT destination allowlist (design appendix G.1). The GMC injects the full permitted
 	// set (GitHub hosts/ranges + any operator-allowlisted destinations); empty
 	// leaves the proxy transport-only.
 	srv.AllowedHostSuffixes = splitList(os.Getenv("PROXY_ALLOWED_HOST_SUFFIXES"))
@@ -116,13 +116,13 @@ func run(log *slog.Logger) error {
 	}
 	srv.AllowedCIDRs = cidrs
 
-	// Per-connection egress audit (Q564 G.3). Absent env ⇒ Off, so a proxy the
+	// Per-connection egress audit (design appendix G.3). Absent env ⇒ Off, so a proxy the
 	// GMC has not opted in — and one run standalone — records nothing per
 	// connection. The namespace comes from the downward API, never the request.
 	srv.AuditLogging = parseAuditMode(os.Getenv("PROXY_AUDIT_LOGGING"))
 	srv.Namespace = os.Getenv("POD_NAMESPACE")
 
-	// Failure attribution (Q1184). Absent env ⇒ no attributed ports, and the
+	// Failure attribution. Absent env ⇒ no attributed ports, and the
 	// proxy keeps nothing; ListenAndServe refuses ports without the mTLS bundle.
 	attributed, err := parseAttributionPorts(os.Getenv("PROXY_ATTRIBUTION_PORTS"))
 	if err != nil {
@@ -145,7 +145,7 @@ func run(log *slog.Logger) error {
 	// Every rollout, node drain, eviction, and scale-down delivers SIGTERM here.
 	// Without a handler the default action terminates the process outright and
 	// every in-flight CONNECT tunnel dies with it, cutting live CI egress
-	// mid-request (Q384); NotifyContext turns it into the cancellation that
+	// mid-request; NotifyContext turns it into the cancellation that
 	// ListenAndServe drains on.
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()

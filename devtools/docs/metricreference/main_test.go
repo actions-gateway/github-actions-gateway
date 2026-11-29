@@ -203,7 +203,7 @@ func TestRegisteredButNeverEmittedFails(t *testing.T) {
 }
 
 // A metric documented by its tier and nothing else gives an operator no way to
-// read it. eviction_recovery_evidence_lost_total shipped that way (Q809).
+// read it.
 func TestMetricWithNoReferenceEntryFails(t *testing.T) {
 	reference := strings.Replace(goodReference,
 		"| `actions_gateway_worker_quota_pressure` | Quota pressure. |\n", "", 1)
@@ -298,10 +298,10 @@ func (p *P) wrap(cause string) { p.handleEviction("scaleset", cause) }
 	}
 }
 
-// The retro behind #1530: 58 of the AGC's 580 function names have more than one
-// declaration, so reading argument N off a call placed by name alone can invent a
-// value. An unplaceable call is reported because under-derivation is the silent
-// failure — a value that goes underived also goes undemanded.
+// Some of the AGC's function names have more than one declaration, so reading
+// argument N off a call placed by name alone can invent a value. An unplaceable call
+// is reported because under-derivation is the silent failure — a value that goes
+// underived also goes undemanded.
 func TestAmbiguousCalleeInALabelPositionIsReported(t *testing.T) {
 	src := tree(t, map[string]string{
 		// A second handleEviction on another receiver in the same package, holding

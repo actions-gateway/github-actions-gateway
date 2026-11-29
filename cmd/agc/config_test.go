@@ -14,9 +14,9 @@ func fakeGetenv(env map[string]string) func(string) string {
 }
 
 // TestLoadConfig verifies loadConfig snapshots every environment variable of the
-// AGC config surface into the matching struct field. This is the single place
-// F8/Q367 pulled the 24 scattered os.Getenv reads into; the test guards the
-// mapping so a mis-wired field is caught here rather than in production wiring.
+// AGC config surface into the matching struct field. loadConfig gathers that
+// surface's os.Getenv reads in one place; the test guards the mapping so a
+// mis-wired field is caught here rather than in production wiring.
 func TestLoadConfig(t *testing.T) {
 	env := map[string]string{
 		"LOG_LEVEL":                    "debug",

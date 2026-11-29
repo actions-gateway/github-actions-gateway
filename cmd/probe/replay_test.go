@@ -384,7 +384,7 @@ func TestContainsID_ZeroIsNeverPresent(t *testing.T) {
 }
 
 // TestReplay_AcceptedDeleteThatDoesNotPruneStillReplays is the verdict that would
-// rule delete-acking out as the Q583 fix, and it is the reason measurement 3 exists
+// rule delete-acking out as the restart-replay fix, and it is the reason measurement 3 exists
 // at all: a backend can take the DELETE, answer 204, and leave the message in the
 // log. Measurement 2 cannot see that — only a third session polling from 0 can.
 func TestReplay_AcceptedDeleteThatDoesNotPruneStillReplays(t *testing.T) {
