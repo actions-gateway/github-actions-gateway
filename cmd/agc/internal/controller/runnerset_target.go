@@ -49,12 +49,12 @@ const (
 	proxyShareProxyNSKey   = "proxy-namespace"
 	proxyShareProxyNameKey = "proxy-name"
 	// proxyShareAuditLoggingKey carries the provider's spec.auditLogging, the
-	// source half of the egress-audit join (Q1069). Absent on a projection an older
+	// source half of the egress-audit join. Absent on a projection an older
 	// GMC wrote, which reads as Off.
 	proxyShareAuditLoggingKey = "audit-logging"
 
 	// proxyAttributionNamePrefix and proxyAttributionPortKey name the ConfigMap the
-	// GMC projects into a namespace an EgressProxy attributes failures for (Q1184),
+	// GMC projects into a namespace an EgressProxy attributes failures for,
 	// and its port key. Same convention-not-API reasoning; the authority is
 	// cmd/gmc/internal/controller/egressproxy_attribution.go.
 	proxyAttributionNamePrefix = "proxy-attribution"
@@ -75,7 +75,7 @@ const (
 	// API server — they run with automountServiceAccountToken: false and hold no
 	// kubeconfig — so this list is DNS plus loopback and nothing else. It is
 	// deliberately narrower than the AGC's, which additionally exempts the API
-	// server's ClusterIP because client-go dials it by IP (Q465). It no longer
+	// server's ClusterIP because client-go dials it by IP. It no longer
 	// carries the kubeadm Service CIDR 10.96.0.0/12: that range is not the Service
 	// CIDR on any managed distribution, and on a cluster whose pod or node
 	// addresses fall inside it, it exempted arbitrary traffic from the tenant's
@@ -102,7 +102,7 @@ func proxyShareConfigMapName(proxyNamespace, proxyName string) string {
 // in-memory RunnerGroup would have a dangling owner-ref the apiserver GCs), and
 // resolves the RunnerSet's RunnerTemplate (pod shape) and EgressProxy (worker
 // egress) on every acquired job so reference edits take effect without a restart
-// (Q117) and a reference that stops resolving fails the job fail-closed (§H.7).
+// and a reference that stops resolving fails the job fail-closed (§H.7).
 type runnerSetTarget struct {
 	client client.Client
 	// reader is the manager's uncached reader, used only for the projected
@@ -188,7 +188,7 @@ func (t *runnerSetTarget) QuotaExhausted(ctx context.Context) (bool, string) {
 }
 
 // QuotaCapacity is the integer form of the same rung, for the scale-set tier's per-poll
-// capacity advertisement (Q443): the total worker pods this set may have in flight
+// capacity advertisement: the total worker pods this set may have in flight
 // given live namespace-ResourceQuota headroom, capped at max. It sizes the pod exactly
 // as QuotaExhausted does, and converts the observed headroom delta to a total with the
 // set's own non-terminal worker pods — the ones already counted in the quota's `used`.
@@ -204,7 +204,7 @@ func (t *runnerSetTarget) QuotaCapacity(ctx context.Context, max int32) (int32, 
 	return provisioner.WorkerQuotaCapacity(ctx, t.client, t.key.Namespace, spec, active, max)
 }
 
-// CapacityDeclined is the placeability rung of the admission ladder (Q405): true when
+// CapacityDeclined is the placeability rung of the admission ladder: true when
 // this set opted into a capacity gate AND that gate is currently declining, which the
 // reconciler publishes as the WorkerCapacityDeclined condition.
 //
@@ -212,8 +212,8 @@ func (t *runnerSetTarget) QuotaCapacity(ctx context.Context, max int32) (int32, 
 // keeps the gate and the operator's view of it from ever disagreeing — the condition
 // IS the decision, and `kubectl describe runnerset` explains a stall completely. It
 // also keeps this a cheap per-delivery cache read, like Ceiling and QuotaExhausted,
-// instead of a pod list on the acquisition hot path — except in the latched state
-// (Q512), where one pod list decides whether this delivery is the probe: a latched
+// instead of a pod list on the acquisition hot path — except in the latched state,
+// where one pod list decides whether this delivery is the probe: a latched
 // gate declines only while a probe pod is outstanding, so exactly one job per
 // deadline window gets through to re-test the cluster. Without that admission the
 // latch could never resolve on the classic tier — no probe pod would ever exist.
@@ -237,10 +237,10 @@ func (t *runnerSetTarget) CapacityDeclined(ctx context.Context) (bool, string) {
 }
 
 // DeclinedCapacity is the integer form of the same rung, for the scale-set tier's
-// per-poll advertisement (Q443's invariant — a rung expressed in only one form ships
+// per-poll advertisement (a rung expressed in only one form ships
 // to only one tier). A live decline means "no room for another worker pod", so the
 // bound is this set's own non-terminal worker pods: GitHub keeps whatever it has
-// already assigned and is offered nothing more. In the latched state (Q512) the
+// already assigned and is offered nothing more. In the latched state the
 // bound adds one probe slot whenever no probe pod is outstanding, because this tier
 // has no per-job decision point: without the slot the advertisement would snap back
 // to the full ceiling when the reaper cleared the gate's evidence — measured as a
@@ -268,7 +268,7 @@ func (t *runnerSetTarget) DeclinedCapacity(ctx context.Context, max int32) (int3
 
 // ScaleUpLimit reads the rate limit from the fresh RunnerSet spec, so the rate rung
 // of the admission ladder honours a spec.scaleUp edit on the next delivered job or
-// long-poll without an AGC restart (Q117). Fail-open like Ceiling: an unreadable set
+// long-poll without an AGC restart. Fail-open like Ceiling: an unreadable set
 // yields nil, which leaves the rung unbound rather than starving the set.
 func (t *runnerSetTarget) ScaleUpLimit(ctx context.Context) *provisioner.ScaleUpConfig {
 	rs := &v2.RunnerSet{}
@@ -348,7 +348,7 @@ func (t *runnerSetTarget) WorkersFailingToStart(ctx context.Context) (string, bo
 // activeWorkerPodsWithProbe counts this set's ceiling-relevant worker pods exactly
 // as countActiveWorkerPodsByLabel does — non-terminal and not being deleted — and
 // reports whether any of them was created after since, the latched gate's
-// outstanding-probe test (Q512). One list serves both answers so they cannot come
+// outstanding-probe test. One list serves both answers so they cannot come
 // from different snapshots. A list failure reads as no pods and no probe, which for
 // the latch means "admit the probe" — the fail-open direction.
 func (t *runnerSetTarget) activeWorkerPodsWithProbe(ctx context.Context, since time.Time) (active int32, probeOutstanding bool) {
@@ -424,7 +424,7 @@ func (t *runnerSetTarget) Resolve(ctx context.Context) (*provisioner.ResolvedSpe
 	}
 
 	spec := &provisioner.ResolvedSpec{
-		// The opt-in sizing profile (Q359 Phase 3) derives worker cpu/memory from
+		// The opt-in sizing profile derives worker cpu/memory from
 		// the persisted usage history (status.sizingRecommendation) at pod-build
 		// time; Static/no profile passes the template through untouched. Re-read
 		// per job like every other input, so a spec edit or newly-confident
@@ -499,11 +499,11 @@ type resolvedRefs struct {
 	template *v2.RunnerTemplateSpec
 	proxy    *resolvedProxy
 	// templateSource is which rung of the optional-templateRef chain supplied the
-	// template (Q172): one of v2.TemplateSource{Ref,GatewayDefault,ClusterDefault}.
+	// template: one of v2.TemplateSource{Ref,GatewayDefault,ClusterDefault}.
 	// Set only on full resolution; surfaced in RunnerSet status.templateSource.
 	templateSource string
 	// templateAnnotations are the resolved template object's metadata annotations,
-	// carried so the reconciler can read the self-exiting-sidecars opt-out (Q249)
+	// carried so the reconciler can read the self-exiting-sidecars opt-out
 	// without re-reading the template. Set only on full resolution.
 	templateAnnotations map[string]string
 }
@@ -533,10 +533,10 @@ func (r refResolution) resolved() bool { return r.reason == "" && r.err == nil }
 // referents surface as a reason/message (GatewayNotFound / TemplateNotFound /
 // AmbiguousDefault / ProxyNotFound) rather than an error, so the reconciler sets the
 // condition and waits for the referent→referrer watch to re-enqueue when it appears —
-// no apply ordering required (§H.7). The template is optional (Q172, §H.4): an unset
+// no apply ordering required (§H.7). The template is optional (§H.4): an unset
 // templateRef resolves through the gateway's defaultTemplateRef, then the single
 // cluster-default ClusterRunnerTemplate, before failing closed TemplateNotFound — never
-// a phantom pod shape. The proxy is optional (Q168, §H.10): a RunnerSet whose proxyRef
+// a phantom pod shape. The proxy is optional (§H.10): a RunnerSet whose proxyRef
 // and gateway.defaultProxyRef are both unset resolves with refs.proxy == nil (direct
 // egress, still NetworkPolicy-restricted), not ProxyNotFound. A reference to a *named
 // but missing* proxy still fails closed with ProxyNotFound.
@@ -563,7 +563,7 @@ func resolveRunnerSetRefs(ctx context.Context, c client.Client, reader client.Re
 	refs.gateway = gw
 
 	// templateRef → RunnerTemplate/ClusterRunnerTemplate via the optional-templateRef
-	// chain (Q172, §H.4): rs.templateRef → gateway.defaultTemplateRef → the single
+	// chain (§H.4): rs.templateRef → gateway.defaultTemplateRef → the single
 	// cluster-default ClusterRunnerTemplate → fail-closed TemplateNotFound. Fail-closed
 	// throughout — never a phantom pod shape.
 	tmplSpec, tmplAnnotations, tmplSource, res := resolveTemplateChain(ctx, c, ns, rs, gw)
@@ -634,7 +634,7 @@ func proxyRefOf(rs *v2.RunnerSet, gw *v2.ActionsGateway) (proxyName, proxyNS str
 var _ provisioner.EgressProxyReader = (*runnerSetTarget)(nil)
 
 // EgressProxyReadiness reads the set's egress proxy pool for a failed job's worker
-// snapshot (Q555 R7), from the cache the RunnerSet controller's EgressProxy watch
+// snapshot, from the cache the RunnerSet controller's EgressProxy watch
 // fills. A pool in another namespace is outside that cache, so it is reported shared
 // with no readiness; a colocated pool the cache does not hold is reported with none.
 // Nil for direct egress, or where the set or its gateway cannot be read.
@@ -669,7 +669,7 @@ func (t *runnerSetTarget) EgressProxyReadiness(ctx context.Context) *provisioner
 }
 
 // applyAttributedPort moves a worker onto the CONNECT port the pool gave this
-// namespace for failure attribution (Q1184), when the GMC has projected one. The
+// namespace for failure attribution, when the GMC has projected one. The
 // projection's presence is the decision: the GMC writes it only once every pool
 // replica listens on that port, and withdraws it to send new workers back to the
 // unattributed port. An absent projection leaves the port unchanged.
@@ -710,14 +710,14 @@ type resolvedProxy struct {
 	tlsSecretName   string
 	caConfigMapName string
 	// name and auditLogging are the pool's name and its spec.auditLogging, read only
-	// for the EgressAuditUnattributed condition (Q1069); neither shapes the wiring.
+	// for the EgressAuditUnattributed condition; neither shapes the wiring.
 	name         string
 	auditLogging string
 }
 
 // projectionIsFor reports whether a projected ConfigMap names the pool its name was
 // derived from. The name joins namespace and name with '-', which both may contain,
-// so ("a-b", "c") and ("a", "b-c") derive one name (Q1323).
+// so ("a-b", "c") and ("a", "b-c") derive one name.
 func projectionIsFor(cm *corev1.ConfigMap, proxyNS, proxyName string) bool {
 	return cm.Data[proxyShareProxyNSKey] == proxyNS && cm.Data[proxyShareProxyNameKey] == proxyName
 }
@@ -825,7 +825,7 @@ func clearStaleResolutionMarkers(rs *v2.RunnerSet, reason string) {
 }
 
 // resolveTemplateChain resolves a RunnerSet's worker pod shape through the optional-
-// templateRef fallback chain (Q172, §H.4): rs.spec.templateRef → gateway.spec.
+// templateRef fallback chain (§H.4): rs.spec.templateRef → gateway.spec.
 // defaultTemplateRef → the single cluster-default ClusterRunnerTemplate → fail-closed
 // TemplateNotFound. It returns the resolved spec, which rung supplied it
 // (status.templateSource), and the resolution outcome. Fail-closed throughout: a
@@ -852,7 +852,7 @@ func resolveTemplateChain(ctx context.Context, c client.Client, ns string, rs *v
 // resolveClusterDefaultTemplate resolves the single cluster-default ClusterRunnerTemplate
 // — the one carrying IsDefaultTemplateAnnotation=IsDefaultTemplateValue — the last rung of
 // the template chain, reached only when neither templateRef nor the gateway's
-// defaultTemplateRef is set (Q172, §H.4). At-most-one is enforced here, at runtime: zero
+// defaultTemplateRef is set (§H.4). At-most-one is enforced here, at runtime: zero
 // marked ⇒ TemplateNotFound, exactly one ⇒ resolved, two or more ⇒ AmbiguousDefault
 // (fail-closed, never silently picks one — stricter than upstream StorageClass). Enforced
 // at resolution rather than admission because the invariant is cross-object (single-object

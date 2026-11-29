@@ -6,12 +6,12 @@ import (
 	corev1 "k8s.io/api/core/v1"
 )
 
-// On a cluster that can grow, the capacity gate (Q406) reads the cluster autoscaler's OWN
+// On a cluster that can grow, the capacity gate reads the cluster autoscaler's OWN
 // declination off a stuck worker pod's Events, rather than the scheduler's verdict.
 //
 // # Why the source has to change on an elastic cluster
 //
-// Where nothing can add a node, the gate reads PodScheduled=False/Unschedulable (Q405), sound
+// Where nothing can add a node, the gate reads PodScheduled=False/Unschedulable, sound
 // only where nothing will act on that pod. Where an autoscaler runs, an unschedulable
 // pod IS the request for a node, so gating on it suppresses the very signal that would
 // have rescued the tenant. Only the autoscaler declaring that it will not act is
@@ -77,7 +77,7 @@ const defaultSchedulerName = "default-scheduler"
 
 // autoscalerConcurrencyWindow is how far apart an acting event and a later declination
 // must be before the declination is read as superseding it rather than as having been
-// emitted alongside it. Inside the window the pair resolves to not-declined (Q478).
+// emitted alongside it. Inside the window the pair resolves to not-declined.
 //
 // # Why a window and not a strict timestamp comparison
 //

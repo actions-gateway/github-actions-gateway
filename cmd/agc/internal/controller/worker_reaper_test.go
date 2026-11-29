@@ -44,7 +44,7 @@ func workerPod(ns, setName, name string, phase corev1.PodPhase, created, finishe
 	return pod
 }
 
-// TestReaper_ReapsExpiredWorkerPods drives the Q95 reaper over a RunnerSet's worker
+// TestReaper_ReapsExpiredWorkerPods drives the reaper over a RunnerSet's worker
 // pods: terminal pods past completedPodTTL and Pending pods past pendingPodDeadline
 // are deleted; fresh terminal/Pending pods and Running pods are kept; the returned
 // duration is the time until the earliest retained pod becomes due.
@@ -130,11 +130,11 @@ func TestReaper_ReapsExpiredWorkerPods(t *testing.T) {
 	assert.Equal(t, int32(2), counts.pending, "both Pending pods counted (including the one just reaped)")
 }
 
-// TestReaper_StampsDeletionReason pins the reaper half of Q502's exclusion: every pod
-// the reaper deletes is first stamped with AnnotationDeletionReason, so a reaper delete
-// can never read as an external disruption and re-run a job the AGC gave up on. The
-// finalizer holds the reaped pod in the API so the stamp is observable after the
-// delete, the way recovery would observe it.
+// TestReaper_StampsDeletionReason pins the reaper half of drained-worker recovery's
+// exclusion: every pod the reaper deletes is first stamped with
+// AnnotationDeletionReason, so a reaper delete can never read as an external disruption
+// and re-run a job the AGC gave up on. The finalizer holds the reaped pod in the API so
+// the stamp is observable after the delete, the way recovery would observe it.
 func TestReaper_StampsDeletionReason(t *testing.T) {
 	now := time.Now()
 	rs := rsObj("stamp-rs", "default", func(rs *v2.RunnerSet) {

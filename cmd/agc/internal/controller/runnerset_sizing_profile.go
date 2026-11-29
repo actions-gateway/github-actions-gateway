@@ -13,7 +13,7 @@ import (
 // headroom over the observed per-job peak when LimitHeadroomPercent is unset.
 const defaultThroughputHeadroomPercent = 150
 
-// Sizing-profile actuation (Q359 Phase 3). applySizingProfile is called from
+// Sizing-profile actuation. applySizingProfile is called from
 // runnerSetTarget.Resolve on every acquired job, so it reads the freshest
 // persisted history (status.sizingRecommendation — the same store the sampler
 // re-seeds from) and a spec edit takes effect on the next job without a
@@ -60,7 +60,7 @@ func applySizingProfile(template corev1.PodTemplateSpec, sizing *v2.WorkerSizing
 		return template
 	}
 	out := template.DeepCopy()
-	// Mark the pod as profile-derived (Q489). Only pods carrying this were built
+	// Mark the pod as profile-derived. Only pods carrying this were built
 	// from the derived values, which is what lets the SizingProfileOverridden check
 	// tell an admission-injected CPU limit from a template one — and it answers the
 	// same question for a human reading the pod.
@@ -92,7 +92,7 @@ func applySizingProfile(template corev1.PodTemplateSpec, sizing *v2.WorkerSizing
 			// Requests from the history; no CPU limit so jobs burst; memory
 			// limit = observed peak × headroom, clamped like a request and at the
 			// pod's limit, and never below the request. The peak is the job's own, so an unclamped limit could
-			// climb by the headroom factor each generation (Q1327).
+			// climb by the headroom factor each generation.
 			cpuReq := clampQuantity(rec.Requests[corev1.ResourceCPU], sizing, corev1.ResourceCPU)
 			memReq := clampQuantity(rec.Requests[corev1.ResourceMemory], sizing, corev1.ResourceMemory)
 			memPeak := rec.ObservedPeak[corev1.ResourceMemory]
@@ -110,7 +110,7 @@ func applySizingProfile(template corev1.PodTemplateSpec, sizing *v2.WorkerSizing
 }
 
 // memoryRetryPolicy is the out-of-memory retry rule of a profile that derives memory
-// limits from history (Q1183): the same headroom over the killed limit that the
+// limits from history: the same headroom over the killed limit that the
 // profile puts over an observed peak, capped at maxRequests like the profile's own
 // limit, so a retry never buys memory the profile's clamp would refuse. Nil for every
 // other profile, whose next pod gets the limit the killed one had.
@@ -206,7 +206,7 @@ func clampQuantity(q resource.Quantity, sizing *v2.WorkerSizing, name corev1.Res
 }
 
 // capAtPodLimit lowers q to spec's pod-level limit for name, where it sets one: the
-// API server refuses a container limit above it (Q1402).
+// API server refuses a container limit above it.
 func capAtPodLimit(q resource.Quantity, spec *corev1.PodSpec, name corev1.ResourceName) resource.Quantity {
 	if spec.Resources == nil {
 		return q

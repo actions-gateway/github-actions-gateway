@@ -11,7 +11,7 @@ import (
 )
 
 // workerReport is the wrapper's hand-back, written to the runner container's
-// termination message and read here off the terminated container status (Q792). The
+// termination message and read here off the terminated container status. The
 // shape is the wrapper's (cmd/worker); it is duplicated rather than shared because
 // the worker is a separate module and this is a wire format between them, so a
 // mismatch must surface as an unset field rather than as a build error that would

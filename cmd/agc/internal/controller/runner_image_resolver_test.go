@@ -27,7 +27,7 @@ func (f *fakeImageResolver) Lookup(req runnerimage.Request) runnerimage.Lookup {
 
 const digestOnlyImage = "ghcr.io/acme/runner@sha256:f2387135856decdecbf780a2bfbc9debe9c2dffd742f150302444b3775474681"
 
-// Q988: the reconciler hands the resolver the effective image and the template's
+// The reconciler hands the resolver the effective image and the template's
 // pull secrets, publishes the registry's verdict, and wakes itself when the answer
 // changes.
 func TestRunnerSetRunnerVersionStatusFromRegistry(t *testing.T) {

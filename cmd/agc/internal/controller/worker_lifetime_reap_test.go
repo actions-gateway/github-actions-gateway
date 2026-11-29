@@ -18,13 +18,12 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
-// TestRunnerSetReaper_LifetimeExceededIsDistinctFromCompletedTTL is the
-// legibility half of Q438. The kubelet, not the AGC, kills a worker that
-// exceeds its activeDeadlineSeconds, so the AGC only ever sees the aftermath: a
-// Failed pod with reason DeadlineExceeded. It must report that as its own reap
-// reason instead of folding it into completed_ttl, because an operator debugging
-// a killed long job needs to see the lifetime cap as the cause rather than a
-// mystery termination.
+// TestRunnerSetReaper_LifetimeExceededIsDistinctFromCompletedTTL is the legibility half
+// of the worker lifetime cap. The kubelet, not the AGC, kills a worker that exceeds its
+// activeDeadlineSeconds, so the AGC only ever sees the aftermath: a Failed pod with
+// reason DeadlineExceeded. It must report that as its own reap reason instead of
+// folding it into completed_ttl, because an operator debugging a killed long job needs
+// to see the lifetime cap as the cause rather than a mystery termination.
 //
 // The three pods together pin the classification boundary: only the
 // DeadlineExceeded pod gets the new reason, an ordinary failure still gets

@@ -38,8 +38,7 @@ func waiting(reason string) corev1.ContainerStatus {
 
 // TestPodStartupBackoff is the whole matcher, in both directions. The reasons it
 // accepts are a deliberately short list and the exclusions are load-bearing: this
-// signal has no time-based grace, so what the matcher refuses to accept IS the grace
-// (Q714).
+// signal has no time-based grace, so what the matcher refuses to accept IS the grace.
 func TestPodStartupBackoff(t *testing.T) {
 	for _, tt := range []struct {
 		name     string

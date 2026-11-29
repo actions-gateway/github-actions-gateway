@@ -189,7 +189,7 @@ func TestApplySizingProfileNodeShare(t *testing.T) {
 // knob: the limit-lift rule (a template limit below the derived request is
 // raised to it, so the apiserver cannot reject the pod) lands requests ==
 // limits on the runner container whenever the template's limits sit at or below
-// the derived share. Q481 decided against adding that knob partly on this
+// the derived share. The case against adding that knob rests partly on this
 // property, so it is pinned rather than left to the reader of applyNodeShare —
 // the sibling TestApplySizingProfileNodeShare covers the ordinary case, where a
 // CPU limit ABOVE the share is left alone and the result is Burstable.
@@ -289,7 +289,7 @@ func TestApplySizingStatusProfileActiveSupersedesDrift(t *testing.T) {
 	}
 }
 
-// TestMemoryRetryPolicy: the out-of-memory retry (Q1183) uses the headroom each
+// TestMemoryRetryPolicy: the out-of-memory retry uses the headroom each
 // history profile already puts over an observed peak, and maxRequests as its ceiling;
 // a profile that derives no memory limit from history gets no retry.
 func TestMemoryRetryPolicy(t *testing.T) {
@@ -332,7 +332,7 @@ func TestMemoryRetryPolicy(t *testing.T) {
 // TestApplySizingProfileThroughputMemoryLimitHonoursMaxRequests: maxRequests bounds the
 // limits that track a derived request, and Throughput's memory limit tracks a peak the
 // job controls, so without the clamp each generation could sample a job at its last
-// limit and derive one headroom-factor higher (Q1327).
+// limit and derive one headroom-factor higher.
 func TestApplySizingProfileThroughputMemoryLimitHonoursMaxRequests(t *testing.T) {
 	tmpl := profileTemplate(false)
 	ceiling := resource.MustParse("2Gi")
@@ -358,7 +358,7 @@ func TestApplySizingProfileThroughputMemoryLimitHonoursMaxRequests(t *testing.T)
 }
 
 // TestApplySizingProfileCapsAtThePodLimit: the API server refuses a container limit above
-// the template's pod-level one, so neither history-based profile derives one (Q1402).
+// the template's pod-level one, so neither history-based profile derives one.
 func TestApplySizingProfileCapsAtThePodLimit(t *testing.T) {
 	tmpl := profileTemplate(false)
 	tmpl.PodTemplate.Spec.Resources = &corev1.ResourceRequirements{Limits: corev1.ResourceList{

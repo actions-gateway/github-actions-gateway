@@ -20,7 +20,7 @@ func newPollErrorMetrics() *Metrics {
 }
 
 // TestPollErrorRecorderBindsNamespace proves the namespace-bound recorder the
-// scale-set Listener takes (Q446) writes the same (namespace, reason) series the
+// scale-set Listener takes writes the same (namespace, reason) series the
 // classic listener writes directly, and that two namespaces stay independent.
 func TestPollErrorRecorderBindsNamespace(t *testing.T) {
 	m := newPollErrorMetrics()

@@ -18,7 +18,7 @@ import (
 // burst into idle node capacity. Anything that puts that limit back at admission
 // cancels the profile and rejects nothing — the pod is admitted,
 // status.sizingProfileState still reports Active, every other signal looks correct,
-// and jobs simply stop bursting (Q489).
+// and jobs simply stop bursting.
 //
 // This reports the EFFECT, not a cause: the AGC built the pod without a CPU limit
 // and the apiserver admitted it with one, and comparing the two needs no new RBAC

@@ -14,7 +14,7 @@ type conditionUpdate struct {
 
 // channelConditionUpdater implements runnercore.ConditionUpdater. After enqueuing, it
 // wakes the reconciler (wake) so the pushed condition is drained promptly rather than
-// waiting for the next worker-Pod event or the resync period (Q333).
+// waiting for the next worker-Pod event or the resync period.
 type channelConditionUpdater struct {
 	ch   chan<- conditionUpdate
 	wake chan<- event.GenericEvent

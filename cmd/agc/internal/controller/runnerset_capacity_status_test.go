@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// The capacity accounting on RunnerSet status (Q721): the same numbers the scale-set
+// The capacity accounting on RunnerSet status: the same numbers the scale-set
 // tier publishes to Prometheus, reachable from `kubectl describe` by a tenant who
 // cannot read metrics. These tests pin the two properties that make the field usable —
 // "not yet advertised" is distinguishable from "advertising zero", and the withheld

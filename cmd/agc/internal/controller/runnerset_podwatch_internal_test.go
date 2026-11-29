@@ -24,7 +24,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 )
 
-// Q1029: the RunnerSet reconciler's worker-pod watch recovers a disrupted scale-set
+// The RunnerSet reconciler's worker-pod watch recovers a disrupted scale-set
 // worker off the event itself, ahead of the reconcile the same event enqueues. These
 // tests drive the handler directly, with no reconcile loop, so a rerun can only have
 // come from the event path.
@@ -66,7 +66,7 @@ func drainedScaleSetWorkerPod(name, ns, set string) *corev1.Pod {
 }
 
 // fakeRerunAPI is the two run endpoints a deletion-cause recovery reaches: the run GET
-// the Q811 conclusion check makes, answered as a run that concluded failure, and the
+// the conclusion check makes, answered as a run that concluded failure, and the
 // rerun-failed-jobs POST, counted.
 func fakeRerunAPI(t *testing.T) (*httptest.Server, *atomic.Int64) {
 	t.Helper()
@@ -129,9 +129,9 @@ func podWatchFixture(t *testing.T, pod *corev1.Pod) (*RunnerSetReconciler, workq
 }
 
 // TestWorkerPodHandler_RecoversDisruptedScaleSetWorkerOffTheEvent is the controller
-// half of Q1029: the phase-change event for a drained scale-set worker claims the pod
-// and re-runs its run without Reconcile ever running — and still enqueues the
-// reconcile it always did, so nothing downstream of the watch changes.
+// half of event-driven recovery: the phase-change event for a drained scale-set worker
+// claims the pod and re-runs its run without Reconcile ever running — and still
+// enqueues the reconcile it always did, so nothing downstream of the watch changes.
 //
 // The handler's context is cancelled the moment it returns, as controller-runtime's
 // event handler does per delivery, and the recovery has to outlive it: the envtest

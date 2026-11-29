@@ -44,7 +44,7 @@ func TestWorkerImageRunnerVersion(t *testing.T) {
 	}
 }
 
-// TestWorkerRunnerVersionConditionBelowMinimum pins the signal Q715 exists for: an
+// TestWorkerRunnerVersionConditionBelowMinimum pins the case the signal exists for: an
 // image one patch below the enforced floor reports too-old, and names both versions
 // so the operator can act without looking anything up.
 func TestWorkerRunnerVersionConditionBelowMinimum(t *testing.T) {

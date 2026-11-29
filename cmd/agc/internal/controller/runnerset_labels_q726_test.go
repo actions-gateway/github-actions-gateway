@@ -11,7 +11,7 @@ import (
 	"k8s.io/client-go/tools/events"
 )
 
-// Q726 — RunnerLabelsIncomplete reports whether the scale set at GitHub carries every
+// RunnerLabelsIncomplete reports whether the scale set at GitHub carries every
 // label the runner set declares. It is derived on every reconcile rather than once at
 // listener start, because a label appended to a live set diverges long after the scale
 // set was registered and the listener does not restart for a spec change.

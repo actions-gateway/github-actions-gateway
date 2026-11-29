@@ -22,7 +22,7 @@ import (
 // TestRunnerSetReconcile_AdoptsParkedRerunsBeforeReferencesResolve: a set whose
 // references do not resolve still has its failure ledger read for parked re-runs, so
 // after a restart its entries are swept and expire reported rather than pruned
-// unreported (Q1244).
+// unreported.
 func TestRunnerSetReconcile_AdoptsParkedRerunsBeforeReferencesResolve(t *testing.T) {
 	ns := "team-a"
 	rs := rsObj("set", ns, func(rs *v2.RunnerSet) {

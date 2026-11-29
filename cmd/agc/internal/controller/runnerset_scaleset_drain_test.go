@@ -16,13 +16,13 @@ import (
 )
 
 // A scale set admits one session, and the drain deletes it precisely so the next AGC
-// process can open its own (Q222). Nothing else ever deletes it: GitHub holds it until
+// process can open its own. Nothing else ever deletes it: GitHub holds it until
 // its owner does, so a session opened after the drain outlives the process that opened
 // it and locks every successor out.
 //
 // The reconciler keeps serving queued reconciles while the manager shuts down, and each
 // one calls ensureScaleSetListener, so the ordering below is not contrived — it is what
-// the integration suite hits about one run in four (Q968).
+// the integration suite hits about one run in four.
 func TestStopListeners_ThenEnsure_DoesNotLeaveASessionBehind(t *testing.T) {
 	srv := scalesettest.New()
 	t.Cleanup(srv.Close)

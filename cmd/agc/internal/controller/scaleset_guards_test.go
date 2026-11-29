@@ -23,7 +23,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 )
 
-// Tests for the ConfigMap-backed GuardStore (Q606): the durable state the scale-set
+// Tests for the ConfigMap-backed GuardStore: the durable state the scale-set
 // listener writes ahead of its message deletes, so a hard-killed AGC does not replay
 // an assignment it concluded. The listener-side semantics (write-ahead ordering,
 // retirement, the drained-queue sweep) are covered in the scalesetlistener package
@@ -125,7 +125,7 @@ func TestScaleSetGuardStore_LoadRejectsUnparseableState(t *testing.T) {
 }
 
 // TestRunnerSetTarget_InFlightJobsReadsTheListenersRecord pins the read abandoned-run
-// recovery names a stranded job from (Q1195): the target reads the same ConfigMap the
+// recovery names a stranded job from: the target reads the same ConfigMap the
 // listener saves, and returns each in-flight job's run identity.
 func TestRunnerSetTarget_InFlightJobsReadsTheListenersRecord(t *testing.T) {
 	ctx := context.Background()

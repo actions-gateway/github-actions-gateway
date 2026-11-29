@@ -16,7 +16,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
-// The projected share ConfigMap is the AGC's one unwatchable referent (§H.9, Q999):
+// The projected share ConfigMap is the AGC's one unwatchable referent (§H.9):
 // the Role grants get and not list/watch, and RBAC has no label selector to narrow a
 // watch to the labelled shares, so a bounded re-check is what gives revocation and
 // late consent an event source. These pin the cadence to the sets that need it.

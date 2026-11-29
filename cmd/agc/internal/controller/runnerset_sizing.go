@@ -15,7 +15,7 @@ import (
 )
 
 // SizingSource supplies the status-shaped worker sizing recommendation for a
-// RunnerSet (Q359 Phase 2). Implemented by *usage.Sampler; a nil interface (or
+// RunnerSet. Implemented by *usage.Sampler; a nil interface (or
 // a typed-nil sampler, which returns nil) leaves any persisted recommendation
 // untouched and the drift judgment running against it.
 type SizingSource interface {
@@ -30,7 +30,7 @@ const sizingDriftWasteFactor = 2.0
 
 // applySizingStatus refreshes status.sizingRecommendation from the sizing
 // source and upserts the advisory SizingDrift condition against the resolved
-// template's per-container resource ask (Q359 Phase 2).
+// template's per-container resource ask.
 //
 // The status field is only ever overwritten with fresh data — an empty snapshot
 // (sampler still warming up after a restart, or disabled) leaves the persisted
@@ -46,7 +46,7 @@ func (r *RunnerSetReconciler) applySizingStatus(rs *v2.RunnerSet, template *v2.R
 	}
 	recs := rs.Status.SizingRecommendation
 
-	// Report whether the opt-in sizing profile is actuating (Q359 Phase 3),
+	// Report whether the opt-in sizing profile is actuating,
 	// using the same predicate the pod-build transform runs — the status can
 	// never disagree with what Resolve actually does.
 	rs.Status.SizingProfileState = ""

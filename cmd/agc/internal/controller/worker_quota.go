@@ -13,12 +13,12 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 )
 
-// Worker ResourceQuota conditions (Q82). These follow the same two-tier
+// Worker ResourceQuota conditions. These follow the same two-tier
 // convention as the proxy conditions on the ActionsGateway (see
 // docs/development/kubernetes-conventions.md): a warning tier
 // (WorkerQuotaPressure) and an error tier (WorkerQuotaExceeded), abnormal-is-True
 // and mutually exclusive. They are scoped to the namespace ResourceQuota — the
-// silent failure mode Q59's configured-ceiling admission gate does not cover
+// silent failure mode the configured-ceiling admission gate does not cover
 // (when the quota is tighter than maxWorkers, the gate never fires but worker
 // pod creates are quota-rejected).
 //
@@ -88,7 +88,7 @@ func evalWorkerQuotaFor(ctx context.Context, c client.Client, pool workerQuotaPo
 
 	// Resolve the pod shape ONCE — the error and warning tiers below must size a
 	// worker identically, and this is what folds in RuntimeClass overhead alongside
-	// the native sidecars the footprint arithmetic already counts (Q450).
+	// the native sidecars the footprint arithmetic already counts.
 	spec := provisioner.ResolveWorkerPodSpec(ctx, c, pool.podSpec)
 
 	// Error tier — can the quota admit even one more worker pod?

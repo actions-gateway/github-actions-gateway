@@ -73,7 +73,7 @@ func runnerVersionLess(a, b [3]uint64) bool {
 
 // WorkerRunnerVersionCondition judges the effective worker image against GitHub's
 // enforced registration minimum and returns the RunnerVersionTooOld condition to
-// publish (Q715). It reaches GitHub for nothing, so both acquisition tiers can
+// publish. It reaches GitHub for nothing, so both acquisition tiers can
 // publish it every reconcile — including the scale-set tier, where the protocol
 // carries no runner version at session creation and the listener therefore has no
 // too-old failure to report.
@@ -90,7 +90,7 @@ func WorkerRunnerVersionCondition(image string, generation int64) metav1.Conditi
 }
 
 // WorkerRunnerVersionConditionWithRegistry is WorkerRunnerVersionCondition with the
-// registry's reading of the image folded in (Q988). The tag reading is the immediate
+// registry's reading of the image folded in. The tag reading is the immediate
 // answer, as before; the registry reading, once Done, is what the image actually
 // ships and overrides it, with the message naming the digest it was read at and any
 // disagreement with the tag. A Pending or Failed reading leaves the tag verdict

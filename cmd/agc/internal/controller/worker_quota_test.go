@@ -178,7 +178,7 @@ func TestEvalWorkerQuota_ListErrorIsBenign(t *testing.T) {
 }
 
 // TestRunnerSetWorkerQuota pins the RunnerSet evaluation's verdict in every tier
-// against an equivalent pod shape, ceiling, and namespace quota (Q521).
+// against an equivalent pod shape, ceiling, and namespace quota.
 func TestRunnerSetWorkerQuota(t *testing.T) {
 	const ns = "tenant-ns"
 	const ceiling = 3

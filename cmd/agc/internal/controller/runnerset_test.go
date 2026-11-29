@@ -93,7 +93,7 @@ func TestResolveRunnerSetRefs_Branches(t *testing.T) {
 	})
 
 	t.Run("proxy unset everywhere resolves to direct egress", func(t *testing.T) {
-		// No proxyRef and no gateway defaultProxyRef ⇒ direct egress (Q168): resolved
+		// No proxyRef and no gateway defaultProxyRef ⇒ direct egress: resolved
 		// with refs.proxy == nil, not ProxyNotFound.
 		rs := rsObj("set", ns, nil)
 		c := build(rs, gwObj("gw", ns, ""), tmplObj("tmpl", ns))
@@ -104,7 +104,7 @@ func TestResolveRunnerSetRefs_Branches(t *testing.T) {
 
 	t.Run("named but absent proxy still fails closed", func(t *testing.T) {
 		// A gateway defaultProxyRef naming a *missing* proxy must not silently fall
-		// back to direct egress — it fails closed with ProxyNotFound (Q168).
+		// back to direct egress — it fails closed with ProxyNotFound.
 		rs := rsObj("set", ns, nil)
 		c := build(rs, gwObj("gw", ns, "shared"), tmplObj("tmpl", ns))
 		_, res := resolveRunnerSetRefs(context.Background(), c, nil, rs)
@@ -164,7 +164,7 @@ func TestResolveRunnerSetRefs_Branches(t *testing.T) {
 	})
 }
 
-// TestResolveTemplate_SchedulerBypass pins Q1347: a namespaced RunnerTemplate stored
+// TestResolveTemplate_SchedulerBypass: a namespaced RunnerTemplate stored
 // with nodeName or a non-default schedulerName resolves without them, so its worker
 // goes through the default scheduler and the control-plane anti-affinity, while a
 // ClusterRunnerTemplate keeps both.
@@ -216,7 +216,7 @@ func crtObj(name, workerImage string, isDefault bool) *v2.ClusterRunnerTemplate 
 	return crt
 }
 
-// TestResolveTemplateChain covers the optional-templateRef fallback chain (Q172, §H.4):
+// TestResolveTemplateChain covers the optional-templateRef fallback chain (§H.4):
 // rs.templateRef → gateway.defaultTemplateRef → the single cluster-default
 // ClusterRunnerTemplate → fail-closed TemplateNotFound, plus the ≤1-default enforcement.
 func TestResolveTemplateChain(t *testing.T) {
@@ -359,11 +359,10 @@ func TestRunnerSetTarget_ResolveAndCeiling(t *testing.T) {
 	assert.Equal(t, "shared-proxy-tls", spec.ProxyTLSSecretName)
 	assert.Equal(t, "restricted", spec.SecurityProfile)
 	assert.Contains(t, spec.NoProxy, "10.0.0.0/8")
-	// Worker exemptions are DNS + loopback only: workers hold no kubeconfig and
-	// never dial the API server, so nothing here may be an IP range (Q465). The
-	// kubeadm Service CIDR that used to be appended was wrong off kind and, on a
-	// managed cluster, exempted arbitrary pod/node addresses from the tenant's
-	// egress attribution.
+	// After the pool's own noProxyCIDRs, worker exemptions are DNS + loopback only:
+	// workers hold no kubeconfig and never dial the API server, so none may be an IP
+	// range. A kubeadm Service CIDR would be wrong off kind and, on a managed cluster,
+	// would exempt arbitrary pod/node addresses from the tenant's egress attribution.
 	assert.Equal(t, "10.0.0.0/8,svc.cluster.local,localhost,127.0.0.1", spec.NoProxy)
 
 	// A missing referent fails Resolve closed (no pod would be created).
@@ -374,7 +373,7 @@ func TestRunnerSetTarget_ResolveAndCeiling(t *testing.T) {
 
 // TestRunnerSetTarget_ResolveDirectEgress: with no proxyRef/defaultProxyRef, Resolve
 // returns a spec with empty proxy fields so the worker reaches GitHub directly — no
-// HTTP(S)_PROXY env, no proxy-CA mount (Q168, §H.10).
+// HTTP(S)_PROXY env, no proxy-CA mount (§H.10).
 func TestRunnerSetTarget_ResolveDirectEgress(t *testing.T) {
 	scheme := runnerSetTestScheme(t)
 	ns := "team-a"
@@ -395,7 +394,7 @@ func TestRunnerSetTarget_ResolveDirectEgress(t *testing.T) {
 
 // TestRunnerSetTarget_ResolveCarriesGitHubCABundle: the GHES appliance's CA is a
 // property of the gateway, not of the egress path, so Resolve carries it whether the
-// worker egresses through a proxy or directly (Q536).
+// worker egresses through a proxy or directly.
 func TestRunnerSetTarget_ResolveCarriesGitHubCABundle(t *testing.T) {
 	scheme := runnerSetTestScheme(t)
 	ns := "team-a"
@@ -539,10 +538,10 @@ func reapTestMetrics() *runnercore.Metrics {
 	}
 }
 
-// TestRunnerSetReaper_ReapsOrphanedRunningPods covers Q420: a scale-set worker that
-// is still Running after its job went terminal at GitHub gets a reap deadline from
-// the completion annotation, while every other Running pod keeps the old no-deadline
-// treatment.
+// TestRunnerSetReaper_ReapsOrphanedRunningPods covers the Running arm's completion
+// reap: a scale-set worker that is still Running after its job went terminal at GitHub
+// gets a reap deadline from the completion annotation, while every other Running pod
+// gets no deadline from it.
 func TestRunnerSetReaper_ReapsOrphanedRunningPods(t *testing.T) {
 	scheme := runnerSetTestScheme(t)
 	ns := "team-a"
@@ -657,7 +656,7 @@ func TestRunnerSetDrainEvents_RecordsOwnSkipsOthers(t *testing.T) {
 	assert.Len(t, r.eventCh, 1)
 }
 
-// A workflow author picks the job name, so a % in it is text, not a verb (Q1405).
+// A workflow author picks the job name, so a % in it is text, not a verb.
 func TestRunnerSetEvents_RecordPercentVerbatim(t *testing.T) {
 	rec := events.NewFakeRecorder(16)
 	r := &RunnerSetReconciler{Log: slog.Default(), Recorder: rec}

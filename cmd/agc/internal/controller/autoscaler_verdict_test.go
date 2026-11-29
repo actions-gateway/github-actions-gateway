@@ -19,7 +19,7 @@ import (
 // only change what an operator reads, not what the gate decides. That is why both
 // taint spellings below must classify identically. What a reword CAN break is the
 // Reason itself, and nothing in this file would notice; the live gate that does is
-// `make test-autoscaler` (autoscaler_verdict_live_test.go, Q474).
+// `make test-autoscaler` (autoscaler_verdict_live_test.go).
 const (
 	// As emitted by cluster-autoscaler v1.36.1, measured 2026-07-28 against the live
 	// harness. Note the bare "taint(s)": the taint's key and value are NOT in the
@@ -238,7 +238,7 @@ func TestAutoscalerDeclination(t *testing.T) {
 		},
 
 		// --- one loop's two verdicts, at recorder resolutions that can tell
-		// --- them apart (Q478) -----------------------------------------------
+		// --- them apart -----------------------------------------------
 		{
 			// The measured case, in the recorder generation that can resolve it. A
 			// real cluster-autoscaler emitted exactly this pair for one pod 4ms

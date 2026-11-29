@@ -48,7 +48,7 @@ type eventRecord struct {
 // always-present metrics/conditions, so a dropped event under extreme backpressure
 // is acceptable. After enqueuing, it wakes the reconciler (wake) so the pushed event
 // is drained promptly rather than waiting for the next worker-Pod event or the resync
-// period (Q333).
+// period.
 type channelEventRecorder struct {
 	ch   chan<- eventRecord
 	wake chan<- event.GenericEvent
@@ -73,7 +73,7 @@ func (e *channelEventRecorder) Event(namespace, name, eventtype, reason, action,
 // wakeReconciler performs a best-effort, non-blocking send of an owner-scoped
 // GenericEvent on wake so that a listener/provisioner-pushed condition or event wakes
 // its reconciler promptly — instead of the pushed update sitting in conditionCh/eventCh
-// until the next worker-Pod event or the resync drains it (Q333). A nil or full channel
+// until the next worker-Pod event or the resync drains it. A nil or full channel
 // is a no-op: like the conditionCh/eventCh sends it mirrors, the wake is best-effort,
 // and the update is still drained by the next natural reconcile. The GenericEvent
 // carries only the owner's namespace/name (as PartialObjectMetadata), which the
@@ -99,7 +99,7 @@ func wakeReconciler(wake chan<- event.GenericEvent, namespace, name string) {
 // and an early return may skip the write entirely. Because a listener-only condition
 // (e.g. the ScaleSet Degraded/RateLimited signals, which the reconciler never
 // re-derives) is pushed once, a lost drain would leave it missing until the next
-// transition. This became easy to hit once a push wakes the reconciler promptly (Q333),
+// transition. This became easy to hit once a push wakes the reconciler promptly,
 // landing the drain in a reconcile more likely to race a concurrent write.
 //
 // Entries are keyed by owner then condition type, so only the LATEST push per type is
@@ -162,7 +162,7 @@ func (p *pendingConditions) forget(key types.NamespacedName) {
 // is absent. Read the prior condition through this rather than retaining the pointer
 // meta.FindStatusCondition returns: that pointer aliases the slice element
 // meta.SetStatusCondition then mutates in place, so a transition guard reading it after
-// the write sees the value just written and can only fire on a first observation (Q962).
+// the write sees the value just written and can only fire on a first observation.
 func conditionValue(conds []metav1.Condition, condType string) metav1.Condition {
 	if c := meta.FindStatusCondition(conds, condType); c != nil {
 		return *c
@@ -210,7 +210,7 @@ func reconcileRateLimiter() workqueue.TypedRateLimiter[reconcile.Request] {
 // for memory was at. Generic events and every other Update are dropped (status heartbeats
 // don't change observable state). labelKey is LabelRunnerGroup (v1) or LabelRunnerSet (v2).
 //
-// The preemption edge exists because that disruption changes no phase (Q497). The
+// The preemption edge exists because that disruption changes no phase. The
 // scheduler stamps a DisruptionTarget condition and deletes the victim, which can leave
 // a Pending worker Pending for its whole termination grace period — so on the
 // phase-change edge alone the first event the reconciler would see is the Delete, by
@@ -220,13 +220,13 @@ func reconcileRateLimiter() workqueue.TypedRateLimiter[reconcile.Request] {
 // worker label, so it adds no steady-state reconcile traffic.
 //
 // The restart edge exists because a restarted sidecar's crash is in no later phase change:
-// the kubelet drops it from the status it writes as the pod finishes (Q1376).
+// the kubelet drops it from the status it writes as the pod finishes.
 //
 // The start edge exists because a kill waiting for its job's start changes nothing but an
-// annotation when that start arrives (Q1389). A start on a running worker is not one.
+// annotation when that start arrives. A start on a running worker is not one.
 //
-// The reason edge exists because a reporter's condition follows the worker's failure
-// (Q1403). It is for the failed job's record alone, and the handler gives it no recovery
+// The reason edge exists because a reporter's condition follows the worker's failure.
+// It is for the failed job's record alone, and the handler gives it no recovery
 // and no reconcile.
 func workerPodPhaseChangePredicate(labelKey string) predicate.Predicate {
 	hasLabel := func(obj client.Object) bool {
@@ -297,7 +297,7 @@ const completedJobRunningGrace = 5 * time.Minute
 // completedJobPendingGrace is how long a worker pod may still be Pending after GitHub
 // declared its job terminal before the reaper deletes it. Such a pod cannot run — its
 // job is over — and usually cannot even start, because the completion reclaimed the
-// JIT-config Secret it mounts (Q575).
+// JIT-config Secret it mounts.
 //
 // It is far shorter than completedJobRunningGrace because there is no runner shutdown to
 // wait out: the only thing the grace buys is letting a pod that was already mid-start
@@ -306,7 +306,7 @@ const completedJobPendingGrace = 30 * time.Second
 
 // idleRunnerGrace is how long a scale-set worker's runner container may be up without
 // the AGC recording a job start before the reaper asks GitHub whether the runner is
-// idle (Q1360). A runner takes a queued job within seconds of listening, so a runner
+// idle. A runner takes a queued job within seconds of listening, so a runner
 // still idle this long has no job waiting for it, and a later job gets a worker of its
 // own. The AGC's record of a start can lag the start itself, by the listener's poll or
 // by a whole outage, which is why the grace only opens the check and GitHub's answer
@@ -340,24 +340,24 @@ type reapHooks struct {
 	emitOrphanedRunning  func(podName string, grace time.Duration)
 	emitLifetimeExceeded func(podName string)
 	// emitCompletedPending records the Event for a pod reaped while still Pending
-	// because its job had already completed (Q575).
+	// because its job had already completed.
 	emitCompletedPending func(podName string, grace time.Duration)
 	// emitReplacedBeforeStart records the Event for a completed_pending reap of a worker
 	// that never started and whose job GitHub re-issued to replacement, in place of
-	// emitCompletedPending (Q1361). One per withdrawal is what makes a worker that can
+	// emitCompletedPending. One per withdrawal is what makes a worker that can
 	// never start legible: each re-issue's worker sticks the same way, so the set
 	// registers a runner every five minutes while every Event reads as a cancellation.
 	emitReplacedBeforeStart func(pod *corev1.Pod, replacement string)
 	// deregisterRunner removes the GitHub runner record a scale-set worker registered,
 	// called with the name from provisioner.AnnotationRunnerName just before the pod is
-	// deleted (Q550). Only the scale-set tier wires it, and only a pod carrying the
+	// deleted. Only the scale-set tier wires it, and only a pod carrying the
 	// annotation reaches it. Best-effort: it owns its own logging and its outcome never
 	// changes whether the pod is reaped.
 	deregisterRunner func(ctx context.Context, runnerName string)
 	// releaseIdleRunner is the idle-runner check: it deregisters the runner record of
 	// a Running scale-set worker whose runner has started nothing for idleRunnerGrace,
-	// and GitHub refusing the delete of a runner running a job is what reports it busy
-	// (Q1360). The refusal is GitHub's own test at the moment of the delete, so no read
+	// and GitHub refusing the delete of a runner running a job is what reports it busy.
+	// The refusal is GitHub's own test at the moment of the delete, so no read
 	// of the record can go stale between the check and the reap. Only the scale-set
 	// tier wires it; nil leaves such pods to the completion stamp and the lifetime cap.
 	releaseIdleRunner func(ctx context.Context, runnerName string) idleRunnerVerdict
@@ -365,22 +365,22 @@ type reapHooks struct {
 	emitIdleRunner func(podName string, grace time.Duration)
 	// recoverAbandoned force-cancels the run behind a worker pod the deadline reap just
 	// removed while it was still Pending, and queues it for automatic re-run once
-	// capacity returns (Q766). Called with the deleted pod, and only for a
+	// capacity returns. Called with the deleted pod, and only for a
 	// pending_deadline reap — the one reason that means the job was acquired, never ran,
 	// and is not already concluded at GitHub. Only the scale-set tier wires it: on
 	// classic the goroutine that owns the pod performs the same recovery from the
 	// informer's delete event. Best-effort and non-blocking; it owns its own logging.
 	recoverAbandoned func(ctx context.Context, pod *corev1.Pod)
 	// observeWorkerReport reads the wrapper's hand-back off a terminal worker pod
-	// before the reap can remove it (Q792). Called for every terminal pod the walk
+	// before the reap can remove it. Called for every terminal pod the walk
 	// sees, reaped this pass or not, so the observation does not depend on reap
-	// timing. Only the v2 reconciler wires it; v1 is terminal (Q273/Q264) and grows
+	// timing. Only the v2 reconciler wires it; v1 is terminal and grows
 	// no status field for it. Best-effort and non-blocking: it owns its own parsing
 	// and never changes whether a pod is reaped.
 	observeWorkerReport func(pod *corev1.Pod)
 	// holdTerminal reports whether a terminal pod must outlast its TTL because its
 	// recovery is not claimed yet, until when, and when the next reconcile should look at
-	// it (Q1389). Nil holds none.
+	// it. Nil holds none.
 	holdTerminal func(pod *corev1.Pod, now time.Time) (until, look time.Time, hold bool)
 }
 
@@ -412,7 +412,7 @@ func (t reapTarget) list(ctx context.Context) (*corev1.PodList, error) {
 func (t reapTarget) delete(ctx context.Context, pod *corev1.Pod, reason string) (bool, error) {
 	// Stamp the deletion as the AGC's own before issuing it, so neither tier's
 	// graceful-deletion recovery reads a reaper delete as a disruption and re-runs
-	// a job the AGC itself gave up on (Q502). Stamp-then-delete: a stamp that lands
+	// a job the AGC itself gave up on. Stamp-then-delete: a stamp that lands
 	// without its delete only suppresses recovery for a pod the AGC had already
 	// condemned, while the reverse order would leave a re-run trigger.
 	patch := client.MergeFrom(pod.DeepCopy())
@@ -427,8 +427,8 @@ func (t reapTarget) delete(ctx context.Context, pod *corev1.Pod, reason string) 
 		return false, fmt.Errorf("reaper: mark worker pod %s for deletion: %w", pod.Name, err)
 	}
 	// Deregister the pod's runner record before deleting the pod, so a delete that
-	// fails still leaves the registration clean — the reverse order is what leaks
-	// (Q550). A pod with no runner-name annotation (every classic worker) skips it.
+	// fails still leaves the registration clean — the reverse order is what leaks.
+	// A pod with no runner-name annotation (every classic worker) skips it.
 	if runnerName := pod.Annotations[provisioner.AnnotationRunnerName]; runnerName != "" && t.hooks.deregisterRunner != nil {
 		t.hooks.deregisterRunner(ctx, runnerName)
 	}
@@ -442,7 +442,7 @@ func (t reapTarget) delete(ctx context.Context, pod *corev1.Pod, reason string) 
 	if t.metrics != nil {
 		// runner_set aliases name for a RunnerSet so the reap series join the
 		// runner_set-labelled scaleset_* gauges; runner_group carries name on both
-		// tiers unchanged (Q514). The test is the owning kind, not the acquisition
+		// tiers unchanged. The test is the owning kind, not the acquisition
 		// protocol, so a Classic-protocol RunnerSet's reaps carry it too.
 		runnerSet := ""
 		if t.labelKey == provisioner.LabelRunnerSet {
@@ -456,7 +456,7 @@ func (t reapTarget) delete(ctx context.Context, pod *corev1.Pod, reason string) 
 // reapAllWorkerPodsByLabel deletes every worker pod the owning CR still has, with no
 // TTL, deadline or phase test — the teardown counterpart of reapWorkerPodsByLabel,
 // used when the owning ActionsGateway is terminating and the AGC is about to stop
-// being the pods' reaper (Q547). It returns how many deletes it issued. Pods already
+// being the pods' reaper. It returns how many deletes it issued. Pods already
 // carrying a deletion timestamp are skipped: the kubelet finishes those with no
 // controller involved, which is the state this whole path is trying to reach.
 func reapAllWorkerPodsByLabel(
@@ -527,8 +527,8 @@ func reapWorkerPodsByLabel(
 		case corev1.PodRunning:
 			// Running is normally a job executing, and counts as active either way —
 			// the pod holds its concurrency slot until it is actually gone. It gets a
-			// deadline once its job is over at GitHub (Q420), or, on the scale-set tier,
-			// once its runner has been up idleRunnerGrace with no start recorded (Q1360).
+			// deadline once its job is over at GitHub, or, on the scale-set tier,
+			// once its runner has been up idleRunnerGrace with no start recorded.
 			// Every other Running pod is retained with no deadline.
 			counts.active++
 			if completedAt, ok := jobCompletedAt(pod); ok {
@@ -549,7 +549,7 @@ func reapWorkerPodsByLabel(
 			// A pod the kubelet killed for exceeding activeDeadlineSeconds is
 			// retained and reaped exactly like any other terminal pod — only its
 			// label and Event differ, so the lifetime cap firing is legible instead
-			// of arriving as a mystery termination under completed_ttl (Q438).
+			// of arriving as a mystery termination under completed_ttl.
 			if pod.Status.Reason == podReasonDeadlineExceeded {
 				reason = reapReasonLifetimeExceeded
 			}
@@ -567,8 +567,8 @@ func reapWorkerPodsByLabel(
 			// JIT-config Secret is reclaimed on that completion, and a pod that has not
 			// mounted yet cannot mount a Secret that is gone. Waiting out
 			// pendingPodDeadline (10m by default) held a concurrency slot and a node for
-			// a pod that had nothing to run, and reported it as a scheduling stall
-			// (Q575). The stamp is the same one the Running arm reads.
+			// a pod that had nothing to run, and reported it as a scheduling stall.
+			// The stamp is the same one the Running arm reads.
 			if completedAt, ok := jobCompletedAt(pod); ok {
 				due = completedAt.Add(completedJobPendingGrace)
 				reason = reapReasonCompletedPending
@@ -619,7 +619,7 @@ func reapWorkerPodsByLabel(
 		// The job this pod was created for was acquired and never ran, and — unlike a
 		// completed_pending reap, which the branch above separates out by the
 		// job-completed-at stamp — its run is still open at GitHub. Conclude it fast and
-		// queue it for re-run (Q766). Passed the pod as the reaper still holds it: this
+		// queue it for re-run. Passed the pod as the reaper still holds it: this
 		// is the scale-set tier's only sighting of it, and the classic tier's own
 		// recovery runs off the informer's delete event instead.
 		if reason == reapReasonPendingDeadline && hooks.recoverAbandoned != nil {

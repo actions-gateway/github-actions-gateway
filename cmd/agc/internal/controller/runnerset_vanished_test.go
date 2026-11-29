@@ -9,7 +9,7 @@ import (
 )
 
 // TestVanishedReferentReason covers the TemplateDeleted/ProxyDeleted upgrade
-// (§H.8 degrade-not-block, Q309): a *NotFound outcome is upgraded to *Deleted
+// (§H.8 degrade-not-block): a *NotFound outcome is upgraded to *Deleted
 // only when the set's own status shows a prior successful resolution under an
 // unchanged spec generation.
 func TestVanishedReferentReason(t *testing.T) {

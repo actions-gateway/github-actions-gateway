@@ -21,7 +21,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/event"
 )
 
-// The scale-set tier's expression of the admission ladder (Q443). Before this, a
+// The scale-set tier's expression of the admission ladder. Before this, a
 // ScaleSet set advertised its declared ceiling whatever the namespace quota said, so a
 // quota-blocked job was assigned, claimed a JIT runner record, and then sat in
 // createPodWithQuotaRetry holding the GitHub job lock. These tests pin the two halves:
@@ -275,11 +275,10 @@ func TestCapacityRecord_ChangeDetection(t *testing.T) {
 	assert.Equal(t, int32(4), last.Total, "the record keeps the latest advertisement, not a history")
 }
 
-// TestScaleSetCapacityFunc_WakesReconcilerOnChange is the fix for Q1035: an idle set
+// TestScaleSetCapacityFunc_WakesReconcilerOnChange: an idle set
 // requeues after nothing — no worker pods to reap, no pending workers, no projected
-// proxy share to re-check — so a capacity change observed by the poll loop reached status
-// only on controller-runtime's 10h default resync. The release gate's capacity leg
-// measured it: withheldCapacity still read 2 half an hour after the quota was restored.
+// proxy share to re-check — so without the wake a capacity change observed by the poll
+// loop reaches status only on controller-runtime's 10h default resync.
 func TestScaleSetCapacityFunc_WakesReconcilerOnChange(t *testing.T) {
 	const ns = "team-a"
 	ctx := context.Background()

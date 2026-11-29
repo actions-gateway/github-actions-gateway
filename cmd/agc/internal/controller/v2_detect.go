@@ -16,7 +16,7 @@ import (
 // the main chart. On a v1-only install (the main actions-gateway chart alone)
 // those kinds are absent, so registering the RunnerSetReconciler unconditionally
 // makes its informer cache never sync — mgr.Start then exits(1) after the
-// cache-sync deadline (~2m), crash-looping the AGC (Q261). Detecting RunnerSet is
+// cache-sync deadline (~2m), crash-looping the AGC. Detecting RunnerSet is
 // sufficient: it shares the group and chart with the reconciler's other watched
 // kinds, so the whole v2 CRD set stands or falls together.
 //

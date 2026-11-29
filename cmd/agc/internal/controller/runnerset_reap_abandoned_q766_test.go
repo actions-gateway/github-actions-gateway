@@ -20,7 +20,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
-// Q766: the reaper is the scale-set tier's only sighting of a worker abandoned before it
+// The reaper is the scale-set tier's only sighting of a worker abandoned before it
 // ran. The classic tier learns of it from the informer's delete event, on the goroutine
 // that still holds the acquired payload; a scale-set worker has neither, and the pod is
 // gone the instant the reap lands, so a later scan can never find it.
@@ -79,10 +79,10 @@ func scaleSetPendingPod(ns, set, name, runID string, createdAgo time.Duration, n
 // TestRunnerSetReaper_AbandonedRunRecoveryFiresOnPendingDeadline is the port's wiring
 // test: a scale-set worker reaped for sitting past pendingPodDeadline has its run
 // force-cancelled and queued for the capacity-gated re-run, exactly as the classic tier
-// has done since Q683/Q691.
+// does.
 //
 // The pod that is reaped for the OTHER Pending reason must not: its job already went
-// terminal at GitHub (Q575), so there is no open run to cancel and a re-run would re-run
+// terminal at GitHub, so there is no open run to cancel and a re-run would re-run
 // finished work.
 func TestRunnerSetReaper_AbandonedRunRecoveryFiresOnPendingDeadline(t *testing.T) {
 	scheme := runnerSetTestScheme(t)

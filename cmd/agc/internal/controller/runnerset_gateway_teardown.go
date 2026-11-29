@@ -23,7 +23,7 @@ import (
 // destroy live workers on a recreate, and a restarted AGC cannot tell that gap from
 // a real teardown. A deletion timestamp is unambiguous, and it is set before the GMC
 // deletes anything — which is the only window in which the AGC still holds the RBAC
-// to reap (Q547).
+// to reap.
 func gatewayTerminating(ctx context.Context, c client.Client, rs *v2.RunnerSet) (bool, error) {
 	var gw v2.ActionsGateway
 	key := types.NamespacedName{Namespace: rs.Namespace, Name: rs.Spec.GatewayRef.Name}
@@ -43,7 +43,7 @@ func gatewayTerminating(ctx context.Context, c client.Client, rs *v2.RunnerSet) 
 // The AGC is the only reaper those pods have — they are owned by the RunnerSet, which
 // survives gateway deletion by design, so nothing else would ever release them and
 // their node-disruption-safety annotations pin the node until the kubelet's
-// activeDeadlineSeconds fires up to maxWorkerLifetime later (Q547). The GMC holds its
+// activeDeadlineSeconds fires up to maxWorkerLifetime later. The GMC holds its
 // teardown open until status.activeJobs/pendingJobs reach zero, so this runs while the
 // AGC still has its ServiceAccount and RoleBinding.
 //

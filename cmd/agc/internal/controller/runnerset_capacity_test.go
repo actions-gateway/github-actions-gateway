@@ -21,7 +21,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 )
 
-// Unit coverage for the Q303 v2 RunnerSet worker-capacity evaluations. The
+// Unit coverage for the v2 RunnerSet worker-capacity evaluations. The
 // envtest suite (v2_runnerset_capacity_test.go) proves the end-to-end
 // condition/RequeueAfter behaviour against a real apiserver; these fake-client
 // tests exercise the eval branches directly and fast.
@@ -265,7 +265,7 @@ func TestApplyWorkerCapacityConditions_SetsAllFour(t *testing.T) {
 	pressure := meta.FindStatusCondition(rs.Status.Conditions, v2.ConditionWorkerQuotaPressure)
 	require.NotNil(t, pressure)
 	assert.Equal(t, metav1.ConditionFalse, pressure.Status, "superseded by exceeded")
-	// Q906's condition is published on every apply, and this pod is a scheduling
+	// WorkersNotStarting is published on every apply, and this pod is a scheduling
 	// problem rather than a startup one, so it must read False here. The two are
 	// disjoint by construction: an unschedulable pod is never bound.
 	notStarting := meta.FindStatusCondition(rs.Status.Conditions, v2.ConditionWorkersNotStarting)
@@ -321,11 +321,11 @@ func TestClearWorkerCapacityConditions(t *testing.T) {
 	}
 }
 
-// The Q906 condition: the kubelet's startup verdict, reported on a set that opted into
-// no capacity gate at all. Q714 already computed this fact on every reconcile and
-// published it only through WorkerCapacityDeclined, which a default set does not carry
-// — so an ungated set said nothing between the kubelet's verdict and the reaper's
-// WorkerPodStuckPending Event one full pendingPodDeadline later.
+// WorkersNotStarting: the kubelet's startup verdict, reported on a set that opted into
+// no capacity gate at all. WorkerCapacityDeclined carries the same fact only on a gated
+// set, so without this condition an ungated set says nothing between the kubelet's
+// verdict and the reaper's WorkerPodStuckPending Event one full pendingPodDeadline
+// later.
 
 // TestWorkersNotStarting_UngatedSetReportsIt is that case end to end.
 func TestWorkersNotStarting_UngatedSetReportsIt(t *testing.T) {
@@ -374,8 +374,8 @@ func TestWorkersNotStarting_UngatedSetReportsIt(t *testing.T) {
 // A pod that has BOUND but not yet declared itself either way changes no phase when it
 // enters backoff, and the Pod watch drops updates that change no phase — so nothing
 // wakes the reconciler between the pod's creation and its pendingPodDeadline reap. The
-// gate schedules that re-check on its own path; before Q906 that was the only place it
-// was scheduled, so an ungated set never got one.
+// gate schedules that re-check on its own path, which an ungated set never takes, so
+// this pins the re-check an ungated set gets instead.
 func TestWorkersNotStarting_UngatedSetSchedulesTheStartupRecheck(t *testing.T) {
 	now := time.Now()
 	// Bound (PodScheduled=True), Pending, and no container status at all: the kubelet

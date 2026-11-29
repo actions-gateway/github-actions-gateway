@@ -17,7 +17,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
-// The v2 half of the #784 admission-gate quota rung: runnerSetTarget.QuotaExhausted
+// The v2 half of the admission gate's quota rung: runnerSetTarget.QuotaExhausted
 // must size the worker off the same resolved-template-plus-sizing shape Resolve
 // builds, and fail open on every read it cannot complete.
 

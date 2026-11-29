@@ -60,11 +60,11 @@ func runnerRecordCalls(srv *scalesettest.Server) int {
 	return n
 }
 
-// TestRunnerSetReaper_ReapsIdleRunnerGitHubReportsIdle is Q1360: a Running scale-set
-// worker that no completion stamp will reach — the AGC never recorded a start for it,
-// and its job, if it had one, went to another runner — had no deadline but the 12h
-// lifetime cap. It is now reaped once its runner has been up idleRunnerGrace and
-// GitHub agrees the runner is idle.
+// TestRunnerSetReaper_ReapsIdleRunnerGitHubReportsIdle: a Running scale-set worker that
+// no completion stamp will reach — the AGC never recorded a start for it, and its job,
+// if it had one, went to another runner — would otherwise have no deadline but the 12h
+// lifetime cap. It is reaped once its runner has been up idleRunnerGrace and GitHub
+// agrees the runner is idle.
 //
 // The busy pods are the trap: an AGC that was down across a job's start holds a pod
 // with no started-job-id whose runner is mid-job. GitHub refusing to delete a runner

@@ -3,7 +3,7 @@
 // component emits into, the worker-capacity admission gate, and the non-blocking
 // condition and event sinks the reconcilers drain.
 //
-// Nothing here is specific to one API version, so the v1 sunset (Q273) left this
+// Nothing here is specific to one API version, so the v1 sunset left this
 // package standing.
 package runnercore
 
@@ -21,13 +21,13 @@ type Metrics struct {
 	PodCreationLatency *prometheus.HistogramVec
 	JobDuration        *prometheus.HistogramVec
 	// EvictionRetries / EvictionRetriesExhausted carry a `cause` label (eviction, preemption, node_shutdown, deletion,
-	// abandoned) because the operator response differs entirely (Q497): a climbing
+	// abandoned) because the operator response differs entirely: a climbing
 	// `eviction` rate means node pressure — memory or disk exhaustion on the nodes — while
 	// a climbing `preemption` rate means the priorityTiers floor is displacing more
 	// opportunistic work than the tenant sized for, a climbing `node_shutdown` rate means
-	// Spot or preemptible nodes are reclaimed under running jobs (Q1179), and a climbing
+	// Spot or preemptible nodes are reclaimed under running jobs, and a climbing
 	// `abandoned` rate means workers are not being placed at all before
-	// pendingPodDeadline reaps them (Q691). A climbing `oom` rate (scale-set only, Q1183)
+	// pendingPodDeadline reaps them. A climbing `oom` rate (scale-set only)
 	// means runners a sizing profile sized are being killed for memory. No diagnosis
 	// applies to another. The retry budget is NOT split by cause: it stays one hard cap
 	// per run_id across every cause together.
@@ -36,16 +36,16 @@ type Metrics struct {
 	// EvictionRerunFailures counts disruption recoveries whose re-run was never
 	// accepted by GitHub — the budget slot was spent and EvictionRetries
 	// incremented, but the job was not re-run, so without this the metrics read
-	// as a recovery that happened (Q503). Split by reason: run_never_concluded
+	// as a recovery that happened. Split by reason: run_never_concluded
 	// (GitHub still answered "This workflow is already running" when the re-run
 	// window closed) versus api_error (a terminal API failure), and on the scale-set
 	// tier budget_unrecorded (the failure ledger could not record the budget decision,
-	// so the re-run was withheld, Q1182).
+	// so the re-run was withheld).
 	EvictionRerunFailures *prometheus.CounterVec
 	// EvictionRerunWithheld counts disruption recoveries that deliberately did not ask
 	// GitHub to re-run. Split by reason:
 	//
-	//   - run_cancelled (Q811; every cause on the scale-set tier, Q1181): the run
+	//   - run_cancelled (every cause on the scale-set tier): the run
 	//     concluded `cancelled` by someone other than GAG, which rerun-failed-jobs
 	//     accepts, so a re-run would re-queue a job a human or a concurrency group
 	//     stopped — the cancel runbook's own remedy for a worker that will not stop is to
@@ -53,22 +53,22 @@ type Metrics struct {
 	//     accompanies a spent budget slot: the reservation is taken at detection, minutes
 	//     before GitHub concludes the run, so the conclusion cannot be read first.
 	//   - already_rerun, run_succeeded, attempt_limit, run_too_old, superseded,
-	//     worker_unstartable (scale-set only, Q1181, Q1320): a re-run somebody already
-	//     made, GitHub would refuse, a newer commit or merge group (Q1381) has made
+	//     worker_unstartable (scale-set only): a re-run somebody already
+	//     made, GitHub would refuse, a newer commit or merge group has made
 	//     pointless, or no worker could start for. Decided on the run read before the
 	//     reservation, so no slot is spent, except a success or a newer merge group seen
 	//     in the re-run loop.
-	//   - own_limit (cause eviction, Q1177): the kubelet evicted the worker for exceeding
+	//   - own_limit (cause eviction): the kubelet evicted the worker for exceeding
 	//     its own ephemeral-storage or emptyDir limit, which a re-run with the same limit
 	//     repeats. Decided at detection, so no slot is spent. With cause oom (scale-set
-	//     only, Q1183), the runner was killed for memory and a re-run may get the
+	//     only), the runner was killed for memory and a re-run may get the
 	//     limit it had, whether or not it reached it.
-	//   - same_class_again, breaker_open (cause oom, scale-set only, Q1183): the job was
+	//   - same_class_again, breaker_open (cause oom, scale-set only): the job was
 	//     killed again after a retry raised its limit, or too many runs were re-run for
 	//     memory at once. No slot is spent.
 	//   - above_container (cause oom, scale-set only, under oomKillReasons Act): the pod's
 	//     out-of-memory condition names a limit above the runner's. No slot is spent.
-	//   - job_not_found (cause oom, scale-set only, Q1319): no failed job of the run ran on
+	//   - job_not_found (cause oom, scale-set only): no failed job of the run ran on
 	//     the killed worker's runner, so there is nothing to re-run. Its slot is spent.
 	//   - job_running (cause abandoned, scale-set only): another job of a never-started
 	//     worker's run is running, which the force-cancel ahead of the re-run would end,
@@ -78,25 +78,25 @@ type Metrics struct {
 	// indistinguishable from a recovery that never armed.
 	EvictionRerunWithheld *prometheus.CounterVec
 	// AutoRetryPaused reads 1 while a retry class's stampede breaker is open on a set,
-	// and 0 once it closes (Q1245): the pause as a state, where breaker_open withholds
+	// and 0 once it closes: the pause as a state, where breaker_open withholds
 	// are a rate. Scale-set only, per process.
 	AutoRetryPaused *prometheus.GaugeVec
 	// EvictionRerunOutcomes counts the later attempt of each job GAG re-ran, by the
 	// cause it re-ran for, the run's triggering event, and result (succeeded, failed):
-	// failed over the total is a cause's failure rate (Q555). It keeps this family's
+	// failed over the total is a cause's failure rate. It keeps this family's
 	// prefix and runner_group label so it joins EvictionRetries.
 	EvictionRerunOutcomes *prometheus.CounterVec
 	// ScaleSetJobReruns counts a later attempt of a failed scale-set job completing, by
 	// who re-ran it: gag (the job was in GAG's re-run), gag_collateral (GAG's
 	// rerun-failed-jobs re-ran it beside a disrupted job), other (anyone else). other
-	// over scaleset_jobs_completed_total is the manual re-run rate (Q555).
+	// over scaleset_jobs_completed_total is the manual re-run rate.
 	ScaleSetJobReruns *prometheus.CounterVec
 	// ScaleSetFlakyJobs counts a failed scale-set job that later succeeded with no
-	// disruption attributed to it, by the same trigger (Q555).
+	// disruption attributed to it, by the same trigger.
 	ScaleSetFlakyJobs *prometheus.CounterVec
 	// AbandonedRunForceCancels counts the provisioner's REST force-cancels of a run
-	// whose worker pod was removed before it ran (Q683). Nothing will ever report
-	// such a job — no completejob value ends it honestly (Q645/Q676) — and told
+	// whose worker pod was removed before it ran. Nothing will ever report
+	// such a job — no completejob value ends it honestly — and told
 	// nothing GitHub cancels run and job at its ~15-minute unstarted-job timeout;
 	// a standalone force-cancel reaches the same cancelled conclusion in about a
 	// second (measured 2026-08-05). By outcome: cancelled (accepted), identity_unknown
@@ -105,7 +105,7 @@ type Metrics struct {
 	// timeout remains the honest backstop.
 	AbandonedRunForceCancels *prometheus.CounterVec
 	// AbandonedRunRerunWaits counts how the wait for capacity ended for a run that
-	// was force-cancelled after its worker was removed before it ran (Q691). The
+	// was force-cancelled after its worker was removed before it ran. The
 	// re-run is deliberately deferred: the job was abandoned because its worker could
 	// not be placed, so re-queueing it at once puts it back into the starved pool. By
 	// outcome: capacity_returned (a worker pod bound for the owner, and the re-run was
@@ -116,7 +116,7 @@ type Metrics struct {
 	AbandonedRunRerunWaits *prometheus.CounterVec
 	// EvictionRecoveryIdentityUnknown counts scale-set workers found disrupted that
 	// carried no workflow-run identity, so no automatic re-run could be attempted, and
-	// runners killed for memory whose job's start was never recorded (Q1389).
+	// runners killed for memory whose job's start was never recorded.
 	// It is the one failure mode that makes scale-set disruption recovery silently
 	// inert, so it is counted separately from an exhausted budget rather than folded
 	// into it: a sustained non-zero rate means GitHub is not sending the assignment
@@ -126,22 +126,22 @@ type Metrics struct {
 	// deleted before the recovery could be claimed, so no automatic re-run was
 	// attempted and no later reconcile can attempt one — the pod is the only record
 	// the disruption has. The preemption and deletion arms are the exposed ones: both
-	// act on a pod that is already terminating (Q809). A sustained rate means
+	// act on a pod that is already terminating. A sustained rate means
 	// disrupted jobs are being dropped rather than re-run, which is otherwise
 	// indistinguishable from no disruptions happening at all.
 	EvictionRecoveryEvidenceLost *prometheus.CounterVec
 	QuotaRetries                 *prometheus.CounterVec
 	QuotaRetriesExhausted        *prometheus.CounterVec
-	// Q223: worker-pod creation-rate limit (anti-stampede). Incremented when the
+	// Worker-pod creation-rate limit (anti-stampede). Incremented when the
 	// opt-in per-RunnerGroup scale-up token bucket makes a pod creation wait for a
 	// token (the burst was spent). Only non-zero when a group sets spec.scaleUp; a
 	// sustained rate shows the ramp is actively smoothing a burst.
 	ScaleUpThrottled *prometheus.CounterVec
-	// Q95: worker pod lifecycle (emitted by the RunnerSet reconciler's reaper)
+	// Worker pod lifecycle (emitted by the RunnerSet reconciler's reaper)
 	WorkerPodsReaped *prometheus.CounterVec
-	// Q249: number of regular (non-native) sidecar containers in a RunnerSet's
+	// Number of regular (non-native) sidecar containers in a RunnerSet's
 	// resolved worker template that may block pod reaping (emitted by the RunnerSet
-	// reconciler). A non-zero value warns of the Q247 stranding class; native
+	// reconciler). A non-zero value warns of the worker-stranding class; native
 	// sidecars or the self-exiting-sidecars acknowledgment annotation clear it.
 	ReapBlockingSidecarTemplates *prometheus.GaugeVec
 }
@@ -277,7 +277,7 @@ func NewMetrics() *Metrics {
 	return m
 }
 
-// addFlakyJobMetrics builds and registers flaky-job detection's series (Q555).
+// addFlakyJobMetrics builds and registers flaky-job detection's series.
 func (m *Metrics) addFlakyJobMetrics() {
 	// A literal keys each series by its field, which metric-reference-check resolves
 	// emission sites through.
@@ -303,11 +303,11 @@ func (m *Metrics) addFlakyJobMetrics() {
 
 // PollErrors returns a recorder that increments MessagePollErrorsTotal under the
 // given namespace, for a caller that owns one session and therefore knows only its
-// reason. It is the cross-tier seam for the counter (Q446): the classic listener
+// reason. It is the cross-tier seam for the counter: the classic listener
 // writes the vector directly because its config already carries the namespace, while
 // the scale-set Listener takes this recorder through its Config.PollErrors, so both
 // tiers land on the same (namespace, reason) series and an operator's existing
-// dashboards and alerts keep working after the classic machinery is removed (Q264).
+// dashboards and alerts keep working after the classic machinery is removed.
 //
 // Nil-receiver-safe, and the returned recorder is safe to call on a nil *Metrics, so
 // a caller that never wired NewMetrics needs no guard.
