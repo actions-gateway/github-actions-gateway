@@ -49,6 +49,7 @@ What the `v2.1.0` tag waits for, per the [scope-ledger convention](../developmen
 | Q1406 | Act on the limit a killed runner's condition names | rides | ✅ landed, opt-in: under `oomKillReasons: Act` a kill waits up to 30 s for its reason, and one above the runner's limit is withheld as `above_container`; unit- and envtest-tested, with no e2e and not run on a cluster |
 | Q1407 | Read the kernel log beside the counters, as a reporter option | rides | ✅ landed, off by default: a uid-0 `SYSLOG` container hands the agent each kill's line as numbers, and the controller writes the line's limit as a `Log` reason where the counters name none, which the gateway does not act on; CI's kind lane holds four kills' lines, a forged line's refusal and a missed kill's `LogContainerLimit`; not run on GKE |
 | Q1434 | Say that a disruption re-run takes the run's own failures with it | `2.1-gate` | ✅ landed: the runbook's boundary, the README and the comparison page name the limit; re-running the disrupted job alone is [Q1429](../queue/Q1429.md), not gated |
+| [Q1436](../queue/Q1436.md) | Run the out-of-memory `Act` setting and the kernel-log option on dogfood | `2.1-gate` | 🔲 open |
 | - | RC validated on dogfood | gates | 🔲 no candidate cut |
 
 **Scoped 2026-11-09.
@@ -99,6 +100,12 @@ Naming no cause leaves the operator without one, and [its design](q1403-oom-kill
 Gated 2026-11-27.
 The boundary this release must not cross was stated as holding with one limit, and an audit read a second from source: every disruption arm but the out-of-memory class re-runs each failed job of the run, a job's own failure among them.
 The behaviour is older than `v2.0.0` and this release does not change it; what gated is the statement, in the release whose headline is telling platform failures from a job's own.
+
+### Q1436
+
+Gated 2026-11-28.
+Q1406 and Q1407 landed with neither path run on a real node: the `Act` setting has no e2e, and the kernel-log option's read has run on kind alone.
+Both are opt-in, and each changes or reports what the gateway does after an out-of-memory kill, in the release whose headline is telling platform failures from a job's own.
 
 ## Explicitly out of scope
 
