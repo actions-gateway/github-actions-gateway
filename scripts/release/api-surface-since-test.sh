@@ -80,8 +80,8 @@ EOF
 }
 
 # The GMC half: its own recorder, and a reason reached through an import alias.
-# The real GMC imports the shared vocabulary as gmcv2alpha1, which is what left
-# every one of its recorder calls unplaceable until Q925.
+# The real GMC imports the shared vocabulary as gmcv2alpha1, so a scan keyed on
+# the package identifier places none of its recorder calls.
 gmc_src() {
 	local reason="$1"
 	cat <<EOF
@@ -131,7 +131,7 @@ build_repo() {
 		operator_src >cmd/agc/internal/controller/operator.go
 		printf 'replicas: 1\nmetrics:\n  enabled: true\n' >charts/actions-gateway/values.yaml
 		git init -q -b main
-		# Q820: no detached maintenance racing the next command in a fixture repo.
+		# No detached maintenance racing the next command in a fixture repo.
 		git config maintenance.auto false
 		git config user.email t@t.t
 		git config user.name t
@@ -241,7 +241,7 @@ test_unscannable_window_says_so() {
 }
 
 # The GMC is scanned too, and its reasons reach the section through the same
-# import alias the real one uses (Q925). Scoping REASON_TREES back to the AGC, or
+# import alias the real one uses. Scoping REASON_TREES back to the AGC, or
 # keying reason resolution on the identifier again, both fail here.
 test_gmc_reason_is_listed() {
 	local d out
@@ -263,9 +263,9 @@ section_body() {
 	'
 }
 
-# The operator-facing surfaces added by Q1037. Each one is asserted in both
-# directions, because the defect being fixed was a query that reported an empty
-# diff while matching nothing at all: "none new" is only worth reading if the
+# The operator-facing surfaces. Each one is asserted in both
+# directions, because the defect to guard against is a query that reports an
+# empty diff while matching nothing at all: "none new" is only worth reading if the
 # reader can be shown to find something when there IS something.
 test_new_metric_is_listed() {
 	local d out

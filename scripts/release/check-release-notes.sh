@@ -23,7 +23,7 @@
 #     saying "before publishing", in a note whose filename is a tag here.
 #   - A backticked commit hash resolves to no commit: a release note or a plan
 #     doc names one that does not exist, as `v2.0.0-rc.1`'s was written
-#     `00b4f4e` for the real `0c0048d5a` (Q1356). The scan covers the plan docs
+#     `00b4f4e` for the real `0c0048d5a`. The scan covers the plan docs
 #     as well as the notes when run without arguments, because that error was
 #     in a plan doc.
 #
@@ -96,12 +96,12 @@ findings=0
 # Reconciliation for the commit-count rule: without tags every note takes the
 # skip path, and a run that checked no count at all must not read as a clean
 # one. Reported on the ok line rather than failed, because a tagless fork is a
-# legitimate tree (Q1002).
+# legitimate tree.
 #
 # A third bucket, because two of those are not the only ways a count goes
 # unchecked: a note can name a range and assert no figure at all, and that read
 # as a clean pass with nothing on the ok line to say so. Deleting the count from
-# a note was therefore indistinguishable from correcting it (Q1102).
+# a note was therefore indistinguishable from correcting it.
 counts_checked=0
 counts_skipped=0
 counts_approx=0
@@ -171,7 +171,7 @@ for note in "${notes[@]}"; do
 	# nothing derived it, so it went stale silently: during 1.6 it was written as
 	# 158 at the rc.1 cut, was still 158 after rc.2 (actual 165), and reached 166
 	# only because the promote pass happened to re-derive it. A stale count reads
-	# exactly like a fresh one, which is what makes this worth a gate (Q1002).
+	# exactly like a fresh one, which is what makes this worth a gate.
 	#
 	# The note declares its own range — the heading names the previous tag and the
 	# filename names this one — so nothing here guesses at tag ordering. That also

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/lib/registry-mirror.sh — the ref rewriting Q408 Phase 3
-# points the e2e job's image clients at the in-cluster pull-through caches with.
+# Unit tests for scripts/lib/registry-mirror.sh — the ref rewriting that
+# points the e2e job's image clients at the in-cluster pull-through caches.
 #
 # Why it is tested. Three consumers share this map (the docker pulls, helm's OCI
 # chart pull, buildkit's generated config), and both directions of a mistake here
 # are quiet: a rewrite that does not happen leaves the client talking to an
-# upstream the Kata tenant's policy set no longer admits (Q408 Phase 4), so it
+# upstream the Kata tenant's policy set does not admit, so it
 # fails a booked dogfood session at pull time; a rewrite that mangles the ref
 # fails the same way, with an error naming a host nobody wrote down. So both are asserted, and
 # so is the no-map case — the hosted lane, publish.yml and a developer's `make

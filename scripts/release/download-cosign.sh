@@ -8,7 +8,7 @@
 # turn backs `make verify-release`); the version pin lives there
 # (COSIGN_VERSION).
 #
-# Integrity (Q126/Q127): GitHub release assets are mutable for an existing tag,
+# Integrity: GitHub release assets are mutable for an existing tag,
 # so a raw download is not trustworthy on its own — and cosign is the sharpest
 # case, since it is the binary that verifies release signatures. We therefore
 # pin the expected SHA256 per (version, platform) below and fail closed if the
@@ -21,7 +21,7 @@
 #
 # Updating the pins on a version bump: updatecli.d/cosign.yaml does it weekly,
 # rewriting the four lines below together with COSIGN_VERSION and publish.yml's
-# cosign-release, from the release's sigstore-signed cosign_checksums.txt (Q927).
+# cosign-release, from the release's sigstore-signed cosign_checksums.txt.
 # By hand, the same source:
 #   curl -fsSL https://github.com/sigstore/cosign/releases/download/<ver>/cosign_checksums.txt
 #
@@ -66,7 +66,7 @@ esac
 
 platform="$os-$arch"
 
-# The compat verifier (Q1218) is pinned in pins.env rather than above, so the
+# The compat verifier is pinned in pins.env rather than above, so the
 # weekly updatecli rewrite of those four lines never moves it.
 compat_sha256() {
 	local pins key
@@ -87,7 +87,7 @@ echo "downloading cosign $version ($platform)"
 
 # download-verified.sh owns the retry-and-verify half: it retries a transient
 # releases-CDN denial (including a 403, which curl's plain --retry does not
-# cover — Q433), and only writes $out once the bytes match $want, so a failed
+# cover), and only writes $out once the bytes match $want, so a failed
 # integrity check never leaves an unverified binary at the output path.
 "$(dirname "$0")/../fetch/download-verified.sh" "$url" "$want" "$out"
 

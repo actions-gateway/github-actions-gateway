@@ -63,7 +63,7 @@ trap 'rm -rf "$TMP"' EXIT
 expect_rc "shipped tree passes with no arguments" 0 -- "$GATE"
 expect_output "names the file it checked" "prometheusrule.yaml" -- "$GATE"
 
-# The default path list reaches both dashboards (Q910). Asserted through the
+# The default path list reaches both dashboards. Asserted through the
 # target count rather than the two filenames: a path that was listed but never
 # walked would still print its own name.
 default_out="$("$GATE" 2>&1 || true)"
@@ -73,8 +73,8 @@ else
     fail "default run parsed no dashboard targets; got: $default_out"
 fi
 
-# Q910's measurement, end to end. `sum by ((((` is the expression the row seeded,
-# and the jq control below is why the row exists: manifest-validate's dashboard
+# The motivating case, end to end. `sum by ((((` is a malformed query, and the
+# jq control below is why this gate exists: manifest-validate's dashboard
 # step is `jq empty`, which accepts this same file.
 jq '(.panels[] | select(.targets != null) | .targets[0].expr) = "sum by (((("' \
     "$REPO_ROOT/deploy/monitoring/grafana-dashboard-tenant.json" > "$TMP/broken-dashboard.json"
@@ -97,7 +97,7 @@ expect_rc "malformed expr fails" 1 -- "$GATE" "$TMP/broken-expr.yaml" \
 expect_output "malformed expr names the parse failure" "does not parse" -- "$GATE" "$TMP/broken-expr.yaml" \
     "$REPO_ROOT/docs/operations/observability-alerting.md" "$REPO_ROOT/docs/operations/runbook.md"
 
-# A rule the docs describe but the file does not ship — Q818's defect.
+# A rule the docs describe but the file does not ship.
 awk '/- alert: ActionsGatewayScaleSetJobsDeferred/ { skip = 1 }
      skip && /^        - alert: ActionsGatewayProxyConnectDenied/ { skip = 0 }
      !skip { print }' \

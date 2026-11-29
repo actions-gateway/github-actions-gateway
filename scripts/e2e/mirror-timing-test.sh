@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/e2e/mirror-timing.sh — the Q1020 probe that asks whether
+# Unit tests for scripts/e2e/mirror-timing.sh — the probe that asks whether
 # a mirror cache hit is distinguishable from a miss from inside a Kata guest.
 #
 # Why the pure half is worth testing when the probe only reports. The numbers are

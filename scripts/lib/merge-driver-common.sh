@@ -29,7 +29,7 @@ merge_driver_note() {
 
 # _merge_driver_build BIN ERRFILE — build the driver binary, replacing BIN
 # rather than rewriting it, and keeping the build's output in ERRFILE so a
-# failure names a cause instead of vanishing (Q822).
+# failure names a cause instead of vanishing.
 #
 # BIN is one path shared by every invocation, and invocations overlap: each
 # merge rebuilds, and `make scripts-test` runs the scriptindex and planindex
@@ -74,10 +74,10 @@ _merge_driver_build() {
 #
 # ERRFILE is the build's own output, relayed line by line under this driver's
 # prefix. Without it the reason is `the driver could not be built` and nothing
-# else, which is a symptom no one can act on: three CI sightings of Q822 were
+# else, which is a symptom no one can act on: three CI sightings of the build race were
 # spent establishing that a build had failed, and none could say why. The race
 # above is not that failure — it kills an exec, not a build — so this relay is
-# what identifies the cause when Q822 next fires.
+# what identifies the cause when a build next fails.
 _merge_driver_unbuilt_fallback() {
 	local base="$1" ours="$2" theirs="$3" marker="$4" path="$5" errfile="$6" rc=0 line
 	if [[ -s "$errfile" ]]; then

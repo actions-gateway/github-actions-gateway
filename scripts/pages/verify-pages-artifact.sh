@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
 #
 # verify-pages-artifact.sh — fail when the assembled Pages artifact does not
-# contain the version the run is deploying (Q1000).
+# contain the version the run is deploying.
 #
 # The publish job builds a version with mike, pushes the gh-pages tree, then
 # assembles the artifact from that branch with `git archive`. Every one of those
 # steps can report success while the tree that reaches _site is the PREVIOUS
-# one: a stale archive still has a root index.html and a CNAME, which is all the
-# check here used to assert, so a deploy of the wrong tree passed its own
-# verification and reported green.
+# one: a stale archive still has a root index.html and a CNAME, so a check for
+# those two files alone passes a deploy of the wrong tree and reports green.
 #
 # Reads the assembled directory, not the site. The published half is
 # verify-pages-live.sh, which runs after the deploy.
@@ -76,7 +75,7 @@ err() {
 # The root of a mike tree is the redirect stub `mike set-default` writes, not a
 # built page: until some version claims the default the apex domain 404s while
 # this workflow still reports success on every push. That is what happened
-# between the Q238 cutover and the first seed.
+# between the cutover to mike and the first seed.
 if [[ ! -f "$SITE/index.html" ]]; then
 	err "artifact has no root index.html, so the apex domain will 404. No version owns the default; run 'mike set-default' via a workflow_dispatch seed (docs/development/website.md, Seeding already-released versions)."
 fi

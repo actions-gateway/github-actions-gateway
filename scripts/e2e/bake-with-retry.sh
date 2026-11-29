@@ -5,7 +5,7 @@
 # registry (127.0.0.1:5000) as it goes. That registry occasionally resets the
 # connection mid-push under the concurrent load of six parallel pushes, failing
 # the whole bake with a "connection reset by peer" / "unexpected EOF" and
-# needing a manual job re-run (Q256, seen on the e2e-calico lane). buildx has no
+# needing a manual job re-run (seen on the e2e-calico lane). buildx has no
 # push retry of its own, so wrap the bake in a bounded retry loop: the build
 # layers are already in the buildkit cache after the first attempt, so a retry
 # only re-pushes and is cheap. This is the push-side analogue of

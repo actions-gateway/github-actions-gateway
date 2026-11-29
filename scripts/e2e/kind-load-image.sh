@@ -23,7 +23,7 @@
 #
 # A pull made after loading an image that shares its layers can leave the image
 # without its layer blobs, and the save then fails with "does not provide the
-# specified platform" (Q1242). backfill-image-content.sh fetches them, and the
+# specified platform". backfill-image-content.sh fetches them, and the
 # save is retried once.
 #
 # Usage:

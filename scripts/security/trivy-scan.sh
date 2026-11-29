@@ -41,7 +41,7 @@ for name in $TRIVY_IMAGES; do
 	done
 	echo "==> building local/$name:trivy from the root Dockerfile (target $name)"
 	# The base-image pull inside the build reaches the registry with no retry of
-	# its own, so one transient denial fails the whole scan (Q863). retry.sh
+	# its own, so one transient denial fails the whole scan. retry.sh
 	# re-runs the build; buildkit serves whatever layers the previous attempt
 	# completed, so a retry is cheap. The CI trivy matrix this script mirrors
 	# gets the same second attempt, spelled as a step because a `uses:` step

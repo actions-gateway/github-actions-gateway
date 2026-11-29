@@ -2,7 +2,7 @@
 #
 # mirror-timing.sh — is a registry-mirror cache hit distinguishable from a miss
 # FROM INSIDE A KATA GUEST, across the bridge NAT, on the shipped Deployment
-# shape? The probe Q1020 asks for.
+# shape?
 #
 # WHY IT RUNS IN THE JOB. The same reason egress-negatives.sh does, beside which
 # it runs: the claim is about a Kata worker, whose inner containers reach the
@@ -12,7 +12,7 @@
 # sits, and that is the gap this closes.
 #
 # WHAT IT DOES NOT DECIDE. Nothing about the mirror topology. `/v2/_catalog` is
-# refused on every instance (Q1022), so timing is now the whole of what a shared
+# refused on every instance, so timing is now the whole of what a shared
 # cache exposes rather than the smaller half of it — which raises what this
 # reading is worth without letting it settle the choice. A confirmed channel
 # cannot make a shared set private and a refuted one cannot make it more so, and
@@ -20,7 +20,7 @@
 # isolated topology without waiting for this. See
 # docs/operations/kata-dind-workloads.md#choosing-a-mirror-topology.
 #
-# HOW THE ARMS ARE BUILT, and why not the way the row first framed it. A warm
+# HOW THE ARMS ARE BUILT, and why not the obvious way. A warm
 # repository against a cold one gives two arms of different blobs, so every
 # sample carries its blob's size as well as its cache state. Here each reference
 # contributes BOTH arms: fetched once cold (a miss) and once again later (a hit),
@@ -67,7 +67,7 @@
 # the blob. blob_digest fetches every manifest before any timing, so if proxy
 # mode prefetched layers on manifest resolution then every blob would be warm
 # before the first "miss" and every run would report OVERLAPPING. It is
-# consistent with the 2026-08-28 reading -- manifests overlapped because a
+# consistent with the reading measured 2026-08-28 -- manifests overlapped because a
 # pull-through cache revalidates them upstream, while blobs did not -- and with
 # blob content being stored separately, but it has not been measured directly.
 # The printed samples are what would show it: a miss arm indistinguishable from
@@ -79,7 +79,7 @@
 # slowest hit is faster than the fastest miss.
 #
 # IT REPORTS AND DOES NOT FAIL. A timing threshold enforced in CI is a flake
-# generator, and the row asks for a reading to sharpen guidance rather than a
+# generator, and what is wanted is a reading to sharpen guidance rather than a
 # gate. The only failure is a reading that could not be taken at all.
 #
 # Usage:

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Assertions for scripts/e2e/e2e-report-summary.sh's JUnit parsing (Q608).
+# Assertions for scripts/e2e/e2e-report-summary.sh's JUnit parsing.
 #
 # The fixture below is verbatim output from Ginkgo's own JUnit writer
 # (reporters.GenerateJUnitReport), not hand-written XML. That distinction is the

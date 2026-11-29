@@ -18,7 +18,7 @@
 # Measured 2026-11-01 on Docker 29.4.1 and 29.6.2 (containerd store): after
 # `docker load` of the cert-manager v1.20.2 images, from a tar saved by either
 # image store, a pull of metrics-server v0.8.1 fetches 4 of its 13 layers and the
-# save fails as above (Q1242). A BuildKit export of `FROM <image>` on the
+# save fails as above. A BuildKit export of `FROM <image>` on the
 # daemon's own builder fetches the missing blobs into the content store it
 # shares with the daemon, after which the original image exports unchanged.
 # `--output type=cacheonly` fetches nothing, so the export is written and

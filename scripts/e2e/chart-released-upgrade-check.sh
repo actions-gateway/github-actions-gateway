@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 #
-# Released-chart upgrade check (Q507).
+# Released-chart upgrade check.
 #
-# chart-upgrade-check.sh (Q475) proves `helm upgrade` delivers changes to a live
+# chart-upgrade-check.sh proves `helm upgrade` delivers changes to a live
 # release — but the release it upgrades is HEAD's own chart, so every gate
 # answered "does HEAD upgrade to HEAD?" and never "does the chart an operator is
 # actually RUNNING upgrade to HEAD?". Those differ whenever a change interacts
-# with what Helm does between two chart versions. Q492 proved it: moving the
+# with what Helm does between two chart versions. One change proved it: moving the
 # PriorityClass guard's paramKind onto a CRD shipped that CRD in the chart-root
 # crds/ dir, which Helm installs on `helm install` ONLY and never on upgrade —
 # so every existing v1.2.0 release failed to upgrade, and all of CI was green
@@ -20,18 +20,19 @@
 #   Before installing that chart it puts the out-of-band actions-gateway-crds-v2
 #   CRDs back to the released ones, because the released GMC refuses a cluster whose
 #   CRDs dropped a version it reads, and then takes those CRDs to HEAD's along
-#   upgrade.md's documented path once the released chart is up (Q1167). The chart-root
+#   upgrade.md's documented path once the released chart is up. The chart-root
 #   CRDs go to HEAD's after the upgrade, ahead of the admission assertions.
 #
 #   1. A release whose values set a key HEAD removed must fail AT RENDER with
 #      the chart's migration message (today: priorityClassAllowlist.configMapName,
-#      removed by Q492, and egressDestinationAllowlist.configMapName, removed at
-#      v2.0.0), never midway through applying.
+#      removed when that guard's param moved to a CRD, and
+#      egressDestinationAllowlist.configMapName, removed at v2.0.0), never
+#      midway through applying.
 #   2. A plain `helm upgrade` to HEAD either succeeds outright, or fails at
 #      render with a message that names the documented pre-upgrade step and
 #      points at docs/operations/upgrade.md. Any other failure — above all
-#      Helm's bare "ensure CRDs are installed first" — is the Q492 shape
-#      reintroduced, and fails this check.
+#      Helm's bare "ensure CRDs are installed first" — is the crds/-dir shape
+#      above reintroduced, and fails this check.
 #   3. After the documented step (`helm show crds <chart> | kubectl apply -f -`,
 #      exactly what the preflight message tells the operator to run), the
 #      upgrade must succeed, every CRD HEAD ships in crds/ must exist in the
@@ -39,12 +40,12 @@
 #      the restarted manager must come back, the validating webhook must
 #      enforce, and the PriorityClass guard's params must resolve.
 #   4. An upgrade that SETS the values every step above leaves at their defaults
-#      must reach the CRD-SCHEMA preflight and then clear it (Q646). Steps 1-3
+#      must reach the CRD-SCHEMA preflight and then clear it. Steps 1-3
 #      replay the release's own values, which are the chart defaults, so every
 #      preflight gated on a value being set was dead code here: measured on
 #      kind against the published v1.3.0 chart, the default-values upgrade
 #      reaches none of the three guards in priorityclass-allowlist.yaml. This
-#      step sets allowedInfraPriorityClasses (Q298) and allowedPriorityClasses,
+#      step sets allowedInfraPriorityClasses and allowedPriorityClasses,
 #      the one pair whose guard no other step reaches.
 #
 # "Last released" is discovered dynamically so a new release re-points this
@@ -55,7 +56,7 @@
 # loudly at `helm pull` — deliberate, since operators cannot install that
 # release either. With no stable tag at all (a fresh fork), the check SKIPS
 # cleanly. Detail: docs/development/testing.md, "The released-chart upgrade
-# gate (Q507)".
+# gate".
 #
 # Run against a cluster that already has the chart installed (CI runs it after
 # the e2e suite, which leaves the release up under E2E_SKIP_TEARDOWN). It runs
@@ -72,7 +73,7 @@
 #                       owner parsed from the origin remote URL)
 #   REGISTRY_MIRRORS    <upstream>=<mirror> map; when it covers the chart ref's
 #                       registry the pull rides the mirror over plain HTTP
-#                       (Q408 Phase 3, scripts/lib/registry-mirror.sh)
+#                       (scripts/lib/registry-mirror.sh)
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -217,7 +218,7 @@ assert_webhook_enforces() {
 # assert_params_resolve fails unless the PriorityClass guard denies an
 # off-allowlist class AND admits a plain write — the same probe pair
 # chart-reinstall-check.sh gates on, because it distinguishes a healthy guard
-# from both the Q444 no-params outage and a guard that denies everything. The
+# from both the param-informer no-params outage and a guard that denies everything. The
 # probe kind's GMC webhook denies an off-allowlist class too, in other words;
 # that script's probe_write says why the policy's answer is the one seen.
 assert_params_resolve() {
@@ -318,7 +319,7 @@ if [[ -z "${RELEASED_CHART_OCI:-}" ]]; then
 fi
 readonly released_chart_ref="${RELEASED_CHART_OCI}/actions-gateway"
 
-# Q408 Phase 3: helm's OCI client takes neither dockerd's registry-mirror nor a
+# helm's OCI client takes neither dockerd's registry-mirror nor a
 # rewritten docker ref, so the chart pull is the one client wired by rewriting
 # the ref here. The mirror speaks plain HTTP in-cluster, which helm will not do
 # unless told to — and --plain-http is added ONLY when a rewrite happened, so a
@@ -427,7 +428,7 @@ kc apply --server-side --force-conflicts -f "${work_dir}/released-crds-v2.yaml" 
 # successful load is still a per-node cache hit.
 # awk consumes the whole stream (no early exit): exiting at the first match
 # closes the pipe while tar may still be writing, and the resulting EPIPE fails
-# the pipeline under pipefail — a timing-dependent flake (Q548, 2026-07-31).
+# the pipeline under pipefail — a timing-dependent flake.
 released_gmc_repo="$(tar -xzOf "${released_tgz}" actions-gateway/values.yaml | awk '
 	/^gmc:$/ { in_gmc = 1; next }
 	in_gmc && /^[^[:space:]]/ { in_gmc = 0 }
@@ -620,8 +621,8 @@ done
 # install are the chart's defaults — so allowedInfraPriorityClasses is empty and
 # the chart omits it from the rendered CR entirely. That is deliberate (it keeps
 # the default upgrade safe against a stale CRD with no cluster read at all), and
-# it is exactly why the preflight guarding the SET case had no coverage: Q298's
-# lookup guard shipped verified by hand on kind, not by this gate.
+# it is exactly why the preflight guarding the SET case needs this step: without
+# it, the lookup guard is verified only by hand on kind, not by a gate.
 #
 # The negative half is doubly anchored — on HEAD's chart still carrying the
 # guard, and on the cluster's stored CRD actually predating the field. The

@@ -4,7 +4,7 @@
 # RunRelayed.pm signal relay it shares with deploy/monitoring/preview/render.sh.
 #
 # The lock lives in a perl launcher and the work in its child, so a signal that
-# kills the launcher alone frees the lock while the work runs on (Q1093). The
+# kills the launcher alone frees the lock while the work runs on. The
 # single-pid cases assert the work is gone by the time the launcher has exited:
 # that is the only order in which the next holder cannot enter beside it. The
 # group cases pin the paths that already worked (Ctrl-C, record-launch.sh's

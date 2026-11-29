@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 #
 # Unit tests for the decision helpers in scripts/e2e/validate-cluster.sh: CNI
-# classification and Kubernetes-version parsing/comparison (Q184), plus the
-# bounded metrics-server retry (Q397). These are the logic that determines
+# classification and Kubernetes-version parsing/comparison, plus the
+# bounded metrics-server retry. These are the logic that determines
 # pass/warn/fail, so they are asserted here without a live cluster — the
-# metrics-server probes are faked, and so is the clock they retry against (Q471),
+# metrics-server probes are faked, and so is the clock they retry against,
 # so the suite neither sleeps nor depends on machine load. Runs under `make check`
 # (via `make scripts-test`) and the CI shellcheck job.
 set -euo pipefail
@@ -93,9 +93,9 @@ expect_version "v0.99.0" below
 expect_version "notaversion" unparseable
 expect_version "v1" unparseable
 
-# --- bounded metrics-server retry (Q397) --------------------------------------
+# --- bounded metrics-server retry ---------------------------------------------
 
-# Deterministic clock (Q471). The assertions below bound how long the retry paths
+# Deterministic clock. The assertions below bound how long the retry paths
 # are allowed to take, and measuring that against the real clock made them flake:
 # `make check` runs this suite alongside the Go tests, and a loaded machine
 # stretches a 1 s sleep far enough to overshoot the bound — the same run passed
@@ -190,7 +190,7 @@ expect_metrics() {
 
 # Already Available: passes on the first probe, no waiting at all.
 expect_metrics "Available on the first probe" 0 yes pass 0 1
-# The Q397 case: the addon is registered but still converging, and goes Available
+# The from-zero case: the addon is registered but still converging, and goes Available
 # on a retry. Must PASS — VALIDATE_STRICT must not fail a from-zero bootstrap on
 # an addon that is merely still coming up.
 expect_metrics "becomes Available on retry" 2 yes pass 2 3

@@ -12,7 +12,7 @@
 # files are listed), 2 on a usage or git error.
 #
 # --lane scopes the answer to one path-skipped gate, for the pre-flight step that
-# relies on that gate's last full run (Q1103). A released-surface change the lane's
+# relies on that gate's last full run. A released-surface change the lane's
 # `filters:` patterns do not match could not have run it, so it does not void that
 # run's verdict: the lane's own filter already says so. Without --lane every change
 # counts, which is what the freeze callers want. The patterns are read at both ends

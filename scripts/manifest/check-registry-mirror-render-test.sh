@@ -2,7 +2,7 @@
 #
 # Tests for scripts/manifest/check-registry-mirror-render.sh — the gate that
 # renders every shipped registry-mirror kustomize target and asserts what each
-# render must contain (Q1024).
+# render must contain.
 #
 # Why every failure mode is asserted rather than just the happy path. The gate's
 # subject is a set of renders that all currently succeed, so "it passes" is the
@@ -22,9 +22,9 @@
 # Every case runs concurrently and reports in source order. Each checker run
 # renders five targets, about 1.2 CPU-seconds, and run one after another the
 # fourteen of them made this the last suite to finish on CI: 152s of a 155s
-# scripts-test job, measured 2026-10-24 (Q1117). Concurrency overlaps that work
+# scripts-test job, measured 2026-10-24. Concurrency overlaps that work
 # rather than removing it, so it shortens this suite and not the job, which is
-# bound by total work (Q1196). Cases share nothing but WORKDIR, so the only
+# bound by total work. Cases share nothing but WORKDIR, so the only
 # ordering left is the order their output is read back in.
 set -euo pipefail
 shopt -s inherit_errexit
@@ -180,8 +180,8 @@ case_does_not_render() {
 	run_checker "${root}"
 	# Reads a render, so it needs kubectl, which rule 1's cases deliberately do
 	# without. Unguarded, this was the one assertion that failed on a runner shipping
-	# no kubectl, wanting the active answer from a checker that had already skipped
-	# (Q1116). The else branch holds the skip to its contract rather than dropping
+	# no kubectl, wanting the active answer from a checker that had already skipped.
+	# The else branch holds the skip to its contract rather than dropping
 	# the case, so the assertion still fires on a lane without kubectl.
 	if ((have_kubectl)); then
 		expect 'a target that does not render is caught' 1 'does not render, so an operator cannot apply it'
@@ -234,7 +234,7 @@ case_no_workload_selector() {
 	fi
 }
 
-# The AND/OR widening (Q1026). Both forms render at exit 0 and differ only in
+# The AND/OR widening. Both forms render at exit 0 and differ only in
 # depth: as a second KEY the peer is a managed namespace AND a workload pod; as a
 # second list ELEMENT it is either, which is strictly wider. The line set alone
 # cannot tell them apart, which is why the assertion pins the indent.
@@ -401,7 +401,7 @@ resources:'
 # the dogfood scaleset runs -- that lane is already the one under test, so the
 # cases run against PATH as it stands. Gating the whole block on have_kubectl
 # left them unrun exactly where the render rules skip and these are the only
-# assertions still covering the gate (Q1116).
+# assertions still covering the gate.
 case_kubectl_absent() {
 	local nopath="" shim_n=0 shim d f b root
 	if ((have_kubectl)); then
@@ -500,7 +500,7 @@ for i in "${!cases[@]}"; do
 	c="${cases[i]}"
 	case_rc=0
 	wait "${pids[i]}" || case_rc=$?
-	# Reaped, so its pid is free for reuse and cleanup must not signal it (Q1173).
+	# Reaped, so its pid is free for reuse and cleanup must not signal it.
 	unset 'pids[i]'
 	cat "${WORKDIR}/${c}.log"
 	die_if_killed "${c}" "${case_rc}"

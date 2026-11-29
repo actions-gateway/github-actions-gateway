@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/e2e/egress-negatives.sh — the Q408 Phase 4 battery that
+# Unit tests for scripts/e2e/egress-negatives.sh — the battery that
 # proves a Kata worker's only registry path is the in-cluster mirror.
 #
 # Why it is tested. This battery's whole job is to report FAIL, and a grader that

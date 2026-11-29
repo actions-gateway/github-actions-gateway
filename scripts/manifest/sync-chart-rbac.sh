@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 #
-# Single source of truth for the Helm chart's GMC manager-role RBAC rules
-# (Q142 slice C).
+# Single source of truth for the Helm chart's GMC manager-role RBAC rules.
 #
 # The chart's manager ClusterRole (charts/actions-gateway/templates/rbac.yaml)
 # templates the role's metadata/names/binding, but its *rules* are the

@@ -4,12 +4,12 @@
 #
 # Currently die_if_killed, the guard the scripts/ test suites put in front of a
 # numeric exit-status comparison so a signal death is reported as a kill rather
-# than as the subject answering wrongly (Q1023).
+# than as the subject answering wrongly.
 #
 # Why both directions are asserted. The guard sits on the path every suite takes
 # to report a failure, so the two ways it can be wrong are equally quiet and
-# point opposite ways. A guard that stops firing puts the repo back where Q1023
-# found it: `expected rc=1, got rc=143` blaming a gate for a SIGTERM. A guard
+# point opposite ways. A guard that stops firing puts the repo back where it
+# started: `expected rc=1, got rc=143` blaming a gate for a SIGTERM. A guard
 # that fires too eagerly is worse, because it swallows real verdicts — an
 # assertion that should have failed exits with a signal status instead, and
 # run-parallel.sh files it under KILLED, which reads as host contention and is
@@ -19,7 +19,7 @@
 #
 # The 128 boundary is its own case in both directions. git spends 128 on any
 # fatal error, so treating it as a signal death would hand a real git failure
-# back as contention (Q837, where run-parallel.sh drew the same line).
+# back as contention (run-parallel.sh draws the same line).
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -110,7 +110,7 @@ fi
 
 # --- end to end: a suite that captures a kill exits with the killed status -----
 #
-# The shape Q1023 measured, in miniature: capture a killed command's status, then
+# The shape of a real contention kill, in miniature: capture a killed command's status, then
 # assert against a wanted one. The point is the suite's own exit status, because
 # that is what run-parallel.sh reads to tell KILLED from FAILED. Without the
 # guard this fixture exits 1 with a FAIL line, which is the false finding.

@@ -16,12 +16,12 @@
 #
 #   scripts/release/check-validated-candidate.sh <tag>
 #
-# The evidence is CI's (Q880): each run of validate-candidate.yml on main uploads
+# The evidence is CI's: each run of validate-candidate.yml on main uploads
 # the candidate tag, the commit it names and each gate leg that passed, and
 # fetch-gate-evidence.sh downloads it. A candidate is validated once those runs,
 # together, have passed every leg in scripts/dogfood/lib/gate-legs.sh for one
 # commit. Only main's copy of the workflow can put an artifact on such a run,
-# where a ref (the `refs/validated/<rc-tag>` marker before Q880) is written by
+# where a ref (a `refs/validated/<rc-tag>` marker, say) is written by
 # anyone who can push, so the verdict is the gate's own.
 #
 # CHECK_VALIDATED_EVIDENCE_DIR reads evidence already downloaded, for tests and
@@ -57,7 +57,7 @@ if ! git rev-parse --verify --quiet "${tag}^{commit}" >/dev/null; then
 fi
 tag_commit="$(git rev-parse "${tag}^{commit}")"
 
-# Same prerelease test as publish.yml's tag resolver and the announce bar (Q293):
+# Same prerelease test as publish.yml's tag resolver and the announce bar:
 # SemVer core 0.x, or any '-' suffix. A candidate is the thing that gets
 # validated, so asking this of one is the wrong question rather than a failure.
 version="${tag#v}"

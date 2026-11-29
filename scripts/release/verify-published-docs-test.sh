@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 #
 # Assert what `make verify-published-docs` catches and what it deliberately does
-# not (Q784).
+# not.
 #
 # The gate reads a live site, so the suite runs the real script end to end behind
 # a stub `curl` that serves fixture pages — the same shape verify-release-test.sh
 # uses for cosign, and for the same reason: asserting the extraction alone leaves
-# the script's own paths unexecuted (Q605).
+# the script's own paths unexecuted.
 #
 # The fixtures reproduce the incident the gate exists for. /1.4.0/ published
 # `--version 1.3.0` and the v1.3.0 CRD manifest URL, for three hours, alongside a

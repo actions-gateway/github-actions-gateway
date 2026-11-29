@@ -2,7 +2,7 @@
 #
 # Tests for scripts/manifest/check-gha-cache-render.sh — the gate that renders
 # the deploy/gha-cache/ tenant example with and without its persistence
-# component (Q215).
+# component.
 #
 # Every failure mode is asserted, not only the happy path: the shipped tree
 # renders, so "it passes" is the state of the tree rather than evidence the gate

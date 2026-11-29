@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 #
-# check-promql.sh — validate the shipped PromQL against its docs (Q827, Q818, Q910).
+# check-promql.sh — validate the shipped PromQL against its docs.
 #
 # deploy/monitoring/prometheusrule.yaml is an appliable artifact: its README tells
 # an operator to kubectl apply it. Nothing parsed its PromQL, so a malformed
 # expression could merge and then silently never fire — the same failure the
 # alerts exist to catch, arriving through the alerts. Nothing compared it to the
-# docs either, and Q818 was a rule the docs described for weeks that no operator
-# ever received.
+# docs either, and one rule the docs described for weeks never reached an
+# operator.
 #
-# The two Grafana dashboards beside it are appliable the same way, and Q910 found
-# their 62 panel queries parsed by nothing: manifest-validate runs `jq empty` over
+# The two Grafana dashboards beside it are appliable the same way, and nothing
+# parsed their 62 panel queries: manifest-validate runs `jq empty` over
 # them, which asserts the JSON is well formed and accepts any query string inside
 # it. Measured 2026-08-18 on this tree: `sum by ((((` as a panel expr passes
 # `jq empty` and fails here.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # vap-param-informer-check.sh — reproduce the kube-apiserver ValidatingAdmissionPolicy
-# param-informer defect (Q444) deterministically, with no chart involved.
+# param-informer defect deterministically, with no chart involved.
 #
 # The defect: the param informer for a `paramKind` dies permanently, in that
 # kube-apiserver process, the moment the set of BINDINGS whose policy names that
@@ -27,8 +27,8 @@
 #          never loses the GVK. The probe binding and its param are still deleted
 #          and recreated with a long gap.        Expected: FRESH-PARAM.
 #   Arm 3  the SAME empty-set transition as arm 2 below, but against a
-#          cluster-scoped CRD paramKind — the shape Q492 migrates the product's
-#          PriorityClass guard to. Runs BEFORE arm 2 so no one can attribute a
+#          cluster-scoped CRD paramKind — the shape the product's
+#          PriorityClass guard uses. Runs BEFORE arm 2 so no one can attribute a
 #          pass to contamination from the ConfigMap break (the two GVKs are
 #          independent, but the ordering removes the argument).
 #          Expected: FRESH-PARAM — the dynamic-informer path is per-context.
@@ -40,7 +40,7 @@
 # a ConfigMap deleted from etcd, and a ConfigMap created after the break is
 # invisible (`no params found`, the exact error operators report).
 #
-# Arm 3 is the load-bearing evidence for Q492: arm 2 failing and arm 3 passing on
+# Arm 3 is the load-bearing evidence for the CRD paramKind: arm 2 failing and arm 3 passing on
 # one apiserver, under an identical transition, is what makes "move the paramKind
 # to a CRD" a fix rather than an inference from reading the source.
 #
@@ -65,7 +65,7 @@ readonly NS="vap-param-check"
 readonly PARAM="vap-param-check"
 readonly PROBE_CRD="vapparamprobes.vap-param-check.test"
 readonly API_GROUP="vap-param-check.test"
-# Arm 3's own kinds: a cluster-scoped CRD used AS the param (the Q492 shape) and a
+# Arm 3's own kinds: a cluster-scoped CRD used AS the param (the product's shape) and a
 # separate probe kind, so the CRD arm shares no object with the ConfigMap arms and
 # the two sets of results cannot conflate.
 readonly CRD_PARAM_CRD="vapparamconfigs.vap-param-check.test"
@@ -197,7 +197,7 @@ crd_probe() {
 }
 
 # bind_crd is bind() for arm 3: a cluster-scoped paramRef (no namespace), which is
-# the shape Q492 ships. The keeper again selects a label nothing carries.
+# the shape the product ships. The keeper again selects a label nothing carries.
 bind_crd() {
 	local policy="$1" param="${2:-${CRD_PARAM}}" extra=""
 	if [[ "${policy}" == "vap-param-check-crd-keeper" ]]; then
@@ -301,7 +301,7 @@ arm1="$(verdict "$(probe arm1 v2)")"
 echo "arm 1 (expect FRESH-PARAM): ${arm1}"
 
 say "arm 3 setup — the same policy shape over a cluster-scoped CRD paramKind"
-# The param kind (cluster-scoped, as Q492 ships) and arm 3's own probe kind.
+# The param kind (cluster-scoped, as the product ships it) and arm 3's own probe kind.
 kc apply -f - >/dev/null <<-EOF
 	apiVersion: apiextensions.k8s.io/v1
 	kind: CustomResourceDefinition

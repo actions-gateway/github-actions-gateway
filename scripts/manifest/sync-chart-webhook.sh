@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Single source of truth for the Helm chart's validating-webhook template (Q143).
+# Single source of truth for the Helm chart's validating-webhook template.
 #
 # The chart ships the ValidatingWebhookConfiguration under
 # charts/actions-gateway/templates/webhook.yaml, but the authoritative webhook
@@ -37,7 +37,7 @@ DST_WEBHOOK="charts/actions-gateway/templates/webhook.yaml"
 
 # Helm template comment banner. Uses `{{- ... -}}` whitespace chomping so it warns
 # a hand-editor in the source file but renders to nothing — `helm template` output
-# is byte-identical to the pre-Q143 hand-maintained template.
+# is byte-identical to the same template without the banner.
 BANNER="$(cat <<'EOF'
 {{- /*
 Generated from cmd/gmc/config/webhook/manifests.yaml by 'make chart-webhook' — DO NOT EDIT.

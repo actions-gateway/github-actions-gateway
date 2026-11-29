@@ -138,7 +138,7 @@ else
 fi
 rm -rf "$(dirname "$stub_bin")"
 
-# --lane (Q1103). Each window is one synthetic commit on top of HEAD, written to a
+# --lane. Each window is one synthetic commit on top of HEAD, written to a
 # private object directory with the repository's own as an alternate, so the cases
 # run on CI's depth-1 clone and leave nothing behind in .git. The subject reads
 # publish.yml from the real working tree and the lane's workflow from each ref.
@@ -181,7 +181,7 @@ gmc_file="cmd/gmc/internal/controller/shared_reconcile.go"
 agc_commit="$(synth_commit "$agc_file")"
 gmc_commit="$(synth_commit "$gmc_file")"
 
-# The release that filed Q1103: an AGC change, which the Calico lane never runs for.
+# The case --lane exists for: an AGC change, which the Calico lane never runs for.
 run_lane_case "no --lane: an AGC change moves the surface" 1 "$head_sha" "$agc_commit"
 run_lane_case "--lane e2e-calico.yml: an AGC change is outside it" 0 "$head_sha" "$agc_commit" --lane e2e-calico.yml
 run_lane_case "--lane e2e-test.yml: an AGC change is inside it" 1 "$head_sha" "$agc_commit" --lane e2e-test.yml
@@ -203,7 +203,7 @@ else
 	run_lane_case "--lane reads the filter at both ends of the window" 1 "$head_sha" "$narrowed_commit" --lane e2e-calico.yml
 fi
 
-# The Dockerfile (Q1377). A path cannot say what changed inside it, so the check
+# The Dockerfile. A path cannot say what changed inside it, so the check
 # hands semverfloor the window and it compares the published stages at both ends.
 # synth_dockerfile_commit AWK — a commit on HEAD whose Dockerfile is AWK's output.
 synth_dockerfile_commit() {

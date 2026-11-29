@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/e2e/fetch-github-meta.sh (Q1119). The script's job is to
+# Unit tests for scripts/e2e/fetch-github-meta.sh. The script's job is to
 # leave a usable /meta body or nothing, and to keep the token off argv. A caller
 # treats a missing file as "no seed", so the failure modes that matter are the
 # ones that would leave a file behind that the GMC could not use: a non-200

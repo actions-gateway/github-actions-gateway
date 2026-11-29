@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Assert what verify-pages-live.sh catches (Q1000).
+# Assert what verify-pages-live.sh catches.
 #
 # The gate reads a live site, so the suite runs the real script end to end behind
 # a stub `curl` serving a fixture site — the same shape verify-published-docs-
@@ -18,7 +18,7 @@
 # sampling once; and the stub records the query string of every request, because
 # a poll that re-reads one cached URL would report the stale copy for as long as
 # the edge holds it, which is exactly what the incident's manual cache-busting
-# had to work around. None of the three may rest on wall clock (Q1034).
+# had to work around. None of the three may rest on wall clock.
 #
 # Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
 set -euo pipefail
@@ -175,7 +175,7 @@ unset STUB_FLIP_AFTER
 # `SECONDS + INTERVAL >= TIMEOUT`, and behind a stubbed curl that expression
 # measures the host instead of the subject: under a loaded `make scripts-test`
 # one simulated attempt has cost 606s, which broke the previous 60s budget after
-# a single attempt and collapsed all three assertions at once (Q1034). Raising
+# a single attempt and collapsed all three assertions at once. Raising
 # the budget only moves that threshold. What removes it is a budget the run
 # cannot reach. $STUB_GIVE_UP_AFTER caps this case at 8 requests, so a runaway
 # ends by the tenth and even at that 606s attempt the case is bounded near

@@ -1,5 +1,5 @@
-# Shared skeleton for the sync-chart-{crds,rbac,webhook}.sh chart generators
-# (Q370 / F10). Each of those scripts regenerates a Helm chart artifact FROM its
+# Shared skeleton for the sync-chart-{crds,rbac,webhook}.sh chart generators.
+# Each of those scripts regenerates a Helm chart artifact FROM its
 # controller-gen source and offers a `--check` drift mode. This file centralises
 # the three things they had triplicated verbatim: a temp-file registry with a
 # single EXIT-trap cleanup (--check renders a candidate to a temp file and diffs

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/updatecli/cosign-release-sha256.sh (Q927).
+# Unit tests for scripts/updatecli/cosign-release-sha256.sh.
 #
 # This script decides, unattended and weekly, which SHA-256 digests land in
 # scripts/release/download-cosign.sh — the pin that decides which bytes are

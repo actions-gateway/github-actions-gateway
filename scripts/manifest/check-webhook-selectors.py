@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """check-webhook-selectors.py — every query selecting the GMC's admission
-webhooks by name must name exactly the webhooks the chart ships (Q1267).
+webhooks by name must name exactly the webhooks the chart ships.
 
 The apiserver's apiserver_admission_webhook_rejection_count carries no group or
 resource label, only the webhook's `name`, and `.kb.io` is kubebuilder's default
 suffix for every operator's webhooks. So the ActionsGatewayWebhookRejections
 alert and the security dashboard's denied series select ours with an explicit
 alternation, `name=~"v(actionsgateway-v2|...)\\.kb\\.io"`, that nothing tied to
-the webhooks themselves. Q1150 renamed the five actions-gateway.com webhooks
+the webhooks themselves. A rename took the five actions-gateway.com webhooks
 from -v2alpha1 to -v2, and both queries kept the old names through v1.9.0 and
 v1.10.0: a v2 webhook's denials matched nothing, so the alert could not fire
 and the panel read as no webhook ever refusing.

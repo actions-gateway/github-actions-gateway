@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/fetch/prepull-manifest-images.sh (Q1133). The manifest
+# Unit tests for scripts/fetch/prepull-manifest-images.sh. The manifest
 # fetch is the one network call left on the e2e critical path on a cache miss,
 # and a flat curl `--retry 5 --retry-delay 2` spent its whole budget in 12.7s of
 # release-CDN 500s. So these pin what replaced it: every nonzero curl exit is
@@ -142,7 +142,7 @@ for f in images.tar images.txt manifest.yaml; do
 	fi
 done
 # The cached tar is only complete if every image's layer blobs are present when
-# it is written (Q1242), so each image is probed for the daemon's platform first.
+# it is written, so each image is probed for the daemon's platform first.
 probes=$(grep -c '^save --platform linux/amd64 ' "$FIXTURE_DIR/docker.calls" || true)
 assert_eq 'each pulled image is backfilled for the daemon platform' 2 "$probes"
 assert_eq 'the backfill runs before the cache is saved' 'save -o' \

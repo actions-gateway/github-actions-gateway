@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Pre-install cluster preflight (Q184). Validates that the target cluster can
+# Pre-install cluster preflight. Validates that the target cluster can
 # actually uphold the tenant-isolation guarantees the GMC/AGC depend on BEFORE
 # `helm install`, surfacing the dangerous silent failure modes loudly:
 #
@@ -16,7 +16,7 @@
 #   4. metrics-server present (the resource metrics the GMC/AGC HPAs consume).
 #      WARN — install succeeds without it; autoscaling stays degraded until it
 #      is present. Checked with a bounded retry: on a from-zero cluster the
-#      addon is still converging when preflight runs (Q397).
+#      addon is still converging when preflight runs.
 #
 # Backs `make validate-cluster`. Detection-based by design: it classifies the
 # installed CNI rather than scheduling a live deny-policy probe, so it needs no
@@ -108,7 +108,7 @@ k8s_meets_min() {
 
 # now_seconds — the current wall clock in whole seconds. A function rather than an
 # inline `date +%s` so validate-cluster-test.sh can substitute a deterministic fake
-# clock for the retry budgets below (Q471): asserting those bounds against the real
+# clock for the retry budgets below: asserting those bounds against the real
 # clock made the suite flake whenever `make check` loaded the machine.
 now_seconds() {
 	date +%s
@@ -144,7 +144,7 @@ retry_until() {
 MIN_K8S_MAJOR=1
 MIN_K8S_MINOR=35
 
-# metrics-server convergence budget (Q397). A from-zero cluster registers the
+# metrics-server convergence budget. A from-zero cluster registers the
 # metrics.k8s.io APIService with the addon's manifests but needs longer for the
 # backing pod to serve: GKE's addon was measured Available about two minutes into
 # a fresh cluster's life, and `scripts/dogfood/setup.sh` reaches preflight inside
@@ -271,7 +271,7 @@ metrics_api_registered() {
 # check_metrics_server — the resource metrics the GMC/AGC HPAs consume. WARN:
 # install succeeds without it; autoscaling stays degraded until present.
 #
-# Bounded retry rather than a one-shot check (Q397): on a from-zero cluster the
+# Bounded retry rather than a one-shot check: on a from-zero cluster the
 # addon is still converging when preflight runs, so a single look reported a
 # false absence — harmless as a WARN, but VALIDATE_STRICT turns it into a failed
 # bootstrap. The wait is capped in wall clock and split in two so a cluster that

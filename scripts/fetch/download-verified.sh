@@ -11,18 +11,18 @@
 #      schedule long enough to outlast the denial. curl's own retry misses on
 #      both counts. `--retry` covers 408/429/5xx and connection failures only,
 #      so a 403 — the denial the CDN actually serves under load — failed the
-#      download instantly (observed on PR #828, run 30207434700: `curl: (22)
+#      download instantly (observed in CI run 30207434700: `curl: (22)
 #      ... 403` after 0.08s, which reddened the whole workflow via
-#      `security-scan-gate`, Q433). And `--retry-delay` pins the wait flat, so
-#      the whole budget burned in 10.3s against a syft release 503 (#1440,
-#      Q829). The loop below retries any nonzero curl exit, on the exponential
-#      jittered schedule pull-image-with-retry.sh already uses (Q460): the syft
+#      `security-scan-gate`). And `--retry-delay` pins the wait flat, so
+#      the whole budget burned in 10.3s against a syft release 503. The
+#      loop below retries any nonzero curl exit, on the exponential
+#      jittered schedule pull-image-with-retry.sh already uses: the syft
 #      and kind installs run from concurrent matrix shards, so a brown-out
 #      denies them in the same second and a fixed delay retries them in
 #      lockstep against the limit that is denying them.
 #   2. The bytes must be checked against a pinned digest. GitHub release assets
 #      are mutable for an existing tag, so a raw download is not trustworthy on
-#      its own (Q126/Q127).
+#      its own.
 #
 # Both live here so the retry can never drift away from the verification: the
 # digest is a required argument, the download goes to a temp file, and the

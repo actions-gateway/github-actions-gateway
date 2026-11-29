@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # karpenter-cluster.sh — stand up a kind cluster running a REAL upstream
-# Karpenter against fake kwok nodes (Q479). Idempotent: safe to re-run.
+# Karpenter against fake kwok nodes. Idempotent: safe to re-run.
 #
 # Why this exists: the capacity gate's elastic-cluster signal
 # (cmd/agc/internal/controller/autoscaler_verdict.go) recognizes Karpenter's
@@ -32,8 +32,8 @@
 #                         recorder generation fails `make test-karpenter`. CI
 #                         runs the gate on any PR that edits this file
 #                         (.github/workflows/autoscaler-drift.yml). Bumps arrive
-#                         weekly by themselves (updatecli.d/karpenter.yaml,
-#                         Q529) — the latest release, whatever the minor;
+#                         weekly by themselves (updatecli.d/karpenter.yaml)
+#                         — the latest release, whatever the minor;
 #                         Karpenter is not released per Kubernetes minor, so
 #                         there is no kind coupling to wait for.
 #   KWOK_VERSION        — kwok release providing the fake kubelet (default
@@ -53,7 +53,7 @@ source "$REPO_ROOT/scripts/lib/common.sh"
 KARPENTER_CLUSTER=${KARPENTER_CLUSTER:-gag-karpenter}
 # Moves on its own: updatecli.d/karpenter.yaml rewrites the line below weekly to
 # the latest upstream release, and the resulting PR trips the drift gate's path
-# filter (Q529). Keep the assignment on one line in this exact shape — the
+# filter. Keep the assignment on one line in this exact shape — the
 # manifest matches it by regex.
 KARPENTER_VERSION=${KARPENTER_VERSION:-v1.15.1}
 KWOK_VERSION=${KWOK_VERSION:-v0.8.0}
@@ -124,7 +124,7 @@ build_provider_image() {
 	# otherwise find our go.work and refuse to build a module that is not in it.
 	# THROTTLE_PREFIX is the desktop-safety demotion from local-throttle.sh (a
 	# no-op on CI/headless) — an unthrottled build of a tree this size can
-	# starve a GUI dev machine (Q92).
+	# starve a GUI dev machine.
 	init_throttle
 	# shellcheck disable=SC2086  # the throttle prefix word-splits intentionally
 	(cd "${KARPENTER_SRC}" && GOWORK=off CGO_ENABLED=0 GOOS=linux GOARCH="${arch}" \

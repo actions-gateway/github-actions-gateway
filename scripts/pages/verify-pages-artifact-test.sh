@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Assert what verify-pages-artifact.sh catches (Q1000).
+# Assert what verify-pages-artifact.sh catches.
 #
 # The positive control is the incident's own shape: the tree gh-pages held
 # BEFORE the v1.6.0 mike commit — 1.5.0 carrying `stable`, no 1.6.0 anywhere —

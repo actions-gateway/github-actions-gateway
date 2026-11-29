@@ -5,7 +5,7 @@
 # and real, but it was only ever evaluated by hand, by whoever promotes, after the
 # fact. `v1.6.0-rc.1` died that way: it was tagged, three Dependabot pull requests
 # merged on top, and nothing said so until the promote-time pre-flight ran the next
-# morning (Q1001).
+# morning.
 #
 #   scripts/release/check-candidate-covers-main.sh [to-ref]
 #
@@ -26,7 +26,7 @@
 # Tag creation fires no `pull_request` event, so a check on that trigger is also
 # blind to a candidate cut after the branch last moved: measured on the 29 firing
 # pull requests since `v1.3.0-rc.1`, 2 had heads predating the tag they went on to
-# invalidate (#919 by four days, #1078 by thirteen minutes). Post-merge on `main`
+# invalidate (one by four days, one by thirteen minutes). Post-merge on `main`
 # both halves are facts rather than predictions, and the trigger is the event that
 # flips the answer, the way autoscaler-drift.yml picks its own.
 #

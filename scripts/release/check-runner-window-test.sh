@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # check-runner-window-test.sh — asserts every direction of the runner-window check.
 #
-# The fixture is the real actions/runner release sequence around 2.338 (read
+# The fixture is the real actions/runner release sequence around 2.338 (measured
 # 2026-11-01 from the releases API), because the failure modes are in its shape:
 # a prerelease (2.338.1) between two stable releases, and a newest release
 # (2.338.2) that must not restart the clock. Epochs are fixed so no case depends

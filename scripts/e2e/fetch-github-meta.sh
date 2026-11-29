@@ -2,7 +2,7 @@
 #
 # fetch-github-meta.sh — fetch GitHub's published IP ranges (GET /meta) with the
 # job's token and write them to a file, so the e2e suite can seed the GMC's
-# persisted IP-range ConfigMap before the GMC starts (Q1119).
+# persisted IP-range ConfigMap before the GMC starts.
 #
 # An unauthenticated /meta call spends the runner address's quota of 60 requests
 # an hour, which every other tenant of that address spends too. Once it is gone

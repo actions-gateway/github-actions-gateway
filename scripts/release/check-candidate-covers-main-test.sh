@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # check-candidate-covers-main-test.sh — asserts every direction of the freeze watch.
 #
-# The rule this guards was, until Q1001, only ever evaluated by hand after the
-# fact, which is a control never tested against a case it should catch. So the
-# incident that filed the row is pinned here as a case: a candidate outstanding, a
-# dependency bump landing on top of it, and the watch having to say so.
+# A rule evaluated only by hand after the fact is a control never tested
+# against a case it should catch. So the incident behind this watch is pinned
+# here as a case: a candidate outstanding, a dependency bump landing on top of
+# it, and the watch having to say so.
 #
 # Two fixtures, because the subject has two halves and they are testable at
 # different prices.
@@ -166,7 +166,7 @@ run_case "promoting the release retires the warning" 0 1
 says "after promotion the watch is quiet" "no candidate outstanding"
 
 # The incident itself, end to end, with the real surface derivation: v1.6.0-rc.1
-# outstanding and #1725 (811c670d5) landing 11 go.mod/go.sum files on top of it.
+# outstanding and 811c670d5 landing 11 go.mod/go.sum files on top of it.
 # Needs tags and history, so it skips on a shallow or tagless clone.
 incident_ready() {
 	git -C "$REPO_ROOT" rev-parse --verify --quiet 'v1.6.0-rc.1^{commit}' >/dev/null 2>&1 &&
@@ -188,7 +188,7 @@ if incident_ready; then
 		bad "the v1.6.0-rc.1 incident is caught end to end (exit $inc_rc)"
 		printf '       %s\n' "$inc_out" >&2
 	fi
-	# The negative from the same window: #1674 (0d9a40cbc) bumped Actions
+	# The negative from the same window: 0d9a40cbc bumped Actions
 	# versions and moved nothing that ships, so it must not raise the alarm.
 	neg_rc=0
 	neg_out="$(cd "$INCIDENT" && "$SUBJECT" 0d9a40cbc 2>&1)" || neg_rc=$?

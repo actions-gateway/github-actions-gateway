@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Assertions for scripts/e2e/progress-watch.sh's heartbeat rendering (Q608).
+# Assertions for scripts/e2e/progress-watch.sh's heartbeat rendering.
 #
 # The heartbeat is the only live signal a reviewer has during a 25-minute e2e
 # run, so a wrong line is worse than no line: "31/73, running: X" that omits a
@@ -143,7 +143,7 @@ echo '== interval 0 turns the watcher off =='
 # watcher at the first. Off is zero ticks; a regression fails on the tick it
 # took rather than spinning for the length of the gate. Nothing here bounds real
 # seconds: a deadline around the watcher measures the scheduler, which is what
-# failed this case only under a loaded `make check` (Q642, and testing.md
+# failed this case only under a loaded `make check` (testing.md
 # § The clock is as often a deadline around a process as a `sleep` inside one).
 mkdir -p "$WORK/bin"
 cat >"$WORK/bin/sleep" <<'STUB'
@@ -170,7 +170,7 @@ fi
 # early and still have printed, and a killed watcher reports 128+SIGKILL here
 # rather than passing as a clean exit.
 #
-# So `off_rc` is deliberately left unguarded by die_if_killed (Q1023, Q1055):
+# So `off_rc` is deliberately left unguarded by die_if_killed:
 # the stub `sleep` above kills this watcher on the tick a regression would take,
 # and a guard would report that regression as KILLED instead of failing it.
 if ((off_rc == 0)) && [[ ! -s "$WORK/off.log" ]]; then

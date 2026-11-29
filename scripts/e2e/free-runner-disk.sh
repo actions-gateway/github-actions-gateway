@@ -8,7 +8,7 @@
 # preloaded onto every node, six bake-built images, and the restored cache tars
 # all land on the same root filesystem — and the background bake peaks exactly
 # while images are being kind-loaded. One cold-ish buildx cache was enough to tip
-# a main run into ENOSPC mid `kind load` with 59 MB free (Q292).
+# a main run into ENOSPC mid `kind load` with 59 MB free.
 #
 # Nothing before the image build needs the headroom, so e2e-reusable.yml starts
 # this in the background at the top of the job and blocks on the sentinel just

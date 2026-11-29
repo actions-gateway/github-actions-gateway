@@ -8,7 +8,7 @@
 # workflows to pre-pull the buildkit builder image and mirror the curl test
 # image; equivalent to `curl --retry` for the steps that go through `docker pull`.
 #
-# Backoff is EXPONENTIAL WITH JITTER, not fixed (Q460). The security-scan trivy
+# Backoff is EXPONENTIAL WITH JITTER, not fixed. The security-scan trivy
 # job pre-pulls the same buildkit image from seven matrix shards at once, so a Hub
 # brown-out fails all seven inside the same second. The former fixed 5s delay was
 # wrong on both counts: it retried the six shards in lockstep — six synchronised
@@ -22,7 +22,7 @@
 # bounded schedule — worst case ~5 minutes with the defaults, counting the
 # attempts themselves, well inside every caller's job timeout — never hanging.
 #
-# THIS IS ALSO THE REGISTRY-MIRROR CHOKEPOINT (Q408 Phase 3). Every docker pull
+# THIS IS ALSO THE REGISTRY-MIRROR CHOKEPOINT. Every docker pull
 # the e2e job makes goes through here, so pointing the job at the in-cluster
 # pull-through cache is one rewrite here rather than one per call site. When
 # REGISTRY_MIRRORS maps the ref's registry (see scripts/lib/registry-mirror.sh),

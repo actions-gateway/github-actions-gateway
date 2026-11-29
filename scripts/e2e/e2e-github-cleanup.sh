@@ -8,7 +8,7 @@
 # cluster that owned them and keep accepting job assignments, so the NEXT run's job
 # goes in_progress against a runner that no longer exists and no worker pod is ever
 # provisioned. A job already assigned that way never completes either, which is why
-# the in-flight workflow run is cleared alongside the runner (Q511).
+# the in-flight workflow run is cleared alongside the runner.
 #
 # The suite's BeforeAll preflight refuses to start while either is present and names
 # this script as the remedy. The runner-name rule below must stay in step with

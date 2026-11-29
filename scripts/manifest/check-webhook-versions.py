@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """check-webhook-versions.py — every admission webhook rule, and every admission
 policy rule and param kind in this repo's own API group, must name an API version
-that one of this repo's CustomResourceDefinitions serves (Q1068, Q1167).
+that one of this repo's CustomResourceDefinitions serves.
 
 A rule whose apiVersions name only versions nobody serves matches no request,
 and an unmatched rule is not a rejection: `failurePolicy: Fail` never fires,

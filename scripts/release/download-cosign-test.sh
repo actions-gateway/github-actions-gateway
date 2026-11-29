@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# Execute scripts/release/download-cosign.sh end to end (Q605). `make
-# verify-release` builds on this script and nothing ran it: the helper it shells
-# out to is resolved at runtime, so when Q571 moved download-verified.sh into
+# Execute scripts/release/download-cosign.sh end to end. `make
+# verify-release` builds on this script, and the helper it shells
+# out to is resolved at runtime, so when download-verified.sh moved into
 # scripts/fetch/ the download died at "No such file or directory" and the break
 # surfaced only at the v1.3.0-rc.4 cut. shellcheck cannot see a path assembled at
 # runtime; only running the script can.
@@ -12,7 +12,7 @@
 # cosign binary has no preimage to serve — and that is the signal: only
 # download-verified.sh reports a mismatch, so reaching it proves the helper
 # resolved, ran, and failed closed. uname is stubbed too, so the pin table is
-# asserted for every platform rather than only the one this test runs on (Q926).
+# asserted for every platform rather than only the one this test runs on.
 #
 # Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
 set -euo pipefail
@@ -198,7 +198,7 @@ fi
 # The script reads its platform from uname, so an unstubbed run asserts one row
 # of the pin table. A COSIGN_VERSION bump adding only the linux digests would
 # pass CI on its ubuntu runners and break `make cosign` on every Mac, which is
-# where `make verify-release` is actually run (Q926). The platforms are spelled
+# where `make verify-release` is actually run. The platforms are spelled
 # out here rather than read back from the table: a table that lost one has to
 # fail this, and a derived list would follow it down.
 STUB_PATH="$UNAME_STUB_DIR:$STUB_DIR"

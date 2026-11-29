@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 #
 # Tests for scripts/manifest/check-webhook-versions.py — the gate holding every
-# admission webhook rule to a version some CRD serves (Q1068).
+# admission webhook rule to a version some CRD serves.
 #
 # The shipped tree passes, and so would a checker that had stopped reading
 # anything, so every case below breaks a copy of the real files and demands the
 # verdict change. The central one is a removal: stop serving v2, the one version
-# the five actions-gateway.com rules name (Q1150), and all five must fail, because
+# the five actions-gateway.com rules name, and all five must fail, because
 # that is the state in which admission validation for those kinds would otherwise
 # vanish without an error. An admission policy rule fails the same way.
 #
@@ -107,7 +107,7 @@ expect 'the shipped tree matches' 0 'webhook rules match a served version: 5 rul
 
 # --- an admission policy left on a version nothing serves --------------------
 #
-# Q1167's defect: tenant-resource-guard named v2alpha1 alone, so dropping that
+# The real case: tenant-resource-guard named v2alpha1 alone, so dropping that
 # version would have stopped it confining the GMC's RunnerSet writes, with no error
 # anywhere. Each policy file is its own case, because the dev copy and the chart
 # copy are hand-written and drift apart independently.
@@ -132,7 +132,7 @@ for file in "${CHART_POLICIES}/priorityclass-allowlist-guard.yaml" "${DEV_POLICI
 	expect "a param kind at an unserved version fails: ${file}" 1 "${file}: names PriorityClassAllowlist param at v2beta1"
 done
 
-# The autoscaling.k8s.io rule names a group no CRD here defines, on purpose (Q360).
+# The autoscaling.k8s.io rule names a group no CRD here defines, on purpose.
 root="$(fixture)"
 run_checker "${root}"
 expect 'a policy rule in another group is not this gate'"'"'s business' 0 'admission policy rules too:'

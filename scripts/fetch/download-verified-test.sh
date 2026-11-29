@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/fetch/download-verified.sh (Q433, Q829). The property
+# Unit tests for scripts/fetch/download-verified.sh. The property
 # that matters is that the retry can never become a path around the integrity
 # check: a mismatched digest must fail and leave nothing at the output path, a
 # malformed or absent digest must be rejected outright, there must be no flag or
 # environment variable that skips verification, and a mismatch must not be
 # retried at all.
 #
-# The retry SCHEDULE is asserted too, because that is what Q829 was: six flat 2s
+# The retry SCHEDULE is asserted too, because that is where the flake was: six flat 2s
 # attempts burned the whole budget in 10.3s against a syft release 503. So these
 # pin the same three properties the sibling's fix rests on — exponential growth,
 # jitter on every delay (concurrent matrix shards must not retry in the same
-# second), and a cap — plus the retry covering a 4xx at all, which is the Q433
-# regression, now a property of the loop rather than of `--retry-all-errors`.
+# second), and a cap — plus the retry covering a 4xx at all, which is the CDN's
+# 403, as a property of the loop rather than of `--retry-all-errors`.
 #
 # Downloads use file:// URLs, so these assertions need no network; the schedule
 # half stubs `curl` and `sleep` on PATH, so none of it waits.
@@ -208,7 +208,7 @@ assert_eq 'first-attempt success exits 0' 0 "$run_rc"
 assert_eq 'first-attempt success downloads once' 1 "$curl_calls"
 assert_eq 'first-attempt success never sleeps' 0 "${#sleeps[@]}"
 
-# The Q433 property, as behaviour rather than as a flag: curl exits 22 on the
+# The 4xx property, as behaviour rather than as a flag: curl exits 22 on the
 # CDN's 403/503, which curl's own --retry would not have retried, so a recovery
 # on a later attempt is only possible if the loop retries every nonzero exit.
 out_recovered="$FIXTURE_DIR/out-recovered.bin"
@@ -261,7 +261,7 @@ if ((schedule_ok == 1)); then
 	pass "schedule doubles to the cap: ${sleeps[*]}"
 fi
 
-# Q829 was a budget that ran out before the denial did: the whole schedule has
+# The flake was a budget that ran out before the denial did: the whole schedule has
 # to outlast a CDN brown-out, while staying well inside every caller's job
 # timeout (the tightest is the 5-minute shellcheck job in unit-test.yml).
 total=0

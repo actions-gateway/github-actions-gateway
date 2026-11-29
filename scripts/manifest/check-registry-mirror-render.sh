@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # check-registry-mirror-render.sh - Render every shipped registry-mirror
-# kustomize target and assert what each render must contain (Q1024).
+# kustomize target and assert what each render must contain.
 #
 # deploy/registry-mirror/ ships five targets an operator applies with
 # `kubectl apply -k`, and until this gate nothing rendered any of them.
@@ -35,7 +35,7 @@
 #   5. The five PVCs survive both persistent targets and appear in neither
 #      ephemeral one, which is what tells shared-tenants-persistent apart from
 #      shared-tenants.
-#   6. The Dragonfly target routes every instance through the seed peer (Q539),
+#   6. The Dragonfly target routes every instance through the seed peer,
 #      each trusting the seed peer's CA alone, and no other target routes any. Its component patches by label, so a
 #      label it no longer matches renders the plain base at exit 0.
 #
@@ -109,7 +109,7 @@ POLICY="registry-mirror-worker-access"
 # kustomize-normalized output, and the indent is what separates the AND form of a
 # peer from the OR form. `podSelector:` at six spaces is a second KEY of the same
 # `from` element (a managed tenant namespace AND a workload pod); at four, behind
-# a dash, it would be a second ELEMENT, which ORs and is strictly wider (Q1026).
+# a dash, it would be a second ELEMENT, which ORs and is strictly wider.
 ISOLATED_PEER='          kubernetes.io/metadata.name: gag-dogfood-e2e'
 TENANT_MARKER='          actions-gateway.com/tenant: managed'
 WORKLOAD_LABEL='          actions-gateway/component: workload'
@@ -146,7 +146,7 @@ fail() {
 # contains ITEM ELEMENT... - literal equality against the remaining args.
 # Deliberately not a `grep -qx` over a printed list: `grep -q` exits on the
 # match, the writer takes SIGPIPE, and under `set -o pipefail` the dead pipeline
-# reads as no-match (Q982). Literal, not anchored-regex, because a `.` in a
+# reads as no-match. Literal, not anchored-regex, because a `.` in a
 # target name was never meant to match any character -- and `.` IS a target here.
 contains() {
 	local item="$1" element

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/fetch/backfill-image-content.sh (Q1242). The defect is
+# Unit tests for scripts/fetch/backfill-image-content.sh. The defect is
 # a containerd-store daemon holding an image without its layer blobs, which
 # needs two docker images sharing layers to reproduce, so the daemon is stubbed:
 # these pin the decision the script makes on each save outcome. An image that

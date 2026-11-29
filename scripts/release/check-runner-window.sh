@@ -6,8 +6,8 @@
 #
 # GitHub stops queueing jobs to a self-hosted runner that has not updated "within
 # 30 days of a new version being made available", and does not refuse the
-# connection, so a stale pin shows up as every job lapsing and not as an error
-# (Q1149). The window is counted here from the `published_at` of the FIRST stable
+# connection, so a stale pin shows up as every job lapsing and not as an error.
+# The window is counted here from the `published_at` of the FIRST stable
 # release newer than the pin, which is the documented reading and the stricter of
 # the two readings the dogfood runs allow; a newer-still release never restarts it.
 #

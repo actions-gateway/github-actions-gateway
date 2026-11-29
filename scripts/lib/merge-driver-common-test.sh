@@ -4,12 +4,13 @@
 # part of the shared entry point no driver suite can see, because a driver suite
 # only ever runs against a build that worked.
 #
-# Both cases are Q822's. Every invocation of a ported driver rebuilds
+# The first case is the build race. Every invocation of a ported driver rebuilds
 # devtools/git/mergedriver into one shared .build/mergedriver, and `make
 # scripts-test` runs the scriptindex, planindex and roadmap suites
-# concurrently, so placements and execs of that path overlap. Three CI sightings
-# and one local one reported `the driver could not be built` with no cause,
-# because the build's output went to /dev/null.
+# concurrently, so placements and execs of that path overlap. The second is the
+# report a failed build leaves: three CI sightings and one local one reported
+# `the driver could not be built` with no cause, because the build's output
+# went to /dev/null.
 #
 # The fixture is its own tiny Go module rather than devtools/, so a build can be
 # made to fail on demand without touching the real driver, and a successful one
@@ -130,8 +131,8 @@ fi
 # --- the fallback relays that output, and still leaves markers ---------------
 #
 # The reason a reader gets is the driver's only account of the failure: git
-# discards the driver's stdout and shows stderr. Before Q822 it was `the driver
-# could not be built` and nothing else, which named a symptom and cost three CI
+# discards the driver's stdout and shows stderr. Without the relay it is `the driver
+# could not be built` and nothing else, which names a symptom and cost three CI
 # sightings that could not say more.
 
 printf 'base\n' >"$FIXTURE_DIR/base"

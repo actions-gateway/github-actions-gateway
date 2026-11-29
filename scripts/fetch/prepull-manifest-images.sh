@@ -22,7 +22,7 @@
 #
 # The fetched manifest is persisted too (manifest.yaml), so a consumer that
 # *applies* it can do so from the cache rather than fetching the same URL a
-# second time — unretried, on the e2e critical path (Q1125). It is written on a
+# second time — unretried, on the e2e critical path. It is written on a
 # miss only, so a consumer reading it must key its actions/cache entry such that
 # every entry was written by a version of this script that persists it: an entry
 # predating it still hits, loads the tar and returns, so the consumer fails on a
@@ -75,7 +75,7 @@ fi
 # The fetch retries on the exponential jittered schedule download-verified.sh
 # uses, not curl's own --retry. A flat `--retry 5 --retry-delay 2` spent its
 # whole budget in 12.7s of release-CDN 500s and killed the e2e lane before the
-# cluster existed (Q1133); this schedule spans 135-202s of backoff.
+# cluster existed; this schedule spans 135-202s of backoff.
 manifest="$(mktemp)"
 trap 'rm -f "${manifest}"' EXIT
 
@@ -104,7 +104,7 @@ done
 
 # A pull can leave an image without its layer blobs when an image loaded earlier
 # shares its layers, and `docker save` then writes a layerless archive that this
-# cache would keep (Q1242). Fetch them before saving.
+# cache would keep. Fetch them before saving.
 "${script_dir}/backfill-image-content.sh" \
   "$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}')" "${images[@]}"
 

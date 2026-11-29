@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# check-webhook-versions.sh — entry point for the Q1068 webhook-versions gate.
+# check-webhook-versions.sh — entry point for the webhook-versions gate.
 #
 # The logic is check-webhook-versions.py. This wrapper exists for the reason
 # check-dashboard-render.sh's does: every gate here is a scripts/ file, and the

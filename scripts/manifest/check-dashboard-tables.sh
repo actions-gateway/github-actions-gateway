@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 #
 # check-dashboard-tables.sh — compare the dashboard doc's panel tables to the
-# shipped dashboard JSON (Q1091).
+# shipped dashboard JSON.
 #
-# Both sides are machine-readable and nothing compared them, so Q961 reconciled
-# all four dashboards by hand: the tenant section numbered nine rows 1..7, 7, 8,
+# Both sides are machine-readable and nothing compared them, so all four
+# dashboards were once reconciled by hand: the tenant section numbered nine rows 1..7, 7, 8,
 # and a Cross-tenant Throughput panel had escaped its table to render as literal
 # pipe-separated text mid-paragraph. check-promql.sh parses panel expressions
 # out of the JSON and never reads the prose; check-dashboard-render.sh is a

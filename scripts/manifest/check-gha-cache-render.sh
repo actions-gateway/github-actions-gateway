@@ -2,7 +2,7 @@
 #
 # check-gha-cache-render.sh - Render the deploy/gha-cache/ tenant example, with
 # and without its persistence component, and assert what each render must
-# contain (Q215).
+# contain.
 #
 # An operator copies deploy/gha-cache/example/, sets its namespace, and runs
 # `kubectl apply -k`. manifest-validate.sh yamllints the tree and kubeconforms

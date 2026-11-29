@@ -33,7 +33,7 @@ set -euo pipefail
 shopt -s inherit_errexit
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-# step, die, and gh_curl live in the shared helper library (Q370 / F10).
+# step, die, and gh_curl live in the shared helper library.
 # shellcheck source=scripts/lib/common.sh
 source "$REPO_ROOT/scripts/lib/common.sh"
 
