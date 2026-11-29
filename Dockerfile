@@ -35,7 +35,7 @@
 # --platform=$BUILDPLATFORM: the builder always runs on the build host's native
 # platform and CROSS-COMPILES for $TARGETARCH — no QEMU emulation of the Go
 # toolchain on a multi-platform build.
-FROM --platform=$BUILDPLATFORM golang:1.27@sha256:01aa404fa56b604b6f48e90c1d6e2c79fe5cd78f9592f78d80303fbe171cdcc0 AS deps
+FROM --platform=$BUILDPLATFORM golang:1.27@sha256:5f1b98fa02fe396ebce2a0227a0e08309e11792915b9dd2e1f71053d7e7e6666 AS deps
 WORKDIR /src
 
 # TARGETOS/TARGETARCH are populated by BuildKit from the requested target
@@ -151,7 +151,7 @@ RUN go build -trimpath -o /bin/fakegithub ./test/fakegithub
 ########################  gmc  ################################################
 # gcr.io/distroless/static:nonroot — pinned to the multi-arch manifest digest.
 # Update with: docker buildx imagetools inspect gcr.io/distroless/static:nonroot
-FROM gcr.io/distroless/static:nonroot@sha256:aafe993665bf6200db38a02c11a9351e782a84b6a45e7f33b6695638c88e3931 AS gmc
+FROM gcr.io/distroless/static:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5 AS gmc
 # OpenContainers image labels carry provenance for SBOM scanners. REVISION and
 # VERSION arrive as build args (wired from GIT_SHA in docker-bake.hcl); the
 # defaults cover a bare `docker build` with no args. Declared in the final stage
@@ -179,7 +179,7 @@ USER 65532:65532
 ENTRYPOINT ["/manager"]
 
 ########################  agc  ################################################
-FROM gcr.io/distroless/static:nonroot@sha256:aafe993665bf6200db38a02c11a9351e782a84b6a45e7f33b6695638c88e3931 AS agc
+FROM gcr.io/distroless/static:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5 AS agc
 ARG REVISION="unknown"
 ARG VERSION="dev"
 LABEL org.opencontainers.image.source="https://github.com/actions-gateway/github-actions-gateway" \
@@ -194,7 +194,7 @@ USER 65532:65532
 ENTRYPOINT ["/agc"]
 
 ########################  proxy  ##############################################
-FROM gcr.io/distroless/static:nonroot@sha256:aafe993665bf6200db38a02c11a9351e782a84b6a45e7f33b6695638c88e3931 AS proxy
+FROM gcr.io/distroless/static:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5 AS proxy
 ARG REVISION="unknown"
 ARG VERSION="dev"
 LABEL org.opencontainers.image.source="https://github.com/actions-gateway/github-actions-gateway" \
@@ -321,7 +321,7 @@ ENTRYPOINT ["/wrapper"]
 ##   docker buildx imagetools inspect docker:29-cli
 ## Re-check the source plugin paths when bumping the major: they are set by
 ## docker-library/docker's own Dockerfile, not by the CLI.
-FROM docker:29-cli@sha256:34507eb5069d8be82c95dd3b6987d4250fd5fee49b82e2509b7d7a7030740d6d AS docker-cli
+FROM docker:29-cli@sha256:4e60c31615e83523afbb59773b25d055c0da9edcd5f80a4c6a6eebad49de1a25 AS docker-cli
 
 ## Exactly the Docker binaries build-runner ships, at the paths it ships them, in
 ## an image of their own so security-scan.yml can block on their findings: the
@@ -403,7 +403,7 @@ RUN perl -e ' \
 # the mode by args. It reads cgroup counters through a hostPath and writes through
 # the API, and needs no shell, so it runs on the same distroless base as the
 # gateway's own binaries.
-FROM gcr.io/distroless/static:nonroot@sha256:aafe993665bf6200db38a02c11a9351e782a84b6a45e7f33b6695638c88e3931 AS oomreporter
+FROM gcr.io/distroless/static:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5 AS oomreporter
 ARG REVISION="unknown"
 ARG VERSION="dev"
 LABEL org.opencontainers.image.source="https://github.com/actions-gateway/github-actions-gateway" \
@@ -422,7 +422,7 @@ ENTRYPOINT ["/oomreporter"]
 # published. It intentionally omits the OCI provenance labels and /licenses
 # bundle that the production stages above carry — do NOT copy this as a template
 # for a shipped image.
-FROM gcr.io/distroless/static:nonroot@sha256:aafe993665bf6200db38a02c11a9351e782a84b6a45e7f33b6695638c88e3931 AS fakegithub
+FROM gcr.io/distroless/static:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5 AS fakegithub
 COPY --from=build-fakegithub /bin/fakegithub /fakegithub
 USER 65532:65532
 ENTRYPOINT ["/fakegithub"]
