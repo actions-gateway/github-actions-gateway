@@ -4484,7 +4484,8 @@ Prerelease (<code>-rc</code>) tags are ignored by the gate.</p>
 </ul>
 <p>It needs <code>docker</code> (for <code>buildx imagetools</code>), <code>jq</code> and an authenticated <code>gh</code>, and no registry credentials once the GHCR packages are public.
 The equivalent explicit commands (and SBOM attestation retrieval) live in <a href="../security-operations/#image-provenance-signature--sbom-verification">security-operations.md § Image provenance</a>; each pins <code>--certificate-identity-regexp '…/publish\.yml@refs/tags/v.*$' --certificate-oidc-issuer 'https://token.actions.githubusercontent.com'</code>.</p>
-<p>A failure in either target is a <strong>stop-ship</strong>: do not announce the release until it passes.</p>
+<p>A failure in either target is a <strong>stop-ship</strong>: do not announce the release until it passes.
+A check or index lookup that runs past <code>COSIGN_TIMEOUT</code> seconds (default 180) ends the run there, since a hung Docker credential helper would stall every later check the same way, and the error prints the <code>DOCKER_CONFIG</code> workaround to re-run with.</p>
 <p>Finally, confirm the <strong>build-provenance attestation</strong> is present and was minted by <em>this</em> workflow.
 The attestation binds to the <strong>index</strong> digest (unlike the per-arch SBOMs), so a tag reference resolves correctly:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a><span class="c1"># Verifies the signed SLSA provenance against the publish workflow's identity.</span>
