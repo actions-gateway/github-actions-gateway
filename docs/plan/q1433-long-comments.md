@@ -109,24 +109,24 @@ Shorter over-limit blocks (three to nine lines, 2,854 of them) stay under the pa
 The row names script headers over 70 lines under `scripts/` as the place to start.
 Measured 2026-11-29 at `06e3e18da`, twelve files, with each header's length in counted lines:
 
-| File | Header lines | Rationale with no other copy | Already in `docs/` | History | Contract and usage | Procedure | Restates code |
-|---|---|---|---|---|---|---|---|
-| `scripts/agent/local-throttle.sh` | 121 | 13 | 73 | 10 | 10 | 13 | 2 |
-| `scripts/docs/check-plan-index.sh` | 118 | 47 | 34 | 34 | 3 | 0 | 0 |
-| `scripts/dogfood/validate-release.sh` | 116 | 25 | 28 | 4 | 10 | 49 | 0 |
-| `scripts/ci/gate-list.sh` | 104 | 0 | 63 | 28 | 10 | 3 | 0 |
-| `scripts/ci/git-merge-gate-lists.sh` | 98 | 33 | 45 | 6 | 10 | 4 | 0 |
-| `scripts/e2e/mirror-timing.sh` | 96 | 55 | 16 | 4 | 10 | 10 | 1 |
-| `scripts/docs/git-merge-roadmap.sh` | 80 | 32 | 33 | 6 | 7 | 2 | 0 |
-| `scripts/agent/pr-mergeability-watch.py` | 78 | 50 | 10 | 9 | 9 | 0 | 0 |
-| `scripts/e2e/chart-released-upgrade-check.sh` | 75 | 4 | 45 | 6 | 10 | 10 | 0 |
-| `scripts/agent/pr-requeue-eligible.py` | 73 | 24 | 43 | 0 | 6 | 0 | 0 |
-| `scripts/dogfood/e2e-mirror-hits.sh` | 74 | 21 | 27 | 6 | 10 | 10 | 0 |
-| `scripts/dogfood/e2e-mirror-validate.sh` | 72 | 38 | 14 | 0 | 10 | 9 | 1 |
-| **Total** | **1,105** | **342 (31%)** | **431 (39%)** | **113 (10%)** | **105 (10%)** | **110 (10%)** | **4** |
+| File | Header lines | Rationale with no other copy | Already in `docs/` | History | Contract and usage | Procedure | Restates code | Where the docs copy is |
+|---|---|---|---|---|---|---|---|---|
+| `scripts/agent/local-throttle.sh` | 121 | 13 | 73 | 10 | 10 | 13 | 2 | `testing.md`, `parallel-dispatch.md` |
+| `scripts/docs/check-plan-index.sh` | 118 | 47 | 34 | 34 | 3 | 0 | 0 | `maintaining-backlog.md`, `testing.md` |
+| `scripts/dogfood/validate-release.sh` | 116 | 25 | 28 | 4 | 10 | 49 | 0 | `operations/release.md`, `testing.md`, `kind-iteration.md` |
+| `scripts/ci/gate-list.sh` | 104 | 0 | 63 | 28 | 10 | 3 | 0 | `testing.md` |
+| `scripts/ci/git-merge-gate-lists.sh` | 98 | 33 | 45 | 6 | 10 | 4 | 0 | `maintaining-backlog.md` |
+| `scripts/e2e/mirror-timing.sh` | 96 | 55 | 16 | 4 | 10 | 10 | 1 | `operations/kata-dind-workloads.md` |
+| `scripts/docs/git-merge-roadmap.sh` | 80 | 32 | 33 | 6 | 7 | 2 | 0 | `maintaining-backlog.md` |
+| `scripts/agent/pr-mergeability-watch.py` | 78 | 50 | 10 | 9 | 9 | 0 | 0 | `parallel-dispatch.md` |
+| `scripts/e2e/chart-released-upgrade-check.sh` | 75 | 4 | 45 | 6 | 10 | 10 | 0 | `testing.md`, `operations/upgrade.md`, `operations/release.md` |
+| `scripts/agent/pr-requeue-eligible.py` | 73 | 24 | 43 | 0 | 6 | 0 | 0 | `parallel-dispatch.md` |
+| `scripts/dogfood/e2e-mirror-hits.sh` | 74 | 21 | 27 | 6 | 10 | 10 | 0 | a plan, `q408-untrusted-pr-egress.md` |
+| `scripts/dogfood/e2e-mirror-validate.sh` | 72 | 38 | 14 | 0 | 10 | 9 | 1 | a plan, `q408-untrusted-pr-egress.md` |
+| **Total** | **1,105** | **342 (31%)** | **431 (39%)** | **113 (10%)** | **105 (10%)** | **110 (10%)** | **4** | |
 
 The census's own header count for the two Python files is 79 and 74; the classification read the docstring body alone, 78 and 73.
-Another 43 shell headers under `scripts/` run 41 to 70 lines.
+Another 43 shell files under `scripts/` have headers of 41 to 70 lines, counted per file as the table above is; counted per block it is 42, because `scripts/dogfood/lib/lease.sh` has two header blocks.
 
 ## What the long blocks hold
 
@@ -134,7 +134,7 @@ Another 43 shell headers under `scripts/` run 41 to 70 lines.
 Every line of each block was put in one of six classes:
 
 - **Rationale with no other copy**: why the code or design is this way, rejected alternatives, measurements argued from, with `docs/` searched for the claim and nothing found.
-- **Already in `docs/`**: the same rationale stated on a page, which the classification names.
+- **Already in `docs/`**: the same rationale stated on a page, named in the tables' last column.
 - **History**: what changed, what prompted it, dates; this belongs in a commit message.
 - **Contract and usage**: what stays under `code-comments.md`, meaning a header's purpose and invocation, a doc comment's contract, a one-clause trap, precision the code cannot hold.
 - **Procedure**: steps an operator or contributor follows, environment variables, how to debug; this belongs in `docs/operations/` or `docs/development/`.
@@ -156,10 +156,12 @@ The rest are unchecked judgments, and the readers flagged their already-document
 | Restates code | 26 | 4% |
 
 The unique rationale is concentrated: 9 of the 36 blocks hold any, and two script headers hold 46 of the 72 lines (`check-registry-mirror-render.sh` 26, `check-template-library.sh` 20).
-A sample of 36 drawn this way cannot pin the share closely, so read it as "about a tenth, held by a minority of blocks", not as a rate to multiply out.
+A sample of 36 cannot pin the shares closely.
+Resampling the 36 blocks with each block's lines kept together (20,000 draws, `random.seed(1433)`) gives 95% intervals of 3% to 18% for rationale with no other copy, 23% to 42% for already in `docs/`, 38% to 53% for contract, and 11% to 39% for the share of blocks holding any unique rationale.
 
 **What it changes.** The row expected most long blocks to hold rationale with no other copy.
-The sample says otherwise for long blocks in general: under half of a typical long block is contract that stays, a third is already in `docs/` and can go with a pointer, and the unique rationale that has to move first is about a tenth.
+The sample says otherwise for long blocks in general, and the figure that carries it is the block count: 9 of 36 hold any, and the interval's upper end is under half.
+By line, under half of a typical long block is contract that stays, a third is already in `docs/` and can go with a pointer, and the unique rationale that has to move first is about a tenth.
 The starting set is the exception the row was pointing at: over 70 lines, a third of a header is unique rationale and the share of contract falls to a tenth.
 So most of this half is deletion with a pointer, which needs no doc edit, and the doc edits concentrate in a few dozen blocks.
 
@@ -169,11 +171,11 @@ The receiving pages named for every block that held unique rationale, across the
 
 | Receiving page | Sources | Route |
 |---|---|---|
-| `docs/development/testing.md` | `local-throttle.sh`, `chart-released-upgrade-check.sh`, `check-template-library.sh`, `check-registry-mirror-render.sh`, `queue.py`, `cmd/worker/worker_test.go`, `.github/workflows/rung-order.yml`; `e2e-mirror-hits.sh` and `e2e-mirror-validate.sh` as the alternative to an operations page | Agent |
+| `docs/development/testing.md` | `local-throttle.sh`, `chart-released-upgrade-check.sh`, `check-template-library.sh`, `check-registry-mirror-render.sh`, `queue.py`, `cmd/worker/worker_test.go`, `.github/workflows/rung-order.yml`; `e2e-mirror-hits.sh` and `e2e-mirror-validate.sh` as the alternative to an operations page | Agent (B-test); `rung-order.yml` and `local-throttle.sh` route to the maintainer and go in B-maint and A1-agent |
 | `docs/development/maintaining-backlog.md` | `check-plan-index.sh`, `git-merge-gate-lists.sh`, `git-merge-roadmap.sh` | Agent |
-| `docs/development/parallel-dispatch.md` | `pr-mergeability-watch.py`, `pr-requeue-eligible.py` | Agent, though both sources route to the maintainer |
+| `docs/development/parallel-dispatch.md` | `pr-mergeability-watch.py`, `pr-requeue-eligible.py` | Maintainer, in A1-agent, because both sources route there |
 | `docs/development/bash-style.md` | `workflow-acting-steps-test.sh` | Agent |
-| `docs/development/kubernetes-conventions.md` | `cmd/gmc/config/admission-policy/namespace-psa-guard.yaml` | Agent, though the source routes to the maintainer |
+| `docs/development/kubernetes-conventions.md` | `cmd/gmc/config/admission-policy/namespace-psa-guard.yaml` | Maintainer, in B-maint, because the source routes there |
 | `docs/operations/release.md` | `validate-release.sh` | Maintainer |
 | `docs/operations/kata-dind-workloads.md` | `mirror-timing.sh`, and `e2e-mirror-*.sh` if they go there | Maintainer |
 | `docs/design/04-operational-flows.md` | `q422_quota_admission_test.go` (3 lines) | Maintainer |
@@ -189,13 +191,22 @@ And `docs/design/` received 6 of the 414 unique lines counted across the sample 
 
 ## The slices
 
-Route is read from [`.claude/merge-posture.md`](../../.claude/merge-posture.md) on 2026-11-29: `docs/design/**`, `docs/operations/**`, `.github/**`, `scripts/agent/**`, `devtools/agent/**`, `charts/**`, `cmd/*/config/**`, the `api/` CRD trees, `hooks/**`, `mk/gate-lists.mk`, `mkdocs.yml` and `docs/assets/**` route to the maintainer; `docs/development/`, `docs/plan/`, `docs/queue/` and the rest of the tree route to an agent.
-`scripts/merge-posture.py --route` is the authority per PR; this column is the prediction.
+Route is read from [`.claude/merge-posture.md`](../../.claude/merge-posture.md) on 2026-11-29: `docs/design/**`, `docs/operations/**`, `.github/workflows/**`, `.github/actions/**`, `scripts/agent/**`, `devtools/agent/**`, `charts/**`, `cmd/*/config/**`, the `api/` CRD trees, `hooks/**`, `mk/gate-lists.mk`, `mkdocs.yml` and `docs/assets/**` route to the maintainer; `docs/development/`, `docs/plan/`, `docs/queue/` and the rest of the tree route to an agent.
+The `session-review-mode` skill's `scripts/merge-posture.py --route` is the authority per PR (it is not in this repo, and `.claude/merge-posture.md` names it by the skill's path); this column is the prediction.
 
 **The rule that makes Phase A parallel.** An A2 slice edits no doc page except its own ledger section on this one.
 It cuts a long block to its contract, replaces the already-documented part with a pointer to the page that holds it, drops history and restated code, moves procedure only where a pointer already reaches it, and leaves the unique rationale in place, logging it under its slice's heading in [the ledger](#phase-b-ledger).
 Phase B then moves each page's logged rationale in one PR per receiving page and shrinks those blocks.
 The rationale is never deleted before its copy lands, and no two Phase A PRs share a doc page.
+No slice edits [§ Status](#status) or this plan's row in `docs/plan/README.md`: the orchestrator flips both, once per phase, so fifteen parallel PRs do not collide on one table row.
+
+**Scripts whose header is their `--help`.** A header is read by more than its next editor where the script prints it, and no reference search finds those readers.
+Twelve shell scripts print some or all of their header: `scripts/ci/check-tools.sh`, `scripts/docs/alloc-queue-id.sh`, `scripts/docs/find-duplicate-rows.sh`, `scripts/dogfood/ci-identity-setup.sh`, `scripts/dogfood/soak-readings.sh`, `scripts/e2e/e2e-github-cleanup.sh`, and in `scripts/release/` `api-surface-since.sh`, `check-runner-window.sh`, `check-vuln-policy.sh`, `operator-caveats-since.sh`, `release-delta.sh` and `semver-floor.sh`.
+Four Python scripts pass their whole module docstring to `argparse` as the help description: `scripts/docs/check-design-scope.py`, `check-row-commits.py`, `check-tier-claims.py` and `scripts/manifest/check-dashboard-render.py`.
+Found with `git grep -n -E '(sed|awk|grep|head|tail).*("\$0"|\$0\b|BASH_SOURCE)' -- 'scripts/*.sh'` and `git grep -n __doc__ -- 'scripts/*.py'`, so a script that prints its header some other way is missed; treat the list as a floor.
+`soak-readings.sh` prints a fixed range, `sed -n '2,28p'`, which a shortened header silently breaks.
+A slice shrinking one of these headers keeps the usage it prints, or moves that usage into a `usage()` heredoc in the same PR, and compares `--help` output before and after.
+None is in A1's nine; they fall in A2-6, A2-7, A2-8, A2-9 and A2-10.
 
 **A1 runs first and alone**, because it is the worked example the A2 slices copy, and because the header decision waits on its rewritten headers.
 It does its own moves, since nothing runs beside it.
@@ -219,21 +230,26 @@ It does its own moves, since nothing runs beside it.
 | A2-13 | `deploy/`, `updatecli.d/`, root `Makefile` and root YAML other than `mkdocs.yml`, `claude-usage/` | Ledger only | Agent | Parallel |
 | A2-wf | `.github/` | Ledger only | Maintainer | Parallel |
 | A2-ship | `charts/`, `cmd/*/config/`, `api/`, `cmd/*/api/`, `hooks/`, `mk/`, `mkdocs.yml`, `docs/assets/`, `docs/operations/examples/` | Ledger only | Maintainer | Parallel |
-| B-test | Sources logged for `testing.md` | `testing.md` | Agent, unless a source routes to the maintainer | After A2 |
-| B-backlog | Sources logged for `maintaining-backlog.md` | `maintaining-backlog.md` | Agent | After A2, beside B-test |
-| B-dev | Sources logged for every other `docs/development/` page | Those pages | Agent | After A2, beside B-test |
+| B-test | Agent-routed sources logged for `testing.md` | `testing.md` | Agent | After A2 |
+| B-backlog | Agent-routed sources logged for `maintaining-backlog.md` | `maintaining-backlog.md` | Agent | After A2, beside B-test |
+| B-dev | Agent-routed sources logged for every other `docs/development/` page | Those pages | Agent | After A2, beside B-test |
 | B-pub | Sources logged for `docs/operations/` and `docs/design/` | Those pages | Maintainer | After A2, beside B-test |
+| B-maint | Maintainer-routed sources logged for a `docs/development/` page | Those pages | Maintainer | After B-test, B-backlog and B-dev have merged |
 | C-header | The header gate, if built | `code-comments.md` § What enforces this | Maintainer (`mk/gate-lists.mk`) | After A1 |
-| C-go | The Go in-body cap, if built | `code-comments.md` § What enforces this | Maintainer (`mk/gate-lists.mk`) | Any time |
+| C-go | The Go in-body cap, if built | `code-comments.md` § What enforces this | Maintainer (`mk/gate-lists.mk`) | Any time, but not beside C-header: both edit the same section |
 | Z | Re-run the census, refresh `code-comments.md`'s table and figures, close the row | `code-comments.md` | Agent | Last |
 
 The A2 slices are sized at roughly 1,000 to 2,900 lines of long blocks each, from [the area table](#the-population), which is the range the mechanical sweeps carried.
 `scripts/` rest and `scripts/docs/` sit at the top of it; split either by subdirectory if a worker finds it does not fit one session.
 
-**The maintainer's merges: five**, A1-agent, A2-wf, A2-ship and B-pub, plus one per gate built in phase C. Four of those are forced by where the source sits, which no cut can avoid short of leaving those comments long.
-The fifth, B-pub, is one PR for every `docs/operations/` and `docs/design/` receipt rather than one per page; it can only grow if a source routed to the maintainer also needs a `docs/development/` page, which A1-agent already absorbs.
+**The maintainer's merges: at least five**, plus one per gate built in phase C. Three are forced by where the source sits, A1-agent, A2-wf and A2-ship, which no cut avoids short of leaving those comments long.
+B-pub is the fourth, one PR for every `docs/operations/` and `docs/design/` receipt rather than one per page.
+B-maint is the fifth: a source that routes to the maintainer and feeds a `docs/development/` page, which the sample already holds twice (`.github/workflows/rung-order.yml` into `testing.md`, `cmd/gmc/config/admission-policy/namespace-psa-guard.yaml` into `kubernetes-conventions.md`).
+B-maint runs after the agent-routed B PRs on those pages have merged, so no two open PRs edit one page; it is one PR however many such sources the ledger collects.
+The count is a floor: the sample is 36 of 1,447 blocks, and a ledger line logged after B-pub or B-maint has merged needs one more maintainer PR.
 
-A B slice whose sources include a maintainer-routed file inherits that route; group such sources into B-pub where the receiving page allows, to keep the count at five.
+**A block feeding two pages is shrunk once.** Its ledger line names both pages, the first B PR to merge moves its part and leaves the block, and the second moves the rest and shrinks it.
+Two B PRs therefore never shrink the same block in parallel.
 
 ### Phase B ledger
 
@@ -290,7 +306,8 @@ A header is checkable by position, and on a newly added script every header line
 | Sampled headers whose contract-and-usage lines alone exceed ten | 7 of 11, four of them by one line |
 
 **The recommendation: gate it, on added files only, but not until A1 has rewritten the nine headers, and set the number from what those rewrites keep.** At ten it fires on about three new scripts in five, and the sample's readers marked over ten lines of contract and usage in seven of eleven headers: `release-delta.sh` keeps 25 lines of what it prints, `check-template-library.sh` 38 lines of assertions.
-Either that usage belongs in `--help` rather than the header, in which case ten is right and the rewrites will show it, or ten is too low for a script with a real interface.
+Either that usage belongs in a `usage()` heredoc rather than the header, in which case ten is right and the rewrites will show it, or ten is too low for a script with a real interface.
+For the scripts that print their own header (`release-delta.sh` among them), the header *is* the `--help`, so a ten-line header and a full `--help` cannot both hold unless the help text moves into the script body.
 The recommendation rests on that unresolved split; if A1 lands headers of ten lines or fewer without losing an invocation detail, gate at ten.
 If it cannot, the rewritten headers give the number.
 Gating the existing tree is not recommended at any number: 301 shell headers would need an exemption list longer than the gate.
@@ -483,41 +500,41 @@ For the Go cap, each Go in-body block over N lines is blamed with `git blame --p
 
 `random.seed(1433)`, then `random.sample(frame, 36)`, where `frame` is the TSV's rows of ten lines or more outside the two exempt kinds, in the script's output order:
 
-| Block | Lines | Unique | In `docs/` | History | Contract | Procedure | Restates |
-|---|---|---|---|---|---|---|---|
-| `cmd/agc/internal/controller/integration/v2_restart_reclaim_test.go:87` | 15 | 0 | 5 | 3 | 7 | 0 | 0 |
-| `cmd/worker/worker_test.go:26` | 12 | 4 | 0 | 0 | 8 | 0 | 0 |
-| `.github/workflows/e2e-reusable.yml:523` | 11 | 0 | 2 | 4 | 5 | 0 | 0 |
-| `cmd/gmc/config/admission-policy/namespace-psa-guard.yaml:43` | 11 | 3 | 0 | 0 | 8 | 0 | 0 |
-| `cmd/gmc/internal/scalesetscope/scalesetscope.go:53` | 10 | 0 | 4 | 0 | 6 | 0 | 0 |
-| `devtools/agent/gothrottle/decide.go:200` | 10 | 0 | 5 | 0 | 5 | 0 | 0 |
-| `.github/workflows/rung-order.yml:1` | 18 | 3 | 3 | 3 | 6 | 0 | 3 |
-| `broker/crypto.go:36` | 10 | 0 | 0 | 0 | 10 | 0 | 0 |
-| `scripts/dogfood/workers-test.sh:2` | 11 | 0 | 5 | 1 | 5 | 0 | 0 |
-| `devtools/docs/roadmapcheck/badges.go:12` | 23 | 0 | 15 | 0 | 8 | 0 | 0 |
-| `cmd/gmc/internal/controller/agc_vpa.go:16` | 12 | 3 | 5 | 0 | 4 | 0 | 0 |
-| `artifacthub-repo.yml:1` | 21 | 0 | 5 | 0 | 5 | 11 | 0 |
-| `scripts/ci/check-path-filters.sh:105` | 12 | 0 | 3 | 0 | 9 | 0 | 0 |
-| `cmd/agc/internal/provisioner/abandoned_rerun_internal_test.go:259` | 14 | 0 | 10 | 0 | 4 | 0 | 0 |
-| `scripts/ci/workflow-acting-steps-test.sh:55` | 12 | 5 | 5 | 0 | 2 | 0 | 0 |
-| `scripts/fetch/retry.sh:2` | 17 | 0 | 6 | 0 | 11 | 0 | 0 |
-| `cmd/agc/internal/controller/integration/drain_eviction_test.go:237` | 10 | 0 | 7 | 0 | 3 | 0 | 0 |
-| `scripts/ci/check-template-library.sh:2` | 65 | 20 | 6 | 1 | 38 | 0 | 0 |
-| `scripts/release/release-delta.sh:2` | 31 | 0 | 6 | 0 | 25 | 0 | 0 |
-| `broker/brokertest/server.go:267` | 11 | 0 | 3 | 0 | 8 | 0 | 0 |
-| `cmd/proxy/shutdown_test.go:184` | 10 | 0 | 5 | 0 | 5 | 0 | 0 |
-| `scripts/docs/queue.py:1097` | 19 | 5 | 0 | 5 | 9 | 0 | 0 |
-| `cmd/gmc/internal/controller/actionsgateway_v2_builder.go:27` | 14 | 0 | 8 | 2 | 4 | 0 | 0 |
-| `scripts/go/check-codegen-drift-test.sh:2` | 28 | 0 | 5 | 5 | 18 | 0 | 0 |
-| `.github/workflows/security-scan.yml:375` | 13 | 0 | 9 | 0 | 4 | 0 | 0 |
-| `cmd/agc/internal/scalesetlistener/listener.go:296` | 12 | 0 | 3 | 0 | 9 | 0 | 0 |
-| `scripts/e2e/chart-reinstall-check.sh:2` | 49 | 0 | 27 | 7 | 11 | 4 | 0 |
-| `cmd/agc/internal/controller/integration/q422_quota_admission_test.go:77` | 14 | 3 | 2 | 0 | 6 | 0 | 3 |
-| `scripts/e2e/autoscaler-cluster.sh:2` | 35 | 0 | 26 | 0 | 9 | 0 | 0 |
-| `cmd/gmc/internal/logtest/logtest.go:34` | 17 | 0 | 5 | 0 | 12 | 0 | 0 |
-| `cmd/agc/internal/provisioner/provisioner.go:97` | 13 | 0 | 2 | 0 | 9 | 2 | 0 |
-| `cmd/gmc/test/e2e/hpa_pdb_test.go:132` | 10 | 0 | 4 | 1 | 5 | 0 | 0 |
-| `scripts/docs/check-em-dash.sh:2` | 37 | 0 | 16 | 4 | 11 | 0 | 6 |
-| `scaleset/types.go:77` | 11 | 0 | 2 | 4 | 5 | 0 | 0 |
-| `cmd/agc/internal/provisioner/provisioner.go:1220` | 23 | 0 | 13 | 0 | 10 | 0 | 0 |
-| `scripts/manifest/check-registry-mirror-render.sh:2` | 53 | 26 | 2 | 0 | 11 | 0 | 14 |
+| Block | Lines | Unique | In `docs/` | History | Contract | Procedure | Restates | Where the docs copy is |
+|---|---|---|---|---|---|---|---|---|
+| `cmd/agc/internal/controller/integration/v2_restart_reclaim_test.go:87` | 15 | 0 | 5 | 3 | 7 | 0 | 0 | `operations/troubleshooting.md` |
+| `cmd/worker/worker_test.go:26` | 12 | 4 | 0 | 0 | 8 | 0 | 0 | none |
+| `.github/workflows/e2e-reusable.yml:523` | 11 | 0 | 2 | 4 | 5 | 0 | 0 | `development/testing.md` |
+| `cmd/gmc/config/admission-policy/namespace-psa-guard.yaml:43` | 11 | 3 | 0 | 0 | 8 | 0 | 0 | none |
+| `cmd/gmc/internal/scalesetscope/scalesetscope.go:53` | 10 | 0 | 4 | 0 | 6 | 0 | 0 | `design/05-security.md` |
+| `devtools/agent/gothrottle/decide.go:200` | 10 | 0 | 5 | 0 | 5 | 0 | 0 | `development/testing.md` |
+| `.github/workflows/rung-order.yml:1` | 18 | 3 | 3 | 3 | 6 | 0 | 3 | `design/04-operational-flows.md` |
+| `broker/crypto.go:36` | 10 | 0 | 0 | 0 | 10 | 0 | 0 | none |
+| `scripts/dogfood/workers-test.sh:2` | 11 | 0 | 5 | 1 | 5 | 0 | 0 | `development/testing.md`, `operations/troubleshooting.md` |
+| `devtools/docs/roadmapcheck/badges.go:12` | 23 | 0 | 15 | 0 | 8 | 0 | 0 | `development/website.md` |
+| `cmd/gmc/internal/controller/agc_vpa.go:16` | 12 | 3 | 5 | 0 | 4 | 0 | 0 | `design/02-architecture.md`, `design/appendix-e-capacity-planning.md` |
+| `artifacthub-repo.yml:1` | 21 | 0 | 5 | 0 | 5 | 11 | 0 | `operations/release.md` |
+| `scripts/ci/check-path-filters.sh:105` | 12 | 0 | 3 | 0 | 9 | 0 | 0 | `development/testing.md` |
+| `cmd/agc/internal/provisioner/abandoned_rerun_internal_test.go:259` | 14 | 0 | 10 | 0 | 4 | 0 | 0 | `design/04-operational-flows.md`, `design/02-architecture.md`, `development/testing.md` |
+| `scripts/ci/workflow-acting-steps-test.sh:55` | 12 | 5 | 5 | 0 | 2 | 0 | 0 | `development/testing.md` |
+| `scripts/fetch/retry.sh:2` | 17 | 0 | 6 | 0 | 11 | 0 | 0 | `development/testing.md`, in part |
+| `cmd/agc/internal/controller/integration/drain_eviction_test.go:237` | 10 | 0 | 7 | 0 | 3 | 0 | 0 | `design/04-operational-flows.md` |
+| `scripts/ci/check-template-library.sh:2` | 65 | 20 | 6 | 1 | 38 | 0 | 0 | `operations/runner-template-library.md` |
+| `scripts/release/release-delta.sh:2` | 31 | 0 | 6 | 0 | 25 | 0 | 0 | `operations/release.md`, `development/maintaining-backlog.md` |
+| `broker/brokertest/server.go:267` | 11 | 0 | 3 | 0 | 8 | 0 | 0 | `design/03-api-contracts.md`, weakly |
+| `cmd/proxy/shutdown_test.go:184` | 10 | 0 | 5 | 0 | 5 | 0 | 0 | `operations/troubleshooting.md`, `operations/node-shutdown-budgets.md`, `design/02-architecture.md` |
+| `scripts/docs/queue.py:1097` | 19 | 5 | 0 | 5 | 9 | 0 | 0 | none |
+| `cmd/gmc/internal/controller/actionsgateway_v2_builder.go:27` | 14 | 0 | 8 | 2 | 4 | 0 | 0 | `design/appendix-h-v2-api-decomposition.md` |
+| `scripts/go/check-codegen-drift-test.sh:2` | 28 | 0 | 5 | 5 | 18 | 0 | 0 | `development/testing.md` |
+| `.github/workflows/security-scan.yml:375` | 13 | 0 | 9 | 0 | 4 | 0 | 0 | `development/testing.md` |
+| `cmd/agc/internal/scalesetlistener/listener.go:296` | 12 | 0 | 3 | 0 | 9 | 0 | 0 | `design/04-operational-flows.md` |
+| `scripts/e2e/chart-reinstall-check.sh:2` | 49 | 0 | 27 | 7 | 11 | 4 | 0 | `development/testing.md`, `development/kubernetes-conventions.md`, `design/05-security.md`, an archived plan |
+| `cmd/agc/internal/controller/integration/q422_quota_admission_test.go:77` | 14 | 3 | 2 | 0 | 6 | 0 | 3 | `design/04-operational-flows.md` |
+| `scripts/e2e/autoscaler-cluster.sh:2` | 35 | 0 | 26 | 0 | 9 | 0 | 0 | `development/testing.md` |
+| `cmd/gmc/internal/logtest/logtest.go:34` | 17 | 0 | 5 | 0 | 12 | 0 | 0 | `development/testing.md` |
+| `cmd/agc/internal/provisioner/provisioner.go:97` | 13 | 0 | 2 | 0 | 9 | 2 | 0 | `design/03-api-contracts.md` |
+| `cmd/gmc/test/e2e/hpa_pdb_test.go:132` | 10 | 0 | 4 | 1 | 5 | 0 | 0 | an archived plan only |
+| `scripts/docs/check-em-dash.sh:2` | 37 | 0 | 16 | 4 | 11 | 0 | 6 | `development/documentation-standards.md`, `development/testing.md` |
+| `scaleset/types.go:77` | 11 | 0 | 2 | 4 | 5 | 0 | 0 | `operations/troubleshooting.md`, an archived plan |
+| `cmd/agc/internal/provisioner/provisioner.go:1220` | 23 | 0 | 13 | 0 | 10 | 0 | 0 | `design/04-operational-flows.md`, `design/02-architecture.md` |
+| `scripts/manifest/check-registry-mirror-render.sh:2` | 53 | 26 | 2 | 0 | 11 | 0 | 14 | `development/testing.md` |
