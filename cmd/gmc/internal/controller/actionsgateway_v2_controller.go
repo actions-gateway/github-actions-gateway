@@ -831,7 +831,7 @@ func (r *ActionsGatewayV2Reconciler) updateStatus(ctx context.Context, ag *gmcv2
 			fmt.Sprintf("AGC control-plane egress is attributed to EgressProxy %q", proxy.Name))
 	}
 
-	// Egress audit attribution: whether either half of the audit attribution pair is off, so a
+	// Egress audit attribution: whether either half of the egress-attribution pair is off, so a
 	// fleet-wide reader can tell which tenants' egress records resolve to no job. The
 	// audit twin of EgressUnattributed above, and abnormal-is-True for the same reason it
 	// is: True is expected on a gateway that never opted in, and it never gates Ready. A
@@ -1044,7 +1044,7 @@ func (r *ActionsGatewayV2Reconciler) setDegraded(ctx context.Context, ag *gmcv2.
 
 // egressAuditAttribution reports the EgressAuditUnattributed reason and message for a
 // gateway and its resolved control-plane proxy (nil for direct egress), from the two
-// halves of the audit attribution pair: the gateway's own spec.auditLogging, which names
+// halves of the egress-attribution pair: the gateway's own spec.auditLogging, which names
 // the tenant and job that held a worker address, and the proxy's spec.auditLogging,
 // which carries the source address to join on. ReasonEgressAuditJoined is the only
 // cleared state; every other reason names the half to turn on, because that is the

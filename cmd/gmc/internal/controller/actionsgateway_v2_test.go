@@ -1036,7 +1036,7 @@ func TestBuildAGCDeploymentV2_OOMKillReasons(t *testing.T) {
 		agcEnv(buildAGCDeploymentV2(act, "agc:test", nil, gmcv2.SecurityProfileBaseline, nil))["AGC_OOM_KILL_REASONS"])
 }
 
-// TestEgressAuditAttribution covers all five states of the audit attribution pair the
+// TestEgressAuditAttribution covers all five states of the egress-attribution pair the
 // EgressAuditUnattributed condition reports, including the two half-on ones —
 // each names the half still to turn on, because that is what the operator does next.
 func TestEgressAuditAttribution(t *testing.T) {

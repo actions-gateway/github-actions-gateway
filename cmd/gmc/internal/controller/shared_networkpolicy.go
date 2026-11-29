@@ -66,7 +66,7 @@ const (
 	// kube-dns podSelector cannot match. Allowing the whole 169.254.0.0/16 block
 	// is the simplest correct rule and stays within the egress-IP attribution property:
 	// link-local is non-routable and node-scoped, so it cannot reach an arbitrary
-	// external resolver — the DNS-exfiltration channel stays closed.
+	// external resolver, so a pod still cannot choose its own resolver.
 	// See dnsEgressRule.
 	dnsNodeLocalCIDR = "169.254.0.0/16"
 )

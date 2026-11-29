@@ -90,7 +90,8 @@ func nonrootPodSecurityContext() *corev1.PodSecurityContext {
 // cmd/proxy absorbs the race in-process instead, by holding the CONNECT listener
 // open after SIGTERM until arrivals go quiet (lingerForEndpointRemoval). That
 // linger is spent INSIDE the drain budget rather than ahead of it, so it costs
-// nothing here: the two waits overlap, and the worst case is unchanged.
+// nothing here: the two waits overlap, and the worst case stays the 60s the
+// arithmetic below sizes.
 //
 // The arithmetic — every term is a real wait the kubelet must accommodate:
 //
