@@ -238,7 +238,7 @@ func TestAutoscalerDeclination(t *testing.T) {
 		},
 
 		// --- one loop's two verdicts, at recorder resolutions that can tell
-		// --- them apart -----------------------------------------------
+		// --- them apart ------------------------------------------------------
 		{
 			// The measured case, in the recorder generation that can resolve it. A
 			// real cluster-autoscaler emitted exactly this pair for one pod 4ms

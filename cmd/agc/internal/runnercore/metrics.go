@@ -45,7 +45,8 @@ type Metrics struct {
 	// EvictionRerunWithheld counts disruption recoveries that deliberately did not ask
 	// GitHub to re-run. Split by reason:
 	//
-	//   - run_cancelled (every cause on the scale-set tier): the run
+	//   - run_cancelled (cause deletion on the classic tier, every cause on the
+	//     scale-set tier): the run
 	//     concluded `cancelled` by someone other than GAG, which rerun-failed-jobs
 	//     accepts, so a re-run would re-queue a job a human or a concurrency group
 	//     stopped — the cancel runbook's own remedy for a worker that will not stop is to

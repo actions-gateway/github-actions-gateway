@@ -274,7 +274,7 @@ func (r *RunnerSetReconciler) reconcileScaleSetListener(ctx context.Context, log
 // classic multiplexer's lifecycle.
 func (r *RunnerSetReconciler) ensureScaleSetListener(ctx context.Context, log *slog.Logger, key types.NamespacedName, rs *v2.RunnerSet, refs *resolvedRefs) (*scaleSetListenerHandle, error) {
 	// The drain has run: this process deletes no more sessions, so it must open no
-	// more. Measured — without this a reconcile queued before shutdown opens
+	// more. Without this a reconcile queued before shutdown opens
 	// the scale set's single session on its way out, and since GitHub holds a session
 	// until its owner deletes it, the successor AGC can never open its own.
 	if r.stopped.Load() {

@@ -275,10 +275,11 @@ func TestCapacityRecord_ChangeDetection(t *testing.T) {
 	assert.Equal(t, int32(4), last.Total, "the record keeps the latest advertisement, not a history")
 }
 
-// TestScaleSetCapacityFunc_WakesReconcilerOnChange: an idle set
-// requeues after nothing — no worker pods to reap, no pending workers, no projected
-// proxy share to re-check — so without the wake a capacity change observed by the poll
-// loop reaches status only on controller-runtime's 10h default resync.
+// TestScaleSetCapacityFunc_WakesReconcilerOnChange: an idle set requeues after nothing
+// — no worker pods to reap, no pending workers, no projected proxy share to re-check —
+// so without the wake a capacity change observed by the poll loop reaches status only
+// on controller-runtime's 10h default resync. The release gate's capacity leg measured
+// it: withheldCapacity still read 2 half an hour after the quota was restored.
 func TestScaleSetCapacityFunc_WakesReconcilerOnChange(t *testing.T) {
 	const ns = "team-a"
 	ctx := context.Background()

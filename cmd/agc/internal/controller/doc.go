@@ -37,8 +37,8 @@
 // lives on the cluster-scoped RuntimeClass, not the pod template. Without this the
 // WorkerQuota conditions, the pre-claim gate, and the scale-set capacity integer all
 // under-count a Kata worker. Read-only on a kind that carries no tenant data; the
-// read is fail-open, so an install that has not yet been granted it counts no
-// RuntimeClass overhead. Cluster-scoped, so it is bound by the per-gateway
+// read is fail-open, so an install that has not yet been granted it counts no overhead
+// it would have read from the RuntimeClass. Cluster-scoped, so it is bound by the per-gateway
 // agc-clusterrunnertemplate-reader ClusterRoleBinding, not the tenant RoleBinding.
 // +kubebuilder:rbac:groups=node.k8s.io,resources=runtimeclasses,verbs=get;list;watch
 //
