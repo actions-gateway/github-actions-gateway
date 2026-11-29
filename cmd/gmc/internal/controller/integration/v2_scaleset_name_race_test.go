@@ -25,13 +25,13 @@ import (
 const scaleSetRaceIterations = 50
 
 // TestV2_ScaleSetNameGuard_ConcurrentPairIsReported pins the bound on a residual the
-// scale-set name guard accepts (05-security.md). The scale-set name guard arbitrates
-// a pair from reads of what is already stored, so a RunnerSet and its ActionsGateway
-// created at once can each see the pair incomplete and both be admitted onto an
-// established tenant's name. The established gateway must then report the collision,
-// and a raced gateway's finalizer write, which the GMC needs before it provisions
-// anything, must be refused while the pair collides. The test logs how many raced
-// gateways got the finalizer anyway, from a reconcile landing between the two creates.
+// scale-set name guard accepts (05-security.md). The guard arbitrates a pair from
+// reads of what is already stored, so a RunnerSet and its ActionsGateway created at
+// once can each see the pair incomplete and both be admitted onto an established
+// tenant's name. The established gateway must then report the collision, and a raced
+// gateway's finalizer write, which the GMC needs before it provisions anything, must
+// be refused while the pair collides. The test logs how many raced gateways got the
+// finalizer anyway, from a reconcile landing between the two creates.
 func TestV2_ScaleSetNameGuard_ConcurrentPairIsReported(t *testing.T) {
 	const (
 		nsA    = "v2-ssname-race-a"

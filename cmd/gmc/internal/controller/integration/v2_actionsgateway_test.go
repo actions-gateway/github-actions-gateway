@@ -441,12 +441,12 @@ func TestV2_ActionsGateway_FailsClosedWithoutCredential(t *testing.T) {
 	assert.Error(t, k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: "gw-agc"}, &dep))
 }
 
-// TestV2_ActionsGateway_WorkloadIdentityProvisions asserts the workload-identity contract: a
-// well-formed WorkloadIdentity gateway holds NO GitHub App Secret yet provisions a
-// full AGC control plane under real-apiserver CEL. It clears CredentialUnavailable
-// (there is no Secret to be missing), stamps the signer config env, projects a
-// Vault-audience ServiceAccount token instead of mounting a Secret, and never places
-// the App key in env — the no-PEM delegation path is wired end to end.
+// TestV2_ActionsGateway_WorkloadIdentityProvisions asserts the workload-identity
+// contract: a well-formed WorkloadIdentity gateway holds NO GitHub App Secret yet
+// provisions a full AGC control plane under real-apiserver CEL. It clears
+// CredentialUnavailable (there is no Secret to be missing), stamps the signer config
+// env, projects a Vault-audience ServiceAccount token instead of mounting a Secret, and
+// never places the App key in env — the no-PEM delegation path is wired end to end.
 func TestV2_ActionsGateway_WorkloadIdentityProvisions(t *testing.T) {
 	const ns = "v2-ag-wi"
 	createNamespace(t, ns)
@@ -498,11 +498,11 @@ func TestV2_ActionsGateway_WorkloadIdentityProvisions(t *testing.T) {
 }
 
 // TestV2_ActionsGateway_WorkloadIdentityVaultEgressNetworkPolicy asserts the Vault
-// egress contract under the real apiserver (CEL accepts signer.vault.networkPolicy, and the
-// field round-trips so the reconciler reads it back): a WorkloadIdentity gateway whose
-// Vault signer declares a NetworkPolicy CIDR peer gets a scoped AGC→Vault egress rule on
-// its own AGC NetworkPolicy, on the Vault API port from the address — additive to the
-// default-deny baseline (DNS + apiserver), never a broaden-to-all-egress.
+// egress contract under the real apiserver (CEL accepts signer.vault.networkPolicy, and
+// the field round-trips so the reconciler reads it back): a WorkloadIdentity gateway
+// whose Vault signer declares a NetworkPolicy CIDR peer gets a scoped AGC→Vault egress
+// rule on its own AGC NetworkPolicy, on the Vault API port from the address — additive
+// to the default-deny baseline (DNS + apiserver), never a broaden-to-all-egress.
 func TestV2_ActionsGateway_WorkloadIdentityVaultEgressNetworkPolicy(t *testing.T) {
 	const ns = "v2-ag-wi-np"
 	createNamespace(t, ns)

@@ -138,8 +138,8 @@ func TestV2_EgressProxy_Attribution_RunsUnderTheShippedRBAC(t *testing.T) {
 }
 
 // A namespace that opts in after another is already projected changes the
-// attributed set, so the pool reissues a bundle that already exists, which is a
-// patch on two owned Secrets.
+// attributed set, so the pool reissues a bundle that already exists: an update of
+// two owned Secrets, since the shipped RBAC grants no patch on them.
 func TestV2_EgressProxy_Attribution_AddsASecondConsumerUnderTheShippedRBAC(t *testing.T) {
 	installGMCShippedRBAC(t)
 	const providerNS = "v2-attr-rbac-second-provider"

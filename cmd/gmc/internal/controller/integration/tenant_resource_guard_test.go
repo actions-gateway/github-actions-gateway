@@ -217,7 +217,7 @@ func newAddOnObject(gvk schema.GroupVersionKind, ns, name string) *unstructured.
 }
 
 // TestGMC_TenantResourceGuard_ConfinesConfigMapAndAddOnWrites: the guard also
-// matches the add-on kinds the GMC ClusterRole grants writes on,
+// matches ConfigMaps and the add-on kinds the GMC ClusterRole grants writes on,
 // so ConfigMaps, CNI-native policies and ServiceMonitors are confined to marked
 // tenant namespaces like the original provisioning kinds. The ConfigMap
 // exceptions are each admitted, and each denial case breaks one of their
