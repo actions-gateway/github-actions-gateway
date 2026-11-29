@@ -33,7 +33,7 @@ REPO_ROOT="$(git rev-parse --show-toplevel)"
 ALLOC="$REPO_ROOT/scripts/docs/alloc-queue-id.sh"
 
 # The fleet size, and the highest ID the fixture backlog carries. Eight workers
-# from a floor of 900 must come away with Q901..Q908.
+# from a floor of 900 must come away with the eight IDs above it.
 readonly FLEET=8
 readonly FLOOR=900
 
@@ -125,7 +125,7 @@ stub_gh() {
 }
 
 # fixture DIR — build an isolated origin/worktree pair and a `gh` stub under
-# DIR. The store it writes carries one item, Q900, so the floor is known.
+# DIR. The store it writes carries one item, numbered FLOOR, so the floor is known.
 fixture() {
 	local dir="$1"
 	mkdir -p "$dir/bin" "$dir/out" "$dir/repo/docs"

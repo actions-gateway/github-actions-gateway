@@ -93,7 +93,7 @@ expect real 0 'the tracked release ladder is consistent with the store' \
 	"docs/plan/release-ladder.md" "docs/queue"
 
 # The evidence ID after the colon is not a revived item. Reading the whole
-# paragraph makes Q725 a third one and the counts stop adding up.
+# paragraph makes the evidence ID a third one and the counts stop adding up.
 page="$(write_page evid "$TWO_ROWS" three "$BACK")"
 store="$(write_store evid Q565:deferred Q566:deferred Q765:deferred Q408:ready Q564:ready Q725:ready)"
 expect evidence-id 0 'an item cited as evidence is not counted as revived' \

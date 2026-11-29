@@ -7,9 +7,9 @@
 # replay the three duplicates the "search before you file" rule actually failed
 # to stop, using the two rows' real titles and Item links:
 #
-#   Q456 vs Q440 — same Item link, 3 shared content words
-#   Q635 vs Q619 — same Item link, 4 shared content words
-#   Q511 vs Q500 — different links, 5 shared content words
+#   Q456 vs Q440 — same Item link, 3 shared content words; comment-provenance: fixture ids
+#   Q635 vs Q619 — same Item link, 4 shared content words; comment-provenance: fixture ids
+#   Q511 vs Q500 — different links, 5 shared content words; comment-provenance: fixture ids
 #
 # The green cases are the ones that decide whether anyone keeps reading the
 # output: a genuinely novel row, and a row sharing two incidental words with a
@@ -124,7 +124,7 @@ expect 'Q511 surfaces Q500 (different links, 5 shared words)' Q500 -- \
 	--target 'development/testing.md' \
 	'Two live-GitHub runs collide invisibly, and a killed one poisons the next'
 
-# The link is a second route, not the only one: Q456/Q440 clears the text bar
+# The link is a second route, not the only one: the CRD pair clears the text bar
 # on its own, so losing the link must not lose the candidate.
 backlog "Q440|[GMC CRD manifest drifts from the AGC types it embeds]($crd_link)|infra"
 expect 'Q456 still surfaces Q440 with no link supplied' Q440 -- \
@@ -244,7 +244,7 @@ backlog "Q440|[GMC CRD manifest drifts from the AGC types it embeds]($crd_link)|
 got="$(run_status "$SEARCH" --store "$WORK/queue" --audit)"
 die_if_killed "the audit counts every pair and flags only the planted duplicate" "$got"
 # 5 rows (3 Queue + Deferred + Flake watch) -> 10 pairs, of which only the
-# planted Q440/Q456 duplicate may flag.
+# planted duplicate may flag.
 if [[ "$got" == 0 ]] &&
 	grep -qx 'rows=5 pairs=10 flagged=1' "$WORK/out" &&
 	grep -qx "$(printf 'Q456\tQ440')" "$WORK/out"; then
@@ -349,8 +349,8 @@ else
 fi
 
 # The control that makes the assertion above about bodies: those same two rows
-# share no title content words, so filing one must not surface the other. Q801
-# matching itself at 1.00 is the store containing the row, not a candidate.
+# share no title content words, so filing one must not surface the other.
+# The query is one row's own title, so that row's 1.00 self-match is no candidate.
 got="$(run_status "$SEARCH" --store "$WORK/bodies" 'Beta gadget miscounts')"
 die_if_killed 'the title matcher cannot reach the pair the body audit found' "$got"
 if [[ "$got" == 0 ]] && ! grep -q 'Q800' "$WORK/out"; then

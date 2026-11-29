@@ -257,7 +257,7 @@ expect 'a cell mixing a landed bare ID and a live linked one is accepted' 0
 # --- invariant 4: a shipped release must not read as open ------------------
 
 # The head of the real cell at ed8160c48^, which sat on `main` for the nine days
-# after v1.3.0 shipped. Q484 is bare and no row anchors it, so invariant 3 holds
+# after v1.3.0 shipped. Its ID is bare and no row anchors it, so invariant 3 holds
 # and this fixture is green with invariant 4 removed — which is the point.
 TAG=v1.3.0
 new_repo 'Q10' '' 'release-1.3.md'
@@ -389,7 +389,7 @@ body_of release-2.1.md '> **Status:** scoped; [the sidecar row](../queue/Q10.md)
 expect 'a live row linked under another label in the banner is rejected' 1 'release-2.1.md:3 names Q10'
 
 # The Scope cell, an anchor that spells an ID, and everything under a heading are
-# where an item may be named. Q10 is live and targets the plan, so this is also the
+# where an item may be named. The row is live and targets the plan, so this is also the
 # assertion that invariant 5 left the paragraph to this rule.
 new_repo 'Q10' '' 'release-2.1.md'
 index "$CLEAN_2_1"
@@ -397,7 +397,7 @@ body_of release-2.1.md '**Status:** scoped; [the ledger](release-2.1.md#scope-le
     '## Scope ledger' '' '| [Q10](../queue/Q10.md) | Thing | open |'
 expect 'an untagged release naming its rows in the ledger alone is accepted' 0
 
-# Q99 is closed, so invariant 3 reads its bare form in the target as legal.
+# The anchor's ID has no row, so invariant 3 reads its bare form in the target as legal.
 new_repo 'Q10' '' 'release-2.1.md'
 index '| [release-2.1.md](release-2.1.md) | The 2.1 release | ❌ Scoped; [why](release-2.1.md#why-Q99) it gates |'
 expect 'an untagged release cell whose anchor spells an ID is accepted' 0
