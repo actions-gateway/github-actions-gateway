@@ -9,7 +9,7 @@ verbs, or on any write verb at all (Q454).
 */ -}}
 # agc-clusterrunnertemplate-reader — read-only access to the cluster-scoped kinds
 # the AGC depends on and a namespaced RoleBinding cannot grant: ClusterRunnerTemplate
-# and (since Q450) RuntimeClass, whose pod overhead is part of a worker's
+# and RuntimeClass, whose pod overhead is part of a worker's
 # ResourceQuota charge. The GMC binds this ClusterRole to each gateway's AGC
 # ServiceAccount via a per-gateway ClusterRoleBinding (M3b, §H.16 #1).
 #

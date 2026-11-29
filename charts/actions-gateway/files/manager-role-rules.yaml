@@ -1,7 +1,7 @@
 # Generated from cmd/gmc/config/rbac/role.yaml by 'make chart-rbac' — DO NOT EDIT.
 # The GMC manager ClusterRole rules are the controller-gen output of the
 # +kubebuilder:rbac markers; templates/rbac.yaml embeds this fragment so the
-# rules stay single-sourced. Re-run after changing any RBAC marker (Q142).
+# rules stay single-sourced. Re-run after changing any RBAC marker.
 - apiGroups:
   - ""
   resources:

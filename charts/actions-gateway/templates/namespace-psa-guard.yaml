@@ -38,7 +38,7 @@ spec:
         'actions-gateway.com/tenant' in variables.oldLabels && variables.oldLabels['actions-gateway.com/tenant'] == 'managed'
     # The profile the reconciler stamps, derived from the namespace's own
     # security-profile label (baseline when absent), which Constraint 2a makes
-    # immutable to the GMC (Q1328).
+    # immutable to the GMC.
     - name: derivedProfile
       expression: >-
         'actions-gateway.com/security-profile' in variables.oldLabels ? variables.oldLabels['actions-gateway.com/security-profile'] : 'baseline'
@@ -64,7 +64,7 @@ spec:
         && variables.newAnnotations.all(k, k in variables.oldAnnotations && variables.oldAnnotations[k] == variables.newAnnotations[k])
       message: "the GMC service account may not modify annotations on namespaces"
       reason: Forbidden
-    # Constraint 3 — value pin (Q1328). Each mode label the GMC leaves on the
+    # Constraint 3 — value pin. Each mode label the GMC leaves on the
     # namespace, or had found there, carries the derived profile at version
     # latest, and privileged additionally needs the platform's eligibility label.
     # Without it the GMC's namespace grant could make any tenant namespace

@@ -26,7 +26,7 @@ maintainers:
   - name: actions-gateway maintainers
 annotations:
   # This committed value is a DEV PLACEHOLDER only. publish.yml derives the real
-  # prerelease state from the release tag at package time (Q293) — 0.x or a
+  # prerelease state from the release tag at package time — 0.x or a
   # -rc/-alpha/-beta suffix ⇒ "true", a stable >=1.0.0 tag ⇒ "false" — and
   # overrides this annotation with `yq` before `helm package`, so there is no
   # hand-flipped prerelease PR to remember. See docs/operations/release.md

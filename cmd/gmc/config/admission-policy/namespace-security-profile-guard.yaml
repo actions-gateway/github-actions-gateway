@@ -1,6 +1,6 @@
 # ValidatingAdmissionPolicy that guards the namespace Pod Security Admission level
 # selector — actions-gateway.com/security-profile — on managed tenant namespaces
-# (v2 API; Q175 / appendix-h §H.16 #7).
+# (v2 API; appendix-h §H.16 #7).
 #
 # v1alpha1 hung securityProfile on the per-gateway ActionsGateway CR and guarded it
 # in a Go validating webhook (downgrade protection + privileged eligibility), reading

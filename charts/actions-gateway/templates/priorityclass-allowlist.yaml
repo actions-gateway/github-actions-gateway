@@ -67,12 +67,12 @@ safe with no cluster read at all.
 # The two lists must be DISJOINT: a class on both is nameable from a worker pod, so
 # a tenant could lift its workers to infra priority and preempt other tenants'
 # proxies. The CRD's CEL rule rejects an overlap on write, and the GMC refuses to
-# apply a pair that would overlap its flags (Q298).
+# apply a pair that would overlap its flags.
 #
 # TWO consumers read this one object:
 #   - the GMC, via --priority-class-allowlist-name, folding both lists into the
 #     dynamic halves of its webhook allowlists so an admin can add a class without
-#     a GMC rollout (Q188 worker, Q298 infra);
+#     a GMC rollout;
 #   - the priorityclass-allowlist-guard ValidatingAdmissionPolicy, as its
 #     paramKind — the apiserver cannot read a controller flag. It reads only
 #     allowedPriorityClasses: the infra surfaces have failurePolicy=fail webhooks.
@@ -92,8 +92,8 @@ safe with no cluster read at all.
 # allowedInfraPriorityClasses is omitted when empty rather than rendered as [].
 # The two forms mean the same thing to the GMC and the CRD (unset and empty both
 # add nothing), but only the omitted one survives an upgrade whose cluster still
-# has the pre-Q298 CRD — see the preflight above. Empty is the default, so this is
-# the path every existing release takes.
+# has a CRD from before allowedInfraPriorityClasses — see the preflight above.
+# Empty is the default, so this is the path every existing release takes.
 apiVersion: actions-gateway.com/v2
 kind: PriorityClassAllowlist
 metadata:
