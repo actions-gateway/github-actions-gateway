@@ -14,7 +14,7 @@ import (
 )
 
 var (
-	// GroupVersion is the group version used to register these objects.
+	// GroupVersion is the group version these objects register under.
 	GroupVersion = schema.GroupVersion{Group: "actions-gateway.com", Version: "v2"}
 
 	// SchemeBuilder is used to add go types to the GroupVersionKind scheme.

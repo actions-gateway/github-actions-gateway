@@ -92,7 +92,7 @@ spec:
                   them up; enabling one half without the other yields addresses nothing names.
                   Recording where a tenant's individual workers went is a further retention
                   decision beyond Connections, which is why it is a separate value and not a
-                  widening of that one (Q986).
+                  widening of that one.
 
                   It is opt-in per pool because the record is data about a tenant's egress:
                   which destination their workers reached and when. Turning it on is a
@@ -107,7 +107,7 @@ spec:
                   Pod Security Admission and Gatekeeper.
 
                   Changing it is a rolling restart of the pool, not a hot reload, the same as
-                  logLevel. Design appendix G.3 / Q564.
+                  logLevel. Design appendix G.3.
                 enum:
                 - "Off"
                 - Connections
@@ -132,7 +132,7 @@ spec:
                   Host-suffix entries REQUIRE egressPolicyMode FQDN, since the pod-egress layer
                   expresses them as toFQDNs rules. Opening egress beyond GitHub is an admin decision: the GMC rejects any entry not on its
                   --allowed-egress-fqdns platform allowlist (empty allowlist denies all).
-                  G.1 / Q242; see design Appendix G.1 (Proxy-Enforced Destination Allowlist).
+                  See design Appendix G.1 (Proxy-Enforced Destination Allowlist).
                 items:
                   type: string
                 maxItems: 64
@@ -178,7 +178,7 @@ spec:
                   rolling restart of the pool, as is the certificate authority's renewal; a
                   namespace's workers move onto its port at their next job once every replica
                   has rolled.
-                  Design: docs/design/05-security.md, "Proxy failure attribution" (Q1184).
+                  Design: docs/design/05-security.md, "Proxy failure attribution".
 
                   A consuming AGC reads and attributes the records, and records an Event for
                   each attributed policy denial (ActionsGateway.spec.proxyFailureAttribution).
@@ -205,7 +205,7 @@ spec:
                 default: true
                 description: |-
                   ManagedAutoscaling controls whether the GMC manages this proxy pool's
-                  HorizontalPodAutoscaler (Q173). Defaults to true: the GMC provisions an HPA
+                  HorizontalPodAutoscaler. Defaults to true: the GMC provisions an HPA
                   scaling the pool on CPU between minReplicas and maxReplicas. Set to false to
                   bring your own autoscaler — the GMC then creates only the proxy Deployment
                   (stable "<name>-proxy" name and labels, replicas left to the external scaler)
@@ -321,7 +321,7 @@ spec:
               scheduling:
                 description: |-
                   Scheduling pins this proxy pool's pods to specific nodes — the mechanism that
-                  binds a tenant to a per-tenant egress IP (Q243/Q282), since the pod's node
+                  binds a tenant to a per-tenant egress IP, since the pod's node
                   determines which cloud NAT / egress path its traffic leaves by. A
                   podAntiAffinity set here replaces the built-in required cross-node spread; see
                   PodScheduling for the full precedence rules and the tenant-settable-by-design
@@ -1605,7 +1605,7 @@ spec:
               conditions:
                 description: |-
                   Conditions are the observed conditions of the proxy pool. Known types: Ready,
-                  Degraded, ProxyQuotaPressure, ProxyQuotaExceeded, EgressRulesStale (Q320).
+                  Degraded, ProxyQuotaPressure, ProxyQuotaExceeded, EgressRulesStale.
                 items:
                   description: Condition contains details for one aspect of the current
                     state of this API Resource.

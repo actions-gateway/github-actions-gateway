@@ -4,7 +4,7 @@
 // It lives in the neutral api module, outside any versioned package, because a
 // condition type or reason is a runtime status value, not schema: a later API version
 // names the same states. The version package (api/v2) re-exports these names, but the
-// values and the rationale live here alone (Q374).
+// values and the rationale live here alone.
 //
 // Adding a condition or reason: declare it here, then add the one-line re-export to
 // api/v2/conditions.go.
@@ -49,7 +49,7 @@ const (
 	ConditionEgressUnattributed = "EgressUnattributed"
 	// ConditionAGCAutoscalingUnavailable is an advisory condition (abnormal-is-True) set
 	// True on an ActionsGateway that opted into spec.agcAutoscaling in a cluster where the
-	// autoscaling.k8s.io VerticalPodAutoscaler CRD is not installed (Q360). It does NOT
+	// autoscaling.k8s.io VerticalPodAutoscaler CRD is not installed. It does NOT
 	// gate Ready: the AGC is provisioned and fully functional with its agcResources
 	// sizing, it just is not being right-sized. The condition (plus a Warning Event) is
 	// what keeps an unsatisfiable opt-in from failing silently, in place of the
@@ -58,9 +58,9 @@ const (
 	// ConditionScaleSetNameCollision is an advisory condition (abnormal-is-True) set
 	// True on an ActionsGateway when a ScaleSet RunnerSet bound to it claims a
 	// scale-set name — its first runnerLabel — that another ScaleSet RunnerSet already
-	// claims in the same GitHub scope (Q849). Both AGCs then drive one scale set at
+	// claims in the same GitHub scope. Both AGCs then drive one scale set at
 	// GitHub and each acquires the other tenant's jobs (§5.2). Admission rejects a
-	// write that would create the pair (Q791), so this reports the pair admission never
+	// write that would create the pair, so this reports the pair admission never
 	// saw: one that predates the guard, or was applied while the webhook was not
 	// installed. It does NOT gate Ready, and provisioning is unaffected — GAG cannot
 	// pick which tenant loses the name, and refusing to run the AGC would take down
@@ -78,7 +78,7 @@ const (
 	ConditionTracingCABundleUnresolved = "TracingCABundleUnresolved"
 
 	// ConditionEgressAuditUnattributed is an advisory condition (abnormal-is-True) set
-	// True on an ActionsGateway or a RunnerSet when either half of the Q986
+	// True on an ActionsGateway or a RunnerSet when either half of the
 	// egress-attribution pair is off, so nothing joins an egress audit record to a tenant
 	// and a job: the gateway's spec.auditLogging is not WorkerAddresses, so no record says
 	// which tenant and job held a worker address, or the EgressProxy resolved for the
@@ -110,7 +110,7 @@ const (
 	// resolve — its own spec.proxyRef, else the gateway's defaultProxyRef — and the worker
 	// half is still the gateway's spec.auditLogging. A set naming its own proxyRef is
 	// therefore judged only by the RunnerSet condition, which is the one to key worker
-	// egress on (Q1069); a shared pool's half reaches the set's AGC through the share
+	// egress on; a shared pool's half reaches the set's AGC through the share
 	// projection, since the AGC cannot read the provider's EgressProxy.
 	//
 	// The RunnerSet reasons say whether the tenant opted into either half: a set with
@@ -122,13 +122,13 @@ const (
 	// set True on a RunnerSet whose resolved worker template carries a regular
 	// (non-native) sidecar container that may keep the worker pod alive after the
 	// runner container exits, so the pod never reaps and the runner slot counts against
-	// maxWorkers (Q249, the Q247 stranding class). It does NOT gate Ready — the check is
+	// maxWorkers. It does NOT gate Ready — the check is
 	// a heuristic and native sidecars are the fix, not enforcement. The message names
 	// the offending containers; the SelfExitingSidecarsAnnotation opt-out clears it.
 	ConditionPossibleReapBlockingSidecar = "PossibleReapBlockingSidecar"
 	// ConditionWorkerQuotaPressure (warning) and ConditionWorkerQuotaExceeded (error)
-	// are the two-tier namespace-ResourceQuota worker-capacity ladder (Q82, ported from
-	// the v1 RunnerGroup to the v2 RunnerSet in Q303). Both are advisory (abnormal-is-True)
+	// are the two-tier namespace-ResourceQuota worker-capacity ladder. Both are advisory
+	// (abnormal-is-True)
 	// and never gate Ready; they are mutually exclusive (exceeded supersedes pressure):
 	//   - WorkerQuotaExceeded is True when the namespace ResourceQuota cannot admit even
 	//     one more worker pod — the next acquired job's pod will be rejected at admission.
@@ -142,8 +142,8 @@ const (
 	// ConditionWorkersUnschedulable is True when one or more of the RunnerSet's worker
 	// pods have sat Pending past a scheduling grace because the scheduler could not
 	// place them — the pod reports PodScheduled=False/Unschedulable (no node matches its
-	// resource requests, nodeSelector, affinity, or tolerations) (Q157, ported to the v2
-	// RunnerSet in Q303, abnormal-is-True). It is distinct from the WorkerQuota ladder: a
+	// resource requests, nodeSelector, affinity, or tolerations)
+	// (abnormal-is-True). It is distinct from the WorkerQuota ladder: a
 	// ResourceQuota rejection blocks pod *admission* so no pod is ever created, so an
 	// unschedulable Pending pod can only reflect a scheduler verdict, never quota
 	// exhaustion — the two never double-report. It does NOT gate Ready, but it is the
@@ -151,7 +151,7 @@ const (
 	ConditionWorkersUnschedulable = "WorkersUnschedulable"
 	// ConditionWorkersNotStarting is True when one or more of the RunnerSet's worker
 	// pods were placed on a node and then could not be started — the pod is bound and
-	// the kubelet is in backoff on a container image (Q906, abnormal-is-True). It is the
+	// the kubelet is in backoff on a container image (abnormal-is-True). It is the
 	// sibling of ConditionWorkersUnschedulable and disjoint from it by construction: the
 	// two read opposite halves of PodScheduled, so a bound pod can never carry
 	// PodScheduled=False and neither condition can claim the other's pods. That is why
@@ -160,21 +160,21 @@ const (
 	// image.
 	//
 	// It reports and does not decide, exactly as WorkersUnschedulable does. The same
-	// fact ALSO reaches ConditionWorkerCapacityDeclined under reason PodsNotStarting
-	// (Q714), and the two are not redundant: that one is an intake decision, present
-	// only on a set that opted into spec.capacityGate.mode, so before this condition an
-	// ungated set — the default — published nothing at all between the kubelet's verdict
+	// fact ALSO reaches ConditionWorkerCapacityDeclined under reason PodsNotStarting,
+	// and the two are not redundant: that one is an intake decision, present
+	// only on a set that opted into spec.capacityGate.mode, so without this condition an
+	// ungated set — the default — would publish nothing at all between the kubelet's verdict
 	// and the reaper's WorkerPodStuckPending Event one full spec.pendingPodDeadline
 	// later.
 	//
 	// It is NOT in ImpairingConditionTypes. WorkerQuotaExceeded, a harder stall, is not
 	// either: advisory-and-not-impairing is this family's default and WorkersUnschedulable
-	// (Q157) is the one exception, so rolling this up would change every gateway's
+	// is the one exception, so rolling this up would change every gateway's
 	// RunnerSetsDegraded summary for a signal the operator can already alert on directly.
 	ConditionWorkersNotStarting = "WorkersNotStarting"
 	// ConditionWorkerCapacityDeclined is True when the RunnerSet's capacity gate is
 	// currently refusing to take on jobs because the cluster cannot place this set's
-	// worker pods (Q405, abnormal-is-True). It is present ONLY on a set that opted in
+	// worker pods (abnormal-is-True). It is present ONLY on a set that opted in
 	// via spec.capacityGate.mode; the default (Off) carries no such condition at all,
 	// so its presence is itself the "this set has a capacity gate" signal.
 	//
@@ -182,12 +182,12 @@ const (
 	// in the SchedulerVerdict mode, where the two derive from the same underlying fact,
 	// for three reasons: it means something different to an operator ("intake is being
 	// refused" versus "pods are stuck"), it stays stable across the later gate modes
-	// while the signal underneath it changes (Q406/Q407), and WorkersUnschedulable is
+	// while the signal underneath it changes, and WorkersUnschedulable is
 	// already an ImpairingConditionTypes rollup input — overloading it would tangle the
 	// gateway-level RunnerSetsDegraded summary with an intake decision.
 	//
 	// For that last reason it is NOT itself in ImpairingConditionTypes: rolling up both
-	// would double-count one fact into the GMC's summary (Q304).
+	// would double-count one fact into the GMC's summary.
 	ConditionWorkerCapacityDeclined = "WorkerCapacityDeclined"
 )
 
@@ -206,7 +206,7 @@ const (
 	ProxyModeDirect = "Direct"
 )
 
-// Template-resolution source reported in RunnerSet status.templateSource (Q172, §H.4):
+// Template-resolution source reported in RunnerSet status.templateSource (§H.4):
 // which rung of the optional-templateRef fallback chain supplied the worker pod shape.
 // It makes "where did this set's template come from" an auditable status value rather
 // than something an operator has to re-derive from the gateway and cluster state. It
@@ -242,7 +242,7 @@ const (
 	ReasonProxyNotReady = "ProxyNotReady"
 	// ReasonSecretNotFound is the CredentialUnavailable=True reason (possession model:
 	// the referenced GitHub App Secret is absent). Workload-identity gateways
-	// (delegation model, Q201) hold no Secret, so they never report this reason — they
+	// (delegation model) hold no Secret, so they never report this reason — they
 	// provision directly from their projected Vault-auth identity.
 	ReasonSecretNotFound = "SecretNotFound"
 	// ReasonProvisioningFailed is the Degraded=True reason; the failing step is named
@@ -261,7 +261,7 @@ const (
 	// ReasonGatewayTerminating — the referenced ActionsGateway carries a deletion
 	// timestamp. The AGC stops acquiring and reaps the set's worker pods before the
 	// GMC tears its own Deployment down, because it is the only reaper those pods
-	// have (Q547). Distinct from GatewayNotFound, which is the post-teardown resting
+	// have. Distinct from GatewayNotFound, which is the post-teardown resting
 	// state and reaps nothing.
 	ReasonGatewayTerminating = "GatewayTerminating"
 	// ReasonTemplateNotFound — no template resolved: the referenced
@@ -270,7 +270,7 @@ const (
 	// is marked. Fail-closed: no worker pod is ever synthesized without a pod shape (§H.4).
 	ReasonTemplateNotFound = "TemplateNotFound"
 	// ReasonAmbiguousDefault — the RunnerSet fell through to the cluster-default rung of
-	// the template-resolution chain (Q172) but more than one ClusterRunnerTemplate is
+	// the template-resolution chain but more than one ClusterRunnerTemplate is
 	// marked the cluster default (IsDefaultTemplateAnnotation). Fail-closed: rather than
 	// silently picking one, the set sits Ready=False until exactly one default remains.
 	// At-most-one is enforced here, at runtime, not at admission (cross-object, GitOps-
@@ -316,7 +316,7 @@ const (
 	// Fail-closed on purpose: the runner group is GitHub's authorization point for
 	// which repositories may target these runners, and the alternative — registering
 	// into the default group — silently widens that boundary to the whole
-	// installation (Q712).
+	// installation.
 	ReasonRunnerGroupNotFound = "RunnerGroupNotFound"
 	// ReasonListenerActive — a RunnerSet's references resolved and at least one
 	// listener goroutine is running (Ready=True).
@@ -348,14 +348,14 @@ const (
 	ReasonProxySourceAuditDisabled = "ProxySourceAuditDisabled"
 	// ReasonWorkerAuditWithoutProxy is the RunnerSet EgressAuditUnattributed=True reason
 	// when the gateway records worker addresses but the set resolves no EgressProxy, so
-	// its workers egress directly and no pool record exists to join on (Q1069). On a
+	// its workers egress directly and no pool record exists to join on. On a
 	// RunnerSet, DirectEgress is reserved for the same egress with the gateway half off,
 	// so the reason alone says whether the tenant opted in. The gateway's own condition
 	// keeps DirectEgress for both.
 	ReasonWorkerAuditWithoutProxy = "WorkerAuditWithoutProxy"
 	// ReasonVPACRDNotInstalled is the AGCAutoscalingUnavailable=True reason: the gateway
 	// opted into spec.agcAutoscaling but the cluster has no autoscaling.k8s.io
-	// VerticalPodAutoscaler CRD, so the managed autoscaler could not be created (Q360).
+	// VerticalPodAutoscaler CRD, so the managed autoscaler could not be created.
 	ReasonVPACRDNotInstalled = "VPACRDNotInstalled"
 	// ReasonAGCAutoscalingActive is the AGCAutoscalingUnavailable=False reason when the
 	// gateway opted in and the managed VerticalPodAutoscaler is stamped.
@@ -365,7 +365,7 @@ const (
 	ReasonAGCAutoscalingDisabled = "AGCAutoscalingDisabled"
 	// ReasonScaleSetNameShared is the ScaleSetNameCollision=True reason: a ScaleSet
 	// RunnerSet bound to this gateway shares its first runnerLabel — the scale-set name
-	// at GitHub — with another ScaleSet RunnerSet in the same GitHub scope (Q849).
+	// at GitHub — with another ScaleSet RunnerSet in the same GitHub scope.
 	ReasonScaleSetNameShared = "ScaleSetNameShared"
 	// ReasonScaleSetNamesUnique is the ScaleSetNameCollision=False reason: every
 	// ScaleSet RunnerSet bound to this gateway holds its scale-set name alone.
@@ -377,30 +377,30 @@ const (
 	// resolved template has no reap-blocking sidecar (or every one is acknowledged
 	// self-exiting, or converted to a native sidecar).
 	ReasonNoReapBlockingSidecar = "NoReapBlockingSidecar"
-	// ReasonPodsUnschedulable is the WorkersUnschedulable=True reason (Q303); the stuck
+	// ReasonPodsUnschedulable is the WorkersUnschedulable=True reason; the stuck
 	// pods and the scheduler's verdict are named in the condition message.
 	// ReasonWorkersSchedulable clears it (WorkersUnschedulable=False). The two-tier
 	// WorkerQuota ladder's reasons are contextual (they name the exhausted quota and
 	// resource) and are set inline by the reconciler, not fixed here.
 	ReasonPodsUnschedulable  = "PodsUnschedulable"
 	ReasonWorkersSchedulable = "WorkersSchedulable"
-	// ReasonWorkersStarting is the WorkersNotStarting=False reason (Q906): no worker pod
+	// ReasonWorkersStarting is the WorkersNotStarting=False reason: no worker pod
 	// is bound to a node with the kubelet in backoff on its image. ReasonPodsNotStarting
 	// raises it, shared with the WorkerCapacityDeclined condition that reads the same
 	// fact — the same sharing WorkersUnschedulable and the gate already do for
 	// ReasonPodsUnschedulable.
 	ReasonWorkersStarting = "WorkersStarting"
-	// ReasonCapacityAvailable is the WorkerCapacityDeclined=False reason (Q405): the
+	// ReasonCapacityAvailable is the WorkerCapacityDeclined=False reason: the
 	// gate is engaged and is not refusing intake. The True reasons name the SIGNAL the
 	// gate read, so the operator can tell which rung stopped their jobs —
 	// ReasonPodsUnschedulable (the scheduler's verdict, reusing the reason the sibling
 	// WorkersUnschedulable condition already publishes), ReasonScaleUpDeclined (the
 	// autoscaler's own declination) and ReasonPodsNotStarting (the kubelet's, on a pod
-	// that bound and never started). Q407 adds CapacityUnavailable; it is not declared
-	// until its mode ships.
+	// that bound and never started).
+	// TODO(Q407): declare CapacityUnavailable when the ProvisioningRequest mode ships.
 	ReasonCapacityAvailable = "CapacityAvailable"
 	// ReasonScaleUpDeclined is the WorkerCapacityDeclined=True reason for mode
-	// AutoscalerVerdict (Q406): the cluster autoscaler itself recorded, on a worker pod
+	// AutoscalerVerdict: the cluster autoscaler itself recorded, on a worker pod
 	// stuck past the scheduling grace, that it will not add a node for that pod. The
 	// autoscaler's own per-node-group text is carried into the condition message, which
 	// is what makes this condition actionable rather than merely true — it names the
@@ -412,7 +412,7 @@ const (
 	// resting on.
 	ReasonScaleUpDeclined = "ScaleUpDeclined"
 	// ReasonPodsNotStarting is the WorkerCapacityDeclined=True reason for the kubelet's
-	// startup verdict (Q714): a worker pod BOUND to a node and then failed to start,
+	// startup verdict: a worker pod BOUND to a node and then failed to start,
 	// with the kubelet in backoff on the container image. The pod's own backoff message
 	// is carried into the condition message, which names the image that will not pull.
 	//
@@ -429,14 +429,14 @@ const (
 	// placed, so no autoscaler is waiting on it and no new node changes the pull.
 	ReasonPodsNotStarting = "PodsNotStarting"
 	// ReasonAwaitingProbe is the WorkerCapacityDeclined=True reason for the latched
-	// state (Q512): every stuck worker pod that produced the declined verdict has been
+	// state: every stuck worker pod that produced the declined verdict has been
 	// reaped, and nothing has yet shown that capacity returned, so the decline is
 	// retained rather than cleared. Intake is not closed — it is limited to one probe
 	// job per pendingPodDeadline window; the pod that job produces is the evidence
 	// that resolves the latch (it STARTS and the condition clears, or it sticks and the
 	// live reason returns).
 	//
-	// Starting, rather than merely scheduling, is what resolves it (Q714). Binding was
+	// Starting, rather than merely scheduling, is what resolves it. Binding was
 	// only ever a proxy for "a worker can run here", and ReasonPodsNotStarting is the
 	// case that falsifies the proxy: a probe pod binds instantly and reveals itself
 	// seconds later, so releasing the latch on the bind would restore the full
@@ -445,11 +445,11 @@ const (
 	// probe binding and its first container running.
 	//
 	// The latch exists because the gate's evidence is the stuck pod itself, and the
-	// reaper deletes that pod: without it, clearing restored the scale-set tier's full
-	// advertisement every deadline window, and a measured burst of N wasted claims
-	// stayed N under the gate (Q512).
+	// reaper deletes that pod: without it, clearing restores the scale-set tier's full
+	// advertisement every deadline window, and a burst of N wasted claims
+	// stays N under the gate.
 	ReasonAwaitingProbe = "AwaitingProbe"
-	// ReasonGateModeUnsupported is a WorkerCapacityDeclined=False reason (Q406): the set
+	// ReasonGateModeUnsupported is a WorkerCapacityDeclined=False reason: the set
 	// selected a capacity-gate mode this AGC does not implement, so no rung is evaluated
 	// and intake is exactly today's behavior.
 	//
@@ -460,7 +460,7 @@ const (
 	// one failure this rung's whole design is ordered around, since SchedulerVerdict's
 	// semantics on an elastic cluster starve a tenant.
 	ReasonGateModeUnsupported = "GateModeUnsupported"
-	// Ready=False reasons for classic-path runtime provisioning failures (Q308). Unlike
+	// Ready=False reasons for classic-path runtime provisioning failures. Unlike
 	// the reference-resolution reasons above (a missing referent), these are transient
 	// failures *after* resolution: the set holds Ready=False with the failing step named
 	// in the message and flips back to Ready on the next successful reconcile.
@@ -477,7 +477,7 @@ const (
 	ReasonListenerStartFailed = "ListenerStartFailed"
 )
 
-// RunnerSetsDegraded rollup (Q304). The GMC's ActionsGateway reconciler rolls the
+// RunnerSetsDegraded rollup. The GMC's ActionsGateway reconciler rolls the
 // health of the RunnerSets bound to a gateway (spec.gatewayRef) up onto the gateway's
 // status, mirroring v1's RunnerGroupsDegraded (the operator's single pane — see
 // docs/development/kubernetes-conventions.md and the v1 agcv1alpha1.ImpairingConditionTypes
@@ -499,9 +499,9 @@ const (
 	ReasonAllRunnerSetsHealthy = "AllRunnerSetsHealthy"
 )
 
-// Proxy-pool quota and egress-allowlist-staleness conditions (Q320). The GMC's
+// Proxy-pool quota and egress-allowlist-staleness conditions. The GMC's
 // EgressProxy reconciler sets these on an EgressProxy, porting v1's ActionsGateway
-// ProxyQuota (Q82) and EgressRulesStale (Q157) conditions onto the v2 standalone
+// ProxyQuota and EgressRulesStale conditions onto the v2 standalone
 // proxy pool: the pool is a namespace-ResourceQuota-bounded, HPA-scaled Deployment
 // whose default CIDR-mode NetworkPolicy is refreshed from the shared GitHub IP-range
 // cache, so the same capacity and staleness signals apply. All three are advisory
@@ -528,12 +528,12 @@ const (
 	// provably cannot reach the GitHub a referrer binds to it. Two cases. In CIDR mode
 	// a referring ActionsGateway names a GitHub Enterprise Server host, and CIDR mode
 	// allows only the ranges api.github.com/meta publishes, which never contain a
-	// customer appliance (Q506 #3). The appliance's address space is knowable only to
+	// customer appliance. The appliance's address space is knowable only to
 	// the operator, so the GMC cannot close this gap — it names it. Supplying
 	// spec.destinationCIDRs clears the condition; whether those ranges actually cover
 	// the appliance is not verifiable here, so the operator's declaration is taken at
 	// face value. In an FQDN mode the platform egress allowlist does not cover the
-	// host, so the GMC leaves it out of the policy it emits (Q1322); a platform admin
+	// host, so the GMC leaves it out of the policy it emits; a platform admin
 	// adding the host to that allowlist clears it. Advisory: it does not gate Ready,
 	// because the pool is serving exactly the policy it was asked for.
 	ConditionGitHubEgressIncomplete = "GitHubEgressIncomplete"
@@ -542,7 +542,7 @@ const (
 	// GitHub IP-range refresh is older than the staleness window).
 	// ReasonRefreshNeverSucceeded is the True reason while the GMC holds no ranges at
 	// all, from neither a fetch nor its persisted copy, so a CIDR-mode policy carries
-	// no GitHub rule and GitHub egress is denied (Q1228). ReasonRefreshCurrent clears
+	// no GitHub rule and GitHub egress is denied. ReasonRefreshCurrent clears
 	// it (EgressRulesStale=False after a fresh refresh); ReasonRefreshPending is the
 	// False reason where the policy is not CIDR-refreshed (unmanaged/FQDN) or no
 	// refresh loop is wired.
@@ -562,15 +562,15 @@ const (
 	ReasonGitHubEgressAllowed      = "GitHubEgressAllowed"
 )
 
-// Listener session-failure condition vocabulary (Q309, Q325). Both acquisition
+// Listener session-failure condition vocabulary. Both acquisition
 // tiers push these conditions onto the RunnerSet that owns the session: the
 // classic listener goroutines (cmd/agc/internal/listener) and the ScaleSet listener
-// (cmd/agc/internal/scalesetlistener, Q325). All are advisory (abnormal-is-True)
+// (cmd/agc/internal/scalesetlistener). All are advisory (abnormal-is-True)
 // and do not gate Ready. The classic listener sets only the abnormal (True) states;
 // the ScaleSet listener also publishes the healthy (False) states and clears an
 // abnormal state when the session recovers.
 //
-// RunnerVersionTooOld has two producers with different reasons (Q715). GitHub's own
+// RunnerVersionTooOld has two producers with different reasons. GitHub's own
 // rejection at session creation (VersionTooOld) is classic-only — the scale-set
 // protocol carries no runner version there, since the per-job JIT config is minted
 // server-side — so on its own it leaves the ScaleSet tier unable to report the
@@ -596,8 +596,8 @@ const (
 	// listener publishes as its healthy baseline: GitHub accepted agent.version at
 	// session creation. It clears a ReasonVersionTooOld left by an earlier instance,
 	// which no restart clears on its own — the version is the AGC's own compile-time
-	// pin, so the fix is a gateway upgrade and the condition outlives it in status
-	// (Q795). It never overwrites the reconciler's image reading: only the clear is
+	// pin, so the fix is a gateway upgrade and the condition outlives it in status.
+	// It never overwrites the reconciler's image reading: only the clear is
 	// arbitrated, and a session-sourced True still writes over an image verdict.
 	ReasonVersionAccepted = "VersionAccepted"
 	// ReasonWorkerImageBelowMinimum is the RunnerVersionTooOld=True reason when the
@@ -626,11 +626,11 @@ const (
 	ReasonSessionAuthorized = "SessionAuthorized"
 )
 
-// Job-provisioning stall condition (Q551), ScaleSet-only. A job GitHub assigned to
+// Job-provisioning stall condition, ScaleSet-only. A job GitHub assigned to
 // the scale set cannot be turned into a worker right now — either a stale registration
-// holds the runner name it needs and neither deregistering it (Q334) nor a bounded run
-// of fresh suffixed names (Q270) clears it, or the owner is already at its declared
-// worker ceiling (Q576). The assignment is acked past so it cannot wedge the queue
+// holds the runner name it needs and neither deregistering it nor a bounded run
+// of fresh suffixed names clears it, or the owner is already at its declared
+// worker ceiling. The assignment is acked past so it cannot wedge the queue
 // cursor, and the queue never re-offers it — so the listener keeps re-offering it
 // itself, and reports the stall here meanwhile.
 //
@@ -665,7 +665,7 @@ const (
 	// ReasonJobSourceUnverified is the JobProvisionStalled=True reason when a stalled
 	// job is a pull request job on a set that refuses fork pull requests and its run
 	// could not be read from the GitHub REST API, so whether its head repository is a
-	// fork is unknown (Q1330). The job is held, not admitted, and re-read on a backoff.
+	// fork is unknown. The job is held, not admitted, and re-read on a backoff.
 	// It outranks ReasonWorkerTerminating and ReasonWorkerCeilingReached and is
 	// outranked by ReasonRunnerNameConflict.
 	ReasonJobSourceUnverified = "JobSourceUnverified"
@@ -682,8 +682,8 @@ const (
 // from a too-old runner — both pushed by the shared listener goroutines), a missing
 // credential (ConditionCredentialUnavailable), or worker pods the scheduler cannot place
 // (ConditionWorkersUnschedulable). The GMC's ActionsGateway RunnerSetsDegraded rollup
-// (Q304) rolls a bound set up as impaired when any of these is True — in addition to a
-// non-benign Ready=False (Q330), which is how v2's reference-resolution and runtime
+// rolls a bound set up as impaired when any of these is True — in addition to a
+// non-benign Ready=False, which is how v2's reference-resolution and runtime
 // provisioning failures surface. Iterating this set rather than hard-coding the list
 // means extending it here automatically widens the rollup; it is the v2 counterpart of
 // v1's agcv1alpha1.ImpairingConditionTypes.
@@ -702,12 +702,12 @@ func ImpairingConditionTypes() []string {
 	}
 }
 
-// Worker sizing-drift condition (Q359 Phase 2). The AGC's RunnerSet reconciler
+// Worker sizing-drift condition. The AGC's RunnerSet reconciler
 // compares the resolved worker template's per-container resource ask against the
 // measured status.sizingRecommendation and surfaces a material mismatch. Advisory
-// (abnormal-is-True): it never gates Ready and nothing is applied automatically —
-// the operator (or a future opt-in sizing profile) acts on it. Kept in its own
-// const block so it stays additive alongside sibling condition-vocabulary work.
+// (abnormal-is-True): it never gates Ready and applies nothing itself — the
+// operator, or a history-based sizing profile, acts on the recommendation. Kept in
+// its own const block so it stays additive alongside sibling condition-vocabulary work.
 const (
 	// ConditionSizingDrift is True when at least one container's template ask
 	// deviates materially from the measured recommendation in either direction:
@@ -727,13 +727,13 @@ const (
 	// jobs have been sampled to judge drift with confidence.
 	ReasonInsufficientSamples = "InsufficientSamples"
 	// ReasonSizingProfileActive is the SizingDrift=False reason while an opt-in
-	// sizing profile (Q359 Phase 3) is actively applying the measured
+	// sizing profile is actively applying the measured
 	// recommendation at pod build: the template ask is no longer what worker
 	// pods run with, so judging drift against it would mislead.
 	ReasonSizingProfileActive = "SizingProfileActive"
 )
 
-// Sizing-profile override condition (Q489). The Throughput profile's mechanism is
+// Sizing-profile override condition. The Throughput profile's mechanism is
 // the ABSENCE of a runner-container CPU limit — jobs burst into idle node capacity.
 // Anything that puts that limit back at admission cancels the profile without
 // rejecting anything: the pod is admitted, status.sizingProfileState still reports
@@ -768,7 +768,7 @@ const (
 	ReasonAwaitingWorkerPods = "AwaitingWorkerPods"
 )
 
-// Runner-label registration condition (Q726). A ScaleSet runner set registers every
+// Runner-label registration condition. A ScaleSet runner set registers every
 // spec.runnerLabels entry on its scale set at GitHub, the first entry naming it. The
 // registration can come back short without erroring: a GitHub Enterprise Server
 // appliance below 3.21 keeps only the name label unless a site admin enables

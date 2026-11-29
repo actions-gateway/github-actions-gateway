@@ -13,7 +13,7 @@
 // and a *Service name* may be only 63, and every name here must also start and end
 // with an alphanumeric character. Two shipped bugs came from that gap:
 //
-//   - Q467: the worker pod name was assembled and then cut at 63. The cut landed on
+//   - The worker pod name was assembled and then cut at 63. The cut landed on
 //     one of the job UUID's hyphens for five owner-name lengths, so the apiserver
 //     rejected every worker pod for those tenants and no job ever ran.
 //   - The v1 `<gateway>-<label>` RunnerGroup name was never bounded at all. Past 63
@@ -148,7 +148,7 @@ func Truncate(s string, max, hashLen int) string {
 //
 // Splitting the budget across the parts BEFORE joining them is the whole point: a
 // cut taken after joining can land on a separator, which is how a worker pod name
-// came to end in a hyphen and be rejected by the apiserver for every job (Q467).
+// came to end in a hyphen and be rejected by the apiserver for every job.
 // Here every part is truncated within itself, so a separator is never reachable.
 //
 // The budget is shared out by [Shares], which leaves every part that already fits

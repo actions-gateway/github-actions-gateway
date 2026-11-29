@@ -31,7 +31,7 @@ type RunnerSetSpec struct {
 	// inherit the gateway's defaultTemplateRef; both unset means the single cluster-default
 	// ClusterRunnerTemplate (the one marked IsDefaultTemplateAnnotation). If none of the
 	// three resolves the set fails closed Ready=False/TemplateNotFound — the AGC never
-	// synthesizes a phantom worker pod without a pod shape (Q172, §H.4). This relaxes the
+	// synthesizes a phantom worker pod without a pod shape (§H.4). This relaxes the
 	// GA-era required templateRef to optional-with-a-default (a backward-compatible
 	// required→optional change): a set that sets templateRef behaves exactly as before.
 	// The referent is resolved at runtime; a set pointing at a not-yet-applied template
@@ -48,7 +48,7 @@ type RunnerSetSpec struct {
 	// optional where templateRef is required (§H.4, §H.10). Direct egress is reflected
 	// in status as proxyMode=Direct plus an advisory EgressUnattributed condition; a
 	// proxyRef/defaultProxyRef that names a *missing* proxy still fails closed
-	// (ProxyNotFound), not direct egress (Q168).
+	// (ProxyNotFound), not direct egress.
 	//
 	// +optional
 	ProxyRef *ProxyObjectRef `json:"proxyRef,omitempty"`
@@ -79,7 +79,7 @@ type RunnerSetSpec struct {
 	// unless a site admin enables DistributedTask.AllowRunnerScaleSetCustomLabels,
 	// and it discards the rest without an error. The AGC compares the registered
 	// label set against this one and reports any shortfall as the advisory
-	// RunnerLabelsIncomplete condition (Q726).
+	// RunnerLabelsIncomplete condition.
 	//
 	// +kubebuilder:validation:MinItems=1
 	// +kubebuilder:validation:items:MaxLength=256
@@ -125,7 +125,7 @@ type RunnerSetSpec struct {
 	// job whose worker pod was evicted. Set to 0 to disable auto-retry entirely.
 	// Defaults to 2 when omitted.
 	//
-	// Honored on both acquisition tiers as of Q417. On ScaleSet — the only tier this
+	// Honored on both acquisition tiers. On ScaleSet — the only tier this
 	// API version offers — the worker is provisioned fire-and-forget, so the eviction
 	// is detected by the owning reconciler from the worker pod rather than by a
 	// goroutine watching it. The cap counts the AGC's own re-runs of each workflow
@@ -141,7 +141,7 @@ type RunnerSetSpec struct {
 	// EvictionRetryDelay is the minimum time to wait before re-queuing an evicted
 	// job. Must be at least 1s. Defaults to "5s" when omitted.
 	//
-	// Honored on both acquisition tiers as of Q417, as for MaxEvictionRetries.
+	// Honored on both acquisition tiers, as for MaxEvictionRetries.
 	//
 	// +optional
 	EvictionRetryDelay *metav1.Duration `json:"evictionRetryDelay,omitempty"`
@@ -179,7 +179,7 @@ type RunnerSetSpec struct {
 	// MaxWorkerLifetime is the maximum time a worker pod may be active on its node
 	// before the kubelet kills it, applied as the pod's activeDeadlineSeconds. It
 	// bounds a worker whose job ended while the AGC was down — a pod nothing the AGC
-	// observes later can distinguish from one running a long job (Q438). The kubelet
+	// observes later can distinguish from one running a long job. The kubelet
 	// enforces it, so it holds even while the AGC is unavailable.
 	//
 	// A pod killed this way lands in Failed with reason DeadlineExceeded and is
@@ -206,8 +206,8 @@ type RunnerSetSpec struct {
 	// +optional
 	ScaleUp *ScaleUpRateLimit `json:"scaleUp,omitempty"`
 
-	// Sizing opts this runner set into measured worker sizing at pod-build time
-	// (Q359 Phase 3): the AGC derives the worker containers' CPU/memory
+	// Sizing opts this runner set into measured worker sizing at pod-build time:
+	// the AGC derives the worker containers' CPU/memory
 	// requests/limits from the observed per-job usage history
 	// (status.sizingRecommendation) — or, for the NodeShare profile, from a
 	// declared per-node share — instead of the template's static values. Omitted
@@ -219,7 +219,7 @@ type RunnerSetSpec struct {
 	Sizing *WorkerSizing `json:"sizing,omitempty"`
 
 	// CapacityGate opts this runner set into the placeability rung of the admission
-	// ladder (Q405): the AGC refuses to take on jobs whose worker pod the cluster
+	// ladder: the AGC refuses to take on jobs whose worker pod the cluster
 	// cannot currently place, instead of claiming them and stalling. Omitted (or
 	// mode Off) keeps today's behavior exactly — no capacity rung.
 	//
@@ -230,7 +230,7 @@ type RunnerSetSpec struct {
 	// Refuse (the default) or Accept. A pull_request run executes the pull request's
 	// merge commit, whose workflow file carries the fork's edits, so a fork can name
 	// any set's label in runs-on; GitHub's runner groups scope by repository and
-	// cannot tell a fork's job from the repository's own (Q1220).
+	// cannot tell a fork's job from the repository's own.
 	//
 	// A job is a fork's when its run was triggered by pull_request,
 	// pull_request_review, or pull_request_review_comment and the run's head
@@ -255,7 +255,7 @@ type RunnerSetSpec struct {
 	ForkPullRequests string `json:"forkPullRequests,omitempty"`
 }
 
-// Fork pull request policies selectable via RunnerSetSpec.ForkPullRequests (Q1330).
+// Fork pull request policies selectable via RunnerSetSpec.ForkPullRequests.
 const (
 	// ForkPullRequestsRefuse refuses a fork pull request's job. The default, and what
 	// an empty value means.
@@ -264,11 +264,11 @@ const (
 	ForkPullRequestsAccept = "Accept"
 )
 
-// Capacity-gate modes selectable via CapacityGate.Mode (Q405, Q406, Q470). The enum
+// Capacity-gate modes selectable via CapacityGate.Mode. The enum
 // answers ONE question — how hard should this set try not to claim work it cannot
 // run — and deliberately says nothing about which signal answers it.
 //
-// That split is the correction Q470 made. "Can this pod be placed" has different
+// That split is deliberate. "Can this pod be placed" has different
 // sound answers depending on whether a cluster autoscaler is waiting on the
 // unplaceable pod to make capacity appear
 // (docs/design/appendix-d-alternatives-considered.md §D.8), and the first shape of
@@ -281,15 +281,15 @@ const (
 // EVERY VALUE EXCEPT Off REFUSES JOBS. They differ in how the AGC learns the cluster
 // cannot place the pod, never in whether it acts on the answer: there is no
 // report-only mode here, and Off is the single value that does nothing. That is why
-// the values are named for the method rather than as on/off (Q476) — Observe reads
+// the values are named for the method rather than as on/off — Observe reads
 // evidence a stuck pod has already produced, where the reserved values below solicit
 // an answer instead, and a bare "On" would stop distinguishing them the moment the
 // axis grew. Do not read Observe as the audit/dry-run tier some enforcement APIs
 // spell that way; it gates.
 //
 // Reserved but NOT YET IMPLEMENTED, and therefore not accepted by the enum:
-// Probe/Provision (ask before claiming via a ProvisioningRequest capacity check —
-// Q407), which extend this same axis by soliciting an answer rather than observing
+// Probe/Provision (ask before claiming via a ProvisioningRequest capacity check),
+// which extend this same axis by soliciting an answer rather than observing
 // one. They are rejected at admission rather than accepted as no-ops: an operator who
 // selects a gate expects gating, and silently doing nothing is the failure mode this
 // rung exists to remove.
@@ -318,7 +318,7 @@ const (
 	CapacityGateModeObserve = "Observe"
 )
 
-// CapacityGate configures the placeability rung of the admission ladder (Q405).
+// CapacityGate configures the placeability rung of the admission ladder.
 //
 // Without it, a runner set whose worker shape has become unplaceable — a drained
 // GPU pool, a changed taint, spot capacity gone — keeps claiming jobs, and each
@@ -353,7 +353,7 @@ type CapacityGate struct {
 	Mode string `json:"mode,omitempty"`
 }
 
-// Worker sizing profiles selectable via WorkerSizing.Profile (Q359 Phase 3). The
+// Worker sizing profiles selectable via WorkerSizing.Profile. The
 // history-based profiles (Binpack, Throughput) apply per-container values derived
 // from status.sizingRecommendation and fall back to Static — whole-pod, so QoS
 // stays predictable — until EVERY template container has a confident
@@ -392,9 +392,9 @@ const (
 	SizingProfileStateAwaitingSamples = "AwaitingSamples"
 )
 
-// WorkerSizing configures the opt-in measured worker sizing profile (Q359
-// Phase 3). Applied by the AGC at pod-build time on every acquired job, so a
-// spec edit takes effect on the next job without a restart (Q117).
+// WorkerSizing configures the opt-in measured worker sizing profile.
+// Applied by the AGC at pod-build time on every acquired job, so a
+// spec edit takes effect on the next job without a restart.
 //
 // +kubebuilder:validation:XValidation:rule="self.profile != 'NodeShare' || has(self.nodeShare)",message="the NodeShare profile requires sizing.nodeShare"
 // +kubebuilder:validation:XValidation:rule="!has(self.nodeShare) || self.profile == 'NodeShare'",message="sizing.nodeShare is only meaningful with profile NodeShare"
@@ -444,7 +444,7 @@ type NodeShareSizing struct {
 	// `kubectl describe node`, minus any system/sidecar overhead the operator
 	// reserves). Keys other than cpu and memory are ignored, so at least one of
 	// the two must be present: an envelope carrying neither (empty, or GPUs
-	// only) derives nothing while the profile still reports Active (Q484).
+	// only) derives nothing while the profile still reports Active.
 	// Declaring just one is legitimate — the other resource keeps the
 	// template's ask.
 	//
@@ -460,7 +460,7 @@ type NodeShareSizing struct {
 }
 
 // ScaleUpRateLimit configures the opt-in per-RunnerSet worker-pod creation-rate
-// limit (Q223): a token bucket where MaxPerSecond is the sustained refill rate and
+// limit: a token bucket where MaxPerSecond is the sustained refill rate and
 // Burst is the bucket depth (the largest instantaneous batch before throttling
 // engages). An empty bucket withholds intake rather than delaying an assigned job:
 // the AGC advertises less capacity so GitHub assigns less. A worker can still wait
@@ -526,8 +526,8 @@ type RunnerSetStatus struct {
 	// advertised: the total jobs GitHub may keep assigned to it at once, recomputed
 	// every long-poll from the admission ladder. Together with WithheldCapacity it
 	// answers "why is intake throttled?" from `kubectl describe` alone: the same
-	// accounting previously reachable only through Prometheus, which a tenant without
-	// metrics access cannot read (Q721).
+	// accounting the Prometheus metrics carry, which a tenant without
+	// metrics access cannot read.
 	//
 	// A pointer because zero is a meaningful advertisement (intake fully withheld) and
 	// has to be distinguishable from "no advertisement": nil on a set whose listener
@@ -543,8 +543,8 @@ type RunnerSetStatus struct {
 	// WithheldCapacity attributes the gap between the declared worker ceiling and
 	// AdvertisedCapacity to the rung of the admission ladder that took each slot, so a
 	// tenant can tell "my own maxWorkers" from "the namespace ResourceQuota" from "the
-	// cluster cannot place my workers" without reading metrics or the AGC's logs
-	// (Q721). Every rung the poll evaluated appears, including the ones withholding
+	// cluster cannot place my workers" without reading metrics or the AGC's logs.
+	// Every rung the poll evaluated appears, including the ones withholding
 	// nothing, so a reason absent from the list was not evaluated rather than not
 	// binding. That is the same explicit-zero contract the withheld gauge carries.
 	//
@@ -557,7 +557,7 @@ type RunnerSetStatus struct {
 
 	// ObservedRunnerVersion is the actions/runner version a worker pod of this set
 	// reported actually running, read from the runner's own dependency manifest by the
-	// injected wrapper and handed back on the pod's termination message (Q792). It
+	// injected wrapper and handed back on the pod's termination message. It
 	// answers what the image ships for a reference the AGC cannot read a version from
 	// at all: a digest-only or custom tag, which is the case
 	// RunnerVersionTooOld reports as WorkerImageVersionUnknown.
@@ -592,7 +592,7 @@ type RunnerSetStatus struct {
 	ProxyMode string `json:"proxyMode,omitempty"`
 
 	// TemplateSource records which rung of the template-resolution chain supplied this
-	// runner set's worker pod shape (Q172, §H.4): "TemplateRef" (its own spec.templateRef),
+	// runner set's worker pod shape (§H.4): "TemplateRef" (its own spec.templateRef),
 	// "GatewayDefault" (the gateway's spec.defaultTemplateRef, inherited because templateRef
 	// was unset), or "ClusterDefault" (the single cluster-default ClusterRunnerTemplate,
 	// resolved because neither was set). Explicit so an operator can audit whether a set
@@ -618,9 +618,10 @@ type RunnerSetStatus struct {
 	SizingProfileState string `json:"sizingProfileState,omitempty"`
 
 	// SizingRecommendation is the per-container worker resource recommendation
-	// derived from measured per-job usage peaks (Q359 Phase 2), refreshed by the
-	// AGC as jobs complete. Advisory only: nothing is applied to worker pods —
-	// the operator (or a future opt-in sizing profile) acts on it. It doubles as
+	// derived from measured per-job usage peaks, refreshed by the
+	// AGC as jobs complete. Unless spec.sizing selects a history-based profile
+	// (Binpack, Throughput), it is advisory and nothing is applied to worker pods;
+	// those profiles apply values derived from it at pod build. It doubles as
 	// the persistence for the usage aggregates: the AGC re-seeds its in-memory
 	// history from this field on restart, so the observation window survives
 	// control-plane rollouts (status is the store; no separate backing store).
@@ -637,7 +638,7 @@ type RunnerSetStatus struct {
 }
 
 // WithheldCapacity is one admission-ladder rung's contribution to the gap between a
-// runner set's declared worker ceiling and the capacity it advertises (Q721). The
+// runner set's declared worker ceiling and the capacity it advertises. The
 // entries sum to ceiling - advertisedCapacity, because the rungs compose as a min()
 // and each entry is its own marginal contribution.
 type WithheldCapacity struct {
@@ -660,7 +661,7 @@ type WithheldCapacity struct {
 }
 
 // ContainerSizingRecommendation is the measured-usage-derived resource
-// recommendation for one container of a runner set's worker pods (Q359 Phase 2).
+// recommendation for one container of a runner set's worker pods.
 // Derivation follows the worker right-sizing model
 // (docs/operations/worker-rightsizing.md): requests from the p95 of per-job
 // usage peaks, a memory limit with OOM headroom above the observed maximum, and

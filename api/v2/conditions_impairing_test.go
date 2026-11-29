@@ -3,7 +3,7 @@ package v2
 import "testing"
 
 // TestImpairingConditionTypes pins the abnormal-is-True conditions that roll a
-// RunnerSet up as impaired for the GMC's RunnerSetsDegraded rollup (Q330): the set
+// RunnerSet up as impaired for the GMC's RunnerSetsDegraded rollup: the set
 // must contain exactly the four "the set cannot serve jobs" conditions and must
 // exclude every advisory/transient signal, so the rollup does not flap on normal load.
 func TestImpairingConditionTypes(t *testing.T) {
@@ -28,10 +28,10 @@ func TestImpairingConditionTypes(t *testing.T) {
 		t.Errorf("missing impairing condition %q", c)
 	}
 
-	// The advisory/transient conditions must never be treated as impairing. The last
-	// entry is the load-bearing one for Q405: WorkerCapacityDeclined derives from the
+	// The advisory/transient conditions must never be treated as impairing. The
+	// WorkerCapacityDeclined entry is the load-bearing one: it derives from the
 	// same fact as WorkersUnschedulable, which IS impairing, so rolling both up would
-	// double-count one stall into the gateway summary (Q304).
+	// double-count one stall into the gateway summary.
 	for _, c := range []string{
 		ConditionRateLimited,
 		ConditionWorkerQuotaPressure,
@@ -40,7 +40,7 @@ func TestImpairingConditionTypes(t *testing.T) {
 		ConditionEgressAuditUnattributed,
 		ConditionPossibleReapBlockingSidecar,
 		ConditionWorkerCapacityDeclined,
-		// Q906: the kubelet's startup verdict reports without deciding, like
+		// WorkersNotStarting: the kubelet's startup verdict reports without deciding, like
 		// WorkersUnschedulable, but unlike it does not roll up.
 		//
 		// The settling argument is ConditionWorkerCapacityDeclined one line above:
