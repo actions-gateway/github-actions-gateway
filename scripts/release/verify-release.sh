@@ -21,6 +21,8 @@
 #           credential lookup: a hung Docker credential helper stalled v2.5.2
 #           for over 10 minutes with no output (measured 2026-10-26), past its 3m
 #           default, and hangs `docker buildx imagetools inspect` the same way.
+#           The first timeout ends the run, because every later check goes
+#           through the same helper.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -94,9 +96,22 @@ bounded() {
 	wait "$pid"
 }
 
+# fail_verification — print the operator's next step and exit 1.
+fail_verification() {
+	# A fresh DOCKER_CONFIG drops the credential helper, and the plugin link keeps
+	# buildx, which Docker Desktop installs only under ~/.docker/cli-plugins.
+	# shellcheck disable=SC2016 # printed for the operator to run
+	local retry='export DOCKER_CONFIG=$(mktemp -d); ln -s ~/.docker/cli-plugins "$DOCKER_CONFIG/cli-plugins"'
+	if ((timed_out)); then
+		echo "a registry lookup or signature check exceeded ${COSIGN_TIMEOUT}s; a hung Docker credential helper does this, so the remaining checks were skipped" >&2
+	fi
+	echo "signature verification FAILED; if local docker creds are misconfigured, re-run the same target after: $retry" >&2
+	exit 1
+}
+
 # check SUBCOMMAND ARGS... — run one cosign verification with the identity and
 # issuer constraints and print OK/FAIL/TIMEOUT; returns non-zero unless cosign
-# verified it within COSIGN_TIMEOUT seconds.
+# verified it, and ends the run on a timeout.
 check() {
 	local sub="$1" status=0
 	shift
@@ -104,7 +119,7 @@ check() {
 		--certificate-oidc-issuer "$issuer" "$@" || status=$?
 	case "$status" in
 		0) echo OK ;;
-		124) echo TIMEOUT; return 1 ;;
+		124) echo TIMEOUT; fail_verification ;;
 		*) echo FAIL; return 1 ;;
 	esac
 }
@@ -123,8 +138,7 @@ for img in gmc agc proxy worker wrapper build-runner cache-runner oomreporter; d
 	bounded "$work/index.json" "$work/index.err" docker buildx imagetools inspect "$repo/$img:$VERSION" --raw || lookup=$?
 	if ((lookup == 124)); then
 		printf '==> %-28s %s ... TIMEOUT (resolving per-arch manifests)\n' "$img sbom" "$VERSION"
-		rc=1
-		continue
+		fail_verification
 	fi
 	arches=""
 	if ((lookup == 0)); then
@@ -185,14 +199,6 @@ for bundle in "${bundles[@]}"; do
 done
 
 if [[ "$rc" -ne 0 ]]; then
-	# A fresh DOCKER_CONFIG drops the credential helper, and the plugin link keeps
-	# buildx, which Docker Desktop installs only under ~/.docker/cli-plugins.
-	# shellcheck disable=SC2016 # printed for the operator to run
-	retry='export DOCKER_CONFIG=$(mktemp -d); ln -s ~/.docker/cli-plugins "$DOCKER_CONFIG/cli-plugins"'
-	if ((timed_out)); then
-		echo "a registry lookup or signature check exceeded ${COSIGN_TIMEOUT}s; a hung Docker credential helper does this" >&2
-	fi
-	echo "signature verification FAILED; if local docker creds are misconfigured, re-run the same target after: $retry" >&2
-	exit 1
+	fail_verification
 fi
 echo "all signatures verified for $VERSION"
