@@ -9,7 +9,7 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
-// v2 EgressProxy metrics-mTLS provisioning (Q324). The standalone proxy pool serves
+// v2 EgressProxy metrics-mTLS provisioning. The standalone proxy pool serves
 // /metrics over mutual TLS on metricsPort, at parity with the classic/v1 proxy: a
 // scraper must present a client cert signed by this EgressProxy's own metrics CA.
 // Every derived name is keyed on the EgressProxy so pools in one namespace never
@@ -95,7 +95,7 @@ func buildEgressProxyMetricsClientSecret(ep *gmcv2.EgressProxy, b *metricsCertBu
 }
 
 // buildEgressProxyServiceMonitor builds the per-EgressProxy ServiceMonitor that
-// scrapes the proxy pool's mTLS metrics port (Q324). It mirrors v1's
+// scrapes the proxy pool's mTLS metrics port. It mirrors v1's
 // buildMetricsServiceMonitor: an unstructured object (so the GMC keeps no
 // compile-time dependency on the prometheus-operator API), living in the EgressProxy's
 // namespace with no namespaceSelector, so it can only ever select Services in that
@@ -138,7 +138,7 @@ func buildEgressProxyServiceMonitor(ep *gmcv2.EgressProxy) *unstructured.Unstruc
 		// The proxy exposes no intrinsic `namespace` label on its metrics (it does not
 		// know its tenant), so stamp `namespace` from the scrape target's namespace —
 		// which, since the proxy runs in the tenant namespace, is exactly the tenant —
-		// so tenant dashboards can filter by $namespace (mirrors v1's proxy, Q314).
+		// so tenant dashboards can filter by $namespace (mirrors v1's proxy).
 		"relabelings": []interface{}{
 			map[string]interface{}{
 				"action":       "replace",

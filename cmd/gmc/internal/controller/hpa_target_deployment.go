@@ -8,7 +8,7 @@ import (
 // HPA-targeted Deployment's spec onto live, leaving `.spec.replicas` to the
 // HorizontalPodAutoscaler that names this Deployment in its scaleTargetRef.
 //
-// A blanket `live = desired` reverts every HPA scale-out (Q283): the builders
+// A blanket `live = desired` reverts every HPA scale-out: the builders
 // stamp minReplicas as the desired replica count, and because both proxy
 // reconcilers `Owns(&appsv1.Deployment{})`, the HPA's own write to the scale
 // subresource requeues a reconcile that immediately puts the count back. The
@@ -34,8 +34,7 @@ import (
 // revisionHistoryLimit, progressDeadlineSeconds, minReadySeconds) are left as
 // the apiserver stored them. A new builder-set DeploymentSpec field must be
 // added here, or it will silently never be reconciled. The pod template goes
-// through assignManagedPodTemplate so a tolerated operator annotation survives
-// (Q552).
+// through assignManagedPodTemplate so a tolerated operator annotation survives.
 func assignHPATargetDeploymentSpec(live *appsv1.DeploymentSpec, desired appsv1.DeploymentSpec) {
 	live.Selector = desired.Selector
 	assignManagedPodTemplate(&live.Template, desired.Template)
@@ -44,8 +43,8 @@ func assignHPATargetDeploymentSpec(live *appsv1.DeploymentSpec, desired appsv1.D
 	}
 }
 
-// assignExternallyScaledDeploymentSpec is the managedAutoscaling=false variant
-// (Q173): the operator's own autoscaler owns `.spec.replicas` outright. Only a
+// assignExternallyScaledDeploymentSpec is the managedAutoscaling=false variant:
+// the operator's own autoscaler owns `.spec.replicas` outright. Only a
 // create (live.Replicas == nil) seeds the count from the desired spec. Unlike the
 // HPA-target variant, a live count of zero is left alone — an external scaler
 // (e.g. KEDA) may scale the pool to zero deliberately, and restoring the floor

@@ -35,7 +35,7 @@ func workingRunnerSet(name, ns string, active, pending int32) *gmcv2.RunnerSet {
 	return rs
 }
 
-// TestReconcileDeleteV2_HoldsForWorkerDrain covers Q547's GMC half. The AGC reaps the
+// TestReconcileDeleteV2_HoldsForWorkerDrain covers the GMC half of worker drain. The AGC reaps the
 // tenant's worker pods when it sees the gateway's deletion timestamp, but the GMC
 // deletes its Deployment — and, a few round trips later, its RoleBinding and
 // ServiceAccount — far faster than the AGC can act. Teardown therefore has to hold
@@ -78,7 +78,7 @@ func TestReconcileDeleteV2_ProceedsOnceDrained(t *testing.T) {
 		"a drained gateway must tear down on the first pass, with no added latency")
 }
 
-// TestReconcileDeleteV2_HoldsForAFinishedWorker (Q1362): a worker pod whose job
+// TestReconcileDeleteV2_HoldsForAFinishedWorker: a worker pod whose job
 // finished is in no job count, yet only the AGC deletes it before completedPodTTL.
 // Zero counts alone must not release the gate while such a pod has no deletion
 // timestamp; once it does, teardown proceeds.
@@ -159,7 +159,7 @@ func workloadNP(ag *gmcv2.ActionsGateway) *networkingv1.NetworkPolicy {
 	return &networkingv1.NetworkPolicy{ObjectMeta: metav1.ObjectMeta{Name: workloadNPNameV2(ag), Namespace: ag.Namespace}}
 }
 
-// TestReconcileDeleteV2_WorkerDrainTimeoutKeepsWorkloadPolicy (Q1328): past the drain
+// TestReconcileDeleteV2_WorkerDrainTimeoutKeepsWorkloadPolicy: past the drain
 // deadline teardown proceeds without the AGC, but a worker pod it never reaped is still
 // running job code. Deleting the workload NetworkPolicy then would leave that pod with
 // no egress restriction for up to maxWorkerLifetime, so the policy — and the gateway's
@@ -193,7 +193,7 @@ func TestReconcileDeleteV2_WorkerDrainTimeoutKeepsWorkloadPolicy(t *testing.T) {
 		"with no worker pod left the workload NetworkPolicy is deleted")
 }
 
-// TestReconcileDeleteV2_TerminatingWorkerKeepsWorkloadPolicy (Q1328): the healthy path.
+// TestReconcileDeleteV2_TerminatingWorkerKeepsWorkloadPolicy: the healthy path.
 // The AGC's counts reach zero as soon as it ISSUES its deletes, while the kubelet is
 // still running the pod through its terminationGracePeriodSeconds, which the tenant
 // template sets. A pod carrying a deletion timestamp is still running job code.
@@ -216,7 +216,7 @@ func TestReconcileDeleteV2_TerminatingWorkerKeepsWorkloadPolicy(t *testing.T) {
 		"a terminating worker pod is still running job code and must stay confined")
 }
 
-// TestReconcileDeleteV2_OtherGatewaysWorkersDoNotHold (Q1328): the hold is scoped to
+// TestReconcileDeleteV2_OtherGatewaysWorkersDoNotHold: the hold is scoped to
 // this gateway's RunnerSets, so a neighbour gateway's busy workers in the same
 // namespace never pin this teardown.
 func TestReconcileDeleteV2_OtherGatewaysWorkersDoNotHold(t *testing.T) {
@@ -235,7 +235,7 @@ func TestReconcileDeleteV2_OtherGatewaysWorkersDoNotHold(t *testing.T) {
 		"another gateway's worker pods must not hold this gateway's teardown")
 }
 
-// TestReconcileDeleteV2_OrphanedWorkerKeepsWorkloadPolicy (Q1328 review): a RunnerSet
+// TestReconcileDeleteV2_OrphanedWorkerKeepsWorkloadPolicy: a RunnerSet
 // deleted with its gateway sheds its finalizer without waiting for its pods, so a
 // terminating worker can outlive the set that bound it. Its owner gone, the pod still
 // runs job code, so it holds the policy too.
@@ -257,7 +257,7 @@ func TestReconcileDeleteV2_OrphanedWorkerKeepsWorkloadPolicy(t *testing.T) {
 		"a terminating worker whose RunnerSet is already gone must stay confined")
 }
 
-// TestReconcileDeleteV2_TerminatingNamespaceSkipsHold (Q1328 review): deleting the
+// TestReconcileDeleteV2_TerminatingNamespaceSkipsHold: deleting the
 // namespace revokes the reader binding the Pod list rides on, and the namespace
 // controller deletes the policy and the pods itself, so the hold neither can run nor
 // protects anything there.

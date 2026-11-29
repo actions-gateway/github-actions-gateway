@@ -1,6 +1,6 @@
 package controller
 
-// Proxy failure attribution, the pool side (Q1184; design 05-security.md "Proxy
+// Proxy failure attribution, the pool side (design 05-security.md "Proxy
 // failure attribution"). A pool with spec.failureAttribution PerConsumerPort gives
 // each opted-in consumer namespace its own CONNECT port, and the proxy records the
 // failures arriving on it for that namespace's AGC to read over a dedicated mTLS
@@ -65,7 +65,7 @@ const (
 	annAttributionCA = "actions-gateway.com/attribution-ca-sha256"
 
 	// A namespace name is a DNS label and carries no '.', so no namespace's key
-	// under this prefix can be the clients Secret's own ca.crt (Q1323).
+	// under this prefix can be the clients Secret's own ca.crt.
 	attributionClientKeyPrefix  = "client."
 	attributionClientCertSuffix = ".crt"
 	attributionClientKeySuffix  = ".key"
@@ -803,7 +803,7 @@ func buildProxyAttributionSecret(ep *gmcv2.EgressProxy, consumerNS string, clien
 //
 // A write into one namespace that fails is returned in failed and the rest carry
 // on, since a consumer can make its own projection unwritable and must not stall
-// the pool every other consumer shares (Q1335). err is a failure of the pool's own.
+// the pool every other consumer shares. err is a failure of the pool's own.
 func (r *EgressProxyReconciler) reconcileAttributionProjections(ctx context.Context, ep *gmcv2.EgressProxy, ports, live map[string]int, rolledOut bool, clients map[string][]byte) (failed []error, err error) {
 	labels := client.MatchingLabels{labelAttributionManaged: "true", labelShareProxyNS: ep.Namespace, labelShareProxyNam: ep.Name}
 	var existing corev1.ConfigMapList
@@ -839,7 +839,7 @@ func (r *EgressProxyReconciler) reconcileAttributionProjections(ctx context.Cont
 	for i := range existing.Items {
 		cm := &existing.Items[i]
 		// The labels are settable by any tenant, so only the name the GMC writes
-		// marks a projection as this pool's (Q1324).
+		// marks a projection as this pool's.
 		if keep[cm.Namespace] || cm.Name != proxyAttributionName(ep.Namespace, ep.Name) {
 			continue
 		}
@@ -863,7 +863,7 @@ func (r *EgressProxyReconciler) reconcileAttributionProjections(ctx context.Cont
 // off the port when the ConfigMap goes, and the key stays where it was written.
 // A Secret the apiserver will not blank (immutable, or of a type that requires
 // other keys) is not one the GMC wrote, and is left alone rather than retried, so
-// a tenant cannot stall another tenant's pool with one (Q1324).
+// a tenant cannot stall another tenant's pool with one.
 func (r *EgressProxyReconciler) blankProjectedSecret(ctx context.Context, key client.ObjectKey) error {
 	var s corev1.Secret
 	if err := r.shareReader().Get(ctx, key, &s); err != nil {

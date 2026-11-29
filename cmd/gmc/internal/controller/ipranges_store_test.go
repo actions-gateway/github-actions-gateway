@@ -293,7 +293,7 @@ func TestIPRangeStore_AdoptOwner(t *testing.T) {
 }
 
 // An empty /meta response is a failed fetch: it keeps the seed rather than blanking
-// the cache behind a fresh refresh stamp (Q1228).
+// the cache behind a fresh refresh stamp.
 func TestIPRangeReconciler_EmptyFetchKeepsSeed(t *testing.T) {
 	ctx := context.Background()
 	store, fc := newTestIPRangeStore(t)
@@ -313,7 +313,7 @@ func TestIPRangeReconciler_EmptyFetchKeepsSeed(t *testing.T) {
 }
 
 // The e2e suite seeds the store with ConfigMap data built by IPRangeStoreData
-// from a /meta body fetched by the CI job's own token (Q1119). That data must
+// from a /meta body fetched by the CI job's own token. That data must
 // load exactly as a Save'd copy does, or the GMC would start with no ranges.
 func TestIPRangeStore_SeededFromMetaBodyLoads(t *testing.T) {
 	body := `{"api":["192.30.252.0/22"],"actions":["4.148.0.0/16"],"web":["140.82.112.0/20","not-a-cidr"]}`
@@ -332,7 +332,7 @@ func TestIPRangeStore_SeededFromMetaBodyLoads(t *testing.T) {
 
 // A GMC whose own /meta fetch is rate limited keeps serving the seeded set for as
 // long as the limit lasts, which is what leaves the proxy NetworkPolicy a 443 rule
-// in e2e when the runner address's quota is spent (Q1119). Every wait is a
+// in e2e when the runner address's quota is spent. Every wait is a
 // rate-limit wait here, so the cache is read after more than one failed fetch.
 func TestIPRangeReconciler_RateLimitedFetchKeepsSeed(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())

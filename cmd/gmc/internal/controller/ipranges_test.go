@@ -78,8 +78,8 @@ func TestHTTPFetcher_Non200Response(t *testing.T) {
 }
 
 // TestHTTPFetcher_RateLimitHeaders pins the GitHub rate-limit contract the retry
-// loop keys on (Q1203). The header shapes are those GitHub documents for the REST
-// API, and the 403 + remaining=0 + reset case is what the 2026-10-24 kind
+// loop keys on. The header shapes are those GitHub documents for the REST
+// API, and the 403 + remaining=0 + reset case is what a kind
 // measurement read from api.github.com/meta.
 func TestHTTPFetcher_RateLimitHeaders(t *testing.T) {
 	now := time.Unix(1_800_000_000, 0)
@@ -212,10 +212,10 @@ func TestHTTPFetcher_ContextCancelled(t *testing.T) {
 }
 
 // TestHTTPFetcher_PerAttemptTimeout verifies that a stalled attempt is bounded
-// by HTTPGitHubIPRangeFetcher.AttemptTimeout (Q62), not by the client's overall
+// by HTTPGitHubIPRangeFetcher.AttemptTimeout, not by the client's overall
 // Timeout. The server blocks until the request context is cancelled; with a long
 // overall budget on the parent context, FetchIPRanges must still return shortly
-// after the per-attempt deadline so the Q61 backoff loop can retry.
+// after the per-attempt deadline so the reconcileInitial backoff loop can retry.
 func TestHTTPFetcher_PerAttemptTimeout(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		<-r.Context().Done() // never responds; relies on the per-attempt deadline
@@ -243,8 +243,8 @@ func TestHTTPFetcher_PerAttemptTimeout(t *testing.T) {
 
 // TestHTTPFetcher_RetriesProceedAfterStall verifies that once a stalled attempt
 // is cut by the per-attempt timeout, a subsequent attempt against a healthy
-// server succeeds — i.e. the Q61 backoff can make progress within the overall
-// budget rather than being wedged on the first stalled attempt (Q62).
+// server succeeds — i.e. the backoff can make progress within the overall
+// budget rather than being wedged on the first stalled attempt.
 func TestHTTPFetcher_RetriesProceedAfterStall(t *testing.T) {
 	var calls int
 	var mu sync.Mutex
@@ -286,10 +286,9 @@ func TestHTTPFetcher_EmptyActions(t *testing.T) {
 	assert.Empty(t, cidrs)
 }
 
-// TestHTTPFetcher_MergesAllRanges is a regression test for PR #59
-// (`fix(gmc): expand proxy egress to api + actions + web GitHub ranges`).
-// Before that fix the fetcher merged only the `actions` field, silently
-// blocking AGC traffic to api.github.com (token exchange, runner
+// TestHTTPFetcher_MergesAllRanges pins that the fetcher merges the api,
+// actions, and web ranges. Merging only the `actions` field silently
+// blocks AGC traffic to api.github.com (token exchange, runner
 // registration) and codeload/objects.githubusercontent.com (checkout,
 // cache). The fixture mirrors the real /meta shape — each of api,
 // actions, and web populated with a distinct CIDR — so the assertion
@@ -493,8 +492,8 @@ func (f *scriptedFetcher) FetchIPRanges(_ context.Context) ([]net.IPNet, error) 
 }
 
 // TestIPRangeReconciler_RateLimitedInitialFetchWaits is the regression test for
-// Q1203: a rate-limited /meta fetch must wait for GitHub's reset rather than
-// retry on the 30s backoff, which kept an exhausted unauthenticated quota at zero.
+// a rate-limited /meta fetch: it must wait for GitHub's reset rather than
+// retry on the 30s backoff, which keeps an exhausted unauthenticated quota at zero.
 func TestIPRangeReconciler_RateLimitedInitialFetchWaits(t *testing.T) {
 	limited := func(d time.Duration) error {
 		return fmt.Errorf("GitHub meta returned 403: %w", &httpx.RateLimitError{RetryAfter: d})

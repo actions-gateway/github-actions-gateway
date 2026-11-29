@@ -105,7 +105,7 @@ func TestEvalRunnerSetHealth_AdvisoryExcluded(t *testing.T) {
 }
 
 // TestEvalRunnerSetHealth_ListenerPushedImpairment: a listener-pushed abnormal-is-True
-// condition (Q330) trips the rollup even when Ready has converged to the benign
+// condition trips the rollup even when Ready has converged to the benign
 // NoActiveSessions — the exact classic-set-with-revoked-credentials shape, where the
 // listener pushes Degraded=Unauthorized while no session is active. RunnerVersionTooOld
 // trips it the same way; the advisory RateLimited does not.
@@ -113,7 +113,7 @@ func TestEvalRunnerSetHealth_ListenerPushedImpairment(t *testing.T) {
 	ag := v2Gateway("gw", "ns", "github-app", "shared")
 	// Revoked credentials: the shared listener pushes Degraded=Unauthorized while Ready
 	// sits at the benign NoActiveSessions (no session could be created). Axis (1) alone
-	// would read this set as healthy — the bug Q330 fixes.
+	// would read this set as healthy.
 	revoked := boundRunnerSet("rs-revoked", "ns", "gw",
 		metav1.Condition{Type: gmcv2.ConditionReady, Status: metav1.ConditionFalse, Reason: gmcv2.ReasonNoActiveSessions},
 		metav1.Condition{Type: gmcv2.ConditionDegraded, Status: metav1.ConditionTrue, Reason: gmcv2.ReasonSessionUnauthorized},
@@ -142,7 +142,7 @@ func TestEvalRunnerSetHealth_ListenerPushedImpairment(t *testing.T) {
 }
 
 // TestRunnerSetPredicate_WakesOnListenerImpairment verifies the watch predicate fires when
-// a listener-pushed impairing condition flips (Q330) so the rollup refreshes promptly, but
+// a listener-pushed impairing condition flips so the rollup refreshes promptly, but
 // still ignores the advisory RateLimited flip.
 func TestRunnerSetPredicate_WakesOnListenerImpairment(t *testing.T) {
 	p := runnerSetImpairmentChanged()

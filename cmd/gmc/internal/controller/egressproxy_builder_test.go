@@ -99,7 +99,7 @@ func TestBuildEgressProxyDeployment(t *testing.T) {
 	assert.True(t, *c.SecurityContext.ReadOnlyRootFilesystem)
 	require.NotNil(t, dep.Spec.Template.Spec.SecurityContext)
 
-	// Proxy TLS cert + metrics-mTLS server bundle both mounted (Q324).
+	// Proxy TLS cert + metrics-mTLS server bundle both mounted.
 	require.Len(t, dep.Spec.Template.Spec.Volumes, 2)
 	vols := map[string]string{}
 	for _, v := range dep.Spec.Template.Spec.Volumes {
@@ -124,7 +124,7 @@ func TestBuildEgressProxyDeployment(t *testing.T) {
 	assert.Contains(t, envNames, "PROXY_TLS_CERT_FILE")
 	assert.Contains(t, envNames, "PROXY_TLS_KEY_FILE")
 
-	// Metrics mTLS env points every file at the mounted metrics bundle (Q324). All
+	// Metrics mTLS env points every file at the mounted metrics bundle. All
 	// three must be set — the proxy binary enables the dedicated mTLS listener only
 	// when cert+key+client-CA are all present, else it serves plaintext metrics on
 	// the health port (the regression this closes).
@@ -146,12 +146,12 @@ func TestBuildEgressProxyDeployment(t *testing.T) {
 
 	// LOG_LEVEL defaults to info when spec.logLevel is unset (a hand-built object
 	// that skipped apiserver defaulting) — never an empty value the proxy would
-	// have to interpret (Q327).
+	// have to interpret.
 	assert.Equal(t, "info", envNames["LOG_LEVEL"])
 }
 
 // TestBuildEgressProxyDeployment_LogLevelOverride asserts spec.logLevel lands on
-// the proxy container as LOG_LEVEL — the per-pool debug knob, v1 parity (Q327).
+// the proxy container as LOG_LEVEL — the per-pool debug knob, v1 parity.
 func TestBuildEgressProxyDeployment_LogLevelOverride(t *testing.T) {
 	ep := newEP("shared", "team-a", func(ep *gmcv2.EgressProxy) {
 		ep.Spec.LogLevel = "debug"
@@ -215,7 +215,7 @@ func TestBuildEgressProxyNetworkPolicy(t *testing.T) {
 	assert.Equal(t, "shared", np.Spec.PodSelector.MatchLabels[egressProxyComponentLabel])
 	assert.True(t, hasGitHubCIDREgress(np, "140.82.112.0/20"), "managed policy must allow egress to the GitHub CIDR")
 	// Two ingress rules: workload pods → proxy port, monitoring namespaces → metrics
-	// port (Q324).
+	// port.
 	require.Len(t, np.Spec.Ingress, 2)
 	assert.Equal(t, componentWorkload, np.Spec.Ingress[0].From[0].PodSelector.MatchLabels[labelComponent])
 	assert.Equal(t, proxyPort, np.Spec.Ingress[0].Ports[0].Port.IntVal)
@@ -232,7 +232,7 @@ func TestBuildEgressProxyNetworkPolicy(t *testing.T) {
 	assert.NotEmpty(t, npU.Spec.Egress, "DNS egress is always present")
 }
 
-// TestBuildEgressProxyNetworkPolicy_GitHubRuleMatchesSharedHelper is the Q364
+// TestBuildEgressProxyNetworkPolicy_GitHubRuleMatchesSharedHelper is the
 // drift guard. The egress-proxy policy's GitHub-CIDR 443 rule must be EXACTLY the
 // output of the shared githubCIDREgressRule helper — byte-for-byte via DeepEqual,
 // not merely "contains the CIDR somewhere" like the coarse check above. This pins
@@ -269,7 +269,7 @@ func TestBuildEgressProxyNetworkPolicy_GitHubRuleMatchesSharedHelper(t *testing.
 // rules differ in more than data: destinationCIDRs are gated WITHOUT egressUsesCIDR,
 // so in an FQDN egress mode the GitHub rule is omitted while the destinationCIDRs
 // rule survives. This guards against a later "consolidation" that would wrongly fold
-// the two 443 allowlists into one (Q364).
+// the two 443 allowlists into one.
 func TestBuildEgressProxyNetworkPolicy_DestinationCIDRsStayDistinct(t *testing.T) {
 	_, ghCIDR, err := net.ParseCIDR("140.82.112.0/20")
 	require.NoError(t, err)
@@ -345,7 +345,7 @@ func TestProxyHostSuffix_StripsWildcardPrefix(t *testing.T) {
 }
 
 // TestProxyAllowlistEnv_NilWhenNoExtras locks in that the CONNECT allowlist env
-// (Q242 G.1) is opt-in: an EgressProxy with no destinationFQDNs/destinationCIDRs
+// (design G.1) is opt-in: an EgressProxy with no destinationFQDNs/destinationCIDRs
 // must produce no env vars at all, keeping existing proxies byte-for-byte
 // unchanged.
 func TestProxyAllowlistEnv_NilWhenNoExtras(t *testing.T) {
@@ -491,7 +491,7 @@ func TestEgressProxyDeployment_AuditAndAllowlistEnvCoexist(t *testing.T) {
 
 // The grace period is a claim about how long shutdown takes; this asserts the
 // claim still covers every wait the sequence actually performs. Getting it wrong
-// means SIGKILL lands mid-drain and silently undoes Q384.
+// means SIGKILL lands mid-drain and silently cuts the drain short.
 func TestProxyShutdownBudget_GracePeriodCoversSequence(t *testing.T) {
 	worstCase := proxyDrainBudgetSeconds + proxyDrainTailSeconds
 	assert.Less(t, worstCase, proxyTerminationGracePeriodSeconds,
@@ -507,7 +507,7 @@ func TestProxyShutdownBudget_GracePeriodCoversSequence(t *testing.T) {
 
 // The proxy pod carries the shared grace period and no preStop hook.
 //
-// The preStop absence is deliberate and load-bearing, not an omission (Q386). A
+// The preStop absence is deliberate and load-bearing, not an omission. A
 // preStop sleep is serial with the drain and unconditional, and the kubelet
 // grants min(grace period, remaining node-shutdown window): on a truncated
 // window (spot preemption, graceful node shutdown) it would spend scarce budget

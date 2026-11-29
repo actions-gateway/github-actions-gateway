@@ -27,7 +27,7 @@ func injectRestartedAt(t *testing.T, c client.Client, key types.NamespacedName, 
 	require.NoError(t, c.Update(context.Background(), &dep))
 }
 
-// TestV2ApplyDeployment_PreservesRestartedAt is the Q552 regression: an operator
+// TestV2ApplyDeployment_PreservesRestartedAt: an operator
 // runs `kubectl rollout restart` on the AGC Deployment and the next GMC reconcile
 // must not revert the restartedAt annotation — reverting it rolls the pod template
 // back to the pre-restart hash, so the Deployment controller never creates a new

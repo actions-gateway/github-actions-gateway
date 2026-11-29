@@ -19,7 +19,7 @@ import (
 // +kubebuilder:rbac:groups="",resources=configmaps,verbs=get;create;update
 
 // IPRangeStoreName is the ConfigMap, in the GMC's own namespace, holding the last
-// successfully fetched GitHub IP-range set (Q1227).
+// successfully fetched GitHub IP-range set.
 const IPRangeStoreName = "actions-gateway-gmc-ip-ranges"
 
 // ConfigMap data keys of the persisted set: newline-separated CIDRs, and the
@@ -32,7 +32,7 @@ const (
 // IPRangeStore persists the last successful GitHub IP-range fetch to a ConfigMap
 // the GMC owns, so a restart can seed IPRangeCache before its first
 // api.github.com/meta fetch instead of leaving every CIDR-mode pool with no GitHub
-// egress until that fetch lands (Q1227).
+// egress until that fetch lands.
 //
 // Loading fails closed: a copy that is unreadable in any entry, empty, stamped in
 // the future, or MaxAge old or older seeds nothing, so the cache starts empty exactly
@@ -60,7 +60,7 @@ type IPRangeStore struct {
 
 // IPRangeStoreData is the ConfigMap data of a persisted set: what Save writes
 // and Load reads. The e2e suite builds the same data to seed a GMC that cannot
-// fetch its own (Q1119).
+// fetch its own.
 func IPRangeStoreData(cidrs []net.IPNet, fetchedAt time.Time) map[string]string {
 	lines := make([]string, len(cidrs))
 	for i := range cidrs {

@@ -12,7 +12,7 @@ import (
 
 // TestPriorityClassAllowlistPredicate_MatchesOnlyDesignatedObject verifies the
 // PriorityClass allowlist reconciler's namePredicate accepts only the designated
-// object. The kind is cluster-scoped since Q492, so the name alone identifies the
+// object. The kind is cluster-scoped, so the name alone identifies the
 // object and there is no namespace to disambiguate.
 func TestPriorityClassAllowlistPredicate_MatchesOnlyDesignatedObject(t *testing.T) {
 	r := &PriorityClassAllowlistReconciler{Name: "gag-priorityclass-allowlist"}

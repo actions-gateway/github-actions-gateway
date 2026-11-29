@@ -17,14 +17,14 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// The GitHub hosts an EgressProxy's referrers bind to it (Q506 #2). The proxy's own
+// The GitHub hosts an EgressProxy's referrers bind to it. The proxy's own
 // spec names no GitHub URL — that lives on the referring ActionsGateway's githubURL —
 // so the FQDN allowlist and the CONNECT suffix list were assembled from six public
 // hostnames alone, and a GitHub Enterprise Server tenant in an FQDN egress mode got an
 // allowlist naming six hosts none of its traffic uses.
 //
 // This is the reconcile-side twin of the v2 webhook's referrerGitHubHosts, which
-// resolves the same graph in the opposite direction to guard noProxyCIDRs (Q322). The
+// resolves the same graph in the opposite direction to guard noProxyCIDRs. The
 // binding shapes are identical: an ActionsGateway whose defaultProxyRef names the
 // proxy, and a RunnerSet whose proxyRef names it (contributing its gateway's host).
 
@@ -162,7 +162,7 @@ func resolveReferrerGitHubHosts(ctx context.Context, c client.Client, ep *gmcv2.
 	return out, nil
 }
 
-// gitHubEgressGap is the computed GitHubEgressIncomplete condition (Q506 #3).
+// gitHubEgressGap is the computed GitHubEgressIncomplete condition.
 type gitHubEgressGap struct {
 	incomplete bool
 	reason     string
@@ -279,7 +279,7 @@ func (r *EgressProxyReconciler) referrerToEgressProxies(ctx context.Context, obj
 	for _, ref := range remoteProxyRefsOf(obj) {
 		reqs = append(reqs, ctrl.Request{NamespacedName: ref})
 	}
-	// A gateway's proxyFailureAttribution opts in its whole namespace (Q1184), so it
+	// A gateway's proxyFailureAttribution opts in its whole namespace, so it
 	// moves the ports of every pool any referrer there names, not only its own.
 	if _, ok := obj.(*gmcv2.ActionsGateway); ok {
 		var runnerSets gmcv2.RunnerSetList

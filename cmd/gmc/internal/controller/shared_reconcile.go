@@ -23,7 +23,7 @@ const statusConflictRequeue = time.Second
 
 // provisioningError wraps a reconcileResources failure with the named step that
 // was in progress when it failed, so Reconcile can surface that step in the
-// Degraded condition before returning early (Q156). It Unwraps to the underlying
+// Degraded condition before returning early. It Unwraps to the underlying
 // error so errors.Is/As and IsConflict-style checks still see the cause.
 type provisioningError struct {
 	step string
@@ -47,10 +47,10 @@ var errDeploymentSelectorImmutable = errors.New("deployment selector changed; re
 // reconciler's EgressStaleThreshold is unset. It is just over twice the 24h
 // IP-range refresh interval, so a single entirely-missed refresh (age peaks at
 // ~2 intervals before the next success) does not trip the condition; only a
-// genuinely stalled loop does (Q157).
+// genuinely stalled loop does.
 const DefaultEgressStaleThreshold = 49 * time.Hour
 
-// egressStale carries the computed EgressRulesStale condition (Q157).
+// egressStale carries the computed EgressRulesStale condition.
 type egressStale struct {
 	stale   bool
 	reason  string

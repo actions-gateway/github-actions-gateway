@@ -9,7 +9,7 @@ import (
 )
 
 // TestProvisioningError_UnwrapReturnsUnderlyingCause verifies Unwrap exposes the
-// wrapped cause so errors.Is/As still see through the step annotation (Q156).
+// wrapped cause so errors.Is/As still see through the step annotation.
 func TestProvisioningError_UnwrapReturnsUnderlyingCause(t *testing.T) {
 	underlying := assertableErr{"boom"}
 	pe := &provisioningError{step: "applyDeployment", err: underlying}

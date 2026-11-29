@@ -160,7 +160,7 @@ func TestApplyAGCAutoscaler_NotRequestedIsANoOpWithoutTheCRD(t *testing.T) {
 }
 
 // TestActionsGatewayV2Reconcile_VPACRDAbsentStaysReady is the end-to-end half of the
-// degradation contract (Q360): a gateway that opts into agcAutoscaling on a cluster
+// degradation contract: a gateway that opts into agcAutoscaling on a cluster
 // with no VerticalPodAutoscaler CRD is still fully provisioned and Ready, carries the
 // advisory AGCAutoscalingUnavailable=True condition with an actionable message, emits
 // one Warning Event, and requeues on the slow re-probe cadence — it neither wedges nor
@@ -275,7 +275,7 @@ func TestApplyAGCAutoscaler_StampsAndPrunes(t *testing.T) {
 	assert.True(t, hasEventContaining(rec, gmcv2.ReasonAGCAutoscalingActive),
 		"the precedence resolution must be announced when the autoscaler first appears")
 
-	// A label another writer added survives the next apply (Q1215).
+	// A label another writer added survives the next apply.
 	want := got.GetLabels()
 	got.SetLabels(seededLabels(want))
 	require.NoError(t, c.Update(context.Background(), got))

@@ -11,7 +11,7 @@ import (
 )
 
 // nodePoolAffinity is a representative operator-supplied nodeAffinity: "schedule only
-// onto the tenant-a node pool" — the Q243 egress-IP pinning shape.
+// onto the tenant-a node pool" — the egress-IP pinning shape.
 func nodePoolAffinity(pool string) *corev1.Affinity {
 	return &corev1.Affinity{
 		NodeAffinity: &corev1.NodeAffinity{
@@ -30,7 +30,7 @@ func nodePoolAffinity(pool string) *corev1.Affinity {
 
 // TestEgressProxyScheduling_NoneSetPreservesBuiltInAntiAffinity locks the
 // backward-compatible default: an EgressProxy with no spec.scheduling produces exactly
-// the pod placement it produced before Q282 — the built-in required cross-node
+// the built-in pod placement — the required cross-node
 // anti-affinity, and no nodeSelector/tolerations.
 func TestEgressProxyScheduling_NoneSetPreservesBuiltInAntiAffinity(t *testing.T) {
 	ep := newEP("shared", "team-a", nil)
@@ -50,7 +50,7 @@ func TestEgressProxyScheduling_NoneSetPreservesBuiltInAntiAffinity(t *testing.T)
 	assert.Empty(t, pod.PriorityClassName)
 }
 
-// TestEgressProxyScheduling_NodeSelectorAndTolerationsPassThrough is the Q243
+// TestEgressProxyScheduling_NodeSelectorAndTolerationsPassThrough is the
 // egress-IP pinning path: nodeSelector + toleration land on the pod verbatim, and the
 // built-in cross-node spread survives (so replicas still spread across the pinned
 // pool's nodes).
@@ -121,7 +121,7 @@ func TestEgressProxyScheduling_PodAntiAffinityReplacesBuiltIn(t *testing.T) {
 }
 
 // TestEgressProxyScheduling_EmptyPodAntiAffinityOptsOut is the single-node tenant pool
-// escape hatch (Q243): an explicit `podAntiAffinity: {}` is a non-nil pointer with no
+// escape hatch: an explicit `podAntiAffinity: {}` is a non-nil pointer with no
 // terms, so it disables cross-node spreading entirely and replica 2 can schedule onto
 // the pool's only node. This is the behaviour a nil-vs-empty confusion would silently
 // break — hence its own test.
@@ -173,7 +173,7 @@ func zonalSpread() corev1.TopologySpreadConstraint {
 	}
 }
 
-// TestEgressProxyScheduling_TopologySpreadComposesWithBuiltInAntiAffinity is the Q284
+// TestEgressProxyScheduling_TopologySpreadComposesWithBuiltInAntiAffinity is the
 // composition rule: topologySpreadConstraints lands on the pod verbatim AND the
 // built-in required cross-node anti-affinity survives — the field composes with the
 // invariant, it does not replace it (unlike a supplied podAntiAffinity).
@@ -239,7 +239,7 @@ func TestAGCScheduling_PassThrough(t *testing.T) {
 	assert.Nil(t, pod.Affinity.PodAntiAffinity, "AGC has no built-in anti-affinity to compose with")
 }
 
-// TestAGCScheduling_TopologySpreadAndPriorityClassPassThrough: the two Q284 fields land
+// TestAGCScheduling_TopologySpreadAndPriorityClassPassThrough: both fields land
 // on the AGC pod verbatim. The AGC has no built-in anti-affinity, so there is nothing to
 // compose with — topologySpreadConstraints applies as given.
 func TestAGCScheduling_TopologySpreadAndPriorityClassPassThrough(t *testing.T) {

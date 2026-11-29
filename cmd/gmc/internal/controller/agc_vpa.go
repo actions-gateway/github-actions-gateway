@@ -13,7 +13,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 )
 
-// Managed vertical right-sizing of the AGC control plane (Q360). A gateway that sets
+// Managed vertical right-sizing of the AGC control plane. A gateway that sets
 // spec.agcAutoscaling gets a VerticalPodAutoscaler stamped next to its AGC Deployment,
 // so the autoscaler observes the pod's real CPU/memory usage and sizes its *requests*
 // instead of the operator guessing them. The opt-in is off by default and the block's
@@ -58,7 +58,7 @@ func agcVPAUpdateMode(a *gmcv2.AGCVerticalAutoscaling) gmcv2.VPAUpdateMode {
 }
 
 // agcVPABounds derives the managed autoscaler's container-policy bounds from
-// spec.agcResources — the precedence contract between the two fields (Q360):
+// spec.agcResources — the precedence contract between the two fields:
 //
 //   - minAllowed comes from the requests the tenant EXPLICITLY set (the raw override,
 //     not the defaulted merge). An explicit request is an operator's deliberate floor,
@@ -178,7 +178,7 @@ type agcAutoscalerState struct {
 
 // vpaCRDInstalled reports whether this cluster serves the autoscaling.k8s.io
 // VerticalPodAutoscaler kind, by asking the client's RESTMapper for a mapping. This is
-// the graceful-degradation probe (Q360): it is answered from cached discovery (no API
+// the graceful-degradation probe: it is answered from cached discovery (no API
 // round-trip in the steady state), and the manager's dynamic RESTMapper reloads
 // discovery on a miss, so a CRD installed after the GMC started is discovered rather
 // than cached-negative forever.
@@ -191,7 +191,7 @@ func (r *ActionsGatewayV2Reconciler) vpaCRDInstalled() (bool, error) {
 }
 
 // crdInstalled is vpaCRDInstalled for any optional kind; teardown also uses it for
-// the AGC ServiceMonitor (Q1101).
+// the AGC ServiceMonitor.
 func (r *ActionsGatewayV2Reconciler) crdInstalled(gvk schema.GroupVersionKind) (bool, error) {
 	if _, err := r.RESTMapper().RESTMapping(gvk.GroupKind(), gvk.Version); err != nil {
 		if meta.IsNoMatchError(err) {
@@ -202,8 +202,8 @@ func (r *ActionsGatewayV2Reconciler) crdInstalled(gvk schema.GroupVersionKind) (
 	return true, nil
 }
 
-// applyOrPruneAGCAutoscaler reconciles the managed VerticalPodAutoscaler for a gateway
-// (Q360), mirroring applyOrPruneServiceMonitors:
+// applyOrPruneAGCAutoscaler reconciles the managed VerticalPodAutoscaler for a gateway,
+// mirroring applyOrPruneServiceMonitors:
 //
 //   - opted in: create/patch it, unless vpaCRDInstalled reports the autoscaling.k8s.io
 //     CRD absent — then the opt-in is reported as unavailable rather than attempted. A

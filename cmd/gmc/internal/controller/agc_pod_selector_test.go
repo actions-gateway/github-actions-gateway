@@ -14,9 +14,9 @@ import (
 //
 // The bare `app` label is per-gateway, so `-l app=actions-gateway-controller` finds
 // nothing. The recommended `app.kubernetes.io/name` label carries agcAppName on every
-// gateway, so it is the one selector an operator can run across a fleet. Q1099
-// rewrote every operator-facing AGC pod selector onto it; this test is what keeps
-// that rewrite true.
+// gateway, so it is the one selector an operator can run across a fleet. Every
+// operator-facing AGC pod selector uses it; this test is what keeps
+// that true.
 func TestAGCPodSelectorIsStable(t *testing.T) {
 	ag := v2Gateway("gw", "team-a", "github-app", "shared")
 	pod := buildAGCDeploymentV2(ag, "agc:test", nil, gmcv2.SecurityProfileRestricted, nil).Spec.Template.Labels

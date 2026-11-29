@@ -45,7 +45,7 @@ func TestParseFQDNBackend(t *testing.T) {
 	}
 }
 
-// TestResolveFQDNEmitter is the table that replaces the old per-CNI enum switch (Q245):
+// TestResolveFQDNEmitter is the table that replaces the old per-CNI enum switch:
 // FQDN intent defers to the operator backend, FQDN+none emits nothing (admission-rejected),
 // and CIDR/empty never emit.
 func TestResolveFQDNEmitter(t *testing.T) {
@@ -88,7 +88,7 @@ func TestBuildEgressProxyGKEFQDNNetworkPolicy(t *testing.T) {
 	assert.Equal(t, map[string]string{egressProxyComponentLabel: "shared"}, sel)
 
 	// A single egress entry: GitHub (+ extra) FQDNs on TCP/443. NO DNS rule — DNS is
-	// handled by the base NetworkPolicy, and GKE FQDN enforcement bypasses DNS (Q245).
+	// handled by the base NetworkPolicy, and GKE FQDN enforcement bypasses DNS.
 	egress, found, err := unstructured.NestedSlice(u.Object, "spec", "egress")
 	require.NoError(t, err)
 	require.True(t, found)
@@ -147,7 +147,7 @@ func TestBuildEgressProxyNetworkPolicy_FQDNModeDropsCIDR(t *testing.T) {
 		}
 		assert.NotEmpty(t, np.Spec.Egress, "DNS egress is always present")
 		// Two ingress rules regardless of egress mode: workload → proxy port, and the
-		// monitoring → metrics-port scrape rule (Q324).
+		// monitoring → metrics-port scrape rule.
 		require.Len(t, np.Spec.Ingress, 2, "%s mode keeps the workload + metrics ingress rules", mode)
 	}
 }
@@ -193,7 +193,7 @@ func TestBuildEgressProxyCiliumNetworkPolicy(t *testing.T) {
 	assert.True(t, hasDNS, "DNS visibility rule required for Cilium toFQDNs enforcement")
 
 	// The DNS rule must select both kube-dns and the node-local-dns redirect backend
-	// (GKE Dataplane V2, Q229) as toEndpoints.
+	// (GKE Dataplane V2) as toEndpoints.
 	toEndpoints, _, _ := unstructured.NestedSlice(dnsRule, "toEndpoints")
 	require.Len(t, toEndpoints, 2, "DNS toEndpoints must cover kube-dns and node-local-dns (Q229)")
 	dnsPods := map[string]bool{}
@@ -244,7 +244,7 @@ func TestBuildEgressProxyCalicoNetworkPolicy(t *testing.T) {
 	require.Len(t, egress, 5, "DNS UDP/TCP to kube-dns + DNS UDP/TCP to node-local-dns + GitHub domains rule (Q229)")
 
 	// The DNS rules must cover both kube-dns and the node-local-dns redirect backend
-	// (GKE Dataplane V2, Q229), each on UDP and TCP.
+	// (GKE Dataplane V2), each on UDP and TCP.
 	dnsSelectors := map[string]bool{}
 	for _, e := range egress[:4] {
 		sel, _, _ := unstructured.NestedString(e.(map[string]interface{}), "destination", "selector")

@@ -85,7 +85,7 @@ func TestEvalScaleSetNameCollisions_CrossTenant(t *testing.T) {
 }
 
 // TestEvalScaleSetNameCollisions_DoesNotNameACrossTenantHolder pins the
-// non-enumeration property the admission error already holds (Q791): the gateway's
+// non-enumeration property the admission error already holds: the gateway's
 // status is readable by the tenant, so a message naming the other namespace or its
 // RunnerSet would let anyone able to read one gateway probe another tenant's label
 // usage. The holder belongs in the GMC log, which is the platform admin's.

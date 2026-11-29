@@ -168,7 +168,7 @@ func seededLabels(want map[string]string) map[string]string {
 }
 
 // assertLabelsMerged checks that every desired label is written and the foreign
-// one is left alone (Q1215).
+// one is left alone.
 func assertLabelsMerged(t *testing.T, want, got map[string]string) {
 	t.Helper()
 	for k, v := range want {

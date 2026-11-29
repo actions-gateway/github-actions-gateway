@@ -9,7 +9,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
 
-// CNI-native FQDN egress (Q208). On a DNS-aware policy CNI an operator can express
+// CNI-native FQDN egress. On a DNS-aware policy CNI an operator can express
 // the proxy pool's GitHub allowlist by hostname (Cilium toFQDNs / Calico destination
 // domains) instead of the GMC's 24h GitHub-CIDR reconcile. This is an opt-in selected
 // per EgressProxy via spec.egressPolicyMode; the CIDR default is unchanged and works
@@ -37,8 +37,8 @@ var (
 // FQDNBackend selects the CNI/platform mechanism the GMC uses to enforce an FQDN
 // egressPolicyMode intent. It is an operator-level, install-wide choice (the GMC
 // --fqdn-policy-backend flag), NOT a tenant field: a tenant expresses the durable
-// intent (egressPolicyMode: FQDN) and the platform operator picks how it is enforced
-// (Q245). The secure default is none — a cluster that declares no backend rejects FQDN
+// intent (egressPolicyMode: FQDN) and the platform operator picks how it is enforced.
+// The secure default is none — a cluster that declares no backend rejects FQDN
 // intent at admission rather than guessing a mechanism or silently degrading.
 type FQDNBackend string
 
@@ -52,7 +52,7 @@ const (
 	FQDNBackendCalico FQDNBackend = "calico"
 	// FQDNBackendGKE emits a networking.gke.io/v1alpha1 FQDNNetworkPolicy (the managed
 	// GKE Dataplane V2 built-in). Additive-allow, so it composes with — never replaces —
-	// the base default-deny NetworkPolicy (Q245).
+	// the base default-deny NetworkPolicy.
 	FQDNBackendGKE FQDNBackend = "gke"
 )
 
@@ -83,7 +83,7 @@ const (
 
 // resolveFQDNEmitter maps the tenant intent (egressPolicyMode) and the operator backend
 // (--fqdn-policy-backend) to the concrete CNI-native emitter — the single decision point
-// that replaces the old per-CNI enum switch (Q245). The intent value FQDN defers to the
+// that replaces the old per-CNI enum switch. The intent value FQDN defers to the
 // operator backend, and FQDN+none emits nothing. Admission rejects an FQDN pool without
 // a backend; were one to reach this case, the base NetworkPolicy still default-denies
 // GitHub egress, so it fails closed rather than opening wide.
@@ -125,8 +125,8 @@ var githubEgressFQDNs = []string{
 
 // egressFQDNs returns the full FQDN allowlist an FQDN-mode CNI policy must permit:
 // the implicit GitHub hostnames (always allowed), the GitHub Enterprise Server hosts
-// this proxy's referrers bind to it (Q506 #2, resolveReferrerGitHubHosts), plus the
-// operator's extra destinationFQDNs (Q242 G.1). The extras are valid only in an FQDN
+// this proxy's referrers bind to it (resolveReferrerGitHubHosts), plus the
+// operator's extra destinationFQDNs (design G.1). The extras are valid only in an FQDN
 // mode (the CRD's CEL rule rejects destinationFQDNs without an FQDN-family
 // egressPolicyMode), so they only ever reach the CNI-native policy. A fresh slice is
 // returned so callers never mutate the shared githubEgressFQDNs backing array.
@@ -196,7 +196,7 @@ func buildEgressProxyCiliumNetworkPolicy(ep *gmcv2.EgressProxy, gitHubHosts []st
 					dnsPodLabel:                       dnsPodValue,
 				},
 			},
-			// NodeLocal DNSCache redirect-to-pod path (Q229): on GKE Dataplane V2 the
+			// NodeLocal DNSCache redirect-to-pod path: on GKE Dataplane V2 the
 			// kube-dns ClusterIP is redirected to the per-node node-local-dns pod, whose
 			// identity carries k8s-app=node-local-dns, so the kube-dns endpoint above
 			// does not match it. Mirrors the standard NetworkPolicy's dnsEgressRule.
@@ -265,13 +265,13 @@ func buildEgressProxyCalicoNetworkPolicy(ep *gmcv2.EgressProxy, gitHubHosts []st
 
 	// Calico uses a label-expression selector string, not a structured matchLabels.
 	// Scope to this pool's proxy pods by the per-EgressProxy identity label so it
-	// never governs another pool — nor a coexisting v1 pool (Q582).
+	// never governs another pool — nor a coexisting v1 pool.
 	podSelector := fmt.Sprintf("%s == '%s'", egressProxyComponentLabel, ep.Name)
 	dnsNamespaceSelector := fmt.Sprintf("%s == '%s'", dnsNamespaceLabel, dnsNamespaceValue)
 
 	// dnsRule allows port-53 to a specific cluster-DNS pod label. node-local-dns is
 	// the redirect backend on GKE Dataplane V2, where the kube-dns ClusterIP is
-	// redirected to a per-node node-local-dns pod (Q229); without it DNS is dropped.
+	// redirected to a per-node node-local-dns pod; without it DNS is dropped.
 	dnsRule := func(protocol, podValue string) map[string]interface{} {
 		return map[string]interface{}{
 			"action":   "Allow",
@@ -314,7 +314,7 @@ func buildEgressProxyCalicoNetworkPolicy(ep *gmcv2.EgressProxy, gitHubHosts []st
 }
 
 // buildEgressProxyGKEFQDNNetworkPolicy builds the managed GKE Dataplane V2 built-in
-// networking.gke.io/v1alpha1 FQDNNetworkPolicy emitted for the gke backend (Q245). It
+// networking.gke.io/v1alpha1 FQDNNetworkPolicy emitted for the gke backend. It
 // selects this pool's proxy pods and allows TCP/443 to the GitHub FQDNs, each split into
 // {name: …} (exact) or {pattern: …} (wildcard) exactly like the Cilium/Calico builders.
 //
@@ -322,7 +322,7 @@ func buildEgressProxyCalicoNetworkPolicy(ep *gmcv2.EgressProxy, gitHubHosts []st
 // GKE's FQDNNetworkPolicy is additive-allow (a union with any NetworkPolicy on the same
 // pod), and DNS bypasses FQDN enforcement entirely. Both concerns are handled by the base
 // standard NetworkPolicy that the reconciler always applies — it default-denies GitHub
-// egress (dropping the CIDR rule) and carries the DNS-only allow (including the Q229
+// egress (dropping the CIDR rule) and carries the DNS-only allow (including the
 // node-local-dns peer). So the fail-closed guarantee for gke DEPENDS on that base NP being
 // present: the FQDNNetworkPolicy only widens the union to permit GitHub, and if it is
 // absent or unenforced, GitHub egress stays denied by the base NP rather than opening wide.

@@ -36,14 +36,14 @@ const (
 	// each namespace (so no manual labelling of kube-system is required); the
 	// pods via the conventional `k8s-app: kube-dns` label CoreDNS carries by
 	// default in every distribution this controller targets. See dnsEgressRule
-	// for why egress is confined to this peer (Q105).
+	// for why egress is confined to this peer.
 	dnsNamespaceLabel = "kubernetes.io/metadata.name"
 	dnsNamespaceValue = "kube-system"
 	dnsPodLabel       = "k8s-app"
 	dnsPodValue       = "kube-dns"
 
 	// dnsNodeLocalPodValue selects the NodeLocal DNSCache pods (`node-local-dns`),
-	// the third permitted DNS egress peer (Q229). On clusters where the CNI
+	// the third permitted DNS egress peer. On clusters where the CNI
 	// transparently redirects cluster-DNS traffic to a per-node cache *pod* — GKE
 	// Dataplane V2 (Cilium) drives this via a `RedirectService`/Cilium Local
 	// Redirect that rewrites the kube-dns ClusterIP to the local node-local-dns
@@ -53,7 +53,7 @@ const (
 	// `-setupinterface=false` (no 169.254.x link-local address), so neither the
 	// kube-dns podSelector nor the link-local ipBlock below matches it and DNS is
 	// dropped. Selecting node-local-dns by its conventional label restores
-	// resolution while staying within Q105's attribution property (still cluster
+	// resolution while staying within the egress-IP attribution property (still cluster
 	// DNS only, port 53 only — never an arbitrary resolver). Harmless on clusters
 	// without NodeLocal DNSCache: the selector simply matches no pod. See
 	// dnsEgressRule.
@@ -64,10 +64,10 @@ const (
 	// address — 169.254.20.10 by the kube-standard `__PILLAR__LOCAL__DNS__`
 	// convention — served by a hostNetwork DNSCache pod on each node, which the
 	// kube-dns podSelector cannot match. Allowing the whole 169.254.0.0/16 block
-	// is the simplest correct rule and stays within Q105's attribution property:
+	// is the simplest correct rule and stays within the egress-IP attribution property:
 	// link-local is non-routable and node-scoped, so it cannot reach an arbitrary
-	// external resolver — the DNS-exfiltration channel Q105 closed stays closed
-	// (Q136). See dnsEgressRule.
+	// external resolver — the DNS-exfiltration channel stays closed.
+	// See dnsEgressRule.
 	dnsNodeLocalCIDR = "169.254.0.0/16"
 )
 
@@ -103,21 +103,21 @@ func metricsScrapeIngressRule() networkingv1.NetworkPolicyIngressRule {
 //     cluster-DNS traffic to a per-node cache *pod* — GKE Dataplane V2 (Cilium)
 //     does this via a RedirectService / Cilium Local Redirect — the egress is
 //     enforced against the redirect backend's identity, which is node-local-dns,
-//     not kube-dns; without this peer DNS is silently dropped (Q229).
+//     not kube-dns; without this peer DNS is silently dropped.
 //  3. The IPv4 link-local block 169.254.0.0/16, matched by an ipBlock (the path
 //     on a cluster running NodeLocal DNSCache in the classic link-local mode,
 //     where pods send DNS to a link-local address served by a per-node
-//     hostNetwork cache — Q136).
+//     hostNetwork cache).
 //
 // An unrestricted port-53 rule (To: nil ≡ any server) is an unattributed
 // data-exfiltration side-channel: DNS queries can smuggle data to an
 // attacker-controlled resolver, bypassing the per-tenant egress-IP attribution
-// that is a headline isolation property of this system (Q105). kube-dns
+// that is a headline isolation property of this system. kube-dns
 // recurses upstream on the pod's behalf, so the proxy can still resolve GitHub
 // hostnames; link-local 169.254.0.0/16 is non-routable and node-scoped, so it
 // cannot reach an external resolver directly. The rule confines the resolver,
 // not the names: a recursed query for an attacker's zone still leaves, the
-// residual docs/design/05-security.md records (Q1328).
+// residual docs/design/05-security.md records.
 //
 // kindnet does not enforce egress NetworkPolicy (see Q7b, worker-egress
 // isolation), so this restriction is guarded at the
@@ -140,7 +140,7 @@ func dnsEgressRule() networkingv1.NetworkPolicyEgressRule {
 					MatchLabels: map[string]string{dnsPodLabel: dnsPodValue},
 				},
 			},
-			// NodeLocal DNSCache redirect-to-pod path (Q229): on a CNI that redirects
+			// NodeLocal DNSCache redirect-to-pod path: on a CNI that redirects
 			// the kube-dns ClusterIP to a per-node node-local-dns *pod* (GKE Dataplane
 			// V2 / Cilium Local Redirect), policy is enforced against that pod's
 			// identity. It carries k8s-app=node-local-dns, not kube-dns, so the peer
@@ -149,7 +149,7 @@ func dnsEgressRule() networkingv1.NetworkPolicyEgressRule {
 			// Dataplane V2 as needing NO extra NetworkPolicy rules. Their exemption
 			// covers the hostNetwork/link-local mode (the ipBlock peer below); on DPv2
 			// the cache is NOT hostNetwork, so it has exactly the pod identity Cilium
-			// enforces against. Verified live on GKE DPv2 (Q229; symptom + repro in
+			// enforces against. Verified live on GKE DPv2 (symptom + repro in
 			// docs/operations/troubleshooting.md "DNS Times Out Under the Egress
 			// NetworkPolicy").
 			{
@@ -197,7 +197,7 @@ func githubCIDREgressRule(githubCIDRs []net.IPNet) (networkingv1.NetworkPolicyEg
 }
 
 // agcAPIServerEgressRule returns the AGC's Kubernetes API-server egress rule
-// (443/6443), optionally scoped to apiServerCIDRs (Q145): an empty list leaves
+// (443/6443), optionally scoped to apiServerCIDRs: an empty list leaves
 // `To` nil — any-destination, the secure default that does not depend on a
 // predictable apiserver IP.
 //
@@ -207,8 +207,8 @@ func githubCIDREgressRule(githubCIDRs []net.IPNet) (networkingv1.NetworkPolicyEg
 // the apiserver runs inside the control-plane container on 6443 and the Service
 // does port translation (10.96.0.1:443 → node:6443), so the policy evaluator sees
 // 6443 — a 443-only rule never matches, and the AGC silently loses k8s API access.
-// This is the port-axis equivalent of the `ipBlock: <ClusterIP>/32` trap that bit
-// the proxy NP in PR #59. See docs/development/networkpolicy-port-matching.md for
+// This is the port-axis equivalent of the `ipBlock: <ClusterIP>/32` trap on
+// the proxy NP. See docs/development/networkpolicy-port-matching.md for
 // the full diagnosis.
 func agcAPIServerEgressRule(apiServerCIDRs []string) networkingv1.NetworkPolicyEgressRule {
 	rule := networkingv1.NetworkPolicyEgressRule{

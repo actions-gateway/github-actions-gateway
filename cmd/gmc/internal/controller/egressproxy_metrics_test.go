@@ -119,7 +119,7 @@ func TestBuildEgressProxyServiceMonitor(t *testing.T) {
 	assert.Equal(t, corev1.TLSPrivateKeyKey, keySecret["key"])
 
 	// The proxy metrics carry no intrinsic namespace label, so it is stamped from the
-	// scrape target's namespace (Q314 parity).
+	// scrape target's namespace (v1 proxy parity).
 	relabelings := ep0["relabelings"].([]interface{})
 	require.Len(t, relabelings, 1)
 	rl := relabelings[0].(map[string]interface{})

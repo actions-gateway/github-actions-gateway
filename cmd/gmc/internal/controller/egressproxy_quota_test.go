@@ -164,7 +164,7 @@ func TestEvalEgressProxyEgressRulesStale(t *testing.T) {
 }
 
 // quotaToEgressProxies fans a ResourceQuota event out to every EgressProxy in the
-// quota's namespace and none elsewhere (Q326).
+// quota's namespace and none elsewhere.
 func TestQuotaToEgressProxies(t *testing.T) {
 	scheme := newV2MetricsScheme(t)
 	fc := fake.NewClientBuilder().WithScheme(scheme).WithObjects(
@@ -190,7 +190,7 @@ func TestEgressProxyEgressStaleThreshold_Default(t *testing.T) {
 }
 
 // egressProxyEgressRecheckRequeue returns a bounded cadence whenever the GMC manages
-// the egress policy (CIDR staleness recheck, or FQDN CNI-policy drift recheck — Q326)
+// the egress policy (CIDR staleness recheck, or FQDN CNI-policy drift recheck)
 // and 0 when there is nothing to re-check.
 func TestEgressProxyEgressRecheckRequeue(t *testing.T) {
 	cidr := &EgressProxyReconciler{IPCache: &IPRangeCache{}, EgressStaleThreshold: 48 * time.Hour}

@@ -99,7 +99,7 @@ func TestFootprintFromResources(t *testing.T) {
 
 // A bring-your-own autoscaler sets the replica count the quota math multiplies by,
 // up to the int32 maximum, so the product must not cost one step per replica: the
-// old repeated addition ran this case past any test timeout (Q1324).
+// old repeated addition ran this case past any test timeout.
 func TestFootprintFromResources_MaxInt32ReplicasIsExact(t *testing.T) {
 	res := corev1.ResourceRequirements{
 		Requests: corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("10m")},

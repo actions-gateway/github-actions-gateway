@@ -85,7 +85,7 @@ func egressProxyCertDNSNames(namespace, svcName string) []string {
 // Secret holds exactly the shape generateEgressProxyCert issues: one PEM
 // certificate and nothing else, not a CA, valid for exactly the Service's DNS names
 // and no other SAN, and paired with tls.key. Consumers install the certificate as a
-// trust root (Q1324), and anyone who can write the Secret could otherwise append a
+// trust root, and anyone who can write the Secret could otherwise append a
 // CA or name a GitHub host and have both projected into every consumer namespace.
 func parseIssuedEgressProxyCert(namespace, svcName string, data map[string][]byte) (*x509.Certificate, error) {
 	block, rest := pem.Decode(data[corev1.TLSCertKey])

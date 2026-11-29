@@ -13,7 +13,7 @@ import (
 )
 
 // evalEgressProxyQuota computes the ProxyQuotaPressure (warning) and
-// ProxyQuotaExceeded (error) conditions for a v2 EgressProxy (Q82, ported from the v1
+// ProxyQuotaExceeded (error) conditions for a v2 EgressProxy (ported from the v1
 // ActionsGateway). It delegates to the shared evalProxyPoolQuota, supplying the
 // EgressProxy's namespace, maxReplicas, and per-replica proxy resources so the quota
 // math stays identical across versions. Both conditions are advisory and do NOT gate
@@ -21,7 +21,7 @@ import (
 func (r *EgressProxyReconciler) evalEgressProxyQuota(ctx context.Context, ep *gmcv2.EgressProxy, proxyDep *appsv1.Deployment) proxyQuotaConditions {
 	target := egressProxyMaxReplicas(ep)
 	if !egressProxyManagedAutoscaling(ep) {
-		// Bring-your-own autoscaler (Q173): spec.maxReplicas is inert and the GMC
+		// Bring-your-own autoscaler: spec.maxReplicas is inert and the GMC
 		// cannot know the external scaler's ceiling, so predictive headroom is
 		// measured to the Deployment's own desired count — Pressure fires only when
 		// the namespace cannot fit what the external autoscaler currently asks for.
@@ -47,12 +47,12 @@ func egressUsesCIDRMode(ep *gmcv2.EgressProxy) bool {
 }
 
 // evalEgressProxyEgressRulesStale computes the EgressRulesStale condition for a v2
-// EgressProxy (Q157, ported from the v1 ActionsGateway): True when the shared GitHub
+// EgressProxy (ported from the v1 ActionsGateway): True when the shared GitHub
 // IP-range refresh loop's last success is older than the staleness threshold, so the
 // proxy NetworkPolicy CIDR allowlist may have drifted from GitHub's published ranges.
 //
 // It is also True, with its own reason, while the cache holds no ranges at all: the
-// proxy NetworkPolicy then carries no GitHub rule (Q1228). It is False for an
+// proxy NetworkPolicy then carries no GitHub rule. It is False for an
 // unmanaged or non-CIDR (FQDN) egress mode, neither of which is CIDR-refreshed by this
 // loop, and when no cache is wired.
 func (r *EgressProxyReconciler) evalEgressProxyEgressRulesStale(ep *gmcv2.EgressProxy, now time.Time) egressStale {
@@ -95,14 +95,14 @@ func (r *EgressProxyReconciler) egressStaleThreshold() time.Duration {
 // should be re-reconciled to keep its egress posture fresh, or 0 when there is
 // nothing to re-check (an unmanaged NetworkPolicy, or CIDR mode without an IP cache
 // — v1 parity). A fraction of the staleness window bounds detection and recovery
-// latency (Q157) — the v2 analogue of the v1 egressRecheckRequeue.
+// latency — the v2 analogue of the v1 egressRecheckRequeue.
 //
 // In CIDR mode the recheck keeps EgressRulesStale fresh: a stalled IP-range refresh
 // loop produces no event for this controller, so without a periodic requeue the
 // condition would never flip. In the FQDN modes it re-checks the CNI-native FQDN
 // policy for out-of-band drift: the unstructured Cilium/Calico/GKE policy has no
 // Owns() watch, so once Ready a deleted or edited policy would otherwise never be
-// restored (Q326).
+// restored.
 func (r *EgressProxyReconciler) egressProxyEgressRecheckRequeue(ep *gmcv2.EgressProxy) time.Duration {
 	if ep.Spec.ManagedNetworkPolicy != nil && !*ep.Spec.ManagedNetworkPolicy {
 		return 0 // operator-maintained egress policy: nothing of ours to re-check
@@ -126,7 +126,7 @@ func (r *EgressProxyReconciler) egressProxyEgressRecheckRequeue(ep *gmcv2.Egress
 
 // quotaToEgressProxies maps a ResourceQuota event to every EgressProxy in the same
 // namespace, so a platform admin changing the namespace quota's .spec.hard refreshes
-// the ProxyQuota{Pressure,Exceeded} conditions promptly (Q82/Q326) instead of lagging
+// the ProxyQuota{Pressure,Exceeded} conditions promptly instead of lagging
 // until an unrelated child event. Mirrors the v1 quotaToActionsGateways.
 func (r *EgressProxyReconciler) quotaToEgressProxies(ctx context.Context, obj client.Object) []ctrl.Request {
 	var list gmcv2.EgressProxyList

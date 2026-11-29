@@ -169,7 +169,7 @@ func priorityClass(name string, value int32, globalDefault bool) *schedulingv1.P
 }
 
 func TestReconcile_WorkerClassAtControlPlanePriorityIsRefused(t *testing.T) {
-	// Q1351: a dynamic worker class at or above a control-plane class would let a
+	// A dynamic worker class at or above a control-plane class would let a
 	// worker preempt an AGC or proxy, so the pair is refused like an overlap.
 	worker, infra := newPairedAllowlists()
 	reconcilePCA(t, worker, infra,

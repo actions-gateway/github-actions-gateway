@@ -148,7 +148,7 @@ func gmcPolicyResourceRules(t *testing.T) []policyResourceRule {
 // Every kind the manager ClusterRole can write cluster-wide is either matched by a
 // shipped admission policy scoped to the GMC, for each operation the grant allows, or listed in
 // ungatedManagerWrites. A new write marker therefore fails here until the guard
-// gains its kind or the exemption is argued (Q1321).
+// gains its kind or the exemption is argued.
 func TestManagerRole_WriteGrantsAreGatedOrExempt(t *testing.T) {
 	rules := gmcPolicyResourceRules(t)
 
@@ -248,7 +248,7 @@ func equalExceptTemplated(chart, config any) bool {
 // The policies under config/admission-policy are what the envtest suite applies,
 // and the chart templates are what an install gets. They are hand-synced, so a
 // rule added to one side only is tested and not shipped, or shipped and not
-// tested (Q1321: the config copy lacked the chart's VerticalPodAutoscaler rule).
+// tested.
 func TestAdmissionPolicies_ConfigCopiesMatchChartTemplates(t *testing.T) {
 	files, err := filepath.Glob(filepath.Join(admissionPolicyDir, "*.yaml"))
 	require.NoError(t, err)

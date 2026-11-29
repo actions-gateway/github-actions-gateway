@@ -11,19 +11,19 @@
 // The namespace ResourceQuota (and any LimitRange) is platform-owned: the
 // platform admin manages it on the tenant namespace and GAG operates within it.
 // The GMC deliberately holds no resourcequotas/limitranges write verbs — dropping
-// that grant is least privilege (Q122/Q130). See docs/design/05-security.md.
+// that grant is least privilege. See docs/design/05-security.md.
 // Read-only access lets the EgressProxy status correlate the pool's maxReplicas
-// against the quota and surface ProxyQuotaPressure (Q82).
+// against the quota and surface ProxyQuotaPressure.
 // +kubebuilder:rbac:groups="",resources=resourcequotas,verbs=get;list;watch
 // +kubebuilder:rbac:groups="",resources=namespaces,verbs=get;list;watch;update;patch
 // Secret reads are not granted here: they come from the per-namespace
-// gmc-tenant-secret-reader RoleBinding (tenant_secret_access.go, Q1188). Nor is
+// gmc-tenant-secret-reader RoleBinding (tenant_secret_access.go). Nor is
 // patch, which returns the stored object and so would read any Secret admission
 // lets through; owned Secrets are written by applyManagedSecret instead.
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=create;update
 // events: both groups are required — the manager's new-style recorder
 // (mgr.GetEventRecorder) writes events.k8s.io/v1 Events, so with only the core
-// ("") grant every Event is silently 403'd (Q112; same class as the AGC Q95 fix).
+// ("") grant every Event is silently 403'd.
 // +kubebuilder:rbac:groups="",resources=events,verbs=create;patch
 // +kubebuilder:rbac:groups=events.k8s.io,resources=events,verbs=create;patch
 // +kubebuilder:rbac:groups=rbac.authorization.k8s.io,resources=rolebindings,verbs=get;list;watch;create;update;patch;delete
@@ -33,7 +33,7 @@
 // the GMC to itself hold every permission inside agc-tenant-role (or escalate).
 // +kubebuilder:rbac:groups=rbac.authorization.k8s.io,resources=clusterroles,verbs=bind,resourceNames=agc-tenant-role
 // servicemonitors: the GMC creates per-tenant Prometheus-Operator ServiceMonitors
-// for the proxy and AGC mTLS metrics ports (Q72). The grant is always present, but
+// for the proxy and AGC mTLS metrics ports. The grant is always present, but
 // is only exercised when an operator opts in via metrics.serviceMonitor.enabled
 // (--enable-tenant-service-monitors) AND the monitoring.coreos.com CRD is installed;
 // the reconciler skips gracefully when the CRD is absent.
@@ -48,7 +48,7 @@
 // +kubebuilder:rbac:groups=rbac.authorization.k8s.io,resources=clusterrolebindings,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=rbac.authorization.k8s.io,resources=clusterroles,verbs=bind,resourceNames=agc-clusterrunnertemplate-reader
 //
-// Managed AGC right-sizing (Q360): the per-gateway spec.agcAutoscaling opt-in has the
+// Managed AGC right-sizing: the per-gateway spec.agcAutoscaling opt-in has the
 // GMC stamp a VerticalPodAutoscaler next to each AGC Deployment. The grant is
 // unconditional because RBAC rules are declarative — a rule naming a group whose CRD is
 // not installed is inert, and the reconciler degrades on the missing CRD rather than on
@@ -57,7 +57,7 @@
 // tenant namespace by the tenant-resource-guard admission policy.
 // +kubebuilder:rbac:groups=autoscaling.k8s.io,resources=verticalpodautoscalers,verbs=get;list;watch;create;update;patch;delete
 //
-// GHES private-CA trust (Q536): spec.githubCABundleRef names a tenant ConfigMap the
+// GHES private-CA trust: spec.githubCABundleRef names a tenant ConfigMap the
 // reconciler reads to validate before mounting it on the AGC. `get` only, and no
 // list/watch — the read is uncached, so no ConfigMap informer is started and the
 // name-pinned scoping of the egress-allowlist watch is left intact. Strictly narrower
@@ -108,11 +108,11 @@ import (
 // responsibilities v2 moved elsewhere: the egress proxy pool is now a standalone
 // EgressProxy (M2 reconciler) the gateway only references, and the namespace Pod
 // Security Admission labels are stamped by the NamespacePSAReconciler from the
-// namespace security-profile label (Q175) — this reconciler reads that label to
+// namespace security-profile label — this reconciler reads that label to
 // thread SECURITY_PROFILE to the AGC but never stamps PSA. Single-gateway per
 // namespace (M3a).
 //
-// The egress proxy is optional (Q168, §H.10): a gateway with a defaultProxyRef
+// The egress proxy is optional (§H.10): a gateway with a defaultProxyRef
 // egresses through that EgressProxy (proxyMode Direct→Proxied), with stable
 // per-tenant egress IPs; a gateway with no defaultProxyRef egresses directly
 // (proxyMode Direct), still NetworkPolicy-restricted to DNS + GitHub CIDRs + the
@@ -121,8 +121,8 @@ import (
 type ActionsGatewayV2Reconciler struct {
 	client.Client
 	Scheme *runtime.Scheme
-	// SecretWatches delivers credential Secret events from each tenant namespace
-	// (Q1188). Nil in unit tests, which then reconcile on their own triggers only.
+	// SecretWatches delivers credential Secret events from each tenant namespace.
+	// Nil in unit tests, which then reconcile on their own triggers only.
 	SecretWatches *TenantSecretWatches
 	// AGCImage is the AGC container image injected into the Deployment.
 	AGCImage string
@@ -130,7 +130,7 @@ type ActionsGatewayV2Reconciler struct {
 	// --allow-agc-extra-env flag), forwarded verbatim to the AGC Deployment.
 	AGCExtraEnv []corev1.EnvVar
 	// APIServerCIDRs optionally scopes the AGC NetworkPolicy's apiserver egress
-	// rule (Q145); empty keeps it any-destination (the secure default).
+	// rule; empty keeps it any-destination (the secure default).
 	APIServerCIDRs []string
 	// WorkerSeparation keeps the AGC pod off nodes running worker pods
 	// (--controller-worker-separation). The zero value is required.
@@ -139,15 +139,15 @@ type ActionsGatewayV2Reconciler struct {
 	// gateway names none (--control-plane-priority-class). Empty leaves it unset.
 	ControlPlanePriorityClass string
 	// IPCache supplies the current GitHub IP CIDRs for the direct-egress AGC and
-	// workload NetworkPolicies (Q168). Shared with the IPRangeReconciler, which keeps
+	// workload NetworkPolicies. Shared with the IPRangeReconciler, which keeps
 	// those policies current as GitHub rotates ranges. nil is tolerated (the direct
 	// NetworkPolicies are created with no GitHub rule and patched on the next refresh).
 	IPCache *IPRangeCache
 	// EgressStaleThreshold is the age past which a direct-egress gateway's
-	// EgressRulesStale condition trips (Q1249). Zero uses DefaultEgressStaleThreshold.
+	// EgressRulesStale condition trips. Zero uses DefaultEgressStaleThreshold.
 	EgressStaleThreshold time.Duration
 	// EnableServiceMonitor gates the per-gateway Prometheus-Operator ServiceMonitor
-	// that scrapes the AGC's mTLS metrics port (Q1101), from the same
+	// that scrapes the AGC's mTLS metrics port, from the same
 	// --enable-tenant-service-monitors flag as the EgressProxy's. Off by default: the
 	// monitoring.coreos.com CRD exists only once the Prometheus Operator is installed.
 	// When false, any previously-created monitor is pruned.
@@ -197,7 +197,7 @@ func (r *ActionsGatewayV2Reconciler) githubCIDRs() []net.IPNet {
 
 // preserveExistingEgress copies an already-programmed NetworkPolicy's egress rules
 // into desired, so a reconcile that runs before the IP-range cache is ready does not
-// blank the direct-egress GitHub allowlist (Q246/Q61). If the policy does not exist
+// blank the direct-egress GitHub allowlist. If the policy does not exist
 // yet it is left as built (fail-closed, no GitHub rule): no worker can egress that
 // early, and IPRangeReconciler patches the rule in within seconds. Best-effort — a
 // Get error other than NotFound is ignored, leaving the pre-fix behavior as the worst
@@ -227,7 +227,7 @@ func (r *ActionsGatewayV2Reconciler) Reconcile(ctx context.Context, req ctrl.Req
 	// gateway webhook before anything is provisioned: the one that adds the finalizer,
 	// or an unchanged one when the gateway arrived carrying it (created that way, or
 	// restored by a backup tool that keeps finalizers). That update is what the webhook
-	// refuses while a raced scale-set name pair collides (Q1358, 05-security.md), and
+	// refuses while a raced scale-set name pair collides (05-security.md), and
 	// this reconcile carries on to provisioning so the status it writes follows from it.
 	if added := controllerutil.AddFinalizer(&ag, gmcv2.ActionsGatewayFinalizer); added || ag.Status.ObservedGeneration == 0 {
 		if err := r.Update(ctx, &ag); err != nil {
@@ -242,7 +242,7 @@ func (r *ActionsGatewayV2Reconciler) Reconcile(ctx context.Context, req ctrl.Req
 		}
 	}
 
-	// Credential check, by union member (Q196/Q197):
+	// Credential check, by union member:
 	switch ag.Spec.Credentials.Type {
 	case gmcv2.CredentialTypeGitHubApp:
 		// Possession model: the AGC mounts the GitHub App Secret; without it, do not
@@ -257,7 +257,7 @@ func (r *ActionsGatewayV2Reconciler) Reconcile(ctx context.Context, req ctrl.Req
 				fmt.Sprintf("GitHub App Secret %q not found in namespace %q", ag.Spec.GitHubAppSecretName(), ag.Namespace))
 		}
 	case gmcv2.CredentialTypeWorkloadIdentity:
-		// Delegation model (no in-cluster key, Q197/Q201): there is no GitHub App Secret
+		// Delegation model (no in-cluster key): there is no GitHub App Secret
 		// to check — the App key never enters the cluster. The AGC is provisioned with
 		// the signer config env and a Vault-audience-scoped projected ServiceAccount
 		// token (buildAGCDeploymentV2), and authenticates to Vault with that pod identity
@@ -265,7 +265,7 @@ func (r *ActionsGatewayV2Reconciler) Reconcile(ctx context.Context, req ctrl.Req
 		// fail-closed branch: provisioning proceeds below.
 	}
 
-	// Resolve the control-plane egress proxy from defaultProxyRef (Q168, §H.10).
+	// Resolve the control-plane egress proxy from defaultProxyRef (§H.10).
 	// Unset ⇒ direct egress: the AGC reaches GitHub directly, still restricted by the
 	// direct-egress NetworkPolicy to DNS + GitHub CIDRs + the kube API server. Set ⇒
 	// proxied: the named EgressProxy must exist; a defaultProxyRef pointing at a
@@ -321,7 +321,7 @@ func (r *ActionsGatewayV2Reconciler) Reconcile(ctx context.Context, req ctrl.Req
 		proxy = &p
 	}
 
-	// GHES private-CA trust (Q536): provisioning an AGC with a mount it cannot read wedges
+	// GHES private-CA trust: provisioning an AGC with a mount it cannot read wedges
 	// the pod at ContainerCreating with no explanation, so an unresolvable
 	// githubCABundleRef fails closed here instead. spec.tracing.caBundleRef does not: its
 	// mount is optional and updateStatus reports it, because traces are telemetry.
@@ -351,7 +351,7 @@ func (r *ActionsGatewayV2Reconciler) Reconcile(ctx context.Context, req ctrl.Req
 		return r.setDegraded(ctx, &ag, err)
 	}
 
-	// Managed AGC right-sizing (Q360). Reconciled after the control-plane children so
+	// Managed AGC right-sizing. Reconciled after the control-plane children so
 	// the autoscaler's targetRef names an already-created Deployment, and kept out of
 	// reconcileResources' step machinery because its interesting outcome is not an
 	// error: an opt-in the cluster cannot satisfy (no VerticalPodAutoscaler CRD) comes
@@ -391,7 +391,7 @@ func (r *ActionsGatewayV2Reconciler) Reconcile(ctx context.Context, req ctrl.Req
 
 // reconcileResources creates or patches every AGC control-plane child, each
 // owner-referenced to the ActionsGateway. Failures are wrapped with the failing
-// step so setDegraded can name it (Q156).
+// step so setDegraded can name it.
 // proxy is nil for direct egress (§H.10).
 func (r *ActionsGatewayV2Reconciler) reconcileResources(ctx context.Context, ag *gmcv2.ActionsGateway, proxy *gmcv2.EgressProxy, securityProfile string) (retErr error) {
 	log := logf.FromContext(ctx)
@@ -460,13 +460,13 @@ func (r *ActionsGatewayV2Reconciler) reconcileResources(ctx context.Context, ag 
 	if attributes {
 		applyAttributionEgress(workloadNP, agcNP, remoteProxies)
 	}
-	// Q246/Q61: in direct egress the GitHub-CIDR allowlist on these two policies is
+	// In direct egress the GitHub-CIDR allowlist on these two policies is
 	// sourced from the IP-range cache. At GMC startup that cache is empty until
 	// IPRangeReconciler's first api.github.com/meta fetch lands, so rebuilding an
 	// already-programmed policy from it would strip the entire allowlist and
 	// default-deny GitHub egress for the AGC and every worker until the fetch
 	// completes — a window (live-measured at ~25s on a cold node) that widens under
-	// node CPU pressure (Q247) and produced the "release-asset download times out"
+	// node CPU pressure and produced the "release-asset download times out"
 	// symptom. When the cache is not yet ready, preserve the existing policy's egress
 	// instead of blanking it; a not-yet-created policy is still created fail-closed
 	// (no GitHub rule), which is safe — no worker exists that early and
@@ -497,7 +497,7 @@ func (r *ActionsGatewayV2Reconciler) reconcileResources(ctx context.Context, ag 
 // namespaceSecurityProfile returns the effective Pod Security Admission profile
 // for the tenant namespace, read from its security-profile label (baseline when
 // absent). The reconciler only reads it; the NamespacePSAReconciler owns stamping
-// the PSA labels (Q175).
+// the PSA labels.
 func (r *ActionsGatewayV2Reconciler) namespaceSecurityProfile(ctx context.Context, namespace string) (string, error) {
 	var ns corev1.Namespace
 	if err := r.Get(ctx, types.NamespacedName{Name: namespace}, &ns); err != nil {
@@ -520,7 +520,7 @@ const proxyShareReprobeInterval = 10 * time.Second
 
 // proxyShareProjected reports whether ep's share ConfigMap is in ns carrying a CA,
 // read uncached for the same reason as checkCABundle. A ConfigMap under that name
-// naming another pool is not ep's: two pools can derive one name (Q1323).
+// naming another pool is not ep's: two pools can derive one name.
 func (r *ActionsGatewayV2Reconciler) proxyShareProjected(ctx context.Context, ns string, ep *gmcv2.EgressProxy) (bool, error) {
 	var cm corev1.ConfigMap
 	err := r.uncachedReader().Get(ctx, types.NamespacedName{Namespace: ns, Name: proxyShareConfigMapName(ep.Namespace, ep.Name)}, &cm)
@@ -613,7 +613,7 @@ func (r *ActionsGatewayV2Reconciler) ensureMetricsCerts(ctx context.Context, ag 
 	return nil
 }
 
-// applyOrPruneServiceMonitor reconciles the per-gateway AGC ServiceMonitor (Q1101)
+// applyOrPruneServiceMonitor reconciles the per-gateway AGC ServiceMonitor
 // according to EnableServiceMonitor, mirroring the EgressProxy reconciler's: enabled
 // creates/patches it, disabled best-effort deletes it. A NoMatch (CRD not installed)
 // is downgraded to a Warning Event on apply and is success on delete, so a missing
@@ -680,7 +680,7 @@ func boolConditionStatus(b bool) metav1.ConditionStatus {
 // --- apply helpers ---
 //
 // All delegate to applyManagedChild (apply_helpers.go), the one shared
-// CreateOrPatch code path. Like v1 (since Q394), the v2 reconciler stamps a
+// CreateOrPatch code path. Like v1, the v2 reconciler stamps a
 // controller owner reference on every namespaced child; the sole exception is the
 // cluster-scoped applyClusterRunnerTemplateReaderBinding, which cannot be owned by
 // a namespaced ActionsGateway (see the ownerRef policy on applyManagedChild).
@@ -760,8 +760,8 @@ func (r *ActionsGatewayV2Reconciler) applyNetworkPolicy(ctx context.Context, ag 
 // applyDeployment creates or patches the AGC Deployment. Replacing the whole Spec
 // is safe here: no HPA targets the AGC (v2 moved the autoscaled proxy pool out to
 // EgressProxy), so no other controller owns `.spec.replicas`. An HPA-targeted
-// Deployment must not be applied this way — see assignHPATargetDeploymentSpec (Q283).
-// The tolerated pod-template annotations survive the replace (Q552).
+// Deployment must not be applied this way — see assignHPATargetDeploymentSpec.
+// The tolerated pod-template annotations survive the replace.
 func (r *ActionsGatewayV2Reconciler) applyDeployment(ctx context.Context, ag *gmcv2.ActionsGateway, desired *appsv1.Deployment) error {
 	obj := &appsv1.Deployment{}
 	return applyManagedChild(ctx, r.Client, r.Scheme, ag, obj, desired, func() error {
@@ -781,7 +781,7 @@ func (r *ActionsGatewayV2Reconciler) applyOwnedSecret(ctx context.Context, ag *g
 // cleared CredentialUnavailable + Degraded (provisioning reached here). It also
 // records the egress mode (proxyMode Proxied/Direct) and the advisory
 // EgressUnattributed condition (True only in direct mode, §H.10). proxy is nil for
-// direct egress. autoscaler carries the managed-VPA outcome (Q360) for the advisory
+// direct egress. autoscaler carries the managed-VPA outcome for the advisory
 // AGCAutoscalingUnavailable condition.
 func (r *ActionsGatewayV2Reconciler) updateStatus(ctx context.Context, ag *gmcv2.ActionsGateway, proxy *gmcv2.EgressProxy, autoscaler agcAutoscalerState) (ctrl.Result, error) {
 	var dep appsv1.Deployment
@@ -812,7 +812,7 @@ func (r *ActionsGatewayV2Reconciler) updateStatus(ctx context.Context, ag *gmcv2
 
 	// Provisioning succeeded, so clear the abnormal conditions. The credential is
 	// present for both methods — the mounted GitHub App Secret (possession) or the
-	// projected Vault-auth identity (delegation, Q201).
+	// projected Vault-auth identity (delegation).
 	set(gmcv2.ConditionCredentialUnavailable, false, gmcv2.ReasonReconcileSucceeded, "credential is available")
 	set(gmcv2.ConditionDegraded, false, gmcv2.ReasonReconcileSucceeded, "all AGC control-plane resources reconciled")
 
@@ -831,7 +831,7 @@ func (r *ActionsGatewayV2Reconciler) updateStatus(ctx context.Context, ag *gmcv2
 			fmt.Sprintf("AGC control-plane egress is attributed to EgressProxy %q", proxy.Name))
 	}
 
-	// Egress audit attribution (Q1062): whether either half of the Q986 pair is off, so a
+	// Egress audit attribution: whether either half of the audit attribution pair is off, so a
 	// fleet-wide reader can tell which tenants' egress records resolve to no job. The
 	// audit twin of EgressUnattributed above, and abnormal-is-True for the same reason it
 	// is: True is expected on a gateway that never opted in, and it never gates Ready. A
@@ -841,7 +841,7 @@ func (r *ActionsGatewayV2Reconciler) updateStatus(ctx context.Context, ag *gmcv2
 	set(gmcv2.ConditionEgressAuditUnattributed, auditReason != gmcv2.ReasonEgressAuditJoined,
 		auditReason, auditMsg)
 
-	// The collector's CA bundle (Q1281), advisory: it does not gate Ready, since the AGC
+	// The collector's CA bundle, advisory: it does not gate Ready, since the AGC
 	// runs without it and only its traces stop.
 	tracingCAReason, tracingCAMsg, err := r.checkCABundle(ctx, ag.Namespace, "tracing.caBundleRef", ag.Spec.Tracing.CABundleRef)
 	if err != nil {
@@ -854,11 +854,11 @@ func (r *ActionsGatewayV2Reconciler) updateStatus(ctx context.Context, ag *gmcv2
 		set(gmcv2.ConditionTracingCABundleUnresolved, true, tracingCAReason, tracingCAMsg)
 	}
 
-	// EgressRulesStale (Q1249), advisory: it does not gate Ready.
+	// EgressRulesStale, advisory: it does not gate Ready.
 	es := r.evalDirectEgressRulesStale(ctx, ag, proxy, now.Time)
 	set(gmcv2.ConditionEgressRulesStale, es.stale, es.reason, es.message)
 
-	// Managed AGC right-sizing (Q360). Advisory like EgressUnattributed: it never gates
+	// Managed AGC right-sizing. Advisory like EgressUnattributed: it never gates
 	// Ready, because a gateway whose VerticalPodAutoscaler could not be created is
 	// fully functional — it is running on its agcResources sizing, just not being
 	// right-sized. The unavailable state is what an operator sees instead of a silent
@@ -886,7 +886,7 @@ func (r *ActionsGatewayV2Reconciler) updateStatus(ctx context.Context, ag *gmcv2
 	set(gmcv2.ConditionAGCAvailable, agcReady, agcReason, agcMsg)
 
 	// RunnerSetsDegraded rolls the health of the RunnerSets bound to this gateway
-	// (spec.gatewayRef) up to the gateway's single pane (Q304), the v2 counterpart of
+	// (spec.gatewayRef) up to the gateway's single pane, the v2 counterpart of
 	// v1's RunnerGroupsDegraded rollup. Advisory like the v1 rollup — it does NOT gate
 	// Ready, since the AGC control plane can be healthy while a tenant's RunnerSet is
 	// impaired.
@@ -894,7 +894,7 @@ func (r *ActionsGatewayV2Reconciler) updateStatus(ctx context.Context, ag *gmcv2
 	set(gmcv2.ConditionRunnerSetsDegraded, rs.degraded, rs.reason, rs.message)
 
 	// ScaleSetNameCollision reports a scale-set name shared across the gateway's GitHub
-	// scope that admission never got to reject (Q849) — see
+	// scope that admission never got to reject — see
 	// evalScaleSetNameCollisions for which pairs those are and why this reports rather
 	// than enforces. Advisory: it does not gate Ready. An unreadable inventory is left
 	// as the last verdict rather than written False, so a scope is never reported clean
@@ -932,7 +932,7 @@ func (r *ActionsGatewayV2Reconciler) updateStatus(ctx context.Context, ag *gmcv2
 				"%s", readyMsg)
 		}
 	}
-	// RunnerSetsDegraded rollup transition (Q304): a bound RunnerSet became impaired, or
+	// RunnerSetsDegraded rollup transition: a bound RunnerSet became impaired, or
 	// the last impaired set recovered, on the gateway's single pane.
 	if newRS := boolConditionStatus(rs.degraded); prevRunnerSets != newRS {
 		etype := corev1.EventTypeNormal
@@ -947,7 +947,7 @@ func (r *ActionsGatewayV2Reconciler) updateStatus(ctx context.Context, ag *gmcv2
 		r.recordEvent(ag, corev1.EventTypeNormal, gmcv2.ReasonReconcileSucceeded, "Reconcile",
 			"AGC control-plane provisioning recovered")
 	}
-	// Managed autoscaling became (un)satisfiable (Q360): the operator opted in on a
+	// Managed autoscaling became (un)satisfiable: the operator opted in on a
 	// cluster with no VPA CRD, or installed the autoscaler and the opt-in took effect.
 	// A first-ever reconcile that lands on the (overwhelmingly common) not-opted-in
 	// state is not a transition worth an Event — that would put one line of pure noise
@@ -963,7 +963,7 @@ func (r *ActionsGatewayV2Reconciler) updateStatus(ctx context.Context, ag *gmcv2
 		r.recordEvent(ag, etype, autoscalingReason, "Reconcile", "%s", autoscalingMsg)
 	}
 
-	// A scale-set name became shared, or the last shared one was resolved (Q849). The
+	// A scale-set name became shared, or the last shared one was resolved. The
 	// absent→False first observation is skipped like the autoscaling one above, but
 	// absent→True is not: a gateway whose first-ever reconcile already sees the
 	// collision is the upgrade case this exists for, and it is precisely the one nobody
@@ -1044,7 +1044,7 @@ func (r *ActionsGatewayV2Reconciler) setDegraded(ctx context.Context, ag *gmcv2.
 
 // egressAuditAttribution reports the EgressAuditUnattributed reason and message for a
 // gateway and its resolved control-plane proxy (nil for direct egress), from the two
-// halves of the Q986 attribution pair: the gateway's own spec.auditLogging, which names
+// halves of the audit attribution pair: the gateway's own spec.auditLogging, which names
 // the tenant and job that held a worker address, and the proxy's spec.auditLogging,
 // which carries the source address to join on. ReasonEgressAuditJoined is the only
 // cleared state; every other reason names the half to turn on, because that is the
@@ -1085,7 +1085,7 @@ func egressAuditAttribution(ag *gmcv2.ActionsGateway, proxy *gmcv2.EgressProxy) 
 	}
 }
 
-// runnerSetHealth carries the computed RunnerSetsDegraded rollup (Q304).
+// runnerSetHealth carries the computed RunnerSetsDegraded rollup.
 type runnerSetHealth struct {
 	degraded bool
 	reason   string
@@ -1093,7 +1093,7 @@ type runnerSetHealth struct {
 }
 
 // evalRunnerSetHealth aggregates the health of the RunnerSets bound to this
-// ActionsGateway into the RunnerSetsDegraded rollup condition (Q304), the v2
+// ActionsGateway into the RunnerSetsDegraded rollup condition, the v2
 // counterpart of v1's evalRunnerGroupHealth. The rollup is True when at least one
 // bound set is impaired, naming the impaired sets and their tripped signals in the
 // message so the operator can act from the gateway's single pane without inspecting
@@ -1139,7 +1139,7 @@ func (r *ActionsGatewayV2Reconciler) evalRunnerSetHealth(ctx context.Context, ag
 }
 
 // runnerSetImpairments returns the tripped health signals that mark a bound RunnerSet
-// as impaired for the RunnerSetsDegraded rollup (Q304): it cannot serve jobs. A set is
+// as impaired for the RunnerSetsDegraded rollup: it cannot serve jobs. A set is
 // impaired on either of two independent axes:
 //
 //  1. Its Ready condition is present and not True for a non-transient reason — a
@@ -1148,7 +1148,7 @@ func (r *ActionsGatewayV2Reconciler) evalRunnerSetHealth(ctx context.Context, ag
 //     (unlike v1, where these stand as their own abnormal-is-True conditions). The
 //     benign startup reason NoActiveSessions (a healthy set before its first listener
 //     comes up) is excluded.
-//  2. Any of the abnormal-is-True impairing conditions is True (Q330). The shared
+//  2. Any of the abnormal-is-True impairing conditions is True. The shared
 //     listener goroutines push Degraded (revoked/invalid credentials) and
 //     RunnerVersionTooOld onto the RunnerSet independently of Ready, so a classic set
 //     whose sessions are all rejected as unauthorized converges to the benign
@@ -1176,7 +1176,7 @@ func runnerSetImpairments(conditions []metav1.Condition) []string {
 }
 
 // workerDrainTimeout bounds how long v2 teardown holds the gateway open waiting for
-// the AGC to reap its tenant's worker pods (Q547). The AGC only has to observe the
+// the AGC to reap its tenant's worker pods. The AGC only has to observe the
 // deletion timestamp through its cache and issue the deletes, so this is generous for
 // the healthy path; its real job is to bound the unhealthy one, where no AGC is
 // running to reap and every gateway deletion would otherwise pay the full wait.
@@ -1211,8 +1211,8 @@ func (r *ActionsGatewayV2Reconciler) undrainedRunnerSets(ctx context.Context, ag
 	return undrained
 }
 
-// unreapedWorkerPods names the bound worker pods that carry no deletion timestamp
-// (Q1362). The AGC deletes every worker pod once it sees the gateway terminating, so a
+// unreapedWorkerPods names the bound worker pods that carry no deletion timestamp.
+// The AGC deletes every worker pod once it sees the gateway terminating, so a
 // pod without one is a pod it has not reached yet. A finished pod is in no job count,
 // yet it holds the workload NetworkPolicy until something deletes it. A read failure or
 // a terminating namespace yields nothing, as in undrainedRunnerSets.
@@ -1278,8 +1278,8 @@ func (r *ActionsGatewayV2Reconciler) namespaceTerminating(ctx context.Context, a
 	return !ns.DeletionTimestamp.IsZero(), nil
 }
 
-// reconcileDelete tears down the per-gateway control plane fail-closed (Q125,
-// ported from v1's reconcileDelete via Q328): every child is deleted explicitly
+// reconcileDelete tears down the per-gateway control plane fail-closed (ported
+// from v1's reconcileDelete): every child is deleted explicitly
 // and the finalizer is NOT removed until each one is verifiably gone. The
 // namespaced children carry a controller owner reference, so cascade GC would
 // eventually remove them too — but a transient GC failure would never be retried
@@ -1298,12 +1298,12 @@ func (r *ActionsGatewayV2Reconciler) namespaceTerminating(ctx context.Context, a
 // RunnerSets reference the gateway but are not owned by it, so they are not
 // deleted — they degrade to Ready=False/GatewayNotFound via their own watch. Their
 // worker pods do have to go, though, and only the AGC can reap them: teardown holds
-// until it has (undrainedRunnerSets, Q547) before deleting the AGC out from under
+// until it has (undrainedRunnerSets) before deleting the AGC out from under
 // them.
 func (r *ActionsGatewayV2Reconciler) reconcileDelete(ctx context.Context, ag *gmcv2.ActionsGateway) (ctrl.Result, error) {
 	log := logf.FromContext(ctx)
 
-	// Worker drain (Q547), before any child is deleted. The tenant's worker pods are
+	// Worker drain, before any child is deleted. The tenant's worker pods are
 	// owned by RunnerSets, which survive gateway deletion by design, so this AGC is
 	// their only reaper — and it reaps them itself once it observes the gateway's
 	// deletion timestamp. Deleting its Deployment (and, moments later, its RoleBinding
@@ -1313,7 +1313,7 @@ func (r *ActionsGatewayV2Reconciler) reconcileDelete(ctx context.Context, ag *gm
 	// the counts to reach zero — which happens as soon as the deletes are ISSUED, since
 	// the AGC's reaper stops counting a pod that already carries a deletion timestamp —
 	// and for every bound worker pod to carry one, because a pod whose job finished is
-	// in no count and is left to the reaper's completedPodTTL (Q1362).
+	// in no count and is left to the reaper's completedPodTTL.
 	undrained := r.undrainedRunnerSets(ctx, ag)
 	if unreaped := r.unreapedWorkerPods(ctx, ag); len(unreaped) > 0 {
 		undrained = append(undrained, "worker pods not yet deleted: "+strings.Join(unreaped, ", "))
@@ -1357,7 +1357,7 @@ func (r *ActionsGatewayV2Reconciler) reconcileDelete(ctx context.Context, ag *gm
 	}
 
 	ns := ag.Namespace
-	// Managed VerticalPodAutoscaler (Q360). Owner-referenced, so GC would remove it too,
+	// Managed VerticalPodAutoscaler. Owner-referenced, so GC would remove it too,
 	// but teardown deletes and verifies it like every other child. On a cluster with no
 	// autoscaling.k8s.io CRD there is nothing to tear down, and attempting the delete
 	// would NoMatch-error and retain the cleanup finalizer forever — so the probe skips
@@ -1369,7 +1369,7 @@ func (r *ActionsGatewayV2Reconciler) reconcileDelete(ctx context.Context, ag *gm
 		vpa.SetGroupVersionKind(verticalPodAutoscalerGVK)
 		del(vpa, "VerticalPodAutoscaler", ns, agcVPAName(ag))
 	}
-	// The AGC ServiceMonitor (Q1101) is optional the same way, and probed the same way.
+	// The AGC ServiceMonitor is optional the same way, and probed the same way.
 	if installed, probeErr := r.crdInstalled(serviceMonitorGVK); probeErr != nil {
 		errs = append(errs, fmt.Errorf("ServiceMonitor %s: %w", agcServiceMonitorNameV2(ag), probeErr))
 	} else if installed {
@@ -1382,7 +1382,7 @@ func (r *ActionsGatewayV2Reconciler) reconcileDelete(ctx context.Context, ag *gm
 	del(&corev1.Service{}, "Service", ns, agcNameV2(ag))
 	del(&networkingv1.NetworkPolicy{}, "NetworkPolicy", ns, agcNameV2(ag))
 	// The workload NetworkPolicy is the only egress restriction on a worker pod, so it
-	// outlives every pod of this gateway's RunnerSets (Q1328). The drain gate above
+	// outlives every pod of this gateway's RunnerSets. The drain gate above
 	// cannot vouch for that: the counts reach zero when the AGC issues its deletes,
 	// while the kubelet runs each pod through the template's
 	// terminationGracePeriodSeconds, and past the deadline the pods are not reaped at
@@ -1440,15 +1440,15 @@ func (r *ActionsGatewayV2Reconciler) reconcileDelete(ctx context.Context, ag *gm
 
 // SetupWithManager wires the v2 ActionsGateway reconciler: it owns the AGC
 // Deployment (so its readiness change refreshes status), receives credential
-// Secret events through SecretWatches (metadata-only, per tenant namespace,
-// Q1188), and watches EgressProxy so a
+// Secret events through SecretWatches (metadata-only, per tenant
+// namespace), and watches EgressProxy so a
 // gateway sitting Ready=False/ProxyNotFound flips when its defaultProxyRef'd proxy
 // appears.
 func (r *ActionsGatewayV2Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	c, err := ctrl.NewControllerManagedBy(mgr).
 		For(&gmcv2.ActionsGateway{}).
-		// Serialise reconciles explicitly, matching the v1 gateway reconciler
-		// (Q328): the shared apply/cert helpers assume a single writer per
+		// Serialise reconciles explicitly, matching the v1 gateway reconciler:
+		// the shared apply/cert helpers assume a single writer per
 		// controller. Raising this requires auditing them for safety under
 		// concurrent reconciles of distinct ActionsGateways first.
 		WithOptions(controller.Options{MaxConcurrentReconciles: 1}).
@@ -1458,7 +1458,7 @@ func (r *ActionsGatewayV2Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 			handler.EnqueueRequestsFromMapFunc(r.proxyToActionsGateways),
 		).
 		// Watch bound RunnerSets so a child's health change refreshes the parent's
-		// RunnerSetsDegraded rollup (Q304). The predicate drops the high-frequency
+		// RunnerSetsDegraded rollup. The predicate drops the high-frequency
 		// status churn (activeSessions/pendingJobs) that cannot move the rollup, so the
 		// gateway only re-reconciles when a set's impaired signature actually changes.
 		// RunnerSet status carries no secret material, so caching it is cheap.
@@ -1480,7 +1480,7 @@ func (r *ActionsGatewayV2Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 
 // runnerSetToActionsGateway maps a RunnerSet event to the ActionsGateway it binds to
 // via spec.gatewayRef (same namespace), so a child's health change refreshes the
-// parent's RunnerSetsDegraded rollup promptly (Q304). A set with no gatewayRef.name
+// parent's RunnerSetsDegraded rollup promptly. A set with no gatewayRef.name
 // maps to no request.
 func (r *ActionsGatewayV2Reconciler) runnerSetToActionsGateway(_ context.Context, obj client.Object) []ctrl.Request {
 	rs, ok := obj.(*gmcv2.RunnerSet)
@@ -1491,7 +1491,7 @@ func (r *ActionsGatewayV2Reconciler) runnerSetToActionsGateway(_ context.Context
 }
 
 // runnerSetImpairmentChanged restricts the RunnerSet watch to the events that can move
-// the RunnerSetsDegraded rollup (Q304): create, delete, and updates that change a set's
+// the RunnerSetsDegraded rollup: create, delete, and updates that change a set's
 // impaired signature (its tripped health signals). RunnerSet status is written on
 // nearly every AGC reconcile (activeSessions/pendingJobs), so without this the GMC
 // would reconcile on high-frequency churn that cannot change the rollup — the v2

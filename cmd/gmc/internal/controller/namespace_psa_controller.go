@@ -26,8 +26,8 @@ const nsPSAFieldManager = "gmc-namespace-psa"
 
 // NamespacePSAReconciler stamps Pod Security Admission labels on managed v2 tenant
 // namespaces from their actions-gateway.com/security-profile label. v2 relocates the
-// security profile off the per-gateway ActionsGateway.spec onto the namespace (Q175 /
-// appendix-h §H.16 #7): Pod Security Admission is a namespace-scoped control, so under
+// security profile off the per-gateway ActionsGateway.spec onto the namespace
+// (appendix-h §H.16 #7): Pod Security Admission is a namespace-scoped control, so under
 // multi-gateway-per-namespace two gateways would otherwise fight over the single
 // namespace PSA label. The operator selects the profile via the namespace label; this
 // reconciler reconciles it into the enforce/warn/audit labels. The
@@ -97,7 +97,7 @@ func (r *NamespacePSAReconciler) applyNamespacePSA(ctx context.Context, ns *core
 	if apierrors.IsForbidden(err) {
 		// The namespace-psa-guard ValidatingAdmissionPolicy denied the patch: the
 		// namespace lost its tenant marker, or selects privileged without the
-		// platform's eligibility label (Q1328). A retry will not help until the
+		// platform's eligibility label. A retry will not help until the
 		// labels change.
 		if r.Recorder != nil {
 			r.Recorder.Eventf(ns, nil, corev1.EventTypeWarning, "NamespaceMarkerMissing", "ApplyPSALabels",
