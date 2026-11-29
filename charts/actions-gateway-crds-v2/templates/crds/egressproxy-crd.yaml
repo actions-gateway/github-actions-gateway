@@ -1610,7 +1610,8 @@ spec:
               conditions:
                 description: |-
                   Conditions are the observed conditions of the proxy pool. Known types: Ready,
-                  Degraded, ProxyQuotaPressure, ProxyQuotaExceeded, EgressRulesStale.
+                  Degraded, ProxyQuotaPressure, ProxyQuotaExceeded, EgressRulesStale,
+                  GitHubEgressIncomplete.
                 items:
                   description: Condition contains details for one aspect of the current
                     state of this API Resource.

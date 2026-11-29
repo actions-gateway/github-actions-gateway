@@ -272,7 +272,8 @@ type EgressProxySpec struct {
 // finalizer (§H.8).
 type EgressProxyStatus struct {
 	// Conditions are the observed conditions of the proxy pool. Known types: Ready,
-	// Degraded, ProxyQuotaPressure, ProxyQuotaExceeded, EgressRulesStale.
+	// Degraded, ProxyQuotaPressure, ProxyQuotaExceeded, EgressRulesStale,
+	// GitHubEgressIncomplete.
 	//
 	// +optional
 	// +listType=map

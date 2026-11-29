@@ -745,7 +745,9 @@ spec:
                   derived from measured per-job usage peaks, refreshed by the
                   AGC as jobs complete. Unless spec.sizing selects a history-based profile
                   (Binpack, Throughput), it is advisory and nothing is applied to worker pods;
-                  those profiles apply values derived from it at pod build. It doubles as
+                  those profiles apply values derived from it at pod build once every template
+                  container's recommendation is confident (status.sizingProfileState reads
+                  AwaitingSamples until then). It doubles as
                   the persistence for the usage aggregates: the AGC re-seeds its in-memory
                   history from this field on restart, so the observation window survives
                   control-plane rollouts (status is the store; no separate backing store).

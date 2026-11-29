@@ -128,8 +128,8 @@ const (
 	ConditionPossibleReapBlockingSidecar = "PossibleReapBlockingSidecar"
 	// ConditionWorkerQuotaPressure (warning) and ConditionWorkerQuotaExceeded (error)
 	// are the two-tier namespace-ResourceQuota worker-capacity ladder. Both are advisory
-	// (abnormal-is-True)
-	// and never gate Ready; they are mutually exclusive (exceeded supersedes pressure):
+	// (abnormal-is-True) and never gate Ready; they are mutually exclusive (exceeded
+	// supersedes pressure):
 	//   - WorkerQuotaExceeded is True when the namespace ResourceQuota cannot admit even
 	//     one more worker pod — the next acquired job's pod will be rejected at admission.
 	//   - WorkerQuotaPressure is True when the pool cannot grow from its current worker
@@ -142,8 +142,8 @@ const (
 	// ConditionWorkersUnschedulable is True when one or more of the RunnerSet's worker
 	// pods have sat Pending past a scheduling grace because the scheduler could not
 	// place them — the pod reports PodScheduled=False/Unschedulable (no node matches its
-	// resource requests, nodeSelector, affinity, or tolerations)
-	// (abnormal-is-True). It is distinct from the WorkerQuota ladder: a
+	// resource requests, nodeSelector, affinity, or tolerations;
+	// abnormal-is-True). It is distinct from the WorkerQuota ladder: a
 	// ResourceQuota rejection blocks pod *admission* so no pod is ever created, so an
 	// unschedulable Pending pod can only reflect a scheduler verdict, never quota
 	// exhaustion — the two never double-report. It does NOT gate Ready, but it is the
@@ -479,9 +479,9 @@ const (
 
 // RunnerSetsDegraded rollup. The GMC's ActionsGateway reconciler rolls the
 // health of the RunnerSets bound to a gateway (spec.gatewayRef) up onto the gateway's
-// status, mirroring v1's RunnerGroupsDegraded (the operator's single pane — see
-// docs/development/kubernetes-conventions.md and the v1 agcv1alpha1.ImpairingConditionTypes
-// aggregation). Kept in its own const block so it stays additive alongside the sibling
+// status (the operator's single pane — see
+// docs/development/kubernetes-conventions.md). Kept in its own const block so it
+// stays additive alongside the sibling
 // condition-vocabulary work on this file.
 const (
 	// ConditionRunnerSetsDegraded is True when one or more RunnerSets bound to the
@@ -500,11 +500,10 @@ const (
 )
 
 // Proxy-pool quota and egress-allowlist-staleness conditions. The GMC's
-// EgressProxy reconciler sets these on an EgressProxy, porting v1's ActionsGateway
-// ProxyQuota and EgressRulesStale conditions onto the v2 standalone
+// EgressProxy reconciler sets these on an EgressProxy, the v2 standalone
 // proxy pool: the pool is a namespace-ResourceQuota-bounded, HPA-scaled Deployment
 // whose default CIDR-mode NetworkPolicy is refreshed from the shared GitHub IP-range
-// cache, so the same capacity and staleness signals apply. All three are advisory
+// cache, so capacity and staleness signals apply to it. All are advisory
 // (abnormal-is-True) and do NOT gate the proxy's Ready — the pool keeps serving at
 // its current scale. Kept in their own const block so they stay additive alongside
 // sibling condition-vocabulary work on this file.
@@ -685,8 +684,7 @@ const (
 // rolls a bound set up as impaired when any of these is True — in addition to a
 // non-benign Ready=False, which is how v2's reference-resolution and runtime
 // provisioning failures surface. Iterating this set rather than hard-coding the list
-// means extending it here automatically widens the rollup; it is the v2 counterpart of
-// v1's agcv1alpha1.ImpairingConditionTypes.
+// means extending it here automatically widens the rollup.
 //
 // The advisory/transient conditions are deliberately excluded — ConditionRateLimited (a
 // throughput signal with its own gauge that recovers on its own), the two-tier WorkerQuota
