@@ -31,10 +31,10 @@ merge_driver_note() {
 # rather than rewriting it, and keeping the build's output in ERRFILE so a
 # failure names a cause instead of vanishing.
 #
-# BIN is one path shared by every invocation, and invocations overlap: each
-# merge rebuilds, and `make scripts-test` runs the scriptindex and planindex
-# suites concurrently inside a 119-wide fan-out. A cache hit writes nothing, so
-# the only contended moment is a cache miss, where go places the binary.
+# BIN is one path shared by every invocation for the same sources, and
+# invocations overlap: `make scripts-test` runs the merge-driver suites
+# concurrently, so the first merges after a source change can all build at once.
+# The contended moment is where go places the binary.
 #
 # How it places decides whether that is safe. Same filesystem it renames, which
 # is atomic. Cross filesystem it unlinks and streams a copy, so a concurrent
@@ -64,6 +64,18 @@ _merge_driver_build() {
 		rm -f "$tmp"
 		return 1
 	fi
+}
+
+# _merge_driver_source_key ROOT — a hash of every file the driver build reads,
+# by path and content. The driver imports only the standard library and
+# devtools/git/, which merge-driver-common-test.sh asserts.
+_merge_driver_source_key() {
+	local dir="$1/devtools" files hashes
+	mapfile -t files < <(find "$dir/git" "$dir/go.mod" "$dir/go.sum" -name '*.go' -o -name 'go.mod' -o -name 'go.sum' 2>/dev/null | LC_ALL=C sort)
+	(( ${#files[@]} > 0 )) || return 1
+	hashes="$(printf '%s\n' "${files[@]}" | git hash-object --stdin-paths)"
+	paste -d ' ' <(printf '%s\n' "$hashes") <(printf '%s\n' "${files[@]#"$dir/"}") \
+		| git hash-object --stdin | cut -c1-16
 }
 
 # _merge_driver_unbuilt_fallback BASE OURS THEIRS MARKER PATH ERRFILE — the one
@@ -125,9 +137,18 @@ merge_driver_exec() {
 		exit 0
 	fi
 
-	local root bin builderr
+	local root bin builderr key
 	root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-	bin="$root/.build/mergedriver"
+	key="$(_merge_driver_source_key "$root")" || key=''
+
+	# A binary named for its sources is current by construction, so a merge
+	# skips the build, which costs a go invocation even when go's cache has it.
+	if [[ -n "$key" ]]; then
+		bin="$root/.build/mergedriver-$key"
+		[[ -x "$bin" ]] && exec "$bin" "$DRIVER_SUBCOMMAND" "$@"
+	else
+		bin="$root/.build/mergedriver"
+	fi
 
 	builderr="$(mktemp "${TMPDIR:-/tmp}/${DRIVER_NAME}-build.XXXXXX")"
 	trap 'rm -f "$builderr"' EXIT
@@ -137,6 +158,14 @@ merge_driver_exec() {
 		[[ "$marker" =~ ^[0-9]+$ ]] && (( marker >= 7 )) || marker=7
 		_merge_driver_unbuilt_fallback "${1:-}" "${2:-}" "${3:-}" "$marker" "${5:-the merged file}" "$builderr"
 	fi
+
+	# A source edited mid-build would leave the key naming the wrong binary, so
+	# move it off the keyed path and use it this once.
+	if [[ -n "$key" && "$(_merge_driver_source_key "$root" || true)" != "$key" ]]; then
+		mv -f "$bin" "$root/.build/mergedriver"
+		bin="$root/.build/mergedriver"
+	fi
+	find "$root/.build" -maxdepth 1 -name 'mergedriver-*' ! -name "${bin##*/}" ! -name '*.build.*' -mmin +60 -delete 2>/dev/null || true
 
 	# exec replaces this process, so the EXIT trap never runs past here.
 	rm -f "$builderr"
