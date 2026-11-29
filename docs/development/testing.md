@@ -401,10 +401,21 @@ That is a property of the runner rather than a measurement, and no sampling impr
 So a session in its fast gates has no machine-wide bound while a sibling's heavy phase holds one of two lock slots.
 That is the contention [Q822](../queue/Q822.md) suspected.
 
-**`RUN_PARALLEL_JOBS=N` caps a fan-out at N concurrent commands** (Q822): slots are handed out in argument order, a freed slot goes to the next spec, and the verdict, the `FAILED`/`KILLED` split and the per-label wall time are unchanged.
+**`RUN_PARALLEL_JOBS=N` caps a fan-out at N concurrent commands** (Q822): slots are handed out in argument order unless the recorded history below reorders them, a freed slot goes to the next spec, and the verdict, the `FAILED`/`KILLED` split and the per-label wall time are unchanged.
 The cap inherits into a nested fan-out, so `make check` at N holds the 59-gate level and the 130-suite level to N each rather than the tree to N. It reaps with `wait -n -p`, which is why the [bash floor](bash-style.md#bash-51-is-a-declared-host-prerequisite) is 5.1.
 The Makefile exports `RUN_PARALLEL_JOBS` as `local-throttle.sh fanout-jobs`: on a GUI dev shell that is the same per-run cap the [heavy phases](#resource-auto-throttle-on-gui-dev-machines) take, physical cores minus 2, and on a headless shell it is empty, where the fan-outs stay unbounded.
 `RUN_PARALLEL_JOBS=0 make check` restores the unbounded run on a dev shell; the environment wins over the default.
+
+**A capped run starts its slowest commands first.** Argument order left the two slowest suites, the merge-driver ones at positions 51 and 52 of `SCRIPTS_TESTS`, starting late and running alone at the end.
+So every run records each label's wall time in a per-user history file shared by every worktree (`~/Library/Caches/github-actions-gateway/run-parallel-history.tsv` on macOS, `${XDG_CACHE_HOME:-~/.cache}/github-actions-gateway/` on Linux), and a capped run hands out slots slowest-recorded first, with any label the file has no time for ahead of them all.
+The announce line says when it did: `at most 16 at once, slowest first from …`.
+Order decides only when a command starts, so the verdict and output are unchanged; a reorder that is not a permutation of the commands falls back to argument order rather than skip or repeat one.
+CI keeps argument order and writes no history, and `RUN_PARALLEL_HISTORY=off` does the same locally; `RUN_PARALLEL_HISTORY=<file>` points it elsewhere.
+
+What it buys, replayed: 102 logged `scripts-test` runs from 2026-11-14 to 2026-11-28, scheduled through a 16-slot model with each suite's recorded time, reproduce the real elapsed (142 s median, 252 s p90, against 142 s and 254 s actual).
+Ordered by the previous run's times, the same runs come out at 112 s median and 200 s p90, against a floor of 110 s and 185 s set by total suite-seconds over 16 slots.
+Measured on 2026-11-28 in three alternating pairs of `make scripts-test`, without then with history: 130 s against 75 s, 181 s against 154 s (at load 33 and 82), and one pair where every slow suite stretched five- to sevenfold at once in the history run (121 s against 487 s), a host stall the order cannot cause and that `pmset` shows was not sleep.
+Past that floor only less work helps: on an idle machine the two merge-driver suites spend 23 s wall on under 6 s of CPU, mostly the driver's `go build` freshness check repeated for each of 52 merges.
 
 **On CI the cap is four times the runner's vCPU count** (Q1105), sized in `CI_OVERSUBSCRIPTION`.
 It is a separate verb from `jobs` on purpose: `init_throttle` feeds `jobs` to `GOMAXPROCS`, `golangci-lint -j` and `go test -p`, so a CI answer there would hand the Go toolchain 4x the runner's vCPUs in every Go job in the repo.

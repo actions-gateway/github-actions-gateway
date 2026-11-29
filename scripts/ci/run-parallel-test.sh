@@ -31,6 +31,9 @@ REPO_ROOT="$(git rev-parse --show-toplevel)"
 source "$REPO_ROOT/scripts/lib/common.sh"
 cd "$REPO_ROOT"
 RP="$REPO_ROOT/scripts/ci/run-parallel.sh"
+# Every case below except the history section runs without one, so none of
+# them reads or rewrites the machine's real history file.
+export RUN_PARALLEL_HISTORY=off
 
 fails=0
 out=""
@@ -442,6 +445,57 @@ else
 fi
 export -n -f kill
 unset -f kill
+
+# RUN_PARALLEL_HISTORY: a capped run starts the slowest recorded label first and
+# an unrecorded one ahead of all of them, and records every label it ran. CI
+# turns history off, so these cases clear it to run the same on a runner.
+HIST="$REPO_ROOT/tmp/run-parallel-test-history.$$"
+trap 'rm -rf "$TRACE_DIR" "$CAP_DIR" "$KILL_LOG" "$KILL_LOG.started" "$KILL_LOG.out" "$HIST"' EXIT
+printf 'slow\t50\nmid\t10\nfast\t1\nabsent\t7\n' >"$HIST"
+CI='' RUN_PARALLEL_HISTORY="$HIST" RUN_PARALLEL_JOBS=1 rp "fast:echo ran" "mid:echo ran" "slow:echo ran" "new:echo ran"
+want_rc 'a reordered run still exits 0' 0
+want 'a reordered run says so' 'at most 1 at once, slowest first from '
+want_order 'an unrecorded label starts first' '^\[new\] ran$' '^\[slow\] ran$'
+want_order 'the slowest recorded label starts next' '^\[slow\] ran$' '^\[mid\] ran$'
+want_order 'the fastest recorded label starts last' '^\[mid\] ran$' '^\[fast\] ran$'
+expect_history() {
+	local name="$1" want="$2" got
+	got="$(cut -f1 "$HIST" | LC_ALL=C sort | paste -sd ' ' -)"
+	if [[ "$got" == "$want" ]]; then
+		printf 'ok   %-42s\n' "$name"
+	else
+		printf 'FAIL %-42s want labels [%s], got [%s]\n' "$name" "$want" "$got" >&2
+		fails=$((fails + 1))
+	fi
+}
+expect_history 'history records this run and keeps the rest' 'absent fast mid new slow'
+if grep -qx $'slow\t50' "$HIST"; then
+	printf 'FAIL %-42s slow kept its old 50s\n' 'history takes the newest time' >&2
+	fails=$((fails + 1))
+else
+	printf 'ok   %-42s\n' 'history takes the newest time'
+fi
+
+# Uncapped, every command starts at once, so there is nothing to reorder.
+CI='' RUN_PARALLEL_HISTORY="$HIST" RUN_PARALLEL_JOBS=0 rp "a:echo ran"
+want_no 'an unbounded run does not reorder' 'at once, slowest first'
+
+# A label carrying a newline splits into two lines on its way through the sort,
+# so the result is not a permutation and the run keeps argument order. (That
+# label's own command fails in the output labeller regardless.)
+CI='' RUN_PARALLEL_HISTORY="$HIST" RUN_PARALLEL_JOBS=1 rp "x:echo ran-x" $'odd\nlabel:echo ran-odd' "y:echo ran-y"
+want_no 'a broken reorder falls back to argument order' 'at once, slowest first'
+want_order 'a broken reorder keeps argument order' '^\[x\] ran-x$' '^\[y\] ran-y$'
+
+# CI has no history: nothing is read and nothing is written.
+rm -f "$HIST"
+CI=true RUN_PARALLEL_HISTORY="$HIST" RUN_PARALLEL_JOBS=1 rp "a:echo ran"
+if [[ -e "$HIST" ]]; then
+	printf 'FAIL %-42s %s was written\n' 'CI writes no history' "$HIST" >&2
+	fails=$((fails + 1))
+else
+	printf 'ok   %-42s\n' 'CI writes no history'
+fi
 
 if (( fails > 0 )); then
 	echo "run-parallel-test: $fails failure(s)" >&2
