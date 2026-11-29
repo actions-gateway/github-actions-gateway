@@ -10,7 +10,7 @@ import (
 // values, not by the constants. The per-version conditions_impairing_test.go files
 // compare against the re-exported constants, so they would pass even if a constant's
 // value were changed on both sides; these strings are what lands in a
-// .status.conditions[].type and what the GMC's RunnerSetsDegraded rollup (Q304, Q330)
+// .status.conditions[].type and what the GMC's RunnerSetsDegraded rollup
 // matches on, so renaming one is an API-visible change that must fail here first.
 func TestImpairingConditionTypesWireValues(t *testing.T) {
 	got := apiconditions.ImpairingConditionTypes()

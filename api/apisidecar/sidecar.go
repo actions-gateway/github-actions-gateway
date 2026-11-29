@@ -6,7 +6,7 @@
 // It lives in the neutral api module, outside any versioned package, because none of
 // it is schema: the annotation key is metadata, and the heuristic reads a
 // corev1.PodSpec that RunnerTemplateSpec embeds unchanged. The version package (api/v2)
-// keeps a thin RunnerTemplateSpec-typed wrapper, but the logic lives here alone (Q374).
+// keeps a thin RunnerTemplateSpec-typed wrapper, but the logic lives here alone.
 package apisidecar
 
 import (
@@ -46,8 +46,7 @@ const SelfExitingSidecarsAnnotation = "actions-gateway.com/self-exiting-sidecars
 // pod spec that may prevent the pod from reaping when the runner container exits — a
 // Kubernetes pod terminates only once every regular spec.containers[] entry has
 // exited, so a regular sidecar that runs forever (e.g. a DinD dockerd) leaves the pod
-// lingering and the AGC counting the runner slot as active (Q249, the Q247 stranding
-// class).
+// lingering and the AGC counting the runner slot as active.
 //
 // A container is reported when it is a regular spec.containers[] entry, is not the
 // runner container, and is not named in the SelfExitingSidecarsAnnotation opt-out.

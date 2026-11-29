@@ -22,8 +22,8 @@ import (
 type ActionsGatewaySpec struct {
 	// Credentials configures how this gateway authenticates to GitHub. It is a
 	// discriminated union keyed by credentials.type: exactly the member the discriminator
-	// names is set (GitHubApp today; workload identity joins as an additive second member,
-	// Q197). v2 nests the credential under this explicit-discriminator parent before the
+	// names is set (GitHubApp, or WorkloadIdentity, the additive second member).
+	// v2 nests the credential under this explicit-discriminator parent before the
 	// v2beta1 freeze so adding an auth method never reshapes the spec again
 	// (§H.15).
 	Credentials GitHubCredentials `json:"credentials"`
@@ -86,7 +86,7 @@ type ActionsGatewaySpec struct {
 	// RunnerSet in this namespace, naming the blocked host; it is recorded once per
 	// job and destination, for at most eight destinations a job. That Event is why
 	// this is a separate switch from the pool's. Design:
-	// docs/design/05-security.md, "Proxy failure attribution" (Q1184, Q1210).
+	// docs/design/05-security.md, "Proxy failure attribution".
 	//
 	// The AGC does not retry a job, or withhold a retry, on these records, so
 	// enabling this moves the namespace's workers onto their port, counts their
@@ -99,7 +99,7 @@ type ActionsGatewaySpec struct {
 
 	// DefaultTemplateRef names a RunnerTemplate (default) or ClusterRunnerTemplate
 	// (set kind: ClusterRunnerTemplate) inherited as the worker pod shape by RunnerSets
-	// under this gateway that set no spec.templateRef of their own (Q172). Optional: it
+	// under this gateway that set no spec.templateRef of their own. Optional: it
 	// is the second rung of the template-resolution chain — an unset RunnerSet templateRef
 	// resolves rs.templateRef → this defaultTemplateRef → the single cluster-default
 	// ClusterRunnerTemplate → fail-closed TemplateNotFound (§H.4). Resolved at runtime in
@@ -131,7 +131,7 @@ type ActionsGatewaySpec struct {
 	DefaultRunnerGroup string `json:"defaultRunnerGroup,omitempty"`
 
 	// AGCResources tunes the CPU/memory requests and limits stamped on this
-	// gateway's AGC control-plane container (Q171). It is an additive, per-key
+	// gateway's AGC control-plane container. It is an additive, per-key
 	// override of the platform default — the documented Appendix A sizing of
 	// requests {cpu: 500m, memory: 2Gi}, limits {cpu: 2, memory: 4Gi}. The GMC
 	// starts from that default and overlays only the request/limit keys set
@@ -151,7 +151,7 @@ type ActionsGatewaySpec struct {
 	AGCResources *corev1.ResourceRequirements `json:"agcResources,omitempty"`
 
 	// AGCAutoscaling opts this gateway's AGC control-plane pod into managed vertical
-	// right-sizing (Q360): the GMC stamps a VerticalPodAutoscaler next to the AGC
+	// right-sizing: the GMC stamps a VerticalPodAutoscaler next to the AGC
 	// Deployment so the autoscaler observes actual usage and sizes the container's
 	// resource *requests* for it. Unset (the default) ⇒ no VerticalPodAutoscaler is
 	// created and any one the GMC previously stamped is deleted, so the opt-in is
@@ -185,7 +185,7 @@ type ActionsGatewaySpec struct {
 	// one says which tenant and which job held that address, and names no
 	// destination itself. Neither is a movement log alone, the join of the two is,
 	// so each half is opted into separately and both default off. Enabling this
-	// without the proxy half records addresses nothing ever asks about (Q986).
+	// without the proxy half records addresses nothing ever asks about.
 	//
 	// It is written at info, so it never depends on logLevel: debug, and debug adds
 	// no field to it. Two lines per worker pod, which is why it is opt-in rather
@@ -251,7 +251,7 @@ type ActionsGatewaySpec struct {
 
 	// Scheduling places this gateway's AGC control-plane pod on specific nodes — for
 	// example onto the same tenant node pool as the proxy pool, or onto a
-	// control-plane pool distinct from where workers run (Q282). Unlike the
+	// control-plane pool distinct from where workers run. Unlike the
 	// EgressProxy, the AGC pod carries no built-in spread, so the block applies
 	// verbatim, plus the worker separation term PodScheduling describes.
 	//
@@ -259,7 +259,7 @@ type ActionsGatewaySpec struct {
 	Scheduling *PodScheduling `json:"scheduling,omitempty"`
 
 	// ClusterCapacity states facts about the cluster this gateway runs in that the
-	// AGC cannot safely determine for itself (Q470). It is platform-operator
+	// AGC cannot safely determine for itself. It is platform-operator
 	// knowledge, not tenant knowledge, which is why it lives here rather than on the
 	// RunnerSets that consume it.
 	//
@@ -267,7 +267,7 @@ type ActionsGatewaySpec struct {
 	ClusterCapacity *ClusterCapacity `json:"clusterCapacity,omitempty"`
 }
 
-// Node-autoscaler presence, selectable via ClusterCapacity.NodeAutoscaling (Q470).
+// Node-autoscaler presence, selectable via ClusterCapacity.NodeAutoscaling.
 const (
 	// NodeAutoscalingPresent is the default: something in this cluster may add nodes
 	// in response to an unschedulable pod — cluster-autoscaler, Karpenter, GKE/EKS/AKS
@@ -291,9 +291,10 @@ const (
 	NodeAutoscalingAbsent = "Absent"
 )
 
-// ClusterCapacity carries the cluster-level facts a capacity decision depends on
-// (Q470). Today that is one fact — whether a node autoscaler runs — with room for
-// the ProvisioningRequest API's availability to join it when that mode ships (Q407).
+// ClusterCapacity carries the cluster-level facts a capacity decision depends on.
+// Today that is one fact — whether a node autoscaler runs — with room for the
+// ProvisioningRequest API's availability to join it when the capacity gate's
+// reserved Probe/Provision modes ship.
 //
 // The block exists because these are properties of the CLUSTER, identical for every
 // RunnerSet in it, and known to whoever owns the nodes. Asking each RunnerSet to
@@ -345,7 +346,7 @@ const (
 )
 
 // AGCVerticalAutoscaling configures the managed VerticalPodAutoscaler the GMC stamps
-// next to this gateway's AGC Deployment (Q360). Its presence is the opt-in; there is
+// next to this gateway's AGC Deployment. Its presence is the opt-in; there is
 // no enabled flag, so removing the block removes the autoscaler.
 //
 // # Precedence over agcResources
@@ -395,7 +396,7 @@ type AGCVerticalAutoscaling struct {
 // CredentialType is the discriminator of the GitHubCredentials union: it names which
 // authentication method a gateway uses. The member matching this value must be set and
 // every other member absent. GitHubApp is the possession model (the App key lives in a
-// namespace Secret); WorkloadIdentity is the delegation model (Q197) — no key in the
+// namespace Secret); WorkloadIdentity is the delegation model — no key in the
 // cluster, an external signer signs the App JWT. WorkloadIdentity joined by extending
 // this enum and adding a union member, a non-breaking addition — the whole reason the
 // discriminated-union shape was fixed before the v2beta1 cut (§H.15).
@@ -410,7 +411,7 @@ const (
 	CredentialTypeGitHubApp CredentialType = "GitHubApp"
 
 	// CredentialTypeWorkloadIdentity selects workload-identity authentication (the
-	// delegation model, Q197): no App private key is held in the cluster. The AGC proves
+	// delegation model): no App private key is held in the cluster. The AGC proves
 	// its pod identity to an external trust anchor (Vault Kubernetes auth in the MVP) and
 	// the anchor signs the App JWT via an external signer. Configured by
 	// GitHubCredentials.WorkloadIdentity.
@@ -419,8 +420,8 @@ const (
 
 // GitHubCredentials is the discriminated union of the ways a gateway authenticates to
 // GitHub. Type is the explicit discriminator (k8s union convention): exactly the member
-// it names is set. Today the only member is GitHubApp; workload identity joins as a
-// second member without a breaking change (Q197) — the union shape exists so adding an
+// it names is set. The members are GitHubApp and WorkloadIdentity, the second added
+// without a breaking change — the union shape exists so adding an
 // auth method never reshapes the spec again after the v2beta1 freeze (§H.15).
 // The "exactly the named member is set" invariant is enforced by
 // CEL (the apiserver does not enforce native union semantics on CRDs): one per-member
@@ -447,7 +448,7 @@ type GitHubCredentials struct {
 	// +optional
 	GitHubApp *LocalSecretReference `json:"githubApp,omitempty"`
 
-	// WorkloadIdentity configures workload-identity authentication (Q197): the App JWT is
+	// WorkloadIdentity configures workload-identity authentication: the App JWT is
 	// signed by an external signer the AGC reaches by proving its pod identity, so no App
 	// private key is ever held in the cluster (the delegation model). Set iff Type is
 	// WorkloadIdentity. This is the on-strategy, no-PEM credential method; GitHubApp
@@ -551,7 +552,7 @@ type VaultSigner struct {
 	Auth VaultKubernetesAuth `json:"auth"`
 
 	// NetworkPolicy optionally tells the GMC how to reach Vault as a NetworkPolicy egress
-	// peer (Q202). On a policy-enforcing CNI the per-tenant AGC NetworkPolicy default-denies
+	// peer. On a policy-enforcing CNI the per-tenant AGC NetworkPolicy default-denies
 	// egress (DNS + GitHub + the kube API server); Vault is not otherwise expressible as a
 	// peer because Address is an opaque URL, so set this and the GMC emits a scoped AGC→Vault
 	// egress rule on the Vault API port (parsed from Address). Leave it unset on a non-
@@ -559,7 +560,7 @@ type VaultSigner struct {
 	// is a strict tightening that is only ever added, never a broaden-to-all-egress. Set on a
 	// GitHubApp gateway it has no effect (no Vault egress is emitted for the possession model).
 	//
-	// The value is a shared EgressPeer (Q204): the selector/CIDR peer the GMC scopes the rule
+	// The value is a shared EgressPeer: the selector/CIDR peer the GMC scopes the rule
 	// to. Its Port is left unset for Vault (the port is derived from Address); set it only to
 	// override that derived port.
 	//
@@ -578,8 +579,8 @@ type VaultSigner struct {
 // rule is added beside the operator's API-server scoping, not inside it.
 //
 // This is the shared egress-peer descriptor that current and future NetworkPolicy egress holes
-// reference, so the v2 API freezes one consistent shape rather than a per-feature near-duplicate
-// (Q204). Today the Vault signer (VaultSigner.NetworkPolicy) and the trace collector
+// reference, so the v2 API freezes one consistent shape rather than a per-feature near-duplicate.
+// Today the Vault signer (VaultSigner.NetworkPolicy) and the trace collector
 // (TracingConfig.NetworkPolicy) consume it; foreseen future consumers such as cloud KMS
 // signers reuse it additively. See docs/design/appendix-g-future-enhancements.md §G.9.
 //

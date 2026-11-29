@@ -79,9 +79,10 @@ spec:
 
                   On the namespaced (tenant-authored) RunnerTemplate, podTemplate.spec.priorityClassName
                   is gated by the GMC validating webhook against the platform PriorityClass allowlist
-                  (--allowed-priority-classes; empty forbids every named class). PriorityClass is
+                  (the --allowed-priority-classes flag plus the PriorityClassAllowlist CR, which can
+                  only add classes; with both empty, every named class is forbidden). PriorityClass is
                   cluster-scoped and sets the scheduler's preemption order cluster-wide, so it is the
-                  platform's to grant, not the tenant's (Q132/Q289). The cluster-scoped
+                  platform's to grant, not the tenant's. The cluster-scoped
                   ClusterRunnerTemplate is platform-authored and therefore exempt.
 
                   The same webhook holds the namespaced RunnerTemplate to the Pod Security Standards
@@ -8939,7 +8940,7 @@ spec:
               RunnerTemplateStatus is the observed state of a (Cluster)RunnerTemplate. The
               templates are pure data with no reconciler, so the contract fields are present
               for uniformity across all five v2 kinds (§H.7) rather than being populated —
-              no condition type is set on a template today (Q309).
+              no condition type is set on a template today.
             properties:
               conditions:
                 description: |-

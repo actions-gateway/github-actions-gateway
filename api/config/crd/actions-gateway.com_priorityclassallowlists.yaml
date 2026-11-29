@@ -38,7 +38,7 @@ spec:
 
           It exists as a CRD rather than a ConfigMap because it is the `paramKind` of the
           priorityclass-allowlist-guard ValidatingAdmissionPolicy, and a kube-apiserver
-          defect (Q444) permanently kills the param informer for any CORE-type paramKind
+          defect permanently kills the param informer for any CORE-type paramKind
           once the set of bindings naming it goes empty for one refresh tick — which a
           `helm uninstall` does. The apiserver allocates a fresh dynamic informer per
           context for a CRD paramKind, so this kind is structurally immune; the contrast

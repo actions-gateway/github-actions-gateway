@@ -138,6 +138,6 @@ const (
 
 // ImpairingConditionTypes returns the abnormal-is-True RunnerSet condition types that,
 // when True, mean the set cannot serve jobs — the set the GMC's ActionsGateway
-// RunnerSetsDegraded rollup iterates (Q304, Q330). See apiconditions for the rationale
+// RunnerSetsDegraded rollup iterates. See apiconditions for the rationale
 // and for why the advisory/transient conditions are excluded.
 func ImpairingConditionTypes() []string { return apiconditions.ImpairingConditionTypes() }

@@ -16,7 +16,7 @@ const (
 
 // ReapBlockingSidecars returns the names (sorted) of regular sidecar containers in
 // this version's worker pod template that may prevent the pod from reaping when the
-// runner container exits (Q249). See apisidecar.ReapBlocking.
+// runner container exits. See apisidecar.ReapBlocking.
 func ReapBlockingSidecars(spec *RunnerTemplateSpec, annotations map[string]string) []string {
 	if spec == nil {
 		return nil

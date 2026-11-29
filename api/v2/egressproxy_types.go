@@ -10,13 +10,13 @@ import (
 // CIDR or by hostname); when hostname (FQDN) intent is chosen the platform operator —
 // not the tenant — selects the enforcement mechanism via the GMC --fqdn-policy-backend
 // flag (cilium, calico, or gke). This split keeps the tenant API stable as CNI/platform
-// FQDN mechanisms proliferate (Q245).
+// FQDN mechanisms proliferate.
 //
 //   - CIDR (the default) emits a standard Kubernetes NetworkPolicy whose egress
 //     allowlist is the GitHub IP ranges, refreshed from api.github.com/meta every
 //     24h by the GMC's IPRangeReconciler. It works on every NetworkPolicy-enforcing
 //     CNI and requires no DNS awareness or operator backend.
-//   - FQDN expresses the GitHub (and any Q242 destinationFQDNs) allowlist by hostname.
+//   - FQDN expresses the GitHub (and any destinationFQDNs) allowlist by hostname.
 //     The GMC emits a CNI-native, DNS-aware egress policy whose kind is chosen by the
 //     operator's --fqdn-policy-backend. FQDN intent is REJECTED at admission when the
 //     cluster declares no backend (--fqdn-policy-backend=none, the default) — fail-
@@ -74,7 +74,7 @@ type EgressProxySpec struct {
 	TargetCPUUtilizationPercentage *int32 `json:"targetCPUUtilizationPercentage,omitempty"`
 
 	// ManagedAutoscaling controls whether the GMC manages this proxy pool's
-	// HorizontalPodAutoscaler (Q173). Defaults to true: the GMC provisions an HPA
+	// HorizontalPodAutoscaler. Defaults to true: the GMC provisions an HPA
 	// scaling the pool on CPU between minReplicas and maxReplicas. Set to false to
 	// bring your own autoscaler — the GMC then creates only the proxy Deployment
 	// (stable "<name>-proxy" name and labels, replicas left to the external scaler)
@@ -128,7 +128,7 @@ type EgressProxySpec struct {
 	// them up; enabling one half without the other yields addresses nothing names.
 	// Recording where a tenant's individual workers went is a further retention
 	// decision beyond Connections, which is why it is a separate value and not a
-	// widening of that one (Q986).
+	// widening of that one.
 	//
 	// It is opt-in per pool because the record is data about a tenant's egress:
 	// which destination their workers reached and when. Turning it on is a
@@ -143,7 +143,7 @@ type EgressProxySpec struct {
 	// Pod Security Admission and Gatekeeper.
 	//
 	// Changing it is a rolling restart of the pool, not a hot reload, the same as
-	// logLevel. Design appendix G.3 / Q564.
+	// logLevel. Design appendix G.3.
 	//
 	// +optional
 	// +kubebuilder:validation:Enum=Off;Connections;ConnectionsWithSource
@@ -175,7 +175,7 @@ type EgressProxySpec struct {
 	// rolling restart of the pool, as is the certificate authority's renewal; a
 	// namespace's workers move onto its port at their next job once every replica
 	// has rolled.
-	// Design: docs/design/05-security.md, "Proxy failure attribution" (Q1184).
+	// Design: docs/design/05-security.md, "Proxy failure attribution".
 	//
 	// A consuming AGC reads and attributes the records, and records an Event for
 	// each attributed policy denial (ActionsGateway.spec.proxyFailureAttribution).
@@ -231,7 +231,7 @@ type EgressProxySpec struct {
 	// Host-suffix entries REQUIRE egressPolicyMode FQDN, since the pod-egress layer
 	// expresses them as toFQDNs rules. Opening egress beyond GitHub is an admin decision: the GMC rejects any entry not on its
 	// --allowed-egress-fqdns platform allowlist (empty allowlist denies all).
-	// G.1 / Q242; see design Appendix G.1 (Proxy-Enforced Destination Allowlist).
+	// See design Appendix G.1 (Proxy-Enforced Destination Allowlist).
 	//
 	// +optional
 	// +kubebuilder:validation:MaxItems=64
@@ -256,7 +256,7 @@ type EgressProxySpec struct {
 	Sharing *ProxySharing `json:"sharing,omitempty"`
 
 	// Scheduling pins this proxy pool's pods to specific nodes — the mechanism that
-	// binds a tenant to a per-tenant egress IP (Q243/Q282), since the pod's node
+	// binds a tenant to a per-tenant egress IP, since the pod's node
 	// determines which cloud NAT / egress path its traffic leaves by. A
 	// podAntiAffinity set here replaces the built-in required cross-node spread; see
 	// PodScheduling for the full precedence rules and the tenant-settable-by-design
@@ -272,7 +272,8 @@ type EgressProxySpec struct {
 // finalizer (§H.8).
 type EgressProxyStatus struct {
 	// Conditions are the observed conditions of the proxy pool. Known types: Ready,
-	// Degraded, ProxyQuotaPressure, ProxyQuotaExceeded, EgressRulesStale (Q320).
+	// Degraded, ProxyQuotaPressure, ProxyQuotaExceeded, EgressRulesStale,
+	// GitHubEgressIncomplete.
 	//
 	// +optional
 	// +listType=map

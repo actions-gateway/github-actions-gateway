@@ -15,8 +15,8 @@ const (
 	// confinement ValidatingAdmissionPolicies key on this marker (not on resource
 	// names), so it scales to multiple gateways per namespace unchanged.
 	TenantNamespaceMarkerLabel = "actions-gateway.com/tenant"
-	// TenantNamespaceMarkerValue is the value of TenantNamespaceMarkerLabel (Q147:
-	// the enum keyword "managed" replaces v1's boolean-looking "true").
+	// TenantNamespaceMarkerValue is the value of TenantNamespaceMarkerLabel: an
+	// enum keyword rather than a boolean-looking "true".
 	TenantNamespaceMarkerValue = "managed"
 
 	// AllowProfileDowngradeAnnotation, when set to AllowProfileDowngradeAllowed on a
@@ -28,7 +28,7 @@ const (
 	// Security Admission isolation. See docs/design/05-security.md §5.3.
 	AllowProfileDowngradeAnnotation = "actions-gateway.com/allow-profile-downgrade"
 	// AllowProfileDowngradeAllowed is the only value of AllowProfileDowngradeAnnotation
-	// that permits a downgrade (Q147: "allowed" replaces v1's "true").
+	// that permits a downgrade: an enum keyword rather than "true".
 	AllowProfileDowngradeAllowed = "allowed"
 
 	// PrivilegedProfileLabel is the namespace label that gates eligibility to select
@@ -41,7 +41,7 @@ const (
 	PrivilegedProfileAllowed = "allowed"
 
 	// IsDefaultTemplateAnnotation marks a ClusterRunnerTemplate as the single
-	// cluster-default worker pod shape (Q172). A RunnerSet with no spec.templateRef and
+	// cluster-default worker pod shape. A RunnerSet with no spec.templateRef and
 	// whose gateway sets no spec.defaultTemplateRef resolves its template through the
 	// one ClusterRunnerTemplate carrying this annotation set to IsDefaultTemplateValue —
 	// the StorageClass default pattern (storageclass.kubernetes.io/is-default-class), so

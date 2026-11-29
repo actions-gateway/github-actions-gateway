@@ -256,7 +256,7 @@ func TestJoinLeavesFittingNamesUntouched(t *testing.T) {
 	}
 }
 
-// TestJoinWorkerPodGolden pins the exact worker pod name shipped for the Q467 case.
+// TestJoinWorkerPodGolden pins the exact worker pod name shipped for a long owner name.
 // Consolidating the derivation into this package must not rename worker pods.
 func TestJoinWorkerPodGolden(t *testing.T) {
 	owner := apinames.Segment("dogfood-migrate-gag-migrate-v1-18c32e1", "job")
