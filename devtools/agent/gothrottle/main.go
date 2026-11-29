@@ -46,7 +46,8 @@
 // version this replaces hand-rolled a character scanner for it: 178 of its 423
 // lines, measured 2026-08-06. That is the parsing-density criterion in
 // technical-debt.md § A shell gate becomes a Go devtool on parsing density, not
-// length, and it is the same argument that ported the sibling hook.
+// length, and it is the same argument that ported the since-retired piped-gate
+// hook.
 //
 // Against a real parse tree the question is a node type. Quoted text and heredoc
 // bodies stop being a special case, because a command named inside a string is a

@@ -291,7 +291,8 @@ def simple_commands(command, depth=0):
             # newline, which POSIX lexing leaves sitting inside the token after
             # it. The registry has the same gap and cannot be fixed from here,
             # since it is shared with foreground-guard; this closes it
-            # on the hook's own side.
+            # on the hook's own side. TODO(Q1123): redundant once the registry
+            # matches these spellings itself.
             out.append((assignments,
                         WHITESPACE.sub(' ', ' '.join(words)).strip()))
     return out

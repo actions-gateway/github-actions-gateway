@@ -144,7 +144,8 @@ assert_denies 'two tiers in one chain' 'make test-race; make e2e SUITE=single-no
 # one space (`make (-C [^ ]+ )?test-race\b`), and `(-C [^ ]+ )?` cannot absorb a
 # second one, so all of these run a real tier and match no pattern as written.
 # The hook collapses whitespace runs before matching, which closes the gap on
-# its own side; the registry keeps it.
+# its own side; the registry keeps it. TODO(Q1123): these denies become
+# redundant once the registry matches these spellings itself.
 assert_denies 'two spaces' 'make  test-race'
 assert_denies 'tab separator' "$(printf 'make\ttest-race')"
 assert_denies 'escaped newline' "$(printf 'make \\\ntest-race')"

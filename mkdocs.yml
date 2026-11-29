@@ -42,8 +42,8 @@ exclude_docs: !ENV [MKDOCS_EXCLUDE_DOCS, "/README.md\n/plan/\n/queue/\n/developm
 #
 # Declaring every deliberate omission is what makes MkDocs' "not included in the
 # nav" list mean something: what remains is a page a reader can reach only by
-# search or URL, so `validation.nav.omitted_files` below fails the build on one
-# — at the INFO default, such a page sits there unnoticed under green builds.
+# search or URL, so `validation.nav.omitted_files` below fails the build on
+# one — at the INFO default, such a page sits there unnoticed under green builds.
 # See website.md § What belongs in nav.
 #
 # /README.md is inert here: MkDocs drops docs/README.md as an index.md conflict
