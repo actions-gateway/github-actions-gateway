@@ -461,15 +461,11 @@ const (
 	// one failure this rung's whole design is ordered around, since SchedulerVerdict's
 	// semantics on an elastic cluster starve a tenant.
 	ReasonGateModeUnsupported = "GateModeUnsupported"
-	// Ready=False reasons for classic-path runtime provisioning failures. Unlike
-	// the reference-resolution reasons above (a missing referent), these are transient
-	// failures *after* resolution: the set holds Ready=False with the failing step named
-	// in the message and flips back to Ready on the next successful reconcile.
+	// Ready=False reasons for classic-path runtime provisioning failures. No non-test
+	// code sets either reason.
 	//
-	// ReasonAgentProvisioningFailed — agentpool.EnsureAgents could not provision the
-	// listener agents' Secrets (e.g. the registration API rejected the agent). No
-	// listener goroutine can run until the Secrets exist, so the set is Ready=False
-	// (fail-closed) rather than silently reporting healthy until the next reconcile.
+	// ReasonAgentProvisioningFailed — the listener agents' Secrets could not be
+	// provisioned (e.g. the registration API rejected the agent).
 	ReasonAgentProvisioningFailed = "AgentProvisioningFailed"
 	// ReasonListenerStartFailed — the classic multiplexer could not (re)start its
 	// listener goroutines, so no session is polling for work. Distinct from
@@ -562,21 +558,17 @@ const (
 	ReasonGitHubEgressAllowed      = "GitHubEgressAllowed"
 )
 
-// Listener session-failure condition vocabulary. Both acquisition
-// tiers push these conditions onto the RunnerSet that owns the session: the
-// classic listener goroutines (cmd/agc/internal/listener) and the ScaleSet listener
-// (cmd/agc/internal/scalesetlistener). All are advisory (abnormal-is-True)
-// and do not gate Ready. The classic listener sets only the abnormal (True) states;
-// the ScaleSet listener also publishes the healthy (False) states and clears an
-// abnormal state when the session recovers.
+// Listener session-failure condition vocabulary. The ScaleSet listener
+// (cmd/agc/internal/scalesetlistener) pushes these conditions onto the RunnerSet that
+// owns the session. All are advisory (abnormal-is-True) and do not gate Ready. The
+// listener publishes the healthy (False) states as well as the abnormal (True) ones,
+// and clears an abnormal state when the session recovers.
 //
-// RunnerVersionTooOld has two producers with different reasons. GitHub's own
-// rejection at session creation (VersionTooOld) is classic-only — the scale-set
-// protocol carries no runner version there, since the per-job JIT config is minted
-// server-side — so on its own it leaves the ScaleSet tier unable to report the
-// failure class at all. Both reconcilers therefore also publish the condition from
-// the worker image itself every reconcile (the WorkerImage* reasons below), which
-// needs no session and so covers both tiers.
+// The scale-set protocol carries no runner version at session creation, since the
+// per-job JIT config is minted server-side, so the RunnerSet reconciler publishes
+// RunnerVersionTooOld from the worker image every reconcile (the WorkerImage*
+// reasons below). No non-test code sets the session-sourced VersionTooOld or
+// VersionAccepted reasons.
 const (
 	// ConditionRateLimited is True when GitHub has been rate-limiting the set's
 	// sessions for a sustained period (abnormal-is-True).
@@ -592,13 +584,8 @@ const (
 	// ReasonVersionTooOld is the RunnerVersionTooOld=True reason when GitHub itself
 	// rejected the session as too old (classic tier only).
 	ReasonVersionTooOld = "VersionTooOld"
-	// ReasonVersionAccepted is the RunnerVersionTooOld=False reason the classic
-	// listener publishes as its healthy baseline: GitHub accepted agent.version at
-	// session creation. It clears a ReasonVersionTooOld left by an earlier instance,
-	// which no restart clears on its own — the version is the AGC's own compile-time
-	// pin, so the fix is a gateway upgrade and the condition outlives it in status.
-	// It never overwrites the reconciler's image reading: only the clear is
-	// arbitrated, and a session-sourced True still writes over an image verdict.
+	// ReasonVersionAccepted is the RunnerVersionTooOld=False reason for GitHub
+	// accepting agent.version at session creation. No non-test code sets it.
 	ReasonVersionAccepted = "VersionAccepted"
 	// ReasonWorkerImageBelowMinimum is the RunnerVersionTooOld=True reason when the
 	// worker image's tag declares an actions/runner version below the enforced
@@ -678,9 +665,9 @@ const (
 )
 
 // ImpairingConditionTypes returns the abnormal-is-True RunnerSet condition types
-// that, when True, mean the set cannot serve jobs: a listener that could register no
-// session (ConditionDegraded from revoked/invalid credentials, ConditionRunnerVersionTooOld
-// from a too-old runner — both pushed by the shared listener goroutines), a missing
+// that, when True, mean the set cannot serve jobs: a failed provisioning step or a
+// session rejected as unauthorized (ConditionDegraded), a worker image whose runner
+// is too old (ConditionRunnerVersionTooOld), a missing
 // credential (ConditionCredentialUnavailable), or worker pods the scheduler cannot place
 // (ConditionWorkersUnschedulable). The GMC's ActionsGateway RunnerSetsDegraded rollup
 // rolls a bound set up as impaired when any of these is True — in addition to a
