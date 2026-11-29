@@ -259,15 +259,23 @@ if [[ "$out_text" == *"TIMEOUT"* && "$out_text" == *"credential helper"* ]]; the
 else
 	fail 'a hung signature check is reported as a timeout' "output: $out_text"
 fi
+# Every later check would wait on the same helper, so the first timeout ends
+# the run instead of costing one deadline per check.
+calls="$(wc -l <"$COSIGN_LOG")"
+if ((calls == 1)); then
+	pass 'a hung signature check stops the run at the first timeout'
+else
+	fail 'a hung signature check stops the run at the first timeout' "cosign ran $calls time(s)"
+fi
 
 # The index lookup goes through the same credential helper, so it must hit the
-# same deadline rather than stall the run with no output. Six lookups at a 1 s
-# deadline take about 7 s; a kill the stub can ignore takes 6 x 30 s.
+# same deadline rather than stall the run with no output. One lookup at a 1 s
+# deadline takes about 2 s; a kill the stub can ignore takes 30 s.
 started=$SECONDS
 STUB_DOCKER_SLEEP=30 COSIGN_TIMEOUT=1 run_verify v1.2.3
 elapsed=$((SECONDS - started))
 expect_rc 'a hung index lookup fails the run' 1
-if ((elapsed < 25)); then
+if ((elapsed < 10)); then
 	pass "a hung index lookup that ignores SIGTERM is killed at the deadline (${elapsed}s)"
 else
 	fail 'a hung index lookup that ignores SIGTERM is killed at the deadline' "took ${elapsed}s"
@@ -276,6 +284,12 @@ if [[ "$out_text" == *"TIMEOUT (resolving per-arch manifests)"* && "$out_text" =
 	pass 'a hung index lookup is reported as a timeout'
 else
 	fail 'a hung index lookup is reported as a timeout' "output: $out_text"
+fi
+calls="$(wc -l <"$COSIGN_LOG")"
+if ((calls == 1)); then
+	pass 'a hung index lookup stops the run at the first timeout'
+else
+	fail 'a hung index lookup stops the run at the first timeout' "cosign ran $calls time(s)"
 fi
 
 # A failed index lookup names docker's error.

@@ -833,6 +833,7 @@ It needs `docker` (for `buildx imagetools`), `jq` and an authenticated `gh`, and
 The equivalent explicit commands (and SBOM attestation retrieval) live in [security-operations.md § Image provenance](security-operations.md#image-provenance-signature--sbom-verification); each pins `--certificate-identity-regexp '…/publish\.yml@refs/tags/v.*$' --certificate-oidc-issuer 'https://token.actions.githubusercontent.com'`.
 
 A failure in either target is a **stop-ship**: do not announce the release until it passes.
+A check or index lookup that runs past `COSIGN_TIMEOUT` seconds (default 180) ends the run there, since a hung Docker credential helper would stall every later check the same way, and the error prints the `DOCKER_CONFIG` workaround to re-run with.
 
 Finally, confirm the **build-provenance attestation** is present and was minted by *this* workflow.
 The attestation binds to the **index** digest (unlike the per-arch SBOMs), so a tag reference resolves correctly:
