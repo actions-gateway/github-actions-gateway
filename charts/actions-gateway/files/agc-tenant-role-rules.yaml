@@ -1,4 +1,4 @@
-# patch on pods (Q502): metadata-only annotation stamps, never a spec or status
+# patch on pods: metadata-only annotation stamps, never a spec or status
 # write — the reaper marks its own deletions (deletion-reason) so they are never
 # read as recoverable disruptions, the scale-set recovery claim (eviction-handled-at)
 # makes re-runs at-most-once per disrupted pod, and the job-completed-at stamp gives
@@ -13,7 +13,7 @@
   verbs: ["get"]
 # pods.metrics.k8s.io (read-only): the worker usage sampler lists PodMetrics
 # (metrics-server) to aggregate per-RunnerSet × container CPU/memory peaks into
-# the right-sizing metrics (Q359). PodMetrics are namespaced, so the per-tenant
+# the right-sizing metrics. PodMetrics are namespaced, so the per-tenant
 # RoleBinding scopes this to the tenant namespace. The AGC degrades gracefully
 # when metrics-server is absent — the grant is still shipped by default so
 # usage sampling works out of the box wherever metrics-server exists.
@@ -21,9 +21,9 @@
   resources: ["pods"]
   verbs: ["get", "list"]
 # resourcequotas (read-only): the RunnerSet reconciler reads the namespace
-# ResourceQuota to compute the WorkerQuota{Pressure,Exceeded} conditions (Q82) —
+# ResourceQuota to compute the WorkerQuota{Pressure,Exceeded} conditions —
 # correlating the worker pool's footprint against the quota's hard/used. The
-# quota is platform-owned (Q130); the AGC never creates or mutates it, so this
+# quota is platform-owned; the AGC never creates or mutates it, so this
 # grant is strictly get/list/watch.
 - apiGroups: [""]
   resources: ["resourcequotas"]
@@ -34,7 +34,7 @@
 # recorder (mgr.GetEventRecorder) writes events.k8s.io/v1 Events — with only
 # the core ("") grant those writes are silently 403'd.
 # get/list on the core group additionally serve the capacity gate's
-# AutoscalerVerdict mode (Q406): it reads a stuck worker pod's own Events to
+# AutoscalerVerdict mode: it reads a stuck worker pod's own Events to
 # learn whether the cluster autoscaler declined to add a node for it. Without
 # them that mode fails open — it never gates — rather than erroring. watch is
 # deliberately withheld: the reads are field-selected to one pod at a time and
@@ -48,9 +48,9 @@
 # list on secrets: the agent pool enumerates its own per-runner Secrets to
 # reconcile pool state (metadata-only PartialObjectMetadataList — names/labels,
 # never credential bodies). watch is deliberately omitted (no Secret informer).
-# update: the single-use JIT agent recycle (Q114) rewrites an agent's Secret
+# update: the single-use JIT agent recycle rewrites an agent's Secret
 # in place after re-registering it post-job.
-# patch (Q466): the agent pool back-fills its owner reference onto agent Secrets
+# patch: the agent pool back-fills its owner reference onto agent Secrets
 # written before owner references existed, so every one of them names exactly one
 # owner and is garbage-collected with it. It is deliberately a patch and not an
 # update: a merge patch built from an empty Secret shell writes metadata only, where
@@ -60,7 +60,7 @@
 - apiGroups: [""]
   resources: ["secrets"]
   verbs: ["get", "list", "create", "update", "patch", "delete"]
-# serviceaccounts get-only (Q1066): the worker-image registry read behind
+# serviceaccounts get-only: the worker-image registry read behind
 # RunnerVersionTooOld presents the imagePullSecrets named on the worker
 # ServiceAccount when the pod template names none, which is what admission puts
 # on the worker pod. One named object per read, uncached: no list, no watch, no
@@ -69,7 +69,7 @@
 - apiGroups: [""]
   resources: ["serviceaccounts"]
   verbs: ["get"]
-# configmaps (Q606): the per-RunnerSet guard ConfigMap persisting a scale-set
+# configmaps: the per-RunnerSet guard ConfigMap persisting a scale-set
 # listener's concluded-job state across a hard kill, so a restarted AGC does not
 # provision a worker for a job that is over. get/create/update only: reads are
 # uncached (the AGC runs no ConfigMap informer, so no list/watch), and the

@@ -1,5 +1,5 @@
 {{- if .Values.vpa.enabled }}
-# VerticalPodAutoscaler for the GMC controller-manager (Q360). Opt-in (off by
+# VerticalPodAutoscaler for the GMC controller-manager. Opt-in (off by
 # default): the autoscaling.k8s.io CRDs only exist once the Kubernetes
 # vertical-pod-autoscaler is installed, so enabling this without it breaks
 # `helm install` — the same prerequisite contract as metrics.serviceMonitor.

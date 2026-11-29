@@ -26,7 +26,7 @@ maintainers:
   - name: actions-gateway maintainers
 annotations:
   # DEV PLACEHOLDER: publish.yml overrides this from the release tag at package
-  # time (Q293), same as the main chart — a 0.x or -rc/-alpha/-beta tag publishes
+  # time, same as the main chart — a 0.x or -rc/-alpha/-beta tag publishes
   # "true", a stable >=1.0.0 tag "false". Not hand-flipped. See
   # docs/operations/release.md § Chart version & metadata.
   artifacthub.io/prerelease: "true"

@@ -56,7 +56,7 @@ gmc:
 # -- Images the GMC injects into the gateways it provisions. --
 # These are NOT run by this chart. Like gmc.image, each REQUIRES a sha256 digest:
 # rendering fails (naming the image) when agc/proxy/wrapper.image.digest is empty,
-# unless allowFloatingImageTags=true below (Q307). That is the secure default: an
+# unless allowFloatingImageTags=true below. That is the secure default: an
 # unconfigured install fails closed at render, rather than silently running a
 # mutable tag inside tenant gateways or only crash-looping the GMC later. The GMC
 # ALSO re-checks these at startup (validateImageDigest in cmd/gmc/cmd/main.go) as
@@ -71,7 +71,7 @@ proxy:
     repository: ghcr.io/actions-gateway/proxy
     tag: ""
     digest: ""
-# wrapper is the worker-wrapper image (Q235): a ~2 MB scratch image holding just
+# wrapper is the worker-wrapper image: a ~2 MB scratch image holding just
 # the cmd/worker wrapper binary. The GMC forwards it to every AGC, which injects
 # it into each worker pod so the runner container can be the unmodified upstream
 # actions-runner (or any tenant workerImage) instead of a baked-in wrapper image.
@@ -118,7 +118,7 @@ allowUncheckedRunnerTemplatePodShape: false
 # e.g. allowedPriorityClasses: ["runner-standard", "runner-opportunistic"]
 allowedPriorityClasses: []
 
-# allowedInfraPriorityClasses is the SEPARATE infra-only allowlist (Q284) gating
+# allowedInfraPriorityClasses is the SEPARATE infra-only allowlist gating
 # spec.scheduling.priorityClassName on the EgressProxy pool and v2 ActionsGateway
 # control-plane pods, passed to the GMC as --allowed-infra-priority-classes. These
 # infra pods sit ABOVE workers (an evicted proxy takes a tenant's whole egress path
@@ -128,14 +128,14 @@ allowedPriorityClasses: []
 # a value above the worker classes. Empty (default) forbids all
 # spec.scheduling.priorityClassName references — the secure default. This list also
 # renders into the PriorityClassAllowlist CR below, so an admin can add an infra
-# class in place without a GMC rollout (Q298). See
+# class in place without a GMC rollout. See
 # docs/operations/security-operations.md § Infra pods: the separate allowlist.
 # e.g. allowedInfraPriorityClasses: ["gag-infra-critical"]
 allowedInfraPriorityClasses: []
 
 # allowedEgressFQDNs / allowedEgressCIDRs are the platform allowlist of non-GitHub
 # destinations a tenant EgressProxy may request via spec.destinationFQDNs /
-# spec.destinationCIDRs (Q242 G.1). They are passed to the GMC as
+# spec.destinationCIDRs. They are passed to the GMC as
 # --allowed-egress-fqdns / --allowed-egress-cidrs; the EgressProxy admission webhook
 # rejects any destination not covered (FQDN suffix match / CIDR subnet containment).
 # GitHub is always allowed implicitly. Both empty (default) forbid every non-GitHub
@@ -147,7 +147,7 @@ allowedEgressFQDNs: []
 allowedEgressCIDRs: []
 
 # fqdnPolicyBackend is the operator's cluster-wide choice of how an FQDN
-# egressPolicyMode intent on a tenant EgressProxy is enforced (Q245), passed to the
+# egressPolicyMode intent on a tenant EgressProxy is enforced, passed to the
 # GMC as --fqdn-policy-backend: none | cilium | calico | gke. The tenant expresses
 # intent (egressPolicyMode: FQDN); this flag picks the mechanism — cilium emits a
 # CiliumNetworkPolicy, calico a Calico NetworkPolicy, gke a GKE Dataplane V2
@@ -165,12 +165,12 @@ fqdnPolicyBackend: ""
 # 443/6443: kube-proxy DNATs the kubernetes Service ClusterIP to a
 # provider-specific apiserver IP *before* NetworkPolicy is evaluated, so a
 # precise ipBlock is not portable and a wrong one silently severs the AGC's
-# apiserver access (the PR #59 post-DNAT trap). Leaving this EMPTY (default)
+# apiserver access (the post-DNAT trap). Leaving this EMPTY (default)
 # preserves that any-destination behavior — required where the post-DNAT
 # apiserver IP is unpredictable. On a platform whose apiserver endpoint exposes a
 # STABLE CIDR, set it here to tighten the rule to those CIDRs (ipBlock) — an
-# opt-in tightening that narrows the GitHub-App-key exfil surface (Q145,
-# docs/design/05-security.md §5.2). Each entry must be a valid CIDR; the GMC
+# opt-in tightening that narrows the GitHub-App-key exfil surface
+# (docs/design/05-security.md §5.2). Each entry must be a valid CIDR; the GMC
 # fails startup on a malformed one. See docs/operations/security-operations.md.
 # e.g. apiServerCIDRs: ["10.0.0.1/32", "172.16.0.0/12"]
 apiServerCIDRs: []
@@ -249,8 +249,8 @@ certManager:
 # admissionPolicy ships three ValidatingAdmissionPolicies: namespace-psa-guard
 # and tenant-resource-guard confine the GMC's cluster-wide write grants to marked
 # tenant namespaces, and priorityclass-allowlist-guard backstops the PriorityClass
-# allowlist on runnersets/runnertemplates writes that bypass the GMC webhooks (Q289 /
-# design Appendix G §G.7) — its allowlist parameter is the PriorityClassAllowlist
+# allowlist on runnersets/runnertemplates writes that bypass the GMC webhooks
+# (design Appendix G §G.7) — its allowlist parameter is the PriorityClassAllowlist
 # CR rendered from allowedPriorityClasses above. ON by
 # default (secure-by-default).
 admissionPolicy:
@@ -339,7 +339,7 @@ controllerWorkerSeparation: required
 
 # controlPlanePriorityClass keeps every AGC and egress proxy pod above every worker
 # priority, so no worker can preempt a controller off a node, in any tenant
-# namespace (Q1351). The GMC gives the class to each AGC and proxy pod whose
+# namespace. The GMC gives the class to each AGC and proxy pod whose
 # spec.scheduling names none, and refuses to start if an allowedPriorityClasses
 # entry or a globalDefault class is not below it and below every
 # allowedInfraPriorityClasses entry.

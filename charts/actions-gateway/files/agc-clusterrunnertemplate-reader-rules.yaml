@@ -11,14 +11,14 @@
 - apiGroups: ["actions-gateway.com"]
   resources: ["clusterrunnertemplates"]
   verbs: ["get", "list", "watch"]
-# RuntimeClass (Q450): a worker pod's ResourceQuota charge includes its RuntimeClass
+# RuntimeClass: a worker pod's ResourceQuota charge includes its RuntimeClass
 # pod overhead — 250m CPU / 160Mi memory per pod on the reference Kata shape — and
 # that number lives only on the cluster-scoped RuntimeClass, not on the pod template.
 # Without this rule the WorkerQuota conditions, the pre-claim admission gate, and the
 # capacity a scale-set advertises to GitHub all under-count every Kata worker. The
 # AGC never writes RuntimeClass (it is platform/runtime-installer-owned), and the
-# read is fail-open: an install that has not applied this rule yet keeps the
-# pre-Q450 behaviour rather than failing.
+# read is fail-open: an install that has not applied this rule yet keeps
+# under-counting rather than failing.
 - apiGroups: ["node.k8s.io"]
   resources: ["runtimeclasses"]
   verbs: ["get", "list", "watch"]

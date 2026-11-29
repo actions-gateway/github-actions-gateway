@@ -1,6 +1,6 @@
 # ValidatingAdmissionPolicy that confines the GMC ServiceAccount's cluster-wide
 # write grants for tenant provisioning resources to namespaces an administrator
-# has marked as managed tenants (Queue Q121 / Q122).
+# has marked as managed tenants.
 #
 # The GMC ClusterRole grants create/update/delete on Deployments, Services,
 # ServiceAccounts, ConfigMaps, NetworkPolicies, the CNI-native policy kinds,
@@ -16,19 +16,19 @@
 # It also restricts the GMC's ClusterRoleBinding writes to the
 # agc-clusterrunnertemplate-reader role. The GMC holds `bind` on roles that grant
 # Secret reads, and a ClusterRoleBinding to one of them would grant those reads in
-# every namespace (Q1188).
+# every namespace.
 #
 # Inside a tenant namespace it refuses a Secret of type
 # kubernetes.io/service-account-token, which the token controller would fill with a
-# long-lived token for a tenant ServiceAccount that the GMC could read (Q1343).
+# long-lived token for a tenant ServiceAccount that the GMC could read.
 #
 # Three writes outside a tenant namespace are admitted:
 #   - The GMC deleting its own gmc-tenant-secret-reader RoleBinding, so a namespace
-#     that stops being a tenant also stops granting the GMC Secret reads (Q1271).
+#     that stops being a tenant also stops granting the GMC Secret reads.
 #     The match is narrow enough that the delete can only remove the GMC's own
 #     access.
 #   - Any ConfigMap write in the GMC's own install namespace, where its IP-range
-#     store lives (Q1227).
+#     store lives.
 #   - The GMC deleting a ConfigMap labelled as one of its two projections into a
 #     consumer namespace, a proxy share or a failure-attribution port, so either
 #     is withdrawn from a namespace that has since lost its marker.
@@ -120,7 +120,7 @@ spec:
     # Only the GMC ServiceAccount is subject to this policy; every other principal
     # is admitted unchanged. This is the default install identity — if the GMC is
     # installed under a different namespace or name, update this single string
-    # (shared limitation with namespace-psa-guard; parameterization is Q127).
+    # (shared limitation with namespace-psa-guard).
     - name: only-gmc-service-account
       expression: "request.userInfo.username == 'system:serviceaccount:gmc-system:gmc-controller-manager'"
   variables:
@@ -150,7 +150,7 @@ spec:
     # subject is the requester. matchConditions has already pinned the requester to
     # the GMC ServiceAccount, so the subject check reuses that identity.
     # The subject's `namespace` is read unescaped although CEL reserves the word;
-    # the delete is admitted on envtest 1.30.3 and 1.35.0 (Q1271).
+    # the delete is admitted on envtest 1.30.3 and 1.35.0.
     - name: isOwnReaderBindingDelete
       expression: >-
         request.operation == 'DELETE' &&
@@ -161,7 +161,7 @@ spec:
         has(oldObject.subjects) && size(oldObject.subjects) == 1 &&
         oldObject.subjects[0].kind == 'ServiceAccount' &&
         'system:serviceaccount:' + oldObject.subjects[0].namespace + ':' + oldObject.subjects[0].name == request.userInfo.username
-    # A RoleBinding the GMC writes has one of the two shapes it provisions (Q1328):
+    # A RoleBinding the GMC writes has one of the two shapes it provisions:
     # its own reader binding, or an AGC binding to agc-tenant-role whose subjects
     # are all ServiceAccounts of the binding's own namespace. Unmarking a namespace
     # deletes the reader binding by name, so any other binding naming the GMC, or
@@ -184,7 +184,7 @@ spec:
         object.subjects.all(s, s.kind == 'ServiceAccount' && s.namespace == object.metadata.namespace)
     - name: isConfigMap
       expression: "request.resource.group == '' && request.resource.resource == 'configmaps'"
-    # The GMC's own install namespace, where its IP-range store lives (Q1227). This
+    # The GMC's own install namespace, where its IP-range store lives. This
     # is the default install namespace, hardcoded like the identity above.
     - name: isInstallNamespaceConfigMap
       expression: "variables.isConfigMap && request.namespace == 'gmc-system'"
@@ -206,8 +206,7 @@ spec:
     # Kubernetes' token controller fills a Secret of this type with a non-expiring
     # token for the ServiceAccount its kubernetes.io/service-account.name annotation
     # names, which the GMC could read back through its tenant reader binding and keep
-    # after the namespace is unmarked. The GMC writes only TLS and Opaque Secrets
-    # (Q1343).
+    # after the namespace is unmarked. The GMC writes only TLS and Opaque Secrets.
     - name: isServiceAccountTokenSecretWrite
       expression: >-
         request.resource.group == '' && request.resource.resource == 'secrets' &&

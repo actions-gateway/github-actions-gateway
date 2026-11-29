@@ -1,5 +1,5 @@
 # ValidatingAdmissionPolicy backstop for the platform PriorityClass allowlist
-# (Q289 / Appendix G §G.7).
+# (Appendix G §G.7).
 #
 # The allowlist's primary enforcement is the GMC validating webhooks on the
 # tenant-facing CRs (ActionsGateway, RunnerTemplate, RunnerSet). A tenant naming
@@ -7,8 +7,8 @@
 # podTemplate.spec would have the AGC stamp it onto worker pods, preempting other
 # tenants cluster-wide.
 #
-# This policy is defense-in-depth if the GMC webhook is ever bypassed or disabled
-# (Q323). It rejects any runnersets write whose priorityTiers[].priorityClassName,
+# This policy is defense-in-depth if the GMC webhook is ever bypassed or disabled.
+# It rejects any runnersets write whose priorityTiers[].priorityClassName,
 # or runnertemplates write whose podTemplate.spec.priorityClassName, is not in the
 # allowlist supplied via the paramKind PriorityClassAllowlist below. Unlike a
 # webhook, a VAP also re-validates on EVERY write to an existing object, narrowing
@@ -30,10 +30,10 @@
 # recreate it to recover. Fail-open (Allow) is not an option: deleting one object
 # would silently disable the guard.
 #
-# Why a CRD paramKind and not a ConfigMap (Q492): a CORE-type paramKind is
+# Why a CRD paramKind and not a ConfigMap: a CORE-type paramKind is
 # permanently broken for the rest of a kube-apiserver process the moment the set of
-# bindings naming it goes empty for one refresh tick, which `helm uninstall` does
-# (Q444). The apiserver allocates a fresh dynamic informer per context for a CRD
+# bindings naming it goes empty for one refresh tick, which `helm uninstall` does.
+# The apiserver allocates a fresh dynamic informer per context for a CRD
 # paramKind, so this kind survives the same transition; the contrast is measured by
 # scripts/e2e/vap-param-informer-check.sh.
 #
@@ -55,19 +55,19 @@ spec:
     kind: PriorityClassAllowlist
   matchConstraints:
     resourceRules:
-      # Q323: the v2 carriers of the same two PriorityClass routes.
+      # The v2 carriers of the same two PriorityClass routes.
       - apiGroups: ["actions-gateway.com"]
         apiVersions: ["v2"]
         operations: ["CREATE", "UPDATE"]
         resources: ["runnersets", "runnertemplates"]
   matchConditions:
-    # Deletion-only updates are exempt (Q518): once the apiserver has set
+    # Deletion-only updates are exempt: once the apiserver has set
     # deletionTimestamp (set only on delete, immutable, never client-settable),
     # an update whose spec is identical to the stored spec — finalizer removal
     # above all — cannot change which classes the object names, so re-validating
     # it widens nothing. Denying it wedges teardown after the allowlist is
     # narrowed: the AGC's finalizer-removal write is refused forever and the
-    # tenant namespace hangs in Terminating (Q499). A spec CHANGE on a deleting
+    # tenant namespace hangs in Terminating. A spec CHANGE on a deleting
     # object stays validated, so even a deleting object can never acquire a new
     # class name. The GMC webhooks carry the same exemption
     # (validation.DeletionOnlyUpdate), so the two admission layers agree.

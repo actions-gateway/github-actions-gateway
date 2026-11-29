@@ -73,40 +73,40 @@ spec:
         - --allowed-priority-classes={{ join "," . }}
         {{- end }}
         {{- with .Values.allowedInfraPriorityClasses }}
-        # Q284: separate infra-only allowlist gating spec.scheduling.priorityClassName
+        # Separate infra-only allowlist gating spec.scheduling.priorityClassName
         # on EgressProxy/ActionsGateway pods. MUST be disjoint from
         # allowedPriorityClasses (the GMC refuses to start if they intersect).
         # Empty/unset rejects all (secure default).
         - --allowed-infra-priority-classes={{ join "," . }}
         {{- end }}
-        # Q188/Q298: also source both PriorityClass allowlists from the cluster-scoped
+        # Also source both PriorityClass allowlists from the cluster-scoped
         # PriorityClassAllowlist CR the chart renders, watched so additions take
         # effect without a restart. Additive to --allowed-priority-classes and
         # --allowed-infra-priority-classes, fail-safe on a missing/bad object, and
         # refused wholesale if the two would intersect. The same CR is the
-        # priorityclass-allowlist-guard policy's paramKind (Q492), so the webhook
+        # priorityclass-allowlist-guard policy's paramKind, so the webhook
         # and the policy read one source and cannot drift.
         - --priority-class-allowlist-name={{ include "actions-gateway.namePrefix" . }}-priorityclass-allowlist
         {{- with .Values.allowedEgressFQDNs }}
-        # Q242 G.1: platform allowlist of FQDN suffixes a tenant EgressProxy may
+        # Platform allowlist of FQDN suffixes a tenant EgressProxy may
         # request in spec.destinationFQDNs. Empty/unset forbids all non-GitHub
         # FQDN destinations (secure default).
         - --allowed-egress-fqdns={{ join "," . }}
         {{- end }}
         {{- with .Values.allowedEgressCIDRs }}
-        # Q242 G.1: platform allowlist of CIDRs a tenant EgressProxy may request in
+        # Platform allowlist of CIDRs a tenant EgressProxy may request in
         # spec.destinationCIDRs (subnet containment). Empty/unset forbids all
         # non-GitHub CIDR destinations.
         - --allowed-egress-cidrs={{ join "," . }}
         {{- end }}
         {{- with .Values.fqdnPolicyBackend }}
-        # Q245: CNI/platform mechanism enforcing an FQDN egressPolicyMode intent
+        # CNI/platform mechanism enforcing an FQDN egressPolicyMode intent
         # (none|cilium|calico|gke). Operator's install-wide choice; unset defaults to
         # none, which rejects FQDN intent at admission (secure default).
         - --fqdn-policy-backend={{ . }}
         {{- end }}
         {{- with .Values.apiServerCIDRs }}
-        # Opt-in tightening (Q145): scope the AGC NetworkPolicy apiserver
+        # Opt-in tightening: scope the AGC NetworkPolicy apiserver
         # (443/6443) egress to these CIDRs. Empty/unset keeps any-destination —
         # required where the post-DNAT apiserver IP is unpredictable.
         - --apiserver-cidrs={{ join "," . }}
@@ -115,7 +115,7 @@ spec:
         # worker pods (required | none).
         - --controller-worker-separation={{ .Values.controllerWorkerSeparation }}
         {{- with include "actions-gateway.controlPlanePriorityClassName" . }}
-        # Q1351: the class every AGC and egress proxy pod gets when its spec names none.
+        # The class every AGC and egress proxy pod gets when its spec names none.
         - --control-plane-priority-class={{ . }}
         {{- end }}
         env:
@@ -127,13 +127,13 @@ spec:
             fieldRef:
               fieldPath: metadata.namespace
         # POD_SERVICE_ACCOUNT names the subject of the RoleBinding the GMC creates
-        # in each tenant namespace to read Secrets there (Q1188).
+        # in each tenant namespace to read Secrets there.
         - name: POD_SERVICE_ACCOUNT
           valueFrom:
             fieldRef:
               fieldPath: spec.serviceAccountName
         # DEPLOYMENT_NAME makes this Deployment the owner of the ConfigMap the GMC
-        # persists GitHub IP ranges in, so helm uninstall removes it (Q1227).
+        # persists GitHub IP ranges in, so helm uninstall removes it.
         - name: DEPLOYMENT_NAME
           value: {{ include "actions-gateway.managerName" . | quote }}
         # AGC_IMAGE / PROXY_IMAGE are injected into every gateway the GMC
@@ -142,7 +142,7 @@ spec:
           value: {{ include "actions-gateway.image" (dict "image" .Values.agc.image "name" "agc" "allowFloating" .Values.allowFloatingImageTags) | quote }}
         - name: PROXY_IMAGE
           value: {{ include "actions-gateway.image" (dict "image" .Values.proxy.image "name" "proxy" "allowFloating" .Values.allowFloatingImageTags) | quote }}
-        # WRAPPER_IMAGE enables runtime worker-wrapper injection (Q235): the GMC
+        # WRAPPER_IMAGE enables runtime worker-wrapper injection: the GMC
         # forwards it to every AGC, which injects the wrapper into each worker pod
         # so the runner image can be the unmodified upstream actions-runner.
         # Digest-pinned like AGC_IMAGE/PROXY_IMAGE unless allowFloatingImageTags.

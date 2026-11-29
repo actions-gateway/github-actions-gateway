@@ -1,7 +1,7 @@
 {{- if .Values.admissionPolicy.enabled }}
 # ValidatingAdmissionPolicy that guards the namespace Pod Security Admission level
 # selector — actions-gateway.com/security-profile — on managed tenant namespaces
-# (v2 API; Q175 / appendix-h §H.16 #7). Unlike the sibling guard policies this one is
+# (v2 API; appendix-h §H.16 #7). Unlike the sibling guard policies this one is
 # scoped to managed tenant namespaces (not the GMC ServiceAccount), since the profile
 # label is operator-set. Three invariants, none weaker than the v1 webhook: enum,
 # no-silent-downgrade, and privileged eligibility.

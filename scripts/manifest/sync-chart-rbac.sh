@@ -44,7 +44,7 @@ render() {
 		printf '# Generated from %s by '\''make chart-rbac'\'' — DO NOT EDIT.\n' "$src"
 		printf '# The GMC manager ClusterRole rules are the controller-gen output of the\n'
 		printf '# +kubebuilder:rbac markers; templates/rbac.yaml embeds this fragment so the\n'
-		printf '# rules stay single-sourced. Re-run after changing any RBAC marker (Q142).\n'
+		printf '# rules stay single-sourced. Re-run after changing any RBAC marker.\n'
 		awk '
 			found { print }
 			/^rules:/ { found = 1 }

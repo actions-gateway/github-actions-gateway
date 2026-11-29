@@ -1,5 +1,5 @@
 # ValidatingAdmissionPolicy that constrains the GMC ServiceAccount's cluster-wide
-# `namespaces: patch/update` grant (k8s best-practices audit finding B2 / Queue Q56).
+# `namespaces: patch/update` grant.
 #
 # The GMC needs cluster-wide namespace patch to stamp Pod Security Admission (PSA)
 # labels on tenant namespaces, but RBAC cannot express "only namespaces carrying
@@ -20,7 +20,7 @@
 #                       all other labels and all annotations are immutable to it.
 #   3. Value pin     — those labels carry the profile the namespace's own
 #                       security-profile label selects, at version latest, and
-#                       privileged only with privileged-profile=allowed (Q1328).
+#                       privileged only with privileged-profile=allowed.
 #
 # A blanket "GMC may never write PSA=privileged" is deliberately NOT enforced:
 # securityProfile=privileged is a supported tenant opt-in (DinD / kernel modules),
@@ -44,7 +44,7 @@ spec:
     # is admitted unchanged.
     #
     # This file is the codegen + envtest fixture, NOT the deployed artifact: the
-    # Helm chart is the sole install path (Q142) and its template
+    # Helm chart is the sole install path and its template
     # (charts/actions-gateway/templates/namespace-psa-guard.yaml) parameterizes
     # this username from .Release.Namespace + the serviceAccountName helper, so a
     # GMC installed under any namespace/name is covered automatically (asserted by
@@ -70,7 +70,7 @@ spec:
         'actions-gateway.com/tenant' in variables.oldLabels && variables.oldLabels['actions-gateway.com/tenant'] == 'managed'
     # The profile the reconciler stamps, derived from the namespace's own
     # security-profile label (baseline when absent), which Constraint 2a makes
-    # immutable to the GMC (Q1328).
+    # immutable to the GMC.
     - name: derivedProfile
       expression: >-
         'actions-gateway.com/security-profile' in variables.oldLabels ? variables.oldLabels['actions-gateway.com/security-profile'] : 'baseline'
@@ -96,7 +96,7 @@ spec:
         && variables.newAnnotations.all(k, k in variables.oldAnnotations && variables.oldAnnotations[k] == variables.newAnnotations[k])
       message: "the GMC service account may not modify annotations on namespaces"
       reason: Forbidden
-    # Constraint 3 — value pin (Q1328). Each mode label the GMC leaves on the
+    # Constraint 3 — value pin. Each mode label the GMC leaves on the
     # namespace, or had found there, carries the derived profile at version
     # latest, and privileged additionally needs the platform's eligibility label.
     # Without it the GMC's namespace grant could make any tenant namespace

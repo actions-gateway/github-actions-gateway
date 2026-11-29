@@ -27,5 +27,5 @@ maintainers:
   - name: actions-gateway maintainers
 annotations:
   # DEV PLACEHOLDER: publish.yml overrides this from the release tag at package
-  # time (Q293), same as the other charts.
+  # time, same as the other charts.
   artifacthub.io/prerelease: "true"
