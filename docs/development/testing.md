@@ -415,7 +415,8 @@ CI keeps argument order and writes no history, and `RUN_PARALLEL_HISTORY=off` do
 What it buys, replayed: 102 logged `scripts-test` runs from 2026-11-14 to 2026-11-28, scheduled through a 16-slot model with each suite's recorded time, reproduce the real elapsed (142 s median, 252 s p90, against 142 s and 254 s actual).
 Ordered by the previous run's times, the same runs come out at 112 s median and 200 s p90, against a floor of 110 s and 185 s set by total suite-seconds over 16 slots.
 Measured on 2026-11-28 in three alternating pairs of `make scripts-test`, without then with history: 130 s against 75 s, 181 s against 154 s (at load 33 and 82), and one pair where every slow suite stretched five- to sevenfold at once in the history run (121 s against 487 s), a host stall the order cannot cause and that `pmset` shows was not sleep.
-Past that floor only less work helps: on an idle machine the two merge-driver suites spend 23 s wall on under 6 s of CPU, mostly the driver's `go build` freshness check repeated for each of 52 merges.
+Past that floor only less work helps, which is why a merge driver whose binary is current no longer invokes go at all.
+Measured 2026-11-29 at load 72 to 98, that took `git-merge-roadmap-test` from 180 s to 60 s and `git-merge-plan-index-test` from 90 s to 35 s, with their CPU time unchanged, so the cached `go build` cost wall time rather than compute.
 
 **On CI the cap is four times the runner's vCPU count** (Q1105), sized in `CI_OVERSUBSCRIPTION`.
 It is a separate verb from `jobs` on purpose: `init_throttle` feeds `jobs` to `GOMAXPROCS`, `golangci-lint -j` and `go test -p`, so a CI answer there would hand the Go toolchain 4x the runner's vCPUs in every Go job in the repo.
@@ -460,6 +461,7 @@ A cache hit writes nothing, so the only contended moment is a cache miss, where 
 Same filesystem it renames, which is atomic; cross filesystem it unlinks and streams a copy, so a concurrent exec of the shared path fails either way: `ETXTBSY` for the length of the stream, while the path is an incomplete file held open for writing, and `ENOENT` in the gap between the unlink and the create.
 Measured 2026-09-10 on go1.26.8/linux-amd64 in a container, replicating that shape against a concurrent `execve`: 4,106 of 4,109 execs failed, almost all `ETXTBSY`; reproduced independently at 99.8% with a larger `ENOENT` share, so the split moves with timing and the total does not.
 The build now writes a sibling path and renames it in, which takes the atomic route whichever way go placed the temp, and relays the build's output on stderr instead of dropping it.
+The binary is also named for a hash of its sources, `.build/mergedriver-<key>`, so a merge whose binary exists runs it without invoking go, and only the merges straight after a source change can build at once.
 
 **The runner that builds merge drivers does not take the copy path**, so this was a hazard closed by construction rather than one observed.
 It needs `$GOTMPDIR`/`$TMPDIR` and `.build/` on different filesystems, and nothing here has them apart.

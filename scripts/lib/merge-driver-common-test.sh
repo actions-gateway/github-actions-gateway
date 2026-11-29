@@ -184,6 +184,67 @@ else
 		"rc=$fb_rc: $(head -3 "$FIXTURE_DIR/fb2.err")"
 fi
 
+# --- a binary named for its sources is reused, never rebuilt -----------------
+
+versioned_source() {
+	printf 'package main\n\nimport (\n\t"fmt"\n\t"os"\n)\n\nfunc main() { fmt.Println("%s", os.Args[1]) }\n' "$1" \
+		>"$FIXTURE_DIR/devtools/git/mergedriver/main.go"
+}
+# run_exec — merge_driver_exec as a driver entry point calls it, printing what
+# the binary it reached printed.
+run_exec() {
+	{ source_lib; echo 'DRIVER_SUBCOMMAND=sub'; echo 'merge_driver_exec'; } | bash 2>"$FIXTURE_DIR/exec.err"
+}
+
+versioned_source v1
+got="$(run_exec || true)"
+keyed=("$FIXTURE_DIR"/.build/mergedriver-*)
+if [[ "$got" == 'v1 sub' && -x "${keyed[0]}" && ${#keyed[@]} -eq 1 ]]; then
+	ok 'the first merge builds a binary named for its sources'
+else
+	bad 'the first merge builds a binary named for its sources' "got '$got', binaries: ${keyed[*]}"
+fi
+
+# Standing a script in for the keyed binary shows whether the next merge
+# built: a build would have replaced it.
+cat >"${keyed[0]}" <<'SH'
+#!/bin/sh
+echo cached "$1"
+SH
+got="$(run_exec || true)"
+if [[ "$got" == 'cached sub' ]]; then
+	ok 'a merge with unchanged sources runs the keyed binary without building'
+else
+	bad 'a merge with unchanged sources runs the keyed binary without building' "got '$got'"
+fi
+
+touch -t 200001010000 "${keyed[0]}"
+versioned_source v2
+got="$(run_exec || true)"
+if [[ "$got" == 'v2 sub' ]]; then
+	ok 'a source change builds a new binary'
+else
+	bad 'a source change builds a new binary' "got '$got': $(head -3 "$FIXTURE_DIR/exec.err")"
+fi
+if [[ -e "${keyed[0]}" ]]; then
+	bad 'a build prunes binaries for old sources' "still there: ${keyed[0]}"
+else
+	ok 'a build prunes binaries for old sources'
+fi
+
+# The key covers devtools/git/ and the module files, so the driver must import
+# nothing else outside the standard library.
+deps_rc=0
+deps="$(cd "$REPO_ROOT/devtools" && GOWORK=off go list -deps -f '{{if not .Standard}}{{.ImportPath}}{{end}}' ./git/mergedriver)" || deps_rc=$?
+outside="$(grep -v '^github.com/actions-gateway/github-actions-gateway/devtools/git/' <<<"$deps" || true)"
+if (( deps_rc != 0 )) || ! grep -q '/devtools/git/mergedriver$' <<<"$deps"; then
+	bad 'the driver imports nothing the source key does not cover' "go list rc=$deps_rc: $deps"
+elif [[ -z "$outside" ]]; then
+	ok 'the driver imports nothing the source key does not cover'
+else
+	bad 'the driver imports nothing the source key does not cover' "outside devtools/git/: $outside"
+fi
+
 if (( fails > 0 )); then
 	echo "merge-driver-common-test: $fails failure(s)" >&2
 	exit 1
