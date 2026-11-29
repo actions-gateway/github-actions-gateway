@@ -53,7 +53,7 @@ Covered by an internal provisioner test, a listener-seam test, and an envtest in
 **F2 — `cmd/probe` reimplements the `scaleset` package it exists to validate.** ✅ **Shipped** (Q362)
 
 `cmd/probe` never imports `scaleset` (verified: no import in any non-test file).
-[scaleset.go:187-208](../../cmd/probe/scaleset.go) declares lowercase shadow copies of five exported library types — `runnerScaleSet`, `runnerScaleSetSession`, `runnerScaleSetMessage`, `jitRunnerConfig`, `adminConnection` — mirroring `RunnerScaleSet`, `RunnerScaleSetSession`, `RunnerScaleSetMessage`, `JITRunnerConfig`, `AdminConnection` in [scaleset/types.go](../../scaleset/types.go).
+[scaleset.go:186-207](../../cmd/probe/scaleset.go) declares lowercase shadow copies of five exported library types — `runnerScaleSet`, `runnerScaleSetSession`, `runnerScaleSetMessage`, `jitRunnerConfig`, `adminConnection` — mirroring `RunnerScaleSet`, `RunnerScaleSetSession`, `RunnerScaleSetMessage`, `JITRunnerConfig`, `AdminConnection` in [scaleset/types.go](../../scaleset/types.go).
 It hand-builds raw requests rather than calling `scaleset.Client`.
 
 Why it matters beyond duplication: the probe's *purpose* is validating the protocol the `scaleset` package speaks.
