@@ -33,7 +33,7 @@
 # cores. The width in force is announced before the first spawn. A cap inherits
 # into a nested fan-out, so `make check` at N holds each level to N rather than
 # the whole tree. Slots are handed out in
-# argument order, and reaping is `wait -n -p` (bash 5.1+, the floor
+# argument order unless RUN_PARALLEL_HISTORY reorders them (below), and reaping is `wait -n -p` (bash 5.1+, the floor
 # check-tools.sh declares), because the parent has to learn which child freed a
 # slot, and a per-pid wait in spawn order cannot.
 #
@@ -43,6 +43,13 @@
 # invariant off the run that already happens. The variable reaches one
 # level only; GIT_TRACE itself cascades, so every git a child runs at any depth
 # lands in that child's one file.
+#
+# RUN_PARALLEL_HISTORY — a file of each label's last wall time. A capped run
+# starts the slowest recorded labels first, and an unrecorded label ahead of
+# them all, so a long command is not left to run alone at the end. Every run
+# records its times. Unset means a per-user cache file shared by every
+# worktree; `off`, or CI, means no history and argument order. The order
+# changes when a command starts, never what it reports.
 #
 # Example:
 #   scripts/ci/run-parallel.sh \
@@ -63,11 +70,87 @@ if [[ ! "$jobs" =~ ^[0-9]+$ ]]; then
     exit 1
 fi
 
+history_file() {
+    [[ -z "${CI:-}" && "${RUN_PARALLEL_HISTORY:-}" != off ]] || return 0
+    if [[ -n "${RUN_PARALLEL_HISTORY:-}" ]]; then
+        printf '%s\n' "$RUN_PARALLEL_HISTORY"
+        return 0
+    fi
+    case "$(uname -s)" in
+        Darwin) printf '%s\n' "$HOME/Library/Caches/github-actions-gateway/run-parallel-history.tsv" ;;
+        Linux) printf '%s\n' "${XDG_CACHE_HOME:-$HOME/.cache}/github-actions-gateway/run-parallel-history.tsv" ;;
+    esac
+}
+
+# longest_first HISTORY LABEL... — print each LABEL's 0-based argument index,
+# slowest recorded first, unrecorded ahead of all of them, ties in argument
+# order. An unreadable HISTORY records nothing, which is argument order.
+longest_first() {
+    local history="$1"
+    shift
+    printf '%s\n' "$@" | awk -v h="$history" '
+        BEGIN {
+            while ((getline line < h) > 0) {
+                split(line, f, "\t")
+                if (f[2] ~ /^[0-9]+$/) secs[f[1]] = f[2]
+            }
+        }
+        { printf "%d\t%d\n", ($0 in secs ? secs[$0] : 999999999), NR - 1 }
+    ' | sort -t "$(printf '\t')" -k1,1nr -k2,2n | cut -f2
+}
+
+# record_history HISTORY — fold this run's times into HISTORY, newest winning,
+# through a rename so a concurrent reader never sees a partial file.
+record_history() {
+    local history="$1" tmp
+    mkdir -p "$(dirname "$history")" 2>/dev/null || return 0
+    tmp="$history.$$"
+    if cat "$timings"/* 2>/dev/null | awk -F'\t' -v h="$history" '
+        $1 ~ /^[0-9]+$/ && !($2 in seen) { seen[$2] = 1; print $2 "\t" $1 }
+        END {
+            while ((getline line < h) > 0) {
+                split(line, f, "\t")
+                if (!(f[1] in seen)) { seen[f[1]] = 1; print line }
+            }
+        }
+    ' >"$tmp"; then
+        mv -f "$tmp" "$history"
+    else
+        rm -f "$tmp"
+    fi
+}
+
+specs=("$@")
+order=()
+for (( i = 0; i < $#; i++ )); do
+    order+=("$i")
+done
+history="$(history_file)"
+ordering=''
+if (( jobs > 0 )) && [[ -n "$history" && -s "$history" ]]; then
+    spec_labels=()
+    for spec in "${specs[@]}"; do
+        spec_labels+=("${spec%%:*}")
+    done
+    ordered="$(longest_first "$history" "${spec_labels[@]}")"
+    mapfile -t reordered <<<"$ordered"
+    # Anything but a permutation of the indices would skip a command or run
+    # one twice, so keep argument order unless every index appears once.
+    declare -A placed=()
+    for i in "${reordered[@]}"; do
+        [[ "$i" =~ ^[0-9]+$ ]] && (( i < $# )) && placed[$i]=1
+    done
+    if (( ${#reordered[@]} == $# && ${#placed[@]} == $# )); then
+        order=("${reordered[@]}")
+        ordering=", slowest first from $history"
+    fi
+fi
+
 # Announced before the first spawn rather than in the summary: a run its job
 # timeout cancels mid-fan-out never reaches the summary, and the width it ran at
 # is the first thing anyone reading that cancelled log needs.
 if (( jobs > 0 )); then
-    printf '[run-parallel] %d command(s), at most %d at once\n' "$#" "$jobs"
+    printf '[run-parallel] %d command(s), at most %d at once%s\n' "$#" "$jobs" "$ordering"
 else
     printf '[run-parallel] %d command(s), unbounded\n' "$#"
 fi
@@ -135,7 +218,8 @@ trap cleanup EXIT
 trap 'on_signal 2' INT
 trap 'on_signal 15' TERM
 
-for spec in "$@"; do
+for i in "${order[@]}"; do
+    spec="${specs[$i]}"
     label="${spec%%:*}"
     cmd="${spec#*:}"
     idx="${#pids[@]}"
@@ -219,6 +303,7 @@ done
     BEGIN { print "[run-parallel] wall time, slowest first:" }
     { printf "[run-parallel] %8s  %s\n", ($1 < 0 ? "?" : $1 "s"), $2 }
 ' || true
+[[ -z "$history" ]] || record_history "$history" || true
 printf '[run-parallel] elapsed %ss across %d command(s)\n' "$SECONDS" "${#labels[@]}"
 
 if (( ${#failed[@]} > 0 )); then
