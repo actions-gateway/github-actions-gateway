@@ -23,12 +23,12 @@ func probeFailed() (string, error) {
 	return "", errors.New("scripts/agent/local-throttle.sh prefix: exit status 1")
 }
 
-// Both directions are asserted, because both fail silently (Q624). A rule that
+// Both directions are asserted, because both fail silently. A rule that
 // matches too much turns every `git show`, `grep`, and commit message that
 // merely NAMES a go command into a rewrite — and this runs on every Bash call,
 // so a message quoting `go test -race` was once denied outright. A rule that
 // stops matching is the more expensive error: an unthrottled `-race` run
-// saturates the machine and freezes the GUI (Q92). Every must-not-match case
+// saturates the machine and freezes the GUI. Every must-not-match case
 // below is paired with a must-match one built from the same text.
 func TestDecide(t *testing.T) {
 	cases := []struct {
@@ -55,7 +55,7 @@ func TestDecide(t *testing.T) {
 		},
 		{name: "GOWORK=off stays allowed", cmd: "GOWORK=off go test ./agent/...", want: allow},
 
-		// --- Q1326: go runs a program or writes a path the caller names -------
+		// --- go runs a program or writes a path the caller names --------------
 		//
 		// Each of these ran the named program or wrote the named path under
 		// go1.27.1, so none may ride the allow. Without -race they stay on the
@@ -137,7 +137,7 @@ func TestDecide(t *testing.T) {
 			want: deny, wantReason: "more than one go build/test",
 		},
 
-		// --- Q696: a -race behind a wrapper is throttled, never auto-allowed ---
+		// --- A -race behind a wrapper is throttled, never auto-allowed ---------
 		//
 		// `go` is an argument here, not a command, so the scanner this replaces
 		// reported nothing and the run escaped the throttle entirely.
@@ -178,7 +178,7 @@ func TestDecide(t *testing.T) {
 		// there is none today.
 		{name: "wrapped without -race", cmd: "timeout 900 go test ./..."},
 
-		// --- Q624: text that only NAMES a go command is not an invocation -----
+		// --- Text that only NAMES a go command is not an invocation -----------
 		{name: "commit message quotes -race", cmd: `git commit -m "docs: note that go test -race needs the prefix"`},
 		{name: "quoted, then chained", cmd: `git commit -m "docs: go test -race notes" && git push`},
 		{name: "grep pattern", cmd: `grep -rn 'go test -race' scripts/agent`},
@@ -209,7 +209,7 @@ func TestDecide(t *testing.T) {
 
 		// --- Already throttled, and not ours ----------------------------------
 		{name: "carries the current prefix", cmd: "(cd cmd/agc && nice -n 10 taskpolicy -d throttle go test -race ./...)"},
-		// The pre-Q441 prefix still reads as throttled: a stale worktree emits
+		// The legacy prefix still reads as throttled: a stale worktree emits
 		// it, and re-wrapping would stack two prefixes.
 		{name: "carries the legacy prefix", cmd: "(cd cmd/agc && taskpolicy -c utility go test -race ./...)"},
 		{name: "computed via local-throttle.sh", cmd: "$(scripts/agent/local-throttle.sh prefix) go test -race ./..."},
@@ -289,11 +289,11 @@ func TestNoPrefixIsSilence(t *testing.T) {
 	}
 }
 
-// A probe that could not run is not a verdict of "throttling is off" (Q785).
+// A probe that could not run is not a verdict of "throttling is off".
 // Throttling may well be on, so a `-race` the hook cannot throttle is denied
 // rather than passed through in the silence an off verdict earns — silence there
-// dropped the deny entirely, and the run that reaches the GUI is the one Q92 is
-// about.
+// dropped the deny entirely, and an unthrottled `-race` is the run that freezes
+// the GUI.
 //
 // Both directions, because both fail silently and both are cheap to get wrong:
 // a deny that stopped firing puts an unthrottled -race back on a GUI machine,
@@ -341,8 +341,8 @@ func TestProbeFailureDeniesRace(t *testing.T) {
 
 // Silence is the failure contract, which is also what makes a failure here
 // unattributable: every silent path across the hook and this binary ends in
-// exit 0 with empty stdout (the package comment counts them), and a Q703
-// occurrence left nothing but that. The trace names the path — the empty-prefix
+// exit 0 with empty stdout (the package comment counts them), and a failing
+// run leaves nothing but that. The trace names the path — the empty-prefix
 // one above all, since it is the only silent return a contended machine can
 // reach part-way through a suite.
 //

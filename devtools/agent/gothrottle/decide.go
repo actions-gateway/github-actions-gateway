@@ -54,7 +54,7 @@ type invocation struct {
 	// than from the whole command, so a -race in a commit message is not a race
 	// run.
 	args string
-	// wrapped reports that `go` was reached by peeling a wrapper (Q696). Such a
+	// wrapped reports that `go` was reached by peeling a wrapper. Such a
 	// call is throttled but never auto-allowed: `taskpolicy … timeout … go test`
 	// is not the bare shape the allow is held to (see simple).
 	wrapped bool
@@ -100,9 +100,10 @@ func Decide(cmd string, prefix func() (string, error)) *Decision {
 	// An empty prefix with no error is the script's verdict that throttling is
 	// off (CI, headless, SSH, unsupported OS), so there is nothing to apply. An
 	// error is no verdict at all: throttling may be on, and a `-race` is exactly
-	// the run that must not slip through unthrottled and unremarked (Q785). This
+	// the run that must not slip through unthrottled and unremarked. This
 	// is also the one silent path a contended machine can reach mid-suite, and so
-	// the first thing a Q703 occurrence has to rule in or out.
+	// the first thing to rule in or out when a hook test reads
+	// `got decision= reason=`.
 	p, err := prefix()
 	switch {
 	case err != nil:
@@ -143,7 +144,7 @@ func Decide(cmd string, prefix func() (string, error)) *Decision {
 // tree, in source order.
 //
 // Walking the parse tree rather than scanning the string is what keeps a `go`
-// that is merely NAMED from counting (Q624): text inside quotes or a heredoc
+// that is merely NAMED from counting: text inside quotes or a heredoc
 // body parses as a word, never a call, so a `git commit` message quoting
 // `go test -race` reaches no CallExpr at all. The one place the parser is
 // stricter than a scanner is an UNQUOTED heredoc, whose `$(go test …)` really
@@ -198,7 +199,7 @@ type wrapperSpec struct {
 }
 
 // wrappers exec their trailing command, so a `go … -race` behind one runs
-// unthrottled unless it is peeled (Q696).
+// unthrottled unless it is peeled.
 //
 // An allowlist rather than a heuristic: a name absent here, or an option absent
 // from its spec, stops the peel and leaves the call unclaimed — silence, the
@@ -274,7 +275,7 @@ var assignWord = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
 // shape that can be auto-allowed, because it holds nothing another hook would
 // want to see: no second segment, no redirect whose target could sit outside
 // the workspace, no substitution that runs a command of its own, and nothing
-// that has go run a program or write a path the caller names (Q1326).
+// that has go run a program or write a path the caller names.
 func simple(f *syntax.File) bool {
 	if len(f.Stmts) != 1 {
 		return false

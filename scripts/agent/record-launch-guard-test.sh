@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 #
 # Behavioural tests for scripts/agent/record-launch-guard.py — the hook that
-# makes the launch record fire (Q739).
+# makes the launch record fire.
 #
 # Both directions are asserted because both fail silently. A hook that stopped
-# denying leaves every heavy background run without a stop handle, which is the
-# state Q739 was filed about and which nothing else reports; one that denies too
+# denying leaves every heavy background run without a stop handle, a state
+# nothing else reports; one that denies too
 # much turns an ordinary background call into a refusal the session has to
 # override, and a guard overridden by reflex has stopped meaning anything.
 #
@@ -144,7 +144,7 @@ assert_denies 'two tiers in one chain' 'make test-race; make e2e SUITE=single-no
 # one space (`make (-C [^ ]+ )?test-race\b`), and `(-C [^ ]+ )?` cannot absorb a
 # second one, so all of these run a real tier and match no pattern as written.
 # The hook collapses whitespace runs before matching, which closes the gap on
-# its own side; the registry keeps it, and that half is Q1123.
+# its own side; the registry keeps it.
 assert_denies 'two spaces' 'make  test-race'
 assert_denies 'tab separator' "$(printf 'make\ttest-race')"
 assert_denies 'escaped newline' "$(printf 'make \\\ntest-race')"

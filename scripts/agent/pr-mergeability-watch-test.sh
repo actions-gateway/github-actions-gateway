@@ -6,7 +6,7 @@
 #
 # The budget counts what the stub sleeper was asked to sleep. That single-clock
 # property is what makes the timeout assertable at all, and it is why the shell
-# predecessor's tests could not be kept when Q889 adopted the Python: they
+# predecessor's tests could not be kept when the Python replaced it: they
 # stubbed the `sleep` *binary*, which `time.sleep` never calls, so every case
 # would have slept for real.
 #

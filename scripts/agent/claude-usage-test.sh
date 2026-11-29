@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Byte-compile claude-usage/ and run its Python unit tests (Q437).
+# Byte-compile claude-usage/ and run its Python unit tests.
 #
 # claude-usage/ is the committed record of the project's Claude Code usage: the
 # CSVs under data/ are the only surviving copy of days whose session transcripts
@@ -9,7 +9,7 @@
 # shares of one day. test_compute_metrics.py pins exactly that, but the module
 # sits outside every dorny/paths-filter in .github/workflows/ — it is neither Go
 # code nor a shell script — so the suite ran only when someone remembered to run
-# it by hand. PR #841 shipped a model-mapping fix that no gate would have caught.
+# it by hand.
 #
 # Backs `make claude-usage-test` (part of `make check`) and the
 # `claude-usage-test` job in .github/workflows/unit-test.yml, so the local and CI

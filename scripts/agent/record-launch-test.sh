@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Behavioural tests for scripts/agent/record-launch.sh — the on-disk stop handle
-# for a background run (Q709).
+# for a background run.
 #
 # Why it is tested: the record's whole value is that somebody who has lost the
 # launching handle can act on it without guessing, so a wrong field is a kill
@@ -109,7 +109,7 @@ wrapper_pid=$!
 #
 # The 10s cap it replaces sat inside that contention envelope: it failed 4 of 7
 # full-check runs while passing 5 of 5 standalone, which is a bound measuring
-# the machine instead of the subject (Q752, and testing.md § A backstop shorter
+# the machine instead of the subject (testing.md § A backstop shorter
 # than the subject's own budget is not a backstop).
 record=""
 launch_gone=""
@@ -179,7 +179,7 @@ wait "${wrapper_pid}" 2>/dev/null || true
 # PID 1, and a PID 1 that does not reap leaves it a zombie forever. A runner
 # pod's does not. Measured 2026-09-18 on ghcr.io/actions/actions-runner: this
 # suite passes under a reaping PID 1 and fails under a non-reaping one with the
-# recorded stop reported as not having reached the child (Q1116) -- a stop that
+# recorded stop reported as not having reached the child -- a stop that
 # had in fact reached it, read through an instrument that cannot see the
 # difference.
 gone() {  # gone <pid>
@@ -245,7 +245,7 @@ check "--prune keeps a record whose process is live" \
 	"${LAUNCH_RECORD_DIR}/100-live.launch" \
 	"$(find "${LAUNCH_RECORD_DIR}" -name '100-live.launch')"
 
-# --- Concurrent same-command launch (Q1036) ----------------------------------
+# --- Concurrent same-command launch -----------------------------------------
 
 # The record's own fields are what makes the second launch detectable, so these
 # run against the stubbed `ps` again: a pid is live exactly when the test says.

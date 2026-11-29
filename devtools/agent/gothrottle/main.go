@@ -2,7 +2,7 @@
 // carries a raw `go build`/`go test` that would run outside `make`, and rewrites
 // it to prepend the platform throttle prefix.
 //
-// # Why (Q92)
+// # Why
 //
 // The Makefile auto-throttles its own recipes (background-QoS prefix, I/O
 // throttle, parallelism cap, via scripts/agent/local-throttle.sh), but a bare
@@ -12,7 +12,7 @@
 // concurrent sessions, can saturate the machine and trip the WindowServer
 // watchdog, freezing or restarting the GUI. That happened for real: an
 // unthrottled `go test -race` in a parallel worktree session crashed
-// WindowServer during the session that filed Q92.
+// WindowServer.
 //
 // # The three outcomes
 //
@@ -20,7 +20,7 @@
 //     settings file grants these commands, so the allow is a grant of its own
 //     and is held to the bare shape: literal words, flags from safeFlags, and
 //     only setting-like leading assignments, so nothing in it has go run a
-//     program or write a path the caller names (Q1326). It is also necessary
+//     program or write a path the caller names. It is also necessary
 //     where a contributor allowlists `Bash(go test *)` themselves, since the
 //     rewritten `taskpolicy … go test …` form would stop matching that rule.
 //   - A compound or redirected form carrying `-race` is rewritten and asked.
@@ -33,27 +33,27 @@
 //     than the command blocked.
 //   - A `-race` the throttle cannot be applied to is denied with the reason:
 //     more than one invocation to throttle and one prefix to place, or a probe
-//     that could not resolve the prefix at all (Q785). Throttling one invocation
+//     that could not resolve the prefix at all. Throttling one invocation
 //     and leaving the other at full tilt, and passing the run through in
 //     silence, both end in an unthrottled -race.
 //
 // A non-race compound stays on the normal permission flow untouched.
 //
-// # Why a parser and not a scanner (Q708)
+// # Why a parser and not a scanner
 //
 // The question is whether a `go` sits at command position, which means tracking
 // quoting, heredoc bodies, subshell nesting, and command substitution. The shell
 // version this replaces hand-rolled a character scanner for it: 178 of its 423
 // lines, measured 2026-08-06. That is the parsing-density criterion in
 // technical-debt.md § A shell gate becomes a Go devtool on parsing density, not
-// length, and it is the same argument that ported the sibling hook (Q625).
+// length, and it is the same argument that ported the sibling hook.
 //
 // Against a real parse tree the question is a node type. Quoted text and heredoc
 // bodies stop being a special case, because a command named inside a string is a
 // Lit and never a call — so a `git commit` message quoting `go test -race` is
 // silent by construction rather than by a rule that has to be maintained.
 //
-// The scanner also failed in the other direction, which is what Q696 records: a
+// The scanner also failed in the other direction: a
 // `-race` run passed to a wrapper (`timeout 900 go test -race ./...`) put `go`
 // in argument position, so the scan reported nothing and the run escaped the
 // throttle. The parser does not fix that on its own — it is a real argument
@@ -68,15 +68,14 @@
 // Failure paths are silent — a missing throttle script, an unparseable command,
 // a payload for another tool. A hook that runs on every Bash call must never be
 // the reason one fails. The one exception is a `-race` whose prefix could not be
-// resolved, which is denied rather than let through unthrottled (Q785, below).
+// resolved, which is denied rather than let through unthrottled (see below).
 //
-// # Naming the silent path (Q703)
+// # Naming the silent path
 //
 // That contract also makes a failure here unattributable. Ten silent paths in
 // this program and five in the entry-point script all produce one observable:
 // exit 0, empty stdout. The suite that fires the hook can only report `got
-// decision= reason=`, which is what a Q703 occurrence looked like — a symptom
-// with no way to choose between its sources.
+// decision= reason=`, a symptom with no way to choose between its sources.
 //
 // This is the one place that counts them; the test suite and testing.md say
 // "every silent path" and point here, so adding one means editing this line
@@ -87,7 +86,7 @@
 // every real hook invocation; claude-go-throttle-hook-test.sh sets it and
 // reports the trace with any failure.
 //
-// # A probe that could not run is not a verdict (Q785)
+// # A probe that could not run is not a verdict
 //
 // throttlePrefix returns an empty prefix for two unrelated things: a script that
 // answered "throttling is off" (CI, headless, an unsupported OS), and a probe
@@ -206,7 +205,7 @@ const throttleTimeout = 5 * time.Second
 // An error means the probe never reached a verdict: the timeout above, a missing
 // script, a fork that failed under load, a signal. Decide needs that apart from
 // the verdict, because the empty prefix reads the same either way and only one
-// of the two is a reason to let a `-race` through (Q785). The error carries the
+// of the two is a reason to let a `-race` through. The error carries the
 // exec failure alone; the script's own stderr can be any length, and it goes to
 // the trace rather than into a decision reason.
 func throttlePrefix(path string) (string, error) {

@@ -30,7 +30,7 @@
 #      is the only lever that reaches golangci-lint, which takes `-j` but reads
 #      no GOMAXPROCS/GOFLAGS env.
 #
-# The macOS prefix was `taskpolicy -c utility` until Q441. That is a QoS *clamp*,
+# The macOS prefix was once `taskpolicy -c utility`. That is a QoS *clamp*,
 # and it did far more than deprioritize: it confined the whole build to a single
 # performance cluster — 21% of an M5 Max's compute on synthetic load, 37-39% mean
 # CPU on a real cold-cache lint — with no higher tier selectable, since `-c` only
@@ -46,7 +46,7 @@
 # (compute ceiling) and scripts/agent/validate-throttle.sh (desktop cost).
 #
 # `fanout-jobs` is the one setting that also answers on CI, and it answers a
-# different question there (Q1105): not "leave the desktop some cores" but "do
+# different question there: not "leave the desktop some cores" but "do
 # not start 130 shell suites at once on a 4-vCPU runner". It is sized by
 # CI_OVERSUBSCRIPTION below rather than by GUI_CORE_HEADROOM. Everything else —
 # `jobs`, the QoS prefix, the lock, the slot count — stays off on CI, because
@@ -97,7 +97,7 @@
 # still carries; the parallelism cap is a secondary bound. Set
 # GAG_HEAVY_BUILD_SLOTS=1 to restore strict serialization.
 #
-# N=2 is measured, not guessed (Q441). Aggregate throughput of M concurrent
+# N=2 is measured, not guessed. Aggregate throughput of M concurrent
 # cold-cache lints, relative to one: 2 holders 1.25x, 3 holders 1.30x, 4 holders
 # 1.31x — the second slot is the only one that pays, and the tail keeps growing
 # past it (worst single wake 16.8 ms at 4 holders, past a 60 Hz frame). One
@@ -126,7 +126,7 @@ shopt -s inherit_errexit
 # Physical cores left for the GUI/foreground apps when throttling.
 readonly GUI_CORE_HEADROOM=2
 
-# How far a CI fan-out may oversubscribe the runner's vCPUs (Q1105). These
+# How far a CI fan-out may oversubscribe the runner's vCPUs. These
 # suites are dominated by process creation rather than computation — measured
 # 2026-09-16 over `make scripts-test`, 63% of the fan-out's CPU is system time
 # (339s sys against 196s user) — so a cap at 1x vCPUs idles cores whenever a
@@ -188,7 +188,7 @@ throttle_active() {
 # warn_ci_on_darwin names on stderr what a set CI turns off on a Mac. Every
 # runner this repo uses is Linux, so the combination is almost always a local
 # `CI=true make check`, which would otherwise drop the desktop's protection
-# without a word (Q1084). It warns rather than refuses: a genuine macOS runner
+# without a word. It warns rather than refuses: a genuine macOS runner
 # loses one stderr line and nothing else.
 warn_ci_on_darwin() {
 	[[ -n "${CI:-}" && "${GAG_LOCAL_THROTTLE:-}" != off ]] || return 0
@@ -226,9 +226,9 @@ physical_cores() {
 # responsive. A CI runner has no desktop and is provisioned and billed in
 # vCPUs, so vCPUs are the unit its fan-out cap belongs to.
 #
-# 0 rather than physical_cores' 1 on failure: the caller treats 0 as "no cap",
-# which is what these runs did before Q1105. Falling back to 1 would serialize
-# a 130-suite fan-out on a machine we merely failed to measure.
+# 0 rather than physical_cores' 1 on failure: the caller treats 0 as "no cap".
+# Falling back to 1 would serialize a 130-suite fan-out on a machine we merely
+# failed to measure.
 logical_cpus() {
 	local n=""
 	case "$(os_kind)" in
@@ -254,7 +254,7 @@ compute_jobs() {
 
 # compute_ci_jobs prints the fan-out cap for a CI runner: its vCPU count times
 # CI_OVERSUBSCRIPTION, or 0 when the vCPU count cannot be read, which leaves the
-# run uncapped exactly as it was before Q1105.
+# run uncapped.
 #
 # The count is the host's, so it is right only on a lane with no cgroup CPU
 # quota. Neither lane this repo runs sets one: every job here is `ubuntu-latest`
@@ -272,7 +272,7 @@ compute_ci_jobs() {
 
 # compute_fanout_jobs prints the cap for a run-parallel.sh fan-out. It agrees
 # with `jobs` on a GUI dev shell and is a separate verb because the two size
-# different things, and CI is where they diverge (Q1105).
+# different things, and CI is where they diverge.
 #
 # `jobs` is a share of the machine handed to ONE toolchain: init_throttle feeds
 # it to GOMAXPROCS, `golangci-lint -j` and `go test -p`. A fan-out cap bounds
@@ -306,7 +306,7 @@ qos_prefix() {
 			# `-d throttle` demotes disk I/O only (taskpolicy is the only macOS
 			# knob that throttles I/O — there is no ionice); `nice -n 10` adds the
 			# CPU demotion. Deliberately NOT a `-c` QoS clamp: that confines the
-			# build to one performance cluster. See the header note on Q441.
+			# build to one performance cluster. See the header note on the QoS clamp.
 			printf '%s\n' "nice -n 10 taskpolicy -d throttle"
 			;;
 		linux)

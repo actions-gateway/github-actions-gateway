@@ -75,7 +75,7 @@ rules:
   # 1. GMC Secret reads (cluster-wide). The GMC reads each gitHubAppRef Secret
   #    during reconcile via a cache-bypassing Get, and lists and watches Secret
   #    metadata in each tenant namespace. RBAC grants these reads only in tenant
-  #    namespaces (Q1188), so a 403, or a list/watch with no namespace, is the
+  #    namespaces, so a 403, or a list/watch with no namespace, is the
   #    binary trying a read its source never makes; a get rate far above the
   #    reconcile/requeue cadence is credential harvesting inside the tenants.
   #    Cluster-wide (no `namespaces:`) on purpose: the refused reads outside the

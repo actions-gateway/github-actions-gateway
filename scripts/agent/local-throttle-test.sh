@@ -154,14 +154,14 @@ expect_eq main-ci-prefix-silent '' "$(CI=true main prefix)"
 expect_eq main-ci-slots-silent '' "$(CI=true main slots)"
 expect_eq main-ci-lockfile-silent '' "$(CI=true main lockfile)"
 
-# Off CI the two verbs agree, so a dev shell's fan-out is sized exactly as it
-# was before Q1105.
+# Off CI the two verbs agree, so a dev shell's fan-out is sized exactly as
+# `jobs` is.
 expect_eq main-local-jobs-unchanged 6 \
 	"$(unset CI; os_kind() { printf 'darwin'; }; physical_cores() { printf '8'; }; main jobs)"
 expect_eq main-local-fanout-matches-jobs 6 \
 	"$(unset CI; os_kind() { printf 'darwin'; }; physical_cores() { printf '8'; }; main fanout-jobs)"
 
-# --- GAG_LOCAL_THROTTLE and the CI-on-a-Mac warning (Q1084) ----------------
+# --- GAG_LOCAL_THROTTLE and the CI-on-a-Mac warning -----------------------
 # The opt-out turns every desktop setting off without setting CI, so a person
 # who wants a full-speed run no longer has to impersonate a runner to get one.
 
@@ -175,7 +175,7 @@ expect_eq optout-darwin-slots-silent '' \
 expect_eq optout-other-value-keeps-prefix 'nice -n 10 taskpolicy -d throttle' \
 	"$(unset CI; os_kind() { printf 'darwin'; }; GAG_LOCAL_THROTTLE=no main prefix)"
 
-# The warning is the half of Q1084 that reaches a session mid-gate: CI on a Mac
+# The warning is what reaches a session mid-gate: CI on a Mac
 # warns on `prefix`, which every heavy phase asks for, and stays silent on a
 # Linux runner, off CI, on the other verbs, and after an explicit opt-out.
 warning() { { "$@" >/dev/null; } 2>&1; }
@@ -210,8 +210,8 @@ expect_eq prefix-darwin 'nice -n 10 taskpolicy -d throttle' \
 # The regression this pins is a return to `taskpolicy -c utility` (or any other
 # `-c` band). `-c` is a QoS CLAMP, not a nice level: on Apple Silicon it confines
 # the whole build to a single CPU cluster — 21% of an M5 Max — and since it only
-# ever ratchets QoS down there is no higher tier to select back. Q441 measured
-# the split demotion 3.6x faster for +1.4 ms of p99 desktop latency, so a change
+# ever ratchets QoS down there is no higher tier to select back. The split
+# demotion measured 3.6x faster for +1.4 ms of p99 desktop latency, so a change
 # back here is a 3.6x regression that no test would otherwise notice.
 expect_eq prefix-darwin-no-qos-clamp '' \
 	"$(os_kind() { printf 'darwin'; }; qos_prefix | grep -o -- '-c [a-z]*' || true)"

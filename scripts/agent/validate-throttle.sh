@@ -102,7 +102,7 @@ readonly MIN_SATURATION_PCT=50
 CANDIDATES=(
 	'nice -n 10 taskpolicy -d throttle' # current: scripts/agent/local-throttle.sh
 	'taskpolicy -d throttle'            # aggressive: I/O demoted only, no nice
-	'taskpolicy -c utility'             # the pre-Q441 clamp, for contrast
+	'taskpolicy -c utility'             # the former prefix, for contrast
 )
 if [[ -n "${GAG_THROTTLE_CANDIDATES:-}" ]]; then
 	IFS=$'\n' read -r -d '' -a CANDIDATES <<<"$GAG_THROTTLE_CANDIDATES" || true
@@ -132,7 +132,7 @@ windowserver_reports() {
 	for f in "$dir"/*windowserver*; do
 		# Not `(( count++ ))`: post-increment evaluates to the *old* value, so
 		# the first match returns 1 and, as the last command in the `&&` list,
-		# aborts the function under errexit (Q733).
+		# aborts the function under errexit.
 		[[ -e "$f" ]] && count=$(( count + 1 ))
 	done
 	shopt -u nullglob nocaseglob
