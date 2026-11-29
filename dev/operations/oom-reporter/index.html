@@ -2975,6 +2975,7 @@ A job and its neighbours can each fill the limit the node's pods share, so <code
 </tr>
 </tbody>
 </table>
+<p>With <a href="#the-kernel-log-as-an-option">the kernel log</a> on, the same four limits can also read <code>LogContainerLimit</code>, <code>LogPodLimit</code>, <code>LogPodsLimit</code> and <code>LogAbovePods</code>.</p>
 <p>A kill that ended no container, such as a build's child process, gets the Event <code>OOMProcessKilled</code> alone.</p>
 <p>Read the condition of a pod's <code>runner</code> container:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>pod<span class="w"> </span>&lt;pod&gt;<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span><span class="se">\</span>
@@ -3031,7 +3032,40 @@ It adds a <code>hostPath</code> pod on every node, a namespace at the Pod Securi
 <p><code>kernelLog.enabled</code>, off by default, adds a second container to each agent's pod.
 It reads the kernel's own line for each out-of-memory kill, which names the limit outright, and hands the agent four numbers for it: the pod, the container killed, where the limit was, and when.
 The agent keeps them in its report ConfigMap.
-In this release nothing reads them: turning the option on changes no condition, no Event, and nothing the gateway does.</p>
+The controller reads each line beside the counters, for a container its status shows <code>OOMKilled</code> with exit code 137:</p>
+<table>
+<thead>
+<tr>
+<th>Counters</th>
+<th>Kernel's line</th>
+<th>Reason written</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A limit</td>
+<td>The same, or none</td>
+<td>The counters'</td>
+</tr>
+<tr>
+<td>A limit</td>
+<td>Another</td>
+<td>The counters', and the condition and Event add what the line names</td>
+</tr>
+<tr>
+<td><code>Unknown</code>, or the agent missed the kill</td>
+<td>A limit</td>
+<td><code>Log</code> and the line's limit, such as <code>LogContainerLimit</code>, with status <code>True</code> and an Event of the same name</td>
+</tr>
+<tr>
+<td><code>Unknown</code>, or the agent missed the kill</td>
+<td>None</td>
+<td>As with the option off</td>
+</tr>
+</tbody>
+</table>
+<p>A <code>Log</code> reason replaces nothing but <code>Unknown</code>, and the counters' later answer replaces it.
+The gateway acts on none of the four: under <code>oomKillReasons: Act</code> they end no wait and change no action, and the failed job's record says the kernel's log alone named the limit.</p>
 <p>Turning it on grants more than the counters need:</p>
 <table>
 <thead>
@@ -3065,7 +3099,8 @@ Read them:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>kubectl<span class="w"> </span>logs<span class="w"> </span>-n<span class="w"> </span>&lt;release-namespace&gt;<span class="w"> </span>&lt;agent-pod&gt;<span class="w"> </span>-c<span class="w"> </span>log-reader
 </code></pre></div>
 <p>On the repository's kind lane the option is on, each kill's line is required in the agent's report at the limit the kernel names, and a line a job forged with its own cgroup names is required to be refused.
-A line a job forges about its own pod can still be taken.</p>
+A kill made while the worker had no agent is required to read <code>LogContainerLimit</code>.
+A line a job forges about its own pod can still be taken, and then reads as a <code>Log</code> reason on that pod alone, which the gateway does not act on.</p>
 <h2 id="where-its-answers-have-been-checked">Where its answers have been checked<a class="headerlink" href="#where-its-answers-have-been-checked" title="Permanent link">&para;</a></h2>
 <p>Each answer comes from a rule over the cgroup counters, and the rule's tests hold it to the limit the kernel's own line names for the same kill.</p>
 <table>

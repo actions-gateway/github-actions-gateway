@@ -4577,10 +4577,10 @@ Whoever can write <code>pods/status</code> can write such a condition, so in the
 <li>It adds words to a fault that is there: the container its type names, <code>OOMKilled</code> in the pod's status, and for any container but the runner with exit code 137.
   Whoever can write <code>pods/status</code> can write that too, as they could before this.
   It raises no Event of its own.</li>
-<li>The words are the AGC's, one set for each of <code>ContainerLimit</code>, <code>PodLimit</code>, <code>PodsLimit</code>, <code>AbovePods</code> and <code>Unknown</code>, and say that a pod condition reported it.
+<li>The words are the AGC's, one set for each of <code>ContainerLimit</code>, <code>PodLimit</code>, <code>PodsLimit</code>, <code>AbovePods</code>, <code>Unknown</code>, and the kernel log's <code>LogContainerLimit</code>, <code>LogPodLimit</code>, <code>LogPodsLimit</code> and <code>LogAbovePods</code>, and say that a pod condition reported it.
   Any other reason is ignored, as is the condition's message.</li>
 <li>A container that restarted is recorded as without one, since its condition may be an earlier kill's.</li>
-<li>The first reason read for a container's ID stands, except that any other replaces <code>Unknown</code>.</li>
+<li>The first reason read for a container's ID stands, except that a kernel log's reason replaces <code>Unknown</code>, and a counters' limit replaces either.</li>
 <li>A condition that comes after the completion is not recorded, nor one whose update reaches the AGC in one event with the pod's deletion, and an AGC restart drops the snapshots that wait.</li>
 </ul>
 <h4 id="acting-on-the-limit-a-pod-condition-names-q1406">Acting on the limit a pod condition names (Q1406)<a class="headerlink" href="#acting-on-the-limit-a-pod-condition-names-q1406" title="Permanent link">&para;</a></h4>
