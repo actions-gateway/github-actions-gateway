@@ -21,14 +21,13 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// The capacity gate against a real apiserver, across both cluster facts (Q405, Q406,
-// Q470).
+// The capacity gate against a real apiserver, across both cluster facts.
 //
 // The gate takes two inputs from two parties: a tenant's spec.capacityGate.mode on the
 // RunnerSet, and the platform operator's spec.clusterCapacity.nodeAutoscaling on the
 // ActionsGateway. Which signal may be trusted follows from the second, so these tests
 // vary the GATEWAY to reach the two signal paths — a set has no say in it, which is the
-// property Q470 introduced and TestCapacityGate_TheDangerousCombinationIsUnrepresentable
+// property TestCapacityGate_TheDangerousCombinationIsUnrepresentable
 // pins at the unit level.
 //
 // The unit tests cover the rung's arithmetic and every fail-open path. What only
@@ -38,7 +37,7 @@ import (
 // reads back on a live listener's next poll. A unit test can assert each half; it
 // cannot assert that the two halves agree about the same object.
 //
-// Both tiers are covered because Q443 established that a rung expressed in only one
+// Both tiers are covered because a rung expressed in only one
 // form ships to only one tier. The tiers observe the refusal differently by
 // construction: classic declines a delivered job and counts it under
 // jobs_admission_rejected_total{reason="capacity"}, while the scale-set tier withholds
@@ -48,7 +47,7 @@ import (
 // waitForCapacityDeclined blocks until the named RunnerSet's WorkerCapacityDeclined
 // condition is True for the given reason, as seen through reader.
 //
-// The reader is load-bearing (Q559). The condition has two observers that do not
+// The reader is load-bearing. The condition has two observers that do not
 // update together: the apiserver, read directly by the suite's k8sClient, and the
 // manager's informer cache, which is what the admission rung reads back in
 // runnerSetTarget.capacityGateCondition. The apiserver is the earlier of the two, so
@@ -98,7 +97,7 @@ func recordPodEvent(t *testing.T, pod *corev1.Pod, name, eventType, reason, comp
 	t.Cleanup(func() { _ = k8sClient.Delete(context.Background(), e) })
 }
 
-// TestV2_RunnerSet_CapacityGate_ElasticClusterDiscriminatesByReporter is Q406, and it is
+// TestV2_RunnerSet_CapacityGate_ElasticClusterDiscriminatesByReporter is
 // one test rather than two on purpose: both halves run against the same set, the same
 // reconcile loop, and the same PodScheduled=False/Unschedulable verdict, so the ONLY
 // difference between the pod that closes the gate and the pod that does not is who
@@ -196,7 +195,7 @@ func TestV2_RunnerSet_CapacityGate_ElasticClusterDiscriminatesByReporter(t *test
 }
 
 // TestV2_RunnerSet_ScaleSet_CapacityGateWithholdsAdvertisedCapacity is the same rung's
-// integer form on the default acquisition tier (Q443's invariant: a rung expressed in
+// integer form on the default acquisition tier (the invariant that a rung expressed in
 // only one form ships to only one tier).
 //
 // The invariant asserted on every poll is
@@ -299,7 +298,7 @@ func markImagePullBackOff(t *testing.T, pod *corev1.Pod, image string) {
 	require.NoError(t, k8sClient.Status().Update(ctx, pod))
 }
 
-// TestV2_RunnerSet_CapacityGate_WorkerThatCannotStartWithholdsCapacity is Q714 through the
+// TestV2_RunnerSet_CapacityGate_WorkerThatCannotStartWithholdsCapacity runs through the
 // whole loop: a real Pod that BOUND to a node and then could not start must close the
 // gate and withhold the set's capacity from GitHub.
 //

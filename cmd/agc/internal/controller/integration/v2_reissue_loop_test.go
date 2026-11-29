@@ -21,7 +21,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// TestV2_RunnerSet_ScaleSet_ReissueLoopIsSurfaced is Q1361. GitHub withdraws a
+// TestV2_RunnerSet_ScaleSet_ReissueLoopIsSurfaced: GitHub withdraws a
 // scale-set assignment no runner takes within five minutes and re-issues the job under
 // a new job ID. A worker bound to a node that accepts pods and cannot run them never
 // starts, so the withdrawal stamps it, the reaper collects it 30 seconds later as

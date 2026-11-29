@@ -281,7 +281,7 @@ func TestV2_RunnerSet_StoredOutOfOrderTiersKeepWorking(t *testing.T) {
 }
 
 // TestV2_RunnerSet_ScaleUpRoundTrip proves the opt-in worker-pod creation-rate
-// limit (Q223) installs and round-trips through the real apiserver, including the
+// limit installs and round-trips through the real apiserver, including the
 // optional burst pointer. The Burst=MaxPerSecond default is applied in the AGC (CRD
 // defaulting cannot reference another field), so an omitted burst stays nil here.
 func TestV2_RunnerSet_ScaleUpRoundTrip(t *testing.T) {
@@ -327,7 +327,7 @@ func TestV2_RunnerSet_ScaleUpRejectsZeroRate(t *testing.T) {
 	assert.True(t, apierrors.IsInvalid(err), "expected Invalid for maxPerSecond: 0, got %v", err)
 }
 
-// TestV2_RunnerSet_NodeShareAllocatableRequiresCPUOrMemory pins Q484. The
+// TestV2_RunnerSet_NodeShareAllocatableRequiresCPUOrMemory: the
 // NodeShare profile only ever derives the cpu and memory keys, so an envelope
 // carrying neither — empty, or extended resources only — actuates nothing while
 // status.sizingProfileState still reports Active. The CEL rule makes that state
@@ -371,7 +371,7 @@ func TestV2_RunnerSet_AcceptsMultiLabel(t *testing.T) {
 	createNSForAGC(t, ns)
 
 	// A set with more than one runnerLabel: every label is
-	// registered on the scale set, the first one naming it (Q726).
+	// registered on the scale set, the first one naming it.
 	multi := newV2RunnerSet(ns, "multi", "acme", "default") // labels: self-hosted, linux
 	require.NoError(t, k8sClient.Create(ctx, multi))
 	t.Cleanup(func() { _ = k8sClient.Delete(ctx, multi) })
@@ -399,7 +399,7 @@ func TestV2_RunnerSet_AcceptsMultiLabel(t *testing.T) {
 		"a comma in a NON-first label should be Invalid, got %v", err)
 }
 
-// TestV2_RunnerSet_MultiLabelCreateAccepted is the shape Q726 exists for: an ARC
+// TestV2_RunnerSet_MultiLabelCreateAccepted is the shape multi-label runner sets exist for: an ARC
 // workflow's `runs-on: [linux, gpu]` expressed directly on a runner set.
 func TestV2_RunnerSet_MultiLabelCreateAccepted(t *testing.T) {
 	const ns = "v2-runnerset-multi"

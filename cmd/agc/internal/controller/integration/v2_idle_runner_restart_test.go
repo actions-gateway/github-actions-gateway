@@ -30,18 +30,18 @@ func driveToRunningSince(t *testing.T, pod *corev1.Pod, upAgo time.Duration) {
 	require.NoError(t, k8sClient.Status().Update(ctx, pod))
 }
 
-// TestV2_RunnerSet_ScaleSet_RestartReapsIdleRunner is Q1360's restart case. The
-// listener's provisioned guard is in memory, so a restarted AGC replaying its queue can
-// build a worker for a job another runner already took, and the job's start then names
-// that other runner: nothing ever stamps the new worker, and before Q1360 it held its
-// node until the 12h lifetime cap.
+// TestV2_RunnerSet_ScaleSet_RestartReapsIdleRunner is the idle-runner reap's restart case.
+// The listener's provisioned guard is in memory, so a restarted AGC replaying its queue can
+// build a worker for a job another runner already took, and the job's start then names that
+// other runner: nothing ever stamps the new worker, and without the idle-runner reap it
+// would hold its node until the 12h lifetime cap.
 //
-// The restart is modelled as Q435 models it, by creating the pods before the manager
-// starts. Each carries a runner name this set's listener mints, the record is
-// registered at the fake, and the runner container has been up past idleRunnerGrace
-// with no start recorded. GitHub's answer is the only thing that differs: an idle
-// runner is reaped, and one running a job the AGC never recorded — the state an outage
-// across the job's start leaves — is kept.
+// The restart is modelled as the restart-reclaim tests model it, by creating the pods
+// before the manager starts. Each carries a runner name this set's listener mints, the
+// record is registered at the fake, and the runner container has been up past
+// idleRunnerGrace with no start recorded. GitHub's answer is the only thing that
+// differs: an idle runner is reaped, and one running a job the AGC never recorded —
+// the state an outage across the job's start leaves — is kept.
 func TestV2_RunnerSet_ScaleSet_RestartReapsIdleRunner(t *testing.T) {
 	const ns = "v2-rs-ss-idle-restart"
 	const label = "linux-idle-restart"

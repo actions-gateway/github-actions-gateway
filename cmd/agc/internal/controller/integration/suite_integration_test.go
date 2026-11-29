@@ -43,7 +43,7 @@ func TestMain(m *testing.M) {
 		CRDDirectoryPaths: []string{
 			// The five v2 (actions-gateway.com) CRDs live in the neutral api module,
 			// reached through testdata/ so the read stays inside this module root and
-			// go keeps it as a test-cache input (Q902).
+			// go keeps it as a test-cache input.
 			"testdata/crd",
 		},
 		ErrorIfCRDPathMissing: true,

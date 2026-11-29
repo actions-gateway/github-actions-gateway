@@ -146,7 +146,7 @@ func TestV2_RunnerSet_ReaperTimers(t *testing.T) {
 // whose name puts a naive 63-character cut of "runner-<set>-<jobID>" on a hyphen of
 // the fake's UUID-shaped job ID, and asserts the apiserver admitted the pod. The
 // naming unit tests sweep every length against apimachinery's rules; this asserts
-// against the authority that rejected the name in Q467.
+// against the authority that rejects a bad name.
 func TestV2_RunnerSet_WorkerPodNameAtTheDNSLabelBoundary(t *testing.T) {
 	const ns = "v2-rs-podname"
 	// 23 characters: safeName adds "-" and a 7-hex digest to each segment, so the

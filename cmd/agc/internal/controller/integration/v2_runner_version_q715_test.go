@@ -17,13 +17,13 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
-// Q715 end-to-end against the real apiserver: the reconciler reads the runner version
-// off the effective worker image and publishes RunnerVersionTooOld from it. The unit
-// tests call setRunnerVersionStatus directly, so only these prove the reconcile path
-// reaches status — and most of them run on the ScaleSet tier, whose acquisition
-// protocol carries no runner version and which therefore had no producer of this
-// condition at all. The condition is set before the protocol routing, so the ScaleSet
-// path's own status write is what has to carry it.
+// Runner-version reporting end-to-end against the real apiserver: the reconciler
+// reads the runner version off the effective worker image and publishes
+// RunnerVersionTooOld from it. The unit tests call setRunnerVersionStatus directly,
+// so only these prove the reconcile path reaches status — and most of them run on the
+// ScaleSet tier, whose acquisition protocol carries no runner version and which
+// therefore had no producer of this condition at all. The condition is set before the
+// protocol routing, so the ScaleSet path's own status write is what has to carry it.
 
 // templateWithWorkerImage builds a direct-egress-ready RunnerTemplate pinned to a
 // specific worker image, which is the whole input to the version verdict.
@@ -73,7 +73,7 @@ func setupScaleSetVersionSet(t *testing.T, ns, image string) {
 	startRunnerSetReconcilerWithScaleSet(t, srv)
 }
 
-// TestV2_ScaleSet_WorkerImageBelowMinimum_Warns is the signal Q715 exists for: on the
+// TestV2_ScaleSet_WorkerImageBelowMinimum_Warns is the signal this file exists for: on the
 // tier every new tenant runs, a worker image below GitHub's enforced registration
 // minimum is now reported — before GitHub enforces it, and without a session that
 // could have reported it.

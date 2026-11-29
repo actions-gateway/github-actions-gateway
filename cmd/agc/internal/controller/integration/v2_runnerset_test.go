@@ -21,7 +21,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// These tests exercise the v2 RunnerSet reconciler (Q164, M3a) against the real
+// These tests exercise the v2 RunnerSet reconciler (M3a) against the real
 // apiserver: runtime reference resolution (gatewayRef/templateRef/proxyRef) with
 // fail-closed NotFound conditions, and end-to-end worker provisioning once every
 // reference resolves — the worker pod owner-referenced to the real RunnerSet and
@@ -80,7 +80,7 @@ func newGatewayForSet(name, ns, proxyRef string) *v2.ActionsGateway {
 }
 
 // newFixedSizeGatewayForSet is newGatewayForSet plus the platform operator's assertion
-// that nothing in this cluster will add a node (Q470). That fact — not anything on the
+// that nothing in this cluster will add a node. That fact — not anything on the
 // RunnerSet — is what makes the scheduler's Unschedulable verdict a sound intake signal,
 // so a capacity-gate test that expects scheduler-verdict gating must use this gateway.
 func newFixedSizeGatewayForSet(name, ns string) *v2.ActionsGateway {
@@ -159,7 +159,7 @@ func TestV2_RunnerSet_FailsClosedUntilRefsResolve(t *testing.T) {
 // RunnerTemplate out from under a Ready RunnerSet degrades it to
 // Ready=False/TemplateDeleted — not the generic TemplateNotFound — and restoring the
 // template flips it back to Ready with no re-apply of the set (§H.8
-// degrade-not-block, Q309).
+// degrade-not-block).
 func TestV2_RunnerSet_TemplateDeleted_DegradesNotBlocks(t *testing.T) {
 	const ns = "v2-rs-tmpl-deleted"
 	createNSForAGC(t, ns)
@@ -190,7 +190,7 @@ func TestV2_RunnerSet_TemplateDeleted_DegradesNotBlocks(t *testing.T) {
 // TestV2_RunnerSet_ProxyDeleted_DegradesNotBlocks: deleting a previously-resolved
 // EgressProxy degrades the set to Ready=False/ProxyDeleted (its status.proxyMode
 // Proxied is the evidence of the prior resolution), and restoring the proxy heals it
-// (§H.8, Q309).
+// (§H.8).
 func TestV2_RunnerSet_ProxyDeleted_DegradesNotBlocks(t *testing.T) {
 	const ns = "v2-rs-proxy-deleted"
 	createNSForAGC(t, ns)
@@ -218,7 +218,7 @@ func TestV2_RunnerSet_ProxyDeleted_DegradesNotBlocks(t *testing.T) {
 
 // TestV2_RunnerSet_DirectEgress_ReadyAndUnattributed: a RunnerSet under a gateway
 // with no defaultProxyRef and with no proxyRef of its own resolves to direct egress
-// (Q168, §H.10) — it reaches Ready/ListenerActive (not ProxyNotFound) and reports
+// (§H.10) — it reaches Ready/ListenerActive (not ProxyNotFound) and reports
 // proxyMode Direct + the advisory EgressUnattributed condition.
 func TestV2_RunnerSet_DirectEgress_ReadyAndUnattributed(t *testing.T) {
 	const ns = "v2-rs-direct"
@@ -253,7 +253,7 @@ func TestV2_RunnerSet_DirectEgress_ReadyAndUnattributed(t *testing.T) {
 
 // TestV2_RunnerSet_DirectEgress_WorkerHasNoProxy: a worker pod provisioned for a
 // direct-egress RunnerSet carries no HTTP(S)_PROXY env and no proxy-CA mount, so it
-// reaches GitHub directly (Q168). The worker's egress restriction is enforced by the
+// reaches GitHub directly. The worker's egress restriction is enforced by the
 // GMC's direct-egress workload NetworkPolicy (verified in the GMC suite + kind e2e).
 func TestV2_RunnerSet_DirectEgress_WorkerHasNoProxy(t *testing.T) {
 	const ns = "v2-rs-direct-worker"
@@ -312,7 +312,7 @@ func TestV2_RunnerSet_DirectEgress_WorkerHasNoProxy(t *testing.T) {
 }
 
 // waitForSetTemplateSource waits until the RunnerSet reports the expected
-// status.templateSource (Q172): which rung of the template-resolution chain resolved.
+// status.templateSource: which rung of the template-resolution chain resolved.
 func waitForSetTemplateSource(t *testing.T, ns, name, want string) {
 	t.Helper()
 	require.Eventually(t, func() bool {
@@ -325,7 +325,7 @@ func waitForSetTemplateSource(t *testing.T, ns, name, want string) {
 }
 
 // TestV2_RunnerSet_ResolvesViaGatewayDefaultTemplate: a RunnerSet with no templateRef
-// of its own inherits the gateway's defaultTemplateRef (Q172, §H.4, rung 2) — it
+// of its own inherits the gateway's defaultTemplateRef (§H.4, rung 2) — it
 // reaches Ready and reports status.templateSource=GatewayDefault.
 func TestV2_RunnerSet_ResolvesViaGatewayDefaultTemplate(t *testing.T) {
 	const ns = "v2-rs-gw-default-tmpl"

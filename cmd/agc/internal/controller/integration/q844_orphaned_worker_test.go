@@ -25,7 +25,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// Q844 — a scale-set worker that was already gone when the AGC came back.
+// A scale-set worker that was already gone when the AGC came back.
 //
 // Preemption and drain both DELETE their victim, and on this tier the pod is the only
 // place the run identity is recorded. An AGC down across the teardown therefore saw
@@ -104,7 +104,7 @@ func (f *orphanFixture) startAGC(t *testing.T) func() {
 
 // storedInFlight reads the in-flight records out of the RunnerSet's guard ConfigMap, the
 // way a restarted AGC does. It addresses the ConfigMap by name rather than by the
-// RunnerSet label: the set's recovery-claim ledger carries the same label (Q1108), so a
+// RunnerSet label: the set's recovery-claim ledger carries the same label, so a
 // label list returns two objects in an order nothing pins.
 func (f *orphanFixture) storedInFlight(t *testing.T) []scalesetlistener.InFlightJob {
 	t.Helper()
@@ -121,7 +121,7 @@ func (f *orphanFixture) storedInFlight(t *testing.T) []scalesetlistener.InFlight
 
 // recoveryClaimed reports whether podName's recovery is recorded in the RunnerSet's
 // recovery-claim ledger — the durable at-most-once record that outlives both the pod
-// and the AGC process (Q1108).
+// and the AGC process.
 func (f *orphanFixture) recoveryClaimed(t *testing.T, podName string) bool {
 	t.Helper()
 	var cm corev1.ConfigMap
@@ -161,14 +161,14 @@ func (f *orphanFixture) worker(t *testing.T) corev1.Pod {
 	return pod
 }
 
-// TestAGC_ScaleSet_WorkerLostWhileTheAGCWasDownIsRecovered is the property Q844 exists
-// for, played out in order: a worker is running and recorded, the AGC goes away, the
-// worker is destroyed and its job concludes failed at GitHub — which is what the Q385
-// SIGTERM relay does on a preemption — and the AGC comes back to a pod that is gone and
-// a conclusion that says nothing about why.
+// TestAGC_ScaleSet_WorkerLostWhileTheAGCWasDownIsRecovered is the property the
+// orphaned-worker scan exists for, played out in order: a worker is running and
+// recorded, the AGC goes away, the worker is destroyed and its job concludes failed at
+// GitHub — which is what the SIGTERM relay does on a preemption — and the AGC comes
+// back to a pod that is gone and a conclusion that says nothing about why.
 //
-// Before Q844 the second generation had nothing to read and the run needed a manual
-// re-run. The persisted record is the only thing that changes that.
+// Without the persisted in-flight record the second generation would have nothing to
+// read and the run would need a manual re-run.
 func TestAGC_ScaleSet_WorkerLostWhileTheAGCWasDownIsRecovered(t *testing.T) {
 	f := newOrphanFixture(t, "v2-rs-ss-vanished", "ss-vanished", "linux-vanished")
 
@@ -195,7 +195,7 @@ func TestAGC_ScaleSet_WorkerLostWhileTheAGCWasDownIsRecovered(t *testing.T) {
 		"a restarted AGC must re-run the run whose worker went away while it was down")
 }
 
-// TestAGC_ScaleSet_RecoveredDrainIsNotReRunAfterARestart is the property Q1108 adds to
+// TestAGC_ScaleSet_RecoveredDrainIsNotReRunAfterARestart is the property the ledger adds to
 // the two above, and the one the pod could never carry: the at-most-once record has to
 // outlive the pod AND the process. A drain is recovered while the AGC is up, the pod
 // goes, and the in-flight record stays — because the only thing that retires it is the

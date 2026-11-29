@@ -14,7 +14,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// Q420: a ScaleSet worker that registers but never receives its job sits at
+// A ScaleSet worker that registers but never receives its job sits at
 // "Listening for Jobs" forever. The reaper counted PodRunning as active with no
 // deadline of any kind, so such a pod held a concurrency slot, a quota slot, and a
 // node until an operator deleted it by hand. The deadline now comes from the
@@ -43,7 +43,7 @@ func markRunningWithCompletedJob(t *testing.T, pod *corev1.Pod, completedAgo tim
 	require.NoError(t, k8sClient.Status().Update(ctx, pod))
 }
 
-// TestV2_RunnerSet_OrphanedRunningPodReaped proves the Q420 arm end to end: a Running
+// TestV2_RunnerSet_OrphanedRunningPodReaped proves the orphaned-Running arm end to end: a Running
 // worker pod whose job completed past the grace is deleted, while a Running pod within
 // the grace and a Running pod whose job is still assigned are both left alone.
 func TestV2_RunnerSet_OrphanedRunningPodReaped(t *testing.T) {

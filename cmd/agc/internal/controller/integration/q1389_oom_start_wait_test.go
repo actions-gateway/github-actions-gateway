@@ -24,7 +24,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// TestV2_RunnerSet_ScaleSet_KilledWorkerIsClaimedAtItsStart (Q1389) takes the order dogfood
+// TestV2_RunnerSet_ScaleSet_KilledWorkerIsClaimedAtItsStart takes the order dogfood
 // measured through the real wiring: the runner is killed for memory before its JobStarted is
 // handled, and the start arrives on the Failed pod. The only reconcile worker is parked, so
 // the start's own pod event must be what claims the kill.

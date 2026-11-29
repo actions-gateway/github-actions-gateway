@@ -14,7 +14,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// The consumer half of cross-namespace EgressProxy sharing (Q166, M4, §H.9).
+// The consumer half of cross-namespace EgressProxy sharing (M4, §H.9).
 //
 // The AGC never evaluates allowedNamespaces and never reads the remote EgressProxy:
 // its cache and Role are scoped to its own namespace, so it cannot. The GMC decides
@@ -84,7 +84,7 @@ func TestV2_RunnerSet_UngrantedCrossNamespaceProxy_FailsClosed(t *testing.T) {
 //
 // The revoke wait is satisfied by the share re-check or by an incidental listener
 // wake, and cannot tell them apart — which is why it flaked before the re-check
-// existed (Q999). GrantArrivingLaterResolves below is the leg that proves the poll,
+// existed. GrantArrivingLaterResolves below is the leg that proves the poll,
 // having no incidental wake available to it.
 func TestV2_RunnerSet_GrantedCrossNamespaceProxy_ResolvesAndRevokes(t *testing.T) {
 	const ns = "v2-rs-share-granted"

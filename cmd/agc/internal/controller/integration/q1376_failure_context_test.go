@@ -16,7 +16,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// TestV2_RunnerSet_ScaleSet_FailedJobsContextIsItsFinishedWorker (Q1376) takes the order
+// TestV2_RunnerSet_ScaleSet_FailedJobsContextIsItsFinishedWorker takes the order
 // dogfood measured through the real wiring: the failed job's completion arrives while its
 // worker runs, and the record gains the worker's terminal state when the pod finishes.
 func TestV2_RunnerSet_ScaleSet_FailedJobsContextIsItsFinishedWorker(t *testing.T) {

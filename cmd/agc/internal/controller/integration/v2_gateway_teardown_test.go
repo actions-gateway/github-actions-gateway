@@ -14,7 +14,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
-// Q547: deleting an ActionsGateway removes the AGC that is the tenant's only worker
+// Deleting an ActionsGateway removes the AGC that is the tenant's only worker
 // reaper, but not the worker pods — they are owned by the RunnerSet, which survives
 // gateway deletion by design. The pods then keep their do-not-disrupt annotations and
 // pin a billable node until the kubelet's activeDeadlineSeconds fires, up to
@@ -61,7 +61,7 @@ func TestV2_RunnerSet_GatewayTeardownReapsWorkers(t *testing.T) {
 	waitForSetReadyReason(t, ns, "teardown-set", metav1.ConditionTrue, v2.ReasonListenerActive)
 
 	// A Running worker with no completion stamp is the pod the ordinary reaper retains
-	// forever — the one that pinned the node in the 2026-07-31 dogfood observation.
+	// forever — the one that pinned the node in the dogfood observation.
 	running := createV2WorkerPod(t, ns, "teardown-set", "worker-running")
 	running.Status.Phase = corev1.PodRunning
 	require.NoError(t, k8sClient.Status().Update(ctx, running))

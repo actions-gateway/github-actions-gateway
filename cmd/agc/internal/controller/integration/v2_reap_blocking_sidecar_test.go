@@ -15,7 +15,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
-// These tests exercise the Q249 reap-blocking-sidecar warning end-to-end against the
+// These tests exercise the reap-blocking-sidecar warning end-to-end against the
 // real apiserver: the AGC reconciler surfaces the advisory PossibleReapBlockingSidecar
 // condition from the resolved template, gated by the self-exiting-sidecars opt-out —
 // and, critically, the condition NEVER blocks the RunnerSet from reaching Ready.

@@ -16,8 +16,8 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
-// Q438 closes the residual TestV2_RunnerSet_RestartReclaimsOrphanedWorkers
-// measured and deliberately left open: a Running worker with no completion stamp
+// These tests close the residual TestV2_RunnerSet_RestartReclaimsOrphanedWorkers
+// measures and deliberately leaves open: a Running worker with no completion stamp
 // has no deadline of any kind, so a restarted AGC retains it forever. The fix is a
 // deadline stamped when the pod is created — the pod's activeDeadlineSeconds —
 // because at reconcile time that orphan is indistinguishable from a worker running
@@ -110,13 +110,13 @@ func TestV2_RunnerSet_ScaleSet_WorkerCarriesLifetimeDeadline(t *testing.T) {
 		"the RunnerSet's maxWorkerLifetime must reach the pod verbatim")
 }
 
-// TestV2_RunnerSet_RestartReclaimsWorkerKilledByLifetimeCap is the Q438 residual
+// TestV2_RunnerSet_RestartReclaimsWorkerKilledByLifetimeCap is the residual
 // class, now bounded. It is deliberately the same restart shape as
 // TestV2_RunnerSet_RestartReclaimsOrphanedWorkers' fourth orphan — a worker the
 // running process never knew about, with no completion stamp — with one thing
 // changed: the kubelet has since killed it for exceeding its deadline.
 //
-// The Q435 test asserts that pod is retained forever with require.Never. This one
+// The restart-reclaim test asserts that pod is retained forever with require.Never. This one
 // asserts the same pod, once its deadline has fired, is reclaimed. Together they
 // are the before and after of the gap.
 func TestV2_RunnerSet_RestartReclaimsWorkerKilledByLifetimeCap(t *testing.T) {
@@ -145,7 +145,7 @@ func TestV2_RunnerSet_RestartReclaimsWorkerKilledByLifetimeCap(t *testing.T) {
 		driveToRunning(t, p)
 	})
 	// A control that stays Running and unstamped: the deadline has not fired for
-	// it, so the Q435 behaviour must be unchanged and it must survive. Without
+	// it, so the restart-reclaim behaviour must be unchanged and it must survive. Without
 	// this, a reaper bug that deleted every unstamped Running pod would pass.
 	survivor := createOrphanedV2WorkerPod(t, ns, "lifetime-set", "orphan-still-running", func(p *corev1.Pod) {
 		driveToRunning(t, p)
@@ -164,7 +164,7 @@ func TestV2_RunnerSet_RestartReclaimsWorkerKilledByLifetimeCap(t *testing.T) {
 		"a worker killed by its lifetime cap carries a durable deadline, so a restarted AGC must reclaim it (Q438)")
 
 	// The reaper is demonstrably live — it has just deleted the pod above — and the
-	// unstamped Running worker is still retained. Q438 bounds the orphan; it does
+	// unstamped Running worker is still retained. The lifetime cap bounds the orphan; it does
 	// not start reaping live jobs.
 	require.Never(t, func() bool { return podGone(ns, "orphan-still-running") },
 		3*time.Second, 200*time.Millisecond,

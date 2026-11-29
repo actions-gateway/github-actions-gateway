@@ -14,7 +14,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// TestPodLevelResources_RefuseWhatTheRaiseIsHeldTo (Q1402) pins, against a real API
+// TestPodLevelResources_RefuseWhatTheRaiseIsHeldTo pins, against a real API
 // server, the two rules podLevelMemoryRoom and capAtPodLimit encode: a container's
 // limit is at or below the pod's, and the containers' requests together are at or
 // below an explicit pod request. Where the pod sets only limits, its request is
@@ -59,7 +59,7 @@ func TestPodLevelResources_RefuseWhatTheRaiseIsHeldTo(t *testing.T) {
 			corev1.ResourceRequirements{Requests: mem("2816Mi"), Limits: mem("8Gi")},
 			corev1.ResourceRequirements{Requests: mem("2304Mi"), Limits: mem("2304Mi")}),
 			"", "2816Mi"},
-		// Q1424: the defaulted pod request against the pod's own limit.
+		// The defaulted pod request against the pod's own limit.
 		{"pod limits only, requests together above the pod's limit", pod("defaulted-above",
 			corev1.ResourceRequirements{Limits: mem("2560Mi")},
 			corev1.ResourceRequirements{Requests: mem("2304Mi"), Limits: mem("2560Mi")}),

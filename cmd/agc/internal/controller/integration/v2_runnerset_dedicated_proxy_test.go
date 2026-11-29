@@ -19,7 +19,7 @@ import (
 )
 
 // TestV2_RunnerSet_DedicatedProxyPool: two RunnerSets under one gateway egress
-// through different pools when one names its own proxyRef (Q567, appendix-g §G.5).
+// through different pools when one names its own proxyRef (appendix-g §G.5).
 // The light set inherits the gateway's defaultProxyRef; the heavy set's proxyRef
 // overrides it, so its worker carries the dedicated pool's address and CA and none
 // of the shared pool's. Each EgressProxy gets its own Deployment/Service/HPA from the

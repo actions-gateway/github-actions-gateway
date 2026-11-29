@@ -47,7 +47,7 @@ import (
 // scaleSetTestMetrics is the shared scale-set metrics registry for the integration
 // tests. It registers into a throwaway prometheus.Registry rather than the global
 // controller-runtime one, so it neither collides with the AGC's real collectors nor
-// with a second NewMetrics call (Q288). Counters are labelled per
+// with a second NewMetrics call. Counters are labelled per
 // (namespace, runner_set), so the tests' distinct namespaces keep independent series.
 var scaleSetTestMetrics = scalesetlistener.NewMetrics(prometheus.NewRegistry())
 
@@ -58,7 +58,7 @@ var scaleSetTestMetrics = scalesetlistener.NewMetrics(prometheus.NewRegistry())
 // assert the reconciler → listener recorder path increments end-to-end.
 //
 // It returns a stop function that shuts the manager down and blocks until it has
-// drained — how a test models an AGC process going away mid-flight (Q435). Callers
+// drained — how a test models an AGC process going away mid-flight. Callers
 // that only need one long-lived manager ignore it; the same shutdown is registered
 // as a t.Cleanup either way, and calling stop twice is a no-op.
 //
@@ -118,7 +118,7 @@ func startRunnerSetReconcilerWithScaleSetClients(t *testing.T, clients scaleSetC
 	_, _ = tm.Token(mgrCtx)
 
 	p := provisioner.NewProvisioner(mgr.GetClient(), nil, slog.Default())
-	// The uncached reader the orphaned-worker scan lists pods through (Q844), exactly as
+	// The uncached reader the orphaned-worker scan lists pods through, exactly as
 	// main.go wires it: that scan acts on a pod's absence, so a cold cache would read as
 	// a whole set's workers having been disrupted.
 	p.APIReader = mgr.GetAPIReader()
@@ -133,7 +133,7 @@ func startRunnerSetReconcilerWithScaleSetClients(t *testing.T, clients scaleSetC
 		TokenManager: tm,
 		Provisioner:  p,
 		// The uncached reader the scale-set guard ConfigMap and the projected proxy-share
-		// ConfigMap are read through (Q166, Q606, Q1064, Q1078), exactly as main.go
+		// ConfigMap are read through, exactly as main.go
 		// wires it.
 		APIReader: mgr.GetAPIReader(),
 		// The process-wide counters, so a test can read a metric as a delta against a
@@ -141,9 +141,9 @@ func startRunnerSetReconcilerWithScaleSetClients(t *testing.T, clients scaleSetC
 		Metrics:         sharedListenerMetrics(),
 		ScaleSetMetrics: scaleSetTestMetrics,
 		// The uncached reader the capacity gate reads pod Events through on a cluster
-		// that can grow (Q406, Q470), exactly as main.go wires it.
+		// that can grow, exactly as main.go wires it.
 		EventReader: mgr.GetAPIReader(),
-		// A mutable stub sizing source (Q359 Phase 2): empty by default (no sizing
+		// A mutable stub sizing source: empty by default (no sizing
 		// status is written), populated per-test via sizingStub.Set — concurrency-safe,
 		// so tests may seed it while the manager runs.
 		Sizing:                &sizingStub{},
@@ -245,7 +245,7 @@ func TestV2_RunnerSet_ScaleSet_ProvisionsWorkerOnJobAssigned(t *testing.T) {
 
 	// The reconciler wired a per-RunnerSet Prometheus recorder into the listener: the
 	// assigned job counts as assigned and its successful provision counts as
-	// provisioned, under this set's (namespace, runner_set) labels (Q264 P4).
+	// provisioned, under this set's (namespace, runner_set) labels.
 	require.Eventually(t, func() bool {
 		return testutil.ToFloat64(scaleSetTestMetrics.JobsProvisionedTotal.WithLabelValues(ns, "ss-set")) >= 1
 	}, 10*time.Second, 50*time.Millisecond, "the scale-set tier must count the provisioned worker")
@@ -287,7 +287,7 @@ func TestV2_RunnerSet_ScaleSet_ProvisionsWorkerOnJobAssigned(t *testing.T) {
 	assert.NotContains(t, secret.Data, "payload", "the scale-set worker Secret carries no acquired payload")
 
 	// Once the pod exists it is the Secret's only owner, so the garbage collector takes
-	// the credential with the pod however the pod goes (Q1154). The apiserver accepting
+	// the credential with the pod however the pod goes. The apiserver accepting
 	// the patch is part of what this asserts.
 	assert.Eventually(t, func() bool {
 		var got corev1.Secret
@@ -312,7 +312,7 @@ func TestV2_RunnerSet_ScaleSet_ProvisionsWorkerOnJobAssigned(t *testing.T) {
 	}, 20*time.Second, 100*time.Millisecond, "the RunnerSet finalizer must be removed after teardown")
 }
 
-// TestV2_RunnerSet_ScaleSet_SessionFailureConditionsReachStatus proves the Q325
+// TestV2_RunnerSet_ScaleSet_SessionFailureConditionsReachStatus proves the session-failure
 // wiring end-to-end against the real apiserver: a session failure the scale-set
 // listener detects (an unauthorized queue-token refresh — revoked credentials)
 // lands on the RunnerSet's .status.conditions as Degraded=True/Unauthorized via the
@@ -397,12 +397,11 @@ func TestV2_RunnerSet_ScaleSet_SessionFailureConditionsReachStatus(t *testing.T)
 	}, 20*time.Second, 200*time.Millisecond, "recovery must clear Degraded back to False/SessionAuthorized")
 }
 
-// TestV2_RunnerSet_ScaleSet_EvictedWorkerTriggersRerun is the Q417 proof at the tier the
-// unit tests cannot reach. The unit tests pin that the provisioner stamps identity when
+// TestV2_RunnerSet_ScaleSet_EvictedWorkerTriggersRerun proves eviction recovery at the tier
+// the unit tests cannot reach. The unit tests pin that the provisioner stamps identity when
 // asked and re-runs when handed an evicted pod; only this one shows the reconciler
-// actually connects the two on a pod that came out of the real provisioning path — which
-// is exactly what was missing before, the same gap Q373 had (a wired Provision closure
-// and no second half at all).
+// actually connects the two on a pod that came out of the real provisioning path, a
+// connection each half's unit tests pass without.
 //
 // envtest runs no kubelet, so the test plays that role and drives the worker pod to
 // PodFailed/Evicted through the status subresource.
@@ -529,7 +528,7 @@ func TestV2_RunnerSet_ScaleSet_EvictedWorkerTriggersRerun(t *testing.T) {
 		"repeated reconciles of one evicted pod must not spend more of the run's retry budget")
 }
 
-// TestV2_RunnerSet_ScaleSet_ReclaimsJobSecretOnCompletion is the Q373 proof at the tier
+// TestV2_RunnerSet_ScaleSet_ReclaimsJobSecretOnCompletion proves the reclaim at the tier
 // the unit tests cannot reach: it exercises the whole reconciler → listener → provisioner
 // wiring against a real apiserver. The unit tests pin that the provisioner reclaims when
 // asked and that the listener asks on a terminal completion; only this one shows the
@@ -616,10 +615,10 @@ func TestV2_RunnerSet_ScaleSet_ReclaimsJobSecretOnCompletion(t *testing.T) {
 		"the RunnerSet must still exist — the reclaim is steady-state, not teardown")
 }
 
-// TestV2_RunnerSet_ScaleSet_QuotaHeadroomBoundsAdvertisedCapacity is the Q443 proof at
-// the tier that matters: the pre-claim quota rung was wired into Provisioner.Admit,
-// which reconcileScaleSetListener never reaches, so a quota-blocked job on the default
-// acquisition tier was assigned anyway and left to createPodWithQuotaRetry — holding
+// TestV2_RunnerSet_ScaleSet_QuotaHeadroomBoundsAdvertisedCapacity proves the pre-claim
+// quota rung on the tier that matters. reconcileScaleSetListener never reaches
+// Provisioner.Admit, so without the advertised bound a quota-blocked job on the default
+// acquisition tier would be assigned anyway and left to createPodWithQuotaRetry — holding
 // the GitHub job lock across the retry budget and abandoning the pod on exhaustion.
 //
 // The assertion is deliberately server-side (AssignedJobCount on the fake, which
@@ -706,10 +705,10 @@ func TestV2_RunnerSet_ScaleSet_QuotaHeadroomBoundsAdvertisedCapacity(t *testing.
 	}, 20*time.Second, 50*time.Millisecond, "the job that waited for headroom must provision its worker once assigned")
 }
 
-// TestV2_RunnerSet_ScaleSet_ReapDeregistersRunnerRecord is the Q550 fix proven through
-// the real reconciler wiring, which is where the defect actually lived: the listener
-// minted a runner name and the Provision closure dropped it, so the name never reached
-// the pod and no reap path could deregister anything. Only a tier that runs the real
+// TestV2_RunnerSet_ScaleSet_ReapDeregistersRunnerRecord proves deregistration through
+// the real reconciler wiring, which is where the name can be lost: if the Provision
+// closure drops the runner name the listener minted, the name never reaches the pod
+// and no reap path can deregister anything. Only a tier that runs the real
 // reconciler against a real apiserver can observe that, which is why the unit tests
 // (which construct the listener handle by hand) are not sufficient here.
 //

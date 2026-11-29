@@ -17,11 +17,11 @@ import (
 
 // templateLibraryDir is the shipped runner template library, reached through a
 // testdata/ symlink so the read resolves inside this module root and go keeps it
-// as a test-cache input (Q902).
+// as a test-cache input.
 const templateLibraryDir = "testdata/templates"
 
 // TestTemplateLibrary_Admitted applies every shipped library entry to a real
-// apiserver (Q554).
+// apiserver.
 //
 // The library's admission rule is that only what CI exercises may ship, because
 // a golden template is an implicit claim that it works. The dogfood e2e lane

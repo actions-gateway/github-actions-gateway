@@ -26,7 +26,7 @@ import (
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 )
 
-// These tests exercise the M3b multi-gateway scoping (Q167) against the real
+// These tests exercise the M3b multi-gateway scoping against the real
 // apiserver: each AGC's RunnerSet informer is field-selector-scoped to its own
 // gateway (spec.gatewayRef.name), so N gateways in one namespace each reconcile
 // only their own RunnerSets — the isolation boundary. They also prove the
@@ -78,7 +78,7 @@ func startScopedRunnerSetReconciler(t *testing.T, gatewayName string) {
 		Client:       mgr.GetClient(),
 		TokenManager: tm,
 		Provisioner:  p,
-		// Parity with main.go (Q1078). No read this suite takes routes through it: the
+		// Parity with main.go. No read this suite takes routes through it: the
 		// proxy is colocated.
 		APIReader:             mgr.GetAPIReader(),
 		GatewayName:           gatewayName,
@@ -178,7 +178,7 @@ func TestV2_RunnerSet_ResolvesClusterRunnerTemplate(t *testing.T) {
 	waitForSetReadyReason(t, ns, "crt-set", metav1.ConditionTrue, v2.ReasonListenerActive)
 }
 
-// defaultCRT builds a cluster-default-marked ClusterRunnerTemplate (Q172).
+// defaultCRT builds a cluster-default-marked ClusterRunnerTemplate.
 func defaultCRT(name string) *v2.ClusterRunnerTemplate {
 	return &v2.ClusterRunnerTemplate{
 		ObjectMeta: metav1.ObjectMeta{
@@ -196,7 +196,7 @@ func defaultCRT(name string) *v2.ClusterRunnerTemplate {
 
 // TestV2_RunnerSet_ResolvesViaClusterDefaultTemplate: a RunnerSet with no templateRef,
 // under a gateway with no defaultTemplateRef, resolves the single cluster-default
-// ClusterRunnerTemplate (Q172, §H.4, rung 3) — Ready + status.templateSource=ClusterDefault.
+// ClusterRunnerTemplate (§H.4, rung 3) — Ready + status.templateSource=ClusterDefault.
 func TestV2_RunnerSet_ResolvesViaClusterDefaultTemplate(t *testing.T) {
 	if m := serverMinor(t); m < 31 {
 		t.Skipf("CRD field selectors (KEP-4358) are queryable only on k8s >= 1.31; apiserver is 1.%d", m)
@@ -224,8 +224,8 @@ func TestV2_RunnerSet_ResolvesViaClusterDefaultTemplate(t *testing.T) {
 
 // TestV2_RunnerSet_AmbiguousClusterDefaultFailsClosed: when two ClusterRunnerTemplates
 // are both marked the cluster default, a RunnerSet falling through to the cluster-default
-// rung fails closed Ready=False/AmbiguousDefault rather than silently picking one (Q172,
-// §H.4, the ≤1-default invariant enforced at runtime). Removing one default lets it
+// rung fails closed Ready=False/AmbiguousDefault rather than silently picking one (§H.4,
+// the ≤1-default invariant enforced at runtime). Removing one default lets it
 // resolve, proving the watch-driven recovery.
 func TestV2_RunnerSet_AmbiguousClusterDefaultFailsClosed(t *testing.T) {
 	if m := serverMinor(t); m < 31 {

@@ -15,7 +15,7 @@ import (
 	"k8s.io/utils/ptr"
 )
 
-// Shared worker storage against the real apiserver (Q719).
+// Shared worker storage against the real apiserver.
 //
 // The unit half (cmd/agc/internal/provisioner/worker_shared_storage_test.go) drives
 // the pod builder against a fake client, which cannot fail on a schema: it holds Go
