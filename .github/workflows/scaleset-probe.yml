@@ -1,4 +1,4 @@
-# Q264 probe fixture — dispatch-only, never runs in normal CI.
+# Scale-set probe fixture — dispatch-only, never runs in normal CI.
 #
 # Queues jobs on runs-on: gag-probe-scaleset so the cmd/probe Investigation E
 # scenario (PROBE_SCALESET_TEST=true, and the E2 capacity test) can observe

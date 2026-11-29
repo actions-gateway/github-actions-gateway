@@ -62,15 +62,15 @@ jobs:
         # GitHub API call (@actions/github Octokit carries no retry plugin), so a
         # single transient 5xx fails this job and, with it, the gate. Survive it:
         # the job outputs below fail OPEN, running the gated jobs rather than
-        # skipping them when the diff could not be classified (Q363).
+        # skipping them when the diff could not be classified.
         continue-on-error: true
         with:
           filters: |
             code:
               # api/** and scaleset/** are go.work modules, so scripts/security/go-vulncheck.sh
               # (which loops `workspace_modules`) scans them and the baked images
-              # link them in via cmd/{agc,gmc}. Both were missing until Q400, so a
-              # change confined to either module skipped govulncheck and trivy.
+              # link them in via cmd/{agc,gmc}. Without them, a
+              # change confined to either module would skip govulncheck and trivy.
               - 'api/**'
               - 'broker/**'
               - 'cmd/**'
@@ -85,7 +85,7 @@ jobs:
               # The root Dockerfile builds every image the trivy matrix scans.
               - 'Dockerfile'
               - 'Makefile'
-              # This job's scan backends are scripts/security/ (Q571); fetch/ is
+              # This job's scan backends are scripts/security/; fetch/ is
               # the pinned-binary download and buildkit pre-pull it runs first.
               - 'scripts/security/**'
               - 'scripts/fetch/**'
@@ -102,7 +102,7 @@ jobs:
               - 'scripts/ci/pins.env'
       # A JS action reports failure only as an ::error:: annotation, so a rerun
       # that replaces the check run erases it — leaving a log that simply stops
-      # after `Invoking listFiles` with no error anywhere (Q363). Say it plainly.
+      # after `Invoking listFiles` with no error anywhere. Say it plainly.
       - name: warn when change detection failed
         if: steps.filter.outcome == 'failure'
         run: echo "::warning::paths-filter could not classify the diff; assuming every filter matched so the gated jobs run"
@@ -142,7 +142,8 @@ jobs:
   # fix without forking the runner. Gating PRs on those would red-gate unrelated
   # work, so worker is report-only (exit-code 0): findings are printed for
   # visibility but never block. Runner-base CVEs are addressed by bumping the
-  # pinned tag (tracked via the dependabot 'docker' ecosystem + Q70).
+  # pinned tag, which the dependabot 'docker' ecosystem tracks.
+  # TODO(Q70): make the worker leg blocking once its upstream base scans clean.
   trivy:
     needs: [changes]
     if: needs.changes.outputs.code == 'true' || github.event_name == 'push'
@@ -157,7 +158,7 @@ jobs:
       # Local-only tag the cached builder image is restored under, and what the
       # buildx driver below boots from. `docker load` cannot restore a manifest
       # digest, so ${BUILDKIT_IMAGE} itself would never resolve from the cache
-      # (Q460 — see scripts/fetch/prepull-image-cached.sh). The pin is not weakened:
+      # (see scripts/fetch/prepull-image-cached.sh). The pin is not weakened:
       # the cold-path pull is still digest-verified against ${BUILDKIT_IMAGE} and
       # the cache key below carries that digest, so this tag can only ever name
       # the bytes that pin selected. Keep BUILDKIT_IMAGE as the source of truth —
@@ -217,8 +218,8 @@ jobs:
       - name: Cache buildkit builder image
         # Every shard of this matrix pre-pulls the same ~200 MB builder image, so
         # without a cache one run means one concurrent anonymous Docker Hub pull
-        # per shard — the rate-limit pressure that burned a shard's whole retry
-        # budget on #895 (Q460). Keyed on the digest-pinned ref so an updatecli
+        # per shard — the rate-limit pressure that has burned a shard's whole retry
+        # budget. Keyed on the digest-pinned ref so an updatecli
         # bump invalidates it; on a cold key every shard misses and races to
         # save it, and the losers log a benign "unable to reserve cache"
         # warning.
@@ -244,7 +245,7 @@ jobs:
         #
         # Created here rather than by the action's driver-opts: since v4.4.0 the
         # action runs `docker pull` on the driver-opts image before creating a
-        # builder, which a local-only tag cannot satisfy (#1979: pull access
+        # builder, which a local-only tag cannot satisfy (pull access
         # denied for local/buildkit). It skips that pull for a builder that
         # already exists, and buildx's own boot falls back to the local image.
         run: |
@@ -255,9 +256,9 @@ jobs:
           # Adopts and boots the builder created above; `use` is already set.
           name: scan-builder
       # Two attempts: the base-image pull inside the build reaches the registry
-      # with no retry of its own. Measured 2026-08-14 on #1515, this leg 403'd
+      # with no retry of its own. Measured 2026-08-14, this leg 403'd
       # HEAD-ing the pinned distroless digest while three sibling shards pulled
-      # that same digest green in the same run (Q863). Same digest, different
+      # that same digest green in the same run. Same digest, different
       # result, is the transport failing, so the retry is on the transport and
       # the Dockerfile's digest pins are untouched.
       #
@@ -310,7 +311,7 @@ jobs:
         # that action fetches anchore's install.sh from raw.githubusercontent and
         # runs it with NO retry, so a single transient CDN denial reddened this
         # whole job — measured twice on 2026-08-12, `HTTP status=000` on `main`
-        # and on #1406 (Q806). download-verified.sh retries and refuses to write
+        # and on a pull request. download-verified.sh retries and refuses to write
         # bytes that miss SYFT_SHA256, so the flake is absorbed without loosening
         # what runs. Mirrors publish.yml, which installs the same pinned syft.
         run: |
@@ -430,9 +431,9 @@ jobs:
     steps:
       # `always()` above makes a skipped need a pass, by design — so a green
       # gate reads the same whether the jobs it guards ran or never started, and
-      # the check UI has nowhere to say which (Q872 gave the two e2e lanes this;
-      # Q898 the rest). Ordered before the gate step so a failing gate still
-      # reports. Narration only: the required check is unchanged.
+      # the check UI has nowhere to say which. Ordered before the gate step so a
+      # failing gate still reports. Narration only: the required check is
+      # unchanged.
       #
       # Driven off `toJSON(needs)` rather than a hand-written env var per job, so
       # a job added to `needs:` above appears here without a second edit — the

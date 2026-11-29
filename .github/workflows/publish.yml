@@ -2,7 +2,7 @@ name: publish
 
 # Build, push, sign, and SBOM-attest the eight first-party images on a release.
 #
-# Images are MULTI-ARCH (linux/amd64 + linux/arm64, Q97): each push produces an
+# Images are MULTI-ARCH (linux/amd64 + linux/arm64): each push produces an
 # OCI image index, and the digest recorded everywhere (signature, run summary,
 # chart pins) is the INDEX digest — the kubelet resolves the per-arch manifest
 # from it at pull time. The Dockerfiles cross-compile Go in a $BUILDPLATFORM
@@ -17,8 +17,8 @@ name: publish
 # SBOM (generated with syft, one per architecture) is attached to each per-arch
 # manifest as a cosign attestation, itself keyless-signed.
 #
-# A signed SLSA BUILD-PROVENANCE attestation (actions/attest-build-provenance,
-# Q103) is also attached to each image's index digest as an OCI referrer. It
+# A signed SLSA BUILD-PROVENANCE attestation (actions/attest-build-provenance)
+# is also attached to each image's index digest as an OCI referrer. It
 # travels the SAME keyless path — ambient OIDC → Fulcio cert → Rekor — so the
 # provenance is authenticated (SLSA Build L2), not the unsigned, overwritable
 # attestation buildx emits by default (which we disable). Reaching SLSA Build
@@ -59,7 +59,7 @@ jobs:
   # the site's default landing page advertising a two-releases-old version until
   # it was caught by hand.
   #
-  # The version is now DERIVED from the git tags at build time (Q393,
+  # The version is DERIVED from the git tags at build time (see
   # hooks/release_version.py), so no hand-edited string is left to forget. This
   # gate proves that derivation rather than trusting it: it builds the site the
   # same way pages.yml will and asserts the RENDERED banner names this tag. A hook
@@ -94,7 +94,7 @@ jobs:
           tag="${INPUT_TAG:-${GITHUB_REF_NAME}}"
           version="${tag#v}"
 
-          # Same prerelease test as the publish job's tag resolver (Q293): SemVer
+          # Same prerelease test as the publish job's tag resolver: SemVer
           # core 0.x, or any '-' suffix (-rc/-alpha/-beta).
           if [[ "${version}" == 0.* || "${version}" == *-* ]]; then
             echo "Prerelease ${tag}: no docs are published for this tag, skipping."
@@ -129,7 +129,7 @@ jobs:
           echo "Rendered announce bar names ${tag}."
 
   # Second stop-ship gate, ahead of every publishing job: does a candidate that
-  # actually passed the dogfood validation cover this tag (Q879)?
+  # actually passed the dogfood validation cover this tag?
   #
   # The freeze rule between a validated candidate and the stable tag had two
   # halves and only one was ever machine-checked. release-freeze-watch.yml asks
@@ -143,7 +143,7 @@ jobs:
   # (docs/postmortems/2026-08-15-rc2-tagged-a-stale-commit.md), and a gate keyed on
   # the newest prerelease accepts whatever is newest, validated or not. What
   # superseded rc.2 was a person questioning the tag's commit directly. This reads
-  # the CI gate's own evidence instead (Q880): the artifact each
+  # the CI gate's own evidence instead: the artifact each
   # validate-candidate.yml run on main uploads, naming the candidate's commit and
   # every gate leg that passed. Only main's workflow can put one there, so unlike
   # the pushable `refs/validated/` marker it replaces, it is the gate's verdict
@@ -228,7 +228,7 @@ jobs:
           INPUT_TAG: ${{ github.event.inputs.tag }}
         run: |
           set -euo pipefail
-          # Defense in depth (Q124): the sign step below uses the ambient release
+          # Defense in depth: the sign step below uses the ambient release
           # OIDC identity, whose Fulcio cert records the ref this run executed
           # from. Refuse any non-tag ref so a workflow_dispatch from a branch can
           # never reach the sign step and mint a `refs/heads/...` signature.
@@ -267,10 +267,10 @@ jobs:
             type=raw,value=${{ steps.tag.outputs.tag }}
             type=sha,format=long
       # Two attempts, and exactly one digest. The base-image pull inside the
-      # build reaches the registry with no retry of its own: measured 2026-08-14
-      # on #1515, a security-scan shard 403'd HEAD-ing the pinned distroless
-      # digest while three siblings pulled that same digest green in the same run
-      # (Q863). Same digest, different result, is the transport failing, so the
+      # build reaches the registry with no retry of its own: measured 2026-08-14,
+      # a security-scan shard 403'd HEAD-ing the pinned distroless
+      # digest while three siblings pulled that same digest green in the same run.
+      # Same digest, different result, is the transport failing, so the
       # retry is on the transport and the Dockerfile's pins are untouched.
       #
       # This is NOT a copy of that security-scan retry, because this build pushes
@@ -293,7 +293,7 @@ jobs:
           file: Dockerfile
           target: ${{ matrix.name }}
           push: true
-          # Multi-arch (Q97): both platforms on every release. The result is an
+          # Multi-arch: both platforms on every release. The result is an
           # OCI image index; the digest resolved below is that INDEX digest —
           # the ref operators pin in chart values. No QEMU: the
           # Dockerfile cross-compiles Go on $BUILDPLATFORM and the runtime
@@ -306,8 +306,8 @@ jobs:
           build-args: |
             REVISION=${{ github.sha }}
             VERSION=${{ steps.tag.outputs.tag }}
-          # Release images build every layer from source — NO build cache
-          # (Q127). A `cache-from: type=gha` would let layers of a signed,
+          # Release images build every layer from source — NO build cache.
+          # A `cache-from: type=gha` would let layers of a signed,
           # released image be served from the PR-populated GHA BuildKit cache
           # rather than the tagged source: a poisoned cache entry (writable by any
           # PR build) would be baked into the release and keyless-signed as the
@@ -339,7 +339,7 @@ jobs:
         if: steps.build.outcome == 'failure'
         # `with:` is a copy of the first attempt's values; keep the two in step.
         # The rationale for each one is on the attempt above. `no-cache: true`
-        # above all: it is the Q127 supply-chain property, so a retry that
+        # above all: it is the supply-chain property, so a retry that
         # reintroduced a cache would publish exactly what the first attempt
         # refused to.
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -416,7 +416,7 @@ jobs:
         # Installed from the pinned release rather than via
         # anchore/sbom-action/download-syft: that action fetches anchore's
         # install.sh from raw.githubusercontent and runs it with NO retry, so a
-        # single transient CDN denial failed the step outright (Q806).
+        # single transient CDN denial failed the step outright.
         # download-verified.sh retries and refuses to write bytes that miss
         # SYFT_SHA256, so the flake is absorbed without loosening what runs.
         #
@@ -483,7 +483,7 @@ jobs:
           # attest and sign-blob in this file, keep cosign v3 writing the v2
           # format operators and Flux verify: v3.1.4's default stores image
           # signatures as OCI referrers, which cosign v2.5.2 reports as "no
-          # signatures found" (measured, Q1218). The flags are deprecated in v3,
+          # signatures found" (measured). The flags are deprecated in v3,
           # so a cosign that drops them fails here, at signing, rather than at an
           # operator's verify. `make cosign-pin-check` requires both.
           #
@@ -528,7 +528,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: write # checkout + create/upload the signed v2 CRD manifest release asset (Q276)
+      contents: write # checkout + create/upload the signed v2 CRD manifest release asset
       packages: write # push the chart + its signature to GHCR
       id-token: write # KEYLESS cosign — same Fulcio/Rekor flow as the images
     steps:
@@ -544,7 +544,7 @@ jobs:
           INPUT_TAG: ${{ github.event.inputs.tag }}
         run: |
           set -euo pipefail
-          # Defense in depth (Q124): reject non-tag refs so a branch dispatch
+          # Defense in depth: reject non-tag refs so a branch dispatch
           # can't reach the keyless chart sign step. See the image job's note.
           if [[ "${GITHUB_REF}" != refs/tags/* ]]; then
             echo "refusing to publish: ref '${GITHUB_REF}' is not a tag; publish runs only on v* tags" >&2
@@ -559,7 +559,7 @@ jobs:
             exit 1
           fi
           echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
-          # Derive whether this is a prerelease straight from the tag (Q293), so the
+          # Derive whether this is a prerelease straight from the tag, so the
           # chart's artifacthub.io/prerelease annotation and the GitHub Release's
           # --prerelease flag both flow from one source of truth — no hand-flipped
           # PR before/after each cut. A tag is a prerelease when its SemVer core is
@@ -575,7 +575,7 @@ jobs:
           echo "prerelease=${prerelease}" >> "${GITHUB_OUTPUT}"
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          # Cross-compiles the gag-migrate release binaries (Q306). Same Go version
+          # Cross-compiles the gag-migrate release binaries. Same Go version
           # source as the other workflows so the CLI is built with the toolchain the
           # rest of the release is.
           go-version-file: go.work
@@ -624,7 +624,7 @@ jobs:
           version="${TAG#v}"
           repo="oci://${REGISTRY}/${OWNER}/charts"
           # Stamp the tag-derived prerelease state into the chart's Artifact Hub
-          # annotation at package time (Q293). yq (mikefarah v4, preinstalled on
+          # annotation at package time. yq (mikefarah v4, preinstalled on
           # ubuntu-latest) writes it as a quoted string via strenv, matching the
           # committed format. This replaces the hand-flipped prerelease PR — the
           # in-repo value is now just a dev placeholder the pipeline overrides.
@@ -659,10 +659,10 @@ jobs:
           set -euo pipefail
           # The opt-in actions-gateway-crds-v2 chart (v2 CRDs), published
           # separately so the large pod-template CRDs do not bloat the main chart's
-          # Helm release (Q149). Same versioning/sign path as the main chart.
+          # Helm release. Same versioning/sign path as the main chart.
           version="${TAG#v}"
           repo="oci://${REGISTRY}/${OWNER}/charts"
-          # Same tag-derived prerelease stamp as the main chart (Q293).
+          # Same tag-derived prerelease stamp as the main chart.
           yq -i '.annotations["artifacthub.io/prerelease"] = strenv(PRERELEASE)' \
             charts/actions-gateway-crds-v2/Chart.yaml
           helm package charts/actions-gateway-crds-v2 \
@@ -687,11 +687,11 @@ jobs:
           PRERELEASE: ${{ steps.tag.outputs.prerelease }}
         run: |
           set -euo pipefail
-          # The node reporter's chart, which stands alone (Q1403). Same
+          # The node reporter's chart, which stands alone. Same
           # versioning/sign path as the main chart.
           version="${TAG#v}"
           repo="oci://${REGISTRY}/${OWNER}/charts"
-          # Same tag-derived prerelease stamp as the main chart (Q293).
+          # Same tag-derived prerelease stamp as the main chart.
           yq -i '.annotations["artifacthub.io/prerelease"] = strenv(PRERELEASE)' \
             charts/oom-reporter/Chart.yaml
           helm package charts/oom-reporter \
@@ -717,7 +717,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          # Have publish.yml write the whole Release (Q293) instead of leaving a
+          # Have publish.yml write the whole Release instead of leaving a
           # minimal, wrong-flag one for a maintainer to fix by hand. The pipeline
           # already holds every piece of data:
           #   - the eight immutable multi-arch INDEX digests operators pin to,
@@ -783,7 +783,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          # A helm-free manual install path (Q276): the opt-in v2 CRD chart is too
+          # A helm-free manual install path: the opt-in v2 CRD chart is too
           # large to `helm install` (its release Secret exceeds the 1 MiB limit), so
           # operators apply the rendered CRDs server-side. Ship that render as a
           # signed release asset so the manual path is a single command with no helm
@@ -815,12 +815,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          # gag-migrate (the one-shot upgrade-migration CLI) was source-build-only
-          # (Q306). Cross-compile it for the operator platform matrix and ship the
-          # binaries as release assets so running the migration needs neither a Go
-          # toolchain nor a repo checkout. Keyless-signed over a single SHA256SUMS
-          # manifest via the SAME Fulcio/Rekor sign-blob path as the v2 CRD asset
-          # above — no key material and no stored secret (the project forbids
+          # gag-migrate (the one-shot upgrade-migration CLI) is otherwise
+          # source-build-only. Cross-compile it for the operator platform matrix and
+          # ship the binaries as release assets so running the migration needs neither a
+          # Go toolchain nor a repo checkout. Keyless-signed over a single SHA256SUMS
+          # manifest via the SAME Fulcio/Rekor sign-blob path as the v2 CRD asset above
+          # — no key material and no stored secret (the project forbids
           # secrets-as-config). Verify with `cosign verify-blob --bundle
           # SHA256SUMS.cosign.bundle SHA256SUMS`, then `sha256sum -c SHA256SUMS`.
           out="${RUNNER_TEMP}/migrate-bin"

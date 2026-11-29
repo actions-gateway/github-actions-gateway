@@ -1,4 +1,4 @@
-# The live-autoscaler drift gate (Q474), given a trigger (Q480).
+# The live-autoscaler drift gate, and the trigger that runs it.
 #
 # What it detects: the capacity gate's elastic-cluster signal recognizes
 # cluster-autoscaler by two Event reasons and a reporter name — strings UPSTREAM
@@ -9,7 +9,7 @@
 # cluster-autoscaler emits, on its kwok cloud provider (real autoscaler, real
 # scheduler-framework evaluation, real events, fake nodes).
 #
-# WHY THIS IS CHANGE-TRIGGERED AND NOT SCHEDULED (the Q480 decision).
+# WHY THIS IS CHANGE-TRIGGERED AND NOT SCHEDULED.
 # A weekly sweep would re-run one fixed experiment: CA_VERSION is a pin, so a
 # cron at that pin installs the same image and asserts the same strings every
 # week, forever, until something in the repo changes. It cannot observe upstream
@@ -29,7 +29,7 @@
 #     vocabulary reword lands. updatecli bumps KIND_VERSION here weekly
 #     (updatecli.d/kind.yaml rewrites this file and e2e-reusable.yml together),
 #     so that bump PR trips the `changes` filter below and runs the gate.
-#   * CA_VERSION itself, for PATCH releases (Q483). The kind coupling above only
+#   * CA_VERSION itself, for PATCH releases. The kind coupling above only
 #     fires on a minor, which left every CA patch untested until the next minor
 #     came round. updatecli.d/cluster-autoscaler.yaml now moves the patch inside
 #     the pinned minor weekly; that PR edits scripts/e2e/autoscaler-cluster.sh, the
@@ -84,7 +84,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
-        # Fails OPEN (Q363): paths-filter classifies the diff through one
+        # Fails OPEN: paths-filter classifies the diff through one
         # un-retried GitHub API call, so a transient 5xx runs the gate rather
         # than skipping it.
         continue-on-error: true
@@ -202,7 +202,7 @@ jobs:
           kubectl --context "$ctx" get pods --all-namespaces -o wide || true
           echo "::endgroup::"
 
-  # The Karpenter arm (Q479). Same shape as `drift`, its own cluster and its
+  # The Karpenter arm. Same shape as `drift`, its own cluster and its
   # own pin: upstream publishes no image for its kwok provider, so the recipe
   # clones the pinned tag and builds it — which is why this job also needs Go.
   karpenter-drift:
@@ -284,9 +284,9 @@ jobs:
     steps:
       # `always()` above makes a skipped need a pass, by design — so a green
       # gate reads the same whether the jobs it guards ran or never started, and
-      # the check UI has nowhere to say which (Q872 gave the two e2e lanes this;
-      # Q898 the rest). Ordered before the gate step so a failing gate still
-      # reports. Narration only: the required check is unchanged.
+      # the check UI has nowhere to say which. Ordered before the gate step so a
+      # failing gate still reports. Narration only: the required check is
+      # unchanged.
       #
       # Driven off `toJSON(needs)` rather than a hand-written env var per job, so
       # a job added to `needs:` above appears here without a second edit — the

@@ -17,10 +17,10 @@ on:
       - '**.md'
       - 'docs/**'
       # Generated from api/v2 and gated by the `lint` job's
-      # api-reference-check (Q632), so a hand-edit landing on main must still
+      # api-reference-check, so a hand-edit landing on main must still
       # reach that gate — a docs path that is code output, not prose.
       - '!docs/reference/api.md'
-  # Manual opt-in dispatch for GAG dogfood validation turn-ups (Q224/Q264). When
+  # Manual opt-in dispatch for GAG dogfood validation turn-ups. When
   # target_gag=true the migrated jobs route to the self-hosted GAG runner
   # (vars.GAG_RUNNER); on every other trigger — and on a dispatch with the input
   # unset/false — they stay on ubuntu-latest. This scopes cluster contention to
@@ -75,15 +75,15 @@ jobs:
         # GitHub API call (@actions/github Octokit carries no retry plugin), so a
         # single transient 5xx fails this job and, with it, the gate. Survive it:
         # the job outputs below fail OPEN, running the gated jobs rather than
-        # skipping them when the diff could not be classified (Q363).
+        # skipping them when the diff could not be classified.
         continue-on-error: true
         with:
           filters: |
             code:
-              # api/** was missing here until Q374: the neutral v2 API module is in
-              # go.work and both `make lint` and `make test` cover it, so an
-              # api-only change skipped its own gofmt, golangci-lint, and unit
-              # tests. It also gates the v2 API sync check below.
+              # api/**: the neutral v2 API module is in go.work and both `make
+              # lint` and `make test` cover it, so without it an api-only change
+              # would skip its own gofmt, golangci-lint, and unit tests. It also
+              # gates the v2 API sync check below.
               - 'api/**'
               - 'broker/**'
               - 'cmd/**'
@@ -102,14 +102,14 @@ jobs:
               - 'charts/oom-reporter/templates/**'
               - '.golangci.yml'
               - 'Makefile'
-              # Every backend of this job's gates lives in scripts/go/ (Q571), so
+              # Every backend of this job's gates lives in scripts/go/, so
               # the group is the pattern — no enumeration to drift out of date.
               # local-throttle.sh sits in agent/ because nothing in CI gates on
               # it, but go-test.sh/go-lint.sh source it.
               - 'scripts/go/**'
               - 'scripts/agent/local-throttle.sh'
               - 'scripts/lib/**'
-              # The API-reference drift gate (Q632) runs in this job's `lint`
+              # The API-reference drift gate runs in this job's `lint`
               # step. Its source of truth is api/** above, but a hand-edit of the
               # generated page — or of the generator itself — must re-run it too,
               # and neither path is otherwise in `code`.
@@ -119,7 +119,7 @@ jobs:
               # job's own run (the firstparty_nonworkspace_modules loop) — so
               # without this a devtools-only change ships with its Go tests
               # never executed. It reaches the `scripts` filter below too; that
-              # one gates shellcheck, which does not touch Go (Q618).
+              # one gates shellcheck, which does not touch Go.
               - 'devtools/**'
               - 'coverage-baseline.txt'
               - '.github/workflows/unit-test.yml'
@@ -129,11 +129,11 @@ jobs:
               # preflight's floor, so a floor edit must start the job reading it.
               - 'charts/*/Chart.yaml'
               # shellcheck and the errexit-prologue gate read every *.sh in the
-              # tree, not only scripts/ (Q1088), so a script edited anywhere
+              # tree, not only scripts/, so a script edited anywhere
               # must start the job that reads it.
               - '**/*.sh'
               # The shipped runner template library and the dogfood e2e overlays
-              # that consume it (Q554). Neither is shell, so shellcheck skips
+              # that consume it. Neither is shell, so shellcheck skips
               # both — but this job's `make template-library-check` reconciles
               # the two trees against each other, and check-template-library-test.sh
               # runs that gate against the tracked tree. Without these patterns a
@@ -141,11 +141,11 @@ jobs:
               - 'deploy/templates/**'
               - 'deploy/dogfood-e2e/**'
               # The MkDocs hooks are Python, not shell, so shellcheck skips them —
-              # but `make scripts-test` asserts their behaviour (Q393), and that
+              # but `make scripts-test` asserts their behaviour, and that
               # runs in this job. Without this the announce-bar hook could change
               # with its own test never running.
               - 'hooks/**'
-              # devtools/ is the first-party Go tooling module (Q584). It backs
+              # devtools/ is the first-party Go tooling module. It backs
               # gates this job runs — check-path-filters.sh builds and execs
               # devtools/ci/pathfilters — so a change there must re-run them.
               # Deliberately narrow: it is outside go.work precisely so tooling
@@ -173,7 +173,7 @@ jobs:
               - 'scripts/go/vendor-check.sh'
               - 'Makefile'
               - '.github/workflows/unit-test.yml'
-            # Tidiness gate scope (Q94): anything that determines the tidy-canonical
+            # Tidiness gate scope: anything that determines the tidy-canonical
             # shape of the workspace module files — the module files, the import
             # graph, and the tidy flow itself.
             modules:
@@ -181,11 +181,11 @@ jobs:
               - '**/go.sum'
               - 'go.work'
               - 'go.work.sum'
-              # The import graph is an input too (Q545). Promoting a dependency from
+              # The import graph is an input too. Promoting a dependency from
               # indirect to direct — or dropping its last import — untidies a go.mod
-              # with no module file in the diff, so a .go-only PR skipped this gate
-              # entirely. #890 merged untidy that way; tidy-check then failed on main
-              # and every branch cut from it until #907 re-tidied six days later. A
+              # with no module file in the diff, so without this a .go-only PR would skip
+              # this gate entirely. One merged untidy that way, and tidy-check failed on
+              # main and every branch cut from it for six days until a re-tidy landed. A
               # glob rather than a per-module list so a new module can't be missed;
               # that it also matches the vendored trees is harmless, since a vendor
               # sync never lands without the go.mod change that drove it.
@@ -195,9 +195,9 @@ jobs:
               - 'Makefile'
               - '.github/workflows/unit-test.yml'
             # Scope for every gate that reads the workflows themselves: the
-            # path-filter coherence gate (Q429), actionlint (Q579), the `uses:`
-            # pin gate (Q644), the semver floor's source check (Q831) and the
-            # cosign pin gate (Q903). Their trigger set is the same, since any
+            # path-filter coherence gate, actionlint, the `uses:`
+            # pin gate, the semver floor's source check and the
+            # cosign pin gate. Their trigger set is the same, since any
             # workflow edit must re-run all of them, so they share one filter
             # rather than keeping lists that would have to stay in step.
             # Deliberately the only filter watching ALL of .github/workflows/:
@@ -208,7 +208,7 @@ jobs:
               # The kubebuilder scaffolding workflows GitHub never runs. Outside
               # actionlint's scope, which sees only the root directory above, but
               # inside the pin gate's — it covers every workflow in the tree, so
-              # its trigger must too (Q644).
+              # its trigger must too.
               - 'cmd/gmc/.github/workflows/**'
               - '.github/actionlint.yaml'
               - 'go.work'
@@ -220,15 +220,15 @@ jobs:
               # The semver-floor-sources job below reads publish.yml, covered by
               # the tree above, but its own checker must re-run the gate too.
               - 'scripts/release/semver-floor.sh'
-              # Same for the cosign-pin job (Q903): its subjects are publish.yml
+              # Same for the cosign-pin job: its subjects are publish.yml
               # and the Makefile, both above, but a change to the comparison
               # itself must re-run it.
               - 'scripts/ci/check-cosign-pin.sh'
-              # And the publish-digest job (Q899): publish.yml is its whole
+              # And the publish-digest job: publish.yml is its whole
               # subject, covered by the tree above, but the gate's own rules
               # must re-run it too.
               - 'scripts/ci/check-publish-digest.sh'
-              # And the gate-needs job (Q856): the workflows are its whole subject,
+              # And the gate-needs job: the workflows are its whole subject,
               # covered by the tree above, but the reconciliation's own rules must
               # re-run it too.
               - 'scripts/ci/check-gate-needs.sh'
@@ -237,10 +237,10 @@ jobs:
               - 'devtools/**'
               - 'tools/**'
               - 'Makefile'
-            # The claude-usage/ Python module (Q437). It matched no filter in this
+            # The claude-usage/ Python module. It matched no filter in this
             # repo — it is neither Go code nor a shell script — so its unittest
-            # suite ran only when someone remembered to run it by hand, and PR
-            # #841 shipped a model-mapping fix that no gate would have caught.
+            # suite ran only when someone remembered to run it by hand, and a
+            # model-mapping fix shipped that no gate would have caught.
             claude_usage:
               - 'claude-usage/**'
               - 'scripts/agent/claude-usage-test.sh'
@@ -248,7 +248,7 @@ jobs:
               - '.github/workflows/unit-test.yml'
       # A JS action reports failure only as an ::error:: annotation, so a rerun
       # that replaces the check run erases it — leaving a log that simply stops
-      # after `Invoking listFiles` with no error anywhere (Q363). Say it plainly.
+      # after `Invoking listFiles` with no error anywhere. Say it plainly.
       - name: warn when change detection failed
         if: steps.filter.outcome == 'failure'
         run: echo "::warning::paths-filter could not classify the diff; assuming every filter matched so the gated jobs run"
@@ -259,7 +259,7 @@ jobs:
     # change. The backlog gate lives in status-lint.yml's `lint-status` job,
     # which covers every path that can change its verdict, so a second copy here
     # would charge a backlog-only PR ~170s of Go linting for a check already
-    # running beside it (Q808).
+    # running beside it.
     if: needs.changes.outputs.code == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.target_gag) && fromJSON(inputs.runner || vars.GAG_RUNNER || '"ubuntu-latest"') || 'ubuntu-latest' }}
     timeout-minutes: 10
@@ -284,40 +284,40 @@ jobs:
       # module first; its local throttle is a no-op here (CI env var is set).
       - name: gofmt + golangci-lint (make lint)
         run: make lint
-      # Enforce a single Go version across go.work / all go.mod / all go.work.gen
-      # (Q68). The go.work.gen files feed `make manifests` and have drifted before.
+      # Enforce a single Go version across go.work / all go.mod / all go.work.gen.
+      # The go.work.gen files feed `make manifests` and have drifted before.
       - name: single Go version (make go-version-check)
         run: make go-version-check
-      # Assert no first-party .go file carries a per-file Apache header (Q831
-      # wired it). A step here rather than its own job: its input is the Go
+      # Assert no first-party .go file carries a per-file Apache header.
+      # A step here rather than its own job: its input is the Go
       # tree, which is exactly this job's `code` filter, and it is pure shell —
       # a separate runner and checkout would cost more than the check.
       - name: no per-file license headers (make license-header-check)
         run: make license-header-check
-      # Fail a unit test that reads a repo file outside its module root (Q895).
+      # Fail a unit test that reads a repo file outside its module root.
       # Go drops those reads from the test-cache key, so the assertion replays a
       # stale pass when only the external file changes -- which is how a cached
       # `make check` went green over a suite CI failed.
       - name: Out-of-module test reads (make test-cache-inputs-check)
         run: make test-cache-inputs-check
-      # cmd/oomreporter stays movable to a repository of its own (Q1403).
+      # cmd/oomreporter stays movable to a repository of its own.
       - name: cmd/oomreporter imports no other module, nor they it (make oomreporter-imports-check)
         run: make oomreporter-imports-check
-      # Compile + vet the build-tagged (integration/e2e/load) Go files (Q404).
+      # Compile + vet the build-tagged (integration/e2e/load) Go files.
       # `make lint` above and the unit-test job both build with the DEFAULT tag
-      # set, so a compile break in an envtest/e2e/load package used to reach only
+      # set, so a compile break in an envtest/e2e/load package would otherwise reach only
       # the path-gated integration and e2e workflows, which may not even run on
       # the PR that introduced it. This catches it in the fast leg, on every PR
       # touching code, without envtest assets or a cluster.
       - name: build-tagged files compile + vet (make build-tags-check)
         run: make build-tags-check
       # Fail on a served API field nothing consumes: a spec field no controller
-      # reads or a status field none writes (Q573). After build-tags-check so the
+      # reads or a status field none writes. After build-tags-check so the
       # workspace build it loads is already cached.
       - name: served API fields have a consumer (make api-fields-check)
         run: make api-fields-check
       # Assert every committed CRD/RBAC/webhook manifest still matches what
-      # controller-gen generates from today's Go types (Q440). It belongs in this
+      # controller-gen generates from today's Go types. It belongs in this
       # job, not manifest-validate.yml: the drift is caused by a GO TYPE change,
       # and that workflow's `manifests` filter is deliberately scoped to the
       # generated YAML, so a type edit that leaves the YAML untouched is exactly
@@ -326,7 +326,7 @@ jobs:
         run: make codegen-check
 
       # Assert the published API reference still matches the api/v2 doc
-      # comments and validation markers it is generated from (Q632). Same
+      # comments and validation markers it is generated from. Same
       # reasoning as codegen-check above and the same `code` filter: the drift is
       # caused by a GO type/doc-comment change, and a doc-comment edit changes no
       # schema, so no manifest lands in the diff to route it elsewhere.
@@ -341,7 +341,7 @@ jobs:
   #
   # Also gated on `workflows`, because `make scripts-test` runs
   # workflow-acting-steps-test.sh, whose subject is .github/workflows/ rather
-  # than scripts/ (Q1006). It drives the `run:` bodies that act (open an issue,
+  # than scripts/. It drives the `run:` bodies that act (open an issue,
   # push, publish or tag) and asserts over the whole tree that any workflow
   # running one is either driven or classified with a reason. A workflow-only
   # change must re-run that, or a thirty-first workflow starts acting with the
@@ -352,11 +352,9 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.scripts == 'true' || needs.changes.outputs.workflows == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.target_gag) && fromJSON(inputs.runner || vars.GAG_RUNNER || '"ubuntu-latest"') || 'ubuntu-latest' }}
-    # Back to the 5 this carried from Q84 (#182) now that scripts-test has its
-    # own job below: what is left is 86s of work (16s setup, 64s shellcheck, 6s
-    # across the four named checks), so 5 is ~3.5x the measurement and still a
-    # cap that can fire. The 10 was Q1105's stopgap for the two of them sharing
-    # one box; it moves to the job that needed it.
+    # 5 minutes, since scripts-test has its own job below: what is left is 86s
+    # of work (16s setup, 64s shellcheck, 6s across the four named checks), so 5
+    # is ~3.5x the measurement and still a cap that can fire.
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -365,7 +363,7 @@ jobs:
         run: scripts/ci/load-pins.sh
       # `make scripts-test` below shells out to go (go-vet-tags-test.sh runs a
       # real `go vet`), and the GAG dogfood runner image omits go by design —
-      # without this step every target_gag=true dispatch failed here (Q482).
+      # without this step every target_gag=true dispatch fails here.
       # ubuntu-latest happens to preinstall go, but the pinned go-version-file
       # toolchain keeps the verdict identical across both runner types.
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -387,14 +385,14 @@ jobs:
         # substitution, and its SC2155 covers only the `local x="$(f)"` half.
         # Named separately from `make scripts-test` — which also runs the gate
         # against the tracked tree — so the verdict for the bug class this
-        # repo cares most about is not buried in a suite's tail (Q733).
+        # repo cares most about is not buried in a suite's tail.
         run: make errexit-prologue-check
       - name: script executable bits (make script-modes-check)
         # The mode a clone gets, not the mode this checkout happens to have: a
         # script under lib/ is sourced and must not be executable, every other
         # one is run as a command and must be. Six entrypoints had drifted to
-        # 644 and exited 126 on the bare invocation release.md prescribes
-        # (Q1013). Same job as shellcheck, since both gate the scripts/ tree on
+        # 644 and exited 126 on the bare invocation release.md prescribes.
+        # Same job as shellcheck, since both gate the scripts/ tree on
         # a scripts-only change.
         run: make script-modes-check
       - name: shipped template library matches what CI exercises (make template-library-check)
@@ -409,17 +407,17 @@ jobs:
         # Makefile and its own checker, and `scripts` is the filter that already
         # names both. Named separately from `make scripts-test` for the reason
         # the step above gives — a tool rule that would serve a stale binary
-        # should read as that, not as a suite's tail (Q904). Reads the resolved
+        # should read as that, not as a suite's tail. Reads the resolved
         # make database twice; no toolchain, no network, well under a second.
         run: make tool-pin-check
       - name: vendored skill files match their declared digests (make vendored-skills-check)
         # This job for the same reason as the step above: every subject is under
         # scripts/ (the four vendored files, the checker, and the manifest), so
         # the `scripts` filter already names them. Named rather than left inside
-        # `make scripts-test` because a forked vendor should read as that (Q890).
+        # `make scripts-test` because a forked vendor should read as that.
         # Hashes four files; no toolchain, no network.
         run: make vendored-skills-check
-  # Supply-chain integrity gate for the committed vendor trees (Q126). `go build
+  # Supply-chain integrity gate for the committed vendor trees. `go build
   # -mod=vendor` only checks vendor/modules.txt consistency, never that the
   # vendored source matches the go.sum hashes — so a tampered vendor/ edit would
   # ship into the signed release images undetected. `make vendor-check` re-runs
@@ -445,13 +443,13 @@ jobs:
       - name: vendor integrity vs go.sum (make vendor-check)
         run: make vendor-check
 
-  # Tidiness gate for the workspace module files (Q94). A non-canonical committed
+  # Tidiness gate for the workspace module files. A non-canonical committed
   # go.sum makes the documented tidy flow (scripts/go/go-work-tidy.sh + go work sync)
   # re-add the /go.mod hash rows to broker/probe/proxy/githubapp and re-resolve
   # cmd/gmc's stale indirect requires, so contributors keep reverting spurious
   # diffs. `make tidy-check` re-runs that flow and fails on any go.mod/go.sum/
   # go.work.sum drift, keeping the committed files tidy-canonical. Sibling of
-  # vendor-check (Q126): this gates the module files, vendor-check gates that
+  # vendor-check: this gates the module files, vendor-check gates that
   # vendor/ matches them. Isolated as its own job (and its own narrower `modules`
   # path filter) so a vendor-only or source-only change doesn't trigger the tidy
   # re-run, and vice versa.
@@ -516,10 +514,10 @@ jobs:
         run: make cover-check
 
   # Reconcile every workflow's `dorny/paths-filter` lists with `go.work` and with
-  # the paths they name (Q429). The filters are hand-maintained, and a filter that
+  # the paths they name. The filters are hand-maintained, and a filter that
   # omits a directory makes its gate report green by SKIPPING — which is how an
   # api-only and a scaleset-only change reached main without ever meeting the
-  # envtest, e2e, or security tiers (Q400). Its own job rather than a step in
+  # envtest, e2e, or security tiers. Its own job rather than a step in
   # `lint`, because the trigger set is different: a workflow-only change must
   # re-run this and nothing else. Parses YAML and stats paths, so it needs no Go
   # build and finishes in seconds.
@@ -537,10 +535,10 @@ jobs:
       - name: path filters cover go.work (make path-filters-check)
         run: make path-filters-check
 
-  # Reconcile each `*-gate` aggregator's `needs:` with its workflow's job ids
-  # (Q856). Branch protection names the gate and never the jobs, so a job left
-  # out of that list reports red while the required check reports green — Q845
-  # was exactly that, with `uses-pinned` absent from this workflow's own gate.
+  # Reconcile each `*-gate` aggregator's `needs:` with its workflow's job ids.
+  # Branch protection names the gate and never the jobs, so a job left
+  # out of that list reports red while the required check reports green, as
+  # `uses-pinned` once did, absent from this workflow's own gate.
   #
   # Its own job for the same reason path-filters above is: a workflow-only change
   # must re-run this and nothing else. setup-go because the checker builds the
@@ -590,7 +588,7 @@ jobs:
         env:
           COMMENT_PROVENANCE_REQUIRE_BASE: '1'
 
-  # The scripts/ behavioural suites, split out of `shellcheck` (Q1105). They
+  # The scripts/ behavioural suites, split out of `shellcheck`. They
   # shared one job and one 5-minute cap until the cap evicted a PR from the
   # merge queue: the job's steps totalled 287s against 300s, and a 36s tail
   # after `Complete job` crossed it, so every step read green and
@@ -603,20 +601,20 @@ jobs:
   #
   # Why 10 and not 5: ~253s of work here (16s setup + 201s + the tail), which
   # leaves a 5-minute box 16% of headroom against a suite count that grows by
-  # one per new gate — 119 at Q822, 130 today. Still a cap rather than room to
+  # one per new gate. Still a cap rather than room to
   # grow into: it is here to kill a hang.
   #
   # The 201s is contention, not slow tests: the suites sum to 892 suite-seconds
   # locally under a cap of 16 and 7,484 on CI. Nothing capped it on CI, so
   # every suite started at once — 32x a 4-vCPU runner's cores. The Makefile now
-  # takes `fanout-jobs`, four times the vCPU count (Q1105); `run-parallel.sh`
+  # takes `fanout-jobs`, four times the vCPU count; `run-parallel.sh`
   # announces the width it ran at, including on a run this timeout cancels.
-  # Q966 still owns the LOCAL number, which is unchanged.
+  # The LOCAL width is decided separately, in local-throttle.sh.
   #
   # Same `needs`/`if` as shellcheck: both gate the scripts/ tree, and the
   # `workflows` half is there because scripts-test asserts workflow-facing
   # behaviour. setup-go because the suites shell out to go (go-vet-tags-test.sh
-  # runs a real `go vet`) and the GAG dogfood runner image omits go (Q482).
+  # runs a real `go vet`) and the GAG dogfood runner image omits go.
   scripts-test:
     needs: [changes]
     if: needs.changes.outputs.scripts == 'true' || needs.changes.outputs.workflows == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
@@ -629,10 +627,10 @@ jobs:
           go-version-file: go.work
       - name: scripts behavioural tests (make scripts-test)
         # Pure-bash assertions shellcheck can't express — currently the tags-only
-        # release signing-identity regexp (Q124).
+        # release signing-identity regexp.
         run: make scripts-test
 
-  # Lint the workflows themselves (Q579). Three docs credited actionlint with
+  # Lint the workflows themselves. Three docs credited actionlint with
   # keeping SHA-pinned `uses:` clean and with linting inline `run:` blocks while
   # nothing in CI ran it, so a workflow-only PR shipped unlinted. Its own job
   # rather than a step in `lint`, for the same reason as path-filters above: a
@@ -671,7 +669,7 @@ jobs:
       - name: lint workflows (make actionlint)
         run: make actionlint
 
-  # Assert every `uses:` is pinned to an immutable commit SHA (Q644). Its own job
+  # Assert every `uses:` is pinned to an immutable commit SHA. Its own job
   # rather than a step in `actionlint` above, because it is the gate for what
   # actionlint does NOT check and the two verdicts must be readable apart: folded
   # into that job, a mutable pin would report as "actionlint failed" and send the
@@ -702,7 +700,7 @@ jobs:
         run: make uses-pinned-check
 
   # Assert the semver floor's surface derivation still covers every release
-  # artifact publish.yml builds (Q831 wired it). Gated on `workflows` rather
+  # artifact publish.yml builds. Gated on `workflows` rather
   # than `code` because publish.yml is its subject: an artifact added there is
   # the drift, and no Go file lands in that diff to route it to `lint`. Its own
   # job for the reason uses-pinned gives above — a floor that stopped seeing an
@@ -720,7 +718,7 @@ jobs:
       - name: semver floor sees every release artifact (make semver-floor-sources-check)
         run: make semver-floor-sources-check
 
-  # Assert publish.yml signs with the cosign COSIGN_VERSION verifies with (Q903).
+  # Assert publish.yml signs with the cosign COSIGN_VERSION verifies with.
   # Gated on `workflows` for the reason semver-floor-sources gives: publish.yml is
   # half its subject, and the Makefile, the other half, is in that filter too.
   # Its own job so a drifted pin reads as a drifted pin rather than as one of the
@@ -736,7 +734,7 @@ jobs:
         run: make cosign-pin-check
 
   # Assert publish.yml's retried image build can only sign the digest it
-  # published (Q899). The release build is `no-cache: true`, so a retry rebuilds
+  # published. The release build is `no-cache: true`, so a retry rebuilds
   # every layer and its index digest is not the first attempt's; four steps bind
   # the release to that digest, the signed provenance subject among them.
   # Publish runs only on a v* tag, so nothing here ever executes that job — this
@@ -755,14 +753,14 @@ jobs:
       - name: the release build signs only what it published (make publish-digest-check)
         run: make publish-digest-check
 
-  # Run the claude-usage/ Python suite (Q437). That module holds the committed
+  # Run the claude-usage/ Python suite. That module holds the committed
   # record of the project's Claude Code usage — for days whose session transcripts
   # have since been archived, the CSVs under claude-usage/data/ are the only
   # surviving copy — and compute_metrics.py's merge rule is what keeps a re-run
   # from revising a recorded day downward or collapsing two machines' shares of
   # one day. test_compute_metrics.py pins that, but the module fell outside every
   # filter above (neither Go code nor a shell script), so the suite ran only when
-  # someone remembered; PR #841 shipped a model-mapping fix that no gate would
+  # someone remembered, and a model-mapping fix shipped that no gate would
   # have caught. Its own job because its trigger set and its toolchain are
   # different: Python, no Go, no build. Finishes in seconds.
   #
@@ -799,9 +797,9 @@ jobs:
     steps:
       # `always()` above makes a skipped need a pass, by design — so a green
       # gate reads the same whether the jobs it guards ran or never started, and
-      # the check UI has nowhere to say which (Q872 gave the two e2e lanes this;
-      # Q898 the rest). Ordered before the gate step so a failing gate still
-      # reports. Narration only: the required check is unchanged.
+      # the check UI has nowhere to say which. Ordered before the gate step so a
+      # failing gate still reports. Narration only: the required check is
+      # unchanged.
       #
       # Driven off `toJSON(needs)` rather than a hand-written env var per job, so
       # a job added to `needs:` above appears here without a second edit — the

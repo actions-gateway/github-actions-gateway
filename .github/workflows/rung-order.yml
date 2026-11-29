@@ -1,13 +1,13 @@
 # Reconcile the classic admission ladder's rung order in the design doc against
-# the order Provisioner.Admit evaluates it in (Q972 retro). Its own workflow for
+# the order Provisioner.Admit evaluates it in. Its own workflow for
 # the reason event-runbook.yml has one, and separate from that one because their
 # inputs differ: this gate reads one source file and one design doc, so folding
 # it in would re-run each on the other's triggers.
 #
 # The order is load-bearing rather than presentational — the rate rung is last so
 # nothing refuses after the bucket has been charged — and it drifted for real:
-# 04-operational-flows.md listed Rate before Ceiling from Q717 until Q972 edited
-# that paragraph, with nothing reporting it.
+# 04-operational-flows.md once listed Rate before Ceiling, with nothing
+# reporting it.
 #
 # The `paths` below are the gate's actual inputs and nothing else: the file
 # declaring Admit, the design doc it reconciles against, the checker and its
@@ -35,7 +35,7 @@ on:
   # carrying the merge result. `merge_group` takes no path filter, so unlike the
   # two lists either side this runs on every candidate; the job is a checkout
   # plus one script, and a candidate the gate never sees is the defect this
-  # trigger closes (Q942).
+  # trigger closes.
   merge_group:
   push:
     branches: [main]

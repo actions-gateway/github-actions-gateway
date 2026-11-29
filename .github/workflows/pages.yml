@@ -5,29 +5,29 @@ on:
       - 'docs/**'
       - 'mkdocs.yml'
       - 'overrides/**'
-      # MkDocs hooks run during the build and feed the templates (Q393), so a
+      # MkDocs hooks run during the build and feed the templates, so a
       # hook-only change can break the site; build-validate it like any other
       # docs source.
       - 'hooks/**'
       - 'requirements-docs.txt'
       - '.github/workflows/pages.yml'
-  # Versioned docs deploy (Q238). The public site is a mike-managed versioned
+  # Versioned docs deploy. The public site is a mike-managed versioned
   # tree on the `gh-pages` branch, NOT a single copy of `main`:
   #   - a push to `main`      -> (re)deploys the `dev` version (unreleased), and
   #                              re-runs the strict PR gate on the merged tree
   #                              (`validate`, which a tag push deliberately skips)
   #   - a STABLE `v*` tag push -> hands the deploy to a dispatch of this
   #                               workflow on `main` with `docs_ref` set to the
-  #                               tag (the `handoff` job, Q1355), which deploys
+  #                               tag (the `handoff` job), which deploys
   #                               that release and moves
   #                               the `stable` alias + default root redirect to it
   #   - a prerelease tag (0.x, -rc/-alpha/-beta) -> no deploy
-  # `stable` is the default a visitor lands on, so a feature merged to `main` but
-  # not yet in a tagged/released chart shows only under the opt-in `dev` version
-  # in the selector, never as "Available now" on the released docs (this is the
-  # Q387 availability fix, generalised). Pull requests only build-validate the
-  # site; they never publish. workflow_dispatch deploys a chosen version (see the
-  # inputs) — used to seed already-released versions and for manual redeploys.
+  # `stable` is the default a visitor lands on, so a feature merged to `main`
+  # but not yet in a tagged/released chart shows only under the opt-in `dev`
+  # version in the selector, never as "Available now" on the released docs. Pull
+  # requests only build-validate the site; they never publish. workflow_dispatch
+  # deploys a chosen version (see the inputs) — for seeding already-released
+  # versions and for manual redeploys.
   #
   # Pages source stays "GitHub Actions": mike maintains the version tree on
   # gh-pages, and the publish job deploys that tree as the Pages artifact (with
@@ -39,7 +39,7 @@ on:
   # neither these inputs nor mike, and its flat deploy would clobber the version
   # tree. Point `docs_ref` at the tag so the released CONTENT is what gets
   # published; without it a seed publishes feature-ahead `main` as the released
-  # docs, the exact "Available now" drift Q387/Q238 exist to prevent.
+  # docs, the exact "Available now" drift versioning exists to prevent.
   push:
     branches: [main]
     tags: ['v*']
@@ -78,7 +78,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The announce bar's version is derived from the tag list at build time
-          # (Q393, hooks/release_version.py). A default depth-1 checkout fetches no
+          # (hooks/release_version.py). A default depth-1 checkout fetches no
           # tags, so the PR preview would render the version-free fallback banner
           # instead of what the site actually publishes.
           fetch-depth: 0
@@ -86,13 +86,13 @@ jobs:
         with:
           python-version: '3.x'
       - run: pip install -r requirements-docs.txt
-      # --strict promotes MkDocs' link/anchor warnings to build failures (Q560);
+      # --strict promotes MkDocs' link/anchor warnings to build failures;
       # mkdocs.yml's `validation` block is what raises them to warnings in the
       # first place. Only the PR gate is strict — the deploy job below builds a
       # tag's own docs, and a release cut before this gate existed must still be
       # publishable.
       - run: mkdocs build --strict --site-dir _site
-      # The `dev` version publishes the repo-internal docs as well (Q558), a
+      # The `dev` version publishes the repo-internal docs as well, a
       # scope the release build above never exercises. Build it too, so a PR
       # that breaks a plan/development page fails here rather than on `main`.
       - name: Build the dev scope (repo-internal docs included)
@@ -105,10 +105,10 @@ jobs:
   # Push to main: re-run the PR gate against the merged tree.
   #
   # Two individually-green PRs can merge into a red `main`, because neither gate
-  # sees the other's change. Q560 raised MkDocs' link validation to warnings and
-  # Q558 added a link that trips it; each passed on a base without the other, and
+  # sees the other's change. One PR raised MkDocs' link validation to warnings and
+  # another added a link that trips it; each passed on a base without the other, and
   # `main` built dirty from the second merge until the next docs PR inherited the
-  # failure (Q562). Nothing caught it in between: `publish` below is deliberately
+  # failure. Nothing caught it in between: `publish` below is deliberately
   # non-strict, so it deployed the broken tree without complaint.
   #
   # Deliberately parallel to `publish` rather than gating it. The signal wanted
@@ -137,7 +137,7 @@ jobs:
         run: mkdocs build --strict --site-dir _site-dev
 
   # Stable tag push: hand the deploy to a dispatch on `main` that builds the
-  # tag's docs through `docs_ref` (Q1041, Q1355). A stable tag's run has failed
+  # tag's docs through `docs_ref`. A stable tag's run has failed
   # verify-pages-live at v1.9.0, v1.10.0, v2.0.0 and v2.0.1, each time with
   # `main` having deployed the same commit as `dev` minutes before, and each
   # was repaired by a `main` dispatch of that commit whose live check passed.
@@ -147,7 +147,7 @@ jobs:
   # check's result by ref type, not whether Pages activated. Why Pages serves
   # the previous tree is unmeasured.
   #
-  # The version, alias and default the tag's own ref used to resolve come from
+  # The version, alias and default the tag's own ref resolves to come from
   # scripts/pages/tag-deploy-inputs.sh, so a backport still leaves `stable`
   # alone. A dispatch with a `version` resolves stable_tag=false, so
   # verify-pages-artifact no longer re-derives `stable` for itself; it checks
@@ -244,16 +244,16 @@ jobs:
         #   - mkdocs.yml's `extra.version` block: a pre-versioning tag has none,
         #     so its pages would render with no version selector, stranding a
         #     visitor on an old release.
-        #   - mkdocs.yml's `hooks:` block, copied whole: a tag cut before Q393
+        #   - mkdocs.yml's `hooks:` block, copied whole: a tag cut before that hook existed
         #     does not wire hooks/release_version.py, so its announce bar would
         #     render the version-free fallback, and a one-entry list would drop
-        #     source_links.py and the rest for every tag that does (Q1041).
+        #     source_links.py and the rest for every tag that does.
         #
-        # NOTE a stable tag's deploy is a `docs_ref` dispatch on `main` too
-        # (Q1355), so it takes `docs/` and mkdocs.yml from the tag and the
+        # NOTE a stable tag's deploy is a `docs_ref` dispatch on `main` too,
+        # so it takes `docs/` and mkdocs.yml from the tag and the
         # exclusions above from `main`. The banner's VERSION is safe, because the
         # hook derives it from the tag list at build time rather than from a
-        # string in the checkout (Q393); the optional highlight prose is
+        # string in the checkout; the optional highlight prose is
         # whatever `main` carries when the deploy runs. See
         # docs/operations/release.md, Pre-flight.
         #
@@ -270,8 +270,8 @@ jobs:
               exit 1
             fi
             # INHERIT replaces a list rather than merging it, so the overlay
-            # carries this checkout's whole hooks list, not just the one a
-            # pre-Q393 tag lacks.
+            # carries this checkout's whole hooks list, not just the one an
+            # older tag lacks.
             hooks="$(awk '/^hooks:/ {on = 1; next} on && /^[[:space:]]+- / {print; next} on {exit}' mkdocs.yml)"
             if [[ -z "${hooks}" ]]; then
               echo "::error::Could not read the hooks list from mkdocs.yml"
@@ -318,7 +318,7 @@ jobs:
         # Decide WHAT to deploy. `deploy=false` means "nothing to publish" (a
         # prerelease tag): the mike/deploy steps below are skipped and the job is
         # a green no-op. The prerelease test mirrors publish.yml's single source
-        # of truth (Q293): a tag is a prerelease when its SemVer core is 0.x or it
+        # of truth: a tag is a prerelease when its SemVer core is 0.x or it
         # carries a '-' suffix (-rc/-alpha/-beta).
         #
         # For a stable release tag we set `stable_tag=true` rather than hardcoding
@@ -392,15 +392,14 @@ jobs:
         # directory rather than a symlink, so the tree is correct independent of
         # how the upload archives it.
         #
-        # That is robustness, not a requirement. This comment used to say a
-        # symlinked alias would 404 because Pages artifact deploys don't follow
-        # symlinks; that was never true of any released upload-pages-artifact —
-        # v1.0.0, v2.0.0, v3.0.1 and the pinned v5.0.0 all tar with
-        # `--dereference --hard-dereference` (measured 2026-08-27), so a symlink
-        # is materialised into the artifact. Keep the flag anyway: it holds if
-        # the action ever drops those flags. scripts/pages/verify-pages-artifact.sh
-        # asserts the alias serves a page, and deliberately passes a symlinked
-        # one for the same reason.
+        # That is robustness, not a requirement. A symlinked alias would not 404
+        # for want of Pages following symlinks: upload-pages-artifact
+        # dereferences them — v1.0.0, v2.0.0, v3.0.1 and the pinned v5.0.0 all
+        # tar with `--dereference --hard-dereference` (measured 2026-08-27), so
+        # a symlink is materialised into the artifact. Keep the flag anyway: it
+        # holds if the action ever drops those flags.
+        # scripts/pages/verify-pages-artifact.sh asserts the alias serves a
+        # page, and deliberately passes a symlinked one for the same reason.
         #
         # `stable` + the default root redirect only move to a release tag when it is
         # the HIGHEST released version, so a backport patch to an older supported
@@ -416,7 +415,7 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
 
           # `dev` is the only version that publishes the repo-internal docs —
-          # the backlog, plan docs, contributor guides (Q558). A release is a
+          # the backlog, plan docs, contributor guides. A release is a
           # frozen build, so a backlog in one would be stale from tag day.
           # Exported here rather than as a step `env:` because mkdocs.yml's
           # !ENV default only applies when the variable is ABSENT: a
@@ -506,8 +505,8 @@ jobs:
           CLAIMED_ALIAS: ${{ steps.mike.outputs.claimed_alias }}
           STABLE_TAG: ${{ steps.resolve.outputs.stable_tag }}
         # A stale archive still has a root index.html and a CNAME, which is all
-        # this step asserted until Q1000: a deploy of the previous tree passed
-        # its own verification and reported green. Assert the version tree and
+        # a root-and-CNAME check reads: a deploy of the previous tree would pass
+        # its own verification and report green. Assert the version tree and
         # the alias mike actually claimed as well.
         #
         # STABLE_TAG comes from `resolve`, which reads the git ref, so the check
@@ -540,7 +539,7 @@ jobs:
       # 1.6.0 with the stable alias (it was re-read afterwards), and the
       # deployment reported success and went active. The site served the
       # previous release for 25 minutes regardless. Nothing in the run could see
-      # that, because every check it ran read the tree. So ask the site (Q1000).
+      # that, because every check it ran read the tree. So ask the site.
       #
       # `dev` is excluded because it is already in versions.json before the run
       # starts: there is no assertion here that could go red for it, and a check

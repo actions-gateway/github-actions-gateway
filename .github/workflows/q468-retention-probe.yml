@@ -1,10 +1,10 @@
-# Q468 probe fixture — dispatch-only, never runs in normal CI.
+# Retention probe fixture — dispatch-only, never runs in normal CI.
 #
 # Queues one job on runs-on: gag-q468-retention so the cmd/probe Investigation F
 # arm phase (PROBE_RETENTION_TEST=arm) has a real job to be assigned. Nothing
 # ever runs it: the arm phase cancels the run to drive the job terminal, which is
 # how it produces the JobCompleted whose retention across a session gap is the
-# measurement. See the Q468 plan doc.
+# measurement. See the JobCompleted-retention plan doc.
 #
 # One job, not two — unlike the Investigation E fixture, this scenario measures a
 # single job's terminal message and a second would only add a second thing to

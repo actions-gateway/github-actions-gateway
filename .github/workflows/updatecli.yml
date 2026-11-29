@@ -4,7 +4,7 @@ name: updatecli
 # scripts/ci/pins.env / Makefile variables / shell-script defaults rather than in
 # a package manifest. No manifest may write under .github/workflows/: GitHub
 # refuses GITHUB_TOKEN that write, so the workflows read their pins from
-# scripts/ci/pins.env instead (Q1166). One manifest per pin under updatecli.d/ (kind, Calico,
+# scripts/ci/pins.env instead. One manifest per pin under updatecli.d/ (kind, Calico,
 # shellcheck, polaris, syft, buildkit, envtest, cluster-autoscaler, Karpenter,
 # cosign); the run below applies them all and opens a PR per manifest. See
 # docs/development/dependency-updates.md for the rationale, the per-manifest table,

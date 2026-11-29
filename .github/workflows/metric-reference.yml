@@ -1,5 +1,5 @@
 # Hold the AGC's metrics to the metrics reference an operator reads and to the
-# source that emits them (Q776). Its own workflow rather than a job in doc-links.yml
+# source that emits them. Its own workflow rather than a job in doc-links.yml
 # because its inputs straddle the two: the AGC's Go source on one side and an
 # operator doc on the other. Folding it into doc-links would mean adding
 # `cmd/agc/**` to that workflow's triggers, which would run the docs-site build
@@ -32,7 +32,7 @@ on:
   # carrying the merge result. `merge_group` takes no path filter, so unlike the
   # two lists either side this runs on every candidate; the job is a checkout
   # plus one script, and a candidate the gate never sees is the defect this
-  # trigger closes (Q942).
+  # trigger closes.
   merge_group:
   push:
     branches: [main]

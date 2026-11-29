@@ -1,4 +1,4 @@
-# Q1319 probe fixture, dispatch-only: never runs in normal CI.
+# Re-run probe fixture, dispatch-only: never runs in normal CI.
 #
 # Gives the q555 design's M6 its two readings, on the dogfood `ci` scale set:
 #   names  whether the `jobDisplayName` a scale-set listener is sent matches the jobs

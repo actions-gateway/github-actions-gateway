@@ -1,9 +1,9 @@
-# Q1344 probe fixture — dispatch-only, never runs in normal CI.
+# Scale-set delete probe fixture — dispatch-only, never runs in normal CI.
 #
 # Queues one job on runs-on: gag-q1344-ssdelete so the cmd/probe Investigation J
 # run (PROBE_SSDELETE_TEST=true) has a real job on the scale set it deletes.
 # Nothing ever runs it: the probe measures what the delete does to the queued job,
-# then cancels the run. See the Q1344 plan doc.
+# then cancels the run. See the scale-set-delete plan doc.
 #
 # Dispatch this BEFORE starting the probe: a job queued against a
 # not-yet-registered scale-set label waits server-side and lands on the scale set

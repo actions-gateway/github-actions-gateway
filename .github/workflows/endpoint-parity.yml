@@ -1,5 +1,5 @@
-# Fail when the AGC calls a GitHub REST endpoint the e2e fake does not serve
-# (Q871). Its own workflow rather than a job in unit-test.yml because its inputs
+# Fail when the AGC calls a GitHub REST endpoint the e2e fake does not serve.
+# Its own workflow rather than a job in unit-test.yml because its inputs
 # straddle the Go source and the e2e venue: unit-test.yml path-ignores nothing
 # relevant here, but the gate has to run whenever EITHER side moves, and folding
 # it in would tie a fake-only change to the whole unit matrix.
@@ -33,7 +33,7 @@ on:
   # carrying the merge result. `merge_group` takes no path filter, so unlike the
   # two lists either side this runs on every candidate; the job is a checkout
   # plus one script, and a candidate the gate never sees is the defect this
-  # trigger closes (Q942).
+  # trigger closes.
   merge_group:
   push:
     branches: [main]

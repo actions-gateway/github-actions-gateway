@@ -1,10 +1,10 @@
 # Reusable e2e job, parameterized by CNI. Two callers drive it:
-#   - e2e-test.yml   — per-PR / push-to-main, KIND_CNI=kindnet (the default).
+#   - e2e-test.yml   — merge queue / push-to-main, KIND_CNI=kindnet (the default).
 #   - e2e-calico.yml — KIND_CNI=calico (egress-enforcing profile; activates the
 #                      NetworkPolicy-enforcement specs that self-skip on kindnet).
-#                      Runs per-PR on NetworkPolicy/proxy-affecting paths, on
-#                      push to main for the same paths, and on manual dispatch
-#                      (Q119). The calico path additionally pre-pulls + caches the
+#                      Runs in the merge queue on NetworkPolicy/proxy-affecting
+#                      paths, on push to main for the same paths, and on manual
+#                      dispatch. The calico path additionally pre-pulls + caches the
 #                      Calico images (see the steps below).
 # Keeping the cluster/image/test plumbing here means a kind bump, image-tag
 # change, or flake mitigation is made once and both lanes inherit it (no drift
@@ -43,7 +43,7 @@ jobs:
   e2e:
     # Routing precedence: the caller's run-scoped `runner` input (the release
     # gate's dispatch — routes ONE run with no repo-wide window), then
-    # vars.GAG_E2E_RUNNER (the opt-in standing window, Q231 / runbook Part F2),
+    # vars.GAG_E2E_RUNNER (the opt-in standing window, runbook Part F2),
     # then GitHub-hosted. Mirrors the GAG_RUNNER wiring on unit-test.yml /
     # integration-test.yml.
     runs-on: ${{ fromJSON(inputs.runner || vars.GAG_E2E_RUNNER || '"ubuntu-latest"') }}
@@ -68,7 +68,7 @@ jobs:
       # components.yaml from this tag). Used to key the image cache and pin the
       # manifest the pre-pull step reads, so the metrics-server image kind-loaded
       # onto the nodes matches what the suite applies — kubelet never pulls it
-      # from registry.k8s.io at test time (Q150).
+      # from registry.k8s.io at test time.
       METRICSSERVER_VERSION: v0.8.1
       # KIND_NODE_IMAGE is digest-pinned to the node image kind v0.32.0 ships
       # for K8s v1.35.5 so the cluster's K8s version is deterministic and the
@@ -102,7 +102,7 @@ jobs:
       # upstream tag and the mirror tag together.
       E2E_CURL_UPSTREAM: curlimages/curl:8.10.1
       E2E_CURL_IMAGE: 127.0.0.1:5000/curlimages/curl:8.10.1
-      # The workload-identity (Q201) e2e stands up an in-cluster TEST Vault (dev
+      # The workload-identity e2e stands up an in-cluster TEST Vault (dev
       # mode, no real credentials) for the no-PEM round-trip. Mirror the upstream
       # image into the local registry like curl so the kind nodes never pull from
       # Docker Hub (429 flakes). Bump the pinned upstream and mirror tags together.
@@ -126,7 +126,7 @@ jobs:
 
       - name: Start freeing runner disk space
         # Drops the preinstalled toolchains this job never touches (~15–20 GB)
-        # so the bake + kind-load peak cannot hit ENOSPC (Q292 — see
+        # so the bake + kind-load peak cannot hit ENOSPC (see
         # scripts/e2e/free-runner-disk.sh for the full disk-pressure story).
         #
         # Detached, not serial: nothing between here and the image build needs
@@ -154,14 +154,14 @@ jobs:
           go-version-file: go.work
 
       # The e2e suite deploys the GMC via `helm upgrade --install` of
-      # charts/actions-gateway (Q142 — Helm is the sole install path), so helm
+      # charts/actions-gateway (Helm is the sole install path), so helm
       # must be on PATH. Pinned via the same action manifest-validate.yml uses.
       #
       # Hosted-only: the self-hosted e2e runner image bakes helm
       # (scripts/dogfood/e2e-runner/Dockerfile), and this action downloads from
       # get.helm.sh — job-time egress the managed GitHub rule does not admit.
       # The Kata untrusted-PR posture keeps the self-hosted lane's non-registry
-      # fetches GitHub-only (Q408).
+      # fetches GitHub-only.
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         if: runner.environment == 'github-hosted'
 
@@ -189,13 +189,13 @@ jobs:
         # e2e local registry would not help: that registry isn't up yet at this
         # point, and seeding it would still require this same one Hub pull — so a
         # retried runner-side pull is the simpler equivalent. Nor does this job
-        # carry the tar cache the security-scan trivy job gained in Q460: that
+        # carry the tar cache the security-scan trivy job uses: that
         # cache exists to collapse six matrix shards pulling at once, and this is
         # a single pull. The exponential, jittered retry schedule covers it.
         run: scripts/fetch/pull-image-with-retry.sh "${BUILDKIT_IMAGE}"
 
       - name: Configure buildkit registry mirrors
-        # Q408 Phase 3. buildkit is the one image client that reads neither
+        # buildkit is the one image client that reads neither
         # dockerd's registry-mirrors nor a rewritten ref: its base images are
         # named in the Dockerfile. REGISTRY_MIRRORS comes from the worker's own
         # environment on the dogfood lanes (the tenant's
@@ -219,7 +219,7 @@ jobs:
           fi
 
       - name: Prove the worker's egress is mirror-only
-        # Q408 Phase 4. The Kata overlay ships no additive egress policy, so a
+        # The Kata overlay ships no additive egress policy, so a
         # worker on the dogfood lane reaches cluster DNS, GitHub and the
         # in-cluster mirrors and nothing else. This is what says so: three
         # destinations that must NOT answer, each paired with a control that
@@ -232,7 +232,7 @@ jobs:
         #
         # No `if:` — the script reads REGISTRY_MIRRORS, which only the dogfood
         # tenant sets, and reports a skip everywhere else, and on the DinD
-        # overlay, which sets E2E_EGRESS_POSTURE=open (Q1193). A step condition
+        # overlay, which sets E2E_EGRESS_POSTURE=open. A step condition
         # cannot express that: the variable is set on the runner process by the
         # cluster, and the `env` context holds only what a workflow declares.
         # Placed before the build so a lost posture fails here rather than after
@@ -265,7 +265,7 @@ jobs:
         # Every actions/cache step in this job is hosted-only: the Actions cache
         # data plane is job-time egress the managed GitHub rule does not admit,
         # and the Kata untrusted-PR posture keeps the self-hosted lane's
-        # non-registry fetches GitHub-only (Q408). The load/pull steps below
+        # non-registry fetches GitHub-only. The load/pull steps below
         # already fall back to a retried upstream pull when no tar is present;
         # the in-cluster registry mirror is what serves these warm on that lane.
         if: runner.environment == 'github-hosted'
@@ -304,7 +304,7 @@ jobs:
       - name: Cache curl test image
         # Avoids even the single runner-side Docker Hub pull on warm runs.
         # Keyed on the pinned upstream tag so a curl bump invalidates it.
-        # Hosted-only — see the kind node cache step (Q408).
+        # Hosted-only — see the kind node cache step.
         if: runner.environment == 'github-hosted'
         id: curl-image-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -338,7 +338,7 @@ jobs:
       - name: Cache Vault test image
         # The workload-identity e2e's in-cluster test Vault. Keyed on the pinned
         # upstream tag so a Vault bump invalidates it.
-        # Hosted-only — see the kind node cache step (Q408).
+        # Hosted-only — see the kind node cache step.
         if: runner.environment == 'github-hosted'
         id: vault-image-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -367,7 +367,7 @@ jobs:
 
       - name: Cache OpenTelemetry Collector test image
         # Keyed on the pinned upstream tag so a bump invalidates it.
-        # Hosted-only — see the kind node cache step (Q408).
+        # Hosted-only — see the kind node cache step.
         if: runner.environment == 'github-hosted'
         id: otel-collector-image-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -397,7 +397,7 @@ jobs:
         # kindnet, so the kindnet lane pays nothing for this pair.
         # Keyed on the Deployment that pins them, so a pin bump invalidates the
         # cache without a second edit here.
-        # Hosted-only — see the kind node cache step (Q408).
+        # Hosted-only — see the kind node cache step.
         if: inputs.kind_cni == 'calico' && runner.environment == 'github-hosted'
         id: mirror-image-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -406,7 +406,7 @@ jobs:
           key: mirror-images-${{ hashFiles('deploy/registry-mirror/base/deployment.yaml') }}
 
       - name: Mirror registry-mirror images into local registry
-        # Q1039: the Calico lane applies the shared-tenants overlay to grade its
+        # The Calico lane applies the shared-tenants overlay to grade its
         # ingress peer live, so the five mirror Deployments run on the kind nodes.
         # Both their images are Docker Hub digest pins, i.e. the same anonymous-429
         # class the curl and Vault mirrors above exist for. Same shape: pull once
@@ -494,7 +494,7 @@ jobs:
 
       - name: Cache Calico images
         # Calico-only. Keyed on CALICO_VERSION so a Calico bump invalidates it.
-        # Hosted-only — see the kind node cache step (Q408).
+        # Hosted-only — see the kind node cache step.
         if: inputs.kind_cni == 'calico' && runner.environment == 'github-hosted'
         id: calico-image-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -524,13 +524,13 @@ jobs:
         # CERTMANAGER_VERSION so a bump invalidates it. The cached dir holds the
         # image tar, the image list and the manifest itself, so a hit needs no
         # fetch at all — not for the pre-pull, and not for the apply in the
-        # cluster step below (Q1125).
+        # cluster step below.
         #
         # The `-m2` generation is part of the key because the cached *contents*
         # changed when the manifest joined them: an entry is immutable once
-        # written, so without it the pre-Q1125 entry would keep hitting and the
-        # apply would find no manifest to read.
-        # Hosted-only — see the kind node cache step (Q408).
+        # written, so without it an entry from before the manifest joined would
+        # keep hitting and the apply would find no manifest to read.
+        # Hosted-only — see the kind node cache step.
         if: runner.environment == 'github-hosted'
         id: cert-manager-image-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -548,7 +548,7 @@ jobs:
         # touches quay.io. The image list is persisted alongside the tar so the
         # load step needs neither a manifest fetch nor a re-extract, and the
         # manifest itself is persisted so the apply reads it from here rather
-        # than fetching the same URL again, unretried (Q1125).
+        # than fetching the same URL again, unretried.
         run: |
           scripts/fetch/prepull-manifest-images.sh cert-manager \
             "https://github.com/cert-manager/cert-manager/releases/download/${CERTMANAGER_VERSION}/cert-manager.yaml" \
@@ -563,8 +563,8 @@ jobs:
         # The `-m2` generation retires the entry written before the tar was
         # renamed to images.tar: an entry is immutable once written and every
         # run hit it, so it restored, failed the script's hit predicate and
-        # re-pulled on every run (Q1138).
-        # Hosted-only — see the kind node cache step (Q408).
+        # re-pulled on every run.
+        # Hosted-only — see the kind node cache step.
         if: runner.environment == 'github-hosted'
         id: metrics-server-image-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -592,7 +592,7 @@ jobs:
         # The barrier for the detached cleanup started at the top of the job.
         # Everything above this point is light on disk; everything below —
         # the bake's six images and the kind-load of the preloaded manifests —
-        # is exactly what tipped a run into ENOSPC before Q292's mitigation, so
+        # is exactly what tips a run into ENOSPC without that cleanup, so
         # the headroom has to be real by the time we get here.
         #
         # If the sentinel never lands (the detached process was killed, or a
@@ -632,7 +632,7 @@ jobs:
         #
         # Hosted-only, matching GHA_CACHE and every actions/cache step above —
         # the Kata untrusted-PR posture keeps the self-hosted lane's non-registry
-        # fetches GitHub-only (Q408), so that lane never reaches this data plane.
+        # fetches GitHub-only, so that lane never reaches this data plane.
         if: runner.environment == 'github-hosted'
         uses: crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487 # v4.0.0
 
@@ -645,13 +645,13 @@ jobs:
         env:
           GIT_SHA: ${{ github.sha }}
           # Hosted-only (empty disables): buildx's type=gha cache rides the same
-          # Actions cache data plane as the actions/cache steps (Q408).
+          # Actions cache data plane as the actions/cache steps.
           GHA_CACHE: ${{ runner.environment == 'github-hosted' && 'true' || '' }}
         run: |
           bake_log="$(mktemp)"
           # bake-with-retry.sh wraps `docker buildx bake` in a bounded retry so a
           # mid-push registry connection reset (127.0.0.1:5000 resets under the
-          # six concurrent pushes — a recurring e2e-calico bring-up flake, Q256)
+          # six concurrent pushes — a recurring e2e-calico bring-up flake)
           # is absorbed in-step instead of failing the run. Retries re-push from
           # the buildkit layer cache, so they are cheap.
           scripts/e2e/bake-with-retry.sh --file docker-bake.hcl >"$bake_log" 2>&1 &
@@ -689,7 +689,7 @@ jobs:
           done < /tmp/cert-manager-images/images.txt
           # Apply the manifest the pre-pull step already fetched. Applying from
           # the URL instead is a second fetch of the same bytes, unretried, and
-          # it killed run 34856925669 on a 504 from the release CDN (Q1125).
+          # it killed run 34856925669 on a 504 from the release CDN.
           make apply-cert-manager CERTMANAGER_MANIFEST=/tmp/cert-manager-images/manifest.yaml
 
           echo "==> waiting for image build (bake) to finish"
@@ -714,7 +714,7 @@ jobs:
         # ride the build step. Kind-load the pre-pulled image onto the nodes here
         # (the cluster is up), before the suite runs. IfNotPresent on the
         # manifest's pinned tag makes the suite's apply a cache hit, so kubelet
-        # never pulls from registry.k8s.io at test time (Q150).
+        # never pulls from registry.k8s.io at test time.
         run: |
           set -euo pipefail
           while read -r img; do
@@ -751,7 +751,7 @@ jobs:
         # (the two TenantProvisioning egress negatives + the two ManagerMetricsNP
         # specs) self-skip on kindnet and assert real packet drops on calico, so
         # the calico caller exercises them while the kindnet caller skips them —
-        # no per-lane spec selection needed here (Q7b/Q83/Q119).
+        # no per-lane spec selection needed here.
         env:
           E2E_SKIP_TEARDOWN: "true"
         run: make e2e KIND_CLUSTER=actions-gateway-e2e
@@ -775,7 +775,7 @@ jobs:
         run: scripts/e2e/mirror-timing.sh
 
       - name: Chart helm-upgrade check
-        # The ONLY coverage of `helm upgrade` over a live release (Q475). Every
+        # The ONLY coverage of `helm upgrade` over a live release. Every
         # other path installs into a cluster that has never had the chart —
         # `make deploy` runs `helm upgrade --install`, but always as a first
         # install — so nothing else proves a template change rolls the manager
@@ -794,17 +794,15 @@ jobs:
 
       - name: Chart uninstall/reinstall check
         # The other day-two path no fresh-cluster test covers: `helm uninstall`
-        # followed by a reinstall (Q444). That cycle used to be a cluster-wide
-        # outage — deleting the guard's only ValidatingAdmissionPolicyBinding
-        # emptied the binding set for its ConfigMap paramKind, and the apiserver
-        # tore down the shared param informer permanently, denying EVERY
-        # runnersets/runnertemplates write with `no params found for
-        # policy binding`. Q492 moved the paramKind to the cluster-scoped
-        # PriorityClassAllowlist CRD, which gets a fresh dynamic informer per
-        # context and survives the transition; this step is what keeps that true.
-        #
-        # It was deliberately NOT wired in while the defect was open, because it
-        # would have pinned every run red. Wiring it in was part of closing Q492.
+        # followed by a reinstall. With a ConfigMap paramKind that cycle is a
+        # cluster-wide outage — deleting the guard's only
+        # ValidatingAdmissionPolicyBinding empties the binding set for that
+        # paramKind, and the apiserver tears down the shared param informer
+        # permanently, denying EVERY runnersets/runnertemplates write with `no
+        # params found for policy binding`. The paramKind is instead the
+        # cluster-scoped PriorityClassAllowlist CRD, which gets a fresh dynamic
+        # informer per context and survives the transition; this step is what
+        # keeps that true.
         #
         # Runs AFTER chart-upgrade-check because it destroys and recreates the
         # release, and after the suite for the same reason that one does —
@@ -817,10 +815,10 @@ jobs:
 
       - name: Released-chart upgrade check
         # The only coverage of the upgrade an operator actually performs: last
-        # RELEASED chart -> HEAD (Q507). chart-upgrade-check above proves HEAD's
+        # RELEASED chart -> HEAD. chart-upgrade-check above proves HEAD's
         # chart upgrades to a mutated copy of ITSELF; nothing before this step
-        # proved the chart a real installation runs upgrades to HEAD — Q492's
-        # CRD placement broke every v1.2.0 upgrade and passed all of CI. The
+        # proved the chart a real installation runs upgrades to HEAD — a CRD
+        # placement change once broke every v1.2.0 upgrade and passed all of CI. The
         # script pulls the released chart artifact and the released GMC image
         # from GHCR (both public; the pulls are retried), installs the released
         # chart, and upgrades to HEAD along the documented path, asserting any
@@ -839,7 +837,7 @@ jobs:
 
       - name: Summarize e2e results
         # Renders the JUnit report into the job summary and one ::error::
-        # annotation per failed spec (Q608). Without it the report is reachable
+        # annotation per failed spec. Without it the report is reachable
         # only by downloading the artifact below and reading 300 KB of XML —
         # the upload was added assuming Actions would draw a summary table from
         # it via a built-in reporter, and there is no such reporter.
@@ -885,8 +883,7 @@ jobs:
               # /zen needs no credentials, so a refusal is about the source address —
               # the address the in-cluster path NATs through. The layer caveat below
               # mirrors utils.GitHubEgressGuidance's BLOCKED-with-a-response arm: a
-              # refusal is a response, so it cannot explain a dial-level failure
-              # (Q1126).
+              # refusal is a response, so it cannot explain a dial-level failure.
               403|408|429|5??)
                 echo "  BLOCKED — GitHub refused or could not serve this runner's address; real-GitHub"
                 echo "  spec failures in this run are infra, not product. Re-run the job."
@@ -961,9 +958,9 @@ jobs:
           # cmd/gmc/test/utils/cni_enforcer.go. That one is authoritative because it fires
           # at failure time; this one covers the case where the suite process died before
           # its AfterEach could run — the same two-probe split as the runner-egress check
-          # above. It read only app=kindnet until #1417, which is the lane where the
+          # above. app=kindnet alone would miss calico: kindnet is the lane where the
           # enforcement negatives self-SKIP, so a failure on calico, the lane that
-          # actually asserts them, captured no enforcer state at all.
+          # actually asserts them, would capture no enforcer state at all.
           cs='.status.containerStatuses[0]'
           for sel in app=kindnet k8s-app=calico-node; do
             pods=$(kubectl get pods -n kube-system -l "$sel" -o name)

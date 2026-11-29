@@ -1,7 +1,7 @@
 name: runner-window-watch
 
 # Goes red when the pinned actions/runner is close to aging out of GitHub's
-# 30-day update window (Q1149).
+# 30-day update window.
 #
 # GitHub stops queueing jobs to a self-hosted runner that has not updated within
 # 30 days of a new version being made available, and does not refuse its

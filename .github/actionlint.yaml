@@ -7,7 +7,7 @@
 #
 # These are the labels registered by the GAG dogfood cluster's own runner scale
 # sets — the credential-gated probe workflows, the scale-set probe, and the CI
-# tenant's `gag-ci-scaleset`, which the retry-measurement probes (Q1236) name
+# tenant's `gag-ci-scaleset`, which the retry-measurement probes name
 # literally. The migrated unit/integration/e2e jobs reach that same runner through
 # `fromJSON(vars.GAG_RUNNER)` instead, which is an expression actionlint does not
 # resolve, so they need no entry of their own.

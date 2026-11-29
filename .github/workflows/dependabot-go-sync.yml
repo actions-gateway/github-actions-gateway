@@ -2,18 +2,18 @@ name: dependabot-go-sync
 
 # Auto-repair Dependabot Go-module bumps. Dependabot updates a single module's
 # go.mod/go.sum but cannot run `go work vendor`, so the shared repo-root
-# vendor/, tools/vendor/, go.work.sum, and THIRD-PARTY-NOTICES all desync and the
-# vendor-check / tidy-check / license-notices gates fail on the bot's PR (#198
-# needed a hand-crafted sync commit). This workflow re-runs the full sync flow
-# (make deps-sync) on the PR branch and commits the result back, so a human no
-# longer has to (Q111). Sibling of the go.sum tidiness normalization (Q94).
+# vendor/, tools/vendor/, go.work.sum, and THIRD-PARTY-NOTICES all desync and
+# the vendor-check / tidy-check / license-notices gates fail on the bot's PR.
+# This workflow re-runs the full sync flow (make deps-sync) on the PR branch and
+# commits the result back, so a human no longer has to. Sibling of the go.sum
+# tidiness normalization.
 #
 # Withheld checks: the sync commit is pushed with the default GITHUB_TOKEN.
 # GitHub DOES create runs for that push, this workflow's own included, but holds
 # every one at action_required until a maintainer approves. So the required PR
 # checks (vendor-check, tidy-check, license-notices, unit-test) do not start on
 # the synced commit until then, and an empty check list is a hold rather than a
-# workflow that never fired (Q1052).
+# workflow that never fired.
 #
 # Loop safety is the approval gate, not a suppressed trigger. Approving does
 # re-fire this workflow on its own sync commit: the `if:` below gates on the PR
