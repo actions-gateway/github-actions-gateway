@@ -93,8 +93,8 @@ func (r *EgressProxyReconciler) egressStaleThreshold() time.Duration {
 
 // egressProxyEgressRecheckRequeue returns the cadence at which a Ready EgressProxy
 // should be re-reconciled to keep its egress posture fresh, or 0 when there is
-// nothing to re-check (an unmanaged NetworkPolicy, or CIDR mode without an IP cache
-// — v1 parity). A fraction of the staleness window bounds detection and recovery
+// nothing to re-check (an unmanaged NetworkPolicy, or CIDR mode without an IP cache).
+// A fraction of the staleness window bounds detection and recovery
 // latency.
 //
 // In CIDR mode the recheck keeps EgressRulesStale fresh: a stalled IP-range refresh

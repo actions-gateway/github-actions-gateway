@@ -23,15 +23,18 @@ import (
 //
 // The owner argument is load-bearing: it selects whether the child is also
 // reclaimed by Kubernetes cascade garbage collection (owner set) or only by the
-// reconciler's reconcileDelete finalizer (owner nil). In the ActionsGateway and
-// EgressProxy reconcilers **every namespaced child passes a non-nil owner**, so GC
-// backstops the finalizer and a force-removed finalizer cannot leak children. Their
+// reconciler's own delete (owner nil). **Every namespaced child the ActionsGateway
+// and EgressProxy reconcilers apply through this helper passes a non-nil owner**, so
+// cascade GC reclaims it even if the ActionsGateway finalizer is force-removed. Their
 // one nil call site is the cluster-scoped applyClusterRunnerTemplateReaderBinding: a
 // namespaced ActionsGateway cannot own it (the apiserver rejects the cross-scope
 // reference and never collects it), so reconcileDelete removes it explicitly. The
 // TenantSecretAccessReconciler also passes nil, for its namespaced reader
 // RoleBinding, which no object owns: it deletes the binding when the namespace loses
-// its tenant marker, and a deleted namespace takes the binding with it. Dropping the
+// its tenant marker, and a deleted namespace takes the binding with it. The
+// EgressProxy reconciler's cross-namespace projections (applyProxyShare,
+// applyProjectedSecret) bypass this helper and carry no owner, because an owner
+// reference cannot cross namespaces. Dropping the
 // owner on a namespaced child re-opens the leak; the apply_helpers
 // ownerRef-contract tests pin the per-helper contract.
 func applyManagedChild[T client.Object](
