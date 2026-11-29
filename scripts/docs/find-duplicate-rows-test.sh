@@ -349,8 +349,8 @@ else
 fi
 
 # The control that makes the assertion above about bodies: those same two rows
-# share no title content words, so filing one must not surface the other. A row
-# matching itself at 1.00 is the store containing the row, not a candidate.
+# share no title content words, so filing one must not surface the other.
+# The query is one row's own title, so that row's 1.00 self-match is no candidate.
 got="$(run_status "$SEARCH" --store "$WORK/bodies" 'Beta gadget miscounts')"
 die_if_killed 'the title matcher cannot reach the pair the body audit found' "$got"
 if [[ "$got" == 0 ]] && ! grep -q 'Q800' "$WORK/out"; then
