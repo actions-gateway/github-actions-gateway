@@ -38,7 +38,7 @@ item() {  # item <repo> <id>
 }
 
 # newrepo <dir> — a repo whose base holds Q1 and Q2, then a main that closes Q1
-# and files Q10, then a branch off the base that files Q20 and Q21. Both sides
+# and files a row, then a branch off the base that files two more. Both sides
 # edit shared.txt, so the rebase and the merge below always conflict there and
 # never inside the store: the store's row set is collateral of a hunk elsewhere,
 # which is the shape a real rebase met.

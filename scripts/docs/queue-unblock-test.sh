@@ -4,7 +4,7 @@
 #
 # The script had no suite while it read the Queue table. It gets one now
 # because moving to the item store changed how a blocker is written: the table
-# linked `[Q12](#Q12)` and the store links `[Q12](Q12.md)`, so a clause taken
+# linked `[Q<id>](#Q<id>)` and the store links `[Q<id>](Q<id>.md)`, so a clause taken
 # as "Blocked by" up to the next period now stops inside the first link. That
 # is silent — the first blocker still matches, and every later one in a list
 # disappears — so the multi-blocker case below is the reason this file exists.
