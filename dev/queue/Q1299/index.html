@@ -2734,7 +2734,7 @@
 
 
 <h1 id="make-apply-cert-manager-applies-to-whichever-kubectl-context-is-current">make apply-cert-manager applies to whichever kubectl context is current<a class="headerlink" href="#make-apply-cert-manager-applies-to-whichever-kubectl-context-is-current" title="Permanent link">&para;</a></h1>
-<p><code>cmd/gmc/Makefile:104:kubectl apply -f $(CERTMANAGER_MANIFEST)</code> names no context, and neither does the <code>wait-cert-manager</code> target beside it, so the target acts on the shared current context.
+<p><code>cmd/gmc/Makefile:103:kubectl apply -f $(CERTMANAGER_MANIFEST)</code> names no context, and neither does the <code>wait-cert-manager</code> target beside it, so the target acts on the shared current context.
 This repo's rule is to pin the target on every ad-hoc <code>kubectl</code>, because parallel sessions share that context and mutate it.</p>
 <p><strong>Measured</strong> on 2026-11-06, during Q1107: the target ran against a private <code>kind-q1107-gap</code> cluster only because <code>kind create</code> had just made that the current context, read from its <code>created</code> output and from the pods' ages there.
 Nothing in the command would have stopped it landing on another session's cluster.

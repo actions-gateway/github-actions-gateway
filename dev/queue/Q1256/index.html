@@ -2744,7 +2744,7 @@ GKE ships its own metrics-server, and an upstream one beside it shared the <code
 <ul>
 <li><code>cmd/gmc/test/e2e/node_pressure_test.go:101:exec.Command("docker", "exec"</code> and a <code>docker inspect</code> beside it run against the node container, which has no GKE equivalent.</li>
 <li><code>cmd/gmc/test/e2e/e2e_suite_test.go:91:"127.0.0.1:5000/gmc:e2e"</code> and the five lines after it default every image ref to the local registry (each is overridable by env).</li>
-<li><code>cmd/gmc/test/e2e/e2e_suite_test.go:471:--kubelet-insecure-tls</code> patches the upstream metrics-server the suite installs, which on GKE would sit beside the provider's own.</li>
+<li><code>cmd/gmc/test/e2e/e2e_suite_test.go:486:--kubelet-insecure-tls</code> patches the upstream metrics-server the suite installs, which on GKE would sit beside the provider's own.</li>
 <li><code>cmd/gmc/test/e2e/provisioning_test.go:121:NotTo(ContainSubstring("control-plane")</code> asserts a proxy pod's node name, which is kind's node naming; on GKE the assertion passes without testing anything.</li>
 </ul>
 <p>Patterns searched: <code>exec.Command("docker"|"kind"</code>, <code>127.0.0.1:5000</code>, <code>kubelet-insecure-tls</code>, and <code>control-plane</code>.
