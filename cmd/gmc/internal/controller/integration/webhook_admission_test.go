@@ -18,13 +18,13 @@ import (
 // function directly. The webhook is registered with the envtest apiserver in
 // TestMain (failurePolicy=Fail), so a rejected request proves the admission
 // path — apiserver -> webhook -> CA -> validator -> denial -> error to client —
-// works end to end, not just the validation logic in isolation (Q75).
+// works end to end, not just the validation logic in isolation.
 
 // TestWebhookAdmission_ScaleSetRunnerLabelUniqueness verifies the apiserver admits
 // the first ScaleSet-protocol RunnerSet claiming a runnerLabel under a gateway,
 // rejects a second ScaleSet set claiming the SAME label under the same gateway (a
 // scale-set name collision at GitHub the CRD CEL cannot see), and still admits one
-// claiming a DISTINCT label (Q264 P3).
+// claiming a DISTINCT label.
 func TestWebhookAdmission_ScaleSetRunnerLabelUniqueness(t *testing.T) {
 	const nsName = "team-webhook-scaleset-label"
 	createNamespace(t, nsName)
@@ -47,8 +47,8 @@ func TestWebhookAdmission_ScaleSetRunnerLabelUniqueness(t *testing.T) {
 	t.Cleanup(func() { _ = client.IgnoreNotFound(k8sClient.Delete(context.Background(), distinct)) })
 }
 
-// TestWebhookAdmission_ScaleSetUniquenessIsOnTheFirstLabelOnly covers what Q726 moved.
-// Only the FIRST runnerLabel names the scale set at GitHub, so only it has to be
+// TestWebhookAdmission_ScaleSetUniquenessIsOnTheFirstLabelOnly: only the FIRST
+// runnerLabel names the scale set at GitHub, so only it has to be
 // unique. Labels after the first are ordinary match targets — "linux" across a dozen
 // sets is the shape multi-label exists to serve — and which set an ambiguous runs-on
 // reaches is GitHub's decision, not an admission-time collision.
@@ -82,10 +82,10 @@ func TestWebhookAdmission_ScaleSetUniquenessIsOnTheFirstLabelOnly(t *testing.T) 
 	t.Cleanup(func() { _ = client.IgnoreNotFound(k8sClient.Delete(context.Background(), claimsLinux)) })
 }
 
-// TestWebhookAdmission_ScaleSetLabelIsUniquePerGitHubScope drives the Q791 guard
-// through the real apiserver, where the webhook's reader is the manager's uncached
-// API reader and the cluster-wide List actually has to be permitted by the GMC's
-// ClusterRole — neither of which a fake reader can observe.
+// TestWebhookAdmission_ScaleSetLabelIsUniquePerGitHubScope drives the scale-set name
+// guard through the real apiserver, where the webhook's reader is the manager's
+// uncached API reader and the cluster-wide List actually has to be permitted by the
+// GMC's ClusterRole — neither of which a fake reader can observe.
 //
 // A scale set is adopted BY NAME against the Actions service its gateway's githubURL
 // reaches, so two tenants in different namespaces under ONE org that claim one first
@@ -131,11 +131,11 @@ func TestWebhookAdmission_ScaleSetLabelIsUniquePerGitHubScope(t *testing.T) {
 		"a distinct name in the same org must stay admissible")
 }
 
-// TestWebhookAdmission_ScaleSetScopeClosesApplyOrderGap is the gateway half of Q791
-// through the apiserver. A RunnerSet applied before its gateway has no resolvable
-// GitHub scope and admits unchecked (§H.7), so the arriving gateway is the first
-// object that can see the conflict — without that half the guard is bypassable by
-// simply applying the RunnerSet first.
+// TestWebhookAdmission_ScaleSetScopeClosesApplyOrderGap is the gateway half of the
+// scale-set name guard through the apiserver. A RunnerSet applied before its gateway
+// has no resolvable GitHub scope and admits unchecked (§H.7), so the arriving gateway
+// is the first object that can see the conflict — without that half the guard is
+// bypassable by simply applying the RunnerSet first.
 func TestWebhookAdmission_ScaleSetScopeClosesApplyOrderGap(t *testing.T) {
 	const (
 		nsA  = "team-scaleset-order-a"

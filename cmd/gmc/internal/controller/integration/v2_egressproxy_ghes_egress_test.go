@@ -14,7 +14,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
-// Q506 #3: the one GitHub Enterprise Server gap the GMC cannot close in code. The
+// The one GitHub Enterprise Server gap the GMC cannot close in code. The
 // default CIDR egress mode programs the ranges api.github.com/meta publishes, and an
 // appliance on the customer's own address space appears in none of them — so the
 // NetworkPolicy denies the proxy's traffic to the one host it exists to reach. The

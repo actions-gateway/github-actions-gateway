@@ -18,7 +18,7 @@ import (
 
 // The install doc and its block parser, both reached through committed
 // testdata/ symlinks so the reads land inside this module root and go's test
-// cache keys on them (Q895/Q902). A direct ../../../../../docs read is invisible
+// cache keys on them. A direct ../../../../../docs read is invisible
 // to the cache: edit the doc alone and a cached pass replays.
 const (
 	gettingStartedDoc = "testdata/getting-started.md"
@@ -49,7 +49,7 @@ type docBlock struct {
 }
 
 // TestGettingStarted_Executable runs docs/getting-started.md against a real
-// apiserver (Q958).
+// apiserver.
 //
 // The page is the install procedure an operator follows verbatim, and nothing
 // ran a line of it: `make check` held it to link and prose rules, and the e2e
@@ -79,11 +79,11 @@ func TestGettingStarted_Executable(t *testing.T) {
 	// filter. Reading both makes them real cache inputs, and doubles as the
 	// precondition check the exec would otherwise fail confusingly on.
 	//
-	// This test is the case Q953 predicted: the first cached-tier test to shell
-	// out against the repo rather than against a temp dir it populated itself.
-	// The reads below are what keep it caching correctly; they are not a
-	// substitute for the detector that row asks for, which would catch the next
-	// one written without them.
+	// TODO(Q953): this is the first cached-tier test to shell out against the
+	// repo rather than against a temp dir it populated itself. The reads below
+	// are what keep it caching correctly; they are not a substitute for a gate
+	// that sees a subprocess's reads, which would catch the next one written
+	// without them.
 	for _, dep := range []string{docBlocksScript, docBlocksLib} {
 		content, readErr := os.ReadFile(dep)
 		require.NoError(t, readErr)
@@ -166,13 +166,13 @@ const skippedDeployRefFloor = 3
 // `<name>` + controller.AGCResourceSuffix is the Deployment its rotation steps
 // address. The AGC is named per gateway, so there is no single constant to pin:
 // the page's own gateway name is half the answer and the suffix the GMC derives
-// with is the other (Q1092).
+// with is the other.
 const docV2GatewayName = "team-a-gateway"
 
 // TestGettingStarted_SkipBlockNames pins the object names a `mode=skip` block
 // hardcodes to the constant that owns them.
 //
-// This is what Q958 settled instead of buying a kind cluster for the two
+// This test takes the place of a kind cluster for the two
 // credential-rotation blocks. The walk above cannot reach them — envtest has no
 // kubelet, so nothing rolls and no pod logs — but the venue was never the whole
 // price. The doc's own Secret block supplies a placeholder private key that does
@@ -186,7 +186,7 @@ const docV2GatewayName = "team-a-gateway"
 // check. This pins the AGC Deployment name against the constant the GMC builds it
 // from. It does NOT pin the log strings `rotate-verify-logs` tells the operator to
 // look for — those are inline literals in cmd/agc/internal/token/manager.go with no
-// constant to compare against, and one of them was wrong on the page until Q958
+// constant to compare against, and one of them was once wrong on the page
 // (`token refresh successful`, which the AGC has never logged). Both blocks stay
 // declared uncovered with their reasons.
 func TestGettingStarted_SkipBlockNames(t *testing.T) {

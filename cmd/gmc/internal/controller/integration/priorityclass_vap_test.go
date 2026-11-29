@@ -27,7 +27,7 @@ import (
 const priorityClassGuardManifestPath = "../../../config/admission-policy/priorityclass-allowlist-guard.yaml"
 
 // vapParamName is the fixed name the shipped manifest's binding paramRef points
-// at. Since Q492 the param is a CLUSTER-scoped PriorityClassAllowlist, so it has
+// at. The param is a CLUSTER-scoped PriorityClassAllowlist, so it has
 // no namespace; vapProbeNamespace is only where this test's teardown probes go.
 const (
 	vapParamName      = "gag-priorityclass-allowlist"
@@ -38,7 +38,7 @@ const (
 // param object. Objects are installed idempotently; the param's contents are
 // owned (and mutated) by the test that calls this.
 //
-// The policy is torn down again when the calling test finishes: since Q323 it
+// The policy is torn down again when the calling test finishes: it
 // matches v2 runnersets/runnertemplates too, so leaving it behind (with whatever
 // allowlist the last subtest set) would deny class-naming v2 writes in unrelated
 // later tests (e.g. the migration apply-path test). Teardown waits until a
@@ -113,7 +113,7 @@ func setGuardAllowlist(t *testing.T, names ...string) {
 	require.NoError(t, k8sClient.Update(ctx, &pca))
 }
 
-// TestGMC_PriorityClassGuard_GatesRunnerSetAndTemplateWrites verifies the Q289 VAP
+// TestGMC_PriorityClassGuard_GatesRunnerSetAndTemplateWrites verifies the VAP
 // backstop (Appendix G §G.7) on the kinds that carry a PriorityClass: runnersets
 // (priorityTiers) and runnertemplates (podTemplate.spec). The policy reads its
 // allowlist from a paramKind PriorityClassAllowlist and must deny off-allowlist
@@ -135,9 +135,9 @@ func TestGMC_PriorityClassGuard_GatesRunnerSetAndTemplateWrites(t *testing.T) {
 		// until it is recreated. Loud and fail-closed by design; the object ships
 		// with the policy, so this state is an explicit deletion.
 		//
-		// It is ALSO the Q492 regression test for the Q444 apiserver defect: with a
-		// core-type paramKind, deleting and recreating the param is exactly the
-		// transition that used to leave resolution permanently broken. The recovery
+		// It ALSO pins why the paramKind is a CRD: with a core-type paramKind,
+		// deleting and recreating the param is exactly the transition that leaves
+		// the apiserver's param resolution permanently broken. The recovery
 		// assertion below is what a ConfigMap paramKind could not satisfy.
 		var pca agcv2.PriorityClassAllowlist
 		require.NoError(t, k8sClient.Get(ctx, types.NamespacedName{Name: vapParamName}, &pca))
@@ -166,7 +166,7 @@ func TestGMC_PriorityClassGuard_GatesRunnerSetAndTemplateWrites(t *testing.T) {
 
 		// Recreating the param restores normal admission — class-free writes are
 		// admitted again without touching the policy or binding. This is the
-		// property Q444 destroyed for a ConfigMap paramKind.
+		// property a ConfigMap paramKind loses.
 		setGuardAllowlist(t)
 		recovered := 0
 		gomega.NewWithT(t).Eventually(func() error {
@@ -198,7 +198,7 @@ func guardedV2RS(ns, name, tierClass string) *agcv2.RunnerSet {
 	return rs
 }
 
-// runV2GuardSubtests verifies the Q323 extension of the VAP backstop to the v2
+// runV2GuardSubtests verifies the extension of the VAP backstop to the v2
 // kinds: runnersets (priorityTiers route) and runnertemplates (podTemplate.spec
 // route). Both kinds have failurePolicy=fail
 // webhooks, so the policy is defense-in-depth: it must answer before the webhooks (VAPs run first in the validation phase), deny
@@ -277,9 +277,9 @@ func runV2GuardSubtests(t *testing.T, ns string) {
 	})
 
 	t.Run("v2: deletion-only updates are exempt from re-validation", func(t *testing.T) {
-		// Q518 on the v2 kinds: same wedge, same exemption. "high" stays on the
-		// suite's RunnerSet webhook allowlist throughout, so every denial below is
-		// the policy's.
+		// The v2 kinds carry the same exemption, for the same teardown wedge. "high"
+		// stays on the suite's RunnerSet webhook allowlist throughout, so every
+		// denial below is the policy's.
 		setGuardAllowlist(t, "high")
 		rs := guardedV2RS(ns, "deletion-exempt", "high")
 		rs.Finalizers = []string{"integration-test/hold"}

@@ -95,7 +95,7 @@ func setNamespaceLabel(c client.Client, name string, mutate func(*corev1.Namespa
 	return c.Update(ctx, ns)
 }
 
-// TestGMC_NamespacePSAGuard_EnforcesMarkerAndFieldScope verifies finding B2 / Q56:
+// TestGMC_NamespacePSAGuard_EnforcesMarkerAndFieldScope verifies finding B2:
 // the GMC ServiceAccount may patch a namespace only if it is a marked tenant
 // namespace, and only the six pod-security.kubernetes.io/* labels.
 func TestGMC_NamespacePSAGuard_EnforcesMarkerAndFieldScope(t *testing.T) {
@@ -184,7 +184,7 @@ func TestGMC_NamespacePSAGuard_EnforcesMarkerAndFieldScope(t *testing.T) {
 	})
 }
 
-// TestGMC_NamespacePSAGuard_PinsStampToDerivedProfile pins Q1328: the GMC may write
+// TestGMC_NamespacePSAGuard_PinsStampToDerivedProfile: the GMC may write
 // only the Pod Security values its reconciler derives from the namespace's own
 // security-profile label (baseline when absent), so its namespace grant cannot make
 // a tenant namespace privileged without the platform's eligibility label, or drop a

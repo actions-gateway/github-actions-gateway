@@ -29,7 +29,7 @@ import (
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 )
 
-// These tests exercise the v2 ActionsGateway reconciler (Q164, M3a) end-to-end
+// These tests exercise the v2 ActionsGateway reconciler end-to-end
 // against the real apiserver: a v2 ActionsGateway is reconciled into the per-tenant
 // AGC control plane (Deployment/SA/RoleBinding/Service, AGC+workload NetworkPolicies,
 // metrics Secrets), every child owner-referenced for cascade GC, its egress wired
@@ -49,7 +49,7 @@ func startActionsGatewayV2Reconciler(t *testing.T) {
 // startActionsGatewayV2ReconcilerIn starts a reconciler bound to mgrCtx and
 // returns a channel closed once its manager has stopped. Taking the context from
 // the caller is what lets a test stop one GMC "process" and start another —
-// the shape a GMC restart takes in this tier (Q587). agcExtraEnv is the
+// the shape a GMC restart takes in this tier. agcExtraEnv is the
 // AGC_EXTRA_* passthrough; nil is the default wiring.
 func startActionsGatewayV2ReconcilerIn(t *testing.T, mgrCtx context.Context, agcExtraEnv []corev1.EnvVar) <-chan struct{} {
 	t.Helper()
@@ -57,7 +57,7 @@ func startActionsGatewayV2ReconcilerIn(t *testing.T, mgrCtx context.Context, agc
 }
 
 // startActionsGatewayV2ReconcilerFull starts a reconciler resyncing every 2s;
-// enableServiceMonitor toggles the per-gateway AGC ServiceMonitor (Q1101).
+// enableServiceMonitor toggles the per-gateway AGC ServiceMonitor.
 func startActionsGatewayV2ReconcilerFull(t *testing.T, mgrCtx context.Context, agcExtraEnv []corev1.EnvVar, enableServiceMonitor bool) <-chan struct{} {
 	t.Helper()
 	syncPeriod := 2 * time.Second
@@ -202,7 +202,7 @@ func TestV2_ActionsGateway_ProvisionsAGCControlPlane(t *testing.T) {
 		assert.True(t, hasGatewayOwnerRef(got.OwnerReferences, "gw"))
 	}
 
-	// Q205: recommended app.kubernetes.io/* metadata, instance-scoped to the gateway,
+	// Recommended app.kubernetes.io/* metadata, instance-scoped to the gateway,
 	// with the correct per-component name/component. The AGC SA is controller-tier;
 	// the worker SA is runner-tier (mirrors v1).
 	var agcSAObj, workerSAObj corev1.ServiceAccount
@@ -257,7 +257,7 @@ func TestV2_ActionsGateway_ProvisionsAGCControlPlane(t *testing.T) {
 	assert.Empty(t, workloadNP.Spec.Ingress, "workload NetworkPolicy must default-deny ingress")
 	// The peer must select an EgressProxy pool's pods by their identity label — NOT by
 	// v1's bare `app: actions-gateway-proxy`, which a v2 pool no longer carries and
-	// which would make this rule reach a coexisting v1 pool instead (Q582).
+	// which would make this rule reach a coexisting v1 pool instead.
 	foundProxyEgress := false
 	poolPod := labels.Set{proxyIdentityLabel(): "any-pool"}
 	for _, rule := range workloadNP.Spec.Egress {
@@ -283,7 +283,7 @@ func TestV2_ActionsGateway_ProvisionsAGCControlPlane(t *testing.T) {
 	assert.Equal(t, gwAGC, agcNP.Spec.PodSelector.MatchLabels["app"], "AGC NP must select this gateway's AGC pods")
 
 	// Status: uniform contract. No kubelet ⇒ AGC never ready ⇒ Ready=False/AGCNotReady
-	// (the False reason must not be the AGCReady positive reason — Q309).
+	// (the False reason must not be the AGCReady positive reason).
 	require.Eventually(t, func() bool {
 		var got v2.ActionsGateway
 		if err := k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: "gw"}, &got); err != nil {
@@ -305,7 +305,7 @@ func TestV2_ActionsGateway_ProvisionsAGCControlPlane(t *testing.T) {
 
 // TestV2_ActionsGateway_ProvisionsServiceMonitor proves that with the tenant
 // ServiceMonitor toggle on, reconciling a v2 ActionsGateway creates the per-gateway
-// AGC ServiceMonitor (Q1101), owned for GC and scraping the AGC Service's metrics
+// AGC ServiceMonitor, owned for GC and scraping the AGC Service's metrics
 // port with this gateway's scraper client bundle — and that deleting the gateway
 // deletes it. envtest runs no garbage collector, so only the explicit teardown can.
 func TestV2_ActionsGateway_ProvisionsServiceMonitor(t *testing.T) {
@@ -351,8 +351,8 @@ func TestV2_ActionsGateway_ProvisionsServiceMonitor(t *testing.T) {
 	}, 15*time.Second, 100*time.Millisecond, "the gateway should finalize away once teardown is clean")
 }
 
-// TestV2_ActionsGateway_AGCResources proves the additive spec.agcResources field
-// (Q171): when set it stamps the tenant's requests/limits on the AGC container
+// TestV2_ActionsGateway_AGCResources proves the additive spec.agcResources field:
+// when set it stamps the tenant's requests/limits on the AGC container
 // (overlaid on the platform default per key); when unset the container carries the
 // documented platform default (2Gi memory request, 2-core CPU limit) unchanged.
 func TestV2_ActionsGateway_AGCResources(t *testing.T) {
@@ -441,7 +441,7 @@ func TestV2_ActionsGateway_FailsClosedWithoutCredential(t *testing.T) {
 	assert.Error(t, k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: "gw-agc"}, &dep))
 }
 
-// TestV2_ActionsGateway_WorkloadIdentityProvisions asserts the Q201 contract: a
+// TestV2_ActionsGateway_WorkloadIdentityProvisions asserts the workload-identity contract: a
 // well-formed WorkloadIdentity gateway holds NO GitHub App Secret yet provisions a
 // full AGC control plane under real-apiserver CEL. It clears CredentialUnavailable
 // (there is no Secret to be missing), stamps the signer config env, projects a
@@ -497,8 +497,8 @@ func TestV2_ActionsGateway_WorkloadIdentityProvisions(t *testing.T) {
 	assert.True(t, sawVaultToken, "expected a projected Vault-audience ServiceAccount token volume")
 }
 
-// TestV2_ActionsGateway_WorkloadIdentityVaultEgressNetworkPolicy asserts the Q202
-// contract under the real apiserver (CEL accepts signer.vault.networkPolicy, and the
+// TestV2_ActionsGateway_WorkloadIdentityVaultEgressNetworkPolicy asserts the Vault
+// egress contract under the real apiserver (CEL accepts signer.vault.networkPolicy, and the
 // field round-trips so the reconciler reads it back): a WorkloadIdentity gateway whose
 // Vault signer declares a NetworkPolicy CIDR peer gets a scoped AGC→Vault egress rule on
 // its own AGC NetworkPolicy, on the Vault API port from the address — additive to the

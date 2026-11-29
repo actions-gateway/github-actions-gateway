@@ -25,7 +25,7 @@ import (
 )
 
 // A GHES appliance fronted by a private CA is not in the AGC's trust pool, which
-// holds the system roots plus the egress proxy's own CA (Q536). spec.githubCABundleRef
+// holds the system roots plus the egress proxy's own CA. spec.githubCABundleRef
 // names a ConfigMap the GMC validates and mounts.
 //
 // These run against the real apiserver rather than the builder alone for two reasons

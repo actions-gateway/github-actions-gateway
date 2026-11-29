@@ -17,7 +17,7 @@ import (
 
 // v2GatewayWithScheduling returns a v2 ActionsGateway naming priorityClassName on
 // its AGC control-plane pod — one of the two infra surfaces the infra-only
-// allowlist gates (Q284). An empty name leaves the scheduling block unset.
+// allowlist gates. An empty name leaves the scheduling block unset.
 func v2GatewayWithScheduling(ns, name, priorityClassName string) *agcv2.ActionsGateway {
 	ag := &agcv2.ActionsGateway{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns},
@@ -29,9 +29,9 @@ func v2GatewayWithScheduling(ns, name, priorityClassName string) *agcv2.ActionsG
 	return ag
 }
 
-// TestIntegration_InfraPriorityClassAllowlist_Watch is the Q298 test against a real
-// apiserver: the infra allowlist gains the same watched, additive, fail-safe
-// dynamic half the worker allowlist got in Q188 — and gaining it must not open the
+// TestIntegration_InfraPriorityClassAllowlist_Watch runs against a real
+// apiserver: the infra allowlist has the same watched, additive, fail-safe
+// dynamic half as the worker allowlist — and having it must not open the
 // route the two separate allowlists exist to close.
 //
 // The negative cases carry the weight. A CR that would put one class on both lists

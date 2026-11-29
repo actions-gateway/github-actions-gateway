@@ -23,7 +23,7 @@ import (
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 )
 
-// These tests exercise the v2 direct-egress (optional-proxy) behavior (Q168, §H.10)
+// These tests exercise the v2 direct-egress (optional-proxy) behavior (§H.10)
 // against the real apiserver: a v2 ActionsGateway with no defaultProxyRef provisions
 // the AGC control plane with direct egress — no proxy env on the AGC, and AGC +
 // workload NetworkPolicies carrying the GitHub-CIDR allowlist (DNS + GitHub + kube
@@ -146,7 +146,7 @@ func TestV2_DirectEgress_ProvisionsRestrictedControlPlane(t *testing.T) {
 	assert.Empty(t, workloadNP.Spec.Ingress, "workload NP default-denies ingress")
 
 	// Status: proxyMode Direct + EgressUnattributed=True; not Degraded; the allowlist
-	// just fetched reads current (Q1249).
+	// just fetched reads current.
 	require.Eventually(t, func() bool {
 		var got v2.ActionsGateway
 		if err := k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: "gw"}, &got); err != nil {
@@ -206,7 +206,7 @@ func TestV2_DirectEgress_IPRangeRefreshUpdatesDirectPolicies(t *testing.T) {
 	fetcher.SetCIDRs([]net.IPNet{*cidr1, *cidr2})
 	ipRangeReconciler.ReconcileNow(ctx)
 
-	// The relocated refresh loop (Q168) patches the direct AGC + workload NPs with the
+	// The relocated refresh loop patches the direct AGC + workload NPs with the
 	// new range — the direct-egress allowlist stays current. The reconciler shares the
 	// cache, so the read is taken as ReconcileNow returns and with no gateway reconcile
 	// since the quiet window: only the refresh can have written the new range.

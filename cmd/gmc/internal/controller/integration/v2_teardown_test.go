@@ -18,8 +18,8 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
-// TestV2_Teardown_FailClosedUntilChildrenGone proves the Q125 fail-closed teardown
-// ported to the v2 ActionsGateway reconciler (Q328) against the real apiserver:
+// TestV2_Teardown_FailClosedUntilChildrenGone proves the fail-closed teardown
+// of the v2 ActionsGateway reconciler against the real apiserver:
 // deleting a gateway whose children still exist retains the cleanup finalizer and
 // emits a TeardownIncomplete event; the finalizer is removed — and the CR finalizes
 // away — only once every child is verifiably gone. A foreign finalizer on the AGC

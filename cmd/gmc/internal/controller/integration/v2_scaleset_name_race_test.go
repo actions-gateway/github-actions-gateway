@@ -24,9 +24,9 @@ import (
 // suite: 25 of 50 concurrent pairs were both admitted.
 const scaleSetRaceIterations = 50
 
-// TestV2_ScaleSetNameGuard_ConcurrentPairIsReported pins the bound on Q1325's third
-// lead, an accepted residual (05-security.md). The scale-set name guard arbitrates a
-// pair from reads of what is already stored, so a RunnerSet and its ActionsGateway
+// TestV2_ScaleSetNameGuard_ConcurrentPairIsReported pins the bound on a residual the
+// scale-set name guard accepts (05-security.md). The scale-set name guard arbitrates
+// a pair from reads of what is already stored, so a RunnerSet and its ActionsGateway
 // created at once can each see the pair incomplete and both be admitted onto an
 // established tenant's name. The established gateway must then report the collision,
 // and a raced gateway's finalizer write, which the GMC needs before it provisions
@@ -104,7 +104,7 @@ func TestV2_ScaleSetNameGuard_ConcurrentPairIsReported(t *testing.T) {
 	// A raced gateway's first GMC write, the finalizer, is an update the gateway
 	// webhook refuses while the pair collides, and provisioning starts only after it.
 	// That refusal is the bound, so it is asserted, not only observed: an exemption
-	// for metadata-only updates would let the GMC provision a raced gateway (Q1342).
+	// for metadata-only updates would let the GMC provision a raced gateway.
 	provisioned := 0
 	for _, key := range raced {
 		if hasFinalizer(key) {
@@ -120,10 +120,10 @@ func TestV2_ScaleSetNameGuard_ConcurrentPairIsReported(t *testing.T) {
 	t.Logf("%d of %d raced gateways carry the GMC finalizer, so may have been provisioned", provisioned, len(raced))
 }
 
-// TestV2_ScaleSetNameGuard_HeldGatewayStaysEditable covers Q1342: a stored collision
-// must not freeze the established tenant's gateway against its own edits. The second
-// tenant's pair is stored with admission bypassed, the state a raced pair, an upgrade
-// from before Q791, or a webhook-uninstalled window leaves; the held gateway stays in
+// TestV2_ScaleSetNameGuard_HeldGatewayStaysEditable: a stored collision must not
+// freeze the established tenant's gateway against its own edits. The second tenant's
+// pair is stored with admission bypassed, the state a raced pair, an upgrade from
+// before the guard, or a webhook-uninstalled window leaves; the held gateway stays in
 // a validated namespace, so its edit goes through the webhook.
 func TestV2_ScaleSetNameGuard_HeldGatewayStaysEditable(t *testing.T) {
 	const (
@@ -183,7 +183,7 @@ func TestV2_ScaleSetNameGuard_HeldGatewayStaysEditable(t *testing.T) {
 	require.NoError(t, err, "the held tenant's edit to its own gateway must be admitted")
 }
 
-// TestV2_ScaleSetNameGuard_PresetFinalizerIsHeld covers Q1358: a raced gateway that
+// TestV2_ScaleSetNameGuard_PresetFinalizerIsHeld: a raced gateway that
 // arrives already carrying the GMC finalizer, created that way or restored by a backup
 // tool that keeps finalizers, is still held unprovisioned. The pair is stored with
 // admission bypassed, then the bypass is lifted before the reconciler starts, so the

@@ -17,7 +17,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
-// TestV2_ActionsGateway_RunnerSetsDegraded_Rollup verifies Q304: the health of the
+// TestV2_ActionsGateway_RunnerSetsDegraded_Rollup verifies that the health of the
 // RunnerSets bound to a v2 ActionsGateway (spec.gatewayRef) rolls up to a
 // RunnerSetsDegraded condition on the gateway — the operator's single pane, the v2
 // counterpart of v1's RunnerGroupsDegraded. The rollup is scoped to bound sets (a set
@@ -122,7 +122,7 @@ func TestV2_ActionsGateway_RunnerSetsDegraded_Rollup(t *testing.T) {
 	})
 	requireRollup(metav1.ConditionFalse, v2.ReasonAllRunnerSetsHealthy, "all 2 bound RunnerSet(s) healthy")
 
-	// Q330: a listener-pushed abnormal-is-True condition must roll up even when Ready has
+	// A listener-pushed abnormal-is-True condition must roll up even when Ready has
 	// converged to the benign NoActiveSessions — the classic-set-with-revoked-credentials
 	// shape, where the shared listener pushes Degraded=Unauthorized while no session is
 	// active. This exercises the watch predicate's independent Degraded axis end-to-end:
@@ -141,7 +141,7 @@ func TestV2_ActionsGateway_RunnerSetsDegraded_Rollup(t *testing.T) {
 
 // setRunnerSetCondition upserts a status condition on a RunnerSet, retrying on the
 // resourceVersion conflict a concurrent reconcile can cause. It drives the child-health
-// transitions the RunnerSetsDegraded rollup reacts to (Q304).
+// transitions the RunnerSetsDegraded rollup reacts to.
 func setRunnerSetCondition(t *testing.T, ns, name string, cond metav1.Condition) {
 	t.Helper()
 	require.Eventually(t, func() bool {

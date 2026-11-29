@@ -15,7 +15,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
-// Q282 pod scheduling pass-through, exercised against the real apiserver. Three things
+// Pod scheduling pass-through, exercised against the real apiserver. Three things
 // only envtest can settle, each of which a fake client or a hand-built Go struct would
 // silently get wrong:
 //
@@ -23,11 +23,11 @@ import (
 //     corev1.Toleration. If a field failed to generate, the apiserver prunes it on
 //     write and the reader sees the zero value — a green unit test over a green build.
 //  2. The `podAntiAffinity: {}` OPT-OUT. The single-node-tenant-pool escape hatch
-//     (Q243) depends on an empty object surviving a write/read round-trip as a
+//     depends on an empty object surviving a write/read round-trip as a
 //     NON-NIL pointer. Whether the apiserver preserves or elides an empty known
 //     object is an apiserver question, not a Go question.
 
-// tenantPoolScheduling is the Q243 egress-IP pinning shape: pin the pool to one node
+// tenantPoolScheduling is the egress-IP pinning shape: pin the pool to one node
 // pool (nodeSelector), tolerate that pool's dedication taint, and express the same
 // constraint as a nodeAffinity so the composition rule is exercised too.
 func tenantPoolScheduling() *v2.PodScheduling {
@@ -97,7 +97,7 @@ func TestV2_EgressProxy_SchedulingPlumbedToDeployment(t *testing.T) {
 	assertWorkerSeparation(t, &dep)
 }
 
-// TestV2_EgressProxy_EmptyPodAntiAffinityOptsOutOfSpread is the crux of the Q243
+// TestV2_EgressProxy_EmptyPodAntiAffinityOptsOutOfSpread is the crux of the
 // single-node-tenant-pool escape hatch: an explicit `podAntiAffinity: {}` must survive
 // the apiserver as a NON-NIL pointer with no terms, so the builder reads it as "the
 // author owns anti-affinity" and drops the built-in required spread. If the apiserver

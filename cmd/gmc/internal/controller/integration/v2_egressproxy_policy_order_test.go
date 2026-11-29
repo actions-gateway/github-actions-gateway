@@ -22,7 +22,7 @@ import (
 // TestV2_EgressProxy_PolicyPrecedesDeployment has the apiserver refuse the proxy
 // Deployment, through a ResourceQuota admitting none, and asserts the proxy
 // NetworkPolicy already exists: a first provision that stops at the Deployment
-// leaves no proxy pod without a policy selecting it (Q1264).
+// leaves no proxy pod without a policy selecting it.
 func TestV2_EgressProxy_PolicyPrecedesDeployment(t *testing.T) {
 	const ns = "v2-ep-policy-order"
 	createNamespace(t, ns)

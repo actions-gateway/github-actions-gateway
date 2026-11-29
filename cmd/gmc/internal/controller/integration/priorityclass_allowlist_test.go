@@ -23,7 +23,7 @@ import (
 )
 
 // rtWithPodTemplatePriorityClass returns a namespaced RunnerTemplate naming the given
-// PriorityClass in podTemplate.spec — the v2 route (Q289). Empty leaves it unset.
+// PriorityClass in podTemplate.spec — the v2 route. Empty leaves it unset.
 func rtWithPodTemplatePriorityClass(name, ns, priorityClassName string) *agcv2.RunnerTemplate {
 	rt := runnerTemplateWithContainer(ns, name, corev1.Container{Name: "runner", Image: "runner:test"})
 	rt.Spec.PodTemplate.Spec.PriorityClassName = priorityClassName
@@ -32,7 +32,7 @@ func rtWithPodTemplatePriorityClass(name, ns, priorityClassName string) *agcv2.R
 
 // rsWithTierPriorityClass returns a RunnerSet naming the given PriorityClass in
 // priorityTiers — the tenant-authored v2 tier route to a worker pod's
-// priorityClassName (Q289): the AGC stamps the matched tier's class onto the pod,
+// priorityClassName: the AGC stamps the matched tier's class onto the pod,
 // overriding the template.
 func rsWithTierPriorityClass(name, ns, priorityClassName string) *agcv2.RunnerSet {
 	return &agcv2.RunnerSet{
@@ -60,7 +60,7 @@ func startPriorityClassAllowlistReconciler(t *testing.T, al *allowlist.PriorityC
 }
 
 // startPriorityClassAllowlistReconcilerPair is the two-allowlist form: both the
-// worker and infra dynamic halves come from the one watched object (Q188/Q298).
+// worker and infra dynamic halves come from the one watched object.
 func startPriorityClassAllowlistReconcilerPair(t *testing.T, al, infra *allowlist.PriorityClassAllowlist, name string) {
 	t.Helper()
 	mgrCtx, mgrCancel := context.WithCancel(ctx)
@@ -99,13 +99,13 @@ func waitForAllowed(t *testing.T, al *allowlist.PriorityClassAllowlist, name str
 	require.NoErrorf(t, err, "allowlist never reached Allowed(%q)==%v; effective=%v", name, want, al.Names())
 }
 
-// TestIntegration_PriorityClassAllowlist_Watch exercises Q188 end to end against a
-// real apiserver: the watched PriorityClassAllowlist augments the static flag
-// allowlist without a restart, enforcement follows the live set, and a deleted
-// object fails safe back to the static flag — never silently widening the
+// TestIntegration_PriorityClassAllowlist_Watch exercises the watched allowlist end to
+// end against a real apiserver: the watched PriorityClassAllowlist augments the
+// static flag allowlist without a restart, enforcement follows the live set, and a
+// deleted object fails safe back to the static flag — never silently widening the
 // guardrail.
 //
-// Since Q492 the watched object is a cluster-scoped CR rather than a ConfigMap, so
+// The watched object is a cluster-scoped CR rather than a ConfigMap, so
 // the CRD schema rejects a malformed entry at write time; the reconciler's
 // wholesale-rejection fail-safe is covered by its unit tests, which can construct
 // an object the apiserver would refuse.
@@ -176,8 +176,8 @@ func TestIntegration_PriorityClassAllowlist_Watch(t *testing.T) {
 	require.True(t, al.Allowed(staticClass), "the static class must remain after the object is deleted")
 }
 
-// TestIntegration_PriorityClassAllowlist_PodTemplateSurface is the Q289 regression
-// test against a real apiserver. Every tenant-reachable route to a worker pod's
+// TestIntegration_PriorityClassAllowlist_PodTemplateSurface runs against a real
+// apiserver. Every tenant-reachable route to a worker pod's
 // priorityClassName is gated: the RunnerTemplate.podTemplate, which the AGC copies
 // verbatim into the pod, and the RunnerSet's own priorityTiers, whose matched tier
 // the AGC stamps over the template. The same platform allowlist — including its

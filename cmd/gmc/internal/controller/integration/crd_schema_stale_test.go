@@ -19,11 +19,11 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
 )
 
-// TestCRDSchemaStale_PrunedBoundaryFieldIsDetected is the acceptance test for
-// Q852, and measures the claim behind it against a real apiserver rather than
-// asserting it: with the RunnerSet CRD aged by one field, a RunnerSet declaring
+// TestCRDSchemaStale_PrunedBoundaryFieldIsDetected pins the startup CRD schema
+// probe, and measures the failure it exists for against a real apiserver rather
+// than asserting it: with the RunnerSet CRD aged by one field, a RunnerSet declaring
 // spec.runnerGroup is ACCEPTED and comes back with the field gone. Nothing
-// rejects it, nothing warns, and the tenant boundary Q712 shipped is inert —
+// rejects it, nothing warns, and the runner-group tenant boundary is inert —
 // scalesetlistener resolveRunnerGroup reads "" as GitHub's installation-default
 // runner group, which every repository in the organisation can route into.
 //

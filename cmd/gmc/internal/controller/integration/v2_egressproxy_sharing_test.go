@@ -19,7 +19,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
-// Cross-namespace EgressProxy sharing (Q166, M4, §H.9) against the real apiserver.
+// Cross-namespace EgressProxy sharing (M4, §H.9) against the real apiserver.
 // The denial is a controller decision reached from two objects in two namespaces, so
 // the tier has to be one where both exist and the reconciler actually runs; a fake
 // client cannot show that the consent check is what gates provisioning.
@@ -182,7 +182,7 @@ func TestV2_ProxySharing_GrantAdmitsConsumerAndProjectsCA(t *testing.T) {
 	}, 30*time.Second, 250*time.Millisecond, "no CA projection appeared in the granted namespace")
 
 	assert.Equal(t, sharedProxyName+"-proxy."+providerNS+".svc.cluster.local", cm.Data["proxy-host"])
-	// The consumer's AGC reads the pool's audit setting only from here (Q1069); the
+	// The consumer's AGC reads the pool's audit setting only from here; the
 	// CRD defaults an unset spec.auditLogging to Off before the GMC ever sees it.
 	assert.Equal(t, "Off", cm.Data["audit-logging"])
 	assert.NotContains(t, cm.Data["ca.crt"], "PRIVATE KEY",
@@ -286,7 +286,7 @@ func TestV2_ProxySharing_RevokedGrantDeletesProjection(t *testing.T) {
 }
 
 // A gateway-level defaultProxyRef to a granted pool must provision an AGC that can
-// start (Q1209). The pod's volumes are the observable: a Secret or ConfigMap volume
+// start. The pod's volumes are the observable: a Secret or ConfigMap volume
 // naming an object absent from the AGC's namespace holds the pod at
 // ContainerCreating, and the pool's TLS Secret exists only in the provider's.
 func TestV2_ProxySharing_GatewayDefaultProxyRefWiresAGCFromProjection(t *testing.T) {

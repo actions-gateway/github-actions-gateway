@@ -19,19 +19,19 @@ import (
 )
 
 // admissionBypassLabel marks the namespaces whose v2 ActionsGateway/RunnerSet writes
-// skip the validating webhooks, so a test can build the state Q791's admission guard
+// skip the validating webhooks, so a test can build the state the scale-set name guard
 // makes unreachable through a validated write.
 const admissionBypassLabel = "actions-gateway.test/skip-v2-admission"
 
-// TestV2_ActionsGateway_ScaleSetNameCollision verifies Q849: a scale-set name shared
+// TestV2_ActionsGateway_ScaleSetNameCollision verifies that a scale-set name shared
 // across two tenants in one GitHub scope is reported on both gateways at reconcile,
 // not only rejected at admission.
 //
-// The pair is built with the two v2 webhooks bypassed so it is deterministic: Q791's
+// The pair is built with the two v2 webhooks bypassed so it is deterministic: the
 // guard catches a pair applied one object after the other in either order, so the
 // ways into this state are an upgrade from a release that predates the guard, a
 // window with the webhook uninstalled, and a concurrent create
-// (TestV2_ScaleSetNameGuard_ConcurrentPairIsReported, Q1325). This test models the
+// (TestV2_ScaleSetNameGuard_ConcurrentPairIsReported). This test models the
 // second, which produces the same stored objects as the other two.
 //
 // The bypass is a namespaceSelector on the two webhook entries keyed to a label only
@@ -59,7 +59,7 @@ func TestV2_ActionsGateway_ScaleSetNameCollision(t *testing.T) {
 	}
 
 	// Each tenant claims the same first runnerLabel: the scale-set name at GitHub. The
-	// second labels differ, which changes nothing — only the first is the name (Q726).
+	// second labels differ, which changes nothing — only the first is the name.
 	rsA := newScaleSetRunnerSet("tenant-a-set", nsA, "gw", shared, "linux")
 	rsB := newScaleSetRunnerSet("tenant-b-set", nsB, "gw", shared, "windows")
 	for _, rs := range []*v2.RunnerSet{rsA, rsB} {
@@ -101,7 +101,7 @@ func TestV2_ActionsGateway_ScaleSetNameCollision(t *testing.T) {
 	condB := requireCollision(nsB, metav1.ConditionTrue, v2.ReasonScaleSetNameShared,
 		"tenant-b-set", shared)
 
-	// Non-enumeration (Q791's second boundary property, carried into status): the
+	// Non-enumeration (the guard's second boundary property, carried into status): the
 	// gateway's conditions are readable by its own tenant, so naming the holder would
 	// let either tenant probe the other's namespace and label usage. The GMC log keeps
 	// the full pair for the platform admin.
@@ -146,7 +146,7 @@ func TestV2_ActionsGateway_ScaleSetNameCollision(t *testing.T) {
 // away from the namespaces labelled admissionBypassLabel, and restores their original
 // selectors on cleanup. Both entries are failurePolicy=Fail, so a namespace the
 // selector excludes is exactly a namespace where those objects were never validated —
-// the pre-Q791 / webhook-uninstalled state this test needs to construct.
+// the pre-guard / webhook-uninstalled state this test needs to construct.
 func bypassV2Admission(t *testing.T) {
 	t.Helper()
 	bypassAdmission(t, "vactionsgateway-v2.kb.io", "vrunnerset-v2.kb.io")
@@ -209,11 +209,11 @@ func requireCreateEventually(t *testing.T, obj client.Object) {
 		obj.GetNamespace(), obj.GetName(), last)
 }
 
-// TestV2_ScaleSetNameCollisionAcrossGitHubAlias covers Q1322 through the apiserver. A
+// TestV2_ScaleSetNameCollisionAcrossGitHubAlias runs through the apiserver. A
 // gateway spelling public GitHub www.github.com is addressed by the AGC as the same
 // Actions service as github.com, so a scale-set name claimed under both spellings is
-// one name. The scope key used to follow the spelling, so the guard compared the two
-// as different orgs.
+// one name. A scope key that followed the spelling would have the guard compare
+// the two as different orgs.
 //
 // The pair is stored with admission bypassed, which is the state an upgrade leaves:
 // both objects were admitted by a release that did not fold the alias. Three things

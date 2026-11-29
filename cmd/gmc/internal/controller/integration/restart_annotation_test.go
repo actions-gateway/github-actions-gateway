@@ -12,7 +12,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
-// These tests pin the Q552 contract: `kubectl rollout restart` on a GMC-managed
+// These tests pin the contract that `kubectl rollout restart` on a GMC-managed
 // Deployment must actually restart it.
 //
 // kubectl implements the restart by patching a

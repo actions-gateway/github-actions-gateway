@@ -15,7 +15,7 @@ import (
 )
 
 // The reconcile that adds the finalizer returns an empty Result, so provisioning
-// continues only if the finalizer Update reaches the primary watch (Q1063). The
+// continues only if the finalizer Update reaches the primary watch. The
 // manager runs without the suite's 2s resync, so a predicate on For() that drops
 // metadata-only updates (GenerationChangedPredicate) leaves the gateway with its
 // finalizer and no AGC Deployment.
