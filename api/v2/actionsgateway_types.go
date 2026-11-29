@@ -292,8 +292,9 @@ const (
 )
 
 // ClusterCapacity carries the cluster-level facts a capacity decision depends on.
-// Today that is one fact — whether a node autoscaler runs — with room for
-// the ProvisioningRequest API's availability to join it when that mode ships.
+// Today that is one fact — whether a node autoscaler runs — with room for the
+// ProvisioningRequest API's availability to join it when the capacity gate's
+// reserved Probe/Provision modes ship.
 //
 // The block exists because these are properties of the CLUSTER, identical for every
 // RunnerSet in it, and known to whoever owns the nodes. Asking each RunnerSet to

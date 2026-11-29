@@ -293,8 +293,7 @@ spec:
                   ProxyRef optionally names the EgressProxy this runner set's traffic egresses
                   through. Unset means inherit the gateway's defaultProxyRef; both unset means
                   direct egress (still NetworkPolicy-restricted to DNS + GitHub) — a well-defined
-                  behavior, so the dependency is simply droppable, which is why proxyRef is
-                  optional where templateRef is required (§H.4, §H.10). Direct egress is reflected
+                  behavior, so the dependency is simply droppable (§H.4, §H.10). Direct egress is reflected
                   in status as proxyMode=Direct plus an advisory EgressUnattributed condition; a
                   proxyRef/defaultProxyRef that names a *missing* proxy still fails closed
                   (ProxyNotFound), not direct egress.

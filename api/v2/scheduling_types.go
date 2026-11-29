@@ -58,11 +58,11 @@ import (
 // Worker pods take placement through the full corev1.PodTemplateSpec on
 // RunnerTemplate. This type deliberately does not, for two reasons:
 //
-//   - Size. A PodTemplateSpec generates ~600 KB of OpenAPI. It is why the
-//     RunnerTemplate CRDs weigh 1.21 MB each and why the v2 CRDs ship in their own
+//   - Size. A PodTemplateSpec generates ~600 KB of OpenAPI. It is why each
+//     RunnerTemplate CRD weighs over 600 KB and why the v2 CRDs ship in their own
 //     opt-in chart at all (§H.13: embedding them pushed the main chart's Helm
-//     release Secret past 1 MiB). Two more copies, across two served versions, would
-//     put single CRD objects at the apiserver's ~1.5 MiB ceiling.
+//     release Secret past 1 MiB). Two more copies would push a single CRD object
+//     past the apiserver's ~1.5 MiB ceiling.
 //   - Ownership. The proxy and AGC pods' image, container, and securityContext are
 //     controller-enforced invariants. A PodTemplateSpec would invite an author to set
 //     them and then require a reserved-field CEL guardrail to reject it, which is the

@@ -178,11 +178,11 @@ const (
 	// via spec.capacityGate.mode; the default (Off) carries no such condition at all,
 	// so its presence is itself the "this set has a capacity gate" signal.
 	//
-	// It is deliberately a SEPARATE condition from ConditionWorkersUnschedulable even
-	// in the SchedulerVerdict mode, where the two derive from the same underlying fact,
-	// for three reasons: it means something different to an operator ("intake is being
-	// refused" versus "pods are stuck"), it stays stable across the later gate modes
-	// while the signal underneath it changes, and WorkersUnschedulable is
+	// It is deliberately a SEPARATE condition from ConditionWorkersUnschedulable even when
+	// the gate reads the scheduler's verdict, where the two derive from the same
+	// underlying fact, for three reasons: it means something different to an operator
+	// ("intake is being refused" versus "pods are stuck"), it stays stable across the
+	// later gate modes while the signal underneath it changes, and WorkersUnschedulable is
 	// already an ImpairingConditionTypes rollup input — overloading it would tangle the
 	// gateway-level RunnerSetsDegraded summary with an intake decision.
 	//
@@ -399,12 +399,13 @@ const (
 	// that bound and never started).
 	// TODO(Q407): declare CapacityUnavailable when the ProvisioningRequest mode ships.
 	ReasonCapacityAvailable = "CapacityAvailable"
-	// ReasonScaleUpDeclined is the WorkerCapacityDeclined=True reason for mode
-	// AutoscalerVerdict: the cluster autoscaler itself recorded, on a worker pod
-	// stuck past the scheduling grace, that it will not add a node for that pod. The
-	// autoscaler's own per-node-group text is carried into the condition message, which
-	// is what makes this condition actionable rather than merely true — it names the
-	// taint, the quota, or the node-group ceiling that stopped the scale-up.
+	// ReasonScaleUpDeclined is the WorkerCapacityDeclined=True reason for the autoscaler
+	// signal, which the gate reads unless the gateway's clusterCapacity.nodeAutoscaling is
+	// Absent: the cluster autoscaler itself recorded, on a worker pod stuck past the
+	// scheduling grace, that it will not add a node for that pod. The autoscaler's own
+	// per-node-group text is carried into the condition message, which is what makes this
+	// condition actionable rather than merely true — it names the taint, the quota, or the
+	// node-group ceiling that stopped the scale-up.
 	//
 	// Distinct from ReasonPodsUnschedulable on purpose: both mean "intake is gated",
 	// but they answer to different evidence and only one of them is sound on an elastic
@@ -625,13 +626,14 @@ const (
 	ReasonSessionAuthorized = "SessionAuthorized"
 )
 
-// Job-provisioning stall condition, ScaleSet-only. A job GitHub assigned to
-// the scale set cannot be turned into a worker right now — either a stale registration
-// holds the runner name it needs and neither deregistering it nor a bounded run
-// of fresh suffixed names clears it, or the owner is already at its declared
-// worker ceiling. The assignment is acked past so it cannot wedge the queue
-// cursor, and the queue never re-offers it — so the listener keeps re-offering it
-// itself, and reports the stall here meanwhile.
+// Job-provisioning stall condition, ScaleSet-only. A job GitHub assigned to the
+// scale set cannot be turned into a worker right now: a stale registration holds
+// the runner name it needs and neither deregistering it nor a bounded run of fresh
+// suffixed names clears it, its previous worker pod is still terminating, its run
+// could not be read to check for a fork, or the owner is already at its declared
+// worker ceiling. The reasons below name each. The assignment is acked past so it
+// cannot wedge the queue cursor, and the queue never re-offers it — so the listener
+// keeps re-offering it itself, and reports the stall here meanwhile.
 //
 // Advisory (abnormal-is-True) and not in ImpairingConditionTypes: every other job the
 // set is assigned still provisions, so rolling it up as "this RunnerSet cannot serve
