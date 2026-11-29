@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
-# validate-egress-ip.sh — live GKE validation of per-tenant egress-IP pinning
-# (Q243, the residual left after Q282).
+# validate-egress-ip.sh — live GKE validation of per-tenant egress-IP pinning.
 #
 # WHAT THIS PROVES
-#   The 2026-07-07 campaign (the q243-q245-q230 live-validation-campaign plan,
+#   An earlier live campaign (the q243-q245-q230 live-validation-campaign plan,
 #   indexed in docs/plan/README.md)
 #   proved the Cloud NAT *mechanism* — two tenants on two pod secondary ranges
 #   egress from distinct, stable IPs — but found that a real EgressProxy could not
 #   be pinned to one tenant pool: its built-in cross-node anti-affinity *spread* a
-#   2-replica pool across both pools, so one tenant egressed from TWO IPs. Q282
-#   added EgressProxy.spec.scheduling (nodeSelector/tolerations/affinity) and made a
-#   supplied podAntiAffinity REPLACE the built-in spread — but that fix was only
+#   2-replica pool across both pools, so one tenant egressed from TWO IPs.
+#   EgressProxy.spec.scheduling (nodeSelector/tolerations/affinity) is the fix, and a
+#   supplied podAntiAffinity REPLACES the built-in spread — but that fix was only
 #   asserted in envtest, never live. This script closes that gap end-to-end:
 #
 #     For each tenant, a GMC-provisioned EgressProxy pinned via spec.scheduling
@@ -21,7 +20,7 @@
 #   PASS = each tenant's proxy pool egresses from a single reserved IP, the two
 #   tenants' IPs are disjoint, and the IP is unchanged after a pod delete/recreate.
 #   FAIL = a proxy pool spans pools / ranges (>1 egress IP), or the IPs collide, or
-#   an IP moves on reschedule — a real regression of the Q243 claim; record it
+#   an IP moves on reschedule — a real regression of per-tenant pinning; record it
 #   honestly (secure-by-default), do not paper over it.
 #
 # SAFETY / COST
@@ -42,7 +41,7 @@
 # REQUIRED ENV
 #   PROJECT          Throwaway GCP project ID (must NOT be the dogfood project).
 #   GAG_IMAGE_TAG    Git ref whose pushed ghcr.io/actions-gateway/{gmc,proxy}:<ref>
-#                    images carry Q282 (spec.scheduling). Build+push with BUILD_IMAGE=1,
+#                    images carry EgressProxy spec.scheduling. Build+push with BUILD_IMAGE=1,
 #                    or pre-push and pass the tag. Also names the CRD chart git ref
 #                    (kept identical so schema and image never drift — as in dogfood).
 #
@@ -257,7 +256,7 @@ install_crds() {
 	git -C "${REPO_ROOT}" archive "${GAG_IMAGE_TAG}" charts/actions-gateway-crds-v2 |
 		tar -x -C "${crd_src}"
 	# Render + server-side apply (the v2 CRD chart exceeds Helm's 1 MiB release-Secret
-	# limit — Q276/Q277 — so `helm install` can't store it). Identical to dogfood.
+	# limit, so `helm install` can't store it). Identical to dogfood.
 	helm template actions-gateway-crds-v2 "${crd_src}/charts/actions-gateway-crds-v2" \
 		--namespace gmc-system |
 		kubectl apply --server-side --force-conflicts -f -
@@ -332,7 +331,7 @@ deploy_proxies() {
 		# spec.scheduling pins the pool to the tenant node pool AND opts out of the
 		# built-in cross-node spread (podAntiAffinity: {}), so both default replicas
 		# (minReplicas=2) land on this one pool → one pod range → one NAT IP.
-		# This is exactly the API that did not exist on 2026-07-07.
+		# This is exactly the API the earlier campaign did not have.
 		kubectl apply -f - <<EOF
 apiVersion: actions-gateway.com/v2
 kind: EgressProxy
@@ -395,7 +394,7 @@ wait_proxy_ready() {
 
 # proxy_pod_nodes NS — print "podIP nodePool" for each proxy pod in NS. Selects by
 # the presence of the per-EgressProxy identity label, which every v2 pool's pods
-# carry and no v1 pool's do (Q582); the pools this script stands up are v2.
+# carry and no v1 pool's do; the pools this script stands up are v2.
 proxy_pod_nodes() {
 	local ns="$1"
 	kubectl -n "${ns}" get pods -l "actions-gateway.com/egress-proxy" \

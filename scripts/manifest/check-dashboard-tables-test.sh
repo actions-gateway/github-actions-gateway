@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 #
 # Unit tests for scripts/manifest/check-dashboard-tables.sh — the gate holding
-# observability-dashboards.md's panel tables to the shipped dashboard JSON
-# (Q1091).
+# observability-dashboards.md's panel tables to the shipped dashboard JSON.
 #
-# The first pair is the injected defect and its control: each of Q961's two real
+# The first pair is the injected defect and its control: each of the page's two real
 # instances, reproduced as a fixture, must go red, and the same fixture repaired
 # must go green. A gate asserted only against a reconciled page has demonstrated
 # nothing, because a checker that reads no row at all passes it too — which is
@@ -109,7 +108,7 @@ new_case <<'MD'
 MD
 run_gate "a reconciled page passes" 0
 
-# --- Q961's first instance: a panel that escaped its table -----------------
+# --- the first real instance: a panel that escaped its table ---------------
 
 new_case <<'MD'
 ## Tenant dashboard
@@ -131,7 +130,7 @@ MD
 run_gate "a panel that escaped its table fails" 1
 expect_out "the finding names the count on both sides" "puts 2 panel(s)"
 
-# --- Q961's second instance: a duplicate row number ------------------------
+# --- the second real instance: a duplicate row number ----------------------
 
 new_case <<'MD'
 ## Tenant dashboard

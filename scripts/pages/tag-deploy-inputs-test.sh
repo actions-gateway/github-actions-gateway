@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Assert tag-deploy-inputs.sh resolves a pushed tag to the right deploy inputs
-# (Q1355). Both directions: the highest release claims `stable`, and a backport
+# Assert tag-deploy-inputs.sh resolves a pushed tag to the right deploy inputs.
+# Both directions: the highest release claims `stable`, and a backport
 # or a prerelease must not. A suite where every case claimed `stable` would pass
 # the first alone, so the backport and prerelease cases are the controls.
 #

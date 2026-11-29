@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """check-registry-mirror-wiring.py — the mirror set and the job's wiring to it
-must name the same endpoints (Q408 Phase 3).
+must name the same endpoints.
 
 Three files hold one fact between them, and none of them can see the others:
 
@@ -25,7 +25,7 @@ rather than at pull time. Docker Hub is the one instance whose remote URL is not
 its upstream host (registry-1.docker.io is the v2 API host), and that is spelt
 out below rather than pattern-matched.
 
-Both e2e overlays consume that ConfigMap (Q1193), and each one's template patch
+Both e2e overlays consume that ConfigMap, and each one's template patch
 is what reaches the worker: the daemon.json mount on the dind sidecar and the
 REGISTRY_MIRRORS env on the runner. An overlay that drops either renders clean
 and pulls direct, so each overlay is checked for both. The DinD overlay keeps

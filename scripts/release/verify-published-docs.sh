@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # verify-published-docs.sh — fail when the published /X.Y.Z/ docs advertise a
-# release other than X.Y.Z (Q784).
+# release other than X.Y.Z.
 #
 # check-release-pins.sh holds the working tree to the newest tag, which fixes
 # `main` and the `dev` docs and nothing else: the site builds each version from

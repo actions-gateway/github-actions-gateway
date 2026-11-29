@@ -92,7 +92,7 @@ install_calico() {
   # default `first-found` autodetection intermittently binds BIRD to the wrong
   # one, so BIRD never initialises `/var/lib/calico/nodename`, the readiness
   # check never passes, and the whole cluster cascades into
-  # FailedCreatePodSandBox (the Q256 "BIRD/nodename" bring-up flake).
+  # FailedCreatePodSandBox (the "BIRD/nodename" bring-up flake).
   # `kubernetes-internal-ip` reads the address kind assigns as the node
   # InternalIP — deterministic and always the kind-network interface — the
   # method the Tigera kind quickstart recommends. Earlier we applied the
@@ -168,12 +168,12 @@ install_calico() {
 #
 # CPU: at 100m the container is CFS-throttled even at bring-up idle, and e2e
 # load starves it — allowed traffic times out (webhook calls, broker long-polls,
-# curl connects) while freshly created NetworkPolicies go unenforced for minutes
-# (Q300). The limit is removed; the 100m request is kept so scheduling is
+# curl connects) while freshly created NetworkPolicies go unenforced for minutes.
+# The limit is removed; the 100m request is kept so scheduling is
 # unchanged.
 #
 # Memory: 50Mi is not enough for the informer caches this suite's namespace and
-# NetworkPolicy churn builds. Measured on the Q747 failure run, both worker
+# NetworkPolicy churn builds. Measured on a failed cross-tenant probe run, both worker
 # kindnetd containers sat at 47-49Mi of the 50Mi ceiling with memory.events
 # max=3733 and max=609, and crash-looped (3 and 4 restarts, `BackOff restarting
 # failed container kindnet-cni`). That is not a slow enforcer but an absent one,

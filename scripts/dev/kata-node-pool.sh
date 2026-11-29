@@ -23,21 +23,21 @@
 #                                       This script accepts n2/n2d/c2/c2d, a
 #                                       stale subset: gcloud named A2, A3, C2,
 #                                       C3, C4, C4D, C4N, G2, H3, H4D, N1, N2,
-#                                       N4, N4D, Z3, M4 on 2026-08-02 (no C2D,
-#                                       no N2D). See
+#                                       N4, N4D, Z3, M4 (measured 2026-08-02; no
+#                                       C2D, no N2D). See
 #                                       docs/operations/kata-dind-workloads.md.
 #   NUM_NODES          1                nodes in the pool
 #   DISK_SIZE          100              boot disk GiB (kind needs headroom)
 #   IMAGE_TYPE         UBUNTU_CONTAINERD  Kata's kata-deploy targets containerd;
 #                                       Ubuntu nodes carry the KVM module set.
 #                                       COS_CONTAINERD works at 1.28.4-gke.1083000+.
-#   POOL_LABEL         gag.dev/kata-ci=true  label used to SCOPE the kata-deploy
+#   POOL_LABEL         gag.dev/kata-ci=true  label that SCOPES the kata-deploy
 #                                       installer. Deliberately NOT
 #                                       katacontainers.io/kata-runtime -- see below.
 #   LOCATION_FLAG      --region         use --zone for a zonal cluster
 #   DRY_RUN            unset            set to 1 to print, not run
 #
-# VALIDATED (Q226, 2026-07): --enable-nested-virtualization is a GA gcloud flag on
+# VALIDATED (measured 2026-07): --enable-nested-virtualization is a GA gcloud flag on
 # `container node-pools create`, and the resulting node exposes /dev/kvm
 # (crw-rw---- 10, 232) with the CPU `vmx` flag. Confirmed on GKE
 # 1.35.5-gke.1241004 / Ubuntu 24.04 / c2-standard-4.
@@ -111,7 +111,7 @@ main() {
 		# runtime exists. This pool is fixed-size, so the separation is free; a
 		# pool that AUTOSCALES FROM ZERO must additionally bake the runtime label
 		# into --node-labels or the autoscaler can never simulate a match and
-		# Kata pods stay Pending forever (found live under Q286 — see
+		# Kata pods stay Pending forever (found live — see
 		# scripts/dogfood/e2e-setup.sh and docs/operations/kata-dind-workloads.md).
 		--node-labels "${pool_label}"
 	)

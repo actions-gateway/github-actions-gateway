@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/updatecli/latest-cluster-autoscaler-patch.sh (Q483).
+# Unit tests for scripts/updatecli/latest-cluster-autoscaler-patch.sh.
 #
 # This script decides, unattended and weekly, which cluster-autoscaler the
 # live-autoscaler drift gate installs. Two of its properties are load-bearing and

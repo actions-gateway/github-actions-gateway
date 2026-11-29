@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Heartbeat for a running e2e suite (Q608).
+# Heartbeat for a running e2e suite.
 #
 # At --procs 6 the Ginkgo log is close to silent: spec starts are suppressed
 # entirely in parallel mode, a passing spec is a bare dot, and two measured runs

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """check-registry-mirror-catalog-deny.py — every mirror instance must front its
-registry with the catalog deny, one port must run through the whole path
-(Q1022), and the two halves of the worker's path to the mirror must name one pod
-label (Q1030).
+registry with the catalog deny, one port must run through the whole path,
+and the two halves of the worker's path to the mirror must name one pod
+label.
 
 Distribution 3.1.1 serves GET /v2/_catalog unconditionally and offers no setting
 that closes it while leaving anonymous pulls working, so each mirror pod runs a
@@ -24,7 +24,7 @@ behind it. That posture is spread over five files that cannot see each other:
 
 The label is the same shape of fact as the port and the same two files. The
 worker-side egress rule says which pods may leave for the mirror; the shared
-topology's ingress peer ANDs that same label into its `from` element (Q1026), so
+topology's ingress peer ANDs that same label into its `from` element, so
 each file keeps its own copy and nothing compared them. That drift is fail-closed
 and expensive rather than dangerous — workers lose the path entirely, which
 surfaces as a booked Kata window in which nothing pulls.
@@ -34,7 +34,7 @@ they agree with the set the cluster governs: both are derived copies, and the
 authoritative value is Go's (cmd/agc/internal/provisioner/pod.go,
 cmd/gmc/internal/controller/shared_labels.go). Equality is also stricter than the
 functional invariant — only `peer ⊆ egress` is needed, so a wider peer is safe —
-and is demanded anyway because WIDENING the peer is the Q1026 regression.
+and is demanded anyway because WIDENING the peer is the regression it guards.
 
 Comparing the two in the shared RENDER instead would be immune to the parse
 shapes below, kustomize having normalized them, but would not run at all:
@@ -43,7 +43,7 @@ is e2e-tier. This gate is pure text, so `make check` always reconciles.
 
 A sixth instance added to the first without a deny container serves its catalog
 to every tenant that can reach it, and nothing else in this repository would
-notice: check-registry-mirror-render.sh renders these manifests (Q1024) but a
+notice: check-registry-mirror-render.sh renders these manifests but a
 dropped sidecar renders perfectly, and the cluster battery that would catch it
 needs a booked dogfood session. A registry quietly returned to
 0.0.0.0 is the same hole by a different route — the proxy is still there and no

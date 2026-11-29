@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # rwx-storage-cluster.sh — stand up a kind cluster with a real ReadWriteMany
 # storage class, so the shared worker storage reference architecture is validated
-# rather than asserted (Q719). Idempotent: safe to re-run.
+# rather than asserted. Idempotent: safe to re-run.
 #
 # Why this exists: GAG's workers are storage-less, and a shared RWX volume is
 # entirely a tenant podTemplate concern — the provisioner never provisions one. So

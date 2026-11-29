@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
 #
-# Chart uninstall/reinstall check (Q444).
+# Chart uninstall/reinstall check.
 #
 # Every other test path in this repo starts from a cluster that has never had the
 # chart installed, so nothing exercises what an ordinary operator does on day two:
 # `helm uninstall` followed by a reinstall. That gap hid a total outage of the
 # product's CRs.
 #
-# STATUS: a CI GATE as of Q492. It ran as a reproduction tool while Q444 was
-# open (it would have pinned every run red); the fix moved the guard's paramKind
-# off a core type, so the cycle is now expected to pass and this is what keeps it
-# passing. It runs in e2e-reusable.yml after the suite and after
+# STATUS: a CI GATE. The guard's paramKind sits on a CRD rather than a core
+# type, which is what lets the param resolve across a reinstall, so the cycle
+# is expected to pass and this is what keeps it passing. It runs in e2e-reusable.yml after the suite and after
 # chart-upgrade-check, because it destroys and recreates the release.
 #
 # What it guards against (the q444-vap-param-resolution plan, indexed in
@@ -109,7 +108,7 @@ dump_param_state() {
 'BINDING:.metadata.name,POLICY:.spec.policyName,PARAM:.spec.paramRef.namespace/.spec.paramRef.name,NOTFOUND:.spec.paramRef.parameterNotFoundAction' \
 		2>&1 | grep -Ei 'BINDING|priorityclass' || echo "  (no bindings)"
 
-	# The param is a cluster-scoped PriorityClassAllowlist (Q492), so paramRef
+	# The param is a cluster-scoped PriorityClassAllowlist, so paramRef
 	# carries a name and no namespace.
 	local ref_name
 	ref_name="$(kc get validatingadmissionpolicybinding -o jsonpath='{.items[?(@.spec.paramRef)].spec.paramRef.name}' 2>/dev/null | awk '{print $1}')"
@@ -122,13 +121,13 @@ dump_param_state() {
 	echo "---------------------------------------------------------------------"
 }
 
-# assert_params_resolve fails loudly on the Q444 signature and on a silent
+# assert_params_resolve fails loudly on the param-informer signature and on a silent
 # non-enforcement, so neither a broken guard nor an absent one passes.
 #
 # The gating probe is the class-NAMING one, because it is the only write whose
 # answer distinguishes every state: the allowlist denial proves the param resolved
 # AND the binding is live; `no params found` is unresolved (benign while the
-# recreated param propagates, the Q444 defect once it persists for the whole
+# recreated param propagates, the param-informer defect once it persists for the whole
 # budget); an admitted write means enforcement has not propagated yet (a binding
 # recreated by the reinstall takes a moment to take effect). A class-free write is
 # admitted whether or not the guard is bound, so it can only be a follow-up check
@@ -148,7 +147,7 @@ assert_params_resolve() {
 			# NOT fatal on its own. `helm uninstall` deletes the param CR and the
 			# reinstall recreates it, so until the apiserver observes the new object
 			# this is the CORRECT fail-closed answer — a couple of seconds
-			# in practice. What distinguishes the Q444 breakage is that it never
+			# in practice. What distinguishes the param-informer breakage is that it never
 			# recovers: the state is per-apiserver-process and only a restart of
 			# kube-apiserver clears it, so every probe in the budget answers this way.
 			;;
@@ -186,7 +185,7 @@ assert_params_resolve() {
 	fi
 
 	# ...and ordinary writes must still get through, so a guard that denies
-	# everything (the Q444 blast radius) cannot pass as healthy. Retried: this
+	# everything (the param-informer blast radius) cannot pass as healthy. Retried: this
 	# write reaches the GMC webhook, which is unreachable until the reinstalled
 	# manager is serving.
 	for ((i = 1; i <= 45; i++)); do
@@ -262,11 +261,11 @@ assert_params_resolve baseline
 
 # The GMC persists GitHub IP ranges in a ConfigMap it creates at runtime, not one
 # the chart renders, so only an owner reference to the GMC Deployment lets
-# `helm uninstall` remove it (Q1227). It must exist here, and it must carry the
+# `helm uninstall` remove it. It must exist here, and it must carry the
 # owner without a successful /meta fetch: the suite seeds the ConfigMap from the
-# job's own token (Q1119) because the runner's unauthenticated quota is often
-# spent, and the seeded copy has no owner until the GMC adopts it at startup
-# (Q1386). A fetch that does succeed adds the same owner by saving.
+# job's own token because the runner's unauthenticated quota is often
+# spent, and the seeded copy has no owner until the GMC adopts it at startup.
+# A fetch that does succeed adds the same owner by saving.
 readonly IP_RANGES_CM=actions-gateway-gmc-ip-ranges
 if ! ip_ranges_owner="$(kc get configmap "${IP_RANGES_CM}" --namespace "${RELEASE_NS}" \
 	-o jsonpath='{range .metadata.ownerReferences[*]}{.kind}/{.name}{"\n"}{end}')"; then

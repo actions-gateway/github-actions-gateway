@@ -1,4 +1,4 @@
-# Registry-mirror ref rewriting, shared by the clients Q408 Phase 3 wires: the
+# Registry-mirror ref rewriting, shared by the three clients that use it: the
 # docker pulls (fetch/pull-image-with-retry.sh), helm's OCI client
 # (e2e/chart-released-upgrade-check.sh) and buildkit's config
 # (e2e/buildkitd-mirror-config.sh). Source, don't execute:

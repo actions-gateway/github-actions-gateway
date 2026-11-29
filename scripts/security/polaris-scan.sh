@@ -9,7 +9,7 @@
 # match.
 #
 # Env:
-#   POLARIS_RENDER_DIGEST  Placeholder digest used to render the chart — see
+#   POLARIS_RENDER_DIGEST  Placeholder digest the chart is rendered with — see
 #                          scripts/lib/common.sh for why a digest is required.
 set -euo pipefail
 shopt -s inherit_errexit

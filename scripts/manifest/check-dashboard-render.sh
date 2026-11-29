@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# check-dashboard-render.sh — entry point for the dashboard screenshot gate (Q868).
+# check-dashboard-render.sh — entry point for the dashboard screenshot gate.
 #
 # The logic is check-dashboard-render.py. This wrapper exists for the reason
 # check-queue-rules.sh does: every gate in this repo is a scripts/ file, and the

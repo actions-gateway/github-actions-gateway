@@ -22,7 +22,7 @@ require_cmd() {
 # stdout. die MESSAGE — print a blank line then "ERROR: MESSAGE" to stderr and
 # exit 1. Both are the plain progress/abort idiom the live-probe scripts share
 # (probe-live-run.sh, probe-investigations-cd.sh); kept here so they stay one
-# implementation rather than a per-script copy (Q370 / F10).
+# implementation rather than a per-script copy.
 step() { echo; echo "==> $*"; }
 die() { echo; echo "ERROR: $*" >&2; exit 1; }
 
@@ -32,13 +32,13 @@ die() { echo; echo "ERROR: $*" >&2; exit 1; }
 # A test suite that captures a command's status and compares it numerically
 # reads 128+n — a signal, not an answer — as the subject having answered wrongly:
 # `expected rc=1, got rc=143` names the assertion as the defect when the truth is
-# that SIGTERM ended the command before it reached a verdict (Q1023). Exiting
+# that SIGTERM ended the command before it reached a verdict. Exiting
 # with that same status instead lets run-parallel.sh classify the suite as
 # KILLED rather than FAILED, which is where the distinction is already drawn and
 # explained.
 #
 # The split is > 128, not >= 128, matching run-parallel.sh: 128 itself is not a
-# signal death — git spends it on any fatal error (Q837).
+# signal death — git spends it on any fatal error.
 #
 # WANT, when given, is the status the caller wanted. A suite that deliberately
 # asserts a kill reached its verdict and must be left alone: run-parallel-test.sh
@@ -61,8 +61,7 @@ die_if_killed() {
 #
 # The untracked half is load-bearing for any gate that scans the tree. Listing
 # `--cached` alone makes a brand-new file invisible to its own first `make
-# check` — a false green until the commit that tracks it (Q432 in the shellcheck
-# gate; Q619 swept the doc-link, conflict-marker and plan-ref gates). The
+# check` — a false green until the commit that tracks it. The
 # consequence for callers' users: a scratch file is opted out by *gitignoring*
 # it, not by leaving it untracked — write it under the gitignored tmp/ at the
 # repo root, per the repo temp-file convention.
@@ -78,7 +77,7 @@ git_candidates() {
 # shell_candidates — the git-known shell scripts the shell gates read: every
 # `*.sh` in the tree, less the vendored trees and test fixtures, which this repo
 # may not reformat. Exclusion rather than an allowlist of roots, so a script
-# written somewhere new is covered unless somebody opts it out (Q1088). Shared
+# written somewhere new is covered unless somebody opts it out. Shared
 # by the shellcheck and errexit-prologue gates; same contract as git_candidates.
 shell_candidates() {
 	git_candidates '*.sh' ':(exclude,glob)**/vendor/**' ':(exclude,glob)**/testdata/**'
@@ -117,7 +116,7 @@ select_present_files() {
 # print the response body, and die() with the status and body when the HTTP code
 # is not 2xx. Deliberately does NOT pass curl -f: error responses must be
 # captured and shown, not swallowed. Extra args (auth headers, -d payloads) are
-# forwarded verbatim after the URL. Shared by the live-probe scripts (Q370 / F10).
+# forwarded verbatim after the URL. Shared by the live-probe scripts.
 gh_curl() {
 	local description="$1" method="$2" url="$3"
 	shift 3
@@ -246,7 +245,7 @@ firstparty_nonworkspace_modules() {
 # low-priority QoS command prefix on an interactive GUI dev shell, both empty
 # on CI/headless/SSH so heavy phases run at full speed there. `jobs` and not
 # `fanout-jobs`, deliberately: THROTTLE_JOBS reaches GOMAXPROCS and
-# `golangci-lint -j`, which must stay unset on a runner (Q1105). See that
+# `golangci-lint -j`, which must stay unset on a runner. See that
 # script's header for the detection rules and rationale (an unthrottled run
 # can trip the macOS WindowServer watchdog and freeze the GUI).
 #
@@ -270,10 +269,10 @@ init_throttle() {
 # piling on. Idle servers and CI are NOT bounded (local-throttle.sh reports no
 # lock there) — those SHOULD run fully parallel.
 #
-# N used to be 1 — strictly one heavy run machine-wide — which made the gate set
-# the pace for a machine running several sessions: one run used `jobs` threads
-# while every sibling blocked for its whole duration. GAG_HEAVY_BUILD_SLOTS=1
-# restores that behaviour; see scripts/agent/local-throttle.sh for why the
+# N = 1 is strictly one heavy run machine-wide, which makes the gate set the
+# pace for a machine running several sessions: one run uses `jobs` threads
+# while every sibling blocks for its whole duration. GAG_HEAVY_BUILD_SLOTS=1
+# selects that behaviour; see scripts/agent/local-throttle.sh for why the
 # default moved.
 #
 # It re-execs the calling script once holding an advisory lock for the script's
@@ -351,8 +350,8 @@ serialize_heavy_build() {
 # tag, so the keyless Fulcio cert records publish.yml running from
 # `refs/tags/vX.Y.Z`. The pattern is anchored and TAGS-ONLY: it deliberately
 # rejects a signature minted from a branch ref (`refs/heads/...`) — e.g. a
-# workflow_dispatch run from a scratch branch that overwrote a released GHCR tag
-# (Q124). Shared by verify-release.sh (the verifier) and verify-release-test.sh
+# workflow_dispatch run from a scratch branch that overwrote a released GHCR tag.
+# Shared by verify-release.sh (the verifier) and verify-release-test.sh
 # (the assertion that the tags-only property holds). Single arg: the
 # `owner/repo` slug, default actions-gateway/github-actions-gateway.
 release_identity_regexp() {
@@ -426,7 +425,7 @@ resolve_prepared_release() {
 	# Herestring, not a pipe: `grep -q` exits on the match, the writer takes
 	# SIGPIPE, and under `set -o pipefail` the dead pipeline reads as no-match —
 	# so a pipeline falsifies a tag that IS present once the list outgrows the
-	# 64 KiB pipe buffer, and only then (Q982).
+	# 64 KiB pipe buffer, and only then.
 	grep -qxF -- "$stable" <<<"$tags" && return 0
 	printf '%s\n' "$stable"
 }
@@ -444,9 +443,9 @@ release_pin_exempt_versions_regexp() {
 # THIRD-PARTY version may be attributed to, immediately before the version
 # itself. A pin-bearing page has to be able to say which upstream release a
 # measurement was taken against: the release pre-flight asks for that
-# re-measurement every cycle, and until Q728 the only way to write it was a
-# commit SHA, because a bare `0.14.0` read as a stale GAG pin and failed the
-# gate.
+# re-measurement every cycle, and without this attribution the only way to write
+# it would be a commit SHA, because a bare `0.14.0` reads as a stale GAG pin and
+# fails the gate.
 #
 # Attribution is VISIBLE PROSE, deliberately, and an HTML comment would not do.
 # verify-published-docs.sh scans the rendered page through article_text, which
@@ -481,12 +480,12 @@ release_upgrade_source_regexp() {
 # release version. A line beginning `Measured on kind ` records what was actually
 # installed for a measurement, so its versions are skipped: bumping one would
 # falsify the record. A version introduced by a third-party project name is that
-# project's, not a pin, and is skipped for the same reason (Q728) — the name has
+# project's, not a pin, and is skipped for the same reason — the name has
 # to sit immediately before it, so one attributed version on a line leaves every
 # other literal there still checked.
 #
 # Shared by check-release-pins.sh, which reads the working tree, and
-# verify-published-docs.sh, which reads the pages that tree published (Q784) —
+# verify-published-docs.sh, which reads the pages that tree published —
 # one extractor, so a pin shape the source gate sees cannot be invisible to the
 # published-site gate.
 release_version_literals() {
@@ -531,15 +530,15 @@ release_version_literals() {
 # and validation: production installs pin the image digests, so auditing the
 # digest-pinned form reflects the SHIPPED posture. A digest is also REQUIRED
 # to render at all — the chart fails closed when any of the four image digests
-# (gmc/agc/proxy/wrapper) is empty (Q96, Q307), and scripts/manifest/manifest-validate.sh
+# (gmc/agc/proxy/wrapper) is empty, and scripts/manifest/manifest-validate.sh
 # asserts each rejection. The value must satisfy values.schema.json's
 # sha256:[a-f0-9]{64} pattern. Shared by polaris-scan.sh and manifest-validate.sh.
 # shellcheck disable=SC2034  # consumed by the sourcing scripts
 POLARIS_RENDER_DIGEST="${POLARIS_RENDER_DIGEST:-sha256:1111111111111111111111111111111111111111111111111111111111111111}"
 
 # --set-string flags pinning ALL FOUR image digests, the minimum required to
-# render the chart since Q307 (agc/proxy/wrapper now fail closed at render like
-# gmc did). Use in place of a single --set-string gmc.image.digest=… whenever a
+# render the chart (each of the four fails closed at render when empty).
+# Use in place of a single --set-string gmc.image.digest=… whenever a
 # render must succeed. shellcheck disable=SC2034 — consumed by sourcing scripts.
 # shellcheck disable=SC2034
 RENDER_DIGEST_ARGS=(
@@ -560,7 +559,7 @@ OOM_REPORTER_RENDER_ARGS=(
 # go_retry_transient CMD... — run a go command that fetches modules, re-running
 # it up to GO_FETCH_ATTEMPTS (default 3) times, GO_FETCH_RETRY_DELAY seconds
 # (default 5) apart, while its stderr carries a dropped HTTP/2 stream from the
-# module proxy. Both tidy-check sightings carried that text (Q1314):
+# module proxy. Both tidy-check sightings carried that text:
 #   gonum.org/v1/gonum@v0.17.0: read "https://proxy.golang.org/...zip": stream error: stream ID 241; INTERNAL_ERROR; received from peer
 # A failed fetch rewrites nothing and the commands it wraps are idempotent, so a
 # retry is safe; any other failure is deterministic and returns at once.

@@ -2,8 +2,8 @@
 # check-validated-candidate-test.sh — asserts every direction of the publish-time
 # validated-candidate gate.
 #
-# The rule it guards ran only in prose until Q879, which is a control that has
-# never been tested against a case it should catch — so the case that filed the row
+# A rule that runs only in prose is a control that has never been tested
+# against a case it should catch — so the case behind this gate
 # is pinned here directly: a release line whose NEWEST candidate carries no
 # validation, and an older one that does. A check keyed on `git tag --list` picks
 # the newest and passes; this one has to name the older, validated candidate.
@@ -232,7 +232,7 @@ evidence run14 v1.4.0-rc.1 "$rc1_sha"
 run_case "evidence from another release line does not cover this tag" 1 0 v1.5.0
 want_out "the cross-line case reports no validation for this line" "no candidate for v1.5.0 has passed every gate leg"
 
-# A PATCH tag gets no exemption. The documented patch procedure used to cut no
+# A PATCH tag gets no exemption. A patch procedure can easily cut no
 # candidate at all, and announce-bar, the sibling stop-ship gate, does exempt a
 # backport, so "patches are exempt" is the reading to expect. The decision
 # recorded in docs/operations/release.md is that every stable tag needs a

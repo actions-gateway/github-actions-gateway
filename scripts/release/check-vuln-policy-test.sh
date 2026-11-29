@@ -3,7 +3,7 @@
 # both directions: a run that must count, and each shape that must not.
 #
 # Job names and the `Total:` line are the shapes security-scan.yml run 44106603383
-# produced on 2026-11-17, including the matrix exit-code inside a trivy leg's name.
+# produced, including the matrix exit-code inside a trivy leg's name.
 set -euo pipefail
 shopt -s inherit_errexit
 

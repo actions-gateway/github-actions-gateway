@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # buildkitd-mirror-config.sh — render a buildkitd registry-mirror config from
-# REGISTRY_MIRRORS (Q408 Phase 3), or nothing at all when no mirror is wired.
+# REGISTRY_MIRRORS, or nothing at all when no mirror is wired.
 #
 # buildkit is the one image client of the e2e job that takes neither dockerd's
 # `registry-mirrors` nor a rewritten ref: the base images it resolves are named

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # verify-pages-live.sh — fail when the live site is still not serving the
-# version the run just deployed (Q1000).
+# version the run just deployed.
 #
 # Cutting v1.6.0, every signal GitHub produces said the release had published:
 # mike pushed the correct tree, `git archive` assembled a correct artifact (the

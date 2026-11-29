@@ -5,13 +5,13 @@
 # 1. The release signing-identity regexp (release_identity_regexp in
 #    scripts/lib/common.sh, consumed by verify-release.sh) is tags-only: it must
 #    ACCEPT a `refs/tags/vX.Y.Z` identity and REJECT a `refs/heads/...` branch
-#    identity. This is the regression guard for Q124 — before the fix the
-#    pattern matched `refs/(tags|heads)/.*`, so a release signature minted from a
-#    branch (a workflow_dispatch run on a scratch branch) verified as legitimate.
+#    identity. This is the regression guard against a pattern matching
+#    `refs/(tags|heads)/.*`, which verifies a release signature minted from a
+#    branch (a workflow_dispatch run on a scratch branch) as legitimate.
 # 2. verify-release.sh itself runs, against a stub cosign: which artifacts it
 #    checks, that every check carries the identity and issuer constraints, and
-#    that one failed signature fails the run. Q605 — asserting the regexp alone
-#    left the script unexecuted, which is how a runtime path break in its cosign
+#    that one failed signature fails the run. Asserting the regexp alone
+#    leaves the script unexecuted, which is how a runtime path break in its cosign
 #    download reached a release cut (the download half is covered by
 #    download-cosign-test.sh).
 #
@@ -58,7 +58,7 @@ expect_match "$id_re" "${base}@refs/tags/v1.2.3" accept
 expect_match "$id_re" "${base}@refs/tags/v1.0.0" accept
 expect_match "$id_re" "${base}@refs/tags/v10.20.30-rc.1" accept
 
-# Reject: branch identities (the Q124 hole) and other non-tag refs.
+# Reject: branch identities (the tags-or-heads hole) and other non-tag refs.
 expect_match "$id_re" "${base}@refs/heads/main" reject
 expect_match "$id_re" "${base}@refs/heads/v1.2.3" reject
 expect_match "$id_re" "${base}@refs/heads/attacker" reject
@@ -190,7 +190,7 @@ else
 fi
 
 # A check that drops either constraint would accept a signature from any
-# identity or any issuer, which is the whole property Q124 hardened. Compared as
+# identity or any issuer, which is the whole property the identity pins. Compared as
 # literal strings: the identity constraint is itself a regexp, so a pattern match
 # here would be matching it against itself.
 issuer='https://token.actions.githubusercontent.com'

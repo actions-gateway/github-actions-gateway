@@ -164,7 +164,7 @@ breaking="$(
 # Measured over every ledger commit on main, a bare-id line filter yields 52
 # (commit, id) pairs against this anchor's 51. The one extra is 3e1770a327's
 # refuted row, whose first cell is `| none |` and whose narrative reads "Filed
-# as Q809 ... then repurposed in place" -- a bare-id filter retires Q809 off a
+# as Q<n> ... then repurposed in place" -- a bare-id filter retires that id off a
 # sentence saying it was never a flake. That commit deletes no rows, so the
 # anchor is insurance rather than a bug fix today; the fixture below pins it,
 # since a line of that shape naming a row the same commit delivers would drop

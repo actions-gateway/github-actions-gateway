@@ -158,7 +158,7 @@ ${wrong_count} commits, some of them carrying a \`feat\` subject.
 	# A count that is gone is the case the checked/skipped pair could not see: it
 	# matched neither, incremented neither, and the ok line said nothing. So a
 	# deleted count read exactly like a corrected one, which is the whole thing
-	# the rule exists to stop (Q1102).
+	# the rule exists to stop.
 	named_case_ "a note naming a range and asserting no count fails" 1 v1.7.0.md \
 		'## Everything since v1.6.0
 
@@ -388,7 +388,7 @@ case "$early_out" in
 *) ok "an early fold is not called useless" ;;
 esac
 
-# --- cited commit hashes (Q1356) ---------------------------------------------
+# --- cited commit hashes ----------------------------------------------------
 
 # These cases run the script inside a throwaway repository with a history this
 # suite built, never against the checkout the suite runs in. The CI job that runs

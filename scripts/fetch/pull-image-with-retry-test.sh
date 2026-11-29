@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/fetch/pull-image-with-retry.sh (Q460). What matters is the
+# Unit tests for scripts/fetch/pull-image-with-retry.sh. What matters is the
 # retry SCHEDULE, since that is what the flake was: a fixed 5s delay retried six
 # concurrent trivy shards in lockstep and burned the whole budget in ~95s. So
 # these assert the three properties the fix rests on — the delay grows
@@ -173,7 +173,7 @@ else
 	fail 'first delay is jittered' "all 12 runs slept ${!seen[*]}s — jitter missing"
 fi
 
-# --- the registry mirror (Q408 Phase 3) -------------------------------------
+# --- the registry mirror ----------------------------------------------------
 #
 # This script is the chokepoint every docker pull in the e2e job goes through,
 # so it is where the job is pointed at the in-cluster pull-through cache. The

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
 # api-surface-since.sh — enumerate the API surface a release is about to publish
-# for the first time. Written after Q476, where a mis-named enum value was one
-# commit from being frozen for the life of v2beta1 and nothing surfaced it.
+# for the first time, so a mis-named enum value surfaces before a release
+# freezes it for the life of its API version.
 #
 # Usage:
 #   scripts/release/api-surface-since.sh [REF]
@@ -20,7 +20,7 @@
 #
 # The Event reasons are enumerated by devtools/docs/eventreasons, which needs Go
 # and adds a build plus two `git archive` extractions to a run that has AGC or
-# GMC source in its window (Q780, Q925). A window with none skips all of it.
+# GMC source in its window. A window with none skips all of it.
 #
 # Exit status is 0 whether or not surface changed; `--quiet` suppresses the
 # per-section output and exits 1 when nothing changed, for scripted callers that
@@ -117,7 +117,7 @@ trap 'rm -rf "$WORK"' EXIT INT TERM
 # the action string `ProvisionWorker` as a reason, and missed four real ones.
 # devtools/docs/eventreasons reads the index off the callee's own declaration and
 # fails rather than shortening its list, which is what makes a set diff of its
-# output mean anything (Q780).
+# output mean anything.
 #
 # reason_error carries why a scan did not produce a set, so the section can say
 # that instead of printing an empty one — an unreadable ref would otherwise
@@ -300,7 +300,7 @@ new_chart_values() {
 # they participate in the early exit below. A window that adds only a metric or
 # only a flag touches none of API_PATHS and emits no Event reason, so deciding
 # "nothing changed" without them would report exactly the silent false negative
-# these sections were added to stop (Q1037).
+# these sections exist to stop.
 new_metric_names="$(new_literals 'metric name' '"actions_gateway_[a-z0-9_]+"' "${operator_paths[@]}")"
 new_cli_flags="$(new_literals 'CLI flag' '\.(String|Int|Int64|Uint|Bool|Duration|Float64|StringSlice|StringArray|IntSlice)Var[P]?\(&?[A-Za-z0-9_.]+, "[a-zA-Z0-9._-]+"' "${operator_paths[@]}")"
 new_chart_keys="$(new_chart_values)"
@@ -334,8 +334,8 @@ added_lines() {
 
 # values_at REV PATTERN — every distinct quoted string literal assigned on a line
 # matching PATTERN, as it exists in REV. Used instead of reading diff lines for
-# surface that MOVES between files: the Q374 refactor relocated the whole
-# condition vocabulary into api/apiconditions, which a line-diff reports as a
+# surface that MOVES between files: a refactor relocating the whole condition
+# vocabulary into api/apiconditions reads to a line-diff as a
 # hundred new conditions when none of them are new. Comparing the value SETS at
 # each end is immune to that, and to the per-version re-export duplication.
 values_at() {

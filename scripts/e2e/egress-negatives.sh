@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # egress-negatives.sh — prove, from inside the job, that the Kata worker's only
-# registry path is the in-cluster mirror (Q408 Phase 4).
+# registry path is the in-cluster mirror.
 #
 # Phase 3 wired the clients and proved they ride the mirror, by reading the
 # mirror's own access log. That reading says nothing about enforcement: the
@@ -52,8 +52,8 @@
 #                      policy is in place — the hosted lane and a developer's
 #                      `make e2e` — so the battery reports a skip and exits 0.
 #   E2E_EGRESS_POSTURE — `open` on a worker that is wired to the mirrors and
-#                      keeps open egress on purpose: the dogfood DinD overlay
-#                      (Q1193), whose upstreams are reachable by design. The
+#                      keeps open egress on purpose: the dogfood DinD overlay,
+#                      whose upstreams are reachable by design. The
 #                      battery then reports a skip and exits 0. Unset means
 #                      enforce; any other value fails, so a mistyped opt-out
 #                      runs nothing rather than skipping.

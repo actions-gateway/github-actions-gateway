@@ -40,7 +40,7 @@ fail() {
 # status is not the wanted one. Discarding it left the shipped-tree case
 # reporting a bare "expected rc=0, got rc=2" — the one case whose whole
 # diagnosis is the checker's stderr, and the reason a red run here yielded
-# nothing to act on (Q912).
+# nothing to act on.
 expect_rc() {
     local name="$1" want="$2" rc=0 out
     shift 3
@@ -56,7 +56,7 @@ expect_rc() {
 
 # expect_output NAME NEEDLE -- command...
 #
-# `|| true` used to discard the status outright, which makes a kill land as a
+# `|| true` would discard the status outright, which makes a kill land as a
 # content failure instead: the command is dead before it prints, so the needle is
 # missing and the report blames the gate's wording. Capturing the status costs
 # nothing and lets die_if_killed draw the same line it draws in expect_rc.

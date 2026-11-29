@@ -5,7 +5,7 @@
 # Used by updatecli (updatecli.d/cluster-autoscaler.yaml) as a shell source so
 # CA_VERSION in scripts/e2e/autoscaler-cluster.sh — the cluster-autoscaler the
 # live-autoscaler drift gate installs — picks up patch releases weekly instead of
-# waiting for the next kind minor bump (Q483). The gate exists to catch an
+# waiting for the next kind minor bump. The gate exists to catch an
 # upstream event-vocabulary reword, and it only ever runs against the version
 # that is pinned, so a patch release nobody pins is a patch release nobody tests.
 #

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # fetch-gate-evidence.sh — download the CI release gate's evidence for one
-# release line, for check-validated-candidate.sh (Q880).
+# release line, for check-validated-candidate.sh.
 #
 #   REPO=owner/name scripts/release/fetch-gate-evidence.sh <stable-tag> <dir>
 #

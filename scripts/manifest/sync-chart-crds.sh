@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Single source of truth for the Helm chart's CRD templates (Q73 / Q142 slice A).
+# Single source of truth for the Helm chart's CRD templates.
 #
 # The charts ship every CRD as a template, but the authoritative schema is the
 # controller-gen output under api/config/crd, from the neutral api module.
@@ -72,7 +72,7 @@ add_crd() { # add_crd SRC DST BLOCK
 	CRD_BLOCKS+=("$3")
 }
 
-# PriorityClassAllowlist (Q492) — two deviations from the layout of every other
+# PriorityClassAllowlist — two deviations from the layout of every other
 # CRD here, each forced:
 #
 #  1. It is an actions-gateway.com kind that ships in the MAIN chart, not the
@@ -90,7 +90,7 @@ add_crd "api/config/crd/actions-gateway.com_priorityclassallowlists.yaml" \
 	"charts/actions-gateway/crds/priorityclassallowlist-crd.yaml" \
 	"$PRIORITYCLASSALLOWLIST_BLOCK"
 
-# v2 — actions-gateway.com (Q149). Shipped by the SEPARATE, opt-in
+# v2 — actions-gateway.com. Shipped by the SEPARATE, opt-in
 # actions-gateway-crds-v2 chart, not the main chart: the RunnerTemplate /
 # ClusterRunnerTemplate CRDs each embed a full PodTemplateSpec (~600 KB), and
 # adding them to the main chart pushed its Helm release Secret past the hard 1 MiB

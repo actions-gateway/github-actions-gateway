@@ -2,12 +2,12 @@
 #
 # Validate the shipped install artifact: yamllint over the controller-gen
 # manifests and chart, kubeconform schema-validation of every chart render,
-# helm lint, and the fail-closed digest-pinning assertion (Q96). Backs
+# helm lint, and the fail-closed digest-pinning assertion. Backs
 # `make manifest-validate` and mirrors the CI `validate` job in
 # .github/workflows/manifest-validate.yml exactly so local and CI verdicts
 # match. Requires yamllint, kubeconform, and helm on PATH.
 #
-# The Helm chart is the SOLE install path (Q142): there is no kustomize overlay
+# The Helm chart is the SOLE install path: there is no kustomize overlay
 # to render. The plain-YAML files left under cmd/*/config/ are controller-gen
 # output (CRDs, RBAC, webhook) retained as the codegen + envtest substrate and
 # the single-source inputs to the chart CRD/RBAC generators; they are
@@ -42,9 +42,9 @@ KUBECONFORM_CACHE="${KUBECONFORM_CACHE:-}"
 chart="$REPO_ROOT/charts/actions-gateway"
 # The opt-in v2 (actions-gateway.com) CRD chart, shipped separately so its
 # large pod-template CRDs do not push the main chart's Helm release past the 1 MiB
-# limit (Q149). CRD-only: no images, no digest pinning.
+# limit. CRD-only: no images, no digest pinning.
 crds_v2_chart="$REPO_ROOT/charts/actions-gateway-crds-v2"
-# The node reporter for out-of-memory kills (Q1403), which stands alone.
+# The node reporter for out-of-memory kills, which stands alone.
 oom_chart="$REPO_ROOT/charts/oom-reporter"
 
 # kubeconform flags: -strict rejects unknown fields; -ignore-missing-schemas
@@ -56,15 +56,15 @@ oom_chart="$REPO_ROOT/charts/oom-reporter"
 kubeconform_flags="-strict -summary -kubernetes-version $MANIFEST_K8S_VERSION -ignore-missing-schemas"
 [[ -n "$KUBECONFORM_CACHE" ]] && kubeconform_flags+=" -cache $KUBECONFORM_CACHE"
 
-# deploy/templates is the SHIPPED runner template library (Q554): hand-authored
+# deploy/templates is the SHIPPED runner template library: hand-authored
 # YAML an operator applies directly, so tabs, a duplicate key or a missing final
 # newline would reach them. kubeconform cannot add to that — ClusterRunnerTemplate
 # is one of our own CRDs, which -ignore-missing-schemas skips. The schema and CEL
 # half is covered where a real apiserver is available instead
 # (TestTemplateLibrary_Admitted in the AGC integration suite), and the
 # shipped-vs-exercised half by `make template-library-check`.
-# deploy/monitoring/prometheusrule.yaml is the shipped reference PrometheusRule
-# (Q827), same class as deploy/templates above: deploy/monitoring/README.md tells
+# deploy/monitoring/prometheusrule.yaml is the shipped reference PrometheusRule,
+# same class as deploy/templates above: deploy/monitoring/README.md tells
 # an operator to kubectl apply it, so malformed YAML reaches them. kubeconform
 # cannot add to that either — PrometheusRule is a Prometheus Operator kind, which
 # -ignore-missing-schemas skips. The rules' PromQL and their agreement with the
@@ -72,28 +72,28 @@ kubeconform_flags="-strict -summary -kubernetes-version $MANIFEST_K8S_VERSION -i
 # preview/ is deliberately excluded: it is a throwaway kind-cluster harness for
 # screenshotting the dashboards, "not part of the chart or any install path" per
 # its own README, and its fixtures use flow mappings this config rejects.
-# deploy/registry-mirror is the Q408 untrusted-PR pull-through cache: hand-authored
+# deploy/registry-mirror is the untrusted-PR pull-through cache: hand-authored
 # YAML an operator applies with `kubectl apply -k`, same class as deploy/templates
 # above, and a security surface (its NetworkPolicies are the workers' only
 # registry path). Its base manifests are plain native kinds, so kubeconform covers
 # them too via standalone_manifests below; the kustomization.yaml files are not
 # Kubernetes manifests and are yamllint-only, as deploy/kata-ci/kata-values.yaml is.
-# deploy/dragonfly-core is the same class (Q539: the mirrors' P2P back end), and its
+# deploy/dragonfly-core is the same class (the mirrors' P2P back end), and its
 # ca-chart is linted and rendered like the CRD chart below; deploy/dragonfly-node
-# is its node client (Q540).
-# deploy/dogfood-metrics is the dogfood GMP scrape (Q1180), applied with
+# is its node client.
+# deploy/dogfood-metrics is the dogfood GMP scrape, applied with
 # `kubectl apply -k`; kubeconform covers its Role and RoleBinding and skips the
 # PodMonitoring, a GMP kind.
-# deploy/gha-cache is the Q215 per-tenant cache server, the same class as
+# deploy/gha-cache is the per-tenant cache server, the same class as
 # deploy/registry-mirror: kustomize files yamllint-only, its native kinds
 # kubeconformed via standalone_manifests below.
 yamllint_paths="charts/actions-gateway charts/actions-gateway-crds-v2 charts/oom-reporter cmd/agc/config cmd/gmc/config deploy/dogfood-metrics deploy/dragonfly-core deploy/dragonfly-node deploy/gha-cache deploy/kata-ci deploy/registry-mirror deploy/templates deploy/monitoring/prometheusrule.yaml"
 
-# The shipped Grafana dashboards. Nothing parsed them before Q827, so a stray
-# comma survived to whoever imported the file. jq is required-tier already.
+# The shipped Grafana dashboards. Without this step a stray comma
+# survives to whoever imports the file. jq is required-tier already.
 #
 # This step is a JSON syntax parse and nothing more: a panel query is a string,
-# so `sum by ((((` satisfies it (Q910). The queries themselves are parsed by
+# so `sum by ((((` satisfies it. The queries themselves are parsed by
 # `make promql-check`, which needs no host tool.
 dashboards="$REPO_ROOT/deploy/monitoring/grafana-dashboard-tenant.json
 $REPO_ROOT/deploy/monitoring/grafana-dashboard-platform.json
@@ -105,7 +105,7 @@ $REPO_ROOT/deploy/monitoring/grafana-dashboard-security.json"
 # substrate and single-source inputs to the chart CRD/RBAC/webhook generators, plus the two
 # ValidatingAdmissionPolicies the GMC integration suite applies in envtest.
 # Schema-validate them directly since there is no longer a kustomize overlay that
-# renders them. The deploy/kata-ci/ manifests (Q226 Kata-on-GKE spike) are plain
+# renders them. The deploy/kata-ci/ manifests (the Kata-on-GKE spike) are plain
 # static YAML with no chart/overlay either, so they are schema-validated here too.
 # deploy/kata-ci/kata-values.yaml is a Helm *values* file for upstream's
 # kata-deploy chart, not a Kubernetes manifest — yamllint covers it (via
@@ -159,7 +159,7 @@ echo "==> helm lint + kubeconform: actions-gateway-crds-v2 (opt-in v2 CRD chart)
 helm lint "$crds_v2_chart"
 # Validated from a file, not stdin: kubeconform v0.8.0 reading this ~4.7 MB
 # render from stdin with its default 4 workers corrupts a ~1.9 MB CRD and fails
-# at a different line each run, while the same bytes pass read from a file (Q413).
+# at a different line each run, while the same bytes pass read from a file.
 crds_v2_render_dir="$(mktemp -d)"
 trap 'rm -rf "$crds_v2_render_dir"' EXIT
 helm template ag-crds-v2 "$crds_v2_chart" >"$crds_v2_render_dir/crds-v2.yaml"
@@ -242,7 +242,7 @@ elif ! grep -q "gmc.image must be pinned by digest" <<<"$out"; then
 	exit 1
 fi
 
-# Q307: every image (gmc/agc/proxy/wrapper) must fail closed at render, not just
+# Every image (gmc/agc/proxy/wrapper) must fail closed at render, not just
 # gmc. Pin the other three and assert the fourth is rejected with its own
 # per-image message, so an unpinned agc/proxy/wrapper can never regress to
 # fail-open (crash-looping the GMC later instead of failing the render).
@@ -319,13 +319,13 @@ echo "==> helm template: no ValidatingAdmissionPolicyBinding survives uninstall"
 # and it keeps denying. So bindings must never carry helm.sh/resource-policy: keep.
 #
 # There is deliberately NO matching assertion on the policies. Retaining the
-# paramKind-bearing policy was the first attempted fix for Q444 and it did not
+# paramKind-bearing policy was the first attempted fix and it did not
 # work (reverted in 70b4b351); asserting it here would re-freeze a wrong answer.
 # We now know why it could not work: the apiserver builds its set of live
 # paramKinds from BINDINGS, so a retained policy with no binding is invisible to
 # it. That also means retaining the *binding* is the one thing that would have
 # held the informer open — and this assertion deliberately forbids it, because
-# the silent-no-op cost above is worse. Q492 fixed Q444 the other way instead, by
+# the silent-no-op cost above is worse. The fix went the other way instead,
 # moving the paramKind off a core type onto a CRD, so this invariant survives
 # intact. See docs/development/kubernetes-conventions.md.
 # Reuses $psa_render — retention annotations do not vary with --namespace.

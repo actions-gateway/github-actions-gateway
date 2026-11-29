@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Chart `helm upgrade` check (Q475).
+# Chart `helm upgrade` check.
 #
 # Every test tier in this repo installs the chart into a cluster that has never
 # had it before — `make deploy` runs `helm upgrade --install`, but always with no

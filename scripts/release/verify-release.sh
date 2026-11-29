@@ -19,7 +19,7 @@
 #   COSIGN_TIMEOUT  Seconds one signature check or index lookup may take
 #           (default 180). cosign's own --timeout does not bound the registry
 #           credential lookup: a hung Docker credential helper stalled v2.5.2
-#           for over 10 minutes with no output (2026-10-26), past its 3m
+#           for over 10 minutes with no output (measured 2026-10-26), past its 3m
 #           default, and hangs `docker buildx imagetools inspect` the same way.
 set -euo pipefail
 shopt -s inherit_errexit
@@ -43,7 +43,7 @@ fi
 
 repo="ghcr.io/actions-gateway"
 RELEASE_REPO="${RELEASE_REPO:-actions-gateway/github-actions-gateway}"
-# Tags-only signing identity (Q124). The pattern lives in common.sh so
+# Tags-only signing identity. The pattern lives in common.sh so
 # verify-release-test.sh can assert the tags-only property holds; publish.yml
 # refuses to run from a non-tag ref as the first defense, this is the second.
 id_re="$(release_identity_regexp)"

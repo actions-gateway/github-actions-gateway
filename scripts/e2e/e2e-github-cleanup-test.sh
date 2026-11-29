@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/e2e/e2e-github-cleanup.sh's runner filter (Q511).
+# Unit tests for scripts/e2e/e2e-github-cleanup.sh's runner filter.
 #
 # The filter decides what a destructive sweep against a real GitHub repo touches, so
 # both directions matter and neither is the obvious one:
@@ -11,7 +11,7 @@
 #     to start on the same runner.
 #   - Too wide and it deregisters a runner this suite never created.
 #
-# The positive cases are real names from the 2026-07-29 collision (real-ag-e2e-6d8749c-0)
+# The positive cases are real names from an observed collision (real-ag-e2e-6d8749c-0)
 # rather than invented ones, so the shape under test is the shape GitHub actually saw.
 #
 # Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
@@ -60,7 +60,7 @@ expect_selected 'v1 agent, index 0' real-ag '42 real-ag-e2e-6d8749c-0 online bus
 expect_selected 'v1 agent, index 1' real-ag '43 real-ag-e2e-6d8749c-1 offline busy=false'
 expect_selected 'v2 RunnerSet agent' real-ag '44 rs-real-ag-e2e-6d8749c-0 online busy=true'
 expect_selected 'a different gateway name' probe-ag '45 probe-ag-e2e-1a2b3c4-0 online busy=false'
-# The Q422 sibling gateway is named by EXTENDING the suite's gateway name, so that one
+# The sibling gateway is named by EXTENDING the suite's gateway name, so that one
 # prefix reaches both. A sibling named independently would strand runners here.
 expect_selected 'the Q422 sibling gateway' real-ag '51 real-ag-sib-e2e-9f3c1a2-0 online busy=false'
 

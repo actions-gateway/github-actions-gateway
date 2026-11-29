@@ -2,13 +2,13 @@
 #
 # Tests for scripts/manifest/check-webhook-selectors.py — the gate holding every
 # name=~ selector on the apiserver's webhook rejection counter, and the preview
-# exporter's webhook list, to the webhooks the chart ships (Q1267).
+# exporter's webhook list, to the webhooks the chart ships.
 #
 # The shipped tree passes, and so would a checker that had stopped reading
 # anything, so every case below breaks a copy of the real files and demands the
-# verdict change. The central one is Q1267's own defect: the -v2alpha1 names
-# every selector carried after Q1150 renamed the webhooks to -v2. A selector still
-# naming the v1alpha1 webhook Q273 removed must fail too.
+# verdict change. The central one is the -v2alpha1 names every selector
+# carried after the webhooks were renamed to -v2. A selector still naming the
+# removed v1alpha1 webhook must fail too.
 #
 # Each case mutates a copy of the real files rather than a hand-written fixture,
 # so the shapes under test are the ones the docs and dashboards actually carry.
@@ -88,7 +88,7 @@ root="$(fixture)"
 run_checker "${root}"
 expect 'the shipped tree matches' 0 '3 selectors and the preview exporter over 5 webhooks'
 
-# --- Q1267: the names every selector carried after Q1150 ---------------------
+# --- the -v2alpha1 names every selector carried after the rename -------------
 #
 # Each -v2 webhook must be named as missed, in each of the three sites.
 
@@ -146,7 +146,7 @@ printf '%s\n' 'Query: sum(rate(apiserver_admission_webhook_rejection_count{name!
 run_checker "${root}"
 expect '  and a negative matcher is refused' 2 'is not name=~'
 
-# --- Q273: the v1alpha1 webhook removed --------------------------------------
+# --- the removed v1alpha1 webhook --------------------------------------------
 #
 # The chart no longer ships vactionsgateway-v1alpha1.kb.io, so a selector that
 # keeps its alternative names a webhook nothing serves.

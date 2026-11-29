@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Compare the dashboard doc's panel tables to the shipped dashboard JSON (Q1091).
+"""Compare the dashboard doc's panel tables to the shipped dashboard JSON.
 
 `docs/operations/observability-dashboards.md` documents each dashboard as a
 sequence of `**Row N — Title**` markers, each followed by a table of its panels.
-Both sides are machine-readable and nothing compared them, so Q961 reconciled
-all four by hand: the tenant section numbered nine rows 1..7, **7**, 8, and a
+Both sides are machine-readable and nothing compared them, so all four were
+once reconciled by hand: the tenant section numbered nine rows 1..7, **7**, 8, and a
 Cross-tenant Throughput panel had escaped its table to render as literal
 pipe-separated text mid-paragraph. `promql-check` parses panel expressions out
 of the JSON and never reads the prose; `dashboard-render-check` is a screenshot
@@ -24,7 +24,7 @@ label in the doc (`p95 latency` for `p95 pod creation latency`, and the `(1h)`
 window suffixes the Job Throughput table drops), and those labels read better in
 a table that already carries the query beside them, so verbatim parity would be
 a rewrite of the page rather than a gate on it. The count rule catches both of
-Q961's instances without it.
+those instances without it.
 
 The row title *is* compared, because it is the heading an operator matches
 against Grafana rather than a label beside a query. One row was written

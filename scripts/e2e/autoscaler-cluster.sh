@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # autoscaler-cluster.sh — stand up a kind cluster running a REAL upstream
-# cluster-autoscaler against fake kwok nodes (Q474). Idempotent: safe to re-run.
+# cluster-autoscaler against fake kwok nodes. Idempotent: safe to re-run.
 #
 # Why this exists: the capacity gate's elastic-cluster signal
 # (cmd/agc/internal/controller/autoscaler_verdict.go) recognizes cluster-autoscaler
@@ -26,9 +26,9 @@
 #                         this is the point: a bump that reworded the vocabulary
 #                         fails `make test-autoscaler`. CI runs the gate on any
 #                         PR that edits this file (.github/workflows/autoscaler-drift.yml),
-#                         so a bump cannot land untested (Q480). Patch bumps
+#                         so a bump cannot land untested. Patch bumps
 #                         inside the pinned minor arrive weekly by themselves
-#                         (updatecli.d/cluster-autoscaler.yaml, Q483); the minor
+#                         (updatecli.d/cluster-autoscaler.yaml); the minor
 #                         still moves by hand, with the kind bump.
 #   KWOK_VERSION        — kwok release providing the fake kubelet (default below)
 #
@@ -50,7 +50,7 @@ AUTOSCALER_CLUSTER=${AUTOSCALER_CLUSTER:-gag-autoscaler}
 #
 # The PATCH moves on its own: updatecli.d/cluster-autoscaler.yaml rewrites the
 # line below weekly to the newest patch published inside this minor, and the
-# resulting PR trips the drift gate's path filter (Q483). Keep the assignment on
+# resulting PR trips the drift gate's path filter. Keep the assignment on
 # one line in this exact shape — the manifest matches it by regex.
 CA_VERSION=${CA_VERSION:-v1.36.2}
 KWOK_VERSION=${KWOK_VERSION:-v0.8.0}

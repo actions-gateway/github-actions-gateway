@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# check-registry-mirror-wiring.sh — entry point for the Q408 registry-mirror
+# check-registry-mirror-wiring.sh — entry point for the registry-mirror
 # wiring gate.
 #
 # The logic is check-registry-mirror-wiring.py. This wrapper exists for the

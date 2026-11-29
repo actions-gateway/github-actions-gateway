@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #
 # check-endpoint-parity.sh — fail when the AGC calls a GitHub REST endpoint the
-# e2e fake does not serve (Q871).
+# e2e fake does not serve.
 #
-# Q811 added a run read to the eviction path. test/fakegithub served two paths on
+# One change added a run read to the eviction path. test/fakegithub served two paths on
 # that prefix and 404'd the rest, so the drained-worker spec failed thirteen
 # merge-queue entries while the PR that introduced the call stayed green. Nothing
 # compared the venue against the code it exercises, and the fake's endpoint set

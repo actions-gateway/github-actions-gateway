@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# check-registry-mirror-catalog-deny.sh — entry point for the Q1022 catalog-deny
-# gate.
+# check-registry-mirror-catalog-deny.sh — entry point for the registry-mirror
+# catalog-deny gate.
 #
 # The logic is check-registry-mirror-catalog-deny.py. This wrapper exists for the
 # reason check-registry-mirror-wiring.sh's does: every gate here is a scripts/

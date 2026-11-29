@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # oomreporter-e2e.sh — the oom-reporter's kind e2e lane: one kill at each limit, and the
-# condition and the Event the reporter writes for it (Q1403).
+# condition and the Event the reporter writes for it.
 # The chart's kernelLog option is on: each kill's line reaches the agent's report, and a line a
 # job forged is refused.
 #

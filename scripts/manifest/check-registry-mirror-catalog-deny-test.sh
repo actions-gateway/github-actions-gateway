@@ -2,10 +2,10 @@
 #
 # Tests for scripts/manifest/check-registry-mirror-catalog-deny.py — the gate
 # holding every mirror instance behind the deny proxy that refuses
-# /v2/_catalog (Q1022).
+# /v2/_catalog.
 #
 # Why every drift class is asserted rather than just the happy path. This gate
-# reads the sources; check-registry-mirror-render.sh renders them (Q1024), and
+# reads the sources; check-registry-mirror-render.sh renders them, and
 # neither substitutes for the other — a deny sidecar dropped from a Deployment
 # renders perfectly. The cluster battery that would catch a regression needs a
 # booked dogfood session, so this gate is the only thing
@@ -183,8 +183,8 @@ expect 'a shared component off the base port fails' 1 'admits 5001, but the base
 #
 # The worker-side egress rule says which pods may leave for the mirror; the
 # shared component's ingress peer restates that label as the one it admits
-# (Q1026). Change either alone and workers lose the path entirely — fail-closed,
-# and first read as a booked Kata window in which nothing pulls (Q1030).
+# Change either alone and workers lose the path entirely — fail-closed,
+# and first read as a booked Kata window in which nothing pulls.
 #
 # check-registry-mirror-render.sh caught only one of the two directions before
 # this gate did: measured 2026-09-09 on both seeds below, it fails the component

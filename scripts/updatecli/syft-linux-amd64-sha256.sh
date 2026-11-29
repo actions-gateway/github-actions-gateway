@@ -9,7 +9,7 @@
 # checksums file (the same file a human would copy by hand). This
 # version+checksum pair is exactly what Dependabot cannot track, because the pins
 # are env-file lines rather than a package-manifest entry — and syft is a
-# runtime tool download, so nothing else bumps it either (Q806).
+# runtime tool download, so nothing else bumps it either.
 #
 # syft embeds the version WITHOUT the leading "v" in both the asset names and the
 # checksums filename (tag v1.45.1 -> syft_1.45.1_linux_amd64.tar.gz, listed in

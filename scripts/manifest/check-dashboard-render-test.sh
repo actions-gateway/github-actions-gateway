@@ -64,7 +64,7 @@ render() {  # render <repo> <name> <content>
 newrepo() {  # newrepo <dir> -> a repo with one dashboard and its render
     local r="$1"
     git init -q -b main "$r"
-    # Q820: no detached maintenance racing the next command in a fixture repo.
+    # No detached maintenance racing the next command in a fixture repo.
     git -C "$r" config maintenance.auto false
     git -C "$r" config user.email t@e.com
     git -C "$r" config user.name T
@@ -103,7 +103,7 @@ expect() {  # expect <want-rc> <repo> <name> [pattern]
     ok "$name"
 }
 
-# --- the defect the gate exists to catch (#1526) ---------------------------
+# --- the defect the gate exists to catch -----------------------------------
 
 R="$TMP/series"; newrepo "$R"; seal "$R"
 dashboard "$R" platform "A panel." "actions_gateway_scale_set_name_collision"
@@ -155,7 +155,7 @@ dashboard "$R" platform "A panel." "actions_gateway_up"
 git -C "$R" commit -qam "change the dashboard"
 expect 0 "$R" "a render committed before its JSON change passes as one diff"
 
-# --- a description-only edit is exempt (#1531) ------------------------------
+# --- a description-only edit is exempt --------------------------------------
 
 R="$TMP/desc"; newrepo "$R"; seal "$R"
 dashboard "$R" platform "A panel, now explained at length." ""
