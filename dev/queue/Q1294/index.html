@@ -2734,10 +2734,15 @@
 
 
 <h1 id="drop-the-agcs-secret-list-and-update-grants-the-agent-pool-justified">Drop the AGC's Secret list and update grants the agent pool justified<a class="headerlink" href="#drop-the-agcs-secret-list-and-update-grants-the-agent-pool-justified" title="Permanent link">&para;</a></h1>
-<p>The AGC's tenant Role grants Secret <code>list</code>, <code>update</code> and <code>patch</code>, and the comments justifying all three name the classic agent pool that Q264 removed (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/charts/actions-gateway/files/agc-tenant-role-rules.yaml"><code>agc-tenant-role-rules.yaml</code></a>, lines 48-62, read 2026-11-06).
+<p>The AGC's tenant Role grants Secret <code>list</code> and <code>update</code>, and the comment on the grant says neither has a caller in the AGC (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/charts/actions-gateway/files/agc-tenant-role-rules.yaml"><code>agc-tenant-role-rules.yaml</code></a>, lines 48-58, read 2026-11-29 at <code>06e3e18da</code>).
+<code>patch</code> does have one: it hands a job's staged Secret to its worker pod by owner reference.
+The two verbs date from the classic agent pool that Q264 removed.
 A grant nothing uses is standing authority over every Secret in a tenant namespace, so it should go if it is unused.</p>
-<p>A scan of <code>corev1.Secret</code> in <code>cmd/agc</code> source on 2026-11-06 finds gets, a create and deletes, and no <code>List</code> or <code>Update</code>, which is read rather than run.
-Measure it first: remove the verbs and run the AGC integration and e2e suites, because a missing verb fails only at the call.</p>
+<p>A scan of <code>corev1.Secret</code> in <code>cmd/agc</code> source on 2026-11-06 finds gets, a create and deletes, and no <code>List</code> or <code>Update</code>, which is read rather than run; a search of non-test <code>cmd/agc</code> for <code>SecretList</code> on 2026-11-29 finds nothing.
+Measure it first: remove the verbs and run the AGC integration and e2e suites, because a missing verb fails only at the call.
+The GMC envtest suite grants an impersonated AGC this same rules file and asserts its Secret <code>list</code> (<code>cmd/gmc/internal/controller/integration/v2_agc_rbac_scope_test.go:58:assert.NoError(t, agc.List(ctx, &amp;corev1.SecretList{}, client.InNamespace(nsA)),</code>), so that assertion changes with the grant.
+The AGC's own envtest suite does not run under the Role, which leaves the e2e lane as the tier that shows a missing verb at a real call.
+Two more places grant both verbs and drop them together: the marker at <code>cmd/agc/internal/controller/doc.go:3:resources=secrets,verbs=get;list;create;update;patch;delete</code> and the generated <code>cmd/agc/config/rbac/role.yaml</code>.</p>
 <p>The audit guidance names the same removed paths and moves with it: <a href="../../operations/security-operations/">security-operations.md</a>, the <em>AGC full-body Secret list</em> and <em>AGC Secret access outside its label scope</em> rows, which still expect <code>actions-gateway/runner-group=*</code> and agent-pool Secrets, and section 3 of <a href="../../operations/examples/apiserver-audit-policy.yaml"><code>apiserver-audit-policy.yaml</code></a>.</p>
 
 

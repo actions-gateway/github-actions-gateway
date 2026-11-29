@@ -3414,6 +3414,14 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>Separate from <a href="Q1165/">Q1165</a>: that row's page made no load-blocking off-host request, and this one is a page that does.</td>
 </tr>
 <tr>
+<td><a href="Q1437/">Q1437</a></td>
+<td>Unmeasured: deleting an EgressProxy may leave its projections behind</td>
+<td><code>bug</code> <code>security</code> <code>tests</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>Read from source on 2026-11-29 at <code>06e3e18da</code>, and not exercised: deleting an EgressProxy looks to leave its share ConfigMaps and …</td>
+</tr>
+<tr>
 <td><a href="Q1373/">Q1373</a></td>
 <td>GMC may run a Deployment as any ServiceAccount in a tenant namespace</td>
 <td><code>security</code></td>
@@ -3891,7 +3899,7 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td><code>debt</code> <code>security</code></td>
 <td>🔲</td>
 <td>S</td>
-<td>The AGC's tenant Role grants Secret <code>list</code>, <code>update</code> and <code>patch</code>, and the comments justifying all three name the classic agent pool that …</td>
+<td>The AGC's tenant Role grants Secret <code>list</code> and <code>update</code>, and the comment on the grant says neither has a caller in the AGC …</td>
 </tr>
 <tr>
 <td><a href="Q1295/">Q1295</a></td>
@@ -4812,6 +4820,46 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>🔲</td>
 <td>L</td>
 <td><a href="../development/code-comments/">code-comments.md</a> limits a comment to what a later reader of the file needs, and the existing source …</td>
+</tr>
+<tr>
+<td><a href="Q1442/">Q1442</a></td>
+<td>Unmeasured: does the finalizer-watch envtest fail on its regression?</td>
+<td><code>tests</code> <code>open-question</code></td>
+<td>🔲</td>
+<td>S</td>
+<td><code>TestV2_ActionsGateway_FinalizerUpdateDrivesNextReconcile</code> was written to fail if the ActionsGateway controller filtered out the update …</td>
+</tr>
+<tr>
+<td><a href="Q1441/">Q1441</a></td>
+<td><code>comment-provenance-check</code> skips Helm, <code>.env</code> and <code>.tsv</code> comments</td>
+<td><code>ci</code> <code>debt</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>The gate that holds comment provenance reads <code>#</code> and <code>//</code> comments in <code>.go</code>, <code>.sh</code>, <code>.py</code>, <code>.yml</code>, <code>.yaml</code>, <code>.mk</code> and Makefiles, by the …</td>
+</tr>
+<tr>
+<td><a href="Q1439/">Q1439</a></td>
+<td>Four condition reasons in <code>apiconditions</code> have nothing that sets them</td>
+<td><code>debt</code> <code>open-question</code></td>
+<td>🔲</td>
+<td>S</td>
+<td><code>ReasonAgentProvisioningFailed</code>, <code>ReasonListenerStartFailed</code>, <code>ReasonVersionAccepted</code> and <code>ReasonVersionTooOld</code> are exported from …</td>
+</tr>
+<tr>
+<td><a href="Q1440/">Q1440</a></td>
+<td>Comments still describe a kustomize deploy and cite a deleted test</td>
+<td><code>debt</code> <code>docs</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>The <a href="Q1433/">Q1433</a> sweeps removed backlog IDs from comments and corrected a false sentence only where it sat on a line they were editing.</td>
+</tr>
+<tr>
+<td><a href="Q1443/">Q1443</a></td>
+<td>Seven Q1433 sweeps merged before review coverage was being counted</td>
+<td><code>debt</code> <code>docs</code> <code>retro</code></td>
+<td>🔲</td>
+<td>M</td>
+<td>The first wave of <a href="Q1433/">Q1433</a> merged seven comment sweeps, #2464 to #2470, on 2026-11-28, each cleared by an independent reviewer …</td>
 </tr>
 </tbody>
 </table>
