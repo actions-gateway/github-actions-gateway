@@ -40,6 +40,8 @@ shopt -s inherit_errexit
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEVTOOLS_DIR="$SCRIPT_DIR/../../devtools"
+# shellcheck source=scripts/lib/common.sh
+source "$SCRIPT_DIR/../lib/common.sh"
 
 usage() {
 	cat >&2 <<-EOF
@@ -85,10 +87,10 @@ done
 # candidate nothing ever measured. Under `set -e` alone both come out as the
 # tool's own 1: measured 2026-08-27 against a clone with no working tree, where
 # semverfloor cannot read publish.yml and this script exited 1 with no file list.
-bin="$(mktemp -d)/semverfloor"
-trap 'rm -rf "$(dirname "$bin")"' EXIT
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
 build_rc=0
-(cd "$DEVTOOLS_DIR" && GOWORK=off go build -o "$bin" ./release/semverfloor) || build_rc=$?
+bin="$(devtool_bin "$DEVTOOLS_DIR" release/semverfloor)" || build_rc=$?
 if [[ "$build_rc" -ne 0 ]]; then
 	echo "check-artifact-unchanged: could not build semverfloor (exit ${build_rc})" >&2
 	exit 2
@@ -110,16 +112,15 @@ fi
 # the way check-path-filters.sh does. Any failure is exit 2 for the reason above.
 outside=""
 if [[ -n "$lane" && -n "$shipped" ]]; then
-	pf="$(dirname "$bin")/pathfilters"
 	pf_rc=0
-	(cd "$DEVTOOLS_DIR" && GOWORK=off go build -o "$pf" ./ci/pathfilters) || pf_rc=$?
+	pf="$(devtool_bin "$DEVTOOLS_DIR" ci/pathfilters)" || pf_rc=$?
 	if [[ "$pf_rc" -ne 0 ]]; then
 		echo "check-artifact-unchanged: could not build pathfilters (exit ${pf_rc})" >&2
 		exit 2
 	fi
 	in_lane=""
 	for ref in "$from" "$to"; do
-		wf="$(dirname "$bin")/lane.yml"
+		wf="$work/lane.yml"
 		if ! git show "${ref}:.github/workflows/${lane}" >"$wf" 2>/dev/null; then
 			echo "check-artifact-unchanged: no .github/workflows/${lane} at ${ref}" >&2
 			exit 2

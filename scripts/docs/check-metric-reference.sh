@@ -48,9 +48,6 @@ fi
 # verdict, and `go run` prints its own "exit status 1" line on top of the
 # findings. devtools/ is outside the Go workspace, hence GOWORK=off — see
 # docs/development/go-workspaces.md.
-require_cmd go "https://go.dev/dl/"
-bin="$SCRIPT_DIR/../../.build/metricreference"
-mkdir -p "$(dirname "$bin")"
-(cd "$DEVTOOLS_DIR" && GOWORK=off go build -o "$bin" ./docs/metricreference)
+bin="$(devtool_bin "$DEVTOOLS_DIR" docs/metricreference)"
 
 "$bin" "$AGC_SRC" "$METRICS_DOC"

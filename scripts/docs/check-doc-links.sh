@@ -71,10 +71,7 @@ git_candidates | select_present_files > "$exist_file"
 # REPO_ROOT, which a test suite points at a throwaway tree.
 # devtools/ is outside the Go workspace, hence GOWORK=off — see
 # docs/development/go-workspaces.md.
-require_cmd go "https://go.dev/dl/"
-bin="$SCRIPT_DIR/../../.build/doclinks"
-mkdir -p "$(dirname "$bin")"
-(cd "$DEVTOOLS_DIR" && GOWORK=off go build -o "$bin" ./docs/doclinks)
+bin="$(devtool_bin "$DEVTOOLS_DIR" docs/doclinks)"
 
 # `target` is the backlog store's own frontmatter field: a relative path with an
 # optional heading anchor, written where no Markdown parser looks. A one-character

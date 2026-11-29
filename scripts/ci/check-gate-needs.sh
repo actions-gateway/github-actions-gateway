@@ -68,15 +68,11 @@ EXEMPT=(
 
 # Overridable so the suite can drive the read failures below without racing a
 # real writer (cf. ACTIONLINT in actionlint-workflows.sh).
-PATHFILTERS_BIN="${PATHFILTERS_BIN:-$REPO_ROOT/.build/pathfilters}"
+PATHFILTERS_BIN="${PATHFILTERS_BIN:-}"
 
 ensure_pathfilters() {
-	[[ -x "$PATHFILTERS_BIN" ]] && return 0
-	require_cmd go "https://go.dev/dl/"
-	mkdir -p "$REPO_ROOT/.build"
-	# devtools/ is outside the Go workspace, hence GOWORK=off — see
-	# docs/development/go-workspaces.md.
-	(cd "$REPO_ROOT/devtools" && GOWORK=off go build -o "$PATHFILTERS_BIN" ./ci/pathfilters)
+	[[ -n "$PATHFILTERS_BIN" ]] && return 0
+	PATHFILTERS_BIN="$(devtool_bin "$REPO_ROOT/devtools" ci/pathfilters)"
 }
 
 is_exempt() {

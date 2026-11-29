@@ -41,8 +41,8 @@ MIN_FIELDS=120
 main() {
 	serialize_heavy_build "$@"
 
-	local bin="$REPO_ROOT/.build/apifields"
-	(cd devtools && GOWORK=off go build -o "$bin" ./ci/apifields)
+	local bin
+	bin="$(devtool_bin "$REPO_ROOT/devtools" ci/apifields)"
 
 	init_throttle
 	[[ -n "$THROTTLE_JOBS" ]] && export GOMAXPROCS="$THROTTLE_JOBS"

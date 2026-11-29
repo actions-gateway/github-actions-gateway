@@ -31,6 +31,8 @@ shopt -s inherit_errexit
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 cd "$REPO_ROOT"
+# shellcheck source=scripts/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
 
 # API_PATHS — every tree whose contents are a published wire contract. CRD
 # manifests are included because a default or enum can change there via a marker
@@ -130,10 +132,7 @@ build_eventreasons() {
 		reason_error="go is not on PATH"
 		return 1
 	fi
-	reasons_bin="$WORK/eventreasons"
-	# devtools/ is outside the Go workspace, hence GOWORK=off — see
-	# docs/development/go-workspaces.md.
-	if ! (cd devtools && GOWORK=off go build -o "$reasons_bin" ./docs/eventreasons) >"$WORK/build.log" 2>&1; then
+	if ! reasons_bin="$(devtool_bin "$REPO_ROOT/devtools" docs/eventreasons 2>"$WORK/build.log")"; then
 		reason_error="building devtools/docs/eventreasons failed: $(tail -n 1 "$WORK/build.log")"
 		return 1
 	fi

@@ -95,9 +95,6 @@ fi
 # the checker's exit status IS the gate's verdict, and `go run` prints its own
 # "exit status 1" line on top of the findings. devtools/ is outside the Go
 # workspace, hence GOWORK=off — see docs/development/go-workspaces.md.
-require_cmd go "https://go.dev/dl/"
-bin="$SCRIPT_DIR/../../.build/semverfloor"
-mkdir -p "$(dirname "$bin")"
-(cd "$DEVTOOLS_DIR" && GOWORK=off go build -o "$bin" ./release/semverfloor)
+bin="$(devtool_bin "$DEVTOOLS_DIR" release/semverfloor)"
 
 exec "$bin" "${args[@]}"

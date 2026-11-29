@@ -52,9 +52,6 @@ fi
 # verdict, and `go run` prints its own "exit status 1" line on top of the
 # findings. devtools/ is outside the Go workspace, hence GOWORK=off — see
 # docs/development/go-workspaces.md.
-require_cmd go "https://go.dev/dl/"
-bin="$SCRIPT_DIR/../../.build/eventreasons"
-mkdir -p "$(dirname "$bin")"
-(cd "$DEVTOOLS_DIR" && GOWORK=off go build -o "$bin" ./docs/eventreasons)
+bin="$(devtool_bin "$DEVTOOLS_DIR" docs/eventreasons)"
 
 "$bin" "$AGC_SRC" "$API_SRC" "$RUNBOOK_DOC"

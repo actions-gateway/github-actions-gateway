@@ -110,7 +110,8 @@ else
 fi
 
 # The other exit-2 branch: the tool never builds at all. Posed with a `go` on
-# PATH that refuses, which is the half a no-working-tree clone cannot reach —
+# PATH that refuses and an empty DEVTOOL_BIN_DIR, so no cached binary skips the
+# build. This is the half a no-working-tree clone cannot reach —
 # there the build succeeds from the real checkout and it is `-ships` that fails.
 # Asserted on the message, not the code, because both branches exit 2 and only
 # the message says which one ran.
@@ -127,7 +128,7 @@ mkdir -p "$stub_bin"
 printf '#!/usr/bin/env bash\nexit 1\n' >"$stub_bin/go"
 chmod +x "$stub_bin/go"
 build_case_rc=0
-build_case_out="$( (cd "$REPO_ROOT" && PATH="$stub_bin:$PATH" \
+build_case_out="$( (cd "$REPO_ROOT" && PATH="$stub_bin:$PATH" DEVTOOL_BIN_DIR="$(dirname "$stub_bin")/out" \
 	"$SUBJECT" "$head_sha" "$head_sha" 2>&1) )" || build_case_rc=$?
 	die_if_killed "a semverfloor that cannot build" "$build_case_rc"
 if [[ "$build_case_rc" -eq 2 && "$build_case_out" == *"could not build semverfloor"* ]]; then

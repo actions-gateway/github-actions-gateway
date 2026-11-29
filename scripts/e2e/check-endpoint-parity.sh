@@ -79,9 +79,10 @@ build_or_die() {
     fi
 }
 
-checker="$SCRIPT_DIR/../../.build/endpointparity"
-mkdir -p "$(dirname "$checker")"
-build_or_die "$DEVTOOLS_DIR" "$checker" ./e2e/endpointparity
+if ! checker="$(devtool_bin "$DEVTOOLS_DIR" e2e/endpointparity)"; then
+    printf 'check-endpoint-parity: could not build ./e2e/endpointparity in %s\n' "$DEVTOOLS_DIR" >&2
+    exit 2
+fi
 
 # The fake gets a path of its own per process: FAKE_SRC is an argument, so two
 # invocations with different sources would otherwise write one binary. It stays

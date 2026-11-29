@@ -57,9 +57,6 @@ IFS=$'\t' read -r release_tag _ < <(resolve_release_tag "$repo_root") || true
 # verdict, and `go run` prints its own "exit status 1" line on top of the
 # findings. devtools/ is outside the Go workspace, hence GOWORK=off — see
 # docs/development/go-workspaces.md.
-require_cmd go "https://go.dev/dl/"
-bin="$SCRIPT_DIR/../../.build/roadmapcheck"
-mkdir -p "$(dirname "$bin")"
-(cd "$DEVTOOLS_DIR" && GOWORK=off go build -o "$bin" ./docs/roadmapcheck)
+bin="$(devtool_bin "$DEVTOOLS_DIR" docs/roadmapcheck)"
 
 "$bin" "${release_args[@]}" "$ROADMAP" "$STORE" "$FEATURES" "${badge_pages[@]+"${badge_pages[@]}"}"
