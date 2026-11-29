@@ -447,11 +447,12 @@ export -n -f kill
 unset -f kill
 
 # RUN_PARALLEL_HISTORY: a capped run starts the slowest recorded label first and
-# an unrecorded one ahead of all of them, and records every label it ran.
+# an unrecorded one ahead of all of them, and records every label it ran. CI
+# turns history off, so these cases clear it to run the same on a runner.
 HIST="$REPO_ROOT/tmp/run-parallel-test-history.$$"
 trap 'rm -rf "$TRACE_DIR" "$CAP_DIR" "$KILL_LOG" "$KILL_LOG.started" "$KILL_LOG.out" "$HIST"' EXIT
 printf 'slow\t50\nmid\t10\nfast\t1\nabsent\t7\n' >"$HIST"
-RUN_PARALLEL_HISTORY="$HIST" RUN_PARALLEL_JOBS=1 rp "fast:echo ran" "mid:echo ran" "slow:echo ran" "new:echo ran"
+CI='' RUN_PARALLEL_HISTORY="$HIST" RUN_PARALLEL_JOBS=1 rp "fast:echo ran" "mid:echo ran" "slow:echo ran" "new:echo ran"
 want_rc 'a reordered run still exits 0' 0
 want 'a reordered run says so' 'at most 1 at once, slowest first from '
 want_order 'an unrecorded label starts first' '^\[new\] ran$' '^\[slow\] ran$'
@@ -476,13 +477,13 @@ else
 fi
 
 # Uncapped, every command starts at once, so there is nothing to reorder.
-RUN_PARALLEL_HISTORY="$HIST" RUN_PARALLEL_JOBS=0 rp "a:echo ran"
+CI='' RUN_PARALLEL_HISTORY="$HIST" RUN_PARALLEL_JOBS=0 rp "a:echo ran"
 want_no 'an unbounded run does not reorder' 'at once, slowest first'
 
 # A label carrying a newline splits into two lines on its way through the sort,
 # so the result is not a permutation and the run keeps argument order. (That
 # label's own command fails in the output labeller regardless.)
-RUN_PARALLEL_HISTORY="$HIST" RUN_PARALLEL_JOBS=1 rp "x:echo ran-x" $'odd\nlabel:echo ran-odd' "y:echo ran-y"
+CI='' RUN_PARALLEL_HISTORY="$HIST" RUN_PARALLEL_JOBS=1 rp "x:echo ran-x" $'odd\nlabel:echo ran-odd' "y:echo ran-y"
 want_no 'a broken reorder falls back to argument order' 'at once, slowest first'
 want_order 'a broken reorder keeps argument order' '^\[x\] ran-x$' '^\[y\] ran-y$'
 
