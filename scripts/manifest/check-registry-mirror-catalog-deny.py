@@ -34,7 +34,7 @@ they agree with the set the cluster governs: both are derived copies, and the
 authoritative value is Go's (cmd/agc/internal/provisioner/pod.go,
 cmd/gmc/internal/controller/shared_labels.go). Equality is also stricter than the
 functional invariant — only `peer ⊆ egress` is needed, so a wider peer is safe —
-and is demanded anyway because WIDENING the peer is the regression it guards.
+and is demanded anyway because WIDENING the peer is the regression it guards against.
 
 Comparing the two in the shared RENDER instead would be immune to the parse
 shapes below, kustomize having normalized them, but would not run at all:

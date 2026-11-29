@@ -23,8 +23,8 @@ Panel *titles* are deliberately not compared. Seven panels carry a shortened
 label in the doc (`p95 latency` for `p95 pod creation latency`, and the `(1h)`
 window suffixes the Job Throughput table drops), and those labels read better in
 a table that already carries the query beside them, so verbatim parity would be
-a rewrite of the page rather than a gate on it. The count rule catches both of
-those instances without it.
+a rewrite of the page rather than a gate on it. Rules 2 and 3 catch the two
+defects above without it.
 
 The row title *is* compared, because it is the heading an operator matches
 against Grafana rather than a label beside a query. One row was written

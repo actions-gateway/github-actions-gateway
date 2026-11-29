@@ -264,8 +264,8 @@ section_body() {
 }
 
 # The operator-facing surfaces. Each one is asserted in both
-# directions, because the defect being fixed was a query that reported an empty
-# diff while matching nothing at all: "none new" is only worth reading if the
+# directions, because the defect to guard against is a query that reports an
+# empty diff while matching nothing at all: "none new" is only worth reading if the
 # reader can be shown to find something when there IS something.
 test_new_metric_is_listed() {
 	local d out

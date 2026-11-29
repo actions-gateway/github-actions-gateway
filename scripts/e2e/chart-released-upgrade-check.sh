@@ -26,7 +26,8 @@
 #   1. A release whose values set a key HEAD removed must fail AT RENDER with
 #      the chart's migration message (today: priorityClassAllowlist.configMapName,
 #      removed when that guard's param moved to a CRD, and
-#      egressDestinationAllowlist.configMapName, removed at v2.0.0), never midway through applying.
+#      egressDestinationAllowlist.configMapName, removed at v2.0.0), never
+#      midway through applying.
 #   2. A plain `helm upgrade` to HEAD either succeeds outright, or fails at
 #      render with a message that names the documented pre-upgrade step and
 #      points at docs/operations/upgrade.md. Any other failure — above all

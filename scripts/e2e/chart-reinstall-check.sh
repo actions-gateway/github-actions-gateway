@@ -9,8 +9,9 @@
 #
 # STATUS: a CI GATE. The guard's paramKind sits on a CRD rather than a core
 # type, which is what lets the param resolve across a reinstall, so the cycle
-# is expected to pass and this is what keeps it passing. It runs in e2e-reusable.yml after the suite and after
-# chart-upgrade-check, because it destroys and recreates the release.
+# is expected to pass and this is what keeps it passing. It runs in
+# e2e-reusable.yml after the suite and after chart-upgrade-check, because it
+# destroys and recreates the release.
 #
 # What it guards against (the q444-vap-param-resolution plan, indexed in
 # docs/plan/README.md, has the full log;

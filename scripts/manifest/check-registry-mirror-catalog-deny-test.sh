@@ -182,7 +182,7 @@ expect 'a shared component off the base port fails' 1 'admits 5001, but the base
 # --- the pod label the two halves must share ---------------------------------
 #
 # The worker-side egress rule says which pods may leave for the mirror; the
-# shared component's ingress peer restates that label as the one it admits
+# shared component's ingress peer restates that label as the one it admits.
 # Change either alone and workers lose the path entirely — fail-closed,
 # and first read as a booked Kata window in which nothing pulls.
 #

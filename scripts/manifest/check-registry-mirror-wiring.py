@@ -13,10 +13,10 @@ Three files hold one fact between them, and none of them can see the others:
                                                 rewriting reads
 
 A sixth upstream added to the first without the third leaves that upstream's
-pulls going direct. Under the Phase 3 posture — open egress still in place —
-that is GREEN: the run passes, the mirror is simply unused, and the only reading
-that would have caught it is scripts/dogfood/e2e-mirror-hits.sh on a booked
-dogfood session. Phase 4 turns the same drift into a failed e2e run on another
+pulls going direct. While the tenant still has open egress, that is GREEN: the
+run passes, the mirror is simply unused, and the only reading that would have
+caught it is scripts/dogfood/e2e-mirror-hits.sh on a booked dogfood session.
+With egress closed, the same drift turns into a failed e2e run on another
 booked session. Both are expensive ways to learn about a typo, hence a gate.
 
 The upstream a mirror serves is read from REGISTRY_PROXY_REMOTEURL rather than

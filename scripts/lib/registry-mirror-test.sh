@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Unit tests for scripts/lib/registry-mirror.sh — the ref rewriting that
-# points the e2e job's image clients at the in-cluster pull-through caches with.
+# points the e2e job's image clients at the in-cluster pull-through caches.
 #
 # Why it is tested. Three consumers share this map (the docker pulls, helm's OCI
 # chart pull, buildkit's generated config), and both directions of a mistake here

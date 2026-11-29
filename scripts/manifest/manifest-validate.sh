@@ -319,8 +319,9 @@ echo "==> helm template: no ValidatingAdmissionPolicyBinding survives uninstall"
 # and it keeps denying. So bindings must never carry helm.sh/resource-policy: keep.
 #
 # There is deliberately NO matching assertion on the policies. Retaining the
-# paramKind-bearing policy was the first attempted fix and it did not
-# work (reverted in 70b4b351); asserting it here would re-freeze a wrong answer.
+# paramKind-bearing policy was the first attempted fix for the param-informer
+# outage and it did not work (reverted in 70b4b351); asserting it here would
+# re-freeze a wrong answer.
 # We now know why it could not work: the apiserver builds its set of live
 # paramKinds from BINDINGS, so a retained policy with no binding is invisible to
 # it. That also means retaining the *binding* is the one thing that would have

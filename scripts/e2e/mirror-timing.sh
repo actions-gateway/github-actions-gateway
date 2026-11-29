@@ -20,7 +20,7 @@
 # isolated topology without waiting for this. See
 # docs/operations/kata-dind-workloads.md#choosing-a-mirror-topology.
 #
-# HOW THE ARMS ARE BUILT, and why not the way the row first framed it. A warm
+# HOW THE ARMS ARE BUILT, and why not the obvious way. A warm
 # repository against a cold one gives two arms of different blobs, so every
 # sample carries its blob's size as well as its cache state. Here each reference
 # contributes BOTH arms: fetched once cold (a miss) and once again later (a hit),
@@ -79,7 +79,7 @@
 # slowest hit is faster than the fastest miss.
 #
 # IT REPORTS AND DOES NOT FAIL. A timing threshold enforced in CI is a flake
-# generator, and the row asks for a reading to sharpen guidance rather than a
+# generator, and what is wanted is a reading to sharpen guidance rather than a
 # gate. The only failure is a reading that could not be taken at all.
 #
 # Usage:

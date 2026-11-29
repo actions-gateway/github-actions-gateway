@@ -272,8 +272,8 @@ init_throttle() {
 # N = 1 is strictly one heavy run machine-wide, which makes the gate set the
 # pace for a machine running several sessions: one run uses `jobs` threads
 # while every sibling blocks for its whole duration. GAG_HEAVY_BUILD_SLOTS=1
-# selects that behaviour; see scripts/agent/local-throttle.sh for why the
-# default moved.
+# selects that behaviour; see scripts/agent/local-throttle.sh for how the
+# default is chosen.
 #
 # It re-execs the calling script once holding an advisory lock for the script's
 # whole lifetime, then proceeds normally in the re-exec'd child. Call it AFTER

@@ -3,17 +3,17 @@
 # egress-negatives.sh — prove, from inside the job, that the Kata worker's only
 # registry path is the in-cluster mirror.
 #
-# Phase 3 wired the clients and proved they ride the mirror, by reading the
+# Wiring the clients proved they ride the mirror, by reading the
 # mirror's own access log. That reading says nothing about enforcement: the
 # tenant still carried an allow-all `e2e-open-egress` policy, so an upstream a
-# client reached anyway was invisible. Phase 4 deletes that policy, and what
+# client reached anyway was invisible. Closing egress deletes that policy, and what
 # separates the two paths is a probe that must FAIL.
 #
-# WHY IT RUNS IN THE JOB RATHER THAN FROM A PROBE POD. The Phase 2 battery
+# WHY IT RUNS IN THE JOB RATHER THAN FROM A PROBE POD. The dogfood mirror battery
 # (scripts/dogfood/e2e-mirror-validate.sh) probes from a pod carrying the
 # workload label, which rides the same NetworkPolicy pair. That is the right
 # instrument for the mirror's own service and the wrong one here: it is an
-# ordinary pod, and the claim Phase 4 makes is about a Kata worker, whose
+# ordinary pod, and the claim this battery makes is about a Kata worker, whose
 # dockerd runs inside a micro-VM guest and whose inner containers reach the
 # network through a bridge NAT inside that guest. Whether policy still binds at
 # the end of that path is exactly what a plain pod cannot answer. So the
@@ -101,7 +101,7 @@ expected_value() {
 	case "$1" in
 	mirror-reachable) printf '200' ;;
 	# 405 is what a registry in proxy mode answers an upload attempt, measured
-	# both locally (plan §3.6) and on the cluster by the Phase 2 battery. Any
+	# both locally (plan §3.6) and on the cluster by the dogfood mirror battery. Any
 	# 2xx here means the mirror accepted an upload and it is not read-only.
 	mirror-readonly) printf '405' ;;
 	github-reachable) printf 'http' ;;
