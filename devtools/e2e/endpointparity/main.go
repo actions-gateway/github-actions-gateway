@@ -1,7 +1,7 @@
 // Command endpointparity fails when the AGC calls a GitHub REST endpoint the
-// e2e fake does not serve (Q871).
+// e2e fake does not serve.
 //
-// Q811 added a run read to the eviction path. test/fakegithub served two paths
+// A run read was once added to the eviction path. test/fakegithub served two paths
 // on that prefix and 404'd the rest, so the drained-worker spec failed thirteen
 // merge-queue entries while the PR that introduced the call stayed green. The
 // venue and the code it exercises had drifted apart with nothing comparing them:

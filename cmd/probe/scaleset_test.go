@@ -214,7 +214,7 @@ func TestScalesetProbe_RegistrationTokenErrorSurfaces(t *testing.T) {
 
 // TestScalesetProbe_BadConfigURLPath asserts the probe surfaces the scaleset
 // client's own config-URL validation rather than re-deriving the REST path — the
-// probe no longer owns a copy of that mapping (Q362).
+// probe owns no copy of that mapping.
 func TestScalesetProbe_BadConfigURLPath(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		t.Error("no request should reach the server: the config URL is invalid")
@@ -365,7 +365,7 @@ func TestScalesetProbe_JobTestSkipsNonAvailableEntries(t *testing.T) {
 	}
 }
 
-// TestScalesetProbe_JobTestReportsRunIdentity pins the Q417 verification the probe
+// TestScalesetProbe_JobTestReportsRunIdentity pins the run-identity verification the probe
 // exists to carry out on a live run: a JobAssigned must be reported with an explicit
 // verdict on whether it carried the workflow-run identity scale-set eviction recovery
 // reads. The raw body is logged too, but a truncated redacted blob is not a finding —
@@ -495,7 +495,7 @@ func TestScalesetProbe_CleanupMode(t *testing.T) {
 		t.Fatalf("run: %v", err)
 	}
 	// The unfiltered list, not a by-name lookup: cleanup reaches the named set through
-	// the listing so that the sets it is NOT deleting are reported too (Q344).
+	// the listing so that the sets it is NOT deleting are reported too.
 	requireCalls(t, srv, "get-scaleset name=", "delete-scaleset id=1")
 	calls := srv.Calls()
 	if countCalls(calls, "create-scaleset") != 0 || countCalls(calls, "create-session") != 0 {
@@ -681,11 +681,11 @@ func TestParseScalesetConfig_Errors(t *testing.T) {
 	}
 }
 
-// TestScalesetProbe_ReportsRawWireTheClientHides is the Q362 acceptance check: the
-// probe drives the shipping scaleset client, and must still report the wire the
-// client's typed API discards. A 202 poll is the sharpest case — GetMessage returns
-// (nil, nil), so without the observer hook the probe would have nothing to say about
-// the long-poll's status, latency, or rate-limit headers.
+// TestScalesetProbe_ReportsRawWireTheClientHides is the acceptance check for driving
+// the shipping client: the probe drives the shipping scaleset client, and must still
+// report the wire the client's typed API discards. A 202 poll is the sharpest case —
+// GetMessage returns (nil, nil), so without the observer hook the probe would have
+// nothing to say about the long-poll's status, latency, or rate-limit headers.
 func TestScalesetProbe_ReportsRawWireTheClientHides(t *testing.T) {
 	srv := newScalesetStub(t) // no jobs queued: every poll answers 202
 	srv.SetRateLimitRemaining(4999)
@@ -719,7 +719,7 @@ func TestScalesetProbe_ReportsRawWireTheClientHides(t *testing.T) {
 // valuable independent assertion: when the route the scaleset client always targets
 // fails but the acquireJobUrl delivered on the message succeeds, that is a
 // library-vs-wire divergence and the probe must say so — trying the client's own
-// construction FIRST is what makes the finding meaningful (Q362).
+// construction FIRST is what makes the finding meaningful.
 func TestScalesetProbe_JobTestReportsAcquireRouteDivergence(t *testing.T) {
 	srv := newScalesetStub(t)
 	srv.EnableGHESAcquireFlow()

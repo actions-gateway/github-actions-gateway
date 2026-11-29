@@ -1,6 +1,6 @@
 // Package proxyattribution reads the egress proxy's failure records for the
 // gateway's own namespace and joins each to the worker pod that held the record's
-// source address at the time (Q1184). The posture is docs/design/05-security.md §
+// source address at the time. The posture is docs/design/05-security.md §
 // Proxy failure attribution.
 package proxyattribution
 
@@ -292,7 +292,7 @@ func (p *Poller) readPool(ctx context.Context, pl pool) error {
 		}
 		return fmt.Errorf("read projection: %w", err)
 	}
-	// Two pools can derive one projection name (Q1323), so one naming another pool
+	// Two pools can derive one projection name, so one naming another pool
 	// is not this pool's.
 	if cm.Data[proxyNamespaceKey] != pl.namespace || cm.Data[proxyNameKey] != pl.name {
 		return fmt.Errorf("projection %q names EgressProxy %s/%s, not %s/%s", key.Name,

@@ -29,7 +29,7 @@ const (
 	// AuditConnectionsWithSource writes the AuditConnections record with the
 	// client's source address added, which is what makes a connection
 	// attributable to one consumer namespace and one job rather than to the pool
-	// (Q986). Separate from AuditConnections because recording where a tenant's
+	// Separate from AuditConnections because recording where a tenant's
 	// individual workers went is a further retention decision, not a wider view
 	// of the same one.
 	AuditConnectionsWithSource AuditMode = "ConnectionsWithSource"
@@ -138,7 +138,7 @@ func auditPort(port string) string {
 // under AuditConnectionsWithSource: joined with the worker-address records the
 // consuming AGC writes, it is what attributes a connection to one tenant and one
 // job, and that is a retention decision the platform opts into rather than gets
-// by default (Q986). It is read off the accepted connection, never from a
+// by default. It is read off the accepted connection, never from a
 // request header, so a worker cannot forge it.
 //
 // hostport is the raw CONNECT authority; a value that does not split is logged

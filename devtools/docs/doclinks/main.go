@@ -1,6 +1,6 @@
 // Command doclinks checks Markdown relative links and heading anchors. It is
-// the checker behind scripts/docs/check-doc-links.sh (Q52), which selects the
-// files and the existence oracle and hands both to this program (Q612).
+// the checker behind scripts/docs/check-doc-links.sh, which selects the
+// files and the existence oracle and hands both to this program.
 //
 // It fails on:
 //
@@ -10,12 +10,12 @@
 //     heading slug and no explicit `<a id="…">`/`<a name="…">` in the target.
 //  3. Unanchored section references — a bare `.md` file link followed in prose
 //     by `§`, which documentation-standards.md forbids because it renders like
-//     the anchored form and nothing checks it (Q686). Rule 2 is what makes it
+//     the anchored form and nothing checks it. Rule 2 is what makes it
 //     worth forbidding: move the section into the destination and every later
 //     rename is caught, where the prose form is verbatim the day it is written
 //     and silently wrong afterwards.
 //  4. Dead links in named YAML frontmatter fields, when `-frontmatter-keys`
-//     names them (Q1081). A backlog row's `target:` is a relative path with an
+//     names them. A backlog row's `target:` is a relative path with an
 //     optional heading anchor, written where no Markdown parser looks, so a
 //     one-character anchor typo passed every gate that runs on a pull request.
 //     The keys are a flag rather than a constant so this program stays a link
@@ -146,7 +146,7 @@ type checker struct {
 	anchors  map[string]map[string]bool
 	links    []link
 	findings []finding
-	// fmKeys are the YAML frontmatter keys whose values are links (Q1081).
+	// fmKeys are the YAML frontmatter keys whose values are links.
 	fmKeys []string
 }
 

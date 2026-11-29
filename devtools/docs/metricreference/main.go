@@ -400,8 +400,7 @@ func trailingName(e ast.Expr) string {
 	return ""
 }
 
-// checkReference asserts every metric is named in the reference an operator reads,
-// which is how eviction_recovery_evidence_lost_total shipped undocumented (Q809).
+// checkReference asserts every metric is named in the reference an operator reads.
 func checkReference(all []series, doc, docPath string) []string {
 	var findings []string
 	for _, s := range all {

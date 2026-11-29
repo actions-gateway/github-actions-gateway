@@ -5,7 +5,7 @@
 // It exists because regular expressions cannot count brackets. The awk it
 // replaces collected links with `\[[^]]*\]\([^)]*\)`, which matches the inner
 // image of `[![badge](img)](target)` and so never sees the outer destination —
-// a shape the README uses today (Q612). Parsing is delegated to goldmark with
+// a shape the README uses. Parsing is delegated to goldmark with
 // the GitHub Flavored Markdown extensions enabled, so what the gates read is
 // what GitHub renders.
 //

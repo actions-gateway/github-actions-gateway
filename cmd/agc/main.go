@@ -8,7 +8,7 @@
 //   - GitHubApp (possession, the default): GitHub App credentials are read from
 //     files under /etc/actions-gateway/github-app/ (projected from a Kubernetes
 //     Secret by the GMC). Keys: appId, installationId, privateKey (PEM).
-//   - WorkloadIdentity (delegation, Q201): no App private key in the cluster — the
+//   - WorkloadIdentity (delegation): no App private key in the cluster — the
 //     App JWT is signed via Vault transit (githubapp/vaultsigner), with the AGC
 //     proving its pod identity to Vault using a projected ServiceAccount token.
 //
@@ -87,7 +87,7 @@ const (
 	proxyCACertDir = "/etc/actions-gateway/proxy-ca"
 
 	// githubCACertDir is where the GMC mounts the operator-supplied GitHub CA bundle
-	// named by ActionsGateway.spec.githubCABundleRef (Q536); githubCAConfigMapEnv
+	// named by ActionsGateway.spec.githubCABundleRef; githubCAConfigMapEnv
 	// carries the ConfigMap's name, which is both the opt-in signal and what the
 	// provisioner needs to project the same bundle into worker pods.
 	githubCACertDir      = "/etc/actions-gateway/github-ca"
@@ -102,7 +102,7 @@ const (
 	// must agree by construction — an implicit default could drift out from
 	// under the policy on a dependency bump and silently break (or, worse,
 	// re-expose) metrics. Served over mTLS (see metricsCertDir) so only a
-	// scraper holding a CA-signed client cert can read it (Q69).
+	// scraper holding a CA-signed client cert can read it.
 	metricsBindAddress = ":8443"
 
 	// metricsCertDir is where the GMC mounts the metrics mTLS server bundle
@@ -132,7 +132,7 @@ const (
 // BELOW zapcore.DebugLevel (-1): a LOG_LEVEL=debug that only set DebugLevel would
 // surface controller-runtime's own V(0)/V(1) lines but silently drop every
 // per-session/per-job slog.Debug line the knob exists to surface, leaving the
-// e2e session diagnostics dump blind to why a job was never acquired (Q148). The
+// e2e session diagnostics dump blind to why a job was never acquired. The
 // proxy is unaffected — it logs through a native slog handler, not this bridge.
 const slogDebugZapLevel = zapcore.Level(-4)
 
@@ -158,7 +158,7 @@ func zapLevelFromEnv(v string) zapcore.LevelEnabler {
 // own V(0)/V(1) lines but NOT the V(4) slog.Debug lines (see slogDebugZapLevel);
 // zapLevelFromEnv already lands at the right level. The override is returned
 // unchanged when nil, not debug-enabled (info/warn/error), or already at least as
-// deep as slogDebugZapLevel — so only an explicit DebugLevel is deepened (Q148).
+// deep as slogDebugZapLevel — so only an explicit DebugLevel is deepened.
 func normalizeDebugLevel(lvl zapcore.LevelEnabler) zapcore.LevelEnabler {
 	if lvl != nil && lvl.Enabled(zapcore.DebugLevel) && !lvl.Enabled(slogDebugZapLevel) {
 		out := uberzap.NewAtomicLevelAt(slogDebugZapLevel)
@@ -182,7 +182,7 @@ func run() error {
 
 	// Snapshot the AGC's environment-variable config surface once, right after
 	// flag parsing, so every downstream read is a struct-field access rather than
-	// a scattered os.Getenv (Q367). loadConfig is raw reads only; each
+	// a scattered os.Getenv. loadConfig is raw reads only; each
 	// erroring/side-effecting parse still happens at its point of use.
 	cfg := loadConfig(os.Getenv)
 
@@ -242,7 +242,7 @@ func run() error {
 
 	// ── 1+2. Build the installation-token provider for the configured credential
 	// method (possession/GitHubApp reads the mounted Secret files; delegation/
-	// WorkloadIdentity signs the App JWT via Vault with no in-cluster key — Q201).
+	// WorkloadIdentity signs the App JWT via Vault with no in-cluster key).
 	// buildTokenProvider gates a non-HTTPS GitHub/Vault address on the dev/test
 	// STUB_AUTH_URL signal, which only reaches a GMC-provisioned AGC via AGC_EXTRA_*
 	// under the testing-only --allow-agc-extra-env flag; production AGCs keep HTTPS
@@ -255,13 +255,13 @@ func run() error {
 
 	// ── 3. Build Prometheus metrics ──────────────────────────────────────────
 	m := runnercore.NewMetrics()
-	// The ScaleSet acquisition tier (Q264 Option E) emits its own counter series,
+	// The ScaleSet acquisition tier emits its own counter series,
 	// separate from the classic listener metrics; a Classic-only AGC simply never
 	// increments them.
 	sm := scalesetlistener.NewMetrics(ctrlmetrics.Registry)
 	// Emit actions_gateway_build_info{component="agc",version=…} 1 so the running
 	// binary version is correlatable straight from metrics during an incident
-	// (Q318). Registered on the controller-runtime registry the AGC already
+	// Registered on the controller-runtime registry the AGC already
 	// serves at /metrics.
 	registerBuildInfo(ctrlmetrics.Registry, "agc", version)
 
@@ -304,7 +304,7 @@ func run() error {
 	// Dedupe API server warnings to one log line per unique message per process.
 	// The default handler logs every occurrence, and a deprecated version's
 	// warning repeats on every read/write of it —
-	// under reconcile churn they dominate the log (Q515).
+	// under reconcile churn they dominate the log.
 	restCfg := ctrl.GetConfigOrDie()
 	restCfg.WarningHandlerWithContext = logf.NewKubeAPIWarningLogger(
 		logf.KubeAPIWarningLoggerOptions{Deduplicate: true})
@@ -323,7 +323,7 @@ func run() error {
 		// 2. SetupWithManager registers no Watches or WatchesMetadata for Secrets
 		//    — no Secret informer (full or metadata-only) is ever established, so
 		//    nothing caches Secret data or metadata in the background.
-		// 3. The AGC Role grants no watch on Secrets (Q26): no Secret informer is
+		// 3. The AGC Role grants no watch on Secrets: no Secret informer is
 		//    established, so granting it would be dead privilege.
 		Client: client.Options{
 			Cache: &client.CacheOptions{
@@ -403,7 +403,7 @@ func run() error {
 		return err
 	}
 
-	// Worker usage sampler (Q359 Phase 2): a nil *Sampler is a safe no-op source,
+	// Worker usage sampler: a nil *Sampler is a safe no-op source,
 	// so the RunnerSet reconciler below can consume it unconditionally.
 	usageSampler, err := setupUsageSampler(mgr, cfg, namespace)
 	if err != nil {
@@ -441,7 +441,7 @@ type reconcilerDeps struct {
 	scaleSet     *scalesetlistener.Metrics
 	prov         *provisioner.Provisioner
 	usageSampler *usage.Sampler
-	// imageResolver reads the worker image's runner version from its registry (Q988).
+	// imageResolver reads the worker image's runner version from its registry.
 	imageResolver *runnerimage.Resolver
 	// scaleSetStubURL re-points the scale-set bootstrap at a fake-GitHub stub, for
 	// the deployed fake-GitHub e2e tier. Empty in production — it is set only from
@@ -464,7 +464,7 @@ func registerReconcilers(mgr ctrl.Manager, deps reconcilerDeps) error {
 	// The RunnerSet CRD (and the sibling ActionsGateway/EgressProxy/RunnerTemplate kinds
 	// this reconciler watches) ships in the actions-gateway-crds-v2 chart. Registering
 	// the reconciler without it would leave its informer cache unable to sync, and
-	// mgr.Start would exit(1) after the cache-sync deadline (Q261).
+	// mgr.Start would exit(1) after the cache-sync deadline.
 	v2Enabled, err := controller.RunnerSetInstalled(mgr.GetRESTMapper())
 	if err != nil {
 		return fmt.Errorf("detect actions-gateway.com/v2 RunnerSet CRD: %w", err)
@@ -501,7 +501,7 @@ func registerReconcilers(mgr ctrl.Manager, deps reconcilerDeps) error {
 // configureTrustPool extends the process-wide http.DefaultTransport trust pool
 // with the CAs the GMC mounted for this gateway: the per-tenant egress proxy's
 // self-signed cert at proxyDir/tls.crt, and the operator-supplied GitHub CA bundle
-// at githubDir/ca.crt (Q536).
+// at githubDir/ca.crt.
 //
 // Both are added alongside the system roots, never in place of them, so the AGC can
 // validate the proxy's self-signed cert and a private-CA GHES appliance without
@@ -519,7 +519,7 @@ func registerReconcilers(mgr ctrl.Manager, deps reconcilerDeps) error {
 // runtime, so absent (and empty) is a logged no-op; any other read error — a
 // permission-denied mount above all — is fatal, mirroring buildMetricsOptions,
 // because a mounted-but-unreadable CA is a misconfiguration that would otherwise
-// hide behind unrelated x509 failures later (Q520). The GitHub CA bundle is read
+// hide behind unrelated x509 failures later. The GitHub CA bundle is read
 // only when GITHUB_CA_CONFIGMAP_NAME is set, which is the gateway's explicit
 // opt-in, so there is no "not configured" reading of a failed or empty read and
 // every one is fatal.
@@ -574,15 +574,15 @@ func configureTrustPool(proxyDir, githubDir string, log logr.Logger) error {
 // discovery call, so this must run after the manager is constructed.
 func setupProvisioner(mgr ctrl.Manager, cfg agcConfig, m *runnercore.Metrics,
 	tokenMgr *token.Manager) (*provisioner.Provisioner, error) {
-	// Bounded client for the provisioner's GitHub REST calls (Q138): an overall
+	// Bounded client for the provisioner's GitHub REST calls: an overall
 	// 60s deadline plus a transport ResponseHeaderTimeout, so a slow GitHub API
 	// cannot wedge a reconcile.
 	httpClient := httpx.NewClientWithTimeout(60 * time.Second)
 	prov := provisioner.NewProvisioner(mgr.GetClient(), m,
 		slog.New(logr.ToSlogHandler(ctrl.Log.WithName("provisioner"))))
 	// For the reads that must not be served from the informer cache: the orphaned-worker
-	// scan acts on a worker pod's ABSENCE (Q844), and the scale-set listener reads back
-	// a worker's start and completion stamps within one message batch (Q1151).
+	// scan acts on a worker pod's ABSENCE, and the scale-set listener reads back
+	// a worker's start and completion stamps within one message batch.
 	prov.APIReader = mgr.GetAPIReader()
 	prov.WorkerSA = cfg.WorkerServiceAccount
 	prov.HTTPProxy = cfg.HTTPProxy
@@ -595,7 +595,7 @@ func setupProvisioner(mgr ctrl.Manager, cfg agcConfig, m *runnercore.Metrics,
 	// proxy.
 	prov.ProxyTLSSecretName = cfg.ProxyTLSSecretName
 	// GITHUB_CA_CONFIGMAP_NAME names the ConfigMap holding the GHES appliance's CA
-	// bundle (Q536). The GMC sets it from spec.githubCABundleRef so the provisioner
+	// bundle. The GMC sets it from spec.githubCABundleRef so the provisioner
 	// projects the same bundle the AGC itself trusts into every worker pod. Empty
 	// (the default) disables the mount, which is right for public GitHub.
 	prov.GitHubCAConfigMapName = cfg.GitHubCAConfigMap
@@ -604,17 +604,18 @@ func setupProvisioner(mgr ctrl.Manager, cfg agcConfig, m *runnercore.Metrics,
 	// secure-by-default worker SecurityContext to the namespace's PSA level.
 	prov.SecurityProfile = cfg.SecurityProfile
 	prov.HTTPClient = httpClient
-	// #784: the admission gate refuses to claim a job when the namespace
-	// ResourceQuota has no headroom for its worker pod, instead of claiming it and
-	// burning lock time in createPodWithQuotaRetry. ON by default; AGC_QUOTA_ADMISSION=false
-	// reverts to the pre-#784 behaviour. Operator runbook: the quota-backpressure
-	// section in docs/operations/troubleshooting.md.
+	// The admission gate refuses to claim a job when the namespace ResourceQuota
+	// has no headroom for its worker pod, instead of claiming it and burning lock
+	// time in createPodWithQuotaRetry. ON by default; AGC_QUOTA_ADMISSION=false
+	// skips that rung, so the job is claimed and its pod creation retried against
+	// the quota. Operator runbook: the quota-backpressure section in
+	// docs/operations/troubleshooting.md.
 	prov.DisableQuotaAdmission = cfg.QuotaAdmission == "false"
 	prov.OOMKillReasons = provisioner.ParseOOMKillReasonsMode(cfg.OOMKillReasons)
 	if cfg.WorkerImage != "" {
 		prov.DefaultWorkerImage = cfg.WorkerImage
 	}
-	// WRAPPER_IMAGE enables runtime wrapper injection (Q235): the runner image is
+	// WRAPPER_IMAGE enables runtime wrapper injection: the runner image is
 	// the unmodified upstream actions-runner (or any tenant image) and the GAG
 	// wrapper is delivered into each worker pod. Empty disables injection (the
 	// worker image must then carry the wrapper as its own entrypoint).
@@ -625,7 +626,7 @@ func setupProvisioner(mgr ctrl.Manager, cfg agcConfig, m *runnercore.Metrics,
 	prov.TokenFunc = tokenMgr.Token
 	// Resolved through the shared helper, under the same STUB_AUTH_URL opt-in
 	// buildTokenProvider uses, so the rerun endpoint cannot diverge from the
-	// token exchange's (see provisioner.Provisioner.GitHubAPIURL, Q504).
+	// token exchange's (see provisioner.Provisioner.GitHubAPIURL).
 	apiBaseURL, err := githubapp.ResolveAPIBaseURL(cfg.StubAuthURL != "")
 	if err != nil {
 		return nil, err
@@ -641,10 +642,10 @@ func setupProvisioner(mgr ctrl.Manager, cfg agcConfig, m *runnercore.Metrics,
 	// Observe pod-creation latency (creation → runner container start) and worker
 	// pod lifetime off the same pod events, once per pod, for the headline
 	// pod-startup SLO and for cost attribution. Both tiers' pods reach the informer,
-	// which is what makes the series present on the scale-set tier too (Q713).
+	// which is what makes the series present on the scale-set tier too.
 	podWaiter.PodCreationLatency = m.PodCreationLatency
 	podWaiter.JobDuration = m.JobDuration
-	// Worker-address audit record (Q986), off unless the GMC threaded the opt-in.
+	// Worker-address audit record, off unless the GMC threaded the opt-in.
 	// It rides the same pod events for the same reason the histograms do: the
 	// informer is the one place that sees both acquisition tiers' pods.
 	podWaiter.WorkerAudit = provisioner.ParseWorkerAuditMode(cfg.AuditLogging)
@@ -654,15 +655,15 @@ func setupProvisioner(mgr ctrl.Manager, cfg agcConfig, m *runnercore.Metrics,
 	prov.Waiter = podWaiter
 
 	// Periodically reclaim expired per-run eviction-retry counters so the map does
-	// not grow unbounded over the process lifetime (Q141). The TTL is well beyond a
+	// not grow unbounded over the process lifetime. The TTL is well beyond a
 	// realistic run lifetime, so reclamation never refills a live run's retry budget
-	// (the Q106 hard-cap invariant).
+	// (the per-run retry hard cap).
 	if err := mgr.Add(provisioner.NewEvictionSweeper(prov)); err != nil {
 		return nil, fmt.Errorf("add eviction-counter sweeper: %w", err)
 	}
 
 	// Re-run the runs force-cancelled behind a worker that never started, once the
-	// owner can place a worker pod again (Q691). Deferred rather than immediate
+	// owner can place a worker pod again. Deferred rather than immediate
 	// because such a job was abandoned for want of capacity, and bounded by the same
 	// per-run retry budget as every other disruption recovery.
 	if err := mgr.Add(provisioner.NewAbandonedRerunSweeper(prov)); err != nil {
@@ -672,7 +673,7 @@ func setupProvisioner(mgr ctrl.Manager, cfg agcConfig, m *runnercore.Metrics,
 }
 
 // setupUsageSampler builds and registers the worker CPU/memory usage sampler when
-// enabled (Q359 Phase 1). It samples worker pods per RunnerSet × container from
+// enabled. It samples worker pods per RunnerSet × container from
 // the metrics.k8s.io API and exports right-sizing series
 // (docs/operations/worker-rightsizing.md), degrading gracefully at runtime when
 // metrics-server is absent. WORKER_USAGE_SAMPLE_INTERVAL=0/off returns a nil
@@ -703,7 +704,7 @@ func setupUsageSampler(mgr ctrl.Manager, cfg agcConfig, namespace string) (*usag
 	return usageSampler, nil
 }
 
-// setupProxyAttribution registers the egress proxy failure reader (Q1184). It
+// setupProxyAttribution registers the egress proxy failure reader. It
 // reads nothing until the gateway opts in, which it re-checks every poll, so it
 // is registered for every v2 AGC; one with no gateway name has nothing to read.
 func setupProxyAttribution(mgr ctrl.Manager, namespace, gateway string) error {
@@ -735,7 +736,7 @@ func buildScheme() (*runtime.Scheme, error) {
 	return scheme, nil
 }
 
-// useImageVolume decides the worker-wrapper delivery mechanism (Q235). The
+// useImageVolume decides the worker-wrapper delivery mechanism. The
 // WRAPPER_DELIVERY override wins ("imagevolume" or "init"); otherwise
 // ("auto"/unset) it uses an OCI image volume when the API server is >= 1.33
 // (where the ImageVolume feature is beta and on by default), falling back to an
@@ -769,7 +770,7 @@ func useImageVolume(cfg *rest.Config, override string) bool {
 }
 
 // workerUsageSampleInterval parses the WORKER_USAGE_SAMPLE_INTERVAL env value
-// into the worker usage sampler's polling period (Q359). Unset/empty selects
+// into the worker usage sampler's polling period. Unset/empty selects
 // the default (usage.DefaultSampleInterval); "0", "off", "false", or
 // "disabled" turns the sampler off; anything else must be a Go duration ≥ 1s
 // (sub-second polling only re-reads the same metrics-server sample and loads
@@ -792,7 +793,7 @@ func workerUsageSampleInterval(v string) (interval time.Duration, enabled bool, 
 }
 
 // setupRunnerImageResolver builds the registry reader behind RunnerVersionTooOld's
-// attested verdict (Q988) and hands its lifetime to the manager.
+// attested verdict and hands its lifetime to the manager.
 //
 // The transport is cloned here, after configureTrustPool has extended
 // http.DefaultTransport, so a proxied AGC reaches the registry through the tenant
@@ -800,7 +801,7 @@ func workerUsageSampleInterval(v string) (interval time.Duration, enabled bool, 
 // Timeout: an inspection streams ~100 MB and the resolver bounds it per inspection.
 // Pull secrets are read through the uncached reader, since the AGC deliberately runs
 // no Secret informer (the tenant Role omits watch). The worker ServiceAccount is read
-// the same way, under the tenant Role's get-only serviceaccounts grant (Q1066).
+// the same way, under the tenant Role's get-only serviceaccounts grant.
 func setupRunnerImageResolver(mgr ctrl.Manager, namespace, workerSA string) (*runnerimage.Resolver, error) {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.ResponseHeaderTimeout = httpx.DefaultResponseHeaderTimeout

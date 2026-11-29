@@ -147,7 +147,7 @@ func TestCompare(t *testing.T) {
 	})
 
 	// The regression this gate exists for: the order 04-operational-flows.md
-	// carried from Q717 until Q972.
+	// once carried.
 	t.Run("the Q972 drift is caught", func(t *testing.T) {
 		f := compare("a.go", "d.md", shipped, []string{"Quota", "Capacity", "Rate", "Ceiling"})
 		if len(f) != 1 {

@@ -10,7 +10,7 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/broker/brokertest"
 )
 
-// TestAbandonedProbe_EmptyPollRate is the Q788 guard for the probe's two broker
+// TestAbandonedProbe_EmptyPollRate is the guard for the probe's two broker
 // poll loops. brokertest answers GET /message with 202 at once instead of
 // holding the poll, so a loop that re-polls an empty answer with no pause spins
 // as fast as the loopback stack allows — measured at ~6,000 req/s per loop

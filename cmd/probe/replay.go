@@ -1,10 +1,10 @@
-// Investigation G (Q583): does a cursor-acked message replay to a fresh session,
+// Investigation G: does a cursor-acked message replay to a fresh session,
 // and does DeleteMessage stop it?
 //
 // Set PROBE_REPLAY_TEST=true to run this scenario instead of the classic broker
-// probe. It settles the two questions the Q583 fix rests on, which the existing
-// evidence leaves open in opposite directions: the 2026-07-05 dogfood reconnect
-// observed the replay but recorded no message ids and had no controlled
+// probe. It settles the two questions the delete-ack fix rests on, which the existing
+// evidence leaves open in opposite directions: the dogfood reconnect measured
+// 2026-07-05 observed the replay but recorded no message ids and had no controlled
 // before/after, and Investigation F acknowledged its JobAssigned in FULL (cursor
 // and DeleteMessage), so its result cannot separate "gone because deleted" from
 // "gone because cursor-acked".
@@ -22,8 +22,8 @@
 //	        Then DeleteMessage everything it replayed.              [measurement 2]
 //	gen 3 → poll from cursor 0. Is it gone now?                     [measurement 3]
 //
-// Measurement 1 is Q583's premise under control. Measurements 2 and 3 are the
-// DeleteMessage wire shape Q264 left as a P2-surfaced P4 unknown — and together
+// Measurement 1 is the replay premise under control. Measurements 2 and 3 are the
+// DeleteMessage wire shape Investigation E left unknown — and together
 // they are the proof that delete-acking fixes the defect, taken before the fix is
 // written rather than after.
 //
@@ -54,8 +54,7 @@
 //	                          for a follow-up hand inspection. The queue log
 //	                          survives with it.
 //
-// The Q583 plan doc carries the experiment's design and what would make a result
-// invalid; developer-facing entry points are indexed from the credential-gated
+// Developer-facing entry points are indexed from the credential-gated
 // probe scenarios section of docs/development/testing.md.
 package main
 
@@ -194,7 +193,7 @@ type replayProbe struct {
 // past the wire logger, so a verdict names the status the backend actually answered.
 //
 // The verdict itself turns on Client.DeleteMessage's first result, which separates a
-// delete the wire performed from the 404/410 an unserved endpoint answers (Q609). The
+// delete the wire performed from the 404/410 an unserved endpoint answers. The
 // status is what that verdict is reported against — the same rule Investigation E
 // states for its own reporting: the finding is what the wire did, not what the client
 // made of it.
@@ -497,7 +496,7 @@ func (p *replayProbe) measureReplay(ctx context.Context, st *staged) ([]int64, e
 // ── Measurement 2 (delete) ───────────────────────────────────────────────────
 
 // measureDelete issues Client.DeleteMessage for each replayed message and reports
-// whether the wire accepted the construction — the P4 unknown Q264 left open. It
+// whether the wire accepted the construction — the unknown Investigation E left open. It
 // returns true only when every delete succeeded, because a partial result cannot
 // support measurement 3.
 func (p *replayProbe) measureDelete(ctx context.Context, st *staged, ids []int64) bool {
@@ -548,7 +547,7 @@ func (p *replayProbe) measureDelete(ctx context.Context, st *staged, ids []int64
 // ── Measurement 3 (gen 3) ────────────────────────────────────────────────────
 
 // measurePrune opens a third session and polls from cursor 0 again. This is the one
-// that says whether delete-acking actually fixes Q583: a message that no longer
+// that says whether delete-acking actually fixes the restart replay: a message that no longer
 // replays to a brand-new session is a worker a restarted AGC no longer provisions.
 func (p *replayProbe) measurePrune(ctx context.Context, st *staged) error {
 	sess, err := p.client.CreateSession(ctx, st.ScaleSetID, replayOwnerGen3)

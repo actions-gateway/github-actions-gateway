@@ -164,7 +164,7 @@ func TestAppendLeavesTheExistingLinesByteForByte(t *testing.T) {
 	if got[0] != block[0] {
 		t.Errorf("first line rewritten: %q -> %q", block[0], got[0])
 	}
-	// Only the line that used to end the assignment changes, and only by
+	// Only the line that ended the assignment changes, and only by
 	// gaining the continuation it now needs.
 	if got[1] != block[1]+" \\" {
 		t.Errorf("last line = %q, want %q", got[1], block[1]+" \\")

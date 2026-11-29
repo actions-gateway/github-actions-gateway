@@ -28,7 +28,7 @@ import (
 // joined before run() returns — fails the suite instead of leaking silently.
 //
 // It also clears WORKER_MODE for the whole package so the ambient environment
-// can never change a test's outcome (Q269). The AGC provisioner sets
+// can never change a test's outcome. The AGC provisioner sets
 // WORKER_MODE=scaleset on ScaleSet-protocol runner pods; when GAG's own CI runs
 // on such a pod the job's `go test` process inherits it, which would flip every
 // run()-based classic-path test into the scale-set branch and fail its
@@ -512,8 +512,7 @@ exit 0
 // against a stub Runner.Worker binary and asserts the subprocess receives exactly
 // the three positional arguments documented by the .NET runner
 // (src/Runner.Worker/Program.cs): "spawnclient", the inherited read FD (3), and
-// the inherited write FD (4). Guards against the regression fixed in PR #59,
-// where the wrapper passed "--startuptype workerprocess" instead.
+// the inherited write FD (4), and not "--startuptype workerprocess".
 func TestWrapper_InvokesRunnerWorker_WithSpawnclientArgs(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("worker wrapper targets Linux; shell-stub strategy is POSIX-only")
@@ -904,7 +903,7 @@ func TestRun_InstallCATrustErrorIsWrapped(t *testing.T) {
 
 func TestTranslateWorkerExitCode(t *testing.T) {
 	// Runner.Worker exits 100 + (int)TaskResult. The two results GitHub still
-	// concludes as `success` map to 0 so the worker pod ends Succeeded (Q240);
+	// concludes as `success` map to 0 so the worker pod ends Succeeded;
 	// every other code (failed/canceled/skipped job, or a crashed worker) passes
 	// through verbatim so the pod stays Failed and visible.
 	cases := []struct {
@@ -931,7 +930,7 @@ func TestTranslateWorkerExitCode(t *testing.T) {
 	}
 }
 
-// --- Termination-signal relay (Q385) ---------------------------------------
+// --- Termination-signal relay ---------------------------------------------
 //
 // The wrapper is PID 1 of the worker container, so Kubernetes delivers SIGTERM
 // only to it; the child must be signalled explicitly or it runs to the cgroup
@@ -962,7 +961,7 @@ func startIdleChild(t *testing.T, dir, trapBody string) *exec.Cmd {
 	return cmd
 }
 
-// TestTerminationRelay_ForwardsToChild is the core Q385 assertion: a
+// TestTerminationRelay_ForwardsToChild is the core relay assertion: a
 // SIGTERM delivered to the wrapper reaches the child, which gets to run its
 // shutdown work before exiting with a code of its own choosing.
 func TestTerminationRelay_ForwardsToChild(t *testing.T) {
@@ -1096,12 +1095,12 @@ func guardSignals(t *testing.T) <-chan os.Signal {
 	return guard
 }
 
-// TestArmTerminationRelay_ForwardsSignalArrivingBeforeChildStarts is the Q445
-// regression test. The wrapper used to call signal.Notify only after starting
-// its child, leaving a window in which the pod's one SIGTERM hit the default
-// disposition: dropped on the floor for a container's PID 1 (so the child ran to
-// the cgroup SIGKILL — the Q385 failure), fatal anywhere else. Arming first must
-// mean a signal that beats the child is held and delivered to it, not lost.
+// TestArmTerminationRelay_ForwardsSignalArrivingBeforeChildStarts pins arming
+// before the child starts. Calling signal.Notify only after starting the child
+// leaves a window in which the pod's one SIGTERM hits the default disposition:
+// dropped on the floor for a container's PID 1 (so the child runs to the cgroup
+// SIGKILL), fatal anywhere else. Arming first must mean a signal that beats the
+// child is held and delivered to it, not lost.
 func TestArmTerminationRelay_ForwardsSignalArrivingBeforeChildStarts(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("signal delivery to self is POSIX-only in this test")
@@ -1110,7 +1109,7 @@ func TestArmTerminationRelay_ForwardsSignalArrivingBeforeChildStarts(t *testing.
 	t.Cleanup(relay.disarm)
 
 	// The signal arrives while the relay is armed but has no process to forward
-	// to yet — exactly the window the child start used to sit in.
+	// to yet — exactly the window an arm-after-start order leaves open.
 	require.NoError(t, syscall.Kill(syscall.Getpid(), syscall.SIGTERM))
 	require.Eventually(t, func() bool { return len(relay.sigCh) == 1 }, 10*time.Second, 5*time.Millisecond,
 		"an armed relay must capture a signal that arrives before the child starts")
@@ -1155,10 +1154,10 @@ func TestArmTerminationRelay_DisarmReleasesTheRegistration(t *testing.T) {
 // TestRunScaleSet_ForwardsSIGTERMToRunSh exercises the scale-set path end to end:
 // run.sh is what reports the job in that mode, so the signal must reach it too.
 //
-// It leans on the Q445 ordering: run.sh's ready.txt is written after
+// It leans on arming before Start: run.sh's ready.txt is written after
 // runScaleSet started it, which is after the relay was armed, so the SIGTERM
-// below can only land on an armed handler. With the old arm-after-start order
-// that implication did not hold and this test could kill the test binary
+// below can only land on an armed handler. Under an arm-after-start order
+// that implication would not hold and this test could kill the test binary
 // outright instead of failing.
 func TestRunScaleSet_ForwardsSIGTERMToRunSh(t *testing.T) {
 	if runtime.GOOS == "windows" {
@@ -1237,7 +1236,7 @@ func TestShutdownGrace(t *testing.T) {
 	})
 }
 
-// TestInstallCATrust_CombinesBothCAs is the worker half of Q536: a GHES tenant
+// TestInstallCATrust_CombinesBothCAs is the worker half of GHES private-CA trust: a GHES tenant
 // behind a private CA runs with both mounts, and the bundle the runner reads must
 // carry the system roots, the proxy CA, and the appliance CA — losing any one of
 // them breaks a different hop.

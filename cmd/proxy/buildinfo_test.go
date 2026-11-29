@@ -11,7 +11,7 @@ import (
 )
 
 // TestRegisterBuildInfo asserts the helper registers actions_gateway_build_info
-// as a constant-1 gauge carrying the component and stamped version (Q318).
+// as a constant-1 gauge carrying the component and stamped version.
 func TestRegisterBuildInfo(t *testing.T) {
 	reg := prometheus.NewRegistry()
 	registerBuildInfo(reg, "proxy", "v1.2.3")

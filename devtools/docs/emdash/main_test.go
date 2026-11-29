@@ -139,7 +139,7 @@ func TestWriteBaseline(t *testing.T) {
 	}
 }
 
-// The diff ratchet (Q742). A ceiling is a whole-file total, so it is slack
+// The diff ratchet. A ceiling is a whole-file total, so it is slack
 // wherever the file sits under it, and two changes can each spend that slack on
 // the same base. Measuring the change instead: a file already over the rule may
 // only lose em-dashes, a file inside it may still gain, and a file with no copy

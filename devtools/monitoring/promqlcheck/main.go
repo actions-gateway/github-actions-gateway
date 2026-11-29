@@ -1,4 +1,4 @@
-// Command promqlcheck validates the shipped monitoring artifacts (Q827, Q818).
+// Command promqlcheck validates the shipped monitoring artifacts.
 //
 // deploy/monitoring/prometheusrule.yaml is an appliable artifact — its README
 // tells an operator to kubectl apply it — but nothing parsed its PromQL, so a
@@ -13,7 +13,7 @@
 //	runbook     every alert's runbook_url resolves to a runbook heading
 //	dashboard   every Grafana panel target's expr parses as PromQL
 //
-// The dashboard check is Q910. manifest-validate parses the dashboards with
+// The dashboard check exists because manifest-validate parses the dashboards with
 // `jq empty`, which asserts the JSON is well formed and says nothing about the
 // query strings inside it — `sum by ((((` is a valid JSON string. The dashboards
 // are appliable artifacts by the same argument as the rule file: their README
@@ -27,9 +27,8 @@
 // the module already had.
 //
 // Both directions are asserted on every set comparison: a rule shipped but
-// undocumented and a rule documented but unshipped are both drift, and Q818 was
-// the second kind — a rule the docs described for weeks that no operator ever
-// received.
+// undocumented and a rule documented but unshipped are both drift, and the
+// second kind is a rule the docs describe that no operator ever receives.
 package main
 
 import (
@@ -193,8 +192,7 @@ func checkExprs(rulePath string, groups []group) []string {
 // checkDashboard parses every panel target's expression, and asserts the walk
 // reached at least one. The count is the half that catches a restructured
 // dashboard: a panel tree this walk no longer reaches would otherwise report
-// clean by checking nothing, which is exactly the state Q910 found `jq empty`
-// in.
+// clean by checking nothing, which is exactly what `jq empty` does.
 //
 // Expressions are substituted before parsing. A query variable sits inside a
 // quoted label matcher (namespace=~"$namespace"), which is a valid label value
@@ -399,8 +397,8 @@ func docBlocks(doc []byte) ([]group, error) {
 }
 
 // checkMirror asserts the doc reproduces the shipped rules exactly, in both
-// directions. The doc says the blocks "are the same rules"; before Q818 they
-// were not, and the rule the doc described had never shipped.
+// directions. The doc says the blocks "are the same rules", so a documented
+// rule that never shipped makes that sentence false.
 func checkMirror(rulePath, docPath string, shipped, documented []group) []string {
 	var findings []string
 	shippedByName := byName(shipped)
@@ -461,9 +459,8 @@ func diffRules(rulePath, docPath, groupName string, shipped, documented group) [
 var runbookHeading = regexp.MustCompile(`(?m)^###\s+(ActionsGateway\w+)\s*$`)
 
 // checkRunbook asserts every alert has a runbook entry and every runbook entry
-// has an alert. The second direction is the one Q818 needed: a heading with no
-// rule behind it sends on-call to a response procedure for an alert that can
-// never fire.
+// has an alert. The second direction catches a heading with no rule behind it,
+// which sends on-call to a response procedure for an alert that can never fire.
 func checkRunbook(rulePath, runbookPath string, groups []group, runbook []byte) []string {
 	headings := map[string]bool{}
 	for _, m := range runbookHeading.FindAllSubmatch(runbook, -1) {

@@ -1,13 +1,13 @@
 // Command cardbullets holds every bullet inside a `.gag-pillars` card to the
-// width of the column it renders in (Q711). It is the checker behind
+// width of the column it renders in. It is the checker behind
 // scripts/docs/check-card-bullets.sh, which resolves the pages.
 //
 // The grid is a scanning surface: one wrapped bullet reads as prose among
 // labels, so the copy is written to the column rather than the column widened
 // to the copy. Nothing enforced that, and the invariant drifted — measured
 // 2026-09-10 against `make docs-serve` at 1440px, two bullets on
-// docs/why-gag.md wrapped to a second line, on a page website.md recorded as
-// compliant on 2026-08-06.
+// docs/why-gag.md wrapped to a second line, on a page website.md had recorded
+// as compliant.
 //
 // The budgets are website.md's, measured in the browser rather than derived:
 // 50 characters in the three-across grid, 77 in `.gag-cols-2`. They are a

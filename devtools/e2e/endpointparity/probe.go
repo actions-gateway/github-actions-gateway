@@ -1,11 +1,11 @@
 package main
 
-// Fake-side derivation (Q871).
+// Fake-side derivation.
 //
 // The served set comes from the fake answering, not from reading how it
 // dispatches. Reading would undercount by construction: handleReposAPI and
 // handleRunnerAPI each route several endpoints by path suffix inside a single
-// mux.HandleFunc, so the three endpoints Q811's incident turned on are invisible
+// mux.HandleFunc, so the three endpoints the eviction-path run read turned on are invisible
 // to a walk over the registrations. Asking the running server removes the whole
 // class of question.
 //
@@ -148,7 +148,7 @@ func freePorts(n int) ([]int, func(), error) {
 // readings are taken for it: when its output was first observed, and what the OS
 // makes of it now. Neither settles whether the child was starved, but both bear
 // on it, which the log alone does not — that is what this gate's timeouts under a
-// loaded host turn on (Q912). What each reading can and cannot carry is stated at
+// loaded host turn on. What each reading can and cannot carry is stated at
 // firstWriteAt and childProc rather than claimed here.
 func waitReady(base string, client *http.Client, exited <-chan error, logPath string, pid int) error {
 	start := time.Now()
@@ -241,7 +241,7 @@ func childProc(pid int) string {
 // implies about how far the child got depends on whether that binary writes
 // before it binds, which is a property of the binary rather than something a
 // reader of the log can see; firstWriteAt and childProc carry what this gate
-// does know (Q912).
+// does know.
 func childLog(path string) string {
 	b, err := os.ReadFile(path)
 	switch {
@@ -263,7 +263,7 @@ func indent(s string) string {
 }
 
 // get issues one GET through the probe client. The http.Get helper is forbidden
-// here: it uses http.DefaultClient, which carries no timeout (Q138).
+// here: it uses http.DefaultClient, which carries no timeout.
 func get(client *http.Client, url string) (*http.Response, error) {
 	req, err := http.NewRequest(http.MethodGet, url, nil)
 	if err != nil {

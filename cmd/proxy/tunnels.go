@@ -43,7 +43,7 @@ func (t *tunnel) closeNow() {
 // http.Server.Shutdown documents that it neither closes nor waits for hijacked
 // connections. Every CONNECT tunnel is hijacked, so without this tracker
 // Shutdown returns while tunnels are still relaying and the process exits
-// mid-stream, cutting live CI egress on every rollout (Q384).
+// mid-stream, cutting live CI egress on every rollout.
 type tunnelTracker struct {
 	mu      sync.Mutex
 	tunnels map[*tunnel]struct{}

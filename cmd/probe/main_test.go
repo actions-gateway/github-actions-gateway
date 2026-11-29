@@ -1036,7 +1036,7 @@ func TestRunProbe_HappyPath(t *testing.T) {
 	// We must not trigger on AcquireJobCalls(): the stub increments that counter
 	// at the start of its handler, before the response is written, so observing
 	// it == 1 can race a still-in-flight AcquireJob POST on the shared ctx —
-	// cancelling then aborts the request and runProbe fails (Q258). The probe
+	// cancelling then aborts the request and runProbe fails. The probe
 	// calls the delete-message ("acknowledge") endpoint immediately *after*
 	// AcquireJob returns, so AcknowledgeCalls() reaching 1 guarantees the
 	// round-trip completed and the context is safe to cancel.

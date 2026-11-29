@@ -1,7 +1,6 @@
 // Command mdreflowcoverage reports how much of the docset's prose sits at a
 // sentence boundary. It is the measurement behind
-// docs/development/documentation-standards.md § Measuring the residue, which
-// carried a hand-derived figure nothing could reproduce until Q833.
+// docs/development/documentation-standards.md § Measuring the residue.
 //
 // The denominator is interior line breaks inside Markdown paragraphs, as
 // goldmark blocks them — the same parser mdreflow reflows against. A paragraph
@@ -26,7 +25,7 @@
 // (two trailing spaces, a trailing backslash), a trailing <br>, and a GitHub
 // alert marker on its own line all render as a break, so mdreflow keeps them.
 // Counting them blames an author for a break the format requires: on a
-// 2026-08-12 tree they were 17 of 59 apparent residue lines, and every one was
+// tree measured 2026-08-12 they were 17 of 59 apparent residue lines, and every one was
 // correct as written.
 //
 // Residue is what remains: interior breaks that sit mid-sentence. Those come

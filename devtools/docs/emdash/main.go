@@ -1,12 +1,12 @@
 // Command emdash enforces the em-dash density rule from
-// docs/development/documentation-standards.md (Q654): "above roughly 3 per
+// docs/development/documentation-standards.md: "above roughly 3 per
 // 1,000 words, rewrite". It is the counter behind
 // scripts/docs/check-em-dash.sh, which selects the files.
 //
 // The exclusions are the point. A raw `grep -o '—' | wc -l` counts every
 // legitimate use alongside the prose it is meant to police, and regular
 // expressions cannot tell them apart. Counted over the parsed document
-// (Q612's devtools/docs/markdown), these are skipped — dashes and words
+// (devtools/docs/markdown), these are skipped — dashes and words
 // alike, so a doc cannot buy headroom with a long code block:
 //
 //   - fenced and indented code blocks, and inline code spans — the dash is
@@ -20,7 +20,7 @@
 //
 // Table cells, blockquotes, and list items are prose and are counted.
 //
-// Reconciled against a raw byte count of the tree on 2026-08-04: 10,999 raw,
+// Measured against a raw byte count of the tree on 2026-08-04: 10,999 raw,
 // 9,988 prose plus 1,009 excluded, leaving 2 the AST carries in neither place.
 // Both under-count, which is the safe direction, and both are known:
 //
@@ -36,15 +36,15 @@
 // The tree is at 17 per 1,000 today and 239 of 250 files are over the rule, so
 // a gate set at the rule would land red and be turned off. The baseline file
 // freezes each of those files at its current count as a ceiling: a listed file
-// may not gain em-dashes, and a file with no entry is held to the rule. Q650 is
-// the cleanup that lowers the entries; `-write-baseline` re-records them, and
-// the diff is the measurement of what it cleared.
+// may not gain em-dashes, and a file with no entry is held to the rule. Cleanup
+// lowers the entries; `-write-baseline` re-records them, and the diff is the
+// measurement of what it cleared.
 //
 // # The diff ratchet
 //
 // A ceiling is a whole-file total, so it is slack wherever a file sits under
 // its entry, and two changes can each spend that same slack on their own base
-// and merge to a total above it (Q742). The ratchet measures the change rather
+// and merge to a total above it. The ratchet measures the change rather
 // than the total: with -base-dir holding the same files at the base revision, a
 // file may gain em-dashes only while it stays inside the density rule. One
 // already over the rule may only lose them.

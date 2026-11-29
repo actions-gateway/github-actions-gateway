@@ -1,10 +1,10 @@
-// Investigation I (Q793): is a runner-scale-set labels PATCH honoured?
+// Investigation I: is a runner-scale-set labels PATCH honoured?
 //
-// Set PROBE_LABELPATCH_TEST=true to run this scenario. It settles the one
-// unknown Q726 left open: a scale set registers its labels at create, and
-// nothing has ever measured whether PATCHing that list reaches the store.
+// Set PROBE_LABELPATCH_TEST=true to run this scenario. It settles an unknown
+// label reconcile has left open: a scale set registers its labels at create,
+// and nothing has ever measured whether PATCHing that list reaches the store.
 // ARC never patches — it reuses an existing scale set untouched — so upstream
-// carries no answer either, and Q712's group PATCH is stub-tested only.
+// carries no answer either, and the listener's group PATCH is stub-tested only.
 //
 // Until this runs, a reconciler that appends a label to a live RunnerSet has no
 // evidence it would do anything at all.
@@ -30,12 +30,12 @@
 //     "honoured" has to mean both directions. Runs only when arm 1
 //     landed: otherwise the set already carries what the shrink asks
 //     for, and the arm would name an outcome nothing caused.
-//  3. live session — repeat the append with a session open, then poll. Q726
-//     recorded the behaviour against a set with a live session as
+//  3. live session — repeat the append with a session open, then poll. The
+//     behaviour against a set with a live session is recorded as
 //     unknown, and a PATCH that invalidates the session would make
 //     in-place reconcile cost a listener restart.
 //  4. name omitted — PATCH a list whose first entry is NOT the scale set's name.
-//     Label[0] is load-bearing identity (Q726), so what the service
+//     Label[0] is load-bearing identity, so what the service
 //     does with a list that drops it decides whether the reconcile
 //     path may ever send a caller-ordered list straight through.
 //     Gated on arm 1 for the same reason as arm 2.
@@ -283,8 +283,8 @@ func (p *labelPatchProbe) createScaleSet(ctx context.Context) (*scaleset.RunnerS
 }
 
 // measureCreate is the control every arm below rests on: it reports whether this
-// backend honours an extra label AT CREATE, which Q726 already ships the
-// reconciler-side detection for. It returns false when it does not — a backend
+// backend honours an extra label AT CREATE, which the reconciler already
+// detects. It returns false when it does not — a backend
 // that drops extras at create would answer every PATCH arm with a shortfall that
 // says nothing about PATCH.
 func (p *labelPatchProbe) measureCreate(ss *scaleset.RunnerScaleSet) bool {
@@ -342,7 +342,7 @@ func (p *labelPatchProbe) measureShrink(ctx context.Context, ss *scaleset.Runner
 // ── Arm 3: PATCH under a live session ────────────────────────────────────────
 
 // measureUnderSession repeats the append with a session open, which is the state
-// a running listener is always in. Q726 recorded this case as unknown, and it is
+// a running listener is always in. This case is recorded as unknown, and it is
 // the one that decides the cost of in-place reconcile: a PATCH that invalidates
 // the session makes a label edit a listener restart rather than a wire call.
 func (p *labelPatchProbe) measureUnderSession(ctx context.Context, ss *scaleset.RunnerScaleSet) error {
@@ -380,7 +380,7 @@ func (p *labelPatchProbe) measureUnderSession(ctx context.Context, ss *scaleset.
 // ── Arm 4: a list that omits the name label ──────────────────────────────────
 
 // measureNameOmitted PATCHes a list whose first entry is not the scale set's own
-// name. Q726 made runnerLabels[0] load-bearing identity, so the service's answer
+// name. runnerLabels[0] is load-bearing identity, so the service's answer
 // here decides whether a reconciler may pass a caller-ordered list straight
 // through or must always compose the name in first.
 //

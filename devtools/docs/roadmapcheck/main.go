@@ -1,10 +1,10 @@
 // Command roadmapcheck keeps the public roadmap honest against the backlog,
 // and keeps the feature index from regrowing into prose. It is the checker
-// behind scripts/docs/check-roadmap.sh, which selects the files (Q614).
+// behind scripts/docs/check-roadmap.sh, which selects the files.
 //
 // docs/roadmap.md is adopter-facing narrative; docs/queue/ is the terse
 // internal backlog, one file per item. Neither can be generated from the
-// other, so they drift: a 2026-07-25 audit found six of seven "In progress / near-term" roadmap items
+// other, so they drift: an audit measured 2026-07-25 found six of seven "In progress / near-term" roadmap items
 // had already shipped, some of them release-frozen into published docs.
 //
 // The signal that makes this mechanical: this repo deletes an item when its
@@ -14,7 +14,7 @@
 // forward-looking bullet therefore carries an invisible annotation naming the
 // backlog rows behind it:
 //
-//   - **Capacity-aware job intake.** <!-- q:Q405,Q406 --> Additional opt-in …
+//   - **Capacity-aware job intake.** <!-- q:QNNN,QNNN --> Additional opt-in …
 //
 // HTML comments render nowhere, on github.com or the MkDocs site. An annotation
 // inside a code fence is prose about the format, not an annotation, and does
@@ -54,7 +54,7 @@
 //     the formatter never reaches.
 //  14. A backlog ID is named by one roadmap bullet. Two bullets binding the
 //     same row promise one piece of work twice, and a merge of two edits can
-//     leave them that way without a conflict (Q1247).
+//     leave them that way without a conflict.
 //
 // Rules 7 and 8 reconcile the one promise this page makes with a date attached.
 // A release gate lives on an item as an `X.Y-gate` label, meaning the item
@@ -62,16 +62,15 @@
 //
 // Rule 7 is the load-bearing half, and it reads nothing but the `<!-- q:QN -->`
 // binding and the label. Both are machine-readable, so it is indifferent to how
-// the bullet renders the commitment: prose today, a derived version chip under
-// Q770, something else later. A rule that instead matched the sentence "Gating
-// the 1.5 release" would go quiet the moment that sentence became a pill, and a
-// gate that stops matching fails exactly as silently as one that matches
-// everything.
+// the bullet renders the commitment: prose, a version chip, or something else.
+// A rule that instead matched the sentence "Gating the 1.5 release" would go
+// quiet the moment that sentence became a pill, and a gate that stops matching
+// fails exactly as silently as one that matches everything.
 //
 // Rule 8 is the narrower guard that a version typed by hand agrees with the
-// label it duplicates. Q770 makes the chip derived and never hand-typed, at
-// which point this rule finds nothing left to check — which is the intended end
-// state rather than a blind spot, because rule 7 never depended on it.
+// label it duplicates. A chip that is derived and never hand-typed leaves this
+// rule nothing to check — which is the intended end state rather than a blind
+// spot, because rule 7 never depended on it.
 //
 // Rules 9-11 are the marketing badges, and badges.go carries their reasoning.
 // They belong here rather than in a gate of their own because they ask the same
@@ -83,7 +82,7 @@
 // indented continuation lines behind attaches them to the bullet above, whose
 // cap then breaks on words that are not its own: an accurate finding against an
 // innocent bullet, which reads as pre-existing debt rather than as the deletion
-// that caused it (Q798). Naming the stray paragraph is what makes it a fixable
+// that caused it. Naming the stray paragraph is what makes it a fixable
 // finding, and the caps report the line span they measured for the same reason.
 // The two pages this reaches use no multi-paragraph bullets; the grid cards on
 // docs/index.md and docs/why-gag.md do, and are checked for badges alone.
@@ -91,11 +90,11 @@
 // A hand-typed version means a gating verb followed by a numbered release:
 // "Gating the 1.5 release", "so it gates the 1.5 release". Naming a version
 // without one is context rather than a commitment, and is deliberately not a
-// claim: Q273's bullet says `v2.0.0` "removes all four", which describes where
+// claim: a bullet saying `v2.0.0` "removes all four" describes where
 // the removal lands and does not claim this page publishes that gate.
 //
 // The exemption is about the verb alone and says nothing about the row's
-// labels. Q273 has carried `2.0-gate` since 2026-09-08, and both rules stay
+// labels. A `docs` row can carry `2.0-gate` and both rules stay
 // green: rule 8 never fires without the verb, and rule 7 obliges a bullet only
 // from a row also carrying `feature` or `security`, which a `docs` row does not
 // (docs/development/maintaining-backlog.md, "A gate label and its roadmap
@@ -182,7 +181,7 @@ func run(cfg config, findings, summary io.Writer) int {
 	roadmapPath, storePath, featuresPath := cfg.roadmap, cfg.store, cfg.features
 	docs := map[string]*markdown.Document{}
 	srcLines := map[string][]string{}
-	// The backlog is a directory of item files (Q889), so it is read by
+	// The backlog is a directory of item files, so it is read by
 	// storeRows below rather than parsed as one Markdown page here.
 	paths := append([]string{roadmapPath, featuresPath}, cfg.badgeOnly...)
 	for _, p := range paths {
@@ -292,7 +291,7 @@ func (c *checker) report(file string, line int, msg string) {
 // 2026-09-10 on mdreflow v0.3.0, `--explain` reports 18 skipped paragraphs for
 // 18 markers, so the decline tracks the bullet count exactly. Nothing else here
 // reads line breaks, so a bullet can pack three sentences onto one line and no
-// gate says a word (Q832).
+// gate says a word.
 //
 // The scan masks code spans, HTML comments and link targets before looking for
 // a boundary, which is what keeps `v2.0.0` and `v1.3.0` from reading as three
@@ -561,8 +560,7 @@ type statusRow struct {
 }
 
 // storeRows reads the backlog store into the two sets the roadmap rules
-// distinguish: live items, and parked ones (Q889). It replaces two reads of
-// the STATUS.md tables that the sections used to separate.
+// distinguish: live items, and parked ones.
 //
 // Labels are re-rendered into the backticked cell the table wrote, so
 // gateVersions and adopterFacingLabelRE go on reading exactly what they read

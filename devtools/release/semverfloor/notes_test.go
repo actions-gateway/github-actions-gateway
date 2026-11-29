@@ -26,7 +26,7 @@ func (f fakePager) OperatorPages(c Commit) (added, edited []string) {
 func TestEnumerateNotesReproducesTheAllowListDefects(t *testing.T) {
 	s := testSurface()
 
-	// Q166 shipped as a scopeless `feat:`, so `^(feat|fix)\(scope\)` never
+	// Cross-namespace sharing shipped as a scopeless `feat:`, so `^(feat|fix)\(scope\)` never
 	// matched it and the notes lost a headline feature.
 	q166 := commit("aaaaaaaa1", "feat: enforce cross-namespace EgressProxy sharing (Q166)",
 		"api/v2beta1/actionsgateway_types.go")
@@ -34,7 +34,7 @@ func TestEnumerateNotesReproducesTheAllowListDefects(t *testing.T) {
 	// tooling: the scope string is shared, the released surface is not.
 	usage := commit("bbbbbbbb2", "feat(metrics): refresh the usage snapshot",
 		"claude-usage/snapshot.json")
-	// Q554 is a headline feature that no image and no chart carries. Nothing
+	// The runner template library is a headline feature that no image and no chart carries. Nothing
 	// derived from publish.yml can admit it, so the residue has to surface it.
 	q554 := commit("cccccccc3", "feat(deploy): ship a curated runner template library (Q554)",
 		"deploy/templates/plain/template.yaml", "docs/operations/runner-template-library.md")
@@ -66,8 +66,8 @@ func TestEnumerateNotesReproducesTheAllowListDefects(t *testing.T) {
 
 // TestEnumerateNotesReconciles holds the property the whole reconciliation rests
 // on: every feat/fix/perf commit lands in exactly one of the two lists. A commit
-// that leaves Ships without arriving in Residue is the failure the allow-list
-// used to produce silently.
+// that leaves Ships without arriving in Residue is the failure an allow-list
+// produces silently.
 func TestEnumerateNotesReconciles(t *testing.T) {
 	s := testSurface()
 	commits := []Commit{
@@ -270,7 +270,7 @@ func TestGitPagerAgainstRealGit(t *testing.T) {
 	}
 
 	run("init", "-q", "-b", "main")
-	// Q820: no detached maintenance racing the next command in a fixture repo.
+	// No detached maintenance racing the next command in a fixture repo.
 	run("config", "maintenance.auto", "false")
 	write("docs/operations/upgrade.md", "one\n")
 	write("scripts/ci/gate.sh", "#!/bin/sh\n")

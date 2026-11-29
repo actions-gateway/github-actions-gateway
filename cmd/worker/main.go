@@ -94,13 +94,13 @@ const (
 
 	// caBundleFile is the file name (under RUNNER_HOME_DIR) where the wrapper writes
 	// the combined system + supplied CA bundle — the per-tenant egress proxy's CA,
-	// and on GHES the CA fronting the appliance (Q536). SSL_CERT_FILE points the
+	// and on GHES the CA fronting the appliance. SSL_CERT_FILE points the
 	// .NET HttpClient at this file so its TLS handshakes succeed.
 	caBundleFile = "ca-bundle.crt"
 
 	// workerModeEnv selects the wrapper's execution mode. Empty (the default) is
 	// the classic M3 mode: the AGC already acquired the job and hands its payload
-	// to Runner.Worker over anonymous pipes. workerModeScaleSet is the Q264 Option E
+	// to Runner.Worker over anonymous pipes. workerModeScaleSet is the scale-set
 	// mode: there is no payload — the pod runs the full runner (run.sh --jitconfig),
 	// which opens its own broker session, pulls its one job, and reports its own
 	// completion (§2.4). The AGC provisioner sets this env for ScaleSet-protocol sets.
@@ -244,11 +244,10 @@ func run() error {
 	runnerHome := envOr("RUNNER_HOME_DIR", defaultRunnerHome)
 
 	// Report the runner version this image ships before either mode branches, so a
-	// custom workerImage answers the question the AGC's image-reference check cannot
-	// (Q715).
+	// custom workerImage answers the question the AGC's image-reference check cannot.
 	reportRunnerVersion(runnerHome)
 
-	// Scale-set mode (Q264 Option E): no payload to hand off — the pod runs the full
+	// Scale-set mode: no payload to hand off — the pod runs the full
 	// runner, which pulls its own job through its own session. The wrapper keeps only
 	// its proxy-CA trust duty; the pipes handoff and Runner.Worker spawn below do not
 	// run for a ScaleSet worker.
@@ -325,8 +324,8 @@ func run() error {
 		cmd.Env = append(os.Environ(), caTrustEnv...)
 	}
 	// Relay pod termination to Runner.Worker: it is not PID 1, so it never sees
-	// the pod's SIGTERM on its own (Q385). Arm before starting it — a signal that
-	// lands between Start and the registration has no handler to reach (Q445).
+	// the pod's SIGTERM on its own. Arm before starting it — a signal that
+	// lands between Start and the registration has no handler to reach.
 	relay := armTerminationRelay(shutdownGrace())
 	if err := cmd.Start(); err != nil {
 		relay.disarm()
@@ -380,7 +379,7 @@ func run() error {
 	return nil
 }
 
-// runScaleSet is the Q264 Option E worker path. Unlike the classic mode there is no
+// runScaleSet is the scale-set worker path. Unlike the classic mode there is no
 // acquired payload to hand off: the pod runs the full actions-runner via
 // `run.sh --jitconfig <blob>`, which opens its own broker session, pulls its single
 // assigned job, renews its own lock, and reports its own completion (§2.4). The
@@ -420,9 +419,9 @@ func runScaleSet(payloadDir, runnerHome string) error {
 
 	// Same PID 1 problem as the classic path: run.sh has its own SIGTERM handling
 	// (it tells its runner to stop after the current job and report it), but it
-	// only ever gets the chance if the wrapper forwards the signal (Q385). Arm
+	// only ever gets the chance if the wrapper forwards the signal. Arm
 	// before Start so no signal can land while the default disposition still
-	// applies (Q445).
+	// applies.
 	relay := armTerminationRelay(shutdownGrace())
 	if err := cmd.Start(); err != nil {
 		relay.disarm()
@@ -489,12 +488,12 @@ func shutdownGrace() time.Duration {
 }
 
 // terminationRelay is a SIGTERM/SIGINT registration held on behalf of a child
-// process that does not exist yet. It exists because the wrapper is PID 1 of the
-// worker container: Kubernetes delivers SIGTERM to PID 1 only, so without this
-// relay the child (Runner.Worker in classic mode, run.sh in scale-set mode) is
-// never told the pod is going away and runs until the cgroup SIGKILL at grace
-// expiry — with no chance to abort its job and report the cancellation, leaving
-// GitHub to wait out the job lock instead (Q385). See
+// process that does not exist yet. It exists because the wrapper is PID 1 of
+// the worker container: Kubernetes delivers SIGTERM to PID 1 only, so without
+// this relay the child (Runner.Worker in classic mode, run.sh in scale-set
+// mode) is never told the pod is going away and runs until the cgroup SIGKILL
+// at grace expiry — with no chance to abort its job and report the
+// cancellation, leaving GitHub to wait out the job lock instead. See
 // docs/development/kubernetes-conventions.md § Graceful shutdown, rule 5.
 //
 // Arming and forwarding are two steps rather than one so the registration can be
@@ -513,9 +512,9 @@ type terminationRelay struct {
 // wrapper has no good outcome: as PID 1 of the worker container the kernel drops
 // a default-disposition SIGTERM on the floor (SIGNAL_UNKILLABLE), so the pod's
 // one termination notice is lost and the child runs to the cgroup SIGKILL — the
-// exact Q385 failure this relay exists to prevent; run anywhere that is *not*
+// exact failure this relay exists to prevent; run anywhere that is *not*
 // PID 1 (a test binary, a local run) the default disposition kills the process
-// outright instead (Q445). Registering first closes the window in both roles,
+// outright instead. Registering first closes the window in both roles,
 // the same way cmd/proxy registers a tunnel before hijacking it (rule 4).
 //
 // A signal that arrives while the relay is armed but the child is not yet
@@ -631,7 +630,7 @@ func childExitCode(state *os.ProcessState) int {
 // Runner.Worker directly it must do the same, otherwise every successful job
 // leaves the container at exit 100 and Kubernetes marks the worker pod Failed —
 // cosmetic (the AGC provisioner never inspects the exit code), but it makes
-// successful jobs look like failures to operators and their dashboards (Q240).
+// successful jobs look like failures to operators and their dashboards.
 //
 // Only the two results GitHub still concludes as `success` — Succeeded (100) and
 // SucceededWithIssues (101) — are mapped to 0. Every other code passes through
@@ -754,7 +753,7 @@ func envOr(key, fallback string) string {
 // ready for append-onto-os.Environ().
 //
 // The paths are the per-tenant egress proxy's CA and, on a GHES appliance behind a
-// private CA, that appliance's CA (Q536). Both are additive to the system bundle,
+// private CA, that appliance's CA. Both are additive to the system bundle,
 // never a replacement.
 //
 // Behaviour, per path:

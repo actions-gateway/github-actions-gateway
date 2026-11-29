@@ -60,7 +60,7 @@ func TestBrokenLinks(t *testing.T) {
 		files map[string]string
 		want  string // the finding, or "" for a clean run
 	}{{
-		// Q612, end to end: the shape that made the gate report green.
+		// End to end: the badge-wrapped shape a regex link collector reports green.
 		name:  "badge-wrapped link at a missing target",
 		files: map[string]string{"README.md": "[![License](https://img/b.svg)](LICENSE)\n"},
 		want:  "README.md:1: dead link: LICENSE -> LICENSE",
@@ -222,7 +222,7 @@ func TestDeadReferenceIsReportedAtUseAndDefinition(t *testing.T) {
 	}
 }
 
-// Rule 3 (Q686): a bare `.md` link followed by a section citation in prose.
+// Rule 3: a bare `.md` link followed by a section citation in prose.
 //
 // Every green row is a control that moves the same `§` somewhere the rule must
 // not reach, so a uniformly-green suite would mean the detector never fires
@@ -323,8 +323,8 @@ func TestCleanRunReportsCounts(t *testing.T) {
 
 // The `target:` a backlog row carries is a relative path with an optional
 // heading anchor, written in YAML frontmatter where no Markdown parser looks. A
-// one-character anchor typo passed every gate that runs on a pull request
-// (Q1081), so the rule is asserted in both directions and against the two ways
+// one-character anchor typo passed every gate that runs on a pull request,
+// so the rule is asserted in both directions and against the two ways
 // it could degenerate: reading nothing, and reading every frontmatter key.
 func TestFrontmatterTargets(t *testing.T) {
 	page := "# Page\n\n## Some Heading\n\nBody.\n"

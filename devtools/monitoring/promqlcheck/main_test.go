@@ -81,7 +81,7 @@ func TestFindings(t *testing.T) {
 			want: "expr does not parse",
 		},
 		{
-			// Q818's first half: a rule the docs describe that never shipped.
+			// A rule the docs describe that never shipped.
 			name: "documented but not shipped",
 			rule: strings.ReplaceAll(goodRule, "ActionsGatewayThing", "ActionsGatewayOther"),
 			want: "is documented but not shipped",
@@ -92,7 +92,7 @@ func TestFindings(t *testing.T) {
 			want: "is shipped but not reproduced",
 		},
 		{
-			// Q818's second half: same rule, drifted body.
+			// Same rule, drifted body.
 			name: "summary drifted",
 			doc:  strings.Replace(goodDoc, `summary: "thing"`, `summary: "other"`, 1),
 			want: "has drifted from",
@@ -222,8 +222,8 @@ func TestDashboardFindings(t *testing.T) {
 		want string
 	}{
 		{
-			// Q910's measurement verbatim. `jq empty`, which is all
-			// manifest-validate applies to these files, accepts it.
+			// `jq empty`, which is all manifest-validate applies to these
+			// files, accepts this.
 			name: "malformed expr in a top-level panel",
 			body: strings.Replace(goodDashboard, "up == 0", "sum by ((((", 1),
 			want: `panel "Top" target "A": expr does not parse`,
@@ -242,7 +242,7 @@ func TestDashboardFindings(t *testing.T) {
 		},
 		{
 			// The gate has to fail when it finds nothing to check. A dashboard
-			// whose panels moved out of reach is the state Q910 was filed about.
+			// whose panels moved out of reach is the state a `jq empty` check passes.
 			name: "no panels at all",
 			body: `{"title": "Empty", "panels": []}`,
 			want: "not exercising anything",

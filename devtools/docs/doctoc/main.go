@@ -1,6 +1,6 @@
 // Command doctoc holds a page's hand-kept Table of Contents to the headings it
-// indexes (Q865, widened to the tree by Q911). It is the checker behind
-// scripts/docs/check-doc-toc.sh, which selects the pages.
+// indexes. It is the checker behind scripts/docs/check-doc-toc.sh, which
+// selects the pages.
 //
 // doc-links already resolves every `#anchor` in the tree, but it can only fail
 // an anchor that is *written*: a heading the TOC never mentions has no link to

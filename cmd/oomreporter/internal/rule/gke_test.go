@@ -15,7 +15,7 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/oomreporter/internal/cgroup"
 )
 
-// The kills of Q1316's dogfood runs on GKE (kernel 6.8.0-1064-gke, kubelet v1.35.8-gke.1796000,
+// The kills of dogfood runs on GKE (kernel 6.8.0-1064-gke, kubelet v1.35.8-gke.1796000,
 // containerd 2.2.7), as an inotify watch and a poll each read them. Each R3 is a filled node:
 // three kills at kubepods' limit, of the metrics collector's two containers and the runner.
 // R8 is the runner at its own limit. The kernel's lines were read in batches, so they say which

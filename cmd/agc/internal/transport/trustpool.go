@@ -1,5 +1,5 @@
 // Package transport contains shared HTTP transport configuration helpers
-// for the AGC, including the trust pool used to validate the per-tenant egress
+// for the AGC, including the trust pool that validates the per-tenant egress
 // proxy's self-signed TLS certificate — and, on GHES, the private CA fronting the
 // appliance — without losing the ability to validate upstream GitHub endpoints
 // over the proxy's CONNECT tunnel.
@@ -15,7 +15,7 @@ import (
 // the TLSClientConfig.RootCAs for the AGC's shared http.Transport.
 //
 // The sources are the per-tenant egress proxy's self-signed CA and, when the
-// gateway sets spec.githubCABundleRef, the CA fronting its GHES appliance (Q536).
+// gateway sets spec.githubCABundleRef, the CA fronting its GHES appliance.
 //
 // Behavior:
 //   - every PEM empty (or none supplied) returns (nil, nil). Callers treat this as

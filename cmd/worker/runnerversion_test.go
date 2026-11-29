@@ -84,7 +84,7 @@ func TestReportRunnerVersionNeverFails(t *testing.T) {
 	})
 }
 
-// TestReportRunnerVersionWritesTheReport is the Q792 hand-back: the version reaches
+// TestReportRunnerVersionWritesTheReport pins the hand-back: the version reaches
 // the termination message as JSON the AGC can parse, not as a bare string.
 func TestReportRunnerVersionWritesTheReport(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "termination-log")

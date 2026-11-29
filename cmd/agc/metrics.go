@@ -16,7 +16,7 @@ import (
 // When certDir contains the metrics mTLS server bundle (ca.crt + tls.crt +
 // tls.key), the metrics endpoint is served over HTTPS requiring a client
 // certificate signed by ca.crt — only the operator's scraper (holding the
-// matching client cert published by the GMC) can read /metrics (Q69). No
+// matching client cert published by the GMC) can read /metrics. No
 // FilterProvider/TokenReview is used, so the AGC needs no extra RBAC.
 //
 // When the bundle is absent (local dev/test where the GMC has not mounted it),

@@ -1,9 +1,9 @@
-// Investigation E (Q264): the runner-scale-set message-queue protocol.
+// Investigation E: the runner-scale-set message-queue protocol.
 //
 // Set PROBE_SCALESET_TEST=true to run this scenario instead of the classic
 // broker probe. It exercises the scale-set wire protocol end-to-end against
 // real GitHub with only GitHub App credentials — no pre-registered agent, no
-// broker URL — settling the Q264 protocol unknowns (auth chain, queue/message
+// broker URL — settling the protocol unknowns (auth chain, queue/message
 // semantics, rate-limit headers):
 //
 //	installation token
@@ -19,7 +19,7 @@
 //
 // # What drives the wire, and what the probe still asserts on its own
 //
-// Every call above is issued by the shipping scaleset package (Q362): the probe
+// Every call above is issued by the shipping scaleset package: the probe
 // drives scaleset.Client, so a live run is evidence about the code GAG actually
 // ships, and a divergence between the library and the wire — the single bug
 // class this scenario exists to catch — cannot hide behind a probe-local
@@ -55,7 +55,7 @@
 //	                             JobAvailable (dispatch a workflow with
 //	                             runs-on: <scale set name> while it waits) and
 //	                             acquire it, observing JobAssigned. This is also
-//	                             the Q417 verification run: each JobAssigned is
+//	                             the run-identity verification run: each JobAssigned is
 //	                             reported with an explicit verdict on whether it
 //	                             carried the run identity scale-set eviction
 //	                             recovery depends on (reportRunIdentity). Grep the
@@ -65,8 +65,7 @@
 //	                             scale set registered against the scope, then delete
 //	                             the one named by PROBE_SCALESET_NAME. The listing is
 //	                             the only way to see a scale set whose name nobody
-//	                             recorded, which is the state every orphan is in
-//	                             (Q344).
+//	                             recorded, which is the state every orphan is in.
 //	PROBE_SCALESET_PRUNE_PREFIX - With CLEANUP, also delete every scale set whose name
 //	                             starts with this. The orphan sweep: an orphan's name
 //	                             is the thing the operator does not have. Which listed
@@ -127,7 +126,7 @@ type scalesetConfig struct {
 	// it — the recovery path for a scale set leaked by an interrupted run
 	// (observed live: the admin JWT expired during a long hold, 401-ing the
 	// deferred deletes). It first lists every scale set in the scope, which is
-	// the only way to see one whose name nobody recorded (Q344).
+	// the only way to see one whose name nobody recorded.
 	Cleanup bool
 	// PrunePrefix, when set, extends Cleanup to delete every scale set whose
 	// name starts with it, not just the one named exactly. This is the orphan
@@ -305,7 +304,7 @@ func runScalesetProbe(ctx context.Context, logger *slog.Logger, cfg scalesetConf
 // The listing comes first and is unconditional, because a leaked scale set outlives
 // the cluster that made it and an operator chasing one usually cannot name it: a
 // deleted ActionsGateway, a renamed runnerLabels[0], or an interrupted probe each
-// strand a scale set that no by-name lookup reaches (Q344). Deciding which of the
+// strand a scale set that no by-name lookup reaches. Deciding which of the
 // listed sets is an orphan is the operator's call — nothing here can see the cluster's
 // RunnerSets — so the sweep is opt-in by prefix rather than automatic.
 //
@@ -648,7 +647,7 @@ func (p *scalesetProbe) holdAndObserve(ctx context.Context, sess *scaleset.Runne
 
 // probeAcquireJobs measures the acquire construction the shipping client uses
 // against the alternatives it does not implement (U2 partial-batch semantics,
-// and the route/token question the broker-host backend raised in Q264 §2a-3).
+// and the route/token question the broker-host backend raised).
 //
 // This is where the probe deliberately does NOT just call the library. Cases 1–2
 // are Client.AcquireJobs — the construction GAG ships, exercised for real. Cases
@@ -864,7 +863,7 @@ func (p *scalesetProbe) jobTest(ctx context.Context, scaleSetID int, sess *scale
 
 // reportRunIdentity states, as a finding rather than as something to be read out of
 // a body dump, whether the live assignment carried the workflow-run identity that
-// scale-set eviction recovery depends on (Q417).
+// scale-set eviction recovery depends on.
 //
 // Why the probe asserts this at all: recovery on this tier has no acquire payload to
 // read identity from, so it reads back `ownerName`/`repositoryName`/`workflowRunId`
@@ -915,7 +914,7 @@ func deliveredAcquireURL(jobs []scaleset.JobMessage) string {
 //
 // The order matters and is the point: Client.AcquireJobs always targets the
 // static _apis/runtime route, but a JobAvailable may name a different one — and
-// on the broker-host tenant the static route was observed to 404 (Q264 §2a-3).
+// on the broker-host tenant the static route was observed to 404.
 // Trying the client's construction first means a live run answers "does the route
 // GAG ships still work", and a fallback that succeeds is logged as a
 // library-vs-wire DIVERGENCE rather than quietly papering over it.

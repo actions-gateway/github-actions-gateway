@@ -1,14 +1,14 @@
-// Investigation H (Q645/Q676): what does the run service do with a completion
+// Investigation H: what does the run service do with a completion
 // for an acquired-but-never-run assignment — re-dispatch the job, or conclude
 // it, and with which conclusion?
 //
 // Set PROBE_ABANDONED_TEST=true to run this scenario instead of the classic
-// broker probe. The Q628 fix releases an acquired-but-never-run job assignment
+// broker probe. It releases an acquired-but-never-run job assignment
 // (worker pod reaped while Pending, no runner binary ever registered) with
 // POST {run_service_url}/completejob. The 2026-08-04 run measured
-// result=abandoned: the run concluded SUCCESS one second later — a false green
-// (the Q645 findings). PROBE_ABANDONED_RESULT re-runs the same instrument with
-// a candidate remedy value (Q676), and PROBE_ABANDONED_RERUN_CHECK=true adds
+// result=abandoned: the run concluded SUCCESS one second later — a false green.
+// PROBE_ABANDONED_RESULT re-runs the same instrument with
+// a candidate remedy value, and PROBE_ABANDONED_RERUN_CHECK=true adds
 // the half a conclusion alone cannot prove: whether the concluded run gives
 // POST /actions/runs/{id}/rerun-failed-jobs a target.
 //
@@ -17,7 +17,7 @@
 //	installation token
 //	  → POST {api}/repos/{owner}/{repo}/actions/runners/generate-jitconfig  (A and B)
 //	  → RFC 7523 OAuth exchange per runner (githubapp.FetchRunnerOAuthToken)
-//	  → POST {serverUrlV2}session per runner                (broker v2, Q267 flow)
+//	  → POST {serverUrlV2}session per runner                (broker v2)
 //	  → both sessions long-poll; the fixture job fans out to both
 //	  → A: POST {run_service_url}/acquirejob
 //	  → A: POST {run_service_url}/completejob result=<configured>   [T0]
@@ -52,7 +52,7 @@
 //	                                 after a CONCLUDED-run verdict (default off).
 //	PROBE_ABANDONED_FORCECANCEL    - "true" issues a standalone REST force-cancel of
 //	                                 the fixture run right after T0, with no prior
-//	                                 plain cancel — the Q683 candidate remedy. The
+//	                                 plain cancel — a candidate remedy. The
 //	                                 wire answer and the conclusion it drives are
 //	                                 the measurement; canonical use is with
 //	                                 result=none (default off).
@@ -64,8 +64,7 @@
 //	                                 spanning GitHub's ~15m unstarted-job horizon).
 //
 // The App needs administration: write (runner registration) and actions: write
-// (the cleanup run-cancel). The Q645 plan doc carries the experiment's design
-// and what would make a result invalid.
+// (the cleanup run-cancel).
 package main
 
 import (
@@ -350,7 +349,7 @@ func (p *abandonedProbe) run(ctx context.Context) (string, error) {
 		// The told-nothing arm: the winner walks away after the acquire, exactly
 		// what the listener would do with no release call at all. T0 is the
 		// walk-away; the window then measures whether the acquire lock's lapse
-		// (~10 min, Q247) recycles and redelivers the job.
+		// (~10 min) recycles and redelivers the job.
 		t0 = time.Now()
 		p.log.Info("INVESTIGATION-H: no completion sent (result=none); watching what the acquire " +
 			"lock's lapse does with the job")
@@ -374,7 +373,7 @@ func (p *abandonedProbe) run(ctx context.Context) (string, error) {
 			"planId", acq.Plan.PlanID, "jobId", jobReq.RunnerRequestID)
 	}
 
-	// The Q683 candidate remedy, in the order the listener's release path would
+	// The force-cancel candidate remedy, in the order the listener's release path would
 	// run it: the remedy call first, then the recycle below.
 	if p.cfg.ForceCancel {
 		p.forceCancelRun(ctx, runID, t0)
@@ -382,7 +381,7 @@ func (p *abandonedProbe) run(ctx context.Context) (string, error) {
 
 	// The listener's post-job recycle: the consumed delivery's session goes away
 	// and its single-use runner record with it, leaving B the only listener. The
-	// DELETE's answer here is the Q418-mechanism datum: the acquire's in_progress
+	// DELETE's answer here is the record-pinning datum: the acquire's in_progress
 	// job pins the record, so a 422 is expected until the run concludes, and a
 	// refused attempt is retried by the deferred cleanup after the window.
 	p.closeSession(ctx, sessA)
@@ -398,7 +397,7 @@ func (p *abandonedProbe) run(ctx context.Context) (string, error) {
 	return verdict, nil
 }
 
-// forceCancelRun issues the Q683 candidate remedy: a standalone REST
+// forceCancelRun issues the force-cancel candidate remedy: a standalone REST
 // force-cancel of the fixture run, with no prior plain cancel — the call shape
 // the listener's release path would use, since the prior force-cancel
 // measurements (2026-08-04) all followed a 202-accepted plain cancel and a
@@ -425,8 +424,8 @@ func (p *abandonedProbe) forceCancelRun(ctx context.Context, runID int64, t0 tim
 // watchJobTail keeps polling the job record after a CONCLUDED-run verdict until
 // it concludes or the bounded tail closes. Whether a conclusion reaches the JOB
 // record is its own datum, not implied by the run's: every accepted completejob
-// value concluded the run while orphaning the job in_progress indefinitely (the
-// Q645/Q676 findings), and only the told-nothing 15-minute cancel concluded
+// value concluded the run while orphaning the job in_progress indefinitely,
+// and only the told-nothing 15-minute cancel concluded
 // both.
 func (p *abandonedProbe) watchJobTail(ctx context.Context, jobID int64, t0 time.Time) {
 	deadline := time.Now().Add(p.jobTailWait)
@@ -616,11 +615,11 @@ func (p *abandonedProbe) observe(ctx context.Context, obs *sessionObserver,
 			return verdictNoSignal
 		}
 		if now.After(nextREST) {
-			// Both levels, because the live run split them: the 2026-08-04 run
-			// concluded the RUN success one second after the abandoned completion
-			// while the JOB record stayed in_progress with a null conclusion past
-			// the whole window (see the Q645 plan doc findings). A watch on either
-			// level alone reads NO-SIGNAL or misses the orphaned job.
+			// Both levels, because the live run measured 2026-08-04 split them:
+			// it concluded the RUN success one second after the abandoned
+			// completion while the JOB record stayed in_progress with a null
+			// conclusion past the whole window. A watch on either level alone
+			// reads NO-SIGNAL or misses the orphaned job.
 			rStatus, rConclusion, rErr := p.fetchRunStatus(ctx, runID)
 			switch {
 			case rErr != nil:
@@ -675,9 +674,9 @@ func (p *abandonedProbe) observe(ctx context.Context, obs *sessionObserver,
 // ── Rerun check ──────────────────────────────────────────────────────────────
 
 // rerunCheck measures whether the concluded run gives rerun-failed-jobs a
-// target — the half of a red-conclusion remedy (Q676) the conclusion alone
-// cannot prove, and one the orphaned in_progress job record from the
-// 2026-08-04 run gives real grounds to doubt. Best-effort: every outcome is
+// target — the half of a red-conclusion remedy the conclusion alone
+// cannot prove, and one the orphaned in_progress job record from the run
+// measured 2026-08-04 gives real grounds to doubt. Best-effort: every outcome is
 // logged, none is fatal, and the deferred cleanup cancel drives whatever this
 // re-queues terminal. B's session observer is still polling, so a re-queued
 // job reaching a live listener is observed on the same channel a real AGC
@@ -949,7 +948,7 @@ func (p *abandonedProbe) tryRegisterRunner(ctx context.Context, name string) (*j
 // GitHub auto-removed), so a refused attempt — above all the 422 "currently
 // running a job" an orphaned in_progress acquire pins the record with — is
 // retried by the deferred cleanup after the window. That retry's answer is the
-// post-conclusion deletability datum (Q683/Q418), and it stops an interrupted
+// post-conclusion deletability datum, and it stops an interrupted
 // run leaking the record.
 func (p *abandonedProbe) deregisterRunner(ctx context.Context, r *jitRunner) {
 	if r.deregistered {

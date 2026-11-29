@@ -1,7 +1,7 @@
 // Package usage samples CPU/memory usage of the worker pods an AGC owns and
 // aggregates it per RunnerSet × container, so operators can right-size worker
-// requests/limits from measured demand instead of guesses (Q359 Phase 1 —
-// operator recipe in docs/operations/worker-rightsizing.md).
+// requests/limits from measured demand instead of guesses (operator recipe in
+// docs/operations/worker-rightsizing.md).
 //
 // The Sampler polls the metrics.k8s.io API (metrics-server) on a fixed
 // interval, keeps the running peak per worker pod × container while the pod

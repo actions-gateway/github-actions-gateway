@@ -31,7 +31,7 @@ func TestZapLevelFromEnv(t *testing.T) {
 		// The listener/provisioner/agentpool hot-path logs go through
 		// slog.Debug, which the slog→logr→zap bridge gates at slogDebugZapLevel
 		// (-4) — below zapcore.DebugLevel. Enabling only DebugLevel (-1) would
-		// silently drop them (Q148), so assert the deeper level is enabled.
+		// silently drop them, so assert the deeper level is enabled.
 		if !lvl.Enabled(slogDebugZapLevel) {
 			t.Errorf("the override must enable the slog.Debug zap level %d so hot-path lines surface", slogDebugZapLevel)
 		}
@@ -57,7 +57,7 @@ func TestZapLevelFromEnv(t *testing.T) {
 
 // TestNormalizeDebugLevel verifies that a plain "debug" override (whether from
 // --zap-log-level=debug or LOG_LEVEL=debug) is deepened to surface the V(4)
-// slog.Debug hot-path lines, while every other level is left untouched (Q148).
+// slog.Debug hot-path lines, while every other level is left untouched.
 func TestNormalizeDebugLevel(t *testing.T) {
 	t.Run("nil stays nil (default info)", func(t *testing.T) {
 		if got := normalizeDebugLevel(nil); got != nil {
@@ -97,7 +97,7 @@ func TestNormalizeDebugLevel(t *testing.T) {
 	}
 }
 
-// TestSlogDebugSurfacesThroughBridge is the regression guard for Q148: it
+// TestSlogDebugSurfacesThroughBridge guards slog.Debug lines surfacing at debug: it
 // reproduces main()'s logging wiring end-to-end — a zap logger gated at the
 // LOG_LEVEL=debug level, exposed as logr, with log/slog bridged onto it exactly
 // as slog.SetDefault(logr.ToSlogHandler(ctrl.Log)) does — and asserts that a
@@ -133,7 +133,7 @@ func TestSlogDebugSurfacesThroughBridge(t *testing.T) {
 
 	t.Run("default (info) drops slog.Debug", func(t *testing.T) {
 		// No override → production default is info; slog.Debug must stay hidden so
-		// the demotion to Debug (Q87) keeps steady-state volume down.
+		// logging these lines at Debug keeps steady-state volume down.
 		logger, buf := build(zapcore.InfoLevel)
 		logger.Debug("job message received", "messageId", 7)
 		if strings.Contains(buf.String(), "job message received") {
@@ -144,7 +144,7 @@ func TestSlogDebugSurfacesThroughBridge(t *testing.T) {
 
 // TestConfigureTrustPool covers the mount states the GMC can leave at
 // proxyDir/tls.crt. A cert that is present but unreadable or unparseable must
-// fail startup rather than be swallowed as "no TLS proxy configured" (Q520):
+// fail startup rather than be swallowed as "no TLS proxy configured":
 // silently continuing strips proxy trust and surfaces much later as an
 // unrelated-looking x509 failure on the first proxied GitHub call. The GitHub CA
 // half is opt-in via GITHUB_CA_CONFIGMAP_NAME, unset throughout here and covered
@@ -248,7 +248,7 @@ func TestConfigureTrustPool(t *testing.T) {
 	})
 }
 
-// TestConfigureTrustPool_GitHubCA covers the Q536 half: the bundle the GMC mounts
+// TestConfigureTrustPool_GitHubCA covers the GitHub CA half: the bundle the GMC mounts
 // for a GHES appliance behind a private CA. Unlike the proxy CA it is opt-in —
 // GITHUB_CA_CONFIGMAP_NAME is set only when the gateway named a ConfigMap — so
 // there is no "not configured" reading of a failed read and every one is fatal.

@@ -1,9 +1,9 @@
-// Investigation J (Q1344): what does deleting a scale set at GitHub do to the jobs
+// Investigation J: what does deleting a scale set at GitHub do to the jobs
 // queued on it and the runner records minted under it?
 //
 // Set PROBE_SSDELETE_TEST=true to run this scenario instead of the classic broker
 // probe. A renamed or deleted RunnerSet leaves its scale set registered, and the next
-// tenant admitted onto that name adopts it by exact name (Q1344). Deleting the scale
+// tenant admitted onto that name adopts it by exact name. Deleting the scale
 // set when its listener stops would release the name at GitHub as well as in the
 // cluster, but whether that is safe turns on three things nothing here has measured:
 //
@@ -63,8 +63,7 @@
 //	PROBE_SSDELETE_RECREATE   - "false" skips measurement 4 (default on).
 //
 // The App needs administration: write (scale set and runner registration) and
-// actions: write (the cleanup run-cancel). The Q1344 plan doc carries the design and
-// what would make a result invalid.
+// actions: write (the cleanup run-cancel).
 package main
 
 import (
@@ -326,7 +325,7 @@ func (p *ssDeleteProbe) stage(ctx context.Context, scaleSetID int, job *ssDelete
 	}
 
 	// The record generatejitconfig pre-registers is what a reaped worker leaves
-	// behind (Q550), so it is the record measurement 3 watches.
+	// behind, so it is the record measurement 3 watches.
 	name := p.cfg.ScaleSetName + "-" + shortID(assigned.JobID)
 	if _, err := p.client.GenerateJITConfig(ctx, scaleSetID, name, ""); err != nil {
 		p.deleteSession(context.WithoutCancel(ctx), scaleSetID, sess.SessionID)

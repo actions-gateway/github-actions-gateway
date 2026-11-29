@@ -227,7 +227,7 @@ func TestDecodeSplitsAnEncodedRecordBackIntoLines(t *testing.T) {
 }
 
 // The mechanism the tight-list case turns on: the separator a surviving last
-// record carries described the bullet that used to follow it, so it takes the
+// record carries described the bullet that followed it, so it takes the
 // list's trailing count instead. Without the override, deleting a tight list's
 // final bullet welds its predecessor to the next heading.
 // Two survivors, not one: with a single record the last index is also the first,

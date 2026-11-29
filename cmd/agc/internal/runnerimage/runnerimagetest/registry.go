@@ -1,5 +1,5 @@
 // Package runnerimagetest is an in-process OCI distribution registry for tests of
-// the runner-version reader (Q988): layers built in memory, an optional
+// the runner-version reader: layers built in memory, an optional
 // multi-platform index, and the token or Basic challenge a real registry issues.
 package runnerimagetest
 

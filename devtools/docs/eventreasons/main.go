@@ -1,5 +1,5 @@
 // Command eventreasons enumerates the condition and Event reasons the AGC emits, and
-// holds every Event reason to the runbook an operator looks it up in (Q850).
+// holds every Event reason to the runbook an operator looks it up in.
 //
 // An Event is met in `kubectl describe`, where a reason with no remedy is no help.
 //
@@ -22,9 +22,8 @@
 // is why the index comes from the callee's own declaration.
 //
 // `-list <src-dir> <api-dir>` prints the same scan's reasons instead of checking
-// them, which is what the release pre-flight diffs between two refs (Q780). The
-// checks read the AGC; -list is run over the GMC as well, whose Event reasons no
-// release stated before Q925.
+// them, which is what the release pre-flight diffs between two refs. The
+// checks read the AGC; -list is run over the GMC as well.
 package main
 
 import (

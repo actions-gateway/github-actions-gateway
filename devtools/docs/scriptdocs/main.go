@@ -1,5 +1,5 @@
 // Command scriptdocs fails when a script under scripts/ has no mention in
-// scripts/README.md (Q688). It is the checker behind
+// scripts/README.md. It is the checker behind
 // scripts/docs/check-script-docs.sh, which selects the files.
 //
 // scripts/README.md maps every script to the gate that runs it, which is the

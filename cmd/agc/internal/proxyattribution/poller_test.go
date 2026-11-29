@@ -428,7 +428,7 @@ func TestPoller_ReadsNothingWhileTheGatewayIsOptedOut(t *testing.T) {
 	assert.Empty(t, h.p.windows.byIP, "closed windows are swept while opted out too")
 }
 
-// Two pools can derive one projection name (Q1323), so a projection whose keys name
+// Two pools can derive one projection name, so a projection whose keys name
 // another pool is refused: nothing it would dial is read, and no record is
 // attributed through it.
 func TestPoller_RefusesAProjectionNamingAnotherPool(t *testing.T) {

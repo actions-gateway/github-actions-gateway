@@ -12,8 +12,7 @@ var version = "dev"
 // gauge is a constant 1 labelled by component and version, following the
 // Prometheus *_build_info convention, so an operator can correlate the running
 // binary version straight from metrics during an incident — the worker pods'
-// app.kubernetes.io/version label does not reach the control-plane series
-// (Q318).
+// app.kubernetes.io/version label does not reach the control-plane series.
 func registerBuildInfo(reg prometheus.Registerer, component, version string) {
 	g := prometheus.NewGaugeVec(prometheus.GaugeOpts{
 		Name: "actions_gateway_build_info",

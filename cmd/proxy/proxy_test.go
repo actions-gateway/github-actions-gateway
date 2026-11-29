@@ -141,7 +141,7 @@ func TestProxy_DialFailure(t *testing.T) {
 	resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
 	require.NoError(t, err)
 	// An upstream dial failure is a 502 Bad Gateway — never a 504. This is the
-	// invariant the Q139 diagnosis rests on: the proxy cannot manufacture a 504,
+	// invariant a 504 diagnosis rests on: the proxy cannot manufacture a 504,
 	// so a 504 observed at a CONNECT client (e.g. the ProxyConnectWorks e2e) is
 	// necessarily the upstream's own response carried through the tunnel, not a
 	// proxy artifact. If this ever regresses to 504, that diagnosis breaks.
@@ -308,8 +308,7 @@ func metricsHandler(reg *prometheus.Registry) http.Handler {
 // free port and re-binding it — leaves no window for another process to steal
 // the port between probe and re-bind: the probe pattern intermittently handed
 // ListenAndServe an already-taken port under the CI coverage job's parallel
-// port churn, and the resulting EADDRINUSE was misreported as a bind hang
-// (Q302).
+// port churn, and the resulting EADDRINUSE was misreported as a bind hang.
 const testListenAddr = "127.0.0.1:0"
 
 // startServer launches srv.ListenAndServe on a background context and blocks
@@ -327,8 +326,7 @@ const testListenAddr = "127.0.0.1:0"
 // The wait watches the serve goroutine itself rather than a wall clock: if
 // ListenAndServe returns before ready closes (e.g. a bind failure), the test
 // fails immediately with the real error instead of burning a timeout that
-// misreports the failure as a hang — Q302 was exactly that, a masked
-// EADDRINUSE reported as a 60s bind starvation. There is deliberately no
+// misreports the failure as a hang, as a masked EADDRINUSE would be. There is deliberately no
 // wall-clock ceiling here: a genuinely hung server is caught by `go test
 // -timeout`, whose panic carries a full goroutine dump — strictly better
 // diagnostics than a bare Fatalf. Cancelling the context and draining the
@@ -378,10 +376,10 @@ func TestServer_ListenAndServeShutdown(t *testing.T) {
 }
 
 // TestServer_ListenAndServeBindFailure verifies a bind conflict surfaces as an
-// immediate error return with s.ready left open — the Q302 failure mode, where
-// a pre-probed "free" port stolen before re-bind made ListenAndServe return
-// EADDRINUSE that the old wall-clock bind wait silently swallowed for its full
-// ceiling before misreporting a hang.
+// immediate error return with s.ready left open — the failure mode where a
+// pre-probed "free" port stolen before re-bind makes ListenAndServe return
+// EADDRINUSE, which a wall-clock bind wait swallows for its full ceiling before
+// misreporting a hang.
 func TestServer_ListenAndServeBindFailure(t *testing.T) {
 	t.Cleanup(func() { goleak.VerifyNone(t) })
 
@@ -443,10 +441,10 @@ func writeTestTLSCert(t *testing.T) (certPath, keyPath string) {
 	return certPath, keyPath
 }
 
-// TestProxy_TLS_RejectsHTTP2_ALPN guards against the regression fixed in PR #59
-// (`fix(proxy): disable HTTP/2 on the TLS CONNECT listener`). A client offering
-// both h2 and http/1.1 via ALPN must be downgraded to http/1.1, and a CONNECT
-// over that handshake must succeed with `HTTP/1.1 200 Connection established`.
+// TestProxy_TLS_RejectsHTTP2_ALPN asserts HTTP/2 stays disabled on the TLS
+// CONNECT listener. A client offering both h2 and http/1.1 via ALPN must be
+// downgraded to http/1.1, and a CONNECT over that handshake must succeed with
+// `HTTP/1.1 200 Connection established`.
 func TestProxy_TLS_RejectsHTTP2_ALPN(t *testing.T) {
 	t.Cleanup(func() { goleak.VerifyNone(t) })
 
@@ -483,7 +481,7 @@ func TestProxy_TLS_RejectsHTTP2_ALPN(t *testing.T) {
 }
 
 // TestProxy_TLS_RejectsBelowTLS12 asserts the CONNECT listener pins a TLS 1.2
-// floor (Q127): a client that caps its MaxVersion at TLS 1.1 must fail the
+// floor: a client that caps its MaxVersion at TLS 1.1 must fail the
 // handshake outright. The worker→proxy CONNECT leg carries every tenant's
 // GitHub-bound traffic, so the floor is a tenant-isolation boundary and must be
 // explicit rather than inherited from the toolchain default.
@@ -752,11 +750,10 @@ func TestProxy_ReadyzHandler_GatesOnReadyChannel(t *testing.T) {
 	assert.Equal(t, http.StatusOK, rec.Code, "/readyz must be 200 once ready channel is closed")
 }
 
-// TestServer_ReadyzImpliesConnectBound is the regression test for Q42: any
-// time /readyz returns 200, the CONNECT port must accept TCP connections.
-// Before the fix, /readyz (or /healthz used as the readiness probe) could
-// return 200 while the CONNECT serve goroutine had not yet bound :8080,
-// causing worker pods to hit `connection refused` on rollouts.
+// TestServer_ReadyzImpliesConnectBound asserts that any time /readyz returns
+// 200, the CONNECT port accepts TCP connections. A /readyz (or /healthz used as
+// the readiness probe) answering 200 before the CONNECT serve goroutine has
+// bound :8080 sends worker pods into `connection refused` on rollouts.
 func TestServer_ReadyzImpliesConnectBound(t *testing.T) {
 	t.Cleanup(func() { goleak.VerifyNone(t) })
 

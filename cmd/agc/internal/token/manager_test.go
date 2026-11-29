@@ -185,10 +185,10 @@ func TestManager_ProactiveRefresh(t *testing.T) {
 
 // TestManager_NearExpiryTokenDoesNotHotLoop drives the manager with a token
 // whose TTL is shorter than the 5-minute refresh lead time, so the computed
-// post-success wait (ExpiresAt-5min-now) is negative. The pre-fix code clamped
-// that to 0 and spun fetch→wait(0)→fetch as a retry storm. With the
-// minRefreshInterval floor, the loop must park for 30s between fetches instead,
-// so the fetch count stays bounded across a simulated interval (Q107).
+// post-success wait (ExpiresAt-5min-now) is negative. Clamping that to 0 would
+// spin fetch→wait(0)→fetch as a retry storm. With the minRefreshInterval floor,
+// the loop must park for 30s between fetches instead, so the fetch count stays
+// bounded across a simulated interval.
 func TestManager_NearExpiryTokenDoesNotHotLoop(t *testing.T) {
 	// 1-minute TTL < 5-minute lead time → negative computed wait.
 	shortTTL := epoch.Add(time.Minute)
