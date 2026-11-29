@@ -1,6 +1,6 @@
-# The docs-content gates: Markdown link + anchor integrity (Q52), release-pin
-# freshness (Q638), release-note site-link resolution (Q636), and the gate-list
-# reconciliation (Q649), which is here because its two halves — the Makefile and
+# The docs-content gates: Markdown link + anchor integrity, release-pin
+# freshness, release-note site-link resolution, and the gate-list
+# reconciliation, which is here because its two halves — the Makefile and
 # testing.md — are both covered by this workflow's triggers. Kept as their
 # own workflow rather than jobs in unit-test.yml: that workflow deliberately
 # path-ignores docs, so a docs-only change must trigger *these* lightweight
@@ -22,9 +22,9 @@ on:
   # inside via the `changes` job — see
   # docs/development/testing.md#path-gated-workflows-verify-the-heavy-gates-actually-ran.
   pull_request:
-  # Merge queue: also run on the queue's candidate merge commit (Q743). Without
+  # Merge queue: also run on the queue's candidate merge commit. Without
   # it these gates only ever see a branch against its own base, so a rule that is
-  # a function of the merge result — the em-dash ratchet of Q742, and any later
+  # a function of the merge result — the em-dash diff ratchet, and any later
   # one — cannot be enforced: two PRs each green on their own base merge to a red
   # `main`. paths-filter diffs merge_group events via git against the event's
   # base/head, so non-matching queue entries stay cheap.
@@ -56,22 +56,22 @@ concurrency:
 permissions:
   contents: read
 
-# Every job's checkout is three steps (Q1280): the first has a step timeout and
+# Every job's checkout is three steps: the first has a step timeout and
 # continue-on-error; a `::warning::` annotation and the retry run only when the
 # first did not succeed. The
 # stall is a fetch that prints nothing until the job's own timeout cancels it
-# (runs 44168970558, 44169518457, 44192442984 on 2026-11-17: each checkout step
+# (runs 44168970558, 44169518457, 44192442984, measured 2026-11-17: each checkout step
 # ran to the 5-minute job limit; reruns finished in about 20 s), so a step
 # timeout turns a hang into a restart instead of a lost job. The step budget is
 # 6 minutes for fetch-depth: 0 and 2 for shallow; the job budgets are sized to
-# hold both attempts. On 2026-11-03, 10 of the 12 full-history checkouts that ran
+# hold both attempts. Measured 2026-11-03, 10 of the 12 full-history checkouts that ran
 # past 180 s completed (185 to 319 s) and 2 hung to the cancel, so the full-history
 # budget sits above the completed tail rather than at the p95 (171 s); the 523
 # shallow checkouts that day peaked at 64 s. A
 # composite action cannot do this once: a local action needs the checkout it
 # would perform. A retry that rescues a stall ends the job green, so each retry
 # is preceded by a `::warning::` annotation: it is what makes a rescued stall
-# visible on the run, and what the rows' revive triggers key on.
+# visible on the run, and what the backlog rows' revive triggers key on.
 jobs:
   # Fine-grained path gate. The workflow now triggers on every PR (so
   # doc-links-gate can report), so classify the diff here and skip the content
@@ -80,7 +80,7 @@ jobs:
   # One filter for all eleven gates: they share one path list, because each reads
   # the same Markdown walk plus the tooling behind it. `scripts/**` is
   # deliberately the whole tree rather than the individual
-  # checkers: script-docs-check (Q688) takes the tree itself as an input, so a
+  # checkers: script-docs-check takes the tree itself as an input, so a
   # script added anywhere under it must re-run these gates. `.mdreflow.yaml` and
   # `tools/go.mod` are the md-reflow gate's other two inputs: the formatter's
   # config, and the line that pins the formatter — a version bump changes what
@@ -113,7 +113,7 @@ jobs:
         # GitHub API call (@actions/github Octokit carries no retry plugin), so a
         # single transient 5xx fails this job and, with it, the gate. Survive it:
         # the job output above fails OPEN, running the gated jobs rather than
-        # skipping them when the diff could not be classified (Q363).
+        # skipping them when the diff could not be classified.
         continue-on-error: true
         with:
           filters: |
@@ -135,7 +135,7 @@ jobs:
               - '.github/workflows/doc-links.yml'
       # A JS action reports failure only as an ::error:: annotation, so a rerun
       # that replaces the check run erases it — leaving a log that simply stops
-      # after `Invoking listFiles` with no error anywhere (Q363). Say it plainly.
+      # after `Invoking listFiles` with no error anywhere. Say it plainly.
       - name: warn when change detection failed
         if: steps.filter.outcome == 'failure'
         run: echo "::warning::paths-filter could not classify the diff; assuming every filter matched so the gated jobs run"
@@ -165,12 +165,12 @@ jobs:
       - name: markdown links + anchors (make doc-links)
         run: make doc-links
 
-  # Enforce the em-dash density rule (Q654). Same file walk as doc-links and
+  # Enforce the em-dash density rule. Same file walk as doc-links and
   # the same counter dependency, but its own job so a density failure and a
   # dead link are separate verdicts on the PR. The counter reads the parsed
   # document, which is why 'devtools/docs/**' is in the filter above.
   #
-  # fetch-depth: 0 and the explicit main fetch are what the Q742 diff ratchet
+  # fetch-depth: 0 and the explicit main fetch are what the em-dash diff ratchet
   # measures against. A default shallow checkout has no merge-base, and the gate
   # fails open to the ceilings there — a silent skip, which is the shape of the
   # defect the ratchet exists to close, so this job opts into the hard error via
@@ -209,8 +209,8 @@ jobs:
           # silently reducing this job to the ceilings.
           EM_DASH_REQUIRE_BASE: '1'
 
-  # Enforce the admonition-wall and duplicate-stat-tile rules (Q831 wired it;
-  # the gate itself predates that). Same file walk and the same reasoning as
+  # Enforce the admonition-wall and duplicate-stat-tile rules.
+  # Same file walk and the same reasoning as
   # em-dash above — its only input is Markdown, which unit-test.yml
   # path-ignores — and its own job so a density failure reads apart from a
   # dead link. No Go step: unlike the em-dash counter this gate is pure shell.
@@ -234,8 +234,8 @@ jobs:
       - name: admonition + stat-tile density (make page-density-check)
         run: make page-density-check
 
-  # Hold every hand-kept index in docs/ to its own headings (Q865, widened by
-  # Q911). It belongs here for the reason doc-links does, and it is the blind
+  # Hold every hand-kept index in docs/ to its own headings.
+  # It belongs here for the reason doc-links does, and it is the blind
   # spot doc-links leaves: that gate resolves the anchors a page writes, so a
   # heading the index never mentions has no link for it to fail. Its own job so
   # a section that has dropped out of a page's map reads apart from a dead link.
@@ -261,7 +261,7 @@ jobs:
       - name: hand-kept indexes match their headings (make doc-toc-check)
         run: make doc-toc-check
 
-  # Hold prose naming a `make` target to the targets that exist (Q1012). It
+  # Hold prose naming a `make` target to the targets that exist. It
   # belongs here for the reason doc-links does: a named-but-absent target is the
   # same class as a dead href, and it was the last one of that family unguarded.
   # Its own job so a stale command reads apart from a dead link. No setup-go: the
@@ -286,7 +286,7 @@ jobs:
       - name: prose names only targets that exist (make make-targets-check)
         run: make make-targets-check
 
-  # Hold the .gag-pillars card bullets to their column budgets (Q711). It
+  # Hold the .gag-pillars card bullets to their column budgets. It
   # belongs here for the reason em-dash does: its only input is two Markdown
   # pages, and unit-test.yml path-ignores docs, so a bullet that outgrew its
   # column would reach no gate there. Its own job so an over-long bullet reads
@@ -319,7 +319,7 @@ jobs:
         run: make card-bullets-check
 
   # Hold every AGC Deployment reference in the operator docs to a stated API
-  # version (Q1098). The AGC is `actions-gateway-controller` on v1 and
+  # version. The AGC is `actions-gateway-controller` on v1 and
   # `<gateway>-agc` on v2, so a v1-named command names nothing on a v2 tenant —
   # 26 of them were live across eight pages with no version scope in their prose.
   #
@@ -348,9 +348,9 @@ jobs:
       - name: AGC Deployment names are version-scoped (make agc-names-check)
         run: make agc-names-check
 
-  # Hold a prose tier claim to the canonical section it paraphrases (Q848).
+  # Hold a prose tier claim to the canonical section it paraphrases.
   # why-gag.md called the Pending-reap re-run classic-only for a whole release
-  # after Q766 made it reach both tiers: the paragraph's upkeep comment asked for
+  # after it had come to reach both tiers: the paragraph's upkeep comment asked for
   # a re-read when a case was added or removed, and that change did neither.
   #
   # The stamp digests only the tier-bearing lines of the named section, so a tier
@@ -379,7 +379,7 @@ jobs:
         run: make tier-claims-check
 
   # Fail a branch that states an operator-visible scope in docs/design/ and
-  # nowhere else (Q774). doc-update-matrix.md calls this the classic miss and
+  # nowhere else. doc-update-matrix.md calls this the classic miss and
   # nothing enforced it; the 1.4 cycle missed it three times.
   #
   # The trigger is a scope sentence the branch ADDED, not the file pair, so a
@@ -416,8 +416,8 @@ jobs:
         env:
           DESIGN_SCOPE_REQUIRE_BASE: '1'
 
-  # Require a deleted backlog row to be recorded by a commit that names it
-  # (Q1100). `queue.py metrics` reads the closure verb off the
+  # Require a deleted backlog row to be recorded by a commit that names it.
+  # `queue.py metrics` reads the closure verb off the
   # `docs(queue):`/`docs(status):` lines of the squashed message, so a row
   # deleted inside a feature commit lands in the residual however clearly the
   # pull request describes it.
@@ -455,9 +455,9 @@ jobs:
         env:
           ROW_COMMITS_REQUIRE_BASE: '1'
 
-  # Hold tracked Markdown to sentence-per-line (Q831). It belongs here for the
-  # same reason em-dash does, and it is the gate whose absence from CI made
-  # Q831 worth measuring: it lived in CHECK_FAST_GATES alone, so prose that had
+  # Hold tracked Markdown to sentence-per-line. It belongs here for the
+  # same reason em-dash does, and CI is what makes it bind: in
+  # CHECK_FAST_GATES alone, prose that had
   # never met it could merge on any PR the author did not run `make check` on.
   #
   # setup-go because `make md-reflow-check` builds .build/mdreflow from the
@@ -487,7 +487,7 @@ jobs:
       - name: prose is sentence-per-line (make md-reflow-check)
         run: make md-reflow-check
 
-  # Hold why-gag.md's competitor column to the version-and-date rule (Q801).
+  # Hold why-gag.md's competitor column to the version-and-date rule.
   # It belongs here rather than in unit-test.yml for the same reason em-dash
   # does: its only input is a Markdown page, and unit-test.yml path-ignores
   # docs, so a cell that lost its stamp would reach no gate there. Its own job
@@ -512,7 +512,7 @@ jobs:
       - name: competitor verdicts carry a version and date (make comparison-stamps-check)
         run: make comparison-stamps-check
 
-  # Hold scripts/README.md to the scripts/ tree (Q688). It belongs here for the
+  # Hold scripts/README.md to the scripts/ tree. It belongs here for the
   # same reason gate-lists does: its two inputs are a doc and the scripts/ tree,
   # and this is the only workflow whose triggers cover both — unit-test.yml
   # path-ignores docs, so a README edit that dropped an entry would reach no
@@ -538,7 +538,7 @@ jobs:
         run: make script-docs-check
 
   # Reconcile `make check`'s gate and suite lists with everything derived from
-  # them (Q649, Q671). It lives here rather than in unit-test.yml's lint job
+  # them. It lives here rather than in unit-test.yml's lint job
   # because it spans the Makefile, a doc and the scripts/ tree, and this is the
   # only workflow whose triggers cover all three: unit-test.yml path-ignores
   # docs, so a docs-only change that dropped the `make list-gates` pointer would
@@ -565,8 +565,8 @@ jobs:
       - name: gate lists agree (make gate-lists-check)
         run: make gate-lists-check
 
-  # Hold docs/getting-started.md's fenced blocks to their gag:verify annotations
-  # (Q958). It belongs here for the reason em-dash does — its inputs are a
+  # Hold docs/getting-started.md's fenced blocks to their gag:verify annotations.
+  # It belongs here for the reason em-dash does — its inputs are a
   # Markdown page and a checker under scripts/, both of which this workflow's
   # filter covers and unit-test.yml path-ignores. Its own job so a block that
   # lost its annotation reads apart from a dead link. Offline and tool-free: the
@@ -620,7 +620,7 @@ jobs:
       - name: release pins are current (make release-pins-check)
         run: make release-pins-check
 
-  # Hold docs/releases/ to the release-body rules a machine can settle (Q920).
+  # Hold docs/releases/ to the release-body rules a machine can settle.
   # It belongs beside release-links rather than in unit-test.yml for the reason
   # em-dash gives: its only input is Markdown, which that workflow path-ignores.
   # Its own job so a duplicate h1 reads apart from a link that does not resolve
@@ -629,7 +629,7 @@ jobs:
   # It DOES need tags: the commit-count rule counts between the tag a note names
   # and the tag it is named for, and a default depth-1 checkout has neither, so
   # every note would take the gate's skip path and the job would pass having
-  # checked no count at all (Q1002). The gate says how many it checked, so that
+  # checked no count at all. The gate says how many it checked, so that
   # state is visible rather than inferred.
   release-notes:
     needs: [changes]
@@ -659,14 +659,14 @@ jobs:
 
   # Resolve the release notes' absolute links into the versioned site against a
   # local `mkdocs build`, not over the network — a gate that fetches URLs is a
-  # gate that fails when a third party sneezes (Q636). `make release-links-check`
+  # gate that fails when a third party sneezes. `make release-links-check`
   # provisions the pinned docs venv and builds site/ itself, so this job runs the
   # same code path a contributor does and the two verdicts match. It is the one
   # docs-content gate outside `make check`: the fast local gate has no business
   # provisioning a Python venv.
   #
   # fetch-depth: 0 for the same reason pages.yml's build job takes it — the
-  # announce bar's version comes from the tag list at build time (Q393).
+  # announce bar's version comes from the tag list at build time.
   release-links:
     needs: [changes]
     if: needs.changes.outputs.docs == 'true' || github.event_name == 'push'
@@ -693,7 +693,7 @@ jobs:
           python-version: '3.x'
       # Provisioning is its own step so a slow window names its stage in the
       # step list, and so a stalled install is cancelled and restarted rather
-      # than using up the job (Q1286: run 42047586935 lost its whole 10 minutes
+      # than using up the job (run 42047586935 lost its whole 10 minutes
       # here; the rerun passed in 61 s). The stamp is written only on success,
       # so the retry re-provisions from scratch.
       - id: venv
@@ -767,8 +767,8 @@ jobs:
   # the branch ruleset — never the path-gated jobs above, because a path-skip
   # leaves them Pending and blocks the merge forever. Passes only when every
   # needed job succeeded or was legitimately skipped. Registering it is what
-  # makes the merge queue evaluate these gates rather than merely run them
-  # (Q743); until then the workflow reports on the candidate merge and nothing
+  # makes the merge queue evaluate these gates rather than merely run them;
+  # until then the workflow reports on the candidate merge and nothing
   # blocks on the verdict. See
   # docs/development/testing.md#path-gated-workflows-verify-the-heavy-gates-actually-ran.
   doc-links-gate:
@@ -799,8 +799,8 @@ jobs:
     steps:
       # `always()` above makes a skipped need a pass, by design — so a green
       # gate reads the same whether the jobs it guards ran or never started, and
-      # the check UI has nowhere to say which (Q872 gave the two e2e lanes this;
-      # Q898 the rest). Ordered before the gate step so a failing gate still
+      # the check UI has nowhere to say which. Ordered before the gate step
+      # so a failing gate still
       # reports. Narration only: the required check is unchanged.
       #
       # Driven off `toJSON(needs)` rather than a hand-written env var per job, so

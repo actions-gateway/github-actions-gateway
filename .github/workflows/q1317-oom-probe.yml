@@ -1,13 +1,13 @@
-# Q1317 probe fixture — dispatch-only, never runs in normal CI.
+# OOM probe fixture — dispatch-only, never runs in normal CI.
 #
-# Reproduces the out-of-memory retry class (Q1183) on the dogfood `ci` scale set,
+# Reproduces the out-of-memory retry class on the dogfood `ci` scale set,
 # the q555 design's M3: one job that allocates past its runner container's memory
 # limit, so the readings say whether the kill takes the runner with it (the pod
 # fails) or only the step's process (the runner reports a failed step), and, where
 # the class fires, whether the re-run's pod carries the raised limit.
 #
 # ALLOC_MIB sits between the set's derived runner limit and the limit the class
-# raises it to (8268Mi and 12416Mi on 2026-11-22, Throughput at ×1.5), so the
+# raises it to (8268Mi and 12416Mi, measured 2026-11-22, Throughput at ×1.5), so the
 # first attempt is killed and a re-run at the raised limit completes. Re-derive it
 # from the RunnerSet's status.sizingRecommendation before re-running this probe.
 name: q1317-oom-probe

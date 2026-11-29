@@ -1,4 +1,4 @@
-# Hold every Event reason the AGC emits to its runbook entry (Q850). Its own
+# Hold every Event reason the AGC emits to its runbook entry. Its own
 # workflow for the reason metric-reference.yml has one, and separate from that one
 # because their inputs differ: this gate also reads the shared reason vocabulary
 # under api/ and the runbook, so folding the two together would re-run each on the
@@ -32,7 +32,7 @@ on:
   # carrying the merge result. `merge_group` takes no path filter, so unlike the
   # two lists either side this runs on every candidate; the job is a checkout
   # plus one script, and a candidate the gate never sees is the defect this
-  # trigger closes (Q942).
+  # trigger closes.
   merge_group:
   push:
     branches: [main]

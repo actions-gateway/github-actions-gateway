@@ -51,7 +51,7 @@ jobs:
         # GitHub API call (@actions/github Octokit carries no retry plugin), so a
         # single transient 5xx fails this job and, with it, the gate. Survive it:
         # the job outputs below fail OPEN, running the gated jobs rather than
-        # skipping them when the diff could not be classified (Q363).
+        # skipping them when the diff could not be classified.
         continue-on-error: true
         with:
           filters: |
@@ -63,7 +63,7 @@ jobs:
               - '.github/workflows/license-notices.yml'
       # A JS action reports failure only as an ::error:: annotation, so a rerun
       # that replaces the check run erases it — leaving a log that simply stops
-      # after `Invoking listFiles` with no error anywhere (Q363). Say it plainly.
+      # after `Invoking listFiles` with no error anywhere. Say it plainly.
       - name: warn when change detection failed
         if: steps.filter.outcome == 'failure'
         run: echo "::warning::paths-filter could not classify the diff; assuming every filter matched so the gated jobs run"
@@ -95,8 +95,8 @@ jobs:
     steps:
       # `always()` above makes a skipped need a pass, by design — so a green
       # gate reads the same whether the jobs it guards ran or never started, and
-      # the check UI has nowhere to say which (Q872 gave the two e2e lanes this;
-      # Q898 the rest). Ordered before the gate step so a failing gate still
+      # the check UI has nowhere to say which. Ordered before the gate step
+      # so a failing gate still
       # reports. Narration only: the required check is unchanged.
       #
       # Driven off `toJSON(needs)` rather than a hand-written env var per job, so

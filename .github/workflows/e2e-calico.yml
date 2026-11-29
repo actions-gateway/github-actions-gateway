@@ -1,27 +1,27 @@
-# e2e on the Calico (egress-enforcing) CNI profile — Q119.
+# e2e on the Calico (egress-enforcing) CNI profile.
 #
 # kindnet (the per-PR e2e CNI in e2e-test.yml) accepts NetworkPolicy objects but
 # its bundled kube-network-policies enforcer does not drop egress, so the
-# NetworkPolicy-enforcement specs cannot be validated there and self-skip. Q7b
-# confirmed they enforce on Calico v3.31.5 locally; this lane makes that a
+# NetworkPolicy-enforcement specs cannot be validated there and self-skip. A local
+# run confirmed they enforce on Calico v3.31.5; this lane makes that a
 # standing CI gate. On Calico the full suite runs and these specs activate:
 #   - E2E_GMC_TenantProvisioning_ProxyConnectWorks       (runs on both CNIs)
 #   - E2E_GMC_TenantProvisioning_WorkloadEgressBlockedToNonProxyPod  (calico-only)
 #   - E2E_GMC_TenantProvisioning_WorkerCannotReachK8sAPI            (calico-only)
-#   - E2E_GMC_ManagerMetricsNP_DeniesUnlabeledNamespace            (calico-only, Q83)
-#   - E2E_GMC_ManagerMetricsNP_AllowsLabeledNamespace             (calico-only, Q83)
+#   - E2E_GMC_ManagerMetricsNP_DeniesUnlabeledNamespace            (calico-only)
+#   - E2E_GMC_ManagerMetricsNP_AllowsLabeledNamespace             (calico-only)
 #   - E2E_V2_DirectEgress_NonGitHubBlocked                        (calico-only)
-#   - E2E_V2_DirectEgress_MetadataServerBlocked                   (calico-only, Q716)
-#   - E2E_Mirror_SharedTenantsNP_AdmitsMarkedNamespaceWorkloadPod  (calico-only, Q1039)
-#   - E2E_Mirror_SharedTenantsNP_DeniesUnlabeledPod               (calico-only, Q1039)
-#   - E2E_Mirror_SharedTenantsNP_DeniesUnmarkedNamespace          (calico-only, Q1039)
-#   - E2E_V2_ProxyAttribution_WorkerRefusedOnAnotherConsumersPort (calico-only, Q1184)
+#   - E2E_V2_DirectEgress_MetadataServerBlocked                   (calico-only)
+#   - E2E_Mirror_SharedTenantsNP_AdmitsMarkedNamespaceWorkloadPod  (calico-only)
+#   - E2E_Mirror_SharedTenantsNP_DeniesUnlabeledPod               (calico-only)
+#   - E2E_Mirror_SharedTenantsNP_DeniesUnmarkedNamespace          (calico-only)
+#   - E2E_V2_ProxyAttribution_WorkerRefusedOnAnotherConsumersPort (calico-only)
 # The three Mirror specs gate once in their container's BeforeAll rather than per spec,
 # so the call-site count and the spec count differ — read the containers, not the
 # calls.
-# egressEnforcingCNI() is the authoritative list — this comment omitted the
-# direct-egress spec from the v2 work until #1417, and testing.md's copy had the
-# same gap, so grep the call sites rather than trusting either count.
+# egressEnforcingCNI() is the authoritative list — this comment and testing.md's
+# copy have both drifted from it before, so grep the call sites rather than
+# trusting either count.
 #
 # The Calico leg only does real work when the diff touches code that can affect
 # NetworkPolicy enforcement — the GMC (which generates the tenant + manager
@@ -48,8 +48,8 @@ on:
   # push and changes-filter lists must be kept identical; GitHub Actions does not
   # reliably support YAML anchors, so the list is duplicated rather than shared).
   # That duplication is now asserted — scripts/ci/check-path-filters.sh compares
-  # the two sets — because it went unnoticed for a merge when Q571 rewrote the
-  # filter's scripts/ patterns and left this list naming two moved files.
+  # the two sets — because a rewrite of the filter's scripts/ patterns once
+  # left this list naming two moved files, unnoticed for a merge.
   pull_request:
   # Merge queue: also run on the queue's candidate merge commit so the gate
   # reports its required check there — an unreporting required check wedges
@@ -108,7 +108,7 @@ jobs:
         # GitHub API call (@actions/github Octokit carries no retry plugin), so a
         # single transient 5xx fails this job and, with it, the gate. Survive it:
         # the job outputs below fail OPEN, running the gated jobs rather than
-        # skipping them when the diff could not be classified (Q363).
+        # skipping them when the diff could not be classified.
         continue-on-error: true
         with:
           filters: |
@@ -116,9 +116,9 @@ jobs:
               - 'cmd/gmc/**'           # generates tenant + manager NetworkPolicies, IPRangeReconciler, e2e specs
               - 'cmd/proxy/**'         # the egress proxy (ProxyConnectWorks)
               - 'Dockerfile'           # builds the gmc + proxy images this lane deploys
-              - 'charts/actions-gateway/templates/**'  # manager NetworkPolicy templates (ManagerMetricsNP); templates-only so a metadata Chart.yaml bump doesn't fire this lane (Q296)
+              - 'charts/actions-gateway/templates/**'  # manager NetworkPolicy templates (ManagerMetricsNP); templates-only so a metadata Chart.yaml bump doesn't fire this lane
               # The registry mirror's shared-tenants ingress peer, which
-              # mirror_np_test.go applies and grades live (Q1039). Whole tree, not
+              # mirror_np_test.go applies and grades live. Whole tree, not
               # just the policy: the component, either overlay and the base's
               # images all decide what that spec renders and runs. The README is
               # in scope too — a doc-only edit there fires the lane, accepted as
@@ -127,9 +127,9 @@ jobs:
               # The scripts behind e2e-reusable.yml, which this lane and the
               # kindnet lane both run — so these three must match e2e-test.yml's
               # `e2e` filter exactly, and check-path-filters.sh asserts it. The
-              # two lanes used to disagree by ~60×: this list named 2 of the ≥6
+              # two lanes have drifted apart before: this list named 2 of the ≥6
               # scripts the reusable workflow calls, so a free-runner-disk.sh
-              # change skipped the lane that exercises it (Q571).
+              # change skipped the lane that exercises it.
               - 'scripts/e2e/**'
               - 'scripts/fetch/**'
               - 'scripts/lib/**'
@@ -139,7 +139,7 @@ jobs:
               - 'scripts/ci/pins.env'
       # A JS action reports failure only as an ::error:: annotation, so a rerun
       # that replaces the check run erases it — leaving a log that simply stops
-      # after `Invoking listFiles` with no error anywhere (Q363). Say it plainly.
+      # after `Invoking listFiles` with no error anywhere. Say it plainly.
       - name: warn when change detection failed
         if: steps.filter.outcome == 'failure'
         run: echo "::warning::paths-filter could not classify the diff; assuming every filter matched so the gated jobs run"
@@ -147,7 +147,7 @@ jobs:
   e2e-calico:
     needs: [changes]
     # Queue-time, not per-PR — same reasoning and the same accepted trade-off as
-    # the kindnet lane (Q675, see e2e-test.yml). This lane is the longer of the
+    # the kindnet lane (see e2e-test.yml). This lane is the longer of the
     # two (870s vs 804s) and runs on ~70% of PR branches, so it set the PR-side
     # critical path that the demotion removes.
     if: (needs.changes.outputs.calico == 'true' && github.event_name == 'merge_group') || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
@@ -163,20 +163,20 @@ jobs:
       # on kindnet actually run here — while this leg skips the three chart
       # checks the kindnet leg pays for. Image pre-pull keeps this comfortable.
       timeout_minutes: 60
-      # Skip the day-2 `helm upgrade` check here (Q475). What it asserts — that
+      # Skip the day-2 `helm upgrade` check here. What it asserts — that
       # `helm upgrade` delivers CRD and template changes to a live release — has
       # nothing to do with the CNI, so the kindnet leg (which runs on every
       # e2e-relevant PR, whereas this one is path-gated) is the one that pays for
       # it. Running it on both legs would buy a duplicate verdict, not coverage.
       chart_upgrade_check: false
-      # Skip the day-2 uninstall/reinstall check here too (Q444/Q492), on the same
+      # Skip the day-2 uninstall/reinstall check here too, on the same
       # reasoning. What it asserts — that the guard's CRD paramKind still resolves
       # after `helm uninstall` empties its binding set — is a kube-apiserver
-      # informer property, entirely independent of the CNI. Q444 did originally
-      # reproduce on both legs, but that reflected the defect being ambient, not
-      # the CNI mattering; the mechanism is now established and CNI-free.
+      # informer property, entirely independent of the CNI. The defect did
+      # reproduce on both legs, but that reflected it being ambient, not
+      # the CNI mattering; the mechanism is CNI-free.
       chart_reinstall_check: false
-      # Skip the released-chart upgrade check here too (Q507), on the same
+      # Skip the released-chart upgrade check here too, on the same
       # reasoning. What it asserts — that the last released chart's published
       # artifact upgrades to HEAD along the documented path — is pure Helm
       # semantics, entirely independent of the CNI.
@@ -194,11 +194,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      # `always()` above makes a skipped `e2e-calico` a pass, by design (Q675) —
+      # `always()` above makes a skipped `e2e-calico` a pass, by design —
       # so on a PR a green `e2e-calico-gate` reads the same whether the suite ran
-      # or never started, and the check UI has nowhere to say which (Q872). Say it
+      # or never started, and the check UI has nowhere to say which. Say it
       # here. Ordered before the gate step so a failing gate still reports.
-      # Narration only: the required check and the Q675 trade are unchanged.
+      # Narration only: the required check and the queue-time trade are unchanged.
       - name: say whether the suite ran
         env:
           E2E_RESULT: ${{ needs['e2e-calico'].result }}

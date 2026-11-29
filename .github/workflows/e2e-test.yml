@@ -18,7 +18,7 @@ on:
   # The release gate's entry point: dispatch one run routed to the dogfood GAG
   # scale set via `runner`, scoped to that run alone. Replaces flipping the
   # repo-wide vars.GAG_E2E_RUNNER, which routed every concurrent PR/merge onto
-  # the tenant for the whole window (2026-07-31 incident).
+  # the tenant for the whole window.
   workflow_dispatch:
     inputs:
       runner:
@@ -57,15 +57,15 @@ jobs:
         # GitHub API call (@actions/github Octokit carries no retry plugin), so a
         # single transient 5xx fails this job and, with it, the gate. Survive it:
         # the job outputs below fail OPEN, running the gated jobs rather than
-        # skipping them when the diff could not be classified (Q363).
+        # skipping them when the diff could not be classified.
         continue-on-error: true
         with:
           filters: |
             e2e:
               # api/** and scaleset/** are go.work modules compiled into the AGC and
               # GMC images this tier bakes and deploys (cmd/{agc,gmc} import both).
-              # Both were missing until Q400, so a change confined to either module
-              # shipped to main without any e2e run against it.
+              # Without them, a change confined to either module would
+              # ship to main without any e2e run against it.
               - 'api/**'
               - 'cmd/**'
               - 'broker/**'
@@ -75,7 +75,7 @@ jobs:
               - 'vendor/**'
               - 'go.work'
               - 'go.work.sum'
-              # scripts/ is grouped by blast radius (Q571), so the scripts this
+              # scripts/ is grouped by blast radius, so the scripts this
               # tier runs are three prefixes rather than the whole directory:
               # e2e/ is its cluster bring-up, image bake and chart install checks;
               # fetch/ is the download/retry/prepull family e2e-reusable.yml calls
@@ -86,7 +86,7 @@ jobs:
               - 'scripts/e2e/**'
               - 'scripts/fetch/**'
               - 'scripts/lib/**'
-              # The chart is the sole cluster-install path (Q142) and this tier
+              # The chart is the sole cluster-install path and this tier
               # deploys it via `make deploy`. Absent here, a chart-only change
               # skipped the one job that exercises the chart against a real
               # apiserver — so chart regressions reached main untested.
@@ -94,14 +94,14 @@ jobs:
               - 'Makefile'
               - 'docker-bake.hcl'
               # The root Dockerfile builds all six images this tier deploys. It
-              # used to live under cmd/** and test/**, already covered above;
+              # sits outside cmd/** and test/**, which are covered above, so
               # at the repo root it needs its own entry or an image-only change
               # skips e2e.
               - 'Dockerfile'
               - '.github/workflows/e2e-test.yml'
               - '.github/workflows/e2e-reusable.yml'
               - 'scripts/ci/pins.env'
-            # The oom-reporter stands alone (Q1403): its own module, chart, image
+            # The oom-reporter stands alone: its own module, chart, image
             # stage and script, and nothing of the gateway's.
             oomreporter:
               - 'cmd/oomreporter/**'
@@ -118,20 +118,20 @@ jobs:
               - 'scripts/ci/pins.env'
       # A JS action reports failure only as an ::error:: annotation, so a rerun
       # that replaces the check run erases it — leaving a log that simply stops
-      # after `Invoking listFiles` with no error anywhere (Q363). Say it plainly.
+      # after `Invoking listFiles` with no error anywhere. Say it plainly.
       - name: warn when change detection failed
         if: steps.filter.outcome == 'failure'
         run: echo "::warning::paths-filter could not classify the diff; assuming every filter matched so the gated jobs run"
 
-  # The per-PR / push-to-main e2e leg: kindnet (kind's default CNI). The
-  # cluster/image/test plumbing lives in the reusable workflow so the nightly
+  # The merge-queue / push-to-main e2e leg: kindnet (kind's default CNI). The
+  # cluster/image/test plumbing lives in the reusable workflow so the
   # Calico lane (e2e-calico.yml) inherits the same setup without duplication.
   # kindnet accepts NetworkPolicy but does not enforce egress drops, so the
   # NetworkPolicy-enforcement negative specs self-skip here; the Calico lane
-  # covers them (Q119).
+  # covers them.
   e2e:
     needs: [changes]
-    # Queue-time, not per-PR (Q675). The queue runs this on the candidate merge
+    # Queue-time, not per-PR. The queue runs this on the candidate merge
     # result, which is the authoritative check, so a per-PR run was a duplicate
     # verdict: 58% of e2e runs were pull_request events, and 40% of branches paid
     # two or more as later pushes superseded them (worst: 9). Push to main and
@@ -149,7 +149,7 @@ jobs:
       # dispatch), so those events keep the variable-then-hosted fallback.
       runner: ${{ inputs.runner || '' }}
 
-  # The oom-reporter's lane (Q1403): a kill at each memory limit on a kind cluster of
+  # The oom-reporter's lane: a kill at each memory limit on a kind cluster of
   # its own, and the condition and Event the reporter writes for it. Queue-time like
   # `e2e`, for the same reason; `e2e-gate` requires it. Hosted only: it fills a kind
   # worker's limits, which a shared self-hosted node should not have done to it.
@@ -194,11 +194,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      # `always()` above makes a skipped `e2e` a pass, by design (Q675) — so on a
+      # `always()` above makes a skipped `e2e` a pass, by design — so on a
       # PR a green `e2e-gate` reads the same whether the suite ran or never
-      # started, and the check UI has nowhere to say which (Q872). Say it here.
+      # started, and the check UI has nowhere to say which. Say it here.
       # Ordered before the gate step so a failing gate still reports. Narration
-      # only: the required check and the Q675 trade are unchanged.
+      # only: the required check and the queue-time trade are unchanged.
       - name: say whether the suite ran
         env:
           E2E_RESULT: ${{ needs.e2e.result }}

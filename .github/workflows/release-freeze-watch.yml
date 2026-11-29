@@ -1,6 +1,6 @@
 name: release-freeze-watch
 
-# Reports when an outstanding release candidate stops covering `main` (Q1001).
+# Reports when an outstanding release candidate stops covering `main`.
 #
 # The freeze between a validated candidate and its stable tag is documented in
 # docs/operations/release.md, but it was only ever evaluated by hand, by whoever
@@ -27,7 +27,7 @@ name: release-freeze-watch
 # It never blocks. The bumps that killed rc.1 were good changes and the right
 # answer was a new candidate, not a held merge, so this reports and gets out of
 # the way. It is deliberately author-blind — it reads what landed, so Dependabot's
-# merges are indistinguishable from anyone's, which is the case that filed the row.
+# merges are indistinguishable from anyone's, which is the case that prompted this watch.
 on:
   push:
     branches: [main]

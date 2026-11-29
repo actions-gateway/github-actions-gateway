@@ -12,19 +12,19 @@ on:
   merge_group:
   push:
     branches: [main]
-    # This list is deliberately coarser than the `code` filter below, and since
-    # Q958 that costs one thing worth naming: docs/getting-started.md IS an input
+    # This list is deliberately coarser than the `code` filter below, and that
+    # costs one thing worth naming: docs/getting-started.md IS an input
     # to this tier (TestGettingStarted_Executable executes its blocks), but a
     # docs-only merge matches `**.md` here and never triggers this workflow, so
     # the post-merge leg does not re-run the walk. Accepted rather than fixed:
     # `paths-ignore` has no negation, an allowlist rewrite would risk dropping
     # coverage elsewhere, and the queue already ran the walk on the candidate
     # merge — the commit that carries the merge result, and this repo's
-    # authority on it (Q942). The PR and merge_group legs both cover the doc.
+    # authority on it. The PR and merge_group legs both cover the doc.
     paths-ignore:
       - '**.md'
       - 'docs/**'
-  # Manual opt-in dispatch for GAG dogfood validation turn-ups (Q224/Q264). When
+  # Manual opt-in dispatch for GAG dogfood validation turn-ups. When
   # target_gag=true the integration-test job routes to the self-hosted GAG runner
   # (vars.GAG_RUNNER); on every other trigger — and on a dispatch with the input
   # unset/false — it stays on ubuntu-latest. This scopes cluster contention to
@@ -70,7 +70,7 @@ jobs:
         # GitHub API call (@actions/github Octokit carries no retry plugin), so a
         # single transient 5xx fails this job and, with it, the gate. Survive it:
         # the job outputs below fail OPEN, running the gated jobs rather than
-        # skipping them when the diff could not be classified (Q363).
+        # skipping them when the diff could not be classified.
         continue-on-error: true
         with:
           filters: |
@@ -78,8 +78,8 @@ jobs:
               # api/** and scaleset/** are go.work modules the envtest suites
               # compile against — cmd/{agc,gmc} import api/{apilabels,v2} and
               # the AGC ScaleSet suite imports scaleset +
-              # scaleset/scalesettest directly. Both were missing until Q400, so
-              # a change confined to either module skipped this whole tier.
+              # scaleset/scalesettest directly. Without them,
+              # a change confined to either module would skip this whole tier.
               - 'api/**'
               - 'broker/**'
               - 'cmd/**'
@@ -89,14 +89,14 @@ jobs:
               # The shipped runner template library is INPUT to this tier:
               # TestTemplateLibrary_Admitted applies every entry to a real
               # apiserver, which is the only thing that validates an entry no
-              # dogfood overlay exercises (Q554). Without this pattern a
+              # dogfood overlay exercises. Without this pattern a
               # library-only change skips its own gate and reports green.
               - 'deploy/templates/**'
               # The install doc is INPUT to this tier for the same reason, one
               # page over: TestGettingStarted_Executable applies its annotated
-              # blocks to a real apiserver (Q958). Absent this pattern a doc-only
+              # blocks to a real apiserver. Absent this pattern a doc-only
               # edit that broke a block skips the only thing that runs it and the
-              # gate reports green by not running — the Q429 shape.
+              # gate reports green by not running.
               - 'docs/getting-started.md'
               # ...and the parser those blocks are extracted with. It lives
               # outside scripts/lib/, so neither entry below reaches it.
@@ -117,7 +117,7 @@ jobs:
               - 'scripts/ci/pins.env'
       # A JS action reports failure only as an ::error:: annotation, so a rerun
       # that replaces the check run erases it — leaving a log that simply stops
-      # after `Invoking listFiles` with no error anywhere (Q363). Say it plainly.
+      # after `Invoking listFiles` with no error anywhere. Say it plainly.
       - name: warn when change detection failed
         if: steps.filter.outcome == 'failure'
         run: echo "::warning::paths-filter could not classify the diff; assuming every filter matched so the gated jobs run"
@@ -179,7 +179,7 @@ jobs:
       # The wrapper owns -race, the `integration` tag and the -timeout budget, so
       # the budget is one number here and in each module's make target, and a breach
       # annotates the step with "the suite ran out of time" instead of leaving
-      # the panic to blame whichever test held the wall (Q741).
+      # the panic to blame whichever test held the wall.
       - name: Run ${{ matrix.module }} integration tests
         run: scripts/go/go-test-integration.sh "cmd/${MODULE}" -v -count=1 "$PACKAGES"
 
@@ -196,8 +196,8 @@ jobs:
     steps:
       # `always()` above makes a skipped need a pass, by design — so a green
       # gate reads the same whether the jobs it guards ran or never started, and
-      # the check UI has nowhere to say which (Q872 gave the two e2e lanes this;
-      # Q898 the rest). Ordered before the gate step so a failing gate still
+      # the check UI has nowhere to say which. Ordered before the gate step
+      # so a failing gate still
       # reports. Narration only: the required check is unchanged.
       #
       # Driven off `toJSON(needs)` rather than a hand-written env var per job, so

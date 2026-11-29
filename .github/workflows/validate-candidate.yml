@@ -1,4 +1,4 @@
-# Q880 milestone 3 — run the dogfood release gate (scripts/dogfood/validate-release.sh)
+# Run the dogfood release gate (scripts/dogfood/validate-release.sh)
 # in CI on every release-candidate tag, so its verdict is a job result on the
 # tag rather than a ref a maintainer's machine writes.
 #
@@ -12,7 +12,7 @@
 #
 # The runner is GitHub-hosted, never dogfood: the gate scales the dogfood cluster
 # from zero and redeploys the gateway its runners depend on.
-# Plan: Q880.
+# Plan: the archived CI release-validation plan doc.
 name: validate-candidate
 # The candidate tag, so publish.yml's evidence fetch lists only one release
 # line's runs (scripts/release/fetch-gate-evidence.sh).
@@ -99,7 +99,7 @@ jobs:
           fetch-depth: 0
 
       # publish.yml starts from the same tag push, so the images the gate deploys
-      # may not exist yet (Q1162). Waits for that run, and fails on a red one or a
+      # may not exist yet. Waits for that run, and fails on a red one or a
       # wait that runs out, before any cloud access is taken. A step timeout longer
       # than the script's own keeps its error message the one that prints.
       - name: Wait for the candidate's images to publish
@@ -130,11 +130,11 @@ jobs:
           GATE_EVIDENCE_FILE: ${{ runner.temp }}/gate-evidence.txt
           RELEASE_READINGS_FILE: ${{ runner.temp }}/soak-readings.jsonl
           # The wait above returns on the images; the legs that read the release
-          # assets or the OCI chart wait for the whole run (Q1365).
+          # assets or the OCI chart wait for the whole run.
           GATE_AWAIT_PUBLISH_RUN: '1'
         run: scripts/dogfood/validate-release.sh --legs "${LEGS}" "${TAG}"
 
-      # The verdict publish.yml reads (Q880): the candidate's commit and every leg
+      # The verdict publish.yml reads: the candidate's commit and every leg
       # that passed. Uploaded on failure too, because a gate that failed its last
       # leg is finished by re-running that leg alone, and the legs before it count.
       - name: Upload the gate's evidence
