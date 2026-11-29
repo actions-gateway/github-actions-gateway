@@ -137,7 +137,7 @@ No operator allowlist gates the peer, since an opt-in one is additive and needs 
 The builder does not narrow a stored value, so a `0.0.0.0/0` stored before `v2.0.0` keeps its rule until an operator narrows it, which `upgrade.md` tells them how to find.
 The finding below is kept as written on 2026-11-09.
 
-EgressPeer validation is structural only: the CEL rule at api/v2/actionsgateway_types.go:537 checks exactly-one-of, the pattern at :558 matches any prefix length including /0, the ActionsGateway webhook (actionsgateway_webhook.go:154-199) never inspects the peer, and egressPeerTo (actionsgateway_v2_builder.go:440-448) passes the CIDR straight into an IPBlock. buildAGCNetworkPolicyV2 appends the rule regardless of apiServerCIDRs, so nothing subordinates the tenant-delegated hole to the operator's scope.
+EgressPeer validation is structural only: the CEL rule at api/v2/actionsgateway_types.go:537 checks exactly-one-of, the pattern at :558 matches any prefix length including /0, the ActionsGateway webhook (actionsgateway_webhook.go:154-199) never inspects the peer, and egressPeerTo (actionsgateway_v2_builder.go:436-444) passes the CIDR straight into an IPBlock. buildAGCNetworkPolicyV2 appends the rule regardless of apiServerCIDRs, so nothing subordinates the tenant-delegated hole to the operator's scope.
 
 **Established by source.** Derived by reading source, not by running: the built AGC policy contains the egress rule {Ports:[80], To:[{IPBlock:{CIDR:"0.0.0.0/0"}}]} in addition to the apiserver rule scoped to 10.0.0.0/24, so the authored policy admits TCP/80 from the AGC pod to every IPv4 address, including 169.254.169.254, while the same gateway without the field does not.
 No traffic, CNI enforcement or data read was observed.
@@ -254,7 +254,7 @@ Add the same entries to the EgressProxy cases in cmd/gmc/internal/controller/int
 **Owner check.** On a test cluster the owner applies an EgressProxy with noProxyCIDRs ["x,github.com"] in a tenant namespace, confirms admission succeeds, reads the AGC Deployment's NO_PROXY env, and checks status.proxyMode.
 Then, with a RunnerSet proxyRef under a gateway that has no defaultProxyRef, runs one job and checks whether the worker's GitHub connections appear in the proxy pool's connection log or leave from the node address.
 
-**Evidence.** `cmd/gmc/internal/webhook/noproxy/noproxy.go:32`, `cmd/gmc/internal/webhook/noproxy/noproxy.go:54`, `cmd/gmc/internal/webhook/noproxy/noproxy_test.go:14`, `charts/actions-gateway-crds-v2/templates/crds/egressproxy-crd.yaml:264`, `docs/design/05-security.md:165`, `cmd/gmc/internal/controller/actionsgateway_v2_builder.go:290`, `cmd/agc/internal/controller/runnerset_controller.go:628`.
+**Evidence.** `cmd/gmc/internal/webhook/noproxy/noproxy.go:32`, `cmd/gmc/internal/webhook/noproxy/noproxy.go:54`, `cmd/gmc/internal/webhook/noproxy/noproxy_test.go:14`, `charts/actions-gateway-crds-v2/templates/crds/egressproxy-crd.yaml:264`, `docs/design/05-security.md:165`, `cmd/gmc/internal/controller/actionsgateway_v2_builder.go:286`, `cmd/agc/internal/controller/runnerset_controller.go:628`.
 
 ### noProxyCIDRs/githubURL bypass guard ignores proxyRef.namespace, so a shared EgressProxy and its cross-namespace referrers are never compared at admission
 
@@ -454,7 +454,7 @@ Whether a given CNI then passes the packet was not observed; it follows from the
 If the shared posture is kept by design, report it instead: set EgressUnattributed=True (or a dedicated condition) on every proxied RunnerSet and gateway whose namespace holds a direct gateway, state the caveat in 05-security.md, network-architecture.md and tenant-onboarding.md, and correct troubleshooting.md:3936-3937.
 Regression case in cmd/gmc/internal/controller: build the workload policies for a direct and a proxied gateway in one namespace and assert that no policy whose selector matches a proxied set's worker labels carries an ipBlock egress peer.
 
-**Evidence.** `cmd/gmc/internal/controller/actionsgateway_v2_builder.go:92`, `cmd/gmc/internal/controller/actionsgateway_v2_builder.go:273`, `cmd/agc/internal/controller/runnerset_controller.go:637`, `cmd/gmc/internal/controller/actionsgateway_v2_controller.go:811`, `cmd/gmc/internal/controller/ipranges.go:565`, `docs/design/05-security.md:147`, `docs/operations/troubleshooting.md:3936`, `docs/plan/archive/q168-direct-egress.md:23`, `docs/design/network-architecture.md:96`, `cmd/gmc/internal/webhook/v2/actionsgateway_webhook.go:76`.
+**Evidence.** `cmd/gmc/internal/controller/actionsgateway_v2_builder.go:92`, `cmd/gmc/internal/controller/actionsgateway_v2_builder.go:269`, `cmd/agc/internal/controller/runnerset_controller.go:637`, `cmd/gmc/internal/controller/actionsgateway_v2_controller.go:812`, `cmd/gmc/internal/controller/ipranges.go:565`, `docs/design/05-security.md:147`, `docs/operations/troubleshooting.md:3936`, `docs/plan/archive/q168-direct-egress.md:23`, `docs/design/network-architecture.md:96`, `cmd/gmc/internal/webhook/v2/actionsgateway_webhook.go:76`.
 
 ### A tenant can pre-claim scale-set names in a GitHub org it holds no credentials for, and another tenant's RunnerSet or gateway is then rejected at admission
 
@@ -547,9 +547,9 @@ The revocation half has no stall left to retain access through, so it was not te
 ### Bring-your-own-autoscaled EgressProxy lets the live Deployment replica count drive an unbounded repeated-addition loop on the GMC's single EgressProxy worker
 
 `gmc/egressproxy-quota/byo-replicas-unbounded-mulquantity-loop`: needs validation.
-Starts at `cmd/gmc/internal/controller/hpa_target_deployment.go:56`.
+Starts at `cmd/gmc/internal/controller/hpa_target_deployment.go:55`.
 
-mulQuantity (cmd/gmc/internal/controller/shared_quota.go:73-79) is O(n) and its comment (lines 69-72) assumes n <= 100. evalEgressProxyQuota (cmd/gmc/internal/controller/egressproxy_quota.go:23-33) breaks the assumption for managedAutoscaling=false by substituting the live Deployment's spec.replicas, an int32 that assignExternallyScaledDeploymentSpec (hpa_target_deployment.go:53-59) leaves untouched whenever it is non-nil.
+mulQuantity (cmd/gmc/internal/controller/shared_quota.go:73-79) is O(n) and its comment (lines 69-72) assumes n <= 100. evalEgressProxyQuota (cmd/gmc/internal/controller/egressproxy_quota.go:23-33) breaks the assumption for managedAutoscaling=false by substituting the live Deployment's spec.replicas, an int32 that assignExternallyScaledDeploymentSpec (hpa_target_deployment.go:52-58) leaves untouched whenever it is non-nil.
 
 **Blocked on:**
 
@@ -669,7 +669,7 @@ The listener handle now records the scale-set name it registered, and a reconcil
 The GMC half, a second tenant admitted onto the released name, was not tested, and whether GitHub refuses a second session was not measured; the fix removes the stale session that question was about.
 It does not remove the old scale set, which stays registered and is adopted by exact name by the next tenant admitted onto that name, filed as Q1344 (read from source).
 
-**Evidence.** `cmd/agc/internal/controller/runnerset_scaleset.go:609`, `cmd/agc/internal/controller/runnerset_scaleset.go:285`, `cmd/agc/internal/controller/runnerset_scaleset.go:309`, `api/v2/runnerset_types.go:85`, `cmd/gmc/internal/controller/actionsgateway_scaleset_collision.go:54`, `docs/design/05-security.md:672`, `docs/operations/upgrade.md:331`, `docs/operations/troubleshooting.md:2439`.
+**Evidence.** `cmd/agc/internal/controller/runnerset_scaleset.go:607`, `cmd/agc/internal/controller/runnerset_scaleset.go:285`, `cmd/agc/internal/controller/runnerset_scaleset.go:309`, `api/v2/runnerset_types.go:85`, `cmd/gmc/internal/controller/actionsgateway_scaleset_collision.go:54`, `docs/design/05-security.md:672`, `docs/operations/upgrade.md:331`, `docs/operations/troubleshooting.md:2439`.
 
 ### Scale-set name uniqueness guard is check-then-act across two objects, so one tenant creating its RunnerSet and ActionsGateway concurrently may claim another tenant's scale-set name
 
@@ -1078,7 +1078,7 @@ So a template author gets a reachability and status-code oracle for in-cluster e
 Refusing cluster-internal hosts would break in-cluster registries; the residual is in [05-security.md](../design/05-security.md#the-registry-read-behind-runnerversiontooold).
 The `ParseReference` and `NO_PROXY` unit cases were not written; the `NO_PROXY` set is the one 05-security already lists.
 
-**Evidence.** `cmd/agc/main.go:804`, `cmd/agc/internal/runnerimage/resolver.go:208`, `cmd/agc/internal/runnercore/runnerversion.go:133`, `cmd/agc/internal/runnerimage/client.go:121`, `cmd/gmc/internal/controller/actionsgateway_v2_builder.go:279`, `cmd/agc/main.go:549`, `docs/design/05-security.md:345`, `docs/design/05-security.md:298`.
+**Evidence.** `cmd/agc/main.go:804`, `cmd/agc/internal/runnerimage/resolver.go:208`, `cmd/agc/internal/runnercore/runnerversion.go:133`, `cmd/agc/internal/runnerimage/client.go:121`, `cmd/gmc/internal/controller/actionsgateway_v2_builder.go:275`, `cmd/agc/main.go:549`, `docs/design/05-security.md:345`, `docs/design/05-security.md:298`.
 
 ### AGC run-status, re-run and force-cancel errors carry the raw upstream body into logs, and run-status and re-run errors into a tenant-namespace Event, bypassing SanitizeBody
 
@@ -1146,7 +1146,7 @@ Review found two gaps in that first fix, each now a test that went red on it: a 
 Not observed: how a CNI treats a pod whose policy is deleted, since no kind cluster was available (Docker was not running); the fix no longer depends on it, because the policy now outlives the pods.
 The owner check was not run.
 
-**Evidence.** `cmd/gmc/internal/controller/actionsgateway_v2_builder.go:298`, `cmd/agc/internal/provisioner/pod.go:314`, `cmd/agc/internal/provisioner/pod.go:347`, `cmd/gmc/internal/controller/actionsgateway_v2_controller.go:1259`, `cmd/agc/internal/controller/runner_shared.go:402`, `cmd/agc/internal/controller/runnerset_controller.go:373`, `cmd/gmc/internal/controller/egressproxy_controller.go:182`, `docs/design/05-security.md:120`, `docs/design/04-operational-flows.md:69`, `docs/operations/troubleshooting.md:1785`.
+**Evidence.** `cmd/gmc/internal/controller/actionsgateway_v2_builder.go:294`, `cmd/agc/internal/provisioner/pod.go:314`, `cmd/agc/internal/provisioner/pod.go:347`, `cmd/gmc/internal/controller/actionsgateway_v2_controller.go:1260`, `cmd/agc/internal/controller/runner_shared.go:402`, `cmd/agc/internal/controller/runnerset_controller.go:373`, `cmd/gmc/internal/controller/egressproxy_controller.go:182`, `docs/design/05-security.md:120`, `docs/design/04-operational-flows.md:69`, `docs/operations/troubleshooting.md:1785`.
 
 ### Unmarking a tenant namespace revokes only the one canonical reader RoleBinding, so other GMC-written bindings keep granting Secret access there
 
@@ -1215,7 +1215,7 @@ Step 2, a privileged pod reaching Pod Security admission on kind, was not run (n
 ### DNS egress rule confines which resolver a pod may contact, not which names it resolves; the design states the DNS exfiltration channel is closed
 
 `netpol-dns-recursion-exfil-claim`: needs validation.
-Starts at `cmd/gmc/internal/controller/actionsgateway_v2_builder.go:281`.
+Starts at `cmd/gmc/internal/controller/actionsgateway_v2_builder.go:277`.
 
 The control restricts the DNS server a pod may contact but not the names it may resolve, while the documented security property is stated in terms of data leaving by DNS queries to an attacker-controlled authoritative server and of DNS staying on the attributable egress path.
 
@@ -1261,7 +1261,7 @@ In cmd/gmc/internal/controller/shared_networkpolicy_test.go add TestBuildWorkloa
 **Owner check.** Owner settles the fact Q1253 leaves open: take an Azure storage account GitHub does not operate, in a region the published `actions` ranges cover, and record whether its blob endpoint address falls inside the current /meta `actions` listing that the GMC rendered into the direct-mode workload NetworkPolicy (and the CIDR-mode EgressProxy policy) on a cluster whose CNI enforces NetworkPolicy.
 Record the answer as a threat-table residual in docs/design/05-security.md or narrow the admitted set.
 
-**Evidence.** `docs/plan/q215-worker-cache.md:190`, `docs/queue/Q1253.md:20`, `docs/design/05-security.md:120`, `cmd/gmc/internal/controller/ipranges.go:165`, `cmd/gmc/internal/controller/egressproxy_fqdn.go:123`, `cmd/gmc/internal/controller/egressproxy_builder.go:187`, `cmd/proxy/proxy.go:751`, `docs/design/network-architecture.md:60`, `cmd/gmc/internal/controller/ipranges_test.go:297`.
+**Evidence.** `docs/plan/q215-worker-cache.md:190`, `docs/queue/Q1253.md:20`, `docs/design/05-security.md:120`, `cmd/gmc/internal/controller/ipranges.go:165`, `cmd/gmc/internal/controller/egressproxy_fqdn.go:123`, `cmd/gmc/internal/controller/egressproxy_builder.go:187`, `cmd/proxy/proxy.go:751`, `docs/design/network-architecture.md:60`, `cmd/gmc/internal/controller/ipranges_test.go:296`.
 
 ## Rejected candidates
 
