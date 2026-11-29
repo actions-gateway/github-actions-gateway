@@ -55,7 +55,7 @@ func installSecurityProfileGuard(t *testing.T) {
 }
 
 // TestGMC_NamespaceSecurityProfileGuard verifies the v2 namespace-scoped PSA guard
-// (Q175 / §H.16 #7): the actions-gateway.com/security-profile label on a managed tenant
+// (§H.16 #7): the actions-gateway.com/security-profile label on a managed tenant
 // namespace is enum-checked, cannot be silently downgraded, and privileged requires the
 // platform eligibility label — none weaker than the v1 ActionsGateway webhook.
 func TestGMC_NamespaceSecurityProfileGuard(t *testing.T) {
@@ -206,7 +206,7 @@ func startNamespacePSAReconciler(t *testing.T) {
 
 // TestGMC_NamespacePSAReconciler_StampsProfile verifies the reconciler stamps the six
 // pod-security.kubernetes.io/* labels from the namespace security-profile label, and
-// re-stamps when the operator changes it (Q175).
+// re-stamps when the operator changes it.
 func TestGMC_NamespacePSAReconciler_StampsProfile(t *testing.T) {
 	startNamespacePSAReconciler(t)
 	g := gomega.NewWithT(t)

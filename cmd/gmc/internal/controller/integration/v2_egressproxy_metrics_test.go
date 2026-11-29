@@ -21,7 +21,7 @@ import (
 	ctrlmetrics "sigs.k8s.io/controller-runtime/pkg/metrics"
 )
 
-// Q320: the GMC's ProxyQuota (Q82) and EgressRulesStale (Q157) conditions, ported
+// The GMC's ProxyQuota and EgressRulesStale conditions, ported
 // from the v1 ActionsGateway onto the v2 EgressProxy, proven against a real
 // apiserver — and the v2-aware gauge collectors reflecting a real v2 EgressProxy.
 
@@ -106,7 +106,7 @@ func gaugeValue(families []*dto.MetricFamily, name string, labels map[string]str
 
 // TestV2_GaugeCollectors_ReflectV2 proves the v2-aware collectors, reading a real
 // apiserver, count a v2 ActionsGateway in managed_gateways and reflect a v2
-// EgressProxy's ProxyQuota/EgressRulesStale/GitHubEgressIncomplete (Q537)
+// EgressProxy's ProxyQuota/EgressRulesStale/GitHubEgressIncomplete
 // conditions. NewMetrics registers on the
 // process-global controller-runtime registry, so it must be the SOLE caller in the
 // integration binary (the unit suite exercises NewMetrics in its own binary).

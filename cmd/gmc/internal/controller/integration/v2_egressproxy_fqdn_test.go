@@ -21,7 +21,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
-// These tests exercise the Q208 CNI-native FQDN egress opt-in on the v2 EgressProxy
+// These tests exercise the CNI-native FQDN egress opt-in on the v2 EgressProxy
 // reconciler end-to-end against the real apiserver: the FQDN intent under a cilium or
 // calico operator backend emits the matching CNI-native policy (asserted as an
 // unstructured object — the suite installs stub Cilium/Calico CRDs), drops the GitHub
@@ -122,7 +122,7 @@ func TestV2_EgressProxy_FQDNModeCilium(t *testing.T) {
 	assert.True(t, apierrors.IsNotFound(err), "Calico policy must be absent under the cilium backend, got %v", err)
 }
 
-// TestV2_EgressProxy_FQDNExtraDestinations proves the Q242 G.1 deliverable-3
+// TestV2_EgressProxy_FQDNExtraDestinations proves the operator-destination
 // plumbing in FQDN mode under the cilium backend: an operator destinationFQDNs entry is appended to the
 // CiliumNetworkPolicy toFQDNs set and to the proxy CONNECT host-suffix env, and a
 // destinationCIDRs entry lands as an ipBlock peer on the standard NetworkPolicy
@@ -187,14 +187,14 @@ func TestV2_EgressProxy_FQDNExtraDestinations(t *testing.T) {
 	assert.True(t, npHasCIDRPeer(np, destCIDR), "destinationCIDRs must become an ipBlock peer even in FQDN mode")
 }
 
-// TestV2_EgressProxy_FQDNCarriesReferrerGHESHost covers Q506 #2. The GitHub host
-// a tenant uses lives on the referring ActionsGateway, not on the EgressProxy, so an
-// FQDN-mode GHES tenant used to get a policy naming six public hosts and nothing its
-// traffic touches. The gateway is applied AFTER the pool is Ready and the reconciles
-// its Ready status write queued have drained, so the assertion also proves the
-// referrer watch edge fires: with the suite's 2s resync disabled and no not-ready
-// requeue left running, nothing else can re-enqueue the proxy (the Q326 setup, for
-// the same reason).
+// TestV2_EgressProxy_FQDNCarriesReferrerGHESHost: the GitHub host a tenant uses lives
+// on the referring ActionsGateway, not on the EgressProxy, so a pool reading only its
+// own spec would give an FQDN-mode GHES tenant a policy naming six public hosts and
+// nothing its traffic touches. The gateway is applied AFTER the pool is Ready and the
+// reconciles its Ready status write queued have drained, so the assertion also proves
+// the referrer watch edge fires: with the suite's 2s resync disabled and no not-ready
+// requeue left running, nothing else can re-enqueue the proxy (the quota-watch test's
+// setup, for the same reason).
 func TestV2_EgressProxy_FQDNCarriesReferrerGHESHost(t *testing.T) {
 	const ns = "v2-ep-cilium-ghes"
 	const ghesHost = "ghes.example.com"
@@ -270,9 +270,9 @@ func TestV2_EgressProxy_FQDNCarriesReferrerGHESHost(t *testing.T) {
 		"the implicit GitHub hostnames must survive")
 }
 
-// TestV2_EgressProxy_FQDNOmitsUnallowlistedReferrerHost covers Q1322. githubURL is
-// tenant-authored, so before this an FQDN-mode pool's policy allowed TCP/443 to any
-// hostname a tenant put there, although the same host in spec.destinationFQDNs is
+// TestV2_EgressProxy_FQDNOmitsUnallowlistedReferrerHost: githubURL is
+// tenant-authored, so an FQDN-mode pool's policy must not allow TCP/443 to any
+// hostname a tenant puts there, since the same host in spec.destinationFQDNs is
 // refused at admission. Three gateways bind one pool: the suite's allowlisted
 // appliance, a host on no allowlist, and a wildcard whose parent domain is
 // allowlisted. Only the first may reach the emitted policy or the CONNECT allowlist,

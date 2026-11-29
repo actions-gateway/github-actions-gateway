@@ -102,9 +102,9 @@ func newDeployment(ns, name string) *appsv1.Deployment {
 	}
 }
 
-// TestGMC_TenantResourceGuard_ConfinesWritesToMarkedNamespaces verifies Q121/Q122:
-// the GMC ServiceAccount may create tenant resources (Secrets — Q121 write path,
-// and workload kinds like Deployments — Q122) only in namespaces carrying the
+// TestGMC_TenantResourceGuard_ConfinesWritesToMarkedNamespaces verifies that
+// the GMC ServiceAccount may create tenant resources (Secrets, and workload kinds
+// like Deployments) only in namespaces carrying the
 // actions-gateway.com/tenant=managed marker. A compromised GMC therefore
 // cannot write a Secret or deploy a workload into kube-system or any unmarked
 // namespace.
@@ -216,8 +216,8 @@ func newAddOnObject(gvk schema.GroupVersionKind, ns, name string) *unstructured.
 	return u
 }
 
-// TestGMC_TenantResourceGuard_ConfinesConfigMapAndAddOnWrites pins Q1321: the
-// guard matches the kinds the GMC ClusterRole gained write grants on after Q122,
+// TestGMC_TenantResourceGuard_ConfinesConfigMapAndAddOnWrites: the guard also
+// matches ConfigMaps and the add-on kinds the GMC ClusterRole grants writes on,
 // so ConfigMaps, CNI-native policies and ServiceMonitors are confined to marked
 // tenant namespaces like the original provisioning kinds. The ConfigMap
 // exceptions are each admitted, and each denial case breaks one of their
@@ -352,8 +352,8 @@ func readerBindingIn(ns, name string, ref rbacv1.RoleRef, subjects ...rbacv1.Sub
 	}
 }
 
-// TestGMC_TenantResourceGuard_AdmitsOnlyOwnReaderBindingDelete pins Q1271's
-// exception: outside a tenant namespace the GMC may delete its own
+// TestGMC_TenantResourceGuard_AdmitsOnlyOwnReaderBindingDelete pins the guard's
+// reader-binding exception: outside a tenant namespace the GMC may delete its own
 // gmc-tenant-secret-reader RoleBinding and nothing else. Each denial case breaks
 // exactly one of the exception's conditions, and asserts the guard's tenant
 // message so a denial from RBAC or a CEL error cannot pass for it.
@@ -478,7 +478,7 @@ func newServiceAccountTokenSecret(ns, name, serviceAccount string) *corev1.Secre
 	}
 }
 
-// TestGMC_TenantResourceGuard_DeniesServiceAccountTokenSecrets verifies Q1343: inside a
+// TestGMC_TenantResourceGuard_DeniesServiceAccountTokenSecrets verifies that inside a
 // marked tenant namespace, where the GMC may otherwise write Secrets and read them
 // back, it may neither create nor update a ServiceAccount token Secret, so it cannot
 // have the token controller mint a long-lived token for a tenant's ServiceAccount.

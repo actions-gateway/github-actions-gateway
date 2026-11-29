@@ -21,7 +21,7 @@ import (
 // TestV2_AGCRole_ScopedToItsOwnNamespace asks the apiserver what a v2 gateway's AGC
 // ServiceAccount may do, by impersonating it: the per-gateway RoleBinding to
 // agc-tenant-role grants its own namespace and nothing else, and the serviceaccounts
-// grant is get-only (Q1066). TestV2_ActionsGateway_ProvisionsAGCControlPlane asserts
+// grant is get-only. TestV2_ActionsGateway_ProvisionsAGCControlPlane asserts
 // the RoleBinding exists; this asserts what it permits.
 func TestV2_AGCRole_ScopedToItsOwnNamespace(t *testing.T) {
 	const (

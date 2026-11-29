@@ -14,7 +14,7 @@ import (
 )
 
 // These tests prove the v2 (actions-gateway.com) GMC kinds install into the
-// real apiserver and round-trip (Q149, M1 exit criterion), and that the
+// real apiserver and round-trip (the M1 exit criterion), and that the
 // CEL/structural validation behaves under real-apiserver semantics — defaulting and
 // the per-field immutability transitions only the apiserver applies. No reconciler is
 // exercised: M1 is the API foundation only.
@@ -32,7 +32,7 @@ func newV2ActionsGateway(ns, name string) *gmcv2.ActionsGateway {
 	}
 }
 
-// newV2WorkloadIdentityGateway builds a well-formed workload-identity (Q197)
+// newV2WorkloadIdentityGateway builds a well-formed workload-identity
 // ActionsGateway: the second credentials union member, with a Vault transit signer.
 func newV2WorkloadIdentityGateway(ns, name string) *gmcv2.ActionsGateway {
 	return &gmcv2.ActionsGateway{
@@ -69,7 +69,7 @@ func TestV2_ActionsGateway_RoundTripAndDefaulting(t *testing.T) {
 	var got gmcv2.ActionsGateway
 	require.NoError(t, k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: "acme"}, &got))
 	// securityProfile is no longer a per-gateway field in v2: it relocated to the
-	// namespace (actions-gateway.com/security-profile label, Q175 / §H.16 #7).
+	// namespace (actions-gateway.com/security-profile label, §H.16 #7).
 	assert.Equal(t, "info", got.Spec.LogLevel, "logLevel should default to info")
 	require.NotNil(t, got.Spec.Credentials.GitHubApp)
 	assert.Equal(t, gmcv2.CredentialTypeGitHubApp, got.Spec.Credentials.Type)
@@ -113,10 +113,10 @@ func TestV2_ActionsGateway_GitHubAppRefNameMutable(t *testing.T) {
 }
 
 // TestV2_ActionsGateway_CredentialsUnion exercises the spec.credentials discriminated
-// union (Q196) under real-apiserver CEL: the discriminator must be set to a known value,
+// union under real-apiserver CEL: the discriminator must be set to a known value,
 // and the member named by credentials.type must be present while every other member is
 // absent. These are the structural and CEL guarantees the v2 freeze depends on
-// (§H.15) — the shape that lets workload identity (Q197) join as a
+// (§H.15) — the shape that lets workload identity join as a
 // second member without another breaking change.
 func TestV2_ActionsGateway_CredentialsUnion(t *testing.T) {
 	const ns = "v2-ag-credentials"
@@ -244,7 +244,7 @@ func TestV2_EgressProxy_MinReplicasExceedingMaxRejected(t *testing.T) {
 	assert.True(t, apierrors.IsInvalid(err), "expected Invalid for minReplicas > maxReplicas, got %v", err)
 }
 
-// TestV2_EgressProxy_DestinationFQDNsRequireFQDNMode asserts the Q242 G.1
+// TestV2_EgressProxy_DestinationFQDNsRequireFQDNMode asserts the
 // cross-field rule: a host-suffix destinationFQDNs entry under the default CIDR
 // egressPolicyMode is rejected, because the standard NetworkPolicy cannot express
 // host suffixes (only an FQDN-aware CNI policy can).

@@ -17,7 +17,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
-// Proxy failure attribution, the pool side (Q1184), against the real apiserver: the
+// Proxy failure attribution, the pool side, against the real apiserver: the
 // CRD's cap on allowedNamespaces, and the Service shapes the fake client accepts
 // without validating (port names, a headless clusterIP).
 
@@ -167,7 +167,7 @@ func setGatewayAttribution(t *testing.T, key types.NamespacedName, value string)
 
 // A namespace with a RunnerSet that opts out keeps its port listening and admitted,
 // and its workers' egress to the range, across both reconcilers on the real
-// apiserver (Q1208). Nothing here waits out the hold: the unit tests release it on
+// apiserver. Nothing here waits out the hold: the unit tests release it on
 // a fake clock.
 func TestV2_EgressProxy_Attribution_HoldsAnOptedOutNamespacesPort(t *testing.T) {
 	const providerNS = "v2-attr-hold-provider"

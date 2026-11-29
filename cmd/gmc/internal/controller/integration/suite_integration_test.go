@@ -54,7 +54,7 @@ var (
 	webhookCancel context.CancelFunc
 )
 
-// egressTestAllowlist is the platform egress allowlist (Q242 G.1) the suite's
+// egressTestAllowlist is the platform egress allowlist the suite's
 // EgressProxy validating webhook is wired to. Its static set is deliberately broad
 // enough to permit every destination the reconciler tests request — golang.org
 // covers proxy.golang.org; the CIDRs cover the requested 10.x and 199.36.153.x/30
@@ -63,14 +63,14 @@ var (
 // this set.
 //
 // The EgressProxy reconciler reads the same list, as it does in production, to decide
-// which referrer GitHub hosts it emits (Q1322): ghes.example.com is the appliance the
+// which referrer GitHub hosts it emits: ghes.example.com is the appliance the
 // GHES tests bind, and any other non-GitHub host a gateway names is refused.
 var egressTestAllowlist = allowlist.NewEgressDestination(
 	[]string{"golang.org", "ghes.example.com"},
 	mustParseCIDRs("10.0.0.0/8", "199.36.153.0/24"),
 )
 
-// infraTestAllowlist is the infra-only PriorityClass allowlist (Q284) the suite wires
+// infraTestAllowlist is the infra-only PriorityClass allowlist the suite wires
 // into the EgressProxy and v2 ActionsGateway webhooks. It names one class the dedicated
 // scheduling admission test may reference; off-allowlist rejection is asserted against
 // this same set. Disjoint from the worker allowlist ("high") the RunnerSet webhook uses,
@@ -93,7 +93,7 @@ func mustParseCIDRs(ss ...string) []*net.IPNet {
 func TestMain(m *testing.M) {
 	// Fulfill controller-runtime's root logger first. This suite always outlives
 	// the 30-second mark at which an unfulfilled root logger dumps a goroutine
-	// stack to stderr mid-run (Q455); see package logtest.
+	// stack to stderr mid-run; see package logtest.
 	logtest.Install()
 
 	ctx, cancel = context.WithCancel(context.Background())
@@ -107,19 +107,19 @@ func TestMain(m *testing.M) {
 		CRDDirectoryPaths: []string{
 			// The v2 (actions-gateway.com) CRDs live in the neutral api module, reached
 			// through a testdata/ symlink so the reads resolve inside this module root
-			// and go keeps them as test-cache inputs (Q902): the five tenant kinds plus
+			// and go keeps them as test-cache inputs: the five tenant kinds plus
 			// the cluster-scoped PriorityClassAllowlist the
-			// priorityclass-allowlist-guard policy uses as its paramKind (Q492).
+			// priorityclass-allowlist-guard policy uses as its paramKind.
 			"testdata/crd",
-			// Stub Cilium/Calico CRDs (Q208) so the FQDN-mode unstructured apply lands
+			// Stub Cilium/Calico CRDs so the FQDN-mode unstructured apply lands
 			// against the test apiserver. Minimal preserve-unknown-fields schemas — real
 			// clusters install the CNI's own CRDs.
 			"testdata/cni-crds",
-			// Stub monitoring.coreos.com ServiceMonitor CRD (Q324) so the tenant
+			// Stub monitoring.coreos.com ServiceMonitor CRD so the tenant
 			// ServiceMonitor apply lands against the test apiserver. Real clusters
 			// install the Prometheus Operator's own CRD.
 			"testdata/monitoring-crds",
-			// Stub autoscaling.k8s.io VerticalPodAutoscaler CRD (Q360) so the managed
+			// Stub autoscaling.k8s.io VerticalPodAutoscaler CRD so the managed
 			// AGC autoscaler apply lands against the test apiserver. Real clusters
 			// install the Kubernetes vertical-pod-autoscaler's own CRD. The
 			// CRD-ABSENT half of the opt-in is unit-tested (a RESTMapper that matches
@@ -202,26 +202,26 @@ func startValidatingWebhook() error {
 	// create in the suite would fail with a connection error.
 	// A nil PriorityClass allowlist is the secure default (no named class permitted).
 	// Suite templates name no PriorityClass; the
-	// Q289 gate is exercised against a live, ConfigMap-backed allowlist in
+	// PriorityClass gate is exercised against a live, watched allowlist in
 	// priorityclass_allowlist_test.go.
 	if err := webhookv2.SetupRunnerTemplateWebhooksWithManager(mgr, &webhookv2.RunnerTemplateCustomValidator{}); err != nil {
 		return fmt.Errorf("register RunnerTemplate webhooks: %w", err)
 	}
 	// The same ValidatingWebhookConfiguration also carries the EgressProxy webhook
-	// (Q242 G.1, failurePolicy=Fail), so this server must serve its path or every
+	// (failurePolicy=Fail), so this server must serve its path or every
 	// EgressProxy create in the suite would fail closed. It is wired to a fixed
 	// static allowlist (egressTestAllowlist) broad enough to permit the destinations
 	// the reconciler tests request; the dedicated admission test asserts off-allowlist
-	// rejection against the same set. The FQDN backend is cilium (Q245) so an FQDN-intent
+	// rejection against the same set. The FQDN backend is cilium so an FQDN-intent
 	// EgressProxy is admitted here (backend != none); the FQDN+none admission rejection is
 	// covered by the webhook unit test, which can vary the backend freely.
-	// Q284: also gate spec.scheduling.priorityClassName against the infra-only
+	// Also gate spec.scheduling.priorityClassName against the infra-only
 	// allowlist. Wired to infraTestAllowlist so the dedicated scheduling admission test
 	// can exercise both allow and deny against a known set.
 	if err := webhookv2.SetupEgressProxyWebhookWithManager(mgr, egressTestAllowlist, controller.FQDNBackendCilium, infraTestAllowlist); err != nil {
 		return fmt.Errorf("register EgressProxy webhook: %w", err)
 	}
-	// Q284: the new v2 ActionsGateway validating webhook. The installed
+	// The v2 ActionsGateway validating webhook. The installed
 	// ValidatingWebhookConfiguration now carries vactionsgateway-v2.kb.io
 	// (failurePolicy=Fail), so this server MUST serve its path or every v2
 	// ActionsGateway create in the suite would fail closed. Gates
@@ -230,8 +230,8 @@ func startValidatingWebhook() error {
 		return fmt.Errorf("register v2 ActionsGateway webhook: %w", err)
 	}
 	// The same ValidatingWebhookConfiguration also carries the RunnerSet webhook
-	// (Q264 P3, failurePolicy=Fail), which enforces ScaleSet runnerLabel uniqueness
-	// and gates priorityTiers against the PriorityClass allowlist (Q289); this
+	// (failurePolicy=Fail), which enforces ScaleSet runnerLabel uniqueness
+	// and gates priorityTiers against the PriorityClass allowlist; this
 	// server must serve its path or every RunnerSet create in the suite would fail
 	// closed. The static allowlist carries one tier class, "high". The gate's own
 	// semantics — including the nil/secure default — are exercised in
@@ -304,7 +304,7 @@ func waitForWebhookReady(opts envtest.WebhookInstallOptions) error {
 }
 
 // agcTenantRoleRulesPath is the Helm chart fragment that single-sources the
-// agc-tenant-role permission rules (Q143). The chart embeds it via .Files.Get in
+// agc-tenant-role permission rules. The chart embeds it via .Files.Get in
 // templates/agc-tenant-role.yaml; this suite reads the SAME file so the role
 // granted in envtest is byte-identical to the one production ships — the
 // RBAC-scope test can never silently drift from the deployed permission set.
@@ -348,7 +348,7 @@ func startEgressProxyReconciler(t *testing.T, ipCache *controller.IPRangeCache) 
 }
 
 // startEgressProxyReconcilerWithServiceMonitor is startEgressProxyReconciler with the
-// tenant ServiceMonitor toggle on (Q324), so a test can prove the per-EgressProxy
+// tenant ServiceMonitor toggle on, so a test can prove the per-EgressProxy
 // ServiceMonitor is created against the stub monitoring.coreos.com CRD.
 func startEgressProxyReconcilerWithServiceMonitor(t *testing.T, ipCache *controller.IPRangeCache) {
 	t.Helper()
@@ -357,7 +357,7 @@ func startEgressProxyReconcilerWithServiceMonitor(t *testing.T, ipCache *control
 }
 
 // startEgressProxyReconcilerWithBackend is startEgressProxyReconciler with an explicit
-// FQDN egress backend (Q245), so a test can drive the FQDN intent through the operator's
+// FQDN egress backend, so a test can drive the FQDN intent through the operator's
 // chosen mechanism (cilium/calico/gke).
 func startEgressProxyReconcilerWithBackend(t *testing.T, ipCache *controller.IPRangeCache, backend controller.FQDNBackend) {
 	t.Helper()
@@ -368,14 +368,14 @@ func startEgressProxyReconcilerWithBackend(t *testing.T, ipCache *controller.IPR
 // startEgressProxyReconcilerNoResync is startEgressProxyReconciler with the manager's
 // default (effectively infinite) cache sync period instead of the suite's 2s resync.
 // That silences one of three periodic re-enqueues, not all of them. A not-ready pool
-// short-requeues every 15s, so the caller must drive the proxy Deployment Ready (Q326).
+// short-requeues every 15s, so the caller must drive the proxy Deployment Ready.
 // The egress recheck requeues every egressStaleThreshold/8 — ~6h at the 49h default —
 // and no cache state changes that, so a test clears it by finishing first, never by
 // disabling it: isolation here is time-bounded, not absolute.
 //
 // Ready is not dormant: the status writes that make the pool Ready queue one or two
 // more reconciles, and one that starts after the trigger under test carries it with
-// the watch deleted (Q541). Call waitIdle on the returned counter before the trigger.
+// the watch deleted. Call waitIdle on the returned counter before the trigger.
 // waitIdle sees only queued and running reconciles, not a pending not-ready
 // RequeueAfter; that timer is spent by the Ready reconcile because controller-runtime
 // v0.25.1's default priority queue holds one entry per key.
@@ -392,13 +392,13 @@ func startEgressProxyReconcilerOpts(t *testing.T, ipCache *controller.IPRangeCac
 }
 
 // startEgressProxyReconcilerFull is the underlying constructor; enableServiceMonitor
-// toggles the per-EgressProxy ServiceMonitor provisioning (Q324).
+// toggles the per-EgressProxy ServiceMonitor provisioning.
 func startEgressProxyReconcilerFull(t *testing.T, ipCache *controller.IPRangeCache, backend controller.FQDNBackend, syncPeriod *time.Duration, enableServiceMonitor bool) *reconcileCounter {
 	t.Helper()
 	return startEgressProxyReconcilerAllowlisted(t, ipCache, backend, syncPeriod, enableServiceMonitor, egressTestAllowlist)
 }
 
-// startEgressProxyReconcilerAllowlisted takes the platform egress allowlist (Q1322);
+// startEgressProxyReconcilerAllowlisted takes the platform egress allowlist;
 // every other constructor passes the suite's static list.
 func startEgressProxyReconcilerAllowlisted(t *testing.T, ipCache *controller.IPRangeCache, backend controller.FQDNBackend, syncPeriod *time.Duration, enableServiceMonitor bool, egressAllowlist *allowlist.EgressDestinationAllowlist) *reconcileCounter {
 	t.Helper()

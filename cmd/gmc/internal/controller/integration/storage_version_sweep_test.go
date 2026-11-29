@@ -21,7 +21,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// These run gag-migrate's storage-version sweep (Q1086) against the real apiserver.
+// These run gag-migrate's storage-version sweep against the real apiserver.
 // The suite installs CRDs that serve v2 alone, so a test of a 1.x cluster first
 // recreates that state on the CRD it needs: v2beta1 served again (serveV2beta1),
 // objects persisted at it, and v2beta1 listed in status.storedVersions.

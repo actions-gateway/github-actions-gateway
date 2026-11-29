@@ -19,7 +19,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// The Q1322 pod-shape rules through the real apiserver: a namespaced RunnerTemplate
+// The pod-shape rules through the real apiserver: a namespaced RunnerTemplate
 // must meet the Pod Security Standards baseline level and the restricted level's
 // volume types, and neither template kind may project a ServiceAccount token. The
 // two TestUpstream tests pin the apiserver behaviour the rules exist for.

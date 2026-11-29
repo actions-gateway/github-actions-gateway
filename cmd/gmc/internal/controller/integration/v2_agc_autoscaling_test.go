@@ -20,7 +20,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
-// Managed AGC right-sizing (Q360). The suite installs a stub autoscaling.k8s.io
+// Managed AGC right-sizing. The suite installs a stub autoscaling.k8s.io
 // VerticalPodAutoscaler CRD (testdata/autoscaling-crds), so these tests cover the
 // CRD-PRESENT half end-to-end: the opt-in stamps an owner-referenced autoscaler with
 // the bounds derived from spec.agcResources, and removing the opt-in prunes it. The

@@ -16,7 +16,7 @@ import (
 )
 
 // A GitHub Enterprise Server gateway must reach its own appliance's REST API, not
-// api.github.com (Q506 #1). The AGC resolves that base from GITHUB_API_BASE_URL and
+// api.github.com. The AGC resolves that base from GITHUB_API_BASE_URL and
 // falls back to api.github.com when it is unset, and nothing on either provisioning
 // path set it — so a GHES tenant POSTed its App JWT to a host that had never issued
 // the App and failed at token exchange before acquiring any job.

@@ -19,7 +19,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
-// These tests exercise the Q245 intent/backend split end-to-end against the real
+// These tests exercise the FQDN intent/backend split end-to-end against the real
 // apiserver: the tenant expresses egressPolicyMode: FQDN (intent only) and the operator's
 // --fqdn-policy-backend picks the mechanism. With backend=gke the GMC emits a managed GKE
 // FQDNNetworkPolicy (asserted as an unstructured object — the suite installs a stub
@@ -74,7 +74,7 @@ func TestV2_EgressProxy_FQDNIntent_GKEBackend(t *testing.T) {
 	}
 	assert.True(t, sawAPI, "GKE matches must include api.github.com")
 
-	// SECURITY INVARIANT (Q245): the base default-deny NetworkPolicy must PERSIST alongside
+	// SECURITY INVARIANT: the base default-deny NetworkPolicy must PERSIST alongside
 	// the additive-allow GKE FQDNNetworkPolicy — the GKE object only widens the union, it
 	// never replaces the base. It must exist, deny GitHub egress (CIDR rule dropped), and
 	// still allow DNS. If the base NP were dropped, GKE's union semantics would open egress.

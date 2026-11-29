@@ -16,7 +16,7 @@ import (
 )
 
 // These tests assert that the v2 ActionsGateway and EgressProxy reconcilers emit
-// Kubernetes Events for their meaningful transitions (Q305), so `kubectl describe`
+// Kubernetes Events for their meaningful transitions, so `kubectl describe`
 // surfaces provisioning/credential/readiness activity rather than an empty Events
 // list. envtest runs no kubelet, so neither pool becomes ready — that is exactly the
 // path that produces the provisioning-start, cert-issuance, and not-ready Events we

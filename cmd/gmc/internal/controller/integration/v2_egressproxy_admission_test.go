@@ -17,7 +17,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// These tests exercise the Q242 G.1 EgressProxy validating webhook end-to-end
+// These tests exercise the EgressProxy validating webhook end-to-end
 // against the real apiserver: the suite registers it wired to egressTestAllowlist
 // (static FQDN suffix golang.org; CIDRs 10.0.0.0/8 and 199.36.153.0/24). The webhook
 // gates the tenant-authorable destinationFQDNs/destinationCIDRs against that
@@ -122,8 +122,9 @@ func TestV2_EgressProxy_Admission_NoProxyCIDRs(t *testing.T) {
 }
 
 // ghesAdmissionGateway builds a v2 ActionsGateway bound to the given (GHES) GitHub
-// URL for the Q322 admission cases. The credentials Secret need not exist: admission
-// never resolves it (the reconciler surfaces a missing Secret as a runtime condition).
+// URL for the GHES noProxyCIDRs admission cases. The credentials Secret need not
+// exist: admission never resolves it (the reconciler surfaces a missing Secret as a
+// runtime condition).
 func ghesAdmissionGateway(name, ns, gitHubURL, proxyRef string) *gmcv2.ActionsGateway {
 	gw := &gmcv2.ActionsGateway{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns},
@@ -141,10 +142,10 @@ func ghesAdmissionGateway(name, ns, gitHubURL, proxyRef string) *gmcv2.ActionsGa
 	return gw
 }
 
-// TestV2_EgressProxy_Admission_ReferrerGHESHost is the proxy side of the Q322 guard
-// end-to-end: with a gateway bound to a GitHub Enterprise Server host referencing the
-// proxy, a spec.noProxyCIDRs entry covering that GHES host is rejected through the
-// real apiserver, while internal entries stay admitted.
+// TestV2_EgressProxy_Admission_ReferrerGHESHost is the proxy side of the GHES
+// noProxyCIDRs guard end-to-end: with a gateway bound to a GitHub Enterprise Server
+// host referencing the proxy, a spec.noProxyCIDRs entry covering that GHES host is
+// rejected through the real apiserver, while internal entries stay admitted.
 func TestV2_EgressProxy_Admission_ReferrerGHESHost(t *testing.T) {
 	const ns = "v2-ep-adm-ghes"
 	createNamespace(t, ns)
@@ -175,10 +176,10 @@ func TestV2_EgressProxy_Admission_ReferrerGHESHost(t *testing.T) {
 	t.Cleanup(func() { _ = k8sClient.Delete(ctx, good) })
 }
 
-// TestV2_Referrer_Admission_GHESHostInExistingProxy is the referrer side of the Q322
-// guard end-to-end: a proxy whose noProxyCIDRs would exclude a GHES host is admitted
-// while nothing binds that host, but the gateway (defaultProxyRef) or RunnerSet
-// (proxyRef) write that assembles the bypass pair afterwards is rejected.
+// TestV2_Referrer_Admission_GHESHostInExistingProxy is the referrer side of the GHES
+// noProxyCIDRs guard end-to-end: a proxy whose noProxyCIDRs would exclude a GHES host
+// is admitted while nothing binds that host, but the gateway (defaultProxyRef) or
+// RunnerSet (proxyRef) write that assembles the bypass pair afterwards is rejected.
 func TestV2_Referrer_Admission_GHESHostInExistingProxy(t *testing.T) {
 	const ns = "v2-ref-adm-ghes"
 	createNamespace(t, ns)
@@ -229,8 +230,8 @@ func TestV2_Referrer_Admission_GHESHostInExistingProxy(t *testing.T) {
 }
 
 // TestV2_EgressProxy_Admission_NoProxyForms verifies the apiserver rejects the
-// NO_PROXY forms that exempt a GitHub host without spelling it as a bare suffix
-// (Q1322): a comma-carrying entry, a wildcard, and a port-qualified host.
+// NO_PROXY forms that exempt a GitHub host without spelling it as a bare suffix:
+// a comma-carrying entry, a wildcard, and a port-qualified host.
 func TestV2_EgressProxy_Admission_NoProxyForms(t *testing.T) {
 	const ns = "v2-ep-adm-noproxy-forms"
 	createNamespace(t, ns)
@@ -259,7 +260,7 @@ func TestV2_EgressProxy_Admission_NoProxyForms(t *testing.T) {
 
 // TestV2_EgressProxy_Admission_CrossNamespaceReferrer verifies the noProxyCIDRs
 // guard compares a shared EgressProxy with the referrers in the namespaces it
-// grants, from both sides, through the real apiserver (Q1322).
+// grants, from both sides, through the real apiserver.
 func TestV2_EgressProxy_Admission_CrossNamespaceReferrer(t *testing.T) {
 	const provider, consumer = "v2-ep-adm-xns-provider", "v2-ep-adm-xns-consumer"
 	createNamespace(t, provider)
@@ -330,7 +331,7 @@ func TestV2_EgressProxy_Admission_CrossNamespaceReferrer(t *testing.T) {
 
 // TestV2_EgressProxy_Admission_StoredNoProxyEntryKeepsWorking verifies an EgressProxy
 // stored with an entry the guard now refuses still takes an edit that leaves
-// noProxyCIDRs alone, while a new object or a changed list is refused (Q1322). The
+// noProxyCIDRs alone, while a new object or a changed list is refused. The
 // stored value is planted with the webhook scoped away from the namespace, which is
 // the state an upgrade from a release without the rule leaves.
 func TestV2_EgressProxy_Admission_StoredNoProxyEntryKeepsWorking(t *testing.T) {
@@ -397,8 +398,8 @@ func TestV2_EgressProxy_Admission_NoDestinationsAlwaysAllowed(t *testing.T) {
 	t.Cleanup(func() { _ = k8sClient.Delete(ctx, ep) })
 }
 
-// TestV2_EgressProxy_AliasRejectedBySchema pins what replaced the Q1085 admission
-// guard: v2 is the only served version and its enum does not define CiliumFQDN or
+// TestV2_EgressProxy_AliasRejectedBySchema pins the schema refusing the FQDN mode
+// aliases: v2 is the only served version and its enum does not define CiliumFQDN or
 // CalicoFQDN, so the apiserver refuses either before admission runs.
 func TestV2_EgressProxy_AliasRejectedBySchema(t *testing.T) {
 	const ns = "v2-ep-alias-schema"

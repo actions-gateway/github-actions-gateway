@@ -12,7 +12,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// These tests exercise the v2 reserved-pod-field validating webhook (Q163, M2)
+// These tests exercise the v2 reserved-pod-field validating webhook (M2)
 // through the real apiserver. The webhook implements the per-container checks the
 // M1 CRD CEL rules cannot afford (an unbounded containers-array walk): rejecting the
 // AGC-injected proxy env vars on every template, and rejecting privileged containers

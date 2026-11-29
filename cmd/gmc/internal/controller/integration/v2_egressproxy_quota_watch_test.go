@@ -19,7 +19,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
-// Q326: the v2 EgressProxy reconciler's ResourceQuota watch, proven against a real
+// The v2 EgressProxy reconciler's ResourceQuota watch, proven against a real
 // apiserver with real watch semantics. The reconciler runs WITHOUT the suite's 2s
 // cache resync (startEgressProxyReconcilerNoResync) and the proxy pool is driven to
 // Ready first. Each trigger waits for the reconciles the previous status write queued
@@ -29,7 +29,7 @@ import (
 // TestV2_EgressProxy_QuotaEditRetriggersReconcile proves an admin's ResourceQuota
 // create/edit promptly refreshes the EgressProxy's ProxyQuotaPressure condition:
 // creating a tight quota trips it, and raising the quota's .spec.hard clears it —
-// with no EgressProxy write or child event in between (Q326).
+// with no EgressProxy write or child event in between.
 func TestV2_EgressProxy_QuotaEditRetriggersReconcile(t *testing.T) {
 	const ns = "v2-ep-quota-watch"
 	createNamespace(t, ns)

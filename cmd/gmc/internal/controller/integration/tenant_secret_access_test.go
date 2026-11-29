@@ -128,7 +128,7 @@ func credentialUnavailable(t *testing.T, ns, name string) func() bool {
 	}
 }
 
-// TestGMC_TenantSecretAccess_ScopesReadsToTenantNamespaces pins Q1188: the GMC,
+// TestGMC_TenantSecretAccess_ScopesReadsToTenantNamespaces: the GMC,
 // running under its shipped RBAC, provisions a tenant gateway and reacts to its
 // credential Secret appearing and disappearing, while it cannot read a Secret in
 // an unmarked namespace, list Secrets cluster-wide, or bind its reader there. The
@@ -214,7 +214,7 @@ func TestGMC_TenantSecretAccess_ScopesReadsToTenantNamespaces(t *testing.T) {
 	require.NoError(t, gmc.Delete(ctx, allowed))
 }
 
-// TestGMC_TenantSecretAccess_DeletesReaderBindingOutsideTenants pins Q1271: the
+// TestGMC_TenantSecretAccess_DeletesReaderBindingOutsideTenants: the
 // GMC, under its shipped RBAC and the real guard, removes its reader binding from
 // a namespace that stops being a tenant. The legacy namespace stands in for the
 // v2.0.0 upgrade: a 1.x GMC bound its reader there, and only the v1 marker
@@ -258,7 +258,7 @@ func TestGMC_TenantSecretAccess_DeletesReaderBindingOutsideTenants(t *testing.T)
 		"unmarking a tenant namespace removes the GMC's reader binding")
 }
 
-// TestGMC_TenantSecretAccess_UnmarkRevokesEveryGMCBinding pins Q1328: unmarking a
+// TestGMC_TenantSecretAccess_UnmarkRevokesEveryGMCBinding: unmarking a
 // tenant namespace has to leave the GMC with no Secret read there. The unmark
 // removes one binding by name, so the guard must stop the GMC writing any other
 // RoleBinding that would grant it Secret reads: a second binding to its reader, or
@@ -312,7 +312,7 @@ func TestGMC_TenantSecretAccess_UnmarkRevokesEveryGMCBinding(t *testing.T) {
 	}, 5*time.Second, 25*time.Millisecond).Should(gomega.BeTrue(), "an ex-tenant namespace must grant the GMC no Secret read")
 }
 
-// TestGMC_Teardown_HoldsWorkloadPolicyForWorkerPod pins Q1328 under the GMC's
+// TestGMC_Teardown_HoldsWorkloadPolicyForWorkerPod runs under the GMC's
 // shipped RBAC: deleting a gateway keeps its workload NetworkPolicy, and its
 // finalizer, while a worker pod of a bound RunnerSet is still present. The
 // RunnerSet reports no jobs, as it does once the AGC has issued its deletes, and a
@@ -376,7 +376,7 @@ func TestGMC_Teardown_HoldsWorkloadPolicyForWorkerPod(t *testing.T) {
 	require.True(t, apierrors.IsNotFound(k8sClient.Get(ctx, npKey, &networkingv1.NetworkPolicy{})))
 }
 
-// TestGMC_Teardown_FinalizesInTerminatingNamespace pins the Q1328 review finding:
+// TestGMC_Teardown_FinalizesInTerminatingNamespace:
 // deleting a tenant namespace revokes the reader binding the teardown hold lists
 // Pods through, so the hold must not apply there or the gateway never finalizes.
 // envtest runs no namespace controller, so the namespace's binding delete is done by

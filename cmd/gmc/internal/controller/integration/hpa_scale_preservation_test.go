@@ -17,8 +17,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// These tests pin the Q283 contract for an HPA-targeted proxy pool Deployment: the
-// reconciler owns the replica *floor*, the HPA owns everything above it.
+// These tests pin the replica-ownership contract for an HPA-targeted proxy pool
+// Deployment: the reconciler owns the replica *floor*, the HPA everything above it.
 //
 // Before the fix both proxy reconcilers blanket-copied the builder's DeploymentSpec
 // (whose Replicas is minReplicas) on every pass, so an HPA scale-out was reverted

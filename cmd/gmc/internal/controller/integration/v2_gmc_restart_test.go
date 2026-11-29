@@ -17,8 +17,8 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
-// TestV2_GMCRestart_LeavesTheAGCDeploymentUntouched pins the property Q587 asked
-// about: a GMC process replaced by another one holding the same configuration
+// TestV2_GMCRestart_LeavesTheAGCDeploymentUntouched pins the restart
+// property: a GMC process replaced by another one holding the same configuration
 // must not re-render a tenant's AGC Deployment, because a changed pod template
 // means a new pod-template-hash, a new ReplicaSet, and a rolled tenant control
 // plane.

@@ -138,8 +138,8 @@ func TestV2_EgressProxy_Attribution_RunsUnderTheShippedRBAC(t *testing.T) {
 }
 
 // A namespace that opts in after another is already projected changes the
-// attributed set, so the pool reissues a bundle that already exists, which is a
-// patch on two owned Secrets (Q1200, Q1214).
+// attributed set, so the pool reissues a bundle that already exists: an update of
+// two owned Secrets, since the shipped RBAC grants no patch on them.
 func TestV2_EgressProxy_Attribution_AddsASecondConsumerUnderTheShippedRBAC(t *testing.T) {
 	installGMCShippedRBAC(t)
 	const providerNS = "v2-attr-rbac-second-provider"
@@ -193,7 +193,7 @@ func TestV2_EgressProxy_Attribution_AddsASecondConsumerUnderTheShippedRBAC(t *te
 
 // A departing namespace with a RunnerSet is held, not withdrawn outright, under
 // the same shipped RBAC: the hold reads RunnerSets and records itself on the pool
-// Deployment, and neither may need a grant the GMC lacks (Q1208).
+// Deployment, and neither may need a grant the GMC lacks.
 func TestV2_EgressProxy_Attribution_HoldsUnderTheShippedRBAC(t *testing.T) {
 	installGMCShippedRBAC(t)
 	const providerNS = "v2-attr-rbac-hold-provider"
@@ -253,7 +253,7 @@ func TestV2_EgressProxy_Attribution_HoldsUnderTheShippedRBAC(t *testing.T) {
 
 // A tenant can label a ConfigMap in its own namespace as another tenant's
 // attribution projection and pair it with a Secret the GMC cannot blank. The
-// victim's pool must still provision rather than stall on the withdrawal (Q1324).
+// victim's pool must still provision rather than stall on the withdrawal.
 func TestV2_EgressProxy_Attribution_ForeignUnblankableSecretDoesNotStallThePool(t *testing.T) {
 	installGMCShippedRBAC(t)
 	const victimNS = "v2-attr-stall-victim"

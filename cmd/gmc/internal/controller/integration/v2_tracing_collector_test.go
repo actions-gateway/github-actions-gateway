@@ -117,8 +117,8 @@ func TestV2_Tracing_Admission(t *testing.T) {
 }
 
 // TestV2_Tracing_EndpointAdmission runs each spelling through the real apiserver. The rejected
-// ones are those the exporter sends to 127.0.0.1:4317 (otlptracegrpc v1.47.0, the table in
-// Q1281's PR), and the accepted ones are what must not be refused: a scheme-less name dials
+// ones are those the exporter sends to 127.0.0.1:4317 (measured on otlptracegrpc
+// v1.47.0), and the accepted ones are what must not be refused: a scheme-less name dials
 // that name, and the exporter trims surrounding whitespace.
 func TestV2_Tracing_EndpointAdmission(t *testing.T) {
 	const ns = "v2-tracing-endpoint"

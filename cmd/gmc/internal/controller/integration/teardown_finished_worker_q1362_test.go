@@ -22,12 +22,12 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// These pin Q1362 under the GMC's shipped RBAC. A worker pod whose job finished is in
-// no RunnerSet job count, so the Q547 drain gate used to pass with it still present:
-// the GMC deleted the AGC, the pod's only reaper, and the Q1328 hold then kept the
-// workload NetworkPolicy, and the gateway's finalizer, until something else deleted
-// the pod. On the release gate that was the autoscaler removing the node. The drain
-// gate now also waits for every bound worker pod to carry a deletion timestamp.
+// These run under the GMC's shipped RBAC. A worker pod whose job finished is in
+// no RunnerSet job count, so a drain gate that counted jobs alone would pass with it
+// still present: the GMC would delete the AGC, the pod's only reaper, and the
+// teardown hold would then keep the workload NetworkPolicy, and the gateway's
+// finalizer, until something else deletes the pod. So the drain gate also waits for
+// every bound worker pod to carry a deletion timestamp.
 
 // teardownTenant creates a marked tenant namespace holding gateway gwName and a
 // RunnerSet setName bound to it that reports no jobs, starts the GMC as its
@@ -131,7 +131,7 @@ func TestGMC_Teardown_WaitsForTheAGCToDeleteAFinishedWorker(t *testing.T) {
 
 // TestGMC_Teardown_RunningWorkerStaysHeldUntilGone: a worker still running job code
 // holds teardown twice over. The drain gate keeps the AGC until it has deleted the
-// pod, and the Q1328 hold keeps the workload NetworkPolicy while the pod terminates.
+// pod, and the teardown hold keeps the workload NetworkPolicy while the pod terminates.
 func TestGMC_Teardown_RunningWorkerStaysHeldUntilGone(t *testing.T) {
 	const ns, gwName, setName = "teardown-running-tenant", "gw-running", "running-set"
 	const grace = "test.actions-gateway.com/kubelet-grace"
@@ -161,7 +161,7 @@ func TestGMC_Teardown_RunningWorkerStaysHeldUntilGone(t *testing.T) {
 // TestGMC_Teardown_FinishedWorkerWithNoAGCPastTheDeadline: with no AGC to delete the
 // pod, the drain gate still gives up at its deadline, and the rest of the control
 // plane goes. The finished pod then holds the workload NetworkPolicy, as any pod the
-// AGC never reaped does (Q1328), until something deletes it. The clock runs ahead of
+// AGC never reaped does, until something deletes it. The clock runs ahead of
 // the deadline from the start.
 func TestGMC_Teardown_FinishedWorkerWithNoAGCPastTheDeadline(t *testing.T) {
 	const ns, gwName, setName = "teardown-deadline-tenant", "gw-deadline", "deadline-set"

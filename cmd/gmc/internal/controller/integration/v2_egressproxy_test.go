@@ -23,7 +23,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
-// These tests exercise the v2 EgressProxy reconciler (Q163, M2) end-to-end against
+// These tests exercise the v2 EgressProxy reconciler (M2) end-to-end against
 // the real apiserver: a standalone EgressProxy is reconciled into a proxy pool it
 // owns (Deployment/Service/HPA/PDB/NetworkPolicy + self-signed proxy TLS Secret),
 // every child carries a controller owner reference for cascade GC, defaulting flows
@@ -102,7 +102,7 @@ func TestV2_EgressProxy_ReconcilesOwnedProxyPool(t *testing.T) {
 	assert.Equal(t, int32(3), *dep.Spec.Replicas, "replicas should track minReplicas")
 	assert.Equal(t, egressProxyName, dep.Spec.Template.Labels[proxyIdentityLabel()], "pod template carries the egress-proxy identity label")
 	assert.Equal(t, egressProxyName, dep.Spec.Selector.MatchLabels[proxyIdentityLabel()], "selector keys on the egress-proxy identity")
-	// Q205: recommended app.kubernetes.io/* metadata on the Deployment and its pods,
+	// Recommended app.kubernetes.io/* metadata on the Deployment and its pods,
 	// additive to the functional identity selector above.
 	assert.Equal(t, "actions-gateway-proxy", dep.Labels[apilabels.Name])
 	assert.Equal(t, egressProxyName, dep.Labels[apilabels.Instance])
@@ -244,7 +244,7 @@ func containerEnv(t *testing.T, dep appsv1.Deployment) map[string]string {
 }
 
 // npHasCIDRPeer reports whether np carries a port-443 ipBlock egress rule for the
-// exact CIDR (used to assert an operator destinationCIDRs entry lands as a peer).
+// exact CIDR, for asserting that an operator destinationCIDRs entry lands as a peer.
 func npHasCIDRPeer(np networkingv1.NetworkPolicy, cidr string) bool {
 	for _, rule := range np.Spec.Egress {
 		on443 := false
@@ -265,7 +265,7 @@ func npHasCIDRPeer(np networkingv1.NetworkPolicy, cidr string) bool {
 	return false
 }
 
-// TestV2_EgressProxy_DestinationCIDRsInjected proves the Q242 G.1 deliverable-3
+// TestV2_EgressProxy_DestinationCIDRsInjected proves the operator-destination
 // plumbing in the default CIDR mode: an EgressProxy that lists destinationCIDRs gets
 // (1) the proxy CONNECT allowlist env injected — host suffixes carry the implicit
 // GitHub hostnames and PROXY_ALLOWED_CIDRS carries the operator's range — and (2) the
@@ -335,7 +335,7 @@ func TestV2_EgressProxy_NoDestinationsTransportOnly(t *testing.T) {
 }
 
 // TestV2_EgressProxy_LogLevelChange_RollsProxy verifies the per-pool verbosity
-// knob (Q327, v1 parity): an EgressProxy with no spec.logLevel lands LOG_LEVEL=info
+// knob (v1 parity): an EgressProxy with no spec.logLevel lands LOG_LEVEL=info
 // on the proxy container (the apiserver applies the CRD default), and flipping it
 // to debug updates the pod template — the rolling-restart path that makes the new
 // level take effect. Mirrors the v1 TestGMC_LogLevelChange_RollsAGCAndProxy.
@@ -391,7 +391,7 @@ func findCondition(conds []metav1.Condition, condType string) *metav1.Condition 
 }
 
 // TestV2_EgressProxy_ProvisionsMetricsMTLS proves the EgressProxy reconciler wires the
-// proxy metrics-mTLS stack end to end (Q324): a per-EgressProxy server bundle mounted
+// proxy metrics-mTLS stack end to end: a per-EgressProxy server bundle mounted
 // into the proxy, a scraper client bundle published for monitoring, the metrics port
 // on the Service, the PROXY_METRICS_* env on the container, and the metrics-scrape
 // ingress rule on the NetworkPolicy — all at parity with the classic proxy, with no
@@ -479,7 +479,7 @@ func TestV2_EgressProxy_ProvisionsMetricsMTLS(t *testing.T) {
 
 // TestV2_EgressProxy_ProvisionsServiceMonitor proves that with the tenant
 // ServiceMonitor toggle on, the reconciler creates the per-EgressProxy ServiceMonitor
-// (Q324) with the scrape TLS config Prometheus needs — owned for GC, targeting the
+// with the scrape TLS config Prometheus needs — owned for GC, targeting the
 // metrics port over HTTPS, presenting the scraper client bundle and pinning serverName
 // to a SAN on the metrics server cert.
 func TestV2_EgressProxy_ProvisionsServiceMonitor(t *testing.T) {
@@ -517,7 +517,7 @@ func TestV2_EgressProxy_ProvisionsServiceMonitor(t *testing.T) {
 }
 
 // TestV2_EgressProxy_UnmanagedAutoscalingLifecycle proves the managedAutoscaling
-// opt-out (Q173) against the real apiserver: the CRD defaults the field to true, a
+// opt-out against the real apiserver: the CRD defaults the field to true, a
 // pool created with managedAutoscaling: false gets its Deployment (and the rest of
 // the pool) but no HPA, flipping to true provisions the managed HPA, and flipping
 // back to false deletes it — so an operator's replacement autoscaler never fights a
@@ -588,7 +588,7 @@ func TestV2_EgressProxy_UnmanagedAutoscalingLifecycle(t *testing.T) {
 }
 
 // TestV2_EgressProxy_AuditLoggingChange_RollsProxy verifies the per-pool egress
-// audit knob (Q564) end to end through the reconciler: a pool that has not opted
+// audit knob end to end through the reconciler: a pool that has not opted
 // in carries NO audit env at all — not PROXY_AUDIT_LOGGING=Off, absent — so
 // upgrading the GMC does not roll every existing pool, and flipping the field to
 // Connections updates the pod template with both the mode and the downward-API

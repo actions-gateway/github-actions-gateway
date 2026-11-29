@@ -14,11 +14,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 )
 
-// The reconcile that adds the finalizer returns an empty Result, so provisioning
-// continues only if the finalizer Update reaches the primary watch (Q1063). The
-// manager runs without the suite's 2s resync, so a predicate on For() that drops
-// metadata-only updates (GenerationChangedPredicate) leaves the gateway with its
-// finalizer and no AGC Deployment.
+// The reconcile that adds the finalizer carries on to provisioning, so with the
+// suite's 2s resync off the AGC Deployment still follows the finalizer add.
 func TestV2_ActionsGateway_FinalizerUpdateDrivesNextReconcile(t *testing.T) {
 	const ns = "v2-ag-finalizer-watch"
 	createNamespaceWithLabels(t, ns, map[string]string{

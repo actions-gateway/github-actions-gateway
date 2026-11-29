@@ -16,9 +16,9 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
-// Q582: an EgressProxy pool used to select its pods by `app: actions-gateway-proxy`
-// alone, the label 1.x's inline proxy pool also keyed its PDB, Deployment selector,
-// and anti-affinity on — so two pools in one namespace covered each other's pods. A
+// An EgressProxy pool must not select its pods by `app: actions-gateway-proxy` alone,
+// the label 1.x's inline proxy pool also keyed its PDB, Deployment selector, and
+// anti-affinity on — so two pools in one namespace would cover each other's pods. A
 // pool whose selector predates the per-EgressProxy identity label is recreated.
 //
 // These run against the real apiserver because the two things worth measuring are

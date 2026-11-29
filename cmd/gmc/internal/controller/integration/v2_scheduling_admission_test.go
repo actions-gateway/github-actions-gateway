@@ -12,7 +12,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// These tests exercise the Q284 spec.scheduling.priorityClassName gate end-to-end
+// These tests exercise the spec.scheduling.priorityClassName gate end-to-end
 // against the real apiserver, for BOTH infra kinds. The suite wires the EgressProxy and
 // the new v2 ActionsGateway webhooks to infraTestAllowlist (the single class
 // "gag-infra-critical"), disjoint from the worker allowlist. A name on that list is

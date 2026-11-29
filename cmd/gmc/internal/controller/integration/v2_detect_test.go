@@ -12,7 +12,7 @@ import (
 )
 
 // TestV2Installed_PresentAgainstApiserver asserts the positive path of the
-// Q228 startup gate: the shared suite installs the actions-gateway.com/v2
+// v2 startup gate: the shared suite installs the actions-gateway.com/v2
 // CRDs, so V2Installed must report true against that apiserver's discovery
 // — the signal main() uses to register the v2 controllers and enable the IPRange
 // v2 refresh passes.
