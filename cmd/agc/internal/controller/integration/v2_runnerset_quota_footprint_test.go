@@ -16,7 +16,7 @@ import (
 	"k8s.io/utils/ptr"
 )
 
-// Q450: a worker pod's ResourceQuota charge includes its native sidecars and its
+// A worker pod's ResourceQuota charge includes its native sidecars and its
 // RuntimeClass pod overhead, neither of which appears in spec.containers. These
 // tests prove the corrected footprint reaches the advisory conditions against a real
 // apiserver — in particular that the RuntimeClass read works through the manager's
@@ -27,7 +27,7 @@ import (
 
 // newRunnerTemplateWithSidecar builds a template whose expensive half is a native
 // sidecar (an init container with restartPolicy: Always) — the shape the DinD daemon
-// must use, since a regular-container sidecar strands the pod (Q249).
+// must use, since a regular-container sidecar strands the pod.
 func newRunnerTemplateWithSidecar(name, ns, runnerCPU, sidecarCPU string) *v2.RunnerTemplate {
 	tmpl := newRunnerTemplateWithCPURequest(name, ns, runnerCPU)
 	tmpl.Spec.PodTemplate.Spec.InitContainers = []corev1.Container{{
@@ -41,7 +41,7 @@ func newRunnerTemplateWithSidecar(name, ns, runnerCPU, sidecarCPU string) *v2.Ru
 	return tmpl
 }
 
-// TestV2_RunnerSet_WorkerQuota_CountsNativeSidecar proves the headline Q450 fix on
+// TestV2_RunnerSet_WorkerQuota_CountsNativeSidecar proves the sidecar count on
 // the condition an operator actually reads. The runner asks 200m and the `dind`
 // native sidecar asks 800m; the quota allows 500m. Counting containers alone reports
 // 200m and leaves the condition False — the exact silent under-count that let the
@@ -134,7 +134,7 @@ func TestV2_RunnerSet_WorkerQuota_CountsRuntimeClassOverhead(t *testing.T) {
 		"RuntimeClass pod overhead must count toward the worker footprint (Q450)")
 }
 
-// Q453: the storage keys. The two tests below constrain ONLY a storage key — no
+// The storage keys. The two tests below constrain ONLY a storage key — no
 // compute key at all — so the condition can trip solely through the storage half of
 // the footprint. They cover the two arithmetics separately, because they differ:
 // requests.storage sums a declared quantity, persistentvolumeclaims counts objects.

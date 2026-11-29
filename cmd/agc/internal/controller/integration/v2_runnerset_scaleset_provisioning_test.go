@@ -68,8 +68,8 @@ func startScaleSetFixture(t *testing.T, ns string, tmpl *v2.RunnerTemplate, rs *
 	return srv, ssID
 }
 
-// TestV2_RunnerSet_ScaleSet_TemplateEditTakesEffectWithoutRestart is the Q117
-// regression on the RunnerSet: a running listener must build the next worker from an
+// TestV2_RunnerSet_ScaleSet_TemplateEditTakesEffectWithoutRestart pins, on the
+// RunnerSet, that a running listener must build the next worker from an
 // edited RunnerTemplate, without restarting the AGC. NodeSelector is the
 // discriminator: the provisioner copies the template's pod spec verbatim and never
 // rewrites NodeSelector, so it reflects whichever template version was read at

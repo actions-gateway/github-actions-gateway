@@ -29,7 +29,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// Q421/Q502 — what does a node drain reach on each tier?
+// What does a node drain reach on each tier?
 //
 // `kubectl drain` does not signal pods; it POSTs to each pod's `pods/<name>/eviction`
 // subresource, and a permitted eviction is a DELETE. That is a different thing from the
@@ -37,7 +37,7 @@ import (
 // Status.Reason == "Evicted". A real drain of a *running* worker ends in the kubelet
 // winning the race against the object's removal: the pod publishes PodFailed with an
 // empty reason while carrying its deletionTimestamp and a container exit the mark
-// predates (measured at live GitHub, Q459). Since Q502 that shape IS recovered on both
+// predates (measured at live GitHub). That shape IS recovered on both
 // tiers — gated on the mark ordered against the recorded exit. A deleted worker with
 // no container exit on record never ran its job to a reportable end and is
 // deliberately not recovered, whether it vanishes outright or (as a real kubelet does
@@ -144,7 +144,7 @@ func releaseFinalizer(t *testing.T, namespace, name string) {
 // so their eviction collapses grace to zero and deletionTimestamp equals the request
 // time. A real kubelet's mark sits a whole grace period later than the exit a
 // SIGTERM-honouring runner records — the offset the detection subtracts back out
-// (deletionRequestedAt) and E2E_AGC_ScaleSetRecovery pins on a real cluster (Q519).
+// (deletionRequestedAt) and E2E_AGC_ScaleSetRecovery pins on a real cluster.
 func publishTerminalFailure(t *testing.T, namespace, name string) {
 	t.Helper()
 	var pod corev1.Pod
@@ -163,12 +163,12 @@ func publishTerminalFailure(t *testing.T, namespace, name string) {
 }
 
 // TestAGC_Drain_ScaleSetWorkerEviction_DoesNotRecover is the no-terminal-phase
-// measurement on the tier Q417 built. It is deliberately the twin of
+// measurement on the scale-set tier. It is deliberately the twin of
 // TestV2_RunnerSet_ScaleSet_EvictedWorkerTriggersRerun: same harness, same real
 // provisioning path, same worker pod — and the single difference is that the pod
 // vanishes via the eviction subresource without ever publishing a terminal phase. That
 // is what turns a rerun into no rerun: with no terminal phase there is no reportable
-// failure, so Q502's deletion arm (which requires PodFailed with the mark) never fires.
+// failure, so the deletion arm (which requires PodFailed with the mark) never fires.
 func TestAGC_Drain_ScaleSetWorkerEviction_DoesNotRecover(t *testing.T) {
 	const ns = "v2-rs-ss-drain"
 	const label = "linux-drain"
@@ -239,21 +239,21 @@ func TestAGC_Drain_ScaleSetWorkerEviction_DoesNotRecover(t *testing.T) {
 	// in that list at all, and would not pass disruptionAwaitingRecovery if it were —
 	// the deletion arm requires PodFailed.
 	//
-	// This is also a boundary Q497 had to not cross. The eviction API stamps the SAME
+	// This is also a boundary preemption recovery must not cross. The eviction API stamps the SAME
 	// DisruptionTarget condition a preemption does, with its own reason — so a detector
 	// that keyed on the condition type alone would have recovered this shape by
 	// accident. The drain path is instead gated on the deletion mark at terminal
-	// publish (Q502), which this pod never reaches.
+	// publish, which this pod never reaches.
 	assert.Never(t, func() bool { return rerunCalls.Load() > 0 }, 3*time.Second, 100*time.Millisecond,
 		"a scale-set worker deleted without ever publishing a terminal phase must not reach "+
 			"disruption recovery: there is no reportable failure to re-run")
 }
 
-// TestAGC_Drain_ScaleSetWorkerTerminalWithMark_Recovers is the scale-set half of Q502:
-// the drained worker's terminal phase publishes while its deletion is in flight, the
-// reconciler's worker-pod watch admits the phase change, and the recovery scan finds
-// the Failed-with-mark pod inside its teardown window, claims it, and re-runs the
-// interrupted run off the identity annotations.
+// TestAGC_Drain_ScaleSetWorkerTerminalWithMark_Recovers is the scale-set half of
+// drained-worker recovery: the drained worker's terminal phase publishes while its
+// deletion is in flight, the reconciler's worker-pod watch admits the phase change,
+// and the recovery scan finds the Failed-with-mark pod inside its teardown window,
+// claims it, and re-runs the interrupted run off the identity annotations.
 func TestAGC_Drain_ScaleSetWorkerTerminalWithMark_Recovers(t *testing.T) {
 	const ns = "v2-rs-ss-drain-mark"
 	const label = "linux-drain-mark"
@@ -336,7 +336,7 @@ func TestAGC_Drain_ScaleSetWorkerTerminalWithMark_Recovers(t *testing.T) {
 		"the drained pod must carry the handled stamp, or a later reconcile would re-run its job again")
 }
 
-// TestAGC_Preemption_ScaleSetWorker_IsRecovered is the Q497 twin of the drain test
+// TestAGC_Preemption_ScaleSetWorker_IsRecovered is the preemption twin of the drain test
 // above, and the two together are the whole scope statement: same harness, same real
 // provisioning path, same worker pod, same graceful removal — and the ONE difference is
 // the reason on the DisruptionTarget condition. That single substitution is what turns
@@ -454,7 +454,7 @@ func markPreempted(t *testing.T, pod *corev1.Pod) {
 		"the preemption marker must be writable, or the test cannot pose its question")
 }
 
-// TestAGC_Drain_ScaleSetWorkerRecovers_WhileTheReconcileQueueIsHeld is Q1029. The
+// TestAGC_Drain_ScaleSetWorkerRecovers_WhileTheReconcileQueueIsHeld: the
 // recovered-side twin above proves the drain shape is recovered when a reconcile gets
 // to run; the e2e sightings showed it is not recovered when none does — the scan reads
 // the informer cache at the top of a reconcile, so a drained pod's few-second window

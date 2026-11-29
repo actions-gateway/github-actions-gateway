@@ -25,7 +25,7 @@ func setHasCondition(rs *v2.RunnerSet, condType string) bool {
 }
 
 // TestV2_Reconciler_PushedConditionWakesRunnerSet is the v2 counterpart: a pushed
-// condition wakes the RunnerSet reconciler promptly via the Q333 wake channel.
+// condition wakes the RunnerSet reconciler promptly via its wake channel (wakeCh).
 //
 // The RunnerSet references a gateway that does not exist, so it settles at
 // Ready=False/GatewayNotFound with no listeners running and no periodic requeue — a

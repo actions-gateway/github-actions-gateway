@@ -308,11 +308,11 @@ func TestV2_RunnerSet_NodeShareProfileDividesTheNodeEnvelope(t *testing.T) {
 	assert.Equal(t, "8Gi", runner.Resources.Requests.Memory().String(), "memory has no clamp configured")
 }
 
-// TestV2_RunnerSet_ThroughputCPULimitInjectionIsReported covers Q489 end to end
-// against a real apiserver, with a real LimitRange doing the injection: the AGC
-// builds the runner container with no CPU limit, admission puts one back, nothing
-// is rejected, and the set must report SizingProfileOverridden=True naming the pod
-// that came back wrong.
+// TestV2_RunnerSet_ThroughputCPULimitInjectionIsReported covers the injection end to
+// end against a real apiserver, with a real LimitRange doing the injection: the AGC
+// builds the runner container with no CPU limit, admission puts one back, nothing is
+// rejected, and the set must report SizingProfileOverridden=True naming the pod that
+// came back wrong.
 //
 // The detection reads the admitted pods, not the LimitRange, so this also proves the
 // property that motivated that choice: the AGC needs no limitranges access at all —
@@ -445,7 +445,7 @@ func containerNamed(t *testing.T, pod corev1.Pod, name string) *corev1.Container
 // status.sizingProfileState. Pass the reconciler's cached client: Resolve sizes a
 // worker pod from that cache, so a wait on the apiserver can return while the cache
 // still holds the RunnerSet from before the status write, and the next job gets the
-// template untouched (Q1390).
+// template untouched.
 func waitForSizingProfileState(t *testing.T, reader client.Reader, ns, name, want string) {
 	t.Helper()
 	require.Eventually(t, func() bool {

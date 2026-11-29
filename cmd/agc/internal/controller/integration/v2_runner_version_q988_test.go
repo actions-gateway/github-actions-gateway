@@ -21,12 +21,12 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// Q988 end-to-end against the real apiserver. The unit tests drive the resolver and
-// the merge separately; only these prove the asynchronous half of the path — that a
-// reading which lands after the reconcile that asked for it reaches status at all.
-// The reconciler publishes Unknown first, the inspection completes on another
-// goroutine, its wake re-enqueues the set, and the next reconcile carries the
-// verdict through the status write.
+// Runner-image inspection end-to-end against the real apiserver. The unit tests
+// drive the resolver and the merge separately; only these prove the asynchronous
+// half of the path — that a reading which lands after the reconcile that asked for
+// it reaches status at all. The reconciler publishes Unknown first, the inspection
+// completes on another goroutine, its wake re-enqueues the set, and the next
+// reconcile carries the verdict through the status write.
 
 // withRegistry wires a real resolver, reading pull secrets from the apiserver the
 // way main.go does (uncached: the suite disables the Secret cache). main.go scopes

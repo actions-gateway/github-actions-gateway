@@ -17,7 +17,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// TestV2_RunnerSet_ScaleSet_AReasonOutlivesItsWorker (Q1403) takes the order the kill has
+// TestV2_RunnerSet_ScaleSet_AReasonOutlivesItsWorker takes the order the kill has
 // through the real wiring: the worker fails, the reporter's condition follows as a status
 // update that changes nothing else, and the pod is gone before its job is red.
 func TestV2_RunnerSet_ScaleSet_AReasonOutlivesItsWorker(t *testing.T) {

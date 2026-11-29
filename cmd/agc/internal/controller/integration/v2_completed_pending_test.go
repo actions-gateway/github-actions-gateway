@@ -14,7 +14,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// Q575: a scale-set worker pod whose job went terminal at GitHub while the pod was
+// A scale-set worker pod whose job went terminal at GitHub while the pod was
 // still Pending can never start — the terminal JobCompleted reclaims the JIT-config
 // Secret the pod mounts, and a pod that has not mounted yet cannot mount one that is
 // gone. The reaper read the completion stamp only in its Running arm, so the pod sat out
@@ -72,10 +72,10 @@ func stampJobCompleted(t *testing.T, pod *corev1.Pod, completedAgo time.Duration
 	require.NoError(t, k8sClient.Update(ctx, pod))
 }
 
-// TestV2_RunnerSet_CompletedPendingPodReaped proves the Q575 arm end to end: a Pending
-// worker mounting an absent Secret, whose job is already over, is collected on the
-// completion grace rather than left to the unrelated pendingPodDeadline — while a
-// Pending worker whose job is still assigned is left strictly alone.
+// TestV2_RunnerSet_CompletedPendingPodReaped proves the completed-Pending arm end to
+// end: a Pending worker mounting an absent Secret, whose job is already over, is
+// collected on the completion grace rather than left to the unrelated pendingPodDeadline
+// — while a Pending worker whose job is still assigned is left strictly alone.
 func TestV2_RunnerSet_CompletedPendingPodReaped(t *testing.T) {
 	const ns = "v2-rs-completed-pending"
 	createNSForAGC(t, ns)

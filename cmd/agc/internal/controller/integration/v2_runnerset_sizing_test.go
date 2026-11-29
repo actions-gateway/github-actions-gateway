@@ -19,7 +19,7 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/api/v2"
 )
 
-// sizingStub is the suite's mutable SizingSource (Q359 Phase 2): tests seed
+// sizingStub is the suite's mutable SizingSource: tests seed
 // per-RunnerSet recommendations with Set while the manager is running.
 type sizingStub struct {
 	mu   sync.Mutex
@@ -98,7 +98,7 @@ func TestV2_RunnerSet_SizingRecommendationAndDrift(t *testing.T) {
 	// Retry on conflict: the RunnerSet reconciler is running and writes to this
 	// same object, so a write of its own landing between the Get and the Update
 	// rejects ours with "the object has been modified". A bare Get-then-Update
-	// fails the test outright when it loses that race — observed on #874, where
+	// fails the test outright when it loses that race — observed when
 	// this line failed on a change that touched no AGC code. Mirrors the same
 	// retry around the concurrent PodTemplate edit in pod_provisioning_test.go.
 	require.NoError(t, retry.RetryOnConflict(retry.DefaultRetry, func() error {

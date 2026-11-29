@@ -19,7 +19,7 @@ import (
 	"k8s.io/utils/ptr"
 )
 
-// Q319/Q643: the RunnerSet worker-capacity gauges, proven against a real apiserver with
+// The RunnerSet worker-capacity gauges, proven against a real apiserver with
 // the reconciler writing the conditions the collector reads. The collector is
 // registered into a throwaway registry (the scale-set tests' pattern) rather than
 // scraped from the global controller-runtime one, so a series here belongs to this
@@ -215,7 +215,7 @@ func TestV2_RunnerSet_CapacityGauges_WorkersUnschedulable(t *testing.T) {
 	requireCapacityGauge(t, reg, familyQuotaExceeded, ns, setName, 0)
 }
 
-// TestV2_RunnerSet_CapacityGauges_DeclinedCarriesReason is Q643: the capacity-gate
+// TestV2_RunnerSet_CapacityGauges_DeclinedCarriesReason covers the capacity-gate
 // condition's own gauge, walked through all three states an operator has to tell apart.
 //
 // The reason label is the whole point of the fourth family, and the latch is what
@@ -307,12 +307,12 @@ func TestV2_RunnerSet_CapacityGauges_DeclinedCarriesReason(t *testing.T) {
 	require.False(t, ok, "the ungated set must still emit no %s series", familyDeclined)
 }
 
-// TestV2_RunnerSet_CapacityGauges_WorkersNotStarting is Q906: the kubelet's startup
+// TestV2_RunnerSet_CapacityGauges_WorkersNotStarting: the kubelet's startup
 // verdict reaches its own gauge on a set that opted into NO capacity gate.
 //
 // The set here is deliberately ungated, which is the default and the case the condition
-// exists for. Before Q906 the same fact reached an operator only through the
-// capacity-gate family, which an ungated set does not emit at all — so this test's
+// exists for. Without its own gauge the same fact would reach an operator only through
+// the capacity-gate family, which an ungated set does not emit at all — so this test's
 // assertion on familyDeclined being ABSENT is not incidental. It is the half that says
 // the observation is now published independently of the decision.
 //

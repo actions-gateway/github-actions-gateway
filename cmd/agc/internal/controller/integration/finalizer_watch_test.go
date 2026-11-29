@@ -12,7 +12,7 @@ import (
 )
 
 // The reconcile that adds a finalizer returns an empty Result, so the work after
-// it runs only if the finalizer Update reaches the primary watch (Q1063). These
+// it runs only if the finalizer Update reaches the primary watch. These
 // managers keep controller-runtime's default resync, so a predicate on For() that
 // drops metadata-only updates (GenerationChangedPredicate) stalls both objects
 // right after the finalizer lands.

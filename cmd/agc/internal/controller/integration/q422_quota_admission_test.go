@@ -20,7 +20,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// Q422 experiment 4 half A — the pre-claim quota rung (#784) under real contention,
+// The pre-claim quota rung under real contention,
 // against a real apiserver rather than a fake client.
 //
 // What already existed: unit coverage of the arithmetic and of Admit's return values
@@ -29,7 +29,7 @@ import (
 // (v2_runnerset_capacity_test.go). Neither observes the thing the rung exists to do —
 // leave the job at GitHub instead of claiming it. These tests close that gap on both
 // tiers the rung now serves: the classic per-delivered-job form (Provisioner.Admit) and
-// the scale-set per-poll form (Provisioner.AdvertiseCapacity, ported by Q443).
+// the scale-set per-poll form (Provisioner.AdvertiseCapacity).
 //
 // Both fill the quota the way a busy namespace does — `status.used` at or near
 // `status.hard` — rather than declaring a hard limit too small to ever fit a worker.
@@ -39,7 +39,7 @@ import (
 // them.
 //
 // The coverage these two cases provide, and what envtest cannot show, are recorded in
-// docs/design/07-test-plan.md § Pre-claim quota gate under contention (Q422).
+// docs/design/07-test-plan.md § Pre-claim quota gate under contention.
 
 // filledCPUQuota builds a namespace ResourceQuota that is *occupied*: hard and used are
 // both set on the status, so remaining headroom is hard − used. The gate prefers
@@ -74,9 +74,8 @@ func refillCPUQuota(t *testing.T, ns, name, hard, used string) {
 	require.NoError(t, k8sClient.Status().Update(ctx, &live))
 }
 
-// TestV2_RunnerSet_ScaleSet_PartialQuotaHeadroomSplitsTheCeiling is Q422 half A at the
-// scale-set tier, which the rung reached in Q443 (#868) and whose footprint arithmetic
-// Q450 (#883) corrected.
+// TestV2_RunnerSet_ScaleSet_PartialQuotaHeadroomSplitsTheCeiling is the contention case
+// on the scale-set tier, where the rung bounds the capacity it advertises on each poll.
 //
 // TestV2_RunnerSet_ScaleSet_QuotaHeadroomBoundsAdvertisedCapacity already covers the
 // all-or-nothing case: a quota too small for one worker withholds the entire ceiling
@@ -139,7 +138,7 @@ func TestV2_RunnerSet_ScaleSet_PartialQuotaHeadroomSplitsTheCeiling(t *testing.T
 
 	// Refilling the quota to zero headroom drops the advertisement to zero without the
 	// declared ceiling moving — the same invariant at the other end of the range, and
-	// proof the rung re-reads live quota per poll rather than latching (Q117).
+	// proof the rung re-reads live quota per poll rather than latching.
 	refillCPUQuota(t, ns, "tenant", "4", "4")
 
 	require.Eventually(t, func() bool {

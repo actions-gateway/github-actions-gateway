@@ -19,7 +19,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// Q435: the reaper is documented as restart-safe — it lives in the reconciler
+// The reaper is documented as restart-safe — it lives in the reconciler
 // rather than the session goroutine precisely so it "also reaps pods orphaned by
 // an AGC crash" (02-architecture.md). That claim had never been measured against
 // the state a crashed AGC actually leaves behind: worker pods that already exist
@@ -30,7 +30,7 @@ import (
 // That is the whole of what an AGC restart means to the reaper: the pods are in
 // the apiserver, and the new process has no in-memory knowledge of any of them.
 // A test that starts the reconciler first would instead be measuring the live
-// path, which the Q95/Q420 suites already cover.
+// path, which the live-reaper tests already cover.
 //
 // The four classes below are exhaustive over what the reaper can see on a worker
 // pod it did not create — phase, plus the presence of the completion stamp.
@@ -86,18 +86,19 @@ func driveToSucceeded(t *testing.T, pod *corev1.Pod, finishedAgo time.Duration) 
 
 // TestV2_RunnerSet_RestartReclaimsOrphanedWorkers measures which worker pods a
 // freshly started AGC reclaims when they were orphaned before it came up — the
-// shape of the dogfood incident behind Q435, where the AGC was evicted with jobs
+// shape of a dogfood incident, where the AGC was evicted with jobs
 // in flight and its workers pinned their nodes for 16 hours.
 //
-// Three of the four classes are reclaimed, because their deadline is derivable
-// from state the pod itself carries. The fourth is not: a Running pod with no
-// completion stamp has no deadline of any kind, and the only writer of that stamp
-// is a live listener processing the job's terminal message. An AGC that was down
-// when the job ended never wrote it, and nothing on restart backfills it — so the
-// pod is retained forever. That is asserted here as the measured behaviour, not
-// as the desired one: the durable-deadline fix for it is tracked as Q438, and the
-// operator-facing recovery is in operations/troubleshooting.md ("Workers Left
-// Behind by an AGC That Was Down").
+// Three of the four classes are reclaimed, because their deadline is derivable from
+// state the pod itself carries. The fourth is not: a Running pod with no completion
+// stamp has no deadline of any kind, and the only writer of that stamp is a live
+// listener processing the job's terminal message. An AGC that was down when the job
+// ended never wrote it, and nothing on restart backfills it — so the pod is retained
+// forever. That is asserted here as the measured behaviour, not as the desired one:
+// the durable deadline that bounds it is the pod's activeDeadlineSeconds
+// (TestV2_RunnerSet_RestartReclaimsWorkerKilledByLifetimeCap), and the
+// operator-facing recovery is in operations/troubleshooting.md ("Workers Left Behind
+// by an AGC That Was Down").
 func TestV2_RunnerSet_RestartReclaimsOrphanedWorkers(t *testing.T) {
 	const ns = "v2-rs-restart-reclaim"
 	createNSForAGC(t, ns)
@@ -229,13 +230,13 @@ func TestV2_RunnerSet_ScaleSet_RestartReclaimsWorkerOrphanedWhileDown(t *testing
 
 	stopFirst()
 
-	// Q222's contract, asserted where it is decided rather than 30s downstream: a
-	// drained AGC leaves no session behind, because the scale set admits exactly one
-	// and the successor cannot open its own until this is gone. Checked here because
-	// the failure it catches is otherwise indistinguishable from a slow completion —
-	// the stub expires nothing, so a session still held at this line means the wait
-	// at the end of this test cannot ever be satisfied, and it burns its whole budget
-	// before saying so (Q968).
+	// The shutdown contract, asserted where it is decided rather than 30s downstream:
+	// a drained AGC leaves no session behind, because the scale set admits exactly
+	// one and the successor cannot open its own until this is gone. Checked here
+	// because the failure it catches is otherwise indistinguishable from a slow
+	// completion — the stub expires nothing, so a session still held at this line
+	// means the wait at the end of this test cannot ever be satisfied, and it burns
+	// its whole budget before saying so.
 	require.False(t, srv.HasActiveSession(ssID),
 		"a drained AGC must leave no scale-set session behind; one held here locks the successor out permanently")
 
@@ -252,7 +253,7 @@ func TestV2_RunnerSet_ScaleSet_RestartReclaimsWorkerOrphanedWhileDown(t *testing
 	// The wait is against live state, so it keeps its subject's output: a bare
 	// "Condition never satisfied" cannot say whether the completion was never
 	// delivered or the restarted listener never got a session to receive it on, and
-	// on a flake the run that could have answered is gone (Q968).
+	// on a flake the run that could have answered is gone.
 	if !assert.Eventually(t, func() bool {
 		var got corev1.Pod
 		if err := k8sClient.Get(ctx,

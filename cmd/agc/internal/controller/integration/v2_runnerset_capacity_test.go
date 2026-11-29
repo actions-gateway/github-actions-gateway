@@ -18,7 +18,7 @@ import (
 	"k8s.io/utils/ptr"
 )
 
-// Q303 worker-capacity conditions on the v2 RunnerSet, proven against a real
+// Worker-capacity conditions on the v2 RunnerSet, proven against a real
 // apiserver with the manager's Pod watch and RequeueAfter loop running. These are
 // the v2 port of the v1 RunnerGroup evaluations: without them a stalled RunnerSet
 // shows only a rising status.pendingJobs with Ready=True, hiding the stall. envtest
@@ -68,8 +68,7 @@ func newRunnerTemplateWithCPURequest(name, ns, cpu string) *v2.RunnerTemplate {
 
 // TestV2_RunnerSet_WorkersUnschedulable_Tripped proves a worker pod the scheduler
 // cannot place (non-quota) trips WorkersUnschedulable on the RunnerSet once it ages
-// past the grace (half pendingPodDeadline), mirroring the v1 RunnerGroup behaviour
-// (Q157 → Q303).
+// past the grace (half pendingPodDeadline), mirroring the v1 RunnerGroup behaviour.
 func TestV2_RunnerSet_WorkersUnschedulable_Tripped(t *testing.T) {
 	const ns = "v2-rs-unsched"
 	createNSForAGC(t, ns)
@@ -117,8 +116,8 @@ func TestV2_RunnerSet_WorkersUnschedulable_Tripped(t *testing.T) {
 }
 
 // TestV2_RunnerSet_WorkerQuotaExceeded_Tripped proves that a namespace ResourceQuota
-// with no headroom for even one worker pod trips WorkerQuotaExceeded on the RunnerSet
-// (Q82 → Q303). The condition is advisory and never gates Ready — the set stays
+// with no headroom for even one worker pod trips WorkerQuotaExceeded on the RunnerSet.
+// The condition is advisory and never gates Ready — the set stays
 // Ready=True while surfacing the capacity error that a rising pendingJobs would hide.
 func TestV2_RunnerSet_WorkerQuotaExceeded_Tripped(t *testing.T) {
 	const ns = "v2-rs-quota-exceeded"
@@ -161,7 +160,7 @@ func TestV2_RunnerSet_WorkerQuotaExceeded_Tripped(t *testing.T) {
 
 // TestV2_RunnerSet_WorkerQuotaPressure_Tripped proves the warning tier: quota headroom
 // admits one worker but not the pool's full ceiling (maxWorkers), so the set reports
-// WorkerQuotaPressure (not Exceeded) — the two are mutually exclusive (Q82 → Q303).
+// WorkerQuotaPressure (not Exceeded) — the two are mutually exclusive.
 func TestV2_RunnerSet_WorkerQuotaPressure_Tripped(t *testing.T) {
 	const ns = "v2-rs-quota-pressure"
 	createNSForAGC(t, ns)
@@ -199,7 +198,7 @@ func TestV2_RunnerSet_WorkerQuotaPressure_Tripped(t *testing.T) {
 }
 
 // TestV2_RunnerSet_QuotaEditRetriggersReconcile proves the RunnerSet reconciler's
-// ResourceQuota watch (Q326) against real apiserver watch semantics: once the set is
+// ResourceQuota watch against real apiserver watch semantics: once the set is
 // Ready with its listeners at the desired count, no timer requeues it — so a quota
 // created out-of-band tripping WorkerQuotaExceeded, and a raised .spec.hard clearing
 // it, can only have arrived through the watch + hard-changed predicate.

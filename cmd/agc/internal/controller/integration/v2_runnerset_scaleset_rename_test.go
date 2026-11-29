@@ -15,7 +15,7 @@ import (
 	"k8s.io/client-go/util/retry"
 )
 
-// TestV2_RunnerSet_ScaleSet_FirstLabelChangeMovesTheSession pins Q1325's second lead.
+// TestV2_RunnerSet_ScaleSet_FirstLabelChangeMovesTheSession pins a first-label edit.
 // The first runnerLabel is the scale-set name, and admission releases the old name's
 // claim the moment the edit is stored, so another tenant in the same GitHub scope may
 // then claim it. A listener left on the old scale set keeps its session there and
