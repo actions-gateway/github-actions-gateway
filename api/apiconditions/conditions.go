@@ -482,8 +482,8 @@ const (
 // condition-vocabulary work on this file.
 const (
 	// ConditionRunnerSetsDegraded is True when one or more RunnerSets bound to the
-	// ActionsGateway are impaired — not serving jobs (abnormal-is-True). Advisory: like
-	// v1's RunnerGroupsDegraded it does NOT gate Ready, because the gateway's own AGC
+	// ActionsGateway are impaired — not serving jobs (abnormal-is-True). Advisory: it
+	// does NOT gate Ready, because the gateway's own AGC
 	// control plane can be healthy while a tenant's RunnerSet is impaired. The impaired
 	// sets and their tripped signals are named in the condition message so an operator
 	// can act from the gateway without inspecting each child.
@@ -665,10 +665,10 @@ const (
 )
 
 // ImpairingConditionTypes returns the abnormal-is-True RunnerSet condition types
-// that, when True, mean the set cannot serve jobs: a failed provisioning step or a
-// session rejected as unauthorized (ConditionDegraded), a worker image whose runner
-// is too old (ConditionRunnerVersionTooOld), a missing
-// credential (ConditionCredentialUnavailable), or worker pods the scheduler cannot place
+// that, when True, mean the set cannot serve jobs: a session rejected as unauthorized
+// (ConditionDegraded), a worker image whose runner is too old
+// (ConditionRunnerVersionTooOld), a missing credential (ConditionCredentialUnavailable),
+// or worker pods the scheduler cannot place
 // (ConditionWorkersUnschedulable). The GMC's ActionsGateway RunnerSetsDegraded rollup
 // rolls a bound set up as impaired when any of these is True — in addition to a
 // non-benign Ready=False, which is how v2's reference-resolution and runtime
