@@ -5,12 +5,12 @@
 # package-manifest entry, so Dependabot is blind to it. Run by
 # .github/workflows/updatecli.yml.
 #
-# Why this manifest exists (Q529): the drift gate is triggered by the version
-# move, not by a clock, and before this manifest nothing moved KARPENTER_VERSION
+# Why this manifest exists: the drift gate is triggered by the version
+# move, not by a clock, and nothing else moves KARPENTER_VERSION
 # automatically. Karpenter has no kind coupling to ride: it is not released per
 # Kubernetes minor (one release supports a wide range), so the kind bump PR that
-# moves CA_VERSION's minor never prompts this pin — it moved by hand or not at
-# all. Each release now gets its own PR, that PR edits
+# moves CA_VERSION's minor never prompts this pin. Each release gets its own PR,
+# that PR edits
 # scripts/e2e/karpenter-cluster.sh, and that path is in autoscaler-drift.yml's
 # `changes` filter — so the gate runs and says whether upstream reworded.
 #

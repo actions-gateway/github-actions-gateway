@@ -29,11 +29,11 @@ SCALESETS = [
 ]
 
 # The worker-capacity gate is opt-in, and the collector emits its gauge only for a
-# RunnerSet that enables one (Q643). Gate a subset so the preview shows the tile
+# RunnerSet that enables one. Gate a subset so the preview shows the tile
 # populated without implying every set carries the condition.
 GATED_SCALESETS = {("team-a", "gpu-a100"), ("team-b", "cpu-standard")}
 
-# The scale-up rate limit is the other per-owner opt-in rung (Q717). Enable it on one
+# The scale-up rate limit is the other per-owner opt-in rung. Enable it on one
 # set so the withheld stack shows a scaleup band without implying every set carries one.
 RATE_LIMITED_SCALESETS = {("team-a", "cpu-standard")}
 
@@ -41,7 +41,7 @@ RATE_LIMITED_SCALESETS = {("team-a", "cpu-standard")}
 # denials/s). All five are listed rather than a sample because the security
 # dashboard sums across them: a preview carrying a subset renders totals below
 # what any real install produces, and a legend sized against the wrong series
-# count (Q1061).
+# count.
 WEBHOOKS = (
     ("/validate-actions-gateway-com-v2-actionsgateway", "vactionsgateway-v2.kb.io", 0.02, 0.010),
     ("/validate-actions-gateway-com-v2-clusterrunnertemplate", "vclusterrunnertemplate-v2.kb.io", 0.01, 0.010),
@@ -50,10 +50,10 @@ WEBHOOKS = (
     ("/validate-actions-gateway-com-v2-runnertemplate", "vrunnertemplate-v2.kb.io", 0.01, 0.010),
 )
 
-# The per-set egress-audit gauge's reason (Q1069), one per scale set. Both halves of
+# The per-set egress-audit gauge's reason, one per scale set. Both halves of
 # the pair are opt-in, so the preview carries one set with the pair joined, one with a
 # gap in a configured pair, and one that never opted in, which the security
-# dashboard filters out (Q1070): the render shows two rows, not three.
+# dashboard filters out: the render shows two rows, not three.
 EGRESS_AUDIT_REASONS = {
     ("team-a", "gpu-a100"): ("EgressAuditJoined", 0),
     ("team-a", "cpu-standard"): ("ProxySourceAuditDisabled", 1),
@@ -61,7 +61,7 @@ EGRESS_AUDIT_REASONS = {
 }
 
 # Declared worker ceiling per scale set: the total the admission rungs subtract from,
-# and therefore the height of the withheld stack on the budget dashboard (Q969).
+# and therefore the height of the withheld stack on the budget dashboard.
 SCALESET_CEILINGS = {
     ("team-a", "gpu-a100"): 12,
     ("team-a", "cpu-standard"): 40,
@@ -76,7 +76,7 @@ QUOTA_WITHHELD = {("team-a", "cpu-standard"): 9, ("team-b", "cpu-standard"): 3}
 # of accumulation, so a counter's whole visible life is a few hundred seconds. A
 # rate below 1/WAIT never reaches its first integer and plots as a flat zero for
 # the entire render; a rate just above it plots as one step. Neither reads as a
-# live system, and both look like real data (Q704). Floor every synthetic counter
+# live system, and both look like real data. Floor every synthetic counter
 # rate at a handful of events per window. A deliberate zero (a healthy error
 # counter) stays a literal 0 and does not go through counter_total.
 RENDER_WINDOW = 600.0
@@ -167,18 +167,18 @@ def render():
     for ns, rg in TENANTS:
         # job duration: center idx 6 (~64-128s)
         L += hist_lines("actions_gateway_job_duration_seconds", f'namespace="{ns}",runner_group="{rg}"', JOB_BUCKETS, 0.3, 6, elapsed)
-        # Disruption recoveries carry cause (Q497); the tenant dashboard groups on
+        # Disruption recoveries carry cause; the tenant dashboard groups on
         # it and the security dashboard selects cause="eviction", so the synthetic
         # series carry the same three labels.
         L.append(f'actions_gateway_eviction_retries_total{{namespace="{ns}",runner_group="{rg}",cause="eviction"}} {counter_total(0.02, elapsed)}')
         L.append(f'actions_gateway_eviction_retries_total{{namespace="{ns}",runner_group="{rg}",cause="preemption"}} {counter_total(0.01, elapsed)}')
         L.append(f'actions_gateway_eviction_retries_exhausted_total{{namespace="{ns}",runner_group="{rg}",cause="eviction"}} 0')
-        # The out-of-memory class's breaker is closed in a healthy fleet (Q1245).
+        # The out-of-memory class's breaker is closed in a healthy fleet.
         L.append(f'actions_gateway_auto_retry_paused{{namespace="{ns}",runner_group="{rg}",cause="oom"}} 0')
         L.append(f'actions_gateway_quota_retries_total{{namespace="{ns}",runner_group="{rg}"}} {counter_total(0.01, elapsed)}')
         L.append(f'actions_gateway_quota_retries_exhausted_total{{namespace="{ns}",runner_group="{rg}"}} 0')
 
-    # Scale-set acquisition tier (Q264/Q311): one Listener per ScaleSet-protocol
+    # Scale-set acquisition tier: one Listener per ScaleSet-protocol
     # RunnerSet. Assigned drives demand 1:1 (no sibling fan-out); provisioned
     # tracks just below it; a trickle of retried provision errors; completions
     # split mostly-succeeded by result.
@@ -193,7 +193,7 @@ def render():
         L.append(f'actions_gateway_scaleset_jobs_completed_total{{namespace="{ns}",runner_set="{rs}",result="succeeded"}} {int(completed * 0.9)}')
         L.append(f'actions_gateway_scaleset_jobs_completed_total{{namespace="{ns}",runner_set="{rs}",result="failed"}} {int(completed * 0.08)}')
         L.append(f'actions_gateway_scaleset_jobs_completed_total{{namespace="{ns}",runner_set="{rs}",result="canceled"}} {int(completed * 0.02)}')
-        # v2 worker-capacity gauges (Q319), all healthy (0). Emitted for every
+        # v2 worker-capacity gauges, all healthy (0). Emitted for every
         # RunnerSet regardless of acquisition protocol, which is why the dashboard's
         # $runner_set variable reads its label values from this family.
         L.append(f'actions_gateway_runnerset_worker_quota_pressure{{namespace="{ns}",runner_set="{rs}"}} 0')
@@ -201,24 +201,24 @@ def render():
         L.append(f'actions_gateway_runnerset_workers_unschedulable{{namespace="{ns}",runner_set="{rs}"}} 0')
         L.append(f'actions_gateway_runnerset_workers_not_starting{{namespace="{ns}",runner_set="{rs}"}} 0')
         # Scale-set reaps carry the CR name on both runner_group and runner_set, which
-        # is what joins them to the runner_set-labelled gauges above (Q514/Q651).
+        # is what joins them to the runner_set-labelled gauges above.
         # orphaned_running is the scale-set-specific reason: a worker that registered
         # but never received its job.
         L.append(f'actions_gateway_worker_pods_reaped_total{{namespace="{ns}",runner_group="{rs}",runner_set="{rs}",reason="completed_ttl"}} {counter_total(0.12, elapsed)}')
         L.append(f'actions_gateway_worker_pods_reaped_total{{namespace="{ns}",runner_group="{rs}",runner_set="{rs}",reason="orphaned_running"}} {counter_total(0.012, elapsed)}')
         L.append(f'actions_gateway_worker_pods_reaped_total{{namespace="{ns}",runner_group="{rs}",runner_set="{rs}",reason="pending_deadline"}} {counter_total(0.01, elapsed)}')
         # Opt-in capacity gate healthy: condition False with the reason that says the
-        # gate evaluated and found room, not the latched AwaitingProbe (Q512/Q643).
+        # gate evaluated and found room, not the latched AwaitingProbe.
         if (ns, rs) in GATED_SCALESETS:
             L.append(f'actions_gateway_runnerset_worker_capacity_declined{{namespace="{ns}",runner_set="{rs}",reason="CapacityAvailable"}} 0')
         reason, flagged = EGRESS_AUDIT_REASONS[(ns, rs)]
         L.append(f'actions_gateway_runnerset_egress_audit_unattributed{{namespace="{ns}",runner_set="{rs}",reason="{reason}"}} {flagged}')
 
         # The admission ladder in this tier's own form: slots each rung took off the
-        # declared ceiling, and the advertisement left over (Q443). Rungs compose as a
+        # declared ceiling, and the advertisement left over. Rungs compose as a
         # min() and every evaluated one publishes a value each poll, including an
         # explicit 0, so the bands plus the advertisement sum to the ceiling, which is
-        # what the budget dashboard's stack reads (Q969). Subtracting in rung order
+        # what the budget dashboard's stack reads. Subtracting in rung order
         # keeps each band its own marginal contribution and the total non-negative.
         ceiling = SCALESET_CEILINGS[(ns, rs)]
         withheld = {
@@ -232,7 +232,7 @@ def render():
             advertised -= slots
             L.append(f'actions_gateway_scaleset_capacity_withheld{{namespace="{ns}",runner_set="{rs}",reason="{reason}"}} {slots}')
         L.append(f'actions_gateway_scaleset_advertised_capacity{{namespace="{ns}",runner_set="{rs}"}} {advertised}')
-        # Demand GitHub holds for the set and has assigned to nobody (Q720): a small
+        # Demand GitHub holds for the set and has assigned to nobody: a small
         # queue, well under the advertisement, as a set keeping up with its work shows.
         L.append(f'actions_gateway_scaleset_jobs_available{{namespace="{ns}",runner_set="{rs}"}} {max(0, int(min(advertised, 2) + jitter(hash((rs, ns)) % 5, 1.5)))}')
         # Every preview listener holds its session, so the no-session alert stays quiet.
@@ -240,17 +240,17 @@ def render():
 
     # Per-tenant egress proxy. The proxy exposes no intrinsic namespace label, but
     # the per-tenant ServiceMonitor stamps one from the scrape target's namespace
-    # (Q314) so the tenant dashboard's proxy panels can filter by $namespace. Mirror
+    # so the tenant dashboard's proxy panels can filter by $namespace. Mirror
     # that here: emit one proxy series per namespace, labelled with it.
     for ns in NAMESPACES:
         L.append(f'actions_gateway_proxy_connections_active{{namespace="{ns}"}} {max(0, int(8 + jitter(3, 4)))}')
         L.append(f'actions_gateway_proxy_connections_total{{namespace="{ns}"}} {counter_total(0.5, elapsed)}')
         L.append(f'actions_gateway_proxy_dial_errors_total{{namespace="{ns}"}} {counter_total(0.01, elapsed)}')
-        # Opt-in CONNECT allowlist denials, the tenant dashboard's SSRF signal (Q242).
+        # Opt-in CONNECT allowlist denials, the tenant dashboard's SSRF signal.
         # Held below the ProxyConnectDenied alert's 0.1/s threshold so the preview
         # shows the panel populated without the stack rendering a firing alert.
         L.append(f'actions_gateway_proxy_connect_denied_total{{namespace="{ns}"}} {counter_total(0.02, elapsed)}')
-        # CONNECTs by allowlist entry and outcome (Q1178); the tenant dashboard plots every outcome but tunneled.
+        # CONNECTs by allowlist entry and outcome; the tenant dashboard plots every outcome but tunneled.
         for dest, outcome, rate in (
             ("github.com", "tunneled", 0.4), ("pipelines.actions.githubusercontent.com", "tunneled", 0.1),
             ("github.com", "timeout", 0.012), ("pipelines.actions.githubusercontent.com", "dns_error", 0.01),
@@ -275,11 +275,11 @@ def render():
     # webhooks count every request on the controller-runtime counter, and a
     # denial is an HTTP 200 whose body carries the 403, so the synthetic series
     # carry code="200" only. The apiserver parses that body, so the denials the
-    # same panel plots come from its rejection counter instead (Q1061), which
+    # same panel plots come from its rejection counter instead, which
     # the kind apiserver cannot produce without the GMC's webhooks installed. Its
     # rates sit just above the 0.01/s floor rather than at a realistic fraction
-    # of the request rate: below it the counter is flat across the render window
-    # (Q704), which reads as a broken panel. The ValidatingAdmissionPolicy verdicts come from
+    # of the request rate: below it the counter is flat across the render window,
+    # which reads as a broken panel. The ValidatingAdmissionPolicy verdicts come from
     # the apiserver's own counter, whose label values are lowercase (deny,
     # audit, warn, and allow for an evaluation error admitted under
     # failurePolicy Ignore) and whose error_type is never empty; the kind
@@ -291,7 +291,7 @@ def render():
     for policy in ("gmc-tenant-resource-guard", "gmc-priorityclass-allowlist-guard"):
         L.append(f'apiserver_validating_admission_policy_check_total{{policy="{policy}",policy_binding="{policy}-binding",error_type="no_error",enforcement_action="deny"}} {counter_total(0.01, elapsed)}')
 
-    # Build metadata (Q318), read by the tenant version panel and the platform
+    # Build metadata, read by the tenant version panel and the platform
     # Running-versions bar gauge. Each real binary exposes exactly one series and
     # Prometheus separates them by target; this single synthetic target stands in
     # for a fleet mid-upgrade, so it emits one series per (component, version) pair
@@ -326,5 +326,5 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    render()  # crash now on a counter rate the render window cannot show (Q704)
+    render()  # crash now on a counter rate the render window cannot show
     HTTPServer(("0.0.0.0", 9100), Handler).serve_forever()

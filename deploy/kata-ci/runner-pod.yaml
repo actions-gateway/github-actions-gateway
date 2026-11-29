@@ -1,12 +1,12 @@
 # Unprivileged CI runner pod — runs dockerd + kind inside a Kata micro-VM.
 #
-# This is the security thesis of Q226 made concrete: a pod that runs a full Docker
+# This is the Kata security thesis made concrete: a pod that runs a full Docker
 # daemon and a `kind` Kubernetes cluster with NO `privileged: true` anywhere.
 # Isolation is enforced at the hypervisor layer by `runtimeClassName: kata` — the
 # pod gets its own guest kernel, so untrusted contributor CI code never touches the
 # node's kernel, /proc, /sys, or devices.
 #
-# LIVE-VALIDATED (Q226 spike, GKE 1.35.5-gke.1241004, Ubuntu 24.04, c2-standard-4
+# LIVE-VALIDATED (measured on GKE 1.35.5-gke.1241004, Ubuntu 24.04, c2-standard-4
 # nested-virt, Kata 3.32.0/QEMU):
 #   node kernel 6.8.0-1054-gke  vs  guest kernel 6.18.35   -> a real VM boundary
 #   `kind create cluster` (kindest/node v1.35.0): 58s cold, 43s warm
@@ -17,8 +17,8 @@
 # tight, add a single guest-scoped capability and record why — never host privilege.
 #
 # !! Kata isolates the KERNEL, not the POD NETWORK. The GKE metadata server stays
-# !! reachable from inside the guest. Q226 measured the node service-account token
-# !! endpoint returning 200 from within this pod. Kata alone does NOT close that
+# !! reachable from inside the guest: measured, the node service-account token
+# !! endpoint returns 200 from within this pod. Kata alone does NOT close that
 # !! path — you MUST also enable Workload Identity (GKE_METADATA node metadata
 # !! mode). See docs/operations/kata-dind-workloads.md.
 ---
@@ -75,7 +75,7 @@ spec:
       #    VOLUME /var/lib/docker and Kata honours it by pre-mounting virtiofs
       #    there, so test for OUR device — not merely the mountpoint — and mount
       #    ext4 over the virtiofs entry.
-      #    Do NOT gate mkfs on blkid (Q286, root-caused live): docker:dind's
+      #    Do NOT gate mkfs on blkid (root-caused live): docker:dind's
       #    blkid is BUSYBOX blkid, which exits 0 on a blank device, so
       #    `blkid || mkfs` skips the mkfs on a fresh volume and the mount
       #    fails EINVAL. Mount-first, mkfs on failure — the device is a
@@ -128,7 +128,7 @@ spec:
       #   nodes: [{role: control-plane, extraMounts: [{hostPath: /dev/kmsg, containerPath: /dev/kmsg}]}]
       sleep infinity
     securityContext:
-      # THE headline property of Q226: the runner runs unprivileged.
+      # THE headline property of this pod: the runner runs unprivileged.
       privileged: false
       allowPrivilegeEscalation: false
       capabilities:
@@ -155,12 +155,13 @@ spec:
         - NET_ADMIN         # docker bridge + iptables NAT
         - SYS_RESOURCE      # raise file-descriptor / process rlimits
         - SYS_PTRACE        # runc nsenter / process inspection
-        # NOTE (Q286): a nested workload can only gain caps present in this
+        # NOTE: a nested workload can only gain caps present in this
         # bounding set, so a pod inside the in-dind kind cluster that requests
         # a cap absent here fails with "unable to apply caps: operation not
         # permitted". Tighten the nested workload (drop the cap request)
-        # rather than widen this set — GAG's e2e Vault dropped IPC_LOCK in
-        # #658. Only add a cap here if a workload genuinely cannot drop it.
+        # rather than widen this set — GAG's e2e Vault requests no IPC_LOCK
+        # for this reason. Only add a cap here if a workload genuinely cannot
+        # drop it.
     resources:
       # The micro-VM is sized from these. kind's control plane needs real memory.
       # Add the RuntimeClass overhead (160Mi / 250m) on top when sizing nodes.

@@ -1,7 +1,7 @@
 # The Dragonfly scheduler, without a manager: the seed client finds it through
 # a static dynconfig rather than through manager-held cluster records, so the
 # deployment needs no MySQL and no Redis. Configs follow chart dragonfly-1.8.5's
-# render with manager.enable=false (Q539).
+# render with manager.enable=false.
 apiVersion: v1
 kind: ConfigMap
 metadata:

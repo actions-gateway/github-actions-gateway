@@ -12,7 +12,7 @@
 # deliberate choice. Review and bump it (and CALICO_VERSION compatibility) by
 # hand in the same PR when the Kubernetes version should move.
 #
-# This PR is also the live-autoscaler drift gate's trigger (Q480). The autoscaler
+# This PR is also the live-autoscaler drift gate's trigger. The autoscaler
 # harness pins no node image, so its cluster's Kubernetes minor is kind's default
 # node image — meaning a kind bump that moves that minor is the moment CA_VERSION
 # in scripts/e2e/autoscaler-cluster.sh must move to the matching cluster-autoscaler

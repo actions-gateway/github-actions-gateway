@@ -1,10 +1,10 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 # Kata micro-VM isolation variant — kind-in-Docker inside a KVM guest, with NO
-# privileged container anywhere (Q226 spike / Q286 rollout).
+# privileged container anywhere.
 #
-# The worker pod shape is the SHIPPED library entry ../../../templates/kata-dind
-# (Q554), consumed as a base here rather than restated. This overlay adds only
+# The worker pod shape is the SHIPPED library entry ../../../templates/kata-dind,
+# consumed as a base here rather than restated. This overlay adds only
 # what is specific to GAG's own e2e cluster: the build-capable runner image, the
 # GKE node pool and taint, and the GKE block StorageClass. Everything an
 # operator would recognise as the Kata DinD shape — the unprivileged dockerd,
@@ -23,8 +23,8 @@ kind: Kustomization
 # gates are IDENTICAL — see ../../../templates/kata-dind/template.yaml for why
 # Kata still needs the privileged PSA level despite the unprivileged pod.
 #
-# THIS OVERLAY SHIPS NO ADDITIVE EGRESS POLICY, and the absence is the Q408
-# deliverable. ../dind still carries an allow-all `e2e-open-egress`, because it
+# THIS OVERLAY SHIPS NO ADDITIVE EGRESS POLICY, and the absence is the point.
+# ../dind still carries an allow-all `e2e-open-egress`, because it
 # is the explicit trusted-CI fallback; deleting Kata's is what leaves a worker
 # here with the GMC-managed default-deny alone — cluster DNS, GitHub, and the
 # pull-through mirrors admitted by ../../../registry-mirror's
@@ -88,7 +88,7 @@ patches:
       # member is not an error here either: kustomize creates it (measured on
       # kubectl v1.36.3 / kustomize v5.8.1, the pair check-template-library.sh
       # pins). `make template-library-check` fails on its absence, here and in
-      # the render (Q980).
+      # the render.
       - op: replace
         path: /spec/workerImage
         value: ghcr.io/actions-gateway/dogfood-e2e-runner:2.338.2-1
@@ -111,7 +111,7 @@ patches:
       - op: add
         path: /spec/podTemplate/spec/volumes/0/ephemeral/volumeClaimTemplate/spec/storageClassName
         value: standard-rwo
-      # Q408 Phase 3 wiring — ../../base/mirror-wiring.yaml carries both halves
+      # Mirror wiring — ../../base/mirror-wiring.yaml carries both halves
       # and the reasoning. dockerd reads /etc/docker/daemon.json without being told to,
       # so the sidecar needs no flag and the shipped library entry stays
       # untouched by a change that is this cluster's, not the template's.

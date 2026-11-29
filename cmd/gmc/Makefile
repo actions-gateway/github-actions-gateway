@@ -24,8 +24,7 @@ CERTMANAGER_VERSION ?= v1.20.2
 _CERTMANAGER_URL    := https://github.com/cert-manager/cert-manager/releases/download/$(CERTMANAGER_VERSION)/cert-manager.yaml
 # The manifest the cert-manager targets apply and delete. Defaults to the pinned
 # release URL, which is a live unretried fetch; e2e overrides it with the copy
-# the pre-pull step already cached, keeping that fetch off the critical path
-# (Q1125).
+# the pre-pull step already cached, keeping that fetch off the critical path.
 CERTMANAGER_MANIFEST ?= $(_CERTMANAGER_URL)
 
 .DEFAULT_GOAL := help
@@ -55,7 +54,7 @@ build-migrate: ## Build the gag-migrate one-shot v1->v2 migration tool into .bui
 test: deepcopy ## Run unit tests (no envtest required)
 	go test -race -timeout 5m ./...
 
-# RUN narrows the run to matching test names (Q592). The two halves a
+# RUN narrows the run to matching test names. The two halves a
 # hand-assembled KUBEBUILDER_ASSETS gets wrong are already right here:
 # ENVTEST_K8S_VERSION is the pin, and --bin-dir is absolute, since `-p path`
 # echoes the shape it is given and each test binary resolves a relative one
@@ -64,8 +63,8 @@ test: deepcopy ## Run unit tests (no envtest required)
 # go-test-integration.sh owns -race, the `integration` tag and the -timeout
 # budget, so the budget is one number for both modules and both CI steps, and a
 # breach of it says the suite ran out of time rather than blaming whichever test
-# held the wall (Q741). It owns the RUN contract too: the -v -count=1 a filtered
-# run needs, and the failure when the filter selects nothing (Q736).
+# held the wall. It owns the RUN contract too: the -v -count=1 a filtered
+# run needs, and the failure when the filter selects nothing.
 .PHONY: test-integration
 test-integration: generate $(SETUP_ENVTEST) ## Run envtest-backed integration tests; RUN='TestName' narrows to matching tests
 	KUBEBUILDER_ASSETS="$(shell "$(SETUP_ENVTEST)" use $(ENVTEST_K8S_VERSION) --bin-dir "$(LOCALBIN)" -p path)" \
@@ -77,9 +76,9 @@ manifests: $(CONTROLLER_GEN) ## Regenerate RBAC/webhook manifests from kubebuild
 		output:rbac:artifacts:config=config/rbac
 
 # `generate` is the whole-module codegen entrypoint, same as in api/ and
-# cmd/agc/: manifests AND DeepCopy. It was deepcopy-only here, which made the
-# root `make generate` (a loop over the three modules' `generate`) skip exactly
-# the module whose CRD embeds another module's types — the Q440 miss (Q458).
+# cmd/agc/: manifests AND DeepCopy. The root `make generate` loops over the
+# three modules' `generate`, so a deepcopy-only one here would skip the
+# manifests of exactly the module whose CRD embeds another module's types.
 # Keep the three modules' `generate` meaning the same thing.
 .PHONY: generate
 generate: manifests deepcopy ## Regenerate RBAC/webhook manifests and DeepCopy methods
@@ -123,12 +122,11 @@ uninstall-cert-manager: ## Remove cert-manager from the current kube-context
 
 ##@ Deploy
 
-# The Helm chart is the SOLE cluster-install path (Q142): the artifact published
+# The Helm chart is the SOLE cluster-install path: the artifact published
 # to the OCI registry is the one this target deploys and CI e2e exercises. The
 # chart owns the CRDs, RBAC, webhook + cert-manager wiring, NetworkPolicies, the
 # two confinement ValidatingAdmissionPolicies (namespace-psa-guard,
-# tenant-resource-guard), and the agc-tenant-role ClusterRole — everything the
-# retired kustomize overlay used to apply.
+# tenant-resource-guard), and the agc-tenant-role ClusterRole.
 HELM_RELEASE ?= actions-gateway
 CHART_DIR    := $(REPO_ROOT)/charts/actions-gateway
 

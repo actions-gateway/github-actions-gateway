@@ -1,4 +1,4 @@
-# Helm values for upstream's kata-deploy chart (Q226).
+# Helm values for upstream's kata-deploy chart.
 #
 # Kata Containers no longer ships raw `kata-deploy.yaml` / `kata-rbac.yaml` base
 # manifests -- as of 3.x the canonical installer is an OCI Helm chart, and the

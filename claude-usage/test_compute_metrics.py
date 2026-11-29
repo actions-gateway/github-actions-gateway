@@ -168,7 +168,7 @@ class SessionConcurrency(unittest.TestCase):
         cm.PROJECTS_GLOB = self._glob
 
     def write(self, session, records):
-        """records: (uuid, "HH:MM") on 2026-07-26."""
+        """records: (uuid, "HH:MM"), all on the one fixture day below."""
         with open(os.path.join(self.proj, f"{session}.jsonl"), "w") as fh:
             for uuid, hhmm in records:
                 fh.write(json.dumps(
@@ -374,7 +374,7 @@ class QueueClosures(unittest.TestCase):
         self.assertEqual(dict(closed), {})
 
     def test_a_refiled_id_cannot_close_twice(self):
-        """Q775's defect: a shipped id re-filed as a new row. Only the first removal
+        """A shipped id re-filed as a new row. Only the first removal
         counts, so landing both can't book the same work again."""
         closed = self.feed(
             '\x002026-06-02\n-| <a id="Q3"></a>Q3 | x |\n'
@@ -450,9 +450,10 @@ class QueueFlow(unittest.TestCase):
         self.assertEqual((dict(filed), dict(closed)), ({}, {}))
 
     def test_a_row_that_moves_to_the_item_store_is_neither_filed_nor_closed(self):
-        """The Q889 migration: the table drops every anchor and the store gains a
-        file per row, a day apart. Read either walk alone and the same 178 rows
-        close and are re-filed; the pair says the backlog never moved."""
+        """The table-to-store migration: the table drops every anchor and the
+        store gains a file per row, a day apart. Read either walk alone and the
+        same 178 rows close and are re-filed; the pair says the backlog never
+        moved."""
         closed, filed = self.feed(
             '\x002026-06-01\n+| <a id="Q3"></a>Q3 | x |\n'
             '\x002026-06-03\n-| <a id="Q3"></a>Q3 | x |\n',
@@ -560,8 +561,8 @@ class AuthoredPrompts(unittest.TestCase):
             self.assertTrue(cm.is_authored_prompt(self.rec(text)), text)
 
     def test_the_persona_prefix_misfiles_a_prompt_that_opens_that_way(self):
-        # Known and accepted: the prefix is broad, and the era it covers is closed
-        # (unused since 2026-08-04), so tightening it would only re-cut history.
+        # Known and accepted: the prefix is broad, and tightening it would re-cut
+        # the persona briefs already recorded.
         self.assertFalse(cm.is_authored_prompt(self.rec("You are right, drop it.")))
 
     def test_a_renamed_skill_leaves_the_older_name_classified(self):
@@ -957,8 +958,8 @@ class TrackedFiles(unittest.TestCase):
 
     A tracked path the working tree no longer has is the other way this list can
     misrepresent the tree. `ls-files` reads the index, so it lists one; the
-    snapshot opens everything it is handed, so it used to raise `FileNotFoundError`
-    on any unstaged deletion (Q964).
+    snapshot opens everything it is handed, so it would raise `FileNotFoundError`
+    on any unstaged deletion.
     """
 
     def setUp(self):
@@ -1001,7 +1002,7 @@ class TrackedFiles(unittest.TestCase):
         self.assertEqual(got, ["docs/a file.md"])
 
     def test_a_tracked_file_deleted_from_the_working_tree_is_dropped(self):
-        """The Q964 case: `git rm`-less deletion, which is a session mid-edit."""
+        """A `git rm`-less deletion, which is a session mid-edit."""
         got = self.feed("100644 abc 0\tdocs/kept.md\n100644 def 0\tdocs/gone.md\n",
                         on_disk=["docs/kept.md"])
         self.assertEqual(got, ["docs/kept.md"])

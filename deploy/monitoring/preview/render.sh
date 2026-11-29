@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Reproducible preview/screenshot harness for the github-actions-gateway
-# monitoring artifacts (Q186). Spins up a throwaway kind cluster, installs the
+# monitoring artifacts. Spins up a throwaway kind cluster, installs the
 # public kube-prometheus-stack Helm chart (Prometheus Operator + Prometheus +
 # Grafana + image-renderer + kube-state-metrics), applies the *real* artifacts
 # from the parent directory (../prometheusrule.yaml, ../grafana-dashboard-*.json),
@@ -104,7 +104,7 @@ port_forward() {
 # operation (install/upgrade/rollback) is in progress"). They render each
 # other's dashboards, and the harm lands on whichever session applied *first*:
 # it gets a plausible PNG of a different branch's JSON, and the session that
-# applied last is unaffected and cannot tell it just corrupted a peer (Q1072).
+# applied last is unaffected and cannot tell it just corrupted a peer.
 #
 # Serializing on the cluster name keeps the single kube-prometheus-stack install
 # this box can afford and makes the second session wait instead of fail. It also

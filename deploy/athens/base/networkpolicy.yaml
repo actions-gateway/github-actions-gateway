@@ -16,7 +16,7 @@
 # it ever reaches the build. Adding TLS would require cert management (cert-manager
 # or a self-signed CA wired into every worker) for no meaningful security gain in
 # this single-tenant dogfood cluster. Revisit if Athens is extended to a shared
-# multi-tenant cluster or used to serve private modules.
+# multi-tenant cluster or made to serve private modules.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

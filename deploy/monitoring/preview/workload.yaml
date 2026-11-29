@@ -66,7 +66,7 @@ spec:
       # namespace="team-a"/"team-b" labels. Without this the scrape default
       # (honorLabels: false) resolves the collision in the target's favour: the
       # exposed label is renamed exported_namespace and every series reads
-      # namespace="team-a", making each per-tenant panel single-tenant (Q1077).
+      # namespace="team-a", making each per-tenant panel single-tenant.
       # Preview-only. A real install runs one AGC pod per tenant, so there the
       # target's own namespace is the tenant's and the default is correct.
       honorLabels: true

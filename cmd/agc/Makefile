@@ -32,7 +32,7 @@ build: ## Build the agc binary into .build/
 test: ## Run unit tests (no envtest required)
 	go test -race -timeout 2m ./...
 
-# RUN narrows the run to matching test names (Q592). The two halves a
+# RUN narrows the run to matching test names. The two halves a
 # hand-assembled KUBEBUILDER_ASSETS gets wrong are already right here:
 # ENVTEST_K8S_VERSION is the pin, and --bin-dir is absolute, since `-p path`
 # echoes the shape it is given and each test binary resolves a relative one
@@ -41,14 +41,14 @@ test: ## Run unit tests (no envtest required)
 # go-test-integration.sh owns -race, the `integration` tag and the -timeout
 # budget, so the budget is one number for both modules and both CI steps, and a
 # breach of it says the suite ran out of time rather than blaming whichever test
-# held the wall (Q741). It owns the RUN contract too: the -v -count=1 a filtered
-# run needs, and the failure when the filter selects nothing (Q736).
+# held the wall. It owns the RUN contract too: the -v -count=1 a filtered
+# run needs, and the failure when the filter selects nothing.
 .PHONY: test-integration
 test-integration: manifests $(SETUP_ENVTEST) ## Run envtest-backed integration tests; RUN='TestName' narrows to matching tests
 	KUBEBUILDER_ASSETS="$(shell "$(SETUP_ENVTEST)" use $(ENVTEST_K8S_VERSION) --bin-dir "$(LOCALBIN)" -p path)" \
 		$(REPO_ROOT)/scripts/go/go-test-integration.sh cmd/agc $(if $(RUN),-run '$(RUN)') ./...
 
-# The live-autoscaler drift gate (Q474). Runs against the kind cluster
+# The live-autoscaler drift gate. Runs against the kind cluster
 # `make autoscaler-cluster` stands up, and fails rather than skips when that
 # cluster is absent — a drift detector that skips itself detects nothing.
 #
@@ -64,7 +64,7 @@ test-autoscaler: ## Assert the autoscaler matcher against a live cluster-autosca
 test-karpenter: ## Assert the autoscaler matcher against a live Karpenter (needs `make karpenter-cluster`)
 	go test -v -count=1 -timeout 15m -tags karpenter -run 'TestLiveKarpenter' ./internal/controller/...
 
-# The shared worker storage validation (Q719). Runs against the kind cluster
+# The shared worker storage validation. Runs against the kind cluster
 # `make rwx-storage-cluster` stands up, and fails rather than skips when that
 # cluster is absent — a validation that skips itself validates nothing.
 #
@@ -78,14 +78,14 @@ test-rwx-storage: ## Assert workers share one RWX volume across nodes (needs `ma
 
 ##@ Load test
 
-# The in-process scale-set memory probe (Q722, cmd/agc/test/load). It needs no
+# The in-process scale-set memory probe (cmd/agc/test/load). It needs no
 # cluster and no real credentials. LOAD_THROTTLE is the desktop-safety QoS prefix
 # from scripts/agent/local-throttle.sh (a no-op on CI/headless), so a run on a GUI
-# dev machine is demoted to keep the UI responsive (Q92).
+# dev machine is demoted to keep the UI responsive.
 LOAD_THROTTLE := $(shell $(REPO_ROOT)/scripts/agent/local-throttle.sh prefix)
 
 .PHONY: scaleset-mem-profile
-scaleset-mem-profile: ## Isolate AGC-only per-scale-set memory on the scale-set tier (Q722): 200 parked sessions, in-process transport, no protocol stub
+scaleset-mem-profile: ## Isolate AGC-only per-scale-set memory on the scale-set tier: 200 parked sessions, in-process transport, no protocol stub
 	SCALESET_MEM_SETS=$(or $(SCALESET_MEM_SETS),200) \
 		$(LOAD_THROTTLE) go test -tags load -timeout 5m -run TestScaleSetPerListenerMemory -v ./test/load/...
 

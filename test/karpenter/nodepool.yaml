@@ -1,4 +1,4 @@
-# The node pool the live Karpenter test provisions against (Q479).
+# The node pool the live Karpenter test provisions against.
 #
 # One pool, not three: unlike the cluster-autoscaler harness, the Karpenter
 # cases need only "a pool that can grow" (the nomination case) and "no pool at

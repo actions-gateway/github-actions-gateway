@@ -5,13 +5,13 @@
 # a shell variable default, not a package-manifest entry, so Dependabot is blind
 # to it. Run by .github/workflows/updatecli.yml.
 #
-# Why this manifest exists (Q483): the drift gate is triggered by the version
+# Why this manifest exists: the drift gate is triggered by the version
 # move, not by a clock, because a scheduled sweep would reinstall the same pinned
-# image every week and assert the same strings. Before this manifest, the only
-# thing that moved CA_VERSION was the kind bump PR that changed the Kubernetes
-# minor — so every cluster-autoscaler PATCH release went untested until the next
-# minor came round. A patch is where a quiet event-vocabulary reword can land as
-# easily as anywhere else. Now each patch gets its own PR, that PR edits
+# image every week and assert the same strings. Without this manifest, the only
+# thing that moves CA_VERSION is the kind bump PR that changes the Kubernetes
+# minor — so every cluster-autoscaler PATCH release would go untested until the
+# next minor came round. A patch is where a quiet event-vocabulary reword can land
+# as easily as anywhere else. Here each patch gets its own PR, that PR edits
 # scripts/e2e/autoscaler-cluster.sh, and that path is in autoscaler-drift.yml's
 # `changes` filter — so the gate runs and says whether upstream reworded.
 #

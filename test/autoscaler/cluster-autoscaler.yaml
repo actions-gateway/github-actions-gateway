@@ -1,4 +1,4 @@
-# A real upstream cluster-autoscaler, running the kwok cloud provider (Q474).
+# A real upstream cluster-autoscaler, running the kwok cloud provider.
 #
 # Derived from upstream's cluster-autoscaler-autodiscover.yaml example, with the
 # RBAC additions the kwok provider needs (each marked KWOK below) and an argument

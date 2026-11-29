@@ -3,8 +3,8 @@
 # The worker runs dockerd (and anything it starts, including a nested kind
 # cluster) inside a KVM guest via `runtimeClassName: kata`. The hypervisor, not
 # host privilege, is the isolation boundary. Every non-obvious line below was
-# live-validated on GKE — the Q226 spike (deploy/kata-ci/runner-pod.yaml is the
-# single-pod reference) and the Q286 rollout
+# live-validated on GKE — the single-pod spike (deploy/kata-ci/runner-pod.yaml
+# is its reference) and the rollout of GAG's own e2e onto it
 # (docs/plan/archive/kata-on-gke.md).
 #
 # SECURITY INVARIANT — nothing here may be relaxed to `privileged: true`. If a
@@ -22,15 +22,15 @@
 #   - a default StorageClass that supports `volumeMode: Block` (see volumes);
 #   - a metadata control — Workload Identity, IMDSv2 hop-limit 1, or a
 #     NetworkPolicy denying 169.254.169.254/32. Kata bounds the kernel, not the
-#     pod network: Q226 measured GKE's SA-token endpoint answering HTTP 200 from
+#     pod network: GKE's SA-token endpoint was measured answering HTTP 200 from
 #     inside the guest.
 #
 # WHY THE NAMESPACE STILL NEEDS PSA `privileged`: PSS baseline forbids
 # capabilities.add beyond its fixed allowlist, and the unprivileged dockerd
 # needs SYS_ADMIN / NET_ADMIN / SYS_RESOURCE / SYS_PTRACE / NET_RAW
 # (guest-scoped under Kata, but PSA is not Kata-aware). Verified against a real
-# apiserver (envtest, 2026-07-16): enforce=baseline rejects this pod shape as
-# Forbidden; enforce=privileged admits it. The property "no privileged
+# apiserver (envtest, measured 2026-07-16): enforce=baseline rejects this pod
+# shape as Forbidden; enforce=privileged admits it. The property "no privileged
 # container" is therefore enforced by this template being platform-owned
 # (cluster-scoped; tenants cannot author it), not by the PSA level.
 apiVersion: actions-gateway.com/v2
@@ -48,7 +48,7 @@ spec:
   # that no runner image had a docker CLI. That premise was wrong — measured
   # against the base image's build history and the published worker SBOM, on
   # every runner tag checked — so the placeholder was a hand-edit these templates
-  # never needed (Q740).
+  # never needed.
   #
   # Set it when your jobs need MORE than a Docker client:
   #   - docker compose, or a CLI/buildx we pin rather than whichever the runner
@@ -72,11 +72,11 @@ spec:
       # dind as a NATIVE sidecar (restartPolicy: Always init container, K8s
       # >=1.29). Load-bearing: a regular sidecar's dockerd never exits, so the
       # pod never completes, the AGC keeps the session active, and maxWorkers
-      # strands (Q249). Unlike ../privileged-dind this daemon is UNPRIVILEGED —
+      # strands. Unlike ../privileged-dind this daemon is UNPRIVILEGED —
       # uid 0 and the added capabilities are root of the guest VM only.
       initContainers:
         - name: dind
-          # docker:28-dind is what the Q226 spike validated. The image's own
+          # docker:28-dind is what the single-pod spike validated. The image's own
           # entrypoint is replaced because Kata needs six setup steps before
           # dockerd (each discovered by running it — see the numbered comments).
           image: docker:28-dind
@@ -96,11 +96,11 @@ spec:
               #    declares VOLUME /var/lib/docker and Kata pre-mounts virtiofs
               #    there, so test for OUR device — not merely the mountpoint —
               #    and mount ext4 over the virtiofs entry.
-              #    (Q286, root-caused live) Do NOT gate mkfs on blkid:
+              #    (Root-caused live.) Do NOT gate mkfs on blkid:
               #    docker:dind's blkid is BUSYBOX blkid, which exits 0 on a
               #    blank device, so `blkid || mkfs` skips the mkfs on every
               #    fresh PVC and the mount fails EINVAL (no filesystem). The
-              #    Q226 spike never hit this because its static PVC had been
+              #    single-pod spike never hit this because its static PVC had been
               #    formatted once by hand. Mount-first, mkfs on failure: the
               #    device is a per-pod disposable cache, so reformat-on-any-
               #    mount-failure is always safe.
@@ -160,7 +160,7 @@ spec:
               echo "dockerd up on overlay2 (tcp://0.0.0.0:2375); kind network ready"
               trap 'kill "$pid" 2>/dev/null' TERM INT
               wait "$pid"
-          # Native-sidecar startup gate (Q286, found live): without it the
+          # Native-sidecar startup gate (found live): without it the
           # kubelet starts the runner as soon as the sidecar process has
           # STARTED once — if dockerd is still coming up (or crash-looping),
           # the runner registers, takes a job, and fails it with "Cannot
@@ -198,7 +198,7 @@ spec:
                 - NET_ADMIN         # docker bridge + iptables NAT
                 - SYS_RESOURCE      # raise file-descriptor / process rlimits
                 - SYS_PTRACE        # runc nsenter / process inspection
-                # NOTE (Q286): a nested workload can only gain caps present in
+                # NOTE: a nested workload can only gain caps present in
                 # THIS bounding set, so a pod inside a nested cluster that
                 # requests a cap absent here fails with "unable to apply caps:
                 # operation not permitted". The fix is to tighten the nested
@@ -208,7 +208,7 @@ spec:
           # CPU limits and guest RAM (page cache included) from memory limits,
           # with none of the burst-to-node headroom ../privileged-dind's
           # requests-only idiom enjoys. These numbers are measured on GAG's own
-          # e2e (Q248 baseline, corrected live under Q286): the first live run
+          # e2e (corrected live under Kata): the first live run
           # with a dind-derived 3/5 CPU split starved the nested cluster. A
           # nested kind cluster lives inside this container, so it gets the even
           # CPU split and the larger memory share. Add the RuntimeClass overhead
@@ -228,7 +228,7 @@ spec:
       containers:
         - name: runner
           # image omitted: spec.workerImage above supplies it. The AGC injects
-          # the Q235 wrapper and preserves the native-sidecar init container.
+          # its job wrapper and preserves the native-sidecar init container.
           env:
             - name: DOCKER_HOST
               value: "tcp://localhost:2375"
@@ -245,8 +245,8 @@ spec:
       volumes:
         # Per-worker raw block device for /var/lib/docker (step 1 above). A
         # generic ephemeral volume so each ephemeral worker pod gets its own
-        # PVC, created and DELETED with the pod — no orphaned disks (the Q226
-        # spike's static PVC outlived its cluster).
+        # PVC, created and DELETED with the pod — no orphaned disks (a static
+        # PVC outlives its cluster).
         #
         # storageClassName is deliberately unset so the cluster's DEFAULT
         # StorageClass applies. That class must support volumeMode: Block —
