@@ -118,9 +118,9 @@ spec:
         resources: ["runnersets"]
   matchConditions:
     # Only the GMC ServiceAccount is subject to this policy; every other principal
-    # is admitted unchanged. This is the default install identity — if the GMC is
-    # installed under a different namespace or name, update this single string
-    # (shared limitation with namespace-psa-guard).
+    # is admitted unchanged. The literal is the default install identity; the chart
+    # template parameterizes it, so only a hand-applied copy of THIS file under a
+    # different namespace or name must update this single string.
     - name: only-gmc-service-account
       expression: "request.userInfo.username == 'system:serviceaccount:gmc-system:gmc-controller-manager'"
   variables:

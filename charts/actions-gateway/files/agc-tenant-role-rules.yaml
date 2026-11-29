@@ -45,18 +45,14 @@
 - apiGroups: ["events.k8s.io"]
   resources: ["events"]
   verbs: ["create", "patch"]
-# list on secrets: the agent pool enumerates its own per-runner Secrets to
-# reconcile pool state (metadata-only PartialObjectMetadataList — names/labels,
-# never credential bodies). watch is deliberately omitted (no Secret informer).
-# update: the single-use JIT agent recycle rewrites an agent's Secret
-# in place after re-registering it post-job.
-# patch: the agent pool back-fills its owner reference onto agent Secrets
-# written before owner references existed, so every one of them names exactly one
-# owner and is garbage-collected with it. It is deliberately a patch and not an
-# update: a merge patch built from an empty Secret shell writes metadata only, where
-# an update would have to read and re-send the credential body to change one
-# metadata field. The role already grants update, so this adds no authority the AGC
-# did not have — it buys a narrower write.
+# secrets: the provisioner stages each job's JIT config in a Secret (create), reads
+# it back uncached (get), deletes it when provisioning fails or the worker is
+# released, and replaces one left by a worker that is gone (delete, create).
+# patch hands the staged Secret to its worker pod by owner reference; as a merge
+# patch it carries only that reference, never the credential body. get also serves
+# the worker-image pull-secret read and the proxy client-certificate read. watch is
+# deliberately omitted (no Secret informer). list and update have no caller in the
+# AGC.
 - apiGroups: [""]
   resources: ["secrets"]
   verbs: ["get", "list", "create", "update", "patch", "delete"]
