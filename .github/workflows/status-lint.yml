@@ -140,9 +140,9 @@ jobs:
         run: scripts/docs/check-queue-rules.sh
 
       - name: check the backlog store id claims
-        # Rule 12: every id this branch adds holds a
-        # refs/queue-ids claim, which is what `alloc-queue-id.sh` cannot enforce
-        # on its own — an id incremented by hand reserves nothing.
+        # Rule 12: every id this branch adds holds a refs/queue-ids claim, which
+        # is what `alloc-queue-id.sh` cannot enforce on its own — an id
+        # incremented by hand reserves nothing.
         #
         # --strict here and nowhere else. The default turns an unreadable remote
         # into a skip so an offline clone still runs the gate, and this is the
@@ -164,9 +164,9 @@ jobs:
     steps:
       # `always()` above makes a skipped need a pass, by design — so a green
       # gate reads the same whether the jobs it guards ran or never started, and
-      # the check UI has nowhere to say which. Ordered before the gate step
-      # so a failing gate still
-      # reports. Narration only: the required check is unchanged.
+      # the check UI has nowhere to say which. Ordered before the gate step so a
+      # failing gate still reports. Narration only: the required check is
+      # unchanged.
       #
       # Driven off `toJSON(needs)` rather than a hand-written env var per job, so
       # a job added to `needs:` above appears here without a second edit — the

@@ -1,14 +1,14 @@
 # Filesystem probe — dispatch-only, never runs in normal CI.
 #
-# Answers one unmeasured question behind moving the merge drivers off one
-# shared build path: does `go build -o` reach its destination by rename or by
-# unlink-and-copy on a CI runner?
-# go writes the linked binary into its temp work dir and then calls
-# moveOrCopyFile, which is os.Rename when source and destination share a
-# filesystem and a stream copy over an unlinked destination when they do not.
-# Only the copy path opens the ETXTBSY/ENOENT window a concurrent execve can
-# land in, so the answer decides whether the earlier shared-path build was
-# ever hazardous here or only on a cross-filesystem layout.
+# Answers one unmeasured question behind moving the merge drivers off one shared
+# build path: does `go build -o` reach its destination by rename or by
+# unlink-and-copy on a CI runner? go writes the linked binary into its temp work
+# dir and then calls moveOrCopyFile, which is os.Rename when source and
+# destination share a filesystem and a stream copy over an unlinked destination
+# when they do not. Only the copy path opens the ETXTBSY/ENOENT window a
+# concurrent execve can land in, so the answer decides whether the earlier
+# shared-path build was ever hazardous here or only on a cross-filesystem
+# layout.
 #
 # Two readings, because the device numbers explain and the rebuild decides:
 #   1. device id + filesystem type for the go work dir and the repo .build/;

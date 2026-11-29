@@ -816,11 +816,11 @@ jobs:
         run: |
           set -euo pipefail
           # gag-migrate (the one-shot upgrade-migration CLI) is otherwise
-          # source-build-only. Cross-compile it for the operator platform matrix and ship the
-          # binaries as release assets so running the migration needs neither a Go
-          # toolchain nor a repo checkout. Keyless-signed over a single SHA256SUMS
-          # manifest via the SAME Fulcio/Rekor sign-blob path as the v2 CRD asset
-          # above — no key material and no stored secret (the project forbids
+          # source-build-only. Cross-compile it for the operator platform matrix and
+          # ship the binaries as release assets so running the migration needs neither a
+          # Go toolchain nor a repo checkout. Keyless-signed over a single SHA256SUMS
+          # manifest via the SAME Fulcio/Rekor sign-blob path as the v2 CRD asset above
+          # — no key material and no stored secret (the project forbids
           # secrets-as-config). Verify with `cosign verify-blob --bundle
           # SHA256SUMS.cosign.bundle SHA256SUMS`, then `sha256sum -c SHA256SUMS`.
           out="${RUNNER_TEMP}/migrate-bin"

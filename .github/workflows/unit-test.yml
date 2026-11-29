@@ -80,10 +80,10 @@ jobs:
         with:
           filters: |
             code:
-              # api/**: the neutral v2 API module is in
-              # go.work and both `make lint` and `make test` cover it, so without it an
-              # api-only change would skip its own gofmt, golangci-lint, and unit
-              # tests. It also gates the v2 API sync check below.
+              # api/**: the neutral v2 API module is in go.work and both `make
+              # lint` and `make test` cover it, so without it an api-only change
+              # would skip its own gofmt, golangci-lint, and unit tests. It also
+              # gates the v2 API sync check below.
               - 'api/**'
               - 'broker/**'
               - 'cmd/**'
@@ -352,10 +352,9 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.scripts == 'true' || needs.changes.outputs.workflows == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.target_gag) && fromJSON(inputs.runner || vars.GAG_RUNNER || '"ubuntu-latest"') || 'ubuntu-latest' }}
-    # 5 minutes, since scripts-test has its
-    # own job below: what is left is 86s of work (16s setup, 64s shellcheck, 6s
-    # across the four named checks), so 5 is ~3.5x the measurement and still a
-    # cap that can fire.
+    # 5 minutes, since scripts-test has its own job below: what is left is 86s
+    # of work (16s setup, 64s shellcheck, 6s across the four named checks), so 5
+    # is ~3.5x the measurement and still a cap that can fire.
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -392,7 +391,7 @@ jobs:
         # The mode a clone gets, not the mode this checkout happens to have: a
         # script under lib/ is sourced and must not be executable, every other
         # one is run as a command and must be. Six entrypoints had drifted to
-        # 644 and exited 126 on the bare invocation release.md prescribes
+        # 644 and exited 126 on the bare invocation release.md prescribes.
         # Same job as shellcheck, since both gate the scripts/ tree on
         # a scripts-only change.
         run: make script-modes-check
@@ -798,9 +797,9 @@ jobs:
     steps:
       # `always()` above makes a skipped need a pass, by design — so a green
       # gate reads the same whether the jobs it guards ran or never started, and
-      # the check UI has nowhere to say which. Ordered before the gate step
-      # so a failing gate still
-      # reports. Narration only: the required check is unchanged.
+      # the check UI has nowhere to say which. Ordered before the gate step so a
+      # failing gate still reports. Narration only: the required check is
+      # unchanged.
       #
       # Driven off `toJSON(needs)` rather than a hand-written env var per job, so
       # a job added to `needs:` above appears here without a second edit — the

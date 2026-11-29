@@ -196,9 +196,9 @@ jobs:
     steps:
       # `always()` above makes a skipped need a pass, by design — so a green
       # gate reads the same whether the jobs it guards ran or never started, and
-      # the check UI has nowhere to say which. Ordered before the gate step
-      # so a failing gate still
-      # reports. Narration only: the required check is unchanged.
+      # the check UI has nowhere to say which. Ordered before the gate step so a
+      # failing gate still reports. Narration only: the required check is
+      # unchanged.
       #
       # Driven off `toJSON(needs)` rather than a hand-written env var per job, so
       # a job added to `needs:` above appears here without a second edit — the

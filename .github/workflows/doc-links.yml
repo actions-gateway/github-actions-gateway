@@ -209,11 +209,11 @@ jobs:
           # silently reducing this job to the ceilings.
           EM_DASH_REQUIRE_BASE: '1'
 
-  # Enforce the admonition-wall and duplicate-stat-tile rules.
-  # Same file walk and the same reasoning as
-  # em-dash above — its only input is Markdown, which unit-test.yml
-  # path-ignores — and its own job so a density failure reads apart from a
-  # dead link. No Go step: unlike the em-dash counter this gate is pure shell.
+  # Enforce the admonition-wall and duplicate-stat-tile rules. Same file walk
+  # and the same reasoning as em-dash above — its only input is Markdown, which
+  # unit-test.yml path-ignores — and its own job so a density failure reads
+  # apart from a dead link. No Go step: unlike the em-dash counter this gate is
+  # pure shell.
   page-density:
     needs: [changes]
     if: needs.changes.outputs.docs == 'true' || github.event_name == 'push'
@@ -455,10 +455,10 @@ jobs:
         env:
           ROW_COMMITS_REQUIRE_BASE: '1'
 
-  # Hold tracked Markdown to sentence-per-line. It belongs here for the
-  # same reason em-dash does, and CI is what makes it bind: in
-  # CHECK_FAST_GATES alone, prose that had
-  # never met it could merge on any PR the author did not run `make check` on.
+  # Hold tracked Markdown to sentence-per-line. It belongs here for the same
+  # reason em-dash does, and CI is what makes it bind: in CHECK_FAST_GATES
+  # alone, prose that had never met it could merge on any PR the author did not
+  # run `make check` on.
   #
   # setup-go because `make md-reflow-check` builds .build/mdreflow from the
   # vendored tools/ module first. Pinned to go.work for the reason the
@@ -799,9 +799,9 @@ jobs:
     steps:
       # `always()` above makes a skipped need a pass, by design — so a green
       # gate reads the same whether the jobs it guards ran or never started, and
-      # the check UI has nowhere to say which. Ordered before the gate step
-      # so a failing gate still
-      # reports. Narration only: the required check is unchanged.
+      # the check UI has nowhere to say which. Ordered before the gate step so a
+      # failing gate still reports. Narration only: the required check is
+      # unchanged.
       #
       # Driven off `toJSON(needs)` rather than a hand-written env var per job, so
       # a job added to `needs:` above appears here without a second edit — the

@@ -1,11 +1,11 @@
 # Detection probe fixture — dispatch-only, never runs in normal CI.
 #
-# Gives flaky-job detection the completions the q555 design's M1, M2 and M4
-# need, on the dogfood `ci` scale set: a step that is red on the first attempt and
-# green on a re-run, a job killed by its timeout, two jobs sharing one `name:`, and
-# a job left running to be cancelled. The readings are the AGC's `scaleset: job
-# assigned` / `job completed` / `reaped worker pod` log lines and the
-# `scaleset-failures-ci` ledger ConfigMap; see the detection-probe findings in the q555 design.
+# Gives flaky-job detection the completions the q555 design's M1, M2 and M4 need, on
+# the dogfood `ci` scale set: a step that is red on the first attempt and green on a
+# re-run, a job killed by its timeout, two jobs sharing one `name:`, and a job left
+# running to be cancelled. The readings are the AGC's `scaleset: job assigned` / `job
+# completed` / `reaped worker pod` log lines and the `scaleset-failures-ci` ledger
+# ConfigMap; see the detection-probe findings in the q555 design.
 #
 # Runs only while the dogfood cluster is up: the jobs wait server-side on the
 # `gag-ci-scaleset` label until its listener is serving.

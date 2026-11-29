@@ -1,9 +1,9 @@
-# Leftover merge-conflict-marker gate. A stray marker from a rebase
-# resolution can merge to main unseen: format-aware linters skip lines
-# they don't parse, and no gate grepped for the marker forms. Kept as its own
-# lightweight workflow (like doc-links.yml) but with NO path filter — a marker
-# can be left in any file type, so every PR runs it; the job is a checkout plus
-# one grep sweep and finishes in seconds. `make conflict-markers-check`
+# Leftover merge-conflict-marker gate. A stray marker from a rebase resolution
+# can merge to main unseen: format-aware linters skip lines they don't parse,
+# and no other gate greps for the marker forms. Kept as its own lightweight
+# workflow (like doc-links.yml) but with NO path filter — a marker can be left
+# in any file type, so every PR runs it; the job is a checkout plus one grep
+# sweep and finishes in seconds. `make conflict-markers-check`
 # (scripts/ci/check-conflict-markers.sh) is the single source of truth, so local
 # and CI verdicts match.
 name: conflict-markers

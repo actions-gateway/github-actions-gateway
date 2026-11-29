@@ -3,7 +3,8 @@
 # Queues one job on runs-on: gag-q583-replay so the cmd/probe Investigation G run
 # (PROBE_REPLAY_TEST=true) has a real job to be assigned. Nothing ever runs it:
 # the probe cancels the run to drive the job terminal, which is what makes the
-# replayed assignment a job that is provably over. See the restart-replay plan doc.
+# replayed assignment a job that is provably over. See the restart-replay plan
+# doc.
 #
 # Dispatch this BEFORE starting the probe: a job queued against a
 # not-yet-registered scale-set label waits server-side and is assigned the moment

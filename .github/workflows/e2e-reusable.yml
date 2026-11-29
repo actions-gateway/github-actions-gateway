@@ -528,8 +528,8 @@ jobs:
         #
         # The `-m2` generation is part of the key because the cached *contents*
         # changed when the manifest joined them: an entry is immutable once
-        # written, so without it an entry from before the manifest joined would keep hitting and the
-        # apply would find no manifest to read.
+        # written, so without it an entry from before the manifest joined would
+        # keep hitting and the apply would find no manifest to read.
         # Hosted-only — see the kind node cache step.
         if: runner.environment == 'github-hosted'
         id: cert-manager-image-cache
@@ -794,14 +794,15 @@ jobs:
 
       - name: Chart uninstall/reinstall check
         # The other day-two path no fresh-cluster test covers: `helm uninstall`
-        # followed by a reinstall. With a ConfigMap paramKind that cycle is a cluster-wide
-        # outage — deleting the guard's only ValidatingAdmissionPolicyBinding
-        # empties the binding set for that paramKind, and the apiserver
-        # tears down the shared param informer permanently, denying EVERY
-        # runnersets/runnertemplates write with `no params found for
-        # policy binding`. The paramKind is instead the cluster-scoped
-        # PriorityClassAllowlist CRD, which gets a fresh dynamic informer per
-        # context and survives the transition; this step is what keeps that true.
+        # followed by a reinstall. With a ConfigMap paramKind that cycle is a
+        # cluster-wide outage — deleting the guard's only
+        # ValidatingAdmissionPolicyBinding empties the binding set for that
+        # paramKind, and the apiserver tears down the shared param informer
+        # permanently, denying EVERY runnersets/runnertemplates write with `no
+        # params found for policy binding`. The paramKind is instead the
+        # cluster-scoped PriorityClassAllowlist CRD, which gets a fresh dynamic
+        # informer per context and survives the transition; this step is what
+        # keeps that true.
         #
         # Runs AFTER chart-upgrade-check because it destroys and recreates the
         # release, and after the suite for the same reason that one does —

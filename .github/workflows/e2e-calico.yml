@@ -1,6 +1,6 @@
 # e2e on the Calico (egress-enforcing) CNI profile.
 #
-# kindnet (the per-PR e2e CNI in e2e-test.yml) accepts NetworkPolicy objects but
+# kindnet (the e2e CNI in e2e-test.yml) accepts NetworkPolicy objects but
 # its bundled kube-network-policies enforcer does not drop egress, so the
 # NetworkPolicy-enforcement specs cannot be validated there and self-skip. A local
 # run confirmed they enforce on Calico v3.31.5; this lane makes that a
@@ -31,7 +31,7 @@
 # the sole automatic gate (there is no nightly catch-all), so it errs toward the
 # components that produce or police the enforced traffic; a manual run is always
 # available via workflow_dispatch. The Calico images are pre-pulled + cached
-# (see e2e-reusable.yml) so the per-PR cost is bounded and quay.io is off the
+# (see e2e-reusable.yml) so the per-run cost is bounded and quay.io is off the
 # critical path.
 #
 # This lane IS a required status check via its `gate` job. The workflow triggers
@@ -163,11 +163,12 @@ jobs:
       # on kindnet actually run here — while this leg skips the three chart
       # checks the kindnet leg pays for. Image pre-pull keeps this comfortable.
       timeout_minutes: 60
-      # Skip the day-2 `helm upgrade` check here. What it asserts — that
-      # `helm upgrade` delivers CRD and template changes to a live release — has
-      # nothing to do with the CNI, so the kindnet leg (which runs on every
-      # e2e-relevant PR, whereas this one is path-gated) is the one that pays for
-      # it. Running it on both legs would buy a duplicate verdict, not coverage.
+      # Skip the day-2 `helm upgrade` check here. What it asserts — that `helm
+      # upgrade` delivers CRD and template changes to a live release — has
+      # nothing to do with the CNI, so the kindnet leg (gated on the broader
+      # `e2e` filter, where this lane takes the NetworkPolicy-scoped `calico`
+      # one) is the one that pays for it. Running it on both legs would buy a
+      # duplicate verdict, not coverage.
       chart_upgrade_check: false
       # Skip the day-2 uninstall/reinstall check here too, on the same
       # reasoning. What it asserts — that the guard's CRD paramKind still resolves

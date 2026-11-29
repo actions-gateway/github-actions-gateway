@@ -88,8 +88,8 @@ jobs:
               - 'scripts/lib/**'
               # The chart is the sole cluster-install path and this tier
               # deploys it via `make deploy`. Absent here, a chart-only change
-              # skipped the one job that exercises the chart against a real
-              # apiserver — so chart regressions reached main untested.
+              # would skip the one job that exercises the chart against a real
+              # apiserver, so chart regressions would reach main untested.
               - 'charts/**'
               - 'Makefile'
               - 'docker-bake.hcl'

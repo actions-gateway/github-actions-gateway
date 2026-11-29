@@ -22,12 +22,12 @@ on:
   #                               that release and moves
   #                               the `stable` alias + default root redirect to it
   #   - a prerelease tag (0.x, -rc/-alpha/-beta) -> no deploy
-  # `stable` is the default a visitor lands on, so a feature merged to `main` but
-  # not yet in a tagged/released chart shows only under the opt-in `dev` version
-  # in the selector, never as "Available now" on the released docs.
-  # Pull requests only build-validate the
-  # site; they never publish. workflow_dispatch deploys a chosen version (see the
-  # inputs) — for seeding already-released versions and for manual redeploys.
+  # `stable` is the default a visitor lands on, so a feature merged to `main`
+  # but not yet in a tagged/released chart shows only under the opt-in `dev`
+  # version in the selector, never as "Available now" on the released docs. Pull
+  # requests only build-validate the site; they never publish. workflow_dispatch
+  # deploys a chosen version (see the inputs) — for seeding already-released
+  # versions and for manual redeploys.
   #
   # Pages source stays "GitHub Actions": mike maintains the version tree on
   # gh-pages, and the publish job deploys that tree as the Pages artifact (with
@@ -394,13 +394,12 @@ jobs:
         #
         # That is robustness, not a requirement. A symlinked alias would not 404
         # for want of Pages following symlinks: upload-pages-artifact
-        # dereferences them —
-        # v1.0.0, v2.0.0, v3.0.1 and the pinned v5.0.0 all tar with
-        # `--dereference --hard-dereference` (measured 2026-08-27), so a symlink
-        # is materialised into the artifact. Keep the flag anyway: it holds if
-        # the action ever drops those flags. scripts/pages/verify-pages-artifact.sh
-        # asserts the alias serves a page, and deliberately passes a symlinked
-        # one for the same reason.
+        # dereferences them — v1.0.0, v2.0.0, v3.0.1 and the pinned v5.0.0 all
+        # tar with `--dereference --hard-dereference` (measured 2026-08-27), so
+        # a symlink is materialised into the artifact. Keep the flag anyway: it
+        # holds if the action ever drops those flags.
+        # scripts/pages/verify-pages-artifact.sh asserts the alias serves a
+        # page, and deliberately passes a symlinked one for the same reason.
         #
         # `stable` + the default root redirect only move to a release tag when it is
         # the HIGHEST released version, so a backport patch to an older supported
