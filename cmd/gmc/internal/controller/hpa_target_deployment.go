@@ -9,8 +9,8 @@ import (
 // HorizontalPodAutoscaler that names this Deployment in its scaleTargetRef.
 //
 // A blanket `live = desired` reverts every HPA scale-out: the builders
-// stamp minReplicas as the desired replica count, and because both proxy
-// reconcilers `Owns(&appsv1.Deployment{})`, the HPA's own write to the scale
+// stamp minReplicas as the desired replica count, and because the EgressProxy
+// reconciler `Owns(&appsv1.Deployment{})`, the HPA's own write to the scale
 // subresource requeues a reconcile that immediately puts the count back. The
 // pool then oscillates between minReplicas and the HPA's target and can never
 // stay scaled out — capping the egress capacity of every tenant whose only path

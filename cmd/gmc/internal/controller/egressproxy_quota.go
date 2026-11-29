@@ -51,8 +51,8 @@ func egressUsesCIDRMode(ep *gmcv2.EgressProxy) bool {
 // IP-range refresh loop's last success is older than the staleness threshold, so the
 // proxy NetworkPolicy CIDR allowlist may have drifted from GitHub's published ranges.
 //
-// It is also True, with its own reason, while the cache holds no ranges at all: the
-// proxy NetworkPolicy then carries no GitHub rule. It is False for an
+// It is also True, with its own reason, while no IP-range refresh has ever succeeded:
+// the proxy NetworkPolicy then carries no GitHub rule. It is False for an
 // unmanaged or non-CIDR (FQDN) egress mode, neither of which is CIDR-refreshed by this
 // loop, and when no cache is wired.
 func (r *EgressProxyReconciler) evalEgressProxyEgressRulesStale(ep *gmcv2.EgressProxy, now time.Time) egressStale {
@@ -95,7 +95,7 @@ func (r *EgressProxyReconciler) egressStaleThreshold() time.Duration {
 // should be re-reconciled to keep its egress posture fresh, or 0 when there is
 // nothing to re-check (an unmanaged NetworkPolicy, or CIDR mode without an IP cache
 // — v1 parity). A fraction of the staleness window bounds detection and recovery
-// latency — the v2 analogue of the v1 egressRecheckRequeue.
+// latency.
 //
 // In CIDR mode the recheck keeps EgressRulesStale fresh: a stalled IP-range refresh
 // loop produces no event for this controller, so without a periodic requeue the
@@ -127,7 +127,7 @@ func (r *EgressProxyReconciler) egressProxyEgressRecheckRequeue(ep *gmcv2.Egress
 // quotaToEgressProxies maps a ResourceQuota event to every EgressProxy in the same
 // namespace, so a platform admin changing the namespace quota's .spec.hard refreshes
 // the ProxyQuota{Pressure,Exceeded} conditions promptly instead of lagging
-// until an unrelated child event. Mirrors the v1 quotaToActionsGateways.
+// until an unrelated child event.
 func (r *EgressProxyReconciler) quotaToEgressProxies(ctx context.Context, obj client.Object) []ctrl.Request {
 	var list gmcv2.EgressProxyList
 	if err := r.List(ctx, &list, client.InNamespace(obj.GetNamespace())); err != nil {

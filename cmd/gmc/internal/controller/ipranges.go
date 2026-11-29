@@ -541,7 +541,7 @@ func (r *IPRangeReconciler) reconcileAll(ctx context.Context, log *slog.Logger) 
 // patchDirectEgressNetworkPolicies refreshes a direct-egress v2 ActionsGateway's AGC
 // and workload NetworkPolicy egress rules from the current CIDR set, so the
 // direct-egress GitHub allowlist stays current as GitHub rotates ranges. The
-// v2 direct-mode analogue of patchNetworkPolicy / patchEgressProxyNetworkPolicy. A
+// direct-mode analogue of patchEgressProxyNetworkPolicy. A
 // NetworkPolicy that does not exist yet (or is being removed) is skipped; the per-CR
 // reconcile creates it. The patch is metrics-counted once per gateway.
 func (r *IPRangeReconciler) patchDirectEgressNetworkPolicies(ctx context.Context, ag *gmcv2.ActionsGateway, cidrs []net.IPNet) error {
@@ -590,8 +590,7 @@ func (r *IPRangeReconciler) patchDirectEgressNetworkPolicies(ctx context.Context
 }
 
 // patchEgressProxyNetworkPolicy refreshes one EgressProxy's proxy NetworkPolicy
-// egress/ingress rules from the current CIDR set. The v2 analogue of
-// patchNetworkPolicy.
+// egress/ingress rules from the current CIDR set.
 func (r *IPRangeReconciler) patchEgressProxyNetworkPolicy(ctx context.Context, ep *gmcv2.EgressProxy, cidrs []net.IPNet) error {
 	var np networkingv1.NetworkPolicy
 	if err := r.Get(ctx, types.NamespacedName{Namespace: ep.Namespace, Name: proxyResourceName(ep)}, &np); err != nil {

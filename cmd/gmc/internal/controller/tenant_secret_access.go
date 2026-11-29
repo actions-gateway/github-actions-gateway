@@ -191,7 +191,7 @@ func (s *scopedSource) String() string {
 // tenant marker it applies the gmc-tenant-secret-reader RoleBinding to the GMC's
 // own ServiceAccount, then ensures the namespace's Secret cache. A namespace that
 // loses its marker has its cache stopped and that RoleBinding deleted, the one
-// delete gmc-tenant-resource-guard admits outside a tenant namespace. A
+// RoleBinding write gmc-tenant-resource-guard admits outside a tenant namespace. A
 // deleted namespace takes its RoleBinding with it.
 type TenantSecretAccessReconciler struct {
 	client.Client

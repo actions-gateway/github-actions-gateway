@@ -316,7 +316,8 @@ func buildEgressProxyCalicoNetworkPolicy(ep *gmcv2.EgressProxy, gitHubHosts []st
 // buildEgressProxyGKEFQDNNetworkPolicy builds the managed GKE Dataplane V2 built-in
 // networking.gke.io/v1alpha1 FQDNNetworkPolicy emitted for the gke backend. It
 // selects this pool's proxy pods and allows TCP/443 to the GitHub FQDNs, each split into
-// {name: …} (exact) or {pattern: …} (wildcard) exactly like the Cilium/Calico builders.
+// {name: …} (exact) or {pattern: …} (wildcard), as the Cilium builder splits
+// matchName and matchPattern.
 //
 // Unlike Cilium/Calico, this object carries NO DNS rule and is NOT self-default-denying:
 // GKE's FQDNNetworkPolicy is additive-allow (a union with any NetworkPolicy on the same

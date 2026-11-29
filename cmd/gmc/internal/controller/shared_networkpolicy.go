@@ -30,20 +30,20 @@ const (
 	metricsScrapeNamespaceValue = "enabled"
 
 	// dnsNamespaceLabel / dnsNamespaceValue and dnsPodLabel / dnsPodValue select
-	// the cluster DNS service (CoreDNS / kube-dns) as the sole permitted DNS
-	// egress peer. The namespace is matched via the well-known immutable
+	// the cluster DNS service (CoreDNS / kube-dns), the first of the three permitted
+	// DNS egress peers. The namespace is matched via the well-known immutable
 	// `kubernetes.io/metadata.name` label that every Kubernetes ≥1.21 stamps on
 	// each namespace (so no manual labelling of kube-system is required); the
 	// pods via the conventional `k8s-app: kube-dns` label CoreDNS carries by
 	// default in every distribution this controller targets. See dnsEgressRule
-	// for why egress is confined to this peer.
+	// for why egress is confined to these peers.
 	dnsNamespaceLabel = "kubernetes.io/metadata.name"
 	dnsNamespaceValue = "kube-system"
 	dnsPodLabel       = "k8s-app"
 	dnsPodValue       = "kube-dns"
 
 	// dnsNodeLocalPodValue selects the NodeLocal DNSCache pods (`node-local-dns`),
-	// the third permitted DNS egress peer. On clusters where the CNI
+	// the second permitted DNS egress peer. On clusters where the CNI
 	// transparently redirects cluster-DNS traffic to a per-node cache *pod* — GKE
 	// Dataplane V2 (Cilium) drives this via a `RedirectService`/Cilium Local
 	// Redirect that rewrites the kube-dns ClusterIP to the local node-local-dns

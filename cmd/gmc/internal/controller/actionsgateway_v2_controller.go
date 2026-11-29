@@ -53,8 +53,8 @@
 // unconditional because RBAC rules are declarative — a rule naming a group whose CRD is
 // not installed is inert, and the reconciler degrades on the missing CRD rather than on
 // a permission error. It grants nothing over pod resources directly: a VPA only ever
-// resizes the workload it targets, and every object the GMC creates is scoped to a
-// tenant namespace by the tenant-resource-guard admission policy.
+// resizes the workload it targets, and the tenant-resource-guard admission policy
+// admits a GMC VerticalPodAutoscaler write only in a tenant namespace.
 // +kubebuilder:rbac:groups=autoscaling.k8s.io,resources=verticalpodautoscalers,verbs=get;list;watch;create;update;patch;delete
 //
 // GHES private-CA trust: spec.githubCABundleRef names a tenant ConfigMap the
@@ -679,8 +679,9 @@ func boolConditionStatus(b bool) metav1.ConditionStatus {
 
 // --- apply helpers ---
 //
-// All delegate to applyManagedChild (apply_helpers.go), the one shared
-// CreateOrPatch code path. The v2 reconciler stamps a
+// Most delegate to applyManagedChild (apply_helpers.go). applyOwnedSecret goes
+// through applyManagedSecret instead, and the two binding helpers delete and
+// recreate a binding whose roleRef changed. The v2 reconciler stamps a
 // controller owner reference on every namespaced child; the sole exception is the
 // cluster-scoped applyClusterRunnerTemplateReaderBinding, which cannot be owned by
 // a namespaced ActionsGateway (see the ownerRef policy on applyManagedChild).

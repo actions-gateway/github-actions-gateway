@@ -86,8 +86,8 @@ func TestEgressProxyReconcile_CreatesOwnedChildren(t *testing.T) {
 	assert.Equal(t, corev1.SecretTypeTLS, sec.Type)
 	assert.NotEmpty(t, sec.Data[corev1.TLSCertKey])
 
-	// Metrics mTLS bundle: server bundle mounted into the proxy, scraper
-	// client bundle published for monitoring — both owner-referenced for GC.
+	// Metrics mTLS bundle: server bundle mounted into the proxy and
+	// owner-referenced for GC, scraper client bundle published for monitoring.
 	var metricsServer corev1.Secret
 	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: "team-a", Name: "shared-metrics-tls"}, &metricsServer))
 	assert.NotEmpty(t, metricsServer.Data[corev1.TLSCertKey])

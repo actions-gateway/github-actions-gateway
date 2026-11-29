@@ -44,8 +44,8 @@ import (
 // `kubectl get -l actions-gateway.com/gateway=<ag>` a gateway's resources.
 const gatewayComponentLabel = "actions-gateway.com/gateway"
 
-// The operator-supplied GitHub CA bundle. Unlike every other cert the GMC
-// mounts, this one is not GMC-issued — spec.githubCABundleRef names a tenant
+// The operator-supplied GitHub CA bundle. Like the collector CA below, it is not
+// GMC-issued — spec.githubCABundleRef names a tenant
 // ConfigMap holding the CA that fronts a GHES appliance. The mount path is a
 // cross-binary contract: cmd/agc reads the same literal.
 const (
@@ -206,8 +206,7 @@ func agcServiceLabelsV2(ag *gmcv2.ActionsGateway) map[string]string {
 }
 
 // buildAGCServiceMonitorV2 builds the per-gateway ServiceMonitor that scrapes the
-// AGC's mTLS metrics port, the v2 counterpart of v1's AGC monitor from
-// buildMetricsServiceMonitor. Like buildEgressProxyServiceMonitor it is unstructured,
+// AGC's mTLS metrics port. Like buildEgressProxyServiceMonitor it is unstructured,
 // lives in the gateway's namespace with no namespaceSelector, and presents this
 // gateway's scraper client bundle ("<ag>-agc-metrics-client"). serverName is the
 // "<ag>-agc.<ns>.svc" DNS name, a SAN on the metrics server cert
@@ -259,14 +258,11 @@ func buildAGCServiceMonitorV2(ag *gmcv2.ActionsGateway) *unstructured.Unstructur
 }
 
 // buildWorkloadNetworkPolicyV2 is the v2 workload egress lockdown: AGC and worker
-// pods may reach DNS and the proxy on :8080; default-deny ingress. In the proxied
-// case it is identical in shape to v1's buildWorkloadNetworkPolicy, so worker
-// egress-IP attribution is no weaker than v1 — only the proxy peer differs: it
-// selects EgressProxy pool pods by the identity label rather than v1's bare
-// `app: actions-gateway-proxy`, which v2 pods no longer carry. That is a
-// tightening, not a loosening: the peer covers every EgressProxy pool in the
-// namespace (a RunnerSet may name its own proxyRef, so no single pool's name will
-// do) and no longer reaches a coexisting v1 pool's pods.
+// pods may reach DNS and the proxy on :8080; default-deny ingress. The proxy peer
+// selects EgressProxy pool pods by the identity label rather than the bare
+// `app: actions-gateway-proxy` v1 pools carry, so it covers every EgressProxy pool in
+// the namespace (a RunnerSet may name its own proxyRef, so no single pool's name will
+// do) and does not reach a coexisting v1 pool's pods.
 //
 // When the gateway has no defaultProxyRef (direct egress, §H.10) the policy
 // additionally permits the GitHub CIDRs on 443 so proxy-less workers reach GitHub

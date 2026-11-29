@@ -752,8 +752,8 @@ func (r *EgressProxyReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Owns(&policyv1.PodDisruptionBudget{}).
 		Owns(&networkingv1.NetworkPolicy{}).
 		// Reconcile when an admin changes a namespace ResourceQuota's .spec.hard so
-		// the ProxyQuota{Pressure,Exceeded} conditions refresh promptly
-		// — mirrors the v1 ActionsGateway watch. Full (not metadata-only): the
+		// the ProxyQuota{Pressure,Exceeded} conditions refresh promptly.
+		// Full (not metadata-only): the
 		// predicate needs .spec.hard; quotas are small and carry no secret material.
 		Watches(
 			&corev1.ResourceQuota{},

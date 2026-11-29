@@ -232,7 +232,7 @@ func resourceListEqual(a, b corev1.ResourceList) bool {
 
 // quotaHardChangedPredicate enqueues ResourceQuota create/delete and only those
 // updates that change .spec.hard, ignoring the high-frequency .status.used churn
-// as pods come and go — only the hard cap feeds the ProxyQuota conditions.
+// as pods come and go.
 func quotaHardChangedPredicate() predicate.Predicate {
 	return predicate.Funcs{
 		UpdateFunc: func(e event.UpdateEvent) bool {

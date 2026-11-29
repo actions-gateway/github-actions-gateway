@@ -162,9 +162,9 @@ func TestApplyAGCAutoscaler_NotRequestedIsANoOpWithoutTheCRD(t *testing.T) {
 // TestActionsGatewayV2Reconcile_VPACRDAbsentStaysReady is the end-to-end half of the
 // degradation contract: a gateway that opts into agcAutoscaling on a cluster
 // with no VerticalPodAutoscaler CRD is still fully provisioned and Ready, carries the
-// advisory AGCAutoscalingUnavailable=True condition with an actionable message, emits
-// one Warning Event, and requeues on the slow re-probe cadence — it neither wedges nor
-// hot-loops.
+// advisory AGCAutoscalingUnavailable=True condition with an actionable message, records
+// an event naming the VPACRDNotInstalled reason, and requeues on the slow re-probe
+// cadence — it neither wedges nor hot-loops.
 func TestActionsGatewayV2Reconcile_VPACRDAbsentStaysReady(t *testing.T) {
 	scheme := actionsGatewayV2TestScheme(t)
 	ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{

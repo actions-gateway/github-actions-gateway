@@ -583,8 +583,8 @@ func findVaultEgressRule(np *networkingv1.NetworkPolicy) *networkingv1.NetworkPo
 	return nil
 }
 
-// TestBuildWorkloadNetworkPolicyV2_DirectEgress: direct mode keeps the DNS + proxy
-// rules and adds the GitHub-CIDR rule; proxied mode carries no GitHub rule.
+// TestBuildWorkloadNetworkPolicyV2_DirectEgress: direct mode keeps the DNS rule and
+// adds the GitHub-CIDR rule; proxied mode carries no GitHub rule.
 func TestBuildWorkloadNetworkPolicyV2_DirectEgress(t *testing.T) {
 	ag := v2Gateway("gw", "team-a", "github-app", "shared")
 	_, cidr, err := net.ParseCIDR("140.82.112.0/20")

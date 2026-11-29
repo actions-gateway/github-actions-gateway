@@ -151,13 +151,13 @@ func (s proxyCASource) volumeSource(mode int32) *corev1.VolumeSource {
 	return nil
 }
 
-// buildAGCDeploymentFrom assembles the AGC Deployment pod spec shared by the v1
-// and v2 ActionsGateway reconcilers: the GitHub App credential file mount (never
+// buildAGCDeploymentFrom assembles the AGC Deployment pod spec for the v2
+// ActionsGateway reconciler: the GitHub App credential file mount (never
 // env), the proxy CA pin (public cert only), the metrics mTLS mount, the hardened
-// container/pod SecurityContext, and the probes. The callers differ only in the
+// container/pod SecurityContext, and the probes. The caller passes in the
 // metadata labels, the derived per-gateway resource names, the
 // credential Secret name, the proxy CA source, the env list, and the container
-// resources, which are passed in. metaLabels are the Deployment's metadata labels; the
+// resources. metaLabels are the Deployment's metadata labels; the
 // pod-template `app` label is names.app so it matches the AGC NetworkPolicy and
 // Service selectors. resources is the AGC container's resource requirements: the
 // platform default overlaid with spec.agcResources.

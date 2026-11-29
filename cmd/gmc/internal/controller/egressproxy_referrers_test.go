@@ -180,7 +180,7 @@ func TestResolveReferrerGitHubHosts(t *testing.T) {
 	})
 }
 
-// TestEvalGitHubEgressIncomplete pins the one GHES gap the GMC cannot close.
+// TestEvalGitHubEgressIncomplete pins the GHES gaps the GMC cannot close.
 // CIDR mode programs the ranges api.github.com/meta publishes and an appliance appears
 // in none of them, so the condition names the operator obligation instead of leaving a
 // GHES tenant with a connect timeout and no cause.

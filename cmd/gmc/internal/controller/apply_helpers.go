@@ -9,9 +9,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 )
 
-// applyManagedChild is the single CreateOrPatch code path shared by every GMC
-// child-object apply* helper across the ActionsGateway and EgressProxy
-// reconcilers.
+// applyManagedChild is the CreateOrPatch code path the GMC's child-object apply*
+// helpers share. A Secret goes through applyManagedSecret instead, and the AGC
+// VerticalPodAutoscaler calls CreateOrPatch itself.
 //
 // It keys obj by desired's namespace and name, then creates or patches the live
 // object: it merges the controller-managed labels over the live ones (see
@@ -23,13 +23,15 @@ import (
 //
 // The owner argument is load-bearing: it selects whether the child is also
 // reclaimed by Kubernetes cascade garbage collection (owner set) or only by the
-// reconciler's reconcileDelete finalizer (owner nil). The policy across all three
-// reconcilers is now uniform: **every namespaced child passes a non-nil
-// owner**, so GC backstops the finalizer and a force-removed finalizer cannot
-// leak children. Only a cluster-scoped child passes nil — a namespaced
-// ActionsGateway cannot own one (the apiserver rejects the cross-scope reference
-// and never collects it), so reconcileDelete removes it explicitly. Today that is
-// exactly one call site, applyClusterRunnerTemplateReaderBinding. Dropping the
+// reconciler's reconcileDelete finalizer (owner nil). In the ActionsGateway and
+// EgressProxy reconcilers **every namespaced child passes a non-nil owner**, so GC
+// backstops the finalizer and a force-removed finalizer cannot leak children. Their
+// one nil call site is the cluster-scoped applyClusterRunnerTemplateReaderBinding: a
+// namespaced ActionsGateway cannot own it (the apiserver rejects the cross-scope
+// reference and never collects it), so reconcileDelete removes it explicitly. The
+// TenantSecretAccessReconciler also passes nil, for its namespaced reader
+// RoleBinding, which no object owns: it deletes the binding when the namespace loses
+// its tenant marker, and a deleted namespace takes the binding with it. Dropping the
 // owner on a namespaced child re-opens the leak; the apply_helpers
 // ownerRef-contract tests pin the per-helper contract.
 func applyManagedChild[T client.Object](

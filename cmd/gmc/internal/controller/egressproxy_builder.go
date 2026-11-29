@@ -532,7 +532,9 @@ func buildEgressProxyPDB(ep *gmcv2.EgressProxy) *policyv1.PodDisruptionBudget {
 //     policy carries the GitHub allowlist instead — so this policy default-denies
 //     GitHub egress and the posture stays fail-closed if the CNI cannot enforce the
 //     FQDN policy.
-//   - Ingress: workload pods may reach the proxy port; default-deny otherwise.
+//   - Ingress: workload pods may reach the proxy port, monitoring namespaces the
+//     mTLS metrics port, and workload pods in each namespace spec.sharing grants
+//     the proxy port; default-deny otherwise.
 //
 // The pod selector keys on the per-EgressProxy identity so the policy governs only
 // this pool's pods.

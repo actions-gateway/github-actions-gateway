@@ -217,8 +217,8 @@ func TestReconcileDeleteV2_TerminatingWorkerKeepsWorkloadPolicy(t *testing.T) {
 }
 
 // TestReconcileDeleteV2_OtherGatewaysWorkersDoNotHold: the hold is scoped to
-// this gateway's RunnerSets, so a neighbour gateway's busy workers in the same
-// namespace never pin this teardown.
+// this gateway's RunnerSets and to pods whose RunnerSet no longer exists, so a
+// neighbour gateway's busy workers in the same namespace never pin this teardown.
 func TestReconcileDeleteV2_OtherGatewaysWorkersDoNotHold(t *testing.T) {
 	scheme := actionsGatewayV2TestScheme(t)
 	ns := "team-a"

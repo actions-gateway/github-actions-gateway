@@ -95,10 +95,10 @@ func buildEgressProxyMetricsClientSecret(ep *gmcv2.EgressProxy, b *metricsCertBu
 }
 
 // buildEgressProxyServiceMonitor builds the per-EgressProxy ServiceMonitor that
-// scrapes the proxy pool's mTLS metrics port. It mirrors v1's
-// buildMetricsServiceMonitor: an unstructured object (so the GMC keeps no
-// compile-time dependency on the prometheus-operator API), living in the EgressProxy's
-// namespace with no namespaceSelector, so it can only ever select Services in that
+// scrapes the proxy pool's mTLS metrics port. It is an unstructured object (so the
+// GMC keeps no compile-time dependency on the prometheus-operator API), living in
+// the EgressProxy's namespace with no namespaceSelector, so it can only ever select
+// Services in that
 // namespace. The selector matches the "<ep>-proxy" metrics Service by the
 // per-EgressProxy identity labels; the single endpoint scrapes the "metrics" port over
 // HTTPS, presenting this EgressProxy's scraper client bundle for mTLS. serverName is

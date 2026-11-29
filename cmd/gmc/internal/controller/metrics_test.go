@@ -82,7 +82,7 @@ func testIPRangeUpdates() *Metrics {
 
 // TestActionsGatewayV2ConditionsCollector_MirrorsConditions asserts the v2
 // ActionsGateway condition collector exports the runnersets_degraded,
-// agc_available, egress_unattributed, agc_autoscaling_unavailable, and
+// agc_available, egress_unattributed, agc_autoscaling_unavailable,
 // egress_audit_unattributed, and direct_egress_rules_stale gauges per
 // non-deleting v2 gateway, each
 // mirroring its condition's True/False (set/clear) state, and skips a deleting
