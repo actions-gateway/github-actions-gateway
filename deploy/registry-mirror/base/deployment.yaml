@@ -1,7 +1,6 @@
 # One CNCF Distribution instance per upstream registry, each in pull-through
 # cache mode. Proxy mode takes exactly one `proxy.remoteurl`, so the upstream set
-# is the instance set — five, per the measured e2e job-time inventory
-# (the Q408 plan, §2.2/§2.5).
+# is the instance set — five, per the measured e2e job-time inventory.
 #
 # NAMING: a Service here must never be named `registry-*`. Kubernetes injects
 # <SVCNAME>_SERVICE_HOST/_PORT into every pod in the namespace, and Distribution
@@ -92,7 +91,7 @@ spec:
             - name: REGISTRY_LOG_LEVEL
               value: info
             # The access log is this posture's audit point for what an untrusted
-            # job asked the mirror to fetch (Q408 plan §3.4). Its remote address
+            # job asked the mirror to fetch. Its remote address
             # is the pod's own loopback now — see the header.
             - name: REGISTRY_LOG_ACCESSLOG_DISABLED
               value: "false"
@@ -184,7 +183,7 @@ spec:
           configMap:
             name: mirror-catalog-deny
 ---
-# ghcr.io — also serves helm's OCI chart pulls (Q408 plan §2.3 item 2)
+# ghcr.io — also serves helm's OCI chart pulls
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -228,7 +227,7 @@ spec:
             - name: REGISTRY_LOG_LEVEL
               value: info
             # The access log is this posture's audit point for what an untrusted
-            # job asked the mirror to fetch (Q408 plan §3.4). Its remote address
+            # job asked the mirror to fetch. Its remote address
             # is the pod's own loopback now — see the header.
             - name: REGISTRY_LOG_ACCESSLOG_DISABLED
               value: "false"
@@ -360,7 +359,7 @@ spec:
             - name: REGISTRY_LOG_LEVEL
               value: info
             # The access log is this posture's audit point for what an untrusted
-            # job asked the mirror to fetch (Q408 plan §3.4). Its remote address
+            # job asked the mirror to fetch. Its remote address
             # is the pod's own loopback now — see the header.
             - name: REGISTRY_LOG_ACCESSLOG_DISABLED
               value: "false"
@@ -492,7 +491,7 @@ spec:
             - name: REGISTRY_LOG_LEVEL
               value: info
             # The access log is this posture's audit point for what an untrusted
-            # job asked the mirror to fetch (Q408 plan §3.4). Its remote address
+            # job asked the mirror to fetch. Its remote address
             # is the pod's own loopback now — see the header.
             - name: REGISTRY_LOG_ACCESSLOG_DISABLED
               value: "false"
@@ -580,7 +579,7 @@ spec:
           configMap:
             name: mirror-catalog-deny
 ---
-# gcr.io — buildkit resolves distroless/static here; metadata only, no layer transfer (Q408 plan §2.5)
+# gcr.io — buildkit resolves distroless/static here; metadata only, no layer transfer
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -624,7 +623,7 @@ spec:
             - name: REGISTRY_LOG_LEVEL
               value: info
             # The access log is this posture's audit point for what an untrusted
-            # job asked the mirror to fetch (Q408 plan §3.4). Its remote address
+            # job asked the mirror to fetch. Its remote address
             # is the pod's own loopback now — see the header.
             - name: REGISTRY_LOG_ACCESSLOG_DISABLED
               value: "false"

@@ -439,8 +439,8 @@ PR_SUBJECT = re.compile(r"\(#\d+\)$")  # the squash-merge signature this repo la
 CONVENTIONAL = re.compile(r"^(\w+)[(:]")   # the type in a Conventional Commits subject
 
 
-# The backlog's two homes: anchored rows in one table until Q889, one file per
-# row after it. Both are walked, because the series spans the move.
+# The backlog's two homes: anchored rows in one table, then one file per row.
+# Both are walked, because the series spans the move.
 QUEUE_TABLE = "docs/STATUS.md"
 QUEUE_STORE = "docs/queue/"
 QUEUE_ANCHOR = re.compile(r'id="(Q\d+)"')
@@ -456,11 +456,11 @@ def queue_flow():
 
     A row leaving is work shipped in the common case, and a decline or a prune in
     the rest — a work proxy, not a completion ledger. Only a Q-id's *first*
-    removal counts, so a row re-filed under a shipped id (the defect Q775
-    describes) can't book the same work twice.
+    removal counts, so a row re-filed under a shipped id can't book the same
+    work twice.
 
-    The backlog has had two homes: anchored table rows in ``docs/STATUS.md`` until
-    Q889, then one file per row under ``docs/queue/``, with both live for a day.
+    The backlog has had two homes: anchored table rows in ``docs/STATUS.md``, then
+    one file per row under ``docs/queue/``, with both live for a day.
     So a removal only closes a row the *other* home doesn't still hold: reading
     either diff alone books the migration as 178 closures and 178 filings for work
     that never moved.
@@ -1013,10 +1013,10 @@ def tracked_files():
 
     ``ls-files`` reads the index, so it still lists a tracked file the working
     tree no longer has. The snapshot below opens every path it is handed, so an
-    unstaged deletion raised ``FileNotFoundError`` and reddened the whole gate
-    (Q964) — in exactly the state a session mid-deletion runs ``make check``
-    from. Dropping the absent path here rather than guarding each ``open`` keeps
-    the file census and the line counts derived from one list.
+    unstaged deletion would raise ``FileNotFoundError`` and redden the whole gate
+    — in exactly the state a session mid-deletion runs ``make check`` from.
+    Dropping the absent path here rather than guarding each ``open`` keeps the
+    file census and the line counts derived from one list.
     """
     paths = []
     for ln in git("ls-files", "-s").splitlines():
@@ -1114,8 +1114,7 @@ def is_estimated(row):
 
 # Text that arrives as a user record carrying ``origin.kind == "human"`` without a
 # human having typed anything: a bash line and its output, a slash command's
-# expansion, an injected reminder, a message from another session. Q687's
-# predicate, in code.
+# expansion, an injected reminder, a message from another session.
 #
 # Three of these are observed here (``<system-reminder>`` 44, ``<bash-input>`` 19,
 # ``<create-pr-command>`` 6) and the rest are defensive. ``<cross-session-message>``
@@ -1175,10 +1174,10 @@ def is_human_prompt(rec):
 # A session opened by the dispatcher starts with a brief it composed rather than
 # anything a person wrote. Two shapes exist, because the convention changed:
 #
-#   2026-07-27 .. 08-25   a second-person persona brief, 134 openings, median
-#                         4,773 chars.
-#   2026-08-08 .. 08-15   prose pointing the session at the worker skill, 20
-#                         openings, median 2,827 chars, no persona line at all.
+#   measured 2026-07-27 .. 08-25: a second-person persona brief, 134 openings,
+#                         median 4,773 chars.
+#   measured 2026-08-08 .. 08-15: prose pointing the session at the worker
+#                         skill, 20 openings, median 2,827 chars, no persona line.
 #
 # Neither shape is retired: measured 2026-08-26, the persona one looked closed at
 # the previous snapshot and is the more recent of the two. Matching it alone put
@@ -1188,11 +1187,11 @@ def is_human_prompt(rec):
 # brief is 2,281.
 #
 # The skill-name half is deliberately a set, not a literal, because the skill was
-# renamed (``dispatch-worker`` -> ``session-worker``, karlkfi/claude-skills #45).
+# renamed (``dispatch-worker`` -> ``session-worker``, karlkfi/claude-skills#45).
 # A further rename appends a name and leaves the history classified. Both shapes
 # remain conventions rather than contracts, which is why the marker below outranks
-# them: the dispatcher emits it deliberately (Q883, parallel-dispatch.md § How to
-# start a run), where these two are wordings that happen to agree.
+# them: the dispatcher emits it deliberately (parallel-dispatch.md § How to start
+# a run), where these two are wordings that happen to agree.
 MACHINE_MARKER = "[dispatched-session]"
 MACHINE_PERSONA = "You are "
 WORKER_SKILLS = ("dispatch-worker", "session-worker")

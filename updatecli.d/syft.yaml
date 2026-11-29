@@ -6,12 +6,11 @@
 # Dependabot cannot track because it is not a package-manifest entry. Run by
 # .github/workflows/updatecli.yml.
 #
-# syft used to be pinned through the `syft-version` input on
-# anchore/sbom-action, which had to be bumped by hand alongside the action SHA.
-# The action's installer fetches syft with no retry, so a transient CDN denial
-# failed the scan outright; both workflows now download the pinned tarball
-# through scripts/fetch/download-verified.sh instead (Q806), which leaves this
-# manifest as the thing that keeps the pin fresh.
+# Both workflows download the pinned tarball through
+# scripts/fetch/download-verified.sh rather than through anchore/sbom-action's
+# `syft-version` input, whose installer fetches syft with no retry, so a
+# transient CDN denial would fail the scan outright. That leaves this manifest
+# as the thing that keeps the pin fresh.
 name: 'Bump syft (SBOM generator) version + linux-amd64 checksum'
 
 scms:

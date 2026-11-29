@@ -3,8 +3,8 @@
 # `cosign-release` inputs in publish.yml read), and the four per-platform SHA-256
 # digests in scripts/release/download-cosign.sh. Run by .github/workflows/updatecli.yml.
 #
-# cosign was the last pinned tool nothing bumped (Q927). Dependabot cannot see a
-# Makefile variable or a shell `case` block, and Q903's check-cosign-pin.sh holds
+# Nothing else bumps cosign. Dependabot cannot see a
+# Makefile variable or a shell `case` block, and check-cosign-pin.sh holds
 # the three copies to *each other* rather than to upstream, so three sites
 # agreeing on a stale version still agree.
 #

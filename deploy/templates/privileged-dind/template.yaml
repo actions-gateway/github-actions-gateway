@@ -47,7 +47,7 @@ spec:
       # dind as a NATIVE sidecar (restartPolicy: Always init container, K8s
       # >=1.29). Load-bearing: a regular sidecar's dockerd never exits, so the
       # pod never completes, the AGC keeps the session active, and maxWorkers
-      # strands (Q249). As a native sidecar, K8s tears dind down when the runner
+      # strands. As a native sidecar, K8s tears dind down when the runner
       # exits.
       initContainers:
         - name: dind
@@ -67,7 +67,7 @@ spec:
             failureThreshold: 36
           securityContext:
             privileged: true
-          # Measured on GAG's own e2e (Q248): the dind daemon peaked 1308m CPU /
+          # Measured on GAG's own e2e: the dind daemon peaked 1308m CPU /
           # 2343Mi memory — a nested cluster's containers and images live inside
           # this sidecar, so dind is the MEMORY-heavy half. CPU is compressible
           # → requests-only, no limit (throttling dind slows everything nested
@@ -83,11 +83,11 @@ spec:
       containers:
         - name: runner
           # image omitted: spec.workerImage above supplies it. The AGC injects
-          # the Q235 wrapper and preserves the native-sidecar init container.
+          # its job wrapper and preserves the native-sidecar init container.
           env:
             - name: DOCKER_HOST
               value: "tcp://localhost:2375"
-          # Measured on the same run (Q248): the runner peaked 4940m CPU /
+          # Measured on the same run: the runner peaked 4940m CPU /
           # 1034Mi memory — it drives the job's own steps and CLIs, so it is the
           # CPU-heavy half. CPU requests-only so it bursts to peak; memory
           # request≈peak with headroom for compile spikes.

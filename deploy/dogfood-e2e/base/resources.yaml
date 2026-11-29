@@ -40,14 +40,15 @@ spec:
     name: dogfood-e2e
   # templateRef is supplied by the overlay — the isolation-specific worker shape.
   # Authored directly at v2 — the storage version from 1.10, and the same
-  # version scripts/dogfood/setup.sh (main dogfood) authors at (Q1212). v2 has
-  # no acquisitionProtocol or maxListeners field (Q264 §5a). One runnerLabel
+  # version scripts/dogfood/setup.sh (main dogfood) authors at. v2 has
+  # no acquisitionProtocol or maxListeners field. One runnerLabel
   # here, deliberately: it is both this tenant's runs-on target and the
   # scale-set name registered at GitHub, and
-  # e2e-{start,stop}.sh set GAG_E2E_RUNNER to it. Q726 permits more, which this tenant has no use for. (Q231)
+  # e2e-{start,stop}.sh set GAG_E2E_RUNNER to it. The field permits more, which
+  # this tenant has no use for.
   runnerLabels: ["gag-ci-e2e"]
   maxWorkers: 2
-  # Opt in to the placeability rung (Q405) so the release gate observes it produce a
+  # Opt in to the placeability rung so the release gate observes it produce a
   # real verdict on real infra. Off — the default — REMOVES WorkerCapacityDeclined
   # rather than publishing it False, so without this the gate can only see the rung's
   # withheldCapacity zero, never that the opt-in path evaluates end to end here.
@@ -56,10 +57,11 @@ spec:
   # the gateway leaves clusterCapacity.nodeAutoscaling at its Present default, and
   # under Present a decline needs the autoscaler's OWN declination — which a pool with
   # budget headroom does not produce. That is also why the NEGATIVE verdict stays
-  # undriven here; Q1025 tracks it.
+  # undriven here.
+  # TODO(Q1025): drive the negative verdict on real infra.
   capacityGate:
     mode: Observe
-  # NodeShare sizing (Q359 Phase 3). This tenant validates the profile the
+  # NodeShare sizing. This tenant validates the profile the
   # release gate can actually reach in a single run: NodeShare needs NO usage
   # history, so it actuates on the first job, unlike Binpack/Throughput which
   # wait for 20 samples. That is also why it is the profile an operator can
@@ -81,8 +83,9 @@ spec:
   # measures the real number on a live e2e node:
   #   kubectl get node -l cloud.google.com/gke-nodepool=gag-e2e-pool \
   #     -o jsonpath='{.items[0].status.allocatable}'
-  # Tracked as Q448. CPU only on purpose: memory is non-compressible and both
-  # variants already carry hand-measured requests/limits (Q248), so there is no
+  # TODO(Q448): tighten the envelope to the measured allocatable.
+  # CPU only on purpose: memory is non-compressible and both
+  # variants already carry hand-measured requests/limits, so there is no
   # safe reduction to make there without the same measurement.
   sizing:
     profile: NodeShare

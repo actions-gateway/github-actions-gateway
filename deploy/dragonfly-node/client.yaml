@@ -1,7 +1,7 @@
-# The Dragonfly node client (Q540): one dfdaemon per Kata node, on the host
+# The Dragonfly node client: one dfdaemon per Kata node, on the host
 # network, that containerd sends its registry pulls through so a worker image
 # is fetched once per cluster and shared node to node. Rendered from the
-# dragonfly chart 1.8.5 (client only) with the values the Q540 plan §6
+# dragonfly chart 1.8.5 (client only) with the values
 # validated on dogfood, then trimmed of Helm labels and the unused Services.
 # The dfdaemon config is the chart's, unabridged, because that is what was
 # measured.
@@ -121,7 +121,8 @@ data:
       requestHeader: {}
     network:
       enableIPv6: false
-  # The Q539 scheduler: one scheduler for the seed peer and the node clients.
+  # The ../dragonfly-core scheduler: one scheduler for the seed peer and the
+  # node clients.
   # ./scheduler-from-nodes.yaml admits the node subnet to it.
   dynconfig.yaml: |-
     scheduler:

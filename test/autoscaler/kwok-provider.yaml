@@ -1,4 +1,4 @@
-# Cluster-autoscaler's kwok cloud provider configuration (Q474).
+# Cluster-autoscaler's kwok cloud provider configuration.
 #
 # The kwok provider lets a REAL cluster-autoscaler run against fake nodes, which
 # is what makes an upstream reword of its event vocabulary observable in kind.

@@ -1,4 +1,4 @@
-# Reference PrometheusRule for github-actions-gateway (Q186).
+# Reference PrometheusRule for github-actions-gateway.
 #
 # Encodes the alerting rules and SLO recording rules described in
 # docs/operations/observability.md as a directly-appliable
@@ -80,7 +80,7 @@ spec:
             summary: "Eviction retry budget exhausted for {{ $labels.runner_group }} in {{ $labels.namespace }}"
             description: "A job's eviction retry budget has been exhausted. Manual re-run required."
 
-        # Ticket: a retry cause's re-runs mostly fail, so the cause is misclassified (Q1245)
+        # Ticket: a retry cause's re-runs mostly fail, so the cause is misclassified
         - alert: ActionsGatewayRetryCauseMisclassified
           expr: |
             (
@@ -109,7 +109,7 @@ spec:
             summary: "Quota retry budget exhausted for {{ $labels.runner_group }} in {{ $labels.namespace }}"
             description: "A job was abandoned after its namespace ResourceQuota retry budget was exhausted. Raise the quota or lower maxWorkers, then re-run."
 
-        # Page: the namespace ResourceQuota is rejecting worker pods now (Q82)
+        # Page: the namespace ResourceQuota is rejecting worker pods now
         - alert: ActionsGatewayWorkerQuotaExceeded
           expr: |
             actions_gateway_runnerset_worker_quota_exceeded == 1
@@ -121,7 +121,7 @@ spec:
             summary: "Worker pods being rejected by ResourceQuota for {{ $labels.runner_set }} in {{ $labels.namespace }}"
             description: "The namespace ResourceQuota cannot admit another worker pod; acquired jobs will fail to schedule. Raise the quota or reduce maxWorkers."
 
-        # Page: the ResourceQuota is rejecting proxy replicas now (Q82)
+        # Page: the ResourceQuota is rejecting proxy replicas now
         - alert: ActionsGatewayProxyQuotaExceeded
           expr: |
             actions_gateway_proxy_quota_exceeded == 1
@@ -133,7 +133,7 @@ spec:
             summary: "Proxy replica creation rejected by ResourceQuota for {{ $labels.name }} in {{ $labels.namespace }}"
             description: "The proxy pool is being held below the HPA's target by the namespace ResourceQuota. Raise the quota or lower the EgressProxy's spec.maxReplicas."
 
-        # Ticket: capacity can't reach the configured ceiling within quota headroom (Q82)
+        # Ticket: capacity can't reach the configured ceiling within quota headroom
         - alert: ActionsGatewayQuotaPressure
           expr: |
             actions_gateway_runnerset_worker_quota_pressure == 1
@@ -158,7 +158,7 @@ spec:
             summary: "Reconcile errors in {{ $labels.controller }}"
             description: "Reconcile errors at >2/minute for 10+ minutes. Resources may be stale."
 
-        # Page: worker pods can't be scheduled — capacity is not materializing (Q157)
+        # Page: worker pods can't be scheduled — capacity is not materializing
         - alert: ActionsGatewayWorkersUnschedulable
           expr: |
             actions_gateway_runnerset_workers_unschedulable == 1
@@ -170,7 +170,7 @@ spec:
             summary: "Worker pods unschedulable for {{ $labels.runner_set }} in {{ $labels.namespace }}"
             description: "Worker pods are stuck Pending past the scheduling grace because the scheduler can't place them (no matching node / affinity / taints — not quota). Capacity is not materializing; acquired jobs will not start."
 
-        # Page: worker pods bound to a node and the kubelet cannot start them (Q906)
+        # Page: worker pods bound to a node and the kubelet cannot start them
         #
         # Disjoint from ActionsGatewayWorkersUnschedulable above by construction: the
         # two conditions read opposite halves of PodScheduled, so a pod counted here
@@ -196,7 +196,7 @@ spec:
             summary: "Worker pods will not start for {{ $labels.runner_set }} in {{ $labels.namespace }}"
             description: "Worker pods were placed on a node and the kubelet could not start them — almost always a workerImage that will not pull. The RunnerSet's WorkersNotStarting condition message carries the kubelet's own text, which names the image. Acquired jobs will not start, and without spec.capacityGate nothing throttles intake."
 
-        # Page: the GitHub egress IP-range allowlist has gone stale (Q157)
+        # Page: the GitHub egress IP-range allowlist has gone stale
         - alert: ActionsGatewayEgressRulesStale
           expr: |
             actions_gateway_egress_rules_stale == 1
@@ -208,7 +208,7 @@ spec:
             summary: "GitHub egress allowlist stale for {{ $labels.name }} in {{ $labels.namespace }}"
             description: "The gateway's GitHub egress IP-range allowlist has not refreshed within the staleness window; a stalled refresh loop may let the proxy NetworkPolicy drift from GitHub's published ranges, silently dropping new ranges. Reason RefreshNeverSucceeded means no ranges have loaded at all and GitHub egress is already denied."
 
-        # Page: a direct-egress v2 gateway's GitHub allowlist has gone stale (Q1249)
+        # Page: a direct-egress v2 gateway's GitHub allowlist has gone stale
         - alert: ActionsGatewayDirectEgressRulesStale
           expr: |
             actions_gateway_direct_egress_rules_stale == 1
@@ -220,7 +220,7 @@ spec:
             summary: "GitHub egress allowlist stale for direct-egress gateway {{ $labels.name }} in {{ $labels.namespace }}"
             description: "The GitHub IP-range allowlist on a direct-egress gateway's AGC and workload NetworkPolicies has not refreshed within the staleness window, so new GitHub ranges may be silently dropped. When the GMC serves no ranges, the condition message says whether each policy still keeps the rules it was last programmed with or carries no GitHub rule, which denies GitHub egress."
 
-        # Ticket: a GHES tenant's egress allowlist can't reach its appliance (Q506, Q537)
+        # Ticket: a GHES tenant's egress allowlist can't reach its appliance
         - alert: ActionsGatewayGitHubEgressIncomplete
           expr: |
             actions_gateway_github_egress_incomplete == 1
@@ -232,7 +232,7 @@ spec:
             summary: "GHES egress incomplete for {{ $labels.name }} in {{ $labels.namespace }}"
             description: "A referring gateway names a GitHub Enterprise Server host the pool's egress allowlist cannot reach, so the tenant's GitHub traffic is denied and it acquires no jobs. The condition's reason names the fix: ApplianceRangesRequired needs the appliance's ranges in spec.destinationCIDRs or an FQDN egress mode, and GitHubHostNotAllowlisted needs the host on the platform --allowed-egress-fqdns allowlist. Neither self-heals."
 
-        # Page: two tenants are driving one scale set at GitHub right now (Q791, Q849)
+        # Page: two tenants are driving one scale set at GitHub right now
         - alert: ActionsGatewayScaleSetNameCollision
           expr: |
             actions_gateway_scale_set_name_collision == 1
@@ -245,7 +245,7 @@ spec:
             description: "A ScaleSet RunnerSet bound to this gateway claims a scale-set name another RunnerSet already claims in the same GitHub scope, so both tenants' AGCs drive one scale set and each acquires the other's jobs. Admission rejects every new such pair, so this one predates the guard or was applied with the webhook uninstalled; it will not self-heal."
 
         # Page: scale-set tier wedged — jobs are being assigned but none are
-        # getting provisioned (Q311). A throughput stall is visible as demand
+        # getting provisioned. A throughput stall is visible as demand
         # (assigned) flowing while supply (provisioned) is flat. A listener whose poll keeps failing is assigned nothing, which this
         # cannot see; ActionsGatewayMessagePollFailing covers that case, and
         # ActionsGatewayScaleSetNoSession covers a session that never opens.
@@ -270,8 +270,8 @@ spec:
             summary: "Scale-set provisioning stalled for {{ $labels.runner_set }} in {{ $labels.namespace }}"
             description: "The scale-set acquisition tier is receiving JobAssigned messages but has provisioned no worker pods for 10+ minutes — the tier is wedged. Acquired jobs will not start. Check actions_gateway_scaleset_provision_errors_total, the worker-pod ResourceQuota, and the listener session health."
 
-        # Ticket: the listener's long poll keeps failing, so no job reaches it
-        # (Q1275). A set whose poll fails is assigned nothing, so ProvisioningStalled's
+        # Ticket: the listener's long poll keeps failing, so no job reaches it.
+        # A set whose poll fails is assigned nothing, so ProvisioningStalled's
         # demand conjunct never holds. A session that never opens counts no poll
         # error; ActionsGatewayScaleSetNoSession covers that case.
         #
@@ -298,7 +298,7 @@ spec:
             description: "GetMessage has failed more than 10 times in 15 minutes, sustained for 10 minutes: most of a listener's polls are failing, so GitHub is not delivering jobs to it and they queue at GitHub. Read the reason label on actions_gateway_message_poll_errors_total: timeout is a black-holed broker connection, rate_limited a 429, other any remaining transport error."
 
         # Page: a scale-set listener holds no message session, so GitHub delivers it
-        # nothing and its jobs queue indefinitely (Q1275): Start failing at any
+        # nothing and its jobs queue indefinitely: Start failing at any
         # step, or the re-create after a 404 failing inside the poll loop. Neither
         # counts a poll error or assigns a job, so the two rules above cannot see
         # it. The gauge is published by the listener and dropped when the
@@ -315,7 +315,7 @@ spec:
             summary: "Scale-set listener has no session for {{ $labels.runner_set }} in {{ $labels.namespace }}"
             description: "The scale-set listener could not open its message session for 10+ minutes, so GitHub delivers it no jobs and they queue indefinitely. The RunnerSet reports Ready=False with reason NoActiveSessions and a ScaleSetListenerStartFailed Event carrying the cause, or the AGC log shows the session re-create failing."
 
-        # Ticket: scale-set provision attempts failing at a sustained rate (Q311)
+        # Ticket: scale-set provision attempts failing at a sustained rate
         - alert: ActionsGatewayScaleSetProvisionErrors
           expr: |
             rate(actions_gateway_scaleset_provision_errors_total[5m]) > 0.1
@@ -327,9 +327,9 @@ spec:
             summary: "Scale-set provision errors for {{ $labels.runner_set }} in {{ $labels.namespace }}"
             description: "The scale-set acquisition tier is failing to provision worker pods (JIT-config mint or pod create) at >0.1/s for 10m. A transient failure retries on a later poll, but a sustained rate means provisioning is degraded — check the run service's generate-jitconfig responses and namespace quota headroom."
 
-        # Ticket: a job's runner name will not register, so nothing can run it (Q551).
+        # Ticket: a job's runner name will not register, so nothing can run it.
         # Scoped to reason="name_conflict": reason="ceiling" is a set running at the
-        # concurrency its spec declares, which is not an incident (Q576).
+        # concurrency its spec declares, which is not an incident.
         - alert: ActionsGatewayScaleSetJobsDeferred
           expr: |
             actions_gateway_scaleset_jobs_deferred{reason="name_conflict"} > 0
@@ -342,7 +342,7 @@ spec:
             description: "One or more jobs assigned to the scale set cannot register their runner name (generate-jitconfig 409), so no worker is running them; the listener keeps re-offering them. Each is a workflow run queued at GitHub. Read the RunnerSet's JobProvisionStalled condition for the job ids, then free the conflicting runner records."
 
         # Ticket: egress proxy denying CONNECTs to off-allowlist destinations —
-        # an SSRF / egress-policy signal, sharper than dial_errors (Q316)
+        # an SSRF / egress-policy signal, sharper than dial_errors
         - alert: ActionsGatewayProxyConnectDenied
           expr: |
             rate(actions_gateway_proxy_connect_denied_total[5m]) > 0.1
@@ -354,11 +354,11 @@ spec:
             summary: "Egress proxy denying CONNECTs in {{ $labels.namespace }}"
             description: "The egress proxy is refusing CONNECT requests to off-allowlist destinations at >0.1/s for 10m — an SSRF / egress-policy signal (a workload probing blocked destinations, or a misconfigured egress target). Unlike dial errors, every denial here is an explicit allowlist rejection."
 
-        # Ticket: an opted-in capacity gate is holding back job intake (Q695). A
+        # Ticket: an opted-in capacity gate is holding back job intake. A
         # job the ladder declines is never assigned, so the withheld gauge is the
         # signal. That gauge alone cannot say the gate is costing anything: an idle set
         # whose worker shape stays unplaceable holds a latched AwaitingProbe
-        # decline indefinitely, truthfully and harmlessly (Q512, Q658). Recent
+        # decline indefinitely, truthfully and harmlessly. Recent
         # assignments are the demand conjunct that tells the two apart — under a
         # full withhold the per-window probe job still lands, so a set with work
         # waiting keeps this counter moving while an idle one does not.

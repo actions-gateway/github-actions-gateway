@@ -7,7 +7,7 @@
 # from the client (X-Dragonfly-Registry, then `ns`), and forwards every non-GET.
 # Nothing in its config restricts that, so it must never be on a worker's path:
 # ./networkpolicy.yaml admits only the mirror pods to 4001, and the workers keep
-# talking to Distribution, which holds the mirror contract (measured for Q539).
+# talking to Distribution, which holds the mirror contract (measured).
 #
 # THE CA MUST BE PKCS#8. dfdaemon terminates each CONNECT with a certificate it
 # signs from caCert/caKey. It rejects a PKCS#1 RSA key ("Could not parse key
@@ -66,7 +66,7 @@ data:
       # through, manifests by digest included: the P2P download sends no Accept
       # header, and gcr.io answers an OCI manifest requested without one with
       # 404 MANIFEST_UNKNOWN, so a manifests/sha256 rule failed every gcr.io
-      # pull (measured on v1.5.7, Q539 plan §4).
+      # pull (measured on v1.5.7).
       rules:
         - regex: blobs/sha256.*
     health:

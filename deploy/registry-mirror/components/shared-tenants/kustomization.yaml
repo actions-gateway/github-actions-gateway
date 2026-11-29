@@ -30,7 +30,7 @@ kind: Component
 # base renders exactly one, for `gag-dogfood-e2e`. Rendering this does NOT render
 # the others -- ../../README.md#the-shared-set has the copy.
 #
-# THE PEER IS POD-SCOPED AS WELL AS NAMESPACE-SCOPED (Q1026). The two selectors
+# THE PEER IS POD-SCOPED AS WELL AS NAMESPACE-SCOPED. The two selectors
 # below are keys of ONE `from` element, which ANDs them: a managed tenant
 # namespace AND a pod carrying the workload label. Split across two elements they
 # would OR, and the result is strictly wider -- rendered and read both ways.

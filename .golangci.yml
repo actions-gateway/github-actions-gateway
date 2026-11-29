@@ -15,18 +15,18 @@ run:
   # uncontended and never approaches it.
   timeout: 10m
   allow-parallel-runners: true
-  # Lint the build-tagged trees too (Q430). With the default tag set,
+  # Lint the build-tagged trees too. With the default tag set,
   # golangci-lint compiles none of the `//go:build integration|e2e|load` files,
   # so gosec/errcheck/staticcheck/unused never see the envtest suites, the e2e
-  # harness, or the load harness — the same blind spot `go vet` had before Q404
-  # closed it (see docs/development/testing.md#the-build-tag-gate).
+  # harness, or the load harness — the blind spot the build-tag gate closes for
+  # `go vet` (see docs/development/testing.md#the-build-tag-gate).
   #
   # Enabling every tag at once is sound because each one only ADDS files to a
   # build: no first-party file is constrained on the negation of another's tag.
   # Keep it that way — the same invariant scripts/go/go-vet-tags.sh depends on.
   #
   # That script asserts this list names the same tags as its own BUILD_TAGS
-  # before it vets, so the two cannot drift (Q532). Its coverage assertion does
+  # before it vets, so the two cannot drift. Its coverage assertion does
   # not: that one reads the Go tree, where a tag added to BUILD_TAGS alone is
   # already compiled, and says nothing about which tags reach the linters.
   build-tags:
@@ -51,8 +51,8 @@ linters:
     - unused
   settings:
     funlen:
-      # Ratcheting anti-regression gate on function length (F8 in the
-      # 2026-07 structural-debt audit; Q371). Lines only — statements is
+      # Ratcheting anti-regression gate on function length (finding F8 of the
+      # structural-debt audit). Lines only — statements is
       # disabled (-1) so the single dial matches the audit's line-based curve;
       # funlen substitutes its own default (40) for a literal 0, so a negative
       # value is how you switch a dimension off.
@@ -60,9 +60,8 @@ linters:
       # 200 is the STARTING CEILING, deliberately set just above the worst
       # legitimate survivor measured 2026-07-23 (listener.Run at 197 lines,
       # cmd/agc/internal/listener/goroutine.go) so the repo passes today. This
-      # is a ratchet, not a target: lower it as long functions are decomposed
-      # (Q367 already cleared the two god main()s that stood at 178/191), the
-      # same "gates by not getting worse" pattern the coverage ratchet uses —
+      # is a ratchet, not a target: lower it as long functions are decomposed,
+      # the same "gates by not getting worse" pattern the coverage ratchet uses —
       # no allowlist of shame. Do not raise it to admit a new long function;
       # split the function instead.
       lines: 200
@@ -71,13 +70,11 @@ linters:
       # is documentation, not complexity.
       ignore-comments: true
     nolintlint:
-      # Turn an inert or over-broad //nolint directive into a lint failure
-      # (Q371). The audit found the repo's only nolint:gocyclo was dead — it
-      # silenced a gate that was never enabled — and Q367 removed it by hand;
-      # this gate makes the next such directive fail the build instead of
-      # hiding in the tree. The repo's suppressions are already disciplined
-      # (106 of 119 sites are justified gosec accepts, measured 2026-09-04),
-      # so this is cheap to adopt.
+      # Turn an inert or over-broad //nolint directive into a lint failure, so a
+      # directive that silences nothing (a nolint:gocyclo while gocyclo is not
+      # enabled) fails the build instead of hiding in the tree. The repo's
+      # suppressions are already disciplined (106 of 119 sites are justified
+      # gosec accepts, measured 2026-09-04), so this is cheap to adopt.
       #
       # allow-unused:false  — a directive that suppresses nothing is an error.
       # require-specific:true — a bare //nolint disables every linter on the
@@ -86,11 +83,11 @@ linters:
       allow-unused: false
       require-specific: true
     forbidigo:
-      # Bounded-by-default HTTP clients (Q138). http.DefaultClient and the
+      # Bounded-by-default HTTP clients. http.DefaultClient and the
       # http.Get/Post/... package helpers have no timeout: a slow or black-holed
-      # peer wedges the calling goroutine until the multi-minute OS TCP timeout
-      # (the Q108/Q134 failure class). Production code must build its client with
-      # githubapp/httpx.NewClient instead. The one sanctioned exception — the
+      # peer wedges the calling goroutine until the multi-minute OS TCP timeout.
+      # Production code must build its client with githubapp/httpx.NewClient
+      # instead. The one sanctioned exception — the
       # broker long-poll listener (broker.NewHTTPClient) — holds the connection
       # open by design and is annotated inline where it must use the default.
       #
@@ -99,7 +96,7 @@ linters:
       # also fails net.Listen, net.DialTimeout, and os/exec.Command — all
       # legitimate and unrelated to the no-read-timeout bug (e.g. the egress
       # proxy's listeners). Production request construction already uses
-      # http.NewRequestWithContext throughout, so forbidigo alone covers Q138.
+      # http.NewRequestWithContext throughout, so forbidigo alone covers the class.
       forbid:
         - pattern: ^http\.DefaultClient$
           msg: "http.DefaultClient has no timeout and wedges the caller on a slow peer (Q138); use githubapp/httpx.NewClient(). Long-poll is the documented exception: broker.NewHTTPClient."
@@ -166,7 +163,7 @@ linters:
       - path: _test\.go
         linters:
           - dupl
-      # forbidigo targets production HTTP clients (Q138). Tests legitimately use
+      # forbidigo targets production HTTP clients. Tests legitimately use
       # http.DefaultClient and http.Get against local httptest servers, which are
       # bounded by the test itself.
       - path: _test\.go
@@ -193,13 +190,13 @@ linters:
       # since Go 1.18, measured on go1.26.6: dropping this rule reports SA1019
       # at trustpool_test.go:171 and :182. An exclusion suppresses the
       # diagnostic directly, so it needs no `//nolint` beside it — and adding
-      # one would fail nolintlint as unused (Q923).
+      # one would fail nolintlint as unused.
       - path: cmd/agc/internal/transport/trustpool_test\.go
         linters:
           - staticcheck
         text: "SA1019.*Subjects"
       # gosec G204, narrowed to the ONE syntactic form that is a false positive
-      # here: exec.Command with a CONSTANT, literal binary name (Q430).
+      # here: exec.Command with a CONSTANT, literal binary name.
       #
       # G204's threat model is command injection. os/exec does not go through a
       # shell, so a variable *argument* to a fixed binary cannot inject a
@@ -238,7 +235,7 @@ issues:
   # rest. Measured on golangci-lint 2.12.2 with a noisy linter enabled over
   # cmd/agc solely to generate findings: 4243 of them printed as 50. The
   # caps trade completeness for a readable console; this gate's reader is a
-  # CI log nobody scrolls twice (Q1003).
+  # CI log nobody scrolls twice.
   max-same-issues: 0
   max-issues-per-linter: 0
 formatters:

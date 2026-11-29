@@ -1,4 +1,4 @@
-# Q1180: Google Managed Prometheus (GMP) scrape of the dogfood tenant's AGC, so
+# Google Managed Prometheus (GMP) scrape of the dogfood tenant's AGC, so
 # its actions_gateway_* series outlive the pod. GMP's managed collector reads
 # PodMonitoring, not the Prometheus-Operator ServiceMonitor the GMC can render.
 #

@@ -1,5 +1,5 @@
 # One falcondev cache server per tenant, in the tenant's namespace, so its
-# storage counts against that tenant's ResourceQuota (Q215 phase 1). Design and
+# storage counts against that tenant's ResourceQuota. Design and
 # trust model: docs/plan/q215-worker-cache.md.
 #
 # Token validation stays on (SKIP_TOKEN_VALIDATION unset): the server takes each

@@ -1,6 +1,6 @@
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
-# Dragonfly as the mirrors' back end (Q539), as a component so it composes with
+# Dragonfly as the mirrors' back end, as a component so it composes with
 # either storage variant. ../../overlays/dragonfly renders it over the ephemeral
 # base.
 #
@@ -13,7 +13,7 @@ kind: Component
 # contract by construction. REGISTRY_PROXY_REMOTEURL stays the real upstream on
 # purpose -- Distribution 3.1.1 discards a bearer challenge whose realm is not on
 # the remote's own registrable domain, so a remote naming the Dragonfly Service
-# could never fetch a Docker Hub token (measured for Q539).
+# could never fetch a Docker Hub token (measured on Distribution 3.1.1).
 #
 # PREREQUISITES. ../../../dragonfly-core applied, and the dragonfly-proxy-ca
 # ConfigMap in this namespace, which ../../../dragonfly-core/ca-chart renders beside

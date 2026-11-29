@@ -52,13 +52,13 @@ CHARTS = os.path.join(HERE, "charts")
 
 PRO_TO_MAX = date(2026, 5, 23)
 MAX_5X_TO_20X = date(2026, 7, 5)  # Max 5x -> Max 20x plan upgrade
-# Every tracked doc reflowed to sentence-per-line (#1357). Unwrapping hard-wrapped
+# Every tracked doc reflowed to sentence-per-line. Unwrapping hard-wrapped
 # paragraphs cut ~18.6k non-blank Markdown lines without deleting a word, so the
 # lines denominator steps down here and the cost-per-line ratio steps up.
 DOCS_REFLOW = date(2026, 8, 9)
-# v2.0.0 retires the v1alpha1/v2alpha1/v2beta1 APIs and classic acquisition
-# (#2241 first, through #2263 on 11-06). Real deletion, unlike the reflow, but it
-# moves the tree series the same way: product words fall 20.5% in five days, so
+# v2.0.0 retires the v1alpha1/v2alpha1/v2beta1 APIs and classic acquisition.
+# Real deletion, unlike the reflow, but it moves the tree series the same way:
+# product words fall 20.5% in five days, so
 # tokens per word steps up with no change in what was spent.
 V2_RETIREMENT = date(2026, 11, 2)
 
@@ -1016,7 +1016,7 @@ def pr_workflow_start(git):
 def chart_velocity():
     """Work shipped over time, on proxies a reformat and a workflow change can't move.
 
-    The lines series carries the 2026-08-09 reflow, and commits change units
+    The lines series carries the ``DOCS_REFLOW`` reflow, and commits change units
     mid-project when a repo adopts PR squash-merges, so neither tells a velocity
     story on its own. These four do — with the two methodology steps drawn where
     they fall rather than smoothed over.
@@ -1421,8 +1421,8 @@ def chart_lines_vs_words():
     """The same corpus counted two ways, so a reformat is visible as a reformat.
 
     A rewrap moves every line count that spans a paragraph and leaves the words
-    alone, so drawing both puts the 2026-08-09 reflow where it belongs: a cliff in
-    one series and nothing in the other.
+    alone, so drawing both puts the ``DOCS_REFLOW`` reflow where it belongs: a
+    cliff in one series and nothing in the other.
 
     Log y, absolute counts, the same choice `chart_tokens_vs_lines` makes: words
     outnumber lines by an order of magnitude, and on a linear axis the smaller

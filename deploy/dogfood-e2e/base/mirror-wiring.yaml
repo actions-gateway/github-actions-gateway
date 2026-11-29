@@ -1,7 +1,7 @@
-# Q408 Phase 3: how a worker in this tenant reaches the in-cluster pull-through
+# How a worker in this tenant reaches the in-cluster pull-through
 # caches (../../registry-mirror) instead of the upstream registries.
 #
-# Both overlays mount it (Q1193). On ../overlays/kata it is the worker's only
+# Both overlays mount it. On ../overlays/kata it is the worker's only
 # registry path; on ../overlays/dind, which keeps its allow-all egress, it is a
 # route rather than a fence, there so a job's pulls reach Dragonfly when the
 # mirrors fetch through it (E2E_MIRROR_BACKEND=dragonfly).
@@ -27,7 +27,7 @@
 #
 # NOTHING HERE ENFORCES ANYTHING — this says where a client should go, and the
 # tenant's policy set is what leaves it nowhere else (the Kata overlay ships no
-# additive egress policy, which is the Q408 deliverable). Two readings, because
+# additive egress policy). Two readings, because
 # they answer different questions: scripts/dogfood/e2e-mirror-hits.sh reads the
 # mirror's access log, which attributes a pull to the client that made it, and
 # scripts/e2e/egress-negatives.sh probes from inside the job for the paths that
