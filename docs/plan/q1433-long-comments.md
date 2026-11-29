@@ -1,0 +1,540 @@
+# Q1433: the long-comment half
+
+[Q1433](../queue/Q1433.md) has two halves.
+The mechanical one, dropping finished backlog IDs and other provenance from comments, ran as a series of per-area sweeps from 2026-11-28.
+This plan scopes the other one: comment blocks longer than [code-comments.md](../development/code-comments.md#length) allows, whose content has to land somewhere before the comment shrinks, plus the two gating questions the row leaves open.
+
+It measures the standing tree, cuts the work into pull requests (PRs) one worker can finish, and puts two decisions to the maintainer with the numbers beside them.
+Nothing in source changes in the PR that adds this page.
+
+## Status
+
+| Phase | Scope | Status |
+|---|---|---|
+| Scoping | This page: population, starting set, content sample, slices, decisions | ✅ Measured 2026-11-29 at `06e3e18da` |
+| A1 | The starting set: script headers over 70 lines under `scripts/` | ❌ Open |
+| A2 | Area sweeps: shrink every long block to its contract and a pointer, log the rationale that has no other copy | ❌ Open |
+| B | Move the logged rationale into its receiving pages, then shrink those blocks | ❌ Open, waits on A2 |
+| C | The two gate decisions, built or declined | ❌ Open, waits on A1 for the header decision |
+| Z | Re-measure, correct `code-comments.md`'s figures, close the row | ❌ Open |
+
+## The instrument
+
+Every figure on this page comes from one script, [reproduced below](#reproducing-the-figures), run at the repo root of a checkout at `06e3e18da` (`origin/main` on 2026-11-29).
+It imports `scripts/ci/check-comment-provenance.py` and uses that gate's per-language lexers, so a `#` inside a shell string or a `//` inside a Go string is never counted, and a workflow `run:` block is read as shell.
+
+**A block** is a run of consecutive lines that each hold a whole-line comment.
+A trailing comment after code is not part of any block, a shebang is not a comment, and a Python docstring is a block of its own.
+Lines that are directives rather than prose are not counted: `+kubebuilder` and other `+` markers, `//go:`, `//nolint`, `# shellcheck`.
+Blank comment lines inside a block are counted, so a block's length is what a reader scrolls past.
+
+**A block's kind** is decided by position, which is all the syntax offers outside Go:
+
+| Kind | How it is decided | Limit |
+|---|---|---|
+| Header | Nothing but comments, blank lines and a shebang above it. Python: the module docstring | 10 lines |
+| Doc | Go: the next line is a top-level declaration, or the block is indented outside any function (a field or spec). Shell: the next line defines a function. Make: the next line is a target. Python: a class or function docstring | The contract; no number |
+| In-body | Go: inside a top-level `func` body, found by gofmt's layout (`func` at column 0, closing `}` alone at column 0). Python: an indented `#` comment | 2 lines |
+| Statement, ambiguous | Shell, YAML, Make and top-level Python: any other block, which sits above a statement | 2 lines if it is an implementation comment; nothing says whether it is |
+| Exempt | Go comments indented inside `api/`, `cmd/agc/api/`, `cmd/gmc/api/` (CRD field godoc), and `charts/**/values.yaml` | None |
+
+**Where kind cannot be decided.** The row found that a shell or YAML block above a statement can be documenting the case below it or narrating it, and the two look the same.
+That holds on the standing tree: 3,392 shell blocks and 1,028 YAML blocks are in that kind, and indentation does not separate them (2,845 of the shell ones sit at column 0, in top-level script flow, not in a function).
+Two further limits of the position rule: a Go package comment counts as a doc comment, though for a `main` package it is the file header in all but name (85 package comments, 56 of them over ten lines); and a shell file with two comment blocks before its first command has two headers (369 header blocks across 353 shell files).
+
+## The population
+
+Measured 2026-11-29 at `06e3e18da`: 18,100 whole-line comment blocks in 1,314 files.
+
+| Language | Kind | Blocks | Over the kind's limit | 10 lines or more |
+|---|---|---|---|---|
+| Go | Doc | 4,185 | n/a | 441 |
+| Go | In-body | 1,012 | 515 | 15 |
+| Go | Floating (column 0, no declaration follows) | 76 | n/a | 25 |
+| Go | Exempt (CRD fields) | 279 | n/a | 49 |
+| Go tests | Doc | 3,441 | n/a | 148 |
+| Go tests | In-body | 1,944 | 327 | 8 |
+| Go tests | Floating | 113 | n/a | 25 |
+| Shell | Header | 369 | 300 | 322 |
+| Shell | Doc | 1,158 | n/a | 95 |
+| Shell | Statement, ambiguous | 3,392 | 1,349 | 86 |
+| Python | Header | 34 | 32 | 33 |
+| Python | Doc | 297 | n/a | 34 |
+| Python | In-body | 300 | 120 | 10 |
+| Python | Statement, ambiguous | 173 | 90 | 14 |
+| YAML | Header | 97 | 58 | 62 |
+| YAML | Statement, ambiguous | 1,028 | 675 | 110 |
+| YAML | Exempt (`values.yaml`) | 55 | n/a | 15 |
+| Make | Header | 7 | 2 | 2 |
+| Make | Doc | 104 | n/a | 12 |
+| Make | Statement, ambiguous | 36 | 26 | 5 |
+
+Over a numeric limit: **3,494 blocks** holding 26,873 lines, 16,749 of them past the limit.
+Of those, 2,140 are the ambiguous kind, so a decidable count is **1,354**: 842 Go in-body blocks, 300 shell headers, 120 Python in-body blocks, 58 YAML headers, 32 Python headers and 2 Make headers.
+Counted per file rather than per block, 301 of 353 shell headers exceed ten lines, 32 of 34 Python ones, and 58 of 94 YAML ones.
+
+Go doc comments have no number to exceed.
+Of 4,185, 441 run to ten lines or more and 138 to eighteen or more; the longest is 140 lines, the package comment of `test/fakegithub/main.go`.
+
+As a cross-check on the instrument, Go non-test blocks of ten lines or more come to 530 here against the 550 that [code-comments.md](../development/code-comments.md#where-this-repos-comments-stand) measured on 2026-11-27 at `036f6ccc9`.
+The difference is unreconciled: this count leaves out directive lines, and that page does not say how it delimited a block.
+
+**Where the long blocks are.** This plan scopes the burn-down to blocks of ten lines or more outside the exempt kinds, 1,447 blocks holding 28,574 lines, and the slices below are cut from this table.
+Shorter over-limit blocks (three to nine lines, 2,854 of them) stay under the page's existing rule, trimmed when a change touches the code they describe: the move-before-shrink problem the row names is a property of the long ones.
+
+| Area | Blocks of 10+ lines | Lines | Files |
+|---|---|---|---|
+| `cmd/agc/internal/provisioner/` | 113 | 1,934 | 39 |
+| `cmd/agc/internal/controller/` (not `integration/`) | 63 | 988 | 31 |
+| `cmd/agc/internal/controller/integration/` | 30 | 427 | 17 |
+| `cmd/agc/` rest | 68 | 1,025 | 30 |
+| `cmd/gmc/test/` | 85 | 1,607 | 27 |
+| `cmd/gmc/internal/controller/` (not `integration/`) | 67 | 1,074 | 27 |
+| `cmd/gmc/internal/controller/integration/` | 18 | 235 | 11 |
+| `cmd/gmc/` rest | 36 | 547 | 18 |
+| `scripts/docs/` | 111 | 2,588 | 80 |
+| `scripts/dogfood/` | 114 | 2,419 | 50 |
+| `scripts/ci/` | 70 | 1,782 | 43 |
+| `scripts/e2e/`, `scripts/manifest/` | 78 | 1,887 | 55 |
+| `scripts/` rest, not `scripts/agent/` | 129 | 2,875 | 94 |
+| `devtools/`, not `devtools/agent/` | 57 | 1,327 | 38 |
+| `broker/`, `scaleset/`, `githubapp/`, `test/`, other `cmd/` | 99 | 1,943 | 43 |
+| `scripts/agent/`, `devtools/agent/` | 52 | 1,256 | 23 |
+| `.github/` | 90 | 1,388 | 29 |
+| `charts/`, `cmd/*/config/`, `api/`, `cmd/*/api/`, `hooks/`, `mk/` | 54 | 1,187 | 34 |
+| Everything else: `deploy/`, `updatecli.d/`, root `Makefile`, `mkdocs.yml` and other root YAML, `claude-usage/`, `docs/assets/`, `docs/operations/examples/` | 113 | 2,085 | 57 |
+
+## The starting set
+
+The row names script headers over 70 lines under `scripts/` as the place to start.
+Measured 2026-11-29 at `06e3e18da`, twelve files, with each header's length in counted lines:
+
+| File | Header lines | Rationale with no other copy | Already in `docs/` | History | Contract and usage | Procedure | Restates code | Where the docs copy is |
+|---|---|---|---|---|---|---|---|---|
+| `scripts/agent/local-throttle.sh` | 121 | 13 | 73 | 10 | 10 | 13 | 2 | `testing.md`, `parallel-dispatch.md` |
+| `scripts/docs/check-plan-index.sh` | 118 | 47 | 34 | 34 | 3 | 0 | 0 | `maintaining-backlog.md`, `testing.md` |
+| `scripts/dogfood/validate-release.sh` | 116 | 25 | 28 | 4 | 10 | 49 | 0 | `operations/release.md`, `testing.md`, `kind-iteration.md` |
+| `scripts/ci/gate-list.sh` | 104 | 0 | 63 | 28 | 10 | 3 | 0 | `testing.md` |
+| `scripts/ci/git-merge-gate-lists.sh` | 98 | 33 | 45 | 6 | 10 | 4 | 0 | `maintaining-backlog.md` |
+| `scripts/e2e/mirror-timing.sh` | 96 | 55 | 16 | 4 | 10 | 10 | 1 | `operations/kata-dind-workloads.md` |
+| `scripts/docs/git-merge-roadmap.sh` | 80 | 32 | 33 | 6 | 7 | 2 | 0 | `maintaining-backlog.md` |
+| `scripts/agent/pr-mergeability-watch.py` | 78 | 50 | 10 | 9 | 9 | 0 | 0 | `parallel-dispatch.md` |
+| `scripts/e2e/chart-released-upgrade-check.sh` | 75 | 4 | 45 | 6 | 10 | 10 | 0 | `testing.md`, `operations/upgrade.md`, `operations/release.md` |
+| `scripts/agent/pr-requeue-eligible.py` | 73 | 24 | 43 | 0 | 6 | 0 | 0 | `parallel-dispatch.md` |
+| `scripts/dogfood/e2e-mirror-hits.sh` | 74 | 21 | 27 | 6 | 10 | 10 | 0 | a plan, `q408-untrusted-pr-egress.md` |
+| `scripts/dogfood/e2e-mirror-validate.sh` | 72 | 38 | 14 | 0 | 10 | 9 | 1 | a plan, `q408-untrusted-pr-egress.md` |
+| **Total** | **1,105** | **342 (31%)** | **431 (39%)** | **113 (10%)** | **105 (10%)** | **110 (10%)** | **4** | |
+
+The census's own header count for the two Python files is 79 and 74; the classification read the docstring body alone, 78 and 73.
+Another 43 shell files under `scripts/` have headers of 41 to 70 lines, counted per file as the table above is; counted per block it is 42, because `scripts/dogfood/lib/lease.sh` has two header blocks.
+
+## What the long blocks hold
+
+**The sample.** 36 blocks drawn uniformly at random, `random.seed(1433)` then `random.sample`, from the 1,447 blocks of ten lines or more outside the exempt kinds; the draw is [listed below](#the-sample-draw).
+Every line of each block was put in one of six classes:
+
+- **Rationale with no other copy**: why the code or design is this way, rejected alternatives, measurements argued from, with `docs/` searched for the claim and nothing found.
+- **Already in `docs/`**: the same rationale stated on a page, named in the tables' last column.
+- **History**: what changed, what prompted it, dates; this belongs in a commit message.
+- **Contract and usage**: what stays under `code-comments.md`, meaning a header's purpose and invocation, a doc comment's contract, a one-clause trap, precision the code cannot hold.
+- **Procedure**: steps an operator or contributor follows, environment variables, how to debug; this belongs in `docs/operations/` or `docs/development/`.
+- **Restates code.**
+
+Readers who had not seen this plan's conclusions did the classification, three batches of twelve plus the starting set, each told to search `docs/` before calling a line unique.
+Two of their calls were checked by reading both sides: `scripts/e2e/autoscaler-cluster.sh`'s 26 lines marked as already documented match the live-autoscaler section of `testing.md`, and `scripts/ci/gate-list.sh`'s twelve-rule list matches `testing.md`'s `gate-lists-check` section rule for rule.
+The rest are unchecked judgments, and the readers flagged their already-documented calls as matches in substance, sometimes partial, and occasionally to a `docs/plan/archive/` page that is not a durable home.
+
+**The result**, over 694 lines in the 36 blocks:
+
+| Class | Lines | Share |
+|---|---|---|
+| Rationale with no other copy | 72 | 10% |
+| Already in `docs/` | 224 | 32% |
+| History | 40 | 6% |
+| Contract and usage | 315 | 45% |
+| Procedure | 17 | 2% |
+| Restates code | 26 | 4% |
+
+The unique rationale is concentrated: 9 of the 36 blocks hold any, and two script headers hold 46 of the 72 lines (`check-registry-mirror-render.sh` 26, `check-template-library.sh` 20).
+A sample of 36 cannot pin the shares closely.
+Resampling the 36 blocks with each block's lines kept together (20,000 draws, `random.seed(1433)`) gives 95% intervals of 3% to 18% for rationale with no other copy, 23% to 42% for already in `docs/`, 38% to 53% for contract, and 11% to 39% for the share of blocks holding any unique rationale.
+
+**What it changes.** The row expected most long blocks to hold rationale with no other copy.
+The sample says otherwise for long blocks in general, and the figure that carries it is the block count: 9 of 36 hold any, and the interval's upper end is under half.
+By line, under half of a typical long block is contract that stays, a third is already in `docs/` and can go with a pointer, and the unique rationale that has to move first is about a tenth.
+The starting set is the exception the row was pointing at: over 70 lines, a third of a header is unique rationale and the share of contract falls to a tenth.
+So most of this half is deletion with a pointer, which needs no doc edit, and the doc edits concentrate in a few dozen blocks.
+
+## Where moved rationale goes
+
+The receiving pages named for every block that held unique rationale, across the sample and the starting set:
+
+| Receiving page | Sources | Route |
+|---|---|---|
+| `docs/development/testing.md` | `local-throttle.sh`, `chart-released-upgrade-check.sh`, `check-template-library.sh`, `check-registry-mirror-render.sh`, `queue.py`, `cmd/worker/worker_test.go`, `.github/workflows/rung-order.yml`; `e2e-mirror-hits.sh` and `e2e-mirror-validate.sh` as the alternative to an operations page | Agent (B-test); `rung-order.yml` and `local-throttle.sh` route to the maintainer and go in B-maint and A1-agent |
+| `docs/development/maintaining-backlog.md` | `check-plan-index.sh`, `git-merge-gate-lists.sh`, `git-merge-roadmap.sh` | Agent |
+| `docs/development/parallel-dispatch.md` | `pr-mergeability-watch.py`, `pr-requeue-eligible.py` | Maintainer, in A1-agent, because both sources route there |
+| `docs/development/bash-style.md` | `workflow-acting-steps-test.sh` | Agent |
+| `docs/development/kubernetes-conventions.md` | `cmd/gmc/config/admission-policy/namespace-psa-guard.yaml` | Maintainer, in B-maint, because the source routes there |
+| `docs/operations/release.md` | `validate-release.sh` | Maintainer |
+| `docs/operations/kata-dind-workloads.md` | `mirror-timing.sh`, and `e2e-mirror-*.sh` if they go there | Maintainer |
+| `docs/design/04-operational-flows.md` | `q422_quota_admission_test.go` (3 lines) | Maintainer |
+| `docs/design/appendix-e-capacity-planning.md` | `cmd/gmc/internal/controller/agc_vpa.go` (3 lines) | Maintainer |
+
+No sampled block needs a new page.
+The registry-mirror gate's rationale has a second candidate outside `docs/`, `deploy/registry-mirror/README.md`, which the rendered site does not publish.
+A slice that does need a page must add it to the `nav:` in `mkdocs.yml` in the same PR, or `make docs-build` fails under `--strict`; `mkdocs.yml` routes to the maintainer.
+
+Two things follow for the cut.
+`testing.md` is the dominant receiver, and at 4,297 lines (measured 2026-11-29) it is the page two parallel slices are most likely to edit at once.
+And `docs/design/` received 6 of the 414 unique lines counted across the sample and starting set, so the maintainer's merges are driven by where the sources sit (`.github/`, `scripts/agent/`, `charts/`, the config trees), not by design pages.
+
+## The slices
+
+Route is read from [`.claude/merge-posture.md`](../../.claude/merge-posture.md) on 2026-11-29: `docs/design/**`, `docs/operations/**`, `.github/workflows/**`, `.github/actions/**`, `scripts/agent/**`, `devtools/agent/**`, `charts/**`, `cmd/*/config/**`, the `api/` CRD trees, `hooks/**`, `mk/gate-lists.mk`, `mkdocs.yml` and `docs/assets/**` route to the maintainer; `docs/development/`, `docs/plan/`, `docs/queue/` and the rest of the tree route to an agent.
+The `session-review-mode` skill's `scripts/merge-posture.py --route` is the authority per PR (it is not in this repo, and `.claude/merge-posture.md` names it by the skill's path); this column is the prediction.
+
+**The rule that makes Phase A parallel.** An A2 slice edits no doc page except its own ledger section on this one.
+It cuts a long block to its contract, replaces the already-documented part with a pointer to the page that holds it, drops history and restated code, moves procedure only where a pointer already reaches it, and leaves the unique rationale in place, logging it under its slice's heading in [the ledger](#phase-b-ledger).
+Phase B then moves each page's logged rationale in one PR per receiving page and shrinks those blocks.
+The rationale is never deleted before its copy lands, and no two Phase A PRs share a doc page.
+No slice edits [§ Status](#status) or this plan's row in `docs/plan/README.md`: the orchestrator flips both, once per phase, so fifteen parallel PRs do not collide on one table row.
+
+**Scripts whose header is their `--help`.** A header is read by more than its next editor where the script prints it, and no reference search finds those readers.
+Twelve shell scripts print some or all of their header: `scripts/ci/check-tools.sh`, `scripts/docs/alloc-queue-id.sh`, `scripts/docs/find-duplicate-rows.sh`, `scripts/dogfood/ci-identity-setup.sh`, `scripts/dogfood/soak-readings.sh`, `scripts/e2e/e2e-github-cleanup.sh`, and in `scripts/release/` `api-surface-since.sh`, `check-runner-window.sh`, `check-vuln-policy.sh`, `operator-caveats-since.sh`, `release-delta.sh` and `semver-floor.sh`.
+Four Python scripts pass their whole module docstring to `argparse` as the help description: `scripts/docs/check-design-scope.py`, `check-row-commits.py`, `check-tier-claims.py` and `scripts/manifest/check-dashboard-render.py`.
+Found with `git grep -n -E '(sed|awk|grep|head|tail).*("\$0"|\$0\b|BASH_SOURCE)' -- 'scripts/*.sh'` and `git grep -n __doc__ -- 'scripts/*.py'`, so a script that prints its header some other way is missed; treat the list as a floor.
+`soak-readings.sh` prints a fixed range, `sed -n '2,28p'`, which a shortened header silently breaks.
+A slice shrinking one of these headers keeps the usage it prints, or moves that usage into a `usage()` heredoc in the same PR, and compares `--help` output before and after.
+None is in A1's nine; they fall in A2-6, A2-7, A2-8, A2-9 and A2-10.
+
+**A1 runs first and alone**, because it is the worked example the A2 slices copy, and because the header decision waits on its rewritten headers.
+It does its own moves, since nothing runs beside it.
+
+| Slice | Paths | Receiving pages | Route | Runs |
+|---|---|---|---|---|
+| A1 | The nine non-agent starting-set headers | `testing.md`, `maintaining-backlog.md`; `release.md` and `kata-dind-workloads.md` rationale logged for B-pub | Agent | First, alone |
+| A1-agent | `scripts/agent/local-throttle.sh`, `pr-mergeability-watch.py`, `pr-requeue-eligible.py`, and the rest of `scripts/agent/`, `devtools/agent/` | `parallel-dispatch.md`, `testing.md` | Maintainer | After A1, beside A2 if no A2 slice is moving into `testing.md` (none does) |
+| A2-1 | `cmd/agc/internal/provisioner/` | Ledger only | Agent | Parallel |
+| A2-2 | `cmd/agc/internal/controller/`, including `integration/` | Ledger only | Agent | Parallel |
+| A2-3 | `cmd/agc/` rest | Ledger only | Agent | Parallel |
+| A2-4 | `cmd/gmc/test/` | Ledger only | Agent | Parallel |
+| A2-5 | `cmd/gmc/internal/controller/`, including `integration/`, and `cmd/gmc/` rest | Ledger only | Agent | Parallel |
+| A2-6 | `scripts/docs/` | Ledger only | Agent | Parallel |
+| A2-7 | `scripts/dogfood/` | Ledger only | Agent | Parallel |
+| A2-8 | `scripts/ci/` | Ledger only | Agent | Parallel |
+| A2-9 | `scripts/e2e/`, `scripts/manifest/` | Ledger only | Agent | Parallel |
+| A2-10 | `scripts/` rest, not `scripts/agent/` | Ledger only | Agent | Parallel |
+| A2-11 | `devtools/`, not `devtools/agent/` | Ledger only | Agent | Parallel |
+| A2-12 | `broker/`, `scaleset/`, `githubapp/`, `test/`, other `cmd/` | Ledger only | Agent | Parallel |
+| A2-13 | `deploy/`, `updatecli.d/`, root `Makefile` and root YAML other than `mkdocs.yml`, `claude-usage/` | Ledger only | Agent | Parallel |
+| A2-wf | `.github/` | Ledger only | Maintainer | Parallel |
+| A2-ship | `charts/`, `cmd/*/config/`, `api/`, `cmd/*/api/`, `hooks/`, `mk/`, `mkdocs.yml`, `docs/assets/`, `docs/operations/examples/` | Ledger only | Maintainer | Parallel |
+| B-test | Agent-routed sources logged for `testing.md` | `testing.md` | Agent | After A2 |
+| B-backlog | Agent-routed sources logged for `maintaining-backlog.md` | `maintaining-backlog.md` | Agent | After A2, beside B-test |
+| B-dev | Agent-routed sources logged for every other `docs/development/` page | Those pages | Agent | After A2, beside B-test |
+| B-pub | Sources logged for `docs/operations/` and `docs/design/` | Those pages | Maintainer | After A2, beside B-test |
+| B-maint | Maintainer-routed sources logged for a `docs/development/` page | Those pages | Maintainer | After B-test, B-backlog and B-dev have merged |
+| C-header | The header gate, if built | `code-comments.md` § What enforces this | Maintainer (`mk/gate-lists.mk`) | After A1 |
+| C-go | The Go in-body cap, if built | `code-comments.md` § What enforces this | Maintainer (`mk/gate-lists.mk`) | Any time, but not beside C-header: both edit the same section |
+| Z | Re-run the census, refresh `code-comments.md`'s table and figures, close the row | `code-comments.md` | Agent | Last |
+
+The A2 slices are sized at roughly 1,000 to 2,900 lines of long blocks each, from [the area table](#the-population), which is the range the mechanical sweeps carried.
+`scripts/` rest and `scripts/docs/` sit at the top of it; split either by subdirectory if a worker finds it does not fit one session.
+
+**The maintainer's merges: at least five**, plus one per gate built in phase C. Three are forced by where the source sits, A1-agent, A2-wf and A2-ship, which no cut avoids short of leaving those comments long.
+B-pub is the fourth, one PR for every `docs/operations/` and `docs/design/` receipt rather than one per page.
+B-maint is the fifth: a source that routes to the maintainer and feeds a `docs/development/` page, which the sample already holds twice (`.github/workflows/rung-order.yml` into `testing.md`, `cmd/gmc/config/admission-policy/namespace-psa-guard.yaml` into `kubernetes-conventions.md`).
+B-maint runs after the agent-routed B PRs on those pages have merged, so no two open PRs edit one page; it is one PR however many such sources the ledger collects.
+The count is a floor: the sample is 36 of 1,447 blocks, and a ledger line logged after B-pub or B-maint has merged needs one more maintainer PR.
+
+**A block feeding two pages is shrunk once.** Its ledger line names both pages, the first B PR to merge moves its part and leaves the block, and the second moves the rest and shrinks it.
+Two B PRs therefore never shrink the same block in parallel.
+
+### Phase B ledger
+
+Each Phase A slice appends, under its own heading, one line per block whose unique rationale it left in place: `path:line`, how many lines, and the receiving page.
+One heading per slice keeps parallel PRs out of each other's hunks.
+
+#### A1
+
+#### A1-agent
+
+#### A2-1
+
+#### A2-2
+
+#### A2-3
+
+#### A2-4
+
+#### A2-5
+
+#### A2-6
+
+#### A2-7
+
+#### A2-8
+
+#### A2-9
+
+#### A2-10
+
+#### A2-11
+
+#### A2-12
+
+#### A2-13
+
+#### A2-wf
+
+#### A2-ship
+
+## The two decisions
+
+Both are the maintainer's, and neither is built by this plan.
+
+### Should the ten-line header limit be gated?
+
+A header is checkable by position, and on a newly added script every header line is an added line, so the diff-scoping weakness the row names (one line added to a long block reads as a one-line addition) does not apply to it.
+
+| Measurement | Value |
+|---|---|
+| Standing tree, headers over ten lines | Shell 301 of 353, Python 32 of 34, YAML 58 of 94 |
+| Files added in the 300 commits `fbaa708c4..06e3e18da` (2026-10-27 to 2026-11-29), header over ten lines as it stands now | Shell 19 of 32, Python 4 of 4, YAML 6 of 12 |
+| The row's own window, 300 commits ending at `a79628a59` | Shell 23 of 34 |
+| Sampled headers whose contract-and-usage lines alone exceed ten | 7 of 11, four of them by one line |
+
+**The recommendation: gate it, on added files only, but not until A1 has rewritten the nine headers, and set the number from what those rewrites keep.** At ten it fires on about three new scripts in five, and the sample's readers marked over ten lines of contract and usage in seven of eleven headers: `release-delta.sh` keeps 25 lines of what it prints, `check-template-library.sh` 38 lines of assertions.
+Either that usage belongs in a `usage()` heredoc rather than the header, in which case ten is right and the rewrites will show it, or ten is too low for a script with a real interface.
+For the scripts that print their own header (`release-delta.sh` among them), the header *is* the `--help`, so a ten-line header and a full `--help` cannot both hold unless the help text moves into the script body.
+The recommendation rests on that unresolved split; if A1 lands headers of ten lines or fewer without losing an invocation detail, gate at ten.
+If it cannot, the rewritten headers give the number.
+Gating the existing tree is not recommended at any number: 301 shell headers would need an exemption list longer than the gate.
+
+### Should the Go two-line cap on added in-body comments be built as a `devtools/` tool?
+
+`go/ast` separates a doc comment from one inside a function body, so the cap is decidable in Go and nowhere else in this tree.
+Measured over the same 300-commit window, using `git blame` at `06e3e18da` with the 20 commits titled `(Q1433)` ignored, since those rewrote comment lines without adding them:
+
+| Fires when an in-body block of more than N lines | N = 2 | N = 3 | N = 4 | N = 5 |
+|---|---|---|---|---|
+| Contains an added line: blocks (commits) | 99 (42) | 54 (33) | 31 (23) | 23 (17) |
+| Is entirely added: blocks (commits) | 65 (32) | 24 (16) | 9 (9) | 7 (7) |
+
+The standing tree has 842 Go in-body blocks over two lines.
+The "contains an added line" row is what a diff-scoped gate sees and it would make an edit to a legacy block trim it; the "entirely added" row is new comments alone.
+
+**The recommendation: build it, at N = 3 on blocks containing an added line, and fold the build into C-go.** At two it fires on 42 of 300 commits, one in seven, which reads as noise against a page that itself says to stop and ask at four.
+At three it fires on 33, and every firing is either a new block over the page's limit or an edited block the page already says to trim when its code changes.
+Firing on touched blocks rather than wholly new ones is what closes the one-line-into-a-long-block gap.
+The recommendation rests on the blame figures, which assume the 20 sweep commits are the only comment rewrites in the window worth ignoring; another bulk rewrite there would inflate the touched row.
+It also costs a maintainer merge, since a gate lands in `mk/gate-lists.mk`.
+
+## Done for the row
+
+Q1433 can be deleted when all of these hold, each read off a re-run of [the script](#reproducing-the-figures):
+
+- Every Phase A slice and every Phase B slice has merged, and the [ledger](#phase-b-ledger) holds no line whose rationale has not reached its receiving page.
+- No Go or Python in-body block is ten lines or more, and every header over ten lines is one a slice's PR named as kept, with its reason.
+- Every doc comment of eighteen lines or more that remains was named as kept by its slice's PR.
+- Both decisions are taken, and each is either a gate in `make check` or a sentence in `code-comments.md`'s § What enforces this saying it was declined and why.
+- `code-comments.md`'s § Where this repo's comments stand carries re-measured figures.
+  Its claim that the longest doc comment is the 98-line one above `Admit` was already false when this plan was measured (the block above `Admit` in `cmd/agc/internal/provisioner/admission.go` is 22 lines at `06e3e18da`), so slice Z corrects it whatever else changes.
+
+The mechanical half has its own completion test, which the orchestrator's sweeps own and this page does not restate.
+On completion, promote anything durable here into `code-comments.md`, then archive this plan per [maintaining-backlog.md](../development/maintaining-backlog.md#archiving-completed-plan-docs).
+
+## Reproducing the figures
+
+Save as `tmp/q1433/blocks.py` (gitignored) and run `python3 tmp/q1433/blocks.py --tsv tmp/q1433/blocks.tsv` at the repo root.
+It prints the per-language, per-kind table and writes one row per block (`language`, `kind`, `lines`, `path`, `first line`), which every other table on this page was summed from.
+
+```python
+#!/usr/bin/env python3
+"""Size whole-line comment blocks by kind, using the provenance gate's lexers."""
+import collections, importlib.util, re, subprocess, sys
+
+spec = importlib.util.spec_from_file_location("cp", "scripts/ci/check-comment-provenance.py")
+cp = importlib.util.module_from_spec(spec); spec.loader.exec_module(cp)
+
+MARKER = re.compile(r"^\s*(\+|go:|nolint|shellcheck\s|lint:|#?\s*shellcheck\s)")
+GO_DECL = re.compile(r"^(func|type|var|const|package|import)\b")
+SH_FUNC = re.compile(r"^\s*(function\s+[\w:.-]+|[\w:.-]+\s*\(\s*\))")
+MK_TARGET = re.compile(r"^[\w./%$(){}-]+(\s+[\w./%$(){}-]+)*\s*::?(?!=)")
+CRD_DIRS = ("api/", "cmd/agc/api/", "cmd/gmc/api/")
+LIMIT = {"header": 10, "in-body": 2, "statement-ambiguous": 2}
+
+def whole_line(lang, src_line, lineno):
+    s = src_line.strip()
+    if lang == "go":
+        return s.startswith("//") or s.startswith("/*") or s.startswith("*") or s.endswith("*/")
+    if lang == "shell" and lineno == 1 and s.startswith("#!"):
+        return False
+    return s.startswith("#")
+
+def next_code(lines, i):
+    while i < len(lines) and not lines[i].strip():
+        i += 1
+    return (i, lines[i]) if i < len(lines) else (i, "")
+
+def go_func_ranges(lines):
+    inside, start = set(), None
+    for i, t in enumerate(lines):
+        if start is None and t.startswith("func ") and not t.rstrip().endswith("}"):
+            start = i
+        elif start is not None and t == "}":
+            inside.update(range(start + 1, i)); start = None
+    return inside
+
+def kind_of(lang, path, lines, first, last, ctx):
+    _, nxt = next_code(lines, last + 1)
+    code_before = any(l.strip() and not l.startswith("#!") and not whole_line(lang, l, k + 1)
+                      for k, l in enumerate(lines[:first]))
+    if lang == "go":
+        if first in ctx["inbody"]:
+            return "in-body"
+        if not code_before and not nxt.startswith("package"):
+            return "header"
+        if path.startswith(CRD_DIRS) and lines[first].startswith(("\t", " ")):
+            return "crd-field-exempt"
+        if GO_DECL.match(nxt.lstrip()) or lines[first].startswith(("\t", " ")):
+            return "doc"
+        return "floating"
+    if lang == "python":
+        if ctx["doc"].get(first) == "module":
+            return "header"
+        if first in ctx["doc"]:
+            return "doc"
+        if not code_before:
+            return "header"
+        return "in-body" if lines[first][:1] in " \t" else "statement-ambiguous"
+    if path.endswith("values.yaml") and path.startswith("charts/"):
+        return "values-exempt"
+    if not code_before:
+        return "header"
+    if lang == "shell" and SH_FUNC.match(nxt):
+        return "doc"
+    if lang == "make" and MK_TARGET.match(nxt):
+        return "doc"
+    return "statement-ambiguous"
+
+def py_docstrings(src):
+    import ast
+    out = {}
+    try:
+        tree = ast.parse(src)
+    except SyntaxError:
+        return out
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            b = node.body
+            if b and isinstance(b[0], ast.Expr) and isinstance(getattr(b[0], "value", None), ast.Constant) \
+                    and isinstance(b[0].value.value, str):
+                out[b[0].lineno - 1] = "module" if isinstance(node, ast.Module) else "def"
+    return out
+
+def blocks(path, lang, src):
+    lines = src.split("\n")
+    com = sorted({n for n, _ in cp.LEXERS[lang](src)})
+    ctx = {"inbody": go_func_ranges(lines) if lang == "go" else set(),
+           "doc": py_docstrings(src) if lang == "python" else {}}
+    doclines = set()
+    if lang == "python":
+        hashes = {n for n, t in cp.python_comments(src)
+                  if 0 < n <= len(lines) and lines[n - 1].strip().startswith("#")}
+        doclines = {n for n, _ in cp.python_comments(src)} - hashes
+    keep = [n for n in com if 0 < n <= len(lines) and (whole_line(lang, lines[n - 1], n) or n in doclines)]
+    run = []
+    for n in keep + [None]:
+        if run and (n is None or n != run[-1] + 1):
+            first, last = run[0] - 1, run[-1] - 1
+            prose = sum(1 for k in run if not MARKER.match(re.sub(r"^\s*(//|#|/\*|\*)\s?", "", lines[k - 1])))
+            if prose:
+                yield first + 1, prose, kind_of(lang, path, lines, first, last, ctx)
+            run = []
+        if n is not None:
+            run.append(n)
+
+def main():
+    files = subprocess.run(["git", "ls-files"], capture_output=True, text=True).stdout.split()
+    rows = []
+    for p in files:
+        lang = cp.language(p)
+        if not lang:
+            continue
+        try:
+            src = open(p, encoding="utf-8").read()
+        except (OSError, UnicodeDecodeError):
+            continue
+        if cp.GENERATED_HEADER_RE.search(src[:2000]):
+            continue
+        sub = "go-test" if p.endswith("_test.go") else lang
+        for line, n, kind in blocks(p, lang, src):
+            rows.append((sub, kind, n, p, line))
+    if "--tsv" in sys.argv:
+        with open(sys.argv[sys.argv.index("--tsv") + 1], "w") as fh:
+            for r in rows:
+                fh.write("\t".join(map(str, r)) + "\n")
+    tally = collections.Counter()
+    for sub, kind, n, p, _ in rows:
+        tally[(sub, kind, "all")] += 1
+        if kind in LIMIT and n > LIMIT[kind]:
+            tally[(sub, kind, "over")] += 1
+        if n >= 10:
+            tally[(sub, kind, ">=10")] += 1
+    print(f"{len(rows)} blocks in {len({r[3] for r in rows})} files")
+    for k in sorted({(a, b) for a, b, _ in tally}):
+        print(f"{k[0]:8} {k[1]:20} all={tally[k + ('all',)]:6} "
+              f"over_limit={tally[k + ('over',)]:5} ge10={tally[k + ('>=10',)]:5}")
+
+if __name__ == "__main__":
+    main()
+```
+
+The window figures for the two decisions come from the same TSV.
+For headers, a file counts as added when `git log --diff-filter=A --name-only fbaa708c4..06e3e18da` lists it.
+For the Go cap, each Go in-body block over N lines is blamed with `git blame --porcelain --ignore-revs-file <file> HEAD -- <path>`, where the file lists the commits `git log --format=%H fbaa708c4..06e3e18da` titles with `(Q1433)`, and a block counts as touched when any of its lines' blamed commits is in `git rev-list fbaa708c4..06e3e18da`, and as entirely added when all of them are.
+
+### The sample draw
+
+`random.seed(1433)`, then `random.sample(frame, 36)`, where `frame` is the TSV's rows of ten lines or more outside the two exempt kinds, in the script's output order:
+
+| Block | Lines | Unique | In `docs/` | History | Contract | Procedure | Restates | Where the docs copy is |
+|---|---|---|---|---|---|---|---|---|
+| `cmd/agc/internal/controller/integration/v2_restart_reclaim_test.go:87` | 15 | 0 | 5 | 3 | 7 | 0 | 0 | `operations/troubleshooting.md` |
+| `cmd/worker/worker_test.go:26` | 12 | 4 | 0 | 0 | 8 | 0 | 0 | none |
+| `.github/workflows/e2e-reusable.yml:523` | 11 | 0 | 2 | 4 | 5 | 0 | 0 | `development/testing.md` |
+| `cmd/gmc/config/admission-policy/namespace-psa-guard.yaml:43` | 11 | 3 | 0 | 0 | 8 | 0 | 0 | none |
+| `cmd/gmc/internal/scalesetscope/scalesetscope.go:53` | 10 | 0 | 4 | 0 | 6 | 0 | 0 | `design/05-security.md` |
+| `devtools/agent/gothrottle/decide.go:200` | 10 | 0 | 5 | 0 | 5 | 0 | 0 | `development/testing.md` |
+| `.github/workflows/rung-order.yml:1` | 18 | 3 | 3 | 3 | 6 | 0 | 3 | `design/04-operational-flows.md` |
+| `broker/crypto.go:36` | 10 | 0 | 0 | 0 | 10 | 0 | 0 | none |
+| `scripts/dogfood/workers-test.sh:2` | 11 | 0 | 5 | 1 | 5 | 0 | 0 | `development/testing.md`, `operations/troubleshooting.md` |
+| `devtools/docs/roadmapcheck/badges.go:12` | 23 | 0 | 15 | 0 | 8 | 0 | 0 | `development/website.md` |
+| `cmd/gmc/internal/controller/agc_vpa.go:16` | 12 | 3 | 5 | 0 | 4 | 0 | 0 | `design/02-architecture.md`, `design/appendix-e-capacity-planning.md` |
+| `artifacthub-repo.yml:1` | 21 | 0 | 5 | 0 | 5 | 11 | 0 | `operations/release.md` |
+| `scripts/ci/check-path-filters.sh:105` | 12 | 0 | 3 | 0 | 9 | 0 | 0 | `development/testing.md` |
+| `cmd/agc/internal/provisioner/abandoned_rerun_internal_test.go:259` | 14 | 0 | 10 | 0 | 4 | 0 | 0 | `design/04-operational-flows.md`, `design/02-architecture.md`, `development/testing.md` |
+| `scripts/ci/workflow-acting-steps-test.sh:55` | 12 | 5 | 5 | 0 | 2 | 0 | 0 | `development/testing.md` |
+| `scripts/fetch/retry.sh:2` | 17 | 0 | 6 | 0 | 11 | 0 | 0 | `development/testing.md`, in part |
+| `cmd/agc/internal/controller/integration/drain_eviction_test.go:237` | 10 | 0 | 7 | 0 | 3 | 0 | 0 | `design/04-operational-flows.md` |
+| `scripts/ci/check-template-library.sh:2` | 65 | 20 | 6 | 1 | 38 | 0 | 0 | `operations/runner-template-library.md` |
+| `scripts/release/release-delta.sh:2` | 31 | 0 | 6 | 0 | 25 | 0 | 0 | `operations/release.md`, `development/maintaining-backlog.md` |
+| `broker/brokertest/server.go:267` | 11 | 0 | 3 | 0 | 8 | 0 | 0 | `design/03-api-contracts.md`, weakly |
+| `cmd/proxy/shutdown_test.go:184` | 10 | 0 | 5 | 0 | 5 | 0 | 0 | `operations/troubleshooting.md`, `operations/node-shutdown-budgets.md`, `design/02-architecture.md` |
+| `scripts/docs/queue.py:1097` | 19 | 5 | 0 | 5 | 9 | 0 | 0 | none |
+| `cmd/gmc/internal/controller/actionsgateway_v2_builder.go:27` | 14 | 0 | 8 | 2 | 4 | 0 | 0 | `design/appendix-h-v2-api-decomposition.md` |
+| `scripts/go/check-codegen-drift-test.sh:2` | 28 | 0 | 5 | 5 | 18 | 0 | 0 | `development/testing.md` |
+| `.github/workflows/security-scan.yml:375` | 13 | 0 | 9 | 0 | 4 | 0 | 0 | `development/testing.md` |
+| `cmd/agc/internal/scalesetlistener/listener.go:296` | 12 | 0 | 3 | 0 | 9 | 0 | 0 | `design/04-operational-flows.md` |
+| `scripts/e2e/chart-reinstall-check.sh:2` | 49 | 0 | 27 | 7 | 11 | 4 | 0 | `development/testing.md`, `development/kubernetes-conventions.md`, `design/05-security.md`, an archived plan |
+| `cmd/agc/internal/controller/integration/q422_quota_admission_test.go:77` | 14 | 3 | 2 | 0 | 6 | 0 | 3 | `design/04-operational-flows.md` |
+| `scripts/e2e/autoscaler-cluster.sh:2` | 35 | 0 | 26 | 0 | 9 | 0 | 0 | `development/testing.md` |
+| `cmd/gmc/internal/logtest/logtest.go:34` | 17 | 0 | 5 | 0 | 12 | 0 | 0 | `development/testing.md` |
+| `cmd/agc/internal/provisioner/provisioner.go:97` | 13 | 0 | 2 | 0 | 9 | 2 | 0 | `design/03-api-contracts.md` |
+| `cmd/gmc/test/e2e/hpa_pdb_test.go:132` | 10 | 0 | 4 | 1 | 5 | 0 | 0 | an archived plan only |
+| `scripts/docs/check-em-dash.sh:2` | 37 | 0 | 16 | 4 | 11 | 0 | 6 | `development/documentation-standards.md`, `development/testing.md` |
+| `scaleset/types.go:77` | 11 | 0 | 2 | 4 | 5 | 0 | 0 | `operations/troubleshooting.md`, an archived plan |
+| `cmd/agc/internal/provisioner/provisioner.go:1220` | 23 | 0 | 13 | 0 | 10 | 0 | 0 | `design/04-operational-flows.md`, `design/02-architecture.md` |
+| `scripts/manifest/check-registry-mirror-render.sh:2` | 53 | 26 | 2 | 0 | 11 | 0 | 14 | `development/testing.md` |
