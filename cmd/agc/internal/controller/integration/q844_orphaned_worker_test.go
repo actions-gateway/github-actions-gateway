@@ -195,14 +195,14 @@ func TestAGC_ScaleSet_WorkerLostWhileTheAGCWasDownIsRecovered(t *testing.T) {
 		"a restarted AGC must re-run the run whose worker went away while it was down")
 }
 
-// TestAGC_ScaleSet_RecoveredDrainIsNotReRunAfterARestart is the property the ledger adds to
-// the two above, and the one the pod could never carry: the at-most-once record has to
+// TestAGC_ScaleSet_RecoveredDrainIsNotReRunAfterARestart is the property the ledger adds
+// to the two above, and the one the pod could never carry: the at-most-once record has to
 // outlive the pod AND the process. A drain is recovered while the AGC is up, the pod
 // goes, and the in-flight record stays — because the only thing that retires it is the
 // job's conclusion, which arrives from GitHub seconds later and here never arrives at
 // all. To the restarted AGC's orphan scan that entry is indistinguishable from a worker
-// lost unobserved, so without the recovery-claim ledger it re-runs a run that was
-// already re-run, spending a second slot of one run's budget for one disruption.
+// lost unobserved, so without the recovery-claim ledger it re-runs a run that was already
+// re-run, spending a second slot of one run's budget for one disruption.
 //
 // A real apiserver is what makes this meaningful: the claim is in a real ConfigMap,
 // written by one manager generation and read by another, and the pod is really absent.

@@ -30,11 +30,11 @@ func driveToRunningSince(t *testing.T, pod *corev1.Pod, upAgo time.Duration) {
 	require.NoError(t, k8sClient.Status().Update(ctx, pod))
 }
 
-// TestV2_RunnerSet_ScaleSet_RestartReapsIdleRunner is the idle-runner reap's restart case.
-// The listener's provisioned guard is in memory, so a restarted AGC replaying its queue can
-// build a worker for a job another runner already took, and the job's start then names that
-// other runner: nothing ever stamps the new worker, and without the idle-runner reap it
-// would hold its node until the 12h lifetime cap.
+// TestV2_RunnerSet_ScaleSet_RestartReapsIdleRunner is the idle-runner reap's restart
+// case. The listener's provisioned guard is in memory, so a restarted AGC replaying its
+// queue can build a worker for a job another runner already took, and the job's start
+// then names that other runner: nothing ever stamps the new worker, and without the
+// idle-runner reap it would hold its node until the 12h lifetime cap.
 //
 // The restart is modelled as the restart-reclaim tests model it, by creating the pods
 // before the manager starts. Each carries a runner name this set's listener mints, the

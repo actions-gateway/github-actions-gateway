@@ -399,8 +399,8 @@ func TestV2_RunnerSet_AcceptsMultiLabel(t *testing.T) {
 		"a comma in a NON-first label should be Invalid, got %v", err)
 }
 
-// TestV2_RunnerSet_MultiLabelCreateAccepted is the shape multi-label runner sets exist for: an ARC
-// workflow's `runs-on: [linux, gpu]` expressed directly on a runner set.
+// TestV2_RunnerSet_MultiLabelCreateAccepted is the shape multi-label runner sets exist
+// for: an ARC workflow's `runs-on: [linux, gpu]` expressed directly on a runner set.
 func TestV2_RunnerSet_MultiLabelCreateAccepted(t *testing.T) {
 	const ns = "v2-runnerset-multi"
 	createNSForAGC(t, ns)

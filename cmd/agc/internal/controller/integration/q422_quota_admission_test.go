@@ -74,9 +74,8 @@ func refillCPUQuota(t *testing.T, ns, name, hard, used string) {
 	require.NoError(t, k8sClient.Status().Update(ctx, &live))
 }
 
-// TestV2_RunnerSet_ScaleSet_PartialQuotaHeadroomSplitsTheCeiling is the same contention
-// case at the scale-set tier, where the rung advertises capacity per poll rather than
-// declining a delivered job.
+// TestV2_RunnerSet_ScaleSet_PartialQuotaHeadroomSplitsTheCeiling is the contention case
+// on the scale-set tier, where the rung bounds the capacity it advertises on each poll.
 //
 // TestV2_RunnerSet_ScaleSet_QuotaHeadroomBoundsAdvertisedCapacity already covers the
 // all-or-nothing case: a quota too small for one worker withholds the entire ceiling

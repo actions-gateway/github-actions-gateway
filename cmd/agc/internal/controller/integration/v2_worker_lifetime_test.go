@@ -116,9 +116,9 @@ func TestV2_RunnerSet_ScaleSet_WorkerCarriesLifetimeDeadline(t *testing.T) {
 // running process never knew about, with no completion stamp — with one thing
 // changed: the kubelet has since killed it for exceeding its deadline.
 //
-// The restart-reclaim test asserts that pod is retained forever with require.Never. This one
-// asserts the same pod, once its deadline has fired, is reclaimed. Together they
-// are the before and after of the gap.
+// The restart-reclaim test asserts that pod is retained forever with require.Never.
+// This one asserts the same pod, once its deadline has fired, is reclaimed.
+// Together they are the before and after of the gap.
 func TestV2_RunnerSet_RestartReclaimsWorkerKilledByLifetimeCap(t *testing.T) {
 	const ns = "v2-rs-lifetime-reclaim"
 
@@ -145,8 +145,9 @@ func TestV2_RunnerSet_RestartReclaimsWorkerKilledByLifetimeCap(t *testing.T) {
 		driveToRunning(t, p)
 	})
 	// A control that stays Running and unstamped: the deadline has not fired for
-	// it, so the restart-reclaim behaviour must be unchanged and it must survive. Without
-	// this, a reaper bug that deleted every unstamped Running pod would pass.
+	// it, so the restart-reclaim behaviour must be unchanged and it must survive.
+	// Without this, a reaper bug that deleted every unstamped Running pod would
+	// pass.
 	survivor := createOrphanedV2WorkerPod(t, ns, "lifetime-set", "orphan-still-running", func(p *corev1.Pod) {
 		driveToRunning(t, p)
 	})
@@ -164,8 +165,8 @@ func TestV2_RunnerSet_RestartReclaimsWorkerKilledByLifetimeCap(t *testing.T) {
 		"a worker killed by its lifetime cap carries a durable deadline, so a restarted AGC must reclaim it (Q438)")
 
 	// The reaper is demonstrably live — it has just deleted the pod above — and the
-	// unstamped Running worker is still retained. The lifetime cap bounds the orphan; it does
-	// not start reaping live jobs.
+	// unstamped Running worker is still retained. The lifetime cap bounds the
+	// orphan; it does not start reaping live jobs.
 	require.Never(t, func() bool { return podGone(ns, "orphan-still-running") },
 		3*time.Second, 200*time.Millisecond,
 		"a Running worker whose deadline has not fired must still never be reaped")

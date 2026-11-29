@@ -73,10 +73,10 @@ func setupScaleSetVersionSet(t *testing.T, ns, image string) {
 	startRunnerSetReconcilerWithScaleSet(t, srv)
 }
 
-// TestV2_ScaleSet_WorkerImageBelowMinimum_Warns is the signal this file exists for: on the
-// tier every new tenant runs, a worker image below GitHub's enforced registration
-// minimum is now reported — before GitHub enforces it, and without a session that
-// could have reported it.
+// TestV2_ScaleSet_WorkerImageBelowMinimum_Warns is the signal this file exists for: on
+// the tier every new tenant runs, a worker image below GitHub's enforced registration
+// minimum is now reported — before GitHub enforces it, and without a session that could
+// have reported it.
 func TestV2_ScaleSet_WorkerImageBelowMinimum_Warns(t *testing.T) {
 	const ns = "v2-ss-runner-stale"
 	setupScaleSetVersionSet(t, ns, "ghcr.io/actions/actions-runner:2.320.0")

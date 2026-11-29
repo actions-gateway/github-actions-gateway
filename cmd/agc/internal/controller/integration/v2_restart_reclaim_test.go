@@ -89,16 +89,16 @@ func driveToSucceeded(t *testing.T, pod *corev1.Pod, finishedAgo time.Duration) 
 // shape of a dogfood incident, where the AGC was evicted with jobs
 // in flight and its workers pinned their nodes for 16 hours.
 //
-// Three of the four classes are reclaimed, because their deadline is derivable
-// from state the pod itself carries. The fourth is not: a Running pod with no
-// completion stamp has no deadline of any kind, and the only writer of that stamp
-// is a live listener processing the job's terminal message. An AGC that was down
-// when the job ended never wrote it, and nothing on restart backfills it — so the
-// pod is retained forever. That is asserted here as the measured behaviour, not
-// as the desired one: the durable deadline that bounds it is the pod's
-// activeDeadlineSeconds (TestV2_RunnerSet_RestartReclaimsWorkerKilledByLifetimeCap), and the
-// operator-facing recovery is in operations/troubleshooting.md ("Workers Left
-// Behind by an AGC That Was Down").
+// Three of the four classes are reclaimed, because their deadline is derivable from
+// state the pod itself carries. The fourth is not: a Running pod with no completion
+// stamp has no deadline of any kind, and the only writer of that stamp is a live
+// listener processing the job's terminal message. An AGC that was down when the job
+// ended never wrote it, and nothing on restart backfills it — so the pod is retained
+// forever. That is asserted here as the measured behaviour, not as the desired one:
+// the durable deadline that bounds it is the pod's activeDeadlineSeconds
+// (TestV2_RunnerSet_RestartReclaimsWorkerKilledByLifetimeCap), and the
+// operator-facing recovery is in operations/troubleshooting.md ("Workers Left Behind
+// by an AGC That Was Down").
 func TestV2_RunnerSet_RestartReclaimsOrphanedWorkers(t *testing.T) {
 	const ns = "v2-rs-restart-reclaim"
 	createNSForAGC(t, ns)
@@ -230,13 +230,13 @@ func TestV2_RunnerSet_ScaleSet_RestartReclaimsWorkerOrphanedWhileDown(t *testing
 
 	stopFirst()
 
-	// The shutdown contract, asserted where it is decided rather than 30s downstream: a
-	// drained AGC leaves no session behind, because the scale set admits exactly one
-	// and the successor cannot open its own until this is gone. Checked here because
-	// the failure it catches is otherwise indistinguishable from a slow completion —
-	// the stub expires nothing, so a session still held at this line means the wait
-	// at the end of this test cannot ever be satisfied, and it burns its whole budget
-	// before saying so.
+	// The shutdown contract, asserted where it is decided rather than 30s downstream:
+	// a drained AGC leaves no session behind, because the scale set admits exactly
+	// one and the successor cannot open its own until this is gone. Checked here
+	// because the failure it catches is otherwise indistinguishable from a slow
+	// completion — the stub expires nothing, so a session still held at this line
+	// means the wait at the end of this test cannot ever be satisfied, and it burns
+	// its whole budget before saying so.
 	require.False(t, srv.HasActiveSession(ssID),
 		"a drained AGC must leave no scale-set session behind; one held here locks the successor out permanently")
 

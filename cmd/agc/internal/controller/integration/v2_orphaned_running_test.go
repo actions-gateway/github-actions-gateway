@@ -43,9 +43,10 @@ func markRunningWithCompletedJob(t *testing.T, pod *corev1.Pod, completedAgo tim
 	require.NoError(t, k8sClient.Status().Update(ctx, pod))
 }
 
-// TestV2_RunnerSet_OrphanedRunningPodReaped proves the orphaned-Running arm end to end: a Running
-// worker pod whose job completed past the grace is deleted, while a Running pod within
-// the grace and a Running pod whose job is still assigned are both left alone.
+// TestV2_RunnerSet_OrphanedRunningPodReaped proves the orphaned-Running arm end to
+// end: a Running worker pod whose job completed past the grace is deleted, while a
+// Running pod within the grace and a Running pod whose job is still assigned are both
+// left alone.
 func TestV2_RunnerSet_OrphanedRunningPodReaped(t *testing.T) {
 	const ns = "v2-rs-orphan"
 	createNSForAGC(t, ns)

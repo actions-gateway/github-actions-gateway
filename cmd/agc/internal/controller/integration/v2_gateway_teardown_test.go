@@ -61,7 +61,7 @@ func TestV2_RunnerSet_GatewayTeardownReapsWorkers(t *testing.T) {
 	waitForSetReadyReason(t, ns, "teardown-set", metav1.ConditionTrue, v2.ReasonListenerActive)
 
 	// A Running worker with no completion stamp is the pod the ordinary reaper retains
-	// forever — the one that pinned the node in the dogfood observation.
+	// forever — the one that pinned the node in a dogfood observation.
 	running := createV2WorkerPod(t, ns, "teardown-set", "worker-running")
 	running.Status.Phase = corev1.PodRunning
 	require.NoError(t, k8sClient.Status().Update(ctx, running))

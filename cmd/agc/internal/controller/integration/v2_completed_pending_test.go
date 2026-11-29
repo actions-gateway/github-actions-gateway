@@ -72,10 +72,10 @@ func stampJobCompleted(t *testing.T, pod *corev1.Pod, completedAgo time.Duration
 	require.NoError(t, k8sClient.Update(ctx, pod))
 }
 
-// TestV2_RunnerSet_CompletedPendingPodReaped proves the completed-Pending arm end to end: a Pending
-// worker mounting an absent Secret, whose job is already over, is collected on the
-// completion grace rather than left to the unrelated pendingPodDeadline — while a
-// Pending worker whose job is still assigned is left strictly alone.
+// TestV2_RunnerSet_CompletedPendingPodReaped proves the completed-Pending arm end to
+// end: a Pending worker mounting an absent Secret, whose job is already over, is
+// collected on the completion grace rather than left to the unrelated pendingPodDeadline
+// — while a Pending worker whose job is still assigned is left strictly alone.
 func TestV2_RunnerSet_CompletedPendingPodReaped(t *testing.T) {
 	const ns = "v2-rs-completed-pending"
 	createNSForAGC(t, ns)
