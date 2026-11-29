@@ -1108,11 +1108,12 @@ install-cert-manager: ## Apply cert-manager and wait for it to be ready
 	$(MAKE) -C cmd/gmc install-cert-manager
 
 # Uninstall/reinstall check — a CI gate (e2e-reusable.yml). It keeps the cycle
-# passing, which depends on the guard's paramKind not being a core type. Every
-# other test path starts from a cluster that has never had the chart installed,
-# so nothing else exercises `helm uninstall` + reinstall. Run it against a
-# cluster with the release already installed (after the e2e suite under
-# E2E_SKIP_TEARDOWN, or a manual `make deploy`).
+# passing, which depends on priorityclass-allowlist-guard's paramKind being a
+# CRD rather than a core type. Every other test path starts from a cluster
+# that has never had the chart installed, so nothing else exercises
+# `helm uninstall` + reinstall. Run it against a cluster with the release
+# already installed (after the e2e suite under E2E_SKIP_TEARDOWN, or a
+# manual `make deploy`).
 # See docs/plan/archive/q444-vap-param-resolution.md.
 .PHONY: chart-reinstall-check
 chart-reinstall-check: ## Verify the chart survives a helm uninstall/reinstall cycle (needs the release installed)
