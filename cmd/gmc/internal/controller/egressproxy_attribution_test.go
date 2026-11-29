@@ -52,7 +52,7 @@ func reconcilePool(t *testing.T, c client.Client) {
 
 func reconcilePoolAt(t *testing.T, c client.Client, now time.Time) ctrl.Result {
 	t.Helper()
-	// A refreshed cache, so the never-refreshed recheck (Q1228) does not shorten the
+	// A refreshed cache, so the never-refreshed recheck does not shorten the
 	// requeue these tests assert.
 	cache := &IPRangeCache{}
 	cache.MarkRefreshed(now)
@@ -280,7 +280,7 @@ func TestEgressProxyReconcile_PortsAndBundleAreStableAcrossGrantChanges(t *testi
 
 // A consumer namespace named "ca" must not land on the clients Secret's own CA key:
 // the CA stays the pool's, the namespace set reads back whole, and an unchanged set
-// keeps the bundle rather than reissuing it every reconcile (Q1323).
+// keeps the bundle rather than reissuing it every reconcile.
 func TestEgressProxyReconcile_NamespaceNamedCAKeepsTheBundle(t *testing.T) {
 	ep := attributingPool("ca", "team-b")
 	c := withGMCSecretVerbs(fake.NewClientBuilder().WithScheme(egressProxyTestScheme(t)).WithObjects(
@@ -706,7 +706,7 @@ func TestEgressProxyReconcile_RetriesAFailedBlankBeforeWithdrawing(t *testing.T)
 
 // A Secret the apiserver refuses to blank is not one the GMC wrote, and retrying
 // it would stall the pool on every reconcile; a labelled ConfigMap under any other
-// name is not the pool's projection at all (Q1324).
+// name is not the pool's projection at all.
 func TestEgressProxyReconcile_ForeignProjectionsDoNotStallThePool(t *testing.T) {
 	ep := attributingPool()
 	ep.Spec.FailureAttribution = ""
@@ -746,7 +746,7 @@ func TestEgressProxyReconcile_ForeignProjectionsDoNotStallThePool(t *testing.T) 
 
 // A consumer's projected Secret the apiserver will not update fails that
 // consumer's projection only: the pool's children and every other consumer's
-// projection still reconcile, and the pool is Degraded naming the namespace (Q1335).
+// projection still reconcile, and the pool is Degraded naming the namespace.
 func TestEgressProxyReconcile_UnwritableConsumerSecretDoesNotStallThePool(t *testing.T) {
 	ep := attributingPool("team-a", "team-b")
 	name := proxyAttributionName("provider", "shared")

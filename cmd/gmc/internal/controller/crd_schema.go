@@ -33,7 +33,7 @@ var crdGVK = schema.GroupVersionKind{
 // Only fields that fail OPEN belong here. spec.runnerGroup pruned to "" sends
 // the tenant's scale set into GitHub's installation-default runner group
 // (scalesetlistener resolveRunnerGroup), which every repository in the
-// organisation can route jobs into — the boundary Q712 shipped, silently gone.
+// organisation can route jobs into — the runnerGroup boundary, silently gone.
 // A field whose absence disables a feature or narrows what is permitted costs a
 // restart to notice and does not justify refusing to start.
 type boundaryField struct {

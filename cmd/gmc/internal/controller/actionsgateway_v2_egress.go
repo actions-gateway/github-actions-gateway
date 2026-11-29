@@ -14,13 +14,13 @@ import (
 )
 
 // evalDirectEgressRulesStale computes the EgressRulesStale condition for a v2
-// ActionsGateway (Q1249). In direct egress its AGC and workload NetworkPolicies carry
+// ActionsGateway. In direct egress its AGC and workload NetworkPolicies carry
 // the GitHub-CIDR allowlist from the shared IP-range cache, so the cache's state is
 // reported with the evaluation the CIDR-mode EgressProxy uses. A proxied gateway's
 // policies carry no GitHub rule, and its pool reports its own allowlist.
 //
 // While the cache serves no ranges, preserveExistingEgress keeps an already-programmed
-// policy's rules (Q246), so whether GitHub egress is denied depends on what the
+// policy's rules, so whether GitHub egress is denied depends on what the
 // policies hold rather than on the cache alone; the message reads them to say which.
 func (r *ActionsGatewayV2Reconciler) evalDirectEgressRulesStale(ctx context.Context, ag *gmcv2.ActionsGateway, proxy *gmcv2.EgressProxy, now time.Time) egressStale {
 	if proxy != nil {

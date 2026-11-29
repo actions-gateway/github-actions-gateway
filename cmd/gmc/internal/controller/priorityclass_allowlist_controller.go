@@ -25,27 +25,27 @@ import (
 
 // PriorityClassAllowlistReconciler watches a single designated, cluster-scoped
 // PriorityClassAllowlist CR and reconciles its two lists into the dynamic halves
-// of the worker and infra PriorityClass admission allowlists (Q188 worker, Q298
-// infra). This lets a platform admin add an allowed PriorityClass name to either
+// of the worker and infra PriorityClass admission allowlists.
+// This lets a platform admin add an allowed PriorityClass name to either
 // surface without editing the GMC --allowed-priority-classes /
 // --allowed-infra-priority-classes flags and rolling out the controller — the
 // change takes effect on the next watch event, restart-free.
 //
-// The two allowlists must stay disjoint (Q284), and a CR edit is a route to an
+// The two allowlists must stay disjoint, and a CR edit is a route to an
 // overlap the startup flag check cannot see. Both lists are therefore applied
 // through allowlist.ApplyDynamicPair, which refuses the pair wholesale when the
 // resulting effective sets would share a class.
 //
-// The allowlists must also stay ordered (Q1351): every class a worker can reach sits
+// The allowlists must also stay ordered: every class a worker can reach sits
 // below every control-plane class. A pair that would break the order is refused the
 // same way, and a PriorityClass created or deleted re-runs the check.
 //
 // The same object is the `paramKind` of the priorityclass-allowlist-guard
 // ValidatingAdmissionPolicy, so the webhook and the policy read one source and
-// cannot drift. It replaced a ConfigMap in Q492: a CORE-type paramKind is
+// cannot drift. It is a CRD, not a ConfigMap, because a CORE-type paramKind is
 // permanently broken for the rest of a kube-apiserver process once the set of
-// bindings naming it goes empty for one refresh tick, which `helm uninstall` does
-// (Q444). Background: docs/design/05-security.md (PriorityClass allowlist).
+// bindings naming it goes empty for one refresh tick, which `helm uninstall` does.
+// Background: docs/design/05-security.md (PriorityClass allowlist).
 //
 // The reconciler runs in EVERY GMC replica (NeedLeaderElection=false), not just
 // the leader: the validating admission webhook is served by every ready replica,
@@ -73,8 +73,8 @@ type PriorityClassAllowlistReconciler struct {
 	// reconciler owns its dynamic half. Required.
 	Allowlist *allowlist.PriorityClassAllowlist
 	// InfraAllowlist is the shared INFRA allowlist gating
-	// spec.scheduling.priorityClassName on EgressProxy and v2 ActionsGateway pods
-	// (Q298). The reconciler owns its dynamic half and keeps it disjoint from
+	// spec.scheduling.priorityClassName on EgressProxy and v2 ActionsGateway pods.
+	// The reconciler owns its dynamic half and keeps it disjoint from
 	// Allowlist. Required.
 	InfraAllowlist *allowlist.PriorityClassAllowlist
 }

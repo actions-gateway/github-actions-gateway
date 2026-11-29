@@ -41,8 +41,8 @@ const (
 	shareProxyNSKey  = "proxy-namespace"
 	shareProxyNamKey = "proxy-name"
 	// shareAuditLoggingKey carries the provider's spec.auditLogging, the source half
-	// of the egress-audit join, which the consumer's AGC cannot otherwise read
-	// (Q1069). It is a fact about the pool's records, not a grant of anything.
+	// of the egress-audit join, which the consumer's AGC cannot otherwise read.
+	// It is a fact about the pool's records, not a grant of anything.
 	shareAuditLoggingKey = "audit-logging"
 
 	// Labels identifying a projected share ConfigMap. The GMC lists by
@@ -316,7 +316,7 @@ func (r *EgressProxyReconciler) applyProxyShare(ctx context.Context, desired *co
 // errProjectionNameCollision marks a projection another pool already holds. A
 // projection's name joins the pool's namespace and name with '-', which both may
 // contain, so ("a-b", "c") and ("a", "b-c") derive one name; overwriting would hand
-// one pool's consumer the other pool's facts (Q1323). The pool that wrote first
+// one pool's consumer the other pool's facts. The pool that wrote first
 // keeps it; the other skips that consumer and reports it without failing.
 var errProjectionNameCollision = errors.New("projection name collides with another EgressProxy's")
 
@@ -325,7 +325,7 @@ var errProjectionNameCollision = errors.New("projection name collides with anoth
 // and is colocated with or grants existing's namespace. Any other label is drift and
 // is healed. A tenant can write labels in its own namespace, so deferring on a label
 // alone would stop the GMC restoring the projection, and deferring on existence alone
-// would tell the tenant which pools exist in another namespace (Q1323).
+// would tell the tenant which pools exist in another namespace.
 func (r *EgressProxyReconciler) checkProjectionOwner(ctx context.Context, existing, desired client.Object) error {
 	have, want := existing.GetLabels(), desired.GetLabels()
 	ns, name := have[labelShareProxyNS], have[labelShareProxyNam]

@@ -1,6 +1,6 @@
 // +kubebuilder:rbac:groups=actions-gateway.com,resources=egressproxies,verbs=get;list;watch;update;patch
 // +kubebuilder:rbac:groups=actions-gateway.com,resources=egressproxies/status,verbs=get;update;patch
-// CNI-native FQDN egress (Q208/Q245): for an FQDN egressPolicyMode the EgressProxy
+// CNI-native FQDN egress: for an FQDN egressPolicyMode the EgressProxy
 // reconciler creates/patches/deletes the CNI-native policy chosen by the operator
 // --fqdn-policy-backend — a CiliumNetworkPolicy, a Calico NetworkPolicy, or a GKE
 // FQDNNetworkPolicy — scoped to the GitHub FQDNs. These grants are no-ops on a cluster
@@ -11,7 +11,7 @@
 // EgressProxy owns its proxy Deployment/Service/HPA/PDB/NetworkPolicy and the
 // self-signed proxy TLS Secret via controller owner references (§H.8); the
 // deployments/services/hpa/pdb/networkpolicies/secrets write verbs — and the
-// resourcequotas get;list;watch the quota watch needs (Q82/Q326) — are already
+// resourcequotas get;list;watch the quota watch needs — are already
 // granted to the GMC ClusterRole by the ActionsGateway reconciler markers, which
 // controller-gen aggregates into the same manager-role. EgressProxy carries NO
 // finalizer: deletion degrades referrers rather than blocking, and owner-ref GC
@@ -93,27 +93,27 @@ type EgressProxyReconciler struct {
 	// against a fake client with no such scoping.
 	APIReader client.Reader
 	// EnableServiceMonitor gates creation of the per-EgressProxy Prometheus-Operator
-	// ServiceMonitor that scrapes the proxy's mTLS metrics port (Q324). The
+	// ServiceMonitor that scrapes the proxy's mTLS metrics port. The
 	// monitoring.coreos.com CRD is an optional, operator-installed prerequisite, so
 	// creating a ServiceMonitor unconditionally would fail on clusters without it.
 	// Fed from the same --enable-tenant-service-monitors flag as the AGC path; when
 	// false, any previously-created ServiceMonitor is pruned.
 	EnableServiceMonitor bool
 	// EgressStaleThreshold is the age past which the shared GitHub IP-range refresh
-	// loop's last success trips the EgressRulesStale condition (Q157). Zero uses
+	// loop's last success trips the EgressRulesStale condition. Zero uses
 	// DefaultEgressStaleThreshold.
 	EgressStaleThreshold time.Duration
 	// Recorder emits Kubernetes Events on the EgressProxy (provisioning failure/recovery,
 	// proxy-pool readiness transitions, and TLS-cert issuance/rotation) so they surface in
 	// `kubectl describe`. May be nil in unit tests; callers go through recordEvent.
 	Recorder events.EventRecorder
-	// FQDNBackend is the operator-selected CNI/platform mechanism used to enforce an
+	// FQDNBackend is the operator-selected CNI/platform mechanism that enforces an
 	// FQDN egressPolicyMode intent (the GMC --fqdn-policy-backend flag). The zero value
 	// is treated as FQDNBackendNone: FQDN intent emits no CNI-native policy (and is
 	// rejected at admission).
 	FQDNBackend FQDNBackend
 	// EgressAllowlist is the platform egress allowlist a referrer's GitHub host must be
-	// on to reach the emitted FQDN policy or the CONNECT allowlist (Q1322). nil covers
+	// on to reach the emitted FQDN policy or the CONNECT allowlist. nil covers
 	// nothing, so only the built-in public GitHub hosts are emitted.
 	EgressAllowlist *allowlist.EgressDestinationAllowlist
 	// Now supplies the current time for failure-attribution port holds. nil is
@@ -149,7 +149,7 @@ func (r *EgressProxyReconciler) Reconcile(ctx context.Context, req ctrl.Request)
 	}
 
 	// The GitHub host a referrer binds to this proxy lives on the referrer, not here,
-	// so the hostname allowlists must be assembled from the referrer graph (Q506 #2).
+	// so the hostname allowlists must be assembled from the referrer graph.
 	// A read failure degrades rather than emitting a policy missing a tenant's host.
 	gitHubHosts, err := resolveReferrerGitHubHosts(ctx, r.Client, &ep, r.EgressAllowlist)
 	if err != nil {
@@ -236,7 +236,7 @@ func (r *EgressProxyReconciler) reconcileResources(ctx context.Context, ep *gmcv
 	return errors.Join(errs...)
 }
 
-// reconcileFQDNPolicy emits or removes the CNI-native FQDN egress policy (Q208/Q245) to
+// reconcileFQDNPolicy emits or removes the CNI-native FQDN egress policy to
 // match the (spec.egressPolicyMode, --fqdn-policy-backend) resolution. It applies the one
 // resolved CNI policy (Cilium/Calico/GKE) and removes every other one sharing the FQDN
 // policy name; in CIDR mode (the default), when FQDN intent has no operator backend, or
@@ -255,7 +255,7 @@ func (r *EgressProxyReconciler) reconcileFQDNPolicy(ctx context.Context, ep *gmc
 	// and the others are deleted — that convergence is what makes a mode/backend switch
 	// clean. The GKE FQDNNetworkPolicy is additive-allow, so its fail-closed guarantee
 	// relies on the base standard NetworkPolicy (always applied first) default-denying
-	// GitHub egress; the GKE object only ever widens the union (Q245).
+	// GitHub egress; the GKE object only ever widens the union.
 	policies := []struct {
 		gvk   schema.GroupVersionKind
 		build func(*gmcv2.EgressProxy, []string) *unstructured.Unstructured
@@ -409,7 +409,7 @@ func (r *EgressProxyReconciler) ensureMetricsCerts(ctx context.Context, ep *gmcv
 	return nil
 }
 
-// applyOrPruneServiceMonitor reconciles the per-EgressProxy ServiceMonitor (Q324)
+// applyOrPruneServiceMonitor reconciles the per-EgressProxy ServiceMonitor
 // according to EnableServiceMonitor: when enabled it creates/patches the monitor
 // (presenting this EgressProxy's scraper client bundle for mTLS); when disabled it
 // best-effort deletes any existing one so flipping the flag off leaves nothing stale.
@@ -481,9 +481,9 @@ func (r *EgressProxyReconciler) recordEvent(ep *gmcv2.EgressProxy, eventtype, re
 // of the pool's autoscaler — the managed HPA, or the operator's own when
 // managedAutoscaling is false — so `.spec.replicas` is assigned selectively
 // rather than by a blanket spec overwrite: see assignHPATargetDeploymentSpec
-// (Q283) and its externally-scaled variant (Q173).
+// and its externally-scaled variant.
 //
-// spec.selector is immutable, so a pool provisioned before Q582 — whose selector
+// spec.selector is immutable, so an older pool — whose selector
 // still carries v1's `app: actions-gateway-proxy` alongside the identity label —
 // cannot be patched onto the narrowed selector: the apiserver rejects the update
 // and the reconcile wedges Degraded forever. Such a pool is deleted and recreated,
@@ -537,8 +537,8 @@ func (r *EgressProxyReconciler) applyService(ctx context.Context, ep *gmcv2.Egre
 	})
 }
 
-// reconcileHPA applies the managed HPA or, when managedAutoscaling is false
-// (Q173), deletes any previously managed one so the pool's scale is left to the
+// reconcileHPA applies the managed HPA or, when managedAutoscaling is false,
+// deletes any previously managed one so the pool's scale is left to the
 // operator's own autoscaler (KEDA, VPA, or a custom HPA) without the GMC's HPA
 // fighting it over `.spec.replicas`. The managed "<ep>-proxy" HPA name stays
 // reserved either way; the delete tolerates an absent object, so the
@@ -594,7 +594,7 @@ func (r *EgressProxyReconciler) updateStatus(ctx context.Context, ep *gmcv2.Egre
 	}
 
 	// Readiness floor: with managed autoscaling, spec.minReplicas (the HPA floor).
-	// With bring-your-own autoscaling (Q173) the external scaler owns the desired
+	// With bring-your-own autoscaling the external scaler owns the desired
 	// count, so readiness is measured against the Deployment's own spec.replicas —
 	// 0/0 ready is Ready (an intentional external scale-to-zero, not a wedge) and
 	// a scale below spec.minReplicas never flaps Ready false.
@@ -634,7 +634,7 @@ func (r *EgressProxyReconciler) updateStatus(ctx context.Context, ep *gmcv2.Egre
 	}
 	setCondition(gmcv2.ConditionReady, ready, readyReason, fmt.Sprintf("%d/%d proxy pods ready", readyReplicas, minReplicas))
 
-	// ProxyQuota{Pressure,Exceeded} (Q82) and EgressRulesStale (Q157), ported from the
+	// ProxyQuota{Pressure,Exceeded} and EgressRulesStale, ported from the
 	// v1 ActionsGateway onto the v2 standalone proxy pool. All advisory — they do NOT
 	// gate Ready; the pool keeps serving at its current scale. Pressure/Exceeded are
 	// mutually exclusive (error supersedes warning).
@@ -643,7 +643,7 @@ func (r *EgressProxyReconciler) updateStatus(ctx context.Context, ep *gmcv2.Egre
 	setCondition(gmcv2.ConditionProxyQuotaExceeded, qc.exceeded, qc.exceededReason, qc.exceededMessage)
 	es := r.evalEgressProxyEgressRulesStale(ep, now.Time)
 	setCondition(gmcv2.ConditionEgressRulesStale, es.stale, es.reason, es.message)
-	// GitHubEgressIncomplete (Q506 #3, Q1322): the GHES gaps the GMC cannot close,
+	// GitHubEgressIncomplete: the GHES gaps the GMC cannot close,
 	// named rather than left to surface as a connect timeout with no cause.
 	eg := evalGitHubEgressIncomplete(ep, gitHubHosts)
 	setCondition(gmcv2.ConditionGitHubEgressIncomplete, eg.incomplete, eg.reason, eg.message)
@@ -689,9 +689,9 @@ func (r *EgressProxyReconciler) updateStatus(ctx context.Context, ep *gmcv2.Egre
 		return ctrl.Result{RequeueAfter: 15 * time.Second}, nil
 	}
 	// Re-check the egress posture on a bounded cadence: in CIDR mode nothing watches
-	// the IP-range refresh loop, so a stall would never flip EgressRulesStale (Q157);
+	// the IP-range refresh loop, so a stall would never flip EgressRulesStale;
 	// in the FQDN modes the CNI-native policy has no Owns() watch, so out-of-band
-	// drift would never be repaired once the pool is Ready (Q326).
+	// drift would never be repaired once the pool is Ready.
 	if d := r.egressProxyEgressRecheckRequeue(ep); d > 0 {
 		return ctrl.Result{RequeueAfter: d}, nil
 	}
@@ -752,15 +752,15 @@ func (r *EgressProxyReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Owns(&policyv1.PodDisruptionBudget{}).
 		Owns(&networkingv1.NetworkPolicy{}).
 		// Reconcile when an admin changes a namespace ResourceQuota's .spec.hard so
-		// the ProxyQuota{Pressure,Exceeded} conditions refresh promptly (Q82/Q326)
-		// — mirrors the v1 ActionsGateway watch. Full (not metadata-only): the
+		// the ProxyQuota{Pressure,Exceeded} conditions refresh promptly.
+		// Full (not metadata-only): the
 		// predicate needs .spec.hard; quotas are small and carry no secret material.
 		Watches(
 			&corev1.ResourceQuota{},
 			handler.EnqueueRequestsFromMapFunc(r.quotaToEgressProxies),
 			builder.WithPredicates(quotaHardChangedPredicate()),
 		).
-		// A referrer's githubURL feeds this proxy's hostname allowlists (Q506 #2), and
+		// A referrer's githubURL feeds this proxy's hostname allowlists, and
 		// the binding is created by the referrer, not by the proxy — so a gateway or
 		// RunnerSet applied after the proxy must requeue it, or a GHES tenant's host
 		// never reaches the emitted policy. githubURL itself is immutable (§H.15), so

@@ -98,7 +98,7 @@ func TestResolveReferrerGitHubHosts(t *testing.T) {
 			objs: []client.Object{ghesGateway("gw", "team-b", "https://ghes.example.com/acme", "shared")},
 			want: nil,
 		},
-		// Q1322: githubURL is tenant-authored, so its host is emitted only when the
+		// githubURL is tenant-authored, so its host is emitted only when the
 		// platform egress allowlist covers it, as a destinationFQDNs entry is.
 		{
 			name:        "a host the platform allowlist does not cover is refused",
@@ -180,7 +180,7 @@ func TestResolveReferrerGitHubHosts(t *testing.T) {
 	})
 }
 
-// TestEvalGitHubEgressIncomplete pins the one GHES gap the GMC cannot close (Q506 #3).
+// TestEvalGitHubEgressIncomplete pins the GHES gaps the GMC cannot close.
 // CIDR mode programs the ranges api.github.com/meta publishes and an appliance appears
 // in none of them, so the condition names the operator obligation instead of leaving a
 // GHES tenant with a connect timeout and no cause.
@@ -334,9 +334,9 @@ func TestEvalGitHubEgressIncomplete(t *testing.T) {
 	}
 }
 
-// TestEgressFQDNs_CarriesReferrerHost is the FQDN-policy half of Q506 #2: without it
-// a GHES tenant's CNI policy names six public hosts and none of the appliance its
-// traffic actually uses.
+// TestEgressFQDNs_CarriesReferrerHost pins the referrer's GitHub host in the FQDN
+// policy: without it a GHES tenant's CNI policy names six public hosts and none of
+// the appliance its traffic actually uses.
 func TestEgressFQDNs_CarriesReferrerHost(t *testing.T) {
 	ep := &gmcv2.EgressProxy{
 		ObjectMeta: metav1.ObjectMeta{Name: "shared", Namespace: "team-a"},

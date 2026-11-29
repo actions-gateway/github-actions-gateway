@@ -28,7 +28,7 @@ const (
 	agcCredsVolumeName = "github-app-credentials"          //nolint:gosec // G101: a volume name, not a credential
 	agcCredsMountPath  = "/etc/actions-gateway/github-app" //nolint:gosec // G101: a mount-path constant, not a credential
 
-	// Workload-identity (Q201): the AGC presents a kubelet-projected ServiceAccount
+	// Workload-identity: the AGC presents a kubelet-projected ServiceAccount
 	// token to Vault Kubernetes auth instead of mounting a GitHub App Secret. The
 	// token is audience-scoped to Vault and read fresh from disk at each Vault login;
 	// it is never a stored Secret. vaultTokenAudience is the projected token's
@@ -58,7 +58,7 @@ const (
 	//   - localhost/127.0.0.1   the pod's own loopback.
 	//
 	// The API server's ClusterIP is deliberately absent: it is per-cluster, so
-	// apiServerNoProxyEntry derives it instead of guessing a Service CIDR (Q465).
+	// apiServerNoProxyEntry derives it instead of guessing a Service CIDR.
 	defaultNoProxy = "kubernetes.default.svc,svc.cluster.local,localhost,127.0.0.1"
 
 	// apiServerHostEnv is the API server ClusterIP env var the kubelet injects into
@@ -77,7 +77,7 @@ const (
 // That ClusterIP is the first address of the cluster's Service CIDR and differs per
 // distribution — 10.96.0.1 on kind/kubeadm, 172.20.0.1 on EKS, 10.0.0.1 on AKS,
 // 34.118.224.1 on the GKE cluster where this was measured — so the exemption must
-// come from the cluster rather than from a hardcoded range (Q465).
+// come from the cluster rather than from a hardcoded range.
 //
 // The GMC provisions AGCs into its own cluster, so the ClusterIP it reads from its
 // own environment is the one the AGC pod will dial. When the variable is unset (a
@@ -151,16 +151,16 @@ func (s proxyCASource) volumeSource(mode int32) *corev1.VolumeSource {
 	return nil
 }
 
-// buildAGCDeploymentFrom assembles the AGC Deployment pod spec shared by the v1
-// and v2 ActionsGateway reconcilers: the GitHub App credential file mount (never
+// buildAGCDeploymentFrom assembles the AGC Deployment pod spec for the v2
+// ActionsGateway reconciler: the GitHub App credential file mount (never
 // env), the proxy CA pin (public cert only), the metrics mTLS mount, the hardened
-// container/pod SecurityContext, and the probes. The callers differ only in the
+// container/pod SecurityContext, and the probes. The caller passes in the
 // metadata labels, the derived per-gateway resource names, the
 // credential Secret name, the proxy CA source, the env list, and the container
-// resources, which are passed in. metaLabels are the Deployment's metadata labels; the
+// resources. metaLabels are the Deployment's metadata labels; the
 // pod-template `app` label is names.app so it matches the AGC NetworkPolicy and
 // Service selectors. resources is the AGC container's resource requirements: the
-// platform default overlaid with spec.agcResources (Q171).
+// platform default overlaid with spec.agcResources.
 func buildAGCDeploymentFrom(namespace string, names agcWorkloadNames, metaLabels map[string]string, credSecretName string, proxyCA proxyCASource, agcImage string, env []corev1.EnvVar, resources corev1.ResourceRequirements) *appsv1.Deployment {
 	// 0o440 + fsGroup 65532 — see the matching block in buildProxyDeployment for
 	// why 0o400 alone leaves the file unreadable to the non-root AGC user.
@@ -185,7 +185,7 @@ func buildAGCDeploymentFrom(namespace string, names agcWorkloadNames, metaLabels
 		{Name: metricsTLSVolumeName, MountPath: metricsTLSMountPath, ReadOnly: true},
 	}
 
-	// Credential wiring, by union member (Q196/Q197/Q201):
+	// Credential wiring, by union member:
 	//   - possession (githubApp): credSecretName names the GitHub App Secret; mount
 	//     its appId/installationId/privateKey as read-only files (never env).
 	//   - delegation (workloadIdentity): credSecretName is "", so no Secret exists to

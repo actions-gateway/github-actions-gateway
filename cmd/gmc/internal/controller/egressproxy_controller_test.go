@@ -86,8 +86,8 @@ func TestEgressProxyReconcile_CreatesOwnedChildren(t *testing.T) {
 	assert.Equal(t, corev1.SecretTypeTLS, sec.Type)
 	assert.NotEmpty(t, sec.Data[corev1.TLSCertKey])
 
-	// Metrics mTLS bundle (Q324): server bundle mounted into the proxy, scraper
-	// client bundle published for monitoring — both owner-referenced for GC.
+	// Metrics mTLS bundle: server bundle mounted into the proxy and
+	// owner-referenced for GC, scraper client bundle published for monitoring.
 	var metricsServer corev1.Secret
 	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: "team-a", Name: "shared-metrics-tls"}, &metricsServer))
 	assert.NotEmpty(t, metricsServer.Data[corev1.TLSCertKey])
@@ -145,7 +145,7 @@ func TestEgressProxyReconcile_ReadyWhenReplicasMeetMin(t *testing.T) {
 }
 
 // TestEgressProxyReconcile_ReadyFQDNModeRequeues proves a Ready FQDN-mode proxy
-// still returns a periodic RequeueAfter (Q326): the CNI-native FQDN policy has no
+// still returns a periodic RequeueAfter: the CNI-native FQDN policy has no
 // Owns() watch, so without the timer a Ready pool would go dormant and out-of-band
 // policy drift would never be repaired.
 func TestEgressProxyReconcile_ReadyFQDNModeRequeues(t *testing.T) {
@@ -178,7 +178,7 @@ func TestEgressProxyReconcile_ReadyFQDNModeRequeues(t *testing.T) {
 }
 
 // TestEgressProxyReconcile_UnmanagedAutoscalingSkipsHPA proves managedAutoscaling:
-// false (Q173) provisions the pool without an HPA — the Deployment, Service, PDB,
+// false provisions the pool without an HPA — the Deployment, Service, PDB,
 // and NetworkPolicy are still created — and seeds the Deployment's initial replica
 // count from minReplicas.
 func TestEgressProxyReconcile_UnmanagedAutoscalingSkipsHPA(t *testing.T) {
@@ -212,7 +212,7 @@ func TestEgressProxyReconcile_UnmanagedAutoscalingSkipsHPA(t *testing.T) {
 
 // TestEgressProxyReconcile_UnmanagedAutoscalingDeletesManagedHPA proves flipping
 // managedAutoscaling true→false deletes the previously managed HPA, so it cannot
-// fight the operator's replacement autoscaler over `.spec.replicas` (Q173).
+// fight the operator's replacement autoscaler over `.spec.replicas`.
 func TestEgressProxyReconcile_UnmanagedAutoscalingDeletesManagedHPA(t *testing.T) {
 	scheme := egressProxyTestScheme(t)
 	ep := newEP("shared", "team-a", nil)
@@ -245,7 +245,7 @@ func TestEgressProxyReconcile_UnmanagedAutoscalingDeletesManagedHPA(t *testing.T
 // TestEgressProxyReconcile_UnmanagedScaleToZeroIsReady proves that with
 // managedAutoscaling: false an external scale-to-zero is preserved (not restored to
 // the floor) and reported Ready — the pool converged to what the external scaler
-// asked for; it is not wedged (Q173).
+// asked for; it is not wedged.
 func TestEgressProxyReconcile_UnmanagedScaleToZeroIsReady(t *testing.T) {
 	scheme := egressProxyTestScheme(t)
 	ep := newEP("shared", "team-a", func(ep *gmcv2.EgressProxy) {
@@ -298,7 +298,7 @@ func TestEgressProxyReconcile_DeletingIsNoOp(t *testing.T) {
 
 // TestEgressProxyReconcileResources_PolicyPrecedesDeployment fails the proxy
 // Deployment create and asserts the proxy NetworkPolicy already exists, so a first
-// provision that stops there leaves no proxy pod without a policy (Q1264).
+// provision that stops there leaves no proxy pod without a policy.
 func TestEgressProxyReconcileResources_PolicyPrecedesDeployment(t *testing.T) {
 	scheme := egressProxyTestScheme(t)
 	ep := newEP("shared", "team-a", nil)
@@ -327,7 +327,7 @@ func TestEgressProxyReconcileResources_PolicyPrecedesDeployment(t *testing.T) {
 }
 
 // TestEgressProxyReconcile_RefusedReferrerHostIsNotEmitted is the reconcile-level
-// statement of Q1322: a tenant-chosen githubURL host the platform allowlist does not
+// statement that a tenant-chosen githubURL host the platform allowlist does not
 // cover reaches neither the CONNECT allowlist nor the status as allowed.
 func TestEgressProxyReconcile_RefusedReferrerHostIsNotEmitted(t *testing.T) {
 	scheme := egressProxyTestScheme(t)

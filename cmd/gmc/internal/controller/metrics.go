@@ -37,7 +37,7 @@ type Metrics struct {
 // installed (the same startup detection that gates the v2 controllers). When true,
 // the collectors also count v2 ActionsGateways and reflect v2 EgressProxy proxy
 // conditions, and a v2-only collector exports the v2 ActionsGateway condition
-// gauges (Q321); when false they export nothing, so a cluster without the v2 CRDs
+// gauges; when false they export nothing, so a cluster without the v2 CRDs
 // never spins a failed informer for absent v2 kinds.
 func NewMetrics(reader client.Reader, v2Enabled bool) *Metrics {
 	m := &Metrics{
@@ -48,7 +48,7 @@ func NewMetrics(reader client.Reader, v2Enabled bool) *Metrics {
 	}
 	metrics.Registry.MustRegister(m.IPRangeUpdates, newManagedGatewaysCollector(reader, v2Enabled),
 		newProxyQuotaCollector(reader, v2Enabled), newEgressRulesStaleCollector(reader, v2Enabled))
-	// The v2 condition gauges (Q321) are registered only when the v2 CRDs are
+	// The v2 condition gauges are registered only when the v2 CRDs are
 	// installed. Registering them without the CRDs would spin a failed informer for
 	// the absent v2 ActionsGateway kind on every scrape.
 	if v2Enabled {
@@ -59,9 +59,9 @@ func NewMetrics(reader client.Reader, v2Enabled bool) *Metrics {
 }
 
 // gitHubEgressIncompleteCollector exports the EgressProxy GitHubEgressIncomplete
-// condition (Q506 #3) as a gauge, so a GHES tenant whose CIDR allowlist cannot
+// condition as a gauge, so a GHES tenant whose CIDR allowlist cannot
 // reach its appliance is alertable fleet-wide rather than one kubectl describe at
-// a time (Q537). Scrape-time reads and gauge semantics as managedGatewaysCollector.
+// a time. Scrape-time reads and gauge semantics as managedGatewaysCollector.
 // Like the v2 ActionsGateway condition gauges it is registered only when the v2 CRDs are
 // installed (see [NewMetrics]).
 type gitHubEgressIncompleteCollector struct {
@@ -105,7 +105,7 @@ func (c *gitHubEgressIncompleteCollector) Collect(ch chan<- prometheus.Metric) {
 	}
 }
 
-// egressRulesStaleCollector exports the EgressRulesStale condition (Q157) as a
+// egressRulesStaleCollector exports the EgressRulesStale condition as a
 // gauge so operators can alert on a stalled GitHub IP-range refresh without
 // kube-state-metrics. Scrape-time reads and gauge semantics as
 // managedGatewaysCollector.
@@ -155,9 +155,9 @@ func (c *egressRulesStaleCollector) Collect(ch chan<- prometheus.Metric) {
 }
 
 // actionsGatewayV2ConditionsCollector exports the v2 ActionsGateway rollup and
-// availability conditions (Q321) as gauges so operators can alert on v2 gateway
+// availability conditions as gauges so operators can alert on v2 gateway
 // state without kube-state-metrics. This includes the advisory AGCAutoscalingUnavailable
-// condition (Q360/Q390), so an agcAutoscaling opt-in that cannot be satisfied is
+// condition, so an agcAutoscaling opt-in that cannot be satisfied is
 // alertable rather than only visible via kubectl describe. Scrape-time reads and
 // gauge semantics as managedGatewaysCollector. It is registered only when the v2
 // CRDs are installed (see [NewMetrics]), so a cluster without them never lists the
@@ -260,7 +260,7 @@ func (c *actionsGatewayV2ConditionsCollector) Collect(ch chan<- prometheus.Metri
 	}
 }
 
-// proxyQuotaCollector exports the proxy ResourceQuota conditions (Q82) as
+// proxyQuotaCollector exports the proxy ResourceQuota conditions as
 // gauges, so operators can alert on them directly without kube-state-metrics
 // scraping CRD conditions. Scrape-time reads and gauge semantics as
 // managedGatewaysCollector.

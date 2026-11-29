@@ -17,7 +17,7 @@ const proxyProbeEnv = "GMC_PROXY_PROBE_URL"
 
 // TestMain fulfills controller-runtime's root logger before any test runs, so
 // this binary's output does not depend on how long it takes to finish. See
-// package logtest for what fires at the 30-second mark otherwise (Q455).
+// package logtest for what fires at the 30-second mark otherwise.
 func TestMain(m *testing.M) {
 	if raw := os.Getenv(proxyProbeEnv); raw != "" {
 		os.Exit(probeProxy(raw))

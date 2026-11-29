@@ -68,7 +68,7 @@ func footprintFromResources(res corev1.ResourceRequirements, replicas int32) cor
 
 // mulQuantity returns q multiplied by n in constant time. n is not bounded by the
 // CRD: a bring-your-own autoscaler supplies the live Deployment's spec.replicas,
-// up to the int32 maximum (Q1324). Quantity.Mul falls back to inf.Dec when the
+// up to the int32 maximum. Quantity.Mul falls back to inf.Dec when the
 // product overflows int64, so the result stays exact.
 func mulQuantity(q resource.Quantity, n int64) resource.Quantity {
 	out := q.DeepCopy()
@@ -92,7 +92,7 @@ type proxyQuotaConditions struct {
 
 // evalProxyPoolQuota computes the ProxyQuotaPressure (warning) and
 // ProxyQuotaExceeded (error) conditions for a namespace-ResourceQuota-bounded,
-// HPA-scaled proxy pool against the platform-owned namespace ResourceQuota (Q82).
+// HPA-scaled proxy pool against the platform-owned namespace ResourceQuota.
 // Both are advisory and do NOT gate Ready — the pool keeps serving at its current
 // scale. The caller (evalEgressProxyQuota) supplies the pool's namespace,
 // maxReplicas, per-replica resources, and current proxy Deployment.
@@ -232,7 +232,7 @@ func resourceListEqual(a, b corev1.ResourceList) bool {
 
 // quotaHardChangedPredicate enqueues ResourceQuota create/delete and only those
 // updates that change .spec.hard, ignoring the high-frequency .status.used churn
-// as pods come and go — only the hard cap feeds the ProxyQuota conditions (Q82).
+// as pods come and go.
 func quotaHardChangedPredicate() predicate.Predicate {
 	return predicate.Funcs{
 		UpdateFunc: func(e event.UpdateEvent) bool {

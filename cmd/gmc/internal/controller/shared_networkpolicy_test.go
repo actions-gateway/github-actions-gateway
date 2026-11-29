@@ -52,29 +52,29 @@ func TestBuildNetworkPolicy_DNSEgressAlwaysPresent(t *testing.T) {
 	}
 }
 
-// TestBuildNetworkPolicy_DNSEgressRestrictedToKubeDNS locks in Q105 + Q136: the
+// TestBuildNetworkPolicy_DNSEgressRestrictedToKubeDNS: the
 // port-53 egress rule on every GMC-managed NetworkPolicy must target cluster DNS
 // only and must NOT be open (To: nil ≡ any resolver). An open DNS path is an
 // unattributed exfiltration side-channel that bypasses the per-tenant egress-IP
 // attribution every other egress path enforces.
 //
-// Q136 + Q229 widened the rule to three OR'd peers so every NodeLocal DNSCache
+// The rule has three OR'd peers so every NodeLocal DNSCache
 // topology resolves:
 //
 //   - the kube-dns / CoreDNS pods in kube-system (AND of namespace + pod
 //     selector — the direct path),
 //   - the node-local-dns pods in kube-system (AND of namespace + pod selector —
-//     the redirect-to-pod path on GKE Dataplane V2 / Cilium Local Redirect, Q229),
+//     the redirect-to-pod path on GKE Dataplane V2 / Cilium Local Redirect),
 //     and
 //   - the link-local block 169.254.0.0/16 (ipBlock — the classic link-local cache
-//     path, Q136).
+//     path).
 //
-// All three peers stay within Q105's attribution property: each is cluster DNS on
+// All three peers stay within the egress-IP attribution property: each is cluster DNS on
 // port 53 only, never an arbitrary external resolver (link-local is non-routable
 // and node-scoped). This is an authoring/spec-level guard because kindnet does not
 // enforce egress NetworkPolicy (see Q7b) — mirroring the egress-negative guard
 // pattern. The node-local-dns peer's runtime effect was verified end-to-end on a
-// live GKE Dataplane V2 cluster (Q229).
+// live GKE Dataplane V2 cluster.
 func TestBuildNetworkPolicy_DNSEgressRestrictedToKubeDNS(t *testing.T) {
 	for _, np := range managedNetworkPolicies(true) {
 		var dnsRules []networkingv1.NetworkPolicyEgressRule
@@ -104,7 +104,7 @@ func TestBuildNetworkPolicy_DNSEgressRestrictedToKubeDNS(t *testing.T) {
 		assert.Equal(t, dnsPodValue, kubeDNS.PodSelector.MatchLabels[dnsPodLabel],
 			"%s DNS peer pod selector must match k8s-app=kube-dns", np.Name)
 
-		// Peer 2: the NodeLocal DNSCache redirect-to-pod selector peer (Q229). AND of
+		// Peer 2: the NodeLocal DNSCache redirect-to-pod selector peer. AND of
 		// namespace + pod selector, scoped to k8s-app=node-local-dns in kube-system —
 		// never a bare podSelector that would admit node-local-dns in any namespace.
 		nodeLocalPod := rule.To[1]
@@ -116,7 +116,7 @@ func TestBuildNetworkPolicy_DNSEgressRestrictedToKubeDNS(t *testing.T) {
 		assert.Equal(t, dnsNodeLocalPodValue, nodeLocalPod.PodSelector.MatchLabels[dnsPodLabel],
 			"%s node-local-dns DNS peer pod selector must match k8s-app=node-local-dns", np.Name)
 
-		// Peer 3: the NodeLocal DNSCache link-local ipBlock (Q136).
+		// Peer 3: the NodeLocal DNSCache link-local ipBlock.
 		nodeLocal := rule.To[2]
 		require.NotNil(t, nodeLocal.IPBlock, "%s DNS rule must allow the node-local link-local block (Q136)", np.Name)
 		assert.Nil(t, nodeLocal.NamespaceSelector, "%s node-local DNS peer must be a bare ipBlock", np.Name)
@@ -197,7 +197,7 @@ func TestBuildAGCNetworkPolicy_KubernetesAPIEgressAllowed(t *testing.T) {
 	}
 }
 
-// TestBuildAGCNetworkPolicy_APIServerCIDRsScoped locks in Q145: when the
+// TestBuildAGCNetworkPolicy_APIServerCIDRsScoped: when the
 // operator supplies an apiserver-CIDR allowlist, the AGC NP's 443/6443 egress
 // rule is scoped to those CIDRs via ipBlock peers (a strict tightening) while
 // the ports are unchanged.
@@ -246,7 +246,7 @@ func TestBuildAGCNetworkPolicy_APIServerCIDRsScoped(t *testing.T) {
 }
 
 // TestBuildAGCNetworkPolicy_APIServerCIDRsEmptyKeepsAnyDest asserts the
-// secure-default Q145 behavior: an empty (or nil) allowlist leaves the apiserver
+// secure default: an empty (or nil) allowlist leaves the apiserver
 // ports open to any destination, no `To`.
 func TestBuildAGCNetworkPolicy_APIServerCIDRsEmptyKeepsAnyDest(t *testing.T) {
 	ag := v2Gateway("gateway", "team-a", "github-app", "proxy")
@@ -305,7 +305,7 @@ func TestBuildWorkloadNetworkPolicy_NoGitHubEgressWhenProxied(t *testing.T) {
 	}
 }
 
-// TestBuildWorkloadNetworkPolicy_DefaultDenyIngress locks in Q128: worker pods run
+// TestBuildWorkloadNetworkPolicy_DefaultDenyIngress: worker pods run
 // untrusted GitHub Actions job code and must accept no inbound connections. The
 // authoring guard asserts the generated spec declares PolicyTypeIngress with an empty
 // ingress rule set (= default-deny). This is the reliable CI gate because kindnet does

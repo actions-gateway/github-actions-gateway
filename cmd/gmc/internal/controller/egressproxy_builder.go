@@ -30,7 +30,7 @@ const (
 	//      namespace). It is the SOLE key of every Deployment/Service/PDB/
 	//      NetworkPolicy selector and of the pod anti-affinity term, which is what
 	//      also keeps a pool clear of v1's coexisting one — see
-	//      egressProxyPodSelector (Q582).
+	//      egressProxyPodSelector.
 	//   2. Free observability win (§H.8) — a per-EgressProxy Deployment means proxy
 	//      metrics carry the proxy identity automatically once a scrape is wired.
 	egressProxyComponentLabel = "actions-gateway.com/egress-proxy"
@@ -49,7 +49,7 @@ const (
 	// adds the client's source address to the per-connection record, and
 	// auditLoggingWorkerAddresses the ActionsGateway.spec.auditLogging value whose AGC
 	// records name the tenant and job that held an address. Neither attributes anything
-	// alone; a missing half is what the EgressAuditUnattributed condition flags (Q986/Q1062).
+	// alone; a missing half is what the EgressAuditUnattributed condition flags.
 	auditLoggingConnectionsWithSource = "ConnectionsWithSource"
 	auditLoggingWorkerAddresses       = "WorkerAddresses"
 )
@@ -79,14 +79,14 @@ func egressProxyLabels(ep *gmcv2.EgressProxy) map[string]string {
 // identity is the whole selector, so it never selects another EgressProxy's pods —
 // nor v1's.
 //
-// It deliberately does NOT carry v1's generic `app: actions-gateway-proxy` (Q582).
+// It deliberately does NOT carry v1's generic `app: actions-gateway-proxy`.
 // v1 has one fixed-name pool per namespace and keys its PDB selector, its Deployment
 // selector, and its required hostname anti-affinity term on that bare label, so a v2
 // pod wearing it is claimed by all three throughout a migration's coexistence window:
 // each pool's pods fall under the other's PDB, both HPAs wedge on AmbiguousSelector
 // (the HPA controller reads the scale target's — the Deployment's — selector and
 // refuses to act on pods another HPA also controls, so neither pool autoscales;
-// measured on Kubernetes v1.35.5 and v1.36.1, Q591), and the two pools repel each
+// measured on Kubernetes v1.35.5 and v1.36.1), and the two pools repel each
 // other off every node. The generic "this is a proxy pod"
 // identity for humans and tooling is the recommended `app.kubernetes.io/name` label,
 // which is additive metadata that nothing selects on; the v2 workload NetworkPolicy
@@ -99,7 +99,7 @@ func egressProxyPodSelector(ep *gmcv2.EgressProxy) map[string]string {
 // namespace — any pod carrying the identity label, whichever pool owns it. It is the
 // v2 workload NetworkPolicy's proxy peer: a gateway's RunnerSets may each name their
 // own proxyRef, so the policy cannot key on one pool's name. No v1 proxy pod carries
-// the label, so v2 workload egress no longer reaches v1's pool either (Q582).
+// the label, so v2 workload egress no longer reaches v1's pool either.
 func egressProxyPodPeerSelector() *metav1.LabelSelector {
 	return &metav1.LabelSelector{
 		MatchExpressions: []metav1.LabelSelectorRequirement{{
@@ -134,7 +134,7 @@ func egressProxyTargetCPU(ep *gmcv2.EgressProxy) int32 {
 }
 
 // egressProxyManagedAutoscaling reports whether the GMC manages this pool's HPA
-// (spec.managedAutoscaling, default true — Q173). False means the operator brings
+// (spec.managedAutoscaling, default true). False means the operator brings
 // their own autoscaler and the GMC provisions no HPA.
 func egressProxyManagedAutoscaling(ep *gmcv2.EgressProxy) bool {
 	return ep.Spec.ManagedAutoscaling == nil || *ep.Spec.ManagedAutoscaling
@@ -166,7 +166,7 @@ func egressProxyResources(ep *gmcv2.EgressProxy) corev1.ResourceRequirements {
 	return res
 }
 
-// proxyAllowlistEnv returns the CONNECT destination-allowlist env (Q242 G.1) for
+// proxyAllowlistEnv returns the CONNECT destination-allowlist env (design G.1) for
 // the proxy container, or nil when the operator has not opted in.
 //
 // The proxy's CONNECT check is defense-in-depth on top of the pod-egress policy
@@ -177,7 +177,7 @@ func egressProxyResources(ep *gmcv2.EgressProxy) corev1.ResourceRequirements {
 //
 // When opted in, the proxy must permit the FULL set the egress policy allows, so:
 //   - PROXY_ALLOWED_HOST_SUFFIXES carries the implicit GitHub hostnames, the GitHub
-//     Enterprise Server hosts this proxy's referrers bind to it (Q506 #2), PLUS the
+//     Enterprise Server hosts this proxy's referrers bind to it, PLUS the
 //     operator's destinationFQDNs. Workers always reach GitHub by hostname, so the
 //     GitHub set is expressed as host suffixes here regardless of egressPolicyMode;
 //     the ~7400 GitHub CIDRs are deliberately NOT injected (no worker CONNECTs to
@@ -201,7 +201,7 @@ func proxyAllowlistEnv(ep *gmcv2.EgressProxy, gitHubHosts []string) []corev1.Env
 	return env
 }
 
-// proxyAuditEnv returns the per-connection egress audit env (Q564, design G.3)
+// proxyAuditEnv returns the per-connection egress audit env (design G.3)
 // for the proxy container, or nil when the pool has not opted in.
 //
 // Injected only when spec.auditLogging is a non-Off value, for the same reason
@@ -247,7 +247,7 @@ func defaultEgressProxyAntiAffinity(selector map[string]string) *corev1.PodAntiA
 }
 
 // egressProxyAffinity composes spec.scheduling.affinity with the built-in cross-node
-// anti-affinity (Q282). The precedence contract, documented on the PodScheduling API
+// anti-affinity. The precedence contract, documented on the PodScheduling API
 // type and in docs/operations/:
 //
 //   - No affinity supplied ⇒ the built-in anti-affinity alone.
@@ -258,7 +258,7 @@ func defaultEgressProxyAntiAffinity(selector map[string]string) *corev1.PodAntiA
 //     entirely — set it and you own it. An explicit `podAntiAffinity: {}` is a non-nil
 //     pointer with no terms, so it opts out of spreading altogether. That is the
 //     escape hatch a single-node tenant node pool needs: the required built-in term
-//     would otherwise strand every replica after the first in Pending (Q243).
+//     would otherwise strand every replica after the first in Pending.
 func egressProxyAffinity(ep *gmcv2.EgressProxy, selector map[string]string) *corev1.Affinity {
 	builtIn := defaultEgressProxyAntiAffinity(selector)
 	if ep.Spec.Scheduling == nil || ep.Spec.Scheduling.Affinity == nil {
@@ -300,7 +300,7 @@ func egressProxyTolerations(ep *gmcv2.EgressProxy) []corev1.Toleration {
 // egressProxyTopologySpreadConstraints returns the pass-through
 // topologySpreadConstraints, deep-copied out of the (shared, informer-owned)
 // EgressProxy spec. It COMPOSES with the built-in cross-node anti-affinity rather
-// than replacing it (Q284): the constraints are applied verbatim alongside the
+// than replacing it: the constraints are applied verbatim alongside the
 // anti-affinity that egressProxyAffinity still stamps, so a soft zonal spread narrows
 // placement without dropping the cross-node durability invariant.
 func egressProxyTopologySpreadConstraints(ep *gmcv2.EgressProxy) []corev1.TopologySpreadConstraint {
@@ -317,7 +317,7 @@ func egressProxyTopologySpreadConstraints(ep *gmcv2.EgressProxy) []corev1.Topolo
 // egressProxyPriorityClassName returns the pass-through priorityClassName, or "" when
 // unset. It is a bare string, so no copy is needed; the empty default leaves the pod
 // unprioritized. The name is gated at admission against the infra-only allowlist
-// (--allowed-infra-priority-classes, Q284), not the worker allowlist.
+// (--allowed-infra-priority-classes), not the worker allowlist.
 func egressProxyPriorityClassName(ep *gmcv2.EgressProxy) string {
 	if ep.Spec.Scheduling == nil {
 		return ""
@@ -331,9 +331,9 @@ func egressProxyPriorityClassName(ep *gmcv2.EgressProxy) string {
 // 60s graceful drain, mTLS /metrics listener) but is keyed on the EgressProxy: the
 // pod labels/selector and the anti-affinity term use the per-EgressProxy identity so
 // pools in one namespace stay isolated. Unlike v1's, the anti-affinity is a *default*
-// the author can override via spec.scheduling.affinity (Q282) — see egressProxyAffinity.
+// the author can override via spec.scheduling.affinity — see egressProxyAffinity.
 //
-// Metrics mTLS (Q324): the proxy serves /metrics over mutual TLS on metricsPort,
+// Metrics mTLS: the proxy serves /metrics over mutual TLS on metricsPort,
 // verifying scraper client certs against the per-EgressProxy metrics CA. The three
 // PROXY_METRICS_* env vars mirror the classic proxy exactly; without them the proxy
 // binary falls back to serving /metrics plaintext on the health port, so mounting
@@ -370,8 +370,8 @@ func buildEgressProxyDeployment(ep *gmcv2.EgressProxy, proxyImage string, gitHub
 					// above proxyDrainBudgetSeconds in builder.go. Shared with v1's
 					// buildProxyDeployment: same image, same shutdown sequence.
 					TerminationGracePeriodSeconds: ptr(int64(proxyTerminationGracePeriodSeconds)),
-					// Placement pass-through (Q282): spec.scheduling pins the pool to a
-					// tenant's node pool — and thus to that pool's egress IP (Q243).
+					// Placement pass-through: spec.scheduling pins the pool to a
+					// tenant's node pool — and thus to that pool's egress IP.
 					// egressProxyAffinity composes any supplied affinity with the
 					// built-in required cross-node anti-affinity; see its doc comment
 					// for the precedence contract.
@@ -393,7 +393,7 @@ func buildEgressProxyDeployment(ep *gmcv2.EgressProxy, proxyImage string, gitHub
 						{
 							// Metrics mTLS server bundle (ca.crt + tls.crt + tls.key):
 							// the proxy serves /metrics over mTLS on metricsPort and
-							// verifies scraper client certs against ca.crt (Q324).
+							// verifies scraper client certs against ca.crt.
 							Name: metricsTLSVolumeName,
 							VolumeSource: corev1.VolumeSource{
 								Secret: &corev1.SecretVolumeSource{
@@ -415,7 +415,7 @@ func buildEgressProxyDeployment(ep *gmcv2.EgressProxy, proxyImage string, gitHub
 						Env: append([]corev1.EnvVar{
 							{Name: "PROXY_TLS_CERT_FILE", Value: proxyTLSMountPath + "/" + corev1.TLSCertKey},
 							{Name: "PROXY_TLS_KEY_FILE", Value: proxyTLSMountPath + "/" + corev1.TLSPrivateKeyKey},
-							// Metrics mTLS listener (Q324). All three files are mounted
+							// Metrics mTLS listener. All three files are mounted
 							// from the per-EgressProxy metrics bundle; the proxy binary
 							// enables the dedicated mTLS /metrics listener only when all
 							// three are set (else it falls back to plaintext metrics on
@@ -425,7 +425,7 @@ func buildEgressProxyDeployment(ep *gmcv2.EgressProxy, proxyImage string, gitHub
 							{Name: "PROXY_METRICS_TLS_KEY_FILE", Value: metricsTLSMountPath + "/" + corev1.TLSPrivateKeyKey},
 							{Name: "PROXY_METRICS_CLIENT_CA_FILE", Value: metricsTLSMountPath + "/" + metricsCACertKey},
 							// LOG_LEVEL mirrors spec.logLevel (info|debug, default
-							// info) — the per-pool debug knob, v1 parity (Q327). A
+							// info) — the per-pool debug knob, v1 parity. A
 							// change here reaches the pod template, which is what
 							// rolls the pool so the new level takes effect.
 							{Name: "LOG_LEVEL", Value: logLevelOrDefault(ep.Spec.LogLevel)},
@@ -470,7 +470,7 @@ func buildEgressProxyService(ep *gmcv2.EgressProxy) *corev1.Service {
 			Selector: egressProxyPodSelector(ep),
 			Ports: []corev1.ServicePort{
 				{Name: "proxy", Port: proxyPort, TargetPort: intstr.FromInt32(proxyPort), Protocol: corev1.ProtocolTCP},
-				// metrics: the mTLS Prometheus listener (metricsPort/:8443, Q324).
+				// metrics: the mTLS Prometheus listener (metricsPort/:8443).
 				// Named "metrics" so the EgressProxy ServiceMonitor targets it by name
 				// without scraping the :8080 data port.
 				{Name: "metrics", Port: metricsPort, TargetPort: intstr.FromInt32(metricsPort), Protocol: corev1.ProtocolTCP},
@@ -528,11 +528,13 @@ func buildEgressProxyPDB(ep *gmcv2.EgressProxy) *policyv1.PodDisruptionBudget {
 //     true (the default), the egress mode is CIDR (the default), and the IP cache is
 //     populated. managedNetworkPolicy=false omits the GitHub rule so an operator can
 //     layer their own (NetworkPolicies are additive), never a silent loosening. In an
-//     FQDN egress mode (Q208) the GitHub rule is also omitted here — a CNI-native
+//     FQDN egress mode the GitHub rule is also omitted here — a CNI-native
 //     policy carries the GitHub allowlist instead — so this policy default-denies
 //     GitHub egress and the posture stays fail-closed if the CNI cannot enforce the
 //     FQDN policy.
-//   - Ingress: workload pods may reach the proxy port; default-deny otherwise.
+//   - Ingress: workload pods may reach the proxy port, monitoring namespaces the
+//     mTLS metrics port, and workload pods in each namespace spec.sharing grants
+//     the proxy port; default-deny otherwise.
 //
 // The pod selector keys on the per-EgressProxy identity so the policy governs only
 // this pool's pods.
@@ -551,7 +553,7 @@ func buildEgressProxyNetworkPolicy(ep *gmcv2.EgressProxy, githubCIDRs []net.IPNe
 		}
 	}
 
-	// Operator-allowlisted extra CIDRs (Q242 G.1) are native ipBlock peers on the
+	// Operator-allowlisted extra CIDRs (design G.1) are native ipBlock peers on the
 	// standard NetworkPolicy, which is applied in EVERY egress mode — so a CIDR
 	// destination works without a DNS-aware CNI and regardless of how GitHub egress
 	// is expressed (CIDR rule here vs. toFQDNs on the CNI-native policy). FQDN-mode
@@ -561,7 +563,7 @@ func buildEgressProxyNetworkPolicy(ep *gmcv2.EgressProxy, githubCIDRs []net.IPNe
 	//
 	// This is deliberately NOT githubCIDREgressRule: destinationCIDRs are EXTRA,
 	// non-GitHub ranges (spec doc), a []string operator allowlist gated WITHOUT
-	// egressUsesCIDR (it applies in every egress mode) (Q364).
+	// egressUsesCIDR (it applies in every egress mode).
 	if managed && len(ep.Spec.DestinationCIDRs) > 0 {
 		peers := make([]networkingv1.NetworkPolicyPeer, 0, len(ep.Spec.DestinationCIDRs))
 		for _, c := range ep.Spec.DestinationCIDRs {
@@ -574,7 +576,7 @@ func buildEgressProxyNetworkPolicy(ep *gmcv2.EgressProxy, githubCIDRs []net.IPNe
 	}
 
 	// Ingress: workload pods may reach the proxy port; monitoring namespaces may
-	// scrape the mTLS metrics port (Q324); default-deny otherwise. The plaintext
+	// scrape the mTLS metrics port; default-deny otherwise. The plaintext
 	// kubelet probe port (healthMetricsPort) carries no metrics and needs no rule —
 	// kubelet probe traffic is exempt from NetworkPolicy on every CNI this targets.
 	ingress := []networkingv1.NetworkPolicyIngressRule{

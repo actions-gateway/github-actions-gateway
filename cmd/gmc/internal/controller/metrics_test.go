@@ -20,7 +20,7 @@ import (
 
 // newV2MetricsScheme returns the client-go scheme with the v2 kinds also
 // registered, so the fake client can serve the ActionsGateway/EgressProxy lists the
-// collectors read (Q320).
+// collectors read.
 func newV2MetricsScheme(t *testing.T) *runtime.Scheme {
 	t.Helper()
 	s := runtime.NewScheme()
@@ -61,7 +61,7 @@ func v2EgressProxyWithCondition(name, condType string, status metav1.ConditionSt
 }
 
 // v2GatewayWithCondition builds a v2 ActionsGateway carrying a single status
-// condition, for driving the v2 ActionsGateway condition collector (Q321).
+// condition, for driving the v2 ActionsGateway condition collector.
 func v2GatewayWithCondition(name, condType string, status metav1.ConditionStatus) *gmcv2.ActionsGateway {
 	ag := v2ManagedGateway(name, false)
 	meta.SetStatusCondition(&ag.Status.Conditions, metav1.Condition{
@@ -81,9 +81,9 @@ func testIPRangeUpdates() *Metrics {
 }
 
 // TestActionsGatewayV2ConditionsCollector_MirrorsConditions asserts the v2
-// ActionsGateway condition collector (Q321) exports the runnersets_degraded,
-// agc_available, egress_unattributed, agc_autoscaling_unavailable (Q390), and
-// egress_audit_unattributed (Q1062), and direct_egress_rules_stale (Q1249) gauges per
+// ActionsGateway condition collector exports the runnersets_degraded,
+// agc_available, egress_unattributed, agc_autoscaling_unavailable,
+// egress_audit_unattributed, and direct_egress_rules_stale gauges per
 // non-deleting v2 gateway, each
 // mirroring its condition's True/False (set/clear) state, and skips a deleting
 // gateway entirely.
@@ -278,7 +278,7 @@ actions_gateway_egress_rules_stale{name="v2stale",namespace="v2stale"} 1
 }
 
 // TestEgressRulesStale_SameNamedGatewayAndProxyGather pins why the v2 ActionsGateway's
-// EgressRulesStale has its own gauge (Q1249): a gateway and an EgressProxy may share a
+// EgressRulesStale has its own gauge: a gateway and an EgressProxy may share a
 // namespace and a name, and one namespace/name series per family would then be
 // collected twice, which fails the whole scrape.
 func TestEgressRulesStale_SameNamedGatewayAndProxyGather(t *testing.T) {
@@ -295,7 +295,7 @@ func TestEgressRulesStale_SameNamedGatewayAndProxyGather(t *testing.T) {
 	assert.NoError(t, err)
 }
 
-// TestGitHubEgressIncompleteCollector_ReflectsV2EgressProxy asserts the Q537 gauge
+// TestGitHubEgressIncompleteCollector_ReflectsV2EgressProxy asserts the gauge
 // mirrors the GitHubEgressIncomplete condition per v2 EgressProxy — 1 for the GHES
 // referrer whose ranges are missing, 0 for a pool that can reach its GitHub — and
 // that a deleting proxy contributes no series.

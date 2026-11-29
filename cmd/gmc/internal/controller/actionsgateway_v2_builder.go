@@ -36,7 +36,7 @@ import (
 //
 // Unlike v1, the v2 ActionsGateway reconciler does NOT provision the egress proxy
 // pool (now a standalone EgressProxy, M2) or stamp Pod Security Admission labels
-// (now the NamespacePSAReconciler, Q175). It provisions only the AGC control plane
+// (now the NamespacePSAReconciler). It provisions only the AGC control plane
 // and wires its egress through the resolved EgressProxy.
 
 // gatewayComponentLabel carries the owning ActionsGateway's name on every child,
@@ -44,8 +44,8 @@ import (
 // `kubectl get -l actions-gateway.com/gateway=<ag>` a gateway's resources.
 const gatewayComponentLabel = "actions-gateway.com/gateway"
 
-// The operator-supplied GitHub CA bundle (Q536). Unlike every other cert the GMC
-// mounts, this one is not GMC-issued — spec.githubCABundleRef names a tenant
+// The operator-supplied GitHub CA bundle. Like the collector CA below, it is not
+// GMC-issued — spec.githubCABundleRef names a tenant
 // ConfigMap holding the CA that fronts a GHES appliance. The mount path is a
 // cross-binary contract: cmd/agc reads the same literal.
 const (
@@ -64,7 +64,7 @@ const (
 // AGCResourceSuffix is the AGC's per-gateway resource-name suffix. Exported so
 // the getting-started doc test can derive the Deployment name the install page
 // tells an operator to address; nothing under internal/ is on the wire or in
-// api/, so this is not an API surface change (Q1092).
+// api/, so this is not an API surface change.
 const AGCResourceSuffix = "-agc"
 
 // Per-gateway resource-name suffixes (§H.16 #1). Kept under the §H.6 52-char CR
@@ -206,8 +206,7 @@ func agcServiceLabelsV2(ag *gmcv2.ActionsGateway) map[string]string {
 }
 
 // buildAGCServiceMonitorV2 builds the per-gateway ServiceMonitor that scrapes the
-// AGC's mTLS metrics port (Q1101), the v2 counterpart of v1's AGC monitor from
-// buildMetricsServiceMonitor. Like buildEgressProxyServiceMonitor it is unstructured,
+// AGC's mTLS metrics port. Like buildEgressProxyServiceMonitor it is unstructured,
 // lives in the gateway's namespace with no namespaceSelector, and presents this
 // gateway's scraper client bundle ("<ag>-agc-metrics-client"). serverName is the
 // "<ag>-agc.<ns>.svc" DNS name, a SAN on the metrics server cert
@@ -259,14 +258,11 @@ func buildAGCServiceMonitorV2(ag *gmcv2.ActionsGateway) *unstructured.Unstructur
 }
 
 // buildWorkloadNetworkPolicyV2 is the v2 workload egress lockdown: AGC and worker
-// pods may reach DNS and the proxy on :8080; default-deny ingress. In the proxied
-// case it is identical in shape to v1's buildWorkloadNetworkPolicy, so worker
-// egress-IP attribution is no weaker than v1 — only the proxy peer differs: it
-// selects EgressProxy pool pods by the identity label rather than v1's bare
-// `app: actions-gateway-proxy`, which v2 pods no longer carry (Q582). That is a
-// tightening, not a loosening: the peer covers every EgressProxy pool in the
-// namespace (a RunnerSet may name its own proxyRef, so no single pool's name will
-// do) and no longer reaches a coexisting v1 pool's pods.
+// pods may reach DNS and the proxy on :8080; default-deny ingress. The proxy peer
+// selects EgressProxy pool pods by the identity label rather than the bare
+// `app: actions-gateway-proxy` v1 pools carry, so it covers every EgressProxy pool in
+// the namespace (a RunnerSet may name its own proxyRef, so no single pool's name will
+// do) and does not reach a coexisting v1 pool's pods.
 //
 // When the gateway has no defaultProxyRef (direct egress, §H.10) the policy
 // additionally permits the GitHub CIDRs on 443 so proxy-less workers reach GitHub
@@ -366,7 +362,7 @@ func remoteProxyEgressRules(proxies []remoteProxy) []networkingv1.NetworkPolicyE
 }
 
 // vaultEgressRule returns the scoped AGC→Vault egress rule for a workload-identity gateway
-// whose Vault signer declares a NetworkPolicy peer, and false otherwise (Q202). It is emitted
+// whose Vault signer declares a NetworkPolicy peer, and false otherwise. It is emitted
 // only for credentials.type=WorkloadIdentity with a Vault signer that sets
 // signer.vault.networkPolicy — never for a possession-model (githubApp) gateway, so the
 // default-deny posture is preserved for PEM gateways. The rule is tightly scoped: a single
@@ -433,7 +429,7 @@ func tracingEgressPort(endpoint string) int32 {
 	return 443
 }
 
-// egressPeerTo converts a shared EgressPeer descriptor (Q204) to a NetworkPolicy peer: a CIDR
+// egressPeerTo converts a shared EgressPeer descriptor to a NetworkPolicy peer: a CIDR
 // IPBlock for an external peer, otherwise the pod/namespace selector for an in-cluster one. The
 // EgressPeer CEL validation guarantees exactly one form is set, so the branch is unambiguous.
 // The CIDR is emitted as stored: admission bounds a new value, and a value stored unchanged
@@ -551,11 +547,11 @@ func buildAGCDeploymentV2(ag *gmcv2.ActionsGateway, agcImage string, proxy *gmcv
 		// Deployments in one namespace would all reconcile every RunnerSet and fight.
 		{Name: "GATEWAY_NAME", Value: ag.Name},
 		// GITHUB_API_BASE_URL is derived from githubURL so the AGC's token
-		// exchange addresses the gateway's own GitHub, not api.github.com (Q506).
+		// exchange addresses the gateway's own GitHub, not api.github.com.
 		// See the v1 builder for why it precedes extraEnv.
 		{Name: "GITHUB_API_BASE_URL", Value: githubapp.DeriveAPIBaseURL(ag.Spec.GitHubURL)},
 		// SECURITY_PROFILE comes from the namespace security-profile label (v2 moved
-		// PSA to the namespace, Q175). The reconciler reads the label; it does not
+		// PSA to the namespace). The reconciler reads the label; it does not
 		// stamp the PSA labels — that is the NamespacePSAReconciler's job.
 		{Name: "SECURITY_PROFILE", Value: securityProfile},
 		{Name: "LOG_LEVEL", Value: logLevelOrDefault(ag.Spec.LogLevel)},
@@ -582,7 +578,7 @@ func buildAGCDeploymentV2(ag *gmcv2.ActionsGateway, agcImage string, proxy *gmcv
 			env = append(env, corev1.EnvVar{Name: "PROXY_TLS_SECRET_NAME", Value: proxyCA.secret})
 		}
 	}
-	// Worker-address audit record (Q986). Injected only for a non-Off value, for
+	// Worker-address audit record. Injected only for a non-Off value, for
 	// the same reason proxyAuditEnv is conditional: a gateway that has not opted in
 	// keeps a byte-for-byte unchanged pod template, so upgrading the GMC does not
 	// roll every AGC in the cluster. The AGC defaults to Off with the variable
@@ -596,14 +592,14 @@ func buildAGCDeploymentV2(ag *gmcv2.ActionsGateway, agcImage string, proxy *gmcv
 		env = append(env, corev1.EnvVar{Name: "AGC_OOM_KILL_REASONS", Value: ag.Spec.OOMKillReasons})
 	}
 
-	// GHES private-CA trust (Q536): names the ConfigMap applyCABundleV2 mounts,
+	// GHES private-CA trust: names the ConfigMap applyCABundleV2 mounts,
 	// so the AGC knows it was opted in and its pod provisioner can project the same
 	// bundle into worker pods. Precedes extraEnv for the same reason GITHUB_API_BASE_URL
 	// does.
 	if ag.Spec.GitHubCABundleRef != nil {
 		env = append(env, corev1.EnvVar{Name: "GITHUB_CA_CONFIGMAP_NAME", Value: ag.Spec.GitHubCABundleRef.Name})
 	}
-	// Credential method (Q196/Q197/Q201). GitHubApp threads no extra env (the AGC
+	// Credential method. GitHubApp threads no extra env (the AGC
 	// reads the mounted Secret files); WorkloadIdentity threads the non-secret signer
 	// config — the projected ServiceAccount token volume is added by
 	// buildAGCDeploymentFrom when no credential Secret is named.
@@ -621,13 +617,13 @@ func buildAGCDeploymentV2(ag *gmcv2.ActionsGateway, agcImage string, proxy *gmcv
 		metricsTLSSecret: metricsTLSSecretNameV2(ag),
 	}
 	dep := buildAGCDeploymentFrom(ag.Namespace, names, v2GatewayLabels(ag), ag.Spec.GitHubAppSecretName(), proxyCA, agcImage, env, agcResources(ag.Spec.AGCResources))
-	// Placement pass-through (Q282). Applied here rather than threaded through the
+	// Placement pass-through. Applied here rather than threaded through the
 	// v1-shared buildAGCDeploymentFrom: spec.scheduling is a v2-only field, and the
 	// AGC pod carries no built-in spread, so the block applies verbatim with no
 	// composition rules (unlike the EgressProxy's — see egressProxyAffinity). The
 	// reconciler then appends the worker separation term (applyWorkerSeparation).
 	applyPodSchedulingV2(&dep.Spec.Template.Spec, ag.Spec.Scheduling)
-	// GHES private-CA trust (Q536), applied here for the same reason as scheduling:
+	// GHES private-CA trust, applied here for the same reason as scheduling:
 	// spec.githubCABundleRef is v2-only, and the mount composes with nothing the
 	// shared builder already stamps.
 	applyCABundleV2(&dep.Spec.Template.Spec, githubCAVolumeName, githubCAMountPath, ag.Spec.GitHubCABundleRef, false)
@@ -704,14 +700,14 @@ func applyPodSchedulingV2(pod *corev1.PodSpec, s *gmcv2.PodScheduling) {
 	}
 	// priorityClassName is a bare string; the empty default leaves the AGC pod
 	// unprioritized. The name is gated at admission against the infra-only allowlist
-	// (--allowed-infra-priority-classes, Q284).
+	// (--allowed-infra-priority-classes).
 	if s.PriorityClassName != "" {
 		pod.PriorityClassName = s.PriorityClassName
 	}
 }
 
 // credentialEnvV2 returns the AGC environment that selects and configures the
-// gateway's credential method (Q201). The discriminator CREDENTIAL_TYPE tells the
+// gateway's credential method. The discriminator CREDENTIAL_TYPE tells the
 // AGC which path to take; for WorkloadIdentity it threads the non-secret signer
 // configuration (App identity + Vault address/mounts/role + the projected-token
 // path). It threads NO secret: the App key never exists for this method, and the
@@ -792,7 +788,7 @@ func metricsServerSANsV2(namespace, agcName string) []string {
 // for the scraper), reusing the shared signLeaf/encodeCertPEM helpers; the CA key is
 // not persisted (the whole bundle regenerates together on renewal). It is keyed on
 // (namespace, Service name) and is used for both the AGC metrics listener (svcName =
-// the AGC Service) and, since Q324, the standalone EgressProxy proxy metrics listener
+// the AGC Service) and the standalone EgressProxy proxy metrics listener
 // (svcName = the "<ep>-proxy" Service) — each caller owns its own per-component CA,
 // never a shared one.
 func generateMetricsCertsV2(namespace, agcName string) (*metricsCertBundle, error) {

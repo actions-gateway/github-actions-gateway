@@ -55,7 +55,7 @@ func v2Gateway(name, ns, secret, proxyRef string) *gmcv2.ActionsGateway {
 	return ag
 }
 
-// v2WorkloadIdentityGateway is a fixture for the no-PEM delegation method (Q201):
+// v2WorkloadIdentityGateway is a fixture for the no-PEM delegation method:
 // no GitHub App Secret, App identity + Vault transit signer inline. proxyRef ""
 // leaves egress direct.
 func v2WorkloadIdentityGateway(name, ns, proxyRef string) *gmcv2.ActionsGateway {
@@ -173,7 +173,7 @@ func TestActionsGatewayV2Reconcile_ProvisionsControlPlane(t *testing.T) {
 	assert.Equal(t, metav1.ConditionFalse, condStatus(got.Status.Conditions, gmcv2.ConditionDegraded))
 	assert.Equal(t, metav1.ConditionFalse, condStatus(got.Status.Conditions, gmcv2.ConditionCredentialUnavailable))
 	assert.Equal(t, got.Generation, got.Status.ObservedGeneration)
-	// Proxied: proxyMode Proxied, EgressUnattributed=False (Q168).
+	// Proxied: proxyMode Proxied, EgressUnattributed=False.
 	assert.Equal(t, gmcv2.ProxyModeProxied, got.Status.ProxyMode)
 	assert.Equal(t, metav1.ConditionFalse, condStatus(got.Status.Conditions, gmcv2.ConditionEgressUnattributed))
 }
@@ -201,7 +201,7 @@ func TestActionsGatewayV2Reconcile_FailsClosedWithoutCredential(t *testing.T) {
 
 // TestActionsGatewayV2Reconcile_FailsClosedWithAbsentProxyRef: a defaultProxyRef
 // that names a *missing* EgressProxy is an operator error and still fails closed
-// (ProxyNotFound, no AGC) — it must not silently fall back to direct egress (Q168).
+// (ProxyNotFound, no AGC) — it must not silently fall back to direct egress.
 func TestActionsGatewayV2Reconcile_FailsClosedWithAbsentProxyRef(t *testing.T) {
 	scheme := actionsGatewayV2TestScheme(t)
 	ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "team-a"}}
@@ -225,7 +225,7 @@ func TestActionsGatewayV2Reconcile_FailsClosedWithAbsentProxyRef(t *testing.T) {
 }
 
 // TestActionsGatewayV2Reconcile_DirectEgressWhenNoProxyRef: a gateway with no
-// defaultProxyRef egresses directly (Q168, §H.10) — it provisions the AGC control
+// defaultProxyRef egresses directly (§H.10) — it provisions the AGC control
 // plane (no proxy env), reports proxyMode Direct + EgressUnattributed=True, and is
 // NOT Degraded/ProxyNotFound. Its AGC + workload NetworkPolicies carry the GitHub
 // allowlist from the IP cache; restriction is preserved.
@@ -306,8 +306,8 @@ func deletingV2Gateway() *gmcv2.ActionsGateway {
 	return ag
 }
 
-// TestActionsGatewayV2ReconcileDelete_FailClosedOnDeleteError verifies the Q125
-// fail-closed teardown ported to v2 (Q328): when a teardown delete returns a
+// TestActionsGatewayV2ReconcileDelete_FailClosedOnDeleteError verifies the
+// fail-closed teardown ported to v2: when a teardown delete returns a
 // non-NotFound error, reconcileDelete must return an error (so the work requeues),
 // must NOT remove the finalizer, and must emit a TeardownIncomplete event —
 // otherwise a transient API failure would orphan a live, credentialed AGC
@@ -355,7 +355,7 @@ func TestActionsGatewayV2ReconcileDelete_FailClosedOnDeleteError(t *testing.T) {
 }
 
 // TestActionsGatewayV2ReconcileDelete_RetainsFinalizerWhileChildLingers verifies
-// the verify-gone half of the Q328 teardown: a child whose delete was accepted but
+// the verify-gone half of the fail-closed teardown: a child whose delete was accepted but
 // that lingers (held by a foreign finalizer) keeps the gateway's finalizer in place
 // with a TeardownIncomplete event and a poll requeue; once the child drains, the
 // next pass removes the finalizer.
@@ -468,7 +468,7 @@ func TestBuildAGCNetworkPolicyV2_KubernetesAPIEgressOnBothPorts(t *testing.T) {
 // TestBuildAGCNetworkPolicyV2_DirectEgressGitHubRule: in direct mode the AGC policy
 // additively permits the GitHub CIDRs on 443 (so the AGC reaches GitHub directly),
 // keeps the apiserver egress, and omits the GitHub rule when the cache is empty
-// (fail-closed) — never opening egress wide (Q168, §H.10).
+// (fail-closed) — never opening egress wide (§H.10).
 func TestBuildAGCNetworkPolicyV2_DirectEgressGitHubRule(t *testing.T) {
 	ag := v2Gateway("gw", "team-a", "github-app", "shared")
 	_, cidr, err := net.ParseCIDR("140.82.112.0/20")
@@ -491,7 +491,7 @@ func TestBuildAGCNetworkPolicyV2_DirectEgressGitHubRule(t *testing.T) {
 // signer declares a NetworkPolicy peer gains a scoped AGC→Vault egress rule, in both
 // CIDR (external) and selector (in-cluster) form, on the Vault API port parsed from the
 // address; a workload-identity gateway without the peer, and any possession-model
-// (githubApp) gateway, keep default-deny (no Vault rule) (Q202).
+// (githubApp) gateway, keep default-deny (no Vault rule).
 func TestBuildAGCNetworkPolicyV2_VaultEgress(t *testing.T) {
 	// CIDR form (external Vault): scoped ipBlock peer on the address port (8200).
 	wiCIDR := v2WorkloadIdentityGateway("gw", "team-a", "")
@@ -525,7 +525,7 @@ func TestBuildAGCNetworkPolicyV2_VaultEgress(t *testing.T) {
 	require.NotNil(t, rule.To[0].NamespaceSelector)
 	assert.Equal(t, int32(443), rule.Ports[0].Port.IntVal, "no explicit address port ⇒ https default")
 
-	// Explicit EgressPeer.Port (Q204) overrides the address-derived port. The shared
+	// Explicit EgressPeer.Port overrides the address-derived port. The shared
 	// descriptor lets a peer pin its own port; for Vault the override wins over the address.
 	wiPort := v2WorkloadIdentityGateway("gw", "team-a", "")
 	wiPort.Spec.Credentials.WorkloadIdentity.Signer.Vault.Address = "https://vault.vault.svc"
@@ -583,8 +583,8 @@ func findVaultEgressRule(np *networkingv1.NetworkPolicy) *networkingv1.NetworkPo
 	return nil
 }
 
-// TestBuildWorkloadNetworkPolicyV2_DirectEgress: direct mode keeps the DNS + proxy
-// rules and adds the GitHub-CIDR rule; proxied mode carries no GitHub rule (Q168).
+// TestBuildWorkloadNetworkPolicyV2_DirectEgress: direct mode keeps the DNS rule and
+// adds the GitHub-CIDR rule; proxied mode carries no GitHub rule.
 func TestBuildWorkloadNetworkPolicyV2_DirectEgress(t *testing.T) {
 	ag := v2Gateway("gw", "team-a", "github-app", "shared")
 	_, cidr, err := net.ParseCIDR("140.82.112.0/20")
@@ -625,7 +625,7 @@ func hasDNSEgress(np *networkingv1.NetworkPolicy) bool {
 }
 
 func TestBuildAGCDeploymentV2_TracingAndNoProxyWiring(t *testing.T) {
-	// A managed-distribution API server ClusterIP (Q465): the v2 path must exempt it
+	// A managed-distribution API server ClusterIP: the v2 path must exempt it
 	// too, or a proxied v2 tenant's AGC dials the API server through the proxy.
 	t.Setenv(apiServerHostEnv, gkeAPIServerIP)
 	ag := v2Gateway("gw", "team-a", "github-app", "shared")
@@ -650,7 +650,7 @@ func TestBuildAGCDeploymentV2_TracingAndNoProxyWiring(t *testing.T) {
 
 // TestBuildAGCDeploymentV2_CrossNamespaceProxy: a pool in another namespace is
 // dialled there and its CA mounted from the share projection, since the pool's TLS
-// Secret exists only in the provider's namespace (Q1209, §H.9).
+// Secret exists only in the provider's namespace (§H.9).
 func TestBuildAGCDeploymentV2_CrossNamespaceProxy(t *testing.T) {
 	ag := v2Gateway("gw", "team-a", "github-app", "pool")
 	proxy := &gmcv2.EgressProxy{ObjectMeta: metav1.ObjectMeta{Name: "pool", Namespace: "platform"}}
@@ -674,7 +674,7 @@ func TestBuildAGCDeploymentV2_CrossNamespaceProxy(t *testing.T) {
 
 // TestBuildAGCDeploymentV2_DirectEgress: with no proxy the AGC Deployment carries no
 // HTTP(S)_PROXY/PROXY_TLS_SECRET_NAME env and mounts no proxy-CA volume, so its own
-// control-plane egress goes directly to GitHub (Q168, §H.10).
+// control-plane egress goes directly to GitHub (§H.10).
 func TestBuildAGCDeploymentV2_DirectEgress(t *testing.T) {
 	ag := v2Gateway("gw", "team-a", "github-app", "")
 	dep := buildAGCDeploymentV2(ag, "agc:test", nil, gmcv2.SecurityProfileBaseline, nil)
@@ -689,7 +689,7 @@ func TestBuildAGCDeploymentV2_DirectEgress(t *testing.T) {
 }
 
 // TestBuildAGCDeploymentV2_APIBaseURL: githubURL determines the REST API base the
-// AGC's token exchange addresses (Q506). Without the injection the AGC defaults to
+// AGC's token exchange addresses. Without the injection the AGC defaults to
 // api.github.com, so a GHES gateway never mints an installation token.
 func TestBuildAGCDeploymentV2_APIBaseURL(t *testing.T) {
 	ag := v2Gateway("gw", "team-a", "github-app", "")
@@ -709,7 +709,7 @@ func TestBuildAGCDeploymentV2_APIBaseURL(t *testing.T) {
 // TestBuildAGCDeploymentV2_WorkloadIdentity: a delegation-model AGC carries the
 // signer config env, projects a Vault-audience ServiceAccount token (not a Secret
 // mount), and mounts NO GitHub App credential Secret — the App key never enters the
-// pod (Q201). The rollout annotation that records the credential Secret is omitted.
+// pod. The rollout annotation that records the credential Secret is omitted.
 func TestBuildAGCDeploymentV2_WorkloadIdentity(t *testing.T) {
 	ag := v2WorkloadIdentityGateway("gw", "team-a", "")
 	dep := buildAGCDeploymentV2(ag, "agc:test", nil, gmcv2.SecurityProfileBaseline, nil)
@@ -763,7 +763,7 @@ func TestBuildAGCDeploymentV2_WorkloadIdentity(t *testing.T) {
 
 // TestActionsGatewayV2Reconcile_WorkloadIdentityProvisions: a workload-identity
 // gateway holds NO App Secret, yet must provision a full AGC control plane and clear
-// CredentialUnavailable — it does not fail closed on the absent Secret (Q201).
+// CredentialUnavailable — it does not fail closed on the absent Secret.
 func TestActionsGatewayV2Reconcile_WorkloadIdentityProvisions(t *testing.T) {
 	scheme := actionsGatewayV2TestScheme(t)
 	ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "team-a"}}
@@ -882,8 +882,8 @@ func findApiserverEgressRule(np *networkingv1.NetworkPolicy) *networkingv1.Netwo
 	return nil
 }
 
-// TestActionsGatewayV2Reconcile_PreservesEgressWhenCacheEmpty is the Q246/Q61
-// regression: a reconcile that runs before the IP-range cache has completed its first
+// TestActionsGatewayV2Reconcile_PreservesEgressWhenCacheEmpty is a
+// regression test: a reconcile that runs before the IP-range cache has completed its first
 // api.github.com/meta fetch (an empty snapshot — the state at GMC startup) must not
 // blank an already-programmed direct-egress GitHub allowlist. Before the fix the
 // per-CR reconcile rebuilt the workload/AGC NetworkPolicies from the empty cache and
@@ -929,7 +929,7 @@ func TestActionsGatewayV2Reconcile_PreservesEgressWhenCacheEmpty(t *testing.T) {
 }
 
 // TestActionsGatewayV2Reconcile_FailsClosedOnFreshInstallEmptyCache asserts the other
-// half of the Q246/Q61 contract: a first-ever reconcile with an empty cache still
+// half of the empty-cache contract: a first-ever reconcile with an empty cache still
 // creates the direct-egress NetworkPolicies, fail-closed (no GitHub rule). That is
 // safe — no worker pod exists that early — and secure-by-default (egress is never
 // opened); IPRangeReconciler patches the GitHub rule in once its first fetch lands.
@@ -961,7 +961,7 @@ func TestActionsGatewayV2Reconcile_FailsClosedOnFreshInstallEmptyCache(t *testin
 
 // TestBuildAGCDeploymentV2_RenderIsDeterministic: identical inputs must produce a
 // byte-identical Deployment, because the pod template is hashed into a
-// pod-template-hash and any difference rolls the tenant's control plane (Q587).
+// pod-template-hash and any difference rolls the tenant's control plane.
 // The fixture is loaded with every map-valued input the builder touches —
 // resourceAttributes, nodeSelector, the agcResources overlay — since a map ranged
 // into an ordered field is how that difference gets in. Go randomizes map
@@ -1004,7 +1004,7 @@ func TestBuildAGCDeploymentV2_RenderIsDeterministic(t *testing.T) {
 }
 
 // TestBuildAGCDeploymentV2_AuditLogging pins both directions of the worker-address
-// audit opt-in (Q986). The absent-when-Off half is not cosmetic: injecting the var
+// audit opt-in. The absent-when-Off half is not cosmetic: injecting the var
 // unconditionally would change the pod template of every AGC in the cluster on a
 // GMC upgrade and roll them all, which is why proxyAuditEnv is conditional too.
 func TestBuildAGCDeploymentV2_AuditLogging(t *testing.T) {
@@ -1036,8 +1036,8 @@ func TestBuildAGCDeploymentV2_OOMKillReasons(t *testing.T) {
 		agcEnv(buildAGCDeploymentV2(act, "agc:test", nil, gmcv2.SecurityProfileBaseline, nil))["AGC_OOM_KILL_REASONS"])
 }
 
-// TestEgressAuditAttribution covers all five states of the Q986 pair the
-// EgressAuditUnattributed condition reports (Q1062), including the two half-on ones —
+// TestEgressAuditAttribution covers all five states of the egress-attribution pair the
+// EgressAuditUnattributed condition reports, including the two half-on ones —
 // each names the half still to turn on, because that is what the operator does next.
 func TestEgressAuditAttribution(t *testing.T) {
 	proxyWith := func(mode string) *gmcv2.EgressProxy {
@@ -1071,7 +1071,7 @@ func TestEgressAuditAttribution(t *testing.T) {
 		// joined for it however the gateway half is set — the reason names the proxy,
 		// not the opt-in. The message is pinned on the clause that SCOPES the claim to
 		// the control plane, not on "no defaultProxyRef": a bound RunnerSet naming its
-		// own proxyRef does have a per-connection record (Q1069), so an unscoped
+		// own proxyRef does have a per-connection record, so an unscoped
 		// wording here would be false, and both wordings contain that opening.
 		{"direct egress with the gateway half on", "WorkerAddresses", nil,
 			gmcv2.ReasonDirectEgress, "AGC control-plane egress is direct"},
@@ -1105,7 +1105,7 @@ func TestEgressAuditAttribution(t *testing.T) {
 }
 
 // TestActionsGatewayV2Reconcile_EgressAuditUnattributed asserts the reconciler writes
-// the condition (Q1062) — egressAuditAttribution's own coverage says nothing about
+// the condition — egressAuditAttribution's own coverage says nothing about
 // whether updateStatus calls it, and the gauge reads the condition, not the spec.
 func TestActionsGatewayV2Reconcile_EgressAuditUnattributed(t *testing.T) {
 	reconcileWith := func(t *testing.T, gatewayMode, proxyMode string) *metav1.Condition {

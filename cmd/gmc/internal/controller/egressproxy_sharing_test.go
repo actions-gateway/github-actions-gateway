@@ -313,7 +313,7 @@ func TestReconcileProxyShares_UnconsentedReferrerGetsNothing(t *testing.T) {
 }
 
 // A consumer's AGC cannot read a shared pool's EgressProxy, so the projection is the
-// only way its per-set EgressAuditUnattributed learns the source half (Q1069). The key
+// only way its per-set EgressAuditUnattributed learns the source half. The key
 // must follow the provider's spec, or a pool turned on later reads Off to every
 // consumer forever.
 func TestReconcileProxyShares_ProjectsAuditLogging(t *testing.T) {
@@ -357,7 +357,7 @@ func issuedProxyTLSSecret(t *testing.T, ep *gmcv2.EgressProxy) *corev1.Secret {
 	return buildEgressProxyCertSecret(ep, certPEM, keyPEM)
 }
 
-// Consumers install the projected ca.crt as a trust root (Q1324). A provider-side
+// Consumers install the projected ca.crt as a trust root. A provider-side
 // write that appends a CA to the Secret must be replaced before projection, so the
 // consumer namespace never receives a certificate able to sign for a GitHub host.
 func TestReconcileProxyShares_PlantedCAIsNeverProjected(t *testing.T) {
@@ -427,7 +427,7 @@ func TestReconcileProxyShares_PlantedCAIsNeverProjected(t *testing.T) {
 }
 
 // A Secret the share step refuses must not hold off revocation: projection stops,
-// and a withdrawn grant is still pruned (Q1324).
+// and a withdrawn grant is still pruned.
 func TestReconcileProxyShares_RefusedCertStillPrunesARevokedGrant(t *testing.T) {
 	ctx := context.Background()
 	ep := proxyWithSharing("provider", "pool", "team-a", "team-b")
@@ -461,7 +461,7 @@ func TestReconcileProxyShares_RefusedCertStillPrunesARevokedGrant(t *testing.T) 
 
 // ("a-b", "c") and ("a", "b-c") derive one projection name. The pool that wrote it
 // first keeps it: the other's apply is refused and reported for that consumer, and
-// the first pool's facts are left in place (Q1323).
+// the first pool's facts are left in place.
 func TestApplyProxyShare_RefusesAProjectionAnotherPoolHolds(t *testing.T) {
 	require.Equal(t, proxyShareConfigMapName("a-b", "c"), proxyShareConfigMapName("a", "b-c"), "the premise: the two names collide")
 	ctx := context.Background()
@@ -533,7 +533,7 @@ func TestApplyProxyShare_RefusesAProjectionAnotherPoolHolds(t *testing.T) {
 }
 
 // A gateway waiting on a/b-c's projection is not provisioned off a-b/c's, which
-// sits under the same name (Q1323).
+// sits under the same name.
 func TestProxyShareProjected_IgnoresACollidingPoolsProjection(t *testing.T) {
 	ctx := context.Background()
 	holder := newEP("c", "a-b", nil)

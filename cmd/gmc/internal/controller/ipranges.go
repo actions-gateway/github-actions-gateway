@@ -42,11 +42,11 @@ type IPRangeCache struct {
 	cidrs []net.IPNet
 	// lastRefresh is the wall-clock time of the most recent successful IP-range
 	// fetch (zero until the first completes). The ActionsGateway EgressRulesStale
-	// condition (Q157) is derived from it: a refresh loop that has stalled past the
+	// condition is derived from it: a refresh loop that has stalled past the
 	// staleness window means GitHub may have rotated ranges out from under a frozen
 	// allowlist. Guarded by mu alongside cidrs.
 	lastRefresh time.Time
-	// seedExpiry is when a set restored by Seed stops being served (Q1227). Zero for
+	// seedExpiry is when a set restored by Seed stops being served. Zero for
 	// a set a fetch returned. Guarded by mu.
 	seedExpiry time.Time
 	// now reads the clock for seedExpiry; nil uses time.Now.
@@ -106,7 +106,7 @@ func (c *IPRangeCache) clock() time.Time {
 
 // MarkRefreshed records the time of a successful IP-range refresh. Called by
 // IPRangeReconciler after each successful fetch so the ActionsGateway reconciler
-// can detect a stalled refresh cycle and report EgressRulesStale (Q157). Kept
+// can detect a stalled refresh cycle and report EgressRulesStale. Kept
 // separate from Set so the timestamp tracks fetch success, not CIDR mutation.
 func (c *IPRangeCache) MarkRefreshed(t time.Time) {
 	c.mu.Lock()
@@ -132,13 +132,13 @@ type GitHubIPRangeFetcher interface {
 
 // HTTPGitHubIPRangeFetcher is the production fetcher that calls api.github.com/meta.
 type HTTPGitHubIPRangeFetcher struct {
-	// Client makes the meta API call. nil uses a bounded httpx.NewClient() (Q138)
+	// Client makes the meta API call. nil uses a bounded httpx.NewClient()
 	// so a slow api.github.com cannot wedge the reconcile.
 	Client *http.Client
 	APIURL string // override in tests; default "https://api.github.com"
 
 	// AttemptTimeout bounds a single FetchIPRanges call (one retry attempt).
-	// Zero selects defaultFetchAttemptTimeout. See FetchIPRanges (Q62).
+	// Zero selects defaultFetchAttemptTimeout. See FetchIPRanges.
 	AttemptTimeout time.Duration
 
 	// now reads the clock for rate-limit reset arithmetic; nil uses time.Now.
@@ -146,12 +146,12 @@ type HTTPGitHubIPRangeFetcher struct {
 }
 
 // defaultFetchAttemptTimeout bounds one /meta fetch attempt. The reconcileInitial
-// backoff loop (Q61) retries FetchIPRanges on failure; without a per-attempt
-// deadline a stalled attempt would burn the client's full overall Timeout (Q138's
-// httpx.DefaultTimeout, 30s) before the backoff can retry. A tighter per-attempt
+// backoff loop retries FetchIPRanges on failure; without a per-attempt
+// deadline a stalled attempt would burn the client's full overall Timeout
+// (httpx.DefaultTimeout, 30s) before the backoff can retry. A tighter per-attempt
 // cap cuts a black-holed attempt quickly so several retries fit inside one
 // overall budget. It is the per-attempt analogue of, and sits below, the client's
-// overall Timeout (Q62).
+// overall Timeout.
 const defaultFetchAttemptTimeout = 10 * time.Second
 
 // defaultIPRangeClient is the bounded fallback used when Client is nil. Shared
@@ -183,9 +183,9 @@ func (f *HTTPGitHubIPRangeFetcher) FetchIPRanges(ctx context.Context) ([]net.IPN
 	}
 
 	// Bound this single attempt below the client's overall Timeout so a stalled
-	// fetch is cut quickly and the Q61 backoff can retry within the overall
+	// fetch is cut quickly and the backoff can retry within the overall
 	// budget instead of burning the whole client Timeout on one black-holed
-	// attempt (Q62).
+	// attempt.
 	attemptTimeout := f.AttemptTimeout
 	if attemptTimeout <= 0 {
 		attemptTimeout = defaultFetchAttemptTimeout
@@ -315,24 +315,24 @@ type IPRangeReconciler struct {
 	// actions_gateway_ip_range_updates_total. Optional so tests can omit it.
 	Metrics *Metrics
 	// Store, when non-nil, persists each successful fetch so a restart can seed the
-	// cache before its first fetch (Q1227).
+	// cache before its first fetch.
 	Store *IPRangeStore
 
 	// APIServerCIDRs scopes the rebuilt direct-egress AGC NetworkPolicy's apiserver
-	// rule (Q145), so a refresh preserves the operator's apiserver scoping rather than
+	// rule, so a refresh preserves the operator's apiserver scoping rather than
 	// resetting it to any-destination. Mirror of ActionsGatewayV2Reconciler.APIServerCIDRs;
-	// empty keeps the rule any-destination (the secure default). Q168.
+	// empty keeps the rule any-destination (the secure default).
 	APIServerCIDRs []string
 
 	// V2Enabled gates the v2 NetworkPolicy refresh passes (EgressProxy and v2
 	// ActionsGateway direct egress). It is set from the startup v2 CRD
 	// detection (V2Installed): without the actions-gateway.com/v2
 	// CRDs, listing those kinds would fail with "no matches for kind" on every
-	// tick. When false, the passes are skipped entirely. Q228.
+	// tick. When false, the passes are skipped entirely.
 	V2Enabled bool
 
-	// InitialBackoff and MaxBackoff bound the capped exponential backoff used
-	// to retry the initial fetch in Start (see reconcileInitial). Zero selects
+	// InitialBackoff and MaxBackoff bound the capped exponential backoff that
+	// retries the initial fetch in Start (see reconcileInitial). Zero selects
 	// defaultInitialBackoff / defaultMaxBackoff; tests set small values.
 	InitialBackoff time.Duration
 	MaxBackoff     time.Duration
@@ -377,15 +377,15 @@ func (r *IPRangeReconciler) Start(ctx context.Context) error {
 // so until the first fetch lands, proxy egress to GitHub is empty and silently
 // dropped. Because the periodic refresh Interval is 24h in production, a single
 // transient failure or stall on the very first fetch would otherwise leave
-// egress broken for a full day — observed as the ProxyConnectWorks e2e flake
-// (Q61). Retrying the initial fetch on a sub-Interval cadence closes that gap;
+// egress broken for a full day — observed as the ProxyConnectWorks e2e flake.
+// Retrying the initial fetch on a sub-Interval cadence closes that gap;
 // the subsequent patch pass repairs any NP that was created with the empty
 // cache during the retry window.
 //
 // A rate-limited fetch waits as rateLimitWait directs instead of on the backoff
 // cadence: /meta is unauthenticated, so its budget is 60 calls an hour per source
 // IP, and a 30s retry would spend each new window's budget before it could
-// succeed (Q1203).
+// succeed.
 func (r *IPRangeReconciler) reconcileInitial(ctx context.Context, log *slog.Logger) {
 	initial := r.InitialBackoff
 	if initial <= 0 {
@@ -467,7 +467,7 @@ func (r *IPRangeReconciler) reconcileAll(ctx context.Context, log *slog.Logger) 
 	if r.Cache != nil {
 		r.Cache.Set(cidrs)
 		// Stamp the successful fetch so the ActionsGateway reconciler can report
-		// EgressRulesStale if this loop later stalls (Q157).
+		// EgressRulesStale if this loop later stalls.
 		r.Cache.MarkRefreshed(fetchedAt)
 	}
 	// A failed write costs only the next restart's head start, so it does not fail
@@ -482,7 +482,7 @@ func (r *IPRangeReconciler) reconcileAll(ctx context.Context, log *slog.Logger) 
 	// actions-gateway.com/v2 CRDs being installed (detected once at startup,
 	// see V2Installed). Without them, listing the v2 kinds below would fail
 	// with "no matches for kind" on every tick; skipping the passes keeps the loop
-	// quiet. Q228.
+	// quiet.
 	if !r.V2Enabled {
 		return nil
 	}
@@ -505,14 +505,14 @@ func (r *IPRangeReconciler) reconcileAll(ctx context.Context, log *slog.Logger) 
 			continue
 		}
 		if !egressUsesCIDR(ep.Spec) {
-			continue // FQDN mode (Q208): the CNI-native policy carries no CIDRs to refresh
+			continue // FQDN mode: the CNI-native policy carries no CIDRs to refresh
 		}
 		if err := r.patchEgressProxyNetworkPolicy(ctx, ep, cidrs); err != nil {
 			log.Error("failed to patch EgressProxy NetworkPolicy", "namespace", ep.Namespace, "name", ep.Name, "error", err)
 		}
 	}
 
-	// v2 direct egress (Q168, §H.10): a v2 ActionsGateway with no defaultProxyRef
+	// v2 direct egress (§H.10): a v2 ActionsGateway with no defaultProxyRef
 	// egresses directly, and its AGC + workload NetworkPolicies carry the GitHub-CIDR
 	// allowlist instead of a proxy rule. That allowlist is derived from this same
 	// cache, so — like the proxy NetworkPolicies above — it must be refreshed when
@@ -540,8 +540,8 @@ func (r *IPRangeReconciler) reconcileAll(ctx context.Context, log *slog.Logger) 
 
 // patchDirectEgressNetworkPolicies refreshes a direct-egress v2 ActionsGateway's AGC
 // and workload NetworkPolicy egress rules from the current CIDR set, so the
-// direct-egress GitHub allowlist stays current as GitHub rotates ranges (Q168). The
-// v2 direct-mode analogue of patchNetworkPolicy / patchEgressProxyNetworkPolicy. A
+// direct-egress GitHub allowlist stays current as GitHub rotates ranges. The
+// direct-mode analogue of patchEgressProxyNetworkPolicy. A
 // NetworkPolicy that does not exist yet (or is being removed) is skipped; the per-CR
 // reconcile creates it. The patch is metrics-counted once per gateway.
 func (r *IPRangeReconciler) patchDirectEgressNetworkPolicies(ctx context.Context, ag *gmcv2.ActionsGateway, cidrs []net.IPNet) error {
@@ -590,8 +590,7 @@ func (r *IPRangeReconciler) patchDirectEgressNetworkPolicies(ctx context.Context
 }
 
 // patchEgressProxyNetworkPolicy refreshes one EgressProxy's proxy NetworkPolicy
-// egress/ingress rules from the current CIDR set. The v2 analogue of
-// patchNetworkPolicy.
+// egress/ingress rules from the current CIDR set.
 func (r *IPRangeReconciler) patchEgressProxyNetworkPolicy(ctx context.Context, ep *gmcv2.EgressProxy, cidrs []net.IPNet) error {
 	var np networkingv1.NetworkPolicy
 	if err := r.Get(ctx, types.NamespacedName{Namespace: ep.Namespace, Name: proxyResourceName(ep)}, &np); err != nil {
@@ -599,7 +598,7 @@ func (r *IPRangeReconciler) patchEgressProxyNetworkPolicy(ctx context.Context, e
 	}
 
 	desired := buildEgressProxyNetworkPolicy(ep, cidrs)
-	// Ingress is replaced wholesale, so the attributed ports' rules (Q1184) are
+	// Ingress is replaced wholesale, so the attributed ports' rules are
 	// rebuilt from the port map the pool's Deployment carries.
 	var dep appsv1.Deployment
 	if err := r.Get(ctx, types.NamespacedName{Namespace: ep.Namespace, Name: proxyResourceName(ep)}, &dep); err != nil && !apierrors.IsNotFound(err) {

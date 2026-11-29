@@ -23,12 +23,12 @@ type scaleSetCollisionState struct {
 }
 
 // evalScaleSetNameCollisions reports a scale-set name this gateway's RunnerSets share
-// with another ScaleSet RunnerSet in the same GitHub scope (Q849).
+// with another ScaleSet RunnerSet in the same GitHub scope.
 //
-// Admission already rejects a write that would create such a pair from either side
-// (Q791), so nothing here can arrive through a validated write. What it catches is the
+// Admission already rejects a write that would create such a pair from either side,
+// so nothing here can arrive through a validated write. What it catches is the
 // pair admission never saw: one that predates the guard — the shape an upgrade from a
-// release before Q791 carries in, since a webhook fires on write and no write follows
+// release without the guard carries in, since a webhook fires on write and no write follows
 // — or one applied during a window with the validating webhook uninstalled. Both AGCs
 // drive one scale set and each acquires the other tenant's jobs until someone
 // re-applies an object, which is a security boundary failing silently.

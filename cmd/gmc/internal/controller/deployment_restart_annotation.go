@@ -11,7 +11,7 @@ import (
 // restart` stamps to change the template hash and trigger a new ReplicaSet. No
 // builder sets it, so a blanket template replace reverts it on the next reconcile
 // and the restart is a silent no-op — kubectl still prints "successfully rolled
-// out" because the old ReplicaSet is, trivially, complete (Q552).
+// out" because the old ReplicaSet is, trivially, complete.
 const kubectlRestartedAtAnnotation = "kubectl.kubernetes.io/restartedAt"
 
 // toleratedTemplateAnnotations are the pod-template annotation keys a GMC-managed

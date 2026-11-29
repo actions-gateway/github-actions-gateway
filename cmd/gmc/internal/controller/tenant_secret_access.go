@@ -35,7 +35,7 @@ import (
 // each tenant namespace. The GMC holds `bind` on this one name and no
 // cluster-wide Secret read, so it can read Secrets only where the binding
 // exists; gmc-tenant-resource-guard confines the binding's creation to tenant
-// namespaces (Q1188, docs/design/05-security.md §5.1).
+// namespaces (docs/design/05-security.md §5.1).
 const TenantSecretReaderName = "gmc-tenant-secret-reader" //nolint:gosec // G101: an RBAC object name, not a credential
 
 // +kubebuilder:rbac:groups=rbac.authorization.k8s.io,resources=clusterroles,verbs=bind,resourceNames=gmc-tenant-secret-reader
@@ -191,7 +191,7 @@ func (s *scopedSource) String() string {
 // tenant marker it applies the gmc-tenant-secret-reader RoleBinding to the GMC's
 // own ServiceAccount, then ensures the namespace's Secret cache. A namespace that
 // loses its marker has its cache stopped and that RoleBinding deleted, the one
-// delete gmc-tenant-resource-guard admits outside a tenant namespace (Q1271). A
+// RoleBinding write gmc-tenant-resource-guard admits outside a tenant namespace. A
 // deleted namespace takes its RoleBinding with it.
 type TenantSecretAccessReconciler struct {
 	client.Client

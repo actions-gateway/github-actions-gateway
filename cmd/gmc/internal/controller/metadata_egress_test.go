@@ -88,8 +88,8 @@ func ipBlockContains(block *networkingv1.IPBlock, ip net.IP) bool {
 	return true
 }
 
-// TestBuildNetworkPolicy_DeniesCloudMetadataServer pins the property Q716 found
-// untested: no policy governing a worker pod admits the cloud metadata server at
+// TestBuildNetworkPolicy_DeniesCloudMetadataServer pins the property that
+// no policy governing a worker pod admits the cloud metadata server at
 // 169.254.169.254:80.
 //
 // The mechanism is easy to misread, and the docs advising "a NetworkPolicy
@@ -97,11 +97,11 @@ func ipBlockContains(block *networkingv1.IPBlock, ip net.IP) bool {
 // one. NetworkPolicy is allowlist-only and has no deny primitive, so nothing here
 // names the metadata address at all. What keeps it unreachable is that the ONLY
 // rule admitting its address — the link-local ipBlock 169.254.0.0/16 that
-// NodeLocal DNSCache needs (Q136) — is scoped to port 53, which the metadata
+// NodeLocal DNSCache needs — is scoped to port 53, which the metadata
 // service does not serve. Widening that rule's ports, or adding any rule with an
 // empty To, hands a worker pod the node's cloud credentials.
 //
-// Kata does not help: it bounds the kernel, not the pod network. Q226 measured
+// Kata does not help: it bounds the kernel, not the pod network. A measurement found
 // the address still reachable from inside a Kata micro-VM on GKE, with the token
 // endpoint returning HTTP 200 (docs/operations/kata-dind-workloads.md).
 //
@@ -139,7 +139,7 @@ func TestBuildNetworkPolicy_DeniesCloudMetadataServer(t *testing.T) {
 
 		// The discriminator. Without this the test above would also pass if the
 		// link-local DNS peer were deleted outright — which would break NodeLocal
-		// DNSCache (Q136) while looking like a security improvement. Asserting the
+		// DNSCache while looking like a security improvement. Asserting the
 		// port-53 path is still open is what makes the two failures distinguishable.
 		assert.True(t, egressAdmits(np, cloudMetadataIP, corev1.ProtocolUDP, 53),
 			"%s no longer admits UDP/53 to the link-local block — the NodeLocal DNSCache peer "+

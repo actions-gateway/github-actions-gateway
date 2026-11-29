@@ -13,7 +13,7 @@ const (
 	// agcContainerName is the AGC control-plane container's name inside the AGC pod.
 	// It is a distinct, shorter identity from agcAppName (the workload/app name), and
 	// anything that addresses the container by name — notably the managed
-	// VerticalPodAutoscaler's containerPolicy (Q360), which silently applies to
+	// VerticalPodAutoscaler's containerPolicy, which silently applies to
 	// nothing if the name does not match — must use this constant.
 	agcContainerName = "agc"
 
@@ -76,7 +76,7 @@ func nonrootPodSecurityContext() *corev1.PodSecurityContext {
 	return &corev1.PodSecurityContext{FSGroup: ptr(int64(65532))}
 }
 
-// The proxy pod's shutdown budget (Q384 + Q386).
+// The proxy pod's shutdown budget.
 //
 // There is deliberately no `preStop` hook here, even though endpoint removal
 // races SIGTERM and something must absorb that race. A preStop sleep is the
@@ -84,13 +84,14 @@ func nonrootPodSecurityContext() *corev1.PodSecurityContext {
 // unconditional: the kubelet grants a terminating pod min(grace period,
 // remaining node-shutdown window), so on a truncated window — spot preemption,
 // graceful node shutdown — a preStop sleep spends scarce budget idling and
-// leaves less for draining than if it were absent, partially undoing Q384
-// exactly where disruption is most frequent.
+// leaves less for draining than if it were absent, partially defeating the
+// drain exactly where disruption is most frequent.
 //
 // cmd/proxy absorbs the race in-process instead, by holding the CONNECT listener
 // open after SIGTERM until arrivals go quiet (lingerForEndpointRemoval). That
 // linger is spent INSIDE the drain budget rather than ahead of it, so it costs
-// nothing here: the two waits overlap, and the worst case stays what Q384 sized.
+// nothing here: the two waits overlap, and the worst case stays the 60s the
+// arithmetic below sizes.
 //
 // The arithmetic — every term is a real wait the kubelet must accommodate:
 //
@@ -100,7 +101,7 @@ func nonrootPodSecurityContext() *corev1.PodSecurityContext {
 //	= terminationGracePeriodSeconds                  60s
 //
 // Raising PROXY_SHUTDOWN_DRAIN_TIMEOUT on a pool without raising the grace
-// period here re-breaks Q384: the drain would still be running when SIGKILL
+// period here is unsafe: the drain would still be running when SIGKILL
 // lands. The two are documented together in docs/operations/troubleshooting.md.
 const (
 	// proxyDrainBudgetSeconds mirrors defaultShutdownDrainTimeout in

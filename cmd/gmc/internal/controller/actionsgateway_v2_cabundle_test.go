@@ -25,7 +25,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
-// GHES private-CA trust (Q536). The gateway names a ConfigMap holding the CA that
+// GHES private-CA trust. The gateway names a ConfigMap holding the CA that
 // fronts its appliance; the GMC validates it, mounts it on the AGC, and names it in
 // the env so the AGC's provisioner can project the same bundle into worker pods.
 
@@ -66,7 +66,7 @@ func agcCAVolume(dep *appsv1.Deployment) *corev1.Volume {
 	return nil
 }
 
-// TestActionsGatewayV2Reconcile_GHESCABundleMounted is the Q536 acceptance: the
+// TestActionsGatewayV2Reconcile_GHESCABundleMounted: the
 // referenced ConfigMap reaches the AGC pod as a read-only, key-pinned mount and its
 // name reaches the env the provisioner reads.
 func TestActionsGatewayV2Reconcile_GHESCABundleMounted(t *testing.T) {

@@ -24,7 +24,7 @@ func desiredProxySpec(floor int32) appsv1.DeploymentSpec {
 	}
 }
 
-// The reconciler owns the floor, the HPA owns everything above it (Q283).
+// The reconciler owns the floor, the HPA owns everything above it.
 func TestAssignHPATargetDeploymentSpec_Replicas(t *testing.T) {
 	tests := []struct {
 		name string
@@ -47,8 +47,8 @@ func TestAssignHPATargetDeploymentSpec_Replicas(t *testing.T) {
 	}
 }
 
-// With managedAutoscaling=false the external autoscaler owns replicas outright
-// (Q173): only a create seeds the count, and zero is deliberately NOT restored —
+// With managedAutoscaling=false the external autoscaler owns replicas outright:
+// only a create seeds the count, and zero is deliberately NOT restored —
 // an external scaler may park the pool at zero.
 func TestAssignExternallyScaledDeploymentSpec_Replicas(t *testing.T) {
 	tests := []struct {

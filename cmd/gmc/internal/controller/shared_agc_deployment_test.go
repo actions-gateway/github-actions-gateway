@@ -18,10 +18,10 @@ import (
 
 // §1 — buildNoProxy merge tests
 
-// gkeAPIServerIP is the API server ClusterIP of the GKE cluster where Q465 was
-// measured. It is outside 10.96.0.0/12 (the kind/kubeadm Service CIDR that used to
-// be hardcoded), which is precisely why the AGC dialled the API server through the
-// tenant's egress proxy there and CrashLoopBackOffed.
+// gkeAPIServerIP is the API server ClusterIP of a measured GKE cluster. It is
+// outside 10.96.0.0/12 (the kind/kubeadm Service CIDR), so a NO_PROXY that
+// hardcodes that range sends the AGC's API traffic through the tenant's egress
+// proxy there, and the AGC CrashLoopBackOffs.
 const gkeAPIServerIP = "34.118.224.1"
 
 // --- buildNoProxy ---
@@ -48,9 +48,9 @@ func TestBuildNoProxy_AlwaysContainsClusterLocal(t *testing.T) {
 	assert.Contains(t, result, "svc.cluster.local")
 }
 
-// TestBuildNoProxy_ExemptsAPIServerOnNonKindServiceCIDR is the Q465 regression: on
+// TestBuildNoProxy_ExemptsAPIServerOnNonKindServiceCIDR: on
 // every managed distribution the API server ClusterIP falls outside the kubeadm
-// Service CIDR, so a hardcoded 10.96.0.0/12 left the AGC's own API traffic pointed
+// Service CIDR, so a hardcoded 10.96.0.0/12 would leave the AGC's own API traffic pointed
 // at the tenant's egress proxy. The exemption must follow the cluster's actual API
 // server address, and the stale range must be gone.
 func TestBuildNoProxy_ExemptsAPIServerOnNonKindServiceCIDR(t *testing.T) {
@@ -89,7 +89,7 @@ func netHTTPVerdict(t *testing.T, noProxy, rawURL string) string {
 // TestBuildNoProxy_APIServerExemptForNetHTTP asks net/http itself whether the AGC's
 // API client would dial its API server directly under the NO_PROXY buildNoProxy
 // produces. The AGC's client-go uses http.ProxyFromEnvironment, which ignores a
-// bracketed IPv6 entry with no port (Q1336), so the string, not its shape, is tested.
+// bracketed IPv6 entry with no port, so the string, not its shape, is tested.
 func TestBuildNoProxy_APIServerExemptForNetHTTP(t *testing.T) {
 	for name, tc := range map[string]struct{ env, ip string }{
 		"ipv4":              {env: "10.96.0.1", ip: "10.96.0.1"},

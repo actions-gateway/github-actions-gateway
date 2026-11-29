@@ -11,7 +11,7 @@ import (
 )
 
 // errRESTMapper is a meta.RESTMapper whose RESTMapping always returns a
-// non-NoMatch error, used to prove V2Installed surfaces real discovery
+// non-NoMatch error, for proving V2Installed surfaces real discovery
 // failures rather than treating them as "v2 absent". Embedding the interface
 // supplies the other (unused) methods.
 type errRESTMapper struct {
