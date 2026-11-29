@@ -260,7 +260,7 @@ func run() error {
 	// increments them.
 	sm := scalesetlistener.NewMetrics(ctrlmetrics.Registry)
 	// Emit actions_gateway_build_info{component="agc",version=…} 1 so the running
-	// binary version is correlatable straight from metrics during an incident
+	// binary version is correlatable straight from metrics during an incident.
 	// Registered on the controller-runtime registry the AGC already
 	// serves at /metrics.
 	registerBuildInfo(ctrlmetrics.Registry, "agc", version)

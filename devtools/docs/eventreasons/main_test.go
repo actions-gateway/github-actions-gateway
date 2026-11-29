@@ -180,7 +180,7 @@ func apiTree(t *testing.T) string {
 // A reason reaches the scanner through whatever identifier the importing file
 // chose, so the package — not that identifier — is what reasonPkgs names. Keying
 // on the identifier left every GMC recorder call unplaceable, because the GMC
-// imports this vocabulary as gmcv2alpha1.
+// imports this vocabulary under an alias (agcv2, gmcv2).
 func TestReasonReachedThroughAnImportAliasResolves(t *testing.T) {
 	const aliased = `package controller
 

@@ -28,7 +28,7 @@ const (
 	AuditConnections AuditMode = "Connections"
 	// AuditConnectionsWithSource writes the AuditConnections record with the
 	// client's source address added, which is what makes a connection
-	// attributable to one consumer namespace and one job rather than to the pool
+	// attributable to one consumer namespace and one job rather than to the pool.
 	// Separate from AuditConnections because recording where a tenant's
 	// individual workers went is a further retention decision, not a wider view
 	// of the same one.

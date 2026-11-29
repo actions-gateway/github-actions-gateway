@@ -3,10 +3,9 @@
 // them in.
 //
 // The ladder's order is load-bearing, not presentational. The rate rung comes last
-// precisely so that nothing refuses after the bucket has been charged, and the admission
-// ladder's own godoc records a transient that exists only because the ceiling rung
-// reserves before the rate rung refuses. A doc that lists the two the other way round
-// describes a system with different failure modes from the one that ships.
+// precisely so that nothing refuses after the bucket has been charged. A doc that lists
+// the two the other way round describes a system with different failure modes from the
+// one that ships.
 //
 // It drifted undetected: 04-operational-flows.md listed Rate before Ceiling until an
 // unrelated edit to that paragraph happened to catch it. Prose and code are the two

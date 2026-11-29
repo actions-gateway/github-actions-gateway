@@ -5,9 +5,9 @@ package main
 // The served set comes from the fake answering, not from reading how it
 // dispatches. Reading would undercount by construction: handleReposAPI and
 // handleRunnerAPI each route several endpoints by path suffix inside a single
-// mux.HandleFunc, so the three endpoints the eviction-path run read turned on are invisible
-// to a walk over the registrations. Asking the running server removes the whole
-// class of question.
+// mux.HandleFunc, so the three endpoints the eviction-path regression turned on
+// are invisible to a walk over the registrations. Asking the running server
+// removes the whole class of question.
 //
 // "Serves this path" cannot be read off the status code. A served endpoint 404s
 // for a resource that does not exist — deleting an unregistered runner is the

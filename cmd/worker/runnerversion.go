@@ -39,7 +39,7 @@ const (
 )
 
 // workerReport is the wrapper's structured hand-back to the AGC, written to the
-// termination message path and read off the pod's terminated container status
+// termination message path and read off the pod's terminated container status.
 // JSON rather than a bare version string so a later field does not need a
 // second channel or a format migration.
 //

@@ -629,7 +629,7 @@ func childExitCode(state *os.ProcessState) int {
 // the 100-offset never escapes the process tree. Because the wrapper spawns
 // Runner.Worker directly it must do the same, otherwise every successful job
 // leaves the container at exit 100 and Kubernetes marks the worker pod Failed —
-// cosmetic (the AGC provisioner never inspects the exit code), but it makes
+// cosmetic (no AGC path tells exit 0 from 100), but it makes
 // successful jobs look like failures to operators and their dashboards.
 //
 // Only the two results GitHub still concludes as `success` — Succeeded (100) and
