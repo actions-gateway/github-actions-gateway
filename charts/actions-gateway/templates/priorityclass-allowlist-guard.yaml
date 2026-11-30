@@ -1,21 +1,13 @@
 {{- if .Values.admissionPolicy.enabled }}
 {{- $paramName := printf "%s-priorityclass-allowlist" (include "actions-gateway.namePrefix" .) }}
-# ValidatingAdmissionPolicy backstop for the platform PriorityClass allowlist
-# (Appendix G §G.7). The runnersets/runnertemplates rules are
-# defense-in-depth for the webhook-gated v2 kinds: webhook-outage/bypass coverage
-# for ANY writer, plus re-validation of every write to existing objects (narrowing
-# the stored-object residual a webhook cannot reach). See
+# ValidatingAdmissionPolicy backstop for the platform PriorityClass allowlist: for the
+# webhook-gated v2 kinds it covers a webhook outage or bypass by any writer and
+# re-validates every write to an existing object. See
 # docs/operations/security-operations.md § Priority classes.
 #
-# The paramKind is the cluster-scoped PriorityClassAllowlist CR, NOT a ConfigMap.
-# A core-type paramKind is permanently broken for the rest of that
-# kube-apiserver process the moment the set of bindings naming it goes empty for one
-# refresh tick — which `helm uninstall` does, leaving either a silently stale
-# allowlist or a cluster-wide denial of every matched write, recoverable only by an
-# apiserver restart (impossible on GKE/EKS/AKS). A CRD paramKind gets a fresh
-# dynamic informer per context and survives the same transition; the contrast is
-# measured by scripts/e2e/vap-param-informer-check.sh. See
-# docs/development/kubernetes-conventions.md (paramKind: never a core type).
+# The paramKind is the cluster-scoped PriorityClassAllowlist CR and must never be a
+# core type such as a ConfigMap: docs/development/kubernetes-conventions.md
+# (paramKind: never a core type).
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:

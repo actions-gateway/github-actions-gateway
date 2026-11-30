@@ -10,45 +10,21 @@ edit_uri: edit/main/docs/
 copyright: Licensed under the Apache License 2.0.
 
 # The docs/ tree doubles as the in-repo documentation browsed on github.com and
-# the source for this site. These paths are repo-internal (planning, contributor
-# guides, the backlog); released versions of the site carry operator docs only.
-# Anchored patterns (leading /) keep the per-section README.md indexes.
-#
-# The `dev` deploy overrides MKDOCS_EXCLUDE_DOCS with a shorter list so the
-# unreleased version publishes them too — a release is a frozen build, so
-# a backlog in one would be a snapshot stale from tag day. Only the dev path in
-# .github/workflows/pages.yml sets it, and it keeps /README.md excluded on every
-# version: MkDocs drops it anyway as a conflict with the index.md landing page.
-#
-# /releases/ is excluded on EVERY version including dev, the one path here that is
-# not repo-internal-vs-operator: those files are GitHub Release bodies, authored
-# for github.com's renderer. Their GFM alerts (`> [!WARNING]`) have no MkDocs
-# equivalent and would publish as literal text, and their links already point at
-# the versioned site. The dev override in pages.yml carries this entry too.
-# See website.md § Publication scope.
-#
-# /queue/ is the backlog, one file per item. It sits with /plan/ here:
-# repo-internal, published on `dev` only. `/dev/queue/` is the store's README
-# with the ordered backlog appended at build time by hooks/queue_page.py, so
-# there is no generated page in the tree. It replaced /dev/STATUS/, which the
-# retired table published.
+# the source for this site. These paths are repo-internal or, for /releases/,
+# GitHub Release bodies authored for github.com's renderer; released versions carry
+# operator docs only. Anchored patterns (leading /) keep the per-section README.md
+# indexes. The `dev` deploy in .github/workflows/pages.yml overrides
+# MKDOCS_EXCLUDE_DOCS with a shorter list that still carries /README.md and
+# /releases/. See docs/development/website.md § Publication scope.
 exclude_docs: !ENV [MKDOCS_EXCLUDE_DOCS, "/README.md\n/plan/\n/queue/\n/development/\n/postmortems/\n/releases/\n/assets/README.md\n/assets/fonts/README.md\n"]
 
-# Published but deliberately absent from the nav, which stays the operator-facing
-# table of contents on every version: the repo-internal tree the `dev` version
-# publishes (with `/postmortems/` — an incident record is written
-# for contributors, not operators), plus `/operations/examples/` — sample manifests reached from
-# the page that explains them (admission-policies.md), not a TOC entry.
-#
-# Declaring every deliberate omission is what makes MkDocs' "not included in the
-# nav" list mean something: what remains is a page a reader can reach only by
-# search or URL, so `validation.nav.omitted_files` below fails the build on
-# one — at the INFO default, such a page sits there unnoticed under green builds.
-# See website.md § What belongs in nav.
-#
-# /README.md is inert here: MkDocs drops docs/README.md as an index.md conflict
-# before nav evaluation, so it reaches no scope's omitted list. Kept to mirror
-# exclude_docs above rather than to suppress a report.
+# Published but deliberately absent from the nav: the repo-internal tree the `dev`
+# version publishes (/postmortems/ included, since an incident record is written for
+# contributors), and /operations/examples/, sample manifests reached from the page
+# that explains them. Declaring every deliberate omission lets
+# `validation.nav.omitted_files` below fail the build on an accidental one.
+# /README.md is inert here and kept to mirror exclude_docs above. See
+# docs/development/website.md § What belongs in nav.
 not_in_nav: |
   /README.md
   /plan/
@@ -133,30 +109,14 @@ extra:
       link: https://github.com/actions-gateway/github-actions-gateway/issues
       name: Questions & issues
 
-# The docs-site announce bar advertises the newest stable release. Deriving that
-# version from the git tags keeps it out of overrides/main.html, where it
-# was a hand-edited release step every stable tag missed. See
-# docs/development/website.md § The announce bar.
-#
-# A relative link this build does not publish resolves on github.com and 404s on
-# the site — a target escaping docs/, or a page the version's own scope
-# drops, like design/ citing plan/ on a release. source_links.py
-# absolutizes those against repo_url, deciding per build from its own file set,
-# so one markdown link works everywhere. See website.md § Links into the source
-# tree.
-#
-# backlog_link.py derives whether this build carries the backlog store, so the
-# version banner links it only where the page exists.
-#
-# queue_page.py renders the backlog into /dev/queue/ and MUST precede
-# source_links.py: hooks run in this order, both use on_page_markdown, and an
-# item's `target` routinely points outside docs/ (a Go file, a workflow), which
-# is precisely what source_links absolutizes. Appended after it, those links
-# reach the build unrewritten and fail --strict.
-#
-# offline_links.py acts only when directory URLs are off, as in the offline
-# export (mkdocs-offline.yml): it points raw-HTML directory links at the page's
-# .html file. See website.md § Offline export.
+# Hook order matters: queue_page.py MUST precede source_links.py. Both use
+# on_page_markdown, and a backlog item's `target` routinely points outside docs/,
+# which is what source_links absolutizes; appended after it, those links fail
+# --strict. table_pipes.py is last so it also sees the table queue_page.py appends.
+# What each hook does is in its docstring and in docs/development/website.md
+# (§ The announce bar, § The release chip, § The backlog renders at build time,
+# § Links into the source tree, § The version banner, § Offline export, § A pipe
+# inside a table cell's code).
 hooks:
   - hooks/release_version.py
   - hooks/release_gates.py
@@ -166,19 +126,14 @@ hooks:
   - hooks/offline_links.py
   - hooks/table_pipes.py
 
-# Site-side link gate. scripts/docs/check-doc-links.sh resolves links the way
-# github.com does; MkDocs resolves them differently, so a link can pass that gate
-# and 404 here — heading-slug dedup suffixes (`_1` here, `-1` on GitHub), a bare
-# `dir/` target that GitHub renders as the directory's README, an `<angled>`
-# placeholder that Python-Markdown strips as a tag. These ship as INFO by
-# default, invisible under a green build; raised to warnings they fail
-# `mkdocs build --strict` in pages.yml. `nav.omitted_files` is the same move for
-# a published page in no nav section and no `not_in_nav` entry.
-# `absolute_links` keeps its default, and so does `nav.not_found` — already warn.
-# A link to a page the built scope excludes is NOT covered here — MkDocs clamps
-# that below warning level whatever this block says, so
-# source_links.py absolutizes it instead. See
-# docs/development/website.md § The two link gates.
+# Site-side link gate. MkDocs resolves links differently from github.com, which
+# scripts/docs/check-doc-links.sh answers for, and reports its own misses at INFO,
+# invisible under a green build; raised to warnings here they fail
+# `mkdocs build --strict`. `nav.omitted_files` is the same move for a published page
+# in no nav section and no `not_in_nav` entry. `absolute_links` and `nav.not_found`
+# keep their defaults. A link to a page the built scope excludes cannot be raised,
+# so source_links.py absolutizes it. See docs/development/website.md § The two link
+# gates.
 validation:
   nav:
     omitted_files: warn

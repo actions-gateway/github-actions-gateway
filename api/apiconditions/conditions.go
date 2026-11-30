@@ -3,8 +3,7 @@
 //
 // It lives in the neutral api module, outside any versioned package, because a
 // condition type or reason is a runtime status value, not schema: a later API version
-// names the same states. The version package (api/v2) re-exports these names, but the
-// values and the rationale live here alone.
+// names the same states.
 //
 // Adding a condition or reason: declare it here, then add the one-line re-export to
 // api/v2/conditions.go.
@@ -18,10 +17,6 @@ package apiconditions
 // condition with normal-is-True polarity and a shared reason vocabulary; messages
 // name the specific blocker (e.g. the missing template or Secret), never a generic
 // string.
-//
-// The reconcilers that set these conditions land in later milestones (M2 data kinds
-// + EgressProxy, M3a control kinds); the contract is pinned here so no reconciler
-// invents its own.
 const (
 	// ConditionReady is True when every component of the object is available — for an
 	// ActionsGateway, the AGC control plane; for an EgressProxy, the proxy pool; for a
@@ -665,21 +660,14 @@ const (
 )
 
 // ImpairingConditionTypes returns the abnormal-is-True RunnerSet condition types
-// that, when True, mean the set cannot serve jobs: a session rejected as unauthorized
-// (ConditionDegraded), a worker image whose runner is too old
-// (ConditionRunnerVersionTooOld), a missing credential (ConditionCredentialUnavailable),
-// or worker pods the scheduler cannot place
-// (ConditionWorkersUnschedulable). The GMC's ActionsGateway RunnerSetsDegraded rollup
-// rolls a bound set up as impaired when any of these is True — in addition to a
-// non-benign Ready=False, which is how v2's reference-resolution and runtime
-// provisioning failures surface. Iterating this set rather than hard-coding the list
-// means extending it here automatically widens the rollup.
+// that, when True, mean the set cannot serve jobs: ConditionDegraded,
+// ConditionRunnerVersionTooOld, ConditionCredentialUnavailable and
+// ConditionWorkersUnschedulable. The GMC's ActionsGateway RunnerSetsDegraded rollup
+// counts a bound set as impaired when any is True, or when its Ready is False for a
+// non-benign reason; it iterates this set, so extending it here widens the rollup.
 //
-// The advisory/transient conditions are deliberately excluded — ConditionRateLimited (a
-// throughput signal with its own gauge that recovers on its own), the two-tier WorkerQuota
-// ladder, ConditionEgressUnattributed, and ConditionPossibleReapBlockingSidecar — because
-// they are trade-off/throughput signals, not "the set is broken", and rolling them up would
-// flap the summary on normal operation.
+// The advisory conditions are left out so the rollup does not flap on normal load:
+// docs/design/appendix-h-v2-api-decomposition.md §H.7.
 func ImpairingConditionTypes() []string {
 	return []string{
 		ConditionDegraded,
@@ -720,19 +708,14 @@ const (
 	ReasonSizingProfileActive = "SizingProfileActive"
 )
 
-// Sizing-profile override condition. The Throughput profile's mechanism is
-// the ABSENCE of a runner-container CPU limit — jobs burst into idle node capacity.
-// Anything that puts that limit back at admission cancels the profile without
-// rejecting anything: the pod is admitted, status.sizingProfileState still reports
-// Active, and every other signal looks correct while bursting is gone. A namespace
-// LimitRange with a Container-type cpu default is the common cause; a mutating
-// admission webhook or policy engine does it just as silently.
-//
-// So the AGC reports the EFFECT rather than any one cause: it compares the worker
-// pods it built without a CPU limit (marked provisioner.AnnotationSizingProfile)
-// against what the apiserver admitted. Advisory (abnormal-is-True): jobs still run,
-// they just do not burst, so it never gates Ready and is not in
-// ImpairingConditionTypes.
+// Sizing-profile override condition. The Throughput profile works by leaving the
+// runner container without a CPU limit, and anything that puts one back at admission
+// (a LimitRange cpu default, a mutating webhook, a policy engine) cancels it while
+// the pod is admitted and status.sizingProfileState still reads Active. The AGC
+// compares the pods it built without a limit (marked
+// provisioner.AnnotationSizingProfile) against what the apiserver admitted.
+// Advisory (abnormal-is-True): never gates Ready, not in ImpairingConditionTypes.
+// See docs/design/appendix-h-v2-api-decomposition.md §H.7.
 const (
 	// ConditionSizingProfileOverridden is True when a worker pod the Throughput
 	// profile built without a CPU limit is running with one — whatever injected
@@ -756,20 +739,14 @@ const (
 )
 
 // Runner-label registration condition. A ScaleSet runner set registers every
-// spec.runnerLabels entry on its scale set at GitHub, the first entry naming it. The
-// registration can come back short without erroring: a GitHub Enterprise Server
-// appliance below 3.21 keeps only the name label unless a site admin enables
-// DistributedTask.AllowRunnerScaleSetCustomLabels, and discards the rest silently;
-// so does a scale set created before a label was appended, because the AGC reuses an
-// existing scale set by name rather than rewriting its labels.
-//
-// Both leave a set whose jobs on the missing labels queue at GitHub forever with
-// every other signal healthy, so the AGC compares what the server returned against
-// what the set declares and reports the shortfall. Advisory (abnormal-is-True): the
-// set still serves every job targeting the labels that did register, so it never
-// gates Ready and is not in ImpairingConditionTypes — a label an operator has to add
-// is a configuration mismatch, not an outage to roll up into the gateway's
-// RunnerSetsDegraded summary.
+// spec.runnerLabels entry on its scale set at GitHub, and the registration can come
+// back short without erroring: GitHub Enterprise Server below 3.21 keeps only the
+// name label unless DistributedTask.AllowRunnerScaleSetCustomLabels is enabled, and
+// the AGC reuses an existing scale set by name without rewriting its labels. The AGC
+// compares what the server returned against what the set declares. Advisory
+// (abnormal-is-True): the set still serves the labels that did register, so it never
+// gates Ready and is not in ImpairingConditionTypes
+// (docs/design/appendix-h-v2-api-decomposition.md §H.7).
 const (
 	// ConditionRunnerLabelsIncomplete is True when the scale set at GitHub does not
 	// carry every label the runner set declares. The message names the missing

@@ -1,18 +1,12 @@
-# Polaris configuration for the actions-gateway install artifact.
+# Polaris configuration for the actions-gateway install artifact, used with
+# `polaris audit --merge-config --config charts/actions-gateway/polaris.yaml`. The
+# built-in check set stays active; this file only flips a handful of checks to
+# `ignore`, each a documented false positive against a Helm-packaged operator chart.
+# Invoked by `make polaris-scan` and .github/workflows/security-scan.yml; the
+# operator-facing writeup is in docs/operations/security-operations.md.
 #
-# Used with `polaris audit --merge-config --config charts/actions-gateway/polaris.yaml`
-# so the built-in check set (every danger check that flags a real security
-# regression — privileged, host namespaces, dangerous capabilities, missing
-# securityContext, floating image tags, …) stays ACTIVE and gating. This file
-# only flips a handful of checks to `ignore`, each one a documented exception
-# that is a false positive against a Helm-packaged operator chart, not a posture
-# the chart should change. See `make polaris-scan` and
-# .github/workflows/security-scan.yml for how it is invoked, and
-# docs/operations/security-operations.md for the operator-facing writeup.
-#
-# CI gates on DANGER findings only (`--set-exit-code-on-danger`); warnings are
-# reported for visibility. Do NOT relax a danger check here to silence a real
-# finding — fix the chart instead (secure-by-default; see CLAUDE.md).
+# CI gates on DANGER findings only (`--set-exit-code-on-danger`). Do NOT relax a
+# danger check here to silence a real finding: fix the chart instead.
 checks:
   # The GMC controller-manager MUST mount its ServiceAccount token: that token
   # is how controller-runtime authenticates to the apiserver to watch/reconcile.

@@ -1,10 +1,8 @@
-# Cluster-scoped READS the AGC needs and a namespaced RoleBinding cannot authorize,
-# because the kinds are cluster-scoped. The GMC binds this ClusterRole to each
-# gateway's AGC ServiceAccount via a per-gateway ClusterRoleBinding (M3b, §H.16 #1).
-#
-# Strictly read-only, and deliberately short — least privilege: every rule here is a
-# cluster-wide grant, so a kind earns a place only when the AGC genuinely cannot do
-# its job without it, and never with a write verb.
+# Cluster-scoped READS the AGC needs and a namespaced RoleBinding cannot authorize.
+# The GMC binds this ClusterRole to each gateway's AGC ServiceAccount via a
+# per-gateway ClusterRoleBinding. Every rule here is a cluster-wide grant, so it
+# stays read-only and a kind is added only when the AGC cannot do its job without
+# it: docs/design/05-security.md § The AGC's cluster-scoped read surface.
 #
 # ClusterRunnerTemplate: the platform-authored worker template a tenant RunnerSet
 # resolves through templateRef. The AGC never writes it.

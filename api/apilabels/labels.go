@@ -1,17 +1,12 @@
-// Package apilabels centralises the Kubernetes recommended ("well-known")
-// app.kubernetes.io/* label set that the GMC and AGC stamp on every object they
-// create — AGC/proxy/worker Pods, Deployments, Services, NetworkPolicies,
-// ServiceAccounts, RBAC, Secrets, and the per-tenant CRs.
+// Package apilabels centralises the Kubernetes recommended app.kubernetes.io/* label
+// set that the GMC and AGC stamp on every object they create.
 //
-// It lives in the neutral api module so both controllers share one definition of
-// the keys and the part-of value: a divergence between the GMC's and AGC's idea of
-// these labels would silently break operator tooling (Lens/k9s/Argo grouping,
-// Prometheus relabel rules, OpenCost cost attribution) that keys on them.
+// It lives in the neutral api module so both controllers share one definition of the
+// keys and the part-of value: a divergence would silently break the operator tooling
+// that keys on them (dashboard grouping, relabel rules, cost attribution).
 //
-// These labels are ADDITIVE metadata. They are never used as a controller's
-// functional pod/Service selector — those keep their existing project-specific
-// keys (app:, actions-gateway/component: workload, …). Callers merge the
-// recommended set alongside, never in place of, their selector labels.
+// The labels are additive metadata, never a controller's pod or Service selector:
+// callers merge them alongside their selector labels, never in place of them.
 package apilabels
 
 // The Kubernetes recommended-label keys. See

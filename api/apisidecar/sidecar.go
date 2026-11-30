@@ -42,19 +42,13 @@ const RunnerContainerName = "runner"
 // convert it to a native sidecar) rather than disable the check wholesale.
 const SelfExitingSidecarsAnnotation = "actions-gateway.com/self-exiting-sidecars"
 
-// ReapBlocking returns the names (sorted) of regular sidecar containers in a worker
-// pod spec that may prevent the pod from reaping when the runner container exits — a
-// Kubernetes pod terminates only once every regular spec.containers[] entry has
-// exited, so a regular sidecar that runs forever (e.g. a DinD dockerd) leaves the pod
-// lingering and the AGC counting the runner slot as active.
-//
-// A container is reported when it is a regular spec.containers[] entry, is not the
-// runner container, and is not named in the SelfExitingSidecarsAnnotation opt-out.
-// Native sidecars — restartPolicy: Always init containers (KEP-753), which Kubernetes
-// tears down when the main container exits — live in spec.initContainers[] and are
-// therefore never reported: they do not block reaping. The check is a heuristic
-// (nothing in a pod spec says a container "runs forever"), which is why every outlet
-// gated on it is a non-blocking warning, never a rejection.
+// ReapBlocking returns the sorted names of the regular sidecar containers in a worker
+// pod spec that may keep the pod alive after the runner container exits: every
+// spec.containers[] entry that is not the runner container and is not named in
+// SelfExitingSidecarsAnnotation. Native sidecars (restartPolicy: Always init
+// containers) live in spec.initContainers[] and are never reported. The check is a
+// heuristic, so every outlet gated on it warns and never rejects; see
+// docs/design/appendix-b-worker-isolation.md §B.5.
 func ReapBlocking(podSpec *corev1.PodSpec, annotations map[string]string) []string {
 	if podSpec == nil {
 		return nil

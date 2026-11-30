@@ -58,42 +58,29 @@ safe with no cluster read at all.
 {{- end }}
 {{- end }}
 {{- end }}
-# The platform PriorityClass allowlists, generated from
-# .Values.allowedPriorityClasses and .Values.allowedInfraPriorityClasses — the same
-# lists passed to the GMC as --allowed-priority-classes and
-# --allowed-infra-priority-classes — so the webhooks and the
-# priorityclass-allowlist-guard policy cannot drift.
+# The platform PriorityClass allowlists, generated from .Values.allowedPriorityClasses
+# and .Values.allowedInfraPriorityClasses, the same lists passed to the GMC as flags,
+# so the webhooks and the priorityclass-allowlist-guard policy cannot drift. The GMC
+# reads both lists (--priority-class-allowlist-name); the policy, as its paramKind,
+# reads only allowedPriorityClasses: the infra surfaces have failurePolicy=fail
+# webhooks.
 #
 # The two lists must be DISJOINT: a class on both is nameable from a worker pod, so
 # a tenant could lift its workers to infra priority and preempt other tenants'
 # proxies. The CRD's CEL rule rejects an overlap on write, and the GMC refuses to
 # apply a pair that would overlap its flags.
 #
-# TWO consumers read this one object:
-#   - the GMC, via --priority-class-allowlist-name, folding both lists into the
-#     dynamic halves of its webhook allowlists so an admin can add a class without
-#     a GMC rollout;
-#   - the priorityclass-allowlist-guard ValidatingAdmissionPolicy, as its
-#     paramKind — the apiserver cannot read a controller flag. It reads only
-#     allowedPriorityClasses: the infra surfaces have failurePolicy=fail webhooks.
-#
-# It is rendered unconditionally, NOT gated on admissionPolicy.enabled: it is the
-# allowlist source for the webhook whether or not the policy backstop is on.
-#
-# Its CRD ships in the chart-root crds/ dir rather than templates/, because Helm
-# resolves REST mappings for the whole manifest before applying any of it and would
-# otherwise fail this very object with "no matches for kind". See
-# scripts/manifest/sync-chart-crds.sh.
-#
-# Editing this object in place is supported and takes effect without a restart;
-# `helm upgrade` reasserts .Values.allowedPriorityClasses over it, so persist
-# additions there.
+# Rendered unconditionally, NOT gated on admissionPolicy.enabled: it is the webhook's
+# allowlist source whether or not the policy backstop is on. Its CRD ships in the
+# chart-root crds/ dir, not templates/: scripts/manifest/sync-chart-crds.sh, and
+# docs/development/kubernetes-conventions.md § ValidatingAdmissionPolicy `paramKind`
+# for why. An in-place edit takes effect without a restart, and `helm upgrade`
+# reasserts the values over it, so persist additions there.
 #
 # allowedInfraPriorityClasses is omitted when empty rather than rendered as [].
 # The two forms mean the same thing to the GMC and the CRD (unset and empty both
 # add nothing), but only the omitted one survives an upgrade whose cluster still
 # has a CRD from before allowedInfraPriorityClasses — see the preflight above.
-# Empty is the default, so this is the path every existing release takes.
 apiVersion: actions-gateway.com/v2
 kind: PriorityClassAllowlist
 metadata:

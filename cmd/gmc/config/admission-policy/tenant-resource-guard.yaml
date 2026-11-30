@@ -1,46 +1,19 @@
 # ValidatingAdmissionPolicy that confines the GMC ServiceAccount's cluster-wide
-# write grants for tenant provisioning resources to namespaces an administrator
-# has marked as managed tenants.
+# write grants for tenant provisioning resources to namespaces carrying
+# actions-gateway.com/tenant=managed, the gate RBAC cannot express. Threat model
+# and residuals: docs/design/05-security.md §5.1.
 #
-# The GMC ClusterRole grants create/update/delete on Deployments, Services,
-# ServiceAccounts, ConfigMaps, NetworkPolicies, the CNI-native policy kinds,
-# RoleBindings, HPAs, VPAs, PodDisruptionBudgets and ServiceMonitors, and
-# create/update on Secrets — all CLUSTER-WIDE, because RBAC cannot
-# express "only namespaces that carry label X". A compromised GMC could otherwise
-# create a Deployment or RoleBinding in kube-system, or write a Secret into any
-# namespace. This policy is the gate RBAC cannot be: it denies the GMC SA any
-# create/update/delete of these kinds unless the *target namespace* already carries
-# actions-gateway.com/tenant=managed — the same marker the namespace-psa-guard
-# policy keys on, applied by a trusted admin at onboarding and never by the GMC.
-#
-# It also restricts the GMC's ClusterRoleBinding writes to the
-# agc-clusterrunnertemplate-reader role. The GMC holds `bind` on roles that grant
-# Secret reads, and a ClusterRoleBinding to one of them would grant those reads in
-# every namespace.
-#
-# Inside a tenant namespace it refuses a Secret of type
-# kubernetes.io/service-account-token, which the token controller would fill with a
-# long-lived token for a tenant ServiceAccount that the GMC could read.
-#
-# Three writes outside a tenant namespace are admitted:
-#   - The GMC deleting its own gmc-tenant-secret-reader RoleBinding, so a namespace
-#     that stops being a tenant also stops granting the GMC Secret reads.
-#     The match is narrow enough that the delete can only remove the GMC's own
-#     access.
-#   - Any ConfigMap write in the GMC's own install namespace, where its IP-range
-#     store lives.
-#   - The GMC deleting a ConfigMap labelled as one of its two projections into a
-#     consumer namespace, a proxy share or a failure-attribution port, so either
-#     is withdrawn from a namespace that has since lost its marker.
-#
-# Scope limits this policy deliberately does NOT cover:
-#   - Secret READS (get/list/watch). Admission only runs on create/update/delete, so
-#     no ValidatingAdmissionPolicy can confine a read. RBAC confines them instead: the
-#     GMC reads Secrets only through per-namespace RoleBindings that this policy
-#     restricts to tenant namespaces (docs/design/05-security.md §5.1).
-#   - Events, and the GMC's own API kinds (ActionsGateway and EgressProxy, their
-#     status, and the ActionsGateway finalizers). Nothing is provisioned from either outside a
-#     tenant namespace, because every kind they would produce is gated here.
+# Beyond the namespace gate it:
+#   - restricts the GMC's ClusterRoleBinding writes to the
+#     agc-clusterrunnertemplate-reader role, because a ClusterRoleBinding to a role
+#     that grants Secret reads would grant them in every namespace;
+#   - refuses a kubernetes.io/service-account-token Secret inside a tenant namespace;
+#   - admits three writes outside one: the GMC deleting its own
+#     gmc-tenant-secret-reader RoleBinding, any ConfigMap write in the GMC's install
+#     namespace (its IP-range store), and the GMC deleting a ConfigMap labelled as a
+#     proxy-share or failure-attribution projection.
+# Not covered: reads (admission never runs on get/list/watch, so RBAC confines them),
+# Events, and the GMC's own API kinds.
 #
 # Every kind the ClusterRole can write is either matched below or on the exempt
 # list in internal/controller/admission_policy_coverage_test.go, which fails on a
