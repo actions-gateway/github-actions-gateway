@@ -3131,6 +3131,7 @@ A conflict marker costs a minute; a wrongly resolved row loses state.</p>
 Picking a side of that hunk is what loses rows neither side disagreed about.</p>
 <p><strong>They do not help GitHub</strong>, which cannot see a clone's config: the server-side squash-merge, the mergeability read behind <code>mergeStateStatus</code>, and the merge queue's candidate build all take the plain three-way merge.
 A driver-resolved merge is also still a merge you own: read the resulting row set, then run the gates.</p>
+<p><strong>The PR that adds a routing line cannot benefit from it.</strong> git reads <code>.gitattributes</code> from the base during a rebase, so the routing is not in effect for the commit that introduces it, and that first rebase resolves by hand (measured 2026-08-11, landing the roadmap and gate-list drivers).</p>
 <h3 id="the-same-treatment-for-docsplanreadmemd">The same treatment for <code>docs/plan/README.md</code><a class="headerlink" href="#the-same-treatment-for-docsplanreadmemd" title="Permanent link">&para;</a></h3>
 <p>The plan index has the same contention and the same cause.
 Every plan doc that lands adds one long row, every archival moves one to the top of the Archive table, and the topical sections concentrate both on the same few neighbours.
@@ -3163,10 +3164,28 @@ The key is not a new convention either: <code>devtools/docs/roadmapcheck</code> 
 <li><strong>The blank lines between bullets are held beside the records, not inside them.</strong> Fold the trailing blank into a bullet and deleting a list's last bullet reads as an <em>edit</em> of its neighbour, which then collides with the other side deleting that neighbour: the exact merge the driver exists to resolve.</li>
 </ul>
 <p>A run of bullets is only merged this way when every bullet in it is annotated, so an ordinary bulleted paragraph elsewhere on the page keeps git's own merge.
+An annotation inside a fenced code block is a binding to the driver, though <code>roadmapcheck</code> reads it as prose about the format; the page carries no such fence, and one would only cost a fallback.
+The driver also falls back when a side added or removed a whole list, and when a source line already contains the separator it encodes a bullet's newlines with.
 Everything else is the shared behaviour, plus a whole-page check that no backlog ID ended up on two bullets.
 That check falls back to git's own merge, which can come back clean with the duplicate in it, so <code>make roadmap-check</code> enforces the same rule (rule 14) on whatever page results, however the duplicate arrived.</p>
 <p><code>make merge-driver</code> installs all four drivers (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/README.md#per-clone-setup"><code>scripts/README.md</code></a> lists them).
 None is required: until you run it the <code>.gitattributes</code> lines name undefined drivers and git uses its built-in three-way merge, which is exactly the pre-driver behaviour.</p>
+<h3 id="and-for-mkgate-listsmk">And for <code>mk/gate-lists.mk</code><a class="headerlink" href="#and-for-mkgate-listsmk" title="Permanent link">&para;</a></h3>
+<p>Adding a gated script is not optional work here: <code>gate-lists-check</code> fails when <code>SCRIPTS_TESTS</code> disagrees with the <code>*-test.sh</code> files on disk, so a PR shipping one appends to a list in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/mk/gate-lists.mk"><code>mk/gate-lists.mk</code></a>.
+Those lists are backslash-continued, so two PRs appending entries land on adjacent lines.
+Measured 2026-08-11 by replaying the real file: two branches each appending one suite entry conflict under a plain three-way merge, and resolve cleanly under <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/ci/git-merge-gate-lists.sh"><code>scripts/ci/git-merge-gate-lists.sh</code></a>.</p>
+<p>Three things are specific to it:</p>
+<ul>
+<li><strong>Only the variables the driver names are merged by entry.</strong> Each side's assignment is lifted out behind a one-line sentinel, the rest of the file is merged exactly as git would have merged it, and each lifted list is then merged entry by entry.
+  That confinement is the safety argument: a conflict anywhere else in the file never reaches the list logic, and gets git's ordinary markers.</li>
+<li><strong>The lists live in their own file so the driver owns the routed path outright.</strong> <code>.gitattributes</code> routes per file, and routing the whole <code>Makefile</code> would make every ordinary change to it count as driver-owned.</li>
+<li><strong>One list is ordered.</strong> Most are sets <code>make</code> expands, merged as the base's order with each side's additions appended, because rebuilding row order would refuse a merge over a difference that means nothing there.
+  <code>CHECK_HEAVY_GATES</code> is not a set: <code>gate-lists-check</code> requires it to match the <code>check:</code> recipe's sequential phases in order, so an entry one side inserted mid-list stays where that side put it, and a reorder on both sides is refused.
+  Measured 2026-09-30: merged as a set, <code>build-tags-check api-fields-check lint cover-check</code> came out with <code>api-fields-check</code> last, and <code>gate-lists-check</code> failed a correct merge.</li>
+</ul>
+<p>Beyond the shared cases it refuses a managed variable missing from a side or assigned twice on one, an entry listed twice within one side, and a rebuilt block whose entry set, or an ordered list's sequence, does not match the merged one.
+A wrong silent resolution here can drop a test suite from the gate, which is the failure the gate exists to prevent.
+<code>gate-lists-check</code> is the backstop underneath: it reconciles every managed list against the files on disk in both directions, so a resolution that drops or invents an entry fails <code>make check</code>.</p>
 <h2 id="verifying-a-backlog-only-change-run-the-subset-push-now">Verifying a backlog-only change: run the subset, push now<a class="headerlink" href="#verifying-a-backlog-only-change-run-the-subset-push-now" title="Permanent link">&para;</a></h2>
 <p>A backlog-only change cannot fail most of <code>make check</code>, and the full gate takes ~6 minutes.
 Run the subset instead:</p>
@@ -3584,6 +3603,30 @@ It fires only on that deletion, never on a steady-state scan — plenty of open 
 <code>check-plan-index.sh</code> invariant 1 asks the mirror question on every run: a row claiming open work must be backed by a live item, either one targeting the plan or one the cell itself links.
 That is what catches a plan whose phases all shipped while its marker never moved, which rule 9 cannot see because no deletion is involved — it found two the day it was written, both reading "all phases shipped" under a ⚠️.
 Both leave a release plan open until its release is tagged (<a href="#archiving-completed-plan-docs">why</a>).</p>
+<h3 id="what-make-plan-index-check-holds">What <code>make plan-index-check</code> holds<a class="headerlink" href="#what-make-plan-index-check-holds" title="Permanent link">&para;</a></h3>
+<p><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/docs/check-plan-index.sh"><code>check-plan-index.sh</code></a> holds seven invariants over the plan index and the <code>docs/plan/</code> tree.
+Its code and this page name them by these numbers.</p>
+<ol>
+<li><strong>An open plan has open work.</strong> An active row whose Status cell carries an open marker is backed by a live item, as the section above describes.</li>
+<li><strong>Disk and index agree, in both directions.</strong> Every plan file has a row in the matching section, active or Archive, and every row points at a file that exists.
+   Invariant 1 only sees a plan that made it into the index: <code>q264-scale-set-protocol.md</code> never did, and was invisible for its whole life.</li>
+<li><strong>A Status cell links a <code>QNNN</code> if and only if its item is live.</strong> The bare form is the closed form, which <a href="#closing-a-row-what-else-moves">closing a row</a> already asks for.
+   Requiring the link while the item lives is what makes that step forced: the anchor dies with the row, and <code>make doc-links</code> fails on the cell that summarized it.
+   Nothing else can see this, because a plan's rollup changes only when its last row closes, and the worker closing that row cannot know it was the last.
+   Three cells went stale that way across 1.4 and 1.5, with every individual row updated correctly.
+   The rule reads column 3 only: a bare ID in the Scope cell says what the plan was about, and stays true after the row closes.</li>
+<li><strong>A published release's row carries no open marker</strong> (❌, 🔲, 🚧), which <a href="../testing/#a-correct-check-can-pass-without-looking-at-what-was-wrong">testing.md</a> records invariant 3 passing over for nine days.
+   A ⚠️ stays legal on a shipped release, because a residual item is a real state, and a ✅ before the tag is not gated, since the docs are written before the tag is cut.
+   The rule is skipped when no stable tag resolves, as on a fresh fork: there is then no release to contradict.</li>
+<li><strong>The plan doc's own Status paragraph is bound the same way.</strong> The paragraph above the file's first <code>##</code> heading makes the index cell's claim one file lower.
+   A <code>QNNN</code> it names is linked while its item is live and bare once it is gone, which is invariant 3's rule, and a paragraph whose plan the store still backs with a live item links at least one, which is invariant 1's.
+   An unpinned claim has no anchor to lose: <code>merge-drivers-go.md</code> read "Phase 1 in progress" for the four days after Phase 1 merged, while its index cell said "🚧 In progress" and was true of the plan as a whole.</li>
+<li><strong>A done plan is archived</strong>, which is invariant 1 in its other direction (<a href="#archiving-completed-plan-docs">Archiving completed plan docs</a>).</li>
+<li><strong>An untagged release plan's shared lines name no item</strong> (<a href="#cutting-a-release-the-scope-ledger">the scope ledger</a>).
+   Invariant 5 leaves such a plan to this rule, since its second half would demand the link this one refuses, and applies again once the tag resolves.
+   Like invariant 4 it is skipped when no stable tag resolves, because a shipped plan then looks untagged.</li>
+</ol>
+<p>A row marked ⓘ is exempt from 1, 5 and 6, since an informational plan claims no progress, and a release plan is exempt from 1 and 6 until its release is tagged.</p>
 <p>When you flip a plan to done, add (or update) a <strong>Status</strong> banner at the top of its plan doc naming the deferred IDs carrying its residuals (e.g.
 "Status: Complete — residuals deferred as <a href="../../queue/Q11/">Q11</a>").
 The plan doc is <strong>not</strong> archived in this case — the deferred items still reference it.</p>

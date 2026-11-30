@@ -4328,6 +4328,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#the-registry-mirror-instruments-on-dogfood" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The registry-mirror instruments on dogfood
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -4621,6 +4632,7 @@ The prose one exists because those gates run at the very <em>end</em> of <code>m
 <code>DOCS_GATES</code> was never passed in, and it had been failing the first half for the life of the list: <code>make docs-gates</code> ran <code>release-notes-check</code>, which was in neither gate list, so it tested something <code>make check</code> did not (Q920).
 It was failing the second half too, and by more: the completeness rule read only the pathspecs a gate hands git, and every page-scoped gate here names its page as a constant instead, so seven were invisible at once and <code>make docs-gates</code> was green on prose edits to nine pages <code>make check</code> can fail (Q930).
 <code>roadmap-check</code>, <code>comparison-stamps-check</code>, <code>promql-check</code>, <code>metric-reference-check</code>, <code>event-runbook-check</code>, <code>api-reference-check</code> and <code>gate-lists-check</code> joined the list when the rule learned to read a hardcoded subject, and <code>rung-order-check</code> with it (Q972).
+A fast gate that stays outside the list declares <code># docs-scope: none</code> with its reason directly above its <code>.PHONY</code>, on either of two grounds: its script names a page only as an instrument, which is the ground <code># queue-scope: none</code> takes <a href="#the-gate-list-gate">below</a>, or it runs no <code>scripts/</code> file to derive a subject from.
 The three store gates joined last, held there by a rule of their own rather than by a derivation, because a gate that hands its store path to a Python entry point shows neither a pathspec nor a hardcoded subject (Q1040); the target runs 23 gates in about 9 seconds.</p>
 <p><strong>A shell edit needs <code>make shellcheck</code> on its own.</strong> Neither subset target includes it.
 Uncached it re-lints all 354 scripts (190 s at load 47 to 65, measured 2026-11-28); with <a href="#the-shellcheck-gate">the verdict cache</a> a run that changed one script takes about a second, against a whole fast fan-out to learn the same thing from <code>make check</code>.
@@ -7917,7 +7929,7 @@ Against a cluster that already has the release installed, it replaces the live r
 </thead>
 <tbody>
 <tr>
-<td>Upgrade with a values key HEAD removed (today: <code>priorityClassAllowlist.configMapName</code>)</td>
+<td>Upgrade with a values key HEAD removed (today: <code>priorityClassAllowlist.configMapName</code>, and <code>egressDestinationAllowlist.configMapName</code>, removed at <code>v2.0.0</code>)</td>
 <td>Fails <strong>at render</strong> with the migration message pointing at <code>docs/operations/upgrade.md</code> — never midway through applying, and never silently accepted. The probe is anchored on the guard still existing in HEAD's templates, so retiring the guard after its deprecation window retires the probe with it.</td>
 </tr>
 <tr>
@@ -7959,6 +7971,38 @@ Override <code>RELEASED_TAG</code> / <code>RELEASED_CHART_OCI</code> to test a s
 </code></pre></div>
 <p>Wired into <code>e2e-reusable.yml</code> <strong>last</strong> among the chart checks — it uninstalls the live release and leaves the cluster on a fresh released→HEAD release, which would invalidate the other checks' baseline.
 Kindnet leg only (<code>e2e-calico.yml</code> passes <code>released_upgrade_check: false</code>): the property is pure Helm semantics, CNI-independent.</p>
+<h3 id="the-registry-mirror-instruments-on-dogfood">The registry-mirror instruments on dogfood<a class="headerlink" href="#the-registry-mirror-instruments-on-dogfood" title="Permanent link">&para;</a></h3>
+<p>Two dogfood scripts read the in-cluster registry mirrors a Kata tenant pulls through, and <a href="../../operations/kata-dind-workloads/#confirming-it-holds">kata-dind-workloads.md</a> says what each tells an operator.
+This section is for someone changing them: why each reading is taken the way it is.
+Both only read and probe, and both act on the dogfood cluster, so they run in a booked session and never in CI.</p>
+<p><strong><code>e2e-mirror-validate.sh</code> grades the mirror's own service, and the manifest fetch is the check that matters.</strong> A mirror whose storage root is unwritable answers 200 on <code>GET /v2/</code> and 500 on every pull, so the <code>v2</code> check alone grades a broken mirror green.
+The <code>catalog</code> check proves the deny proxy each pod fronts its registry with is in the path, and it is graded beside <code>manifest</code> because a deny that also broke pulls would pass on its own.</p>
+<p><strong>Its <code>debug</code> check reads the pod spec, because the network cannot answer it.</strong> The check is that <code>REGISTRY_HTTP_DEBUG_ADDR</code> is set and empty, which unbinds the bundled config's <code>:5001</code> pprof and <code>/metrics</code> listener.
+Each Service declares one port, 5000, and <code>registry-mirror-worker-access</code> admits only TCP/5000, so a connection to a ClusterIP on 5001 never reaches the pod whatever the listener is doing: a probe there grades the Service and the policy, not the config.
+Which way such a probe fails is unmeasured, and both ways are wrong.
+A dropped connection times out and fails a healthy cluster, and a rejected one gives the refusal a probe scores as healthy whether or not the listener is bound.
+An ephemeral container in the pod's own network namespace (<code>kubectl debug --target</code>) would observe the listener, and was not taken: the namespace enforces Pod Security Admission (PSA) <code>restricted</code>, <code>kubectl debug</code> sets no <code>securityContext</code> on the container it injects, and whether that is admitted was never measured.</p>
+<p><strong>The battery proves reachability, never enforcement.</strong> Its probe pod runs in the tenant namespace carrying the workload label, so it rides the same NetworkPolicy pair a worker does and exercises the mirror-side ingress rule for real.
+Every check is still a check that something answers, and the posture is a claim about what does not.
+That half is <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/e2e/egress-negatives.sh"><code>egress-negatives.sh</code></a>, which runs inside the job because the claim is about a Kata worker and the probe pod is not one.</p>
+<p><strong><code>e2e-mirror-hits.sh</code> counts content requests that were served, from a client that is not the battery.</strong> The mirror's access log is the reading no unmirrored pull can write into.
+An unwired client now fails the e2e run outright, because the Kata tenant's egress is closed, so the script is no longer the only signal that the job's pulls rode the mirror.
+It is the one that attributes: the repositories each instance was asked for name which client rode it.
+Three choices in how it reads the log:</p>
+<ul>
+<li><strong>A hit is a request deeper than <code>/v2/</code>.</strong> The kubelet probes <code>/v2/</code> every 10 seconds on two probes per instance, so an instance nothing ever pulled through still accumulates thousands of requests.</li>
+<li><strong>A hit must also be served, 2xx or 3xx.</strong> A mirror answering 500 to everything is the unwritable-storage shape above, not a mirror that worked.</li>
+<li><strong>The remote address is never read.</strong> Every pod fronts its registry with the catalog-deny proxy, so the registry logs <code>127.0.0.1</code> for every request and the client's address survives only in the proxy's log.
+  What discriminates is the request path and the user agent, and the proxy forwards both unchanged.</li>
+</ul>
+<p>Distribution writes one Combined Log Format line per request, beside its structured logrus lines.
+Measured 2026-08-29 on <code>registry:3.1.1</code> at the pinned digest, behind the proxy:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-48-1" name="__codelineno-48-1" href="#__codelineno-48-1"></a>127.0.0.1 - - [29/Aug/2026:07:02:22 +0000] "GET /v2/ HTTP/1.1" 200 2 "" "curl/8.7.1"
+<a id="__codelineno-48-2" name="__codelineno-48-2" href="#__codelineno-48-2"></a>127.0.0.1 - - [29/Aug/2026:07:02:28 +0000] "GET /v2/library/alpine/manifests/3.20 HTTP/1.1" 200 9226 "" "curl/8.7.1"
+</code></pre></div>
+<p>The battery's own requests are excluded by user agent, for the reason <a href="#the-status-you-report-is-a-claim-too">two instruments that share one observable</a> gives: real pulls carry docker's, helm's or buildkit's, and the probe carries curl's.
+The exclusion fails safe.
+An unrecognised client under-counts and reports FAIL, which gets investigated, while a probe whose curl version changes stays excluded, because the pattern is the client name.</p>
 <h2 id="ci-workflows-and-scripts">CI workflows and scripts<a class="headerlink" href="#ci-workflows-and-scripts" title="Permanent link">&para;</a></h2>
 <p>CI must use the same commands as <a href="#running-tests">Running tests</a> above — per-module invocations or the explicit multi-module patterns <code>scripts/go/go-test.sh</code> builds; never <code>go test ./...</code> from the repo root, which does not work with the Go workspace layout.</p>
 <h3 id="pinned-tool-installs-always-via-download-verifiedsh">Pinned tool installs: always via <code>download-verified.sh</code><a class="headerlink" href="#pinned-tool-installs-always-via-download-verifiedsh" title="Permanent link">&para;</a></h3>
@@ -8062,10 +8106,10 @@ For any Go / CRD / chart change you should see runs for <code>build</code>, <cod
 <p><strong><code>e2e</code> and <code>e2e-calico</code> are not on that list, by design (Q675).</strong> Both lanes are merge-group-only, so on a pull request their heavy jobs are <em>always</em> skipped and only the <code>e2e-gate</code> / <code>e2e-calico-gate</code> contexts report.
 An absent e2e run on a PR is therefore the expected state and not a symptom: do not close/reopen chasing one, and do not read the green gate as evidence the suite ran.
 The e2e verdict for a change arrives on its queue entry; to get one earlier, run <code>make e2e</code> locally or dispatch the workflow.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-48-1" name="__codelineno-48-1" href="#__codelineno-48-1"></a>gh<span class="w"> </span>pr<span class="w"> </span>view<span class="w"> </span>&lt;n&gt;<span class="w"> </span>--json<span class="w"> </span>headRefOid<span class="w"> </span>--jq<span class="w"> </span>.headRefOid<span class="w">   </span><span class="c1"># the SHA every check must be attached to</span>
-<a id="__codelineno-48-2" name="__codelineno-48-2" href="#__codelineno-48-2"></a>gh<span class="w"> </span>pr<span class="w"> </span>checks<span class="w"> </span>&lt;n&gt;<span class="w">                                    </span><span class="c1"># are the expected gates PRESENT — not merely un-red?</span>
-<a id="__codelineno-48-3" name="__codelineno-48-3" href="#__codelineno-48-3"></a>gh<span class="w"> </span>api<span class="w"> </span><span class="s2">"repos/:owner/:repo/commits/&lt;sha&gt;/check-runs?per_page=100"</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-48-4" name="__codelineno-48-4" href="#__codelineno-48-4"></a><span class="w">  </span>--jq<span class="w"> </span><span class="s1">'.check_runs[] | "\(.conclusion // .status)\t\(.name)"'</span><span class="w">   </span><span class="c1"># which JOBS ran, for THAT commit only</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-49-1" name="__codelineno-49-1" href="#__codelineno-49-1"></a>gh<span class="w"> </span>pr<span class="w"> </span>view<span class="w"> </span>&lt;n&gt;<span class="w"> </span>--json<span class="w"> </span>headRefOid<span class="w"> </span>--jq<span class="w"> </span>.headRefOid<span class="w">   </span><span class="c1"># the SHA every check must be attached to</span>
+<a id="__codelineno-49-2" name="__codelineno-49-2" href="#__codelineno-49-2"></a>gh<span class="w"> </span>pr<span class="w"> </span>checks<span class="w"> </span>&lt;n&gt;<span class="w">                                    </span><span class="c1"># are the expected gates PRESENT — not merely un-red?</span>
+<a id="__codelineno-49-3" name="__codelineno-49-3" href="#__codelineno-49-3"></a>gh<span class="w"> </span>api<span class="w"> </span><span class="s2">"repos/:owner/:repo/commits/&lt;sha&gt;/check-runs?per_page=100"</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-49-4" name="__codelineno-49-4" href="#__codelineno-49-4"></a><span class="w">  </span>--jq<span class="w"> </span><span class="s1">'.check_runs[] | "\(.conclusion // .status)\t\(.name)"'</span><span class="w">   </span><span class="c1"># which JOBS ran, for THAT commit only</span>
 </code></pre></div>
 <p>Read the output as a <strong>checklist against the expected set above</strong>, not as a pass/fail summary.
 A PR with zero rows, or with only the lightweight docs workflows listed, has not been tested — it just has nothing to fail.</p>
@@ -8098,8 +8142,8 @@ The watcher's <code>ready</code> event already means checks concluded, so it is 
 <p><strong>A skipped job does not mean its steps did not run — resolve the step's owning job, not its file.</strong> <code>gh pr checks</code> reports <em>job</em> names, and a <code>make</code> target's home is a job, not a workflow file: grepping <code>unit-test.yml</code> for <code>scripts-test</code> finds it, but that step lives in the same file's <strong><code>shellcheck</code></strong> job, so a skipped <code>unit-test</code> says nothing about whether the scripts tests ran.
 Reading the workflow source to answer "did my test run?" gives the wrong answer in exactly the case you are checking.
 Resolve it from the run:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-49-1" name="__codelineno-49-1" href="#__codelineno-49-1"></a>gh<span class="w"> </span>run<span class="w"> </span>view<span class="w"> </span>&lt;run-id&gt;<span class="w"> </span>--json<span class="w"> </span><span class="nb">jobs</span><span class="w"> </span>--jq<span class="w"> </span><span class="s1">'.jobs[] | [.name, .conclusion] | @tsv'</span><span class="w">   </span><span class="c1"># which jobs, which verdict</span>
-<a id="__codelineno-49-2" name="__codelineno-49-2" href="#__codelineno-49-2"></a>gh<span class="w"> </span>run<span class="w"> </span>view<span class="w"> </span>&lt;run-id&gt;<span class="w"> </span>--log<span class="w"> </span>--job<span class="w"> </span>&lt;job-id&gt;<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s1">'&lt;an assertion you expect&gt;'</span><span class="w">    </span><span class="c1"># did it actually execute</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-50-1" name="__codelineno-50-1" href="#__codelineno-50-1"></a>gh<span class="w"> </span>run<span class="w"> </span>view<span class="w"> </span>&lt;run-id&gt;<span class="w"> </span>--json<span class="w"> </span><span class="nb">jobs</span><span class="w"> </span>--jq<span class="w"> </span><span class="s1">'.jobs[] | [.name, .conclusion] | @tsv'</span><span class="w">   </span><span class="c1"># which jobs, which verdict</span>
+<a id="__codelineno-50-2" name="__codelineno-50-2" href="#__codelineno-50-2"></a>gh<span class="w"> </span>run<span class="w"> </span>view<span class="w"> </span>&lt;run-id&gt;<span class="w"> </span>--log<span class="w"> </span>--job<span class="w"> </span>&lt;job-id&gt;<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s1">'&lt;an assertion you expect&gt;'</span><span class="w">    </span><span class="c1"># did it actually execute</span>
 </code></pre></div>
 <p>The grepped log line is the proof the assertion ran; the job's conclusion only proves nothing in it failed — and a job that ran nothing also fails nothing.</p>
 <p><strong>Absence of checks is not green (Q383).</strong> There are two distinct ways a PR ends up under-tested, and they need different fixes:</p>
@@ -8336,12 +8380,12 @@ When a PR's scan goes red, check for that issue before debugging the PR: a findi
 <p><strong>govulncheck</strong> — scans each workspace module for vulnerabilities reachable from our code (Go stdlib + dependency CVEs).
 It is symbol-precise: a CVE in a dependency only fails the gate if our code actually calls the affected path.
 Run it locally with:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-50-1" name="__codelineno-50-1" href="#__codelineno-50-1"></a>make vulncheck
+<div class="highlight"><pre><span></span><code><a id="__codelineno-51-1" name="__codelineno-51-1" href="#__codelineno-51-1"></a>make vulncheck
 </code></pre></div>
 <p>A finding usually means bumping the Go toolchain (<code>go</code> directive in <code>go.work</code> + every <code>go.mod</code>, kept in lockstep) for a stdlib CVE, or <code>go get</code>-ing the fixed dependency version for a module CVE.</p>
 <p><strong>trivy</strong> — builds each of the eight published images, plus the <code>fakegithub</code> test fixture and a <code>docker-tools</code> image holding only <code>build-runner</code>'s Docker binaries, and scans each one for fixable HIGH/CRITICAL CVEs in OS packages and bundled libraries.
 Run it locally (requires <code>trivy</code> and <code>docker</code> on <code>PATH</code>) with:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-51-1" name="__codelineno-51-1" href="#__codelineno-51-1"></a>make trivy-scan
+<div class="highlight"><pre><span></span><code><a id="__codelineno-52-1" name="__codelineno-52-1" href="#__codelineno-52-1"></a>make trivy-scan
 </code></pre></div>
 <p>The six images we build from a minimal/distroless or scratch base (<code>gmc</code>, <code>agc</code>, <code>proxy</code>, <code>oomreporter</code>, <code>fakegithub</code>, and the <code>FROM scratch</code> <code>wrapper</code>) <strong>block</strong> the gate — every package in them is one we chose, so a finding is actionable by bumping a dependency or the base digest.
 The <code>worker</code> image is built <code>FROM</code> the upstream <code>ghcr.io/actions/actions-runner</code> and inherits CVEs in the bundled node20 runtime and the runner's own Go binaries that we cannot fix without forking the runner, so its leg is <strong>report-only</strong> (findings printed, never blocks), as are those of <code>build-runner</code> and <code>cache-runner</code>, which are built <code>FROM</code> it.
@@ -8357,7 +8401,7 @@ The signing/attestation steps run only on publish, so PR CI does not exercise th
 The gate <strong>fails on <code>danger</code> findings only</strong> (privileged container, host namespace, dangerous capabilities, missing <code>securityContext</code>, a floating <code>:latest</code> image tag) — a real posture regression in the chart cannot merge — while <code>warning</code>s are reported for visibility.
 False-positive warnings against a Helm-packaged operator chart are tuned to <code>ignore</code>, for both, in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/charts/actions-gateway/polaris.yaml"><code>charts/actions-gateway/polaris.yaml</code></a> (via <code>--merge-config</code>, so every default <code>danger</code> check stays active), each with a justifying comment.
 Run it locally (requires <code>helm</code> and <code>polaris</code> on <code>PATH</code>) with:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-52-1" name="__codelineno-52-1" href="#__codelineno-52-1"></a>make polaris-scan
+<div class="highlight"><pre><span></span><code><a id="__codelineno-53-1" name="__codelineno-53-1" href="#__codelineno-53-1"></a>make polaris-scan
 </code></pre></div>
 <p>This <code>polaris</code> job is path-gated on the chart (and <code>Makefile</code>).
 The operator-facing writeup — including the manual <code>kube-bench</code> CIS scan that complements polaris at the live-cluster layer — is in <a href="../../operations/security-operations/#posture-scanning-preventive">security-operations.md</a>.</p>
@@ -8366,7 +8410,7 @@ The operator-facing writeup — including the manual <code>kube-bench</code> CIS
 <p>The <code>manifest-validate.yml</code> workflow checks that the <strong>shipped install artifact</strong> — the <a href="https://github.com/actions-gateway/github-actions-gateway/tree/main/charts/actions-gateway"><code>actions-gateway</code> Helm chart</a>, the sole install path (Q142) — is well-formed and schema-valid, so a malformed RBAC/CRD/policy file cannot merge silently.
 It is independent of the security gates above (validity, not posture) and path-gated on the manifests, the chart, and the <code>Makefile</code>.
 Run the exact gate locally (requires <code>yamllint</code>, <code>kubeconform</code>, and <code>helm</code> on <code>PATH</code>) with:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-53-1" name="__codelineno-53-1" href="#__codelineno-53-1"></a>make manifest-validate
+<div class="highlight"><pre><span></span><code><a id="__codelineno-54-1" name="__codelineno-54-1" href="#__codelineno-54-1"></a>make manifest-validate
 </code></pre></div>
 <p>It first runs the chart CRD/RBAC drift gates (<code>make chart-crds-check</code> + <code>make chart-rbac-check</code>: the chart's CRD templates and <code>manager-role</code> rules are generated from the controller-gen sources under <code>cmd/*/config/</code>, so a marker change that isn't propagated fails here), then runs two layers over <code>cmd/*/config/**</code> and <a href="https://github.com/actions-gateway/github-actions-gateway/tree/main/charts/actions-gateway"><code>charts/actions-gateway</code></a>:</p>
 <ul>
