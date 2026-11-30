@@ -1,28 +1,19 @@
 #!/usr/bin/env bash
 # Route e2e CI jobs back to GitHub-hosted runners and tear down the on-demand
-# e2e tenant's AGC. The e2e node pool then autoscales to 0 on the cluster
-# autoscaler's own schedule, which this script neither drives nor waits for.
-# See the GKE dogfood plan (indexed in docs/plan/README.md), Part F.
+# e2e tenant's AGC, then scale the system pool back to the running size
+# dogfood/start.sh leaves it in (lib/pool.sh). The e2e node pool autoscales to
+# 0 on the cluster autoscaler's own schedule, which this script neither drives
+# nor waits for. The namespace, App Secret, ResourceQuota,
+# ClusterRunnerTemplate, RunnerSet and NetworkPolicy are left in place, inert
+# without the gateway, so a later e2e-start.sh brings the AGC back.
 #
-# On-demand: deleting the ActionsGateway makes the GMC tear down the
-# per-tenant AGC pod, freeing its standing ~500m CPU on the system node. The
-# namespace, App Secret, ResourceQuota, ClusterRunnerTemplate, RunnerSet, and
-# NetworkPolicy are left in place — inert without the gateway and cheap to keep,
-# so a later e2e-start.sh re-applies the gateway and the AGC comes back.
-#
-# Drain BEFORE delete: the AGC is the only thing that
-# serves jobs already queued on the scale set and the only thing that reaps
-# worker pods. Deleting it under either strands them — a queued job waits
-# forever (wedging its workflow's concurrency group), and an orphaned worker pod
-# carries do-not-disrupt annotations that pin its billable node indefinitely. So
-# this script waits for both to clear first, and on timeout fails BEFORE the
-# delete, leaving the AGC alive to finish the work.
-#
-# Capacity: e2e-start.sh scaled the system pool up for the e2e
-# window; this script scales it back to the running size dogfood/start.sh
-# leaves it in (derived from the deployed always-on tenants — lib/pool.sh).
-# dogfood/stop.sh later takes the whole system pool to 0 for the
-# zero-cost-at-rest state.
+# Drain BEFORE delete: the AGC is the only thing that serves jobs already queued
+# on the scale set and the only thing that reaps worker pods. Deleting it under
+# either strands them: a queued job waits forever, wedging its workflow's
+# concurrency group, and an orphaned worker pod carries do-not-disrupt
+# annotations that pin its billable node. So this script waits for both to
+# clear, and on timeout fails BEFORE the delete, leaving the AGC alive to
+# finish the work.
 #
 # Required env vars (export before running):
 #   PROJECT   GCP project ID (e.g. actions-gateway-dogfood)

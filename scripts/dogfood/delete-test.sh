@@ -1,29 +1,22 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/dogfood/delete.sh: the destructive teardown — the
+# Unit tests for scripts/dogfood/delete.sh, the destructive teardown: the
 # existence check, the occupancy probes the confirmation quotes, the routing
 # reset, the cluster delete, and the post-delete kubeconfig prune and orphan
 # report.
 #
-# Why it is tested: this script destroys the whole dogfood environment, and its
-# only brake is a confirmation the operator reads. What that confirmation says
-# is therefore load-bearing. The dangerous shape is an occupancy probe that
-# fails and reports zero: an operator told "0 worker pods in flight" about a
-# cluster that could not be read approves a delete that kills the AGCs mid-job,
-# and worker pods outlive their AGC with do-not-disrupt annotations pinning
-# billable nodes (one incident stranded 82 spot node-hours). So an unreadable
-# cluster must read "unknown" here, never 0 — and the confirmation must gate
-# every mutation, not just the delete.
+# The script's only brake is a confirmation the operator reads, so what it says
+# is asserted: a failed occupancy probe must read "unknown", never 0 (a zero
+# over an unreadable cluster approves a delete that kills the AGCs mid-job and
+# strands their workers on billable nodes), and the confirmation must gate
+# every mutation, not just the delete. The inverse too: exactly one cluster is
+# deleted, pinned by project and zone, and billable resources that outlived it
+# are reported, never swept.
 #
-# The inverse matters too: nothing may be destroyed that recreate cannot
-# rebuild. The script deletes exactly one cluster, pinned by project and zone,
-# and only reports the billable resources that outlived it rather than sweeping
-# them away.
-#
-# The script is sourced with DELETE_LIB_ONLY=1 so main() does not run;
-# `gcloud`, `kubectl`, `gh` and require_cmd are stubbed, so nothing is deleted
-# anywhere. confirm_or_exit runs for real against a scripted stdin, so the
-# decline path is the real gate rather than a stubbed stand-in.
+# Sourced with DELETE_LIB_ONLY=1 so main() does not run; `gcloud`, `kubectl`,
+# `gh` and require_cmd are stubbed, so nothing is deleted anywhere.
+# confirm_or_exit runs for real against a scripted stdin, so the decline path
+# is the real gate.
 set -euo pipefail
 shopt -s inherit_errexit
 

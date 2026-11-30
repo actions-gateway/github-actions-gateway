@@ -1,37 +1,26 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/dogfood/e2e-mirror-validate.sh: the Phase 2
-# battery that grades whether the in-cluster registry pull-through cache serves.
+# Unit tests for scripts/dogfood/e2e-mirror-validate.sh, the battery that
+# grades whether the in-cluster registry pull-through cache serves. Why each
+# check is taken the way it is: docs/development/testing.md § "The
+# registry-mirror instruments on dogfood". Asserted here:
 #
-# Why it is tested. The script's whole value is that a booked dogfood session
-# gets a verdict rather than a transcript, and every way this kind of battery
-# lies is silent:
+#   1. A check that did not report is a FAIL, in the empty and the partial
+#      case: the expected set is the instance table, not the transcript.
+#   2. `/v2/` answering 200 while the manifest answers 500 (an unwritable
+#      storage root) fails.
+#   3. A push that is ACCEPTED is a failure, not an unexpected-status note.
+#   4. The catalog deny is asserted against a transcript whose manifest checks
+#      still pass, and the manifest check against one whose catalog check does.
 #
-#   1. A probe pod that never ran produces empty output, and a grader that walks
-#      what it received finds no failures in it. Green from an instrument that
-#      measured nothing. So the expected set is the instance table, and an absent
-#      line is a FAIL — asserted below in both the empty and the partial case.
-#   2. `GET /v2/` answers 200 from the API layer alone. A mirror whose storage
-#      root is unwritable serves 200 there and 500 for every pull (the plan's
-#      §3.6 fsGroup finding). A battery that graded only `/v2/` would pass a
-#      mirror that cannot cache anything, so the 200/500 split is pinned here.
-#   3. Read-only is the posture's load-bearing property (§3.1). A push that is
-#      ACCEPTED must be a failure, not an unexpected-status note.
-#   4. The catalog deny fails in two directions and only one of them is
-#      loud. A proxy that is not in the path answers the catalog 200, and a deny
-#      that also swallowed pulls answers everything 403 — so the catalog check is
-#      asserted against a transcript whose manifest checks still pass, and the
-#      manifest check against one whose catalog check does.
+# The expected values were measured against the pinned image: five instances in
+# proxy mode, one real manifest per upstream, all 200 / 200 / 405, with a
+# non-root instance with no writable storage as the control (`/v2/` 200,
+# manifest 500). `debug` is an object read, measured with the script's own
+# jsonpath and its own two controls, below.
 #
-# The expected values the grader asserts were measured rather than read off the
-# design. The three probe checks: five instances in proxy mode against the pinned
-# image, one real manifest per upstream, all 200 / 200 / 405. Its control is a
-# non-root instance with no writable storage, which answers `/v2/` 200 and the
-# manifest 500. `debug` is an object read rather than a probe, measured with the
-# script's own jsonpath and its own two controls, below. See the PR body.
-#
-# The script is sourced with E2E_MIRROR_VALIDATE_LIB_ONLY=1 so main() does not
-# run; `kubectl` is stubbed, so no cluster.
+# Sourced with E2E_MIRROR_VALIDATE_LIB_ONLY=1 so main() does not run; `kubectl`
+# is stubbed, so no cluster.
 set -euo pipefail
 shopt -s inherit_errexit
 

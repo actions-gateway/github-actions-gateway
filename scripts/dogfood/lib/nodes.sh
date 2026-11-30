@@ -5,20 +5,13 @@
 #   # shellcheck source=scripts/dogfood/lib/nodes.sh
 #   source "$REPO_ROOT/scripts/dogfood/lib/nodes.sh"
 #
-# Why this exists: "is the cluster back at rest?" is a billing question,
-# and the obvious probe answers it wrong at exactly the wrong moment.
-# `gcloud container clusters describe --format='value(currentNodeCount)'` prints
-# empty both for a cluster at 0 nodes and for a projection that resolved to
-# nothing, so at-rest and answered-nothing are one reading; a teardown was
-# nearly reported at rest on it through a DNS outage. The full
-# mechanism is in release.md § Confirming the cluster is actually at rest.
-#
-# So these count instances instead. Every Compute Engine instance carries a
-# name, so an empty list means no instances rather than a key that went missing,
-# and the list is deliberately unfiltered: a `--filter` that stops matching (a
-# renamed GKE label, a pool made by hand) returns empty exactly like an idle
-# project. The read's own exit status is checked explicitly, and a failure reads
-# "unknown", never 0, for the same reason lib/workers.sh does.
+# These count Compute Engine instances rather than reading a node count off the
+# cluster object, which prints empty both at 0 nodes and when the read resolved
+# to nothing (docs/operations/release.md § "Confirming the cluster is actually
+# at rest"). The list is deliberately unfiltered: a `--filter` that stops
+# matching (a renamed GKE label, a pool made by hand) returns empty exactly
+# like an idle project. The read's own exit status is checked, and a failure
+# reads "unknown", never 0.
 #
 # Callers must have `set -euo pipefail` active and PROJECT set.
 # shellcheck shell=bash

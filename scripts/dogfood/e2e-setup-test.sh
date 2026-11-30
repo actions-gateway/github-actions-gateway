@@ -2,31 +2,22 @@
 #
 # Unit tests for scripts/dogfood/e2e-setup.sh: the one-time bring-up of the e2e
 # tenant's cluster infra — the nested-virtualization node pool, the Kata
-# runtime, the namespace and the GitHub App Secret.
+# runtime, the namespace and the GitHub App Secret. Two of its silent failures
+# are security properties:
 #
-# Why it is tested: every failure here is silent until much later, and two of
-# them are security properties rather than breakages.
+#   - --workload-metadata=GKE_METADATA on the pool. Without it a runner can
+#     mint the node service account's token from the metadata server, on a
+#     cluster that comes up and passes e2e. The pool is created once and
+#     `node-pools describe` short-circuits every re-run, so a missing flag can
+#     only be fixed by deleting the pool.
+#   - The App private key comes off the keychain through a pipe, so a miss
+#     yields an empty file, not an error. The read must abort, and the key must
+#     never reach argv.
 #
-# --workload-metadata=GKE_METADATA on the pool is the load-bearing one. Kata
-# isolates the kernel, not the pod network, so a pool created without Workload
-# Identity leaves a runner able to mint the node service account's token from
-# the metadata server — a cluster that comes up, passes e2e, and is wrong. The
-# pool is created once and `node-pools describe` then short-circuits every
-# re-run, so the flag can only be fixed by deleting the pool. setup.sh's
-# --workload-pool is the same shape one level up: it went missing from the cluster create for
-# months because every run took the already-exists branch.
-#
-# The secret is the other one. The App private key comes off the keychain
-# through a pipe, so a keychain miss yields an empty file rather than an error,
-# and a Secret created from it fails later as an opaque GAG auth error. It must
-# abort instead — and the key must never reach argv, where `ps` and the shell
-# history can read it.
-#
-# The script is sourced with E2E_SETUP_LIB_ONLY=1 so main() does not run;
-# `gcloud`, `kubectl`, `helm`, `security` and `xxd` are stubbed, so no cluster,
-# no keychain and no billable create. confirm_or_exit and
-# gke_get_credentials_and_verify run for real against those stubs — they are the
-# two gates standing between a fat-fingered run and someone else's cluster.
+# Sourced with E2E_SETUP_LIB_ONLY=1 so main() does not run; `gcloud`, `kubectl`,
+# `helm`, `security` and `xxd` are stubbed, so no cluster, no keychain and no
+# billable create. confirm_or_exit and gke_get_credentials_and_verify run for
+# real against those stubs.
 set -euo pipefail
 shopt -s inherit_errexit
 

@@ -323,6 +323,19 @@ One heading per slice keeps parallel PRs out of each other's hunks.
 
 #### A2-7
 
+- `scripts/dogfood/ci-identity-setup.sh:11`, 16 lines, `docs/operations/release.md` (the trust boundary of the CI gate's identity; its only other copy is an archived plan)
+- `scripts/dogfood/delete.sh:7`, 15 lines, `docs/operations/release.md` (when to delete the dogfood cluster and what survives; no dogfood runbook exists outside `docs/plan/`)
+- `scripts/dogfood/stop.sh:6`, 18 lines, `docs/operations/release.md` (same gap as `delete.sh`)
+- `scripts/dogfood/wait-for-publish.sh:7`, 17 lines, `docs/operations/release.md`
+- `scripts/dogfood/validate-release.sh:490`, 9 lines, `docs/operations/release.md`
+- `scripts/dogfood/validate-release.sh:732`, 9 lines, `docs/operations/release.md`
+- `scripts/dogfood/e2e-start.sh:100`, 28 lines, `docs/operations/p2p-image-distribution.md`
+- `scripts/dogfood/setup.sh:136`, 7 lines, `docs/operations/reference-architectures.md`
+- `scripts/dogfood/setup.sh:168`, 9 lines, `docs/operations/reference-architectures.md`
+- `scripts/dogfood/e2e-mirror-clients.sh:129`, 7 lines, `docs/development/testing.md`
+- `scripts/dogfood/e2e-mirror-clients.sh:267`, 4 lines, `docs/development/testing.md`
+- `scripts/dogfood/setup-test.sh:608`, 10 lines, `docs/development/testing.md`
+
 #### A2-8
 
 - `scripts/ci/check-template-library.sh:8`, 31 lines, `docs/development/testing.md`

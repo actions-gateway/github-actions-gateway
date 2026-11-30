@@ -2,32 +2,22 @@
 #
 # Unit tests for scripts/dogfood/e2e-stop.sh: the on-demand e2e tenant teardown
 # — the routing reset, the two pre-delete drains, the ActionsGateway delete they
-# gate, and the system-pool restore that follows.
+# gate, and the system-pool restore that follows. Both failure directions are
+# silent:
 #
-# Why it is tested: teardown inverts the bring-up's risk. Every failure here is
-# silent and billable in one direction or the other.
+#   - A drain read as converged deletes the AGC under live work, which strands
+#     queued jobs and worker pods (e2e-stop.sh's header says how). So the
+#     drains must run before the delete, and a drain that times out must abort
+#     BEFORE it.
+#   - A healthy teardown stalls: a pod drain scoped cluster-wide waits on the
+#     always-on CI tenant's workers, which never drain, and a routing reset
+#     that ran after the drains would let new e2e jobs keep arriving into the
+#     queue being drained.
 #
-# A drain read as converged deletes the AGC out from under live work: the AGC is
-# the only thing that serves jobs already queued on the scale set and the only
-# thing that reaps worker pods, so a premature delete wedges a queued job's
-# workflow concurrency group forever, and an orphaned worker pod's
-# do-not-disrupt annotations pin its billable node until a human notices (one
-# incident stranded 82 spot node-hours). So the drains must run before the
-# delete, and a drain that times out must abort BEFORE it — leaving the AGC
-# alive to finish the work.
-#
-# The other direction stalls a teardown that is actually healthy: a pod drain
-# scoped cluster-wide waits on the always-on CI tenant's workers, which keep
-# flowing after the e2e window closes and never drain; a routing reset that ran
-# after the drains would let new e2e jobs keep arriving into the queue being
-# drained. Either one burns the whole timeout and reports a converged teardown
-# as stuck — the shape that aborted the v1.3.0-rc.3 gate from the bring-up side.
-#
-# The script is sourced with E2E_STOP_LIB_ONLY=1 so main() does not run;
-# `kubectl`, `gcloud`, `gh` and require_cmd are stubbed, so no cluster and no
-# GitHub. The drains and the pool sizing run for real against those stubs, so
-# this covers the e2e-stop.sh/lib/workers.sh and e2e-stop.sh/lib/pool.sh seams
-# rather than restating what workers-test.sh and pool-test.sh already assert.
+# Sourced with E2E_STOP_LIB_ONLY=1 so main() does not run; `kubectl`, `gcloud`,
+# `gh` and require_cmd are stubbed, so no cluster and no GitHub. The drains and
+# the pool sizing run for real against those stubs, covering the seams with
+# lib/workers.sh and lib/pool.sh.
 set -euo pipefail
 shopt -s inherit_errexit
 

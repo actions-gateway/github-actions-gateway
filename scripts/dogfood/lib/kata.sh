@@ -7,13 +7,12 @@
 #   # shellcheck source=scripts/dogfood/lib/kata.sh
 #   source "$REPO_ROOT/scripts/dogfood/lib/kata.sh"
 #
-# Sourced by both scripts/dogfood/e2e-setup.sh (the one-time infra bootstrap)
-# and scripts/dogfood/ops.sh (kata-install — re-install/upgrade the DaemonSet
-# without re-running the whole billable setup). Keeping the install in one place
-# means the ~30 lines of load-bearing helm flags below are reviewed once, not
-# re-derived per invocation. Callers must set REPO_ROOT, have `set -euo pipefail`
-# active, and point kubectl at the dogfood cluster first (the functions run
-# against the active context — gate them with gke_get_credentials_and_verify).
+# Sourced by scripts/dogfood/e2e-setup.sh (the one-time infra bootstrap) and
+# scripts/dogfood/ops.sh (kata-install, which re-installs or upgrades the
+# DaemonSet without re-running the billable setup). Callers must set REPO_ROOT,
+# have `set -euo pipefail` active, and point kubectl at the dogfood cluster
+# first: the functions run against the active context, so gate them with
+# gke_get_credentials_and_verify.
 # shellcheck shell=bash
 
 # Kata is installed from upstream's OCI Helm chart. Kata no longer publishes the
@@ -78,12 +77,7 @@ kata_install() {
 kata_apply_runtimeclass() {
 	# The `kata` alias -> kata-qemu handler, so the hypervisor can be retargeted
 	# without editing every pod spec. The chart already owns `kata-qemu` itself.
-	#
-	# NOTE: `scheduling` accepts ONLY `nodeSelector` and `tolerations`. An earlier
-	# revision nested them under `scheduling.nodeClassification`, which the API
-	# server rejects outright ("strict decoding error: unknown field
-	# scheduling.nodeClassification").
-	#
+	# `scheduling` accepts ONLY `nodeSelector` and `tolerations`.
 	# nodeSelector pins Kata pods to the e2e pool, not to nodes whose runtime is
 	# ready: the pool's own config carries the label kata-deploy applies on
 	# completion (see KATA_RUNTIME_LABEL_KEY), so a cold node matches before the

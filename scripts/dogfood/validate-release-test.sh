@@ -6,34 +6,26 @@
 # smoke) — plus dispatch_e2e_run (the run-scoped e2e dispatch) and the
 # teardown-time failure diagnostics.
 #
-# Why the pre-billable steps are tested: a failure in either is costly LATE. A run
-# dispatched into a busy concurrency group parks in its single pending slot,
-# where the next push to main cancels it — and the latest run usually is in
-# flight, minutes after a merge — which would abort the gate *after* the node
-# scale-up, RC deploy, and on-demand e2e AGC;
-# a missing .build/cosign aborted the CRD-smoke leg ~25 minutes in, after a full
-# cluster cycle. Both now run before any billable work, and the paths
-# that regress (in-flight wait, timeout, missing/overridden cosign) are
-# asserted here. dispatch_e2e_run is tested because it carries the run-scoped
-# routing (the `runner` input) that replaced the repo-wide GAG_E2E_RUNNER flip
-# — a dispatch that silently dropped the input would
-# re-run the matrix on GitHub-hosted runners and validate nothing.
+# The pre-billable steps are tested because a failure in either is costly LATE:
+# a run dispatched into a busy concurrency group parks in its single pending
+# slot, where the next push to main cancels it, after the node scale-up, RC
+# deploy and e2e AGC; and a missing .build/cosign aborts the CRD-smoke leg
+# after a full cluster cycle. dispatch_e2e_run carries the run-scoped routing
+# (the `runner` input): a dispatch that dropped it would re-run the matrix on
+# GitHub-hosted runners and validate nothing.
 #
-# Why the diagnostics are tested: teardown's scale-to-0 evicts every pod and so
-# destroys the evidence (FailedScheduling reasons above all) that explains a
-# failed gate. Both directions matter: the snapshot must run on failure
-# BEFORE the stop scripts, and a broken snapshot (e.g. no cluster credentials)
-# must never block the teardown that keeps billable nodes from stranding.
+# The diagnostics: teardown's scale-to-0 evicts every pod and destroys the
+# evidence that explains a failed gate. The snapshot must run on failure BEFORE
+# the stop scripts, and a broken snapshot must never block the teardown.
 #
-# Why the reclaim is tested: it is the one path here that tears down a cluster
-# the running process never scaled up, so its trigger has to be exactly
-# an orphaned lease and nothing else — a free target and a live gate must both
-# leave the cluster alone, and the lease has to survive a reclaim that could not
-# finish, or the leak it records is lost. lease-test.sh covers the lease states
-# themselves; this covers what the gate does with each of them.
+# The reclaim is the one path that tears down a cluster the running process
+# never scaled up, so its trigger has to be exactly an orphaned lease: a free
+# target and a live gate must both leave the cluster alone, and the lease has
+# to survive a reclaim that could not finish. lease-test.sh covers the lease
+# states themselves; this covers what the gate does with each of them.
 #
-# The gate script is sourced with VALIDATE_RELEASE_LIB_ONLY=1 so main() does not
-# run; `gh` and `run_status` are stubbed, so no network and no cluster.
+# Sourced with VALIDATE_RELEASE_LIB_ONLY=1 so main() does not run; `gh` and
+# `run_status` are stubbed, so no network and no cluster.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -200,14 +192,10 @@ unset E2E_WORKFLOW
 
 # --- a transient gh read is retried; the dispatch is not --------------------
 #
-# One `HTTP 401: Bad credentials` at 645s of the settle wait killed a
-# v1.5.0-rc.1 run after 43 good polls, with twenty-odd calls succeeding
-# immediately afterwards. The gate polls `gh` for the whole of an hour-long
-# billable window, so a single denial anywhere in it must not be terminal.
-#
-# The direction that would cost a run the other way is the last case here: the
-# dispatch is the one call that is not a read, and repeating it would queue a
-# second e2e run into the concurrency group.
+# The gate polls `gh` for the whole of an hour-long billable window, so a single
+# denial anywhere in it must not be terminal. The dispatch is the one call that
+# is not a read: repeating it would queue a second e2e run into the concurrency
+# group, which the last case here asserts.
 
 GH_ATTEMPTS="${WORKDIR}/gh-attempts"
 GH_FAILS="${WORKDIR}/gh-fails"
@@ -362,17 +350,12 @@ fi
 
 # --- the e2e pool's CPU budget is reserved before CI can compete for it ------
 #
-# The gate is its own competitor: the deploy leg routes CI to GAG, whose
-# `workers` pool autoscales out of the same project-wide CPUS_ALL_REGIONS budget
-# the e2e leg then needs 16 vCPU from. When the budget cannot cover both, the
-# autoscaler refuses the e2e scale-up as a bare FailedScaleUp that names no
-# quota, ~25 minutes in and with a full cluster cycle already paid for. Two
-# v1.3.0-rc.5 runs died there.
-#
-# quota-test.sh owns the arithmetic; this owns the composition — which numbers
+# quota-test.sh owns the arithmetic; this owns the composition: which numbers
 # feed it, that the cap is applied only when it binds, and that the ceiling is
 # always put back. The lib readers are stubbed rather than gcloud, so a case is
-# a set of live values rather than a gcloud format string.
+# a set of live values rather than a gcloud format string. Why the gate
+# reserves: docs/operations/release.md § "The gate reserves the e2e pool's CPU
+# budget".
 
 PROJECT=p ZONE=z CLUSTER=c
 GCLOUD_LOG="${WORKDIR}/quota-gcloud.log"
@@ -1002,9 +985,7 @@ stop lease=held" "$(cat "${STOP_LOG}")"
 # --- progress_reset_unless_held: a spent stream must not outlive its run ---
 #
 # The gate writes no event until after preflight, so until the stream is emptied
-# every reader renders whatever the last run left. That is how release-sentinel
-# reported `passed` for a v1.4.0-rc.2 run while a v1.5.0-rc.1 gate was still in
-# its settle wait, having started nothing.
+# every reader renders whatever the last run left.
 #
 # The teardown block above narrowed lease_process_command to one foreign pid, so
 # restore the liveness stub these cases need: without it `held` arms an orphan
@@ -1058,24 +1039,18 @@ check_contains "an unreadable lease's stream is left alone" "v1.4.0-rc.2" "$(cat
 
 # --- capacity_leg: the admission ladder is evaluated, and its quota rung binds ---
 #
-# The leg drives a MUTATION on the live tenant (it tightens the ResourceQuota to
-# zero headroom), so both directions are asserted here: that the constrained path
-# is really entered, and that the ceiling is put back on every exit — including
-# the failure exits, where a gate that stopped at the error would leave the next
-# run's e2e tenant throttled.
-#
-# Withholding is DERIVED from the modelled ceiling rather than scripted, so a
-# test cannot assert a bind that the patch never caused: the stub recomputes
-# headroom from whatever the leg last patched, exactly as the rung reads it.
+# The leg MUTATES the live tenant (it tightens the ResourceQuota to zero
+# headroom), so both directions are asserted: that the constrained path is
+# really entered, and that the ceiling is put back on every exit, the failure
+# exits included. Withholding is DERIVED from the modelled ceiling rather than
+# scripted: the stub recomputes headroom from whatever the leg last patched, so
+# a test cannot assert a bind that the patch never caused.
 
 # capacity_leg is run IN THIS SHELL, output redirected to a file, rather than
 # captured through $(...). Command substitution forks a subshell, which swallows
-# every global the leg sets — the stub's ceiling, and E2E_QUOTA_RESTORE, which
-# main()'s teardown reads. Assertions on those then observe the value the test
-# set and pass for any implementation (measured twice: with the stub state in
-# shell variables, deleting the leg's rung check reddened no ceiling assertion;
-# and with the leg in $(...), deleting restore_e2e_quota's clear left "the happy
-# path leaves nothing to undo" green).
+# every global the leg sets (the stub's ceiling, and E2E_QUOTA_RESTORE, which
+# main()'s teardown reads), and assertions on those then pass for any
+# implementation.
 #
 # The stub's own state stays in files regardless: cheap, and it keeps the model
 # inspectable between cases.

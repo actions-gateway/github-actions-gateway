@@ -4,21 +4,14 @@
 #   # shellcheck source=scripts/dogfood/lib/quota.sh
 #   source "$REPO_ROOT/scripts/dogfood/lib/quota.sh"
 #
-# Why this exists: the release gate runs two legs that draw on one
-# project-wide CPU limit. Its deploy leg routes CI to GAG, whose `workers` pool
-# autoscales to 8 e2-standard-4 nodes; its e2e leg then needs 2 n2-standard-8
-# nodes the autoscaler cannot get, and reports `FailedScaleUp: GCE quota
-# exceeded` without ever naming the quota. Two v1.3.0-rc.5 runs died that way,
-# after three wrong diagnoses that chased the family and regional quotas.
+# The release gate's deploy and e2e legs draw on one project-wide CPU limit, so
+# the e2e and system pools' ceilings come off the live budget first and
+# `workers` gets an autoscale max derived from what is left. Why, and why
+# raising the limit does not help: docs/operations/release.md § "The gate
+# reserves the e2e pool's CPU budget".
 #
-# Raising the limit moves the collision rather than removing it, so the
-# competition is capped here instead: the e2e and system pools' ceilings come
-# off the live budget first, and `workers` gets an autoscale max derived from
-# what is left.
-#
-# The budget is read live on purpose. A limit transcribed into a script or a doc
-# is a number that ages — CPUS_ALL_REGIONS has already gone from 32 to 64
-# — and the arithmetic that depends on it ages with it.
+# The budget is read live on purpose: a limit transcribed into a script or a
+# doc is a number that ages, and the arithmetic that depends on it ages with it.
 #
 # Callers must have `set -euo pipefail` active and PROJECT, CLUSTER and ZONE set.
 # shellcheck shell=bash
@@ -90,14 +83,10 @@ pool_machine_type() {
 # benchmark pools), which is a distinct answer from a failed read: that returns
 # 1.
 #
-# GKE omits minNodeCount when it holds its 0 default, so the row arrives with a
-# leading empty field — ",8", not "0,8" — and the max lands in min unless the
-# split preserves it. An absent min is printed as the 0 it stands for. Same
-# proto3 omission as currentNodeCount.
-#
-# The separator is a comma rather than value()'s default tab because tab is an
-# IFS *whitespace* character: `read` drops leading runs of it whatever IFS is
-# set to, so no IFS can recover the empty first field from a tab-separated row.
+# GKE omits minNodeCount when it holds its 0 default, so the row arrives as
+# ",8", and an absent min is printed as the 0 it stands for. The separator is a
+# comma because value()'s default tab is IFS whitespace: `read` drops a leading
+# run of it whatever IFS is set to, so the empty first field would be lost.
 pool_autoscaling() {
 	local row min max
 	row="$(gcloud container node-pools describe "$1" \

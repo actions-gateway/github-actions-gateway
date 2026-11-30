@@ -1,18 +1,11 @@
 #!/usr/bin/env bash
 #
 # release-sentinel.sh — wake a session when the release-validation gate moves.
-#
-# Launched as a BACKGROUND TASK beside `validate-release.sh`, which runs for
-# roughly an hour. It sleeps between polls (no idle tokens) and EXITS when the
-# session has something worth telling the operator; the background-task exit is
-# what wakes the session, and the report on stdout is the wake payload. Modeled
-# on pr-sentinel, which does the same for a pull request.
-#
-# The cadence is EVENT-DRIVEN, not clock-driven. "Report every N minutes" would
-# spend a session's attention on ticks where nothing changed; the gate's phase
-# transitions are the events an operator actually wants, and there are about
-# eight of them. The poll interval below only bounds how quickly a transition is
-# noticed — it never produces a report on its own.
+# Launched as a BACKGROUND TASK beside `validate-release.sh`: it sleeps between
+# polls and EXITS when there is something to tell the operator, so the exit is
+# the wake and the report on stdout is the wake payload. Why the cadence is
+# event-driven, and how a quiet gate is told from a stalled one:
+# docs/operations/release.md § "Run it detached; the sentinel reports it back".
 #
 # Exit-worthy events (one per run):
 #   phase    the gate entered (or finished) a phase since this watcher started
@@ -25,17 +18,9 @@
 # Every event exits 0: the exit is the wake, not a verdict. The gate's own exit
 # status is the verdict, and the gate is a separate background task.
 #
-# Quiet on its own is not evidence of a wedge. Through the e2e leg the
-# stream's only writer is the relayed spec heartbeat, which needs a fetchable
-# job log; GitHub served `BlobNotFound` for the whole of one 30-minute run that
-# PASSED, and since the stall threshold is shorter than a healthy leg that made
-# a false stall certain rather than merely possible. So a quiet stream is
-# reconciled against the run's own status before it is reported.
-#
-# It reads the gate's own event stream — a local file this repo's scripts write
-# — plus that one run-status lookup. Both are structured state, not log text.
-# The one piece of text originating elsewhere is the relayed e2e heartbeat,
-# which is capped and framed as data in the report.
+# It reads the gate's own event stream plus one run-status lookup, both
+# structured state. The one piece of text originating elsewhere is the relayed
+# e2e heartbeat, which is capped and framed as data in the report.
 #
 # Usage:
 #   scripts/dogfood/release-sentinel.sh [progress-file]
@@ -105,28 +90,21 @@ classify() {
 # "in_progress", "completed", …), or the empty string when GitHub cannot be
 # asked.
 #
-# This reads the run record, not the job log: `gh run view` resolves
-# repos/{repo}/actions/runs/{id}, while the heartbeat relay reads
-# repos/{repo}/actions/jobs/{id}/logs, which redirects to blob storage. They
-# fail independently — measured on a gate that watched a
-# run through to `completed`/`success` on this same call while the log endpoint
-# served nothing for its entire duration. So this is not a signal derived from
-# the log that would put the detector back where it started.
+# This reads the run record (repos/{repo}/actions/runs/{id}), not the job log
+# the heartbeat relay reads (…/actions/jobs/{id}/logs, which redirects to blob
+# storage). The two fail independently, so this is not derived from the log.
 sentinel_run_status() {
 	gh run view "$2" --repo "$1" --json status --jq '.status' 2>/dev/null || true
 }
 
 # waiting_on_live_run_p JSON — true when the gate is parked on a run GitHub does
-# not report as finished. Quiet is expected then, however long it lasts: the
-# gate is waiting by design, and the relay is the only thing with anything to
-# say.
+# not report as finished. Quiet is expected then, however long it lasts.
 #
-# Only `completed` denies it. Anything else — a live status, one GitHub adds
-# later, or no answer at all because gh is unauthenticated or unreachable — is
-# not positive evidence of a wedge, and this detector's expensive failure is
-# crying wolf. A gate genuinely stuck on a run that never concludes is already
-# owned elsewhere: e2e-run-watch.sh's own deadline fails the gate, which
-# reaches this watcher as a `failed` event.
+# Only `completed` denies it. Anything else (a live status, one GitHub adds
+# later, or no answer because gh is unauthenticated or unreachable) is not
+# positive evidence of a wedge, and this detector's expensive failure is crying
+# wolf. A run that never concludes is e2e-run-watch.sh's deadline to catch: it
+# fails the gate, which reaches this watcher as a `failed` event.
 waiting_on_live_run_p() {
 	local json="$1" repo id
 	repo="$(status_field "$json" runRepo)"
@@ -154,12 +132,8 @@ stalled_p() {
 stall_marker() { printf '%s.stall' "${SENTINEL_STREAM}"; }
 
 # stall_reported_p JSON — true when this exact quiet has already been reported.
-#
-# A stall does not clear on its own. The gate stays quiet, so `idle` is still
-# over the threshold the moment a relaunched watcher looks, and the stall is
-# evaluated before the first sleep — without memory the watcher exits instantly
-# on every relaunch and the session spins reporting one event forever, the same
-# shape as the post-`ready` relaunch loop in docs/development/parallel-dispatch.md.
+# A stall does not clear on its own and is evaluated before the first sleep, so
+# without memory a relaunched watcher would exit instantly, forever.
 #
 # Memory silences a repeat, never a fact. It re-arms two ways: any new event in
 # the stream is a different quiet, and a quiet that has deepened by another full

@@ -3,15 +3,9 @@
 # Unit tests for scripts/dogfood/start.sh: wait_agc_rollout, the readiness wait
 # that gates every dogfood bring-up.
 #
-# Why it is tested: the wait it replaced was a pod-label `kubectl wait`, which
-# selects the outgoing ReplicaSet's pod during a rollout. That pod is
-# terminating and never reaches Ready, so the wait burned its whole budget and
-# kubectl then reported every selected pod as timed out — including the healthy
-# new one — turning a successful AGC rollout into a failed bring-up. A release
-# validation run died there with the AGC 1/1 Running. The regression is silent
-# (it looks like a genuine timeout), so the shape of the wait is asserted here:
-# it must track the Deployment's rollout, never a pod selector.
-#
+# The wait must track the Deployment's rollout, never a pod selector, which
+# turns a successful AGC rollout into a failed bring-up that looks like a
+# genuine timeout (wait_agc_rollout says how).
 # The script is sourced with START_LIB_ONLY=1 so main() does not run; `kubectl`
 # is stubbed, so no cluster.
 set -euo pipefail

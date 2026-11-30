@@ -1,40 +1,22 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/dogfood/e2e-mirror-hits.sh: the Phase 3 reading
-# that says whether the job's pulls actually rode the mirror.
+# Unit tests for scripts/dogfood/e2e-mirror-hits.sh, the reading that says
+# whether a job's pulls rode the mirrors. Why a hit is defined as it is:
+# docs/development/testing.md § "The registry-mirror instruments on dogfood".
+# Asserted here:
 #
-# Why it is tested. Phase 3 ran with an allow-all `e2e-open-egress` still on the
-# Kata overlay, so the e2e suite was green whether the wiring worked or not and
-# this counter was the only thing that separated the two. Phase 4 deleted that
-# policy, which makes an unwired client fail the run rather than pass it quietly
-# — but the counter is still what attributes a pull to a client and names the
-# repositories the plan's §3.4 audit point reads, on a booked dogfood session
-# that costs a pool resize to repeat. Every way it could lie is silent:
+#   1. The parser matches the format it will meet: the fixture below is a
+#      verbatim registry:3.1.1 proxy-mode capture.
+#   2. The kubelet's `/v2/` probes do not count.
+#   3. An instance whose log cannot be read is a FAIL with its own reason: the
+#      expected set is the declared instance table, not what was received.
+#   4. A mirror answering 500 to every pull accumulates content requests and
+#      serves none, so content alone must not grade it green.
+#   5. e2e-mirror-validate.sh's own requests are excluded by user agent, and
+#      both directions are asserted.
 #
-#   1. A query that never matches counts zero. Here zero is a FAIL, so a broken
-#      parser wastes the session rather than passing it — which is the safe
-#      direction and still the wrong outcome. The log fixture below is a VERBATIM
-#      capture from registry:3.1.1 in proxy mode (2026-08-28, the digest the
-#      manifests pin), so the parser is asserted against the format it will meet.
-#   2. The kubelet probes `/v2/` twice per instance every 10-20 seconds, so a
-#      request count over an instance nothing pulled through is in the thousands.
-#      The `/v2/` root must not count, and that is asserted directly.
-#   3. An instance whose log cannot be read reports nothing, and a grader walking
-#      what it received finds nothing wrong with it. The expected set is the
-#      declared instance table, so an absent line is a FAIL with its own reason.
-#   4. A mirror answering 500 to every pull is the §3.6 fsGroup shape. It is
-#      reached, so it accumulates content requests; none are served. Content
-#      alone would grade it green.
-#   5. The Phase 2 battery writes into the same log. e2e-mirror-validate.sh
-#      fetches a manifest and attempts an upload against every instance, so a
-#      session that runs it first — the plan's own sequence, and Phase 4's —
-#      leaves all five non-zero before the job starts. Measured 2026-08-28 on
-#      the dogfood cluster: the battery alone is 2 content and 1 served per
-#      instance, a PASS from an instrument that measured nothing. The probe is
-#      told apart by its user agent, and BOTH directions are asserted below.
-#
-# The script is sourced with E2E_MIRROR_HITS_LIB_ONLY=1 so main() does not run;
-# `kubectl` is stubbed for the one case that needs it, so no cluster.
+# Sourced with E2E_MIRROR_HITS_LIB_ONLY=1 so main() does not run; `kubectl` is
+# stubbed for the one case that needs it, so no cluster.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -69,22 +51,15 @@ check_contains() {
 # --- the fixture -------------------------------------------------------------
 #
 # Captured from `docker logs` of registry:3.1.1 run in proxy mode with the
-# Deployment's own env (REGISTRY_PROXY_REMOTEURL, the empty debug addr, access
-# log enabled), probed with curl. Both line shapes are here — the structured
-# logrus lines and the Combined Log Format access lines — because the parser has
-# to pick the second out of the first, and a fixture holding only the shape it
-# wants would not test that.
+# Deployment's own env, probed with curl. Both line shapes are here, the
+# structured logrus lines and the Combined Log Format access lines, because the
+# parser has to pick the second out of the first. The curl lines are what
+# e2e-mirror-validate.sh writes and the docker line is the shape a real pull
+# writes; both in one fixture is what makes the probe exclusion testable.
 #
-# The curl lines are verbatim from that capture and are exactly what the Phase 2
-# battery writes; the docker line is the shape a real pull writes. Keeping both
-# in one fixture is what makes the probe exclusion testable at all.
-#
-# THEIR CLIENT ADDRESS IS HISTORY, not the current shape. That capture predates
-# the catalog-deny proxy, so a mirror now logs 127.0.0.1 for every request and
-# the source survives only in the proxy's own log. The lines are left verbatim
-# rather than restamped -- a capture edited to look current is a measurement
-# nobody took -- and nothing here reads the address anyway: what discriminates
-# is the request path and the user agent.
+# The client addresses are as captured and must not be restamped. A mirror
+# behind the catalog-deny proxy logs 127.0.0.1 instead, and nothing here reads
+# the address.
 measured_log() {
 	cat <<'LOG'
 time="2026-08-28T15:22:58.1Z" level=info msg="using inmemory blob descriptor cache" environment=development go.version=go1.25.9 instance.id=01a048f7 service=registry version=3.1.1

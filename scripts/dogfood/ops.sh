@@ -1,16 +1,11 @@
 #!/usr/bin/env bash
-# Recurring dogfood/e2e maintenance + debug ops, folded into one reviewed
-# dispatcher so they aren't hand-typed ad hoc with per-command
-# PROD_GUARD_OVERRIDEs each time. Each subcommand pins --project/--zone
-# on every gcloud call and verifies the resolved kubectl context (via
-# gke_get_credentials_and_verify) before any mutating kubectl call, exactly like
-# the setup/start/stop lifecycle scripts.
-#
-# Why there is no PROD_GUARD_OVERRIDE inside: the prod-guard hook parses ad-hoc
-# Bash tool calls, not the kubectl/gcloud commands *inside* a `bash scripts/...`
-# invocation (docs/development/kind-iteration.md § Verify the resolved target),
-# so scripting an op is what makes it hook-exempt — reviewed once here instead
-# of overridden per command. The target pinning below is the real safety layer.
+# Recurring dogfood/e2e maintenance + debug ops in one reviewed dispatcher.
+# Each subcommand pins --project/--zone on every gcloud call and verifies the
+# resolved kubectl context (gke_get_credentials_and_verify) before any mutating
+# kubectl call, like the setup/start/stop lifecycle scripts. That pinning is
+# the safety layer: the prod-guard hook does not parse the kubectl/gcloud
+# commands inside a `bash scripts/...` invocation
+# (docs/development/kind-iteration.md § Verify the resolved target).
 #
 # Idempotent + safe to re-run: a pool resize to the current node count is a
 # no-op, `helm upgrade --install` and `kubectl apply` converge, `rollout

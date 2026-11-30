@@ -3,14 +3,11 @@
 # Unit tests for scripts/dogfood/lib/quota.sh — the global CPU-budget arithmetic
 # the release gate reserves the e2e pool's capacity with.
 #
-# Why this is tested: every way it can be wrong is silent and expensive. A
-# reservation that comes out too large caps CI for no reason; one that comes out
-# too small lets the deploy leg hold the budget the e2e leg needs, and the
-# autoscaler refuses that scale-up as a bare `FailedScaleUp: GCE quota exceeded`
-# that names no quota — the failure mode that cost two v1.3.0-rc.5 runs and
-# three wrong diagnoses. The quota read is the other half: an unreadable project
-# must never read as an unlimited one, exactly as in lib/nodes.sh and
-# lib/workers.sh. gcloud is stubbed, so no network and no project.
+# Both errors are silent: a reservation too large caps CI for no reason, and
+# one too small lets the deploy leg hold the budget the e2e leg needs, which
+# the autoscaler refuses as a bare `FailedScaleUp: GCE quota exceeded`. An
+# unreadable project must never read as an unlimited one. gcloud is stubbed,
+# so no network and no project.
 set -euo pipefail
 shopt -s inherit_errexit
 
