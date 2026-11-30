@@ -1,60 +1,11 @@
 #!/usr/bin/env bash
 #
-# Phase 2 validation: does the in-cluster registry pull-through cache
-# actually serve? Applies to a cluster `e2e-start.sh` has already brought up —
-# this script only reads and probes, it never applies a manifest.
-#
-# Why a script rather than a hand-typed curl session: Phase 3 re-runs the
-# same battery once the clients are wired, and Phase 4 re-runs it again under the
-# tight policy. A booked dogfood session is the scarce resource in all three, so
-# the battery is a command rather than a transcript.
-#
-# WHAT THIS COVERS AND WHAT IT DOES NOT. The plan's §3.6 build notes were all
-# taken against the image locally with `docker`, so nothing cluster-side —
-# scheduling, probes, the policies, volume permissions — was covered. This closes
-# that half for the mirror's own service:
-#
-#   available   every declared instance's Deployment reports Available.
-#   v2          GET /v2/ answers 200 through the Service.
-#   manifest    a real upstream manifest fetch answers 200. THIS is the check
-#               that matters: a mirror whose storage root is unwritable answers
-#               200 on /v2/ and 500 on every pull (measured, §3.6 — the fsGroup
-#               finding), so the `v2` check alone grades a broken mirror green.
-#   push        POST /v2/<name>/blobs/uploads/ is refused. §3.1's read-only
-#               property, measured on the cluster rather than argued.
-#   catalog     GET /v2/_catalog is refused with 403. This proves
-#               the deny proxy each pod fronts its registry with is in the path.
-#               Graded beside `manifest` on purpose — a deny that also broke
-#               pulls would pass this check on its own, and the pair is what
-#               makes either reading mean anything.
-#   debug       REGISTRY_HTTP_DEBUG_ADDR is set and empty in the pod spec, which
-#               is what unbinds the bundled config's :5001 pprof + /metrics
-#               listener.
-#
-# `debug` is read off the object rather than probed over the network, and the
-# network is the reading that cannot work. Each Service declares one port
-# (5000/5000) and `registry-mirror-worker-access` admits only TCP/5000, so a
-# connection to a ClusterIP on 5001 never reaches the pod whatever the listener
-# is doing: the dataplane decides the result, so the probe grades the Service
-# and the policy rather than the config it names. Which way it fails is
-# unmeasured and both ways are wrong: an unmatched ClusterIP port that is dropped
-# times out, failing a healthy cluster, and one that is rejected gives the same
-# refusal a probe scores as healthy whether or not the listener is bound.
-#
-# The other observable reading is an ephemeral container in the pod's own netns
-# (`kubectl debug --target`). Not taken: this namespace enforces PSA
-# `restricted`, `kubectl debug` sets no securityContext on the container it
-# injects, and whether that is admitted is a venue question no run here can
-# settle. An object read has no venue.
-#
-# It does NOT prove enforcement, and not because the probe pod is the wrong
-# vehicle: it runs in the tenant namespace carrying the workload label, so it
-# rides the same NetworkPolicy pair a worker does and exercises the mirror-side
-# `registry-mirror-worker-access` ingress rule for real. What it cannot show is a
-# path that is NOT here — every check above is a reachability check, and the
-# posture is a claim about what is unreachable. That half is
-# scripts/e2e/egress-negatives.sh, which runs inside the job because the claim is
-# about a Kata worker and this pod is not one.
+# e2e-mirror-validate.sh — does the in-cluster registry pull-through cache
+# serve, and refuse what it must? Grades six checks per declared mirror
+# instance (available, v2, manifest, push, catalog, debug) from a probe pod in
+# the tenant namespace. It reads and probes a cluster `e2e-start.sh` has already
+# brought up, and never applies a manifest. Why each check is taken the way it
+# is: docs/development/testing.md § "The registry-mirror instruments on dogfood".
 #
 # Required env vars (export before running):
 #   PROJECT   GCP project ID (e.g. actions-gateway-dogfood)
@@ -69,8 +20,7 @@
 #   PROBE_TIMEOUT     seconds to wait for the probe pod to finish (default: 180)
 #
 # Exit: 0 when every check passes, 1 on any failure — including a check that
-# produced no result at all, which is the failure mode a battery like this hides
-# best (see grade_probe_output).
+# produced no result at all (see grade_probe_output).
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -316,7 +266,8 @@ main() {
 
 	gke_get_credentials_and_verify "${PROJECT}" "${ZONE}" "${CLUSTER}"
 
-	# The probe runs in the tenant namespace on purpose (see the header), so its
+	# The probe runs in the tenant namespace on purpose, to ride the NetworkPolicy
+	# pair a worker does, so its
 	# absence is a precondition failure with a named remedy rather than a check
 	# that quietly grades nothing.
 	if ! kubectl get namespace "${TENANT_NAMESPACE}" >/dev/null 2>&1; then

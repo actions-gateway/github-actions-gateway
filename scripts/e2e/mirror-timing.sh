@@ -2,85 +2,56 @@
 #
 # mirror-timing.sh — is a registry-mirror cache hit distinguishable from a miss
 # FROM INSIDE A KATA GUEST, across the bridge NAT, on the shipped Deployment
-# shape?
+# shape? Runs in the job beside egress-negatives.sh, fetches each reference's
+# blob once cold (a miss) and once again later (a hit), and reports whether the
+# two arms overlap. What the reading means for an operator, and what it does not
+# decide: docs/operations/kata-dind-workloads.md#choosing-a-mirror-topology.
 #
-# WHY IT RUNS IN THE JOB. The same reason egress-negatives.sh does, beside which
-# it runs: the claim is about a Kata worker, whose inner containers reach the
-# network through a bridge NAT inside a micro-VM guest, and a plain pod sits
-# somewhere else on that path. An earlier reading taken from a laptop over the
-# public internet bounded the channel rather than measuring it where an attacker
-# sits, and that is the gap this closes.
-#
-# WHAT IT DOES NOT DECIDE. Nothing about the mirror topology. `/v2/_catalog` is
-# refused on every instance, so timing is now the whole of what a shared
-# cache exposes rather than the smaller half of it — which raises what this
-# reading is worth without letting it settle the choice. A confirmed channel
-# cannot make a shared set private and a refuted one cannot make it more so, and
-# an operator whose tenants must not learn what each other build should take the
-# isolated topology without waiting for this. See
-# docs/operations/kata-dind-workloads.md#choosing-a-mirror-topology.
-#
-# HOW THE ARMS ARE BUILT, and why not the obvious way. A warm
-# repository against a cold one gives two arms of different blobs, so every
-# sample carries its blob's size as well as its cache state. Here each reference
-# contributes BOTH arms: fetched once cold (a miss) and once again later (a hit),
-# so the pair differs only in cache state. Blob size, which dominates transfer
-# time, is held fixed by construction rather than argued away.
-#
-# The fetches are interleaved rather than run as two passes, because two passes
+# THE FETCHES ARE INTERLEAVED rather than run as two passes, because two passes
 # put every miss before every hit and any drift in the network over the run
 # lands entirely on the difference. Each hit is deliberately NOT taken
 # immediately after its own miss either, which would time the most favourable
 # moment a hit ever has.
 #
-# COLDNESS CANNOT BE VERIFIED FROM HERE, and pretending otherwise is the way this
-# probe would lie. The references below are chosen because the suite does not
-# pull them, but nothing in the job can ask the mirror what it already holds. A
-# reference the cache already had reports a "miss" that is really a hit, which
-# NARROWS the apparent gap — so a contaminated sample under-reports the channel
-# and never invents one. Every sample is printed rather than only the summary,
-# so a miss arm holding a hit-shaped outlier is visible to whoever reads it.
+# COLDNESS CANNOT BE VERIFIED FROM HERE. The references below are chosen because
+# the suite does not pull them, but nothing in the job can ask the mirror what
+# it already holds. A reference the cache already had reports a "miss" that is
+# really a hit, which NARROWS the apparent gap — so a contaminated sample
+# under-reports the channel and never invents one. Every sample is printed
+# rather than only the summary, so a miss arm holding a hit-shaped outlier is
+# visible to whoever reads it.
 #
-# READ WHICH VERDICT THAT PROTECTS, because it is not the one it sounds like. A
-# gap that survives contamination is real, so SEPARATED is trustworthy. It buys
-# OVERLAPPING nothing: contamination is the leading alternative explanation for
-# exactly that null, so a null is the WEAKER reading rather than the safe one,
-# and it is also the likelier outcome, so this is the common case rather than
-# the corner. An OVERLAPPING run says the arms did not separate HERE. It does
-# not say there is no channel.
+# READ WHICH VERDICT THAT PROTECTS. A gap that survives contamination is real,
+# so SEPARATED is trustworthy. It buys OVERLAPPING nothing: contamination is the
+# leading alternative explanation for exactly that null, so a null is the
+# WEAKER reading rather than the safe one, and it is also the likelier outcome.
+# An OVERLAPPING run says the arms did not separate HERE. It does not say there
+# is no channel.
 #
 # CARRY THAT CAVEAT WHEREVER THE VERDICT GOES. When a window's reading is folded
-# into docs/operations/kata-dind-workloads.md#choosing-a-mirror-topology, the
-# result without "OVERLAPPING is the weaker reading" is worse than no result: an
-# operator reads a null as "no channel" and takes the shared topology on it. The
-# operator page is the long-lived copy and this header is not, so the caveat has
-# to travel rather than be looked up.
+# into the operator page, the result without "OVERLAPPING is the weaker
+# reading" is worse than no result: an operator reads a null as "no channel"
+# and takes the shared topology on it.
 #
 # THE PROBE WARMS ITS OWN REFERENCES, so it is single-shot per mirror pod. The
 # cache is an emptyDir on a long-lived Deployment and these four references are
 # cold only until this runs once. A second run against a surviving pod has a
 # fully contaminated miss arm and reports a clean-looking OVERLAPPING WITHOUT
 # refusing, which nothing here catches. Only the first reading against a given
-# mirror pod counts; a later one is expected to overlap and is not a finding.
+# mirror pod counts.
 #
 # THE WHOLE PROBE RESTS ON ONE ASSUMPTION: that resolving a digest does not warm
 # the blob. blob_digest fetches every manifest before any timing, so if proxy
 # mode prefetched layers on manifest resolution then every blob would be warm
 # before the first "miss" and every run would report OVERLAPPING. It is
 # consistent with the reading measured 2026-08-28 -- manifests overlapped because a
-# pull-through cache revalidates them upstream, while blobs did not -- and with
-# blob content being stored separately, but it has not been measured directly.
-# The printed samples are what would show it: a miss arm indistinguishable from
-# its hit arm on EVERY reference is that failure, not a refuted channel.
+# pull-through cache revalidates them upstream, while blobs did not -- but it
+# has not been measured directly. The printed samples are what would show it: a
+# miss arm indistinguishable from its hit arm on EVERY reference is that
+# failure, not a refuted channel.
 #
-# THE VERDICT IS THE OVERLAP, NOT THE RATIO. Two medians an order of magnitude
-# apart still leak nothing if the distributions overlap, because an attacker
-# sees one sample and not a median. So the line that matters is whether the
-# slowest hit is faster than the fastest miss.
-#
-# IT REPORTS AND DOES NOT FAIL. A timing threshold enforced in CI is a flake
-# generator, and what is wanted is a reading to sharpen guidance rather than a
-# gate. The only failure is a reading that could not be taken at all.
+# IT REPORTS AND DOES NOT FAIL, because a timing threshold enforced in CI is a
+# flake generator. The only failure is a reading that could not be taken.
 #
 # Usage:
 #   scripts/e2e/mirror-timing.sh

@@ -2,96 +2,10 @@
 #
 # gate-list.sh - Render, or reconcile, the lists `make check` derives from: the
 # gates it runs, and the scripts/ suites its `scripts-test` gate fans out over.
-#
-# Kept by hand, the gate list took three copies: a bulk `.PHONY` block at
-# the top of the Makefile, the prose enumeration in `check:`'s own `##` help, and
-# a second prose enumeration in docs/development/testing.md. Every gate-adding PR
-# edited all three and concurrent branches conflicted on all three, while the
-# copies still drifted — testing.md never named license-header-check or
-# conflict-markers-check, both of which `make check` had been running.
-# SCRIPTS_TESTS carried the same defect in the same file: a `##` help line naming
-# every suite in prose, so two suite-adding PRs conflicted by construction, and
-# it had already drifted to 50 names for 55 suites.
-#
-# The source of truth is now CHECK_FAST_GATES + CHECK_HEAVY_GATES (gates) and
-# SCRIPTS_TESTS (suites) in the root Makefile, which the caller passes in already
-# expanded by make. `--list` renders the gates with each one's own `##`
-# description and `--list-suites` renders the suites, so the docs and the help
-# text can name a target instead of transcribing a list. `--check` is the drift
-# gate: a derived list that can go stale silently is worse than honest copies, so
-# this asserts every consumer still agrees with those variables.
-#
-# What --check asserts, and what it deliberately does not:
-#   1. Every gate is declared .PHONY exactly once and carries a `##` help line —
-#      otherwise `--list` prints a gate with no description, or make treats a
-#      gate name as a file target.
-#   2. `check:`'s recipe runs exactly CHECK_HEAVY_GATES, in order, as its
-#      per-line $(MAKE) invocations, and its fan-out line expands
-#      CHECK_FAST_GATES and nothing else. This is what keeps `--list` complete:
-#      a gate wired straight into the recipe would run without being listed.
-#   3. No target is declared .PHONY twice — the bulk block cannot come back.
-#   4. QUEUE_GATES is a subset of CHECK_FAST_GATES, the claim its comment makes.
-#   5. testing.md cites `make list-gates` and `make list-script-tests`. This keeps
-#      the doc's correct references alive; it cannot detect a transcribed list
-#      added *beside* the pointer, which stays a review concern.
-#   6. SCRIPTS_TESTS and the scripts/**/*-test.sh files on disk name the same
-#      set, modulo NON_SUITE_TESTS below. A suite on disk but not in the variable
-#      never runs — a disarmed gate that reports green — and one in the variable
-#      but not on disk fails the fan-out on a missing file.
-#   7. QUEUE_GATES is complete, not only a subset: no fast gate outside it
-#      selects a backlog item. Rule 4 alone let em-dash-check and
-#      page-density-check scan the file from the day each was written while the
-#      list called itself complete, so `make queue-gates` reported a green
-#      `make check` would not. Two derivations, of different strength.
-#      The pathspec git is handed is the same question the gate itself asks, so
-#      a hit there is a failure outright. A subject the script hardcodes -- a
-#      literal assigned to a variable, which is how a page-scoped gate names the
-#      page it reads -- is weaker, because a script names its instruments the
-#      same way it names its subject, so a hit there can be declared away.
-#      A gate that runs no scripts/ file has no derivable file set and
-#      declares as well. Both declarations are one `# queue-scope: none` comment
-#      with its reason, directly above the gate's .PHONY.
-#   8. Every gate also runs in CI. A gate can join CHECK_FAST_GATES and be run
-#      by no workflow, and rules 1-7 all stay green: `make check` enforces it
-#      locally while every PR merges without it. comparison-stamps-check
-#      shipped that way, and a sweep measured 2026-08-13 found five gates in that
-#      state — license-header-check, page-density-check,
-#      semver-floor-sources-check, md-reflow-check and promql-check.
-#      A gate is covered when a workflow runs its own `make` target, or when
-#      every scripts/ file its recipe runs is run by CI some other way: through
-#      another make target a workflow invokes (manifest-validate runs the three
-#      chart-*-check scripts) or invoked directly (status-lint runs
-#      check-queue-rules.sh without make). A gate that is deliberately local-only
-#      declares `# ci-scope: none` with its reason directly above its .PHONY,
-#      the same shape rule 7 uses.
-#   9. DOCS_GATES is a subset of CHECK_FAST_GATES, the claim its comment makes.
-#      Rule 4, one list over — and the list nothing was passing in:
-#      release-notes-check sat in DOCS_GATES and in neither gate list, so
-#      `make docs-gates` ran a gate `make check` did not.
-#  10. DOCS_GATES is complete, not only a subset: no fast gate outside it is one
-#      a change to a page under docs/ can fail. Rule 7's derivations one list
-#      over, both of them, and this is where the second one earns its keep: a
-#      page-scoped gate hands git nothing, so reading pathspecs alone left seven
-#      such gates invisible at once and `make docs-gates` green on prose edits
-#      to nine pages `make check` can fail. `# docs-scope: none` is the
-#      declaration, carrying the same two meanings rule 7's does.
-#  11. The workflow that covers a gate is one the merge queue evaluates. Rule 8
-#      asks whether some workflow runs the gate and stops there, so a gate whose
-#      only workflow triggers on `pull_request` alone satisfies it while never
-#      running on the queue's candidate merge — and the candidate is the only
-#      commit that carries the merge result. The tree-visible half of
-#      that question is the trigger: a workflow with no `merge_group` in its
-#      `on:` block provably never reports there. Whether the check it does
-#      report is *required*, and so blocking, is a repo-settings question this
-#      cannot read. A gate deliberately kept off the candidate merge
-#      declares `# merge-queue-scope: none`, the shape rules 7, 8 and 10 use.
-#  12. QUEUE_GATES is contained in DOCS_GATES. The store is a tree of pages under
-#      docs/, so a gate a backlog edit can fail is a gate a prose edit can fail,
-#      and rule 10 cannot derive it: each queue-* gate hands its store path to a
-#      Python entry point rather than to git, on an `exec` line rather than in an
-#      assignment, so neither derivation sees a subject and all three passed in
-#      silence while `make docs-gates` stayed green on a committed row wearing an
-#      undeclared label. Asserted directly rather than derived.
+# The caller passes in CHECK_FAST_GATES, CHECK_HEAVY_GATES and SCRIPTS_TESTS
+# already expanded by make. `--check` asserts every consumer still agrees with
+# them: twelve rules, numbered at their check sites below and argued in
+# docs/development/testing.md § "The gate-list gate".
 #
 # Usage:
 #   gate-list.sh --list        --fast '<names>' --heavy '<names>'
