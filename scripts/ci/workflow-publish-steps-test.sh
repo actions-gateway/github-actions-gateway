@@ -3,36 +3,14 @@
 # Behavioural tests for publish.yml's acting `run:` bodies: the release
 # lane's steps that push a chart, sign it, and create, fill and publish the
 # GitHub Release — driven with stubs on PATH and asserted on what the stubs were
-# asked to do.
+# asked to do. Why this workflow has its own suite, and the three decisions it
+# exists for: docs/development/testing.md § "publish.yml has its own suite".
 #
-# WHY THIS WORKFLOW HAS ITS OWN SUITE.
-# workflow-acting-steps-test.sh drives the acting bodies of
-# release-freeze-watch.yml and pages.yml, and registers publish.yml as driven-elsewhere,
-# pointing at this suite, because
-# its bodies shell out to helm, cosign, yq, docker and gh, several recording
-# multi-line output a later line parses, which is a stub set that does not fit
-# beside a `gh issue create` recorder. That is the only reason the two suites are
-# separate; the extraction and case shape are the same, and the shell constant
-# below is the same claim about GitHub's default `run:` shell.
-#
-# publish.yml triggers only on a `v*` tag push and a dispatch, so no pull request
-# executes any of its bodies: the first run of each is the release it is
-# publishing. check-publish-digest.sh, cosign-pin-check and
-# semver-floor-sources-check read its YAML, and none of them enters a step's
-# shell, so what a body DECIDES is unread before a release. The three decisions
-# this suite exists for:
-#
-#   * a chart push whose digest did not parse must sign nothing, because a
-#     signature over an empty ref is a signature over the floating tag;
-#   * `gh release create` must not touch a Release a maintainer already curated,
-#     and must refuse a digest that is not a sha256;
-#   * `gh release edit --draft=false` claims `--latest` from the tag's
-#     prerelease state alone.
-#
-# THE POSITIVE CONTROLS ARE THE LOAD-BEARING HALF, as in that suite. A body
-# that stopped acting passes every "must not act" case, so each subject carries a
-# case that must STILL act, and three `regression` cases re-apply a deleted guard
-# to the extracted body and require the assertions to go red.
+# Same extraction, case shape and shell constant as
+# workflow-acting-steps-test.sh, which registers publish.yml as
+# driven-elsewhere. Each subject carries a positive control that must STILL
+# act, and three `regression` cases delete a guard from the extracted body and
+# require the assertions to go red.
 #
 # Runs under `make check` (via `make scripts-test`) and the CI scripts job.
 set -euo pipefail
@@ -52,18 +30,12 @@ trap 'rm -rf "$WORK"' EXIT INT TERM
 
 # --- the verdict ledger -----------------------------------------------------
 #
-# Every verdict lands in a FILE rather than a shell variable, because most cases
-# below run their first assertion inside `dir="$(run_… )"`. A command
-# substitution is a subshell, so a `fails=$((fails + 1))` there increments a copy
-# the parent never sees: the FAIL line prints to stderr, the case's remaining
-# assertions are skipped, and the suite exits 0 reporting that everything passed.
-# An append from a subshell reaches the parent, so the ledger counts what the
-# variable could not.
-#
-# REPORTS carries every verdict, pass or fail. Each case reports exactly once, so
-# a case that vanished — deleted, or skipped because its `$dir` came back empty —
-# shows up as a count one short rather than as one fewer line in a log nobody
-# diffs.
+# Every verdict lands in a FILE rather than a shell variable: most cases run
+# their first assertion inside `dir="$(run_… )"`, and a `fails=$((fails + 1))`
+# in that subshell never reaches the parent, so the suite would exit 0 on a
+# FAIL. REPORTS carries every verdict, pass or fail, so a case that vanished
+# shows up as a count one short. See docs/development/testing.md § "The status
+# you report is a claim too".
 FAILURES="$WORK/failures"
 REPORTS="$WORK/reports"
 : >"$FAILURES"
@@ -603,13 +575,9 @@ fi
 # ============================================================================
 #
 # The last step to touch the Release, because publishing seals an immutable one.
-# `--latest` is explicit rather than inherited, and it is decided by the tag's
-# prerelease state ALONE: the step makes no comparison against the versions
-# already released. A stable backport cut after a newer minor therefore claims
-# `latest` and demotes that minor — the asymmetry with pages.yml, whose `mike`
-# step moves `stable` only to the highest released version. The cases below
-# record what the step does; whether a backport should claim it is a question
-# about the release design rather than about this body, and it is filed.
+# `--latest` is decided by the tag's prerelease state ALONE, with no comparison
+# against the versions already released; the cases record what the step does
+# (docs/development/testing.md § "publish.yml has its own suite").
 
 # run_publish CASE TAG PRERELEASE — echoes the sandbox.
 run_publish() {
@@ -676,26 +644,11 @@ fi
 # Completeness: every acting step in publish.yml is driven or classified
 # ============================================================================
 #
-# One rung below that suite's whole-workflow registry, which holds
-# publish.yml to being covered somewhere. This holds each of its acting STEPS,
-# so a seventh added to the release lane cannot publish uncovered.
-#
-# The scan is line-based within each step, over the same pattern that suite
-# uses one rung up, and over-reports at worst: a spurious match costs one
-# registry line and a decision, which is the outcome this assertion wants.
-#
-# It skips two line shapes rather than matching them, because at step level a
-# spurious match is not free — an exclusion written for a prose mention would
-# also cover a real act appearing later in the same step. A comment is the
-# obvious one. The other is a line whose command is `echo` or `printf`: those
-# emit text and cannot act, and publish.yml's announce-bar gate would otherwise
-# read as acting on the strength of an `::error::` message that says "the git
-# tags".
-#
-# Anchoring the pattern to command position instead would be the stronger rule,
-# and it is the wrong one here: every registry call in this lane is wrapped,
-# `scripts/fetch/retry.sh cosign sign …`, so `cosign sign` is never in command
-# position and the whole lane would scan as inert.
+# One rung below that suite's whole-workflow registry: this holds each acting
+# STEP, so one added to the release lane cannot publish uncovered. The scan is
+# line-based within each step and skips comments and lines whose command is
+# `echo` or `printf`; why those two, and why the pattern is not anchored to
+# command position: docs/development/testing.md § "publish.yml has its own suite".
 ACTING_PATTERN='gh (issue|pr|release|label) |git (push|tag)|docker push|helm push|crane |cosign sign|mike (deploy|set-default)'
 
 # EMITS — an awk prelude, shared by the scan and the read-only check below so
@@ -793,22 +746,10 @@ else
 fi
 
 # A case that vanished reports neither ok nor FAIL, so the log shrinks by one
-# line and nothing else notices.
-#
-# Checked only on an otherwise-green run, which DEFERS the finding rather than
-# making it: a run that is red for an unrelated reason and also short a case
-# reports the unrelated failure and says nothing about the count. Measured on a
-# run with one case deleted and another's needle neutered — 19 verdicts, one
-# reported failure, report-count silent. Nothing is lost, because the run
-# already exits non-zero and the next green one is green-with-19, which this
-# catches.
-#
-# The gate is here rather than unconditional because the registry block ABOVE
-# emits a variable number of verdicts: one per registry finding (an unclassified
-# step, a stale entry, or an entry whose live check fails) plus the summary line.
-# All three shapes measured separately, each giving 19 ok and 2 FAIL, so 21
-# against an EXPECTED_REPORTS of 20 then, which an unconditional check would call a
-# lost case.
+# line and nothing else notices. Checked only on an otherwise-green run: the
+# registry block ABOVE emits a variable number of verdicts (one per finding,
+# plus the summary line), so a red run's count is not comparable. A run red
+# for another reason and short a case defers the finding to the next green one.
 count_fails
 if ((fails == 0)); then
 	reports="$(grep -c . "$REPORTS" || true)"

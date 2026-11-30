@@ -2,25 +2,17 @@
 #
 # Tests for scripts/ci/git-merge-gate-lists.sh.
 #
-# This driver rewrites part of mk/gate-lists.mk during a merge, so two
-# properties are asserted on every resolution rather than just one: the merged
-# entry set is exactly right, AND `make` still parses the file. A driver that
-# produces a correct-looking list with a dropped backslash breaks every build
-# downstream, and a set assertion alone would not see it.
-#
-# The zero-churn case is asserted too. An earlier revision re-rendered every
-# managed list on every merge, which rewrapped 30 lines of a variable neither
-# side had touched; that is noise in every future merge and it buries the real
-# change during review.
+# Every resolution asserts two things: the merged entry set is exactly right,
+# AND `make` still parses the file, since a dropped backslash leaves the set
+# looking right. The zero-churn case asserts a merge does not rewrap a list
+# neither side touched.
 #
 # EVERY FIXTURE HERE IS DERIVED FROM mk/gate-lists.mk, never restated. The
 # driver requires each variable it manages to be assigned on all three sides, so
 # a fixture carrying its own variable list asserts the shape it was written
-# against rather than the shape the repo has. That is not hypothetical: the
-# driver named STATUS_GATES after mk/gate-lists.mk stopped assigning it, which
-# made it refuse every merge of that file, and this suite passed throughout
-# because its fixture still declared STATUS_GATES.
+# against rather than the shape the repo has.
 #
+# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
 # Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
 set -euo pipefail
 shopt -s inherit_errexit
@@ -317,20 +309,13 @@ fi
 
 # --- the re-render path, which only a removal reaches ------------------------
 #
-# Every case above is an append or a refusal, so the driver's re-render branch
-# runs in none of them: an append keeps ours' lines and rewraps nothing. A
-# removal forces the whole block to be rebuilt, which is where a wrap can be
-# emitted without its continuation and silently assign a fraction of the list.
+# An append keeps ours' lines and rewraps nothing; a removal rebuilds the whole
+# block, which is where a wrap can be emitted without its continuation.
 #
-# Both sides have to change the list, or the assertion cannot fail. With only
-# theirs changing, a driver that renders a broken block falls back, and the
-# plain three-way merge of a one-sided change is clean and produces the right
-# answer — so the guard and the fallback agree and the test passes either way.
-# Here ours adds and theirs removes, so the fallback conflicts and only a
-# correct render can satisfy the assertion.
-#
-# The entries are long and the assignment is wrapped so the rebuilt block has
-# to wrap too.
+# Both sides have to change the list, or the assertion cannot fail: with only
+# theirs changing, a broken render falls back to a plain three-way merge that is
+# clean and right. Here ours adds and theirs removes, so the fallback conflicts
+# and only a correct render passes. The entries are long so the block must wrap.
 LONG="long-entry-aaaa long-entry-bbbb long-entry-cccc long-entry-dddd"
 LONG="$LONG long-entry-eeee long-entry-ffff long-entry-gggg long-entry-hhhh"
 

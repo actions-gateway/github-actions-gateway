@@ -2,30 +2,10 @@
 #
 # Require the full errexit prologue — `set -euo pipefail` followed by
 # `shopt -s inherit_errexit` — in every shell script outside the vendored trees
-# and test fixtures (shell_candidates in scripts/lib/common.sh).
-#
-# `set -e` does not reach inside a command substitution: `modules="$(f)"` runs f
-# past its own failure and takes the status of f's *last* command, so a builder
-# that died on step one yields a truncated value and exit 0. That is this repo's
-# worst bug class — a gate that checks nothing and reports success. Measured
-# on scripts/go/go-lint.sh, whose scoped_module_dirs feeds the lint
-# scope: with a fault injected into it the gate announced a full sweep, linted 1
-# module instead of 11, swallowed four 127s and exited 0. With the shopt it
-# exits 127 at the first failure. The same hole has also opened without an
-# injected fault. The forms and their measured exit statuses are tabulated in
+# and test fixtures (shell_candidates in scripts/lib/common.sh). Scripts under
+# a lib/ directory are exempt and must not declare it: they are sourced and run
+# under the caller's options. Why, and the forms it leaves to shellcheck:
 # docs/development/bash-style.md#set--e-stops-at-a-command-substitution.
-#
-# Scripts under a lib/ directory are exempt: they are sourced, never executed,
-# so they carry no `set -euo pipefail` of their own and run under the caller's
-# shell options — a caller's shopt already covers the functions they define.
-# Declaring it in a sourced file would instead switch the option on for every
-# caller, including ones that never opted in.
-#
-# The declaration-builtin half of the class (`local x="$(f)"`, which stays exit
-# 0 even *with* inherit_errexit, because the builtin's own status replaces the
-# substitution's) is not this gate's job — shellcheck's SC2155 already rejects
-# it, and `make shellcheck` runs in the same `make check`.
-#
 # Backs `make errexit-prologue-check`. Takes explicit paths for testing;
 # with no arguments it checks every script shell_candidates selects.
 set -euo pipefail

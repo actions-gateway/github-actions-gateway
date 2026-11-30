@@ -1,48 +1,23 @@
 #!/usr/bin/env bash
 #
 # Reconcile the hand-maintained `dorny/paths-filter` lists in .github/workflows/
-# against what the repo actually contains.
+# against what the repo actually contains. A filter that omits a directory
+# makes its gate go green by SKIPPING, which is what this guards. Six
+# assertions, argued in docs/development/testing.md § "The path-filter gate":
 #
-# The path-gated workflows classify each PR's diff and skip their expensive jobs
-# when nothing they cover changed, so a filter that omits a directory makes its
-# gate go green by SKIPPING rather than by passing — the most expensive kind of
-# false negative, because `main` ends up green on evidence it never gathered.
-# Nothing reconciled those lists with `go.work`, and both modules added after the
-# filters were first written hit it: `api/` and `scaleset/` were absent from the
-# integration, e2e, and security filters, so an api- or scaleset-only change
-# skipped envtest, e2e, govulncheck, and trivy entirely. The four
-# workflows were fixed by hand; this gate is the recurrence guard.
+#   1. Registry completeness: every filter is listed below as workspace-covering
+#      or narrow-by-design.
+#   2. Module coverage: every workspace-covering filter matches every `go.work`
+#      module.
+#   3. Live paths: every pattern's literal prefix exists on disk.
+#   4. Twice-written agreement: every TWICE_WRITTEN pair lists the same paths.
+#   5. Twice-written completeness: a trigger path list beside another path list
+#      is registered in TWICE_WRITTEN.
+#   6. Globstar placement: every `filters:` pattern spells `**` where picomatch
+#      still reads it as recursive.
 #
-# Five assertions, cheapest first:
-#
-#   1. Registry completeness. Every filter in every `filters:` block is listed
-#      below as either workspace-covering or narrow-by-design. A new workflow, or
-#      a new filter in an existing one, fails this gate until someone decides
-#      which it is — so the hole cannot reopen in a new shape.
-#   2. Module coverage. Every workspace-covering filter matches every module in
-#      `go.work`. Adding a module to the workspace without widening those filters
-#      fails here, naming the module, the workflow, and the pattern to add.
-#   3. Live paths. Every pattern's literal prefix still exists on disk. A renamed
-#      or deleted script leaves a pattern matching nothing, which silently
-#      narrows its gate the same way a missing module does.
-#   4. Twice-written agreement. Every pair in TWICE_WRITTEN lists the same
-#      paths. Each pair is one scoping decision written in two places — a push
-#      trigger and a `changes` filter, a pull_request trigger and a push trigger,
-#      or two lanes' filters over one reusable workflow — and drift between the
-#      two is invisible on a PR, because only one leg silently stops running.
-#      This drift has shipped before, and merged green each time.
-#   5. Twice-written completeness. A workflow scoping a trigger with a path list
-#      beside any other path list registers that trigger list in TWICE_WRITTEN,
-#      so a new duplicate fails here instead of shipping unchecked.
-#   6. Globstar placement. Every `filters:` pattern spells `**` somewhere
-#      picomatch still reads as recursive. `cmd/**.go` reads as every Go file
-#      under cmd/ and matches nothing, so it gates on nothing — and assertion 3
-#      passes it, because the literal prefix `cmd` exists.
-#
-# Costs a fraction of a second: it parses YAML and stats paths, it compiles
-# nothing. Backs `make path-filters-check` (part of `make check`) and the
-# `path-filters` job in .github/workflows/unit-test.yml. Its behavioural tests
-# are scripts/ci/check-path-filters-test.sh.
+# Backs `make path-filters-check` (part of `make check`) and the `path-filters`
+# job in .github/workflows/unit-test.yml. Tests: check-path-filters-test.sh.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -102,18 +77,14 @@ NARROW_FILTERS=(
 	'autoscaler-drift.yml:drift_shared' # the anchor both arms splice in; no job reads its output
 )
 
-# Every path list the workflows write twice, as "<side>|<side>[|<scope>]". A side
-# is one of:
-#
+# Every path list the workflows write twice, as "<side>|<side>[|<scope>]", where
+# a side is one of:
 #   filter:<workflow>:<name>  a dorny/paths-filter filter
 #   push:<workflow>           the workflow's on.push.paths
 #   pr:<workflow>             the workflow's on.pull_request.paths
-#
 # A scope, when given, compares only the patterns under that prefix on both
-# sides. Within one `filters:` block, share with a YAML anchor instead
-# (autoscaler-drift.yml does), which removes the pair rather than gating it;
-# docs/development/testing.md § A path list written twice says which of the
-# shapes below could do the same, and which cannot.
+# sides. Within one `filters:` block share with a YAML anchor instead; see
+# docs/development/testing.md § "A path list written twice".
 TWICE_WRITTEN=(
 	# Two lanes over e2e-reusable.yml must run on the same scripts/ groups; the
 	# rest of each filter is what makes the calico lane narrower.
@@ -206,15 +177,12 @@ literal_prefix() {
 }
 
 # segment_globstar_degraded INDEX SEGMENT — true when SEGMENT carries a `**` that
-# picomatch will not treat as recursive. A `**` earns its meaning as a whole path
-# segment; beside any other character it collapses to a single `*`, which cannot
-# cross a `/`. The one exception is a pattern-initial `**`, which globstars even
-# with a suffix attached — measured against the pinned
-# dorny/paths-filter@7b450fff21473bca461d4b92ce414b9d0420d706 (v4.0.2), where
-# '**.go' matched nested files and 'cmd/**.go' matched none. The table is in
-# docs/development/testing.md § Where a globstar works in a filter glob; the
-# leading exception is load-bearing, not theoretical — plan-hygiene.yml's `plan`
-# filter is '**.go' today.
+# picomatch will not treat as recursive: one beside any other character, which
+# collapses to a single `*`, except in a pattern-initial segment, where it
+# still globstars (measured against dorny/paths-filter v4.0.2,
+# @7b450fff21473bca461d4b92ce414b9d0420d706). The table, and why the leading
+# exception is load-bearing: docs/development/testing.md § "Where a globstar
+# works in a filter glob".
 segment_globstar_degraded() {
 	local index="$1" segment="$2"
 	[[ "$segment" == *'**'* ]] || return 1

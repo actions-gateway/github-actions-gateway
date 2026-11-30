@@ -873,7 +873,7 @@ Neither ruleset targets tags (read 2026-11-11), so as far as the rulesets go eit
 The bound and the control, the same `v*` tag ruleset the first four need, are in [05-security.md](../design/05-security.md#who-can-start-a-release-is-held-by-a-headcount-not-a-control); moving tool execution out of the writing job is [Q1341](../queue/Q1341.md).
 The sandboxed fixture-module test above was not run: the run log already shows tool code executing beside the credential, which is what it would establish.
 
-**Evidence.** `.github/workflows/dependabot-go-sync.yml:63`, `.github/workflows/dependabot-rebase-stale.yml:83`, `scripts/ci/dependabot-rebase-stale.sh:473`, `Makefile:666`, `.github/workflows/dependabot-go-sync.yml:11`, `docs/development/go-workspaces.md:259`.
+**Evidence.** `.github/workflows/dependabot-go-sync.yml:63`, `.github/workflows/dependabot-rebase-stale.yml:83`, `scripts/ci/dependabot-rebase-stale.sh:420`, `Makefile:666`, `.github/workflows/dependabot-go-sync.yml:11`, `docs/development/go-workspaces.md:259`.
 
 ### No source-visible control stops a fork pull request from naming a dogfood scale-set label in runs-on
 

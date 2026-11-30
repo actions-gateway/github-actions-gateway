@@ -2,14 +2,9 @@
 #
 # Unit tests for scripts/ci/check-publish-digest.sh: a release build
 # whose retry can supersede the digest a later step signs must fail, and the
-# tracked publish.yml must pass.
-#
-# Both directions are asserted because the gate's own failure mode is silence.
-# Every rule here is a grep over a workflow: a pattern that stopped matching
-# would find no violation and call a tree that signs the wrong image clean.
-# Every shape that would leave the gate comparing nothing therefore refuses with
-# rc 2 rather than reporting green, and every rule is exercised against a
-# fixture that violates it alone.
+# tracked publish.yml must pass. Every rule is exercised against a fixture that
+# violates it alone, and every shape that would leave the gate comparing
+# nothing must refuse with rc 2 rather than report green.
 #
 # Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
 set -euo pipefail

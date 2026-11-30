@@ -1,30 +1,9 @@
 #!/usr/bin/env bash
 #
 # check-vendored-skills.sh — hold each file vendored from karlkfi/claude-skills
-# to the digest that declares it.
-#
-# Four files were vendored byte-identical so an upstream fix would land
-# as a clean overwrite, and nothing held them there. Measured 2026-08-21: all
-# four matched an upstream commit exactly at vendor time, and none had been
-# edited here since — the drift was entirely upstream's, 8 commits on queue.py
-# and 1 to 2 on the rest. So the fork was one-way, and unseen either way,
-# because no gate and no record named these files as vendored at all.
-#
-# This gate asserts the half it can: a vendored file hashes to the
-# `local_sha256` its row in vendored-skills.tsv declares. Forking one is then a
-# reviewable act — the digest moves in the same diff — rather than a hunk that
-# reads like any other edit.
-#
-# It cannot ask whether upstream has moved, and that is a property of the
-# question rather than of this script. karlkfi/claude-skills is private, so a
-# fetching gate needs a token this repo does not carry; and a gate whose oracle
-# is the network fails when a third party sneezes, which is why `make check`
-# excludes the two dependency gates that can reach out. Comparing against a
-# local clone would key the gate to one machine's layout. The upstream half is
-# therefore still unasked, deliberately and in the open.
-#
-# Nothing derives the vendored set, because nothing in the tree marks a file as
-# vendored, so a fifth one adopted without a row is invisible here.
+# to the `local_sha256` its row in vendored-skills.tsv declares. It cannot ask
+# whether upstream has moved, and a vendored file with no row is invisible to
+# it; why: docs/development/skills.md § "Vendored from the skills repo".
 #
 # Usage:
 #   check-vendored-skills.sh [--manifest PATH]   verify every declared digest

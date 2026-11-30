@@ -1,23 +1,15 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/ci/check-template-library.sh.
-#
-# The gate exists to fail when the shipped runner template library and the set CI
-# exercises stop agreeing, so every rule is asserted in BOTH directions: a
-# fixture that breaks it must go red, and the sound fixture must stay green. A
-# rule that quietly stops matching fails exactly as silently as one that matches
-# everything, and this gate's whole value is that it notices.
-#
-# Two cases earn their place beyond the obvious ones:
+# Unit tests for scripts/ci/check-template-library.sh. Every rule is asserted in
+# both directions: a fixture that breaks it must go red, and the sound fixture
+# must stay green. Two cases beyond the obvious:
 #
 #   - the RunnerSet strategic-merge patch carries `templateRef.kind:
-#     ClusterRunnerTemplate` as a nested VALUE. A naive search for that string
-#     inside a patch item flags it as a strategic merge against the template,
-#     which is a false positive that would make the correct overlay unfixable.
-#     It was the first thing this gate got wrong; it is pinned here.
+#     ClusterRunnerTemplate` as a nested VALUE, which a naive search for that
+#     string flags as a strategic merge against the template. That false
+#     positive would make the correct overlay unfixable.
 #   - a JSON 6902 `op: replace` on a whole list passes rule 5 and still destroys
-#     the base. Only the render comparison catches that, which is why the render
-#     half is not decoration.
+#     the base. Only the render comparison catches it.
 #
 # Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
 set -euo pipefail

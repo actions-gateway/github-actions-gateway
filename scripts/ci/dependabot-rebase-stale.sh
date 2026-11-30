@@ -1,39 +1,13 @@
 #!/usr/bin/env bash
 #
 # dependabot-rebase-stale.sh - rebase a stranded Dependabot Go-module PR onto
-# current main by replaying its version bumps.
-#
-# WHY THIS EXISTS INSTEAD OF `@dependabot recreate`
-# dependabot-go-sync.yml pushes a `chore(deps): sync ...` commit onto the
-# bot's branch. That marks the branch as modified by someone else, so Dependabot
-# disowns it and never rebases it again; once main moves under the branch the PR
-# goes permanently conflicting. The documented manual remedy is a maintainer
-# commenting `@dependabot recreate`, and that CANNOT be automated: Dependabot
-# accepts comment commands only from *users* with push access and rejects
-# GitHub Apps / bots with "Sorry, only users with push access can use that
-# command" (dependabot/dependabot-core#9147, still open). This repo deliberately
-# stores no Personal Access Token, so the workflow performs the rebase itself.
-#
-# WHY A REPLAY AND NOT A MERGE
-# Hand-merging a stale Go bump can silently DOWNGRADE a module main has since
-# moved forward: three Go bumps each conflicted only in api/go.mod + go.sum,
-# yet merging any as-is would have reverted golang.org/x/text v0.39.0 back to
-# v0.38.0 across three modules. So the conflicted tree is discarded outright:
-# the branch is reset to current main, each version bump the PR introduced is
-# re-applied with `go get`, and every generated artifact (vendor trees,
-# go.work.sum, THIRD-PARTY-NOTICES) is rebuilt by `make deps-sync`. Each bump
-# is additionally guarded - a `go get` that Go itself reports as a downgrade is
-# rolled back and skipped - and a PR left with no applicable bumps is pushed
-# nothing at all, for a human to close.
-#
-# WHAT IT DELIBERATELY DOES NOT DO
-# The force-push uses the workflow's GITHUB_TOKEN. GitHub creates the runs for
-# that push and then holds every one at action_required until a maintainer
-# approves, so the required PR checks do not start on the rebased commit until
-# then. Clearing that is the same one-click step every synced Dependabot PR
-# already needs, and the click is "Approve and run" rather than close + reopen.
-# See docs/development/go-workspaces.md, section "Both bot pushes leave the
-# checks withheld pending approval".
+# current main by replaying its version bumps: the branch is reset to main,
+# each bump is re-applied with `go get` (a downgrade is rolled back and
+# skipped), and `make deps-sync` rebuilds every generated artifact. A PR left
+# with no applicable bumps is pushed nothing. Why a replay and not a merge or
+# `@dependabot recreate`, and why the pushed head's checks then wait for
+# "Approve and run": docs/development/go-workspaces.md § "A synced branch stops
+# auto-rebasing, and is rebased for you".
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -203,22 +177,13 @@ behind_by() {
 # FAILING, PENDING, PASSING or NONE. Split from checks_state so the
 # classification can be tested against recorded rollups.
 #
-# A WITHHELD HEAD READS NONE, WHICH IS WHAT STOPS THIS SCRIPT LOOPING ON ITS OWN
-# FORCE-PUSH. GitHub withholds the runs a GITHUB_TOKEN push creates, and a
-# withheld head carries check SUITES at action_required with zero check RUNS
-# under them - so the rollup is built from nothing and comes back null. Measured
-# 2026-09-18 on 88ebcaa9 and 8a1c6c4c: 16 suites each at completed/
-# action_required with latest_check_runs_count 0, 0 check runs, 0 statuses, and
-# `statusCheckRollup` null over GraphQL. The
-# rescue arm needs FAILING, so NONE skips.
-#
-# ACTION_REQUIRED is classified PENDING as defence in depth only. It is not the
-# loop guard and cannot be: that conclusion never reaches the rollup today. It
-# is here so that if GitHub ever does surface a withheld run, a run that has not
-# run is still not a failure.
-#
-# CANCELLED, NEUTRAL, SKIPPED and STALE are terminal and are not evidence of a
-# broken tree, so they count as neither failing nor pending.
+# A withheld head reads NONE, which is what stops this script looping on its own
+# force-push: GitHub withholds the runs a GITHUB_TOKEN push creates, so the
+# rollup is built from nothing and comes back null (measured 2026-09-18), and
+# the rescue arm needs FAILING. ACTION_REQUIRED is classified PENDING as defence
+# in depth only; that conclusion never reaches the rollup today. CANCELLED,
+# NEUTRAL, SKIPPED and STALE are terminal and count as neither failing nor
+# pending.
 checks_verdict() {
 	jq -r '
 		[ .[]?
@@ -247,28 +212,14 @@ checks_state() {
 # `rescue <arm>` or `skip <reason>` and always exits 0, so the decision is a
 # pure function of three readings and is testable without a live PR.
 #
-# Two arms, because a Dependabot branch strands two ways and they are different
-# states wanting the same remedy:
-#
 #   conflicting     the branch cannot merge at all.
 #   behind-and-red  the branch merges cleanly, but it is behind the base branch
-#                   and its checks are failing. A required gate whose verdict
-#                   reads state that moves on its own fails a branch whose own
-#                   tree is fine: release-pins-check compares the install pins
-#                   against the newest stable tag, so tagging a release reddens
-#                   every branch based before it. Nothing heals it - Dependabot
-#                   disowned the branch when the sync commit landed.
+#                   and its checks are failing.
 #
-# Behind ALONE is not enough: a behind-but-green PR merges through the merge
-# queue, which rebases it there, so force-pushing it would be noise nobody
-# asked for. Red alone is not enough either: a bump that genuinely breaks the
-# build is red on its own tree, and replaying it onto current main reproduces
-# the same red.
-#
-# Requiring FAILING is also what stops this script rescuing a head it pushed
-# itself: that head's checks are withheld, so checks_verdict reads NONE and this
-# arm declines. The PR stays declined until a maintainer releases the runs and
-# they fail on their own merits.
+# Behind alone and red alone are both declined, and requiring FAILING is what
+# stops this script rescuing a head it pushed itself, whose checks read NONE:
+# docs/development/go-workspaces.md § "A synced branch stops auto-rebasing, and
+# is rebased for you".
 rescue_verdict() {
 	local state="$1" behind="$2" checks="$3"
 	[[ "$behind" =~ ^[0-9]+$ ]] || behind=0
@@ -301,17 +252,13 @@ is_dependabot_author() {
 }
 
 # eligible PR_JSON - true when the PR is a Dependabot Go-module PR this script
-# may rebase; otherwise print why it is skipped and return 1. Four gates:
+# may rebase; otherwise print why it is skipped and return 1. Three gates:
 #
-#   1. Same-repo Dependabot gomod PR - never a human's, never a fork (a
-#      GITHUB_TOKEN cannot push to a fork anyway).
+#   1. Same-repo Dependabot gomod PR - never a human's, never a fork.
 #   2. Its tip commit is NOT authored by Dependabot. A branch Dependabot still
-#      owns rebases itself, and racing that with a force-push would clobber the
-#      bot mid-flight. Only a branch carrying the sync commit on top is
-#      stranded - and that is exactly the branch whose tip is github-actions.
-#   3. It is stranded - CONFLICTING, or mergeable-but-behind with failing
-#      checks. rescue_verdict carries the reasoning for both arms; an UNKNOWN
-#      mergeable state is left to the next run.
+#      owns rebases itself, and a force-push would clobber the bot mid-flight.
+#   3. It is stranded, per rescue_verdict; an UNKNOWN mergeable state is left to
+#      the next run.
 eligible() {
 	local json="$1" number author head_ref tip_author state behind checks verdict reason
 	number="$(jq -r .number <<<"$json")"

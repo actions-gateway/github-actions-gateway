@@ -3,14 +3,11 @@
 # Unit tests for the file-selection helpers scripts/ci/shellcheck-scripts.sh
 # runs on: select_present_files (existence filter, de-dupe, order) and
 # the script_candidates + select_present_files pair end-to-end against a
-# throwaway git repo. The regression they lock down is coverage, not style — a
-# gate listing `--cached` only skips a newly written script, so its first
-# `make check` is a false green.
-#
-# git_candidates and select_present_files live in scripts/lib/common.sh and
-# also serve the doc-link, conflict-marker and plan-ref
-# gates, so these assertions defend all four. Runs under `make check` (via
-# `make scripts-test`) and the CI shellcheck job.
+# throwaway git repo. git_candidates and select_present_files live in
+# scripts/lib/common.sh and also serve the doc-link, conflict-marker and
+# plan-ref gates, so these assertions defend all four
+# (docs/development/testing.md § "Gates scan present files, not just tracked ones").
+# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
 set -euo pipefail
 shopt -s inherit_errexit
 

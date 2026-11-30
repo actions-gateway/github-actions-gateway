@@ -3,30 +3,19 @@
 # check-cosign-pin.sh — hold the Makefile's COSIGN_VERSION to the cosign
 # publish.yml signs with.
 #
-# Two pins name the same binary from opposite ends of the release: publish.yml
-# installs cosign through sigstore/cosign-installer to SIGN the images and
-# charts, and the Makefile downloads it to VERIFY them (`make verify-release`,
-# and the dogfood CRD smoke). A bump to either side alone leaves `make
-# verify-release` running a verifier the publish job never signed with — a
-# silent divergence, since cosign verifies across versions until it doesn't.
-#
-# The signer's version lives in scripts/ci/pins.env, and every
-# cosign-installer step must read it as `${{ steps.pins.outputs.COSIGN_VERSION }}`.
-# So the gate holds pins.env's COSIGN_VERSION to the Makefile's, and refuses an
-# installer step whose `cosign-release` is anything else: a literal version would
-# stop moving with the pin, and a missing input floats to latest. The `pins` step
-# that reference names is checked by actionlint, which rejects a reference to a
-# step id the job does not define.
-#
-# From cosign v3 it also holds the signer to the v2 format: every
-# `cosign sign`, `attest`, `sign-blob` and `attest-blob` in publish.yml must pass
-# --new-bundle-format=false --use-signing-config=false, because v3's default
-# image signatures are invisible to the cosign v2 verifiers operators run.
+# Three checks: scripts/ci/pins.env's COSIGN_VERSION equals the Makefile's;
+# every cosign-installer step's `cosign-release` is exactly
+# `${{ steps.pins.outputs.COSIGN_VERSION }}` (a literal would stop moving with
+# the pin, and a missing input floats to latest); and, from cosign v3, every
+# `cosign sign`, `attest`, `sign-blob` and `attest-blob` in publish.yml passes
+# --new-bundle-format=false --use-signing-config=false. Why each matters:
+# docs/operations/release.md § "Build inputs and the signer binary are
+# integrity-checked". The `pins` step id itself is actionlint's to check
+# (docs/development/dependency-updates.md § "Why CI's tool pins live in `pins.env`").
 #
 # Scoped to cosign on purpose. CALICO_VERSION is the repo's other Makefile pin
 # duplicated into pins.env, and updatecli.d/calico.yaml rewrites both copies
-# together; a general cross-file pin gate is a larger change and would want its
-# own backlog item.
+# together; a general cross-file pin gate is a larger change.
 #
 # Usage:
 #   check-cosign-pin.sh [path/to/Makefile] [path/to/publish.yml] [path/to/pins.env]

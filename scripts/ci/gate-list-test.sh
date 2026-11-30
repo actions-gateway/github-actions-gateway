@@ -1,23 +1,12 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/ci/gate-list.sh. The gate is only worth
-# having if it goes red on the drift it exists to catch, so every assertion here
-# injects one defect into a healthy fixture and requires a failure: a gate that
-# runs without a .PHONY or a `##` line, a heavy phase in the recipe that is not in
-# CHECK_HEAVY_GATES, a gate hand-wired into the fan-out line, a target declared
-# .PHONY twice, a QUEUE_GATES member outside CHECK_FAST_GATES, a fast gate that
-# selects a backlog item while QUEUE_GATES omits it, a gate whose file set is
-# neither derivable nor declared, a gate no workflow runs, a gate whose only
-# workflow the merge queue never evaluates, a doc that stopped pointing at the
-# list targets, and a scripts/ suite on disk that SCRIPTS_TESTS omits — the one
-# whose symptom is a green `make scripts-test` that never ran it. Reading the
-# Makefile predicts these; only running the checker measures them.
+# Unit tests for scripts/ci/gate-list.sh. Every assertion injects one defect
+# into a healthy fixture and requires a failure; each defect is one of
+# `--check`'s rules (docs/development/testing.md § "The gate-list gate").
 #
-# The DOCS_GATES pair (rules 9 and 10) is asserted in three directions
-# rather than two. A subset assertion is satisfied by a list that is empty or
-# misspelled, so proving it goes red on a bad member says nothing about whether
-# it can be disarmed: the empty case must refuse as well, which is the defect
-# the rules themselves are about, one level up.
+# The DOCS_GATES pair (rules 9 and 10) is asserted in three directions rather
+# than two: a subset assertion is satisfied by a list that is empty or
+# misspelled, so the empty case must refuse as well.
 # Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
 set -euo pipefail
 shopt -s inherit_errexit

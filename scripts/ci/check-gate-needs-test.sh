@@ -1,30 +1,12 @@
 #!/usr/bin/env bash
 #
 # Unit tests for scripts/ci/check-gate-needs.sh — the `*-gate` needs
-# reconciliation.
-#
-# Each case writes a throwaway workflow directory, so the assertions are about
-# the rule rather than about whichever jobs this repo happens to ship today.
-#
-# The red case and its control are the point. A job missing from the gate's
-# `needs:` must fail; the same workflow with that job listed must pass. Without
-# the control, a checker whose parse had stopped finding jobs at all would pass
-# every green case and catch nothing — which is the exact failure mode this gate
-# exists to prevent in the workflows themselves.
-#
-# The rest pin the shapes that would otherwise pass by checking nothing: an empty
-# directory and a tree with no `-gate` job are refusals (exit 2) rather than clean
-# runs, a lone scalar `needs:` is read the same as a sequence, and a second gate
-# job is not itself required to be waited on.
-#
-# The last pair covers the vanish tolerance and its control. Driving it
-# with a real race would give a test that mostly passes for the wrong reason, so
-# the reader binary is stubbed instead: one stub reproduces the state a vanish
-# leaves behind (the open failed AND the path is gone), the other a plain read
-# failure with the file still present. The first must be skipped and the second
-# must still be a refusal — without the control, deleting the refusal entirely
-# would pass.
-#
+# reconciliation — over throwaway workflow directories: a job missing from a
+# gate's `needs:` fails and its control passes, the shapes that check nothing
+# refuse with exit 2, and a scalar `needs:` reads like a sequence.
+# The vanish tolerance is driven by stubbing the reader binary, not by a real
+# race: one stub leaves the path gone (skipped), the other leaves it present
+# and unreadable (still a refusal).
 # Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
 set -euo pipefail
 shopt -s inherit_errexit

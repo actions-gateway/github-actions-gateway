@@ -1,20 +1,12 @@
 #!/usr/bin/env bash
 #
 # Unit tests for scripts/ci/check-fixture-maintenance.sh — the gate holding every
-# scripts/ suite to "a fixture repo must not run background git".
-#
-# Both directions, because a gate that has stopped matching fails exactly as
-# silently as one that matches everything: this one reads traces, and an empty
-# read is indistinguishable from a clean tier unless something demands evidence.
-# So each green case is paired with the red one that proves the assertion is
-# live, and the three refusals are asserted as rc 2 rather than as a pass.
-#
-# The traces are not hand-written. Every fixture here comes from a real git
-# command under a real GIT_TRACE, so a change in git's trace vocabulary reddens
-# this suite instead of quietly turning the gate into a no-op — which is the
-# failure mode a canned string would hide (verify-claims: an instrument whose
-# question has drifted from the claim).
-#
+# scripts/ suite to "a fixture repo must not run background git". Each green
+# case is paired with the red one that proves the assertion is live, and the
+# three refusals are asserted as rc 2 rather than as a pass.
+# Every trace fixture comes from a real git command under a real GIT_TRACE, never
+# a canned string, so a change in git's trace vocabulary reddens this suite
+# instead of turning the gate into a no-op.
 # Runs under `make scripts-test` and the CI shellcheck job.
 set -euo pipefail
 shopt -s inherit_errexit
@@ -65,16 +57,10 @@ want() {
 # trace at OUT. `spawning` re-enables maintenance.auto for that ONE command,
 # which is how the dirty fixture is made dirty.
 #
-# This suite is the only place in the repo that must spawn background git, since
-# a control that cannot spawn cannot prove the gate sees one. That makes it the
-# one suite at risk of tripping the tier gate it belongs to, so the spawn is kept
-# as narrow as it can be: the repo itself keeps `maintenance.auto false`, so the
-# seed commit and every other git here stay silent, and only this command, under
-# its own GIT_TRACE, reaches the trace the gate reads.
-#
-# A blanket redirect of the suite's GIT_TRACE would also have silenced it, and
-# would have exempted every future git added here along with it. Re-enabling
-# per command is how each assertion here is shown to be able to fail.
+# Keep the spawn that narrow. This suite runs inside the tier the gate reads, so
+# the repo keeps `maintenance.auto false` and only this command, under its own
+# GIT_TRACE, spawns. Redirecting the suite's GIT_TRACE instead would exempt
+# every future git added here.
 trace_of() {
 	local repo="$1" out_file="$2"
 	local -a cfg=()

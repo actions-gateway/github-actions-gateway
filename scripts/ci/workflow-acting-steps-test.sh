@@ -2,37 +2,19 @@
 #
 # Behavioural tests for the workflow `run:` bodies that ACT: the steps
 # that open an issue or push a branch, driven with stubs on PATH and asserted on
-# what the stubs were asked to do.
-#
-# WHY THESE STEPS AND NOT EVERY run: BODY.
-# `make check` runs targets over the tree and no target enters a workflow step's
-# shell, so a `run:` body is first executed by the runner on the event that
-# triggers it. Eleven of the thirty workflows carry no `pull_request` trigger, so
-# their bodies first run after merge — or at a `v*` tag for publish.yml. Neither
-# actionlint nor shellcheck's integration executes a body, so a defect in what
-# the script DECIDES is invisible to both: release-freeze-watch.yml reached
-# review classifying its delegate's crash codes with `-eq 2` where they are 2 and
-# above, so 7, 126 and 137 each fell through to the report step and opened an
-# issue retiring a candidate nothing had measured. All of actionlint, shellcheck
-# and `make check` were green, and it had a full review.
-#
-# Covering all thirty is not proportionate, so the subject is the steps that act
-# rather than report — those that open an issue, push, publish or tag — minus the
-# ones a `pull_request` event already executes. That derivation, and what it
-# excludes, is in docs/development/testing.md § Driving a workflow `run:` body.
-# Four steps qualify today:
+# what the stubs were asked to do. Why these steps and not every body, and what
+# the scope excludes: docs/development/testing.md § "Driving a workflow `run:`
+# body". Driven today:
 #
 #   release-freeze-watch.yml  `check` + `report`  — opens/comments/closes an issue
 #   security-scan.yml         `scan-report`       — opens/comments/closes an issue
 #   pages.yml                 `mike`              — pushes the gh-pages version tree
 #   pages.yml                 `handoff`           — dispatches a tag's site deploy
 #
-# THE POSITIVE CONTROLS ARE THE LOAD-BEARING HALF. A suite of "must not act"
-# cases passes trivially for a body that has stopped acting at all, so each
-# subject also carries a case that must STILL act: an rc=1 check whose report
-# opens an issue, and a highest-release deploy that claims `stable` and pushes.
-# The `regression` cases re-apply the historical defect to the extracted body and
-# require the assertions to go red, so the suite is known to be able to fail.
+# Each subject also carries a positive control that must STILL act, since a
+# suite of "must not act" cases passes for a body that stopped acting, and the
+# `regression` cases re-apply a historical defect to the extracted body and
+# require the assertions to go red.
 #
 # Runs under `make check` (via `make scripts-test`) and the CI scripts job.
 set -euo pipefail
@@ -52,18 +34,12 @@ WORK="$REPO_ROOT/tmp/workflow-acting-steps.$$"
 mkdir -p "$WORK"
 trap 'rm -rf "$WORK"' EXIT INT TERM
 
-# The verdicts are counted in files, not in a variable, because most cases below
-# run their first assertion inside `dir="$(run_… )"`. A command substitution is a
-# subshell, so a `fails=$((fails + 1))` there increments a copy the parent never
-# sees: the FAIL line prints to stderr, the case's remaining assertions are
-# skipped, and the suite exits 0 reporting that everything passed. An append
-# from a subshell reaches the parent, so the ledger counts what the variable
-# could not.
-#
-# REPORTS carries every verdict, pass or fail. Each case reports exactly once, so
-# a case that vanished — deleted, or skipped because its `$dir` came back empty —
-# shows up as a count one short rather than as one fewer line in a log nobody
-# diffs.
+# The verdicts are counted in files, not in a variable: most cases run their
+# first assertion inside `dir="$(run_… )"`, and a `fails=$((fails + 1))` in that
+# subshell never reaches the parent, so the suite would exit 0 on a FAIL.
+# REPORTS carries every verdict, pass or fail, so a case that vanished shows up
+# as a count one short. See docs/development/testing.md § "The status you
+# report is a claim too".
 FAILURES="$WORK/failures"
 REPORTS="$WORK/reports"
 : >"$FAILURES"
@@ -98,16 +74,10 @@ refuse() {
 
 # --- the shell these bodies actually get ------------------------------------
 #
-# GitHub's default `run:` shell is `bash --noprofile --norc -e {0}`; `-o
-# pipefail` arrives only with an explicit `shell: bash`, a job `defaults.run.shell`
-# or a workflow-level one. This repo sets none of the three, so driving with
-# pipefail would model a shell no step here runs under — and not academically:
-# measured 2026-09-04 on bash 5.3.15, the report step's
-# `printf | sed | head -1` candidate extraction exits 141 under `-e -o pipefail`
-# for a log long enough that `head` closes the pipe first, killing the step
-# before it can open the issue, and exits 0 under `-e`. So the shell is asserted
-# rather than assumed: a `shell:` or `defaults:` key appearing in either subject
-# means this constant is stale and the suite refuses.
+# GitHub's default `run:` shell, without `-o pipefail`, which no workflow here
+# opts into; a `shell:` or `defaults:` key appearing in a subject means this
+# constant is stale and the suite refuses. Why it matters:
+# docs/development/testing.md § "The shell a body is driven under".
 ACTIONS_SHELL=(bash --noprofile --norc -e)
 
 for wf in "$FREEZE_WORKFLOW" "$PAGES_WORKFLOW" "$SCAN_WORKFLOW"; do
@@ -741,23 +711,15 @@ fi
 # Completeness: every workflow that acts is classified
 # ============================================================================
 #
-# Without this the suite covers a frozen pair, and a `gh issue create` added to
-# workflow thirty-one is invisible — the same false negative the path-filter gate
-# exists for one rung over. So every workflow carrying an acting command is
-# either driven above or listed here with why it is not, and an entry naming a
-# workflow that no longer acts fails too: a stale exclusion is how the set drifts
-# back.
+# Every workflow carrying an acting command is driven above or listed here with
+# why it is not, and an entry naming a workflow that no longer acts fails too
+# (docs/development/testing.md § "Which steps are in scope").
 #
-# The scan is line-based over non-comment lines rather than scoped to `run:`
-# bodies, which over-reports at worst — a mention in a `with:` block costs one
-# registry line and a decision, which is the outcome this assertion wants.
-#
-# It under-reports in exactly one shape, and the `delegated` entries below are
-# it: a body whose whole content is a call into scripts/, where the act happens
-# a file away and the decisions are already covered by that script's own suite.
-# Those are listed for the reader rather than because the scan found them, so
-# they are exempt from the stale-entry check — nothing there can stop matching a
-# pattern it never matched.
+# The scan is line-based over non-comment lines, not scoped to `run:` bodies,
+# so at worst it over-reports, which costs one registry line. It under-reports
+# one shape: a body whose whole content is a call into scripts/. Those are the
+# `delegated` entries, listed for the reader and exempt from the stale-entry
+# check, since they never matched the pattern.
 ACTING_PATTERN='gh (issue|pr|release|label|workflow run) |git (push|tag)|docker push|helm push|crane |cosign sign|mike (deploy|set-default)'
 
 # workflow|disposition|why
@@ -777,14 +739,10 @@ EOF
 
 # workflow_acts FILE — true when a non-comment line runs an acting command.
 #
-# One awk rather than `grep -v | grep -q`: `grep -q` exits on its first match and
-# closes the pipe, the upstream grep dies of SIGPIPE, and `pipefail` — which this
-# script sets — reports 141 for a pipeline that FOUND what it was looking for.
-# Whether the writer has finished by then depends on the file's size and the
-# machine's load, so the two-grep form reports a 900-line publish.yml as carrying
-# no acting command intermittently. Caught here by a control that failed once and
-# then passed in isolation; the same trap is why these bodies are driven under
-# `bash -e` without pipefail, above.
+# One awk rather than `grep -v | grep -q`: `grep -q` exits on its first match,
+# the upstream grep dies of SIGPIPE, and `pipefail`, which this script sets,
+# then reports 141 for a pipeline that FOUND its match, intermittently by file
+# size and load.
 workflow_acts() {
 	awk -v pat="$ACTING_PATTERN" '
 		/^[[:space:]]*#/ { next }
@@ -821,17 +779,10 @@ else
 fi
 
 # A case that vanished reports neither ok nor FAIL, so the log shrinks by one
-# line and nothing else notices.
-#
-# Checked only on an otherwise-green run, which defers the finding rather than
-# making it: a run red for an unrelated reason and also short a case reports the
-# unrelated failure and says nothing about the count. The run already exits
-# non-zero, and the next green one is green-with-19, which this catches.
-#
-# The gate is here rather than unconditional because the registry block above
-# emits a variable number of verdicts: one per registry finding (an
-# unclassified workflow, an entry naming a missing workflow, or an entry for a
-# workflow that no longer acts) plus the summary line.
+# line and nothing else notices. Checked only on an otherwise-green run: the
+# registry block above emits a variable number of verdicts (one per finding,
+# plus the summary line), so a red run's count is not comparable. A run red
+# for another reason and short a case defers the finding to the next green one.
 count_fails
 if ((fails == 0)); then
 	reports="$(grep -c . "$REPORTS" || true)"

@@ -4,17 +4,13 @@
 # pure half of the script: bump extraction from a pair of go.mod files, which
 # decides *which* version each module is replayed at and is therefore the only
 # place a wrong answer could downgrade a dependency; candidate selection from
-# recorded `gh pr list` output; and the eligibility decision, which reads a
-# mergeable state, a behind-count and a checks verdict and says whether the PR
-# is stranded. The rest (the mergeable poll, the compare and rollup reads, `go
-# get`, the force-push) needs a live PR.
+# recorded `gh pr list` output, in both spellings gh uses for the author; and
+# the eligibility decision, which reads a mergeable state, a behind-count and
+# a checks verdict. The rest (the mergeable poll, the compare and rollup reads,
+# `go get`, the force-push) needs a live PR, and only `--list` against the real
+# repo can notice gh changing the author spelling again.
 #
-# Selection was untested until it broke: the author filter matched one of the
-# two spellings gh uses and the run exited 0 having selected nothing, so neither
-# the workflow nor its dry run could go red. A fixture cannot notice gh changing
-# that spelling again - only `--list` against the real repo can - but it does
-# keep both known spellings matched.
-#
+# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
 # Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
 set -euo pipefail
 shopt -s inherit_errexit
@@ -259,16 +255,11 @@ expect_checks checks-skipped-is-not-red '[
 	{"__typename":"CheckRun","status":"COMPLETED","conclusion":"SUCCESS"}
 ]' PASSING
 
-# THE LOOP GUARD, in the shape GitHub actually produces. A GITHUB_TOKEN
-# force-push - this script's own - leaves the head's runs withheld, and a
-# withheld head carries check SUITES at action_required with zero check RUNS
-# under them, so the rollup is built from nothing and comes back null. Measured
-# 2026-09-18 on 88ebcaa9 and 8a1c6c4c: 16 suites each at completed/
-# action_required with latest_check_runs_count 0, 0 check runs, 0 statuses, and
-# `statusCheckRollup` null over GraphQL, against a positive control on a live
-# head that returned SUCCESS over 76 contexts. So the guard runs through NONE.
-# Both shapes a null rollup can reach checks_verdict as are asserted, because
-# `gh pr view --jq .statusCheckRollup` prints the literal null.
+# The loop guard, in the shape GitHub produces: a withheld head has check suites
+# at action_required and no check runs, so its rollup comes back null (measured
+# 2026-09-18) and reads NONE; see docs/development/go-workspaces.md § "A synced
+# branch stops auto-rebasing, and is rebased for you". Both shapes are
+# asserted, because `gh pr view --jq .statusCheckRollup` prints the literal null.
 expect_checks checks-withheld-rollup-is-null 'null' NONE
 expect_checks checks-withheld-rollup-is-empty '[]' NONE
 
@@ -357,19 +348,12 @@ expect_verdict verdict-unreadable-behind MERGEABLE '' FAILING skip
 
 # --- the loop guard, end to end ----------------------------------------------
 #
-# THE assertion that pins the guard, because it runs the real path: a withheld
-# head's rollup goes through checks_verdict and its answer into rescue_verdict,
-# exactly as eligible() composes them. Neither single-function assertion can do
-# this. verdict-behind-no-checks is handed the word NONE, so it survives a
-# checks_verdict that stopped emitting NONE; checks-withheld-rollup-is-null
-# stops at the classification and never reaches the decision. Measured
-# 2026-09-18: mutating the empty-rollup arm to FAILING reddens the checks
-# assertions while verdict-behind-no-checks stays green, which is what this
-# assertion exists to catch.
-#
-# The state: this script force-pushed the head, GitHub withheld its runs, and
-# then main moved, so the PR is behind again. Rescuing it a second time would
-# force-push and comment on every base push from here on.
+# A withheld head's rollup goes through checks_verdict and its answer into
+# rescue_verdict, as eligible() composes them. Neither single-function assertion
+# covers this: verdict-behind-no-checks is handed the word NONE, so it survives
+# a checks_verdict that stopped emitting it, and checks-withheld-rollup-is-null
+# never reaches the decision. The state: this script force-pushed the head,
+# GitHub withheld its runs, and then main moved, so the PR is behind again.
 
 # expect_rescue_path NAME ROLLUP_JSON BEHIND WANT - classify ROLLUP_JSON with
 # --checks, feed that verdict to --verdict, assert the decision.

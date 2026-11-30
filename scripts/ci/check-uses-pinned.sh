@@ -1,33 +1,17 @@
 #!/usr/bin/env bash
 #
 # check-uses-pinned.sh — fail when a GitHub Actions `uses:` reference is pinned
-# to anything a third party can move.
+# to anything a third party can move. Why actionlint does not close this, and
+# why the scope is every workflow and composite action in the tree and not only
+# the ones GitHub runs: docs/operations/release.md § "Actions are pinned to
+# full commit SHAs".
 #
-# actionlint does not close this. Measured against v1.7.12, the version tools/
-# pins: `actions/checkout@v7.0.1`, `@v4` and `@main` all exit 0, and it resolves
-# the action's `with:` inputs against the tag's metadata while doing so — so it
-# reads the ref and only ever asserts that one is present and well formed. A tag
-# is mutable by whoever owns the action, and an action runs inside a job holding
-# the repository token, so a tag-pinned step is arbitrary third-party code that
-# can change under us between one run and the next. Dependabot bumps pins; it
-# cannot stop one being written as a tag. Every reference in the tree is a SHA
-# today, which is exactly why this needs a gate rather than a convention.
-#
-# The rules, the reference shapes that are exempt (local `./…` actions and
-# reusable workflows, `docker://` images, which need a digest instead), and why a
-# trailing `# v7.0.1` comment is required are documented in the package comment
-# of devtools/ci/usespin, which does the checking over a real YAML parser. A
-# regex cannot do this job here: `uses:` appears inside a comment in
-# unit-test.yml and could appear inside any `run:` block, and neither is a
-# mapping key.
-#
-# Scope is every workflow and composite action in the tree, not just the ones
-# GitHub runs. That is wider than actionlint, which lints only the 24 files under
-# the root .github/workflows/ and never sees cmd/gmc/.github/workflows/ — three
-# tracked scaffolding workflows whose `uses:` refs no gate had ever read. A gate
-# narrower than the claim it makes is how this repo has been bitten before,
-# so the selection below is derived from the tree rather than
-# hand-listed, and the checker fails when it finds no references at all.
+# The rules and the exempt shapes are in the package comment of
+# devtools/ci/usespin, which checks over a real YAML parser: `uses:` appears
+# inside a comment in unit-test.yml and could appear inside any `run:` block,
+# and neither is a mapping key, so a regex cannot do this. The file selection
+# below is derived from the tree, and the checker fails when it finds no
+# references at all.
 #
 # Usage:
 #   check-uses-pinned.sh [file...]     # defaults to every workflow/action file

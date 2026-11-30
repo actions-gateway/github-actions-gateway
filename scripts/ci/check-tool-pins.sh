@@ -1,63 +1,37 @@
 #!/usr/bin/env bash
 #
 # check-tool-pins.sh — assert every `.build/` tool rule declares the file that
-# carries its version pin as a prerequisite.
+# carries its version pin as a prerequisite. Without one, make treats an
+# existing binary as up to date forever, so a bump serves the old binary.
+# (check-cosign-pin.sh is a different gate: it compares two version strings and
+# never asks whether a rule fires on a bump.)
 #
-# A Makefile comment states the pattern: without such a
-# prerequisite make treats an existing binary as up to date forever, so a bump
-# serves the old binary against the new target. A stale mdreflow met an unknown
-# --explain flag (loud), then reported four false reflow failures on a clean
-# tree (silent). Only the comment asked for it, so cosign was added with no
-# prerequisite at all and served a stale verifier — the next non-Go
-# pinned tool repeats it.
-#
-# check-cosign-pin.sh is not this gate. It holds two version *strings* to each
-# other across two files and never asks whether a rule fires on a bump.
-#
-# The database, not a regexp. `make -pnq` dumps the resolved rules, so variable
-# expansion, backslash continuations and the eight-target rule the Go tools
-# share are make's problem rather than a pattern's — the parser that stops
-# matching is this gate's own failure mode, and it would report green.
-#
-# The database's shape is version-dependent in one place that matters. A
-# target-specific variable ($(MDREFLOW): TOOL_PKG := ...) prints as a comment
-# under GNU make 3.81, the make macOS ships, and as a rule-shaped
-# `target: VAR := value` line under 4.x, which CI runs. Read naively the 4.x
-# form makes `TOOL_PKG`, `:=` and the package path three prerequisites of
-# .build/mdreflow; measured on run 32275796483, where every Go tool rule failed
-# that way while the same tree passed locally. Assignment lines are dropped
-# below, and parse_rules is exercised against a 4.x database RECONSTRUCTED from
-# that run's output — no make 4.x runs here — so the shape this box cannot
-# produce is asserted, and nothing else about 4.x formatting is vouched for.
-# There is deliberately no make version floor in check-tools.sh: brew installs
-# GNU make 4.x as `gmake`, so a floor probing `make --version` would stay red
-# after the registry's own install instruction was followed.
+# Rules are read from `make -pnq`, not matched by regexp, so variable expansion
+# and continuations are make's problem. A target-specific variable prints in
+# rule position under GNU make 4.x and as a comment under 3.81; assignment
+# lines are dropped below, and the 4.x shape is asserted through --database:
+# docs/development/testing.md § "The probe is not the gate".
 #
 # A tool binary is a `.build/` target that is not a prerequisite of another
-# `.build/` target. That is what separates the tools from the pin sentinels
-# ($(COSIGN_PIN)), which are prerequisites and correctly carry none themselves.
-#
-# Two assertions per tool, because the second is the one the first cannot make:
+# `.build/` target, which separates the tools from the pin sentinels
+# ($(COSIGN_PIN)). Two assertions per tool:
 #   1. It declares at least one NORMAL prerequisite. Order-only prerequisites —
 #      everything after the `|` — never make a target out of date when they are
-#      newer, so a rule carrying only those serves a stale tool while appearing
-#      to have a prerequisite.
+#      newer.
 #   2. Every normal prerequisite either is tracked in git, a manifest that moves
 #      on a bump (tools/go.mod, tools/vendor/modules.txt, cmd/gmc/go.sum), or is
 #      version-keyed. Version-keyed is measured rather than pattern-matched: the
 #      database is read a second time with every makefile `*_VERSION` variable
 #      overridden, and the path must move. A `.build/trivy.stamp` that is
-#      touched once and never again serves a stale tool behind a prerequisite,
-#      and assertion 1 alone passes it.
+#      touched once and never again passes assertion 1 alone.
 #
 # Usage:
 #   check-tool-pins.sh [--makefile PATH]
 #   check-tool-pins.sh --database PATH --print-rules
 #
 # --database reads a captured `make -p` dump instead of invoking make, and
-# --print-rules prints the parsed `target|prereqs` lines. Together they are the
-# test seam for the parser, which has to hold across make versions this machine
-# cannot both run.
+# --print-rules prints the parsed `target|prereqs` lines; together they are the
+# test seam for the parser.
 #
 # Exits 1 on a finding, and 2 when the read yielded no `.build/` tool rules at
 # all — a database this gate could not parse must not report every rule pinned.

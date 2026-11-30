@@ -1,21 +1,14 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/ci/check-tools.sh's version floors. Both
-# directions are asserted throughout: a tool below its registered minimum must
-# fail the check, and one at or above it must pass — a floor that stops firing
-# is as silent a failure as one that fires on everything.
-#
-# Three mechanisms, each needing a different fixture:
-#   * the comparison itself — measured through a stub `bash` on PATH rather than
-#     by shipping old binaries. The stub shadows the interpreter too, which is
-#     why the checker is launched through the bash already running this suite
-#     instead of through the shebang.
-#   * floor resolution (@ci:VAR, @go.work) — driven against a skeleton repo
-#     holding a copy of the checker, since the real repo can only ever show
-#     resolution succeeding.
-#   * the version cmd field — checked against the real binaries where the host
-#     has them, because whether `helm version --short` prints a number is a fact
-#     about helm, not about this script.
+# Unit tests for scripts/ci/check-tools.sh's version floors, both directions: a
+# tool below its registered minimum must fail the check, and one at or above it
+# must pass. Three mechanisms, each needing a different fixture:
+#   * the comparison itself — through a stub `bash` on PATH. The stub shadows
+#     the interpreter too, so the checker is launched through the bash already
+#     running this suite instead of through the shebang.
+#   * floor resolution (@ci:VAR, @go.work) — against a skeleton repo holding a
+#     copy of the checker, since the real repo only shows resolution succeeding.
+#   * the version cmd field — against the real binaries where the host has them.
 #
 # Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
 set -euo pipefail
