@@ -3029,7 +3029,7 @@ It is also the first of the four prose passes over a release note, where the cla
 <tr>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/docs/queue.py"><code>scripts/docs/queue.py</code></a></td>
 <td><code>session-backlog/scripts/queue.py</code></td>
-<td><code>46a4f185</code>, 2026-09-12</td>
+<td><code>ff8d7001</code>, 2026-11-29</td>
 </tr>
 <tr>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/docs/rank-vectors.tsv"><code>scripts/docs/rank-vectors.tsv</code></a></td>
@@ -3039,12 +3039,12 @@ It is also the first of the four prose passes over a release note, where the cla
 <tr>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/agent/pr-requeue-eligible.py"><code>scripts/agent/pr-requeue-eligible.py</code></a></td>
 <td><code>session-worker/scripts/pr-requeue-eligible.py</code></td>
-<td><code>23a70df0</code>, 2026-09-19</td>
+<td><code>ff8d7001</code>, 2026-11-29</td>
 </tr>
 <tr>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/agent/pr-mergeability-watch.py"><code>scripts/agent/pr-mergeability-watch.py</code></a></td>
 <td><code>session-orchestrator/scripts/pr-mergeability-watch.py</code></td>
-<td><code>08d11e9d</code>, 2026-09-05</td>
+<td><code>ff8d7001</code>, 2026-11-29</td>
 </tr>
 </tbody>
 </table>
@@ -3065,6 +3065,13 @@ The store reported 1 completion and 8 prunes against 214 removals, leaving 205 u
 <code>claude-skills#501</code> reads <code>%B</code> instead and scopes the match to the message's <code>docs(queue):</code>/<code>docs(status):</code> lines, so a verb comes from the isolated row commit rather than from the work commits beside it and attribution is per row; the summary here now reads 146 completed, 6 pruned, 34 retired and 28 unclassified out of 214 removals.
 <code>queue.py</code> was again merged three-way against its vendoring commit, and the open-PR check on <code>next</code> (Q990) is now the whole of the fork.
 The merge also takes the two upstream commits this copy was behind, one of which changes a gate: <code>claims</code> now runs a second check, rejecting an id this repository has already completed, which the store cannot show because a completed row is deleted and history is the only copy left.</p>
+<p><strong>Re-vendored 2026-11-29 to clear the comments <code>make comment-provenance-check</code> rejects, which was never going to be only that.</strong> Each pin was two months old, so the copy brought every upstream change since: one commit on <code>pr-requeue-eligible.py</code>, five on <code>pr-mergeability-watch.py</code> and twelve on <code>queue.py</code>.
+<code>pr-requeue-eligible.py</code> changes in one comment and nothing else.
+<code>pr-mergeability-watch.py</code> gains the <code>dequeued</code> exit, a <code>head:</code> line opening every report, and <code>--ignore-behind</code>; <a href="../parallel-dispatch/#the-post-ready-gap">parallel-dispatch.md</a> describes the first two.
+<code>queue.py</code> was merged three-way against its vendoring commit a third time and the merge was clean.
+Its <code>lint</code> now reads a citation whose fragment is indented, one into a file with no extension, and one with no line number, notes a fragment that occurs on more than one line (<code>ambiguous-citation</code>), and compares each touched row against the merge base to note one whose citations stopped parsing (<code>citation-loss</code>); all of these are notes, so the gate's exit status is unchanged.
+Its <code>claims</code> skips with a disclosure when the remote holds no <code>refs/queue-ids/*</code> at all, where it used to fail the added id, and <code>metrics</code> opens with the commit it walked.
+The fork is now the open-PR check on <code>next</code>, <code>render --group release</code>, and one comment reworded ahead of upstream because the provenance gate rejects upstream's wording.</p>
 <p><code>make vendored-skills-check</code> asserts the half a local read can reach.
 Each file still hashes to the digest its row declares, so forking one moves the digest in the same diff and a reviewer sees it.
 <code>scripts/ci/check-vendored-skills.sh --report</code> separates an unmodified vendor from a declared fork, and <code>--update</code> is how a fork is declared.</p>

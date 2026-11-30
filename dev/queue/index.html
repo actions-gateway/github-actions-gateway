@@ -3359,11 +3359,11 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 </tr>
 <tr>
 <td><a href="Q1243/">Q1243</a></td>
-<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/agent/pr-mergeability-watch.py">Mergeability watch reports no merge-queue eviction</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/agent/pr-mergeability-watch.py">Mergeability watch: test the eviction exit, settle timeout and re-arm</a></td>
 <td><code>debt</code> <code>retro</code></td>
 <td>🔲</td>
 <td>S</td>
-<td><code>pr-mergeability-watch.py</code> emits <code>head_change</code>, <code>conflict</code>, <code>closed</code> and <code>timeout</code>, and nothing when the merge queue evicts a PR.</td>
+<td><code>pr-mergeability-watch.py</code> exits <code>dequeued</code> when the merge queue removes an open PR, naming GitHub's reason and the merge-group commit it …</td>
 </tr>
 <tr>
 <td><a href="Q1424/">Q1424</a></td>
