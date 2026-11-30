@@ -904,14 +904,14 @@ Owner checks the repository's existing Actions run history and the dogfood AGC's
 **Outcome.** Closed by Q1330, which refuses fork jobs by default on every `RunnerSet` unless it sets `spec.forkPullRequests: Accept`; it binds the dogfood sets once the dogfood cluster runs a release carrying it.
 GitHub's fork approval policy read `first_time_contributors` on 2026-11-11, the same value Q1052 recorded, so until that deploy that setting is what holds the lead, as [05-security.md](../design/05-security.md#who-can-start-a-release-is-held-by-a-headcount-not-a-control) records.
 
-**Evidence.** `scripts/dogfood/start.sh:3`, `.github/workflows/unit-test.yml:262`, `.github/actionlint.yaml:15`, `docs/plan/archive/q468-jobcompleted-retention.md:66`, `docs/queue/Q1052.md:54`, `docs/operations/personas.md:93`, `deploy/dogfood-e2e/README.md:37`, `scripts/dogfood/e2e-start.sh:7`, `docs/development/testing.md:2238`.
+**Evidence.** `scripts/dogfood/start.sh:3`, `.github/workflows/unit-test.yml:262`, `.github/actionlint.yaml:15`, `docs/plan/archive/q468-jobcompleted-retention.md:66`, `docs/queue/Q1052.md:54`, `docs/operations/personas.md:93`, `deploy/dogfood-e2e/README.md:37`, `scripts/dogfood/e2e-start.sh:7`, `docs/development/testing.md:2288`.
 
 ### go-throttle hook returns `allow` for single `go build`/`go test` commands whose flags or GOFLAGS run a caller-named program or write to a caller-named path
 
 `gothrottle-auto-allow-go-exec-flags`: needs validation.
 Starts at `.claude/settings.json:13`.
 
-Decide (decide.go:120-140) allows whenever simple(f) holds and no wrapper was peeled. simple (decide.go:278-299) rejects only multiple statements, redirects, background, negation, a non-CallExpr, and CmdSubst/ProcSubst nodes. goInvocation (decide.go:170-189) matches on the first two literal words and keeps the remaining words only for a `-race` substring test.
+Decide (decide.go:120-140) allows whenever simple(f) holds and no wrapper was peeled. simple (decide.go:274-295) rejects only multiple statements, redirects, background, negation, a non-CallExpr, and CmdSubst/ProcSubst nodes. goInvocation (decide.go:170-189) matches on the first two literal words and keeps the remaining words only for a `-race` substring test.
 A CallExpr's leading assignments and go's own program-executing or path-writing flags (-exec, -toolexec, -o, -C, GOFLAGS) are never examined, so they inherit the allow.
 
 **Blocked on:**
@@ -938,7 +938,7 @@ The auto-allow now also requires literal words with no shell escape, neither a b
 Twenty-five new `TestDecide` cases go red with the checks removed.
 The owner check above was not run, because the fix holds whatever Claude Code does with an allow.
 
-**Evidence.** `devtools/agent/gothrottle/decide_test.go:48`, `devtools/agent/gothrottle/main.go:19`, `.claude/settings.json:6`, `devtools/agent/gothrottle/decide.go:274`, `devtools/agent/gothrottle/main.go:27`, `scripts/agent/local-throttle.sh:297`, `docs/development/testing.md:278`.
+**Evidence.** `devtools/agent/gothrottle/decide_test.go:48`, `devtools/agent/gothrottle/main.go:11`, `.claude/settings.json:6`, `devtools/agent/gothrottle/decide.go:270`, `devtools/agent/gothrottle/main.go:13`, `scripts/agent/local-throttle.sh:179`, `docs/development/testing.md:284`.
 
 ## AGC run and recovery leads
 
