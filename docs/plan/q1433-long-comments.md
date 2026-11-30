@@ -12,7 +12,7 @@ Nothing in source changes in the PR that adds this page.
 | Phase | Scope | Status |
 |---|---|---|
 | Scoping | This page: population, starting set, content sample, slices, decisions | ✅ Measured 2026-11-29 at `06e3e18da` |
-| A1 | The starting set: script headers over 70 lines under `scripts/` | ❌ Open |
+| A1 | The starting set: script headers over 70 lines under `scripts/` | ✅ Nine non-agent headers merged 2026-11-30 at `f54191f0c` ([result](#what-a1-landed)); the three `scripts/agent/` ones are A1-agent's, ❌ open |
 | A2 | Area sweeps: shrink every long block to its contract and a pointer, log the rationale that has no other copy | ❌ Open |
 | B | Move the logged rationale into its receiving pages, then shrink those blocks | ❌ Open, waits on A2 |
 | C | The two gate decisions, built or declined | ❌ Open, waits on A1 for the header decision |
@@ -206,7 +206,10 @@ Four Python scripts pass their whole module docstring to `argparse` as the help 
 Found with `git grep -n -E '(sed|awk|grep|head|tail).*("\$0"|\$0\b|BASH_SOURCE)' -- 'scripts/*.sh'` and `git grep -n __doc__ -- 'scripts/*.py'`, so a script that prints its header some other way is missed; treat the list as a floor.
 `soak-readings.sh` prints a fixed range, `sed -n '2,28p'`, which a shortened header silently breaks.
 A slice shrinking one of these headers keeps the usage it prints, or moves that usage into a `usage()` heredoc in the same PR, and compares `--help` output before and after.
-None is in A1's nine; they fall in A2-6, A2-7, A2-8, A2-9 and A2-10.
+Those sixteen fall in A2-6, A2-7, A2-8, A2-9 and A2-10.
+
+The two patterns missed a third route, which A1 found: a merge driver hands its own path to `scripts/lib/merge-driver-common.sh` as `DRIVER_SELF`, and `--help` prints that file's header through the `awk` at line 131 of the library.
+Four scripts do so, read 2026-11-30 at `f54191f0c` with `git grep -l merge-driver-common.sh -- scripts`: `scripts/ci/git-merge-gate-lists.sh` and `scripts/docs/git-merge-roadmap.sh`, both in A1's nine and already shrunk with their usage kept, and `scripts/docs/git-merge-plan-index.sh` and `scripts/docs/git-merge-script-index.sh`, which fall in A2-6.
 
 **A1 runs first and alone**, because it is the worked example the A2 slices copy, and because the header decision waits on its rewritten headers.
 It does its own moves, since nothing runs beside it.
@@ -238,6 +241,9 @@ It does its own moves, since nothing runs beside it.
 | C-header | The header gate, if built | `code-comments.md` § What enforces this | Maintainer (`mk/gate-lists.mk`) | After A1 |
 | C-go | The Go in-body cap, if built | `code-comments.md` § What enforces this | Maintainer (`mk/gate-lists.mk`) | Any time, but not beside C-header: both edit the same section |
 | Z | Re-run the census, refresh `code-comments.md`'s table and figures, close the row | `code-comments.md` | Agent | Last |
+
+**A1-agent cannot shrink two of its three starting-set headers here.** `scripts/agent/pr-mergeability-watch.py` and `scripts/agent/pr-requeue-eligible.py` are unmodified copies of files in the skills repo, held byte for byte by `make vendored-skills-check` ([skills.md](../development/skills.md#vendored-from-the-skills-repo)).
+Their headers shrink upstream and arrive by re-vendor, or stay long and are named as kept; `local-throttle.sh` and the rest of the slice are unaffected.
 
 The A2 slices are sized at roughly 1,000 to 2,900 lines of long blocks each, from [the area table](#the-population), which is the range the mechanical sweeps carried.
 `scripts/` rest and `scripts/docs/` sit at the top of it; split either by subdirectory if a worker finds it does not fit one session.
@@ -313,6 +319,28 @@ For the scripts that print their own header (`release-delta.sh` among them), the
 The recommendation rests on that unresolved split; if A1 lands headers of ten lines or fewer without losing an invocation detail, gate at ten.
 If it cannot, the rewritten headers give the number.
 Gating the existing tree is not recommended at any number: 301 shell headers would need an exemption list longer than the gate.
+
+#### What A1 landed
+
+The nine rewritten headers, counted 2026-11-30 at `f54191f0c` as the run of `#` lines after the shebang:
+
+| File | Header lines |
+|---|---|
+| `scripts/docs/check-plan-index.sh` | 8 |
+| `scripts/docs/git-merge-roadmap.sh` | 16 |
+| `scripts/ci/gate-list.sh` | 18 |
+| `scripts/ci/git-merge-gate-lists.sh` | 18 |
+| `scripts/dogfood/e2e-mirror-hits.sh` | 21 |
+| `scripts/dogfood/e2e-mirror-validate.sh` | 22 |
+| `scripts/e2e/chart-released-upgrade-check.sh` | 23 |
+| `scripts/dogfood/validate-release.sh` | 48 |
+| `scripts/e2e/mirror-timing.sh` | 67 |
+
+One of nine is at ten lines or fewer.
+`mirror-timing.sh` holds 45 lines of rationale [ledgered](#a1) for Phase B and is 22 without them.
+The PR that landed them, #2500, gives the reason each of the other seven stays over ten: usage, environment variables and exit contract, and for `validate-release.sh` a block on what the script does to the production cluster.
+So the condition the recommendation set for gating at ten, headers that short with no invocation detail lost, did not hold; what is left of the choice is a higher number read off this table, or moving usage into a `usage()` heredoc and keeping ten.
+The two merge drivers' `--help` kept every flag and argument and no longer prints the operational consequences (the silent fallback before setup, that the driver does not run in the merge queue), which are on the page the help now names.
 
 ### Should the Go two-line cap on added in-body comments be built as a `devtools/` tool?
 
