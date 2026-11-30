@@ -245,7 +245,7 @@ It does its own moves, since nothing runs beside it.
 **A1-agent cannot shrink two of its three starting-set headers here.** `scripts/agent/pr-mergeability-watch.py` and `scripts/agent/pr-requeue-eligible.py` are unmodified copies of files in the skills repo, held byte for byte by `make vendored-skills-check` ([skills.md](../development/skills.md#vendored-from-the-skills-repo)).
 Their headers shrink upstream and arrive by re-vendor, or stay long and are named as kept; `local-throttle.sh` and the rest of the slice are unaffected.
 The same holds for the rows above that send the pair's rationale to `parallel-dispatch.md`: copying it there is an edit this repo can make, and removing it from the header is not.
-The starting-set figures for the pair are also stale, since a re-vendor on 2026-11-30 replaced both files: their module docstrings are 102 and 72 lines at `f54191f0c`, against 78 and 73 when the table was measured.
+The starting-set figures for the pair are also stale, since a re-vendor on 2026-11-30 replaced both files: counted as the table counts them, their module docstrings span 103 and 73 lines at `f54191f0c`, against 78 and 73 when it was measured, so only `pr-mergeability-watch.py`'s grew.
 
 The A2 slices are sized at roughly 1,000 to 2,900 lines of long blocks each, from [the area table](#the-population), which is the range the mechanical sweeps carried.
 `scripts/` rest and `scripts/docs/` sit at the top of it; split either by subdirectory if a worker finds it does not fit one session.
