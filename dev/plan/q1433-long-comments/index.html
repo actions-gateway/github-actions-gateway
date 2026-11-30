@@ -3029,6 +3029,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Should the ten-line header limit be gated?">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-a1-landed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What A1 landed
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -3130,7 +3147,7 @@ Nothing in source changes in the PR that adds this page.</p>
 <tr>
 <td>A1</td>
 <td>The starting set: script headers over 70 lines under <code>scripts/</code></td>
-<td>❌ Open</td>
+<td>✅ Nine non-agent headers merged 2026-11-30 at <code>f54191f0c</code> (<a href="#what-a1-landed">result</a>); the three <code>scripts/agent/</code> ones are A1-agent's, ❌ open</td>
 </tr>
 <tr>
 <td>A2</td>
@@ -3798,7 +3815,9 @@ Four Python scripts pass their whole module docstring to <code>argparse</code> a
 Found with <code>git grep -n -E '(sed|awk|grep|head|tail).*("\$0"|\$0\b|BASH_SOURCE)' -- 'scripts/*.sh'</code> and <code>git grep -n __doc__ -- 'scripts/*.py'</code>, so a script that prints its header some other way is missed; treat the list as a floor.
 <code>soak-readings.sh</code> prints a fixed range, <code>sed -n '2,28p'</code>, which a shortened header silently breaks.
 A slice shrinking one of these headers keeps the usage it prints, or moves that usage into a <code>usage()</code> heredoc in the same PR, and compares <code>--help</code> output before and after.
-None is in A1's nine; they fall in A2-6, A2-7, A2-8, A2-9 and A2-10.</p>
+Those sixteen fall in A2-6, A2-7, A2-8, A2-9 and A2-10.</p>
+<p>The two patterns missed a third route, which A1 found: a merge driver hands its own path to <code>scripts/lib/merge-driver-common.sh</code> as <code>DRIVER_SELF</code>, and <code>--help</code> prints that file's header through the <code>awk</code> at line 131 of the library.
+Four scripts do so, read 2026-11-30 at <code>f54191f0c</code> with <code>git grep -l merge-driver-common.sh -- scripts</code>: <code>scripts/ci/git-merge-gate-lists.sh</code> and <code>scripts/docs/git-merge-roadmap.sh</code>, both in A1's nine and already shrunk with their usage kept, and <code>scripts/docs/git-merge-plan-index.sh</code> and <code>scripts/docs/git-merge-script-index.sh</code>, which fall in A2-6.</p>
 <p><strong>A1 runs first and alone</strong>, because it is the worked example the A2 slices copy, and because the header decision waits on its rewritten headers.
 It does its own moves, since nothing runs beside it.</p>
 <table>
@@ -3815,9 +3834,9 @@ It does its own moves, since nothing runs beside it.</p>
 <tr>
 <td>A1</td>
 <td>The nine non-agent starting-set headers</td>
-<td><code>testing.md</code>, <code>maintaining-backlog.md</code>; <code>release.md</code> and <code>kata-dind-workloads.md</code> rationale logged for B-pub</td>
+<td><code>testing.md</code>, <code>maintaining-backlog.md</code>; <code>kata-dind-workloads.md</code> rationale logged for B-pub, and none for <code>release.md</code></td>
 <td>Agent</td>
-<td>First, alone</td>
+<td>First, alone, merged</td>
 </tr>
 <tr>
 <td>A1-agent</td>
@@ -3989,6 +4008,10 @@ It does its own moves, since nothing runs beside it.</p>
 </tr>
 </tbody>
 </table>
+<p><strong>A1-agent cannot shrink two of its three starting-set headers here.</strong> <code>scripts/agent/pr-mergeability-watch.py</code> and <code>scripts/agent/pr-requeue-eligible.py</code> are unmodified copies of files in the skills repo, held byte for byte by <code>make vendored-skills-check</code> (<a href="../../development/skills/#vendored-from-the-skills-repo">skills.md</a>).
+Their headers shrink upstream and arrive by re-vendor, or stay long and are named as kept; <code>local-throttle.sh</code> and the rest of the slice are unaffected.
+The same holds for the rows above that send the pair's rationale to <code>parallel-dispatch.md</code>: copying it there is an edit this repo can make, and removing it from the header is not.
+The starting-set figures for the pair are also stale, since a re-vendor on 2026-11-30 replaced both files: counted as the table counts them, their module docstrings span 103 and 73 lines at <code>f54191f0c</code>, against 78 and 73 when it was measured, so only <code>pr-mergeability-watch.py</code>'s grew.</p>
 <p>The A2 slices are sized at roughly 1,000 to 2,900 lines of long blocks each, from <a href="#the-population">the area table</a>, which is the range the mechanical sweeps carried.
 <code>scripts/</code> rest and <code>scripts/docs/</code> sit at the top of it; split either by subdirectory if a worker finds it does not fit one session.</p>
 <p><strong>The maintainer's merges: at least five</strong>, plus one per gate built in phase C. Three are forced by where the source sits, A1-agent, A2-wf and A2-ship, which no cut avoids short of leaving those comments long.
@@ -4057,6 +4080,61 @@ For the scripts that print their own header (<code>release-delta.sh</code> among
 The recommendation rests on that unresolved split; if A1 lands headers of ten lines or fewer without losing an invocation detail, gate at ten.
 If it cannot, the rewritten headers give the number.
 Gating the existing tree is not recommended at any number: 301 shell headers would need an exemption list longer than the gate.</p>
+<h4 id="what-a1-landed">What A1 landed<a class="headerlink" href="#what-a1-landed" title="Permanent link">&para;</a></h4>
+<p>The nine rewritten headers, counted 2026-11-30 at <code>f54191f0c</code> as the run of <code>#</code> lines after the shebang:</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Header lines</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>scripts/docs/check-plan-index.sh</code></td>
+<td>8</td>
+</tr>
+<tr>
+<td><code>scripts/docs/git-merge-roadmap.sh</code></td>
+<td>16</td>
+</tr>
+<tr>
+<td><code>scripts/ci/gate-list.sh</code></td>
+<td>18</td>
+</tr>
+<tr>
+<td><code>scripts/ci/git-merge-gate-lists.sh</code></td>
+<td>18</td>
+</tr>
+<tr>
+<td><code>scripts/dogfood/e2e-mirror-hits.sh</code></td>
+<td>21</td>
+</tr>
+<tr>
+<td><code>scripts/dogfood/e2e-mirror-validate.sh</code></td>
+<td>22</td>
+</tr>
+<tr>
+<td><code>scripts/e2e/chart-released-upgrade-check.sh</code></td>
+<td>23</td>
+</tr>
+<tr>
+<td><code>scripts/dogfood/validate-release.sh</code></td>
+<td>48</td>
+</tr>
+<tr>
+<td><code>scripts/e2e/mirror-timing.sh</code></td>
+<td>67</td>
+</tr>
+</tbody>
+</table>
+<p>One of nine is at ten lines or fewer.
+<code>mirror-timing.sh</code> holds 45 lines of rationale <a href="#a1">ledgered</a> for Phase B and is 22 without them.
+The PR that landed them, #2500, gives the reason each of the other seven stays over ten: usage, environment variables and exit contract, and for <code>validate-release.sh</code> a block on what the script does to the production cluster.
+So the condition the recommendation set for gating at ten, headers that short with no invocation detail lost, did not hold.
+The recommendation's two remaining branches are a higher number read off this table, or moving usage into a <code>usage()</code> heredoc and keeping ten; declining the gate stays open to the maintainer as before.
+A1 also corrects <a href="#the-starting-set">the starting set</a>'s reading of <code>validate-release.sh</code>: that table counts 25 header lines as rationale with no other copy, and A1's claim-by-claim read against <code>docs/operations/release.md</code> found one sentence, which stayed in the header, so <a href="#a1">the ledger</a> holds nothing for <code>release.md</code>.
+The two merge drivers' <code>--help</code> kept every flag and argument and no longer prints the operational consequences (the silent fallback before setup, that the driver does not run in the merge queue), which are on the page the help now names.</p>
 <h3 id="should-the-go-two-line-cap-on-added-in-body-comments-be-built-as-a-devtools-tool">Should the Go two-line cap on added in-body comments be built as a <code>devtools/</code> tool?<a class="headerlink" href="#should-the-go-two-line-cap-on-added-in-body-comments-be-built-as-a-devtools-tool" title="Permanent link">&para;</a></h3>
 <p><code>go/ast</code> separates a doc comment from one inside a function body, so the cap is decidable in Go and nowhere else in this tree.
 Measured over the same 300-commit window, using <code>git blame</code> at <code>06e3e18da</code> with the 20 commits titled <code>(Q1433)</code> ignored, since those rewrote comment lines without adding them:</p>
