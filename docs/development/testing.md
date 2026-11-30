@@ -109,6 +109,7 @@ The prose one exists because those gates run at the very *end* of `make check`, 
 `DOCS_GATES` was never passed in, and it had been failing the first half for the life of the list: `make docs-gates` ran `release-notes-check`, which was in neither gate list, so it tested something `make check` did not (Q920).
 It was failing the second half too, and by more: the completeness rule read only the pathspecs a gate hands git, and every page-scoped gate here names its page as a constant instead, so seven were invisible at once and `make docs-gates` was green on prose edits to nine pages `make check` can fail (Q930).
 `roadmap-check`, `comparison-stamps-check`, `promql-check`, `metric-reference-check`, `event-runbook-check`, `api-reference-check` and `gate-lists-check` joined the list when the rule learned to read a hardcoded subject, and `rung-order-check` with it (Q972).
+A fast gate that stays outside the list declares `# docs-scope: none` with its reason directly above its `.PHONY`, on the same two grounds `# queue-scope: none` takes [below](#the-gate-list-gate): its script names a page only as an instrument, or it runs no `scripts/` file to derive a subject from.
 The three store gates joined last, held there by a rule of their own rather than by a derivation, because a gate that hands its store path to a Python entry point shows neither a pathspec nor a hardcoded subject (Q1040); the target runs 23 gates in about 9 seconds.
 
 **A shell edit needs `make shellcheck` on its own.** Neither subset target includes it.
@@ -3796,7 +3797,7 @@ Against a cluster that already has the release installed, it replaces the live r
 
 | Step | What it asserts |
 |---|---|
-| Upgrade with a values key HEAD removed (today: `priorityClassAllowlist.configMapName`) | Fails **at render** with the migration message pointing at `docs/operations/upgrade.md` — never midway through applying, and never silently accepted. The probe is anchored on the guard still existing in HEAD's templates, so retiring the guard after its deprecation window retires the probe with it. |
+| Upgrade with a values key HEAD removed (today: `priorityClassAllowlist.configMapName`, and `egressDestinationAllowlist.configMapName`, removed at `v2.0.0`) | Fails **at render** with the migration message pointing at `docs/operations/upgrade.md` — never midway through applying, and never silently accepted. The probe is anchored on the guard still existing in HEAD's templates, so retiring the guard after its deprecation window retires the probe with it. |
 | Put the out-of-band `actions-gateway-crds-v2` CRDs back to the released chart's, before the released chart installs (Q1167) | Forced apply of the published chart's render. Nothing asserts here, but the install after it does: a released GMC refuses a cluster whose CRDs dropped a version it reads, so without this step `helm install` times out on a crash-looping manager. |
 | Take those CRDs to HEAD's by [upgrade.md](../operations/upgrade.md)'s path (Q1167) | While the released render carries a conversion webhook, a forced apply of HEAD's render must be refused naming `webhookClientConfig` and leave every CRD unchanged. Each CRD must then read `storedVersions: ["v2"]`, and after the documented patch a plain apply must leave it serving `v2` alone with no webhook. Anchored on the released render, so a release past `v2.0.0` skips the refusal half instead of reddening. |
 | Plain `helm upgrade` to HEAD, no preparation | Succeeds outright, **or** fails at render with a message naming the documented pre-upgrade step. Any other failure — above all the bare `ensure CRDs are installed first` — is the Q492 shape reintroduced, and fails the gate with remediation guidance. |
@@ -3822,6 +3823,47 @@ make chart-released-upgrade-check KIND_CLUSTER=actions-gateway-e2e
 
 Wired into `e2e-reusable.yml` **last** among the chart checks — it uninstalls the live release and leaves the cluster on a fresh released→HEAD release, which would invalidate the other checks' baseline.
 Kindnet leg only (`e2e-calico.yml` passes `released_upgrade_check: false`): the property is pure Helm semantics, CNI-independent.
+
+### The registry-mirror instruments on dogfood
+
+Two dogfood scripts read the in-cluster registry mirrors a Kata tenant pulls through, and [kata-dind-workloads.md](../operations/kata-dind-workloads.md#confirming-it-holds) says what each tells an operator.
+This section is for someone changing them: why each reading is taken the way it is.
+Both only read and probe, and both act on the dogfood cluster, so they run in a booked session and never in CI.
+
+**`e2e-mirror-validate.sh` grades the mirror's own service, and the manifest fetch is the check that matters.** A mirror whose storage root is unwritable answers 200 on `GET /v2/` and 500 on every pull, so the `v2` check alone grades a broken mirror green.
+The `catalog` check proves the deny proxy each pod fronts its registry with is in the path, and it is graded beside `manifest` because a deny that also broke pulls would pass on its own.
+
+**Its `debug` check reads the pod spec, because the network cannot answer it.** The check is that `REGISTRY_HTTP_DEBUG_ADDR` is set and empty, which unbinds the bundled config's `:5001` pprof and `/metrics` listener.
+Each Service declares one port, 5000, and `registry-mirror-worker-access` admits only TCP/5000, so a connection to a ClusterIP on 5001 never reaches the pod whatever the listener is doing: a probe there grades the Service and the policy, not the config.
+Which way such a probe fails is unmeasured, and both ways are wrong.
+A dropped connection times out and fails a healthy cluster, and a rejected one gives the refusal a probe scores as healthy whether or not the listener is bound.
+An ephemeral container in the pod's own network namespace (`kubectl debug --target`) would observe the listener, and was not taken: the namespace enforces Pod Security Admission (PSA) `restricted`, `kubectl debug` sets no `securityContext` on the container it injects, and whether that is admitted was never measured.
+
+**The battery proves reachability, never enforcement.** Its probe pod runs in the tenant namespace carrying the workload label, so it rides the same NetworkPolicy pair a worker does and exercises the mirror-side ingress rule for real.
+Every check is still a check that something answers, and the posture is a claim about what does not.
+That half is [`egress-negatives.sh`](../../scripts/e2e/egress-negatives.sh), which runs inside the job because the claim is about a Kata worker and the probe pod is not one.
+
+**`e2e-mirror-hits.sh` counts content requests that were served, from a client that is not the battery.** The mirror's access log is the reading no unmirrored pull can write into.
+An unwired client now fails the e2e run outright, because the Kata tenant's egress is closed, so the script is no longer the only signal that the job's pulls rode the mirror.
+It is the one that attributes: the repositories each instance was asked for name which client rode it.
+Three choices in how it reads the log:
+
+- **A hit is a request deeper than `/v2/`.** The kubelet probes `/v2/` every 10 seconds on two probes per instance, so an instance nothing ever pulled through still accumulates thousands of requests.
+- **A hit must also be served, 2xx or 3xx.** A mirror answering 500 to everything is the unwritable-storage shape above, not a mirror that worked.
+- **The remote address is never read.** Every pod fronts its registry with the catalog-deny proxy, so the registry logs `127.0.0.1` for every request and the client's address survives only in the proxy's log.
+  What discriminates is the request path and the user agent, and the proxy forwards both unchanged.
+
+Distribution writes one Combined Log Format line per request, beside its structured logrus lines.
+Measured 2026-08-29 on `registry:3.1.1` at the pinned digest, behind the proxy:
+
+```text
+127.0.0.1 - - [29/Aug/2026:07:02:22 +0000] "GET /v2/ HTTP/1.1" 200 2 "" "curl/8.7.1"
+127.0.0.1 - - [29/Aug/2026:07:02:28 +0000] "GET /v2/library/alpine/manifests/3.20 HTTP/1.1" 200 9226 "" "curl/8.7.1"
+```
+
+The battery's own requests are excluded by user agent, for the reason [two instruments that share one observable](#the-status-you-report-is-a-claim-too) gives: real pulls carry docker's, helm's or buildkit's, and the probe carries curl's.
+The exclusion fails safe.
+An unrecognised client under-counts and reports FAIL, which gets investigated, while a probe whose curl version changes stays excluded, because the pattern is the client name.
 
 ## CI workflows and scripts
 

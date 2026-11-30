@@ -338,6 +338,8 @@ Picking a side of that hunk is what loses rows neither side disagreed about.
 **They do not help GitHub**, which cannot see a clone's config: the server-side squash-merge, the mergeability read behind `mergeStateStatus`, and the merge queue's candidate build all take the plain three-way merge.
 A driver-resolved merge is also still a merge you own: read the resulting row set, then run the gates.
 
+**The PR that adds a routing line cannot benefit from it.** git reads `.gitattributes` from the base during a rebase, so the routing is not in effect for the commit that introduces it, and that first rebase resolves by hand (measured 2026-08-11, landing the roadmap and gate-list drivers).
+
 ### The same treatment for `docs/plan/README.md`
 
 The plan index has the same contention and the same cause.
@@ -378,11 +380,32 @@ Three things are specific to it:
 - **The blank lines between bullets are held beside the records, not inside them.** Fold the trailing blank into a bullet and deleting a list's last bullet reads as an *edit* of its neighbour, which then collides with the other side deleting that neighbour: the exact merge the driver exists to resolve.
 
 A run of bullets is only merged this way when every bullet in it is annotated, so an ordinary bulleted paragraph elsewhere on the page keeps git's own merge.
+An annotation inside a fenced code block is a binding to the driver, though `roadmapcheck` reads it as prose about the format; the page carries no such fence, and one would only cost a fallback.
+The driver also falls back when a side added or removed a whole list, and when a source line already contains the separator it encodes a bullet's newlines with.
 Everything else is the shared behaviour, plus a whole-page check that no backlog ID ended up on two bullets.
 That check falls back to git's own merge, which can come back clean with the duplicate in it, so `make roadmap-check` enforces the same rule (rule 14) on whatever page results, however the duplicate arrived.
 
 `make merge-driver` installs all four drivers ([`scripts/README.md`](../../scripts/README.md#per-clone-setup) lists them).
 None is required: until you run it the `.gitattributes` lines name undefined drivers and git uses its built-in three-way merge, which is exactly the pre-driver behaviour.
+
+### And for `mk/gate-lists.mk`
+
+Adding a gated script is not optional work here: `gate-lists-check` fails when `SCRIPTS_TESTS` disagrees with the `*-test.sh` files on disk, so a PR shipping one appends to a list in [`mk/gate-lists.mk`](../../mk/gate-lists.mk).
+Those lists are backslash-continued, so two PRs appending entries land on adjacent lines.
+Measured 2026-08-11 by replaying the real file: two branches each appending one suite entry conflict under a plain three-way merge, and resolve cleanly under [`scripts/ci/git-merge-gate-lists.sh`](../../scripts/ci/git-merge-gate-lists.sh).
+
+Three things are specific to it:
+
+- **Only the variables the driver names are merged by entry.** Each side's assignment is lifted out behind a one-line sentinel, the rest of the file is merged exactly as git would have merged it, and each lifted list is then merged entry by entry.
+  That confinement is the safety argument: a conflict anywhere else in the file never reaches the list logic, and gets git's ordinary markers.
+- **The lists live in their own file so the driver owns the routed path outright.** `.gitattributes` routes per file, and routing the whole `Makefile` would make every ordinary change to it count as driver-owned.
+- **One list is ordered.** Most are sets `make` expands, merged as the base's order with each side's additions appended, because rebuilding row order would refuse a merge over a difference that means nothing there.
+  `CHECK_HEAVY_GATES` is not a set: `gate-lists-check` requires it to match the `check:` recipe's sequential phases in order, so an entry one side inserted mid-list stays where that side put it, and a reorder on both sides is refused.
+  Measured 2026-09-30: merged as a set, `build-tags-check api-fields-check lint cover-check` came out with `api-fields-check` last, and `gate-lists-check` failed a correct merge.
+
+Beyond the shared cases it refuses a managed variable missing from a side or assigned twice on one, an entry listed twice within one side, and a rebuilt block whose entry set, or an ordered list's sequence, does not match the merged one.
+A wrong silent resolution here can drop a test suite from the gate, which is the failure the gate exists to prevent.
+`gate-lists-check` is the backstop underneath: it reconciles every managed list against the files on disk in both directions, so a resolution that drops or invents an entry fails `make check`.
 
 ## Verifying a backlog-only change: run the subset, push now
 
@@ -794,6 +817,32 @@ It fires only on that deletion, never on a steady-state scan — plenty of open 
 `check-plan-index.sh` invariant 1 asks the mirror question on every run: a row claiming open work must be backed by a live item, either one targeting the plan or one the cell itself links.
 That is what catches a plan whose phases all shipped while its marker never moved, which rule 9 cannot see because no deletion is involved — it found two the day it was written, both reading "all phases shipped" under a ⚠️.
 Both leave a release plan open until its release is tagged ([why](#archiving-completed-plan-docs)).
+
+### What `make plan-index-check` holds
+
+[`check-plan-index.sh`](../../scripts/docs/check-plan-index.sh) holds seven invariants over the plan index and the `docs/plan/` tree.
+Its code and this page name them by these numbers.
+
+1. **An open plan has open work.** An active row whose Status cell carries an open marker is backed by a live item, as the section above describes.
+2. **Disk and index agree, in both directions.** Every plan file has a row in the matching section, active or Archive, and every row points at a file that exists.
+   Invariant 1 only sees a plan that made it into the index: `q264-scale-set-protocol.md` never did, and was invisible for its whole life.
+3. **A Status cell links a `QNNN` if and only if its item is live.** The bare form is the closed form, which [closing a row](#closing-a-row-what-else-moves) already asks for.
+   Requiring the link while the item lives is what makes that step forced: the anchor dies with the row, and `make doc-links` fails on the cell that summarized it.
+   Nothing else can see this, because a plan's rollup changes only when its last row closes, and the worker closing that row cannot know it was the last.
+   Three cells went stale that way across 1.4 and 1.5, with every individual row updated correctly.
+   The rule reads column 3 only: a bare ID in the Scope cell says what the plan was about, and stays true after the row closes.
+4. **A published release's row carries no open marker** (❌, 🔲, 🚧), which [testing.md](testing.md#a-correct-check-can-pass-without-looking-at-what-was-wrong) records invariant 3 passing over for nine days.
+   A ⚠️ stays legal on a shipped release, because a residual item is a real state, and a ✅ before the tag is not gated, since the docs are written before the tag is cut.
+   The rule is skipped when no stable tag resolves, as on a fresh fork: there is then no release to contradict.
+5. **The plan doc's own Status paragraph is bound the same way.** The paragraph above the file's first `##` heading makes the index cell's claim one file lower.
+   A `QNNN` it names is linked while its item is live and bare once it is gone, which is invariant 3's rule, and a paragraph whose plan the store still backs with a live item links at least one, which is invariant 1's.
+   An unpinned claim has no anchor to lose: `merge-drivers-go.md` read "Phase 1 in progress" for the four days after Phase 1 merged, while its index cell said "🚧 In progress" and was true of the plan as a whole.
+6. **A done plan is archived**, which is invariant 1 in its other direction ([Archiving completed plan docs](#archiving-completed-plan-docs)).
+7. **An untagged release plan's shared lines name no item** ([the scope ledger](#cutting-a-release-the-scope-ledger)).
+   Invariant 5 leaves such a plan to this rule, since its second half would demand the link this one refuses, and applies again once the tag resolves.
+   Like invariant 4 it is skipped when no stable tag resolves, because a shipped plan then looks untagged.
+
+A row marked ⓘ is exempt from 1, 5 and 6, since an informational plan claims no progress, and a release plan is exempt from 1 and 6 until its release is tagged.
 
 When you flip a plan to done, add (or update) a **Status** banner at the top of its plan doc naming the deferred IDs carrying its residuals (e.g.
 "Status: Complete — residuals deferred as [Q11](../queue/Q11.md)").
