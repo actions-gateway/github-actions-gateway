@@ -24,17 +24,13 @@ import (
 )
 
 // E2E_Tracing_CollectorOverTLS pins that a proxied tenant's spans reach an
-// in-cluster collector over TLS, through the two fields spec.tracing grew for it, with no
-// NetworkPolicy applied by hand and no CA installed anywhere but the named ConfigMap.
+// in-cluster collector over TLS through spec.tracing alone, with no NetworkPolicy
+// applied by hand and no CA installed anywhere but the named ConfigMap.
 //
-// The collector is the real upstream image. Its certificate chains to a CA generated here,
-// so nothing the AGC's image ships can validate it, and the first arm proves that: with the
-// route open and no bundle, the AGC reports an unknown authority and the collector records
-// no span. Reading that error also proves the peer rule, since a TLS failure means the
-// connection got through the AGC's default-deny policy.
-//
-// The negative half runs on an enforcing CNI only. kindnet does not drop egress, so there a
-// worker pod reaching the collector would say nothing about the policy.
+// The collector's certificate chains to a CA generated here, so the first arm
+// (route open, no bundle) must report an unknown authority and record no span.
+// That TLS failure also proves the peer rule, since the connection got through
+// the AGC's default-deny policy. The negative half runs on an enforcing CNI only.
 var _ = Describe("E2E_Tracing_CollectorOverTLS", Ordered, func() {
 	const (
 		tenantNS    = "tenant-otel-tls"

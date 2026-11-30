@@ -14,26 +14,22 @@ import (
 // kube-network-policies) and calico-node.
 var cniEnforcerSelectors = []string{"app=kindnet", "k8s-app=calico-node"}
 
-// CNIEnforcerGeneration returns a fingerprint of the NetworkPolicy enforcer
-// pods running in kube-system: pod name, restart count and the current
-// container's start time, one entry per pod, sorted.
+// CNIEnforcerGeneration returns a fingerprint of the NetworkPolicy enforcer pods
+// running in kube-system: pod name, restart count and the current container's
+// start time, one entry per pod, sorted.
 //
 // A spec that observes cross-tenant traffic being allowed compares this across
 // its own probe window. On the kindnet lane the answer is only meaningful while
 // kindnetd is alive: kindnetd runs kube-network-policies with FailOpen, which
 // puts `queue flags bypass` on its nftables rules, so with no process bound to
-// the nfqueue every packet is accepted and NetworkPolicy is not enforced at all
-// (measured: an enforcer kill produced 664 accepted cross-tenant
-// connections in ~1 s, and enforcement returned when it restarted). A changed
-// fingerprint therefore means the observation says nothing about the policy.
-//
-// Calico programs its rules into the kernel, so they survive a calico-node
-// restart and the fingerprint is informational there rather than
-// disqualifying.
+// the nfqueue every packet is accepted and NetworkPolicy is not enforced at all.
+// A changed fingerprint therefore means the observation says nothing about the
+// policy. Calico programs its rules into the kernel, so they survive a
+// calico-node restart and the fingerprint is informational there.
 //
 // Best-effort: an unreadable selector contributes nothing, and a cluster whose
-// enforcer matches no selector yields "" — callers must treat the empty string
-// as "no evidence" and not as "nothing restarted".
+// enforcer matches no selector yields "", which callers must treat as "no
+// evidence" and not as "nothing restarted".
 func CNIEnforcerGeneration() string {
 	const jsonPath = "jsonpath={range .items[*]}" +
 		"{.metadata.name}/restarts={.status.containerStatuses[0].restartCount}" +
@@ -53,15 +49,11 @@ func CNIEnforcerGeneration() string {
 }
 
 // DumpCNIEnforcerState writes the NetworkPolicy enforcer's state to the Ginkgo
-// output: which pods are running where, why the last container died, and the
-// resource pressure that kills them.
-//
-// The restart evidence is what attributes a spurious allow. A restart count
-// alone shows a crash-loop but not its cause, so `lastState.terminated` is
-// captured too. memory.events is the leading suspect: kind ships
-// kindnetd with a 50Mi limit and the e2e cluster ran it at 47-49Mi.
-//
-// Best-effort, like the rest of this file: call it only from a failure path.
+// output: which pods are running where, why the last container died
+// (`lastState.terminated`, since a restart count shows a crash-loop but not its
+// cause), and memory pressure, the leading suspect for kindnetd at its 50Mi
+// limit. Best-effort, like the rest of this file: call it only from a failure
+// path.
 func DumpCNIEnforcerState() {
 	_, _ = fmt.Fprintf(GinkgoWriter, "\n===== CNI NetworkPolicy enforcer state =====\n")
 

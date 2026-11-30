@@ -280,14 +280,9 @@ func setupGMC() {
 
 // seedGitHubIPRanges seeds the GMC's persisted IP-range ConfigMap from the GitHub
 // /meta response in $E2E_GITHUB_META_FILE, so the proxy NetworkPolicy has its 443
-// rule even when the GMC's own unauthenticated /meta fetch is refused.
-// That fetch spends the runner address's API quota, which other tenants of the
-// address spend too; once it is gone the fetch answers 403 for the length of the
-// reset window and both [real-github-egress] specs see `CONNECT tunnel failed,
-// response 502`. CI writes the file with the job's own token
-// (scripts/e2e/fetch-github-meta.sh); a run with no file keeps the GMC fetching
-// for itself, as a local `make e2e` does. A file that is named and unusable
-// fails the suite rather than quietly running unseeded.
+// rule even when the GMC's own unauthenticated /meta fetch is rate-limited. With
+// no file the GMC fetches for itself; a file that is named and unusable fails the
+// suite. Why: docs/development/testing.md § EgressProxy CONNECT attribution.
 func seedGitHubIPRanges() {
 	path := os.Getenv("E2E_GITHUB_META_FILE")
 	if path == "" {
@@ -318,21 +313,16 @@ func seedGitHubIPRanges() {
 	Expect(err).NotTo(HaveOccurred(), "apply the GitHub IP-range ConfigMap")
 }
 
-// setupV2CRDs installs the five v2 (actions-gateway.com) CRDs so the GMC's v2
-// reconcilers and the v2 multi-gateway e2e have their kinds present. The main
-// chart ships only the v1 CRDs; the v2 CRDs live in the actions-gateway-crds-v2
-// chart, which operators install separately.
+// setupV2CRDs installs the five v2 (actions-gateway.com) CRDs from the
+// actions-gateway-crds-v2 chart, before the GMC so its v2 informers sync on first
+// start.
 //
-// The CRDs are applied from the chart RENDER (`helm template | kubectl apply
-// --server-side`) rather than `helm install`: the two RunnerTemplate CRDs embed a
-// full PodTemplateSpec (~600 KB each), so the rendered chart exceeds the 1 MiB Helm
-// release-Secret limit and `helm install` cannot store it. Server-side apply sidesteps
-// that and the 256 KB client-side apply ceiling.
-//
-// A cluster reused from a 1.x suite still holds the conversion webhook, and a caBundle
-// another manager set refuses the apply even when forced, so the patch runs first.
-//
-// Installed before the GMC so its v2 informers sync on first start.
+// Applied from the chart render with server-side apply, not `helm install`: the
+// two RunnerTemplate CRDs embed a full PodTemplateSpec, so the rendered chart
+// exceeds the 1 MiB Helm release-Secret limit and the 256 KB client-side apply
+// ceiling. The conversion-webhook patch runs first because a cluster reused from a
+// 1.x suite holds a caBundle another manager set, which refuses the apply even
+// when forced.
 func setupV2CRDs() {
 	By("installing the v2 (actions-gateway.com) CRDs from the actions-gateway-crds-v2 chart render")
 	render := fmt.Sprintf(`set -o pipefail
@@ -369,26 +359,15 @@ func v2CRDChartDir() string {
 // namespaces whose finalizers must be cleared before the controllers go away.
 const tenantNamespaceMarker = "actions-gateway.com/tenant=managed"
 
-// drainTenantNamespaces deletes every GMC-managed tenant namespace and blocks
-// until each has finished terminating. It MUST run before teardownGMC().
+// drainTenantNamespaces deletes every GMC-managed tenant namespace and waits for
+// each to finish terminating. It MUST run before teardownGMC(): `make undeploy`
+// removes the controllers that clear the tenants' agentpool-cleanup and
+// gmc-cleanup finalizers, and a namespace still Terminating then never finishes
+// and collides with the next local run's `create namespace`. CI deletes the
+// cluster per run, so only a reused local cluster is at stake.
 //
-// Tenant namespaces carry RunnerGroup/RunnerSet objects whose
-// actions-gateway(.github).com/agentpool-cleanup finalizers are cleared by the
-// per-tenant AGC controllers, and an ActionsGateway whose gmc-cleanup finalizer
-// is cleared by the GMC. teardownGMC() runs `make undeploy` (helm uninstall),
-// which removes those controllers. A tenant namespace still Terminating at that
-// point strands its finalizer with nothing left to clear it: the namespace
-// never finishes deleting, and the next local back-to-back run's BeforeAll
-// `create namespace` collides on the still-Terminating namespace. CI is
-// unaffected — it deletes the whole kind cluster per run, so nothing is reused.
-//
-// A spec's own AfterAll issues DeleteNamespace with --wait=false, so most tenant
-// namespaces are already Terminating by suite end; this both deletes any a
-// failed or interrupted spec left behind and waits out the termination while the
-// controllers are still up. The wait is best-effort and bounded: on timeout it
-// logs and returns rather than failing the suite, so a genuinely stuck namespace
-// never hangs teardown or turns a green run red (this is a local-loop hygiene
-// step, not a correctness assertion).
+// The wait is best-effort and bounded: on timeout it logs and returns, so a stuck
+// namespace neither hangs teardown nor turns a green run red.
 func drainTenantNamespaces() {
 	By("draining tenant namespaces before undeploy so agentpool-cleanup finalizers clear while the controllers are up")
 
@@ -500,15 +479,11 @@ func setupMetricsServer() {
 	}
 	// Patch for kind (kubelet TLS is self-signed).
 	//
-	// Do NOT add --metric-resolution here to make the HPA specs settle sooner.
-	// Tried and reverted: 10s is metrics-server's minimum ACCEPTED value, but it
-	// also has to exceed kubelet's housekeeping interval (10s by default), or
-	// metrics-server keeps re-reading unchanged cAdvisor samples, discards them
-	// as duplicate timestamps, and never serves usage at all. The result is not
-	// a slower HPA but a dead one: both specs that gate on
-	// ScalingActive=True (E2E_GMC_HPADrivesScaleUp and
-	// E2E_AGC_SkippedJobIsRedeliveredAfterCapacityFrees) timed out at 300s and
-	// 240s with "metrics-server not serving metrics".
+	// Do NOT add --metric-resolution to settle the HPA specs sooner. 10s is the
+	// minimum metrics-server accepts, but the value must also exceed kubelet's
+	// housekeeping interval (10s by default), or metrics-server discards every
+	// cAdvisor sample as a duplicate timestamp and serves no usage at all. Both specs
+	// that gate on ScalingActive=True then time out.
 	cmd = exec.Command("kubectl", "patch", "deployment", "metrics-server",
 		"-n", "kube-system",
 		"--type=json",

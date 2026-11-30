@@ -231,63 +231,26 @@ var _ = Describe("E2E_GMC_Provisioning", Ordered, func() {
 		proxyURL := fmt.Sprintf("https://%s.%s.svc.cluster.local:8080", proxyName, tenantNS)
 
 		By("deploying a workload-labeled curl pod that CONNECTs through the proxy")
-		// Labels:
-		//   actions-gateway/component=workload — matches the workload NP, so
-		//     kindnet permits egress to the proxy pods on port 8080.
-		// Volume:
-		//   The EgressProxy's "<ep>-proxy-tls" Secret holds the self-signed leaf cert
-		//   served by the proxy. We mount only tls.crt (not tls.key) and pass it
-		//   to curl via --proxy-cacert so the CONNECT handshake to the proxy is
-		//   TLS-verified end-to-end.
-		// 403-tolerance:
-		//   We deliberately do NOT pass curl --fail-with-body. The property under
-		//   test is "egress traversed the proxy and reached GitHub", not "GitHub
-		//   authorized the request". api.github.com rate-limits unauthenticated
-		//   requests from the shared CI runner IP with HTTP 403 (observed in CI
-		//   run 27889017317) — a transient external-reputation flake unrelated to
-		//   the proxy path. Without --fail-with-body, an HTTP 403 (or 200) is a
-		//   *successful* curl transfer (exit 0): the body downloaded only because
-		//   the CONNECT tunnel through the proxy was established and GitHub
-		//   answered. So a 403 still proves egress, and the pod ends Succeeded. A
-		//   real proxy/NP/TLS regression fails *tunnel establishment* (curl exits
-		//   56 tunnel/recv, 60 wrong SAN, 28 NP-drop timeout) → pod Failed → test
-		//   fails; the egress assertion is preserved, not weakened. The HTTP code
-		//   itself is asserted as 200-or-403 below, so a persistent non-{200,403}
-		//   response (e.g. a stuck 5xx after retries) still fails the test.
-		// Retry:
-		//   This CONNECT can fail transiently in two distinct ways, and the retry
-		//   must cover BOTH:
-		//   (a) Upstream HTTP 5xx through an already-established tunnel. The tunnel
-		//       terminates at the *live* api.github.com, whose edge occasionally
-		//       returns a transient 504 — observed on main run 27661005022 (fast
-		//       ~8s fail, HTTP_CODE=504), corroborated in the same run by the GMC
-		//       IPRangeReconciler's independent direct /meta fetch also getting 504.
-		//       HTTP 5xx is in curl's transient-retry set (408/429/500/502/503/504),
-		//       independent of --fail, so plain --retry already retries this; the
-		//       403 rate-limit is NOT transient and is intentionally not retried.
-		//   (b) Upstream *dial* failure at CONNECT-establishment time. The proxy
-		//       emits 502 (never 504; see cmd/proxy: TestProxy_DialFailure) only
-		//       when its net.DialTimeout to api.github.com:443 fails — a transient
-		//       TCP-level failure to GitHub, or a brief egress-dataplane window on
-		//       the Calico lane before Felix programs the new ipBlock rules. curl
-		//       then exits 56 ("CONNECT tunnel failed, response 502", HTTP_CODE=000)
-		//       — observed on PR-307 run 27839987830 (e2e-calico lane).
-		//   Plain --retry does NOT retry case (b): curl exit 56 (CURLE_RECV_ERROR)
-		//   is not in curl's default transient-retry set, and the proxy's 502 is
-		//   never surfaced as the transfer response code (it is the CONNECT code, so
-		//   %{http_code} is 000), so the HTTP-5xx retry path never triggers. Verified
-		//   empirically: with plain --retry curl makes exactly one CONNECT attempt
-		//   against a 502-returning proxy; with --retry-all-errors it retries. We
-		//   therefore add --retry-all-errors so case (b) self-heals too.
-		//   Bug-catching power is preserved: a genuine *persistent* proxy/NP/TLS
-		//   regression (wrong SAN → exit 60, proxy down / NP drop → exit 56/28)
-		//   fails on every retry and still fails the test — --retry-all-errors only
-		//   adds bounded retries, it cannot turn a deterministic failure green.
-		//   --retry-max-time caps total retrying so a real persistent failure still
-		//   terminates well inside the 4-minute pod-phase wait. The budget is
-		//   150s (ceiling 4m) because on the e2e-calico lane the transient
-		//   Felix-ipBlock-programming / GitHub-dial window under CI load can
-		//   outlast 60s.
+		// The pod carries the workload label so the workload NP admits its egress to the
+		// proxy pods on 8080, and mounts only tls.crt from the EgressProxy's
+		// "<ep>-proxy-tls" Secret for --proxy-cacert, so the CONNECT handshake is
+		// TLS-verified end to end.
+		//
+		// No --fail-with-body: the property under test is "egress traversed the proxy and
+		// reached GitHub", and api.github.com rate-limits unauthenticated requests from
+		// shared CI addresses with 403. A 403 or a 200 is a completed transfer that
+		// needed the tunnel, so the pod ends Succeeded; a proxy, NP or TLS regression
+		// fails tunnel establishment (curl 56, 60 or 28) and the pod ends Failed. The
+		// code is asserted as 200-or-403 below.
+		//
+		// --retry-all-errors because plain --retry covers only an upstream HTTP 5xx
+		// through an established tunnel, which is in curl's transient set; the 403 is not
+		// and is not retried. A failed upstream dial makes the proxy answer the CONNECT
+		// with 502 (cmd/proxy: TestProxy_DialFailure), curl exits 56 with HTTP_CODE=000,
+		// and 56 is not in curl's default retry set. The retries are bounded, so a
+		// persistent failure still fails on every one. --retry-max-time is 150s because
+		// Felix's ipBlock programming on the Calico lane can outlast 60s, and it stays
+		// inside the 4-minute pod-phase wait.
 		manifest := fmt.Sprintf(`apiVersion: v1
 kind: Pod
 metadata:
@@ -370,26 +333,12 @@ spec:
 			"expected non-empty response body from api.github.com via proxy; logs:\n%s", logs)
 	})
 
-	// E2E_GMC_TenantProvisioning_WorkloadNPSpec validates the *spec* of the
-	// workload and AGC NetworkPolicies — the only invariant we can reliably
-	// assert in kindnet CI. Two CI iterations of runtime negative-case specs
-	// (`curl --noproxy '*' https://api.github.com` and the in-cluster
-	// `curl http://fakegithub.e2e-infra:8080` substitute) both observed
-	// successful HTTP exchanges despite the workload NP not authorising the
-	// destination: kindnet's bundled `kube-network-policies` enforcer does
-	// not reliably drop egress traffic in either the external-IP path or the
-	// cross-namespace pod path under the policy shape the GMC emits. The
-	// in-cluster runtime negatives — `WorkloadEgressBlockedToNonProxyPod` and
-	// `WorkerCannotReachK8sAPI` below — therefore skip themselves unless the
-	// cluster runs an egress-enforcing CNI (`make e2e-cluster KIND_CNI=calico`,
-	// see Q7b).
-	//
-	// This spec instead asserts the NP YAML the GMC reconciles into the
-	// tenant namespace matches the documented [network-architecture.md]
-	// shape. Authoring regressions (PolicyTypes loses Egress; egress rule
-	// drops the podSelector; an unintended `to: []` broadens scope) are
-	// caught here, even though we cannot prove kindnet's enforcer honours
-	// the policy at runtime in CI.
+	// Validates the SPEC of the workload and AGC NetworkPolicies against the shape
+	// docs/design/network-architecture.md documents, which is all a kindnet lane can
+	// assert: its enforcer does not reliably drop egress, so the runtime negatives
+	// below self-skip without an egress-enforcing CNI (docs/development/testing.md
+	// § End-to-end tests). Authoring regressions are caught here: PolicyTypes losing
+	// Egress, an egress rule dropping its podSelector, an unintended `to: []`.
 	It("E2E_GMC_TenantProvisioning_WorkloadNPSpec: workload and AGC NetworkPolicies have the expected egress shape", func() {
 		// Dump each NP as YAML and assert on substrings. YAML is more robust
 		// than jsonpath here: a previous iteration of this spec used
@@ -476,19 +425,11 @@ spec:
 			"AGC NP missing apiserver port 6443 (kind apiserver Service port-translates to 6443; a 443-only rule drops k8s API):\n%s", agcYAML)
 	})
 
-	// E2E_GMC_TenantProvisioning_WorkloadEgressBlockedToNonProxyPod is the
-	// runtime negative for the workload NP's egress allowlist: a
-	// workload-labelled pod must NOT be able to open a connection to an
-	// in-cluster destination other than the proxy pods. The probe target is
-	// the fakegithub Service in e2e-infra — a real, reachable pod that the
-	// workload NP does not authorise (its only non-DNS egress rule is
-	// port 8080 *to EgressProxy pods in the tenant namespace*). An unlabelled control pod proves the destination is up, so
-	// a connect failure from the labelled pod is attributable to NP
-	// enforcement, not a dead backend.
-	//
-	// Requires an egress-enforcing CNI (Calico/Cilium); self-skips on kindnet,
-	// whose kube-network-policies enforcer demonstrably does not drop this
-	// traffic (see the WorkloadNPSpec comment above and Q7b).
+	// The runtime negative for the workload NP's egress allowlist: a workload-labelled
+	// pod must not open a connection to an in-cluster destination other than the
+	// proxy pods. The target is the fakegithub Service in e2e-infra, which the NP
+	// does not authorise, and an unlabelled control pod proves it is up, so a connect
+	// failure is attributable to enforcement. Self-skips on kindnet.
 	It("E2E_GMC_TenantProvisioning_WorkloadEgressBlockedToNonProxyPod: workload pod cannot reach a non-proxy pod", func() {
 		if !egressEnforcingCNI() {
 			Skip("cluster CNI does not enforce NetworkPolicy egress (kindnet); recreate with `make e2e-cluster KIND_CNI=calico` (Q7b)")
@@ -567,17 +508,13 @@ func egressEnforcingCNI() bool {
 		utils.ResourceExists("daemonset", "kube-system", "cilium")
 }
 
-// runEgressProbe runs a one-shot curl pod in ns against curlArgs (the final
-// curl arguments, typically just a URL) and returns its logs. The pod script
-// always exits 0 and reports the outcome as CURL_RC=<n> and HTTP_CODE=<code>
-// lines — callers assert on those, so a non-Succeeded phase means an
-// infrastructure problem (image pull, scheduling), not a blocked connection.
-// curl exit 6 (could not resolve host) is retried up to 5× to ride out
-// transient CoreDNS readiness on a freshly scheduled pod; every other exit
-// code (0, 7, 28) breaks immediately so the real signal is never masked.
-// workloadLabeled selects whether the pod carries the
-// actions-gateway/component=workload label that the tenant NetworkPolicies
-// match on.
+// runEgressProbe runs a one-shot curl pod in ns against curlArgs (the final curl
+// arguments, typically just a URL) and returns its logs. The script always exits
+// 0 and reports CURL_RC=<n> and HTTP_CODE=<code> lines for callers to assert on,
+// so a non-Succeeded phase means an infrastructure problem, not a blocked
+// connection. curl exit 6 is retried up to 5 times to ride out CoreDNS readiness
+// on a fresh pod; every other exit breaks immediately. workloadLabeled selects
+// whether the pod carries the actions-gateway/component=workload label.
 func runEgressProbe(ns, name string, workloadLabeled bool, curlArgs string) string {
 	script := fmt.Sprintf(`      set -u
       rc=0
@@ -598,29 +535,21 @@ func runEgressProbe(ns, name string, workloadLabeled bool, curlArgs string) stri
 	return runProbePod(ns, name, workloadLabeled, script, 2*time.Minute)
 }
 
-// runGatedEgressProbe is runEgressProbe with a reachability gate in the same
-// pod: the script polls gateURL until curl exits 0, then takes the one-shot
-// probe of curlArgs exactly as runEgressProbe does. Logs carry GATE_RC=<n>
-// GATE_ATTEMPTS=<n> ahead of the CURL_RC/HTTP_CODE lines.
+// runGatedEgressProbe is runEgressProbe with a reachability gate in the same pod:
+// the script polls gateURL until curl exits 0, then takes the one-shot probe of
+// curlArgs. Logs carry GATE_RC=<n> GATE_ATTEMPTS=<n> ahead of the
+// CURL_RC/HTTP_CODE lines.
 //
-// The gate rides the CNI's per-endpoint policy-programming window: a fresh
-// pod's egress is dropped until Felix has programmed its endpoint, and under
-// the 6-way parallel suite that window has outlasted one 10 s connect-timeout
-// (e2e-calico run 33080749313, CURL_RC=28 from a pod whose node had
-// the destination listening; the unlabelled control in a passing run waited
-// 12 s). An IP-literal destination is the shape that meets the window with no
-// retry at all: every other runEgressProbe target is a hostname, whose first
-// failure inside the window is the resolve, and none has flaked.
+// The gate rides the CNI's per-endpoint programming window, during which a fresh
+// pod's egress is dropped; an IP-literal destination meets that window with no
+// retry, where a hostname's first failure inside it is the resolve. Gating in the
+// SAME pod is what makes a later negative non-vacuous: a separate control pod
+// proves only its own endpoint was programmed.
 //
-// Gating in the SAME pod is what makes a negative taken afterwards
-// non-vacuous: a separate control pod proves only its own endpoint was
-// programmed, while the negative pod could still be in the drop window and
-// pass for the wrong reason. The budget is bounded so a destination that is
-// genuinely unreachable still reports GATE_RC≠0 and the caller's assertion
-// still fails: 30 × (3 s connect-timeout + 2 s) = 150 s when every attempt
-// is dropped, 30 × (5 s max-time + 2 s) = 210 s if every
-// connect succeeds and the response hangs, plus the one-shot's 20 s, inside
-// the 5-minute pod-phase ceiling.
+// The budget is bounded so an unreachable destination still reports GATE_RC≠0:
+// 30 × (3 s connect-timeout + 2 s) = 150 s when every attempt is dropped,
+// 30 × (5 s max-time + 2 s) = 210 s if every connect succeeds and the response
+// hangs, plus the one-shot's 20 s, inside the 5-minute pod-phase ceiling.
 func runGatedEgressProbe(ns, name string, workloadLabeled bool, gateURL, curlArgs string) string {
 	script := fmt.Sprintf(`      set -u
       n=0

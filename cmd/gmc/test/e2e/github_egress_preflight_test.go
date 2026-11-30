@@ -25,16 +25,11 @@ import (
 const realGitHubEgressLabel = "real-github-egress"
 
 // runnerHostGitHubPreflight probes https://api.github.com/zen from the process
-// running the suite — on CI, the runner host — and scores whether GitHub is
-// usable from there right now. The summary it returns alongside the verdict is
-// the only record CI keeps of the request, so a non-2xx response carries its
-// rate-limit headers and a body excerpt: those name GitHub's own reason for the
-// refusal, and they are what resolves an INCONCLUSIVE verdict. Scoring rules and
-// their justification: utils.ScoreGitHubEgress.
-//
-// The status is returned alongside because it is what separates the two layers
-// a BLOCKED verdict spans; it is 0 when no response arrived, matching
-// ScoreGitHubEgress and utils.GitHubEgressGuidance.
+// running the suite (on CI, the runner host) and scores it with
+// utils.ScoreGitHubEgress. The summary is the only record CI keeps of the
+// request, so a non-2xx response carries its rate-limit headers and a body
+// excerpt, which is what resolves an INCONCLUSIVE verdict. The returned status is
+// 0 when no response arrived, as utils.GitHubEgressGuidance expects.
 func runnerHostGitHubPreflight() (utils.GitHubEgressVerdict, string, int) {
 	client := &http.Client{Timeout: 10 * time.Second}
 	start := time.Now()

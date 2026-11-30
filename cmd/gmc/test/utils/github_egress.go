@@ -42,39 +42,15 @@ func (v GitHubEgressVerdict) String() string {
 	}
 }
 
-// ScoreGitHubEgress classifies one probe of https://api.github.com/zen: status
-// is the HTTP status code (0 when no response arrived) and err the transport
-// error, if any.
-//
-// The probe goes straight from the test process to GitHub — no proxy, no
-// cluster, nothing this repo ships — so its result can never be caused by a
-// product regression. It shares exactly two things with the in-cluster path:
-// the runner's egress address and the internet between it and GitHub. Anything
-// that refuses the probe therefore refuses the traffic the spec under test
-// depends on. That is what makes each status decidable:
-//
-//   - transport error (DNS, dial, TLS, timeout) — nothing answered: blocked.
-//   - 2xx — GitHub served us: reachable.
-//   - 403, 429 — /zen carries no credentials and needs none, so a refusal is not
-//     about who asked; GitHub is throttling or blocking this source address
-//     (primary/secondary rate limit, abuse detection). Blocked. Scoring it reachable
-//     would tell operators to treat a rate-limited run as a product
-//     regression.
-//   - 408, 5xx — the path reaches GitHub (or an intermediary) but it will not
-//     serve the request. Not something this repo can regress: blocked.
-//   - anything else (3xx surviving the client's redirect following, 401, 404,
-//     other 4xx) — GitHub answers an unauthenticated /zen with 200 and nothing
-//     else, so a different status means an intermediary is intercepting the
-//     request or the endpoint moved. Inconclusive: which one it is decides the
-//     attribution, and only the response body says which.
-//
-// Scoring deliberately ignores the rate-limit headers. They make the banner
-// concrete but cannot change a verdict — a 403 is a refusal whether or not
-// GitHub explains it.
+// ScoreGitHubEgress classifies one probe of https://api.github.com/zen: status is
+// the HTTP status code (0 when no response arrived) and err the transport error,
+// if any. A transport error, 403, 429, 408 and 5xx are blocked, 2xx is reachable,
+// and anything else is inconclusive. Rate-limit headers never change a verdict.
+// Why each row is decidable: docs/development/testing.md § Runner→GitHub egress
+// attribution.
 //
 // The failure-diagnostic step in .github/workflows/e2e-reusable.yml mirrors this
-// table in shell, for the case where the suite process dies before its own
-// AfterEach can probe. Change both together.
+// table in shell. Change both together.
 func ScoreGitHubEgress(status int, err error) GitHubEgressVerdict {
 	switch {
 	case err != nil:
@@ -94,19 +70,11 @@ func ScoreGitHubEgress(status int, err error) GitHubEgressVerdict {
 // CI failure banner. status follows ScoreGitHubEgress: 0 when no response
 // arrived, the HTTP status code otherwise.
 //
-// BLOCKED takes status because the verdict spans two layers. A transport error
-// means nothing answered, so the dial-level claim ("it was refused too") is the
-// probe's own finding. An HTTP refusal is a response, so the TCP connection and
-// the TLS handshake both completed, and the same sentence then asserts a
-// dial-level cause that this evidence argues against. On one kindnet
-// run both proxy-CONNECT specs failed on `curl: (56) CONNECT tunnel failed,
-// response 502` while the proxy logged `dial tcp 172.182.252.137:443: i/o
-// timeout` against api.github.com:443; the probe answered 403 for one and 200
-// for the other, and BLOCKED told the reader the dial-level failure was
-// explained.
-//
-// The sibling ProxyConnectGuidance says the same thing from the proxy's side,
-// and the two banners are meant to agree.
+// BLOCKED takes status because the verdict spans two layers: a transport error is
+// a dial-level finding, while an HTTP refusal proves the dial succeeded and so
+// cannot explain a proxy CONNECT 502 (docs/development/testing.md
+// § Runner→GitHub egress attribution). ProxyConnectGuidance says the same from
+// the proxy's side, and the two banners are meant to agree.
 //
 // The failure-diagnostic step in .github/workflows/e2e-reusable.yml mirrors
 // these strings in shell. Change both together.

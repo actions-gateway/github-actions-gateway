@@ -94,20 +94,12 @@ var _ = Describe("E2E_GMC_Isolation", Ordered, func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(clusterIP).NotTo(BeEmpty())
 
-		// The gate-then-assert pass runs up to crossTenantAttempts times, and a
-		// retry is spent only when the CNI's NetworkPolicy enforcer restarted
-		// during the attempt that saw the connection allowed.
-		//
-		// On the kindnet lane that enforcer is kindnetd, which runs
-		// kube-network-policies with FailOpen: its nftables rules carry
-		// `queue flags bypass`, so while no process is bound to the nfqueue every
-		// packet is accepted and no NetworkPolicy is enforced anywhere on that
-		// node. An allow observed across such a window says kindnetd was dead, not
-		// that the policy is wrong, so it is discarded and re-measured. An allow
-		// observed with the enforcer fingerprint unchanged is a real isolation
-		// regression and fails immediately. One such window: kindnetd crash-looped on the node
-		// hosting all three pods and was down for ~25 s, which is when the
-		// asserting curl ran.
+		// The gate-then-assert pass runs up to crossTenantAttempts times. A retry is
+		// spent only when the CNI's NetworkPolicy enforcer restarted during the attempt
+		// that saw the connection allowed: kindnet's enforcer fails open while it is down
+		// (utils.CNIEnforcerGeneration), so that allow says nothing about the policy. An
+		// allow with the enforcer fingerprint unchanged is a real isolation regression
+		// and fails immediately.
 		const crossTenantAttempts = 2
 
 		for attempt := 1; attempt <= crossTenantAttempts; attempt++ {
@@ -136,17 +128,9 @@ var _ = Describe("E2E_GMC_Isolation", Ordered, func() {
 
 // crossTenantProbe drives one gate-then-assert pass from ns against the other
 // tenant's proxy ClusterIP. It returns the asserting curl pod's logs when the
-// connection was NOT blocked, and "" when it was blocked as required; it fails
-// the spec directly when the gate never observes enforcement at all.
-//
-// An earlier revision did `kubectl exec <proxy-pod> -- sh -c ...`, but the proxy
-// image is distroless (no `sh`), so the exec always failed with an OCI error
-// like `failed to start exec "<random-hex>": ... "sh": executable file not
-// found`. The only assertion was `NotTo(ContainSubstring("200"))` on that error
-// string, so the spec passed iff the random exec-session hex did not happen to
-// contain "200" (~1.4% per run flake rate). It never probed the NetworkPolicy at
-// all. Driving pods instead makes the exit code reflect the real network
-// outcome.
+// connection was NOT blocked and "" when it was; it fails the spec directly when
+// the gate never observes enforcement. It drives pods, not `kubectl exec` into
+// the proxy, because the proxy image is distroless and has no shell.
 //
 // attempt suffixes the pod names from the second pass on, so a retry does not
 // collide with the previous pass's pods (deleted with --wait=false).
@@ -157,21 +141,12 @@ func crossTenantProbe(ns, clusterIP string, attempt int) string {
 		suffix = fmt.Sprintf("-retry%d", attempt)
 	}
 
-	// Gate on dataplane enforcement before the single asserting curl below.
-	// nsB's proxy-ingress NetworkPolicy is programmed asynchronously by the CNI.
-	// calico programs it synchronously enough that the first connection is already
-	// blocked, but kindnet (the default lane) has programming latency — a lone
-	// connection can race ahead of enforcement and succeed, which flakes the
-	// asserting curl. So first drive a probe pod that loops curl against the nsB
-	// proxy and exits 0 only after it observes the connection blocked on several
-	// consecutive attempts: a deterministic "policy is enforced now" signal. If
-	// enforcement never appears within the loop budget the probe exits non-zero and
-	// the pod ends Failed, surfacing a real isolation regression rather than a flake.
-	//
-	// Loop budget (150 iters × ~2s connected ≈ 5 min) is sized to span the outer
-	// Eventually window below — kindnet's NP programming latency under a loaded CI
-	// runner has exceeded the old ~2-min (60-iter) budget, ending the probe Failed
-	// before enforcement landed even though calico (synchronous) passed.
+	// Gate on dataplane enforcement before the single asserting curl: kindnet
+	// programs nsB's proxy-ingress NetworkPolicy with latency, so a lone connection
+	// can race ahead of it. The probe pod loops curl and exits 0 only after several
+	// consecutive blocked attempts; if enforcement never appears it ends Failed,
+	// which is a real isolation regression. Its loop budget (150 iterations at about
+	// 2s) is sized to span the outer Eventually below.
 	gatePodName := "cross-tenant-gate" + suffix
 
 	By("deploying a probe pod in nsA that polls until the nsB proxy is blocked in the dataplane")

@@ -48,48 +48,24 @@ var mirrorScaledDown = []string{
 }
 
 // E2E_Mirror_SharedTenantsNP grades the registry mirror's SHARED-topology ingress
-// peer against live traffic.
+// peer against live traffic. The peer ANDs a namespace carrying
+// `actions-gateway.com/tenant: managed` with a pod carrying
+// `actions-gateway/component: workload`; the three specs are the positive and the
+// two halves of that AND. A peer that misses a client black-holes its pulls, and
+// a policy whose podSelector stopped matching the mirror pods admits everyone, so
+// both negatives would go red.
 //
-// The peer is one `from` element with two selectors, which ANDs them: a namespace
-// carrying `actions-gateway.com/tenant: managed` AND a pod carrying
-// `actions-gateway/component: workload`. Both halves ship enforced on
-// operator clusters and neither had ever been driven: check-registry-mirror-render.sh
-// renders the overlay, and a render proves the YAML composes — it cannot
-// show that the peers admitted match the pods that connect. That failure is
-// fail-closed and total: a client the peer misses black-holes every pull it makes.
+// Calico-only via the BeforeAll skip, which also keeps the overlay apply off the
+// kindnet lane (docs/development/testing.md § End-to-end tests). The probe is a
+// curl pod, so it grades the peer EXPRESSION; that a real worker's source address
+// resolves to its workload-labelled pod under GKE Dataplane V2 across the Kata
+// bridge is scripts/dogfood/e2e-mirror-clients.sh's reading.
 //
-// The three specs are the positive and the two halves of the AND. Together they
-// also close the fail-OPEN direction, which is the one invisible in a green suite:
-// a policy whose podSelector stopped matching the mirror pods selects nothing and
-// admits everyone, so both negatives would go red.
-//
-// Calico-only, via the BeforeAll skip. kindnet accepts NetworkPolicy objects and
-// does not reliably drop the traffic, and that holds for ingress as
-// well as egress — manager_np_test.go gates its metrics-ingress specs on the same
-// read for the same reason. Keeping the apply in the suite rather than in
-// e2e-reusable.yml is what leaves the kindnet lane paying nothing for it.
-//
-// WHAT THIS DOES NOT GRADE. The four wired clients (dockerd, the ref-rewrite
-// `docker pull`, helm's OCI client, buildkit) are Kata-job wiring and the probe
-// here is a curl pod, so the lane grades the peer EXPRESSION and not that a real
-// worker's source address resolves to its workload-labelled pod under GKE
-// Dataplane V2 across the Kata bridge. That reading is
-// scripts/dogfood/e2e-mirror-clients.sh.
-// ContinueOnFailure: the two negatives read different halves of one AND, so the
-// default Ordered behaviour -- stop after the first failure -- loses the second
-// reading exactly when the first says the peer is wrong. Measured on an
-// inversion run: with the peer's podSelector dropped, DeniesUnlabeledPod failed
-// and DeniesUnmarkedNamespace reported `skipped 0s`, which reads like a pass in
-// any count over the report and is not one. With the decorator it reports
-// `passed 23.0s`.
-//
-// This buys a second reading; it does NOT make either negative self-sufficient.
-// A mirror that is not serving fails the positive and lets both negatives pass
-// on CURL_RC=7/HTTP_CODE=000 for the wrong reason, so the three results are read
-// together or not at all -- the positive is the serving check, which is why its
-// own failure message says the negatives below would be vacuous. The run is red
-// either way. BeforeAll failures still skip every spec, correctly: there is no
-// cluster state to probe.
+// ContinueOnFailure: the two negatives read different halves of one AND, and the
+// default Ordered stop-after-first-failure reports the second as skipped exactly
+// when the first says the peer is wrong. It does not make either negative
+// self-sufficient: a mirror that is not serving fails the positive and lets both
+// negatives pass on CURL_RC=7, so the three results are read together.
 var _ = Describe("E2E_Mirror_SharedTenantsNP", Ordered, ContinueOnFailure, func() {
 	// /v2/ is answered by the registry's own API layer, which is why it is the
 	// readiness probe. That is deliberate: what grades the peer is whether a

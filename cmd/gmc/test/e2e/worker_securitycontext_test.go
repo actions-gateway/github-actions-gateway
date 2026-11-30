@@ -15,25 +15,19 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/gmc/test/utils"
 )
 
-// E2E_AGC_WorkerSecurityContext is the CI guard for the secure-by-default
-// worker SecurityContext must produce a pod kubelet will actually admit.
+// E2E_AGC_WorkerSecurityContext is the CI guard that the secure-by-default worker
+// SecurityContext produces a pod kubelet will admit.
 //
-// The provisioner stamps pod-level runAsNonRoot:true on the baseline/default
-// profile. kubelet can only PROVE a container is non-root against a NUMERIC
-// UID; the real worker image (built FROM ghcr.io/actions/actions-runner, which
-// declares the non-numeric `USER runner`) carries only a username, so without
-// the runAsUser:1001 gap-fill kubelet rejects the pod at admission with
+// The provisioner stamps pod-level runAsNonRoot:true, which kubelet can only
+// prove against a NUMERIC UID, and the real worker image declares the non-numeric
+// `USER runner`. Without the runAsUser:1001 gap-fill kubelet rejects the pod with
 // `CreateContainerConfigError: container has runAsNonRoot and image has
-// non-numeric user`.
+// non-numeric user`. The spec uses the REAL worker image for that reason: the
+// agc-image placeholder the other lifecycle specs use runs as a numeric UID and
+// would mask a regression.
 //
-// This spec uses the REAL worker image precisely so a regression of the
-// runAsUser default is caught here. The agc-image placeholder the other
-// lifecycle specs use runs as a numeric UID (distroless nonroot) and would mask
-// it — exactly how this bug reached live validation uncaught (milestone-4 §12).
-//
-// Not Serial: its scale set is named after its own RunnerSet (unique agName), so it is
-// isolated from other tenants' scale sets and can run concurrently with the other
-// parallel specs.
+// Not Serial: its scale set is named after its own RunnerSet, so it is isolated
+// from other tenants' scale sets.
 var _ = Describe("E2E_AGC_WorkerSecurityContext", Ordered, func() {
 	const (
 		tenantNS   = "tenant-worker-sec"

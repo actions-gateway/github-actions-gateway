@@ -17,24 +17,21 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/gmc/test/utils"
 )
 
-// The node-pressure eviction lever. The live eviction specs need a genuine
-// kubelet node-pressure kill of one chosen worker: the ungraceful SIGKILL whose
-// conclusion latency they measure, and the shape the eviction arm re-runs. The pod-level
-// ephemeral-storage overshoot they used before is an own-limit eviction, which recovery
-// now withholds.
+// The node-pressure eviction lever: a genuine kubelet node-pressure kill of one
+// chosen worker, the ungraceful SIGKILL the live eviction specs measure. A
+// pod-level ephemeral-storage overshoot will not do: it is an own-limit eviction,
+// which recovery withholds.
 //
-// The lever raises the kubelet's memory.available hard threshold on the worker's node to
-// just under what that node has free, so the spec's memory fill is what crosses it. It
-// is computed from the node's own stats/summary at the moment of use, because a fixed
-// threshold would be right on one host and wrong on the next: a kind node's capacity is
-// the Docker host's memory, while its working set is only its own containers'. Measured
-// on kind v1.35.5 with a 1GiB fill: the kubelet evicted the filling pod 17s after the
-// fill began, exit 137, DisruptionTarget=True/TerminationByKubelet.
-//
-// The kubelet ranks pods using more than they requested first, by how far over, so the
-// worker's low request (utils.NodePressureWorkerResources) is what makes it the victim.
-// kind sets evictionPressureTransitionPeriod to 0s, so MemoryPressure clears as soon as
-// the fill is gone.
+// The lever raises the kubelet's memory.available hard threshold on the worker's
+// node to just under what that node has free, so the spec's memory fill is what
+// crosses it. It is computed from the node's own stats/summary at the moment of
+// use, because a kind node's capacity is the Docker host's memory and a fixed
+// threshold would be wrong on the next host (measured on kind v1.35.5 with a 1GiB
+// fill: evicted 17s after the fill began, exit 137). The kubelet ranks pods by how
+// far over their request they are, so the worker's low request
+// (utils.NodePressureWorkerResources) makes it the victim. kind sets
+// evictionPressureTransitionPeriod to 0s, so MemoryPressure clears as soon as the
+// fill is gone.
 const (
 	// nodePressureFillMiB is what the worker is made to hold.
 	nodePressureFillMiB = 1024

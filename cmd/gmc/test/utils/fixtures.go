@@ -236,28 +236,16 @@ func (f TenantFixture) WithPriorityTier(priorityClassName string, threshold int3
 }
 
 // WithNodePressureHeadroom gives every runner container the memory footprint the
-// node-pressure eviction lever needs: a request well below what the spec will
-// make the worker use, and a limit well above it.
+// node-pressure eviction lever needs: a request well below what the spec makes
+// the worker use, so the kubelet's ranking picks it as the victim, and a limit
+// that clears the spec's fill with room for the runner, or the container is
+// OOMKilled at its own limit, which the eviction arm declines.
 //
-// Both halves are load-bearing. The kubelet's node-pressure ranking puts the pods using
-// more than they requested first, ordered by how far over they are, so a low request is
-// what makes this worker the victim rather than whatever else shares its node. The limit
-// has to clear the spec's fill with room for the runner itself, or the container is
-// OOMKilled at its own limit — an own-limit failure the eviction arm rightly declines,
-// and exactly the shape this lever exists to avoid.
-//
-// It is the eviction lever because a pod-level ephemeral-storage limit, the lever before
-// it, evicts the pod for its own limit: the kubelet writes that as Failed/Evicted too,
-// but recovery withholds it, so it can no longer prove a re-run lands.
-//
-// CPU is declared because the provisioner's resource defaulting is gap-fill and
-// all-or-nothing (applyResourceDefaults): a container that sets *any* resource keeps the
-// tenant's values verbatim and gets no defaults. The CPU value mirrors
-// provisioner.DefaultWorkerResources, which cannot be imported from this module.
-//
-// Rides on WorkerResources rather than adding a field of its own: that is already the
-// fixture's one way to give the runner container a footprint, and two mechanisms
-// writing the same container's Resources would silently race on which one wins.
+// CPU is declared because the provisioner's resource defaulting is all-or-nothing
+// (applyResourceDefaults): a container that sets *any* resource gets no defaults.
+// The CPU value mirrors provisioner.DefaultWorkerResources, which cannot be
+// imported from this module. It rides on WorkerResources so only one mechanism
+// writes the container's Resources.
 func (f TenantFixture) WithNodePressureHeadroom() TenantFixture {
 	f.RunnerSets = cloneSets(f.RunnerSets)
 	for i := range f.RunnerSets {

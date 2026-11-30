@@ -15,31 +15,14 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/gmc/test/utils"
 )
 
-// E2E_V2_DirectEgress is the live-enforcement counterpart to the envtest
-// coverage (cmd/gmc/internal/controller/integration/v2_direct_egress_test.go).
-// Envtest proves the *shape* of the direct-egress NetworkPolicies but has no CNI,
-// so it cannot prove the default-deny egress lockdown is actually enforced at
-// runtime. This suite stands up a proxy-less v2 ActionsGateway (no
-// defaultProxyRef) with a proxy-less RunnerSet (no proxyRef) on a real kind
-// cluster and proves both halves of the §H.10 secure-by-default contract:
-//
-//   - Positive (runs on BOTH CNI legs): a workload-labelled pod in the
-//     direct-egress tenant reaches GitHub directly — no proxy in the path. This
-//     confirms the workload NetworkPolicy's GitHub-CIDR allowance lets proxy-less
-//     workers egress to GitHub.
-//   - Negative (Calico leg ONLY): from the same workload network context, a
-//     connection to a non-GitHub destination is dropped by the default-deny
-//     egress NetworkPolicy. This is the defence-in-depth point — dropping the
-//     proxy drops egress *identity*, never egress *restriction*.
-//
-// The negative MUST gate on an egress-enforcing CNI: kindnet accepts
-// NetworkPolicy objects but its bundled kube-network-policies enforcer does not
-// drop egress, so on kindnet the "non-GitHub blocked" assertion would
-// falsely pass (catching nothing) or fail for the wrong reason. It self-skips
-// there via egressEnforcingCNI() — the Calico lane (e2e-calico.yml) exercises it.
-// The positive runs everywhere: on kindnet it proves the path works under a
-// permissive enforcer; on Calico it additionally proves the GitHub-CIDR allow
-// rule is programmed and admits the traffic.
+// E2E_V2_DirectEgress drives a proxy-less v2 ActionsGateway and RunnerSet on a
+// real cluster, the runtime counterpart to the envtest shape checks in
+// cmd/gmc/internal/controller/integration/v2_direct_egress_test.go. It proves both
+// halves of the secure-by-default guardrail in
+// docs/design/appendix-h-v2-api-decomposition.md §H.10: a workload-labelled pod
+// reaches GitHub directly (both CNI legs), and is refused a non-GitHub destination
+// (Calico only). The negatives self-skip via egressEnforcingCNI(), because kindnet
+// does not drop egress: docs/development/testing.md § End-to-end tests.
 var _ = Describe("E2E_V2_DirectEgress", Ordered, func() {
 	const (
 		tenantNS   = "tenant-v2-direct"
@@ -140,17 +123,12 @@ var _ = Describe("E2E_V2_DirectEgress", Ordered, func() {
 		const curlPod = "direct-egress-github-curl"
 
 		By("deploying a workload-labelled curl pod that reaches api.github.com DIRECTLY (no proxy)")
-		// Carries the actions-gateway/component=workload label that the tenant
-		// workload NetworkPolicy selects — the same label worker pods carry — so this
-		// pod stands in for a proxy-less worker's network context. NO --proxy: egress
-		// is direct, governed solely by the workload NP's DNS + GitHub-CIDR allowance.
-		// --retry rides the CNI's NetworkPolicy programming latency (the GitHub-CIDR
-		// allow rule can still be propagating on Calico just after the YAML appears).
-		// A 200 or rate-limit 403 both prove the request reached GitHub; a real NP/DNS
-		// regression fails the connection (curl 6/7/28) → pod Failed.
-		// The retry budget is 150s (ceiling 4m) because on e2e-calico three 30s
-		// attempts can exhaust a 90s budget before Felix finishes programming the
-		// ipBlock.
+		// Carries the workload label the tenant workload NetworkPolicy selects, so the
+		// pod stands in for a proxy-less worker. No --proxy: egress is direct. A 200 or a
+		// rate-limit 403 both prove the request reached GitHub; an NP or DNS regression
+		// fails the connection (curl 6/7/28) and the pod ends Failed. --retry rides
+		// Calico's programming latency for the GitHub-CIDR allow rule, which can exhaust
+		// three 30s attempts, hence the 150s budget (ceiling 4m).
 		manifest := fmt.Sprintf(`apiVersion: v1
 kind: Pod
 metadata:
@@ -233,19 +211,11 @@ spec:
 	})
 
 	// The runtime half of TestBuildNetworkPolicy_DeniesCloudMetadataServer
-	// (cmd/gmc/internal/controller/metadata_egress_test.go), which pins the same
-	// property at the authoring level on every PR.
-	//
-	// Nothing denies the metadata address by name — NetworkPolicy is allowlist-only.
-	// What keeps it unreachable is that the sole rule admitting its address, the
-	// link-local ipBlock 169.254.0.0/16 that NodeLocal DNSCache needs, is
-	// scoped to port 53. This spec proves a policy-enforcing CNI actually honours
-	// that port scoping on an ipBlock peer, which the authoring test cannot say.
-	//
-	// Kata is not the control here and asserting Kata isolation would test the wrong
-	// layer: it bounds the kernel, not the pod network. The address was measured
-	// still reachable from inside a Kata micro-VM on GKE with the token endpoint
-	// returning HTTP 200 (docs/operations/kata-dind-workloads.md).
+	// (cmd/gmc/internal/controller/metadata_egress_test.go). Nothing denies the
+	// metadata address by name: the sole rule admitting it is the link-local ipBlock
+	// NodeLocal DNSCache needs, scoped to port 53, and this spec proves an enforcing
+	// CNI honours that port scoping on an ipBlock peer. Kata is not the control: it
+	// bounds the kernel, not the pod network (docs/operations/kata-dind-workloads.md).
 	It("E2E_V2_DirectEgress_MetadataServerBlocked: a workload pod cannot reach the cloud metadata server", func() {
 		if !egressEnforcingCNI() {
 			Skip("cluster CNI does not enforce NetworkPolicy egress (kindnet); the metadata-server block " +
@@ -292,29 +262,16 @@ spec:
 	})
 })
 
-// deployMetadataStandin stands a cloud metadata server up at 169.254.169.254 on
-// every node, so the negative above has a live destination to be blocked FROM.
+// deployMetadataStandin serves at 169.254.169.254 on every node, so the negative
+// above has a live destination to be blocked from: a kind cluster has no metadata
+// server, and without one the probe fails whatever the NetworkPolicy says
+// (docs/development/testing.md § End-to-end tests).
 //
-// Without it the spec is vacuous: a kind cluster has no metadata server, so a
-// probe of that address fails for every pod whatever the NetworkPolicy says.
-//
-// hostNetwork because the address has to exist in the NODE's network namespace,
-// which is where a pod's link-local traffic lands — the same shape NodeLocal
-// DNSCache uses for 169.254.20.10. A DaemonSet rather than a Deployment because
-// link-local is node-scoped: a probe pod reaches only its OWN node's copy.
-//
-// The listener is fakegithub, whose ADDR/CONTROL_ADDR env vars bind it wherever
-// we ask. It is used here purely as an HTTP server that is already built and
-// side-loaded onto the kind nodes; nothing in this spec touches its GitHub
-// behaviour, and any status it answers with proves the point equally, because
-// the assertions read curl's exit code rather than the HTTP status.
-//
-// An earlier revision served with busybox httpd from the curl image and
-// crash-looped every pod: Alpine ships httpd in busybox-extras, not in the base
-// busybox that curlimages/curl carries. Serving from an image this repo builds
-// removes that class of guess. The one applet still needed is `ip`, in the init
-// container, and its failure is now attributable to a single container rather
-// than being one of two FATAL paths in a combined script.
+// hostNetwork because the address must exist in the node's network namespace,
+// where a pod's link-local traffic lands. A DaemonSet because link-local is
+// node-scoped: a probe pod reaches only its own node's copy. The listener is
+// fakegithub because that image is already side-loaded onto the kind nodes; the
+// assertions read curl's exit code, so what it answers does not matter.
 func deployMetadataStandin() {
 	const dsName = "metadata-standin"
 
