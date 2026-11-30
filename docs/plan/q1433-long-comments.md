@@ -274,6 +274,13 @@ One heading per slice keeps parallel PRs out of each other's hunks.
 
 #### A2-2
 
+- `cmd/agc/internal/controller/autoscaler_verdict.go:9`, 13 lines, `docs/design/appendix-h-v2-api-decomposition.md`
+- `cmd/agc/internal/controller/autoscaler_verdict.go:46`, 13 lines, `docs/design/appendix-h-v2-api-decomposition.md`
+- `cmd/agc/internal/controller/doc.go:1`, 39 lines, `docs/design/05-security.md`
+- `cmd/agc/internal/controller/runner_shared.go:193`, 17 lines, `docs/design/04-operational-flows.md`
+- `cmd/agc/internal/controller/runnerset_capacity.go:249`, 10 lines, `docs/design/04-operational-flows.md`
+- `cmd/agc/internal/controller/runnerset_scaleset.go:615`, 13 lines, `docs/design/appendix-h-v2-api-decomposition.md`
+
 #### A2-3
 
 - `cmd/agc/internal/runnercore/hooks.go:68`, 14 lines, `docs/design/04-operational-flows.md`
