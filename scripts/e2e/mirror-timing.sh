@@ -45,10 +45,10 @@
 # mode prefetched layers on manifest resolution then every blob would be warm
 # before the first "miss" and every run would report OVERLAPPING. It is
 # consistent with the reading measured 2026-08-28 -- manifests overlapped because a
-# pull-through cache revalidates them upstream, while blobs did not -- but it
-# has not been measured directly. The printed samples are what would show it: a
-# miss arm indistinguishable from its hit arm on EVERY reference is that
-# failure, not a refuted channel.
+# pull-through cache revalidates them upstream, while blobs did not -- and with
+# blob content being stored separately, but it has not been measured directly.
+# The printed samples are what would show it: a miss arm indistinguishable from
+# its hit arm on EVERY reference is that failure, not a refuted channel.
 #
 # IT REPORTS AND DOES NOT FAIL, because a timing threshold enforced in CI is a
 # flake generator. The only failure is a reading that could not be taken.

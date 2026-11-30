@@ -26,8 +26,8 @@
 #   APP_ID           GitHub App numeric ID (default 3752347).
 #   INSTALLATION_ID  GitHub App installation ID (auto-resolved from the REPO org
 #                    via `gh api` when unset).
-#   DOGFOOD_RUNNER_IMAGE  Build-capable RunnerTemplate image. Leave unset so
-#                    setup.sh preserves the live image; export it only to re-pin.
+#   DOGFOOD_RUNNER_IMAGE  Build-capable RunnerTemplate image. Unset, setup.sh keeps
+#                    the live image, so a re-run cannot regress the toolchain.
 #   E2E_WORKFLOW     e2e workflow to dispatch for the matrix (default
 #                    e2e-test.yml). Must have the `runner` workflow_dispatch
 #                    input on E2E_DISPATCH_REF.

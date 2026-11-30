@@ -5,7 +5,7 @@
 # The caller passes in CHECK_FAST_GATES, CHECK_HEAVY_GATES and SCRIPTS_TESTS
 # already expanded by make. `--check` asserts every consumer still agrees with
 # them: twelve rules, numbered at their check sites below and argued in
-# docs/development/testing.md § "The gate-list gate".
+# docs/development/testing.md § "The gate-list gate" (9, 10: § "The `make check` pre-review gate").
 #
 # Usage:
 #   gate-list.sh --list        --fast '<names>' --heavy '<names>'
