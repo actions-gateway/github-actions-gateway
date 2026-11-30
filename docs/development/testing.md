@@ -3869,6 +3869,16 @@ An unrecognised client under-counts and reports FAIL, which gets investigated, w
 
 CI must use the same commands as [Running tests](#running-tests) above — per-module invocations or the explicit multi-module patterns `scripts/go/go-test.sh` builds; never `go test ./...` from the repo root, which does not work with the Go workspace layout.
 
+### A new job costs a runner, not only its run time
+
+The organisation is on GitHub's free plan, so every PR, merge-queue entry and push to `main` shares one pool of hosted runners, and on busy days CI time goes mostly to waiting for one.
+Measured 2026-11-29 between 19:04Z and 22:00Z: 20 jobs were running for 33% of the time anything was, jobs waited 4.0 to 4.8 times longer than they ran in PR and merge-queue runs, and each commit started 66 to 70 jobs, 77% of them under a minute.
+Short spells at 25 to 28 running jobs are unexplained.
+So before adding a job, prefer a step in an existing one, since a 20-second check in its own job also pays a runner wait and a checkout.
+
+[`scripts/dev/ci-wait-report.sh`](../../scripts/dev/ci-wait-report.sh) takes that reading for any window (`--since`, `--until`), and `--from <dir>` re-reports a fetched one offline.
+Read a CI speed change against it before and after.
+
 ### Pinned tool installs: always via `download-verified.sh`
 
 Every CI step that installs a pinned third-party binary — kind (`e2e-reusable.yml`, `autoscaler-drift.yml`), shellcheck (`unit-test.yml`), kubeconform (`manifest-validate.yml`), polaris and syft (`security-scan.yml`, `publish.yml`) — and the local `$(COSIGN)` rule fetch it through [`scripts/fetch/download-verified.sh`](../../scripts/fetch/download-verified.sh) (`<url> <sha256> <output-path>`).
