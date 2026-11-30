@@ -289,16 +289,10 @@ func TestNoPrefixIsSilence(t *testing.T) {
 	}
 }
 
-// A probe that could not run is not a verdict of "throttling is off".
-// Throttling may well be on, so a `-race` the hook cannot throttle is denied
-// rather than passed through in the silence an off verdict earns — silence there
-// dropped the deny entirely, and an unthrottled `-race` is the run that freezes
-// the GUI.
-//
-// Both directions, because both fail silently and both are cheap to get wrong:
-// a deny that stopped firing puts an unthrottled -race back on a GUI machine,
-// and one that fired on the off verdict would block every -race in CI, where the
-// empty prefix is correct and expected.
+// A probe that could not run is not a verdict of "throttling is off", so a
+// `-race` under one is denied. Both directions are asserted: a deny that fired
+// on the off verdict would block every -race in CI, where the empty prefix is
+// correct.
 func TestProbeFailureDeniesRace(t *testing.T) {
 	for _, cmd := range []string{
 		"go test -race ./...",
@@ -339,16 +333,10 @@ func TestProbeFailureDeniesRace(t *testing.T) {
 	}
 }
 
-// Silence is the failure contract, which is also what makes a failure here
-// unattributable: every silent path across the hook and this binary ends in
-// exit 0 with empty stdout (the package comment counts them), and a failing
-// run leaves nothing but that. The trace names the path — the empty-prefix
-// one above all, since it is the only silent return a contended machine can
-// reach part-way through a suite.
-//
-// Both directions, for the reason the matcher asserts both: a trace that
-// stopped naming its site leaves the next occurrence as unattributable as the
-// last, and one that fired unasked would write to the stderr of every Bash call.
+// Every silent path ends in exit 0 with empty stdout (the package comment
+// counts them), so the trace is what names the path. Both directions: it must
+// name its site when asked, and write nothing unasked, since the hook's stderr
+// is on every Bash call.
 func TestTraceNamesTheSilentPath(t *testing.T) {
 	const cmd = "go build ./... && go test -race ./..."
 

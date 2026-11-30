@@ -3,52 +3,17 @@ r"""record-launch-guard.py — Claude Code PreToolUse hook that makes the launch
 record fire, so a heavy background run cannot be started without a stop handle
 on disk.
 
-record-launch.sh and the doc line telling sessions to use it were not enough:
-nothing reached for it, so the handle stayed optional and a run launched
-without it is back to a kill by pattern, the shape that killed a `make check`
-running in the same worktree mid-run. A prose instruction is the rung that
-already failed here, and CI cannot see the event at all: the launch happens in
-a dev session, not in a workflow. A PreToolUse hook is the only rung that
-observes the moment of launch.
-
-Scope is exactly the gap foreground-guard leaves. That guard owns the
-*foreground* slow command and teaches `run_in_background: true` as the fix; a
-backgrounded one it exempts outright, so the launch this hook is about passes
-it silently. Measured 2026-09-16 against foreground-guard 0.7.0 by driving its
-hook with CLAUDE_PROJECT_DIR set: `make test-race` foreground denies and names
-`run_in_background: true` without the repo `hint` clause, the same command
-backgrounded emits nothing, and a poll form carries the hint. So the `hint`
-field reaches Class A only and is not a seam for this.
-
-The verdict is deny rather than ask because the fix is a command that can be
-written into the reason: the model applies it in its own loop and nobody is
-interrupted. An ask would spend a human on a rewrite the model can make.
-
-The registry is .claude/foreground-guard.json's slow.commands, read rather than
-duplicated: one list, so a tier added there is covered here the same day. A
-second list would drift from the one foreground-guard-patterns-test.sh asserts
-over. Python for the same reason that test gives: the patterns are Python `re`,
-and bash ERE disagrees with it about `\s`, `\b` and `\S`.
-
-Anchoring is this hook's own job, not the registry's. Five of the seven live
-patterns carry no command anchor -- only the two `scripts/dogfood/*.sh` ones do
--- so a `search` over the raw command string denies a backgrounded
-`git grep -n 'make e2e' docs/`, a `grep -rn 'go test -race' docs/`, or a
-`git commit -m` whose message names a tier. That is this repo's documented
-defect class: a pattern naming a command also matches text that merely mentions
-it. It is fixed here rather than in the registry because the registry is shared
--- anchoring it would move foreground-guard's matching too, which is a separate
-change against a plugin this repo does not own.
-
-Only the numeric form ({regex: ms}) is read. The target-aware form
-({command: {glob: ms}}) needs foreground-guard's own argument matching to
-decide, so this hook stays silent on one rather than guessing; the suite pins
-that the live config carries none, which is what turns the gap loud the day
-somebody adds one.
+It denies a backgrounded Bash call that launches a command registered as slow
+in .claude/foreground-guard.json (slow.commands, numeric form only) unless it
+goes through record-launch.sh, and the reason carries the wrapped command. It
+matches at command position, behind the wrappers in WRAPPER_SPECS, because the
+registry's patterns are Python `re` searched over a whole command string.
 
 Fail-open everywhere: an unreadable config, an unparseable payload, a missing
-key all exit 0 with no output, which Claude Code reads as no opinion. A hook
-must never block a tool call it could not reason about.
+key all exit 0 with no output, which Claude Code reads as no opinion.
+
+Why a hook, why deny, and why the anchoring is done here:
+docs/development/testing.md § The launch record.
 
 Wired up by .claude/settings.json as a PreToolUse hook on the Bash matcher.
 """
@@ -97,21 +62,14 @@ OVERRIDE_PREFIX = re.compile(
     r'(?:^|[;&|(]\s*)(?:\w+=\S+\s+)*' + re.escape(OVERRIDE) + r'=')
 
 # Words that take a command as their argument, so the real command word is a
-# later one. An allowlist rather than a heuristic, the same rule and mostly the
-# same table as devtools/agent/gothrottle/decide.go: a name absent here stops
-# the peel, because peeling a word that is not a wrapper would let an ordinary
-# argument reach command position and be matched as a launch.
+# later one. A name absent here stops the peel, because peeling a word that is
+# not a wrapper would let an ordinary argument reach command position.
 #
-# `flags` names the options that take a separate value, so the value is stepped
-# over with them. Any other `-` word is stepped over alone, which covers the
-# attached forms (`-oL`, `-I{}`, `-lc`). `operands` is how many plain words the
-# wrapper takes before its command; `assigns` allows `VAR=val` ahead of it;
-# `shell` means the command arrives as one quoted argument rather than as the
-# remaining argv, so it is re-lexed rather than stepped over.
-#
-# gothrottle omits the throttling wrappers deliberately, because its own
-# alreadyThrottled answers those. That reason does not transfer: `nice -n 10
-# make test-race` is a real launch and this hook has to see it.
+# `flags` names the options that take a separate value; any other `-` word is
+# stepped over alone. `operands` is how many plain words the wrapper takes
+# before its command; `assigns` allows `VAR=val` ahead of it; `shell` means the
+# command arrives as one quoted argument, so it is re-lexed. Unlike gothrottle's
+# table this one lists nice and taskpolicy: behind them is still a real launch.
 WRAPPER_SPECS = {
     'timeout': {'flags': ('-s', '--signal', '-k', '--kill-after'),
                 'operands': 1},
@@ -180,15 +138,9 @@ def lex(command):
     """Tokens for `command`, or None when neither mode can read it.
 
     POSIX mode first: it strips quotes, so a quoted argument can never look
-    like a command word. It also rejects an apostrophe in running text, and
-    `don't` reaches a command string every time somebody writes a heredoc body
-    or a commit message -- so non-POSIX mode is tried next. That keeps the
-    quote characters but still groups a quoted run into a single token, which
-    is all the anchoring below needs.
-
-    Without the second pass the fallback is reachable by ordinary English
-    rather than only by malformed input, which is how `git commit -m "don't
-    gate on make test-race"` comes back a deny.
+    like a command word. It rejects an apostrophe in running text (`don't` in
+    a commit message), so non-POSIX mode is tried next, which keeps the quote
+    characters but still groups a quoted run into a single token.
     """
     for posix in (True, False):
         lexer = shlex.shlex(command, posix=posix, punctuation_chars=True)
@@ -205,13 +157,8 @@ def peel(words):
 
     Wrappers nest (`nohup timeout 600 make test-race`), so this loops. A shell
     wrapper ends the loop: its command is one quoted argument, handed back to
-    be re-lexed rather than stepped over, because `bash -c 'make check; make
-    test-race'` is a whole script inside a single token.
-
-    Anchoring made this necessary. Before it, a whole-string search caught
-    `timeout 600 make test-race` for the wrong reason; matching at command
-    position is right and made the wrapper invisible, which is the expensive
-    direction: the tier launches, no record is written, and nothing is said.
+    be re-lexed, because `bash -c 'make check; make test-race'` is a whole
+    script inside a single token.
     """
     nested = []
     while words:
@@ -244,18 +191,10 @@ def simple_commands(command, depth=0):
     """The simple commands in `command`, as (assignments, command) pairs.
 
     Leading `VAR=val` assignments and command-taking wrappers are stepped over,
-    so the string starts at the word the shell would actually execute, and the
-    assignments come back beside it because an override prefix belongs to the
-    command it prefixes rather than to the whole string.
-
-    Quoted arguments survive lexing as single tokens, which is what keeps a
-    message or a search pattern that merely names a tier from ever landing at
-    position 0.
-
-    None when the command cannot be lexed at all. The caller treats that as no
-    opinion, per the module's fail-open rule: a string that defeats both lexing
-    modes is not a command bash would run either, so silence here gives up no
-    real launch.
+    so each command starts at the word the shell would execute. The assignments
+    come back beside it because an override prefix belongs to the command it
+    prefixes, not to the whole string. None when the command cannot be lexed,
+    which the caller treats as no opinion.
     """
     tokens = lex(command)
     if tokens is None:
@@ -345,13 +284,8 @@ def paste(command):
     """The wrapper invocation to hand back, ready to run as written.
 
     A trailing `&` is dropped and any leading `VAR=val` run is hoisted ahead of
-    the wrapper. record-launch.sh runs its argv directly (`"$@" &`), so an
-    assignment left after the wrapper name is executed as a program: measured
-    2026-09-16, `record-launch.sh FOO=1 echo hello` exits 127 with
-    `FOO=1: command not found`, while `FOO=1 record-launch.sh env` exits 0 with
-    FOO in the child's environment. Both dogfood patterns match an assignment
-    prefix explicitly, so the deny fires on that shape and the paste has to
-    survive it.
+    the wrapper: record-launch.sh runs its argv directly (`"$@" &`), so an
+    assignment left after the wrapper name would be executed as a program.
     """
     command = TRAILING_BACKGROUND.sub('', command)
     hoisted = LEADING_ASSIGNMENTS.match(command)
@@ -364,14 +298,11 @@ def paste(command):
 def fix_clause(command, candidates, hits):
     """How to say what to do, which depends on whether a paste can be right.
 
-    The front paste is right only when wrapping the first command finishes the
-    job: one unwrapped tier, and it is that first command. The shell hands
-    record-launch.sh only the first member, so `make test-race; echo done`
-    wraps correctly, while `make check; make test-race` would wrap `make check`
-    and leave the tier running, and `make test-race; make e2e` would wrap one
-    tier and leave the other. Only the first of the three takes the paste, and
-    the last is the sharp one: a session that complied with a front-paste deny
-    would still launch a registered tier with no handle.
+    The front paste is right only when there is one unwrapped tier and it is
+    the first command, because the shell hands record-launch.sh only the first
+    member: `make test-race; echo done` wraps correctly, `make check; make
+    test-race` would wrap `make check`, and `make test-race; make e2e` would
+    leave the second tier with no handle.
     """
     first = candidates[0][1] if candidates else None
     if len(hits) == 1 and hits[0] == first:

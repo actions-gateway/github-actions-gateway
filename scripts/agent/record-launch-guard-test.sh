@@ -1,26 +1,13 @@
 #!/usr/bin/env bash
 #
-# Behavioural tests for scripts/agent/record-launch-guard.py — the hook that
-# makes the launch record fire.
+# Behavioural tests for scripts/agent/record-launch-guard.py, the hook that
+# makes the launch record fire. Runs under `make scripts-test`.
 #
-# Both directions are asserted because both fail silently. A hook that stopped
-# denying leaves every heavy background run without a stop handle, a state
-# nothing else reports; one that denies too
-# much turns an ordinary background call into a refusal the session has to
-# override, and a guard overridden by reflex has stopped meaning anything.
-#
-# The hook is driven as a subprocess against synthetic payloads, the way
-# claude-go-throttle-hook-test.sh drives its binary — the JSON contract with
-# Claude Code is what is under test, so it is exercised through the same
-# boundary Claude Code uses.
-#
-# Two of the assertions are over the real repository rather than a fixture,
-# because a fixture can only hold what its author thought of: the live
-# .claude/foreground-guard.json must carry at least one numeric slow pattern
-# (with none, every deny case below would pass for the wrong reason) and no
-# target-aware one (which the hook cannot decide and stays silent on).
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# The hook is driven as a subprocess against synthetic payloads, the boundary
+# Claude Code uses, in both directions, since a hook that stopped denying and
+# one that denies too much both fail silently. Two assertions read the live
+# .claude/foreground-guard.json: it must carry a numeric slow pattern, or every
+# deny case passes for the wrong reason, and no target-aware one.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -332,28 +319,10 @@ first_reason="$(reason_for 'make test-race; echo "see record-launch.sh"')"
 
 # --- the paste must not itself be a launch ----------------------------------
 
-# A general property rather than a case: whatever command the deny hands back,
-# feeding it to the hook again must produce silence. A paste that still denies
-# is a fix that does not fix, and a paste that goes silent while a registered
-# tier still runs unwrapped is worse -- the session complies and the launch
-# escapes. That is exactly what `make test-race; make e2e` did: it pasted one
-# wrapper on the front, which silenced the hook because the first member was
-# then wrapped, while the second tier launched with no handle.
-#
-# Nothing here had to think of that case, which is the point of asserting a
-# property rather than a list of shapes.
-#
-# Its reach has a limit worth knowing. The round-trip only sees a bad paste
-# because the exemption below is per command: with the old per-string
-# exemption, the pasted string went silent for the same reason the original
-# bypass did, so one defect hid both itself and its detector. A property test
-# is only as strong as the predicate it round-trips through.
-#
-# It constrains the deny path and nothing else. A hole in the match path
-# produces no deny, so no paste, so nothing for this to check: the eight
-# wrapper forms above went silent for a whole commit while every round-trip
-# here stayed green. Read a green round-trip as "the fixes we offer are
-# fixes", never as coverage of what we fail to catch.
+# roundtrip LABEL COMMAND: whatever command the deny hands back, feeding it to
+# the hook again must produce silence. It constrains the deny path only, so a
+# green round-trip is not coverage of what the hook fails to catch
+# (docs/development/testing.md § The launch record).
 roundtrip() {
 	local label="$1" command="$2" reason pasted out
 	reason="$(reason_for "${command}")"

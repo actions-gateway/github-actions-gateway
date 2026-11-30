@@ -2,107 +2,29 @@
 // carries a raw `go build`/`go test` that would run outside `make`, and rewrites
 // it to prepend the platform throttle prefix.
 //
-// # Why
-//
-// The Makefile auto-throttles its own recipes (background-QoS prefix, I/O
-// throttle, parallelism cap, via scripts/agent/local-throttle.sh), but a bare
-// `go build`/`go test` run directly through the Bash tool gets none of that:
-// full priority, uncapped, no I/O throttle. On a small Mac a heavy run —
-// `-race` above all, a ~5-10x CPU/memory/I/O amplifier — especially alongside
-// concurrent sessions, can saturate the machine and trip the WindowServer
-// watchdog, freezing or restarting the GUI. That happened for real: an
-// unthrottled `go test -race` in a parallel worktree session crashed
-// WindowServer.
-//
-// # The three outcomes
-//
-//   - A bare `go build`/`go test` is rewritten and auto-allowed. No committed
-//     settings file grants these commands, so the allow is a grant of its own
-//     and is held to the bare shape: literal words, flags from safeFlags, and
-//     only setting-like leading assignments, so nothing in it has go run a
-//     program or write a path the caller names. It is also necessary
-//     where a contributor allowlists `Bash(go test *)` themselves, since the
-//     rewritten `taskpolicy … go test …` form would stop matching that rule.
-//   - A compound or redirected form carrying `-race` is rewritten and asked.
-//     An allow would carry the command's other segments — a chained git op, a
-//     redirect to an outside-workspace path — past branch-guard and
-//     workspace-guard, and Claude Code does not document how a PreToolUse allow
-//     composes with another hook's ask or deny. Secure by default: never allow a
-//     command a guard might care about. But the throttle must still reach the
-//     dangerous form, so it is applied and the decision downgraded to ask rather
-//     than the command blocked.
-//   - A `-race` the throttle cannot be applied to is denied with the reason:
-//     more than one invocation to throttle and one prefix to place, or a probe
-//     that could not resolve the prefix at all. Throttling one invocation
-//     and leaving the other at full tilt, and passing the run through in
-//     silence, both end in an unthrottled -race.
-//
-// A non-race compound stays on the normal permission flow untouched.
-//
-// # Why a parser and not a scanner
-//
-// The question is whether a `go` sits at command position, which means tracking
-// quoting, heredoc bodies, subshell nesting, and command substitution. The shell
-// version this replaces hand-rolled a character scanner for it: 178 of its 423
-// lines, measured 2026-08-06. That is the parsing-density criterion in
-// technical-debt.md § A shell gate becomes a Go devtool on parsing density, not
-// length, and it is the same argument that ported the since-retired piped-gate
-// hook.
-//
-// Against a real parse tree the question is a node type. Quoted text and heredoc
-// bodies stop being a special case, because a command named inside a string is a
-// Lit and never a call — so a `git commit` message quoting `go test -race` is
-// silent by construction rather than by a rule that has to be maintained.
-//
-// The scanner also failed in the other direction: a
-// `-race` run passed to a wrapper (`timeout 900 go test -race ./...`) put `go`
-// in argument position, so the scan reported nothing and the run escaped the
-// throttle. The parser does not fix that on its own — it is a real argument
-// list either way — but it makes the fix a small allowlist over words rather
-// than more scanner state. See wrappers.
-//
 // Usage:
 //
 //	gothrottle <local-throttle.sh>   # PreToolUse payload on stdin, decision on stdout
 //
-// Silence means "proceed": Claude Code reads an empty stdout as no opinion.
-// Failure paths are silent — a missing throttle script, an unparseable command,
-// a payload for another tool. A hook that runs on every Bash call must never be
-// the reason one fails. The one exception is a `-race` whose prefix could not be
-// resolved, which is denied rather than let through unthrottled (see below).
+// The three outcomes:
 //
-// # Naming the silent path
+//   - A bare `go build`/`go test` is rewritten and allowed. Bare means literal
+//     words, flags from safeFlags, and only setting-like leading assignments.
+//   - A compound, redirected or wrapped form carrying `-race` is rewritten and
+//     asked, never allowed, so its other segments still reach the guard hooks.
+//   - A `-race` the throttle cannot be applied to is denied with the reason: more
+//     than one invocation to throttle, or a probe that could not resolve the
+//     prefix. An empty prefix from a probe that ran is a verdict, and passes.
 //
-// That contract also makes a failure here unattributable. Ten silent paths in
-// this program and five in the entry-point script all produce one observable:
-// exit 0, empty stdout. The suite that fires the hook can only report `got
-// decision= reason=`, a symptom with no way to choose between its sources.
+// Anything else is silence, which Claude Code reads as no opinion, and so is
+// every failure: a hook that runs on every Bash call must never be the reason
+// one fails. Ten silent paths in this program and five in the entry-point
+// script all produce exit 0 with empty stdout. This is the one place that
+// counts them, and GOTHROTTLE_DEBUG makes each name itself on stderr, leaving
+// stdout untouched.
 //
-// This is the one place that counts them; the test suite and testing.md say
-// "every silent path" and point here, so adding one means editing this line
-// rather than finding six others that quote a number.
-//
-// GOTHROTTLE_DEBUG makes each site name itself on stderr. Stdout is untouched
-// either way, so the decision contract is unchanged and the variable is off in
-// every real hook invocation; claude-go-throttle-hook-test.sh sets it and
-// reports the trace with any failure.
-//
-// # A probe that could not run is not a verdict
-//
-// throttlePrefix returns an empty prefix for two unrelated things: a script that
-// answered "throttling is off" (CI, headless, an unsupported OS), and a probe
-// that never ran at all. The first is a verdict, and silence is the right
-// reading of it. The second is not — the throttle may well be on — so reading it
-// as one dropped the deny above, and the `-race` the hook exists to catch ran at
-// full tilt with nothing said about it. Only the trace told them apart, and the
-// trace is off in every real invocation.
-//
-// The probe's error is the discriminator: local-throttle.sh exits 0 with empty
-// stdout to say "off", and non-zero only when it broke. A `-race` under a failed
-// probe is now denied, carrying that error as its reason. Everything else still
-// passes: a plain `go build`/`go test` is not the run that freezes a GUI, and
-// denying it on a fork that failed under load would make this hook the reason an
-// ordinary Bash call fails.
+// Why each outcome is what it is, and why this is a parser:
+// docs/development/testing.md § Resource auto-throttle on GUI dev machines.
 package main
 
 import (
@@ -200,15 +122,10 @@ func run(throttlePath string, stdin io.Reader, stdout io.Writer) int {
 const throttleTimeout = 5 * time.Second
 
 // throttlePrefix asks local-throttle.sh for the platform prefix. An empty string
-// with no error is the script's verdict that there is nothing to apply — an
-// unsupported OS, throttling off in CI or over SSH.
-//
-// An error means the probe never reached a verdict: the timeout above, a missing
-// script, a fork that failed under load, a signal. Decide needs that apart from
-// the verdict, because the empty prefix reads the same either way and only one
-// of the two is a reason to let a `-race` through. The error carries the
-// exec failure alone; the script's own stderr can be any length, and it goes to
-// the trace rather than into a decision reason.
+// with no error is the script's verdict that there is nothing to apply. An error
+// means the probe never reached a verdict (the timeout above, a missing script,
+// a failed fork, a signal), which Decide must tell apart from the verdict. The
+// error carries the exec failure alone; the script's stderr goes to the trace.
 func throttlePrefix(path string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), throttleTimeout)
 	defer cancel()

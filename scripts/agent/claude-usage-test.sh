@@ -1,24 +1,10 @@
 #!/usr/bin/env bash
 #
-# Byte-compile claude-usage/ and run its Python unit tests.
-#
-# claude-usage/ is the committed record of the project's Claude Code usage: the
-# CSVs under data/ are the only surviving copy of days whose session transcripts
-# have been archived, and compute_metrics.py's merge rule is what decides that a
-# re-run can never revise a recorded day downward or collapse two machines'
-# shares of one day. test_compute_metrics.py pins exactly that, but the module
-# sits outside every dorny/paths-filter in .github/workflows/ — it is neither Go
-# code nor a shell script — so the suite ran only when someone remembered to run
-# it by hand.
-#
-# Backs `make claude-usage-test` (part of `make check`) and the
-# `claude-usage-test` job in .github/workflows/unit-test.yml, so the local and CI
-# verdicts come from one implementation.
-#
-# The suite is stdlib-only — no venv, no requirements.txt install (that is only
-# needed for make_charts.py's matplotlib/numpy). make_charts.py itself has no
-# tests, so this gate byte-compiles the module first: parsing it is coverage no
-# other gate provides, and it needs none of those unpinned dependencies.
+# Byte-compile claude-usage/ and run its Python unit tests (stdlib only, no
+# venv). Backs `make claude-usage-test` and the `claude-usage-test` job in
+# .github/workflows/unit-test.yml, so the local and CI verdicts come from one
+# implementation. What the suite protects and why it byte-compiles first:
+# docs/development/testing.md § The claude-usage snapshot gate.
 set -euo pipefail
 shopt -s inherit_errexit
 

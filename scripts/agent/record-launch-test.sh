@@ -1,22 +1,13 @@
 #!/usr/bin/env bash
 #
-# Behavioural tests for scripts/agent/record-launch.sh — the on-disk stop handle
-# for a background run.
+# Behavioural tests for scripts/agent/record-launch.sh, the on-disk stop handle
+# for a background run (docs/development/testing.md § The launch record).
 #
-# Why it is tested: the record's whole value is that somebody who has lost the
-# launching handle can act on it without guessing, so a wrong field is a kill
-# aimed at the wrong process — the failure the script exists to prevent, now
-# wearing a record's authority. Two claims carry that weight and neither is
-# inferable from reading the source:
-#
-#   - the run really is its own process-group leader, so the recorded group kill
-#     cannot reach this shell; and
-#   - the recorded stop command really does take the run's children with it,
-#     which is the reason it is a group kill rather than a plain one.
-#
-# Both are asserted against real processes, by running the recorded command
-# verbatim and then confirming a grandchild is gone. The pid-liveness rules are
-# asserted against a stubbed `ps`, so a pid is whatever the test says it is.
+# Two claims are asserted against real processes, by running the recorded stop
+# command verbatim and confirming a grandchild is gone: the run is its own
+# process-group leader, so the group kill cannot reach this shell, and the stop
+# takes the run's children with it. The pid-liveness rules are asserted against
+# a stubbed `ps`, so a pid is whatever the test says it is.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -99,18 +90,11 @@ pid_file="${WORKDIR}/grandchild.pid"
 "${SCRIPT}" bash "${WORKDIR}/tree.sh" "${pid_file}" >"${WORKDIR}/launch.log" 2>&1 &
 wrapper_pid=$!
 
-# Bounded on the subject, not on the clock. Two things end this wait and both
-# are signals: the record appears, or the wrapper exits without writing one —
-# and the wrapper is a child of this shell, so its death is observed rather than
-# inferred from elapsed time. The iteration cap is only a backstop for a wrapper
-# that wedges without exiting at all; at 120s it is far outside anything the
-# `make check` fan-out imposes, so reaching it means the launch is broken rather
-# than slow.
-#
-# The 10s cap it replaces sat inside that contention envelope: it failed 4 of 7
-# full-check runs while passing 5 of 5 standalone, which is a bound measuring
-# the machine instead of the subject (testing.md § A backstop shorter
-# than the subject's own budget is not a backstop).
+# Bounded on the subject, not on the clock: the wait ends when the record
+# appears or the wrapper, a child of this shell, exits without writing one. The
+# 120s iteration cap is a backstop for a wrapper that wedges, set far outside
+# `make check` contention (testing.md § A backstop shorter than the subject's
+# own budget is not a backstop).
 record=""
 launch_gone=""
 for _ in $(seq 1 2400); do
@@ -172,16 +156,9 @@ eval "$(record_field "${record}" stop)"
 # by the wrapper's EXIT trap.
 wait "${wrapper_pid}" 2>/dev/null || true
 
-# gone - true once a pid is dead, a zombie counting as dead.
-#
-# `kill -0` succeeds on a zombie, and the grandchild becomes one the moment the
-# signal lands: its parent takes the same group signal, so it is orphaned onto
-# PID 1, and a PID 1 that does not reap leaves it a zombie forever. A runner
-# pod's does not. Measured 2026-09-18 on ghcr.io/actions/actions-runner: this
-# suite passes under a reaping PID 1 and fails under a non-reaping one with the
-# recorded stop reported as not having reached the child -- a stop that
-# had in fact reached it, read through an instrument that cannot see the
-# difference.
+# gone - true once a pid is dead, a zombie counting as dead. `kill -0` succeeds
+# on a zombie, and the orphaned grandchild stays one under a PID 1 that does
+# not reap, as in a runner pod (testing.md, "A PID 1 that does not reap").
 gone() {  # gone <pid>
 	kill -0 "$1" 2>/dev/null || return 0
 	local state=""

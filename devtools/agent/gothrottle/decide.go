@@ -199,15 +199,11 @@ type wrapperSpec struct {
 }
 
 // wrappers exec their trailing command, so a `go … -race` behind one runs
-// unthrottled unless it is peeled.
-//
-// An allowlist rather than a heuristic: a name absent here, or an option absent
-// from its spec, stops the peel and leaves the call unclaimed — silence, the
-// same outcome as not looking. That is the safe direction, because a misread
-// peel would insert the prefix at the wrong offset and emit a command nobody
-// wrote. Throttling wrappers (taskpolicy, nice) are deliberately absent;
-// alreadyThrottled answers those. `time` needs no entry: bash parses it as a
-// keyword, so the call it times is walked on its own.
+// unthrottled unless it is peeled. A name absent here, or an option absent from
+// its spec, stops the peel and leaves the call unclaimed, because a misread peel
+// would insert the prefix at the wrong offset. taskpolicy and nice are absent on
+// purpose (alreadyThrottled answers those), and `time` needs no entry: bash
+// parses it as a keyword, so the call it times is walked on its own.
 var wrappers = map[string]wrapperSpec{
 	"timeout": {
 		flagValues: map[string]bool{"-s": true, "--signal": true, "-k": true, "--kill-after": true},
