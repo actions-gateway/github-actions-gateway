@@ -3406,6 +3406,46 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td><code>dependabot-go-sync.yml</code> and <code>dependabot-rebase-stale.yml</code> run <code>make deps-sync</code>, which builds and runs tools such as controller-gen from a …</td>
 </tr>
 <tr>
+<td><a href="Q1444/">Q1444</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/doc-links.yml">Fold the sub-minute CI jobs so a commit queues for fewer runners</a></td>
+<td><code>speed</code> <code>ci</code></td>
+<td>🔲</td>
+<td>M</td>
+<td>Most of the time a PR or merge-queue entry spends in CI is spent waiting for a hosted runner, not running a check, so fewer jobs per commit …</td>
+</tr>
+<tr>
+<td><a href="Q1445/">Q1445</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/unit-test.yml">Push to main re-runs every workflow on the commit the queue just tested</a></td>
+<td><code>speed</code> <code>ci</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>Every merge re-runs the full suite on <code>main</code> against the exact commit the merge queue validated minutes earlier, and those runs compete for …</td>
+</tr>
+<tr>
+<td><a href="Q1446/">Q1446</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/unit-test.yml">setup-go never caches Go builds, and queue refs fill the cache budget</a></td>
+<td><code>speed</code> <code>ci</code> <code>bug</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>Every Go job in CI compiles from a cold build cache, because <code>actions/setup-go</code> finds no <code>go.sum</code> at the repository root and silently skips …</td>
+</tr>
+<tr>
+<td><a href="Q1447/">Q1447</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/docs/check-render-overflow.py">render-overflow-check measures 540 pages one at a time</a></td>
+<td><code>speed</code> <code>ci</code> <code>docs</code></td>
+<td>🔲</td>
+<td>S</td>
+<td><code>render-overflow</code> is the job a PR most often waits on last, and almost all of its run is one browser page visiting the dev site's pages in …</td>
+</tr>
+<tr>
+<td><a href="Q1448/">Q1448</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/e2e-reusable.yml">Measure whether splitting e2e across two clusters shortens a code merge</a></td>
+<td><code>speed</code> <code>ci</code> <code>tests</code></td>
+<td>🔲</td>
+<td>M</td>
+<td>A merge-queue entry that runs e2e takes several times as long as one that does not, and the e2e job's own run is most of the difference.</td>
+</tr>
+<tr>
 <td><a href="Q1168/">Q1168</a></td>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/docs/check-render-overflow.py">render-overflow-check cannot load a Mermaid page while unpkg.com stalls</a></td>
 <td><code>ci</code> <code>docs</code></td>
