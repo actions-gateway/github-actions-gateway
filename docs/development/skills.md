@@ -112,10 +112,10 @@ Four files are copied out of `karlkfi/claude-skills` and run here as ordinary re
 
 | Here | Upstream | Taken from |
 |---|---|---|
-| [`scripts/docs/queue.py`](../../scripts/docs/queue.py) | `session-backlog/scripts/queue.py` | `46a4f185`, 2026-09-12 |
+| [`scripts/docs/queue.py`](../../scripts/docs/queue.py) | `session-backlog/scripts/queue.py` | `ff8d7001`, 2026-11-29 |
 | [`scripts/docs/rank-vectors.tsv`](../../scripts/docs/rank-vectors.tsv) | `session-backlog/scripts/rank-vectors.tsv` | `4b2af1fb`, 2026-09-05 |
-| [`scripts/agent/pr-requeue-eligible.py`](../../scripts/agent/pr-requeue-eligible.py) | `session-worker/scripts/pr-requeue-eligible.py` | `23a70df0`, 2026-09-19 |
-| [`scripts/agent/pr-mergeability-watch.py`](../../scripts/agent/pr-mergeability-watch.py) | `session-orchestrator/scripts/pr-mergeability-watch.py` | `08d11e9d`, 2026-09-05 |
+| [`scripts/agent/pr-requeue-eligible.py`](../../scripts/agent/pr-requeue-eligible.py) | `session-worker/scripts/pr-requeue-eligible.py` | `ff8d7001`, 2026-11-29 |
+| [`scripts/agent/pr-mergeability-watch.py`](../../scripts/agent/pr-mergeability-watch.py) | `session-orchestrator/scripts/pr-mergeability-watch.py` | `ff8d7001`, 2026-11-29 |
 
 [Q889](../plan/archive/q889-backlog-item-store.md) phase 1 took all four byte-identical, so that an upstream fix would land here as a clean overwrite.
 Nothing held them there, and nothing in the tree said they were vendored at all.
@@ -137,6 +137,14 @@ The store reported 1 completion and 8 prunes against 214 removals, leaving 205 u
 `claude-skills#501` reads `%B` instead and scopes the match to the message's `docs(queue):`/`docs(status):` lines, so a verb comes from the isolated row commit rather than from the work commits beside it and attribution is per row; the summary here now reads 146 completed, 6 pruned, 34 retired and 28 unclassified out of 214 removals.
 `queue.py` was again merged three-way against its vendoring commit, and the open-PR check on `next` (Q990) is now the whole of the fork.
 The merge also takes the two upstream commits this copy was behind, one of which changes a gate: `claims` now runs a second check, rejecting an id this repository has already completed, which the store cannot show because a completed row is deleted and history is the only copy left.
+
+**Re-vendored 2026-11-29 to clear the comments `make comment-provenance-check` rejects, which was never going to be only that.** Each pin was two months old, so the copy brought every upstream change since: one commit on `pr-requeue-eligible.py`, five on `pr-mergeability-watch.py` and twelve on `queue.py`.
+`pr-requeue-eligible.py` changes in one comment and nothing else.
+`pr-mergeability-watch.py` gains the `dequeued` exit, a `head:` line opening every report, and `--ignore-behind`; [parallel-dispatch.md](parallel-dispatch.md#the-post-ready-gap) describes the first two.
+`queue.py` was merged three-way against its vendoring commit a third time and the merge was clean.
+Its `lint` now reads a citation whose fragment is indented, one into a file with no extension, and one with no line number, notes a fragment that occurs on more than one line (`ambiguous-citation`), and compares each touched row against the merge base to note one whose citations stopped parsing (`citation-loss`); all of these are notes, so the gate's exit status is unchanged.
+Its `claims` skips with a disclosure when the remote holds no `refs/queue-ids/*` at all, where it used to fail the added id, and `metrics` opens with the commit it walked.
+The fork is now the open-PR check on `next`, `render --group release`, and one comment reworded ahead of upstream because the provenance gate rejects upstream's wording.
 
 `make vendored-skills-check` asserts the half a local read can reach.
 Each file still hashes to the digest its row declares, so forking one moves the digest in the same diff and a reviewer sees it.

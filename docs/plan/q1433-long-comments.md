@@ -523,7 +523,7 @@ For the Go cap, each Go in-body block over N lines is blamed with `git blame --p
 | `scripts/release/release-delta.sh:2` | 31 | 0 | 6 | 0 | 25 | 0 | 0 | `operations/release.md`, `development/maintaining-backlog.md` |
 | `broker/brokertest/server.go:267` | 11 | 0 | 3 | 0 | 8 | 0 | 0 | `design/03-api-contracts.md`, weakly |
 | `cmd/proxy/shutdown_test.go:184` | 10 | 0 | 5 | 0 | 5 | 0 | 0 | `operations/troubleshooting.md`, `operations/node-shutdown-budgets.md`, `design/02-architecture.md` |
-| `scripts/docs/queue.py:1097` | 19 | 5 | 0 | 5 | 9 | 0 | 0 | none |
+| `scripts/docs/queue.py:1298` | 19 | 5 | 0 | 5 | 9 | 0 | 0 | none |
 | `cmd/gmc/internal/controller/actionsgateway_v2_builder.go:27` | 14 | 0 | 8 | 2 | 4 | 0 | 0 | `design/appendix-h-v2-api-decomposition.md` |
 | `scripts/go/check-codegen-drift-test.sh:2` | 28 | 0 | 5 | 5 | 18 | 0 | 0 | `development/testing.md` |
 | `.github/workflows/security-scan.yml:375` | 13 | 0 | 9 | 0 | 4 | 0 | 0 | `development/testing.md` |

@@ -123,6 +123,7 @@ scripts/agent/pr-mergeability-watch.sh <pr>
 
 [`pr-mergeability-watch.sh`](../../scripts/agent/pr-mergeability-watch.sh) narrows the self-managed fallback to four fields, `state`, `mergeStateStatus`, `baseRefName` and `headRefOid`.
 It never reads the PR body or any comment stream, so nothing a third party can write reaches the session that acts on its exit; `baseRefName` is a branch in this repository rather than authored text, and the watch refuses one that is not a plain refname instead of quoting it into the wake.
+A second read, through `gh api graphql`, asks whether the PR is in the merge queue and for its latest `RemovedFromMergeQueueEvent`; the same boundary holds there, with the event's `reason`, timestamp and commit each refused unless they match a fixed shape.
 The base is read because the wake has to name a branch, and a stacked PR told to rebase onto `main` absorbs its own base into its diff (Q839).
 The wake names the base and never a `git rebase --onto` line: that needs the old base head, which `merge-base` cannot recover once the base has been force-pushed.
 It carries no CI output, so a batch of them does not fill the dispatcher's context with logs for failures the owning worker is fixing.
@@ -133,6 +134,11 @@ On `conflict` the dispatcher wakes the owning worker; the worker rebases onto th
 A conflict outranks it, since the rebase a `conflict` asks for moves the head anyway and that signal regenerates.
 A head that is not a whole object name is a reading not taken, so it arms nothing and fires nothing rather than being compared.
 Treat the exit as a re-arm rather than as the end of the coverage.
+
+**`dequeued` is the fifth, for the eviction that changes none of those fields.** A PR the merge queue removes stays `OPEN` and `CLEAN`, so the watch reads the queue itself and exits when a removal newer than its first reading appears, or when a PR it saw queued has left the queue on two readings in a row.
+A removal whose reason is `merged` is the merge, and the next poll reports it as `closed`.
+The wake names GitHub's reason and the merge-group commit the PR was removed at, and suggests a re-enqueue where the cause was not the PR's own change; here that suggestion is bound by [the merge model](#the-merge-model), so a re-enqueue still goes through `pr-requeue-eligible.sh`.
+Every report now opens with a `head:` line naming the whole object name the verdict was taken at.
 
 **A `ready` names a pull request, never a revision.** pr-sentinel reports the PR number and its state, so a push during the watcher's sleep redirects what the verdict is about while the event still reads correct, green and unambiguous.
 Measured 2026-08-18: a watcher launched on head `0d458d95` fired `ready` after the branch had moved to `2c2d14b4`, and nothing in the event named either SHA.

@@ -633,6 +633,23 @@ git -C "$C/work" remote add origin "$C/origin.git"
 git -C "$C/work" push -q origin HEAD:refs/heads/main
 git -C "$C/work" fetch -q origin
 
+# A remote holding no reservation at all cannot tell an unclaimed id from a
+# namespace it never saw, so the check discloses and skips rather than naming
+# the row.
+item "$CS" Q2 a1 ready
+expect_rc 0 "claims: a remote with no reservations skips the added id" \
+    python3 "$Q" --store "$CS" claims
+expect_in 'carries no refs/queue-ids' "$TMP/err" \
+    "claims: and says the namespace is empty rather than passing in silence"
+expect_rc 1 "claims: --strict turns the empty-namespace skip into a failure" \
+    python3 "$Q" --store "$CS" claims --strict
+rm "$CS/Q2.md"
+
+# One reservation nobody files a row for, so the cases below run against a
+# remote that has seen the namespace, as every live one has.
+git -C "$C/origin.git" update-ref refs/queue-ids/Q1000 \
+    "$(git -C "$C/work" rev-parse HEAD)"
+
 expect_rc 0 "claims: an unclaimed id already on main is not this branch's" \
     python3 "$Q" --store "$CS" claims --strict
 
