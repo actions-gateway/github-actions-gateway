@@ -1,66 +1,14 @@
 #!/usr/bin/env bash
 #
-# Untrusted-PR egress plan, Phase 3: did the job's image pulls ride the mirror?
+# e2e-mirror-hits.sh — did a Kata e2e job's image pulls ride the registry
+# mirrors? Reads each declared instance's access log and requires a served
+# content request from a client other than e2e-mirror-validate.sh's probe. What
+# counts as a hit, and why: docs/development/testing.md § "The registry-mirror
+# instruments on dogfood".
 #
-# Phase 3 wires the clients (dockerd's daemon.json, the rewritten non-Hub refs,
-# helm's OCI ref, buildkit's config) while the Kata overlay's allow-all
-# `e2e-open-egress` is still in place. That is deliberate — wiring proven before
-# enforcement changes — and it is also why a green e2e run proves nothing there:
-# a client that ignored its wiring reaches the upstream and the suite passes
-# exactly the same. The reading that discriminates is the mirror's own access
-# log, which no unmirrored pull can write into.
-#
-# So: one non-zero hit count per declared instance, or the phase is not done.
-#
-# Phase 4 deleted that policy, so an unwired client now fails the run outright
-# and this script is no longer the only signal. It stays the one that ATTRIBUTES:
-# the repositories each instance was asked for name which client rode it, and
-# they are the plan's §3.4 audit point. Its negative twin, the half that says a
-# path is absent rather than used, is scripts/e2e/egress-negatives.sh.
-#
-# WHAT COUNTS AS A HIT. Distribution's access log is Combined Log Format, one
-# line per request, alongside the structured logrus lines. Measured 2026-08-29 on
-# registry:3.1.1 at the pinned digest, behind the catalog-deny proxy, which is
-# the shape this reads today:
-#
-#   127.0.0.1 - - [29/Aug/2026:07:02:22 +0000] "GET /v2/ HTTP/1.1" 200 2 "" "curl/8.7.1"
-#   127.0.0.1 - - [29/Aug/2026:07:02:28 +0000] "GET /v2/library/alpine/manifests/3.20 HTTP/1.1" 200 9226 "" "curl/8.7.1"
-#
-# A capture against an unfronted registry carries a real client address; the
-# lines above are a reading of the fronted one.
-#
-# THE REMOTE ADDRESS IS THE POD'S OWN LOOPBACK, and reading it as the client is
-# the mistake this shape invites. Every pod fronts its registry with the
-# catalog-deny proxy, so the registry sees 127.0.0.1 for every request
-# and the source address survives only in that container's log. Nothing below
-# reads it: what discriminates is the request path and the user agent, and the
-# proxy forwards both unchanged.
-#
-# The first line is why a bare request count is the wrong instrument: the
-# kubelet probes `/v2/` every 10 seconds on two probes per instance, so an
-# instance nothing ever pulled through still accumulates thousands of requests.
-# A hit is therefore a request whose path is DEEPER than `/v2/` — a manifest, a
-# blob, a tags list — and the verdict needs one that was also SERVED (2xx/3xx),
-# since a mirror answering 500 to everything is the §3.6 fsGroup shape and is
-# not a mirror that worked.
-#
-# THE OTHER WRITER OF THIS LOG IS THE PHASE 2 BATTERY, and it is the one that
-# would make this reading unfalsifiable. e2e-mirror-validate.sh fetches a real
-# manifest and attempts an upload against every instance from a curl pod, so a
-# session that runs it first — which the plan's own sequence does, and Phase 4
-# does again — leaves all five instances non-zero before the job starts.
-# Measured 2026-08-28: the battery alone puts 2 content requests and 1 served on
-# each instance, which is a PASS from an instrument that measured nothing.
-#
-# So a hit must also come from a client that is not that probe, and the test is
-# the user agent: real pulls carry docker's, helm's or buildkit's, and the probe
-# carries curl's. The exclusion is written to fail SAFE — an unrecognised client
-# UA under-counts and reports FAIL, which is investigated, while a probe whose
-# curl version bumps stays excluded because the pattern is the client name.
-#
-# This script only reads: no manifest is applied, no pod is created. Run it
-# after a Kata e2e run has finished, against the same tenant, before
-# `e2e-stop.sh` scales the mirrors to zero and their logs go with the pods.
+# It only reads: no manifest is applied, no pod is created. Run it after a Kata
+# e2e run has finished, against the same tenant, before `e2e-stop.sh` scales the
+# mirrors to zero and their logs go with the pods.
 #
 # Required env vars (export before running):
 #   PROJECT   GCP project ID (e.g. actions-gateway-dogfood)
@@ -71,8 +19,7 @@
 #   MIRROR_NAMESPACE  namespace holding the instances (default: gag-registry-mirror)
 #
 # Exit: 0 when every declared instance served at least one content request, 1
-# when any did not — including an instance whose log could not be read at all,
-# which is the failure a count over a transcript hides best.
+# when any did not — including an instance whose log could not be read at all.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -141,7 +88,7 @@ count_hits() {
 			# stale pair silently reported every request unserved.
 			rest = substr($0, RSTART + RLENGTH)
 			# The user agent is the last quoted field of the CLF line. A curl
-			# there is e2e-mirror-validate.sh probing, not a pull (see header).
+			# there is e2e-mirror-validate.sh probing, not a pull.
 			ua = $0
 			sub(/"[^"]*$/, "", ua)
 			if (match(ua, /"[^"]*$/) && substr(ua, RSTART + 1) ~ /^curl\//) next

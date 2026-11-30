@@ -258,6 +258,8 @@ One heading per slice keeps parallel PRs out of each other's hunks.
 
 #### A1
 
+- `scripts/e2e/mirror-timing.sh:10`, 45 lines, `docs/operations/kata-dind-workloads.md`
+
 #### A1-agent
 
 #### A2-1

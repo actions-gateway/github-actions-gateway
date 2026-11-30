@@ -1,67 +1,15 @@
 #!/usr/bin/env bash
 #
-# Released-chart upgrade check.
+# chart-released-upgrade-check.sh — does the chart an operator is RUNNING
+# upgrade to HEAD? Replaces the live release with the last released chart, the
+# published OCI artifact pulled from GHCR, and walks the operator's upgrade path
+# to HEAD. The steps, what each asserts, and how "last released" is discovered:
+# docs/development/testing.md § "The released-chart upgrade gate".
 #
-# chart-upgrade-check.sh proves `helm upgrade` delivers changes to a live
-# release — but the release it upgrades is HEAD's own chart, so every gate
-# answered "does HEAD upgrade to HEAD?" and never "does the chart an operator is
-# actually RUNNING upgrade to HEAD?". Those differ whenever a change interacts
-# with what Helm does between two chart versions. One change proved it: moving the
-# PriorityClass guard's paramKind onto a CRD shipped that CRD in the chart-root
-# crds/ dir, which Helm installs on `helm install` ONLY and never on upgrade —
-# so every existing v1.2.0 release failed to upgrade, and all of CI was green
-# because nothing in CI had an older release to upgrade from.
-#
-# This check closes that class. It replaces the live HEAD release with the LAST
-# RELEASED chart — the published OCI artifact operators actually install, pulled
-# from GHCR, not a rebuild from an old git ref — and then walks the operator's
-# upgrade path to HEAD:
-#
-#   Before installing that chart it puts the out-of-band actions-gateway-crds-v2
-#   CRDs back to the released ones, because the released GMC refuses a cluster whose
-#   CRDs dropped a version it reads, and then takes those CRDs to HEAD's along
-#   upgrade.md's documented path once the released chart is up. The chart-root
-#   CRDs go to HEAD's after the upgrade, ahead of the admission assertions.
-#
-#   1. A release whose values set a key HEAD removed must fail AT RENDER with
-#      the chart's migration message (today: priorityClassAllowlist.configMapName,
-#      removed when that guard's param moved to a CRD, and
-#      egressDestinationAllowlist.configMapName, removed at v2.0.0), never
-#      midway through applying.
-#   2. A plain `helm upgrade` to HEAD either succeeds outright, or fails at
-#      render with a message that names the documented pre-upgrade step and
-#      points at docs/operations/upgrade.md. Any other failure — above all
-#      Helm's bare "ensure CRDs are installed first" — is the crds/-dir shape
-#      above reintroduced, and fails this check.
-#   3. After the documented step (`helm show crds <chart> | kubectl apply -f -`,
-#      exactly what the preflight message tells the operator to run), the
-#      upgrade must succeed, every CRD HEAD ships in crds/ must exist in the
-#      cluster (an upgrade can succeed while silently never delivering one),
-#      the restarted manager must come back, the validating webhook must
-#      enforce, and the PriorityClass guard's params must resolve.
-#   4. An upgrade that SETS the values every step above leaves at their defaults
-#      must reach the CRD-SCHEMA preflight and then clear it. Steps 1-3
-#      replay the release's own values, which are the chart defaults, so every
-#      preflight gated on a value being set was dead code here: measured on
-#      kind against the published v1.3.0 chart, the default-values upgrade
-#      reaches none of the three guards in priorityclass-allowlist.yaml. This
-#      step sets allowedInfraPriorityClasses and allowedPriorityClasses,
-#      the one pair whose guard no other step reaches.
-#
-# "Last released" is discovered dynamically so a new release re-points this
-# check automatically: the highest stable vX.Y.Z tag on the origin remote
-# (`git ls-remote` — prereleases like v1.2.0-rc.1 are excluded), which is the
-# same tag publish.yml keys the chart's OCI version on (tag minus the leading
-# "v"). A stable tag whose chart publish failed therefore fails this check
-# loudly at `helm pull` — deliberate, since operators cannot install that
-# release either. With no stable tag at all (a fresh fork), the check SKIPS
-# cleanly. Detail: docs/development/testing.md, "The released-chart upgrade
-# gate".
-#
-# Run against a cluster that already has the chart installed (CI runs it after
-# the e2e suite, which leaves the release up under E2E_SKIP_TEARDOWN). It runs
-# LAST among the chart checks: it uninstalls the live release and leaves the
-# cluster on a HEAD release freshly upgraded from the released chart.
+# Run against a cluster that already has the chart installed, and LAST among
+# the chart checks: it uninstalls the live release and leaves the cluster on a
+# HEAD release freshly upgraded from the released chart. With no stable tag on
+# the origin remote it skips.
 #
 # Usage: scripts/e2e/chart-released-upgrade-check.sh
 #   KIND_CLUSTER        kind cluster name (default actions-gateway-e2e); the kube

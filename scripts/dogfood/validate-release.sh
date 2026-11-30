@@ -1,81 +1,20 @@
 #!/usr/bin/env bash
-# One-command pre-GA dogfood validation gate for a release candidate. Runs the
-# whole gate end-to-end and self-cleans on exit:
+# validate-release.sh — the one-command dogfood validation gate for a release
+# candidate: deploys, routes CI, runs every leg, and tears the cluster back down
+# to 0 nodes on exit, success or failure. The legs, the lease and --reclaim, the
+# CPU reservation and how to stop a run are in
+# docs/operations/release.md § "Validate the release candidate on dogfood".
 #
-#   deploy (setup.sh) -> route CI (start.sh) -> on-demand e2e (e2e-start.sh)
-#   -> dispatch the e2e matrix on GAG runners (gh workflow run, run-scoped
-#   routing) -> sizing-profile assertion -> signed v2 CRD artifact smoke ->
-#   v2 soak readings -> the storage-version sweep and storedVersions check
-#   -> the e2e matrix again on privileged-dind ->
-#   the e2e matrix on Kata with the Dragonfly mirror back end ->
-#   teardown (e2e-stop.sh + stop.sh)
-#
-# It bakes in the env and ordering that the manual runbook
-# (docs/operations/release.md § "Validate the release candidate on dogfood")
-# spells out, so the gate is a walk-away command instead of an hour of footguns:
-#   * APP_ID / INSTALLATION_ID resolved, ASSUME_YES=1 for the child scripts (the
-#     App PEM is read from the macOS keychain by setup.sh — never handled here).
-#   * DOGFOOD_RUNNER_IMAGE left untouched so setup.sh preserves the live
-#     RunnerTemplate runner image and a re-run can't regress the toolchain.
-#   * The cluster is at 0 nodes at rest — the system pool is scaled up before
-#     setup so setup's GMC-rollout wait has something to schedule on; start.sh
-#     and e2e-start.sh then derive the pool size from the deployed tenant AGCs.
-#   * The e2e leg is a workflow_dispatch of E2E_WORKFLOW with the `runner`
-#     input pinned to the e2e scale set — routing scoped to that ONE run.
-#     vars.GAG_E2E_RUNNER is never touched: the repo-wide flip catches
-#     other sessions' PRs and merges mid-window, and a caught job wedges main
-#     CI when teardown deletes the AGC under it.
-#   * The two legs compete for one project-wide CPU quota, so the e2e pool's
-#     ceiling is reserved out of the live budget before CI is routed and the
-#     `workers` ceiling is capped to what is left. Without it the deploy
-#     leg's CI traffic can hold the budget the e2e leg then cannot get, which
-#     the autoscaler reports as an unnamed FailedScaleUp — two v1.3.0-rc.5 runs
-#     died that way. Teardown puts the ceiling back.
-#
-# Idempotent: every underlying script is idempotent (guarded creates,
-# apply/upsert, --ignore-not-found), so a re-run after a partial failure is
-# safe. Self-cleaning: an EXIT trap tears the environment back down to 0 nodes
-# on success AND failure. INT, TERM and HUP are each trapped to an exit with
-# the status the signal would have left (130, 143, 129), so Ctrl-C, a `kill`
-# and a closed terminal tear down as a failure. A trapped signal waits
-# for the command the gate is running, so stop it by its process group: a TERM
-# to the gate's pid alone waits that command out. On failure the trap first
-# dumps a cluster snapshot (nodes, pods, events) — teardown's scale-to-0 evicts
-# everything, destroying the evidence (e.g. the FailedScheduling reason) a
-# diagnosis needs. A teardown whose terminal is gone writes to
-# tmp/validate-release-teardown.log instead.
-#
-# Self-cleaning cannot cover every ending, though. SIGKILL is untrappable, a
-# killed parent takes the process group with it, and a teardown killed part-way
-# through stops between the two stop scripts — each leaving billable nodes up
-# with no process left to release them, found twice only by hunting for a live
-# teardown process by hand. A teardown whose stop scripts refuse and
-# return leaves the same nodes up. So the gate takes a lease
-# (lib/lease.sh) for the window in which it owns cluster state, and reclaims an
-# orphaned one — a lease for THIS target whose owner is gone — before it spends
-# anything. The lease lives in the cluster, so a CI runner and a maintainer's
-# machine see each other's. Cluster state is never the trigger: a cluster
-# that merely has nodes up is what an operator debugging by hand leaves behind,
-# so reclaim acts on the lease and nothing else. `--reclaim` runs that step alone.
-#
-# PROD NOTE: gag-dogfood is hard-classified prod (.claude/prod-guard.json). This
-# is a lifecycle script run as `bash validate-release.sh …`, which the prod-guard
-# hook does not parse; every cluster write goes through gke_get_credentials_and_verify
-# (fail-closed context pinning) in the child scripts, and the wrapper confirms the
-# resolved target once before it touches anything. Run it ONLY against dogfood.
+# PROD: gag-dogfood is hard-classified prod (.claude/prod-guard.json), and the
+# prod-guard hook does not parse a script run as `bash validate-release.sh …`.
+# Every cluster write goes through gke_get_credentials_and_verify in the child
+# scripts, and the wrapper confirms the resolved target once before it touches
+# anything. Run it ONLY against dogfood.
 #
 # Usage:
 #   scripts/dogfood/validate-release.sh <rc-tag>
 #   scripts/dogfood/validate-release.sh --legs <leg>[,<leg>...] <rc-tag>
 #   scripts/dogfood/validate-release.sh --reclaim
-#
-# With GATE_EVIDENCE_FILE set, the gate writes the candidate's commit and each
-# leg as it passes into that file, and validate-candidate.yml uploads it as the
-# run's artifact. That artifact is the only verdict publish.yml accepts:
-# a stable tag publishes once CI gate runs have passed every leg for one
-# candidate commit, in one run or several. So a gate that failed one leg is
-# finished with `--legs <that leg>`, which deploys, runs that leg alone and tears
-# down, rather than by the whole hour again. A local run writes no evidence.
 #
 # Required env vars (export before running):
 #   PROJECT          GCP project ID (e.g. actions-gateway-dogfood)
@@ -87,31 +26,24 @@
 #   APP_ID           GitHub App numeric ID (default 3752347).
 #   INSTALLATION_ID  GitHub App installation ID (auto-resolved from the REPO org
 #                    via `gh api` when unset).
-#   DOGFOOD_RUNNER_IMAGE  Build-capable RunnerTemplate image. Deliberately NOT
-#                    reset here — leave unset to let setup.sh preserve the live
-#                    image; export it only to intentionally re-pin.
+#   DOGFOOD_RUNNER_IMAGE  Build-capable RunnerTemplate image. Unset, setup.sh keeps
+#                    the live image, so a re-run cannot regress the toolchain.
 #   E2E_WORKFLOW     e2e workflow to dispatch for the matrix (default
 #                    e2e-test.yml). Must have the `runner` workflow_dispatch
 #                    input on E2E_DISPATCH_REF.
 #   E2E_DISPATCH_REF Ref to dispatch the workflow on (default main, patch
-#                    lines included: release.md § Patch releases and backports).
+#                    lines included).
 #   E2E_WAIT_TIMEOUT Seconds to wait for an in-flight run of E2E_WORKFLOW to
-#                    finish before dispatching, before any billable work
-#                    (default 1800; 0 = fail immediately instead of waiting).
-#                    The dispatched run enters the workflow's per-ref
-#                    concurrency group; entering a busy group parks it in the
-#                    single pending slot, where the next push to main cancels it.
+#                    finish before dispatching (default 1800; 0 = fail
+#                    immediately instead of waiting).
 #   COSIGN           Path to the cosign binary (default .build/cosign; `make cosign`).
-#                    Checked up front, like every other local tool — the CRD smoke
-#                    that consumes it runs last, after the billable legs.
 #   ASSUME_YES=1     Skip the wrapper's one interactive confirmation (automation).
 #   GH_RETRIES       Retries after the first attempt on every `gh` READ the gate
 #                    makes (default 5), on the jittered schedule GH_RETRY_DELAY
-#                    (5) doubles and GH_RETRY_MAX_DELAY (60) clamps. A single
-#                    transient denial mid-poll would otherwise kill the whole run.
+#                    (5) doubles and GH_RETRY_MAX_DELAY (60) clamps.
 #   GATE_EVIDENCE_FILE  Where to write the candidate's commit and each passed
-#                    leg, for validate-candidate.yml to upload. Unset
-#                    locally, so a local run writes no evidence.
+#                    leg, for validate-candidate.yml to upload. Unset locally,
+#                    so a local run writes no evidence.
 #
 # One-time prerequisite (NOT run here): scripts/dogfood/e2e-setup.sh must have
 # provisioned the e2e node pool + GitHub App Secret once. See release.md.

@@ -1,122 +1,12 @@
 #!/usr/bin/env bash
 #
-# check-plan-index.sh — keep docs/plan/README.md and the docs/plan/ tree in sync,
-# in both directions. Seven invariants, all fail-fast so drift can't ship:
+# check-plan-index.sh — fail when docs/plan/README.md and the docs/plan/ tree
+# disagree, or when a plan's Status cell or Status paragraph claims a state the
+# backlog store or the published release tag contradicts. Seven invariants,
+# numbered at their check sites below and argued in
+# docs/development/maintaining-backlog.md § "What `make plan-index-check` holds".
 #
-#   1. An open plan has open work. An active (non-Archive) row in
-#      docs/plan/README.md whose Status cell carries an open marker (⚠️ ❌ 🚧 🔲)
-#      must be backed by a live backlog item: one targeting the plan, or one
-#      linked from the cell itself. A ✅/💤/ⓘ row is exempt — it is claiming no
-#      open work, so there is nothing for an item to back.
-#
-#      This read the Progress table before the item store replaced it, asking
-#      the mirror question: is this plan referenced anywhere in the backlog?
-#      Progress answered it for 21 plans whose work had finished, and the ✅ it
-#      answered with is the same marker docs/plan/README.md carries in its own
-#      Status cell — so the signal survives the table, one file closer to the
-#      claim it guards. The direction reverses with it, and gains rather than
-#      loses: a finished plan no longer has to be referenced to stay legal, and
-#      a plan *claiming* open work now has to prove it, which is the case that
-#      goes stale silently. Both rows this found on arrival said "all phases
-#      shipped" under a ⚠️ (invariant 5's class, caught by reading rather than
-#      by a gate).
-#
-#      A plan that has genuinely finished is archived — see
-#      docs/development/maintaining-backlog.md#archiving-completed-plan-docs.
-#
-#   6. A done plan is archived. An active (non-Archive) row whose Status cell
-#      carries ✅ and which no live backlog item references must be moved to
-#      docs/plan/archive/. This is invariant 1 in its other direction, and it is
-#      the direction that goes stale silently: invariant 1 fires on a row
-#      *claiming* open work, so a plan that already says it is done is invisible
-#      to it however long it sits in the active tree.
-#
-#      Measured 2026-09-12: 39 of the 68 active rows carried ✅, and 24 of those
-#      were referenced by no live item, i.e. were archive-ready and had been for
-#      some time. `make plan-index-check` passed over all 24 and always
-#      would have.
-#
-#      Escape hatch is the same ⓘ the other invariants respect: a plan retained
-#      deliberately as a validation record or standing rationale marks its row ⓘ,
-#      which says there is no progress to track and takes it out of this rule.
-#
-#      A release plan is exempt from both 1 and 6 until its release is tagged. Its
-#      last gate usually lands well before the candidate is cut and validated, and
-#      that remaining work runs through release.md's candidate steps rather than
-#      a backlog row, so neither rule has an honest marker to offer it: ⚠️ is unbacked and ✅ forces
-#      the archive while the release is still the open work. Once the tag
-#      resolves, invariant 4 forbids an open marker and invariant 6 archives a ✅.
-#
-#   2. disk ↔ README.  Every plan file on disk must have a row in README, in the
-#      matching section (docs/plan/*.md → an active row; docs/plan/archive/*.md →
-#      an Archive row), and every README row must point at a file that exists.
-#      A plan doc on disk but missing from the index is invisible —
-#      q264-scale-set-protocol.md was, for its whole life. A README row
-#      whose file is gone is a stale link. Direction 1 only sees plans that made
-#      it into README; this direction catches the ones that never did.
-#
-#   3. Status cell ↔ Queue row. In an active row's Status cell (column 3), a
-#      QNNN that is still a live item must be written as a link to
-#      its anchor, and one that is not must be written bare. The bare form is
-#      the closed form — maintaining-backlog.md's closing protocol already says
-#      to de-link an ID when its row goes — so requiring the link while the row
-#      is live is what makes that step forced rather than remembered: the anchor
-#      dies with the row and `make doc-links` says so, on the cell that now
-#      summarizes work that finished. Nothing else can see this. A plan's rollup
-#      only changes when its last Queue row closes, and the worker closing that
-#      row has no way to know it was the last (three stale cells across 1.4
-#      and 1.5, every individual row updated correctly).
-#
-#      Column 3 only. A bare ID in the Scope cell describes what the plan was
-#      about and stays true after the row closes; the Status cell is the claim
-#      that goes stale.
-#
-#   4. Release row ↔ published tag. An active `release-X.Y.md` row whose release
-#      the project has already published cannot carry an open marker (❌/🔲/🚧).
-#      Invariant 3 reads the *form of an ID*; the staleness lives in the prose
-#      around it, so the two never overlap. `release-1.3.md` read "❌ Open — one
-#      gate left" with that gate's ID bare and its row gone: invariant 3 held and
-#      the gate passed on `main` every day for the nine days after `v1.3.0`
-#      shipped. The tag is a fact the cell cannot argue with.
-#
-#      Skipped when no stable tag resolves (a fresh fork), because there is then
-#      no release to contradict. ⚠️ stays legal on a shipped release: a residual
-#      Queue row is a real state. The reverse direction — ✅ before the tag —
-#      is deliberately not gated, since the docs are written before the tag is cut.
-#
-#   5. Status paragraph ↔ Queue row. Invariants 1 and 3 bind the index row; the
-#      plan doc's own `**Status` paragraph — the one above the file's first `##`
-#      heading, ending at the blank line under it — is the same claim one file
-#      lower and nothing read it. Two halves, each the neighbouring invariant
-#      reused at that level:
-#
-#      5a mirrors invariant 3. A QNNN the paragraph names is linked while its row
-#      is live and bare once it is gone, so the anchor dies with the row and
-#      `make doc-links` forces the sentence around it to be re-read.
-#
-#      5b mirrors invariant 1, in its direction: a paragraph whose plan the store
-#      still backs with a live item must link at least one live row. An unpinned
-#      claim has no anchor to lose, which is how merge-drivers-go.md read
-#      "Phase 1 in progress" for the four days after Phase 1 merged.
-#      Invariant 1 cannot see it: that rule reads the index cell, which said
-#      "🚧 In progress" and was true of the plan as a whole.
-#
-#      ⓘ exempts a paragraph, as it does an index row: an informational plan
-#      claims no progress, so it has nothing that goes stale.
-#
-#   7. An untagged release plan's shared lines name no item. Its row's Status cell
-#      and the plan's text above its first `##` heading carry no QNNN, linked or
-#      bare: the scope ledger holds one row per item, and the shared lines point
-#      at it. Every PR that closes a gating item would otherwise rewrite the same
-#      two lines, so each merge leaves the next PR conflicted and a release batch
-#      merges one at a time. Measured on the 2.1 plan: 12 of the 15 commits that
-#      touched it rewrote its index row, and 12 edited its banner.
-#
-#      Invariant 5 leaves an untagged release plan to this rule, since 5b would
-#      demand the link this one refuses. Once the tag resolves, 5 applies again
-#      and this rule stops. Like invariant 4 it is skipped when no stable tag
-#      resolves, because a shipped plan then looks untagged.
-#
+# Usage: scripts/docs/check-plan-index.sh    (make plan-index-check)
 set -euo pipefail
 shopt -s inherit_errexit
 
