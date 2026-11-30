@@ -288,6 +288,18 @@ One heading per slice keeps parallel PRs out of each other's hunks.
 
 #### A2-9
 
+- `scripts/e2e/kind-load-image.sh:4`, 24 lines, `docs/development/kind-iteration.md`
+- `scripts/e2e/kind-with-registry.sh:159`, 8 lines, `docs/development/kind-iteration.md`
+- `scripts/manifest/check-dashboard-tables.py:19`, 5 lines, `docs/development/testing.md`
+- `scripts/manifest/check-gha-cache-render.sh:11`, 5 lines, `docs/development/testing.md`
+- `scripts/manifest/check-registry-mirror-catalog-deny.py:25`, 26 lines, `docs/development/testing.md`
+- `scripts/manifest/check-registry-mirror-render.sh:10`, 8 lines, and `:39`, 6 lines, `docs/development/testing.md`
+- `scripts/manifest/check-registry-mirror-wiring.py:15`, 27 lines, `docs/development/testing.md`
+- `scripts/manifest/check-webhook-selectors.py:5`, 7 lines, `docs/development/testing.md`
+- `scripts/manifest/check-webhook-versions.py:6`, 6 lines, `docs/development/kubernetes-conventions.md`
+- `scripts/manifest/manifest-validate.sh:57`, 31 lines, `docs/development/testing.md`
+- `scripts/manifest/sync-chart-crds.sh:69`, 14 lines, `docs/development/code-generation.md`
+
 #### A2-10
 
 #### A2-11
