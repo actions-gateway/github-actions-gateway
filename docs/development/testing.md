@@ -251,7 +251,7 @@ RAM enters only the `workers` verb, which sizes sessions rather than a build ([p
 
 **Demote the two separately; don't clamp QoS.** The macOS prefix was `taskpolicy -c utility` until Q441.
 A `-c` clamp does more than deprioritize — it confines the entire build to one CPU cluster at a pinned frequency (21 % of an M5 Max on synthetic load, 37–39 % mean CPU on a real cold-cache lint), and because `-c` only ratchets QoS *down* there is no higher tier to select.
-`-d throttle` sets the disk I/O policy on its own and `nice -n 10` supplies the CPU demotion, which returns the idle clusters: **3.6× faster on the cold-cache lint that dominates `make check`, for +1.4 ms of p99 desktop scheduling latency**, with no stutter past 50 ms, no swapins and no WindowServer reports across nine runs.
+`-d throttle` sets the disk I/O policy on its own and `nice -n 10` supplies the CPU demotion, which returns the idle clusters (bare `taskpolicy -d throttle` reaches about 96 % of the machine on the same synthetic load): **3.6× faster on the cold-cache lint that dominates `make check`, for +1.4 ms of p99 desktop scheduling latency**, with no stutter past 50 ms, no swapins and no WindowServer reports across nine runs.
 Keeping the `nice` was free — that variant beat bare `-d throttle` on *both* wall time and p99 — so a demotion of each kind is retained.
 Measurements: [local-gate-throughput.md](../plan/archive/local-gate-throughput.md).
 
