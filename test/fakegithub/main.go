@@ -43,75 +43,17 @@
 //	GET  /control/scaleset/state?name=<set>        — session/assignment/call state, registered runners
 //	POST /control/scaleset/seedrunner?name=<runner> — register a stale, offline runner record
 //
-// # The scale-set protocol
+// The scale-set half is scaleset/scalesetstub, mounted here with the
+// request-derived base its self-referential URLs need. The two tiers keep
+// separate runner registries: the REST list and delete routes answer for the
+// scale-set registry, except for a classic record addressed by its own name or id.
 //
-// The scale-set half is scaleset/scalesetstub — the same protocol model the
-// scaleset client's own unit tests run against, so the two doubles cannot drift.
-// Everything scale-set-specific lives there; this command only mounts it, gives it
-// the request-derived base its self-referential URLs need, and exposes the control
-// verbs above.
-//
-// The two tiers share the process and nothing else. In particular they keep
-// separate runner registries: the classic tier registers through
-// /api/v3/.../generate-jitconfig, the scale-set tier through generatejitconfig on
-// the Actions Service. The REST list and delete routes answer for the scale-set
-// registry, which the AGC reads through them to sweep and to reap, except for a
-// classic record they are addressed to by its own name or id.
-//
-// # Eviction auto-retry observability
-//
-// The AGC's automatic recovery from a worker-pod eviction is a POST to GitHub's
-// rerun-failed-jobs endpoint, and it is the only externally visible signal that
-// recovery fired. fakegithub answers that call like GitHub does (201, empty body)
-// and records it, so a fake-GitHub spec can assert recovery both ways: that it fires
-// for a kubelet eviction, and — measured on both tiers, 2026-07-27 — that it does
-// NOT fire for a node drain, whose Eviction API call deletes the pod rather than failing it.
-// Without this the absence of a rerun is indistinguishable from a 404 nobody read.
-//
-// # Run-conclusion gating on re-runs
-//
-// Real GitHub refuses rerun-failed-jobs with `403 This workflow is already
-// running` until it has concluded the original run — after an ungraceful kill
-// that takes until the job lock's TTL lapses, ~10 minutes (measured 9m36s,
-// docs/design/04-operational-flows.md § Worker Pod Eviction and Auto-Retry)
-// — and the AGC's recovery keys its retry loop on exactly that refusal.
-// A run marked not-yet-concluded via /control/runstate gets the same answer
-// here, with the measured message the AGC discriminates on; concluding it
-// (concluded=true) flips the answer back to 201. Refused calls are recorded
-// separately from accepted ones on /control/reruns, so a spec can assert the
-// refusal window and the post-conclusion acceptance without the refusals
-// inflating its accepted count. Runs never marked are concluded — the default
-// instantly-concluding model — so only a spec that opts its own run in sees
-// refusals, and parallel specs are unaffected.
-//
-// # Single-use JIT runner simulation
-//
-// With single-use mode on (SINGLE_USE_RUNNERS=true or the control toggle),
-// fakegithub mimics GitHub deleting a JIT runner record once it acquires a
-// job: the session that delivered the acquired message dies — its next
-// GET /message returns 200 with an empty body (the "decode response: EOF"
-// signature) and 401 from then on — the runner record disappears (a
-// name-colliding re-register without an intervening DELETE returns 409), and
-// new sessions or token exchanges for the consumed agent's credentials return
-// 401. Default off, opt in via SINGLE_USE_RUNNERS or /control/singleuse.
-//
-// # Opportunistic job redelivery
-//
-// A job whose target session is recycled away before it is acquired is not
-// lost: it is carried to the owner's pending pool and delivered to the next
-// live session of that owner, mirroring GitHub's pool-wide delivery (M1
-// Investigation C/D). This keeps the post-job re-registration of single-use
-// agents from stranding jobs that race a session's recycle window.
-//
-// That carry rides the session's DELETE, which is best-effort: an AGC whose
-// DeleteSession times out logs the session as leaked and moves on, leaving a
-// session that is registered but polled by nobody. A job addressed to one
-// session therefore also ages out on its own — after defaultSessionQueueGrace
-// undelivered it moves to the owner pool, from where any live session of that
-// owner picks it up. A session that is actually polling drains its queue
-// within one longPollTick, so a healthy targeted delivery is never diverted.
-// Together the two paths hold the invariant the real broker has by
-// construction: an enqueued job is always reachable by *some* session.
+// What else the fake models of GitHub, and why, is in
+// docs/design/07-test-plan.md § 7.3, from "The fake" on: recorded
+// rerun-failed-jobs calls, the run-conclusion gate on re-runs
+// (/control/runstate), single-use JIT runners (SINGLE_USE_RUNNERS or
+// /control/singleuse; off by default and owner-scoped), and pool-wide
+// redelivery of a job whose session was recycled or stopped polling.
 //
 // # Lease / acquire-vs-redeliver fidelity
 //
@@ -220,17 +162,12 @@ type server struct {
 	// two tiers share nothing but the process.
 	scaleSet  *scalesetstub.Stub
 	jobQueues map[string][]message // sessionID → jobs enqueued directly to it
-	// ownerPending holds jobs awaiting opportunistic delivery to any live
-	// session of an owner — GitHub redelivers a job whose session went away
-	// before acquiring it to any other polling session (M1 Investigation C/D).
-	// A job is moved here when its session is deleted/consumed with the job
-	// still queued, or enqueued here directly when its target session is
-	// already dead. handleMessage drains a session's own queue first, then the
-	// owner pool. Without it, a job stranded on a recycled session's queue
-	// would be lost — fakegithub's per-session queue would otherwise be a
-	// fidelity gap relative to GitHub's pool-wide delivery. A job whose
-	// target session simply stops polling — without ever being deleted — ages
-	// into the pool on sessionQueueGrace instead.
+	// ownerPending holds jobs awaiting delivery to any live session of an owner,
+	// as GitHub redelivers a job whose session went away before acquiring it. A
+	// job moves here when its session is deleted or consumed with the job still
+	// queued, when it is enqueued for a session already dead, or when it ages
+	// out on sessionQueueGrace. handleMessage drains a session's own queue
+	// first, then the owner pool.
 	ownerPending    map[string][]message // owner ("<group>-…" prefix-keyed) → jobs
 	acquireResponse any                  // nil = default
 	acquireCount    atomic.Int64
@@ -269,15 +206,11 @@ type server struct {
 	deliveryCount         map[string]int        // runnerRequestId → times delivered
 
 	// longPollHold is how long GET /message holds an idle connection open before
-	// returning 202, mirroring the real GitHub broker's long-poll window. Zero
-	// (the default) returns 202 immediately, which keeps the unit tests fast.
-	// The e2e deployment sets it to a realistic value: without the hold the AGC's
-	// empty-poll loop spins at network speed and a replacement listener reaches
-	// its 50-empty-poll idle-shutdown threshold within milliseconds, collapsing a
-	// RunnerGroup's pool back to one listener while the busy listener's worker pod
-	// runs — which stranded the next job and flaked E2E_AGC_SingleUseSelfHeal.
-	// The real broker holds ~50s, so in production those 50 empty polls
-	// span ~40min and never fire mid-job. Set once at startup; read without mu.
+	// returning 202, mirroring the real broker's long-poll window (~50s). Zero
+	// (the default) returns 202 immediately, which keeps the unit tests fast; the
+	// e2e deployment sets a realistic value so the AGC's empty-poll loop does not
+	// spin through its idle-shutdown threshold (docs/development/testing.md
+	// § Test doubles must long-poll). Set once at startup; read without mu.
 	longPollHold time.Duration
 
 	// sessionQueueGrace is how long a job may sit undelivered on a specific
@@ -318,15 +251,10 @@ type server struct {
 const longPollTick = 50 * time.Millisecond
 
 // defaultSessionQueueGrace bounds how long a job enqueued onto one specific
-// session may stay reachable only through that session.
-//
-// A session that is polling drains its own queue within one longPollTick, so a
-// job only ages if its target session has stopped polling — it is running a
-// job, or it was recycled but its DELETE never landed. GitHub has no such
-// state: work sits in the pool until some session polls for it, so the queue a
-// spec addresses must not be able to hold a job hostage. The window is well
-// above a poll cycle (a healthy targeted delivery is never stolen) and well
-// below any spec's Eventually budget.
+// session may stay reachable only through that session. A polling session
+// drains its queue within one longPollTick, so a job ages only when its target
+// has stopped polling. The window is well above a poll cycle (a healthy targeted
+// delivery is never stolen) and well below any spec's Eventually budget.
 const defaultSessionQueueGrace = 30 * time.Second
 
 // defaultRedeliveryLease is the unclaimed-lease window used when redelivery mode
@@ -1013,17 +941,13 @@ func (s *server) handleRenewJob(w http.ResponseWriter, r *http.Request) {
 }
 
 // inSingleUseScopeLocked reports whether ownerName falls within the configured
-// single-use simulation scope. The single-use JIT lifecycle is opt-in per
-// RunnerGroup via the owner prefix so specs running in parallel against this
-// shared instance are unaffected (an empty prefix scopes to all owners).
+// single-use simulation scope (an empty prefix scopes to all owners). Caller
+// must hold s.mu.
 //
-// Both the consumption side (handleAcquireJob) and the rejection side
-// (handleSession) must honour the same scope: agent IDs are not globally unique
-// across tenants, so an out-of-scope tenant's recycled agent can collide by ID
-// with an in-scope tenant's consumed agent in the global consumedAgents map.
-// Scoping the rejection by owner keeps one tenant's single-use simulation from
-// spuriously rejecting another tenant's session creation. Caller must
-// hold s.mu.
+// The consumption side (handleAcquireJob) and the rejection side (handleSession)
+// must honour the same scope: agent IDs are not unique across tenants, so an
+// out-of-scope tenant's recycled agent can collide by ID with an in-scope
+// tenant's consumed agent in the global consumedAgents map.
 func (s *server) inSingleUseScopeLocked(ownerName string) bool {
 	return s.singleUseOwnerPrefix == "" || strings.HasPrefix(ownerName, s.singleUseOwnerPrefix)
 }
@@ -1080,25 +1004,15 @@ func pooled(msgs []message) []message {
 // sweepStaleQueuesLocked moves owner's jobs that have sat undelivered on one
 // session's queue for longer than sessionQueueGrace into the owner's pending
 // pool, where any live session of that owner can pick them up. Caller must hold
-// s.mu.
+// s.mu. It keeps a job reachable when its target session stops polling without
+// being deleted (docs/design/07-test-plan.md § 7.3, "Pool-wide opportunistic
+// delivery").
 //
-// This is what keeps a job reachable when its target session stops polling
-// without being deleted: a listener recycling a single-use agent deletes
-// the old session first, and requeueLocked hands the jobs over — but that
-// DELETE is best-effort. When it fails (three timed-out attempts against a
-// loaded broker), the AGC logs the session as leaked and moves on, and before
-// this sweep the job queued on it was unreachable for the rest of the run: the
-// session was still Active so nothing requeued it, and nothing was polling it.
-// The real broker cannot reach that state — a job is dispatched pool-wide and
-// redelivered until some session acquires it — so the strand was purely an
-// artifact of the session-targeted /control/enqueue.
-//
-// Scoped to one owner so a shared fakegithub never moves another tenant's work,
-// and because an owner's own sessions are the only ones that can deliver it:
+// Scoped to one owner so a shared fakegithub never moves another tenant's work:
 // ownerName is the listener's registered runner name, kind-scoped as
-// "<name>-<agentIndex>" or "rs-<name>-<agentIndex>" and stable across
-// recycles either way, so the session that replaced the stranded one sweeps its
-// predecessor's queue on its next poll.
+// "<name>-<agentIndex>" or "rs-<name>-<agentIndex>" and stable across recycles,
+// so the session that replaced the stranded one sweeps its predecessor's queue
+// on its next poll.
 func (s *server) sweepStaleQueuesLocked(owner string, now time.Time) {
 	if owner == "" || s.sessionQueueGrace <= 0 {
 		return

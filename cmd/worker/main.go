@@ -20,16 +20,9 @@
 //     concurrently (the write blocks until Runner.Worker reads).
 //  6. Drain pipe-out to prevent the worker from blocking on writes.
 //  7. Relay Runner.Worker stdout/stderr to our own stdout/stderr, and relay
-//     termination signals the other way: the wrapper is PID 1 of the worker
-//     container, so a pod SIGTERM (eviction, node drain, `gh run cancel`)
-//     reaches only the wrapper — the child must be signalled explicitly or it
-//     runs to the cgroup SIGKILL with no chance to report its outcome. See
-//     terminationRelay.
-//  8. Translate Runner.Worker's exit code: a successful job exits 100 (not 0),
-//     because Runner.Worker returns TaskResultUtil.TranslateToReturnCode(result)
-//     == 100 + (int)TaskResult and TaskResult.Succeeded == 0. We map the success
-//     codes back to 0 so Kubernetes marks the worker pod Succeeded; non-success
-//     and fault codes pass through verbatim. See translateWorkerExitCode.
+//     termination signals the other way. See terminationRelay.
+//  8. Translate Runner.Worker's exit code, which is 100 on success. See
+//     translateWorkerExitCode.
 //
 // Wire format (ProcessChannel / StreamString in the runner source,
 // src/Runner.Common/ProcessChannel.cs and StreamString.cs):
@@ -123,12 +116,11 @@ const (
 	// gets, after being signalled, to abort its job and report the result to
 	// GitHub before the wrapper kills it.
 	//
-	// It is deliberately shorter than the pod's terminationGracePeriodSeconds
-	// (Kubernetes' 30s default; the AGC provisioner does not override it, and a
-	// tenant PodTemplate may). Staying inside the pod budget means the wrapper
-	// gets to log *why* the job ended and exit with a meaningful code, instead of
-	// the whole cgroup being SIGKILLed with no record. Operators who raise
-	// terminationGracePeriodSeconds should raise WORKER_SHUTDOWN_GRACE with it.
+	// It stays inside the pod's terminationGracePeriodSeconds (Kubernetes' 30s
+	// default, which the AGC provisioner does not override and a tenant
+	// PodTemplate may), so the wrapper logs why the job ended and exits with a
+	// meaningful code instead of the cgroup being SIGKILLed. Raise
+	// WORKER_SHUTDOWN_GRACE with terminationGracePeriodSeconds.
 	defaultShutdownGrace = 25 * time.Second
 
 	// exitSignalOffset is the shell convention for reporting a process killed by
@@ -379,20 +371,16 @@ func run() error {
 	return nil
 }
 
-// runScaleSet is the scale-set worker path. Unlike the classic mode there is no
-// acquired payload to hand off: the pod runs the full actions-runner via
-// `run.sh --jitconfig <blob>`, which opens its own broker session, pulls its single
-// assigned job, renews its own lock, and reports its own completion (§2.4). The
-// wrapper's only remaining duty is installing the per-tenant egress-proxy CA trust so
-// the runner's own TLS to GitHub through the proxy succeeds — the same isolation the
-// classic path preserves; the App token still never reaches the pod (only the one-shot
-// JIT config does).
+// runScaleSet is the scale-set worker path. There is no acquired payload to hand
+// off: the pod runs the full actions-runner via `run.sh --jitconfig <blob>`, which
+// opens its own broker session, pulls its single assigned job, renews its own
+// lock, and reports its own completion. The wrapper only installs the per-tenant
+// egress-proxy CA trust so the runner's TLS to GitHub through the proxy succeeds.
 //
 // The JIT blob is the base64 value generatejitconfig returned, staged by the AGC
-// provisioner under the Secret's jitconfig key. It is passed to run.sh as the probed
-// interface exposes it (§2b-4). It appears in the runner process's argv, but grants
-// nothing the job it configures does not already run with (it is that runner's own
-// single-job credential in that runner's own pod), so it is not a privilege boundary.
+// provisioner under the Secret's jitconfig key. It appears in the runner
+// process's argv, but it is that runner's own single-job credential in its own
+// pod, so it is not a privilege boundary. The App token never reaches the pod.
 func runScaleSet(payloadDir, runnerHome string) error {
 	blob, err := readJITBlob(payloadDir)
 	if err != nil {
@@ -488,16 +476,14 @@ func shutdownGrace() time.Duration {
 }
 
 // terminationRelay is a SIGTERM/SIGINT registration held on behalf of a child
-// process that does not exist yet. It exists because the wrapper is PID 1 of
-// the worker container: Kubernetes delivers SIGTERM to PID 1 only, so without
-// this relay the child (Runner.Worker in classic mode, run.sh in scale-set
-// mode) is never told the pod is going away and runs until the cgroup SIGKILL
-// at grace expiry — with no chance to abort its job and report the
-// cancellation, leaving GitHub to wait out the job lock instead. See
+// process that does not exist yet. The wrapper is PID 1 of the worker container
+// and Kubernetes signals PID 1 only, so without the relay the child (Runner.Worker
+// in classic mode, run.sh in scale-set mode) runs to the cgroup SIGKILL with no
+// chance to report the cancellation. See
 // docs/development/kubernetes-conventions.md § Graceful shutdown, rule 5.
 //
-// Arming and forwarding are two steps rather than one so the registration can be
-// made *before* the child is started: see armTerminationRelay.
+// Arming and forwarding are separate steps so the registration can precede the
+// child's start: see armTerminationRelay.
 type terminationRelay struct {
 	sigCh chan os.Signal
 	grace time.Duration
@@ -507,19 +493,11 @@ type terminationRelay struct {
 // forward them. Call it before starting the child, then hand the started process
 // to forwardTo (or, if the start failed, call disarm).
 //
-// The ordering is the whole point. Between process start and the first
-// signal.Notify, Go leaves the signal at its default disposition, and there the
-// wrapper has no good outcome: as PID 1 of the worker container the kernel drops
-// a default-disposition SIGTERM on the floor (SIGNAL_UNKILLABLE), so the pod's
-// one termination notice is lost and the child runs to the cgroup SIGKILL — the
-// exact failure this relay exists to prevent; run anywhere that is *not*
-// PID 1 (a test binary, a local run) the default disposition kills the process
-// outright instead. Registering first closes the window in both roles,
-// the same way cmd/proxy registers a tunnel before hijacking it (rule 4).
-//
-// A signal that arrives while the relay is armed but the child is not yet
-// started is held in the buffered channel and forwarded as soon as forwardTo
-// runs, so an early SIGTERM stops the job it raced instead of being swallowed.
+// Registering first closes the window in which a signal meets Go's default
+// disposition: as PID 1 the kernel drops it, and anywhere else it kills the
+// wrapper (docs/development/kubernetes-conventions.md § Graceful shutdown,
+// rule 5). A signal that arrives before the child starts is held in the buffered
+// channel and forwarded as soon as forwardTo runs.
 func armTerminationRelay(grace time.Duration) *terminationRelay {
 	// Buffered: signal.Notify never blocks, so an unbuffered channel would drop
 	// the very signal we exist to forward if the goroutine is mid-iteration —
@@ -535,20 +513,14 @@ func (r *terminationRelay) disarm() { signal.Stop(r.sigCh) }
 
 // forwardTo starts forwarding the armed signals to proc until stop is called.
 //
-// grace bounds the wait, per rule 7 — a drain whose worst case we can name. It
-// starts at the first forwarded signal; if the child is still alive when it
-// expires, the relay SIGKILLs it and logs the overrun, so the wrapper exits
-// deliberately with a reported reason rather than being killed mid-write by the
-// kubelet. Signals arriving after the first are forwarded too (a second SIGTERM
-// does not shorten the deadline) so an operator's repeated Ctrl-C reaches the
-// child.
+// grace bounds the wait and starts at the first forwarded signal; if the child
+// is still alive when it expires, the relay SIGKILLs it and logs the overrun.
+// Later signals are forwarded too and do not shorten the deadline.
 //
 // It returns immediately. stop is idempotent and ends the relay; done is closed
-// once the relay goroutine has exited, so the caller controls whether and how to
-// wait (repo convention: async work hands back a done channel rather than hiding
-// it in a closure). Call stop only after waiting on the child — stopping earlier
-// would restore the default disposition and let a late SIGTERM kill the wrapper
-// out from under a child that is still reporting.
+// once the relay goroutine has exited. Call stop only after waiting on the
+// child: stopping earlier restores the default disposition and lets a late
+// SIGTERM kill the wrapper out from under a child that is still reporting.
 func (r *terminationRelay) forwardTo(proc terminable) (stop func(), done <-chan struct{}) {
 	sigCh, grace := r.sigCh, r.grace
 
@@ -621,22 +593,15 @@ func childExitCode(state *os.ProcessState) int {
 // translateWorkerExitCode maps a Runner.Worker process exit code onto the exit
 // code the wrapper itself should return.
 //
-// Runner.Worker does not use the conventional 0-is-success exit convention: it
-// returns TaskResultUtil.TranslateToReturnCode(result) == 100 + (int)TaskResult
-// (actions/runner src/Runner.Common/Util/TaskResultUtil.cs), so a job that
-// concludes `success` exits 100, not 0. In the upstream architecture
-// Runner.Listener consumes this code, translates it back, and exits 0 itself —
-// the 100-offset never escapes the process tree. Because the wrapper spawns
-// Runner.Worker directly it must do the same, otherwise every successful job
-// leaves the container at exit 100 and Kubernetes marks the worker pod Failed —
-// cosmetic (no AGC path tells exit 0 from 100), but it makes
-// successful jobs look like failures to operators and their dashboards.
+// Runner.Worker returns TaskResultUtil.TranslateToReturnCode(result) == 100 +
+// (int)TaskResult (actions/runner src/Runner.Common/Util/TaskResultUtil.cs), so
+// a job that concludes `success` exits 100, not 0. Upstream, Runner.Listener
+// translates it back; the wrapper spawns Runner.Worker directly and must do the
+// same, or Kubernetes marks every successful worker pod Failed.
 //
-// Only the two results GitHub still concludes as `success` — Succeeded (100) and
-// SucceededWithIssues (101) — are mapped to 0. Every other code passes through
-// verbatim: a genuinely failed, canceled, or skipped job keeps its 100-offset
-// code, and a crashed worker keeps its signal/fault code, so those pods still
-// end Failed and remain visible for investigation.
+// Only the two results GitHub concludes as `success`, Succeeded (100) and
+// SucceededWithIssues (101), map to 0. Every other code passes through verbatim,
+// so failed, canceled, skipped, and crashed workers still end Failed.
 func translateWorkerExitCode(code int) int {
 	switch code {
 	case exitSucceeded, exitSucceededWithIssues:
@@ -686,11 +651,9 @@ func readPayload(dir string) ([]byte, error) {
 // GitHub's POST /actions/runners/generate-jitconfig endpoint and stored in
 // the agent Secret by the AGC).
 //
-// A missing jitconfig file is tolerated and is a no-op: this preserves the
-// behavior of agents created by registrars that do not produce a JIT blob
-// (e.g. stub agents in pre-M3 integration tests). Runner.Worker will fail
-// at startup with ArgumentNullException: configuredSettings when the files
-// are absent, so callers who care must ensure the AGC populated the key.
+// A missing jitconfig file is a no-op, for agents whose registrar produces no
+// JIT blob (stub agents). Runner.Worker then fails at startup with
+// ArgumentNullException: configuredSettings.
 func materializeJITConfig(payloadDir, runnerHome string) error {
 	blob, err := os.ReadFile(filepath.Join(payloadDir, jitConfigFile))
 	if err != nil {
@@ -748,31 +711,24 @@ func envOr(key, fallback string) string {
 
 // installCATrust reads each supplied CA cert path, concatenates them with the
 // host's existing OS trust bundle, writes the combined PEM into runnerHome under
-// caBundleFile, and returns the env vars the child Runner.Worker (and any of its own
-// subprocesses) needs to use that bundle. The returned slice is `KEY=VALUE` strings
-// ready for append-onto-os.Environ().
+// caBundleFile, and returns the `KEY=VALUE` env vars the child (and its own
+// subprocesses) needs to use that bundle.
 //
-// The paths are the per-tenant egress proxy's CA and, on a GHES appliance behind a
-// private CA, that appliance's CA. Both are additive to the system bundle,
-// never a replacement.
+// The paths are the per-tenant egress proxy's CA and, on a GHES appliance behind
+// a private CA, that appliance's CA. Both add to the system bundle and never
+// replace it. Per path:
 //
-// Behaviour, per path:
+//   - "" contributes nothing.
+//   - a missing file is logged and skipped, so the wrapper works in unit tests or
+//     without the corresponding mount.
+//   - any other read failure is an error: the AGC mounted it and it cannot be
+//     read, which otherwise surfaces later as the runner's UntrustedRoot.
 //
-//   - "" → not configured, contributes nothing.
-//   - a missing file → tolerated as a no-op so the wrapper keeps working in unit
-//     tests or when the AGC provisioner ran without the corresponding mount. The
-//     wrapper logs and continues.
-//   - a read failure for any other reason → error (the AGC mounted it but we can't
-//     read it; failing fast surfaces a misconfiguration before the runner times out
-//     chasing an UntrustedRoot).
-//
-// With no path contributing a cert the bundle is not written at all and nil env is
+// With no path contributing a cert the bundle is not written and nil env is
 // returned, leaving the runner on its image's own trust store.
 //
-// The combined bundle is written world-readable (0o644) because the runner
-// user (UID 1001 in the actions-runner image) is also the only consumer; the
-// cert is public and adding restrictive permissions would just risk locking
-// out a future supplemental container running as a different UID.
+// The bundle is written world-readable (0o644): the cert is public, and tighter
+// permissions would lock out a container running as another UID.
 func installCATrust(runnerHome string, caPaths ...string) ([]string, error) {
 	var extra [][]byte
 	var installed []string

@@ -312,25 +312,15 @@ func metricsHandler(reg *prometheus.Registry) http.Handler {
 const testListenAddr = "127.0.0.1:0"
 
 // startServer launches srv.ListenAndServe on a background context and blocks
-// until the server has bound all of its listeners — i.e. s.ready is closed.
-// Returning only after ready closes gives the caller a happens-before edge to
-// the bind-time writes ListenAndServe makes to the resolved s.Addr /
-// s.HealthAddr / s.MetricsAddr fields (each is rewritten from a ":0" request to
-// the concrete bound port). Without that edge, reading those fields from the
-// test goroutine races the serve goroutine's writes under -race. s.ready is the
-// same gate production consumers key off (the /readyz probe), so waiting on it
-// is both correct and faithful — and since the listeners are in LISTEN state by
-// the time it closes, a dial or request issued afterwards is accepted from the
-// kernel backlog even before the Serve loop calls Accept.
+// until s.ready closes, i.e. every listener is bound. That is the happens-before
+// edge for reading the bind-time writes to s.Addr / s.HealthAddr / s.MetricsAddr
+// (each rewritten from ":0" to the bound port); reading them earlier races under
+// -race.
 //
-// The wait watches the serve goroutine itself rather than a wall clock: if
-// ListenAndServe returns before ready closes (e.g. a bind failure), the test
-// fails immediately with the real error instead of burning a timeout that
-// misreports the failure as a hang, as a masked EADDRINUSE would be. There is deliberately no
-// wall-clock ceiling here: a genuinely hung server is caught by `go test
-// -timeout`, whose panic carries a full goroutine dump — strictly better
-// diagnostics than a bare Fatalf. Cancelling the context and draining the
-// serve goroutine are registered as a t.Cleanup.
+// If ListenAndServe returns before ready closes (a bind failure), the test fails
+// at once with the real error. There is no wall-clock ceiling: a hung server is
+// caught by `go test -timeout`, whose panic carries a goroutine dump. Cancelling
+// the context and draining the serve goroutine are registered as a t.Cleanup.
 func startServer(t *testing.T, srv *Server) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())

@@ -379,12 +379,9 @@ func (c *Client) svcCall(ctx context.Context, method, path string, in, out any) 
 // modelled calls do, and returns the raw HTTP status and response body rather than a
 // decoded value or a typed error. body may be nil for a call with no request body.
 //
-// It exists for protocol-investigation tooling — cmd/probe — that must observe how the
-// live backend answers a route this client deliberately does not speak (an alternative
-// acquire route, say). Routing those comparisons through the shipping client keeps them
-// measured against its real auth and framing instead of a parallel reimplementation of
-// them, which is the whole point of the probe. The admin JWT never leaves the
-// Client.
+// It exists for protocol-investigation tooling (cmd/probe) that must observe how
+// the live backend answers a route this client does not speak, under the
+// client's real auth and framing. The admin JWT never leaves the Client.
 //
 // Production code must use the typed methods instead: RawServiceCall applies no
 // status-to-error mapping, so a non-2xx is reported as a status, not an error; err is
@@ -497,17 +494,13 @@ func (c *Client) GetRunnerScaleSetByName(ctx context.Context, name string) (*Run
 
 // ListRunnerScaleSets returns every scale set registered against the configured
 // scope, newest-first as the service orders them, or an empty slice when there are
-// none.
+// none. It is the only way to find a scale set whose name nobody recorded; pair it
+// with DeleteRunnerScaleSet to prune (docs/development/testing.md § Finding and
+// pruning orphan scale sets).
 //
 // It is the same route GetRunnerScaleSetByName uses with the name filter dropped;
 // measured 2026-08-24 against github.com, an unfiltered GET answers 200 with the full
 // {count, value} envelope rather than rejecting the missing filter.
-//
-// This is the only way to find a scale set whose name nobody recorded. A scale set
-// outlives the cluster that registered it, so an interrupted run, a deleted
-// ActionsGateway, or a renamed runnerLabels[0] each strand one that no RunnerSet
-// references and no by-name lookup can reach. Pair it with DeleteRunnerScaleSet to
-// prune.
 //
 // The service returns no paging cursor on this route and the client sends no page
 // parameter, so a scope holding more scale sets than one response carries would be
@@ -571,15 +564,11 @@ func (c *Client) GenerateJITConfig(ctx context.Context, scaleSetID int, name, wo
 
 // DeregisterRunnerByName deletes the GitHub runner record registered under name via
 // the REST runners API, returning (true, nil) when a record was found and removed and
-// (false, nil) when none matched. It clears a stale registration a reaped
-// never-started worker left behind: that record is offline but keeps the deterministic
-// {scaleSet}-{jobID} runner name taken, so every re-provision of the same job 409s at
-// generatejitconfig and the job is stranded until the AGC restarts. Deleting it
-// lets the job re-register under the same name — and stops the offline records from
-// piling up. A record still running a job cannot be deleted (422) and surfaces as
-// *RunnerBusyError so the caller keeps it. The records generatejitconfig pre-registers
-// are visible and deletable through this REST API — the same endpoint operators use to
-// prune offline runners.
+// (false, nil) when none matched. A reaped never-started worker leaves such a record
+// offline but holding the deterministic {scaleSet}-{jobID} name, so every
+// re-provision of the same job 409s at generatejitconfig until it is deleted. A
+// record still running a job cannot be deleted (422) and surfaces as
+// *RunnerBusyError so the caller keeps it.
 //
 // Unlike the Actions Service calls this authorizes with the GitHub App installation
 // token (as the registration-token bootstrap hop does), not the admin JWT.
@@ -630,13 +619,11 @@ const maxRunnerListPages = 20
 // which can include another scale set's when its name extends this one's, so a caller
 // deleting from the result checks the rest of the name.
 // The REST API filters only by exact name, so this pages through the owner's full
-// runner listing and filters client-side — the sweep's cost is one listing per listener
-// start, not per job.
+// runner listing and filters client-side.
 //
-// It is the discovery half of the registration-record sweep:
-// DeregisterRunnerByName can only clear a record whose exact name is known and
-// resolvable, which leaves nothing to collect the records of jobs the AGC has forgotten
-// (a listener restart) or names it never re-derives (the suffixed conflict-retry names).
+// It finds the records DeregisterRunnerByName cannot: those of jobs the AGC has
+// forgotten (a listener restart) and names it never re-derives (the suffixed
+// conflict-retry names).
 //
 // Like DeregisterRunnerByName this authorizes with the GitHub App installation token,
 // not the admin JWT.

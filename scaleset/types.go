@@ -1,23 +1,15 @@
 // Package scaleset implements a GAG-owned client for GitHub's runner-scale-set
-// message-queue protocol — the protocol modern Actions Runner Controller (ARC)
-// uses to acquire jobs, adopted here to remove the classic broker protocol's
-// many-acquirers fan-out race by construction (Option E of the scale-set protocol
-// feasibility spike, whose plan sections the §-numbers in this package cite).
+// message-queue protocol, the protocol modern Actions Runner Controller (ARC)
+// uses to acquire jobs. The §-numbers in this package cite the scale-set
+// protocol feasibility spike's plan.
 //
-// The client mirrors the wire TYPES of the official, Public-Preview
-// github.com/actions/scaleset package for wire parity, but is a clean
-// reimplementation rather than a vendored dependency (decision U6-C, feasibility
-// spike §5a): GAG must own the auto-assign semantics upstream neither documents nor
-// answers for (actions/scaleset#107), so the fake, the tests, and the invariants
-// encode what the live probes settled (feasibility spike §2a/§2b). Every wire flow
-// here was implemented and live-validated first in cmd/probe/scaleset.go
-// (Investigations E and E2, measured 2026-07-04); this package promotes those flows.
-//
-// That relationship is now the other way round: cmd/probe drives this package
-// rather than its own copy of it, so a live probe run is evidence about the code
-// GAG ships. The probe reports the raw wire the typed API hides through
-// ResponseObserver, and compares un-modelled routes against this client's own
-// construction through RawServiceCall — both exist for that caller.
+// The client mirrors the wire types of the official, Public-Preview
+// github.com/actions/scaleset package but is a clean reimplementation, not a
+// vendored dependency: GAG owns the auto-assign semantics upstream neither
+// documents nor answers for (actions/scaleset#107). Its wire flows were
+// validated live by cmd/probe's Investigation E (measured 2026-07-04), and
+// cmd/probe drives this package to re-check them, reporting the raw wire through
+// ResponseObserver and comparing un-modelled routes through RawServiceCall.
 //
 // # Two-hop auth bootstrap
 //
@@ -76,10 +68,9 @@ type AdminConnection struct {
 
 // Label is one runner-scale-set label — a runs-on match target. A scale set may carry
 // several: the first is its own name, and the rest are additional targets the Actions
-// Service matches the way it matches a plain self-hosted runner's labels. Measured
-// 2026-08-11 against ARC 0.14.0 (2026-03-19), which added them upstream in
-// actions/actions-runner-controller#4408; before that the name label was the only one,
-// which is what feasibility spike §2.1 recorded.
+// Service matches the way it matches a plain self-hosted runner's labels (measured
+// 2026-08-11 against ARC 0.14.0, which added them upstream in
+// actions/actions-runner-controller#4408).
 //
 // A GitHub Enterprise Server appliance below 3.21 keeps only the name label unless a
 // site admin enables DistributedTask.AllowRunnerScaleSetCustomLabels, and drops the
@@ -230,22 +221,11 @@ type JobMessage struct {
 // caller that needs one (eviction recovery, which must POST rerun-failed-jobs for a
 // specific run) has to degrade rather than guess.
 //
-// Why the fields are modelled at all: this client mirrors the wire types of the
-// official actions/scaleset package (see the package doc), whose JobMessageBase —
-// embedded in JobAvailable, JobAssigned, JobStarted, and JobCompleted alike —
-// carries ownerName, repositoryName, and workflowRunId. The live probe of the
-// dotcom broker-host backend corroborates that the raw body really is a
-// JobMessageBase: it observed scaleSetAssignTime, another base field this client
-// does not model (feasibility spike §2a-3).
-//
-// A live probe against the dotcom broker-host backend confirmed all three on a real
-// JobAssigned on 2026-07-26, with workflowRunId matching the dispatched run exactly
-// (see the plan doc's "Measured live" section).
-//
-// Why ok is still a return value rather than an assumption: that is one observation on
-// one backend, and it says nothing about GHES, another event type, or a future protocol
-// revision. Treating identity as optional costs one branch and makes an absence
-// observable (a logged warning and an Event) instead of producing a rerun against run 0.
+// The fields mirror JobMessageBase in the official actions/scaleset package, which
+// JobAvailable, JobAssigned, JobStarted, and JobCompleted all embed. A live probe
+// against the dotcom broker-host backend confirmed all three on a real JobAssigned
+// (measured 2026-07-26). That is one observation on one backend and says nothing
+// about GHES or another event type, so ok stays a return value.
 func (j JobMessage) RunIdentity() (owner, repo, runID string, ok bool) {
 	if j.OwnerName == "" || j.RepositoryName == "" || j.WorkflowRunID == 0 {
 		return "", "", "", false

@@ -41,8 +41,6 @@ func DecryptSessionKey(encryptedKey []byte, privateKey *rsa.PrivateKey) ([]byte,
 //
 // key is the raw 32-byte session key returned by CreateSession (the broker
 // returns it base64-encoded; callers must decode it before passing here).
-//
-// Returns the unpadded plaintext bytes or an error describing the failure.
 func DecryptMessageBody(encryptedBody string, key []byte) ([]byte, error) {
 	raw, err := base64.StdEncoding.DecodeString(encryptedBody)
 	if err != nil {

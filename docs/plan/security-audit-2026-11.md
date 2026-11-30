@@ -305,7 +305,7 @@ Candidate fix: fold the three DeriveAPIBaseURL public hosts to github.com in Git
 
 **Owner check.** Owner-observed, in a scratch org: register one ScaleSet RunnerSet under a gateway with https://github.com/<org>, then a second in another namespace under https://www.github.com/<org> with the same first label, and observe whether the second AGC's RunnerSet reaches Ready reporting the same scale set ID, or fails at runner-registration.
 
-**Evidence.** `cmd/gmc/internal/scalesetscope/scalesetscope.go:52`, `githubapp/auth.go:228`, `scaleset/client.go:272`, `docs/design/05-security.md:668`, `cmd/gmc/internal/controller/actionsgateway_scaleset_collision.go:60`, `api/v2/actionsgateway_types.go:39`.
+**Evidence.** `cmd/gmc/internal/scalesetscope/scalesetscope.go:52`, `githubapp/auth.go:223`, `scaleset/client.go:272`, `docs/design/05-security.md:668`, `cmd/gmc/internal/controller/actionsgateway_scaleset_collision.go:60`, `api/v2/actionsgateway_types.go:39`.
 
 **Resolution.** `GitHubScope` now folds `www.github.com` and `api.github.com` to `github.com`, and a unit test holds its alias list to the hosts `DeriveAPIBaseURL` treats as public GitHub.
 It also drops a trailing dot on the host, since `github.com.` resolves as `github.com` does.
@@ -485,7 +485,7 @@ The first is the most consequential lead in the audit and was reported independe
 Starts at `cmd/gmc/internal/controller/egressproxy_controller.go:310`.
 
 ensureProxyCert (egressproxy_controller.go:308-313) accepts an existing proxy TLS Secret on first-block parse and expiry alone, and reconcileProxyShares (egressproxy_sharing.go:249-254) distributes its tls.crt verbatim across the namespace boundary as trust material.
-The consumers (trustpool.go:46, cmd/worker/main.go:813) install every certificate in those bytes as a general-purpose root rather than pinning one non-CA leaf to the proxy Service name.
+The consumers (trustpool.go:46, cmd/worker/main.go:769) install every certificate in those bytes as a general-purpose root rather than pinning one non-CA leaf to the proxy Service name.
 
 **Blocked on:**
 
@@ -579,7 +579,7 @@ Tenant scale RBAC was not established, and the fix does not depend on it.
 ### Transport-only proxy tunnels to its own loopback listeners, so a worker can replace its source address and arrival port with the proxy's
 
 `cmd/proxy/proxy.go:checkDestination:transport-only-loopback-self-dial`: needs validation.
-Starts at `cmd/proxy/proxy.go:830`.
+Starts at `cmd/proxy/proxy.go:785`.
 
 checkDestination returns every authority as permitted when no allowlist is configured, and neither it nor handleConnect excludes loopback, unspecified or the pod's own addresses, while the proxy's two identity inputs (RemoteAddr and the local port) assume every accepted connection crossed the pod's ingress NetworkPolicy.
 
@@ -600,7 +600,7 @@ A transport-only proxy returned 200 to CONNECTs naming its own CONNECT and healt
 The proxy now refuses any dial that lands on one of its own listening ports at a loopback, unspecified or local interface address, checked on the resolved address, and still tunnels to other loopback ports (`TestHandleConnect_RefusesTheProxysOwnListeners`).
 The nested audit and failure-record tests the lead describes were not written, because the tunnel they depend on is now refused.
 
-**Evidence.** `cmd/gmc/internal/controller/egressproxy_builder.go:187`, `cmd/proxy/main.go:96`, `cmd/proxy/proxy.go:420`, `cmd/proxy/proxy.go:760`, `cmd/proxy/audit.go:157`, `cmd/proxy/attribution.go:124`, `cmd/gmc/internal/controller/egressproxy_attribution.go:332`, `docs/design/05-security.md:401`.
+**Evidence.** `cmd/gmc/internal/controller/egressproxy_builder.go:187`, `cmd/proxy/main.go:96`, `cmd/proxy/proxy.go:419`, `cmd/proxy/proxy.go:715`, `cmd/proxy/audit.go:152`, `cmd/proxy/attribution.go:124`, `cmd/gmc/internal/controller/egressproxy_attribution.go:332`, `docs/design/05-security.md:401`.
 
 ## Scale-set identity leads
 
@@ -614,7 +614,7 @@ They are not gated here because both are unvalidated, they need two mutually unt
 `agc/reaper/deregister-by-unverified-runner-name-annotation`: needs validation.
 Starts at `cmd/agc/internal/provisioner/target.go:53`.
 
-reapTarget.delete (cmd/agc/internal/controller/runner_shared.go:356) passes a mutable pod annotation, unvalidated, as the selector for a credentialed DELETE, and Client.DeregisterRunnerByName / resolveRunnerID (scaleset/client.go:564, 711) match that name across the whole org or repo listing with no scale-set, runner-group, minted-name-shape, online or claimed test.
+reapTarget.delete (cmd/agc/internal/controller/runner_shared.go:356) passes a mutable pod annotation, unvalidated, as the selector for a credentialed DELETE, and Client.DeregisterRunnerByName / resolveRunnerID (scaleset/client.go:557, 711) match that name across the whole org or repo listing with no scale-set, runner-group, minted-name-shape, online or claimed test.
 The ownership test the sweep applies (mintedRunnerSuffix, cmd/agc/internal/scalesetlistener/listener.go:1053) is absent on this path.
 
 **Blocked on:**
@@ -637,7 +637,7 @@ With the plan's fixture, the reaper on `main` issued four REST deletes and remov
 It now deregisters only a name `scalesetlistener.MintedBy` accepts for the listener's own scale-set name, the test the start-up sweep applies, so the same fixture issues one delete (`TestRunnerSetReaper_LeavesRunnerRecordsItDidNotMint`).
 Whether GitHub deletes an idle online runner was not measured, and the fix does not depend on it.
 
-**Evidence.** `cmd/agc/internal/controller/runner_shared.go:356`, `cmd/agc/internal/controller/runner_shared.go:324`, `cmd/agc/internal/controller/runner_shared.go:484`, `cmd/agc/internal/controller/runnerset_gateway_teardown.go:62`, `scaleset/client.go:742`, `cmd/agc/internal/scalesetlistener/listener.go:1053`, `docs/design/05-security.md:737`, `cmd/agc/internal/provisioner/target.go:51`, `docs/operations/observability-metrics.md:229`.
+**Evidence.** `cmd/agc/internal/controller/runner_shared.go:356`, `cmd/agc/internal/controller/runner_shared.go:324`, `cmd/agc/internal/controller/runner_shared.go:484`, `cmd/agc/internal/controller/runnerset_gateway_teardown.go:62`, `scaleset/client.go:729`, `cmd/agc/internal/scalesetlistener/listener.go:1053`, `docs/design/05-security.md:737`, `cmd/agc/internal/provisioner/target.go:51`, `docs/operations/observability-metrics.md:229`.
 
 ### Editing runnerLabels[0] releases the scale-set name claim while the AGC keeps its live session on the old name
 
@@ -728,7 +728,7 @@ With the stub's filter widened, the lookup on `main` returned `ci-linux` for `ci
 Admission keeps comparing first labels exactly, pinned by a `CollidesWith` case, since the AGC can no longer adopt one as the other.
 Whether github.com's filter is exact, and whether it refuses `CI` beside `ci`, was not measured, and the fix holds either way.
 
-**Evidence.** `scaleset/client.go:741`, `scaleset/client.go:467`, `cmd/agc/internal/scalesetlistener/listener.go:935`, `docs/design/05-security.md:711`, `scaleset/scalesetstub/stub.go:1210`.
+**Evidence.** `scaleset/client.go:728`, `scaleset/client.go:464`, `cmd/agc/internal/scalesetlistener/listener.go:935`, `docs/design/05-security.md:711`, `scaleset/scalesetstub/stub.go:1199`.
 
 ## Release and CI leads
 
@@ -984,7 +984,7 @@ Binding a stored identity to the set's scope needs that scope in the provisioner
 ### One repository's OOM-killed jobs can fill the per-set failure ledger and withhold automatic re-runs for every repository on the RunnerSet
 
 `agc/rerun-ledger/unevictable-per-job-records-fill-shared-cap`: needs validation.
-Starts at `scaleset/types.go:219`.
+Starts at `scaleset/types.go:210`.
 
 updateRerunLedger enforces one aggregate byte cap over four maps but evicts only the failures map, while memoryFloors, pending and the per-attempt jobs/disruptions lists accept one entry per workflow-controlled (run, job display name) with no per-run, per-repository or per-entry length bound, so the shared cap is reachable from one repository's jobs and its failure mode is refusal for every other writer on the set.
 
@@ -1106,7 +1106,7 @@ A non-2xx body echoing a `ghs_`-shaped token plus 100 KiB of padding reached the
 All six sites now pass the body through `githubapp.SanitizeBody` with a 512-byte cap, so the token and padding are gone, and reverting any one site turns a case of `TestRESTErrors_UpstreamBodyIsSanitized` red.
 No upstream was observed echoing a credential; the fix does not depend on one doing so.
 
-**Evidence.** `docs/design/05-security.md:199`, `cmd/agc/internal/provisioner/abandoned.go:162`, `cmd/agc/internal/provisioner/eviction.go:858`, `scaleset/client.go:414`, `cmd/agc/internal/controller/runnerset_controller.go:538`, `cmd/agc/internal/controller/runnerset_target.go:152`.
+**Evidence.** `docs/design/05-security.md:199`, `cmd/agc/internal/provisioner/abandoned.go:162`, `cmd/agc/internal/provisioner/eviction.go:858`, `scaleset/client.go:411`, `cmd/agc/internal/controller/runnerset_controller.go:538`, `cmd/agc/internal/controller/runnerset_target.go:152`.
 
 ## Worker pod and NetworkPolicy leads
 
@@ -1261,7 +1261,7 @@ In cmd/gmc/internal/controller/shared_networkpolicy_test.go add TestBuildWorkloa
 **Owner check.** Owner settles the fact Q1253 leaves open: take an Azure storage account GitHub does not operate, in a region the published `actions` ranges cover, and record whether its blob endpoint address falls inside the current /meta `actions` listing that the GMC rendered into the direct-mode workload NetworkPolicy (and the CIDR-mode EgressProxy policy) on a cluster whose CNI enforces NetworkPolicy.
 Record the answer as a threat-table residual in docs/design/05-security.md or narrow the admitted set.
 
-**Evidence.** `docs/plan/q215-worker-cache.md:190`, `docs/queue/Q1253.md:20`, `docs/design/05-security.md:120`, `cmd/gmc/internal/controller/ipranges.go:165`, `cmd/gmc/internal/controller/egressproxy_fqdn.go:123`, `cmd/gmc/internal/controller/egressproxy_builder.go:187`, `cmd/proxy/proxy.go:751`, `docs/design/network-architecture.md:60`, `cmd/gmc/internal/controller/ipranges_test.go:296`.
+**Evidence.** `docs/plan/q215-worker-cache.md:190`, `docs/queue/Q1253.md:20`, `docs/design/05-security.md:120`, `cmd/gmc/internal/controller/ipranges.go:165`, `cmd/gmc/internal/controller/egressproxy_fqdn.go:123`, `cmd/gmc/internal/controller/egressproxy_builder.go:187`, `cmd/proxy/proxy.go:706`, `docs/design/network-architecture.md:60`, `cmd/gmc/internal/controller/ipranges_test.go:296`.
 
 ## Rejected candidates
 

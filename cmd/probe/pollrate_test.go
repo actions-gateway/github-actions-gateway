@@ -10,16 +10,12 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/broker/brokertest"
 )
 
-// TestAbandonedProbe_EmptyPollRate is the guard for the probe's two broker
-// poll loops. brokertest answers GET /message with 202 at once instead of
-// holding the poll, so a loop that re-polls an empty answer with no pause spins
-// as fast as the loopback stack allows — measured at ~6,000 req/s per loop
-// before the floor, which burned CI CPU and amplified timing flakes across the
-// whole suite.
+// TestAbandonedProbe_EmptyPollRate guards the probe's two broker poll loops:
+// brokertest answers GET /message with 202 at once, so a loop that re-polls an
+// empty answer with no pause spins as fast as loopback allows.
 //
-// The scenario queues no fixture job, so awaitDelivery spins for its full
-// delivery timeout with the observer spinning alongside it: both loops are under
-// the measurement, and the run ends on the delivery-timeout branch.
+// The scenario queues no fixture job, so awaitDelivery and the observer both poll
+// for the full delivery timeout and the run ends on the delivery-timeout branch.
 func TestAbandonedProbe_EmptyPollRate(t *testing.T) {
 	t.Parallel()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)

@@ -6,16 +6,10 @@ import (
 )
 
 // ResponseObserver receives one ResponseInfo for every HTTP response the Client
-// receives, before that response is mapped to a typed value or a typed error. It
-// exists so diagnostic tooling can see the raw wire the typed API deliberately
-// hides: GetMessage collapses a 202 to (nil, nil), svcCall turns a 404 into
-// *NotFoundError, and neither surfaces the response headers or the latency a
-// protocol investigation is looking for.
-//
-// cmd/probe is the motivating caller. Its job is to report what the live wire
-// actually did, and it must be able to do that while driving this package rather
-// than a parallel reimplementation of it — an observer is what makes "use the
-// shipping client" and "report the raw wire" compatible.
+// receives, before that response is mapped to a typed value or a typed error, so
+// diagnostic tooling (cmd/probe) can report the raw wire the typed API hides:
+// GetMessage collapses a 202 to (nil, nil), svcCall turns a 404 into
+// *NotFoundError, and neither surfaces the response headers or the latency.
 //
 // Implementations are called synchronously on the request path, so they must not
 // block, and must not retain the Header map beyond the call.

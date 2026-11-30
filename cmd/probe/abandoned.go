@@ -1,16 +1,10 @@
 // Investigation H: what does the run service do with a completion
 // for an acquired-but-never-run assignment — re-dispatch the job, or conclude
-// it, and with which conclusion?
+// it, and with which conclusion? The answers, arm by arm, are indexed in
+// docs/development/testing.md § The credential-gated probe scenarios.
 //
 // Set PROBE_ABANDONED_TEST=true to run this scenario instead of the classic
-// broker probe. It releases an acquired-but-never-run job assignment
-// (worker pod reaped while Pending, no runner binary ever registered) with
-// POST {run_service_url}/completejob. The 2026-08-04 run measured
-// result=abandoned: the run concluded SUCCESS one second later — a false green.
-// PROBE_ABANDONED_RESULT re-runs the same instrument with
-// a candidate remedy value, and PROBE_ABANDONED_RERUN_CHECK=true adds
-// the half a conclusion alone cannot prove: whether the concluded run gives
-// POST /actions/runs/{id}/rerun-failed-jobs a target.
+// broker probe.
 //
 // One run, two repo-level JIT runners on the probe label:
 //
@@ -26,11 +20,9 @@
 //	            while the fixture job's REST status is polled for a conclusion
 //	  → cleanup: cancel the fixture run, delete B's session, deregister both
 //
-// Every broker and run-service call is issued by the shipping broker package,
-// so a live run is evidence about the exchange the AGC's listener actually
-// performs (listener/job.go), not a probe-local dialect. The JIT registration
-// and REST calls mirror agentpool.GithubRegistrar, which lives in cmd/agc's
-// internal tree and is reproduced here.
+// Every broker and run-service call is issued by the shipping broker package.
+// The JIT registration and REST calls reproduce agentpool.GithubRegistrar, which
+// is internal to cmd/agc.
 //
 // Required environment variables:
 //
@@ -52,9 +44,7 @@
 //	                                 after a CONCLUDED-run verdict (default off).
 //	PROBE_ABANDONED_FORCECANCEL    - "true" issues a standalone REST force-cancel of
 //	                                 the fixture run right after T0, with no prior
-//	                                 plain cancel — a candidate remedy. The
-//	                                 wire answer and the conclusion it drives are
-//	                                 the measurement; canonical use is with
+//	                                 plain cancel; canonical use is with
 //	                                 result=none (default off).
 //	PROBE_ABANDONED_WORKFLOW       - Fixture workflow file (default q645-abandoned-probe.yml).
 //	PROBE_ABANDONED_RUNNER_VERSION - Advertised runner version (default 2.338.2,

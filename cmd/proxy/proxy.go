@@ -183,16 +183,15 @@ const (
 	defaultHTTPIdleTimeout   = 60 * time.Second
 	defaultMaxTunnelLifetime = 6 * time.Hour
 	defaultTunnelIdleTimeout = 5 * time.Minute
-	// defaultShutdownDrainTimeout bounds the graceful drain END TO END — the
-	// endpoint-removal linger AND the tunnel drain, which share this one budget
-	// rather than each getting their own. The proxy Deployment sets
-	// terminationGracePeriodSeconds: 60, so 45s leaves headroom for the
-	// force-close and process exit before the kubelet sends SIGKILL.
+	// defaultShutdownDrainTimeout bounds the graceful drain end to end: the
+	// endpoint-removal linger and the tunnel drain share this one budget. The
+	// proxy Deployment sets terminationGracePeriodSeconds: 60, so 45s leaves
+	// headroom for the force-close and process exit before SIGKILL.
 	//
 	// Mirrored as proxyDrainBudgetSeconds in the GMC's pod builder
-	// (cmd/gmc/internal/controller/builder.go) — a separate Go module, so the two
-	// cannot share a constant. Raising this without raising the grace period
-	// there puts the drain back outside the budget.
+	// (cmd/gmc/internal/controller/builder.go), a separate Go module. Raising
+	// this without raising the grace period there puts the drain back outside
+	// the budget.
 	defaultShutdownDrainTimeout = 45 * time.Second
 	// defaultShutdownLinger caps the endpoint-removal linger. Sized for a large
 	// cluster's EndpointSlice propagation tail rather than its median, because it
@@ -417,17 +416,12 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 		// lifetime to a fixed value. Per-tunnel deadlines live in handleConnect.
 		ReadHeaderTimeout: readHeaderTimeout,
 		IdleTimeout:       httpIdleTimeout,
-		// CONNECT is HTTP/1.1-only. Without disabling HTTP/2, Go's http.Server
-		// negotiates h2 via ALPN when TLS is configured; the AGC's HTTPS proxy
-		// client then sends an HTTP/1.1 CONNECT line over what is now an HTTP/2
-		// connection and the proxy responds with an HTTP/2 SETTINGS frame —
-		// surfaced to the client as `malformed HTTP response`.
+		// CONNECT is HTTP/1.1-only. Left enabled, HTTP/2 is negotiated via ALPN
+		// under TLS and the AGC's HTTP/1.1 CONNECT line gets an HTTP/2 SETTINGS
+		// frame back, surfaced as `malformed HTTP response`.
 		//
-		// MinVersion is pinned to TLS 1.2 to match the metrics listener
-		// (metricsTLSConfig) rather than inheriting Go's default floor: the
-		// worker→proxy CONNECT leg carries every tenant's GitHub-bound traffic,
-		// so its TLS floor is a tenant-isolation boundary and must be explicit
-		// and modern, not whatever the toolchain happens to default to.
+		// MinVersion is explicit, matching metricsTLSConfig, rather than Go's
+		// default floor: this leg carries every tenant's GitHub-bound traffic.
 		TLSConfig:    &tls.Config{MinVersion: tls.VersionTLS12, NextProtos: []string{"http/1.1"}},
 		TLSNextProto: map[string]func(*http.Server, *tls.Conn, http.Handler){},
 		// Stamps the arrival of every NEW connection on the CONNECT listener.
@@ -500,46 +494,23 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 }
 
 // shutdown performs the graceful drain triggered by context cancellation
-// (SIGTERM on a rollout, node drain, eviction, or scale-down).
+// (SIGTERM on a rollout, node drain, eviction, or scale-down). It runs on a
+// context detached from the cancelled one and bounded by ShutdownDrainTimeout.
 //
-// It runs on a context detached from the cancelled one and bounded by
-// ShutdownDrainTimeout: teardown issued on the context that was just cancelled
-// would fail instantly, and an unbounded drain would silently outgrow
-// terminationGracePeriodSeconds and be SIGKILLed mid-write anyway.
+// In order: /readyz fails; the CONNECT listener is held open for a bounded
+// linger, because SIGTERM does not mean traffic has stopped arriving; the
+// listener closes and the tracked tunnels drain, because http.Server.Shutdown
+// does not wait for hijacked connections; the health listener stops last, so
+// probes get a 503 for the whole sequence rather than a refused connection.
 //
-// Order matters, and there are two distinct hazards to clear:
+// The /readyz failure does not drive endpoint removal and earns no part of the
+// budget: measured on kind (Kubernetes 1.35), the failing probe never reached
+// the pod's Ready condition during a 48s termination, and removal followed the
+// deletionTimestamp instead.
 //
-//	SIGTERM does not mean traffic has stopped arriving. Marking the pod
-//	terminating, removing it from EndpointSlices, and each kube-proxy applying
-//	that removal are independent control loops, so NEW connections can still be
-//	steered here. /readyz fails immediately and the listener is then held
-//	OPEN for a bounded linger, so those stragglers are served rather than refused.
-//
-//	Do NOT read the /readyz failure as what drives endpoint removal. Measured on
-//	kind (Kubernetes 1.35): the 1s-period probe failed throughout a full
-//	48s termination, but its result never reached the pod's Ready condition,
-//	which stayed True the whole time. Endpoint removal on the ordinary delete
-//	path is driven by the deletionTimestamp instead, and that happens whether or
-//	not /readyz fails. (kubernetes#124648 is the related but distinct
-//	eviction-path gap — there the probe worker is halted outright; the
-//	delete-path behaviour above is the kind measurement, not that issue.)
-//	Failing it stays worthwhile (it is what the upstream design intends, and it
-//	is correct for any consumer that does watch readiness) but it earns no part
-//	of the drain budget, and the linger cannot be justified by it.
-//
-//	http.Server.Shutdown does not wait for hijacked connections, and every
-//	CONNECT tunnel is hijacked, so tunnels are tracked separately.
-//
-// The linger is spent INSIDE the drain budget rather than ahead of it: the two
-// waits are for different things and overlap freely, since tunnels opened before
-// SIGTERM keep finishing throughout the linger. Worst case is therefore
-// max(linger, drain), not their sum — which is what keeps the whole sequence
-// inside terminationGracePeriodSeconds, and what keeps a truncated shutdown
-// window (spot preemption, graceful node shutdown) from spending its scarce
-// budget idling instead of draining.
-//
-// The health listener is stopped last, so probes get a 503 for the whole
-// sequence rather than a refused connection.
+// The linger is spent inside the drain budget, so the worst case is
+// max(linger, drain), not their sum. The argument for each step is under
+// "Graceful shutdown" in docs/design/02-architecture.md § 2.3.
 func (s *Server) shutdown(proxySrv, healthSrv, metricsSrv, attributionSrv *http.Server) {
 	log := s.logger()
 	drainTimeout := s.ShutdownDrainTimeout
@@ -595,28 +566,12 @@ func (s *Server) shutdown(proxySrv, healthSrv, metricsSrv, attributionSrv *http.
 // routing has plausibly converged away from this pod, then returns so the drain
 // can close it.
 //
-// Kubernetes offers no signal that EndpointSlice removal has propagated — there
-// is no API and no readback aggregated across the N kube-proxies applying it —
-// so the canonical remedy is a fixed preStop sleep. This measures instead of
-// sleeping: the proxy is the server, so the arrival of new connections is
-// directly observable, and arrivals stopping is the property a preStop sleep can
-// only approximate by waiting long enough to be sure.
-//
-// The rule is one line: wait until no new connection has arrived for
-// connQuiescence, measuring from the later of (shutdown start, last arrival).
-// Both bounds fall out of it rather than needing separate knobs —
-//
-//   - an idle proxy has no arrivals to wait out, so it waits connQuiescence
-//     from the start and no longer: a floor, so it cannot exit instantly into
-//     the very race this closes;
-//   - a proxy still being handed traffic keeps extending, because each arrival
-//     is fresh evidence that some dataplane has not converged yet.
-//
-// A quiet interval is evidence, not proof — bursty traffic can gap — so the wait
-// is capped by ShutdownLinger and by ctx (the drain budget), whichever binds
-// first. Overshooting the ceiling costs a slower rollout; undershooting refuses
-// a connection, so the ceiling is sized for a large cluster's propagation tail
-// while the quiescence exit keeps the typical case short.
+// It waits until no new connection has arrived for connQuiescence, measured from
+// the later of shutdown start and the last arrival: an idle proxy waits
+// connQuiescence and no longer, and one still being handed traffic keeps
+// extending. The wait is capped by ShutdownLinger and by ctx (the drain budget),
+// whichever binds first. Why it measures arrivals rather than sleeping is in
+// docs/development/kubernetes-conventions.md § Graceful shutdown, rule 6.
 func (s *Server) lingerForEndpointRemoval(ctx context.Context, log *slog.Logger) {
 	ceiling := s.ShutdownLinger
 	if ceiling == 0 {

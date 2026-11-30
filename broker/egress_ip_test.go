@@ -1,19 +1,10 @@
 package broker_test
 
-// Investigation B — Egress IP Variance
-//
-// The production gateway routes broker API calls through a proxy pool where each
-// call may land on a different pod (different egress IP). This file:
-//
-//  1. Provides newCONNECTProxy — a minimal httptest-backed CONNECT proxy that
-//     tunnels TLS without termination, matching the planned Milestone 4 proxy.
-//  2. Provides roundRobinProxyClient — an *http.Client that alternates between
-//     a list of proxy servers per outbound connection, simulating different egress
-//     IPs on each call.
-//  3. TestCONNECTProxy_TunnelsHTTPS — unit test proving the infrastructure works
-//     with a local TLS backend (no GitHub credentials required).
-//  4. TestEgressIPVariance_Live — full broker sequence through two proxies,
-//     skipped unless GITHUB_* environment variables are set.
+// Investigation B, egress IP variance: the production gateway routes broker API
+// calls through a proxy pool where each call may land on a different pod, and so
+// a different egress IP. TestEgressIPVariance_Live runs the full broker sequence
+// through two CONNECT proxies and is skipped unless the GITHUB_* environment
+// variables are set.
 
 import (
 	"context"

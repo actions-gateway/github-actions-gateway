@@ -1,15 +1,11 @@
-# The node pool the live Karpenter test provisions against.
+# The node pool the live Karpenter test provisions against. One pool: the cases
+# need only "a pool that can grow" (nomination) and "no pool at all"
+# (declination, a nodeSelector naming a pool that does not exist). There is no
+# ceiling case because the operator docs promise no Karpenter message text by
+# name, only the reporter and the recorder generation.
 #
-# One pool, not three: unlike the cluster-autoscaler harness, the Karpenter
-# cases need only "a pool that can grow" (the nomination case) and "no pool at
-# all" (the declination case, a nodeSelector naming a pool that does not exist —
-# nothing to install for that). There is no ceiling case here because the
-# operator docs promise no Karpenter message text by name; what they promise is
-# the reporter and the recorder generation, and those are asserted off the
-# declination pod's events.
-#
-# The KWOKNodeClass is deliberately bare — upstream's own e2e uses exactly this
-# shape, and the kwok provider requires only that the object exist.
+# The KWOKNodeClass is bare: the kwok provider requires only that the object
+# exist.
 apiVersion: karpenter.kwok.sh/v1alpha1
 kind: KWOKNodeClass
 metadata:

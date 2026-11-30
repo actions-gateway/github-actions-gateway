@@ -11,17 +11,12 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/scaleset/scalesettest"
 )
 
-// What these tests can and cannot establish. The stub answers a labels PATCH the way
-// scalesetstub.LabelPatchMode is set to answer it, so a green suite here says the
-// scenario drives the protocol correctly and reads its own evidence correctly. It
-// cannot say which mode the Actions Service is in — that is the whole question, and
-// only the live run answers it.
-//
-// What they do protect is the reasoning a live run cannot re-check: that a verdict
-// comes from the independent GET rather than the PATCH response, that the create-arm
-// control stops the run when a shortfall would be unattributable, and that a
-// removal that silently does not happen is reported as a distinct failure from an
-// append that does not happen.
+// The stub answers a labels PATCH the way scalesetstub.LabelPatchMode is set, so a
+// green suite says the scenario drives the protocol and reads its own evidence
+// correctly, not which mode the Actions Service is in; only the live run answers
+// that. What the suite pins: a verdict comes from the independent GET, the
+// create-arm control stops the run when a shortfall would be unattributable, and a
+// removal that does not happen is reported apart from an append that does not.
 
 func labelPatchEnv(overrides map[string]string) func(string) string {
 	env := map[string]string{
