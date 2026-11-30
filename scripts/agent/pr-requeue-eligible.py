@@ -386,11 +386,11 @@ def assess(pr, gh, record_path, gitattributes, git=run_git):
 
         owned, names = driver_config(gitattributes)
 
-        # The probe runs BEFORE the eligibility checks, which is the fix for the
-        # capture that used to be lost on the wake that most needed it: a session
-        # healing its own not-yet-enqueued PR fails the human-enqueued check, and
-        # the record then carried no OIDs and no conflict set — the measurement the
-        # capture exists to preserve, missing from exactly the ordinary dirty wake.
+        # The probe runs BEFORE the eligibility checks, so the capture survives the
+        # wake that most needs it: a session healing its own not-yet-enqueued PR
+        # fails the human-enqueued check, and a probe after the checks would leave
+        # the record with no OIDs and no conflict set — the measurement the capture
+        # exists to preserve, missing from exactly the ordinary dirty wake.
         #
         # The original ordering was cheapest-first, and that intent survives: the
         # merge probe is local, while the timeline read is paginated network. Only
