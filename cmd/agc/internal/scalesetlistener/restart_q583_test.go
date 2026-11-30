@@ -15,18 +15,12 @@ import (
 )
 
 // Tests for restart replay: an AGC restart replays the scale-set queue from cursor 0,
-// and unguarded it provisions workers for jobs that concluded long ago.
-//
-// The two halves of the defect are measured in different places. The backend half is
-// live evidence — Investigation G (2026-08-01) staged a job, acked both its messages
-// by cursor without deleting them, and watched a new session polling from cursor 0
-// receive them back; scalesetstub models exactly that. The listener half is here: its
-// provisioned/completed/abandoned guards are process-scoped, so a second Listener
-// against the same queue has nothing left that would recognise the replayed job.
+// and unguarded it provisions workers for jobs that concluded long ago. See
+// docs/design/02-architecture.md § 2.2 ("Acking is cursor advance plus a delete").
 //
 // A second Listener over one stub is the whole restart: the queue log is scale-set
-// scoped, so it survives the first listener's session going away, which is what makes
-// this reproducible with no cluster and no credentials.
+// scoped, so it survives the first listener's session going away, and the listener's
+// guards are process-scoped, so the second has none.
 
 // startStoppableListener starts a listener the test can stop mid-run, returning a stop
 // function that cancels it and waits for the loop to exit. The suite's usual helper

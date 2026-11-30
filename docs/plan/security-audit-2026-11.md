@@ -485,7 +485,7 @@ The first is the most consequential lead in the audit and was reported independe
 Starts at `cmd/gmc/internal/controller/egressproxy_controller.go:310`.
 
 ensureProxyCert (egressproxy_controller.go:308-313) accepts an existing proxy TLS Secret on first-block parse and expiry alone, and reconcileProxyShares (egressproxy_sharing.go:249-254) distributes its tls.crt verbatim across the namespace boundary as trust material.
-The consumers (trustpool.go:46, cmd/worker/main.go:813) install every certificate in those bytes as a general-purpose root rather than pinning one non-CA leaf to the proxy Service name.
+The consumers (trustpool.go:41, cmd/worker/main.go:813) install every certificate in those bytes as a general-purpose root rather than pinning one non-CA leaf to the proxy Service name.
 
 **Blocked on:**
 
@@ -615,7 +615,7 @@ They are not gated here because both are unvalidated, they need two mutually unt
 Starts at `cmd/agc/internal/provisioner/target.go:53`.
 
 reapTarget.delete (cmd/agc/internal/controller/runner_shared.go:356) passes a mutable pod annotation, unvalidated, as the selector for a credentialed DELETE, and Client.DeregisterRunnerByName / resolveRunnerID (scaleset/client.go:564, 711) match that name across the whole org or repo listing with no scale-set, runner-group, minted-name-shape, online or claimed test.
-The ownership test the sweep applies (mintedRunnerSuffix, cmd/agc/internal/scalesetlistener/listener.go:1053) is absent on this path.
+The ownership test the sweep applies (mintedRunnerSuffix, cmd/agc/internal/scalesetlistener/listener.go:994) is absent on this path.
 
 **Blocked on:**
 
@@ -637,7 +637,7 @@ With the plan's fixture, the reaper on `main` issued four REST deletes and remov
 It now deregisters only a name `scalesetlistener.MintedBy` accepts for the listener's own scale-set name, the test the start-up sweep applies, so the same fixture issues one delete (`TestRunnerSetReaper_LeavesRunnerRecordsItDidNotMint`).
 Whether GitHub deletes an idle online runner was not measured, and the fix does not depend on it.
 
-**Evidence.** `cmd/agc/internal/controller/runner_shared.go:356`, `cmd/agc/internal/controller/runner_shared.go:324`, `cmd/agc/internal/controller/runner_shared.go:484`, `cmd/agc/internal/controller/runnerset_gateway_teardown.go:62`, `scaleset/client.go:742`, `cmd/agc/internal/scalesetlistener/listener.go:1053`, `docs/design/05-security.md:737`, `cmd/agc/internal/provisioner/target.go:51`, `docs/operations/observability-metrics.md:229`.
+**Evidence.** `cmd/agc/internal/controller/runner_shared.go:356`, `cmd/agc/internal/controller/runner_shared.go:324`, `cmd/agc/internal/controller/runner_shared.go:484`, `cmd/agc/internal/controller/runnerset_gateway_teardown.go:62`, `scaleset/client.go:742`, `cmd/agc/internal/scalesetlistener/listener.go:994`, `docs/design/05-security.md:737`, `cmd/agc/internal/provisioner/target.go:51`, `docs/operations/observability-metrics.md:229`.
 
 ### Editing runnerLabels[0] releases the scale-set name claim while the AGC keeps its live session on the old name
 
@@ -728,7 +728,7 @@ With the stub's filter widened, the lookup on `main` returned `ci-linux` for `ci
 Admission keeps comparing first labels exactly, pinned by a `CollidesWith` case, since the AGC can no longer adopt one as the other.
 Whether github.com's filter is exact, and whether it refuses `CI` beside `ci`, was not measured, and the fix holds either way.
 
-**Evidence.** `scaleset/client.go:741`, `scaleset/client.go:467`, `cmd/agc/internal/scalesetlistener/listener.go:935`, `docs/design/05-security.md:711`, `scaleset/scalesetstub/stub.go:1210`.
+**Evidence.** `scaleset/client.go:741`, `scaleset/client.go:467`, `cmd/agc/internal/scalesetlistener/listener.go:887`, `docs/design/05-security.md:711`, `scaleset/scalesetstub/stub.go:1210`.
 
 ## Release and CI leads
 
@@ -979,7 +979,7 @@ The call carries the tenant's own installation token, so a writer reaches only r
 The 05-security claim that a run ID cannot be substituted now says the identity is trusted on read, and [Recovery state in the tenant namespace is trusted on read](../design/05-security.md#recovery-state-in-the-tenant-namespace-is-trusted-on-read) records the residual and its bound.
 Binding a stored identity to the set's scope needs that scope in the provisioner, which it does not hold; who holds ConfigMap update without the App key in a real install was not established.
 
-**Evidence.** `docs/design/05-security.md:200`, `cmd/agc/internal/provisioner/pending_rerun.go:285`, `cmd/agc/internal/provisioner/pending_rerun.go:132`, `cmd/agc/internal/provisioner/eviction_scaleset.go:434`, `cmd/agc/internal/provisioner/abandoned_scaleset.go:218`, `cmd/agc/internal/provisioner/abandoned.go:138`, `cmd/agc/internal/provisioner/rerun_ledger.go:399`, `cmd/agc/internal/provisioner/rerun_futility.go:45`, `cmd/agc/internal/provisioner/naming.go:12`, `cmd/agc/internal/scalesetlistener/listener.go:2318`.
+**Evidence.** `docs/design/05-security.md:200`, `cmd/agc/internal/provisioner/pending_rerun.go:285`, `cmd/agc/internal/provisioner/pending_rerun.go:132`, `cmd/agc/internal/provisioner/eviction_scaleset.go:434`, `cmd/agc/internal/provisioner/abandoned_scaleset.go:218`, `cmd/agc/internal/provisioner/abandoned.go:138`, `cmd/agc/internal/provisioner/rerun_ledger.go:399`, `cmd/agc/internal/provisioner/rerun_futility.go:45`, `cmd/agc/internal/provisioner/naming.go:12`, `cmd/agc/internal/scalesetlistener/listener.go:2204`.
 
 ### One repository's OOM-killed jobs can fill the per-set failure ledger and withhold automatic re-runs for every repository on the RunnerSet
 
@@ -1017,7 +1017,7 @@ Budget records stay unevictable by design, so one repository can still spend the
 ### Throughput sizing profile derives the worker memory limit from job-controlled peak usage with no maxRequests clamp, so the limit can exceed the operator's envelope and may ratchet
 
 `agc/sizing-profile/throughput-memory-limit-unclamped-ratchet`: needs validation.
-Starts at `cmd/agc/internal/usage/sampler.go:229`.
+Starts at `cmd/agc/internal/usage/sampler.go:227`.
 
 applySizingProfile's Throughput arm computes memLimit as scaleQuantity(rec.ObservedPeak[memory], headroom), floors it at the clamped request, and never calls clampQuantity on it, while its input is an undecayed, status-persisted all-time maximum of usage the job itself controls.
 
@@ -1078,7 +1078,7 @@ So a template author gets a reachability and status-code oracle for in-cluster e
 Refusing cluster-internal hosts would break in-cluster registries; the residual is in [05-security.md](../design/05-security.md#the-registry-read-behind-runnerversiontooold).
 The `ParseReference` and `NO_PROXY` unit cases were not written; the `NO_PROXY` set is the one 05-security already lists.
 
-**Evidence.** `cmd/agc/main.go:805`, `cmd/agc/internal/runnerimage/resolver.go:208`, `cmd/agc/internal/runnercore/runnerversion.go:133`, `cmd/agc/internal/runnerimage/client.go:121`, `cmd/gmc/internal/controller/actionsgateway_v2_builder.go:275`, `cmd/agc/main.go:549`, `docs/design/05-security.md:345`, `docs/design/05-security.md:298`.
+**Evidence.** `cmd/agc/main.go:805`, `cmd/agc/internal/runnerimage/resolver.go:208`, `cmd/agc/internal/runnercore/runnerversion.go:128`, `cmd/agc/internal/runnerimage/client.go:121`, `cmd/gmc/internal/controller/actionsgateway_v2_builder.go:275`, `cmd/agc/main.go:549`, `docs/design/05-security.md:345`, `docs/design/05-security.md:298`.
 
 ### AGC run-status, re-run and force-cancel errors carry the raw upstream body into logs, and run-status and re-run errors into a tenant-namespace Event, bypassing SanitizeBody
 

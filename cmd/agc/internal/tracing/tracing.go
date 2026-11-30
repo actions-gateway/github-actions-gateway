@@ -1,17 +1,11 @@
 // Package tracing wires OpenTelemetry distributed tracing for the AGC.
 //
-// Tracing is opt-in and off by default: Init only installs an exporter when an
+// Tracing is opt-in and off by default: Init installs an exporter only when an
 // OTLP endpoint is configured via the standard OpenTelemetry environment
 // variables (OTEL_EXPORTER_OTLP_ENDPOINT or OTEL_EXPORTER_OTLP_TRACES_ENDPOINT),
-// and never when OTEL_SDK_DISABLED=true. When tracing is disabled the global
-// OpenTelemetry provider stays the no-op default, so the otel.Tracer(...).Start
-// calls in the provisioner are nearly free and the AGC ships with tracing off
-// unless an operator points it at a collector.
-//
-// All exporter knobs (endpoint, headers, TLS, timeout, sampling, resource
-// attributes) are read from the OpenTelemetry environment variables the SDK
-// already understands, so there is no bespoke flag surface to learn — see
-// docs/operations/observability.md.
+// and never when OTEL_SDK_DISABLED=true. Every exporter knob is read from those
+// variables, so there is no flag surface. See docs/design/02-architecture.md §
+// Distributed tracing.
 package tracing
 
 import (

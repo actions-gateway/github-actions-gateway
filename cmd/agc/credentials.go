@@ -14,20 +14,17 @@ import (
 )
 
 // buildTokenProvider builds the GitHub App installation-token provider for the
-// gateway's configured credential method. The GMC threads the
-// method via CREDENTIAL_TYPE:
+// credential method the GMC sets in CREDENTIAL_TYPE:
 //
-//   - "WorkloadIdentity" (the delegation model): NO App private key is in the
-//     cluster. A vaultsigner.Signer signs the App JWT via Vault transit, proving the
-//     AGC's pod identity to Vault with the kubelet-projected ServiceAccount token —
-//     read from disk by the signer, never an env var.
-//   - anything else, including empty (the possession model, the default): the App
-//     key is read from the mounted Secret files under credsDir.
+//   - "WorkloadIdentity": no App private key is in the cluster. A
+//     vaultsigner.Signer signs the App JWT via Vault transit, authenticating with
+//     the kubelet-projected ServiceAccount token it reads from disk.
+//   - anything else, including empty: the App key is read from the mounted
+//     Secret files under credsDir.
 //
-// A non-HTTPS GitHub API base URL or Vault address is rejected unless the dev/test
-// signal (STUB_AUTH_URL set) is present — the same opt-in the possession path has
-// always used, so production AGCs (which never set STUB_AUTH_URL) keep HTTPS
-// mandatory on every credential channel.
+// A non-HTTPS GitHub API base URL or Vault address is rejected unless
+// STUB_AUTH_URL is set, the dev/test opt-in production never sets. See
+// docs/design/05-security.md § 5.7.
 func buildTokenProvider(log logr.Logger) (githubapp.ExpiringTokenProvider, error) {
 	allowInsecure := os.Getenv("STUB_AUTH_URL") != ""
 	if allowInsecure {

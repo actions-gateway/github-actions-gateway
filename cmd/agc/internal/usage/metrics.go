@@ -1,15 +1,12 @@
 // Package usage samples CPU/memory usage of the worker pods an AGC owns and
 // aggregates it per RunnerSet × container, so operators can right-size worker
-// requests/limits from measured demand instead of guesses (operator recipe in
+// requests/limits from measured demand (operator recipe in
 // docs/operations/worker-rightsizing.md).
 //
-// The Sampler polls the metrics.k8s.io API (metrics-server) on a fixed
-// interval, keeps the running peak per worker pod × container while the pod
-// runs, and folds each pod's peaks into per-RunnerSet Prometheus series when
-// the pod reaches a terminal phase (one worker pod == one job, so a per-pod
-// peak is a per-job peak). Histograms of per-job peaks let an operator derive
-// p50/p95 over any PromQL window; gauges carry the max peak seen since AGC
-// start. Cardinality is bounded: one series per RunnerSet × container name.
+// The Sampler polls metrics.k8s.io on a fixed interval, keeps the running peak per
+// worker pod × container, and folds each pod's peaks into per-RunnerSet Prometheus
+// series when the pod reaches a terminal phase (one worker pod is one job).
+// Cardinality is one series per RunnerSet × container name.
 package usage
 
 import (

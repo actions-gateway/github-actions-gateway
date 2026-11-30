@@ -69,15 +69,13 @@ type podUsage struct {
 
 // Sampler polls metrics.k8s.io for the worker pods this AGC owns and folds
 // per-job usage peaks into the Metrics collectors. It implements
-// manager.Runnable; wire it with mgr.Add. It runs on every replica
-// (NeedLeaderElection is false, matching the other AGC Runnables — the AGC
-// runs one replica per gateway).
+// manager.Runnable; wire it with mgr.Add. NeedLeaderElection is false, matching
+// the other AGC Runnables (the AGC runs one replica per gateway).
 //
-// Scoping: candidate pods carry provisioner.LabelRunnerSet and are matched
-// against the RunnerSets visible in the manager cache. Because the cache is
-// namespace-scoped (POD_NAMESPACE) and, under multi-gateway, field-selected to
-// this gateway's RunnerSets (GATEWAY_NAME), a sampler never observes — or
-// emits series for — another gateway's workers.
+// Candidate pods carry provisioner.LabelRunnerSet and are matched against the
+// RunnerSets in the manager cache, which is namespace-scoped (POD_NAMESPACE) and,
+// under multi-gateway, field-selected to this gateway's RunnerSets (GATEWAY_NAME),
+// so a sampler never emits series for another gateway's workers.
 type Sampler struct {
 	// Client is the manager's cached client (pods and RunnerSets are already
 	// informer-backed; the per-tick lists cost no API calls).

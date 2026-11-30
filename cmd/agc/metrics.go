@@ -14,15 +14,11 @@ import (
 // buildMetricsOptions configures the controller-runtime metrics server.
 //
 // When certDir contains the metrics mTLS server bundle (ca.crt + tls.crt +
-// tls.key), the metrics endpoint is served over HTTPS requiring a client
-// certificate signed by ca.crt — only the operator's scraper (holding the
-// matching client cert published by the GMC) can read /metrics. No
-// FilterProvider/TokenReview is used, so the AGC needs no extra RBAC.
-//
-// When the bundle is absent (local dev/test where the GMC has not mounted it),
-// metrics fall back to plain HTTP. The GMC always mounts the bundle in
-// production, so the effective default there is mTLS — mirroring the proxy's
-// TLS-when-mounted pattern.
+// tls.key), /metrics is served over HTTPS requiring a client certificate signed by
+// ca.crt. No FilterProvider/TokenReview is used, so the AGC needs no extra RBAC.
+// When the bundle is absent (local dev/test), metrics fall back to plain HTTP; the
+// GMC always mounts it in production. See docs/design/05-security.md § 5.2
+// ("Per-Tenant Metrics Scrape Interception / Unauthorized Read").
 func buildMetricsOptions(certDir string, log logr.Logger) (metricsserver.Options, error) {
 	opts := metricsserver.Options{BindAddress: metricsBindAddress}
 

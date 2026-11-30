@@ -151,17 +151,10 @@ func TestBuildTrustPool_RejectsUnrelatedCA(t *testing.T) {
 	}
 }
 
-// TestBuildTrustPool_PreservesSystemRoots verifies that the returned
-// pool still trusts certs chaining to the system root store — i.e. the
-// supplied proxy CA is *appended* rather than *replacing* the system
-// roots. This is the second half of appending the proxy CA rather than
-// replacing the system pool: if the system roots were lost,
-// AGC would be unable to validate api.github.com over the proxy CONNECT
-// tunnel.
-//
-// We exercise this by capturing the system pool directly and confirming
-// the combined pool's subject set is a strict superset (system subjects
-// plus the proxy CA's subject).
+// TestBuildTrustPool_PreservesSystemRoots verifies the supplied proxy CA is appended
+// to the system roots and does not replace them: the combined pool's subject set is
+// a strict superset of the system pool's. Losing the system roots would leave the
+// AGC unable to validate api.github.com over the proxy CONNECT tunnel.
 func TestBuildTrustPool_PreservesSystemRoots(t *testing.T) {
 	sys, err := x509.SystemCertPool()
 	if err != nil {

@@ -11,26 +11,21 @@ import (
 )
 
 // BuildTrustPool returns an x509 cert pool seeded from the system root store and
-// extended with every supplied PEM. The resulting pool is intended to be used as
-// the TLSClientConfig.RootCAs for the AGC's shared http.Transport.
+// extended with every supplied PEM, for use as the TLSClientConfig.RootCAs of the
+// AGC's shared http.Transport. The sources are the per-tenant egress proxy's
+// self-signed CA and, when the gateway sets spec.githubCABundleRef, the CA fronting
+// its GHES appliance.
 //
-// The sources are the per-tenant egress proxy's self-signed CA and, when the
-// gateway sets spec.githubCABundleRef, the CA fronting its GHES appliance.
+//   - every PEM empty (or none supplied): returns (nil, nil), which callers treat
+//     as "use the default transport unchanged".
+//   - a non-empty PEM containing no parseable certificate: returns an error.
+//   - the system cert pool cannot be loaded: returns an error.
 //
-// Behavior:
-//   - every PEM empty (or none supplied) returns (nil, nil). Callers treat this as
-//     "nothing to add; use the default transport unchanged" — the local-dev /
-//     no-TLS-proxy / public-GitHub case.
-//   - each non-empty PEM contributes its certificate(s) to a pool that also holds
-//     the system roots.
-//   - a non-empty PEM containing no parseable certificates: returns an error.
-//   - The system cert pool cannot be loaded: returns an error.
-//
-// Extending never replaces. That preserves the security property that only the
-// supplied proxy CA can validate certificates for the proxy's *.svc.cluster.local
-// hostname (no public CA will issue for that suffix), while still letting the same
-// TLSClientConfig validate api.github.com and the actions pipelines endpoints over
-// the CONNECT tunnel.
+// Extending never replaces: only the supplied proxy CA can validate the proxy's
+// *.svc.cluster.local hostname (no public CA issues for that suffix), while the
+// system roots still validate api.github.com and the Actions endpoints over the
+// CONNECT tunnel. See docs/design/05-security.md § 5.2 ("Cross-Tenant Proxy CA
+// Trust").
 func BuildTrustPool(pems ...[]byte) (*x509.CertPool, error) {
 	var pool *x509.CertPool
 	for _, certPEM := range pems {

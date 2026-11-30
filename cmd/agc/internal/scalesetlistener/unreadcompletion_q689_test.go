@@ -12,16 +12,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Tests for the third window in the restart-replay family. The delete half of the ack
-// bounds replay, the exit flush issues that delete on the way out, and the GuardStore
-// persists the conclusion the delete rests on. All three start from a conclusion the
-// Listener has already read. This one does not: the job concluded at GitHub, its
-// JobCompleted is in the queue, and the process goes away before the poll loop reads it.
-// Nothing the Listener holds says the job is over, so its assignment replays and a
-// restart builds a worker for a job that already ran.
-//
-// It needs no hard kill. A graceful stop is enough, which is what makes it wider than
-// the hard-kill window the GuardStore closes.
+// Tests for the unread-completion window: the job concluded at GitHub, its JobCompleted
+// is in the queue, and the process goes away before the poll loop reads it, so nothing
+// the Listener holds says the job is over. A graceful stop is enough. See
+// docs/design/02-architecture.md § 2.2 ("A conclusion the listener never read needs no
+// hard kill to strand its message").
 
 // blockingProvisioner holds the poll loop inside Provision until the Listener's context
 // is cancelled, which is how these tests put the loop where it cannot read the queue.

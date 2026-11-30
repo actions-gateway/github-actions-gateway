@@ -49,25 +49,20 @@ const (
 	AdmitAborted
 )
 
-// AdmitFunc gates job acquisition on available worker capacity. It is
-// called after a job is delivered but before the acquisition tier claims it from
-// GitHub. ok=false means there is no capacity: the caller skips the acquire,
-// leaving the job queued at GitHub for redelivery to a sibling session — rather
-// than claiming a job whose worker pod it cannot place, which would be cancelled
-// when the unrenewed lock lapses. ok=true returns release, which the caller
-// invokes exactly once when the admitted work ends — with AdmitProvisioned once a
-// worker pod has been asked for, AdmitAborted on any earlier return — so the
-// gate's in-flight count tracks only live jobs and its rate bucket is charged
-// once per pod rather than once per delivery.
+// AdmitFunc gates job acquisition on available worker capacity. It is called
+// after a job is delivered and before the acquisition tier claims it from GitHub.
+// ok=false means no capacity: the caller skips the acquire, leaving the job queued
+// at GitHub. ok=true returns release, which the caller invokes exactly once when
+// the admitted work ends: with AdmitProvisioned once a worker pod has been asked
+// for, AdmitAborted on any earlier return. That is what keeps the gate's in-flight
+// count to live jobs and charges its rate bucket once per pod, not per delivery.
 //
-// reason is set only when ok=false and names which rung refused (an AdmitReason*
-// constant); it becomes the `reason` label on
-// actions_gateway_jobs_admission_rejected_total so an operator can tell "at the
-// configured ceiling" from "out of namespace quota".
+// reason is set only when ok=false and names the rung that refused (an
+// AdmitReason* constant); it is the `reason` label on
+// actions_gateway_jobs_admission_rejected_total.
 //
-// The gate itself is the provisioner's in-memory per-owner reservation counter
-// (provisioner.Provisioner.Admit), which is why this type is protocol-neutral
-// even though the classic listener is its only caller today.
+// The gate is provisioner.Provisioner.Admit. See
+// docs/design/04-operational-flows.md § 4.2, step 2a.
 type AdmitFunc func(ctx context.Context) (release func(AdmitOutcome), ok bool, reason string)
 
 // AdmitReason* are the AdmitFunc rejection reasons, used verbatim as the `reason`
