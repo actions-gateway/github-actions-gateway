@@ -14,16 +14,10 @@ func backoffTestRequest() reconcile.Request {
 	return reconcile.Request{NamespacedName: types.NamespacedName{Namespace: "tenant", Name: "group"}}
 }
 
-// TestReconcileRateLimiter_RetryDelayStaysBounded is the reaper's liveness
-// guarantee stated at the work queue: however long a run of reconcile errors
-// lasts, the next attempt is never more than retryBackoffCap away.
-//
-// It matters because a reap deadline has no second carrier. The reconcile that
-// sees a Pending worker pod returns the time until it is due as RequeueAfter,
-// controller-runtime drops RequeueAfter on any reconcile that also returns an
-// error, and a pod sitting Pending raises no further watch event — so a run of
-// errors leaves the rate-limited retry as the only thing that can still deliver
-// the reap. Under client-go's default cap that retry reaches 1000s.
+// TestReconcileRateLimiter_RetryDelayStaysBounded pins the reaper's liveness
+// guarantee at the work queue: however long a run of reconcile errors lasts, the next
+// attempt is never more than retryBackoffCap away. See retryBackoffCap for why the
+// rate-limited retry is the only carrier a reap deadline has left.
 func TestReconcileRateLimiter_RetryDelayStaysBounded(t *testing.T) {
 	rl := reconcileRateLimiter()
 	req := backoffTestRequest()

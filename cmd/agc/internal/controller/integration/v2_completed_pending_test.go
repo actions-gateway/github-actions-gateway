@@ -14,18 +14,14 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// A scale-set worker pod whose job went terminal at GitHub while the pod was
-// still Pending can never start — the terminal JobCompleted reclaims the JIT-config
-// Secret the pod mounts, and a pod that has not mounted yet cannot mount one that is
-// gone. The reaper read the completion stamp only in its Running arm, so the pod sat out
-// the whole pendingPodDeadline (10m by default) holding a concurrency slot and a node,
-// and was then reported as a scheduling stall it never had. The v1.3.0-rc.3 dogfood gate
-// caught eight of them at once.
+// A scale-set worker pod whose job went terminal at GitHub while the pod was still
+// Pending can never start: the terminal JobCompleted reclaims the JIT-config Secret
+// the pod mounts. The reaper collects it on the completion stamp, not at
+// pendingPodDeadline (docs/design/02-architecture.md §2.2, "Worker-Pod Reaper").
 //
-// Proven here against a real apiserver so the reap rides the manager's Pod watch and
-// RequeueAfter loop rather than a hand-driven reconcile. envtest runs no kubelet, which
-// is exactly the state under test: a pod with an absent Secret volume stays Pending on
-// its own, so the test only has to supply the completion stamp.
+// Against a real apiserver so the reap rides the manager's Pod watch and RequeueAfter
+// loop. envtest runs no kubelet, so a pod with an absent Secret volume stays Pending
+// on its own and the test only supplies the completion stamp.
 
 // createV2WorkerPodMountingSecret creates a worker pod that mounts secretName as its
 // job-payload volume, the shape ProvisionScaleSetWorker builds. Nothing creates that

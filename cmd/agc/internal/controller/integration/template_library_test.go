@@ -21,22 +21,16 @@ import (
 const templateLibraryDir = "testdata/templates"
 
 // TestTemplateLibrary_Admitted applies every shipped library entry to a real
-// apiserver.
+// apiserver. The library's admission rule is that only what CI exercises may ship,
+// because a golden template is an implicit claim that it works. The dogfood e2e lane
+// runs real jobs on the two DinD entries, on demand; this is the part that runs for
+// every entry on every integration run, and the only thing that exercises `plain`.
 //
-// The library's admission rule is that only what CI exercises may ship, because
-// a golden template is an implicit claim that it works. The dogfood e2e lane
-// backs that claim for the two DinD entries by running real jobs on them, but it
-// is on-demand and covers no other entry. This is the part that runs for every
-// entry on every integration run, and it is the only thing that exercises `plain`
-// at all.
-//
-// What a real apiserver settles that reading the YAML cannot: the CRD's
-// structural schema, and the RunnerTemplateSpec CEL guardrails, which reject a
-// template that sets a reserved pod field (serviceAccountName, hostPID,
-// hostNetwork, hostIPC, or automountServiceAccountToken enabled) and a name over
-// the 52-character templateRef budget. Those are author-time rejections by
-// design, so a library entry that trips one is unappliable rather than silently
-// rewritten.
+// A real apiserver settles what reading the YAML cannot: the CRD's structural schema
+// and the RunnerTemplateSpec CEL guardrails, which reject a template that sets a
+// reserved pod field (serviceAccountName, hostPID, hostNetwork, hostIPC, or
+// automountServiceAccountToken enabled) or a name over the 52-character templateRef
+// budget. A library entry that trips one is unappliable, not silently rewritten.
 func TestTemplateLibrary_Admitted(t *testing.T) {
 	paths, err := filepath.Glob(filepath.Join(templateLibraryDir, "*", "template.yaml"))
 	require.NoError(t, err)

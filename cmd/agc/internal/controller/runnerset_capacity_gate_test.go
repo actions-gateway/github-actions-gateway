@@ -634,18 +634,12 @@ func TestCapacityGate_UnrecognizedModeFailsOpen(t *testing.T) {
 	assert.Contains(t, c.Message, `"Provision"`)
 }
 
-// TestCapacityGate_TheDangerousCombinationIsUnrepresentable is the whole reason for the
-// two-axis split.
-//
-// Before it, a RunnerSet could name its own signal, and naming SchedulerVerdict on an
-// elastic cluster meant refusing jobs on pods the autoscaler was about to rescue — the
-// one genuinely harmful misconfiguration this feature has, prevented only by
-// documentation. Now the signal is chosen from the gateway's cluster fact, so no value a
-// tenant can write produces scheduler-verdict gating where a node may still arrive.
-//
-// The set below does everything it can to be gated: it enables the gate and it has a
-// worker pod that has been Pending and Unschedulable for well past the grace. On an
-// elastic cluster it still must not gate, because nothing has said a node is not coming.
+// TestCapacityGate_TheDangerousCombinationIsUnrepresentable pins the two-input split:
+// the signal is chosen from the gateway's cluster fact, so no value a tenant can write
+// produces scheduler-verdict gating where a node may still arrive. The set below
+// enables the gate and has a worker pod Pending and Unschedulable well past the grace;
+// on an elastic cluster it still must not gate, because nothing has said a node is
+// not coming.
 func TestCapacityGate_TheDangerousCombinationIsUnrepresentable(t *testing.T) {
 	now := time.Now()
 	pod := stuckPod("worker-stuck", now)
@@ -966,18 +960,12 @@ func keyOf(rs *v2.RunnerSet) client.ObjectKey {
 
 // --- the kubelet's startup verdict ----------------------------------
 
-// TestCapacityGate_DeclinesOnAWorkerThatBoundAndCouldNotStart is the startup verdict's
-// headline assertion. `podUnschedulable` reads PodScheduled=False, so a worker that
-// binds to a node and then cannot pull its image trips no rung at all: it sits Pending
-// until the reaper deletes it at pendingPodDeadline, and every job delivered in that
-// window is claimed, spending a single-use JIT runner record and holding a GitHub job
-// lock.
-//
-// It asserts BOTH cluster facts, which is the design point rather than table padding.
-// The other two signals are selected by clusterCapacity.nodeAutoscaling because an
-// unschedulable pod may be the request that makes a node appear. A bound pod is not a
-// request for anything, so no autoscaler is waiting on it and the verdict is sound
-// wherever it is read.
+// TestCapacityGate_DeclinesOnAWorkerThatBoundAndCouldNotStart is the startup
+// verdict's headline assertion: podUnschedulable reads PodScheduled=False, so a worker
+// that binds and then cannot pull its image trips no other rung. It runs under both
+// cluster facts on purpose. The other two signals are selected by
+// clusterCapacity.nodeAutoscaling because an unschedulable pod may be the request for
+// a node; a bound pod is a request for nothing, so this verdict holds on either.
 func TestCapacityGate_DeclinesOnAWorkerThatBoundAndCouldNotStart(t *testing.T) {
 	const image = `Back-off pulling image "example.invalid/build-capable-runner:replace-me"`
 
@@ -1016,16 +1004,12 @@ func TestCapacityGate_DeclinesOnAWorkerThatBoundAndCouldNotStart(t *testing.T) {
 	}
 }
 
-// TestCapacityGate_StartupVerdictNeedsNoSchedulingGrace: the scheduling grace is half
-// pendingPodDeadline so WorkersUnschedulable cannot be set in the same pass the reaper
-// deletes its evidence. Copying that number here would be wrong in both
-// directions — pendingPodDeadline is deliberately generous FOR image pulls, so half of
-// it would admit minutes of doomed claims, while the kubelet reaches its verdict in
-// about two seconds (§9j).
-//
-// The backoff state is this signal's grace instead: it is the kubelet's conclusion
-// after an attempt, not a snapshot the next moment can overturn. So a pod far inside
-// the scheduling grace still gates.
+// TestCapacityGate_StartupVerdictNeedsNoSchedulingGrace: a pod far inside the
+// scheduling grace still gates. That grace is half pendingPodDeadline, so that
+// WorkersUnschedulable cannot be set in the pass the reaper deletes its evidence, and
+// pendingPodDeadline is generous for image pulls: half of it here would admit minutes
+// of doomed claims. The kubelet's backoff state is this signal's grace instead: its
+// conclusion after an attempt, not a snapshot the next moment can overturn.
 func TestCapacityGate_StartupVerdictNeedsNoSchedulingGrace(t *testing.T) {
 	now := time.Now()
 	// Created one second ago against a ten-minute deadline: nowhere near the

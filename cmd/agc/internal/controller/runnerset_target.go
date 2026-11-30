@@ -65,22 +65,14 @@ const (
 	proxyAttributionPortFirst = 8100
 	proxyAttributionPortLast  = 8132
 
-	// defaultNoProxy excludes cluster-internal traffic from the egress proxy so the
-	// proxy is only used for external (GitHub) traffic. The GMC sets the AGC's own
-	// NO_PROXY from the static half of the same list (its buildNoProxy in
-	// cmd/gmc/internal/controller/shared_agc_deployment.go); the AGC sets each
-	// worker's NO_PROXY here from the resolved EgressProxy.
-	//
-	// Worker pods reach in-cluster Services by DNS name only, and never talk to the
-	// API server — they run with automountServiceAccountToken: false and hold no
-	// kubeconfig — so this list is DNS plus loopback and nothing else. It is
-	// deliberately narrower than the AGC's, which additionally exempts the API
-	// server's ClusterIP because client-go dials it by IP. It no longer
-	// carries the kubeadm Service CIDR 10.96.0.0/12: that range is not the Service
-	// CIDR on any managed distribution, and on a cluster whose pod or node
-	// addresses fall inside it, it exempted arbitrary traffic from the tenant's
-	// egress attribution for no benefit. An operator who does need a ClusterIP
-	// range exempted names it in the EgressProxy's spec.noProxyCIDRs.
+	// defaultNoProxy excludes cluster-internal traffic from the egress proxy, and is the
+	// static half of each worker's NO_PROXY. Worker pods reach in-cluster Services by DNS
+	// name only and never talk to the API server, so the list is DNS plus loopback:
+	// narrower than the AGC's own (buildNoProxy in
+	// cmd/gmc/internal/controller/shared_agc_deployment.go), which also exempts the API
+	// server's ClusterIP because client-go dials it by IP. It carries no Service CIDR; an
+	// operator who needs a ClusterIP range exempted names it in the EgressProxy's
+	// spec.noProxyCIDRs. See docs/design/05-security.md §5.2.
 	defaultNoProxy = "svc.cluster.local,localhost,127.0.0.1"
 )
 
@@ -204,25 +196,17 @@ func (t *runnerSetTarget) QuotaCapacity(ctx context.Context, max int32) (int32, 
 	return provisioner.WorkerQuotaCapacity(ctx, t.client, t.key.Namespace, spec, active, max)
 }
 
-// CapacityDeclined is the placeability rung of the admission ladder: true when
-// this set opted into a capacity gate AND that gate is currently declining, which the
-// reconciler publishes as the WorkerCapacityDeclined condition.
+// CapacityDeclined is the placeability rung of the admission ladder: true when this
+// set opted into a capacity gate and the gate is declining, read from the published
+// WorkerCapacityDeclined condition, not re-derived. That keeps it a per-delivery
+// cache read, except in the latched state, where one pod list decides whether this
+// delivery is the probe: a latched gate declines only while a probe pod is
+// outstanding, so one job per deadline window gets through to re-test the cluster.
 //
-// Reading the published condition rather than re-deriving the verdict here is what
-// keeps the gate and the operator's view of it from ever disagreeing — the condition
-// IS the decision, and `kubectl describe runnerset` explains a stall completely. It
-// also keeps this a cheap per-delivery cache read, like Ceiling and QuotaExhausted,
-// instead of a pod list on the acquisition hot path — except in the latched state,
-// where one pod list decides whether this delivery is the probe: a latched
-// gate declines only while a probe pod is outstanding, so exactly one job per
-// deadline window gets through to re-test the cluster. Without that admission the
-// latch could never resolve on the classic tier — no probe pod would ever exist.
-//
-// Fail-open at every step: an unreadable set, a set that never opted in, and a set
-// whose condition has not been computed yet all yield false. The mode is re-checked
-// here even though the reconciler only publishes the condition for an opted-in set,
-// so that opting out takes effect on the very next delivered job rather than waiting
-// for a reconcile to retract the condition.
+// Fail-open at every step: an unreadable set, a set that never opted in, and a
+// condition not yet computed all yield false. The mode is re-checked here so that
+// opting out takes effect on the next delivered job, ahead of the reconcile that
+// retracts the condition.
 func (t *runnerSetTarget) CapacityDeclined(ctx context.Context) (bool, string) {
 	c := t.capacityGateCondition(ctx)
 	if c == nil {
@@ -237,19 +221,14 @@ func (t *runnerSetTarget) CapacityDeclined(ctx context.Context) (bool, string) {
 }
 
 // DeclinedCapacity is the integer form of the same rung, for the scale-set tier's
-// per-poll advertisement (a rung expressed in only one form ships
-// to only one tier). A live decline means "no room for another worker pod", so the
-// bound is this set's own non-terminal worker pods: GitHub keeps whatever it has
-// already assigned and is offered nothing more. In the latched state the
-// bound adds one probe slot whenever no probe pod is outstanding, because this tier
-// has no per-job decision point: without the slot the advertisement would snap back
-// to the full ceiling when the reaper cleared the gate's evidence — measured as a
-// burst of N wasted claims per deadline window — and with it the tier trickles at
-// one, the same rate the classic tier's per-delivery form allows.
+// per-poll advertisement. A live decline bounds the advertisement at this set's own
+// non-terminal worker pods: GitHub keeps what it has assigned and is offered nothing
+// more. In the latched state the bound adds one probe slot while no probe pod is
+// outstanding, since this tier has no per-job decision point.
 //
 // Bias-low by construction, like QuotaCapacity: the count is of pods the AGC can see,
-// which lags an assignment it has not provisioned yet. Under-advertising only delays
-// jobs; over-advertising would reproduce the claim-and-stall this rung exists to stop.
+// which lags an assignment it has not provisioned yet, and under-advertising only
+// delays jobs.
 func (t *runnerSetTarget) DeclinedCapacity(ctx context.Context, max int32) (int32, bool) {
 	c := t.capacityGateCondition(ctx)
 	if c == nil {

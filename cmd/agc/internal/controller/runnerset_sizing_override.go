@@ -13,25 +13,12 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/api/v2"
 )
 
-// The Throughput sizing profile's mechanism is the ABSENCE of a runner-container
-// CPU limit: requests come from the measured history, no CPU limit is set, and jobs
-// burst into idle node capacity. Anything that puts that limit back at admission
-// cancels the profile and rejects nothing — the pod is admitted,
-// status.sizingProfileState still reports Active, every other signal looks correct,
-// and jobs simply stop bursting.
-//
-// This reports the EFFECT, not a cause: the AGC built the pod without a CPU limit
-// and the apiserver admitted it with one, and comparing the two needs no new RBAC
-// (worker pods are already granted, listed, and watched), no LimitRange informer,
-// and no inference — a pod running a CPU limit the profile removed IS the failure.
-// Reading admission policies instead would see only a namespace LimitRange, while
-// a mutating webhook, a policy engine's mutate rule, or a VPA in Auto mode injects
-// the same limit just as silently. The existing worker-pod watch makes it
-// event-driven for free: the pod event that carries the injected limit is itself
-// what re-reconciles the set.
-//
-// The one thing the pod cannot tell us is WHO injected the limit, so the message says
-// what was observed and names the usual suspects rather than asserting a cause.
+// A Throughput worker pod admitted with a runner-container CPU limit has had its
+// profile cancelled by an admission mutation that rejects nothing. This file reports
+// that effect by comparing what the AGC built against what the apiserver admitted.
+// The pod cannot say who injected the limit, so the message names what was observed
+// and the usual suspects. Design: docs/design/appendix-h-v2-api-decomposition.md
+// §H.7.
 
 // applySizingProfileOverride upserts the SizingProfileOverridden condition by
 // comparing what the Throughput profile built against what the apiserver admitted.

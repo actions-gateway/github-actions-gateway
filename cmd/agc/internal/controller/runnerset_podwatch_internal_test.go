@@ -130,15 +130,13 @@ func podWatchFixture(t *testing.T, pod *corev1.Pod) (*RunnerSetReconciler, workq
 
 // TestWorkerPodHandler_RecoversDisruptedScaleSetWorkerOffTheEvent is the controller
 // half of event-driven recovery: the phase-change event for a drained scale-set worker
-// claims the pod and re-runs its run without Reconcile ever running — and still
-// enqueues the reconcile it always did, so nothing downstream of the watch changes.
+// claims the pod and re-runs its run without Reconcile ever running, and still
+// enqueues the reconcile it always did.
 //
-// The handler's context is cancelled the moment it returns, as controller-runtime's
-// event handler does per delivery, and the recovery has to outlive it: the envtest
-// twin went red on exactly that before the goroutine's context was detached. The
-// context is cancelled before the call rather than after it, because the fake client
-// answers the claim faster than a cancel racing the goroutine could land, and a live
-// apiserver does not.
+// The recovery has to outlive the handler's context, which controller-runtime cancels
+// per delivery. The context is cancelled before the call, not after: the fake client
+// answers the claim faster than a racing cancel could land, and a live apiserver does
+// not.
 func TestWorkerPodHandler_RecoversDisruptedScaleSetWorkerOffTheEvent(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()

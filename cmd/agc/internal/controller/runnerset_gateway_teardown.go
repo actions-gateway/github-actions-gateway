@@ -15,15 +15,11 @@ import (
 )
 
 // gatewayTerminating reports whether the RunnerSet's referenced ActionsGateway
-// exists and carries a deletion timestamp.
-//
-// The trigger is deliberately a terminating gateway rather than a missing one. A
-// gateway that is gone is the resting state after teardown and also the gap an
-// operator sees between deleting and re-applying a gateway; reaping there would
-// destroy live workers on a recreate, and a restarted AGC cannot tell that gap from
-// a real teardown. A deletion timestamp is unambiguous, and it is set before the GMC
-// deletes anything — which is the only window in which the AGC still holds the RBAC
-// to reap.
+// exists and carries a deletion timestamp. A missing gateway is not the trigger: it
+// is also the gap between deleting and re-applying one, where reaping would destroy
+// live workers, and a restarted AGC cannot tell that gap from a teardown. The
+// deletion timestamp is set before the GMC deletes anything, which is the only window
+// in which the AGC still holds the RBAC to reap.
 func gatewayTerminating(ctx context.Context, c client.Client, rs *v2.RunnerSet) (bool, error) {
 	var gw v2.ActionsGateway
 	key := types.NamespacedName{Namespace: rs.Namespace, Name: rs.Spec.GatewayRef.Name}
@@ -37,20 +33,15 @@ func gatewayTerminating(ctx context.Context, c client.Client, rs *v2.RunnerSet) 
 }
 
 // reconcileGatewayTerminating quiesces a RunnerSet whose ActionsGateway is being
-// deleted: it stops both acquisition tiers so no further job is taken, then deletes
-// every worker pod the set still has.
-//
-// The AGC is the only reaper those pods have — they are owned by the RunnerSet, which
-// survives gateway deletion by design, so nothing else would ever release them and
-// their node-disruption-safety annotations pin the node until the kubelet's
-// activeDeadlineSeconds fires up to maxWorkerLifetime later. The GMC holds its
-// teardown open until status.activeJobs/pendingJobs reach zero, so this runs while the
-// AGC still has its ServiceAccount and RoleBinding.
+// deleted: it stops both acquisition tiers, then deletes every worker pod the set
+// still has. The pods are owned by the RunnerSet, which outlives the gateway, so the
+// AGC is their only reaper; left alone they pin their nodes until the kubelet's
+// activeDeadlineSeconds fires. See docs/design/02-architecture.md §2.2, "Worker-Pod
+// Reaper".
 //
 // It runs before reference resolution: a set whose template or proxy is also missing
-// still has to reap. Deletes are issued, not awaited — once a pod carries a deletion
-// timestamp the kubelet finishes it with no controller involved, which is exactly the
-// property being restored here.
+// still has to reap. Deletes are issued, not awaited; the kubelet finishes a pod that
+// carries a deletion timestamp with no controller involved.
 func (r *RunnerSetReconciler) reconcileGatewayTerminating(ctx context.Context, log *slog.Logger, rs *v2.RunnerSet) (ctrl.Result, error) {
 	key := types.NamespacedName{Namespace: rs.Namespace, Name: rs.Name}
 

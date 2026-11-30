@@ -10,22 +10,15 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/scaleset"
 )
 
-// TestScaleSetStubConfigURL pins the fake-GitHub re-point, whose whole job is to swap
-// the https scheme a gateway is FORCED to declare (CRD pattern + webhook) for the
-// plaintext one the stub serves. The org (or owner/repo) path must survive: the client
-// derives the runners REST prefix from it and rejects a pathless config URL outright,
-// so dropping the path would wedge the bootstrap rather than merely misaddress it.
+// TestScaleSetStubConfigURL pins the fake-GitHub re-point: it swaps the https scheme a
+// gateway is forced to declare for the plaintext one the stub serves, and the org (or
+// owner/repo) path must survive. The negative cases are the load-bearing ones: a
+// gateway not already naming the stub's host:port is left alone, so one pointed at an
+// unreachable host still fails to bootstrap where the stub env is set.
 //
-// The negative cases are the load-bearing ones. The rewrite applies only to a gateway
-// already naming the stub's host:port; anything else is left alone, so a gateway
-// deliberately pointed at an unreachable host still fails to bootstrap on a cluster
-// where the stub env is set. The first shipped form rewrote every gateway, which
-// silently started the listener E2E_AGC_ScaleSetRecovery requires to stay down and
-// turned that spec red in CI.
-//
-// The API base is deliberately not asserted here: it is derived from whatever config
-// URL this returns, by the same githubapp.DeriveAPIBaseURL the production path uses,
-// so the GHES rule lives in exactly one place.
+// The API base is not asserted here: it is derived from the returned config URL by
+// the same githubapp.DeriveAPIBaseURL the production path uses, so the GHES rule
+// lives in one place.
 func TestScaleSetStubConfigURL(t *testing.T) {
 	const stub = "http://fakegithub.e2e-infra.svc.cluster.local:8080"
 	cases := []struct {

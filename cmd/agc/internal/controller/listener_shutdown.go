@@ -9,22 +9,12 @@ import (
 )
 
 // listenerShutdown is a manager.Runnable that drains a reconciler's listener
-// goroutines when the manager's context is cancelled (SIGTERM).
-//
-// It exists because nothing else waits for them. Listener goroutines are
-// spawned from Reconcile onto the manager's context, so a SIGTERM cancels them —
-// but mgr.Start does not track them, so it returned as soon as the controllers
-// stopped and main() exited out from under every goroutine still unwinding its
-// poll loop. Each one deletes its session in an exit defer, so the process
-// was routinely killed mid-DELETE: the AGC leaked GitHub-side sessions on every
-// rollout, and those sessions hold their runner records online until GitHub
-// expires them server-side.
-//
-// Registering the drain as a Runnable puts it inside the manager's graceful
-// shutdown: mgr.Start now blocks on Start returning, which happens only after
-// every listener goroutine has run its exit defer. The manager's
-// GracefulShutdownTimeout (30s by default) caps the wait; each session DELETE is
-// itself bounded well inside that.
+// goroutines when the manager's context is cancelled (SIGTERM). mgr.Start does not
+// track goroutines spawned from Reconcile, so without it the process exits while they
+// are still deleting their sessions, and a leaked session holds its runner records
+// online until GitHub expires it. As a Runnable the drain is inside the manager's
+// graceful shutdown, whose GracefulShutdownTimeout (30s by default) caps the wait.
+// See docs/development/kubernetes-conventions.md § Graceful shutdown (SIGTERM), rule 2.
 type listenerShutdown struct {
 	// stop drains every listener poll loop the owning reconciler runs and returns a
 	// channel closed once every one has exited.

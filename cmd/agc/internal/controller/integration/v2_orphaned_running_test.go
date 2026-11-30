@@ -14,17 +14,14 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// A ScaleSet worker that registers but never receives its job sits at
-// "Listening for Jobs" forever. The reaper counted PodRunning as active with no
-// deadline of any kind, so such a pod held a concurrency slot, a quota slot, and a
-// node until an operator deleted it by hand. The deadline now comes from the
-// completion stamp the scale-set listener writes when GitHub reports the job
-// terminal, which is why it is durable across an AGC restart — it lives on the pod.
+// A ScaleSet worker that registers but never receives its job sits at "Listening for
+// Jobs" forever. Its deadline comes from the completion stamp the scale-set listener
+// writes on the pod when GitHub reports the job terminal, which is why it survives an
+// AGC restart (docs/design/02-architecture.md §2.2, "Worker-Pod Reaper").
 //
-// Proven here against a real apiserver so the reap rides the manager's Pod watch and
-// RequeueAfter loop rather than a hand-driven reconcile. envtest runs no kubelet, so
-// the test plays that role: it drives the pod to Running through the status
-// subresource and back-dates the stamp past the grace instead of waiting it out.
+// Against a real apiserver so the reap rides the manager's Pod watch and RequeueAfter
+// loop. envtest runs no kubelet, so the test drives the pod to Running through the
+// status subresource and back-dates the stamp past the grace.
 
 // markRunningWithCompletedJob drives pod to Running and stamps it as if its job went
 // terminal at GitHub completedAgo in the past. An empty completedAgo leaves the pod

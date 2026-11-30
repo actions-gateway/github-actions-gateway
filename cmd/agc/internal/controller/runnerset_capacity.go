@@ -15,37 +15,21 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// Worker-capacity conditions on the v2 RunnerSet. This is the v2 port of the
-// two v1 RunnerGroup evaluations that a stalled set would otherwise hide behind a
-// rising status.pendingJobs with Ready=True:
-//   - the two-tier namespace-ResourceQuota ladder (WorkerQuotaPressure/Exceeded),
-//     whose core is in worker_quota.go, and
-//   - the scheduler-verdict signal (WorkersUnschedulable), whose core is in
-//     workers_unschedulable.go.
-//
-// Both reuse the owner-agnostic cores (evalWorkerQuotaFor,
-// countActiveWorkerPodsByLabel, evalWorkersUnschedulableForPods), fed the pod shape
-// from the resolved RunnerTemplate and the ceiling from spec.priorityTiers/maxWorkers.
-//
-// A third, v2-only, joins them: the kubelet's startup verdict (WorkersNotStarting).
-// That one is computed by the same shared core but published nowhere on v1,
-// because a RunnerGroup has no capacity gate for the fact to have reached first.
-//
-// None of them gates Ready — they are advisory capacity signals, mirroring v1.
+// Worker-capacity conditions on the v2 RunnerSet: the namespace-ResourceQuota ladder
+// (WorkerQuotaPressure/Exceeded, core in worker_quota.go), the scheduler's verdict
+// (WorkersUnschedulable, core in workers_unschedulable.go), and the kubelet's startup
+// verdict (WorkersNotStarting), which v1 computes and does not publish. All are
+// advisory: none gates Ready.
 
 // applyWorkerCapacityConditions computes and merges the WorkerQuota ladder and the
 // WorkersUnschedulable and WorkersNotStarting conditions onto the RunnerSet status,
-// emitting a Warning Event on a genuine False→True transition of either signal (never
-// every reconcile). It is called on both acquisition paths (classic and scale-set)
-// after references resolve, with the resolved worker template supplying the quota
-// footprint and the resolved gateway supplying the cluster facts the capacity gate
-// depends on.
+// emitting a Warning Event only on a False→True transition. tmpl supplies the quota
+// footprint and gw the cluster facts the capacity gate depends on.
 //
-// It returns the soonest re-check any of those signals needs (0 = none), which the
-// caller folds into RequeueAfter. Two sources, because the Pod watch fires on phase
-// changes only and both signals move without one: a Pending pod crossing its
-// scheduling grace, and a bound pod that has yet to declare a startup verdict
-// either way (that verdict is published on every set, gated or not).
+// It returns the soonest re-check any signal needs (0 = none) for the caller to fold
+// into RequeueAfter. The Pod watch fires on phase changes only, and two signals move
+// without one: a Pending pod crossing its scheduling grace, and a bound pod that has
+// yet to declare a startup verdict.
 func (r *RunnerSetReconciler) applyWorkerCapacityConditions(ctx context.Context, rs *v2.RunnerSet, tmpl *v2.RunnerTemplateSpec, gw *v2.ActionsGateway) time.Duration {
 	wq := r.evalRunnerSetWorkerQuota(ctx, rs, tmpl)
 	meta.SetStatusCondition(&rs.Status.Conditions, metav1.Condition{
@@ -89,19 +73,14 @@ func (r *RunnerSetReconciler) applyWorkerCapacityConditions(ctx context.Context,
 }
 
 // applyWorkersNotStartingCondition publishes the kubelet's startup verdict as its own
-// advisory condition, emitting a Warning Event on a genuine False->True
-// transition and never every reconcile.
+// advisory condition, emitting a Warning Event only on a False->True transition. It
+// is published whether or not the set opted into spec.capacityGate: the fact is an
+// observation, not a decision, and an ungated set would otherwise report nothing
+// between the kubelet's verdict and the reaper's WorkerPodStuckPending Event.
 //
-// Unconditional, unlike the capacity gate beside it: the fact is an observation, not a
-// decision, so it is reported whether or not the set opted into spec.capacityGate. That
-// is the whole point of the condition. Before it, the same evaluation reached an
-// operator only through WorkerCapacityDeclined/PodsNotStarting, which is present
-// only on a gated set, so the default set published nothing between the kubelet's
-// verdict and the reaper's WorkerPodStuckPending Event one pendingPodDeadline later.
-//
-// Set False rather than removed when clear, mirroring WorkersUnschedulable and NOT
-// WorkerCapacityDeclined: absence is meaningful for the gate (it says "this set has no
-// gate") and meaningless here, where every set is evaluated.
+// Set False rather than removed when clear, like WorkersUnschedulable and unlike
+// WorkerCapacityDeclined: absence means "this set has no gate" there and nothing
+// here, where every set is evaluated.
 func (r *RunnerSetReconciler) applyWorkersNotStartingCondition(rs *v2.RunnerSet, unsched workersUnschedulable) {
 	notStarting := len(unsched.notStartingPods) > 0
 	reason := v2.ReasonWorkersStarting
@@ -132,23 +111,14 @@ func soonest(a, b time.Duration) time.Duration {
 	return a
 }
 
-// applyCapacityGateCondition publishes the WorkerCapacityDeclined condition — the
-// decision the admission ladder's placeability rung reads back. The rung does
-// not re-derive the verdict; this condition IS the decision, so an operator's
-// `kubectl describe` and the AGC's intake behavior cannot disagree. It returns the
-// re-check interval the gate's own signal needs (0 = none), which the caller folds
-// into RequeueAfter.
+// applyCapacityGateCondition publishes the WorkerCapacityDeclined condition, which
+// the admission ladder's placeability rung reads back instead of re-deriving the
+// verdict. It returns the re-check interval the gate's signal needs (0 = none).
 //
-// Every mode is fed by the WorkersUnschedulable evaluation the caller just computed
-// rather than by a second pod list: on a fixed-size cluster the gate IS that evaluation,
-// and on an elastic one it reads Events for exactly the pods it found stuck. Computing the
-// stuck set twice would let the two disagree across a single reconcile, and would
-// double the pod-list cost of the rung.
-//
-// A set that did not opt in carries NO such condition at all: it is removed rather
-// than published False. Absence is what the default costs — no cost, no stale alarm
-// after opting out, and the condition's presence is itself the "this set has a
-// capacity gate" signal.
+// Every mode is fed the WorkersUnschedulable evaluation the caller just computed, not
+// a second pod list, so the two cannot disagree within one reconcile. A set that did
+// not opt in has the condition removed, not published False: its presence is the
+// "this set has a capacity gate" signal, and opting out leaves no stale alarm.
 func (r *RunnerSetReconciler) applyCapacityGateCondition(ctx context.Context, rs *v2.RunnerSet, unsched workersUnschedulable, gw *v2.ActionsGateway) time.Duration {
 	mode := runnerSetCapacityGateMode(rs)
 	if mode == v2.CapacityGateModeOff {
@@ -196,34 +166,22 @@ func (r *RunnerSetReconciler) applyCapacityGateCondition(ctx context.Context, rs
 }
 
 // capacityGateLatchHolds reports whether a fresh not-declined verdict must instead
-// retain the previous decline as the latched AwaitingProbe state.
-//
-// Entry is deliberately narrow — all four must hold:
+// retain the previous decline as the latched AwaitingProbe state. All four must hold:
 //
 //   - The condition is currently True (a live decline, or an already-held latch).
-//   - The gate actually evaluated and found capacity (reason CapacityAvailable). An
-//     unsupported mode's fail-open is not a capacity verdict and must not latch.
-//   - No stuck pod exists. A not-declined verdict reached WITH stuck pods present is
-//     the autoscaler's own answer (an acting signal, or fail-open on an unreadable or
-//     unrecognized vocabulary), and there the fail-open contract owns the decision.
-//     A not-starting pod needs no arm here — that verdict declines outright, so a
-//     fresh CapacityAvailable already means there is none.
-//   - No worker pod has STARTED since the condition became True. A post-decline
-//     container start — whenever the pod was created — is capacity returning, and
-//     clears.
+//   - The gate evaluated and found capacity (reason CapacityAvailable). An unsupported
+//     mode's fail-open is not a capacity verdict and must not latch.
+//   - No stuck pod exists. Not-declined with stuck pods present is the autoscaler's
+//     own answer, and fail-open owns it. A not-starting pod declines outright.
+//   - No worker pod has started since the condition became True, whenever the pod
+//     was created. A container start, not a bind, is what releases: a probe pod binds
+//     within a second and only reveals seconds later that it cannot start. A pod that
+//     starts has necessarily bound, so this costs a healthy probe only that gap.
 //
-// The latch releases on a start rather than a bind. Binding is a proxy
-// for "a worker can run here", and the kubelet's startup verdict is exactly the case
-// where the proxy is wrong: a probe pod binds within a second and only reveals that
-// it cannot start seconds later, so releasing on the bind would restore the full
-// advertisement inside that gap — reintroducing the §9e no-op this latch removed. For
-// the two placeability reasons the stronger evidence is free, since a pod that starts
-// has necessarily bound; it costs a healthy probe the seconds between the two.
-//
-// Holding on ABSENCE of evidence inverts the rung's fail-open habit, and is safe
-// only because the latch never closes intake: its floor is one probe job per
-// deadline window, so the cost of a wrongly-held latch is a briefly-throttled
-// tenant, never a starved one.
+// Holding on absence of evidence inverts the rung's fail-open habit, which is safe
+// because the latch never closes intake: its floor is one probe job per deadline
+// window, so a wrongly-held latch throttles a tenant and never starves one. Design:
+// docs/design/04-operational-flows.md §4.2, step 2a.
 func capacityGateLatchHolds(prev *metav1.Condition, freshReason string, unsched workersUnschedulable) bool {
 	if prev == nil || prev.Status != metav1.ConditionTrue {
 		return false
@@ -250,20 +208,12 @@ func latchedCapacityMessage(prev *metav1.Condition) string {
 }
 
 // evalCapacityGate resolves an enabled gate to a verdict, the condition reason and
-// message that explain it, and the re-check interval its signal needs.
-//
-// Two inputs, from two parties. The MODE is the tenant's: how hard should this
-// set try not to claim work it cannot run. The SIGNAL is chosen from the platform
-// operator's cluster fact, because whether an unschedulable pod is waste or a pending
-// request is a property of the cluster, not of the set — and a tenant asked to assert
-// it would be speaking for infrastructure they may not own. Splitting them is what
-// makes the dangerous combination (gating on the scheduler's verdict where an
-// autoscaler was about to add a node) unrepresentable rather than merely documented.
-//
-// An unrecognized mode fails OPEN rather than falling through to an implemented one.
-// The CRDs ship as their own chart and can be upgraded ahead of the AGC, so a mode a
-// newer CRD accepts can reach an older AGC; treating it as "some gate, near enough"
-// would apply semantics the operator did not ask for.
+// message that explain it, and the re-check interval its signal needs. The mode is
+// the tenant's; the signal is chosen from the platform operator's cluster fact on gw,
+// so no tenant value can gate on the scheduler's verdict where a node may still
+// arrive. An unrecognized mode fails open: the CRDs ship as their own chart, so a
+// newer CRD's mode can reach an older AGC. Design:
+// docs/design/04-operational-flows.md §4.2, step 2a, "Two inputs, from two parties".
 func (r *RunnerSetReconciler) evalCapacityGate(ctx context.Context, mode string, unsched workersUnschedulable, gw *v2.ActionsGateway) (declined bool, reason, message string, recheck time.Duration) {
 	if mode != v2.CapacityGateModeObserve {
 		// Nothing is evaluated, so nothing is worth coming back for either.
@@ -297,24 +247,15 @@ func (r *RunnerSetReconciler) evalCapacityGate(ctx context.Context, mode string,
 }
 
 // startupVerdictRecheck is how often a gated set re-reads a bound worker pod that is
-// still Pending with no startup verdict either way.
-//
-// A periodic re-check is required, not merely nice, for the reason the elastic path
-// needs one: the Pod watch drops updates that change no phase, and a pod entering
-// ImagePullBackOff changes none — so without it nothing would wake the reconciler
-// between the pod's creation and its pendingPodDeadline reap, and the gate would
-// learn of an unpullable image ten minutes after the kubelet did.
-//
-// It is a third of the elastic path's interval because it costs a third of nothing:
-// that path spends uncached Event reads per stuck pod, while this one re-reads a pod
-// list the reconcile already holds. §9j measured the kubelet reaching its verdict ~2s
-// after the pod is created, so the interval — not the signal — is what bounds how
-// long intake continues past the decision, and it bounds it at seconds against a
-// ten-minute default deadline.
-//
-// Only the undecided direction needs it. Recovery does not: a pod that finally starts
-// goes Pending→Running and a pod that is reaped is deleted, and the watch delivers
-// both.
+// still Pending with no startup verdict either way. The Pod watch drops updates that
+// change no phase, and entering ImagePullBackOff changes none, so without the
+// re-check the gate would learn of an unpullable image at the pendingPodDeadline
+// reap. It is a third of the elastic path's interval because it re-reads a pod list
+// the reconcile already holds, where that path spends uncached Event reads per stuck
+// pod. The kubelet reaches its verdict about 2s after the pod is created (measured
+// on kind), so this interval is what bounds how long intake continues past it.
+// Recovery needs no re-check: a pod that starts changes phase and a reaped one is
+// deleted, and the watch delivers both.
 const startupVerdictRecheck = 10 * time.Second
 
 // startupRecheck returns the re-check a not-yet-decided bound worker pod needs, or 0
@@ -382,20 +323,15 @@ const autoscalerVerdictRecheck = 30 * time.Second
 // truncation can only under-gate, which is the safe direction.
 const maxAutoscalerVerdictPodReads = 8
 
-// evalAutoscalerVerdictGate is the elastic-cluster path: gate only when the autoscaler
-// itself has recorded, against one of this set's stuck worker pods, that it will not
-// add a node for it.
-//
-// Reads are scoped twice over — only for pods the WorkersUnschedulable evaluation
-// already found stuck past the scheduling grace, and only up to
-// maxAutoscalerVerdictPodReads of them — so a healthy set costs nothing at all and a
-// badly-stuck one costs a bounded handful of field-selected reads per re-check.
-//
-// Fail-open at every step: no stuck pods, no wired Event reader, an unreadable Event
-// list, and an autoscaler whose vocabulary is not recognized all leave intake exactly
-// as it is today. A read error does not abort the scan — a later pod may still carry a
-// recognized declination — but it is reported in the message when nothing gated, so an
-// operator sees "the gate could not evaluate" rather than a bare "capacity available".
+// evalAutoscalerVerdictGate is the elastic-cluster path: it gates only when the
+// autoscaler has recorded, against one of this set's stuck worker pods, that it will
+// not add a node for it. Events are read only for pods the WorkersUnschedulable
+// evaluation found stuck past the scheduling grace, and for at most
+// maxAutoscalerVerdictPodReads of them, so a healthy set costs no reads. It fails
+// open at every step: no stuck pods, no wired Event reader, an unreadable Event list,
+// and an unrecognized vocabulary all leave intake as it is. A read error does not
+// abort the scan, since a later pod may still carry a declination, but it is
+// reported in the message when nothing gated.
 func (r *RunnerSetReconciler) evalAutoscalerVerdictGate(ctx context.Context, unsched workersUnschedulable) (bool, string, string, time.Duration) {
 	if len(unsched.stuckPods) == 0 {
 		return false, v2.ReasonCapacityAvailable,
@@ -512,16 +448,13 @@ func (r *RunnerSetReconciler) evalRunnerSetWorkerQuota(ctx context.Context, rs *
 }
 
 // runnerSetWorkerPodSpec returns the pod spec of the worker this set would provision
-// right now: the resolved template's pod spec with the sizing profile applied,
-// exactly as runnerSetTarget.Resolve builds it. Shared by the
-// WorkerQuota conditions and the admission gate's quota rung so both size a
-// worker identically and cannot contradict each other on a Binpack/Throughput
-// profile. Static/no profile passes the template through untouched. A nil template
+// right now: the resolved template's pod spec with the sizing profile applied, as
+// runnerSetTarget.Resolve builds it. The WorkerQuota conditions and the admission
+// gate's quota rung share it so both size a worker identically. A nil template
 // (references unresolved) yields nil.
 //
 // The whole spec, not just its containers: a worker's quota charge includes its
-// native sidecars and its RuntimeClass overhead, and the DinD/Kata shapes this set
-// most often carries declare the expensive half as a native sidecar.
+// native sidecars and its RuntimeClass overhead.
 func runnerSetWorkerPodSpec(rs *v2.RunnerSet, tmpl *v2.RunnerTemplateSpec) *corev1.PodSpec {
 	if tmpl == nil {
 		return nil

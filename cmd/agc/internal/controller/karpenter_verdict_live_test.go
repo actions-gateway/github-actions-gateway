@@ -1,20 +1,12 @@
 //go:build karpenter
 
-// Package controller's live Karpenter test — the second arm of the
-// drift gate whose cluster-autoscaler arm is autoscaler_verdict_live_test.go.
-//
-// This is the arm that NEEDS a live counterpart most: Karpenter's declination
-// shares kube-scheduler's reason string, FailedScheduling, so the matcher's
-// entire Karpenter arm is the reporter discrimination — and the failure mode
-// is double-silent. If upstream ever stopped attributing its events, every
-// Karpenter declination would be read as the scheduler's own noise, the gate
-// would never close on any Karpenter cluster, and no test against recorded
-// samples could notice, because the samples carry the old attribution forever.
-//
-// scripts/e2e/karpenter-cluster.sh stands the cluster up (a real Karpenter built
-// from the pinned upstream tag, provisioning fake kwok nodes); `make
-// test-karpenter` runs this. Same posture as the CA arm: not in `make check`
-// or per-PR CI — it runs on the PRs that move the pins.
+// Package controller's live Karpenter test, the second arm of the drift gate whose
+// cluster-autoscaler arm is autoscaler_verdict_live_test.go. Karpenter's declination
+// shares kube-scheduler's reason, FailedScheduling, so the matcher's Karpenter arm is
+// the reporter discrimination alone, and recorded samples keep the old attribution
+// whatever upstream does. scripts/e2e/karpenter-cluster.sh stands the cluster up and
+// `make test-karpenter` runs this; it is not in `make check`. See
+// docs/development/testing.md § The live-autoscaler drift gate.
 package controller
 
 import (

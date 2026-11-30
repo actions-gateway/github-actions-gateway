@@ -13,20 +13,14 @@ import (
 // headroom over the observed per-job peak when LimitHeadroomPercent is unset.
 const defaultThroughputHeadroomPercent = 150
 
-// Sizing-profile actuation. applySizingProfile is called from
-// runnerSetTarget.Resolve on every acquired job, so it reads the freshest
-// persisted history (status.sizingRecommendation — the same store the sampler
-// re-seeds from) and a spec edit takes effect on the next job without a
-// restart. The transform:
-//
-//   - only ever writes the cpu/memory keys — extended resources (GPUs) pass
-//     through byte-identical, preserving the shape's job-selected identity;
-//   - is whole-pod for the history-based profiles: Binpack/Throughput apply
-//     only when EVERY template container has a confident recommendation
-//     (usage.MinSamplesForDrift), otherwise the pod provisions with the
-//     template's static values (predictable QoS beats partial actuation);
-//   - deep-copies the template before mutating, so the informer-cached
-//     RunnerTemplate object is never written through.
+// Sizing-profile actuation. applySizingProfile runs from runnerSetTarget.Resolve on
+// every acquired job, reading status.sizingRecommendation, so a spec edit takes
+// effect on the next job without a restart. It writes only the cpu/memory keys, so
+// extended resources (GPUs) pass through byte-identical. Binpack/Throughput apply
+// only when every template container has a confident recommendation
+// (usage.MinSamplesForDrift); otherwise the pod keeps the template's static values,
+// since predictable QoS beats partial actuation. The template is deep-copied before
+// mutating, so the informer-cached RunnerTemplate is never written through.
 
 // sizingProfileApplies reports whether the configured profile would actuate
 // given the persisted recommendation — the single predicate shared by the

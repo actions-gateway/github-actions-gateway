@@ -6,51 +6,19 @@ import (
 	corev1 "k8s.io/api/core/v1"
 )
 
-// On a cluster that can grow, the capacity gate reads the cluster autoscaler's OWN
-// declination off a stuck worker pod's Events, rather than the scheduler's verdict.
+// On a cluster that can grow, the capacity gate reads the cluster autoscaler's own
+// declination off a stuck worker pod's Events, not the scheduler's verdict: an
+// unschedulable pod there is the request for a node. Design:
+// docs/design/appendix-h-v2-api-decomposition.md §H.7, "How the elastic-cluster
+// signal is read".
 //
-// # Why the source has to change on an elastic cluster
-//
-// Where nothing can add a node, the gate reads PodScheduled=False/Unschedulable, sound
-// only where nothing will act on that pod. Where an autoscaler runs, an unschedulable
-// pod IS the request for a node, so gating on it suppresses the very signal that would
-// have rescued the tenant. Only the autoscaler declaring that it will not act is
-// evidence that no node is coming (docs/design/appendix-d-alternatives-considered.md
-// §D.8).
-//
-// # Two matchers, not a provider abstraction
-//
-// Both open-source autoscaler projects emit these events from shared core code that
-// every cloud provider vendors — cluster-autoscaler from
-// processors/status/eventing_scale_up_processor.go and Karpenter from
-// pkg/controllers/provisioning/scheduling/events.go — so ~46 provider
-// implementations collapse to two event vocabularies. The managed offerings are not a
+// Two event vocabularies are recognized, each emitted from shared core code that
+// every cloud provider vendors: cluster-autoscaler's
+// processors/status/eventing_scale_up_processor.go and Karpenter's
+// pkg/controllers/provisioning/scheduling/events.go. The managed offerings are not a
 // third: GKE's autoscaler is CA-derived, EKS runs upstream CA or Karpenter, AKS runs
-// CA or Node Auto Provisioning (which is Karpenter), OpenShift's MachineAutoscaler
-// wraps CA.
-//
-// # The safety asymmetry, and what it buys
-//
-// A missed declination costs nothing: the gate stays open, which is exactly today's
-// behavior. A wrongly-read one starves a tenant of jobs the cluster would have run. So
-// recognition stays deliberately narrow and broad autoscaler coverage is explicitly
-// not a goal — a proprietary optimizer that emits its own vocabulary, or no events at
-// all, simply never closes this gate.
-//
-// Two consequences of that asymmetry are load-bearing here:
-//
-//   - FailedScheduling is ALSO kube-scheduler's own reason, so it may only be read as
-//     a declination when the event positively did not come from the scheduler. The
-//     discriminator is the reporting controller, never the reason string alone.
-//   - An autoscaler that declined and then acted must reopen the gate. The verdict is
-//     therefore whichever relevant event is NEWEST, not merely whether a declination
-//     exists — a pod declined on one loop and scaled up for on the next is being
-//     rescued, and gating on the stale declination would starve exactly the tenant
-//     this mode exists to protect.
-//   - Recency alone is not enough, because one autoscaler loop can emit BOTH verdicts
-//     for one pod, milliseconds apart and with the declination last. Two events that
-//     close together are concurrent rather than sequential, and a concurrent pair
-//     resolves open — see autoscalerConcurrencyWindow.
+// CA or Node Auto Provisioning (which is Karpenter), and OpenShift's
+// MachineAutoscaler wraps CA.
 
 // Event reasons the two autoscaler projects emit on a pending pod. Each project has
 // one declination reason and one acting reason; nothing else is recognized.
@@ -76,37 +44,18 @@ const (
 const defaultSchedulerName = "default-scheduler"
 
 // autoscalerConcurrencyWindow is how far apart an acting event and a later declination
-// must be before the declination is read as superseding it rather than as having been
-// emitted alongside it. Inside the window the pair resolves to not-declined.
+// must be before the declination supersedes it. Inside the window the pair is one
+// autoscaler loop's own output and resolves to not-declined: cluster-autoscaler emits
+// both verdicts for one pod milliseconds apart, declination last (measured on v1.36.1).
 //
-// # Why a window and not a strict timestamp comparison
-//
-// A real cluster-autoscaler emits both verdicts for one pod inside one loop: measured
-// against v1.36.1, TriggeredScaleUp at 14:05:19.348 and NotTriggerScaleUp for the SAME
-// pod at 14:05:19.352 — the first scale-up round found a plan, a second round with the
-// upcoming node still could not place the pod. A node IS arriving, so the only correct
-// reading is not-declined, and strict recency reads the 4ms-later declination instead.
-//
-// That case resolved correctly before this window existed, but only by accident of
-// recorder generation: CA records through the legacy recorder, whose one-second
-// resolution collapsed the two events into a tie, and ties already resolved open. The
-// same pair from a microsecond-resolution recorder would have gated a set the cluster
-// was growing for. Neither project records through that generation today — measured
-// live for both (CA v1.36.1, Karpenter v1.14.0: LastTimestamp set, EventTime null) —
-// but nothing pins them to the legacy one, and the window is what keeps a future
-// migration from reintroducing the accident. It makes the verdict a property of the
-// autoscaler's behavior rather than of how its events happen to be timestamped, and
-// errs no less open than legacy quantization does in either generation.
-//
-// # Why one second
-//
-// It has to exceed the spread of one loop's own events (milliseconds, above) and stay
-// well below the gap between loops, so a declination from a LATER loop still gates —
-// that direction is the whole point of the recency rule and is the negative control in
-// the tests. Both projects' cadences leave a wide margin: cluster-autoscaler's default
-// --scan-interval is 10s and Karpenter's provisioning batch is bounded at 10s. One
-// second is also the legacy recorder's quantum, so the generation that ships today
-// behaves the same way whether or not this window is applied.
+// One second exceeds the spread of one loop's events and stays well below the gap
+// between loops (cluster-autoscaler's default --scan-interval is 10s and Karpenter's
+// provisioning batch is bounded at 10s), so a declination from a later loop still
+// gates. It is also the quantum of the legacy Event recorder both projects record
+// through (CA v1.36.1 and Karpenter v1.14.0 set LastTimestamp and leave EventTime
+// null), which collapses such a pair into a tie that already resolves open; the
+// window keeps a move to a microsecond-resolution recorder from gating a set the
+// cluster is growing for. Design: docs/design/appendix-h-v2-api-decomposition.md §H.7.
 const autoscalerConcurrencyWindow = time.Second
 
 // autoscalerEventClass is what one Event says about whether a node is coming.
@@ -122,19 +71,13 @@ const (
 )
 
 // autoscalerDeclination reports whether the autoscaler has declined to make room for
-// pod, given the Events recorded against it, and returns the autoscaler's own text so
-// the condition message names the taint, quota, or node-group ceiling that stopped the
-// scale-up rather than merely asserting that something did.
+// pod, given the Events recorded against it, and returns the autoscaler's own text
+// for the condition message.
 //
-// The verdict is decided by the newest event of each class, not by the mere existence
-// of a declination, so a declination the autoscaler has since superseded by a scale-up
-// reopens the gate. It gates only when the newest declination post-dates the newest
-// acting event by more than autoscalerConcurrencyWindow; anything closer than that is
-// one loop's own output rather than a sequence, and resolves to not-declined.
-//
-// No relevant events — an autoscaler this matcher does not recognize, an autoscaler
-// that has not looked at the pod yet, or no autoscaler at all — yields false, which is
-// today's ungated behavior.
+// It declines only when the newest declination post-dates the newest acting event by
+// more than autoscalerConcurrencyWindow, so a declination since superseded by a
+// scale-up reopens the gate. No relevant events (an unrecognized autoscaler, one that
+// has not looked at the pod yet, or none at all) yields false.
 func autoscalerDeclination(pod *corev1.Pod, evts []corev1.Event) (declined bool, detail string) {
 	schedulerName := pod.Spec.SchedulerName
 	if schedulerName == "" {

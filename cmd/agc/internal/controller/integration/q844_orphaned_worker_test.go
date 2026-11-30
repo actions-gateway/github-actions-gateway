@@ -25,22 +25,13 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// A scale-set worker that was already gone when the AGC came back.
-//
-// Preemption and drain both DELETE their victim, and on this tier the pod is the only
-// place the run identity is recorded. An AGC down across the teardown therefore saw
-// nothing and issued no re-run. The replacement is a record of the runs the gateway has
-// workers for, written into the per-RunnerSet guard ConfigMap the listener already
-// persists ahead of its message deletes, and read back by the reconciler on the way up.
-//
-// The AGC restart is the whole scenario, so these tests take it literally: one manager
-// generation writes the record, it is stopped, the world changes while nothing is
-// watching, and a second generation has only the ConfigMap to go on. envtest is what
-// makes that meaningful — the record is in a real ConfigMap, the pod is really absent,
-// and the ordering against the reaper and the listener's first poll is the real one.
-//
-// Design boundary: docs/design/04-operational-flows.md §4.2, "Why preemption deletes
-// rather than evicts". Operator-facing: docs/operations/troubleshooting.md.
+// A scale-set worker that was already gone when the AGC came back. The restart is the
+// scenario: one manager generation writes the in-flight record to the per-RunnerSet
+// guard ConfigMap, it is stopped, the pod goes while nothing is watching, and a
+// second generation has only the ConfigMap to go on. Criteria:
+// docs/design/07-test-plan.md §7.2, "Restart-safe disruption recovery". Design:
+// docs/design/04-operational-flows.md §4.3, "Why preemption deletes rather than
+// evicts". Operator-facing: docs/operations/troubleshooting.md.
 
 // orphanFixture is one scale-set RunnerSet wired to a fake broker and a counting
 // stand-in for rerun-failed-jobs, which survive a manager generation being stopped and
@@ -195,20 +186,13 @@ func TestAGC_ScaleSet_WorkerLostWhileTheAGCWasDownIsRecovered(t *testing.T) {
 		"a restarted AGC must re-run the run whose worker went away while it was down")
 }
 
-// TestAGC_ScaleSet_RecoveredDrainIsNotReRunAfterARestart is the property the ledger adds
-// to the two above, and the one the pod could never carry: the at-most-once record has to
-// outlive the pod AND the process. A drain is recovered while the AGC is up, the pod
-// goes, and the in-flight record stays — because the only thing that retires it is the
-// job's conclusion, which arrives from GitHub seconds later and here never arrives at
-// all. To the restarted AGC's orphan scan that entry is indistinguishable from a worker
-// lost unobserved, so without the recovery-claim ledger it re-runs a run that was already
-// re-run, spending a second slot of one run's budget for one disruption.
-//
-// A real apiserver is what makes this meaningful: the claim is in a real ConfigMap,
-// written by one manager generation and read by another, and the pod is really absent.
-// The narrower race the ledger was built for — a claim landing after the kubelet has
-// removed the object — is pinned in the provisioner's own tests, because envtest cannot
-// schedule that window deterministically.
+// TestAGC_ScaleSet_RecoveredDrainIsNotReRunAfterARestart: the at-most-once record has
+// to outlive the pod and the process. A drain recovered while the AGC is up leaves an
+// in-flight entry that only the job's conclusion retires, and here it never arrives,
+// so to the restarted AGC's orphan scan the entry looks like a worker lost unobserved.
+// The recovery-claim ledger is what stops a second re-run. The narrower race the
+// ledger was built for, a claim landing after the kubelet removed the object, is
+// pinned in the provisioner's tests, because envtest cannot schedule that window.
 func TestAGC_ScaleSet_RecoveredDrainIsNotReRunAfterARestart(t *testing.T) {
 	f := newOrphanFixture(t, "v2-rs-ss-claimed", "ss-claimed", "linux-claimed")
 

@@ -13,19 +13,11 @@ import (
 	utilyaml "k8s.io/apimachinery/pkg/util/yaml"
 )
 
-// The AGC's permission set has two hand-maintained sources that must agree: the
-// +kubebuilder:rbac markers in doc.go (what the code declares it needs) and the
-// Helm chart's rules fragments (what an install actually grants). Neither
-// generates the other — the chart roles deliberately differ from the generated
-// agc-role (see the header comment on templates/agc-tenant-role.yaml) — so the
-// only thing standing between them is a maintainer editing both.
-//
-// agc-tenant-role already has a read-back: the GMC integration suite installs it
-// straight from the fragment (installAGCTenantClusterRole), so the RBAC-scope
-// test exercises the shipped rules. agc-clusterrunnertemplate-reader had none,
-// and it is the role where drift is most expensive: every rule in it is
-// a cluster-wide grant bound by a ClusterRoleBinding, not scoped to a tenant
-// namespace. These two tests are that gate.
+// The AGC's permission set has two hand-maintained sources that must agree: the RBAC
+// markers in doc.go (what the code declares it needs) and the Helm chart's rules
+// fragments (what an install grants). Neither generates the other, and every rule in
+// agc-clusterrunnertemplate-reader is a cluster-wide grant. These two tests are the
+// gate; see docs/development/code-generation.md § AGC ClusterRole rules.
 const (
 	agcTenantRoleRulesFile    = "agc-tenant-role-rules.yaml"
 	agcClusterReaderRulesFile = "agc-clusterrunnertemplate-reader-rules.yaml"

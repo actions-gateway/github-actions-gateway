@@ -93,21 +93,15 @@ func wakeReconciler(wake chan<- event.GenericEvent, namespace, name string) {
 }
 
 // pendingConditions makes a drained listener-pushed condition durable until the live
-// owner object is observed to reflect it. A reconcile drains a condition from the
-// channel (consuming it) and merges it into the object's status, but the subsequent
-// status write can lose that merge: an IsConflict with a racing update is swallowed,
-// and an early return may skip the write entirely. Because a listener-only condition
-// (e.g. the ScaleSet Degraded/RateLimited signals, which the reconciler never
-// re-derives) is pushed once, a lost drain would leave it missing until the next
-// transition. This became easy to hit once a push wakes the reconciler promptly,
-// landing the drain in a reconcile more likely to race a concurrent write.
+// owner object is observed to reflect it. A drain consumes the condition from the
+// channel, and the status write that follows can lose it (a swallowed IsConflict, or
+// an early return that skips the write); a listener-only condition is pushed once and
+// never re-derived, so a lost drain would leave it missing until the next transition.
 //
-// Entries are keyed by owner then condition type, so only the LATEST push per type is
-// retained — preserving last-writer-wins and preventing a stale condition from
-// resurrecting over a newer one. drainConditions re-applies each retained condition
-// every reconcile and drops it once the live status reflects it. The reconciler is the
-// sole writer of these listener conditions, so re-applying an unpersisted one never
-// fights another writer.
+// Entries are keyed by owner then condition type, so only the latest push per type is
+// retained and a stale condition cannot resurrect over a newer one. drainConditions
+// re-applies each retained condition every reconcile and drops it once the live
+// status reflects it; the reconciler is the sole writer of these conditions.
 type pendingConditions struct {
 	mu sync.Mutex
 	m  map[types.NamespacedName]map[string]metav1.Condition
@@ -171,24 +165,18 @@ func conditionValue(conds []metav1.Condition, condType string) metav1.Condition 
 }
 
 // retryBackoffCap bounds the per-item requeue delay of both reconcilers' work
-// queues, replacing the 1000s cap of client-go's default controller rate limiter.
+// queues, in place of the 1000s cap of client-go's default controller rate limiter.
 //
-// The worker-pod reaper's deadline is carried by nothing but the RequeueAfter of
-// the reconcile that computed it: a pod sitting Pending emits no further watch
-// event (workerPodPhaseChangePredicate passes phase changes, not status
-// heartbeats), so no other wake-up is scheduled between the pod's creation and its
-// pendingPodDeadline. controller-runtime discards RequeueAfter whenever the
-// reconcile also returns an error (vendored v0.24.1,
-// internal/controller/controller.go), so a run of reconcile errors — a
-// Status().Update optimistic-lock conflict is the routine one, and one lands
-// within a second of worker-pod creation — leaves the reap to the rate-limited
-// retry alone. At the client-go default that retry escalates to 1000s, so a
-// stuck-Pending worker could hold its concurrency-ceiling slot and its node
-// reservation for ~17 minutes past the deadline, with the operator's
-// WorkerPodStuckPending event delayed with it.
-//
-// 30s bounds how late a reap can be without making a genuinely failing reconcile
-// hammer the API server; the exponential ramp below the cap is unchanged.
+// A reap deadline is carried only by the RequeueAfter of the reconcile that computed
+// it: a Pending pod raises no further watch event, and controller-runtime discards
+// RequeueAfter when the reconcile also returns an error (vendored v0.24.1,
+// internal/controller/controller.go). A run of errors, routinely a Status().Update
+// conflict within a second of worker-pod creation, leaves the reap to the
+// rate-limited retry, which at the default cap could hold a stuck-Pending worker's
+// slot and node ~17 minutes past its deadline, with its WorkerPodStuckPending event
+// delayed as long. 30s bounds that lateness without making a failing reconcile hammer
+// the API server; the ramp below the cap is unchanged. See
+// docs/design/02-architecture.md §2.2, "Worker-Pod Reaper".
 const retryBackoffCap = 30 * time.Second
 
 // reconcileRateLimiter builds the shared work-queue rate limiter. It is
@@ -203,31 +191,22 @@ func reconcileRateLimiter() workqueue.TypedRateLimiter[reconcile.Request] {
 }
 
 // workerPodPhaseChangePredicate restricts a worker-Pod watch to this project's
-// worker pods (those carrying labelKey) and to the events that carry new status
-// for the owning CR: Create, Delete, phase-changing Updates, and the Updates where a
-// pod newly becomes a scheduler-preemption victim, restarts a container, is stamped
-// with its job's start after it failed, or is told by a pod condition which limit its kill
-// for memory was at. Generic events and every other Update are dropped (status heartbeats
-// don't change observable state). labelKey is LabelRunnerGroup (v1) or LabelRunnerSet (v2).
+// worker pods (those carrying labelKey: LabelRunnerGroup on v1, LabelRunnerSet on v2)
+// and to the events that carry new status for the owning CR: Create, Delete,
+// phase-changing Updates, and four Update edges that change no phase. Generic events
+// and every other Update (status heartbeats) are dropped.
 //
-// The preemption edge exists because that disruption changes no phase. The
-// scheduler stamps a DisruptionTarget condition and deletes the victim, which can leave
-// a Pending worker Pending for its whole termination grace period — so on the
-// phase-change edge alone the first event the reconciler would see is the Delete, by
-// which point the pod is out of the cache and the scale-set recovery scan has nothing
-// left to read the workflow-run identity off. It fires at most once per pod (the
-// condition is only added, never removed) and only for pods already carrying the
-// worker label, so it adds no steady-state reconcile traffic.
-//
-// The restart edge exists because a restarted sidecar's crash is in no later phase change:
-// the kubelet drops it from the status it writes as the pod finishes.
-//
-// The start edge exists because a kill waiting for its job's start changes nothing but an
-// annotation when that start arrives. A start on a running worker is not one.
-//
-// The reason edge exists because a reporter's condition follows the worker's failure.
-// The handler adds it to the failed job's record and queues no reconcile; it starts a
-// recovery only for a kill that was waiting for that reason.
+//   - Preemption: the scheduler stamps DisruptionTarget and deletes the victim, which
+//     can stay Pending through its grace period, so the Delete would otherwise be the
+//     first event, and by then the pod is out of the cache with its workflow-run
+//     identity. The condition is only ever added, so this fires at most once per pod.
+//   - Container restart: the kubelet drops a restarted sidecar's crash from the
+//     status it writes as the pod finishes, so no later phase change carries it.
+//   - Job start stamped after a failure: a kill waiting for its job's start changes
+//     only an annotation when the start arrives. A start on a running worker is not one.
+//   - Memory-limit reason: a reporter's condition follows the worker's failure. The
+//     handler records it and queues no reconcile; it starts a recovery only for a kill
+//     that was waiting for that reason.
 func workerPodPhaseChangePredicate(labelKey string) predicate.Predicate {
 	hasLabel := func(obj client.Object) bool {
 		_, ok := obj.GetLabels()[labelKey]
@@ -283,15 +262,14 @@ type workerPodCounts struct {
 
 // completedJobRunningGrace is how long a worker pod may still be Running after
 // GitHub declared its job terminal (provisioner.AnnotationJobCompletedAt) before the
-// reaper deletes it. A runner that actually ran the job reports completion and then
-// exits within seconds, so anything still Running well past the grace is stuck: a
-// scale-set worker that registered but never received its job, or a pod held open by
-// a container that outlives the runner (see the reap-blocking-sidecar condition).
+// reaper deletes it. A runner that ran the job exits within seconds of reporting
+// completion, so one still Running past the grace is stuck: a scale-set worker that
+// never received its job, or a pod held open by a container that outlives the runner
+// (see the reap-blocking-sidecar condition).
 //
-// It is a constant rather than a CRD knob because it measures runner shutdown, not
-// tenant workload: the job is already over at GitHub either way, so the only thing a
-// premature reap costs is the terminal pod's completedPodTTL inspection window. Five
-// minutes is far above observed runner shutdown and still bounds the leak.
+// A constant, not a CRD knob: it measures runner shutdown, not tenant workload, and a
+// premature reap costs only the terminal pod's completedPodTTL inspection window.
+// Five minutes is far above observed runner shutdown.
 const completedJobRunningGrace = 5 * time.Minute
 
 // completedJobPendingGrace is how long a worker pod may still be Pending after GitHub

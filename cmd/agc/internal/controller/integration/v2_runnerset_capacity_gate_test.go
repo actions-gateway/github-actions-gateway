@@ -21,43 +21,25 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// The capacity gate against a real apiserver, across both cluster facts.
-//
-// The gate takes two inputs from two parties: a tenant's spec.capacityGate.mode on the
-// RunnerSet, and the platform operator's spec.clusterCapacity.nodeAutoscaling on the
-// ActionsGateway. Which signal may be trusted follows from the second, so these tests
-// vary the GATEWAY to reach the two signal paths — a set has no say in it, which is the
-// property TestCapacityGate_TheDangerousCombinationIsUnrepresentable
-// pins at the unit level.
-//
-// The unit tests cover the rung's arithmetic and every fail-open path. What only
-// envtest can show is the loop closing: a real Pod carrying a real
-// PodScheduled=False/Unschedulable status, aged past the scheduling grace by the
-// reconciler's own RequeueAfter, publishing a condition that the admission rung then
-// reads back on a live listener's next poll. A unit test can assert each half; it
-// cannot assert that the two halves agree about the same object.
-//
-// Both tiers are covered because a rung expressed in only one
-// form ships to only one tier. The tiers observe the refusal differently by
-// construction: classic declines a delivered job and counts it under
-// jobs_admission_rejected_total{reason="capacity"}, while the scale-set tier withholds
-// slots from its advertisement so the job is never assigned and there is no delivery to
-// count — hence capacity_withheld{reason="capacity"} is its counterpart.
+// The capacity gate against a real apiserver, across both cluster facts. The signal
+// the gate trusts follows from the gateway's spec.clusterCapacity.nodeAutoscaling, so
+// these tests vary the gateway to reach the two signal paths. What only envtest shows
+// is the loop closing on one object: a real Pod's Unschedulable status, aged past the
+// scheduling grace, publishing a condition the admission rung reads back on a live
+// listener's next poll. Classic declines a delivered job under
+// jobs_admission_rejected_total{reason="capacity"}; the scale-set tier withholds
+// slots so the job is never assigned, counted as capacity_withheld{reason="capacity"}.
+// Criteria: docs/design/07-test-plan.md §7.2, the three "Capacity gate" entries.
 
 // waitForCapacityDeclined blocks until the named RunnerSet's WorkerCapacityDeclined
 // condition is True for the given reason, as seen through reader.
 //
-// The reader is load-bearing. The condition has two observers that do not
-// update together: the apiserver, read directly by the suite's k8sClient, and the
-// manager's informer cache, which is what the admission rung reads back in
-// runnerSetTarget.capacityGateCondition. The apiserver is the earlier of the two, so
-// a caller that waits on k8sClient and then delivers a job races the watch — the rung
-// still sees an open gate, admits, and acquires.
-//
-// A caller asserting an admission outcome therefore passes the reconciler's own
-// client. One asserting a per-poll advertisement may pass k8sClient: that tier
-// re-reads every poll, so a stale read self-corrects, while the classic tier gets one
-// delivery and no second chance. Detail: docs/development/testing.md.
+// The reader is load-bearing: the apiserver (the suite's k8sClient) sees the condition
+// before the manager's informer cache, which is what the admission rung reads. A
+// caller asserting an admission outcome passes the reconciler's own client; one
+// asserting a per-poll advertisement may pass k8sClient, since that tier re-reads
+// every poll. Detail: docs/development/testing.md § The two effects can be one object
+// read through two clients.
 func waitForCapacityDeclined(t *testing.T, reader client.Reader, ns, name, reason string, within time.Duration) {
 	t.Helper()
 	require.Eventually(t, func() bool {
@@ -97,27 +79,17 @@ func recordPodEvent(t *testing.T, pod *corev1.Pod, name, eventType, reason, comp
 	t.Cleanup(func() { _ = k8sClient.Delete(context.Background(), e) })
 }
 
-// TestV2_RunnerSet_CapacityGate_ElasticClusterDiscriminatesByReporter is
-// one test rather than two on purpose: both halves run against the same set, the same
-// reconcile loop, and the same PodScheduled=False/Unschedulable verdict, so the ONLY
+// TestV2_RunnerSet_CapacityGate_ElasticClusterDiscriminatesByReporter runs both halves
+// against one set, one reconcile loop and one Unschedulable verdict, so the only
 // difference between the pod that closes the gate and the pod that does not is who
-// reported the event.
+// reported the event. `FailedScheduling` is kube-scheduler's own reason as well as
+// Karpenter's declination, so a matcher keyed on the reason alone would refuse jobs
+// the moment a pod waited.
 //
-// That is the property the elastic-cluster signal rests on. `FailedScheduling` is
-// kube-scheduler's own reason for every ordinary transient placement failure as well as
-// Karpenter's declination, so a matcher keyed on the reason string alone would refuse
-// jobs the moment a pod waited — the exact tenant-starving outcome this signal exists to
-// avoid, and the reason a cluster that can grow is not gated on the scheduler's verdict
-// at all.
-//
-// The gateway here deliberately leaves spec.clusterCapacity UNSET, so this also pins the
-// default end to end: an operator who has never heard of the field gets the signal that
-// can only under-gate, never the one that can starve a tenant.
-//
-// What only envtest can show, over the unit table: the field-selected UNCACHED Event
-// read works against a real apiserver (the selector is the part a fake client cannot
-// exercise), against Events with the real API's timestamp resolution, and the verdict
-// it produces reaches the published condition that the admission rung reads back.
+// The gateway leaves spec.clusterCapacity unset, so this also pins the default end to
+// end. What only envtest adds over the unit table: the field-selected uncached Event
+// read against a real apiserver, at the real API's timestamp resolution, reaching the
+// published condition the admission rung reads back.
 func TestV2_RunnerSet_CapacityGate_ElasticClusterDiscriminatesByReporter(t *testing.T) {
 	const ns = "v2-rs-capgate-autoscaler"
 	const setName = "capgate-as-set"
