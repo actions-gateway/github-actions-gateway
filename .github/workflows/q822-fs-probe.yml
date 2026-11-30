@@ -1,25 +1,12 @@
 # Filesystem probe — dispatch-only, never runs in normal CI.
 #
-# Answers one unmeasured question behind moving the merge drivers off one shared
-# build path: does `go build -o` reach its destination by rename or by
-# unlink-and-copy on a CI runner? go writes the linked binary into its temp work
-# dir and then calls moveOrCopyFile, which is os.Rename when source and
-# destination share a filesystem and a stream copy over an unlinked destination
-# when they do not. Only the copy path opens the ETXTBSY/ENOENT window a
-# concurrent execve can land in, so the answer decides whether the earlier
-# shared-path build was ever hazardous here or only on a cross-filesystem
-# layout.
+# Reads whether `go build -o` reaches its destination by rename or by
+# unlink-and-copy on this runner: device id + filesystem type for the go work
+# dir and the repo .build/, the EXDEV condition go itself branches on, and a
+# control rebuild that replaces the file. See docs/development/testing.md
+# § The fast gates fan out past the heavy-build semaphore.
 #
-# Two readings, because the device numbers explain and the rebuild decides:
-#   1. device id + filesystem type for the go work dir and the repo .build/;
-#   2. the EXDEV condition go itself branches on — a link and a rename(2) from
-#      that work dir into .build/, which succeed on one filesystem and fail
-#      across two;
-#   3. a control: a second `go build -o` to one path really does replace the
-#      file, so the reading describes a path go takes here.
-#
-# Dispatch-only and self-contained: no repo state is read or written beyond the
-# checkout, and .build/ is scratch.
+# Self-contained: touches nothing beyond the checkout; .build/ is scratch.
 name: q822-fs-probe
 on:
   workflow_dispatch:

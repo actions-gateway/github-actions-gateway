@@ -1,21 +1,12 @@
 # Reconcile the classic admission ladder's rung order in the design doc against
-# the order Provisioner.Admit evaluates it in. Its own workflow for
-# the reason event-runbook.yml has one, and separate from that one because their
-# inputs differ: this gate reads one source file and one design doc, so folding
-# it in would re-run each on the other's triggers.
+# the order Provisioner.Admit evaluates it in. The order is load-bearing: the
+# rate rung is last so nothing refuses after the bucket has been charged. Its
+# own workflow for the reason event-runbook.yml has one, and separate from it
+# because their inputs differ.
 #
-# The order is load-bearing rather than presentational — the rate rung is last so
-# nothing refuses after the bucket has been charged — and it drifted for real:
-# 04-operational-flows.md once listed Rate before Ceiling, with nothing
-# reporting it.
-#
-# The `paths` below are the gate's actual inputs and nothing else: the file
-# declaring Admit, the design doc it reconciles against, the checker and its
-# entry point, the Makefile target, and this file. `scripts/lib/**` is there
-# because the entry point sources common.sh.
-#
-# The two lists are the same list written twice — GitHub has no anchor syntax
-# across `pull_request` and `push` — so every edit belongs in both.
+# The `paths` are the gate's inputs and nothing else; `scripts/lib/**` is there
+# because the entry point sources common.sh. Both lists are one list written
+# twice: see docs/development/testing.md § A path list written twice.
 name: rung-order
 
 on:

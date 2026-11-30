@@ -1,47 +1,11 @@
-# The live-autoscaler drift gate, and the trigger that runs it.
+# The live-autoscaler drift gate: each arm asserts the capacity gate's matcher
+# against events a real upstream autoscaler emits, because a reword upstream
+# fails open.
 #
-# What it detects: the capacity gate's elastic-cluster signal recognizes
-# cluster-autoscaler by two Event reasons and a reporter name — strings UPSTREAM
-# owns. A reword there fails *open* (an unrecognized vocabulary yields "not
-# declined", which is exactly the ungated behaviour), so the mode would silently
-# become a no-op on every elastic cluster with every recorded-sample test still
-# green. `make test-autoscaler` asserts the matcher against events a real
-# cluster-autoscaler emits, on its kwok cloud provider (real autoscaler, real
-# scheduler-framework evaluation, real events, fake nodes).
-#
-# WHY THIS IS CHANGE-TRIGGERED AND NOT SCHEDULED.
-# A weekly sweep would re-run one fixed experiment: CA_VERSION is a pin, so a
-# cron at that pin installs the same image and asserts the same strings every
-# week, forever, until something in the repo changes. It cannot observe upstream
-# drift, because drift arrives in a cluster-autoscaler release this job would
-# never install. The event that flips the answer is a version move, so the
-# version move is the trigger:
-#
-#   * CA_VERSION / KWOK_VERSION / the manifests / the matcher — a PR touching any
-#     of them runs this gate. That turns "run it when bumping CA_VERSION" from a
-#     doc instruction nothing enforced into a check.
-#   * KIND_VERSION below — the coupling that makes this fire on its own. The
-#     harness deliberately does NOT pin KIND_NODE_IMAGE: it rides kind's default
-#     node image, so the cluster's Kubernetes minor is chosen by the kind
-#     release. cluster-autoscaler is released per Kubernetes minor, so a kind
-#     bump that moves the default node image's minor is exactly the moment
-#     CA_VERSION must move to the matching CA minor — and a CA minor is where a
-#     vocabulary reword lands. updatecli bumps KIND_VERSION here weekly
-#     (updatecli.d/kind.yaml rewrites this file and e2e-reusable.yml together),
-#     so that bump PR trips the `changes` filter below and runs the gate.
-#   * CA_VERSION itself, for PATCH releases. The kind coupling above only
-#     fires on a minor, which left every CA patch untested until the next minor
-#     came round. updatecli.d/cluster-autoscaler.yaml now moves the patch inside
-#     the pinned minor weekly; that PR edits scripts/e2e/autoscaler-cluster.sh, the
-#     first path in the `changes` filter below. It cannot cross a minor — doing so
-#     would manufacture the node-image skew this gate exists to report.
-#
-# CAVEAT that the trigger depends on: the weekly updatecli bump PR is authored by
-# GITHUB_TOKEN, so GitHub creates its runs and then holds them at
-# action_required. This gate is among them, and it does not start until someone
-# clicks "Approve and run" during the dependency triage pass. An empty check list
-# there is a hold, not a workflow that never fired. See
-# docs/development/dependency-updates.md, section "Operating notes".
+# Change-triggered, not scheduled: the versions are pinned, so only a version
+# move can change the answer. An updatecli bump PR arrives with this run held
+# at action_required until a maintainer approves it. See
+# docs/development/testing.md § The live-autoscaler drift gate.
 name: autoscaler drift
 
 on:
@@ -135,19 +99,14 @@ jobs:
     timeout-minutes: 20
 
     env:
-      # KIND_VERSION + KIND_BINARY_SHA256 come from scripts/ci/pins.env, loaded
-      # by the `pins` step, the same pin e2e-reusable.yml reads.
+      # KIND_VERSION + KIND_BINARY_SHA256 come from scripts/ci/pins.env (the
+      # `pins` step). KIND_NODE_IMAGE stays unset: the harness rides kind's
+      # default node image so the cluster's Kubernetes minor tracks the kind
+      # release, and pinning it would hide the CA_VERSION skew this gate reports.
       #
-      # KIND_NODE_IMAGE is deliberately UNSET — see the header. The harness wants
-      # kind's default node image so the Kubernetes minor tracks the kind
-      # release; pinning it here would decouple the cluster's minor from
-      # CA_VERSION and silently reintroduce the skew this gate is meant to
-      # surface.
-      #
-      # Empty on every trigger but a dispatch that set it; scripts/e2e/autoscaler-cluster.sh
-      # uses `${CA_VERSION:-<pin>}`, which falls back on empty as well as unset.
-      # Threaded as an env var rather than interpolated into a run: script — no
-      # script-injection surface from the dispatch input.
+      # Empty unless a dispatch set it; scripts/e2e/autoscaler-cluster.sh falls
+      # back to its pin on empty. Passed as env, never interpolated into a run:
+      # script, so the dispatch input is no script-injection surface.
       CA_VERSION: ${{ inputs.ca_version }}
 
     steps:

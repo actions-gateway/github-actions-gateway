@@ -6,10 +6,6 @@
 # how it produces the JobCompleted whose retention across a session gap is the
 # measurement. See the JobCompleted-retention plan doc.
 #
-# One job, not two — unlike the Investigation E fixture, this scenario measures a
-# single job's terminal message and a second would only add a second thing to
-# cancel.
-#
 # Dispatch this BEFORE starting the arm phase: a job queued against a
 # not-yet-registered scale-set label waits server-side and is assigned the moment
 # the scale set appears, which removes the race the probe's own "dispatch NOW"

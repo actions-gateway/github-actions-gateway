@@ -1,12 +1,8 @@
 name: release-freeze-watch
 
-# Reports when an outstanding release candidate stops covering `main`.
-#
-# The freeze between a validated candidate and its stable tag is documented in
-# docs/operations/release.md, but it was only ever evaluated by hand, by whoever
-# promotes, after the fact. `v1.6.0-rc.1` died that way: tagged 2026-08-25, three
-# Dependabot pull requests merged on top of it, and nothing said so until the
-# promote-time pre-flight ran the next morning.
+# Reports when an outstanding release candidate stops covering `main`: the
+# freeze between a validated candidate and its stable tag, documented in
+# docs/operations/release.md, evaluated at each merge instead of by hand.
 #
 # WHY THIS IS POST-MERGE AND NOT A PULL-REQUEST CHECK.
 # Measured over the 21 candidate windows from `v1.0.0-rc.1` to `v1.6.0`: 497 pull
@@ -24,10 +20,9 @@ name: release-freeze-watch
 # invalidate. Post-merge both halves of the question are facts. Same reasoning as
 # autoscaler-drift.yml: the trigger is the event that flips the answer.
 #
-# It never blocks. The bumps that killed rc.1 were good changes and the right answer
-# was a new candidate, not a held merge, so this reports and gets out of the way. It
-# is deliberately author-blind — it reads what landed, so Dependabot's merges are
-# indistinguishable from anyone's, which is the case that prompted this watch.
+# It never blocks: the right answer to a spent candidate is a new candidate,
+# not a held merge. It is deliberately author-blind — it reads what landed, so
+# Dependabot's merges are indistinguishable from anyone's.
 on:
   push:
     branches: [main]

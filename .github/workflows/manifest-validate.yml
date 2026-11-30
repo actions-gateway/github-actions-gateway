@@ -1,20 +1,9 @@
 name: manifest-validate
 
-# Validates the SHIPPED install artifact so a malformed RBAC/CRD/policy file
-# cannot merge silently. The Helm chart is the SOLE install path;
-# there is no kustomize overlay to render. Two layers, run by
-# `make manifest-validate` so local and CI verdicts match:
-#   - yamllint: catches ill-formed/ill-formatted YAML in the controller-gen
-#     manifests under cmd/*/config/** and the chart metadata.
-#   - kubeconform: schema-validates the controller-gen manifests (the codegen +
-#     envtest substrate) and `helm template` output in digest-pinned, dev/test
-#     opt-out, and all-features form against the Kubernetes API, plus `helm lint`
-#     on the chart itself and a fail-closed check that a render with any of the
-#     four image digests (gmc/agc/proxy/wrapper) empty is REJECTED, so image
-#     digest pinning cannot regress to fail-open. The chart
-#     CRD/RBAC/webhook drift gates
-#     (sync-chart-{crds,rbac,webhook}.sh --check) run first inside
-#     `make manifest-validate`.
+# Validates the SHIPPED install artifact, the Helm chart, so a malformed
+# RBAC/CRD/policy file cannot merge silently. `make manifest-validate` runs the
+# chart drift gates, yamllint and kubeconform, so local and CI verdicts match.
+# See docs/development/testing.md § Install-artifact validation.
 on:
   # No pull_request path filter: this workflow must trigger on EVERY PR so its
   # `gate` job always reports its required-status check (a path-skipped workflow
@@ -266,18 +255,14 @@ jobs:
       - name: chart README documents every values key (make chart-values-docs-check)
         run: make chart-values-docs-check
       # The same tree's third question, and the one only a render can answer:
-      # unrendered, the four `kubectl apply -k` targets let a
-      # kustomization.yaml that does not build reach the operator's cluster
-      # before it reaches CI. Same job again — it already reads
-      # deploy/registry-mirror/**, and kubectl is on the hosted image
-      # (measured: run 33230881190's template-library step printed its success
-      # line with no skip note).
+      # unrendered, a kustomization.yaml that does not build reaches the
+      # operator's cluster before it reaches CI. Same job: it already reads
+      # deploy/registry-mirror/**, and kubectl is on the hosted image.
       #
       # Invoked directly rather than through `make registry-mirror-render-check`
-      # so it can pass --require-render: the gate degrades to a printed skip
-      # without kubectl, which `make check` needs (kubectl is e2e-tier) and CI
-      # must not have — a runner that lost kubectl would leave this green while
-      # checking nothing, the shape the gate exists to close.
+      # so it can pass --require-render: without kubectl the gate degrades to a
+      # printed skip, which `make check` needs and CI must not have, since a
+      # runner that lost kubectl would leave this green while checking nothing.
       - name: every registry-mirror kustomize target renders (registry-mirror-render-check)
         run: scripts/manifest/check-registry-mirror-render.sh --require-render
       # The same question for the gha-cache tenant example, with --require-render for

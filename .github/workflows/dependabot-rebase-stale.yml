@@ -1,34 +1,14 @@
 name: dependabot-rebase-stale
 
-# Rescue Dependabot Go-module PRs that can no longer rebase themselves.
+# Rescue Dependabot Go-module PRs that can no longer rebase themselves: the
+# sync commit from dependabot-go-sync.yml makes Dependabot disown the branch.
+# scripts/ci/dependabot-rebase-stale.sh replays the PR's bumps on current main
+# and force-pushes the result.
 #
-# dependabot-go-sync.yml pushes a `chore(deps): sync ...` commit onto the
-# bot's branch, which makes Dependabot disown it. From then on the bot never
-# rebases the branch again, so the PR strands the moment main moves under it and
-# never self-heals. Two ways: permanently conflicting, or cleanly mergeable and
-# permanently red, when a required gate reads state that moves on its own -
-# release-pins-check compares the install pins against the newest stable tag, so
-# tagging a release reddens every branch based before it.
-#
-# The documented manual remedy, a maintainer commenting `@dependabot recreate`,
-# cannot be automated: Dependabot accepts comment commands only from *users*
-# with push access and rejects GitHub Apps / bots ("Sorry, only users with push
-# access can use that command", dependabot/dependabot-core#9147, still open),
-# and this repo deliberately stores no Personal Access Token. So this workflow
-# does the rebase itself: scripts/ci/dependabot-rebase-stale.sh discards the
-# conflicted tree, replays the PR's version bumps on current main with `go get`
-# (refusing any that Go reports as a downgrade), regenerates everything with
-# `make deps-sync`, and force-pushes the result.
-#
-# It does NOT start the PR's checks: the force-push uses GITHUB_TOKEN, so GitHub
-# creates the runs for it and then holds every one at action_required until a
-# maintainer approves. A head in that state has check suites and no check runs,
-# so its statusCheckRollup is empty - which is what stops the behind-and-red arm
-# rescuing a head this workflow pushed itself. That is the same one-click step every synced Dependabot PR
-# already needs, and the click is "Approve and run" rather than close + reopen;
-# the workflow leaves a PR comment saying so. See
-# docs/development/go-workspaces.md, section "Both bot pushes leave the checks
-# withheld pending approval".
+# The force-push uses GITHUB_TOKEN, so the PR's checks are held at
+# action_required until a maintainer approves them. See
+# docs/development/go-workspaces.md § A synced branch stops auto-rebasing, and
+# is rebased for you.
 on:
   push:
     # Every main push can strand a synced branch: a go.mod, go.sum, vendor/, or

@@ -1,16 +1,11 @@
 # Fail when the AGC calls a GitHub REST endpoint the e2e fake does not serve.
-# Its own workflow rather than a job in unit-test.yml because its inputs
-# straddle the Go source and the e2e venue: unit-test.yml path-ignores nothing
-# relevant here, but the gate has to run whenever EITHER side moves, and folding
-# it in would tie a fake-only change to the whole unit matrix.
+# Its own workflow because its inputs straddle the Go source and the e2e venue:
+# the gate has to run whenever either side moves, and folding it into
+# unit-test.yml would tie a fake-only change to the whole unit matrix.
 #
-# The `paths` below are the gate's actual inputs and nothing else: the modules
-# whose request sites it folds, the fake it probes, the checker and its entry
-# point, the Makefile target, and this file. `scripts/lib/**` is there because
-# the entry point sources common.sh.
-#
-# The two lists are the same list written twice — GitHub has no anchor syntax
-# across `pull_request` and `push` — so every edit belongs in both.
+# The `paths` are the gate's inputs and nothing else; `scripts/lib/**` is there
+# because the entry point sources common.sh. Both lists are one list written
+# twice: see docs/development/testing.md § A path list written twice.
 name: endpoint-parity
 
 on:

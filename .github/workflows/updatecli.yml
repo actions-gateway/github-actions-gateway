@@ -1,17 +1,11 @@
 name: updatecli
 
-# Bump version+checksum pins that Dependabot cannot see, because they live in
-# scripts/ci/pins.env / Makefile variables / shell-script defaults rather than in
-# a package manifest. No manifest may write under .github/workflows/: GitHub
-# refuses GITHUB_TOKEN that write, so the workflows read their pins from
-# scripts/ci/pins.env instead. One manifest per pin under updatecli.d/ (kind, Calico,
-# shellcheck, polaris, syft, buildkit, envtest, cluster-autoscaler, Karpenter,
-# cosign); the run below applies them all and opens a PR per manifest. See
-# docs/development/dependency-updates.md for the rationale, the per-manifest table,
-# and the one-time repo setting this needs. (KIND_NODE_IMAGE stays manual — it has
-# no clean datasource and moves the tested Kubernetes version deliberately; so
-# does CA_VERSION's *minor*, which follows it — cluster-autoscaler.yaml moves only
-# the patch inside that minor.)
+# Bump version+checksum pins that Dependabot cannot see: one manifest per pin
+# under updatecli.d/, a PR per manifest. No manifest may write under
+# .github/workflows/, since GitHub refuses GITHUB_TOKEN that write, so the
+# workflows read their pins from scripts/ci/pins.env. See
+# docs/development/dependency-updates.md for the per-manifest table, the
+# deliberately manual pins, and the one-time repo setting this needs.
 on:
   schedule:
     # Mondays 06:17 UTC — after Dependabot's weekly wave, so a maintainer triages
