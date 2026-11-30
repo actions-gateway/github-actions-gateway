@@ -107,7 +107,7 @@ Status legend: ✅ done, ⚠️ partial (residual accepted), ❌ open, ⓘ infor
   `SecurityProfile` enum on `ActionsGatewaySpec` (default `baseline`); `applyNamespacePSA` in actionsgateway_controller.go:509 stamps `pod-security.kubernetes.io/{enforce,warn,audit}` labels on the tenant namespace at every reconcile.
   The in-tree PodSecurity admission plugin rejects any worker pod that violates the profile, including pods built by the AGC from a tenant's PodTemplate.
   A CEL `XValidation` on `RunnerGroupSpec.PodTemplate` also rejects `privileged: true` at `kubectl apply` time for the kinder failure path (per D-7).
-- **Location:** [cmd/agc/api/v1alpha1/runnergroup_types.go:30-60](https://github.com/actions-gateway/github-actions-gateway/blob/bb7ca8d70a74baf6588f6b271a272ee6f7233d96/cmd/agc/api/v1alpha1/runnergroup_types.go), [cmd/agc/internal/provisioner/provisioner.go:349-439](../../cmd/agc/internal/provisioner/provisioner.go), cmd/gmc/internal/controller/actionsgateway_controller.go
+- **Location:** [cmd/agc/api/v1alpha1/runnergroup_types.go:30-60](https://github.com/actions-gateway/github-actions-gateway/blob/bb7ca8d70a74baf6588f6b271a272ee6f7233d96/cmd/agc/api/v1alpha1/runnergroup_types.go), [cmd/agc/internal/provisioner/provisioner.go:324-414](../../cmd/agc/internal/provisioner/provisioner.go), cmd/gmc/internal/controller/actionsgateway_controller.go
 - **Category:** OWASP A04:2025 — Insecure Design / OWASP A01:2025 — Broken Access Control
 - **Why Critical:** Container breakout via privileged PodSpec fields is a direct path from "tenant author" to "root on the node".
   On any cluster that co-locates tenant workers on shared nodes (the common case for GPU capacity), `privileged: true` is cross-tenant impact.
@@ -327,7 +327,7 @@ Status legend: ✅ done, ⚠️ partial (residual accepted), ❌ open, ⓘ infor
 - **Status (2026-05-23): Done.** Closed by W6.
   `rerunFailedJobs` at [provisioner.go:250-276](../../cmd/agc/internal/provisioner/provisioner.go) rejects any `owner`/`repo` not matching `repoSegmentRE` (line 526: `^[A-Za-z0-9][A-Za-z0-9._-]*$`) before building the URL, and wraps each segment in `neturl.PathEscape`.
   A unit test feeds adversarial `system.github.repository` values and asserts the call is rejected pre-HTTP.
-- **Location:** [cmd/agc/internal/provisioner/provisioner.go:248-293](../../cmd/agc/internal/provisioner/provisioner.go)
+- **Location:** [cmd/agc/internal/provisioner/provisioner.go:230-275](../../cmd/agc/internal/provisioner/provisioner.go)
 - **Category:** OWASP A03:2025 — Injection (URL/path injection)
 - **Why Medium:** The `owner`/`repo` inputs come from the AcquireJob response over a TLS-authenticated channel to GitHub.
   An attacker would need to MitM that channel or compromise the broker.
@@ -506,7 +506,7 @@ Status legend: ✅ done, ⚠️ partial (residual accepted), ❌ open, ⓘ infor
 
 ### M-15. `provisioner.activePodCount` reads from controller-runtime cache; race with quick pod churn
 
-- **Location:** [cmd/agc/internal/provisioner/provisioner.go:296-312](../../cmd/agc/internal/provisioner/provisioner.go)
+- **Location:** [cmd/agc/internal/provisioner/provisioner.go:274-287](../../cmd/agc/internal/provisioner/provisioner.go)
 - **Category:** OWASP A04:2025 — Insecure Design (TOCTOU)
 - **Description:** The check `count >= *rg.Spec.MaxWorkers` is followed by `Client.Create(ctx, pod)`.
   Between the two, the cache may be stale by multiple seconds; the AGC can exceed `MaxWorkers` under burst arrivals.
@@ -517,7 +517,7 @@ Status legend: ✅ done, ⚠️ partial (residual accepted), ❌ open, ⓘ infor
 
 ### M-16. `safeName` collapses arbitrary characters; collisions possible
 
-- **Location:** [cmd/agc/internal/provisioner/provisioner.go:507-525](../../cmd/agc/internal/provisioner/provisioner.go), cmd/gmc/internal/controller/builder.go:454-466
+- **Location:** [cmd/agc/internal/provisioner/provisioner.go:482-501](../../cmd/agc/internal/provisioner/provisioner.go), cmd/gmc/internal/controller/builder.go:454-466
 - **Category:** OWASP A04:2025 — Insecure Design
 - **Description:** Both `safeName` variants replace any non-DNS character with `-`.
   Two distinct inputs (e.g.
