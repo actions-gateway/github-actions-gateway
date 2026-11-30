@@ -308,6 +308,15 @@ One heading per slice keeps parallel PRs out of each other's hunks.
 
 #### A2-ship
 
+- `api/apiconditions/conditions.go:611`, 4 lines, `docs/design/appendix-h-v2-api-decomposition.md`
+- `api/apisidecar/sidecar.go:27`, 3 lines, `docs/design/appendix-b-worker-isolation.md`
+- `api/v2/conditions_impairing_test.go:43`, 13 lines, `docs/design/appendix-h-v2-api-decomposition.md`
+- `charts/actions-gateway/files/agc-tenant-role-rules.yaml:31`, 11 lines, `docs/design/05-security.md`
+- `charts/actions-gateway/files/gmc-tenant-secret-reader-rules.yaml:1`, 2 lines, `docs/design/05-security.md`
+- `cmd/gmc/config/admission-policy/namespace-psa-guard.yaml:32`, 3 lines, `docs/development/kubernetes-conventions.md`
+- `cmd/gmc/config/admission-policy/namespace-security-profile-guard.yaml:1`, 2 lines, `docs/design/05-security.md`
+- `mk/gate-lists.mk:10`, 2 lines, `docs/development/testing.md`
+
 ## The two decisions
 
 Both are the maintainer's, and neither is built by this plan.

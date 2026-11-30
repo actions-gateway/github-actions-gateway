@@ -113,7 +113,7 @@ Eight things a green build does not catch, each owed by the step that would trip
 
 1. **The GMC's CRD schema check names versions as strings.** `cmd/gmc/internal/controller/crd_schema.go:50:	{crd: "runnersets.actions-gateway.com", version: "v2beta1", path: []string{"spec", "runnerGroup"}},` and three sibling entries check a field at `v2beta1` and `v2alpha1`.
    After the drop those versions are absent from the CRD; `VerifyCRDSchemas` runs at startup, so Q1167 repoints the entries at `v2`.
-2. **An admission policy matches `runnersets` at `v2alpha1` alone.** `charts/actions-gateway/templates/tenant-resource-guard.yaml:65:        apiVersions: ["v2alpha1"]` confines the GMC's own writes, and it reaches a `v2` write today only through the default `matchPolicy: Equivalent`.
+2. **An admission policy matches `runnersets` at `v2alpha1` alone.** `charts/actions-gateway/templates/tenant-resource-guard.yaml:53:        apiVersions: ["v2alpha1"]` confines the GMC's own writes, and it reaches a `v2` write today only through the default `matchPolicy: Equivalent`.
    Once `v2alpha1` is not served it matches nothing and the guard stops confining `runnersets` without an error anywhere.
    `make webhook-versions-check` exists for exactly this failure and does not see it: it reads `cmd/gmc/config/webhook/manifests.yaml` and the CRDs, never the chart's `ValidatingAdmissionPolicy` templates.
    Q1167 retargets the rule to `v2` and widens the gate to read those templates, so the gate's stated purpose holds.
