@@ -4357,6 +4357,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#a-new-job-costs-a-runner-not-only-its-run-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A new job costs a runner, not only its run time
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#pinned-tool-installs-always-via-download-verifiedsh" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -8005,6 +8016,13 @@ The exclusion fails safe.
 An unrecognised client under-counts and reports FAIL, which gets investigated, while a probe whose curl version changes stays excluded, because the pattern is the client name.</p>
 <h2 id="ci-workflows-and-scripts">CI workflows and scripts<a class="headerlink" href="#ci-workflows-and-scripts" title="Permanent link">&para;</a></h2>
 <p>CI must use the same commands as <a href="#running-tests">Running tests</a> above — per-module invocations or the explicit multi-module patterns <code>scripts/go/go-test.sh</code> builds; never <code>go test ./...</code> from the repo root, which does not work with the Go workspace layout.</p>
+<h3 id="a-new-job-costs-a-runner-not-only-its-run-time">A new job costs a runner, not only its run time<a class="headerlink" href="#a-new-job-costs-a-runner-not-only-its-run-time" title="Permanent link">&para;</a></h3>
+<p>The organisation is on GitHub's free plan, so every PR, merge-queue entry and push to <code>main</code> shares one pool of hosted runners, and on busy days CI time goes mostly to waiting for one.
+Measured 2026-11-29 between 19:04Z and 22:00Z: 20 jobs were running for 33% of the time anything was, jobs waited 4.0 to 4.8 times longer than they ran in PR and merge-queue runs, and each commit started 66 to 70 jobs, 77% of them under a minute.
+Short spells at 25 to 28 running jobs are unexplained.
+So before adding a job, prefer a step in an existing one, since a 20-second check in its own job also pays a runner wait and a checkout.</p>
+<p><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/dev/ci-wait-report.sh"><code>scripts/dev/ci-wait-report.sh</code></a> takes that reading for any window (<code>--since</code>, <code>--until</code>), and <code>--from &lt;dir&gt;</code> re-reports a fetched one offline.
+Read a CI speed change against it before and after.</p>
 <h3 id="pinned-tool-installs-always-via-download-verifiedsh">Pinned tool installs: always via <code>download-verified.sh</code><a class="headerlink" href="#pinned-tool-installs-always-via-download-verifiedsh" title="Permanent link">&para;</a></h3>
 <p>Every CI step that installs a pinned third-party binary — kind (<code>e2e-reusable.yml</code>, <code>autoscaler-drift.yml</code>), shellcheck (<code>unit-test.yml</code>), kubeconform (<code>manifest-validate.yml</code>), polaris and syft (<code>security-scan.yml</code>, <code>publish.yml</code>) — and the local <code>$(COSIGN)</code> rule fetch it through <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/fetch/download-verified.sh"><code>scripts/fetch/download-verified.sh</code></a> (<code>&lt;url&gt; &lt;sha256&gt; &lt;output-path&gt;</code>).
 Do not hand-roll <code>curl</code> + <code>sha256sum -c</code> in a new step; use the script, and keep the version and its digest pinned side by side in the workflow <code>env:</code> block.</p>
