@@ -43,19 +43,11 @@ var disruptionSafetyDefaults = map[string]string{
 // the secure-by-default SecurityContext gap-fill: a controller-managed default
 // that a tenant can still override per key.
 //
-// A worker pod runs exactly one CI job and has no replica/controller behind it,
-// so an autoscaler or descheduler that evicts it mid-job strands that job with
-// no replacement. Stamping these markers makes the pod "production-relyable" on
-// the clusters operators actually run (Karpenter, cluster-autoscaler,
-// descheduler) without per-tenant configuration. The markers ride on the worker
-// pod itself, so they vanish the moment the reaper tears the pod down after job
-// completion — they can never pin a dead pod.
-//
-// Overridable: a tenant who manages disruption another way (a PodDisruptionBudget,
-// or a job they know is safe to interrupt) can set any of these keys to a
+// A tenant who manages disruption another way can set any of these keys to a
 // different value in their PodTemplate metadata and that explicit value wins.
 // Only these three keys are honored from the template; arbitrary template
-// annotations are not copied onto the worker pod.
+// annotations are not copied onto the worker pod. Why they are stamped:
+// docs/operations/observability-metrics.md, "Node-disruption-safety annotations".
 func applyDisruptionSafetyDefaults(dst, templateAnnotations map[string]string) map[string]string {
 	if dst == nil {
 		dst = make(map[string]string, len(disruptionSafetyDefaults))
@@ -76,15 +68,13 @@ func applyDisruptionSafetyDefaults(dst, templateAnnotations map[string]string) m
 // worker PodSpec, scaled to the tenant's PSA profile. It gap-fills only: any
 // field the tenant set explicitly in the PodTemplate is preserved.
 //
-//   - privileged: no-op. This profile exists precisely so DinD and
-//     host-capability workloads can opt out; stamping defaults would defeat it.
+//   - privileged: no-op, so DinD and host-capability workloads can opt out.
 //   - baseline (and the empty default): pod-level runAsNonRoot + runAsUser +
 //     seccomp RuntimeDefault. runAsUser is gap-filled to the runner image's
 //     numeric UID (defaultWorkerRunAsUser) whenever non-root is being enforced,
 //     because kubelet cannot verify runAsNonRoot against the image's
 //     non-numeric `USER runner` and would otherwise reject the pod at admission.
-//     All three are compatible with the standard non-root runner image
-//     and, crucially, do not block in-job privilege escalation (sudo), which
+//     None of the three blocks in-job privilege escalation (sudo), which
 //     baseline PSA permits and many CI jobs rely on.
 //   - restricted: additionally stamps the per-container PSA-restricted floor
 //     (allowPrivilegeEscalation=false + drop ALL capabilities). Without it the

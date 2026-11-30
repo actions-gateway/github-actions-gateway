@@ -271,19 +271,9 @@ func TestAdmit_ScaleUpRungOrder(t *testing.T) {
 	}
 }
 
-// TestAdmit_CeilingRefusalDoesNotSpendAToken pins the rung ORDER, which is the whole
-// reason the rate rung sits last. Its token is the only thing this ladder spends that
-// it cannot hand back: a reservation is refundable and a token taken is gone.
-//
-// Run the other way round — rate ahead of ceiling — a set sitting at its ceiling under
-// continued delivery spends a token per refusal. The bucket pins at zero, so a slot
-// freed by a finishing worker cannot be filled until a refill beats the refusal churn,
-// and every refusal past the burst reports reason="scaleup" for a set whose actual
-// limit is maxWorkers. That misattribution is the expensive half: the ledger says the
-// reason label names what to raise, so it sends an operator to raise maxPerSecond,
-// which feeds the churn faster.
-//
-// Found in review of the change that added the rung, with this exact shape.
+// TestAdmit_CeilingRefusalDoesNotSpendAToken pins the rung order: a ceiling refusal must
+// not spend a rate token, which is the one thing the ladder takes and cannot hand back.
+// Why the rate rung is last: docs/design/04-operational-flows.md, section 4.2 step 2a.
 func TestAdmit_CeilingRefusalDoesNotSpendAToken(t *testing.T) {
 	ctx := context.Background()
 	p := NewProvisioner(nil, nil, nil)

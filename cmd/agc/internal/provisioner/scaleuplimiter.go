@@ -9,15 +9,9 @@ import (
 )
 
 // scaleUpLimiter is an in-memory, per-RunnerGroup token-bucket rate limiter over
-// worker-pod CREATION. It smooths cold-start stampedes on a shared,
-// rate-sensitive egress path (NAT/SNAT, firewall conntrack, site-to-site VPN) by
-// spreading a burst of simultaneously-acquired jobs' pod creations over time. It
-// is DEFAULT-OFF: a nil config disables it entirely (immediate provisioning, zero
-// added latency), so it never changes behaviour for a RunnerGroup that has not
-// opted in.
-//
-// It complements — does not replace — the admissionGate / ceilingCheck, which cap
-// the concurrent pod COUNT: this caps the creation RATE.
+// worker-pod CREATION, which spreads a burst of simultaneously-acquired jobs' pod
+// creations over time. It is DEFAULT-OFF: a nil config disables it entirely. It
+// complements the admissionGate / ceilingCheck, which cap the concurrent pod COUNT.
 //
 // Both acquisition tiers charge the bucket before the job is committed to, so an
 // empty bucket refuses intake rather than blocking a job that already holds a GitHub
@@ -136,24 +130,15 @@ func (l *scaleUpLimiter) wait(ctx context.Context, key string, cfg *ScaleUpConfi
 // allow takes one token for key under cfg without blocking, reporting whether a
 // worker pod may be created now. It is the pre-claim form of wait: the classic
 // tier's admission ladder calls it BEFORE the job is claimed from GitHub, so a job
-// the bucket cannot admit is left queued for redelivery instead of claimed and then
-// slept on while its GitHub lock runs down.
+// the bucket cannot admit is left queued for redelivery.
 //
-// It takes the token rather than observing one, because an observation cannot bind
-// on the case the bucket exists for: every listener in a simultaneously-delivered
-// burst would see the same free token, admit, and claim. AllowN decides under the
-// limiter's own lock, which is the rate-limit counterpart of the admission gate's
-// reservation counter.
+// It takes the token rather than observing one: every listener in a
+// simultaneously-delivered burst would see the same free token, admit, and claim.
 //
-// A token taken here is spent until the caller says how the admitted job ended: a
-// delivery that reaches worker-pod creation keeps it, and one that returns first
-// gets it back via refund. Only the caller can tell those apart, which is
-// why runnercore.AdmitOutcome exists — the reservation release alone cannot, and
-// refunding on COMPLETION would turn the rate limit into a second concurrency
-// ceiling.
-//
-// cfg==nil (or a disabled config) is a no-op returning true, so an opted-out owner
-// pays nothing.
+// A token taken here is spent until the caller says how the admitted job ended
+// (runnercore.AdmitOutcome): a delivery that reaches worker-pod creation keeps it, and
+// one that returns first gets it back via refund. cfg==nil (or a disabled config) is a
+// no-op returning true. Design: docs/design/04-operational-flows.md, section 4.2 step 2a.
 func (l *scaleUpLimiter) allow(key string, cfg *ScaleUpConfig) bool {
 	lim := l.limiterFor(key, cfg)
 	if lim == nil {
@@ -163,23 +148,17 @@ func (l *scaleUpLimiter) allow(key string, cfg *ScaleUpConfig) bool {
 }
 
 // refund returns one token to key's bucket for a delivery that took one in allow
-// and then returned without any worker pod being created. Without it a
-// fanned-out job charges one token per sibling delivery for the single pod its
-// dedup winner creates, so N-way fan-out cuts the effective ramp to MaxPerSecond/N
-// under exactly the burst spec.scaleUp exists to smooth.
-//
-// Refunding is correct only BEFORE a pod is asked for. On completion it would make
-// the bucket a concurrency ceiling rather than a rate limit, which is why the
-// decision belongs to the caller and not to the reservation release.
+// and then returned without any worker pod being created, so a fanned-out job does not
+// charge one token per sibling delivery. Refunding is correct only BEFORE a pod is
+// asked for: on completion it would make the bucket a concurrency ceiling rather than a
+// rate limit (docs/design/04-operational-flows.md, section 4.2 step 2a).
 //
 // AllowN with a negative n is how the refund reaches the bucket: x/time/rate
 // exposes no token setter, and Reservation.CancelAt restores nothing once its
 // timeToAct has passed, which is every deferred refund. Measured on the vendored
 // golang.org/x/time v0.15.0: AllowN(now, -1) adds exactly one token, and the burst
 // cap is applied on every read and take, so a refund into a full bucket cannot
-// raise availability above Burst. scaleuplimiter_internal_test.go pins both, so a
-// dependency bump that changed either goes red here rather than silently loosening
-// the limit.
+// raise availability above Burst. scaleuplimiter_internal_test.go pins both.
 //
 // cfg==nil (or a disabled config) is a no-op, so an opted-out owner pays nothing.
 func (l *scaleUpLimiter) refund(key string, cfg *ScaleUpConfig) {

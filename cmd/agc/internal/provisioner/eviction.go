@@ -149,28 +149,21 @@ const runStatusCompleted = "completed"
 
 // handleEviction reserves a slot from the run's retry budget and, if one remains,
 // waits out retryDelay and asks GitHub to re-run the run's failed jobs, retrying
-// while GitHub refuses because the original run has not concluded. It is shared
-// by both acquisition tiers: the classic path calls it from provision() once the
-// worker pod it is watching is disrupted, and the scale-set path from the owning
-// reconciler's RecoverEvictedScaleSetWorkers pass.
+// while GitHub refuses because the original run has not concluded. Both acquisition
+// tiers share it: classic from provision(), scale-set from the reconciler's recovery.
 //
 // On the classic tier the budget check, metrics, and Events run synchronously; the
-// delay and the GitHub calls run on a goroutine whose completion the returned done channel signals, on a
-// context detached from ctx and bounded by retryDelay + the re-run window + an API
-// budget. Detached, because the wait outlives every caller: GitHub concludes an
-// ungracefully killed run only when its job lock TTL lapses (~10 minutes, measured
-// 9m36s), which is far past both a reconcile and the classic job goroutine's
-// obligation to report its result. Callers may block on the channel (tests), select
-// with a timeout, or ignore it.
+// delay and the GitHub calls run on a goroutine whose completion the returned done
+// channel signals, on a context detached from ctx and bounded by retryDelay + the re-run
+// window + an API budget. Detached, because GitHub can take about ten minutes to
+// conclude the run, which outlives every caller.
 //
-// tier names the recovery in its log line and selects the budget. The
-// classic tier's is the in-process evictionCounts, keyed by run_id; the scale-set
-// tier's is the owner's failure ledger (handleScaleSetEviction), which survives
-// a restart. Within a tier the cap of maxRetries re-runs per run holds across every
-// disruption cause together, so a run alternately evicted and preempted cannot spend
-// two budgets. cause labels the metrics and Events and, on the classic tier, selects the
-// conclusion check (attemptRerun), which only recoveryCauseDeletion takes there.
-// d names the disruption to the scale-set ledger and is ignored on the classic tier.
+// tier names the recovery in its log line and selects the budget: the in-process
+// evictionCounts keyed by run_id on the classic tier, the owner's failure ledger
+// (handleScaleSetEviction) on the scale-set tier. Within a tier the cap of maxRetries
+// re-runs per run holds across every disruption cause together. cause labels the metrics
+// and Events and, on the classic tier, selects the conclusion check (attemptRerun). d
+// names the disruption to the scale-set ledger and is ignored on the classic tier.
 func (p *Provisioner) handleEviction(ctx context.Context, target Target, owner, repo, runID string, log *slog.Logger, maxRetries int, retryDelay time.Duration, tier, cause string, d rerunDisruption) <-chan struct{} {
 	if runID == "0" || runID == "" {
 		log.Warn("worker pod disrupted but run_id unknown; skipping auto-retry", "cause", cause)
@@ -212,31 +205,22 @@ func (p *Provisioner) handleEviction(ctx context.Context, target Target, owner, 
 }
 
 // handleScaleSetEviction is handleEviction's scale-set half, whose budget is the
-// owner's failure ledger rather than process memory. The decision takes the
-// attempt the disrupted job failed in, so everything after the runID check runs on the
-// detached goroutine: reading the run is a GitHub call, and a reconcile must not wait
-// on one.
+// owner's failure ledger rather than process memory. Everything after the runID check
+// runs on the detached goroutine, because the decision needs a read of the run and a
+// reconcile must not wait on GitHub.
 //
-// The run is read before the retry delay. For a disruption detected live, the attempt
-// it reports is the one the job ran in: GitHub cannot conclude the run, and so cannot
-// accept another disruption's re-run, until this job has concluded too. One detected
-// late, by the vanished arm or a scan after a restart, can read an attempt another
-// re-run already started, which the already_rerun check tells by when the job was
-// assigned. A disruption that already knows its attempt (the abandoned arm's) still
-// takes the read, for the futility checks.
+// The run is read before the retry delay, for the attempt the job failed in and for the
+// futility checks (futileRerun), which run before the reservation so a re-run they
+// withhold spends no slot. The reservation then resumes, merges, refuses or reserves
+// (reserveScaleSetRerun). A disruption carrying d.park stops there, its re-run parked in
+// the ledger for the pending sweep to release into this function once the run concludes.
+// Every other outcome but a refusal goes on to the re-run loop, which reads the run
+// before each call and stands down once its attempt has moved past the one the job
+// failed in (errRerunCovered). A run that cannot be read, or a decision that cannot be
+// written, withholds the re-run: never a re-run without a recorded slot.
 //
-// The futility checks (futileRerun) run on that read, before the reservation, so
-// a re-run they withhold spends no slot. The reservation then resumes, merges, refuses
-// or reserves (reserveScaleSetRerun).
-// A disruption carrying d.park stops there, its re-run parked in the ledger for the
-// pending sweep to release into this function once the run concludes.
-// Every other outcome but a refusal goes on to the re-run loop, which reads the run before
-// each call and stands down once its attempt has moved past the one the job failed in
-// (errRerunCovered). That is what makes a merge safe: a merged disruption re-runs only
-// if the reservation it joined never landed, because its owner's loop failed or its
-// process restarted, and when that re-run does land, every other disruption of the
-// attempt sees the attempt move and stops. A run that cannot be read, or a decision
-// that cannot be written, withholds the re-run: never a re-run without a recorded slot.
+// Design: docs/design/04-operational-flows.md, "Worker Pod Eviction and Auto-Retry",
+// "On the scale-set tier".
 func (p *Provisioner) handleScaleSetEviction(ctx context.Context, target Target, owner, repo, runID string, log *slog.Logger, maxRetries int, retryDelay time.Duration, cause string, d rerunDisruption) <-chan struct{} {
 	const tier = evictionTierScaleSet
 	if maxRetries <= 0 {
@@ -491,33 +475,17 @@ func (p *Provisioner) rerunUntilAccepted(ctx context.Context, target Target, own
 // attemptRerun is one pass of the loop above: the conclusion check the cause calls for,
 // then the re-run call itself.
 //
-// On the classic tier the check runs only for the
-// graceful-deletion cause, because that is the only one an operator produces
-// deliberately. The cancel runbook's remedy
-// for a worker that will not stop is to delete its pod, which hand-supplies the deletion
-// mark the arm keys on, and rerun-failed-jobs then re-queues the job the cancel stopped:
-// a `cancelled` conclusion accepts the call where a `success` conclusion refuses it
-// (measured 2026-08-05). An eviction, a preemption and a vanished worker are
-// signals only the cluster writes, so gating them would cost every recovery a GitHub
-// call to discriminate a case no operator action produces.
+// On the classic tier the check runs only for the graceful-deletion cause, and stands the
+// recovery down on a cancelled conclusion. It runs before every attempt rather than
+// once, because at detection the run has not concluded yet and its conclusion is null.
 //
-// It runs before every attempt rather than once, because at detection the run has not
-// concluded yet and its conclusion is null. GitHub concludes it minutes later, which is
-// the same wait the refusal loop already exists to sit through.
+// The scale-set tier reads the run on every pass, whatever the cause. A run already past
+// d.failedAttempt has been re-run for this job (errRerunCovered), unless its jobs show
+// that attempt did not re-run this one. A cancelled conclusion stands it down on every
+// cause unless the ledger holds the cancel as GAG's own (selfCancelledAttempt), and a
+// success conclusion stands it down as well, since the call would only be refused.
 //
-// On the scale-set tier a cancel GAG produced itself is not a user's: the abandoned arm
-// records the attempt it force-cancels in the failure ledger before cancelling, and a
-// cancelled conclusion on that attempt re-runs. Without it, a drained worker of a run
-// whose other job was abandoned would read GAG's own cancel as a human's and stand down,
-// and the abandoned arm's re-run would merge into that withheld one.
-//
-// The scale-set tier reads the run on every pass, whatever the cause, for the coverage
-// check: a run already past d.failedAttempt has been re-run for this job
-// (errRerunCovered), unless its jobs show that attempt did not re-run this one.
-// It takes the cancel check on every cause too, because selfCancelledAttempt tells GAG's
-// own cancel from anyone else's, so a user's or a concurrency group's cancel is honoured
-// on every arm without an exemption for the abandoned one. A success conclusion
-// stands it down on every cause as well, since the call would only be refused.
+// Design: docs/design/04-operational-flows.md, "Which disruptions are recovered".
 func (p *Provisioner) attemptRerun(ctx context.Context, target Target, owner, repo, runID string, log *slog.Logger, tier, cause string, d rerunDisruption) error {
 	covering := d.failedAttempt > 0
 	checksCancel := cause == recoveryCauseDeletion || tier == evictionTierScaleSet
@@ -693,16 +661,11 @@ func (p *Provisioner) nowFn() time.Time {
 // sweepEvictionCounts deletes per-run eviction-retry counters whose last
 // eviction was more than ttl ago, returning the number of entries reclaimed.
 //
-// Correctness rests on a single fact: an evicted worker pod only ever exists for
-// a live run, so a run that has produced no eviction for ttl can no longer
-// produce one. With ttl chosen well beyond a realistic run lifetime, an entry is
-// reclaimed only after its run is provably dead — so the LoadOrStore that a later
-// eviction would do (refilling the budget to zero) can never happen for a run we
-// swept. That preserves the budget invariant (at most maxRetries reruns per live
-// run) while bounding evictionCounts to run_ids evicted within the trailing ttl
-// window. The per-entry shard lock is taken (and lastUpdate re-checked under it)
-// so a concurrent reserveEvictionRetry that just refreshed the entry is never
-// raced away.
+// ttl must stay well beyond a realistic run lifetime: an evicted worker pod only ever
+// exists for a live run, so an entry idle for ttl belongs to a run that can no longer be
+// evicted, and reclaiming it never refills a live run's budget. The per-entry shard lock
+// is taken (and lastUpdate re-checked under it) so a concurrent reserveEvictionRetry
+// that just refreshed the entry is never raced away.
 func (p *Provisioner) sweepEvictionCounts(ttl time.Duration) int {
 	now := p.nowFn()
 	var swept int
@@ -819,16 +782,13 @@ func (p *Provisioner) attemptConclusion(ctx context.Context, owner, repo, runID 
 }
 
 // readRun sends req, a read of a run or of one attempt of it, and returns the run's
-// status, conclusion and attempt. The guards mirror rerunFailedJobs, except that a run
-// this cannot address is an error rather than a warning: the caller asks in order to decide, and a silent empty answer would read as "not cancelled".
+// status, conclusion and attempt. A run this cannot address is an error rather than a
+// warning: the caller asks in order to decide, and a silent empty answer would read as
+// "not cancelled".
 //
-// Failures are split the way the re-run call's are, and for the same reason: only the
-// ones a later attempt could answer differently — the request never completing, and a
-// 5xx — are wrapped errRunConclusionUnreadable for the loop to retry. A 4xx and a body
-// that will not decode are terminal, because neither changes within the re-run window: a
-// 2xx carrying something other than a run is an endpoint that is not the API (a proxy's
-// error page, a misconfigured GHES), and re-asking it thirty times only delays the Event
-// that tells an operator so.
+// Only the failures a later attempt could answer differently, the request never
+// completing and a 5xx, are wrapped errRunConclusionUnreadable for the loop to retry. A
+// 4xx and a body that will not decode are terminal.
 func (p *Provisioner) readRun(ctx context.Context, owner, repo string, req *http.Request) (runState, error) {
 	if err := p.githubReady(owner, repo, "run-status"); err != nil {
 		return runState{}, err

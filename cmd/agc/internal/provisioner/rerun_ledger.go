@@ -18,20 +18,19 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// The per-set failure ledger and the scale-set re-run budget it holds.
-//
-// An in-process budget is refilled by an AGC restart, and counts two disruptions of one
-// attempt as two re-runs. This one lives in a ConfigMap per scale-set RunnerSet, as a
-// count of GAG's own re-runs per run plus a record of what each re-run covered, so a
-// second disruption of an attempt GAG already re-ran merges into that re-run instead of
-// spending a slot and re-running the run again. The classic tier keeps evictionCounts.
+// The per-set failure ledger and the scale-set re-run budget it holds: a ConfigMap per
+// scale-set RunnerSet, holding a count of GAG's own re-runs per run plus a record of
+// what each re-run covered, so an AGC restart does not refill the budget and a second
+// disruption of an attempt GAG already re-ran merges into that re-run instead of
+// spending a slot. The classic tier keeps evictionCounts.
 //
 // Two AGC versions share this object during every rollout and rollback, so it is built
 // to be rewritten by a version that does not understand all of it: unknown fields and
 // maps survive a rewrite, every map entry ages itself by its own expiresAt, and a
-// writer below minWriterVersion reads but never writes. The operator-facing account is
-// docs/design/04-operational-flows.md §4.2. The ledger also holds the failures map (flaky_jobs.go),
-// the memoryFloors map (oom_class.go), and the pending map (pending_rerun.go).
+// writer below minWriterVersion reads but never writes. Design:
+// docs/design/04-operational-flows.md, "Worker Pod Eviction and Auto-Retry", "On the
+// scale-set tier". The ledger also holds the failures map (flaky_jobs.go), the
+// memoryFloors map (oom_class.go), and the pending map (pending_rerun.go).
 
 // rerunLedgerDataKey is the one data key in a failure-ledger ConfigMap.
 const rerunLedgerDataKey = "failures.json"

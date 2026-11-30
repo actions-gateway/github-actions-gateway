@@ -38,15 +38,11 @@ const AnnotationJobCompletedAt = "actions-gateway.com/job-completed-at"
 // pre-registered its runner under at GitHub (generatejitconfig mints the record before
 // the pod exists). It is the pod's registration handle: the reaper reads it back to
 // deregister the record when it deletes the pod, and the listener's start-up sweep
-// treats a name stamped on a live pod as claimed and therefore not collectable.
+// treats a name stamped on a live pod as claimed and therefore not collectable. It
+// lives on the pod because nothing else outlives the listener goroutine that minted
+// the name: the reaper runs arbitrarily later, possibly in a different AGC process.
 //
-// It has to live on the pod because nothing else outlives the listener goroutine that
-// minted the name. The reaper runs arbitrarily later and possibly in a different AGC
-// process, and the fire-and-forget scale-set tier keeps no in-process job state — the
-// same reason the run identity and the reap deadline live here.
-//
-// A pod without it (any classic-tier worker, or a scale-set worker created before this
-// annotation existed) is reaped exactly as before, with no deregistration attempted.
+// A pod without it (any classic-tier worker) is reaped with no deregistration attempted.
 //
 // Controller-set and informational: never set it by hand and never use it for security
 // enforcement.
@@ -114,15 +110,9 @@ const AnnotationRerunCause = "actions-gateway.com/rerun-cause"
 
 // LabelAcquisitionProtocol records which acquisition tier provisioned a worker pod.
 // Only the scale-set tier stamps it (AcquisitionProtocolScaleSet); a classic worker
-// carries no such label, so presence is the tier test.
-//
-// It exists because the two tiers own a worker pod's lifecycle differently, and
-// something outside the pod has to be able to tell them apart. A classic worker is
-// watched to a terminal phase by the provision() goroutine that created it, which
-// handles its own eviction; a scale-set worker is fire-and-forget, so the owning
-// reconciler adopts eviction recovery for it. Firing both on the same pod
-// would spend two slots of one run's retry budget for one eviction, so the
-// reconciler's pass filters on this label.
+// carries no such label, so presence is the tier test. The owning reconciler's
+// eviction recovery filters on it: recovering a classic worker there as well as in its
+// provision() goroutine would spend two slots of one run's retry budget.
 const LabelAcquisitionProtocol = "actions-gateway.com/acquisition-protocol"
 
 // AcquisitionProtocolScaleSet is the LabelAcquisitionProtocol value for a worker pod
@@ -133,14 +123,9 @@ const AcquisitionProtocolScaleSet = "ScaleSet"
 // AnnotationEvictionHandledAt is stamped on a scale-set worker pod, with an RFC 3339
 // UTC timestamp as its value, when the owning reconciler has adjudicated that pod's
 // eviction — whether it went on to trigger a re-run, found no run identity to re-run,
-// or found the retry budget exhausted.
-//
-// It is a claim, not a log line: the reconciler sets it under an optimistic lock
-// BEFORE calling GitHub, so an evicted pod re-observed by a later reconcile (or by a
-// second AGC replica) is skipped rather than re-run. That ordering makes automatic
-// recovery at-most-once per evicted pod, which is the safe direction — a duplicate
-// re-run would silently spend another slot of the run's budget, while a missed one is
-// visible in the metric and the pod's own absence of this annotation.
+// or found the retry budget exhausted. It keeps the recovery scan off a pod already
+// judged, and is what an operator reads; the at-most-once claim is the recovery-claim
+// ledger's (recovery_claims.go), taken before this is written.
 //
 // It is controller-set and informational: never set it by hand and never use it for
 // security enforcement.
@@ -187,12 +172,12 @@ type Target interface {
 	// path that actually builds a pod.
 	Ceiling(ctx context.Context) (limit int32, bounded bool)
 
-	// QuotaExhausted reports whether the namespace ResourceQuota currently lacks
-	// the headroom to admit one more worker pod of this owner's shape, with a
-	// human-readable detail naming the binding resource. It is the observed
-	// counterpart to Ceiling's declared limit, and the admission gate refuses to
-	// claim a job when it returns true — see admission.go for why the quota
-	// rung is safe to gate on and the scheduler's Unschedulable verdict is not.
+	// QuotaExhausted reports whether the namespace ResourceQuota currently lacks the
+	// headroom to admit one more worker pod of this owner's shape, with a
+	// human-readable detail naming the binding resource. It is the observed counterpart
+	// to Ceiling's declared limit, and the admission gate refuses to claim a job when
+	// it returns true (docs/design/04-operational-flows.md, section 4.2 step 2a, has
+	// why quota is safe to gate on and the scheduler's Unschedulable verdict is not).
 	//
 	// Fail-open by contract: an owner or quota it cannot read yields false, leaving
 	// the provisioner's maxQuotaRetries loop as the backstop. Like Ceiling it is a

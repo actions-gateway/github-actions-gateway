@@ -13,16 +13,11 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
-// The storage half of a worker's quota footprint. The compute keys were the
-// only ones mapped, so ephemeral-storage, persistentvolumeclaims and
-// requests.storage never reached the conditions, the pre-claim gate, or the
-// scale-set capacity integer. A Kata set's per-worker PVCs were free.
-//
-// The PVC keys fail differently from the compute keys, which is why they need
-// covering separately: an exhausted PVC quota does NOT reject the worker pod — the
-// pod is admitted and the ephemeral-volume controller's PVC create fails afterward,
-// leaving the pod Pending with an unbound volume and the job claimed. Under-counting
-// here buys exactly the claim-and-stall the gate exists to prevent.
+// The storage half of a worker's quota footprint. The PVC keys are covered separately
+// from the compute keys because they fail differently: an exhausted PVC quota does NOT
+// reject the worker pod, it leaves the pod Pending with an unbound volume and the job
+// claimed (pod_storage_claims.go). Under-counting here buys exactly the claim-and-stall
+// the gate exists to prevent.
 
 // ephemeralVolume builds a generic ephemeral volume: `volumes[].ephemeral`, the
 // declaration that makes Kubernetes create a per-pod PVC named `<pod>-<volume>`.

@@ -27,22 +27,13 @@ func safeName(s string) string { return apinames.Segment(s, "job") }
 // their pod names here: the v1 path from the RunnerGroup name and the job's plan ID,
 // the v2 scale-set path from the RunnerSet name and GitHub's job ID.
 //
-// Truncation is unavoidable: "runner-" plus a sanitised owner plus a sanitised
-// 36-char UUID overruns 63 characters for any realistic tenant name. Truncating the
-// concatenation is what broke — a cut that landed on one of a UUID's hyphens
-// produced a name the apiserver rejected, so every worker pod for that owner failed
-// to create and no job ever ran, while GitHub reported only that the runner had lost
-// communication. [apinames.Join] splits the budget across the segments before
-// joining them, so no cut can reach a separator.
+// [apinames.Join] splits the length budget across the segments before joining them, so
+// no truncation can land on a separator and produce a name the apiserver rejects.
 //
-// Uniqueness after truncation: each segment is either the full safeName of its input
-// — which already ends in a 7-hex digest of that whole input — or an
-// [apinames.Truncate] of it, which ends in a 7-hex digest of that whole segment. So
-// a name collision needs BOTH segments to collide, and a segment collision needs
-// both a shared visible prefix and a shared digest. The id segment alone is
-// therefore enough: distinct job identities give distinct pod names. A repeat
-// delivery of the same job deliberately maps to the same name, which is what makes
-// pod creation idempotent and lets the v2 completion path find the pod it created.
+// Each segment ends in a 7-hex digest of its whole input, so distinct job identities
+// give distinct pod names. A repeat delivery of the same job deliberately maps to the
+// same name, which is what makes pod creation idempotent and lets the v2 completion
+// path find the pod it created.
 func workerPodName(owner, id string) string {
 	return apinames.Join(apinames.MaxLabelValue, workerPodPrefix, safeName(owner), safeName(id))
 }

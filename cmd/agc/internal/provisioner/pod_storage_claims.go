@@ -7,21 +7,13 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 )
 
-// The PersistentVolumeClaim (PVC) half of a worker's quota footprint.
-//
-// This is a *different* quota evaluator from the one pod_effective_resources.go
-// mirrors, and the distinction is the whole reason this is easy to get wrong. The
-// pod evaluator charges compute (pods, requests.*, limits.*) when the pod is
-// admitted. A generic ephemeral volume — `volumes[].ephemeral` — is charged by the
-// PVC evaluator instead, against a *separate object*: kube-controller-manager's
-// ephemeral-volume controller creates a real PVC named `<pod>-<volume>` AFTER the
-// pod is admitted.
-//
-// So a PVC-exhausted quota does not reject the worker pod. It admits it, then fails
-// the PVC create, and the pod sits Pending forever with its volume unbound — the
-// job is claimed and stalls. That is precisely the outcome the pre-claim gate
-// exists to prevent, which is why these keys must be in the footprint even though
-// no pod create ever fails on them.
+// The PersistentVolumeClaim (PVC) half of a worker's quota footprint. A generic
+// ephemeral volume — `volumes[].ephemeral` — is charged by the PVC quota evaluator, not
+// the pod evaluator pod_effective_resources.go mirrors, and against a separate object:
+// the ephemeral-volume controller creates a real PVC named `<pod>-<volume>` AFTER the
+// pod is admitted. So a PVC-exhausted quota admits the worker pod, then fails the PVC
+// create, and the pod sits Pending with the job claimed, which is why these keys are in
+// the footprint even though no pod create ever fails on them.
 //
 // Upstream reference: pkg/quota/v1/evaluator/core.persistentVolumeClaimEvaluator
 // (Usage), which charges, per PVC:
@@ -31,8 +23,7 @@ import (
 //   - and, when the claim names a StorageClass, the same two values again under the
 //     class-scoped keys below.
 //
-// A pod referencing a pre-existing PVC (`volumes[].persistentVolumeClaim`) creates
-// nothing and is charged nothing here — that claim was charged when it was created.
+// A pod referencing a pre-existing PVC creates nothing and is charged nothing here.
 
 // storageClassQuotaInfix joins a StorageClass name to the quota key it scopes:
 // `<class>.storageclass.storage.k8s.io/persistentvolumeclaims` and

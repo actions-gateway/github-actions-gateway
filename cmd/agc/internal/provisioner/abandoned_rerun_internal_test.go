@@ -256,20 +256,15 @@ func TestAbandonedRerun_ExpiresWhenCapacityNeverReturns(t *testing.T) {
 	assert.Equal(t, 0, f.tally.for_("555"))
 }
 
-// TestAbandonedRerun_LoopBudgetBindsPerRun is the loop-bound test.
-//
-// A re-run re-queues the job into the pool that starved it, so a run can be abandoned,
-// re-run, and abandoned again indefinitely. The bound is the shared per-run_id retry
-// budget: each recovery reserves one slot, and the run stops being re-run once
+// TestAbandonedRerun_LoopBudgetBindsPerRun asserts the shared per-run_id retry budget
+// bounds the abandon, re-run, abandon loop: a run stops being re-run once
 // maxEvictionRetries are spent.
 //
 // It is asserted PER RUN, over two distinct runs abandoned in the same cycles, because
 // an aggregate call count cannot distinguish "each run got its budget" from "one run
-// consumed everything" — the run_id is the budget's key, so the run_id has to be the
-// assertion's key too. Run B's budget must survive run A exhausting its own.
-//
-// Deleting the reserveEvictionRetry gate in handleEviction turns these per-run counts
-// from maxRetries into cycles, which is the red this test exists to produce.
+// consumed everything" (docs/development/testing.md, "An aggregate counter cannot count
+// distinct participants"). Deleting the reserveEvictionRetry gate in handleEviction turns
+// these per-run counts from maxRetries into cycles.
 func TestAbandonedRerun_LoopBudgetBindsPerRun(t *testing.T) {
 	const (
 		maxRetries = 2

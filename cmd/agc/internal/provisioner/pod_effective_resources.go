@@ -6,14 +6,10 @@ import (
 )
 
 // Effective pod requests/limits — the quantities Kubernetes charges a pod against
-// a ResourceQuota.
-//
-// This is a deliberate mirror of k8s.io/component-helpers/resource.PodRequests /
-// PodLimits (which the quota evaluator itself calls, via
-// pkg/quota/v1/evaluator/core.PodUsageFunc). We mirror rather than import because
-// component-helpers is not in the workspace vendor tree and pulling a module in
-// for two functions is a poor trade — but the arithmetic is copied faithfully,
-// including the parts that are easy to "simplify" wrongly:
+// a ResourceQuota. This is a deliberate mirror of
+// k8s.io/component-helpers/resource.PodRequests / PodLimits, which the quota evaluator
+// itself calls and which is not in the workspace vendor tree. Any edit here must keep
+// matching it, including the parts that are easy to "simplify" wrongly:
 //
 //   - Regular containers are SUMMED.
 //   - A native sidecar (an init container with restartPolicy: Always) is summed
@@ -22,15 +18,10 @@ import (
 //   - A plain init container contributes only a FLOOR (max-of), not a sum: its own
 //     ask plus the cumulative ask of the native sidecars preceding it.
 //   - Pod overhead is added IN FULL to requests, but to limits only for keys the
-//     pod already limits with a non-zero value. This asymmetry is real: a DinD
-//     shape that declares no CPU limit gets no overhead added to limits.cpu.
+//     pod already limits with a non-zero value.
 //
-// Upstream reference: staging/src/k8s.io/component-helpers/resource/helpers.go
-// (aggregateContainerResourcesByFn), which implements KEP-753's
-// "InitContainerUse(i) = Σ(restartable init containers with index < i) + i-th
-// init container" formula. Any edit here must keep matching it — an under-count
-// makes the admission gate claim jobs whose pods the quota then rejects, and an
-// over-count strands capacity the tenant paid for.
+// Upstream: staging/src/k8s.io/component-helpers/resource/helpers.go, KEP-753. An
+// under-count claims jobs whose pods the quota rejects; an over-count strands capacity.
 
 // podEffectiveRequests returns the pod's effective resource requests: what a
 // ResourceQuota charges to requests.* (and the legacy cpu/memory aliases).

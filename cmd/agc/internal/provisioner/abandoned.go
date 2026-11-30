@@ -20,38 +20,24 @@ import (
 // must not race it.
 const abandonedForceCancelTimeout = 30 * time.Second
 
-// forceCancelAbandonedRun drives the run of an acquired-but-never-run job terminal.
-// Nothing will ever report such a job — its worker was removed before the runner
-// binary registered, and every accepted completejob value concludes the run as a
-// false green while failed is refused — so told nothing, GitHub cancels
-// the run and job at its ~15-minute unstarted-job timeout. A standalone REST
-// force-cancel (no prior plain cancel; a plain cancel alone is sluggish against an
-// orphaned acquire) reaches the same cancelled conclusion in about a second, and the
-// cancelled run accepts rerun-failed-jobs where the false green refused it
-// (measured live 2026-08-05).
+// forceCancelAbandonedRun force-cancels the run of an acquired-but-never-run job, which
+// nothing else will ever report, and registers it for automatic re-run once the owner
+// can place a worker pod again. It is a standalone REST force-cancel with no prior
+// plain cancel, which alone is sluggish against an orphaned acquire. Both tiers run the
+// same call.
 //
-// Best-effort: on an unknown identity or a refused call the unstarted-job timeout
-// remains the honest backstop, so every outcome is logged and counted, none returned.
+// Best-effort: on an unknown identity or a refused call GitHub's unstarted-job timeout
+// remains the backstop, so every outcome is logged and counted, none returned.
 //
-// A cancelled run is also registered for automatic re-run once the owner can place a
-// worker pod again — not immediately, because the job was abandoned for want of
-// capacity and re-queueing it into the same starved pool is how a shortage compounds.
-//
-// Both acquisition tiers run the identical call. On the
-// scale-set tier the run's attempt is read and recorded in the owner's failure ledger
-// as GAG's own cancel before cancelling, so the cancelled conclusion it produces is not
-// taken for a user's, and the re-run it registers is judged against that
-// attempt. Neither step blocks the cancel: without them the run is cancelled as before,
-// and every later scale-set check, this arm's own re-run included, reads the cancel as a
-// user's and withholds the re-run, the safe direction. A run the read finds
-// already cancelled on an attempt the ledger does not hold as GAG's is not cancelled
-// again: it is withheld as run_cancelled under cause abandoned, and nothing is recorded.
-// The conclusion does not say who cancelled, so this covers a user's cancel, a
-// concurrency group's, and GitHub's own unstarted-job timeout, which a pendingPodDeadline
-// past ~15 minutes lets land before the reap. A run with a job in progress on a runner
-// is not cancelled either, since the cancel ends every unfinished job of the run: it is
-// withheld as job_running, and the abandoned job stays queued at GitHub. d
+// On the scale-set tier the run's attempt is read and recorded in the owner's failure
+// ledger as GAG's own cancel before cancelling. Neither step blocks the cancel: without
+// them every later scale-set check, this arm's own re-run included, reads the cancel as a
+// user's and withholds the re-run, the safe direction. A run the read finds already
+// cancelled on an attempt the ledger does not hold as GAG's is withheld as run_cancelled,
+// and one with a job in progress on a runner as job_running; neither is cancelled. d
 // names the abandoned worker to the ledger, and is ignored on the classic tier.
+//
+// Design: docs/design/04-operational-flows.md, "Stuck-Pending Worker Pod".
 func (p *Provisioner) forceCancelAbandonedRun(ctx context.Context, target Target, owner, repo, runID, tier string, log *slog.Logger, d rerunDisruption) {
 	outcome := "cancelled"
 	if owner == "" || repo == "" || runID == "" || runID == "0" {

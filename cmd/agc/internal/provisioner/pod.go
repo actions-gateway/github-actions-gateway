@@ -187,17 +187,10 @@ func (p *Provisioner) buildPod(target Target, spec *ResolvedSpec, podName, secre
 		Value: payloadMountPath,
 	})
 
-	// Tell the wrapper where to hand its report back, and pin the path rather than
-	// relying on the kubelet default so the two sides cannot drift. A template
-	// that already set terminationMessagePath keeps it: the tenant may be reading the
-	// message for their own purposes, and the wrapper writes wherever this points.
-	//
-	// The policy is gap-filled to File, and an explicit tenant policy wins: this only
-	// sets what the template left unset. Where the template does choose
-	// FallbackToLogsOnError, kubelet substitutes the container's log tail when the file
-	// is empty AND the container failed, so the AGC can be handed arbitrary log output
-	// where a structured report is expected. It parses that as an absent report rather
-	// than trusting it, which is the same fail-quiet path any unparseable message takes.
+	// Pin the path the wrapper hands its report back on rather than rely on the kubelet
+	// default. Both fields are gap-filled, so a tenant's own path and policy win; under
+	// FallbackToLogsOnError the message can be a log tail, which parses as an absent
+	// report.
 	if c.TerminationMessagePath == "" {
 		c.TerminationMessagePath = corev1.TerminationMessagePathDefault
 	}
@@ -209,16 +202,11 @@ func (p *Provisioner) buildPod(target Target, spec *ResolvedSpec, podName, secre
 		Value: c.TerminationMessagePath,
 	})
 
-	// Project the per-tenant egress-proxy CA cert into the runner container.
-	// Cert only — Items restricts the projection to tls.crt so the private key
-	// never reaches the worker pod. Mount mode 0o444 + the PodSpec FSGroup keep
-	// the cert world-readable to the runner user (UID 1001 in the actions-runner
-	// base image) without requiring write capability.
-	//
-	// A cross-namespace proxy (§H.9) supplies the same cert from the ConfigMap the
-	// GMC projects into this namespace instead, since the provider's TLS Secret is
-	// not readable from here. Same mount path and file name either way, so the
-	// worker wrapper sees one contract.
+	// Project the per-tenant egress-proxy CA cert into the runner container: tls.crt
+	// only, so the private key never reaches the worker pod, mounted 0o444 so the
+	// runner user can read it. A cross-namespace proxy (appendix H §H.9) supplies the
+	// same cert from the ConfigMap the GMC projects into this namespace, at the same
+	// mount path and file name.
 	if src := proxyCAVolumeSource(spec); src != nil {
 		template.Spec.Volumes = append(template.Spec.Volumes, corev1.Volume{
 			Name:         proxyCAVolumeName,

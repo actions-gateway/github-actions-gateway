@@ -16,17 +16,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// The specs half of the deletion boundary. deletion.go states the obligation a
-// new delete path owes the code — stamp, or be ordered after the container's exit —
-// and the tests that pin the same boundary owe it too. A spec such as
-// E2E_GitHub_CancelledRunLeavesNoDeletionMark skips without live-GitHub credentials,
-// so a new delete path can contradict it with no gate going red.
-//
-// The inventory below closes the gap the only way a credential-gated spec can be
-// defended by a gate that cannot run it: it makes the delete paths themselves the
-// tripwire. Adding, moving, or renaming a client Delete anywhere in the AGC fails
-// this test, and the failure prints every spec that pins the boundary along with
-// which of them skip — so their green says nothing.
+// The specs half of the deletion boundary (deletion.go). A spec that pins the boundary
+// can skip for want of live-GitHub credentials, so a new delete path can contradict it
+// with no gate going red. The inventory below makes the delete paths themselves the
+// tripwire: adding, moving, or renaming a client Delete anywhere in the AGC fails this
+// test, and the failure prints every spec that pins the boundary and which of them skip.
 
 // deleteSite names one client Delete call the way a reviewer would: the module-relative
 // file and the enclosing function.
@@ -113,11 +107,9 @@ var deletionMarkTokens = []string{
 	"deletion-reason",
 }
 
-// heavyTierRoots are the test trees the roster is swept for completeness. Unit tests
-// are out of scope on purpose: they run on every `make check`, so a delete path that
-// breaks one goes red on its own and needs no pointer. These trees are the ones whose
-// green can simply be absent — skipped for want of credentials, or gated behind a
-// workflow path filter.
+// heavyTierRoots are the test trees the roster is swept for completeness: the ones whose
+// green can simply be absent, skipped for want of credentials or gated behind a workflow
+// path filter. Unit tests run on every `make check` and need no pointer.
 //
 // The cmd/gmc trees are reached through testdata/gmc, an in-module symlink. A
 // ../../../gmc path leaves the cmd/agc module root, and go drops such reads from

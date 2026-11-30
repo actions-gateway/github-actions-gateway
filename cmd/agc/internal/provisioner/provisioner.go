@@ -66,21 +66,13 @@ const (
 	workerAppName   = "actions-runner"
 	workerComponent = "runner"
 
-	// Node-disruption-safety annotation keys stamped on worker pods so the
-	// common cluster autoscalers and the descheduler do not evict a pod while
-	// it is running a CI job (which would strand the job). A worker pod is a
-	// Job-like, non-replicated unit of work: there is no replacement once it is
-	// killed, so consolidation/scale-down/descheduling must leave it alone for
-	// the (bounded) lifetime of the job. See applyDisruptionSafetyDefaults.
-	//   - annoKarpenterDoNotDisrupt blocks Karpenter consolidation/drift
-	//     disruption (karpenter.sh/do-not-disrupt: "true").
-	//   - annoSafeToEvict tells the cluster-autoscaler the pod is not safe to
-	//     evict on scale-down (cluster-autoscaler.kubernetes.io/safe-to-evict:
-	//     "false").
-	//   - annoDeschedulerPreferNoEviction is the current well-known descheduler
-	//     opt-out (descheduler.alpha.kubernetes.io/prefer-no-eviction: "true").
-	//     The older descheduler.alpha.kubernetes.io/evict key is opt-IN only —
-	//     its value is ignored, so it cannot express "do not evict".
+	// Node-disruption-safety annotation keys stamped on worker pods so the common
+	// cluster autoscalers and the descheduler do not evict a pod while it is running
+	// a CI job, which has no replacement once it is killed. See
+	// applyDisruptionSafetyDefaults, and docs/operations/observability-metrics.md,
+	// "Node-disruption-safety annotations", for what honors each key. The older
+	// descheduler.alpha.kubernetes.io/evict key is opt-IN only: its value is ignored,
+	// so it cannot express "do not evict".
 	annoKarpenterDoNotDisrupt       = "karpenter.sh/do-not-disrupt"
 	annoSafeToEvict                 = "cluster-autoscaler.kubernetes.io/safe-to-evict"
 	annoDeschedulerPreferNoEviction = "descheduler.alpha.kubernetes.io/prefer-no-eviction"
@@ -110,16 +102,11 @@ const (
 	DefaultWorkerImage = names.DefaultWorkerImage
 
 	// defaultWorkerRunAsUser is the numeric UID applySecurityDefaults stamps
-	// alongside runAsNonRoot:true on the baseline/restricted profiles. The
-	// actions-runner image (DefaultWorkerImage, and the cmd/worker image built
-	// from it) declares a NON-NUMERIC user (`USER runner`). kubelet's
-	// runAsNonRoot enforcement can only PROVE a container is non-root against a
-	// numeric UID — with only a username it rejects the pod at admission with
-	// `CreateContainerConfigError: container has runAsNonRoot and image has
-	// non-numeric user`. Pinning the runner's own UID (1001 — see the
-	// `USER runner (UID 1001)` line in the root Dockerfile's `worker` stage and
-	// the upstream actions/runner-images base) lets kubelet verify non-root
-	// without changing which user the runner actually runs as.
+	// alongside runAsNonRoot:true on the baseline/restricted profiles: the runner's
+	// own UID (the `USER runner (UID 1001)` line in the root Dockerfile's `worker`
+	// stage). kubelet can only prove non-root against a numeric UID and the image
+	// declares `USER runner`, so without it the pod is rejected at admission
+	// (docs/design/05-security.md, "Secure-by-default pod SecurityContext and resources").
 	defaultWorkerRunAsUser int64 = 1001
 
 	payloadMountPath = "/run/secrets/job-payload"
@@ -202,20 +189,15 @@ const (
 	// worker orphaned while the AGC was down. It is applied as the pod's
 	// activeDeadlineSeconds, so the kubelet enforces it with no live AGC.
 	//
-	// Twelve hours is 2× GitHub's own 360-minute default job timeout: a job this
-	// kills has explicitly declared a `timeout-minutes` more than twice the default
-	// it would otherwise have received. That anchor matters because the job's real
-	// timeout never reaches the AGC — neither the scale-set JobAssigned message nor
-	// (on the tier that has one) the classic acquire response carries it, so a
-	// derived deadline is not available and an invented one has to justify itself.
+	// Twelve hours is 2× GitHub's own 360-minute default job timeout, the anchor
+	// design/03-api-contracts.md (maxWorkerLifetime) gives; the operator view is in
+	// operations/troubleshooting.md.
 	//
 	// It also strictly tightens a bound GitHub already imposes: a self-hosted job is
 	// terminated at 5 days regardless. Going lower was considered and rejected —
 	// between 8 and 12 hours the affected job population is effectively identical
 	// (both are far past the 6-hour default), so the extra aggression buys little
 	// while making a legitimate long job likelier to die on a default nobody chose.
-	// Full reasoning: design/03-api-contracts.md (maxWorkerLifetime) and the
-	// operator view in operations/troubleshooting.md.
 	DefaultMaxWorkerLifetime = 12 * time.Hour
 )
 
@@ -292,15 +274,8 @@ type Provisioner struct {
 	// SecurityProfile mirrors the tenant's ActionsGateway.spec.securityProfile
 	// (baseline, restricted, or privileged), propagated from the GMC via the
 	// SECURITY_PROFILE env var. It controls how much of the secure-by-default
-	// worker SecurityContext buildPod stamps:
-	//   - "" / "baseline": runAsNonRoot + seccomp RuntimeDefault (does not break
-	//     in-job privilege escalation such as sudo);
-	//   - "restricted": the full PSA-restricted container floor (also
-	//     allowPrivilegeEscalation=false + drop ALL capabilities), required or
-	//     else the namespace's PodSecurity admission rejects the pod;
-	//   - "privileged": no SecurityContext defaults, so DinD / host-capability
-	//     workloads can opt in via their PodTemplate.
-	// Resource defaults are stamped on every profile.
+	// worker SecurityContext buildPod stamps; applySecurityDefaults has what each
+	// profile gets. Resource defaults are stamped on every profile.
 	SecurityProfile string
 	// HTTPProxy, HTTPSProxy, and NoProxy are injected into the runner container
 	// env of every worker pod. Set from the AGC's own environment by main.go.
@@ -508,10 +483,8 @@ func (j ScaleSetJob) jobMeta() jobMeta {
 
 // ProvisionScaleSetWorker stages a JIT-config Secret and creates a
 // run.sh --jitconfig worker pod for one scale-set-assigned job, then returns without
-// waiting for the job (fire-and-forget). Unlike the classic provision(), the runner
-// pulls and completes its OWN job through its own broker session (§2.4), so the AGC
-// neither hands off an acquired payload nor blocks on completion — the scale-set
-// listener observes the terminal JobCompleted on its queue instead.
+// waiting for the job: the runner pulls and completes its OWN job through its own broker
+// session (§2.4), and the scale-set listener observes the terminal JobCompleted.
 //
 // It is idempotent per jobID: the Secret and pod are named deterministically from the
 // jobID, so a job replayed to a re-created session is a no-op (an AlreadyExists is
@@ -522,14 +495,9 @@ func (j ScaleSetJob) jobMeta() jobMeta {
 // concurrency-ceiling hit here is a narrow race the listener retries on its next poll.
 //
 // Cleanup: every exit that fails BEFORE the worker pod exists deletes the Secret this
-// call staged, so a credential-bearing Secret never outlives a job that never ran.
-// In steady state the Secret must outlive this method — the pod mounts it — so
-// it is reclaimed by CleanupScaleSetJob, which the scale-set listener calls on the
-// terminal JobCompleted for the job. The Secret is staged with the RunnerSet OwnerRef and
-// handed to the pod once it exists (handScaleSetSecretToPod), so it is garbage-collected
-// with the pod however the pod goes; the pod carries the RunnerSet OwnerRef, so both
-// cascade-GC when the set is deleted. The reconciler's reaper deletes the terminal pod
-// per spec.completedPodTTL.
+// call staged. Otherwise CleanupScaleSetJob reclaims it on the job's terminal
+// JobCompleted, and it is handed to the pod once the pod exists
+// (handScaleSetSecretToPod), so it is garbage-collected with the pod however the pod goes.
 func (p *Provisioner) ProvisionScaleSetWorker(ctx context.Context, target Target, job ScaleSetJob) (err error) {
 	jobID, jitConfig := job.JobID, job.JITConfig
 	if jitConfig == "" {
@@ -638,17 +606,9 @@ func (p *Provisioner) ProvisionScaleSetWorker(ctx context.Context, target Target
 		return &CeilingReachedError{ActivePods: count}
 	}
 
-	// 3. Scale-up rate limit: gate pod creation on the owner's opt-in token
-	// bucket so a burst of scale-set assignments ramps up in waves (default-off is a
-	// no-op). A ctx cancellation abandons this assignment; the scale-set listener
-	// re-drives it on its next poll.
-	//
-	// This tier keeps the wait where the classic tier dropped it, because it
-	// has no per-job decision point to charge the token at: it states a capacity once
-	// per long-poll, and AdvertiseCapacity's rate rung already bounds assignments by
-	// what the bucket can absorb. So this is the backstop behind that advertisement —
-	// the same relationship ceilingCheck has with the admission gate — and reaching a
-	// non-zero wait here means a stale advertisement, not a ramp.
+	// 3. Scale-up rate limit: the backstop behind AdvertiseCapacity's rate rung, so a
+	// non-zero wait here means a stale advertisement, not a ramp. A ctx cancellation
+	// abandons this assignment; the scale-set listener re-drives it on its next poll.
 	throttled, wErr := p.scaleUp.wait(ctx, key.String(), spec.ScaleUp)
 	if throttled && p.Metrics != nil {
 		p.Metrics.ScaleUpThrottled.WithLabelValues(key.Namespace, key.Name).Inc()
@@ -773,11 +733,8 @@ func IsWorkerTerminating(err error) bool {
 
 // handScaleSetSecretToPod makes the worker pod the only owner of the JIT-config Secret
 // it mounts, so the garbage collector deletes the Secret once the pod is gone, however
-// it went: the reaper, a drain, or a hand-run delete. The Secret is staged
-// before the pod exists, owned by the RunnerSet, and the completion that reclaims it is
-// keyed by the runner that held the job, which reads the Secret's name off a pod that
-// may already have been deleted. A Secret holding a runner credential then outlived its
-// worker until the RunnerSet was deleted.
+// it went: the reaper, a drain, or a hand-run delete. The completion that otherwise
+// reclaims it reads the Secret's name off a pod that may already have been deleted.
 //
 // The pod is owned by the RunnerSet, so deleting the RunnerSet still cascades to both.
 // uid is the created pod's, or empty to read it (a replay that found the pod already
@@ -885,53 +842,29 @@ func scaleSetSecretName(jobID string) string { return "job-ss-" + safeName(jobID
 // scaleSetPodName is the deterministic per-job worker-pod name for the scale-set
 // path, derived from the owning set's name and the job ID. Like scaleSetSecretName
 // it is the single derivation site, so the creating side (ProvisionScaleSetWorker)
-// and the completion-stamping side (CleanupScaleSetJob) cannot drift apart.
-//
-// It shares workerPodName with the v1 path, which owns the 63-char DNS-label budget:
-// this tier truncated the assembled name identically, so the invalid-name defect did
-// not disappear when a tenant migrated to v2. Renaming does mean an AGC
-// upgraded mid-job computes a different name for a v1-era in-flight pod than the one
-// that created it; CleanupScaleSetJob then finds no pod and skips the stamp, so the
-// worker still runs to completion and completedPodTTL still reaps it.
+// and the completion-stamping side (CleanupScaleSetJob) cannot drift apart. It shares
+// workerPodName with the v1 path, which owns the 63-char DNS-label budget.
 func scaleSetPodName(ownerName, jobID string) string {
 	return workerPodName(ownerName, jobID)
 }
 
 // CleanupScaleSetJob deletes the per-job JIT-config Secret ProvisionScaleSetWorker
-// staged for the worker that held jobID. It is the steady-state reclaim point for the
-// scale-set path: the Secret cannot be deleted when the worker pod is created
-// (the pod mounts it), so the scale-set listener calls this on the terminal
+// staged for the worker that held jobID. The scale-set listener calls it on the terminal
 // JobCompleted for the job, at which point that worker's runner has consumed its JIT
-// config and exited.
+// config and exited. It is safe for a job whose pod is still terminating (the kubelet
+// does not tear a running pod down when its Secret disappears), and idempotent: a
+// NotFound is success, so a replayed completion is a no-op. It also stamps
+// AnnotationJobCompletedAt on the worker pod (markJobCompleted), which gives a worker
+// still Running, or Pending and now unable to mount the Secret, a reap deadline.
 //
-// It is safe to call for a job whose pod is still terminating: the kubelet has long
-// since materialized the mounted volume and does not tear a running pod down when its
-// Secret disappears.
-//
-// A job completed before its pod ever started (a cancellation, or a replayed queue) is
-// the case the listener works to avoid reaching: it handles a batch's completions before
-// its assignments and refuses to provision a job already known completed, so no pod is
-// built for a job whose Secret is already reclaimed. When the completion arrives
-// after the pod exists anyway, the pod can no longer mount the Secret — markJobCompleted
-// stamps it below, and the reaper collects it on completedJobPendingGrace rather than
-// leaving it to sit out the unrelated pendingPodDeadline.
-//
-// It is idempotent (a NotFound is success), so a replayed completion message, or a
-// completion for a job whose Secret a failure path already unstaged, is a no-op.
-//
-// It also stamps AnnotationJobCompletedAt on the worker pod, which is what gives a
-// still-Running scale-set worker a reap deadline — see markJobCompleted.
-//
-// Which worker it reclaims is decided by runnerName, not jobID. GitHub hands a
+// Which worker it reclaims is decided by runnerName, not jobID: GitHub hands a
 // scale-set job to whichever of the set's runners asks first, so the worker minted for
-// jobID can be running a different job while jobID finishes on another runner — and
-// stamping the minted worker then reaps a live job five minutes later. The
-// completion names the runner that held the job, and the worker carrying that name in
-// AnnotationRunnerName is the one whose runner has now exited. With no runnerName (the
-// job ended before any runner started it) the set has one runner more than it has jobs:
-// the minted worker is that surplus one, unless its runner has been seen starting
-// another job (AnnotationStartedJobID), and then an idle worker is reclaimed in its
-// place (reclaimSurplusWorker).
+// jobID can be running a different job. With no runnerName (the job ended before any
+// runner started it) the set has one runner more than it has jobs: the minted worker is
+// that surplus one, unless its runner has been seen starting another job
+// (AnnotationStartedJobID), and then an idle worker is reclaimed in its place
+// (reclaimSurplusWorker). Design: docs/design/04-operational-flows.md, "Orphaned
+// Running Worker Pod".
 func (p *Provisioner) CleanupScaleSetJob(ctx context.Context, target Target, jobID, runnerName string) error {
 	key := target.Key()
 	minted := scaleSetPodName(key.Name, jobID)
@@ -996,26 +929,19 @@ func (p *Provisioner) CleanupScaleSetJob(ctx context.Context, target Target, job
 // reclaimSurplusWorker stamps one idle worker of target for collection, in place of the
 // worker minted for jobID: jobID ended before any runner started it, so one of the set's
 // runners will never be given a job, but the one minted for it is busy with another.
-// Left alone, that idle runner sits at "Listening for Jobs" holding a
-// concurrency slot and a node until the reaper's idle-runner check finds it.
 //
-// Every runner of the set can take any of its jobs, so which idle one goes does not
-// change how many jobs still have a runner to take them. A candidate is a Running or
-// Pending worker whose runner has started no job and that carries no stamp. A Running
-// one is taken ahead of a Pending one, the oldest first: a pick that turns out to be
-// needed costs a stamp rather than a job, since its JobStarted lifts the stamp and moves
-// it on (MarkScaleSetJobStarted), while a stamped Pending pod is reaped in seconds. A
-// busy worker is never one.
-//
-// A Pending worker is still a candidate because the surplus one is often still starting:
-// when GitHub withdraws an assignment no runner took and re-issues the job under a new
-// job ID, the worker created for the re-issue is Pending when the first runner takes the
-// job, and skipping it left that worker idle with no deadline.
+// A candidate is a Running or Pending worker whose runner has started no job and that
+// carries no stamp; a busy worker is never one. A Running one is taken ahead of a
+// Pending one, the oldest first: a pick that turns out to be needed costs a stamp rather
+// than a job, since its JobStarted lifts the stamp and moves it on
+// (MarkScaleSetJobStarted), while a stamped Pending pod is reaped in seconds. A Pending
+// worker is still a candidate because the surplus one is often still starting.
 //
 // It is idempotent per jobID: a worker already carrying AnnotationSurplusForJob for it
 // means a replayed completion has nothing left to reclaim. except names a pod never to
 // pick. Finding no candidate is not an error; the reaper's idle-runner check is the
-// backstop for a worker this leaves idle.
+// backstop for a worker this leaves idle. Design: docs/design/04-operational-flows.md,
+// "Orphaned Running Worker Pod".
 func (p *Provisioner) reclaimSurplusWorker(ctx context.Context, target Target, jobID, except string) error {
 	key := target.Key()
 	var pods corev1.PodList
@@ -1218,16 +1144,9 @@ func scaleSetPodSecretName(pod *corev1.Pod) string {
 }
 
 // markJobCompleted stamps AnnotationJobCompletedAt on a scale-set worker pod, recording
-// when GitHub declared the pod's job terminal. It is the only writer of that annotation.
-//
-// Why it exists: the scale-set tier provisions fire-and-forget, so no goroutine owns a
-// Running worker the way the classic path's provision() does. A worker that registers
-// but never receives its job — its assignment lapsed, was cancelled, or completed
-// elsewhere — sits at "Listening for Jobs" forever, and the reaper counted PodRunning as
-// active with no deadline of any kind, so it held a concurrency slot and a node until an
-// operator deleted it by hand. The annotation converts "GitHub says this job is
-// over" into a durable, restart-safe deadline the reaper can act on, rather than the
-// process-scoped state a fire-and-forget provisioner has no way to keep.
+// when GitHub declared the pod's job terminal. It is the only writer of that
+// annotation, which is the reap deadline for a worker no goroutine owns
+// (docs/design/04-operational-flows.md, "Orphaned Running Worker Pod").
 //
 // It is set-once: a replayed completion (a re-created session polls from cursor 0) must
 // not push the deadline back, so an already-stamped pod is left alone. A pod deleted
@@ -1235,11 +1154,8 @@ func scaleSetPodSecretName(pod *corev1.Pod) string {
 //
 // A Pending pod is stamped as well as a Running one, and the reaper reads the stamp in
 // both arms: Pending means the pod never mounted its now-reclaimed Secret and can only
-// be collected, Running means the runner is shutting down.
-//
-// A pod that has already reached a terminal phase — the ordinary case, where the runner
-// ran the job and exited — is left unstamped: completedPodTTL already owns it, so the
-// stamp would buy nothing and cost one write per job.
+// be collected, Running means the runner is shutting down. A pod that has already
+// reached a terminal phase is left unstamped: completedPodTTL already owns it.
 func (p *Provisioner) markJobCompleted(ctx context.Context, pod *corev1.Pod, jobID, surplusFor string) error {
 	switch pod.Status.Phase {
 	case corev1.PodSucceeded, corev1.PodFailed, corev1.PodUnknown:

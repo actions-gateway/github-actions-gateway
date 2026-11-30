@@ -8,52 +8,19 @@ import (
 	corev1 "k8s.io/api/core/v1"
 )
 
-// Abandoned-run recovery on the scale-set tier.
+// Abandoned-run recovery on the scale-set tier: a worker removed before any container
+// ran has its run force-cancelled first, then registered for the capacity-gated re-run.
+// It is not an arm of disruptionAwaitingRecovery, whose arms feed rerun-failed-jobs: a
+// job that never ran produced no failed job for that call to act on.
 //
-// # Why this is not a fourth arm of disruptionAwaitingRecovery
+// Two seams detect it, disjoint because the reaper stamps AnnotationDeletionReason
+// before it deletes and the scan arm requires the absence of that stamp: the reaper's
+// own pending_deadline delete (reapHooks.recoverAbandoned), and abandonedAwaitingRecovery
+// in the RecoverEvictedScaleSetWorkers scan. A completed_pending reap and a gateway
+// teardown reap are not recovered.
 //
-// That predicate scans SURVIVING pods and every arm it matches feeds handleEviction,
-// which calls rerun-failed-jobs. Neither fits a worker removed before its container
-// ever ran. The dominant cause — the reaper's pendingPodDeadline reap — leaves no pod
-// for a later scan to find at all; and a job that never ran produced no failed job for
-// rerun-failed-jobs to act on, which is exactly the exclusion that predicate's third
-// arm carries deliberately (externallyDeletedBeforeTerminal, on the missing container
-// exit record).
-//
-// The exclusion therefore stays. What the never-started shape gets instead is its own
-// detection and its own action, in that order: force-cancel the run FIRST, which is
-// what makes a re-run legal (a cancelled run accepts rerun-failed-jobs where the false
-// green refused it), then register it for the same capacity-gated re-run the
-// classic tier defers.
-//
-// # Where it is detected
-//
-// Two seams, disjoint by construction because the reaper stamps
-// AnnotationDeletionReason before it deletes and the scan arm requires the absence of
-// that stamp:
-//
-//   - The reaper's own pending_deadline delete, via reapHooks.recoverAbandoned. The
-//     reaper holds the pod, so this is the scale-set analogue of the classic tier's
-//     informer delete event — and a sounder one, since it runs synchronously with the
-//     delete decision rather than racing the object's teardown.
-//   - abandonedAwaitingRecovery, in the RecoverEvictedScaleSetWorkers scan, for an
-//     external delete of a still-Pending worker. A real kubelet publishes a transient
-//     Failed carrying the deletion mark with no container start record for that shape
-//     (podEverStarted reads its synthetic termination).
-//     The same scan takes a still-Pending worker its node's shutdown failed, which
-//     nothing deletes (LostToNodeShutdownBeforeStart).
-//
-// Run identity comes off the pod's run-id/repository annotations, the same
-// runIdentityFromPod read eviction recovery relies on; a scale-set worker has no
-// goroutine holding it in memory.
-//
-// What is deliberately NOT recovered: a completed_pending reap (the job is already
-// terminal at GitHub, so there is nothing to cancel and the re-run would re-run
-// finished work), a gateway teardown reap (Target.Resolve is about to fail and no later
-// worker pod will ever bind to satisfy the wait), and a never-started worker that
-// vanishes without publishing that transient Failed — the same inherent residual
-// preemption and drain recovery already carry on this tier, because the evidence is the
-// pod and the delete removes it.
+// Design: docs/design/04-operational-flows.md, "Stuck-Pending Worker Pod", "On the
+// scale-set tier".
 
 // Detection labels for the recovery's log line: which of the two seams observed the
 // abandonment.
@@ -153,19 +120,13 @@ func (p *Provisioner) recoverAbandoned(ctx context.Context, target Target, pod *
 
 // abandonedAwaitingRecovery reports whether pod is a scale-set worker that was
 // externally deleted before any of its containers ran, and whose abandonment has not
-// been adjudicated yet.
-//
-// This is the shape externallyDeletedBeforeTerminal excludes — a deletion mark with no
-// container exit record — routed to the force-cancel path instead of being dropped. The
-// exclusion there is still correct for what it guards: handleEviction would call
-// rerun-failed-jobs on a job that never ran. Here the run is concluded first, which is
-// what makes the re-run legal.
+// been adjudicated yet: the shape externallyDeletedBeforeTerminal excludes, routed to the
+// force-cancel path, which concludes the run before re-running it.
 //
 // A worker its node's shutdown failed while still Pending is taken too, without the
 // deletion mark, because nothing deletes it (LostToNodeShutdownBeforeStart).
 //
-// Otherwise three conditions narrow it, and each rules out a shape that must not be
-// recovered:
+// Otherwise three conditions narrow it:
 //
 //   - The AGC's own deletes are excluded by AnnotationDeletionReason. The reaper's
 //     pending_deadline delete reaches the same recovery through reapHooks.recoverAbandoned,
@@ -173,9 +134,7 @@ func (p *Provisioner) recoverAbandoned(ctx context.Context, target Target, pod *
 //     publishes would be recovered a second time here.
 //   - PodFailed is required. A pod still Pending is not being deleted at all, and a pod
 //     that reached any other terminal phase published something to report.
-//   - No container ever started. A worker deleted mid-run reported whatever it had done,
-//     and belongs to the disruption path (a real failed job, which rerun-failed-jobs can
-//     act on) rather than this one.
+//   - No container ever started. A worker deleted mid-run belongs to the disruption path.
 func abandonedAwaitingRecovery(pod *corev1.Pod) bool {
 	if _, handled := pod.Annotations[AnnotationEvictionHandledAt]; handled {
 		return false

@@ -12,32 +12,17 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// Eviction recovery on the scale-set tier.
-//
-// # Why recovery cannot run in memory
-//
-// ProvisionScaleSetWorker is fire-and-forget by design — the runner pulls and completes
-// its own job through its own session, so no goroutine waits on the worker pod's
-// terminal phase or holds the job's run identity for the life of the job.
-//
-// # The shape that replaces it
-//
-// Identity moves onto the pod: the assignment message carries the workflow run
-// (scaleset.JobMessage.RunIdentity), and ProvisionScaleSetWorker stamps it as the
-// AnnotationRunID / AnnotationRepository annotations. The run a worker serves is the
-// one its runner starts, which GitHub need not give the job the pod was created for, so
-// MarkScaleSetJobStarted replaces both with the started job's run. Detection moves to the owning
-// reconciler, in two paths that share one judge and one claim: its worker-pod watch
-// hands each phase-changing event's pod to RecoverDisruptedScaleSetWorker as it
-// arrives, and RecoverEvictedScaleSetWorkers lists every reconcile for what no
-// event reached. Both halves are durable rather than process-scoped, so an AGC that
-// restarts between a worker's eviction and its recovery still recovers it — the
-// property a pod annotation has and in-memory state does not.
-//
-// What is reused: handleEviction and its re-run loop. The budget is not: the classic
-// tier's is in process memory, which a restart refills, so this tier's lives in the
-// owner's failure ledger (rerun_ledger.go). The budget invariant, at most
-// maxEvictionRetries re-runs per run, holds per tier, and per set on this one.
+// Eviction recovery on the scale-set tier. ProvisionScaleSetWorker is fire-and-forget,
+// so no goroutine waits on the worker pod or holds its run identity. The identity is
+// stamped on the pod instead (AnnotationRunID / AnnotationRepository), and
+// MarkScaleSetJobStarted replaces it with the started job's run, since the run a worker
+// serves need not be the one its pod was created for. Detection is the owning
+// reconciler's, in two paths that share one judge and one claim:
+// RecoverDisruptedScaleSetWorker on each worker-pod watch event, and
+// RecoverEvictedScaleSetWorkers listing every reconcile for what no event reached.
+// handleEviction and its re-run loop are reused; the budget is the owner's failure
+// ledger (rerun_ledger.go). Design: docs/design/04-operational-flows.md, "Worker Pod
+// Eviction and Auto-Retry", "On the scale-set tier".
 
 // Eviction-recovery tiers, which select the budget and name a recovery in its log line.
 const (
@@ -49,33 +34,19 @@ const (
 // job to a disruption — the kubelet's node-pressure eviction, kube-scheduler preemption,
 // or an external graceful deletion such as a drain — claims each one, and
 // triggers the same automatic re-run the classic tier performs. A worker deleted before
-// any container ran takes the same claim but a different action: its run is
-// force-cancelled first, because nothing failed for rerun-failed-jobs to act on (
-// abandoned_scaleset.go). It returns a done channel that closes once every recovery this
-// call started has finished, so a caller may block on it (tests) or ignore it (the
-// reconciler, which must not stall a reconcile on GitHub).
+// any container ran takes the same claim but has its run force-cancelled first
+// (abandoned_scaleset.go). It returns a done channel that closes once every recovery it
+// started has finished, to block on (tests) or ignore (the reconciler, which must not
+// stall on GitHub).
 //
 // It is safe and cheap to call every reconcile: the List is served from the shared
-// informer cache, and a pod is acted on at most once ever (see
-// AnnotationEvictionHandledAt). It is a no-op for an owner with no disrupted workers,
-// and for the classic tier, whose pods carry no LabelAcquisitionProtocol.
+// informer cache, and a pod is acted on at most once ever. It is a no-op for the classic
+// tier, whose pods carry no LabelAcquisitionProtocol. RecoverDisruptedScaleSetWorker acts
+// on the watch event; this scan covers what no event reaches, and the claim arbitrates.
 //
-// It is the slower of the two detection paths and the one that is not on a clock.
-// RecoverDisruptedScaleSetWorker acts on the worker-pod watch event itself, which is
-// what reaches a drained pod inside its teardown window; this scan covers what
-// no event reaches — a pod already terminal when the process started, or an event path
-// that failed. The claim annotation arbitrates between the two.
-//
-// Call it BEFORE the reaper. Recovery reads the disrupted pod, and the reaper deletes
-// terminal pods once spec.completedPodTTL elapses; reaping first would drop the
-// evidence on any pod whose eviction the AGC did not observe promptly (a restart, a
-// backlogged work queue), turning a recoverable job into a manual re-run. A preemption
-// is on a tighter clock still — see disruptionAwaitingRecovery on why that one cause
-// cannot be made restart-safe.
-//
-// A returned error means the scan itself failed, not that a recovery failed: an
-// individual pod that cannot be claimed or has no run identity is logged, counted, and
-// skipped, because one such pod must not stop the others from being recovered.
+// Call it BEFORE the reaper, which deletes terminal pods once spec.completedPodTTL
+// elapses and would drop the evidence. A returned error means the scan itself failed: a
+// pod that cannot be claimed or has no run identity is logged, counted, and skipped.
 func (p *Provisioner) RecoverEvictedScaleSetWorkers(ctx context.Context, target Target) (<-chan struct{}, error) {
 	key := target.Key()
 	log := p.logForKey(key)
@@ -128,14 +99,10 @@ func (p *Provisioner) RecoverEvictedScaleSetWorkers(ctx context.Context, target 
 }
 
 // RecoverDisruptedScaleSetWorker is RecoverEvictedScaleSetWorkers for one pod, handed
-// straight from the owning reconciler's worker-pod watch with the event's own object.
-// The scan lists from the informer cache at the top of a reconcile, so a
-// drained worker — readable only for the seconds between the kubelet publishing its
-// terminal phase and removing the object — was recovered only when a reconcile
-// happened to begin inside that window. A reconcile already in flight holds the next
-// one past it: the queue runs one reconcile of a key at a time, and the listener
-// bootstrap does GitHub I/O inside Reconcile. The watch event carries the pod at the
-// moment it became recoverable, so this path claims it without waiting for the queue.
+// straight from the owning reconciler's worker-pod watch with the event's own object. A
+// drained worker is readable only for the seconds between the kubelet publishing its
+// terminal phase and removing the object, which the scan can miss while a reconcile is
+// in flight, so this path claims the pod without waiting for the queue.
 //
 // pod is judged as delivered and mutated by the claim, so pass the event's object —
 // never a re-read, which can already be NotFound — as a copy the cache does not own. A
@@ -270,21 +237,11 @@ func (p *Provisioner) recoverDisruptedScaleSetWorker(ctx context.Context, target
 	}
 
 	// A worker whose runner started no job carries the identity of the job it was
-	// created for. Where another worker started that job, or an idle one can still take
-	// it, its run lost nothing here. Both halves of the never-started case need a
-	// container that never ran: the started-job-id stamp lands asynchronously and is
-	// written on no terminal pod but a waiting memory kill's, so a runner that took its
-	// own job and was disrupted before the stamp also reads as having started nothing,
-	// and may itself have held the job a walk would name.
-	//
-	// A never-started worker whose job another runner started, with no idle worker beside
-	// it, still leaves the set one runner short, so the job left without one is named and
-	// force-cancelled, as on the abandoned path. The idle check comes
-	// first, as for the abandoned path's node-lost shape: this worker was placed, so an
-	// idle one beside it is not waiting on capacity and can take a job. A Running worker
-	// with no start recorded is idle, so this walk never declines for one and nothing is
-	// deferred for a re-check. A failed List recovers the pod's own run, as before the
-	// check: it only ever withholds an action.
+	// created for, so its run is spared where another worker started that job or an
+	// idle one can still take it, and the job left without a runner is recovered in its
+	// place. The idle check comes first: this worker was placed, so an idle one beside
+	// it is not waiting on capacity and can take a job. Cases:
+	// docs/design/04-operational-flows.md, "Orphaned Running Worker Pod".
 	if pod.Annotations[AnnotationStartedJobID] == "" {
 		neverStarted := !podEverStarted(pod)
 		workers, err := p.liveScaleSetWorkers(ctx, target)
@@ -351,49 +308,27 @@ func disruptionOf(pod *corev1.Pod) rerunDisruption {
 // adjudicated yet. The returned cause labels which one, for the metrics and the
 // operator-facing wording.
 //
-// Four causes qualify — the kubelet's node-pressure eviction (PodFailed + Status.Reason
-// "Evicted"; one evicted for its own limit is still claimed here, then withheld before
-// any re-run by withholdOwnLimitRerun), kube-scheduler preemption (a DisruptionTarget=True/PreemptionByScheduler
-// condition), a node shutdown (PodFailed + a TerminationByKubelet or
-// DeletionByPodGC DisruptionTarget), and an external graceful deletion — a drain
-// or a `kubectl delete pod` — whose victim reached PodFailed before the object went
-// away (see deletion.go for the discriminator and its AGC-own-deletion
-// exclusion). A pod deleted without ever publishing a terminal phase is NOT recovered
-// here: it never ran its job to a reportable end, so there is no failed job for
-// rerun-failed-jobs to act on. That shape has its own predicate and its own action,
-// which concludes the run before re-running it (abandonedAwaitingRecovery). A
-// human cancelling the run at GitHub deletes nothing, so it never enters any arm
-// (measured).
+// Four causes qualify: the kubelet's node-pressure eviction (one evicted for its own
+// limit is still claimed here, then withheld by withholdOwnLimitRerun), kube-scheduler
+// preemption, a node shutdown, and an external graceful deletion whose victim reached
+// PodFailed before the object went away (deletion.go). A pod deleted without ever
+// publishing a terminal phase is NOT recovered here; abandonedAwaitingRecovery takes
+// that shape. The boundary, row by row: docs/design/04-operational-flows.md, "Which
+// disruptions are recovered".
 //
-// The full boundary, with the row-by-row reasoning for what is in and out, is the table
-// in docs/design/04-operational-flows.md §4.2 ("Which disruptions are recovered").
-//
-// Three invariants live here rather than in the doc, because breaking each is a code
-// change away:
+// Three invariants a change here must keep:
 //
 //   - A pod already carrying AnnotationEvictionHandledAt is skipped. That keeps the scan
 //     off a pod it has already adjudicated; what makes recovery at-most-once is the
-//     recovery-claim ledger the annotation was demoted in favour of, because
-//     the annotation dies with a pod two of the arms below delete.
-//   - The preemption and deletion arms are on a deadline the eviction arm is not. An
-//     evicted pod sits in PodFailed until the reaper takes it, so a late scan still
-//     finds it; a preempted or drained pod is being deleted and is readable only until
-//     the kubelet finishes tearing it down — the whole termination grace period for a
-//     preemption victim (the condition is stamped before the delete), only the tail of
-//     it for a drain (the terminal phase publishes as the container exits). Neither is
-//     restart-safe, and cannot be made so — the evidence is the pod and the deletion
-//     removes it. What keeps the windows reachable at all is the worker-pod watch
-//     predicate admitting the update where a pod newly becomes a preemption victim, and
-//     the phase-change edge for the drain shape — the events the reconciler hands to
-//     RecoverDisruptedScaleSetWorker as they arrive. Do not narrow that predicate.
+//     recovery-claim ledger.
+//   - A preempted or drained pod is readable only until the kubelet finishes tearing it
+//     down. What keeps that window reachable is the worker-pod watch predicate admitting
+//     the update where a pod newly becomes a preemption victim, and the phase-change
+//     edge for the drain shape. Do not narrow that predicate.
 //   - The deletion arm shares the classic waiter's predicate
 //     (externallyDeletedBeforeTerminal), which orders the mark against the pod's
-//     terminal time. Without that, a cleanup delete of a pod whose job genuinely
-//     failed earlier — by an operator, since the reaper stamps its own deletions —
-//     would read as a disruption and re-run the failed job, and a deleted worker
-//     whose container never started would re-run a job that never ran. The
-//     never-started half of that is now recovered, but only by concluding the run
-//     first; the exclusion here is what keeps it off THIS path.
+//     terminal time, so a cleanup delete of an already-failed pod and a deleted worker
+//     whose container never started are not re-run on THIS path.
 func disruptionAwaitingRecovery(pod *corev1.Pod) (cause string, ok bool) {
 	if _, handled := pod.Annotations[AnnotationEvictionHandledAt]; handled {
 		return "", false
@@ -416,12 +351,8 @@ func disruptionAwaitingRecovery(pod *corev1.Pod) (cause string, ok bool) {
 // that something other than the AGC deleted and that reached PodFailed — the
 // preconditions the two deletion-driven arms share (disruptionAwaitingRecovery's
 // deletion case, and abandonedAwaitingRecovery). A pod matching it that neither arm
-// accepted has been judged and declined.
-//
-// A drained worker is readable only briefly (RecoverDisruptedScaleSetWorker's doc has
-// the window), and a judge that never got a look at it leaves the same silence a
-// regressed discriminator does. Without a line for the
-// declined case the two are indistinguishable.
+// accepted has been judged and declined, and the scan logs it, so a declined drain is
+// separable from one no judge ever got a look at.
 func externallyDeletedTerminalWorker(pod *corev1.Pod) bool {
 	if _, claimed := pod.Annotations[AnnotationEvictionHandledAt]; claimed {
 		return false
@@ -441,14 +372,9 @@ const podReasonEvicted = "Evicted"
 // filter skips it on every later reconcile until the reaper takes it. It is what an
 // operator reads to see that a disruption was acted on, and it is what the e2e samples.
 //
-// It is deliberately NOT the lock. It could not hold
-// one: the lock has to outlive a pod two of the recovery arms delete, so it lives in the
-// recovery-claim ledger, which is taken before this is written. With one writer left
-// there is nothing for an optimistic lock to arbitrate, so this is a plain merge patch.
-// A concurrent kubelet status write does not conflict with it, and a pod already
-// gone costs the recovery nothing.
-//
-// The returned error is advisory: every caller logs it and proceeds.
+// It is not the lock: that is the recovery-claim ledger, taken before this is written,
+// so this is a plain merge patch. The returned error is advisory: every caller logs it
+// and proceeds.
 func (p *Provisioner) stampEvictionHandled(ctx context.Context, pod *corev1.Pod) error {
 	patch := client.MergeFrom(pod.DeepCopy())
 	if pod.Annotations == nil {

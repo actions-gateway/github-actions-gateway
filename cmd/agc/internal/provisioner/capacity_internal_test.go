@@ -343,17 +343,11 @@ func activeWorkerPods(n int) []client.Object {
 	return objs
 }
 
-// TestAdvertiseCapacity_ScaleUpRungConvertsTokensToTotal is the rate rung's whole
-// point. Free tokens are a DELTA — how many more pods may be created now — while the
-// advertisement is a TOTAL bounding totalAssignedJobs, so the rung has to add the
-// set's own in-flight workers to convert between them.
-//
-// Advertising the delta directly is the failure this pins against: with burst 10 and
-// a ceiling of 100 the set would advertise 10, GitHub would assign 10, and the bucket
-// would never hold more than 10 tokens again — so the advertisement would sit at 10
-// forever and the rate limit would have silently become a lower concurrency ceiling.
-// The "bucket drained, ten already running" case below is the one that separates them:
-// the delta reading advertises 0, the conversion advertises 10.
+// TestAdvertiseCapacity_ScaleUpRungConvertsTokensToTotal pins that the rate rung adds
+// the set's own in-flight workers to its free tokens: advertising the tokens alone
+// would pin the set at burst (docs/design/04-operational-flows.md, "The ladder as an
+// integer"). The "bucket drained, ten already running" case below separates the two
+// readings: the delta advertises 0, the conversion advertises 10.
 func TestAdvertiseCapacity_ScaleUpRungConvertsTokensToTotal(t *testing.T) {
 	const burst = int32(10)
 

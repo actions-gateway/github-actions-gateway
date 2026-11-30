@@ -14,21 +14,14 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
-// Deferred retry-class re-runs. A class re-run takes its slot when the class
-// fires, as the disruption arms' do, and then waits in the failure ledger's pending map
-// until GitHub has concluded the run, because either re-run call answers `403 This
-// workflow is already running` until every job of the run has concluded, and a job's
-// siblings can run far past the arms' 15-minute window. The pending sweep polls each
-// waiting run on a widening cadence and releases it into handleScaleSetEviction, whose
-// reservation resumes the slot already held, to re-run the killed jobs and no other
-// where it can tell them apart (job_rerun.go). The operator-facing account is
-// docs/design/04-operational-flows.md §4.2.
-//
-// The waiting set is the ledger, so a restart drops nothing; what a restart drops is
-// which sets to sweep. The owning reconciler hands every set to AdoptPendingReruns once
-// per process, which is how a new process finds the sets that already hold entries: the
-// AGC runs no ConfigMap informer, and a ledger does not hold the Target its release
-// needs.
+// Deferred retry-class re-runs. A class re-run takes its slot when the class fires and
+// then waits in the failure ledger's pending map until GitHub has concluded the run,
+// because either re-run call is refused until every job of the run has concluded. The
+// pending sweep polls each waiting run and releases it into handleScaleSetEviction,
+// whose reservation resumes the slot already held. A restart drops only which sets to
+// sweep, so the owning reconciler hands every set to AdoptPendingReruns once per
+// process. Design: docs/design/04-operational-flows.md, "Out of memory under
+// right-sizing: the first retry class".
 
 const (
 	// pendingRerunMaxWait bounds how long a parked re-run waits for its run to conclude.

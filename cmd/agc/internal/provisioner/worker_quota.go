@@ -11,31 +11,19 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// Namespace-ResourceQuota headroom arithmetic, shared by the two consumers that
-// must agree on it:
-//
-//   - the pre-acquisition admission gate, which refuses to claim a job
-//     when the quota cannot admit the worker pod that job would need, and
-//   - the advisory WorkerQuota{Pressure,Exceeded} conditions the v1
-//     RunnerGroup and v2 RunnerSet reconcilers publish.
-//
-// It lives in the provisioner package because the gate does — the controller
-// package already imports provisioner, so the reverse direction would cycle — and
-// because the footprint must reflect the pod the provisioner would actually build,
-// resource defaults included.
+// Namespace-ResourceQuota headroom arithmetic, shared by the pre-acquisition admission
+// gate and the advisory WorkerQuota{Pressure,Exceeded} conditions the reconcilers
+// publish, which must agree on it. It lives in the provisioner package because the gate
+// does, and the controller package already imports provisioner.
 //
 // Every consumer sizes a worker from a whole *corev1.PodSpec, resolved through
 // ResolveWorkerPodSpec, and never from spec.containers alone: native sidecars and
 // RuntimeClass overhead are both quota-charged and both invisible in the container
 // list, and a generic ephemeral volume is charged as a PVC that lives in
-// spec.volumes, not in any container. QuotaHeadroomPods and
-// WorkerQuotaCapacity are the scale-set tier's integer form of the same question,
-// so they must read the identical footprint.
-//
-// The footprint spans two Kubernetes quota evaluators — the pod evaluator
-// (pod_effective_resources.go) and the PVC evaluator (pod_storage_claims.go) —
-// because a worker's cost is not all charged at pod admission. See each file's
-// header.
+// spec.volumes, not in any container. The footprint so spans two quota evaluators,
+// the pod evaluator (pod_effective_resources.go) and the PVC evaluator
+// (pod_storage_claims.go). QuotaHeadroomPods and WorkerQuotaCapacity are the scale-set
+// tier's integer form of the same question, so they must read the identical footprint.
 
 // quotaCheck maps a worker-footprint resource to the ResourceQuota hard key that
 // constrains it (including the legacy cpu/memory/ephemeral-storage aliases for
@@ -100,16 +88,9 @@ func quotaChecksFor(demand corev1.ResourceList) []quotaCheck {
 // the given pod spec: the pod's effective per-pod requests/limits scaled by count,
 // plus the pod count. Keys mirror ResourceQuota hard keys. Linear in count.
 //
-// Owner-agnostic so the v1 RunnerGroup (spec.podTemplate) and v2 RunnerSet
-// (resolved RunnerTemplate) capacity checks share one footprint calc.
-//
-// It takes the whole PodSpec, not just the containers, because a worker pod's
-// quota charge is not the container sum: native sidecars and pod overhead both
-// count and neither is visible in spec.containers, and spec.volumes carries
-// the generic ephemeral volumes charged as PVCs. See
-// pod_effective_resources.go and pod_storage_claims.go for the arithmetic and its
-// upstream provenance. Pass a spec that has been through ResolveWorkerPodSpec so
-// .Overhead is populated.
+// It takes the whole PodSpec, not just the containers, for the reasons in this file's
+// header. Pass a spec that has been through ResolveWorkerPodSpec so .Overhead is
+// populated.
 //
 // Zero-valued keys are omitted rather than emitted as 0, so a shape that declares
 // no ephemeral storage and no ephemeral volumes is charged nothing on those keys —
@@ -204,18 +185,14 @@ func QuotaHeadroomViolations(demand corev1.ResourceList, quotas []corev1.Resourc
 // QuotaHeadroomPods returns how many additional worker pods of the given shape the
 // quotas can admit right now: the largest n in [0, max] whose WorkerFootprint clears
 // QuotaHeadroomViolations. It is the *integer* form of the same question
-// WorkerQuotaExhausted answers as a boolean, and it exists because the two acquisition
-// tiers need different shapes of the one answer — the classic tier decides per
-// delivered job ("is there room for one more?"), while the scale-set tier advertises a
-// number of jobs per poll ("how many more fit?").
+// WorkerQuotaExhausted answers as a boolean, for the scale-set tier, which advertises a
+// number of jobs per poll.
 //
 // It is deliberately a search over the shared arithmetic rather than a division: the
 // footprint spans several resources with different units and quantity formats, so
 // reusing WorkerFootprint/QuotaHeadroomViolations is what guarantees the two tiers can
 // never disagree about what fits. The predicate is monotone (the footprint is linear in
-// n, so a violating n keeps violating), which makes the binary search exact in
-// ⌈log2(max+1)⌉ evaluations. max is required and small in practice — the caller passes
-// the remaining distance to its own worker ceiling — so the search is bounded work.
+// n), which makes the binary search exact in ⌈log2(max+1)⌉ evaluations.
 //
 // Returns 0 when not even one more pod fits, including when a quota is already
 // over-used. It reports nothing about read failures: a caller that cannot list quotas
@@ -243,23 +220,18 @@ func QuotaHeadroomPods(spec *corev1.PodSpec, quotas []corev1.ResourceQuota, max 
 // WorkerQuotaCapacity returns the total number of worker pods one owner may have in
 // flight given live namespace-ResourceQuota headroom — its own non-terminal worker
 // pods plus room for more — never reporting above max. It is the scale-set tier's
-// expression of the admission gate's quota rung: that tier advertises a total
-// (X-ScaleSetMaxCapacity bounds GitHub's totalAssignedJobs) where the classic tier
-// decides per job, so the observed headroom *delta* has to be converted to a total.
+// expression of the admission gate's quota rung.
 //
 // active is the owner's own worker pods that already count against the quota's `used`,
-// so adding it back converts "how many more fit" into "how many may exist at once".
-// Using the owner's pod count rather than the number of jobs GitHub has assigned biases
-// the answer LOW, which is the safe direction: the two diverge across an assignment the
-// AGC has not provisioned yet, and under-advertising only delays a job, while
-// over-advertising reproduces the claim-and-stall this rung exists to prevent.
+// so adding it back converts "how many more fit" into "how many may exist at once". The
+// owner's pod count, not the number of jobs GitHub has assigned, biases the answer LOW,
+// which is the safe direction (docs/design/04-operational-flows.md, "The ladder as an
+// integer").
 //
 // Deliberately FAIL-OPEN like WorkerQuotaExhausted: a namespace with no quota, or one
 // whose quotas cannot be listed, yields bounded=false so the caller keeps its declared
-// ceiling and the provisioner's maxQuotaRetries loop remains the backstop. The signal is
-// not authoritative — `.status.used` is eventually consistent and quota scopes are
-// ignored — and it does not need to be: it can only ever lower the advertised number,
-// and the per-pod ceilingCheck still backstops every pod that is actually created.
+// ceiling. The signal is not authoritative — `.status.used` is eventually consistent
+// and quota scopes are ignored — and it can only ever lower the advertised number.
 func WorkerQuotaCapacity(ctx context.Context, c client.Reader, ns string, spec *corev1.PodSpec, active, max int32) (limit int32, bounded bool) {
 	var quotas corev1.ResourceQuotaList
 	if err := c.List(ctx, &quotas, client.InNamespace(ns)); err != nil {
@@ -281,18 +253,15 @@ func WorkerQuotaCapacity(ctx context.Context, c client.Reader, ns string, spec *
 //
 // It is the live read behind the admission gate's quota rung. Deliberately
 // FAIL-OPEN: a quota it cannot list, or a namespace with no quota at all, yields
-// (false, "") so the gate keeps today's behaviour and the provisioner's
-// maxQuotaRetries loop remains the backstop. The read is cache-backed (both
-// reconcilers already watch ResourceQuota), so it is cheap enough to run once per
-// delivered job, and fresher than the WorkerQuotaExceeded condition it mirrors —
-// which is only as current as the last reconcile.
+// (false, "") and the provisioner's maxQuotaRetries loop remains the backstop. The
+// read is cache-backed (both reconcilers already watch ResourceQuota), so it is cheap
+// enough to run once per delivered job, and fresher than the WorkerQuotaExceeded
+// condition it mirrors.
 //
-// The signal is not authoritative and does not try to be: `.status.used` is
-// eventually consistent, a sibling AGC can consume the headroom between this read
-// and pod creation, and quota scopes are ignored. Closing the gate on it converts
-// the common case — a tenant sitting at its own quota ceiling — from "claim the job
-// and burn lock time retrying" into "leave it queued at GitHub", which is what the
-// pre-claim gate exists to do.
+// The signal is not authoritative: `.status.used` is eventually consistent, a sibling
+// AGC can consume the headroom between this read and pod creation, and quota scopes are
+// ignored. What gating on it buys: docs/design/04-operational-flows.md, section 4.2
+// step 2a.
 func WorkerQuotaExhausted(ctx context.Context, c client.Reader, ns string, spec *corev1.PodSpec) (exhausted bool, detail string) {
 	var quotas corev1.ResourceQuotaList
 	if err := c.List(ctx, &quotas, client.InNamespace(ns)); err != nil {

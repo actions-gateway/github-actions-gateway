@@ -24,26 +24,21 @@ const runtimeClassReadTimeout = 2 * time.Second
 // ResolveWorkerPodSpec returns the worker pod spec to compute a quota footprint
 // from: spec with .Overhead populated from the RuntimeClass named by
 // .RuntimeClassName, mirroring what the RuntimeClass admission plugin stamps on
-// the pod at create time. Pod overhead is real quota-charged capacity —
-// the reference Kata shape carries 250m CPU / 160Mi memory per pod on top of its
-// containers — and a footprint that ignores it reads low on exactly the most
-// expensive worker shapes.
+// the pod at create time. Pod overhead is quota-charged capacity, so a footprint
+// that ignores it reads low on the most expensive worker shapes.
 //
-// Never mutates spec: the caller's spec is usually owned by the informer cache, or
-// is a template applySizingProfile passed through by reference. A resolution that
-// changes nothing returns spec itself, so the common (no RuntimeClass) path copies
-// nothing.
+// Never mutates spec, which the informer cache usually owns; an unchanged one is
+// returned as is.
 //
 // Deliberately FAIL-OPEN at every step, matching WorkerQuotaExhausted: a spec with
 // no runtimeClassName, a RuntimeClass that does not exist or declares no overhead,
 // and a read the AGC is not authorized for all yield "no overhead". Under-counting
-// overhead only weakens the gate; refusing to evaluate the gate at
-// all would starve a tenant over a cluster-scoped object they do not control.
+// only weakens the gate; refusing to evaluate it would starve a tenant over a
+// cluster-scoped object they do not control.
 //
-// An overhead the tenant declared on the template wins without any read. That is
-// not a shortcut: the RuntimeClass admission plugin rejects a pod whose declared
-// overhead differs from its RuntimeClass's, so any declared overhead that survives
-// admission is the RuntimeClass's own value.
+// An overhead the tenant declared on the template wins without any read: the
+// RuntimeClass admission plugin rejects a pod whose declared overhead differs from
+// its RuntimeClass's.
 func ResolveWorkerPodSpec(ctx context.Context, c client.Reader, spec *corev1.PodSpec) *corev1.PodSpec {
 	if spec == nil {
 		return nil

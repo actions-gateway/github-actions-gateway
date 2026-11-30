@@ -6,14 +6,8 @@ import (
 
 // Preemption recovery: the discriminator that lets a worker displaced by a
 // higher priorityTiers tier reach the same automatic re-run a kubelet eviction does.
-//
-// Two mechanisms are both colloquially called eviction and only one produces the
-// PodFailed/Evicted shape the original recovery keyed on. kube-scheduler preemption —
-// what priorityTiers actually drives — instead DELETES its victim after stamping a
-// DisruptionTarget condition. Both tiers feed this file's result into the same
-// handleEviction they already use.
-//
-// Two constraints this file must not lose, both measured rather than assumed:
+// kube-scheduler preemption DELETES its victim after stamping a DisruptionTarget
+// condition, and never produces the PodFailed/Evicted shape. Two constraints:
 //
 //   - Detection must key on the CONDITION, never the phase. A preempted worker lands in
 //     Pending, Succeeded or Failed depending on what its container was doing, so no
@@ -23,12 +17,9 @@ import (
 //     would silently pull in the drain path, which is gated separately — on the deletion
 //     mark, not on this condition (see deletion.go).
 //
-// The full reasoning — why the scheduler deletes rather than evicts, why the worker's
-// disruption-safety annotations and a PodDisruptionBudget cannot deflect it, why
-// re-running a preempted job is not a double report, and what the design costs us — is
-// in docs/design/04-operational-flows.md §4.2 ("Which disruptions are recovered",
-// "Why preemption deletes rather than evicts"). Keep it there rather than regrowing it
-// here; the operator-facing half is docs/operations/troubleshooting.md.
+// Design: docs/design/04-operational-flows.md ("Which disruptions are recovered", "Why
+// preemption deletes rather than evicts"); the operator-facing half is
+// docs/operations/troubleshooting.md.
 
 // PreemptedByScheduler reports whether pod was removed by kube-scheduler preemption.
 //
@@ -55,29 +46,15 @@ func PreemptedByScheduler(pod *corev1.Pod) bool {
 
 // Recovery causes, carried into the log line, the Kubernetes Event, and the `cause`
 // label on the eviction counters. The retry budget is deliberately NOT split by cause:
-// maxEvictionRetries stays a hard lifetime cap per run_id across all causes together,
-// so a run that is alternately evicted, preempted, and drained cannot spend multiple
-// budgets. The label exists because the operator response differs — a climbing eviction
-// count means node pressure, a climbing preemption count means the priorityTiers floor
-// is displacing more opportunistic work than the tenant expected, a climbing deletion
-// count means something (a drain, an operator, an autoscaler) is removing live workers
-// — and troubleshooting sends an operator looking for different things in each case.
+// maxEvictionRetries stays a hard lifetime cap per run_id across all causes together.
+// The label exists because the operator response differs per cause
+// (docs/operations/troubleshooting.md, "Evicted Worker Pods Exhausting Retry Budget").
 //
-// A climbing node_shutdown count means workers are landing on nodes that go away under
-// them — usually Spot or preemptible capacity being reclaimed.
-//
-// recoveryCauseAbandoned is the one whose re-run is not immediate: the worker never
-// started, so the run was force-cancelled and the re-run waits for capacity to
-// return before spending its slot (abandoned_rerun.go).
-//
-// recoveryCauseVanished is the one named for what was observed rather than for what
-// happened: the worker was gone when the AGC came back, and which of the three deleting
-// causes took it is exactly what the missing pod no longer says (
-// orphaned_scaleset.go).
-//
-// recoveryCauseOOM is the one a retry class owns rather than a disruption arm: the
-// runner was killed for memory, which is re-run only where the sizing profile lets the
-// next attempt have a strictly higher limit (oom_class.go).
+// recoveryCauseAbandoned is the one whose re-run is not immediate: the run was
+// force-cancelled and the re-run waits for capacity to return (abandoned_rerun.go).
+// recoveryCauseVanished is named for what was observed rather than for what happened:
+// the worker was gone when the AGC came back (orphaned_scaleset.go). recoveryCauseOOM
+// is a retry class's rather than a disruption arm's (oom_class.go).
 const (
 	recoveryCauseEviction     = "eviction"
 	recoveryCausePreemption   = "preemption"
