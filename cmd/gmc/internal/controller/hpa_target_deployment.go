@@ -6,35 +6,21 @@ import (
 
 // assignHPATargetDeploymentSpec writes the controller-managed fields of an
 // HPA-targeted Deployment's spec onto live, leaving `.spec.replicas` to the
-// HorizontalPodAutoscaler that names this Deployment in its scaleTargetRef.
-//
-// A blanket `live = desired` reverts every HPA scale-out: the builders
-// stamp minReplicas as the desired replica count, and because the EgressProxy
-// reconciler `Owns(&appsv1.Deployment{})`, the HPA's own write to the scale
-// subresource requeues a reconcile that immediately puts the count back. The
-// pool then oscillates between minReplicas and the HPA's target and can never
-// stay scaled out — capping the egress capacity of every tenant whose only path
-// to GitHub runs through the proxy pool.
-//
-// The division of labour is: the reconciler owns the *floor*, the HPA owns
-// everything above it.
+// HorizontalPodAutoscaler that names this Deployment in its scaleTargetRef. The
+// reconciler owns the replica floor and the HPA everything above it
+// (docs/design/02-architecture.md § Design choice: reconciler writes use
+// `CreateOrPatch`, not Server-Side Apply):
 //
 //   - Create (live.Replicas == nil): the floor is the initial replica count.
-//   - live.Replicas == 0: restore the floor. An HPA refuses to act on a target
-//     sitting at zero replicas ("scaling is disabled since the replica count of
-//     the target is zero" — HPAScaleToZero is alpha and off by default), so
-//     nothing else would ever bring the pool back and the tenant's egress path
-//     would stay down for good.
-//   - Any other live count: left untouched. Scale-down below the floor is
-//     prevented by the HPA's own `spec.minReplicas`, which the reconciler does
-//     keep in sync with the CR.
+//   - live.Replicas == 0: restore the floor, because an HPA refuses to act on a
+//     target at zero replicas (HPAScaleToZero is alpha and off by default).
+//   - Any other live count: left untouched.
 //
-// Every field the builders do set is assigned individually, mirroring the
-// applyService helpers: the server-defaulted spec fields (strategy,
-// revisionHistoryLimit, progressDeadlineSeconds, minReadySeconds) are left as
-// the apiserver stored them. A new builder-set DeploymentSpec field must be
-// added here, or it will silently never be reconciled. The pod template goes
-// through assignManagedPodTemplate so a tolerated operator annotation survives.
+// Every field the builders set is assigned individually, so the server-defaulted
+// spec fields stay as the apiserver stored them. A new builder-set DeploymentSpec
+// field must be added here, or it will silently never be reconciled. The pod
+// template goes through assignManagedPodTemplate so a tolerated operator
+// annotation survives.
 func assignHPATargetDeploymentSpec(live *appsv1.DeploymentSpec, desired appsv1.DeploymentSpec) {
 	live.Selector = desired.Selector
 	assignManagedPodTemplate(&live.Template, desired.Template)

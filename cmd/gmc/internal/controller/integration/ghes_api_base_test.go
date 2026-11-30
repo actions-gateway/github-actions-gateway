@@ -16,15 +16,12 @@ import (
 )
 
 // A GitHub Enterprise Server gateway must reach its own appliance's REST API, not
-// api.github.com. The AGC resolves that base from GITHUB_API_BASE_URL and
-// falls back to api.github.com when it is unset, and nothing on either provisioning
-// path set it — so a GHES tenant POSTed its App JWT to a host that had never issued
-// the App and failed at token exchange before acquiring any job.
+// api.github.com, so the GMC must inject GITHUB_API_BASE_URL on the AGC
+// (docs/design/02-architecture.md § 2.2, "One resolver for the API base").
 //
-// These assert against the real apiserver rather than the builder alone because the
-// defect was an absent variable: a builder test that only checks the value would
-// have passed on a Deployment that never carried it. Each requires the variable to
-// be present AND to address the appliance, so removing the injection fails both.
+// These assert against the real apiserver, and each requires the variable to be
+// present AND to address the appliance: a builder test that only checks the value
+// passes on a Deployment that never carried it.
 
 // TestV2_GHESGateway_AGCAddressesTheAppliance covers the v2 path, where the AGC
 // Deployment is named per gateway.

@@ -24,20 +24,12 @@ import (
 	"k8s.io/apimachinery/pkg/util/intstr"
 )
 
-// v2 ActionsGateway resource derivation. Multi-gateway-per-namespace (M3b, §H.16
-// #1): every AGC control-plane child is named per ActionsGateway — "<ag>-agc" for
-// the Deployment/ServiceAccount/RoleBinding/Service/AGC NetworkPolicy (and the pod
-// `app` label), "<ag>-worker" for the worker ServiceAccount, "<ag>-workload" for
-// the workload NetworkPolicy, and "<ag>-agc-metrics-{tls,client}" for the metrics
-// Secrets — so two gateways in one namespace never collide on a fixed name and
-// deleting one GCs only its own children. The CR name carries a webhook/CEL
-// maxLength of 52 (§H.6), leaving headroom for these suffixes under the 63-char
-// label-value / Service-name ceiling ("<ag>-agc" ≤ 56 as a pod `app` label value).
-//
-// Unlike v1, the v2 ActionsGateway reconciler does NOT provision the egress proxy
-// pool (now a standalone EgressProxy, M2) or stamp Pod Security Admission labels
-// (now the NamespacePSAReconciler). It provisions only the AGC control plane
-// and wires its egress through the resolved EgressProxy.
+// v2 ActionsGateway resource derivation. Every AGC control-plane child is named
+// per ActionsGateway ("<ag>-agc", "<ag>-worker", "<ag>-workload",
+// "<ag>-agc-metrics-{tls,client}"), so two gateways in one namespace never
+// collide on a fixed name and deleting one GCs only its own children. The CR
+// name's maxLength of 52 leaves room for these suffixes under the 63-char
+// label-value ceiling (docs/design/appendix-h-v2-api-decomposition.md §H.6).
 
 // gatewayComponentLabel carries the owning ActionsGateway's name on every child,
 // so multi-gateway selectors have an identity to key on and operators can
@@ -259,19 +251,14 @@ func buildAGCServiceMonitorV2(ag *gmcv2.ActionsGateway) *unstructured.Unstructur
 
 // buildWorkloadNetworkPolicyV2 is the v2 workload egress lockdown: AGC and worker
 // pods may reach DNS and the proxy on :8080; default-deny ingress. The proxy peer
-// selects EgressProxy pool pods by the identity label rather than the bare
-// `app: actions-gateway-proxy` v1 pools carry, so it covers every EgressProxy pool in
-// the namespace (a RunnerSet may name its own proxyRef, so no single pool's name will
-// do) and does not reach a coexisting v1 pool's pods.
+// selects EgressProxy pool pods by the identity label, so it covers every
+// EgressProxy pool in the namespace (a RunnerSet may name its own proxyRef) and
+// does not reach a coexisting v1 pool's pods.
 //
-// When the gateway has no defaultProxyRef (direct egress, §H.10) the policy
-// additionally permits the GitHub CIDRs on 443 so proxy-less workers reach GitHub
-// directly. The proxy rule is retained alongside it (harmless when no proxy pods
-// exist) so a RunnerSet that sets its own proxyRef under a direct gateway still
-// reaches its proxy. Restriction is preserved in every case: egress stays
-// default-deny except DNS + the proxy + (in direct mode) the GitHub allowlist —
-// never arbitrary internet. githubCIDRs comes from the shared IP-range cache; empty
-// (pre-first-fetch) omits the GitHub rule, fail-closed, until the refresh patches it.
+// With direct set (no defaultProxyRef, §H.10) the policy also permits the GitHub
+// CIDRs on 443. The proxy rule stays, so a RunnerSet that sets its own proxyRef
+// under a direct gateway still reaches its proxy. Empty githubCIDRs (the IP-range
+// cache before its first fetch) omits the GitHub rule, fail-closed.
 func buildWorkloadNetworkPolicyV2(ag *gmcv2.ActionsGateway, githubCIDRs []net.IPNet, direct bool, remoteProxies []remoteProxy) *networkingv1.NetworkPolicy {
 	egress := []networkingv1.NetworkPolicyEgressRule{
 		dnsEgressRule(),
@@ -301,16 +288,9 @@ func buildWorkloadNetworkPolicyV2(ag *gmcv2.ActionsGateway, githubCIDRs []net.IP
 
 // buildAGCNetworkPolicyV2 is the v2 AGC egress policy: additive to the workload
 // policy, it also permits Kubernetes API server egress (443/6443) and admits
-// monitoring-namespace metrics scrapes. In the proxied case it is identical in shape
-// to v1's buildAGCNetworkPolicy (the AGC reaches GitHub through the proxy, admitted
-// by the workload policy's :8080 rule).
-//
-// When the gateway has no defaultProxyRef (direct egress, §H.10) it additionally
-// permits the GitHub CIDRs on 443 so the AGC control plane reaches GitHub directly
-// (token exchange, broker long-poll, runner registration). The kube-API-server rule
-// stays mandatory either way — the AGC must reach the apiserver regardless of egress
-// mode. Restriction is preserved: DNS + kube API + (direct) the GitHub allowlist,
-// never arbitrary internet.
+// monitoring-namespace metrics scrapes. With direct set (no defaultProxyRef,
+// §H.10) it additionally permits the GitHub CIDRs on 443, since the AGC's token
+// exchange, broker long-poll and runner registration then reach GitHub directly.
 func buildAGCNetworkPolicyV2(ag *gmcv2.ActionsGateway, apiServerCIDRs []string, githubCIDRs []net.IPNet, direct bool, remoteProxies []remoteProxy) *networkingv1.NetworkPolicy {
 	name := agcNameV2(ag)
 	np := buildAGCNetworkPolicyFrom(ag.Namespace, name, name, v2GatewayLabels(ag), apiServerCIDRs)
@@ -330,19 +310,16 @@ func buildAGCNetworkPolicyV2(ag *gmcv2.ActionsGateway, apiServerCIDRs []string, 
 }
 
 // remoteProxyEgressRules permits egress to the EgressProxy pools that another
-// namespace shares with this gateway (M4, §H.9): one rule per granted pool, each with
-// a single peer carrying both selectors so they AND. Two peers would OR and reach any
-// pod in the granted namespace.
+// namespace shares with this gateway (§H.9): one rule per granted pool, each with
+// a single peer carrying both selectors so they AND. Two peers would OR and reach
+// any pod in the granted namespace.
 //
-// The pod selector names the granted pool by its identity label rather than matching
-// any proxy pod, since one provider namespace can hold two pools granting different
-// consumers. That is narrower than the same-namespace rule, which must reach every
-// local pool because a gateway's RunnerSets may each name their own proxyRef.
+// The pod selector names the granted pool by its identity label, since one
+// provider namespace can hold two pools granting different consumers.
 //
-// Emitted only for a resolved, consented reference, so a gateway with no
-// cross-namespace proxyRef keeps exactly the same-namespace egress it had before.
-// Nothing here widens the proxy's own ingress: the provider's policy is the other half
-// of the handshake, and traffic needs both.
+// Emitted only for a resolved, consented reference. Nothing here widens the
+// proxy's own ingress: the provider's policy is the other half of the handshake,
+// and traffic needs both.
 func remoteProxyEgressRules(proxies []remoteProxy) []networkingv1.NetworkPolicyEgressRule {
 	rules := make([]networkingv1.NetworkPolicyEgressRule, 0, len(proxies))
 	for _, p := range proxies {
@@ -478,20 +455,9 @@ func v2ProxyServiceAddr(namespace, epName string) string {
 func v2ProxyTLSSecretName(epName string) string { return epName + egressProxyTLSSuffix }
 
 // defaultAGCResources is the platform default resource footprint stamped on the
-// v2 AGC control-plane container when spec.agcResources does not override a given
-// request/limit. It encodes the documented Appendix A capacity sizing
-// (docs/design/appendix-a-capacity-slos.md):
-//
-//   - memory request 2Gi  — generous scheduling reservation for the ~1,000-goroutine
-//     peak burst (~60 MiB) with a large safety margin for Go runtime overhead and
-//     heap churn during reconcile storms.
-//   - memory limit 4Gi    — a hard cap set well above the working set, so transient
-//     bursts don't OOMKill the single-pod control plane while a true runaway is
-//     still bounded.
-//   - cpu request 500m     — baseline scheduling weight; the AGC is predominantly
-//     I/O-bound (long-poll blocked), so steady CPU draw is far below this.
-//   - cpu limit 2 (cores)  — burst ceiling that absorbs reconcile churn / token-
-//     refresh contention without throttling steady-state polling.
+// v2 AGC control-plane container where spec.agcResources does not override a
+// request or limit. The sizing is argued in
+// docs/design/appendix-a-capacity-slos.md § Capacity Targets.
 func defaultAGCResources() corev1.ResourceRequirements {
 	return corev1.ResourceRequirements{
 		Requests: corev1.ResourceList{
@@ -525,16 +491,10 @@ func agcResources(override *corev1.ResourceRequirements) corev1.ResourceRequirem
 	return res
 }
 
-// buildAGCDeploymentV2 builds the AGC Deployment for a v2 ActionsGateway. It
-// mirrors v1's buildAGCDeployment (credentials mounted as files never env, proxy
-// CA pinning, metrics mTLS mount, hardened SecurityContext, probes) and reads the
-// security profile from the namespace (PSA is namespace-scoped in v2).
-//
-// proxy is the resolved EgressProxy, or nil for direct egress (§H.10): when nil the
-// AGC gets no HTTP(S)_PROXY/PROXY_TLS_SECRET_NAME env, so its own control-plane HTTP
-// clients reach GitHub directly (governed by the direct-egress AGC NetworkPolicy),
-// and no proxy-CA volume is mounted. securityProfile is the namespace's effective
-// profile.
+// buildAGCDeploymentV2 builds the AGC Deployment for a v2 ActionsGateway.
+// securityProfile is the namespace's effective profile. proxy is the resolved
+// EgressProxy, or nil for direct egress (§H.10): with nil the AGC gets no
+// HTTP(S)_PROXY/PROXY_TLS_SECRET_NAME env and no proxy-CA volume.
 func buildAGCDeploymentV2(ag *gmcv2.ActionsGateway, agcImage string, proxy *gmcv2.EgressProxy, securityProfile string, extraEnv []corev1.EnvVar) *appsv1.Deployment {
 	var proxyCA proxyCASource
 

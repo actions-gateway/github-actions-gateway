@@ -416,9 +416,9 @@ Status legend: ✅ done, ⚠️ partial (residual accepted), ❌ open, ⓘ infor
 ### M-9. `IPRangeReconciler` drops worker→proxy egress rule on every refresh
 
 - **Status (2026-05-23): Done.** Closed by W1.
-  `patchNetworkPolicy` now only refreshes the proxy NetworkPolicy (`npProxyName`); the workload policy carrying the worker→proxy egress rule is left untouched ([ipranges.go:193-204](../../cmd/gmc/internal/controller/ipranges.go)).
+  `patchNetworkPolicy` now only refreshes the proxy NetworkPolicy (`npProxyName`); the workload policy carrying the worker→proxy egress rule is left untouched ([ipranges.go:187-198](../../cmd/gmc/internal/controller/ipranges.go)).
   The separation of policies makes the previous code-path conflation impossible by construction.
-- **Location:** [cmd/gmc/internal/controller/ipranges.go:162-173](../../cmd/gmc/internal/controller/ipranges.go)
+- **Location:** [cmd/gmc/internal/controller/ipranges.go:156-167](../../cmd/gmc/internal/controller/ipranges.go)
 - **Category:** OWASP A04:2025 — Insecure Design
 - **Description:** `patchNetworkPolicy` calls `buildNetworkPolicy(ag, "", cidrs)` — passing `""` for `proxyClusterIP`.
   In `buildNetworkPolicy`, the AGC-and-worker egress rule is only emitted when `proxyClusterIP != ""`.
@@ -584,7 +584,7 @@ Status legend: ✅ done, ⚠️ partial (residual accepted), ❌ open, ⓘ infor
 
 ### L-2. `http.DefaultClient` has no timeout
 
-- **Location:** [githubapp/auth.go:127](../../githubapp/auth.go), [broker/client.go:138-143](../../broker/client.go), [cmd/agc/internal/agentpool/github_registrar.go:57-62](https://github.com/actions-gateway/github-actions-gateway/blob/v1.10.0/cmd/agc/internal/agentpool/github_registrar.go), [cmd/gmc/internal/controller/ipranges.go:57-59](../../cmd/gmc/internal/controller/ipranges.go)
+- **Location:** [githubapp/auth.go:127](../../githubapp/auth.go), [broker/client.go:138-143](../../broker/client.go), [cmd/agc/internal/agentpool/github_registrar.go:57-62](https://github.com/actions-gateway/github-actions-gateway/blob/v1.10.0/cmd/agc/internal/agentpool/github_registrar.go), [cmd/gmc/internal/controller/ipranges.go:51-53](../../cmd/gmc/internal/controller/ipranges.go)
 - **Category:** OWASP A04:2025 — Insecure Design (no timeout)
 - **Description:** `http.DefaultClient` has no timeout.
   A hostile or unhealthy GitHub endpoint can hang an AGC goroutine indefinitely.

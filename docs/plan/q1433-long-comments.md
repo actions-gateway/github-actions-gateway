@@ -280,6 +280,10 @@ One heading per slice keeps parallel PRs out of each other's hunks.
 
 #### A2-5
 
+- `cmd/gmc/internal/controller/agc_vpa.go:21`, 5 lines, `docs/design/appendix-e-capacity-planning.md`
+- `cmd/gmc/internal/controller/egressproxy_controller.go:473`, 5 lines, `docs/development/kubernetes-conventions.md`
+- `cmd/gmc/internal/controller/shared_networkpolicy.go:23`, 4 lines, `docs/design/network-architecture.md`
+
 #### A2-6
 
 #### A2-7

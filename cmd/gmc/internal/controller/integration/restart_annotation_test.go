@@ -13,16 +13,12 @@ import (
 )
 
 // These tests pin the contract that `kubectl rollout restart` on a GMC-managed
-// Deployment must actually restart it.
+// Deployment must actually restart it: the reconciler must not revert the
+// `kubectl.kubernetes.io/restartedAt` pod-template annotation
+// (docs/development/kubernetes-conventions.md § Tolerate
+// `kubectl.kubernetes.io/restartedAt` on a managed pod template).
 //
-// kubectl implements the restart by patching a
-// `kubectl.kubernetes.io/restartedAt` annotation onto the pod template. No GMC
-// builder sets that key, so the reconciler's template replace reverted it on the
-// next pass — often before the Deployment controller had computed a new template
-// hash — and the restart was a silent no-op. kubectl still printed "successfully
-// rolled out", because the *old* ReplicaSet was trivially complete.
-//
-// The unit tier pins the assignment helpers directly. This tier is what shows the
+// The unit tier pins the assignment helpers directly. This tier shows the
 // operator-visible behavior: a running reconciler, its Owns(&Deployment{}) watch
 // firing on the annotation write, and a periodic resync on top.
 

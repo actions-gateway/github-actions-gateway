@@ -25,45 +25,29 @@ import (
 
 // PriorityClassAllowlistReconciler watches a single designated, cluster-scoped
 // PriorityClassAllowlist CR and reconciles its two lists into the dynamic halves
-// of the worker and infra PriorityClass admission allowlists.
-// This lets a platform admin add an allowed PriorityClass name to either
-// surface without editing the GMC --allowed-priority-classes /
-// --allowed-infra-priority-classes flags and rolling out the controller — the
-// change takes effect on the next watch event, restart-free.
+// of the worker and infra PriorityClass admission allowlists, so a platform
+// admin can add a class without editing the GMC flags and rolling the controller.
 //
-// The two allowlists must stay disjoint, and a CR edit is a route to an
-// overlap the startup flag check cannot see. Both lists are therefore applied
-// through allowlist.ApplyDynamicPair, which refuses the pair wholesale when the
-// resulting effective sets would share a class.
-//
-// The allowlists must also stay ordered: every class a worker can reach sits
-// below every control-plane class. A pair that would break the order is refused the
-// same way, and a PriorityClass created or deleted re-runs the check.
+// Both lists are applied through allowlist.ApplyDynamicPair, which refuses the
+// pair wholesale when the effective sets would share a class. The allowlists must
+// also stay ordered, every worker-reachable class below every control-plane
+// class; a pair that would break the order is refused the same way, and a
+// PriorityClass created or deleted re-runs the check.
 //
 // The same object is the `paramKind` of the priorityclass-allowlist-guard
-// ValidatingAdmissionPolicy, so the webhook and the policy read one source and
-// cannot drift. It is a CRD, not a ConfigMap, because a CORE-type paramKind is
-// permanently broken for the rest of a kube-apiserver process once the set of
-// bindings naming it goes empty for one refresh tick, which `helm uninstall` does.
-// Background: docs/design/05-security.md (PriorityClass allowlist).
+// ValidatingAdmissionPolicy, so the webhook and the policy read one source. It
+// must stay a CRD: docs/design/05-security.md § The policy's `paramKind` must be
+// a CRD, never a core type.
 //
-// The reconciler runs in EVERY GMC replica (NeedLeaderElection=false), not just
-// the leader: the validating admission webhook is served by every ready replica,
-// so each one must hold the current effective allowlist. The dynamic set is
-// per-process in-memory state, not a cluster object, so there is nothing for the
-// replicas to contend over.
+// The reconciler runs in EVERY GMC replica (NeedLeaderElection=false): every
+// ready replica serves the admission webhook and holds the dynamic set in
+// process memory.
 //
-// Fail-safe contract (the allowlist is a cross-tenant-isolation guardrail, so a
-// bad object must never widen it): on a missing/deleted CR, any invalid entry, or
-// a worker/infra overlap, the reconciler clears BOTH dynamic sets so only the
-// static flag allowlists remain in force, and logs the reason. A malformed list is
-// rejected WHOLESALE — the valid subset is not partially applied — so a typo can
-// never silently smuggle in a class alongside garbage, and neither list is applied
-// when the other is bad. The CRD schema already constrains each entry to a DNS 1123
-// subdomain and rejects an overlap between the object's own two lists, so those
-// paths are now defence in depth rather than the primary gate; they still run,
-// because an object written before a schema change (or through a path that bypassed
-// validation) must not be trusted.
+// Fail-safe: on a missing or deleted CR, any invalid entry, or a worker/infra
+// overlap, the reconciler clears BOTH dynamic sets, so only the static flag
+// allowlists remain, and logs the reason. A malformed list is rejected
+// WHOLESALE. The CRD schema already rejects those shapes, but the checks still
+// run for an object stored before a schema change or written past validation.
 type PriorityClassAllowlistReconciler struct {
 	client.Client
 	// Name is the name of the watched cluster-scoped PriorityClassAllowlist.

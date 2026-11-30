@@ -23,33 +23,20 @@ type scaleSetCollisionState struct {
 }
 
 // evalScaleSetNameCollisions reports a scale-set name this gateway's RunnerSets share
-// with another ScaleSet RunnerSet in the same GitHub scope.
+// with another ScaleSet RunnerSet in the same GitHub scope: a pair admission never
+// saw, because it predates the guard or was applied with the validating webhook
+// uninstalled. See docs/design/05-security.md § Cross-tenant job acquisition via a
+// shared scale-set name.
 //
-// Admission already rejects a write that would create such a pair from either side,
-// so nothing here can arrive through a validated write. What it catches is the
-// pair admission never saw: one that predates the guard — the shape an upgrade from a
-// release without the guard carries in, since a webhook fires on write and no write follows
-// — or one applied during a window with the validating webhook uninstalled. Both AGCs
-// drive one scale set and each acquires the other tenant's jobs until someone
-// re-applies an object, which is a security boundary failing silently.
-//
-// It is a report, not an enforcement: the condition does not gate Ready and
-// provisioning proceeds. GAG cannot pick which of two tenants loses the name, and
-// refusing to run the AGC would take down both tenants rather than the one that is
-// misconfigured — so the operator gets the signal and makes the call. §5.2 of the
-// security design carries that reasoning.
+// It is a report, not an enforcement: the condition does not gate Ready, because
+// GAG cannot pick which of two tenants loses the name and refusing to run the AGC
+// would take down both.
 //
 // It runs from updateStatus, so a gateway held at Ready=False before provisioning
-// (CredentialUnavailable, ProxyNotFound) does not re-evaluate and keeps whatever
-// verdict it last recorded. That is the same "last verdict stands" the read-failure
-// path takes, and for the same reason: nothing here has measured the scope.
-//
-// The read is the reconciler's cached, cluster-wide client: it already watches both
-// kinds, and this reports a persisted state rather than arbitrating a write, so the
-// admission path's uncached-read race does not apply. A read failure yields
-// observed=false — the caller leaves the last verdict standing rather than reporting a
-// clean scope it did not measure, the one direction that would be a lie about a
-// security boundary.
+// does not re-evaluate and keeps its last verdict. A read failure yields
+// observed=false, and the caller likewise leaves the last verdict standing rather
+// than report a clean scope it did not measure. The read is the reconciler's
+// cached client, since this reports a persisted state and arbitrates no write.
 func (r *ActionsGatewayV2Reconciler) evalScaleSetNameCollisions(ctx context.Context, ag *gmcv2.ActionsGateway) scaleSetCollisionState {
 	inv, err := scalesetscope.Of(ctx, r.Client, nil)
 	if err != nil {

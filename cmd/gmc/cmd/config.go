@@ -45,16 +45,12 @@ type resolvedConfig struct {
 }
 
 // resolveConfig validates the GMC's cross-flag configuration and builds the live
-// objects the rest of startup consumes: construct
-// both PriorityClass allowlists and reject an intersection (a class nameable from
-// both a worker and an infra pod would let a tenant lift its workers to infra
-// priority and preempt other tenants' proxies); parse the egress-CIDR
-// allowlist and build the egress-destination allowlist; parse the FQDN
-// backend; then scope the ConfigMap informer cache to the GMC's own
-// namespace when either allowlist watch is enabled. getenv reads
-// POD_NAMESPACE (os.Getenv in production; a fake in tests). Any malformed value
-// returns an error so the GMC fails closed at startup. POD_SERVICE_ACCOUNT is read
-// too, for the tenant Secret reader RoleBinding's subject.
+// objects the rest of startup consumes. It rejects an intersection of the two
+// PriorityClass allowlists: a class nameable from both a worker and an infra pod
+// would let a tenant lift its workers to infra priority and preempt other
+// tenants' proxies. getenv reads POD_NAMESPACE and POD_SERVICE_ACCOUNT (os.Getenv
+// in production; a fake in tests). Any malformed value returns an error so the
+// GMC fails closed at startup.
 func resolveConfig(cfg *gmcFlags, getenv func(string) string) (*resolvedConfig, error) {
 	// The PriorityClass allowlist: a live, shared set the admission webhook
 	// reads and the ConfigMap watch augments. Seeded from the static

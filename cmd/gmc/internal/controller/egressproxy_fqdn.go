@@ -319,14 +319,11 @@ func buildEgressProxyCalicoNetworkPolicy(ep *gmcv2.EgressProxy, gitHubHosts []st
 // {name: …} (exact) or {pattern: …} (wildcard), as the Cilium builder splits
 // matchName and matchPattern.
 //
-// Unlike Cilium/Calico, this object carries NO DNS rule and is NOT self-default-denying:
-// GKE's FQDNNetworkPolicy is additive-allow (a union with any NetworkPolicy on the same
-// pod), and DNS bypasses FQDN enforcement entirely. Both concerns are handled by the base
-// standard NetworkPolicy that the reconciler always applies — it default-denies GitHub
-// egress (dropping the CIDR rule) and carries the DNS-only allow (including the
-// node-local-dns peer). So the fail-closed guarantee for gke DEPENDS on that base NP being
-// present: the FQDNNetworkPolicy only widens the union to permit GitHub, and if it is
-// absent or unenforced, GitHub egress stays denied by the base NP rather than opening wide.
+// Unlike Cilium/Calico, this object carries NO DNS rule and is NOT
+// self-default-denying: GKE's FQDNNetworkPolicy is additive-allow, and DNS
+// bypasses FQDN enforcement entirely. The fail-closed guarantee for gke therefore
+// DEPENDS on the base standard NetworkPolicy the reconciler always applies, which
+// default-denies GitHub egress and carries the DNS-only allow.
 func buildEgressProxyGKEFQDNNetworkPolicy(ep *gmcv2.EgressProxy, gitHubHosts []string) *unstructured.Unstructured {
 	allFQDNs := egressFQDNs(ep, gitHubHosts)
 	matches := make([]interface{}, 0, len(allFQDNs))

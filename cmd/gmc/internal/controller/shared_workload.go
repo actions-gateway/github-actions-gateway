@@ -76,24 +76,11 @@ func nonrootPodSecurityContext() *corev1.PodSecurityContext {
 	return &corev1.PodSecurityContext{FSGroup: ptr(int64(65532))}
 }
 
-// The proxy pod's shutdown budget.
-//
-// There is deliberately no `preStop` hook here, even though endpoint removal
-// races SIGTERM and something must absorb that race. A preStop sleep is the
-// canonical remedy, but it is *serial* with the drain and its cost is
-// unconditional: the kubelet grants a terminating pod min(grace period,
-// remaining node-shutdown window), so on a truncated window — spot preemption,
-// graceful node shutdown — a preStop sleep spends scarce budget idling and
-// leaves less for draining than if it were absent, partially defeating the
-// drain exactly where disruption is most frequent.
-//
-// cmd/proxy absorbs the race in-process instead, by holding the CONNECT listener
-// open after SIGTERM until arrivals go quiet (lingerForEndpointRemoval). That
-// linger is spent INSIDE the drain budget rather than ahead of it, so it costs
-// nothing here: the two waits overlap, and the worst case stays the 60s the
-// arithmetic below sizes.
-//
-// The arithmetic — every term is a real wait the kubelet must accommodate:
+// The proxy pod's shutdown budget. There is deliberately no `preStop` hook:
+// cmd/proxy absorbs the endpoint-removal race in-process (lingerForEndpointRemoval),
+// inside the drain budget, where a preStop sleep would be serial with the drain
+// and spend a truncated node-shutdown window idling. See
+// docs/design/02-architecture.md § 2.3. Tier 3 — Egress Proxy Pool.
 //
 //	drain budget (linger + tunnel drain, cmd/proxy)  45s
 //	+ force-close unwind + health listener shutdown   7s

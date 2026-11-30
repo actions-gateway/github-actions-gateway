@@ -52,29 +52,11 @@ func TestBuildNetworkPolicy_DNSEgressAlwaysPresent(t *testing.T) {
 	}
 }
 
-// TestBuildNetworkPolicy_DNSEgressRestrictedToKubeDNS: the
-// port-53 egress rule on every GMC-managed NetworkPolicy must target cluster DNS
-// only and must NOT be open (To: nil ≡ any resolver). An open DNS path is an
-// unattributed exfiltration side-channel that bypasses the per-tenant egress-IP
-// attribution every other egress path enforces.
-//
-// The rule has three OR'd peers so every NodeLocal DNSCache
-// topology resolves:
-//
-//   - the kube-dns / CoreDNS pods in kube-system (AND of namespace + pod
-//     selector — the direct path),
-//   - the node-local-dns pods in kube-system (AND of namespace + pod selector —
-//     the redirect-to-pod path on GKE Dataplane V2 / Cilium Local Redirect),
-//     and
-//   - the link-local block 169.254.0.0/16 (ipBlock — the classic link-local cache
-//     path).
-//
-// All three peers stay within the egress-IP attribution property: each is cluster DNS on
-// port 53 only, never an arbitrary external resolver (link-local is non-routable
-// and node-scoped). This is an authoring/spec-level guard because kindnet does not
-// enforce egress NetworkPolicy (see Q7b) — mirroring the egress-negative guard
-// pattern. The node-local-dns peer's runtime effect was verified end-to-end on a
-// live GKE Dataplane V2 cluster.
+// TestBuildNetworkPolicy_DNSEgressRestrictedToKubeDNS: the port-53 egress rule on
+// every GMC-managed NetworkPolicy must target cluster DNS only, through the three
+// peers dnsEgressRule documents, and must NOT be open (To: nil ≡ any resolver).
+// This is an authoring-level guard because kindnet does not enforce egress
+// NetworkPolicy.
 func TestBuildNetworkPolicy_DNSEgressRestrictedToKubeDNS(t *testing.T) {
 	for _, np := range managedNetworkPolicies(true) {
 		var dnsRules []networkingv1.NetworkPolicyEgressRule

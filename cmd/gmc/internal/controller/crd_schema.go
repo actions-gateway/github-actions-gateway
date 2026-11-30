@@ -22,20 +22,13 @@ var crdGVK = schema.GroupVersionKind{
 }
 
 // boundaryField names one CRD property whose absence from the *installed*
-// schema widens tenant access. A structural schema prunes an undeclared field
-// on write with no error and no warning, so a CRD left behind the binary keeps
-// the field settable in a manifest and inert in the cluster.
+// schema widens tenant access: a structural schema prunes an undeclared field on
+// write with no error, so a CRD left behind the binary keeps the field settable
+// in a manifest and inert in the cluster. See docs/design/05-security.md
+// § Unbounded job intake via the installation's default runner group.
 //
-// The exposure is largest on the v2 CRDs, which are applied out-of-band: they
-// exceed Helm's 1 MiB release-Secret limit and ship in their own chart, so
-// `helm upgrade` of the main chart never touches them.
-//
-// Only fields that fail OPEN belong here. spec.runnerGroup pruned to "" sends
-// the tenant's scale set into GitHub's installation-default runner group
-// (scalesetlistener resolveRunnerGroup), which every repository in the
-// organisation can route jobs into — the runnerGroup boundary, silently gone.
-// A field whose absence disables a feature or narrows what is permitted costs a
-// restart to notice and does not justify refusing to start.
+// Only fields that fail OPEN belong here. A field whose absence disables a
+// feature or narrows what is permitted does not justify refusing to start.
 type boundaryField struct {
 	crd     string   // CustomResourceDefinition metadata.name
 	version string   // the served API version whose schema must declare it

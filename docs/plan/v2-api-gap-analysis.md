@@ -63,7 +63,7 @@ The Q322 follow-up closed it from **both** webhook sides (`gmc/internal/webhook/
 
 **Parity (relocated or equal):** secret-ref namespace confinement (v2 `LocalSecretReference` makes it structurally impossible); securityProfile downgrade gate + privileged eligibility (v1 webhook → `namespace-security-profile-guard` VAP, dual-domain, no invariant weakened); worker PriorityClass allowlist on both routes (priorityTiers + podTemplate.priorityClassName) including the Q188 ConfigMap-watched augmentation, shared across v1/v2 webhooks; privileged-container rejection (RunnerTemplate webhook; ClusterRunnerTemplate deliberately exempt as platform-authored); runnerLabels/threshold/duration CEL identical across v1/v2alpha1/v2beta1; tenant-resource-guard + namespace-psa-guard dual-read both domains and match `runnersets`.
 
-**Intentional drops:** the v1 singleton-per-namespace rule (superseded by multi-gateway; replaced by ScaleSet runner-label uniqueness per gateway, `runnerset_webhook.go:133-176`).
+**Intentional drops:** the v1 singleton-per-namespace rule (superseded by multi-gateway; replaced by ScaleSet runner-label uniqueness per gateway, `runnerset_webhook.go:124-158`).
 
 **v2-only additions:** infra PriorityClass allowlist on `spec.scheduling` (Q284, EgressProxy + v2 gateway), destination FQDN/CIDR platform allowlists, FQDN-mode-requires-backend fail-closed check, reserved proxy-env rejection in templates.
 
