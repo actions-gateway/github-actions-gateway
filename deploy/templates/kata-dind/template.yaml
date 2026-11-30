@@ -2,10 +2,8 @@
 #
 # The worker runs dockerd (and anything it starts, including a nested kind
 # cluster) inside a KVM guest via `runtimeClassName: kata`. The hypervisor, not
-# host privilege, is the isolation boundary. Every non-obvious line below was
-# live-validated on GKE — the single-pod spike (deploy/kata-ci/runner-pod.yaml
-# is its reference) and the rollout of GAG's own e2e onto it
-# (docs/plan/archive/kata-on-gke.md).
+# host privilege, is the isolation boundary. deploy/kata-ci/runner-pod.yaml is
+# the single-pod reference.
 #
 # SECURITY INVARIANT — nothing here may be relaxed to `privileged: true`. If a
 # step proves too tight, add a single guest-scoped capability and record why.
@@ -28,11 +26,10 @@
 # WHY THE NAMESPACE STILL NEEDS PSA `privileged`: PSS baseline forbids
 # capabilities.add beyond its fixed allowlist, and the unprivileged dockerd
 # needs SYS_ADMIN / NET_ADMIN / SYS_RESOURCE / SYS_PTRACE / NET_RAW
-# (guest-scoped under Kata, but PSA is not Kata-aware). Verified against a real
-# apiserver (envtest, measured 2026-07-16): enforce=baseline rejects this pod
-# shape as Forbidden; enforce=privileged admits it. The property "no privileged
-# container" is therefore enforced by this template being platform-owned
-# (cluster-scoped; tenants cannot author it), not by the PSA level.
+# (guest-scoped under Kata, but PSA is not Kata-aware): enforce=baseline rejects
+# this pod shape as Forbidden. The property "no privileged container" is
+# therefore enforced by this template being platform-owned (cluster-scoped;
+# tenants cannot author it), not by the PSA level.
 apiVersion: actions-gateway.com/v2
 kind: ClusterRunnerTemplate
 metadata:
@@ -43,12 +40,6 @@ spec:
   # the docker static bundle into /usr/bin and ships a buildx plugin, so the
   # runner container already has the CLIENT this template's dockerd sidecar is
   # the DAEMON for, and these entries run as applied.
-  #
-  # Earlier revisions shipped an example.invalid placeholder here on the premise
-  # that no runner image had a docker CLI. That premise was wrong — measured
-  # against the base image's build history and the published worker SBOM, on
-  # every runner tag checked — so the placeholder was a hand-edit these templates
-  # never needed.
   #
   # Set it when your jobs need MORE than a Docker client:
   #   - docker compose, or a CLI/buildx we pin rather than whichever the runner
@@ -204,17 +195,14 @@ spec:
                 # operation not permitted". The fix is to tighten the nested
                 # workload (drop the cap request), NOT to widen this set. Only
                 # add a cap here if a workload genuinely cannot drop it.
-          # Under Kata the limits are the GUEST's whole world — vCPUs come from
+          # Under Kata the limits are the GUEST's whole world: vCPUs come from
           # CPU limits and guest RAM (page cache included) from memory limits,
-          # with none of the burst-to-node headroom ../privileged-dind's
-          # requests-only idiom enjoys. These numbers are measured on GAG's own
-          # e2e (corrected live under Kata): the first live run
-          # with a dind-derived 3/5 CPU split starved the nested cluster. A
-          # nested kind cluster lives inside this container, so it gets the even
-          # CPU split and the larger memory share. Add the RuntimeClass overhead
-          # (250m/160Mi) when sizing nodes; the guest total (4+4 cpu,
+          # with no burst-to-node headroom. A nested kind cluster lives inside
+          # this container, so it gets the even CPU split and the larger memory
+          # share; a dind-derived 3/5 split starved it. Add the RuntimeClass
+          # overhead (250m/160Mi) when sizing nodes: the guest total (4+4 cpu,
           # 12Gi+overhead) fits one worker per 8-vCPU node. Re-measure for your
-          # own workload — docs/operations/worker-rightsizing.md.
+          # own workload: docs/operations/worker-rightsizing.md.
           resources:
             requests:
               cpu: "2"

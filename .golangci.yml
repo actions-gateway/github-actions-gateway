@@ -15,20 +15,9 @@ run:
   # uncontended and never approaches it.
   timeout: 10m
   allow-parallel-runners: true
-  # Lint the build-tagged trees too. With the default tag set,
-  # golangci-lint compiles none of the `//go:build integration|e2e|load` files,
-  # so gosec/errcheck/staticcheck/unused never see the envtest suites, the e2e
-  # harness, or the load harness — the blind spot the build-tag gate closes for
-  # `go vet` (see docs/development/testing.md#the-build-tag-gate).
-  #
-  # Enabling every tag at once is sound because each one only ADDS files to a
-  # build: no first-party file is constrained on the negation of another's tag.
-  # Keep it that way — the same invariant scripts/go/go-vet-tags.sh depends on.
-  #
-  # That script asserts this list names the same tags as its own BUILD_TAGS
-  # before it vets, so the two cannot drift. Its coverage assertion does
-  # not: that one reads the Go tree, where a tag added to BUILD_TAGS alone is
-  # already compiled, and says nothing about which tags reach the linters.
+  # Lint the build-tagged trees too; the default tag set compiles none of them.
+  # Must name the same tags as BUILD_TAGS in scripts/go/go-vet-tags.sh, which
+  # asserts the match: docs/development/testing.md#the-build-tag-gate
   build-tags:
     - integration
     - e2e
@@ -51,45 +40,26 @@ linters:
     - unused
   settings:
     funlen:
-      # Ratcheting anti-regression gate on function length (finding F8 of the
-      # structural-debt audit). Lines only — statements is
-      # disabled (-1) so the single dial matches the audit's line-based curve;
-      # funlen substitutes its own default (40) for a literal 0, so a negative
-      # value is how you switch a dimension off.
-      #
-      # 200 is the STARTING CEILING, deliberately set just above the worst
-      # legitimate survivor measured 2026-07-23 (listener.Run at 197 lines,
-      # cmd/agc/internal/listener/goroutine.go) so the repo passes today. This
-      # is a ratchet, not a target: lower it as long functions are decomposed,
-      # the same "gates by not getting worse" pattern the coverage ratchet uses —
-      # no allowlist of shame. Do not raise it to admit a new long function;
-      # split the function instead.
+      # Ratcheted ceiling on function length, in lines: lower it as long
+      # functions are split, never raise it to admit one
+      # (docs/development/technical-debt.md, "Function length").
+      # statements: -1 switches that dimension off; funlen reads a literal 0 as
+      # its default of 40.
       lines: 200
       statements: -1
       # Count executable lines only — a long doc comment on a wiring function
       # is documentation, not complexity.
       ignore-comments: true
     nolintlint:
-      # Turn an inert or over-broad //nolint directive into a lint failure, so a
-      # directive that silences nothing (a nolint:gocyclo while gocyclo is not
-      # enabled) fails the build instead of hiding in the tree. The repo's
-      # suppressions are already disciplined (106 of 119 sites are justified
-      # gosec accepts, measured 2026-09-04), so this is cheap to adopt.
-      #
-      # allow-unused:false  — a directive that suppresses nothing is an error.
-      # require-specific:true — a bare //nolint disables every linter on the
-      #   line, masking unrelated future failures; require the linter name so
-      #   the suppression stays as narrow as the accept it documents.
+      # An inert or bare //nolint fails the build: allow-unused:false rejects a
+      # directive that suppresses nothing, require-specific:true one that names
+      # no linter and so masks every later finding on its line.
       allow-unused: false
       require-specific: true
     forbidigo:
-      # Bounded-by-default HTTP clients. http.DefaultClient and the
-      # http.Get/Post/... package helpers have no timeout: a slow or black-holed
-      # peer wedges the calling goroutine until the multi-minute OS TCP timeout.
-      # Production code must build its client with githubapp/httpx.NewClient
-      # instead. The one sanctioned exception — the
-      # broker long-poll listener (broker.NewHTTPClient) — holds the connection
-      # open by design and is annotated inline where it must use the default.
+      # Bounded-by-default HTTP clients: production code builds its client with
+      # githubapp/httpx.NewClient. The one exception, the broker long-poll
+      # listener (broker.NewHTTPClient), holds its connection open by design.
       #
       # noctx was evaluated for the request-without-context half of this class but
       # is too coarse to pair here: golangci-lint exposes no noctx config, so it
@@ -195,29 +165,13 @@ linters:
         linters:
           - staticcheck
         text: "SA1019.*Subjects"
-      # gosec G204, narrowed to the ONE syntactic form that is a false positive
-      # here: exec.Command with a CONSTANT, literal binary name.
-      #
-      # G204's threat model is command injection. os/exec does not go through a
-      # shell, so a variable *argument* to a fixed binary cannot inject a
-      # command — it can only ever be one more argv entry. The e2e harness
-      # launches `kubectl`/`gh`/`make` ~60 times with generated namespace, pod,
-      # and selector names, and every one of those is that shape. Per-site
-      # //nolint on all of them would be rubber-stamp ceremony that hides the
-      # forms which DO deserve thought.
-      #
-      # Matching on `source` rather than a path or the whole rule is what keeps
-      # the signal: the two forms that actually matter still fail the gate,
-      # everywhere in the repo, including in production code.
-      #   - a shell is invoked      — exec.Command("bash"/"sh", "-c", script)
-      #   - the BINARY is variable  — exec.Command(somePath(), args...)
-      # Both occur once in the e2e tree today; each was audited and carries its
-      # own inline //nolint:gosec explaining why its input is trusted.
-      #
-      # In scope and accepted: `kubectl exec … -- sh -c <script>` runs a shell
-      # inside a throwaway kind-cluster pod from a test-local script, not on the
-      # host. Adding a fourth binary to the list means making the same argument
-      # for it.
+      # gosec G204 is dropped only where exec.Command launches a literal binary
+      # name: a variable argument to a fixed binary cannot inject a command. A
+      # shell or a variable binary still fails everywhere. Why, and what adding
+      # a binary to the list takes: docs/development/testing.md ("The rest of
+      # the linters see the tagged trees too").
+      # `kubectl exec … -- sh -c <script>` matches and is accepted: that shell
+      # runs in a throwaway kind-cluster pod, not on the host.
       - linters:
           - gosec
         text: "^G204"

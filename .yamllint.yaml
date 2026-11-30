@@ -1,15 +1,8 @@
-# yamllint config for the static install manifests and Helm chart metadata.
-#
-# Scope (see `make manifest-validate`): the hand-maintained and
-# controller-gen/kustomize-generated YAML under cmd/*/config/** and the
-# non-template YAML in charts/ (Chart.yaml, values.yaml, polaris.yaml). Helm templates themselves are NOT linted here — they embed Go
-# template syntax ({{ ... }}) that is not parseable YAML; their rendered output
-# is validated with `helm lint` + kubeconform instead.
-#
-# Intent: catch real defects — tabs, trailing whitespace, duplicate keys, a
-# missing final newline, unparseable syntax, truthy typos — not to reformat
-# machine-generated output. The cosmetic rules that would only ever fire on
-# generated style we do not hand-author are relaxed, with the reason inline:
+# yamllint config for `make manifest-validate`: the YAML under cmd/*/config/**
+# and the non-template YAML in charts/ (Chart.yaml, values.yaml, polaris.yaml).
+# It is here to catch real defects (tabs, trailing whitespace, duplicate keys,
+# truthy typos, unparseable syntax), so the cosmetic rules that would only fire
+# on generated output are relaxed below, each with its reason.
 extends: default
 
 # Helm renders everything under templates/ as a Go template, so those files are

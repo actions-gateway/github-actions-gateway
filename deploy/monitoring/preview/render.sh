@@ -1,16 +1,10 @@
 #!/usr/bin/env bash
 #
-# Reproducible preview/screenshot harness for the github-actions-gateway
-# monitoring artifacts. Spins up a throwaway kind cluster, installs the
-# public kube-prometheus-stack Helm chart (Prometheus Operator + Prometheus +
-# Grafana + image-renderer + kube-state-metrics), applies the *real* artifacts
-# from the parent directory (../prometheusrule.yaml, ../grafana-dashboard-*.json),
-# feeds Prometheus a synthetic actions_gateway_* metrics stream, and renders the
-# tenant + platform dashboards to PNGs via Grafana's image renderer.
-#
-# Re-run it whenever a dashboard JSON or the rules change to get fresh
-# screenshots. Nothing here is applied to a real cluster and nothing is committed
-# except this harness itself.
+# Preview/screenshot harness for the monitoring artifacts: a throwaway kind
+# cluster with kube-prometheus-stack, the real ../prometheusrule.yaml and
+# ../grafana-dashboard-*.json, and a synthetic actions_gateway_* stream,
+# rendered to PNGs by Grafana's image renderer. Nothing is applied to a real
+# cluster. More: ./README.md.
 #
 # Usage:
 #   ./render.sh            # create cluster + stack, apply artifacts, render PNGs
@@ -22,11 +16,8 @@
 #   OUT_DIR=.        # directory the per-dashboard PNGs are written to
 #   WAIT=660         # seconds to let counters/histograms accumulate before render
 #   WIDTH=1500  HEIGHT=2800  FROM=now-10m  TO=now
-# Runs against one CLUSTER are serialized against each other; see "concurrency"
-# below. Set CLUSTER to opt out into a cluster of your own.
-# WAIT and FROM are matched on purpose: the render window (FROM..TO) must fit
-# inside the accumulated data or the time-series panels render mostly empty with
-# a spike at the right edge. Keep WAIT >= the FROM window when changing either.
+# Runs against one CLUSTER are serialized; set CLUSTER to opt out.
+# Keep WAIT >= the FROM window, or the time-series panels render mostly empty.
 #
 # Prerequisites: docker, kind, helm, kubectl, curl on PATH.
 
@@ -98,24 +89,10 @@ port_forward() {
 
 # --- concurrency -------------------------------------------------------------
 #
-# Every run applies ../grafana-dashboard-*.json from *its own* worktree into the
-# one shared cluster, and the whole WAIT window sits between that apply and the
-# render. So two overlapping runs do not merely collide on Helm ("another
-# operation (install/upgrade/rollback) is in progress"). They render each
-# other's dashboards, and the harm lands on whichever session applied *first*:
-# it gets a plausible PNG of a different branch's JSON, and the session that
-# applied last is unaffected and cannot tell it just corrupted a peer.
-#
-# Serializing on the cluster name keeps the single kube-prometheus-stack install
-# this box can afford and makes the second session wait instead of fail. It also
-# composes with the other way out: a session that sets CLUSTER gets its own
-# cluster *and* its own lock, so it never queues behind the shared one.
-#
-# perl's flock, not flock(1) (absent on macOS) and not a mkdir lockdir: the
-# kernel drops it when the holder dies, so a Ctrl-C'd render, routine on a
-# harness that holds the lock for WAIT plus an install, never strands a lock
-# that wedges every later run. Same mechanism, and the same reasons, as
-# serialize_heavy_build in scripts/lib/common.sh.
+# Runs are serialized on the cluster name, because two overlapping runs render
+# each other's dashboards silently (./README.md, "Running two of these at
+# once"). perl's flock, as in serialize_heavy_build (scripts/lib/common.sh): the
+# kernel drops it when the holder dies, so a Ctrl-C never strands a lock.
 
 # lock_path — the host-wide lock file for $CLUSTER, or nothing if this platform
 # has no cache dir to put one in. Not repo-relative on purpose: sessions

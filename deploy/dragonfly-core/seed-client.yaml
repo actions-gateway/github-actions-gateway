@@ -2,31 +2,19 @@
 # upstream traffic through, as an HTTPS proxy (HTTPS_PROXY on each registry
 # container, ../registry-mirror/components/dragonfly-backend).
 #
-# ITS PROXY IS AN OPEN FORWARD PROXY. dfdaemon v1.5.7 forwards a request to any
-# host it names, answers CONNECT to any host, takes a mirror request's upstream
-# from the client (X-Dragonfly-Registry, then `ns`), and forwards every non-GET.
-# Nothing in its config restricts that, so it must never be on a worker's path:
-# ./networkpolicy.yaml admits only the mirror pods to 4001, and the workers keep
-# talking to Distribution, which holds the mirror contract (measured).
+# ITS PROXY IS AN OPEN FORWARD PROXY (measured on dfdaemon v1.5.7): it forwards
+# to any host a request names, answers CONNECT to any host, and forwards every
+# non-GET. It must never be on a worker's path: ./networkpolicy.yaml admits
+# only the mirror pods to 4001.
 #
-# THE CA MUST BE PKCS#8. dfdaemon terminates each CONNECT with a certificate it
-# signs from caCert/caKey. It rejects a PKCS#1 RSA key ("Could not parse key
-# pair") and then keeps running on a self-generated CA the mirrors do not trust,
-# so every upstream fetch fails TLS. ./ca-chart mints an ed25519 key, which is
-# PKCS#8 and was measured to load.
+# THE CA MUST BE PKCS#8. dfdaemon rejects a PKCS#1 RSA key ("Could not parse key
+# pair") and then keeps running on a self-generated CA the mirrors do not
+# trust, so every upstream fetch fails TLS. ./ca-chart mints an ed25519 key.
 #
-# UPSTREAM TLS IS VERIFIED ONLY BECAUSE registryMirror.cert IS SET. Without it
-# dfdaemon v1.5.7 builds its direct-path client with no certificate verifier at
-# all (proxy/mod.rs), and a self-signed or expired upstream answered 200. Set to
-# the image's public bundle, both were refused while Docker Hub still answered.
-# That covers tags and token requests. The P2P path fetches without verifying
-# TLS whatever this says, and is limited by the rules below to digest-addressed
-# content.
-#
-# A bundle it cannot load fails OPEN: dfdaemon logs "load registry cert failed"
-# and goes back to verifying nothing (measured with a missing path), so
-# e2e-start.sh refuses to apply the mirrors unless the seed peer logged
-# "load registry cert success".
+# UPSTREAM TLS IS VERIFIED ONLY BECAUSE registryMirror.cert IS SET, and a
+# bundle it cannot load fails OPEN (./README.md). The P2P path fetches without
+# verifying TLS whatever this says, and is limited by the rules below to
+# digest-addressed content.
 apiVersion: v1
 kind: ConfigMap
 metadata:

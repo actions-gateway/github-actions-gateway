@@ -1,26 +1,8 @@
-# Keep the envtest Kubernetes version (ENVTEST_K8S_VERSION) the integration-test
-# tier runs against current, in lockstep across all three places it appears:
-# scripts/ci/pins.env (which integration-test.yml loads) and the two controller
-# Makefiles (cmd/gmc/Makefile, cmd/agc/Makefile). updatecli resolves the latest stable
-# envtest release from controller-tools' envtest-releases.yaml index (the same
-# index setup-envtest reads, so the chosen minor provably has published binaries)
-# and rewrites all three together — the version is an env-file / Makefile
-# variable, not a package-manifest entry, so Dependabot cannot track it. Run by
-# .github/workflows/updatecli.yml.
-#
-# This is the envtest twin of KIND_NODE_IMAGE: both pin the tested Kubernetes
-# version. KIND_NODE_IMAGE is bumped by hand (its version lives in kind's release
-# notes, not a clean datasource); envtest *has* a clean datasource so it is
-# auto-bumped — but, like a kind bump, the PR is NOT auto-merged: moving the tested
-# Kubernetes version is reviewed (and kept on the same minor as the e2e node image)
-# before merge.
-#
-# The review-gated auto-bump is a feature, not a compromise: each weekly PR runs
-# the integration tier against the newest released Kubernetes/envtest, so a green
-# PR is a standing signal that the project still works on the latest version —
-# early warning of a CEL/defaulting/admission regression — while merge stays a
-# deliberate choice (so the integration tier doesn't silently drift off the e2e
-# node image's minor).
+# Keep ENVTEST_K8S_VERSION current, in lockstep across scripts/ci/pins.env and
+# the two controller Makefiles (cmd/gmc/Makefile, cmd/agc/Makefile), resolved
+# from controller-tools' envtest-releases.yaml index. The PR is NOT auto-merged:
+# it moves the tested Kubernetes version, which stays on the same minor as
+# KIND_NODE_IMAGE. docs/development/dependency-updates.md
 name: 'Bump envtest (integration) Kubernetes version'
 
 scms:

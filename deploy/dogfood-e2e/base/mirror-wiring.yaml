@@ -1,37 +1,20 @@
-# How a worker in this tenant reaches the in-cluster pull-through
-# caches (../../registry-mirror) instead of the upstream registries.
+# How a worker in this tenant reaches the in-cluster pull-through caches
+# (../../registry-mirror) instead of the upstream registries. Both overlays
+# mount it: on ../overlays/kata it is the worker's only registry path, on
+# ../overlays/dind a route, so a job's pulls reach Dragonfly when the mirrors
+# fetch through it (E2E_MIRROR_BACKEND=dragonfly).
 #
-# Both overlays mount it. On ../overlays/kata it is the worker's only
-# registry path; on ../overlays/dind, which keeps its allow-all egress, it is a
-# route rather than a fence, there so a job's pulls reach Dragonfly when the
-# mirrors fetch through it (E2E_MIRROR_BACKEND=dragonfly).
+# One ConfigMap holds the same endpoint set twice, because the job's two kinds
+# of client cannot read each other's form: daemon.json for the inner dockerd,
+# registry-mirrors for scripts/lib/registry-mirror.sh. Which client reads which:
+# docs/operations/kata-dind-workloads.md#wiring-the-jobs-image-clients
 #
-# ONE ConfigMap holds BOTH representations of the same fact, because the job has
-# two kinds of client and neither can read the other's form:
+# Both are hand-kept copies, and so is ../../registry-mirror/base/service.yaml,
+# which names the Services they address.
+# scripts/manifest/check-registry-mirror-wiring.sh reconciles all three.
 #
-#   daemon.json       the inner dockerd's own config, mounted into the dind
-#                     sidecar. Serves every Hub pull transparently, including
-#                     the digest-pinned ones no ref rewrite can restore a local
-#                     name for, and permits plain HTTP to each mirror.
-#   registry-mirrors  the <upstream>=<mirror> map read by
-#                     scripts/lib/registry-mirror.sh, which rewrites the refs
-#                     the clients that have no mirror setting of their own
-#                     pull: the docker pulls of non-Hub refs, helm's OCI chart
-#                     pull, and buildkit's generated config.
-#
-# The two are hand-kept copies of one endpoint set, and so is
-# ../../registry-mirror/base/service.yaml, which names the Services they both
-# address. scripts/manifest/check-registry-mirror-wiring.sh reconciles all three
-# — a drift here costs a booked dogfood session to discover, which is why it is
-# gated rather than commented.
-#
-# NOTHING HERE ENFORCES ANYTHING — this says where a client should go, and the
-# tenant's policy set is what leaves it nowhere else (the Kata overlay ships no
-# additive egress policy). Two readings, because
-# they answer different questions: scripts/dogfood/e2e-mirror-hits.sh reads the
-# mirror's access log, which attributes a pull to the client that made it, and
-# scripts/e2e/egress-negatives.sh probes from inside the job for the paths that
-# must not exist.
+# NOTHING HERE ENFORCES ANYTHING: this says where a client should go, and the
+# tenant's policy set is what leaves it nowhere else.
 apiVersion: v1
 kind: ConfigMap
 metadata:

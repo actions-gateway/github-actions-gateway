@@ -1,15 +1,10 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-# Isolation-agnostic base for the GAG dogfood e2e tenant, shared by every
-# isolation variant under ../overlays/. An overlay adds only the worker-isolation
-# delta (the ClusterRunnerTemplate + namespace security profile + egress), so
+# Isolation-agnostic base for the GAG dogfood e2e tenant. An overlay under
+# ../overlays/ adds only the worker-isolation delta, so
 # `diff -r overlays/dind overlays/kata` is exactly the tradeoff.
-#
-# The GitHub App credential Secret is NOT here — it is a credential, created
-# out-of-band. See ../README.md.
-#
-# mirror-wiring.yaml is here because both overlays mount it; each overlay's
-# template patch is what points its worker at it.
+# The GitHub App credential Secret is created out-of-band (../README.md).
+# mirror-wiring.yaml is here because both overlays mount it.
 resources:
   - resources.yaml
   - mirror-wiring.yaml

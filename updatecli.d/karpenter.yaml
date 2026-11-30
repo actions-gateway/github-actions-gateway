@@ -1,31 +1,10 @@
-# Keep KARPENTER_VERSION in scripts/e2e/karpenter-cluster.sh — the Karpenter the
-# live-autoscaler drift gate's second arm builds and installs — on the latest
-# kubernetes-sigs/karpenter release. updatecli resolves the newest release tag
-# and opens a PR moving the pin. The pin is a shell variable default, not a
-# package-manifest entry, so Dependabot is blind to it. Run by
-# .github/workflows/updatecli.yml.
-#
-# Why this manifest exists: the drift gate is triggered by the version
-# move, not by a clock, and nothing else moves KARPENTER_VERSION
-# automatically. Karpenter has no kind coupling to ride: it is not released per
-# Kubernetes minor (one release supports a wide range), so the kind bump PR that
-# moves CA_VERSION's minor never prompts this pin. Each release gets its own PR,
-# that PR edits
-# scripts/e2e/karpenter-cluster.sh, and that path is in autoscaler-drift.yml's
-# `changes` filter — so the gate runs and says whether upstream reworded.
-#
-# Unlike updatecli.d/cluster-autoscaler.yaml, this tracks the LATEST release,
-# not the newest patch within a pinned minor: with no Kubernetes-minor coupling
-# there is no skew a minor crossing could manufacture, and a Karpenter minor is
-# where a vocabulary reword most likely lands — minors are the drift. And unlike
-# that manifest's registry tag list, the source here is the GitHub release: the
-# harness builds from a `git clone` of the tag (upstream publishes no kwok
-# provider image), so the repo's releases are the only source that answers which
-# tag the harness can build today.
-#
-# Release the PR's checks with "Approve and run" per
-# docs/development/dependency-updates.md: a GITHUB_TOKEN-authored PR has its runs
-# created and then withheld, and here the check IS the point of the PR.
+# Keep KARPENTER_VERSION in scripts/e2e/karpenter-cluster.sh, the Karpenter the
+# live-autoscaler drift gate's second arm builds, on the LATEST
+# kubernetes-sigs/karpenter release, minor or patch: Karpenter is not released
+# per Kubernetes minor, and a minor is where a vocabulary reword most likely
+# lands. The source is the GitHub release because the harness builds from a
+# `git clone` of the tag. The PR exists to run the drift gate, so release its
+# checks with "Approve and run": docs/development/dependency-updates.md
 name: 'Bump Karpenter (drift gate) to the latest release'
 
 scms:

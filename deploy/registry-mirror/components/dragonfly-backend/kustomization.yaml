@@ -4,24 +4,18 @@ kind: Component
 # either storage variant. ../../overlays/dragonfly renders it over the ephemeral
 # base.
 #
-# WHAT IT CHANGES. Each registry container sends its upstream traffic, token
-# requests included, through the Dragonfly seed peer as an HTTPS proxy, and
-# trusts the CA that peer intercepts TLS with. SSL_CERT_DIR is what makes it
-# that CA alone: Go reads the image's /etc/ssl/certs unless it is set, and with
-# SSL_CERT_FILE only, a registry with no proxy fetched from Docker Hub. Workers are
-# untouched: they still reach Distribution on 5000, which keeps the mirror
-# contract by construction. REGISTRY_PROXY_REMOTEURL stays the real upstream on
-# purpose -- Distribution 3.1.1 discards a bearer challenge whose realm is not on
-# the remote's own registrable domain, so a remote naming the Dragonfly Service
-# could never fetch a Docker Hub token (measured on Distribution 3.1.1).
+# Each registry container sends its upstream traffic, token requests included,
+# through the Dragonfly seed peer as an HTTPS proxy, and trusts the CA that peer
+# intercepts TLS with. SSL_CERT_DIR is what makes it that CA alone: with
+# SSL_CERT_FILE only, Go still reads the image's /etc/ssl/certs.
+# REGISTRY_PROXY_REMOTEURL stays the real upstream: Distribution discards a
+# bearer challenge whose realm is not on the remote's own registrable domain
+# (measured on Distribution 3.1.1).
 #
-# PREREQUISITES. ../../../dragonfly-core applied, and the dragonfly-proxy-ca
-# ConfigMap in this namespace, which ../../../dragonfly-core/ca-chart renders beside
-# the seed peer's Secret. Without the ConfigMap the mirror pods do not start.
-#
-# STARTUP ORDER. Distribution pings its remote while starting and exits if the
-# ping fails, so a mirror pod scheduled before the seed peer is ready restarts
-# until it is.
+# Needs ../../../dragonfly-core applied and its dragonfly-proxy-ca ConfigMap in
+# this namespace, or the mirror pods do not start. Distribution exits if its
+# startup ping of the remote fails, so a mirror pod restarts until the seed peer
+# is ready.
 patches:
   - target:
       kind: Deployment

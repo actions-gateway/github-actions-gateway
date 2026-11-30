@@ -1,31 +1,9 @@
-# Keep CA_VERSION in scripts/e2e/autoscaler-cluster.sh — the cluster-autoscaler the
-# live-autoscaler drift gate installs — on the newest PATCH of the minor it
-# already pins. updatecli reads the current pin out of the script, resolves the
-# newest published patch inside that minor, and opens a PR moving it. The pin is
-# a shell variable default, not a package-manifest entry, so Dependabot is blind
-# to it. Run by .github/workflows/updatecli.yml.
-#
-# Why this manifest exists: the drift gate is triggered by the version
-# move, not by a clock, because a scheduled sweep would reinstall the same pinned
-# image every week and assert the same strings. Without this manifest, the only
-# thing that moves CA_VERSION is the kind bump PR that changes the Kubernetes
-# minor — so every cluster-autoscaler PATCH release would go untested until the
-# next minor came round. A patch is where a quiet event-vocabulary reword can land
-# as easily as anywhere else. Here each patch gets its own PR, that PR edits
-# scripts/e2e/autoscaler-cluster.sh, and that path is in autoscaler-drift.yml's
-# `changes` filter — so the gate runs and says whether upstream reworded.
-#
-# The MINOR is deliberately NOT resolved here. cluster-autoscaler ships one
-# release series per Kubernetes minor, and the harness runs kind's default node
-# image, so the CA minor is chosen by the kind version. Moving it is the kind
-# bump PR's decision (see updatecli.d/kind.yaml); this manifest resolves patches
-# and nothing else. That split is enforced in the source script, not just
-# documented — scripts/updatecli/latest-cluster-autoscaler-patch.sh takes the
-# current pin and can only return a version in the same minor.
-#
-# Release the PR's checks with "Approve and run" per
-# docs/development/dependency-updates.md: a GITHUB_TOKEN-authored PR has its runs
-# created and then withheld, and here the check IS the point of the PR.
+# Keep CA_VERSION in scripts/e2e/autoscaler-cluster.sh, the cluster-autoscaler
+# the live-autoscaler drift gate installs, on the newest PATCH of the minor it
+# already pins. The MINOR belongs to the kind bump (updatecli.d/kind.yaml), and
+# scripts/updatecli/latest-cluster-autoscaler-patch.sh can only return a
+# version in the same minor. The PR exists to run the drift gate, so release
+# its checks with "Approve and run": docs/development/dependency-updates.md
 name: 'Bump cluster-autoscaler (drift gate) patch within the pinned minor'
 
 scms:
