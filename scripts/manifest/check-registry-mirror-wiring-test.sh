@@ -4,18 +4,13 @@
 # the mirror instances, their Services and the tenant's wiring ConfigMap to one
 # endpoint set.
 #
-# Why every drift class is asserted rather than just the happy path. An endpoint
-# named in one file and not the others leaves a client pointed at a mirror that
-# does not exist, and on the Kata lane, where the tenant has no egress but the
-# mirrors, that is a booked dogfood session spent watching the
-# suite die at pull time. This gate is the only thing between the drift and the
-# session, so a gate that stopped firing would be indistinguishable from a tree
-# that is in step — which is exactly the state the real tree is in, and why "it
-# passes" proves nothing on its own.
-#
-# Each case mutates a copy of the real files rather than a hand-written fixture:
-# a fixture asserts the shape its author had in mind, and the shape that matters
-# is the one the repo actually ships.
+# Every drift class is asserted, not only the happy path: the real tree is in
+# step, so "it passes" cannot tell a working gate from one that stopped firing.
+# An endpoint named in one file and not the others leaves a client pointed at a
+# mirror that does not exist, and on the Kata lane that is a booked dogfood
+# session spent watching the suite die at pull time. Each case mutates a copy of
+# the real files, never a hand-written fixture, so the shape under test is the
+# one the repo ships.
 set -euo pipefail
 shopt -s inherit_errexit
 

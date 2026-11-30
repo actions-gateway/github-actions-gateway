@@ -1,29 +1,22 @@
 #!/usr/bin/env bash
 #
-# Chart `helm upgrade` check.
+# chart-upgrade-check.sh — `helm upgrade` over a LIVE release, the day-2 path
+# no install tier exercises.
 #
-# Every test tier in this repo installs the chart into a cluster that has never
-# had it before — `make deploy` runs `helm upgrade --install`, but always with no
-# prior release, so the `--install` half is the only half ever exercised. Day-2
-# upgrade over a LIVE release is what this check covers.
-#
-# It upgrades a live release to a chart that differs by one deliberate change, a
+# Upgrades the release to a chart that differs by one deliberate change, a
 # pod-template annotation on the GMC Deployment, which forces a real manager
-# rollout — the thing an operator fears most about an upgrade is that the manager
-# does not come back, or comes back with admission broken. It asserts the
-# annotation arrives and the validating webhook enforces before, during and after,
-# then upgrades BACK to the real chart, asserting the removal is delivered too —
-# leaving the cluster as it was found.
+# rollout. It asserts the annotation arrives and the validating webhook
+# enforces before, during and after, then upgrades BACK to the real chart,
+# asserting the removal is delivered too, leaving the cluster as it was found.
 #
 # The chart owns no tenant CRD, so there is no CRD schema change for `helm upgrade`
 # to deliver: the v2 kinds ship in the actions-gateway-crds-v2 chart, applied with
 # `kubectl apply --server-side`, and the PriorityClassAllowlist CRD sits in the
 # chart-root crds/ dir, which docs/operations/upgrade.md applies by hand.
 #
-# Run against a cluster that already has the chart installed (CI runs it after
-# the e2e suite, which leaves the release up under E2E_SKIP_TEARDOWN). The
-# release's current values are captured and replayed, so no image refs are
-# needed here.
+# Run against a cluster that already has the chart installed. The release's
+# current values are captured and replayed, so no image refs are needed here.
+# Where CI runs it: docs/development/testing.md § "The chart `helm upgrade` gate".
 #
 # Usage: scripts/e2e/chart-upgrade-check.sh
 #   KIND_CLUSTER    kind cluster name (default actions-gateway-e2e); the kube
@@ -135,25 +128,15 @@ if ! helm status "${HELM_RELEASE}" --kube-context "${KUBE_CONTEXT}" --namespace 
 	die "release ${HELM_RELEASE} is not installed in ${RELEASE_NS}; install it first."
 fi
 
-# Helm 4 applies server-side, so a field another manager owns makes `helm upgrade`
-# fail outright rather than silently overwrite. The e2e suite deliberately
-# `kubectl patch`es the GMC Deployment's args (--allow-agc-extra-env, an e2e-only
-# knob with no chart value) and `kubectl set env`s its env, which leaves
-# kubectl-owned fields on a chart-owned object — so every post-suite upgrade,
-# including this check's own, dies on:
-#
-#   conflict with "kubectl-patch" using apps/v1:
-#   .spec.template.spec.containers[name="manager"].args
-#
-# That is a property of the TEST HARNESS, not of the chart, so the normalize step
-# below reclaims ownership with --force-conflicts before any assertion runs. The
-# upgrade the assertions actually rest on is then performed WITHOUT it, so a
-# genuine ownership conflict introduced by the chart still fails this check.
-#
-# --force-conflicts is Helm 4 (server-side apply) only. Under Helm 3 there is no
-# SSA and therefore no ownership to reclaim, so omitting the flag is correct, not
-# a degradation. --force-replace is NOT a substitute: it replaces objects
-# wholesale and can be destructive.
+# The e2e suite leaves kubectl-owned fields on the chart-owned GMC Deployment,
+# and Helm 4 applies server-side, so every post-suite `helm upgrade` fails on
+# the ownership conflict: docs/development/kind-iteration.md § "Re-running the
+# suite over skipped-teardown state". The normalize step below reclaims
+# ownership with --force-conflicts; the upgrade the assertions rest on runs
+# WITHOUT it, so a conflict the chart introduces still fails this check.
+# Helm 3 has no server-side apply and no such flag, so omitting it there is
+# correct. --force-replace is NOT a substitute: it replaces objects wholesale
+# and can be destructive.
 FORCE_CONFLICTS=()
 if helm help upgrade 2>/dev/null | grep -q -- '--force-conflicts'; then
 	FORCE_CONFLICTS=(--force-conflicts)

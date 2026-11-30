@@ -7,16 +7,13 @@ A rule whose apiVersions name only versions nobody serves matches no request,
 and an unmatched rule is not a rejection: `failurePolicy: Fail` never fires,
 because the webhook is never called. Admission validation for that kind stops
 without an error anywhere. The apiserver's default `matchPolicy: Equivalent`
-routes a request at any served version to a version the rule names, which is
-how a `v2alpha1`-only rule validates `v2beta1` writes today; it has nothing to
-route to once the named version is gone.
+routes a request at any served version to a version the rule names; it has
+nothing to route to once the named version is gone.
 
-That is exactly what `v2.0.0` does to the `actions-gateway.com` rules: it
-removes `v2alpha1` and `v2beta1`, and each rule's version comes from a
-`+kubebuilder:webhook:...versions=` marker that nothing ties to the CRD's served
-set. Deleting the API package forces the handler's Go type to change; nothing
-forces the marker to. So this gate reads both generated outputs and holds them
-to each other:
+Each rule's version comes from a `+kubebuilder:webhook:...versions=` marker that
+nothing else ties to the CRD's served set: deleting an API package forces the
+handler's Go type to change, and nothing forces the marker to. So this gate
+reads both generated outputs and holds them to each other:
 
   cmd/gmc/config/webhook/manifests.yaml   the controller-gen webhook rules
                                           (the chart's webhook.yaml is generated

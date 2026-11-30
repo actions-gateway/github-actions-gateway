@@ -1,21 +1,13 @@
 #!/usr/bin/env bash
 #
 # Drop the preinstalled toolchains the e2e job never touches (~15-20 GB) from a
-# GitHub-hosted runner.
-#
-# The e2e job runs the hosted image close to its free-disk ceiling: the kind node
-# image, a 3-node cluster with Calico/cert-manager/metrics-server images
-# preloaded onto every node, six bake-built images, and the restored cache tars
-# all land on the same root filesystem — and the background bake peaks exactly
-# while images are being kind-loaded. One cold-ish buildx cache was enough to tip
-# a main run into ENOSPC mid `kind load` with 59 MB free.
+# GitHub-hosted runner. The job runs the hosted image close to its free-disk
+# ceiling, and the background bake peaks while images are being kind-loaded.
 #
 # Nothing before the image build needs the headroom, so e2e-reusable.yml starts
 # this in the background at the top of the job and blocks on the sentinel just
-# before the bake, overlapping the deletions with toolchain setup and cache
-# restores instead of paying 17-61 s of serial critical path for them. Run
-# directly (no DONE_SENTINEL) it is an ordinary synchronous cleanup, which is
-# also how the workflow's fallback path invokes it.
+# before the bake. Run directly (no DONE_SENTINEL) it is an ordinary
+# synchronous cleanup, which is also how the workflow's fallback path invokes it.
 #
 # Env:
 #   DONE_SENTINEL  Path to touch once every deletion has finished. The waiter

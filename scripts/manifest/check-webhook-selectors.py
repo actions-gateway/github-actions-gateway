@@ -6,11 +6,9 @@ The apiserver's apiserver_admission_webhook_rejection_count carries no group or
 resource label, only the webhook's `name`, and `.kb.io` is kubebuilder's default
 suffix for every operator's webhooks. So the ActionsGatewayWebhookRejections
 alert and the security dashboard's denied series select ours with an explicit
-alternation, `name=~"v(actionsgateway-v2|...)\\.kb\\.io"`, that nothing tied to
-the webhooks themselves. A rename took the five actions-gateway.com webhooks
-from -v2alpha1 to -v2, and both queries kept the old names through v1.9.0 and
-v1.10.0: a v2 webhook's denials matched nothing, so the alert could not fire
-and the panel read as no webhook ever refusing.
+alternation, `name=~"v(actionsgateway-v2|...)\\.kb\\.io"`, that nothing else
+ties to the webhooks themselves. A renamed webhook's denials match nothing: the
+alert cannot fire and the panel reads as no webhook ever refusing.
 
 This gate reads the webhook names from controller-gen's output and holds every
 selector to them as a set, in both directions:

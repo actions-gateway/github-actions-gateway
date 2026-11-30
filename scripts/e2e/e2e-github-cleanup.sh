@@ -1,14 +1,10 @@
 #!/usr/bin/env bash
 #
-# e2e-github-cleanup.sh — clear live-GitHub e2e state stranded on the fixture repo.
-#
-# A live-GitHub run stopped with `kill -9` skips Ginkgo's AfterAll, so the
-# ActionsGateway CR is never deleted and the agentpool-cleanup finalizer never gets
-# its window to deregister that tenant's runners. Those registrations survive the
-# cluster that owned them and keep accepting job assignments, so the NEXT run's job
-# goes in_progress against a runner that no longer exists and no worker pod is ever
-# provisioned. A job already assigned that way never completes either, which is why
-# the in-flight workflow run is cleared alongside the runner.
+# e2e-github-cleanup.sh — clear live-GitHub e2e state stranded on the fixture
+# repo: runner registrations a killed run never deregistered, and the workflow
+# run whose job was assigned to one and so never completes. How a run strands
+# them: docs/development/testing.md, "Stop a live-GitHub run with SIGTERM,
+# never `kill -9`".
 #
 # The suite's BeforeAll preflight refuses to start while either is present and names
 # this script as the remedy. The runner-name rule below must stay in step with

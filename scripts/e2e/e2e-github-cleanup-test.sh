@@ -1,20 +1,12 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/e2e/e2e-github-cleanup.sh's runner filter.
+# Unit tests for scripts/e2e/e2e-github-cleanup.sh's runner filter, which
+# decides what a destructive sweep against a real GitHub repo touches.
 #
-# The filter decides what a destructive sweep against a real GitHub repo touches, so
-# both directions matter and neither is the obvious one:
-#
-#   - Too narrow and the sweep leaves a registration behind. The suite's preflight
-#     blocks on that registration and names this script as the remedy, so the operator
-#     gets a loop: run the cleanup, watch it report success, watch the next run refuse
-#     to start on the same runner.
-#   - Too wide and it deregisters a runner this suite never created.
-#
-# The positive cases are real names from an observed collision (real-ag-e2e-6d8749c-0)
-# rather than invented ones, so the shape under test is the shape GitHub actually saw.
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# Too narrow and the sweep leaves behind a registration the suite's preflight
+# blocks on, while the cleanup reports success. Too wide and it deregisters a
+# runner this suite never created. The positive cases are real names from an
+# observed collision (real-ag-e2e-6d8749c-0), not invented ones.
 set -euo pipefail
 shopt -s inherit_errexit
 

@@ -1,25 +1,15 @@
 #!/usr/bin/env bash
 #
-# Single source of truth for the Helm chart's validating-webhook template.
-#
-# The chart ships the ValidatingWebhookConfiguration under
-# charts/actions-gateway/templates/webhook.yaml, but the authoritative webhook
-# *body* (rules, failurePolicy, admissionReviewVersions, sideEffects, the service
-# path) is the controller-gen output of the +kubebuilder:webhook marker, emitted
-# to cmd/gmc/config/webhook/manifests.yaml (the same file the GMC integration
-# suite loads into envtest). Hand-copying that body into the chart invites silent
-# drift: a marker change — a new intercepted resource/operation, a path or
-# failurePolicy change — that is regenerated into config/ but not propagated to
-# the chart copy would leave the deployed admission webhook out of step with the
-# code. This script regenerates the chart template FROM the controller-gen
-# source, re-injecting the Helm wiring the chart needs (name prefix + labels, the
-# cert-manager CA-inject annotation, the templated namespace, and the
-# non-cert-manager caBundle block) so the body stays single-sourced.
+# Regenerate the Helm chart's validating-webhook template from the
+# controller-gen output of the +kubebuilder:webhook marker
+# (cmd/gmc/config/webhook/manifests.yaml), re-injecting the Helm wiring the
+# chart needs: name prefix + labels, the cert-manager CA-inject annotation, the
+# templated namespace, and the non-cert-manager caBundle block. The template is
+# never hand-edited: docs/development/code-generation.md § "Sync the Helm chart
+# webhook (after any webhook-marker change)".
 #
 #   scripts/manifest/sync-chart-webhook.sh            # write the chart webhook template (make chart-webhook)
 #   scripts/manifest/sync-chart-webhook.sh --check    # fail if the chart copy is stale (make chart-webhook-check)
-#
-# The --check mode backs the CI drift gate (manifest-validate.yml) and `make check`.
 set -euo pipefail
 shopt -s inherit_errexit
 

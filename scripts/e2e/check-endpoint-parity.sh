@@ -3,18 +3,13 @@
 # check-endpoint-parity.sh — fail when the AGC calls a GitHub REST endpoint the
 # e2e fake does not serve.
 #
-# One change added a run read to the eviction path. test/fakegithub served two paths on
-# that prefix and 404'd the rest, so the drained-worker spec failed thirteen
-# merge-queue entries while the PR that introduced the call stayed green. Nothing
-# compared the venue against the code it exercises, and the fake's endpoint set
-# was a list somebody kept by hand — which is only ever as fresh as the last
-# person who remembered it.
-#
-# So neither side is a list. The caller side is folded out of the AGC's own
-# source at every http.NewRequest site; the served side is this fake, built and
-# run, answering a probe per endpoint. What each of the two checks asserts, why
-# the served side is probed rather than read, and what the pin registry can and
-# cannot silence are in the package comment beside devtools/e2e/endpointparity.
+# Neither side is a list anyone keeps: the caller side is folded out of the
+# AGC's own source at every http.NewRequest site, and the served side is the
+# fake, built and run, answering a probe per endpoint. Why:
+# docs/development/kind-iteration.md § "A new GitHub REST call has to reach the
+# fake too". What each of the two checks asserts, why the served side is probed
+# and not read, and what the pin registry can and cannot silence are in the
+# package comment beside devtools/e2e/endpointparity.
 #
 # Usage:
 #   check-endpoint-parity.sh [FAKE_SRC SRC_ROOT...]
@@ -61,16 +56,13 @@ done
 
 require_cmd go "https://go.dev/dl/"
 
-# Both binaries are built and exec'd rather than `go run`: the checker's exit
-# status IS the gate's verdict, and `go run` prints its own "exit status 1" line
-# on top of the findings. Both build with GOWORK=off — devtools/ is outside the
-# Go workspace (docs/development/go-workspaces.md), and the fake resolves its
-# siblings through its own replace directives, so the gate does not depend on
-# FAKE_SRC being a workspace member.
-#
-# A build that fails exits 2, not 1: the check was never taken, and reporting
-# that as a finding would send someone looking for an endpoint that is missing
-# from the venue rather than for a broken compile.
+# build_or_die DIR OUT PKG — build a binary to exec. A failed build exits 2,
+# not 1: the check was never taken, and a finding would send someone looking
+# for a missing endpoint, not a broken compile. Built and exec'd, not `go run`:
+# the checker's exit status IS the gate's verdict, and `go run` prints its own
+# "exit status 1" line on top of the findings. GOWORK=off because devtools/ is
+# outside the Go workspace (docs/development/go-workspaces.md) and the fake
+# resolves its siblings through its own replace directives.
 build_or_die() {
     local dir="$1" out="$2" pkg="$3"
     if ! (cd "$dir" && GOWORK=off go build -o "$out" "$pkg"); then

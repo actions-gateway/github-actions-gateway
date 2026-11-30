@@ -3,10 +3,9 @@
 # Tests for scripts/manifest/check-chart-values-docs.py — the gate holding each
 # chart README's values table to its values.yaml.
 #
-# The shipped tree passes, and so would a checker that had stopped reading
-# anything, so every case breaks a copy of the real files and demands the verdict
-# change: a key added to values.yaml with no row, a row left behind by a removed
-# key, and three unreadable inputs that must refuse rather than pass.
+# Every case breaks a copy of the real files and demands the verdict change: a
+# key added to values.yaml with no row, a row left behind by a removed key, and
+# three unreadable inputs that must refuse and not pass.
 #
 # The expected-output needles quote backticked key names, which must stay literal.
 # shellcheck disable=SC2016

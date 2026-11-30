@@ -4,14 +4,10 @@
 # name=~ selector on the apiserver's webhook rejection counter, and the preview
 # exporter's webhook list, to the webhooks the chart ships.
 #
-# The shipped tree passes, and so would a checker that had stopped reading
-# anything, so every case below breaks a copy of the real files and demands the
-# verdict change. The central one is the -v2alpha1 names every selector
-# carried after the webhooks were renamed to -v2. A selector still naming the
-# removed v1alpha1 webhook must fail too.
-#
-# Each case mutates a copy of the real files rather than a hand-written fixture,
-# so the shapes under test are the ones the docs and dashboards actually carry.
+# Every case breaks a copy of the real files, in the shapes the docs and
+# dashboards carry, and demands the verdict change. The central one is a
+# selector still carrying the -v2alpha1 names when the webhooks are named -v2;
+# a selector naming the removed v1alpha1 webhook must fail too.
 set -euo pipefail
 shopt -s inherit_errexit
 

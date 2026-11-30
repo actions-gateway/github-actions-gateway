@@ -1,19 +1,11 @@
 #!/usr/bin/env bash
 #
-# Heartbeat for a running e2e suite.
-#
-# At --procs 6 the Ginkgo log is close to silent: spec starts are suppressed
-# entirely in parallel mode, a passing spec is a bare dot, and two measured runs
-# went 98 s and 78 s between any output at all. This prints one append-only line
-# per interval naming what is running, what has finished, and how many specs are
-# left.
-#
-# It runs OUTSIDE the suite on purpose. Ginkgo intercepts stdout for the
-# duration of each spec, so anything the suite itself prints is buffered until
-# that spec ends — which is the silence being fixed. The suite writes events to
-# a file instead (cmd/gmc/test/e2e/progress_report_test.go) and this renders
-# them. Full rationale: docs/development/testing.md § Watching an e2e run in
-# progress.
+# Heartbeat for a running e2e suite: one append-only line per interval naming
+# what is running, what has finished, and how many specs are left. It runs
+# OUTSIDE the suite and renders the events the suite writes to a file
+# (cmd/gmc/test/e2e/progress_report_test.go), because Ginkgo buffers whatever a
+# spec prints until that spec ends: docs/development/testing.md § "Watching an
+# e2e run in progress".
 #
 # Usage:
 #   scripts/e2e/progress-watch.sh &          # started by the root Makefile's `e2e`

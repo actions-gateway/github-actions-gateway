@@ -1,16 +1,13 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/e2e/fetch-github-meta.sh. The script's job is to
-# leave a usable /meta body or nothing, and to keep the token off argv. A caller
-# treats a missing file as "no seed", so the failure modes that matter are the
-# ones that would leave a file behind that the GMC could not use: a non-200
-# answer, and a 200 with empty range lists. The token is the other half: a curl
-# command line is visible to every process on the runner.
+# Unit tests for scripts/e2e/fetch-github-meta.sh, which must leave a usable
+# /meta body or nothing, and keep the token off argv. A caller treats a missing
+# file as "no seed", so the cases that matter leave no file behind on a non-200
+# answer and on a 200 with empty range lists.
 #
 # `curl` is stubbed on PATH. The stub answers from STUB_STATUS and STUB_BODY and
 # records its argv and the config file it was handed, so the assertions read what
-# the script sent rather than what it printed.
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# the script sent, not what it printed.
 set -euo pipefail
 shopt -s inherit_errexit
 

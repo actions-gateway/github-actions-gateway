@@ -1,20 +1,14 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/e2e/egress-negatives.sh — the battery that
-# proves a Kata worker's only registry path is the in-cluster mirror.
+# Unit tests for the grading in scripts/e2e/egress-negatives.sh, the battery
+# that proves a Kata worker's only registry path is the in-cluster mirror.
 #
-# Why it is tested. This battery's whole job is to report FAIL, and a grader that
-# cannot report FAIL is indistinguishable from a posture that holds. Three ways
-# it could go quietly wrong, all asserted below: a blocked check that answers an
-# HTTP status must fail (the posture is not enforced), a control that answers
-# nothing must fail (the negatives are then unfalsifiable, so passing them proves
-# nothing), and a check that reports no line at all must fail rather than be
-# skipped — the shape a probe that died before its first echo produces.
-#
-# The probes themselves are not exercised: they are curl and `docker pull`
-# against a live cluster, which is the dogfood session this battery exists to
-# spend well. What is testable off-cluster is the grading, and the grading is
-# where a false PASS would come from.
+# The battery's whole job is to report FAIL, so three quiet failures are
+# asserted: a blocked check that answers an HTTP status must fail, a control
+# that answers nothing must fail (the negatives are then unfalsifiable), and a
+# check that reports no line at all must fail, never skip — the shape a probe
+# that died before its first echo produces. The probes themselves, curl and
+# `docker pull` against a live cluster, are not exercised.
 set -euo pipefail
 shopt -s inherit_errexit
 

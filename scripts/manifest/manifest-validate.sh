@@ -7,11 +7,9 @@
 # .github/workflows/manifest-validate.yml exactly so local and CI verdicts
 # match. Requires yamllint, kubeconform, and helm on PATH.
 #
-# The Helm chart is the SOLE install path: there is no kustomize overlay
-# to render. The plain-YAML files left under cmd/*/config/ are controller-gen
-# output (CRDs, RBAC, webhook) retained as the codegen + envtest substrate and
-# the single-source inputs to the chart CRD/RBAC generators; they are
-# schema-validated below as standalone manifests.
+# What each layer covers, and why the plain-YAML files under cmd/*/config/ are
+# validated standalone: docs/development/testing.md § "Install-artifact
+# validation".
 #
 # Env:
 #   MANIFEST_K8S_VERSION   Kubernetes version kubeconform validates against
@@ -100,13 +98,11 @@ $REPO_ROOT/deploy/monitoring/grafana-dashboard-platform.json
 $REPO_ROOT/deploy/monitoring/grafana-dashboard-budget.json
 $REPO_ROOT/deploy/monitoring/grafana-dashboard-security.json"
 
-# The plain-YAML controller-gen outputs: the CRDs under api/config/crd and the
-# RBAC roles and webhook config under cmd/*/config/, which are the codegen
-# substrate and single-source inputs to the chart CRD/RBAC/webhook generators, plus the two
-# ValidatingAdmissionPolicies the GMC integration suite applies in envtest.
-# Schema-validate them directly since there is no longer a kustomize overlay that
-# renders them. The deploy/kata-ci/ manifests (the Kata-on-GKE spike) are plain
-# static YAML with no chart/overlay either, so they are schema-validated here too.
+# The plain-YAML controller-gen outputs (the CRDs under api/config/crd, the
+# RBAC roles and webhook config under cmd/*/config/) and the two
+# ValidatingAdmissionPolicies the GMC integration suite applies in envtest. No
+# chart or overlay renders them, so they are schema-validated directly, as are
+# the static deploy/kata-ci/ manifests.
 # deploy/kata-ci/kata-values.yaml is a Helm *values* file for upstream's
 # kata-deploy chart, not a Kubernetes manifest — yamllint covers it (via
 # yamllint_paths above); kubeconform must not try to schema-check it.
@@ -313,22 +309,13 @@ fi
 echo "OK: admission-policy matchConditions bind to the rendered GMC ServiceAccount ($psa_sa_ref)"
 
 echo "==> helm template: no ValidatingAdmissionPolicyBinding survives uninstall"
-# A binding is what makes a policy enforce. Retaining one across `helm uninstall`
-# would leave the guard active after the release is gone, and would make
-# admissionPolicy.enabled=false a silent no-op — the operator turns the guard off
-# and it keeps denying. So bindings must never carry helm.sh/resource-policy: keep.
-#
-# There is deliberately NO matching assertion on the policies. Retaining the
-# paramKind-bearing policy was the first attempted fix for the param-informer
-# outage and it did not work (reverted in 70b4b351); asserting it here would
-# re-freeze a wrong answer.
-# We now know why it could not work: the apiserver builds its set of live
-# paramKinds from BINDINGS, so a retained policy with no binding is invisible to
-# it. That also means retaining the *binding* is the one thing that would have
-# held the informer open — and this assertion deliberately forbids it, because
-# the silent-no-op cost above is worse. The fix went the other way instead,
-# moving the paramKind off a core type onto a CRD, so this invariant survives
-# intact. See docs/development/kubernetes-conventions.md.
+# Bindings must never carry helm.sh/resource-policy: keep. A retained binding
+# keeps the guard enforcing after `helm uninstall` and makes
+# admissionPolicy.enabled=false a silent no-op. There is deliberately NO
+# matching assertion on the policies. Why, for both:
+# docs/development/testing.md § "Install-artifact validation" and
+# docs/development/kubernetes-conventions.md § "ValidatingAdmissionPolicy
+# `paramKind`: never a core type".
 # Reuses $psa_render — retention annotations do not vary with --namespace.
 # Line-oriented, not a multi-character RS: BSD awk (the macOS default) supports
 # only a single-character record separator, so `RS = "\n---\n"` silently never

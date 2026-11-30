@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
 # start-registry.sh — start the local OCI registry container that kind nodes
 # pull from and that host-side `docker buildx bake` pushes to. Idempotent.
-#
-# Split out of kind-with-registry.sh so CI can bring the registry up first and
-# kick off the image build in the background while the kind cluster is still
-# being created. The build only needs this registry (reachable on the host at
-# 127.0.0.1:${REGISTRY_PORT}), not the cluster, so the two overlap.
+# Separate from kind-with-registry.sh so CI can start the image build, which
+# needs only this registry (127.0.0.1:${REGISTRY_PORT} on the host), while the
+# kind cluster is still being created.
 #
 # Environment:
 #   REGISTRY_NAME  — registry container name (default: kind-registry)

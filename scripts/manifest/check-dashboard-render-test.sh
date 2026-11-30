@@ -2,15 +2,12 @@
 #
 # Unit tests for scripts/manifest/check-dashboard-render.py.
 #
-# The gate's whole job is to go red, so every case that must fail is paired with
-# a control that must pass. Without the controls, a checker that refused every
-# dashboard change — or one that had stopped reading the diff and passed
-# everything — would look identical to a working gate from the outside.
-#
-# Three of the cases are the ones a naive gate gets wrong, and each is here
-# because the row named it: a change split across commits is judged as one diff,
-# a description-only edit is exempt, and the baseline is the merge base rather
-# than origin/main's tip.
+# Every case that must fail is paired with a control that must pass, so a
+# checker that refused every dashboard change, or one that had stopped reading
+# the diff, cannot look like a working gate. Three cases are the ones a naive
+# gate gets wrong: a change split across commits is judged as one diff, a
+# description-only edit is exempt, and the baseline is the merge base, not
+# origin/main's tip.
 #
 # The fixtures set refs/remotes/origin/main with update-ref rather than pushing:
 # the checker keys on the merge base, and a push to a fixture remote is denied by

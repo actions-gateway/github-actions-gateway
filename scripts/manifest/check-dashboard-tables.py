@@ -3,34 +3,27 @@
 
 `docs/operations/observability-dashboards.md` documents each dashboard as a
 sequence of `**Row N — Title**` markers, each followed by a table of its panels.
-Both sides are machine-readable and nothing compared them, so all four were
-once reconciled by hand: the tenant section numbered nine rows 1..7, **7**, 8, and a
-Cross-tenant Throughput panel had escaped its table to render as literal
-pipe-separated text mid-paragraph. `promql-check` parses panel expressions out
-of the JSON and never reads the prose; `dashboard-render-check` is a screenshot
-gate. Neither instance was visible to either.
+`promql-check` parses panel expressions out of the JSON and never reads the
+prose, and `dashboard-render-check` is a screenshot gate, so nothing else
+compares the two.
 
 What is asserted:
 
   1. The doc's rows and the dashboard's rows are the same count, in the same
      order, with the same titles.
-  2. The doc numbers its rows 1..N with no gap and no repeat — the duplicate
-     `Row 7` above.
-  3. Each row's table holds one line per panel the JSON puts in that row — the
-     escaped panel above, which leaves its table one row short.
+  2. The doc numbers its rows 1..N with no gap and no repeat.
+  3. Each row's table holds one line per panel the JSON puts in that row. A
+     panel that escaped its table to render as literal pipe-separated text
+     leaves its table one row short.
 
 Panel *titles* are deliberately not compared. Seven panels carry a shortened
 label in the doc (`p95 latency` for `p95 pod creation latency`, and the `(1h)`
 window suffixes the Job Throughput table drops), and those labels read better in
 a table that already carries the query beside them, so verbatim parity would be
-a rewrite of the page rather than a gate on it. Rules 2 and 3 catch the two
-defects above without it.
+a rewrite of the page rather than a gate on it.
 
 The row title *is* compared, because it is the heading an operator matches
-against Grafana rather than a label beside a query. One row was written
-non-verbatim when this gate was added (`Cross-tenant Throughput`, whose
-parenthetical sat outside the bold and so read as prose); it was aligned rather
-than exempted.
+against Grafana rather than a label beside a query.
 
 Usage:
     check-dashboard-tables.py <doc.md> <dashboard.json>...

@@ -3,12 +3,10 @@
 # Assertions for scripts/e2e/e2e-report-summary.sh's JUnit parsing.
 #
 # The fixture below is verbatim output from Ginkgo's own JUnit writer
-# (reporters.GenerateJUnitReport), not hand-written XML. That distinction is the
-# point of the file: encoding/xml escapes quotes as the NUMERIC &#34; rather than
-# the named &quot;, and a parser written against hand-rolled XML passes its own
-# tests while leaving raw entities in every spec name in the job summary.
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# (reporters.GenerateJUnitReport), not hand-written XML, so it carries the
+# numeric &#34; that encoding/xml writes for a quote:
+# docs/development/testing.md § "Generate a fixture with the producer's own
+# code, never by hand".
 set -euo pipefail
 shopt -s inherit_errexit
 

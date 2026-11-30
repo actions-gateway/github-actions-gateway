@@ -1,46 +1,15 @@
 #!/usr/bin/env bash
 #
-# Chart uninstall/reinstall check.
+# chart-reinstall-check.sh — cycle `helm uninstall` then `helm install` on a
+# live release and assert the PriorityClass guard's params still resolve. A CI
+# gate: a regression to a core-type paramKind, here or in a new policy, fails
+# it. What it guards against and why:
+# docs/development/testing.md § "The chart uninstall/reinstall gate" and
+# docs/development/kubernetes-conventions.md § "ValidatingAdmissionPolicy
+# `paramKind`: never a core type".
 #
-# Every other test path in this repo starts from a cluster that has never had the
-# chart installed, so nothing exercises what an ordinary operator does on day two:
-# `helm uninstall` followed by a reinstall. That gap hid a total outage of the
-# product's CRs.
-#
-# STATUS: a CI GATE. The guard's paramKind sits on a CRD rather than a core
-# type, which is what lets the param resolve across a reinstall, so the cycle
-# is expected to pass and this is what keeps it passing. It runs in
-# e2e-reusable.yml after the suite and after chart-upgrade-check, because it
-# destroys and recreates the release.
-#
-# What it guards against (the q444-vap-param-resolution plan, indexed in
-# docs/plan/README.md, has the full log;
-# scripts/e2e/vap-param-informer-check.sh reproduces it deterministically
-# without Helm):
-#   - Deleting the BINDING is the trigger. The apiserver tears down the shared
-#     param informer as soon as no binding names a CORE-type paramKind, and never
-#     restarts it. `helm uninstall` deletes the guard's only binding.
-#   - The broken state is per-kube-apiserver-process. A genuine restart clears it
-#     in ~3s with zero object changes.
-#   - Once broken, params created afterwards stay invisible to resolution, so even
-#     a FRESH install fails with the binding pointing at an object that
-#     demonstrably exists.
-#   - Under parameterNotFoundAction: Deny, params resolve before per-object
-#     matching, so EVERY matched write is denied cluster-wide — runnersets and
-#     runnertemplates alike, class-naming or not.
-#
-# The guard's paramKind is now the cluster-scoped PriorityClassAllowlist CRD, for
-# which the apiserver allocates a fresh dynamic informer per context. A regression
-# to any core-type paramKind — here or in a new policy — brings the outage back,
-# and this script is where that shows up.
-#
-# Note this check could pass while broken in the ConfigMap era: if the torn-down
-# informer's cache still held the old object, resolution succeeded against
-# something that no longer existed. That ambiguity is why the deterministic
-# three-arm reproducer exists alongside it.
-#
-# Run against a cluster that already has the chart installed (CI runs it after the
-# e2e suite, which leaves the release up under E2E_SKIP_TEARDOWN). The release's
+# Run against a cluster that already has the chart installed, after
+# chart-upgrade-check: it destroys and recreates the release. The release's
 # current values are captured and replayed, so no image refs are needed here.
 #
 # Usage: scripts/e2e/chart-reinstall-check.sh
@@ -122,20 +91,16 @@ dump_param_state() {
 	echo "---------------------------------------------------------------------"
 }
 
-# assert_params_resolve fails loudly on the param-informer signature and on a silent
-# non-enforcement, so neither a broken guard nor an absent one passes.
-#
-# The gating probe is the class-NAMING one, because it is the only write whose
-# answer distinguishes every state: the allowlist denial proves the param resolved
-# AND the binding is live; `no params found` is unresolved (benign while the
-# recreated param propagates, the param-informer defect once it persists for the whole
-# budget); an admitted write means enforcement has not propagated yet (a binding
-# recreated by the reinstall takes a moment to take effect). A class-free write is
-# admitted whether or not the guard is bound, so it can only be a follow-up check
-# that ordinary writes are not collateral — never the gate.
-#
-# Names carry the phase and the attempt: a fixed name would turn every retry after
-# the first success into AlreadyExists and mask the real answer.
+# assert_params_resolve PHASE — fail on the param-informer signature and on a
+# silent non-enforcement, so neither a broken guard nor an absent one passes.
+# It gates on the class-NAMING write, the only one whose answer separates every
+# state: the allowlist denial proves the param resolved AND the binding is
+# live; `no params found` is unresolved (benign while the recreated param
+# propagates, the defect once it lasts the whole budget); an admitted write is
+# enforcement not yet propagated. A class-free write is admitted bound or not,
+# so it is only the follow-up check that ordinary writes are not collateral.
+# Names carry the phase and the attempt: a fixed name would turn every retry
+# after the first success into AlreadyExists.
 assert_params_resolve() {
 	local phase="$1" answer="" plain="" i
 	for ((i = 1; i <= 45; i++)); do

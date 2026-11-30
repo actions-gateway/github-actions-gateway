@@ -4,19 +4,11 @@
 # holding every mirror instance behind the deny proxy that refuses
 # /v2/_catalog.
 #
-# Why every drift class is asserted rather than just the happy path. This gate
-# reads the sources; check-registry-mirror-render.sh renders them, and
-# neither substitutes for the other — a deny sidecar dropped from a Deployment
-# renders perfectly. The cluster battery that would catch a regression needs a
-# booked dogfood session, so this gate is the only thing
-# between the drift and a shared cache handing one tenant the list of what every
-# other tenant pulled. A gate that stopped firing would be indistinguishable
-# from a tree that is whole — which is the state the real tree is in, and why
-# "it passes" proves nothing on its own.
-#
-# Each case mutates a copy of the real files rather than a hand-written fixture:
-# a fixture asserts the shape its author had in mind, and the shape that matters
-# is the one the repo actually ships.
+# Every drift class is asserted, not only the happy path: the real tree is
+# whole, so "it passes" cannot tell a working gate from one that stopped
+# firing, and the cluster battery that would catch a regression needs a booked
+# dogfood session. Each case mutates a copy of the real files, never a
+# hand-written fixture, so the shape under test is the one the repo ships.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -183,12 +175,9 @@ expect 'a shared component off the base port fails' 1 'admits 5001, but the base
 #
 # The worker-side egress rule says which pods may leave for the mirror; the
 # shared component's ingress peer restates that label as the one it admits.
-# Change either alone and workers lose the path entirely — fail-closed,
-# and first read as a booked Kata window in which nothing pulls.
-#
-# check-registry-mirror-render.sh caught only one of the two directions before
-# this gate did: measured 2026-09-09 on both seeds below, it fails the component
-# side (its render loses the literal it pins) and passes the base side at exit 0,
+# Change either alone and workers lose the path entirely. Both seeds are
+# needed: check-registry-mirror-render.sh fails the component-side one (its
+# render loses the literal it pins) and passes the base-side one at exit 0,
 # because nothing rendered compares the two.
 
 root="$(fixture)"
@@ -241,15 +230,11 @@ expect 'the mirror-pod peer selector is not the worker label' 0 'both halves of 
 # The regexes end at a repeated label line, so they stop at the first one they
 # cannot read: an inline comment, or a value with a space in it. WITHOUT the
 # trailing lookahead the truncated set is compared as though it were the whole
-# selector, two selectors that genuinely differ agree on their first label, and
-# the gate prints green naming only the labels it managed to read.
-#
-# Refusing on an EMPTY extraction does not cover this and reading it as though it
-# did is the trap: here the extraction is non-empty and wrong. The asymmetry is
-# what hides it -- a comment on the FIRST label line leaves nothing to match and
-# refuses already, so probing that shape alone reports the guarantee holding.
-#
-# Measured 2026-09-10 without the lookaheads: all four shapes below rc 0.
+# selector, and two selectors that differ past their first label print green.
+# Refusing on an EMPTY extraction does not cover this: here the extraction is
+# non-empty and wrong, and a comment on the FIRST label line leaves nothing to
+# match and refuses already, so probing that shape alone reports the guarantee
+# holding.
 
 root="$(fixture)"
 edit "${root}" "${BASE}/networkpolicy.yaml" '      actions-gateway/component: workload

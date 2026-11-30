@@ -2,13 +2,10 @@
 #
 # fetch-github-meta.sh — fetch GitHub's published IP ranges (GET /meta) with the
 # job's token and write them to a file, so the e2e suite can seed the GMC's
-# persisted IP-range ConfigMap before the GMC starts.
-#
-# An unauthenticated /meta call spends the runner address's quota of 60 requests
-# an hour, which every other tenant of that address spends too. Once it is gone
-# the GMC's own fetch answers 403, the proxy NetworkPolicy keeps no 443 rule, and
-# both [real-github-egress] specs see `CONNECT tunnel failed, response 502`. A
-# token-authenticated call draws on the token's quota instead.
+# persisted IP-range ConfigMap before the GMC starts. A token-authenticated
+# call draws on the token's quota, not the 60 requests an hour the runner
+# address shares: docs/development/testing.md, "The e2e GMC is seeded with
+# ranges fetched by the job's token".
 #
 # Usage:
 #   GH_TOKEN=... scripts/e2e/fetch-github-meta.sh <out-file>
@@ -22,8 +19,7 @@
 #
 # Exit status: 0 with <out-file> written only when the response was HTTP 200 and
 # carried non-empty `api`, `actions` and `web` range lists; non-zero otherwise,
-# leaving no <out-file>. A caller that treats failure as "no seed" runs the suite
-# as it did before this script existed.
+# leaving no <out-file>, which a caller may treat as "no seed".
 set -euo pipefail
 shopt -s inherit_errexit
 

@@ -1,45 +1,24 @@
 #!/usr/bin/env bash
 # karpenter-cluster.sh — stand up a kind cluster running a REAL upstream
-# Karpenter against fake kwok nodes. Idempotent: safe to re-run.
+# Karpenter against fake kwok nodes, for `make test-karpenter`: the Karpenter
+# counterpart of scripts/e2e/autoscaler-cluster.sh. Idempotent: safe to re-run.
+# What the gate catches and how its pin moves:
+# docs/development/testing.md § "The live-autoscaler drift gate".
 #
-# Why this exists: the capacity gate's elastic-cluster signal
-# (cmd/agc/internal/controller/autoscaler_verdict.go) recognizes Karpenter's
-# declination by kube-scheduler's own reason string, FailedScheduling — the arm
-# whose entire correctness is the reporter discrimination. Those are upstream's
-# strings and attribution habits, pinned in our unit table from recorded
-# samples, and a change upstream silently disables the gate: a missed
-# declination fails open, so nothing breaks loudly. This cluster is what turns
-# that silence into a test failure — the Karpenter counterpart of
-# scripts/e2e/autoscaler-cluster.sh.
-#
-# Unlike cluster-autoscaler, upstream publishes NO image for its kwok provider —
-# the project's own workflow is `ko build` from a checkout. So this script
-# clones the pinned tag, builds the provider with the repo's Go toolchain, and
-# reproduces ko's output shape (static binary, empty base) via
-# test/karpenter/Dockerfile, loading it straight into the kind cluster.
+# Upstream publishes NO image for its kwok provider, so this script clones the
+# pinned tag, builds the provider with the repo's Go toolchain, and reproduces
+# ko's output shape (static binary, empty base) via test/karpenter/Dockerfile,
+# loading it straight into the kind cluster.
 #
 # Environment:
 #   KARPENTER_CLUSTER   — kind cluster name (default: gag-karpenter)
 #   KIND_NODE_IMAGE     — pin the node image (optional; leave UNSET. Karpenter
-#                         is not released per Kubernetes minor — one release
-#                         supports a wide range — so unlike the
-#                         cluster-autoscaler harness there is no minor to keep
-#                         in lockstep; riding kind's default is simply the
-#                         cheapest current cluster.)
-#   KARPENTER_VERSION   — kubernetes-sigs/karpenter tag to build (default
-#                         below). Bumping this is the point: a bump that changed
-#                         the event vocabulary, the reporter attribution, or the
-#                         recorder generation fails `make test-karpenter`. CI
-#                         runs the gate on any PR that edits this file
-#                         (.github/workflows/autoscaler-drift.yml). Bumps arrive
-#                         weekly by themselves (updatecli.d/karpenter.yaml)
-#                         — the latest release, whatever the minor;
-#                         Karpenter is not released per Kubernetes minor, so
-#                         there is no kind coupling to wait for.
+#                         is not released per Kubernetes minor, so there is no
+#                         minor to keep in lockstep with kind's default)
+#   KARPENTER_VERSION   — kubernetes-sigs/karpenter tag to build (default below)
 #   KWOK_VERSION        — kwok release providing the fake kubelet (default
 #                         below; kept the same as autoscaler-cluster.sh)
 #
-# After this script runs, `make test-karpenter` drives pods through it.
 # Tear down with `make karpenter-cluster-delete`.
 
 set -euo pipefail

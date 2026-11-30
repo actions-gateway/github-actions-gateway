@@ -4,12 +4,10 @@
 # the deploy/gha-cache/ tenant example with and without its persistence
 # component.
 #
-# Every failure mode is asserted, not only the happy path: the shipped tree
-# renders, so "it passes" is the state of the tree rather than evidence the gate
-# works. Three of the failures it exists for exit 0 from kubectl — a replacement
-# writing the namespace into the wrong label, a component that keeps the
-# emptyDir beside its PVC, and a budget that outgrows its disk — so no case rests
-# on exit status alone.
+# Every failure mode is asserted, and none on exit status alone: three of the
+# failures the gate exists for exit 0 from kubectl — a replacement writing the
+# namespace into the wrong label, a component that keeps the emptyDir beside
+# its PVC, and a budget that outgrows its disk.
 #
 # Each case mutates a copy of the real tree under the gitignored tmp/, because
 # the checker resolves its tree against the repo root.

@@ -2,11 +2,9 @@
 """check-dashboard-render.py — a dashboard change must ship its screenshot.
 
 deploy/monitoring/preview/README.md tells a contributor to re-render and copy
-the PNG into docs/assets/ after changing a dashboard, and nothing enforced it.
-One change added a series to the platform dashboard's fleet-conditions panel with no
-render, so the published screenshot lost that series and read as the current
-dashboard for weeks. The drift is silent by construction: the page still shows a
-plausible dashboard, and only somebody holding the JSON open can tell.
+the PNG into docs/assets/ after changing a dashboard. Skipping it is silent by
+construction: the page still shows a plausible dashboard, and only somebody
+holding the JSON open can tell.
 
 Two properties a naive gate gets wrong:
 
@@ -18,8 +16,8 @@ Two properties a naive gate gets wrong:
 
   A description-only edit is exempt. A panel `description` is an info-icon
   tooltip that no screenshot carries, so demanding a kind cluster and a
-  fifteen-minute render for one is friction with nothing behind it. A real
-  edit of this kind changed exactly one description string. The exemption is semantic rather than
+  fifteen-minute render for one is friction with nothing behind it. The
+  exemption is semantic rather than
   textual: both sides are parsed and compared with every `description` key
   removed at any depth, so it survives reformatting and cannot be widened by a
   hunk that merely looks description-shaped.

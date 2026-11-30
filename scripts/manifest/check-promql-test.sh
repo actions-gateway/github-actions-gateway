@@ -2,15 +2,11 @@
 #
 # check-promql-test.sh — assertions for check-promql.sh.
 #
-# The Go checker's own cases live in devtools/monitoring/promqlcheck/main_test.go
-# and cover what each finding means. What only this suite can cover is the entry
-# point: that the gate defaults to the shipped paths — the rule file, its two
-# docs and both dashboards — that it reports the real tree as clean, and that it
-# fails on a defect rather than passing by checking nothing.
-#
-# Both directions are asserted throughout. A gate that stopped finding anything
-# fails as silently as one that finds everything, and the shipped-tree case is
-# the one that would go quiet.
+# The Go checker's own cases (devtools/monitoring/promqlcheck/main_test.go)
+# cover what each finding means. This suite covers the entry point: that the
+# gate defaults to the shipped paths (the rule file, its two docs and both
+# dashboards), reports the real tree as clean, and fails on a defect, where a
+# gate checking nothing would pass.
 
 set -euo pipefail
 shopt -s inherit_errexit

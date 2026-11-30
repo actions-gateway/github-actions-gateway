@@ -3,15 +3,12 @@
 # Tests for scripts/manifest/check-webhook-versions.py — the gate holding every
 # admission webhook rule to a version some CRD serves.
 #
-# The shipped tree passes, and so would a checker that had stopped reading
-# anything, so every case below breaks a copy of the real files and demands the
-# verdict change. The central one is a removal: stop serving v2, the one version
-# the five actions-gateway.com rules name, and all five must fail, because
-# that is the state in which admission validation for those kinds would otherwise
-# vanish without an error. An admission policy rule fails the same way.
-#
-# Each case mutates a copy of the real files rather than a hand-written fixture,
-# so the shape under test is the one controller-gen actually emits.
+# Every case breaks a copy of the real files, in the shape controller-gen
+# emits, and demands the verdict change. The central one is a removal: stop
+# serving v2, the one version the five actions-gateway.com rules name, and all
+# five must fail, because that is the state in which admission validation for
+# those kinds would otherwise vanish without an error. An admission policy rule
+# fails the same way.
 set -euo pipefail
 shopt -s inherit_errexit
 
