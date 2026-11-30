@@ -743,7 +743,7 @@ The other three each carry an **Outcome** line below.
 ### publish.yml dispatch `tag` input is never compared with the dispatch ref, so one tag's source can be published and signed under another version name while the stop-ship gates evaluate the named version
 
 `publish-dispatch-tag-input-not-bound-to-ref`: needs validation.
-Starts at `.github/workflows/publish.yml:38`.
+Starts at `.github/workflows/publish.yml:17`.
 
 The 'Resolve publish tag' steps validate the ref class (refs/tags/*) and the input prefix (v*) independently and never require the `tag` input to equal GITHUB_REF_NAME, and the announce-bar and validated-candidate gates evaluate the input name's commit rather than the checked-out commit that the publish jobs build.
 
@@ -766,7 +766,7 @@ Add a case to scripts/release/check-validated-candidate-test.sh in which HEAD is
 Then list publish.yml runs with event=workflow_dispatch (`gh run list --workflow=publish.yml --event=workflow_dispatch --json headBranch,displayTitle,createdAt`) and compare each run's head ref with the version it published.
 Do not dispatch publish.yml against the real registry to test this.
 
-**Evidence.** `.github/workflows/publish.yml:237`, `.github/workflows/publish.yml:245`, `.github/workflows/publish.yml:94`, `scripts/release/check-validated-candidate.sh:54`, `scripts/lib/common.sh:359`, `docs/operations/release.md:1485`, `docs/operations/release.md:728`, `.github/workflows/validate-candidate.yml:144`.
+**Evidence.** `.github/workflows/publish.yml:185`, `.github/workflows/publish.yml:193`, `.github/workflows/publish.yml:58`, `scripts/release/check-validated-candidate.sh:54`, `scripts/lib/common.sh:359`, `docs/operations/release.md:1485`, `docs/operations/release.md:728`, `.github/workflows/validate-candidate.yml:144`.
 
 ### Release verification identity pattern accepts a publish.yml signature from any v* tag for any version
 
@@ -790,12 +790,12 @@ Extend the stub-cosign section of the same test to assert the --certificate-iden
 **Owner check.** Owner-observed, read-only: (1) list the repository rulesets and report whether any targets refs/tags/v* with a creation restriction and who is on its bypass list; (2) report whether the GHCR packages gmc, agc, proxy, worker, wrapper, build-runner, cache-runner and charts/* have tag immutability or restrict Actions write access to specific workflows or refs; (3) confirm whether every published Release is immutable, so a released tag cannot be deleted and re-pushed.
 If (1) restricts tag creation to maintainers, the finding reduces to a hardening note; if not and (2) permits a tag move, exact-tag binding in release_identity_regexp, validate-release.sh and the operator docs is the fix.
 
-**Evidence.** `scripts/lib/common.sh:357`, `scripts/release/verify-release.sh:118`, `scripts/release/verify-release-test.sh:57`, `scripts/dogfood/validate-release.sh:1643`, `.github/workflows/publish.yml:237`, `.github/workflows/publish.yml:207`, `docs/operations/release.md:1485`, `docs/design/05-security.md:289`, `docs/operations/release.md:820`, `docs/operations/release.md:718`, `docs/operations/security-operations.md:1411`, `docs/operations/gitops.md:120`, `docs/operations/install.md:218`.
+**Evidence.** `scripts/lib/common.sh:357`, `scripts/release/verify-release.sh:118`, `scripts/release/verify-release-test.sh:57`, `scripts/dogfood/validate-release.sh:1643`, `.github/workflows/publish.yml:185`, `.github/workflows/publish.yml:155`, `docs/operations/release.md:1485`, `docs/design/05-security.md:289`, `docs/operations/release.md:820`, `docs/operations/release.md:718`, `docs/operations/security-operations.md:1411`, `docs/operations/gitops.md:120`, `docs/operations/install.md:218`.
 
 ### Historical publish.yml copies at 28 v* tags have no validated-candidate gate and accept a free-form version name, under a signing identity verify-release accepts for any version
 
 `publish-historical-tag-copies-bypass-release-gates`: needs validation.
-Starts at `.github/workflows/publish.yml:36`.
+Starts at `.github/workflows/publish.yml:15`.
 
 Release authorization lives only in the workflow file at the dispatched ref, and nothing outside that file binds which revision of publish.yml may publish a given version: the publishing jobs declare no `environment`, and the verifier's identity regexp accepts a certificate from any v* tag ref for any version.
 Every historical tag is therefore a standing release entry point with weaker gates that hardening on main cannot reach.
@@ -818,12 +818,12 @@ Every historical tag is therefore a standing release entry point with weaker gat
 If tag creation is not narrower than dispatch, close as same-principal.
 If it is narrower, the candidate stands as a gate bypass for the dispatch-only principals and the remaining platform-behaviour blockers are for the owner to settle.
 
-**Evidence.** `.github/workflows/publish.yml:156`, `.github/workflows/publish.yml:106`, `scripts/release/check-validated-candidate.sh:54`, `scripts/release/verify-release.sh:103`, `docs/operations/release.md:1485`, `docs/operations/release.md:1436`, `.github/workflows/pages.yml:36`.
+**Evidence.** `.github/workflows/publish.yml:104`, `.github/workflows/publish.yml:70`, `scripts/release/check-validated-candidate.sh:54`, `scripts/release/verify-release.sh:103`, `docs/operations/release.md:1485`, `docs/operations/release.md:1436`, `.github/workflows/pages.yml:14`.
 
 ### pages.yml publish job deploys dispatch-chosen content from any ref and serves the whole gh-pages branch
 
 `pages-publish-accepts-unreviewed-refs`: needs validation.
-Starts at `.github/workflows/pages.yml:45`.
+Starts at `.github/workflows/pages.yml:24`.
 
 The publish job's condition and its resolve and source-selection steps trust dispatch inputs for the published version, alias, default and content ref without restricting docs_ref to release tags or release-X.Y branches, and the Pages artifact is assembled from the mutable gh-pages branch rather than from this run's build output; the only controls that could limit either (environment deployment policy, a gh-pages ruleset) live outside the repository.
 
@@ -842,7 +842,7 @@ Run only where the repository's test sandbox is available.
 
 **Owner check.** A repository admin reads, without changing anything: the github-pages environment's deployment branches and tags setting and required reviewers; the rulesets covering gh-pages and whether main's ruleset requires an approving review; the list of collaborators, teams and apps with write or higher; and `gh run list --workflow pages.yml --event workflow_dispatch` to see whether any run used a ref other than main or a release tag, or a docs_ref other than a tag or release-X.Y branch.
 
-**Evidence.** `.github/workflows/pages.yml:189`, `.github/workflows/pages.yml:193`, `.github/workflows/pages.yml:440`, `.github/workflows/pages.yml:69`, `docs/development/website.md:216`, `requirements-docs.txt:4`.
+**Evidence.** `.github/workflows/pages.yml:154`, `.github/workflows/pages.yml:158`, `.github/workflows/pages.yml:360`, `.github/workflows/pages.yml:48`, `docs/development/website.md:216`, `requirements-docs.txt:4`.
 
 ### Dependabot sync and rebase writers compile and run a freshly bumped build tool in a job holding a contents:write token
 
@@ -873,7 +873,7 @@ Neither ruleset targets tags (read 2026-11-11), so as far as the rulesets go eit
 The bound and the control, the same `v*` tag ruleset the first four need, are in [05-security.md](../design/05-security.md#who-can-start-a-release-is-held-by-a-headcount-not-a-control); moving tool execution out of the writing job is [Q1341](../queue/Q1341.md).
 The sandboxed fixture-module test above was not run: the run log already shows tool code executing beside the credential, which is what it would establish.
 
-**Evidence.** `.github/workflows/dependabot-go-sync.yml:63`, `.github/workflows/dependabot-rebase-stale.yml:83`, `scripts/ci/dependabot-rebase-stale.sh:473`, `Makefile:666`, `.github/workflows/dependabot-go-sync.yml:11`, `docs/development/go-workspaces.md:259`.
+**Evidence.** `.github/workflows/dependabot-go-sync.yml:44`, `.github/workflows/dependabot-rebase-stale.yml:63`, `scripts/ci/dependabot-rebase-stale.sh:473`, `Makefile:666`, `.github/workflows/dependabot-go-sync.yml:7`, `docs/development/go-workspaces.md:259`.
 
 ### No source-visible control stops a fork pull request from naming a dogfood scale-set label in runs-on
 
@@ -904,7 +904,7 @@ Owner checks the repository's existing Actions run history and the dogfood AGC's
 **Outcome.** Closed by Q1330, which refuses fork jobs by default on every `RunnerSet` unless it sets `spec.forkPullRequests: Accept`; it binds the dogfood sets once the dogfood cluster runs a release carrying it.
 GitHub's fork approval policy read `first_time_contributors` on 2026-11-11, the same value Q1052 recorded, so until that deploy that setting is what holds the lead, as [05-security.md](../design/05-security.md#who-can-start-a-release-is-held-by-a-headcount-not-a-control) records.
 
-**Evidence.** `scripts/dogfood/start.sh:3`, `.github/workflows/unit-test.yml:262`, `.github/actionlint.yaml:15`, `docs/plan/archive/q468-jobcompleted-retention.md:66`, `docs/queue/Q1052.md:54`, `docs/operations/personas.md:93`, `deploy/dogfood-e2e/README.md:37`, `scripts/dogfood/e2e-start.sh:7`, `docs/development/testing.md:2238`.
+**Evidence.** `scripts/dogfood/start.sh:3`, `.github/workflows/unit-test.yml:262`, `.github/actionlint.yaml:8`, `docs/plan/archive/q468-jobcompleted-retention.md:66`, `docs/queue/Q1052.md:54`, `docs/operations/personas.md:93`, `deploy/dogfood-e2e/README.md:37`, `scripts/dogfood/e2e-start.sh:7`, `docs/development/testing.md:2238`.
 
 ### go-throttle hook returns `allow` for single `go build`/`go test` commands whose flags or GOFLAGS run a caller-named program or write to a caller-named path
 
