@@ -1,38 +1,13 @@
 #!/usr/bin/env bash
 #
 # check-no-plan-refs-in-code.sh — keep code decoupled from ephemeral plan docs.
+# Go: any path into the plan tree is rejected, comment or string literal, except
+# the plan index README, which the Go merge driver names as the file it merges.
+# Shell and workflows: only comment text is scanned, and only a plan *file*
+# path. A comment that must name a plan file opts out inline with a
+# `no-plan-refs: <reason>` marker on the same line.
 #
-# Plans are process artifacts that get archived over time (the plan tree's
-# active directory -> its archive subdirectory). A code comment that path-links
-# a plan rots the moment that plan is archived, and "fixing" the path turns a
-# docs-only archival into a code change — which re-triggers the heavy
-# path-gated CI (e2e / integration / trivy), the exact tax this guard exists to
-# avoid. Cite the durable layer instead: a design or operations doc, or an
-# appendix §-ref, which survive archival untouched.
-#
-# Two rules, because the languages differ in what they legitimately do with a
-# plan file:
-#
-#   Go            no legitimate citation, so any path into the plan tree is
-#                 rejected anywhere in the file, comment or string literal.
-#                 The one exception is the plan index README, which never
-#                 moves: the merge driver that resolves it is Go and names it
-#                 as the file it merges.
-#
-#   Shell and     tooling reads plan files as data: a workflow `paths:` filter
-#   workflows     names one, and a script may rewrite one. Those are values,
-#                 not citations, and a value that moves breaks loudly instead
-#                 of rotting into stale prose. So only *comment* text is
-#                 scanned, and only a plan *file* path — the thing archival
-#                 actually moves. A bare directory reference and the plan
-#                 index README survive archival untouched and are left alone.
-#
-# A comment that must name a plan file — because that file is what the script
-# operates on — opts out inline with a `no-plan-refs: <reason>` marker on the
-# same line. One line, visible in the diff, silencing exactly that line.
-#
-# See docs/development/maintaining-backlog.md#archiving-completed-plan-docs.
-#
+# Why: docs/development/maintaining-backlog.md#archiving-completed-plan-docs.
 set -euo pipefail
 shopt -s inherit_errexit
 

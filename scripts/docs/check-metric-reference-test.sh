@@ -1,18 +1,10 @@
 #!/usr/bin/env bash
 #
-# check-metric-reference-test.sh — assertions for check-metric-reference.sh.
-#
-# The Go checker's own cases live in devtools/docs/metricreference/main_test.go and
-# cover what each of its checks means, against a synthetic source tree.
-# What only this suite can cover is the entry point: that the gate defaults to
-# the three shipped paths, that it reports the real tree as clean, and that it
-# fails on a defect seeded into the real ledger rather than passing by checking
-# nothing.
-#
-# Both directions are asserted. A gate that stopped finding anything fails as
-# silently as one that finds everything, and the shipped-tree case is the one
-# that would go quiet: this gate's whole job is to be the thing that notices, so
-# a green run has to be shown to mean something.
+# check-metric-reference-test.sh — assertions for check-metric-reference.sh. The
+# Go checker's own cases are devtools/docs/metricreference/main_test.go; this
+# suite covers the entry point: it defaults to the shipped paths, reports the
+# real tree clean, and fails on a defect seeded into the real ledger, so a green
+# run on the shipped tree is shown to mean something.
 
 set -euo pipefail
 shopt -s inherit_errexit

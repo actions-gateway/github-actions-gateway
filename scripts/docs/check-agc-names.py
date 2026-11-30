@@ -1,45 +1,12 @@
 #!/usr/bin/env python3
 """Hold every AGC Deployment reference in the operator docs to a stated API version.
 
-The AGC is one Deployment per namespace under v1, named `actions-gateway-controller`,
-and one per gateway under v2, named `<gateway>-agc` from `AGCResourceSuffix`. A command
-written with the v1 name names nothing on a v2 tenant, and a reader on the recommended
-path gets no signal that it does not apply to them. Thirty such references across eight
-pages were measured on 2026-09-12, of which one was correct — a page applying a v1 CR —
-and four were bare-name forms (`get deploy … <name>`) that a `deploy/` pattern alone
-could not see.
-
-Three rules, all functions of the tree alone:
-
-1. **Every v1 AGC Deployment reference is version-labelled.** A `deploy/…`,
-   `deployment/…` or `get deploy … <name>` reference to `actions-gateway-controller`
-   must carry `v1` on its own line or on one of the two preceding non-blank lines —
-   the `# v1 (legacy)` comment the split blocks use, or prose saying the page is v1.
-   The window is deliberately short: a label further away than that is not what a
-   reader skimming to a command sees.
-
-2. **The v2 suffix the docs spell matches the one the GMC builds.** Any
-   `<gateway>-agc` in the docs is checked against `AGCResourceSuffix` in the GMC
-   builder, so renaming the suffix in code cannot leave the docs silently wrong.
-
-3. **Every v1 AGC `app=` selector is version-labelled**. The bare `app` label
-   carries `<gateway>-agc` under v2 and the fixed name under v1, so
-   `-l app=actions-gateway-controller` selects nothing on a v2 tenant. Unlike a
-   Deployment name, this one has a version-neutral answer: `app.kubernetes.io/name`
-   is `actions-gateway-controller` under both, pinned by
-   `TestAGCPodSelectorIsVersionNeutral`. So the finding names that remedy rather than
-   a v2/v1 split, which is only right where the selector is what a NetworkPolicy
-   matches on and the recommended label will not do.
-
-The version label is deliberately not `\bv1\b`: an upstream version string
-(`kindest/node:v1.35.0`) would satisfy that while telling a reader nothing about which
-API version the command is for. `v1alpha1` does count, since a page applying a v1 CR is
-v1-scoped by that fact.
-
-Scope is the pages an operator or contributor follows: `docs/operations/`,
-`docs/development/` and `docs/getting-started.md`. Design docs describe v1's
-NetworkPolicy and label set as design, and archived plans are history; neither is a
-command anyone runs, so neither is in scope.
+Three rules over `docs/operations/`, `docs/development/` and `docs/getting-started.md`:
+a v1 Deployment reference (`actions-gateway-controller`) carries `v1` on its own line or
+one of the two preceding non-blank lines; any `<gateway>-agc` matches `AGCResourceSuffix`
+in the GMC builder; and a v1 `app=` selector carries the same label, its version-neutral
+remedy being `app.kubernetes.io/name`. Why each rule, the window and the scope:
+docs/development/testing.md § "The AGC Deployment-name gate".
 
 Exit status: 0 clean, 1 on any finding, 2 when the scope resolved to no files or the
 suffix constant could not be read, either of which would pass by checking nothing.

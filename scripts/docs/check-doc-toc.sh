@@ -1,25 +1,16 @@
 #!/usr/bin/env bash
 #
 # check-doc-toc.sh — hold every hand-kept Table of Contents in docs/ to the
-# headings it indexes.
+# headings it indexes: every indexed heading has an entry, no entry names a
+# heading the page lacks, and entries follow the document's order and nesting.
+# doc-links resolves every `#anchor` that is written, so it is blind to a
+# heading the index never mentions.
 #
-# doc-links resolves every `#anchor` that is written, which leaves it blind to
-# a heading the index never mentions: there is no link to fail. This gate asks
-# the other direction — that every heading the page indexes has an entry, that
-# no entry names a heading the page does not have, and that the entries follow
-# the document's own order and nesting.
-#
-# The checking is done by devtools/docs/doctoc, a Go program over the same
-# Markdown parser and slugger doc-links uses, so the two gates cannot disagree
-# about what an anchor points at; this script is the entry point that selects
-# the pages, so the gate map stays in scripts/. What it fails on, how deep each
-# page is held, and what it deliberately ignores, is documented in that
-# program's package comment.
-#
-# Selection is by content, not by a registry: every Markdown file under docs/
-# that carries a `## Table of Contents` heading. A page gaining one is checked
-# from its first run, and a page losing one drops out rather than refusing —
-# the index this gate exists to hold is gone, so there is nothing to hold.
+# The checking is devtools/docs/doctoc, over the same parser and slugger
+# doc-links uses; its package comment says what it fails on, how deep each page
+# is held, and what it ignores. This script selects the pages by content: every
+# Markdown file under docs/ carrying a `## Table of Contents` heading, so a page
+# losing its index drops out rather than refusing.
 #
 # Usage:
 #   check-doc-toc.sh [path/to/page.md ...]

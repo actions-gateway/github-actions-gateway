@@ -1,21 +1,16 @@
 #!/usr/bin/env bash
 #
 # Unit tests for scripts/docs/find-duplicate-rows.sh — the near-duplicate search
-# `make queue-id` runs before it claims an ID.
-#
-# Reading a matcher predicts its coverage; running it measures it. The red cases
-# replay the three duplicates the "search before you file" rule actually failed
-# to stop, using the two rows' real titles and Item links:
+# `make queue-id` runs before it claims an ID. The red cases replay three
+# duplicates the "search before you file" rule failed to stop, using the two
+# rows' real titles and Item links:
 #
 #   Q456 vs Q440 — same Item link, 3 shared content words; comment-provenance: fixture ids
 #   Q635 vs Q619 — same Item link, 4 shared content words; comment-provenance: fixture ids
 #   Q511 vs Q500 — different links, 5 shared content words; comment-provenance: fixture ids
 #
-# The green cases are the ones that decide whether anyone keeps reading the
-# output: a genuinely novel row, and a row sharing two incidental words with a
-# short title. A matcher that fires on those is worse than no matcher.
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# The green cases: a genuinely novel row, and a row sharing two incidental words
+# with a short title. A matcher that fires on those is worse than no matcher.
 set -euo pipefail
 shopt -s inherit_errexit
 

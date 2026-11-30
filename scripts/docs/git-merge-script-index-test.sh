@@ -1,18 +1,12 @@
 #!/usr/bin/env bash
 #
-# Tests for scripts/docs/git-merge-script-index.sh.
-#
-# A merge driver decides file content during a merge, so the refusals matter as
-# much as the resolutions: a driver that silently picks a side loses a registry
-# row, and the missing row only surfaces later as a check-script-docs failure on
-# someone else's branch. Every case here asserts one direction or the other, and
-# the ambiguous ones are required to produce ordinary conflict markers.
+# Tests for scripts/docs/git-merge-script-index.sh. Every case asserts a
+# resolution or a refusal, and the ambiguous ones must produce ordinary conflict
+# markers: a driver that silently picks a side loses a registry row.
 #
 # The last case runs a real `git rebase` with the driver installed and
 # .gitattributes routing the file, because everything above it would still pass
 # if the wiring were wrong.
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
 set -euo pipefail
 shopt -s inherit_errexit
 

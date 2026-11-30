@@ -1,16 +1,12 @@
 #!/usr/bin/env bash
 #
 # Unit tests for hooks/source_links.py — the MkDocs hook that absolutizes
-# relative links escaping docs/ against repo_url. Publishing the
-# repo-internal docs on the `dev` site made those links load-bearing: 724 of
-# them pointed at source files MkDocs cannot serve. The rewrite has to be exact
-# in both directions — a missed link is a 404, and a link rewritten when it
-# should not be turns a typo MkDocs would flag into a plausible-looking 404.
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# relative links escaping docs/ against repo_url. The rewrite has to be exact in
+# both directions: a missed link is a 404, and a link rewritten when it should
+# not be turns a typo MkDocs would flag into a plausible-looking 404.
 #
-# python3 is an extended-tier prerequisite (scripts/ci/check-tools.sh), not a
-# required one, so this skips rather than fails when it is absent. CI runners
-# always have it.
+# python3 is an extended-tier prerequisite (scripts/ci/check-tools.sh), so this
+# skips rather than fails when it is absent.
 set -euo pipefail
 shopt -s inherit_errexit
 

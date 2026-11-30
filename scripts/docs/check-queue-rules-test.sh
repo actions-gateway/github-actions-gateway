@@ -1,12 +1,8 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/docs/check-queue-rules.py.
-#
-# Every rule is paired: a store that must pass, and the same store carrying one
-# introduced violation that must fail. A rule never shown failing is not
-# evidence that it checks anything, and each of these five guards a loss that
-# is silent by construction, so a vacuous pass would look identical to a real
-# one.
+# Unit tests for scripts/docs/check-queue-rules.py. Every rule is paired: a
+# store that must pass, and the same store carrying one introduced violation
+# that must fail.
 #
 # The fixtures build a real repository and set refs/remotes/origin/main with
 # update-ref rather than pushing: the checker keys on the merge base, and a
@@ -81,16 +77,11 @@ seal() {  # seal <repo> — commit the base and make it the merge base
 }
 
 # open_row - append an OPEN plan index row, and prove the marker landed.
-#
-# The marker is written literally. `printf` expands \uXXXX only in a UTF-8
-# locale, and bash 5.2 on a runner image that sets none emits the escape text
-# instead -- measured on ghcr.io/actions/actions-runner, where LANG is unset and
-# `printf '\u26a0'` yields the six characters back. The row then carries
-# no marker the checker recognizes, so rule 9 reads the plan as already closed.
-#
-# The grep is the point rather than a belt: the case below that expects a PASS
-# passes on that malformed fixture too, so the vacuous control hid the failing
-# one. A fixture that cannot be wrong is what the rule is asserted against.
+# The marker is written literally: `printf` expands \uXXXX only in a UTF-8
+# locale, and bash 5.2 with LANG unset emits the escape text (measured on
+# ghcr.io/actions/actions-runner), leaving a row rule 9 reads as closed.
+# The grep is load-bearing: the PASS case below passes on that malformed
+# fixture too.
 open_row() {  # open_row <repo>
     printf '| [thing.md](thing.md) | A thing | ⚠️ Open |\n' >> "$1/docs/plan/README.md"
     grep -q '⚠️ Open' "$1/docs/plan/README.md" || {
@@ -299,12 +290,9 @@ expect 0 "$R" "an absent store reports 0 checked" "0 checked"
 
 # --- rule 13: a filed item answers the near-duplicate search ---------------
 #
-# The pair is the one that bought the rule: a row filed while the matcher scored
-# a live one at 0.50, citing it zero times, so three rows described one defect
-# and two sessions collided. These are those two titles.
-#
-# Every case commits: the checker reads HEAD, so an uncommitted file is not an
-# added item and the red case would pass for the wrong reason.
+# The two titles are a pair the matcher scores at 0.50. Every case commits: the
+# checker reads HEAD, so an uncommitted file is not an added item and the red
+# case would pass for the wrong reason.
 # shellcheck disable=SC2016  # the backticks are markdown code spans in the
 # titles as filed, and the scorer's stemmer sees them, so expanding them
 # would score a different pair than the one this replays.

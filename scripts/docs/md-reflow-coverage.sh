@@ -1,27 +1,13 @@
 #!/usr/bin/env bash
 #
 # md-reflow-coverage.sh — report what fraction of the docset's prose sits at a
-# sentence boundary, and where the rest is.
-#
-# The measuring is done by devtools/docs/mdreflowcoverage, a Go program over the
-# same Markdown parser mdreflow reflows against; this script is the entry point
-# that selects the files, so the gate map stays in scripts/. The denominator
-# rule, and why a line classifier cannot stand in for a parser, are documented
-# in that program's package comment.
-#
-# Not a gate. It writes nothing and exits 0 whatever it finds: a paragraph
-# mdreflow declines is a correct outcome. `make md-reflow-check` is the gate,
-# and `make md-reflow-explain` names each declined paragraph and its reason.
-#
-# The file set mirrors .mdreflow.yaml: mdreflow always skips vendor/, and the
-# config excludes two generated pages, the backlog, and the AGENTS.md symlink.
-# Every tracked symlink is dropped by class below, so a testdata copy of an
-# excluded page cannot re-enter the set under a second path.
-# Keep the two in step — a file measured here but not reflowed reads as
-# permanent residue.
-#
-# Usage:
-#   md-reflow-coverage.sh [-v]      # -v lists every residue line
+# sentence boundary, and where the rest is. The measuring is
+# devtools/docs/mdreflowcoverage, whose package comment documents the
+# denominator rule. Not a gate: it writes nothing and exits 0 whatever it finds;
+# `make md-reflow-check` is the gate. The file set mirrors .mdreflow.yaml, and
+# every tracked symlink is dropped by class below. Keep the two in step: a file
+# measured here but not reflowed reads as permanent residue.
+# Usage: md-reflow-coverage.sh [-v]      # -v lists every residue line
 
 set -euo pipefail
 shopt -s inherit_errexit

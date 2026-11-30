@@ -1,24 +1,10 @@
 #!/usr/bin/env bash
 #
 # Unit tests for scripts/docs/check-design-scope.sh — the design-doc scope rule.
-#
-# The gate reads a branch rather than a tree, so each case builds a throwaway
-# repo with a base commit and a branch commit on top, and the assertion is about
-# what the branch ADDED. That is the whole design: keying on "a design file
-# changed" would fire on every typo and be waived into meaninglessness, so the
-# trigger is a scope sentence appearing where there was none.
-#
-# The red case and its two controls are the point. A scope statement added under
-# docs/design/ with nothing under docs/operations/ must fail; the same statement
-# alongside an operations edit must pass; and an edit to the same design file
-# that states no scope must pass. Without the third, a gate that had degenerated
-# into "design changed, operations did not" would pass this suite.
-#
-# The remaining cases pin the escape marker, both calibrated vocabularies, and
-# the fail-open posture with its DESIGN_SCOPE_REQUIRE_BASE override — a gate that
-# skips silently is the shape the em-dash ratchet was fixed for.
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# The gate reads a branch, so each case builds a throwaway repo with a base
+# commit and a branch commit, and asserts on what the branch added. The red
+# case, its two controls, the escape marker, both vocabularies and the fail-open
+# posture: docs/development/testing.md § "The design-doc scope gate".
 set -euo pipefail
 shopt -s inherit_errexit
 

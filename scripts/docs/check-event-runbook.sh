@@ -5,9 +5,7 @@
 # is no help. What the checks assert is in the package comment beside
 # devtools/docs/eventreasons.
 #
-# Usage:
-#   check-event-runbook.sh [AGC_SRC API_SRC RUNBOOK_DOC]
-#
+# Usage: check-event-runbook.sh [AGC_SRC API_SRC RUNBOOK_DOC]
 # With no arguments the three shipped paths are used. Exits 1 on any finding.
 
 set -euo pipefail

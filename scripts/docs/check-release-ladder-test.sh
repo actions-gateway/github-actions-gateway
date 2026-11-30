@@ -3,20 +3,9 @@
 # Unit tests for scripts/docs/check-release-ladder.sh: a punted item that
 # revived fails, a revived item that was re-parked fails, the prose counts are
 # held to what the sections hold, and every read that would leave the gate
-# verifying nothing refuses with rc 2.
-#
-# Both directions are asserted because each half of this gate is the other's
-# blind spot. Checking only that punted items are Deferred passes a page whose
-# revived paragraph still names one of them, which is the state that stood for
-# five days; checking only the revived half passes the table going stale.
-#
-# The evidence-ID case is a regression, not a hypothetical. The revived
-# paragraph cites another item as the demand behind a trigger, and reading the
-# whole paragraph collected it as a third revived item — caught by this gate
-# failing its own page on first run.
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
-#
+# verifying nothing refuses with rc 2. The evidence-ID case pins a real misread:
+# the revived paragraph cites another item as the demand behind a trigger, and
+# reading the whole paragraph collected it as a revived item.
 # File-wide: every fixture line is markdown the page owns, so a `$` in one must
 # reach the fixture unexpanded — single quotes are the point, not an oversight.
 # shellcheck disable=SC2016

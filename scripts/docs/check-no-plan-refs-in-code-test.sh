@@ -1,24 +1,12 @@
 #!/usr/bin/env bash
 #
 # Unit tests for scripts/docs/check-no-plan-refs-in-code.sh — the gate that
-# keeps code from citing plan docs by path.
+# keeps code from citing plan docs by path. Each case builds a throwaway git
+# repo, plants one fixture and asserts the gate's exit status.
 #
-# Reading the matcher predicts coverage; planting the defect measures it. Each
-# case builds a throwaway git repo, plants one fixture, and asserts the gate's
-# exit status — the red cases prove the gate sees a stale citation in a shell
-# comment, a workflow comment and Go source, and the green cases pin the
-# exceptions that must NOT trip it: a workflow `paths:` filter, a plan file a
-# script opens as data, the inline opt-out marker, a bare directory reference
-# and the plan index. A last group covers file *selection* rather than matching
-# — an untracked file is scanned and a gitignored one is not.
-#
-# The fixtures are built with printf from the variables below rather than
-# written as literal comment lines, because this file is itself a tracked shell
-# script the gate scans: a literal `# ...<plan path>` line here would make the
-# suite fail its own subject. Values are exempt by design, which is the same
-# property case 11 asserts.
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# The fixtures are built with printf from the variables below, never written as
+# literal comment lines: this file is itself a tracked shell script the gate
+# scans, so a literal `# ...<plan path>` line would fail the suite's own subject.
 set -euo pipefail
 shopt -s inherit_errexit
 

@@ -1,17 +1,11 @@
 #!/usr/bin/env bash
 #
 # Unit tests for scripts/docs/git-merge-plan-index.sh — the docs/plan/README.md
-# merge driver.
-#
-# The driver silently rewrites people's merges, so the fail-safe half matters as
-# much as the resolving half: every assertion below is a real three-way merge in
-# a throwaway repo, checked for BOTH the resulting row set and whether conflict
-# markers were left. The cases that must resolve are the ones the plan workflow
-# produces by construction (a new plan row and an archival landing in the same
-# window); the cases that must produce markers are everything the driver cannot
-# know.
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# merge driver. Every assertion is a real three-way merge in a throwaway repo,
+# checked for both the resulting row set and whether conflict markers were left:
+# the cases the plan workflow produces by construction (a new plan row and an
+# archival in the same window) must resolve, and everything the driver cannot
+# know must produce markers.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -220,14 +214,10 @@ bad() {
 
 # diag LOG — the output a failing call produced, indented under the assertion.
 # Interpolate it into a bad() message; the command substitution eats the
-# trailing newline.
-#
-# Every assertion below reports this, because an exit code does not classify a
-# git failure on its own. Measured on git 2.55.0: 1 is a conflict but also an
-# unmergeable ref, 2 is the merge strategy failing (a failed object write, a
-# dirty worktree), and 128 is git dying before the strategy runs (a held
-# index.lock, a merge already in progress). Only the output separates them, and
-# a conflict writes its report to stdout rather than stderr.
+# trailing newline. Every assertion reports it, because an exit code does not
+# classify a git failure (measured on git 2.55.0): 1 is a conflict or an
+# unmergeable ref, 2 the merge strategy failing, 128 git dying before the
+# strategy runs, and a conflict writes its report to stdout, not stderr.
 diag() {
 	if [[ -s "$1" ]]; then
 		printf '\n'
@@ -593,22 +583,14 @@ fi
 
 # --- agreement with the gate --------------------------------------------------
 
-# check-plan-index.sh keys rows on the same column-1 link. If the two ever read
-# the file differently the driver could produce an index the gate rejects, so the
-# agreement is asserted on the real file, through a real merge: two branches each
-# file a plan directly under the same table header — the neighbour position that
-# conflicts by construction — and the gate runs over the merged tree.
+# check-plan-index.sh keys rows on the same column-1 link, so the agreement is
+# asserted on the real file through a real merge: two branches each file a plan
+# directly under the same table header, and the gate runs over the merged tree.
 #
-# The fixture is a replica of this repo, so it has to carry whatever the gate
-# reads. That set is not stable: the item-store migration changed it twice,
-# gaining docs/queue/ in phase 3 and losing docs/STATUS.md in phase 6, and both
-# times the only thing that noticed was this suite going red -- a suite named
-# for the driver, which nobody editing the gate has reason to open. So the set
-# is read out of the gate rather than restated here.
-#
-# Read as text, never run: this suite asserts the driver, and asking the gate
-# what it needs would let the fixture be defined by a script the same block
-# then checks the merged tree against.
+# The fixture is a replica of this repo and must carry whatever the gate reads,
+# a set that changes with the gate. So it is read out of the gate as text, never
+# by running it: asking the gate what it needs would let the fixture be defined
+# by the script this block then checks the merged tree against.
 gate_inputs() {
 	awk 'match($0, /^[a-z_]+="\$repo_root\/[^"]+"$/) {
 		path = $0

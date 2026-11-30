@@ -1,38 +1,21 @@
 #!/usr/bin/env python3
 """Fail when a make target named in prose exists in no Makefile.
 
-`make next-task` was taught by CLAUDE.md and had no rule behind it, so a session
-following the entrypoint the repo names ran `make -n next-task` and got
-`No rule to make target`. The repo already gates the neighbouring classes:
-`doc-links` for hrefs, `check-script-docs.sh` for scripts missing a README row,
-`gate-lists-check` for the gate registry. A named-but-absent target is the same
-family and was the only one unguarded.
+**The target set is the union of every repo Makefile**, not the root one: `deploy`,
+`undeploy` and `deepcopy` live in `api/Makefile` and the `cmd/*/Makefile`s, and docs
+name them bare. Targets come from `make -qp`, which resolves includes and pattern
+rules; it exits non-zero by design when a target is out of date, so its status is
+discarded.
 
-Three decisions, each measured while the gate was written:
+**A mention counts only at command position**: the start of a code span or of a line
+inside a fenced block, or straight after `&&`, `||`, `;` or `|`. Prose is full of
+"make sure" and "make room".
 
-**The target set is the union of every repo Makefile**, not the root one.
-`deploy`, `undeploy` and `deepcopy` are real targets in `api/Makefile` and the
-`cmd/*/Makefile`s, and docs name them bare; checking only the root Makefile
-flags 16 of 23 such mentions wrongly, which is a gate nobody would keep.
-Targets come from `make -qp`, which resolves includes and pattern rules where
-grepping recipe lines does not. `-qp` exits non-zero by design when a target is
-out of date, so its status is not a signal and is discarded.
+**`docs/plan/` is out of scope.** Plan docs record what was run and are not
+instructions, so a renamed target is not a defect there.
 
-**A mention counts only at command position**, meaning the start of a code span
-or of a line inside a fenced block, or straight after `&&`, `||`, `;` or `|`.
-Prose is full of "make sure", "make room" and "would make the worker and infra
-allowlists intersect"; scanning prose for `make <word>` returns 73 hits on
-"the" alone. Anchoring to command position takes the 1,181 real invocations in
-the tree and leaves the English behind.
-
-**`docs/plan/` is out of scope.** Plan docs are point-in-time records of what
-was run, not instructions, so a target that has since been renamed is not a
-defect there. Scoping them in would mean archiving a plan is what clears a
-finding, which is not a repair.
-
-A deliberate negative mention ("there is no `make next-task`") is a real shape
-and the gate cannot tell it from a defect, so a line carrying the marker
-`<!-- make-targets-check: ignore -->` is skipped and the reason sits beside it.
+A deliberate negative mention ("there is no `make next-task`") cannot be told from a
+defect, so a line carrying `<!-- make-targets-check: ignore -->` is skipped.
 
 Usage: check-make-targets.py [--root DIR] [file.md ...]
 """

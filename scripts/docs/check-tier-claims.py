@@ -1,35 +1,14 @@
 #!/usr/bin/env python3
 """Fail when a prose tier claim drifts from the canonical section it paraphrases.
 
-`docs/why-gag.md` summarises boundaries that `docs/operations/` states canonically, and
-a summary of a tier boundary goes stale in a way no existing gate sees. Measured
-2026-08-14: `why-gag.md` called the Pending-reap re-run classic-only for the whole
-`v1.4.0` cycle after a change had made it reach both tiers. The paragraph's upkeep
-comment asked the author to re-read it when a case was *added or removed*, and that
-change neither added nor removed one, so the instruction never fired.
-check-metric-reference gates the metric half of tier drift and the roadmap checker gates
-the `gag-tier-badge`; prose had nothing.
-
-The rule is a stamp, not a semantic judgement. A paragraph making a tier claim carries
+A paragraph making a tier claim carries
 
     <!-- tier-source: <path>#<anchor> sha=<8 hex> -->
 
-and this gate recomputes the digest over the **tier-bearing lines** of the section that
-annotation names. A tier move upstream changes those lines, so the digest changes and
-the gate fails, telling the author to re-read the paraphrase and re-stamp it.
-
-That is deliberately the narrowest trigger that catches the measured failure. A case
-added or removed without touching a tier word does not fire it, because the upkeep
-comment already asks for that and a gate firing on every edit to a long section would
-be re-stamped without reading. Rewording a non-tier line does not fire it either.
-
-Both directions are checked, because a one-directional rule is how the badge checker
-ended up unable to see the case that recurs:
-
-1. **A stamp must be current.** Its digest matches the source section's tier lines now.
-2. **A tier claim must be stamped.** A paragraph on a watched page that makes a tier
-   claim with no `tier-source` annotation is a finding, so deleting the stamp cannot
-   quietly turn the gate off.
+and this gate recomputes the digest over the tier-bearing lines of the section that
+annotation names. Two findings: a stamp whose digest is stale, and a tier claim on a
+watched page with no stamp. Why a stamp over tier lines only, and why both directions:
+docs/development/testing.md § "The prose tier-claim gate".
 
 Usage:
     check-tier-claims.py [--write] [page.md...]

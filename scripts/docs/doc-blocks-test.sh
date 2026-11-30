@@ -1,14 +1,9 @@
 #!/usr/bin/env bash
 #
-# doc-blocks-test.sh — behavioural tests for doc-blocks.sh.
-#
-# The gate's own failure mode is the one it exists to catch. A parser that
-# stopped matching the annotation would report every page clean, and a floor that
-# counted nothing would report every page covered — both green, both silent,
-# both indistinguishable from a page that is genuinely fine. So every assertion
-# here is a KNOWN-BAD document that must go red, paired with the good document
-# that must stay green: asserting only the green half proves the gate runs, not
-# that it can fail.
+# doc-blocks-test.sh — behavioural tests for doc-blocks.sh. Every assertion is a
+# known-bad document that must go red, paired with the good document that must
+# stay green: a parser that stopped matching the annotation, or a floor that
+# counted nothing, would report every page clean.
 #
 # Fixtures are written to a $$-suffixed scratch dir under tmp/ and removed on
 # exit, so concurrent suites under `make scripts-test` cannot collide.

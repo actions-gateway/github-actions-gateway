@@ -1,22 +1,13 @@
 #!/usr/bin/env bash
 #
-# check-doc-links.sh — GitHub-slug-aware markdown link & anchor checker.
-#
-# The checking is done by devtools/docs/doclinks, a Go program over a real
-# Markdown parser; this script is the entry point that selects the files
-# and builds the existence oracle, so the gate map stays in scripts/. What the
-# checker fails on, and what it deliberately ignores, is documented in that
-# program's package comment.
-#
-# It walks every present, non-vendored Markdown file — tracked or
-# untracked-and-not-gitignored, so a brand-new doc's links are checked by its
-# own first `make check`.
-#
-# Usage:
-#   scripts/docs/check-doc-links.sh
-#
-# Exits non-zero on the first run that finds any broken link/anchor, printing
-# `file:line: message` for each (GitHub `::error::` annotations under CI).
+# check-doc-links.sh — GitHub-slug-aware Markdown link and anchor checker
+# (docs/development/testing.md § "The doc-link gate"). The checking is
+# devtools/docs/doclinks; this script selects the files, every present
+# non-vendored Markdown file, tracked or untracked-and-not-gitignored, and
+# builds the existence oracle.
+# Usage: scripts/docs/check-doc-links.sh
+# Exits non-zero when any link or anchor is broken, printing `file:line:
+# message` for each (GitHub `::error::` annotations under CI).
 
 set -euo pipefail
 shopt -s inherit_errexit

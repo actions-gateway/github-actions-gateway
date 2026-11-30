@@ -2,19 +2,12 @@
 #
 # Unit tests for scripts/docs/check-doc-links.sh — the Markdown link and anchor
 # gate. What the parser sees is asserted in Go (devtools/docs/markdown,
-# devtools/docs/doclinks); this suite covers the half that lives in shell —
-# which files are selected, and what the gate does with what it finds.
+# devtools/docs/doclinks); this suite covers the shell half: which files are
+# selected, and what the gate does with what it finds.
 #
-# The first case is the defect the Go rewrite closed: a badge-wrapped link
-# `[![x](img)](target)`, whose outer target the old awk collector never saw
-# because its regex matched the inner image first. The plain-link control
-# beside it points at the same missing target, so a red badge case cannot be
-# credited to the target rather than the shape.
-#
-# Each case builds a throwaway git repo and asserts the gate's exit status,
-# which is what `make check` and the doc-links workflow consume.
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# The plain-link control beside the badge-wrapped case `[![x](img)](target)`
+# points at the same missing target, so a red badge case cannot be credited to
+# the target rather than the shape.
 set -euo pipefail
 shopt -s inherit_errexit
 

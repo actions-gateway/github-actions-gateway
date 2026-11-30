@@ -1,29 +1,14 @@
 #!/usr/bin/env bash
 #
 # check-release-pins.sh — fail when an install/upgrade page still pins a release
-# the project has moved past.
-#
-# A release publishes a chart version, an image tag, and a release-notes URL, and
-# the adopter-facing pages transcribe all three by hand. Nothing bumped them: after
-# v1.3.0 shipped, README.md, docs/index.md and install.md had been fixed by hand
-# while upgrade.md and gitops.md still told operators to install 1.2.0 — a reader
-# following either page installed a release behind, digests and all. The runbook
-# step said "X.Y.Z" and named no files, so the bump was remembered, not run.
-#
-# The pin-bearing set below is the whole answer to "which pages tell a reader
-# which version to install". It is deliberately small: this gate asserts that
-# *every* release-version literal in those files names the current release, which
-# is only tractable because their noise floor is three literals (all exempted
-# below, the upgrade-source release in prose only). Do not widen it to docs/ at
-# large — troubleshooting.md and release.md are full of legitimate "before
-# v1.3.0" history, and an exemption list that size would hide the drift it
-# exists to catch.
+# the project has moved past: every release-version literal in the pin-bearing
+# set below must name the current release. Why the set is small and must not
+# widen to docs/ at large: docs/development/testing.md § "The release-pin gate".
 #
 # The current release is the highest stable vX.Y.Z tag, resolved from local tags,
 # then from the origin remote (a shallow CI checkout has no tags), then from
-# $GAG_RELEASE_TAG. Prerelease tags never publish as "the release operators run",
-# so they are excluded — the same test hooks/release_version.py applies to the
-# docs-site announce bar.
+# $GAG_RELEASE_TAG. Prerelease tags are excluded, the same test
+# hooks/release_version.py applies to the docs-site announce bar.
 #
 # Usage:
 #   check-release-pins.sh [file...]      # defaults to the pin-bearing set
@@ -93,16 +78,11 @@ release_version="${release_tag#v}"
 release_minor="${release_version%.*}"
 
 # A release with a candidate tagged and no stable tag yet may be pinned in
-# advance, so the bump can land BEFORE the tag. The site builds each version from
-# its own tag, so a bump landing after it never reaches that release's published
-# page — which is how three of the four releases since 1.0.0 published the
-# previous version's install command as their landing page.
-#
-# Both versions are accepted while a candidate is outstanding rather than only
-# the prepared one: requiring the bump the instant an RC is tagged would redden
-# main during the freeze, which is the same problem moved earlier. What forces
-# the bump is the pre-tag check in the release runbook, where being wrong is
-# still cheap; this gate's job is catching a genuinely stale pin.
+# advance, so the bump can land before the tag: the site builds each version
+# from its own tag, so a later bump never reaches that release's published page.
+# Both versions are accepted while a candidate is outstanding, since requiring
+# the bump the instant an RC is tagged would redden main during the freeze; the
+# release runbook's pre-tag check is what forces it.
 prepared_tag="$(resolve_prepared_release "$repo_root")"
 prepared_version="${prepared_tag#v}"
 prepared_minor="${prepared_version%.*}"

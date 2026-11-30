@@ -1,28 +1,12 @@
 #!/usr/bin/env bash
 #
 # Unit tests for scripts/docs/git-merge-roadmap.sh — the docs/roadmap.md merge
-# driver.
-#
-# The driver silently rewrites people's merges, so the fail-safe half matters as
-# much as the resolving half: every assertion below is a real three-way merge in
-# a throwaway repo, checked for BOTH the resulting bullet set and whether
-# conflict markers were left. The cases that must resolve are the ones the gate
-# workflow produces by construction (two gate PRs each deleting their own
-# bullet); the cases that must produce markers are everything the driver cannot
-# know.
-#
-# Deletion is asserted in both directions on purpose. A bullet carries no
-# separator of its own, so the failure this file is built to catch is a driver
-# that reads "the bullet before the deleted one is now the last" as an edit of
-# that bullet, which turns a concurrent delete/delete into a delete/modify
-# conflict — a losable resolution rather than a visible one.
-#
-# The page's real shape is asserted against docs/roadmap.md itself: an identity
-# merge is byte-identical and a one-sided real deletion reproduces that file
-# exactly. `make check` runs check-roadmap.sh over the real page, so those two
-# together are what says a driver-resolved page is still one the gate accepts.
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# driver. Every assertion is a real three-way merge in a throwaway repo, checked
+# for both the resulting bullet set and whether conflict markers were left.
+# Deletion is asserted in both directions: a bullet carries no separator of its
+# own, so a driver can read the bullet before a deleted one as edited and turn a
+# concurrent delete/delete into a delete/modify conflict. An identity merge and
+# a one-sided real deletion are asserted byte-exact against docs/roadmap.md.
 set -euo pipefail
 shopt -s inherit_errexit
 

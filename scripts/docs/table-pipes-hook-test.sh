@@ -4,12 +4,9 @@
 # a table cell's code span as `|`, the way GitHub does, and warns (a failed
 # `--strict` build) on any `\|` a table cell's code still renders. A missed
 # rewrite publishes a PromQL query that matches a literal pipe.
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
 #
-# python3 is an extended-tier prerequisite (scripts/ci/check-tools.sh), not a
-# required one, so this skips rather than fails when it is absent. CI runners
-# always have it.
-#
+# python3 is an extended-tier prerequisite (scripts/ci/check-tools.sh), so this
+# skips rather than fails when it is absent.
 # The fixtures are Markdown, whose backticks are literal here.
 # shellcheck disable=SC2016
 set -euo pipefail

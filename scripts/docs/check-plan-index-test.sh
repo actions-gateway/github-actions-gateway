@@ -1,36 +1,12 @@
 #!/usr/bin/env bash
 #
 # Unit tests for scripts/docs/check-plan-index.sh, the docs/plan/README.md
-# consistency gate.
-#
-# The cases here cover invariant 3, the Status-cell/Queue-row rule: a
-# QNNN in an active row's Status cell must be linked while its row is live and
-# bare once it is gone. Both directions are asserted, because the bare form is
-# the common one — 92 of the 96 QNNN mentions in the real file name closed rows
-# — so a matcher that stopped firing would look exactly like a clean tree.
-#
-# Two cases pin things reading the source does not predict. The escaped-pipe
-# case plants `\|` in the Scope cell and still requires red: without the
-# protection before the column split, the Status cell shifts out of column 3
-# and every check below it silently reads the wrong text. The Scope-cell and
-# Archive-row cases pin what must stay green, which is where a rule this shape
-# gets noisy first.
-#
-# The next block covers invariant 4, the shipped-release rule. Its red
-# cases replay the cell invariant 3 was green on for nine days, so they are also
-# the assertion that the two rules do not overlap.
-#
-# The last block covers invariant 5, the plan doc's own Status paragraph.
-# Its green cases carry the weight: the rule reads free prose rather than a table
-# cell, so what must *not* trip it — a status paragraph below a heading, an ID
-# under the blank line, an ID inside a link to somewhere else — is where a rule
-# this shape goes noisy first, and every one of them is a real shape on `main`.
-#
-# The block before it covers invariant 7, the shared-line rule. Each red
-# case has a green twin that differs in the tag or in where the ID sits, so a rule
-# that stopped reading either fails here.
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# consistency gate. The blocks cover invariants 3, 4, 7 and 5, numbered as in
+# docs/development/maintaining-backlog.md § "What `make plan-index-check` holds".
+# Each red case has a green twin, because a matcher that stopped firing looks
+# exactly like a clean tree. The escaped-pipe case plants `\|` in the Scope cell
+# and still requires red: without the protection before the column split, the
+# Status cell shifts out of column 3 and every check below reads the wrong text.
 set -euo pipefail
 shopt -s inherit_errexit
 

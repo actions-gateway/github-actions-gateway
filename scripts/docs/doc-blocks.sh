@@ -1,28 +1,15 @@
 #!/usr/bin/env bash
 #
 # doc-blocks.sh — read the `gag:verify` annotations on a doc's fenced blocks,
-# and hand them to whatever executes them.
-#
-# docs/getting-started.md is the install procedure an operator follows verbatim,
-# and until now nothing ran a line of it: `make check` held it to link and prose
-# rules, the e2e suite built its tenant fixtures in Go, and the doc's own text
-# had no executor at all. A CRD field renamed under it would leave the page
-# rendering perfectly and failing on contact.
-#
-# Executing every fence is the wrong shape — of the 14 blocks on that page, two
-# need bytes that exist only after a release is cut and two need a kubelet — so
-# coverage is opt-in, one HTML comment directly above the fence:
+# and hand them to whatever executes them. Coverage is opt-in, one HTML comment
+# directly above the fence:
 #
 #   <!-- gag:verify id=tenant-ns mode=apply teardown=namespace -->
 #
-# The comment renders as nothing in MkDocs and on github.com, and mdreflow
-# leaves it byte-for-byte (measured against a fixture carrying both this shape
-# and a `{ .attr }` info string; only prose reflows). An UNANNOTATED block is
-# inert: this gate never fails on one, because demanding an annotation on an
-# illustrative fence would be noise. What it does instead is hold each file to a
-# declared floor of EXECUTED blocks — a declared skip counts zero — so a block
-# cannot quietly drop out of coverage the way a hand-kept list drifts, and a
-# demotion to mode=skip cannot slip past by keeping the total steady.
+# An unannotated block is inert; each file is instead held to a declared floor
+# of EXECUTED blocks, a declared skip counting zero. Why opt-in, why a floor,
+# and where each mode runs: docs/development/testing.md § "The
+# executable-install-doc gate".
 #
 # Keys:
 #   id=       unique slug within the file; names the block in every failure
@@ -38,17 +25,14 @@
 #   render    sh:   `helm template`, assert it renders              `--check-render`
 #   skip      declared uncovered, with a reason                     nobody
 #
-# `run` executes the doc's own command lines. envtest ships kubectl in its binary
-# assets (pkg/envtest/binaries.go), so the suite puts KUBEBUILDER_ASSETS on PATH
-# and a kubeconfig for its own apiserver in the environment — the block runs as
-# written rather than as a Go translation of what it means.
+# `run` executes the doc's own command lines: the suite puts KUBEBUILDER_ASSETS
+# (envtest ships kubectl there) on PATH and a kubeconfig for its own apiserver
+# in the environment.
 #
 # `--emit` is the machine interface both halves read, so the local and CI
-# verdicts come from one parse rather than two. `--check` is the offline gate
+# verdicts come from one parse. `--check` is the offline gate
 # (`make getting-started-check`): annotation integrity plus the floor, no host
-# tool beyond git, which is what lets it sit in CHECK_FAST_GATES. The helm half
-# is `--check-render` behind its own target, because `make check` requires no
-# chart tooling and this gate is not where that changes.
+# tool beyond git. The helm half is `--check-render`, behind its own target.
 #
 # Usage:
 #   doc-blocks.sh --emit <file|->           # id<TAB>mode<TAB>lang<TAB>line<TAB>needs<TAB>teardown
@@ -56,9 +40,8 @@
 #   doc-blocks.sh --check [--floor N] [file ...]  # offline gate; no file = the registry
 #   doc-blocks.sh --check-render [file ...]       # `helm template` the render-mode blocks
 #
-# --floor is for the test suite, like gate-list.sh's --makefile/--doc: a file
-# named on the command line carries no registry floor, so without it the floor
-# path is unreachable from a fixture and only the shipped page would exercise it.
+# --floor is for the test suite: a file named on the command line carries no
+# registry floor, so without it the floor path is unreachable from a fixture.
 #
 # Exits non-zero on any finding. Findings print as `file:line: message`.
 

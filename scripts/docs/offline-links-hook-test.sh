@@ -4,11 +4,9 @@
 # directory links at a page's .html file when the offline export turns directory
 # URLs off. A missed link opens a folder listing from disk; a link rewritten when
 # it names no page hides the break from the export's own link check.
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
 #
-# python3 is an extended-tier prerequisite (scripts/ci/check-tools.sh), not a
-# required one, so this skips rather than fails when it is absent. CI runners
-# always have it.
+# python3 is an extended-tier prerequisite (scripts/ci/check-tools.sh), so this
+# skips rather than fails when it is absent.
 set -euo pipefail
 shopt -s inherit_errexit
 

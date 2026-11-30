@@ -1,40 +1,12 @@
 #!/usr/bin/env bash
 #
 # check-render-overflow.sh — fail when a published page is wider than the
-# viewport it is read in.
-#
-# website.md § Measure the render has said since 2026-08 that the source cannot
-# answer layout questions, and nothing checked any of them: `make check` never
-# builds the site, so every docs gate here is a proxy over the Markdown. This is
-# the first that holds the render itself.
-#
-# It gates ONE assertion, deliberately. `scrollWidth > clientWidth` is absolute:
-# a page wider than the viewport gives the reader a horizontal scrollbar, which
-# is a defect at any width with no threshold to pick. The neighbouring density
-# rules (card bullets, stat-tile labels) stay character budgets over the
-# Markdown, because "too tall against its siblings" has no such zero point and a
-# number invented for it is what gets a gate deleted for crying wolf.
-#
-# A real browser is the only instrument that can see this class. The persona
-# pills that motivated the gate are built by docs/javascripts/extra.js at page
-# load from a `> **Audience:**` blockquote, so they are in no built HTML file and
-# no Markdown-AST gate can reach them. Measured 2026-09-14 before the fix: two
-# published pages over at 320px, operations/migration-from-arc.md by 324px,
-# rendering a 320px viewport 644px wide.
-#
-# Both publication scopes are checked. They differ by 345 pages — the backlog,
-# the design docs and the plan tree publish under `dev` only — and a reader uses
-# both.
-#
-# Costs, measured 2026-09-14. Provisioning is ~13s and ~350MB, once, on a
-# workstation and on a GitHub runner alike, and is then cached. The sweep is not
-# portable: 14s for the 63 public pages and 94s for the 411 `dev` ones on an
-# 18-core M5 Max, against 39s and 3m30s on the 2-core ubuntu-latest runner, for a
-# CI job of about 5 minutes end to end including both site builds. The `dev`
-# sweep is 70% of that, so a future run that needs to be cheaper should narrow
-# THAT scope rather than drop a width. It is NOT in `make check`, for the reason
-# check-release-links.sh gives: the fast local gate has no business provisioning
-# a Python venv, let alone a browser.
+# viewport it is read in: `scrollWidth > clientWidth` in a real browser, over
+# both publication scopes. It first runs the planted-fixture half of
+# scripts/docs/check-render-overflow-test.sh, so the browser is shown to see an
+# over-wide element before the site is measured. Why one assertion, why a
+# browser, what it costs and why it is outside `make check`:
+# docs/development/testing.md § "The render-overflow gate".
 #
 # Usage:
 #   scripts/docs/check-render-overflow.sh [--widths 320,1440] [--scope site|site-dev]
@@ -43,13 +15,6 @@
 #   GAG_RENDER_WIDTHS   viewport widths to measure (default 320,1440)
 #
 # Backs `make render-overflow-check` and the doc-links.yml CI workflow.
-#
-# It proves its own instrument first, running the planted-fixture half of
-# scripts/docs/check-render-overflow-test.sh before it measures the site. That
-# half lives here rather than under `make scripts-test` because it needs the
-# pinned browser, and a suite that asserts one thing on a machine with a venv
-# and another on a machine without one cannot be read. The browser-free half of
-# that suite runs under `make scripts-test` as usual.
 
 set -euo pipefail
 shopt -s inherit_errexit

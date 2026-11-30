@@ -1,22 +1,11 @@
 #!/usr/bin/env bash
 #
 # check-card-bullets.sh — hold every bullet inside a `.gag-pillars` card to the
-# width of the column it renders in.
+# width of the column it renders in (docs/development/website.md § "Card bullets
+# fit on one line"). The checking is devtools/docs/cardbullets, whose package
+# comment documents the budgets and what a character proxy cannot catch.
 #
-# The card grid is a scanning surface: one wrapped bullet reads as prose among
-# labels. website.md states the invariant and the two column budgets it was
-# measured at, and nothing checked it — measured 2026-09-10 against
-# `make docs-serve` at 1440px, two bullets on docs/why-gag.md wrapped, on a
-# page recorded as compliant a month earlier.
-#
-# The checking is done by devtools/docs/cardbullets, a Go program over the same
-# Markdown parser the other docs gates use, so what it measures is the rendered
-# text a reader sees rather than the source. Its package comment documents the
-# budgets, why they are a proxy, and what this gate therefore cannot catch.
-#
-# Usage:
-#   check-card-bullets.sh [page.md...]
-#
+# Usage: check-card-bullets.sh [page.md...]
 # Exits 1 on any finding, and 2 when no card bullet was found at all, since the
 # gate would otherwise pass by checking nothing.
 

@@ -1,16 +1,11 @@
 #!/usr/bin/env bash
 #
 # Assertions for scripts/docs/check-release-links.sh — the gate that resolves a
-# release note's absolute site links against a local docs-site build.
-#
-# The gate's value is entirely in the failures it produces, so most cases below
-# plant one: a resolver that quietly matches nothing passes a broken note exactly
-# like a good one. Each case runs against a throwaway notes dir and a hand-built
-# site tree, so nothing about the repo's real docs leaks into a verdict.
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job. The
-# gate itself is not in `make check` — its oracle is an mkdocs build — but these
-# fixtures need no mkdocs, so the logic stays covered by the fast gate.
+# release note's absolute site links against a local docs-site build. Most cases
+# plant a failure, since a resolver that matches nothing passes a broken note
+# like a good one. Each runs against a throwaway notes dir and a hand-built site
+# tree that needs no mkdocs, so the fast gate covers the logic though the gate
+# itself is outside `make check`.
 
 set -euo pipefail
 shopt -s inherit_errexit

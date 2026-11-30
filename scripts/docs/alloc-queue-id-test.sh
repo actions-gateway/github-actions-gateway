@@ -1,31 +1,13 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/docs/alloc-queue-id.sh — the reservation half of
-# `make queue-id`. (The near-duplicate search it runs first has its own suite,
-# find-duplicate-rows-test.sh.)
-#
-# The claim is a compare-and-swap on a ref name, and its whole value is what it
-# does under concurrency — which is exactly what reading it cannot tell you. So
-# the suite runs a fleet of allocators at once and asks whether they came away
-# with different IDs.
-#
-# Two traps this repo has already paid for shape the fleet:
-#
-#   - An aggregate counter cannot count distinct participants. Each
-#     worker writes its OWN id/rc/stderr files, and the assertion is on the set
-#     of per-worker IDs, not on a total.
-#   - A first-try green proves nothing until the mechanism is deleted. The last
-#     case reruns the identical fleet against a `gh` stub whose create-ref
-#     reports success and reserves nothing and requires the fleet to collide.
-#     Without that case a suite asserting "distinct IDs" passes just as
-#     happily on eight serialised runs.
-#
+# Unit tests for scripts/docs/alloc-queue-id.sh, the reservation half of
+# `make queue-id`; the near-duplicate search has its own suite,
+# find-duplicate-rows-test.sh. A fleet of allocators runs at once, each worker
+# writing its own id/rc/stderr files, and the last case reruns it against a `gh`
+# stub that reserves nothing and must collide. Why both:
+# docs/development/queue-id-allocation.md § "Reserving, not reporting".
 # Nothing here touches the real remote: `origin` is a bare repo under a temp
-# dir, and the `gh` stub — which shadows any real gh on PATH — writes refs only
-# into that bare repo, via the same must-not-exist test-and-set the GitHub
-# create-ref API performs server-side.
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# dir, and the `gh` stub shadows any real gh on PATH and writes only there.
 set -euo pipefail
 shopt -s inherit_errexit
 

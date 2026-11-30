@@ -1,21 +1,10 @@
 #!/usr/bin/env bash
 #
-# check-rung-order-test.sh — assertions for check-rung-order.sh.
-#
-# The Go checker's own cases live in devtools/docs/rungorder/main_test.go and
-# cover what each check means against synthetic inputs. What only this suite can
-# cover is the entry point: that the gate defaults to the two shipped paths, that
-# it reports the real tree as clean, and that it fails on a defect seeded into the
-# real doc rather than passing by checking nothing.
-#
-# Both directions are asserted. A gate that stopped finding anything fails as
-# silently as one that finds everything, and the shipped-tree case is the one that
-# would go quiet: this gate's whole job is to be the thing that notices, so a
-# green run has to be shown to mean something.
-#
-# The seeded defect is the exact drift that shipped — Rate listed ahead of Ceiling
-# — so this suite fails if the gate ever stops catching the regression it was
-# written for.
+# check-rung-order-test.sh — assertions for check-rung-order.sh. The Go
+# checker's own cases are devtools/docs/rungorder/main_test.go; this suite
+# covers the entry point: it defaults to the two shipped paths, reports the real
+# tree clean, and fails on a defect seeded into the real doc. The seeded defect
+# is Rate listed ahead of Ceiling, the drift the gate was written for.
 
 set -euo pipefail
 shopt -s inherit_errexit

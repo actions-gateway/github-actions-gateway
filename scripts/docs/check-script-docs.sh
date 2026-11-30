@@ -1,21 +1,10 @@
 #!/usr/bin/env bash
 #
 # check-script-docs.sh — fail when a script under scripts/ has no entry in
-# scripts/README.md.
-#
-# That page is the only map from a script to the gate that runs it, and nothing
-# held it to the tree: sixteen *-test.sh files and check-page-density.sh had
-# drifted off it by the time this gate was written. Listing them fixes the day;
-# the gate is what stops the set drifting again.
-#
-# The checking is done by devtools/docs/scriptdocs, a Go program over a real
-# Markdown parser; this script is the entry point that selects the files, so the
-# gate map stays in scripts/. What counts as a mention, and why a fenced example
-# is not one, are in that program's package comment.
-#
-# File selection is the same query the shellcheck gate uses — tracked files PLUS
-# untracked-and-not-gitignored ones — so a brand-new script is checked by its own
-# first `make check` rather than from the commit that tracks it.
+# scripts/README.md, the only map from a script to the gate that runs it. The
+# checking is devtools/docs/scriptdocs, whose package comment says what counts
+# as a mention; this script selects the files with the shellcheck gate's query,
+# tracked plus untracked-and-not-gitignored.
 #
 # Usage:
 #   check-script-docs.sh [--readme PATH] [script.sh ...]

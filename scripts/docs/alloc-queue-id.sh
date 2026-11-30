@@ -1,52 +1,12 @@
 #!/usr/bin/env bash
 #
-# alloc-queue-id.sh — allocate backlog Q-IDs by claiming a ref on the remote.
+# alloc-queue-id.sh — allocate backlog Q-IDs by claiming `refs/queue-ids/QN` on
+# the remote, one per title. Each title is searched for near-duplicates before
+# its claim; candidates print to stderr and never block, so `ID=$(...)` works.
 #
-# A shared `**Next ID:** QN` counter cannot do this job. A counter is a single
-# mutable line, so two sessions filing a row concurrently always take the same
-# ID and always conflict on the same line — by construction, not by luck.
-# Resolving it means renumbering: the row, its `<a id="QN"></a>` anchor, every
-# `(#QN)` cross-reference, the plan doc, the PR body, the commit subject — and
-# again on every rebase.
-#
-# A ref name is a compare-and-swap register: creating one that already exists
-# fails server-side, atomically, with no lock to acquire or release. Claiming
-# `refs/queue-ids/QN` therefore hands concurrent sessions distinct IDs with no
-# shared mutable state, and nothing to clean up when a session dies mid-task.
-#
-# Two properties worth preserving if this is ever rewritten:
-#
-#   1. Every claim points at the repository's ROOT COMMIT, not at the caller's
-#      branch tip. A ref is a GC root: claims pointing at `claude/*` tips would
-#      pin every squash-orphaned branch history in the repo, forever. Pointing
-#      them all at one already-permanent object retains nothing new — the refs
-#      cost ~64 bytes each in packed-refs and nothing else.
-#   2. The claim must fail on an EXISTING ref name. `git push <sha>:<ref>`
-#      cannot be used for this: when the ref already exists and points at the
-#      same sha, push reports "Everything up-to-date" and exits 0, so the
-#      caller concludes it won a race it actually lost. The create-ref API
-#      returns HTTP 422 "Reference already exists", which is unambiguous.
-#
-# IDs are sparse, not dense. A session that claims an ID and then never files
-# a row leaves a hole; that is expected, not a leak. Refs are never deleted:
-# the namespace is the record of which IDs have been used, and deleting one
-# would let a retired ID be reissued. Measured 2026-08-03: 10 of 240 claims
-# never became a row, so the space is consumed about 4% faster than rows are
-# filed.
-#
-# There is NO no-reserve report. `--peek` printed the next free ID and claimed
-# nothing, which is the `**Next ID:** QN` counter this script replaced, reborn
-# as a flag: two sessions reading it concurrently read the same answer, and the
-# one that merged second paid the renumber. Knowing the next ID without taking
-# it has no use that survives the session, so the only way to learn an ID is to
-# hold it.
-#
-# Every ID takes a title, because this is the one place every row passes through
-# and the near-duplicate search needs text to match on. An optional
-# argument would be a gate nobody passes through, so titles are mandatory and
-# `-n <count>` is gone: the count is however many titles you give, and each gets
-# its own search. The search runs BEFORE the claim, so noticing a duplicate
-# costs no ID; it prints to stderr and never blocks, so `ID=$(...)` still works.
+# Two traps for a rewrite: every claim points at the repository's root commit,
+# never a branch tip, and the claim must fail on an existing ref, which
+# `git push <sha>:<ref>` does not.
 #
 # Usage:
 #   alloc-queue-id.sh "<title>"              # claim and print one ID
