@@ -210,10 +210,13 @@ Two facts there decide the experiment, and re-deriving them costs a session:
   **`-race` is not part of `make check` at all**, and the full workspace race tier measures ~12–14 % mean CPU on an 18-core machine: far too little to tell two configurations apart.
 - **Only the cold-cache case is CPU-heavy — and this applies to every tier, not just lint.** Since `-trimpath` made the test-result cache shared across worktrees, a warm gate runs at ~12–14 % CPU and no throttle setting is load-bearing.
   **`GOCACHE` is the cache that has to be cold**, not `GOLANGCI_LINT_CACHE`: bust only the latter and a module lints in ~1 s off the warm Go build cache.
+  Cold, `cmd/agc` lints in 29 s at 54 % mean CPU, enough to separate candidates, and each trial writes about 1.1 GB into `tmp/`.
   The same trap catches the unit tier — `go test -count=1` with a warm build cache defeats only the *result* cache, leaving a few suites waiting on timers and envtest, which measured 18–36 % CPU and an identical 40 s at every `jobs` from 4 to 24 (`INVALID`).
   Warm, every tier here is execution-bound and cannot discriminate between settings; bust `GOCACHE` or expect a null.
 
 **Confirm the workload actually loaded the machine before believing any comparison.** Sample CPU busy% for the duration of each run and discard a trial where no configuration reaches ~50 %: an undersized workload returns identical timings for every configuration and reads as a clean result rather than an absent one.
+Two workload choices produced exactly that before the check existed: `cmd/agc` alone ran an identical 14 s under all three candidates with jitter at the idle floor, and the full workspace race tier an identical 42 s at 12–14 % mean CPU.
+The threshold is judged per trial, against the highest CPU% any candidate reached, and never per row: a restrictive candidate showing low CPU is the effect under measurement (`taskpolicy -c utility` runs the cold-cache lint at 37–39 % because the clamp is working), and a per-row version of the check once marked exactly those rows `INVALID`.
 [`scripts/agent/validate-throttle.sh`](../../scripts/agent/validate-throttle.sh) enforces this and marks such a trial `INVALID`; [`scripts/agent/qos-cluster-probe.sh`](../../scripts/agent/qos-cluster-probe.sh) measures the compute ceiling a candidate prefix can reach.
 Calibrate any new instrument against a known-saturating load first — a null result is only evidence if the instrument can see a positive.
 
@@ -242,6 +245,9 @@ On a loaded dev box that manufactures wall-clock failures that are indistinguish
 Run the gate as plain `make check`; reproduce a CI-only behaviour with a workflow dispatch rather than by exporting `CI`.
 
 On macOS the I/O demotion matters as much as the CPU demotion: an unthrottled build already runs at a lower QoS than WindowServer yet still trips the watchdog, so the fix is throttling the build's I/O so the compositor's I/O isn't stuck behind it — and `taskpolicy` is the only macOS way to express that (there is no `ionice`).
+
+**Memory is not a throttle input.** The failure is CPU and scheduling contention, and the builds that froze the desktop ran with RAM to spare, so everything `local-throttle.sh` sizes for a build is sized by cores.
+RAM enters only the `workers` verb, which sizes sessions rather than a build ([parallel-dispatch.md](parallel-dispatch.md#concurrency-and-contention)).
 
 **Demote the two separately; don't clamp QoS.** The macOS prefix was `taskpolicy -c utility` until Q441.
 A `-c` clamp does more than deprioritize — it confines the entire build to one CPU cluster at a pinned frequency (21 % of an M5 Max on synthetic load, 37–39 % mean CPU on a real cold-cache lint), and because `-c` only ratchets QoS *down* there is no higher tier to select.
@@ -284,8 +290,14 @@ Two safety nets cover that gap, both reusing `scripts/agent/local-throttle.sh` s
   Only when the throttle cannot be applied to a `-race` at all does it **`deny`**, with the specific reason, rather than let the run through unthrottled: the command holds more than one `go build`/`go test` invocation to throttle (one prefix, two places to put it), or the probe that resolves the prefix could not run.
   For the first, add the prefix manually or split the invocations onto separate commands; for the second, use the `make` target or retry, since a probe that failed under load usually answers on the next call.
 
+Two reasons sit under those outcomes.
+The `allow` on the bare form is a grant of its own, since no committed settings file grants `go build` or `go test`; it is also what keeps a contributor's own `Bash(go test *)` allow rule working, because the rewritten `taskpolicy … go test …` no longer matches that rule.
+The compound form is asked and never allowed because Claude Code does not document how one `PreToolUse` hook's `allow` composes with another hook's `ask` or `deny`, so the hook never allows a command a guard might care about.
+`-race` is singled out because it multiplies CPU, memory and I/O by roughly 5 to 10.
+
 The decision is [`devtools/agent/gothrottle`](../../devtools/agent/gothrottle), a Go program over a real shell parser (`mvdan.cc/sh`); the shell file is the entry point that resolves and execs it, and its failure paths (no Go toolchain, a build error, an unparseable command) are silent, so the hook is never the reason a Bash call fails; the one exception is a `-race` whose prefix could not be resolved, below.
 It became Go for the same reason the since-retired `pipedgate` did (Q708): 178 of the shell version's 423 lines hand-rolled a shell-grammar scanner, which is the parsing-density criterion in [technical-debt.md](technical-debt.md#a-shell-gate-becomes-a-go-devtool-on-parsing-density-not-length).
+The entry point caches the binary in `.build/` because the hook fires on every Bash call: a cold `go build` costs about 1.6 s and an up-to-date one still about 226 ms.
 
 **Set `GOTHROTTLE_DEBUG` to find out why the hook said nothing.** Silence is the failure contract, and it is also why a failure here is unattributable: every silent path across the entry point and the binary ends in exit 0 with empty stdout, so the suite could only ever report `got decision= reason=` (Q703).
 With the variable set, each path names itself on stderr, and the probe that resolves the throttle prefix reports whether it *failed* or reported throttling *off*, which are otherwise the same empty string.
@@ -308,6 +320,10 @@ So [`claude-go-throttle-hook-test.sh`](../../scripts/agent/claude-go-throttle-ho
 Left as a decision it reddens 12 assertions at once, and a thirteenth that checked `deny` alone passed while asserting nothing it named.
 The retry keys on the probe's own trace line, which no decision defect can reach, so it cannot turn a real failure green.
 The suite also runs the entry point from a mirror of the repo layout, which fixes the expected prefix instead of deriving it per platform and retires a SKIP that passed the suite having asserted nothing wherever `local-throttle.sh` reports throttling off; one case stays on the default path, to assert the hook still reaches the repo's own script.
+The mirror can catch the entry point reading the wrong path relative to itself; it cannot catch the real file being absent, moved or non-executable, which is silent by design and would leave every `-race` in every session unthrottled.
+That case asserts no decision, because its probe is the real script under the real 5 s budget and five retries are a bound, not a guarantee.
+It asserts what both outcomes carry: a rewrite carries that script's prefix, and a deny that outlasts the retries names its path.
+Whether the script is there is read from the probe's exit status and not its output, since `prefix` prints nothing and exits 0 on an unsupported OS, which is what a missing script's empty output looks like.
 
 What counts as an invocation is a `go` token in **command position** — including behind an allowlisted wrapper (`timeout 900 go test -race …`, Q696), which the scanner missed entirely because `go` is an argument there.
 The allowlist (`wrappers` in the Go package) names the wrappers whose own options and operands can be skipped safely; a name it does not list, or an option its spec does not describe, stops the peel and the command passes through unthrottled rather than have the prefix guessed into the wrong place.
@@ -315,10 +331,12 @@ Quoted strings and heredoc bodies parse as words rather than commands, so a `git
 One consequence worth knowing: a `go` inside a heredoc fed to a shell is still not seen.
 The behaviour is covered both directions by the package's table test and, end to end, by [`scripts/agent/claude-go-throttle-hook-test.sh`](../../scripts/agent/claude-go-throttle-hook-test.sh) (run under `make scripts-test`).
 
+On macOS it is always active outside CI, since a Mac has a desktop to protect.
 It is a no-op everywhere the throttle would only slow things down for no benefit, so those runs go at full speed:
 - **CI** — the `CI` environment variable is set (GitHub Actions et al.).
 - **Headless / SSH Linux shells** — no graphical session (`DISPLAY`/`WAYLAND_DISPLAY` unset), so build servers and remote shells are unaffected.
 - **Unsupported OSes** — native Windows (Git Bash/MSYS); use WSL2, which reports as Linux and follows the Linux rule.
+  WSLg sets `DISPLAY`, so a WSL desktop session is throttled and a headless WSL shell is not.
 
 To opt out locally (e.g. a machine with cores to spare), set `GAG_LOCAL_THROTTLE=off` for the run: `GAG_LOCAL_THROTTLE=off make check`.
 Don't set `CI` for this: it also switches on every CI-only branch in the gates, such as a missing `python3` failing the run where a local run skips.
@@ -426,6 +444,16 @@ The multiple is not an optimum: no crossover could be measured, because on an 18
 What the same runs do establish is that 130 suites on 18 cores, an oversubscription of 7.2x, costs nothing against any capped run, and that CPU-seconds is flat across every width (528-582s), so oversubscription wastes no CPU at that ratio.
 4x sits inside the only band shown to be harmless.
 A count the OS will not report leaves the run **uncapped**, never serialized.
+
+**Why the cap is above 1x at all:** these suites are dominated by process creation, not computation.
+Measured 2026-09-16 over `make scripts-test`, 63% of the fan-out's CPU was system time (339s sys against 196s user), so a cap at 1x vCPUs idles cores whenever a suite blocks, and the cap itself becomes the constraint.
+
+**The count is the host's, so it is right only on a lane with no cgroup CPU quota.** The unit is logical CPUs, where `jobs` counts physical cores: a runner has no desktop to keep responsive and is provisioned in vCPUs.
+Neither lane this repo runs sets a quota: every job is `ubuntu-latest` unless a `workflow_dispatch` routes it to `gag-ci-scaleset`, whose RunnerTemplate takes CPU requests with no limit on purpose, so a worker bursts to its whole node.
+A lane whose template set `limits.cpu`, as `deploy/templates/kata-dind` does, would need `compute_ci_jobs` re-derived from the quota.
+
+`fanout-jobs` is the only `local-throttle.sh` verb that answers on CI.
+`jobs`, the QoS prefix, the lock and the slot count stay off there, because each protects a desktop or arbitrates between sibling sessions, and a runner has neither.
 
 Capping cuts per-suite inflation and is not known to cut the job's wall time; those are different quantities and this row's evidence only reaches the first.
 
@@ -1659,6 +1687,23 @@ It reads that registry rather than keeping a list of its own, so a tier added th
 It matches at command position, and peels an allowlist of wrappers first, so a tier behind `timeout`, `nice`, `stdbuf`, `xargs`, `env` or a `bash -c` body is still seen; nested shells are followed to a depth of three (`MAX_NESTING` in the hook), and past that it stops looking and says nothing, so a launch buried deeper escapes.
 Everything off the registry (`make check`, an ad-hoc `go test`) is still the prose rule above and nothing more.
 This is the half foreground-guard leaves open: that guard denies a *foreground* heavy tier and names `run_in_background: true` as the fix, then exempts the backgrounded form outright (measured 2026-09-16 against foreground-guard 0.7.0 by driving its hook), so the launch that needs the handle is the one it passes silently.
+The same measurement showed the registry's `hint` field reaching only the foreground deny, so it is not a way to carry this instruction.
+
+Why a hook, and why this shape:
+
+- **A hook is the only rung that sees the launch.** The wrapper and a doc line telling sessions to use it were not enough, since nothing reached for it, and CI cannot observe the event at all: the launch happens in a dev session, not in a workflow.
+- **It denies and does not ask**, because the fix is a command that fits in the reason, so the model applies it in its own loop and nobody is interrupted.
+- **Anchoring to command position is the hook's job, not the registry's.** Five of the seven registered patterns carried no command anchor when the hook was written (only the two `scripts/dogfood/*.sh` ones did), so a search over the raw command string would deny a backgrounded `git grep -n 'make e2e' docs/` or a `git commit -m` whose message names a tier.
+  The registry is shared with foreground-guard, a plugin this repo does not own, so anchoring the patterns there would move that guard's matching too.
+- **Only the numeric registry form (`{regex: ms}`) is read.** The target-aware form (`{command: {glob: ms}}`) needs foreground-guard's own argument matching to decide, so the hook stays silent on one, and the suite asserts the live config carries none, which is what makes the gap loud the day somebody adds one.
+- **The wrapper table is not gothrottle's.** That hook omits `nice` and `taskpolicy` because a throttled `go` is already handled; here `nice -n 10 make test-race` is a real launch the hook has to see.
+
+[`record-launch-guard-test.sh`](../../scripts/agent/record-launch-guard-test.sh) also asserts a property over every deny: the command the deny hands back, fed to the hook again, must produce silence.
+A paste that still denies is a fix that does not fix, and a paste that goes silent while a registered tier still runs unwrapped is worse, because the session complies and the launch escapes.
+`make test-race; make e2e` did exactly that with a front-pasted wrapper: the first member was then wrapped, which silenced the hook, while the second tier launched with no handle.
+The property has two limits.
+It is only as strong as the predicate it round-trips through: with a per-string exemption in place of the per-command one, the pasted string went silent for the same reason the original bypass did, so one defect hid both itself and its detector.
+And it constrains the deny path alone: a hole in the match path produces no deny, so no paste and nothing to check, and a green round-trip means the fixes offered are fixes, never that every launch is caught.
 
 ```bash
 scripts/agent/record-launch.sh make check > tmp/check.log 2>&1
@@ -1679,6 +1724,11 @@ Two properties make a record safe to act on, and both are asserted against real 
 Two constraints come with it.
 The run must not read stdin, because a background process group that reads the terminal takes SIGTTIN and stops, which is why the example redirects to a log, the shape a background run wants anyway.
 And the wrapper owns the run: killing the wrapper stops the run, because a live process whose record has just been deleted is the state the record exists to prevent.
+
+The wrapper warns on stderr when a live record already names the same command in the same worktree.
+Measured 2026-08-29: two `make check` runs went live in one worktree, both redirected to the same log by habit, and the second launch's truncation left an interleaved file that still read as one coherent gate run, a green status beside a log describing a different tree.
+The log path is the caller's redirect, which the wrapper is never told, so the warning names the other run and leaves the caller to pick a different log or stop it.
+It warns and does not refuse, because a deliberate second run of the same command is legitimate and the wrapper cannot tell the two apart.
 
 ##### The pr-sentinel watcher is the exception: no wrapper, no redirect
 

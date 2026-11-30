@@ -57,6 +57,8 @@ Four practical notes:
 Workers are task chips, never `Agent`/`Task` sub-agents.
 `session-orchestrator` §1 owns the rule and the reasoning; what is local is that a `PreToolUse` hook (`scripts/agent/claude-no-subagent-workers-hook.sh`, wired in `.claude/settings.json`) fires when a spawn looks like a worker — it requests its own worktree, or its prompt carries PR-producing verbs (`gh pr create`, `git push`/`commit`, "open a PR", self-heal, `implement Q<NN>`) — and asks for confirmation, pointing back here.
 It is a soft nudge (`ask`, not a block) tuned for low false positives: read-only agent types (`Explore`, `Plan`) pass untouched, so legitimate research and build agents are unaffected.
+What the rule protects: a sub-agent shares the dispatcher's session, has no worktree or branch of its own, cannot open and self-heal its own PR, and dies when the dispatcher's turn ends.
+The hook asks because it is stateless and cannot know whether a dispatch run is under way, so a false positive has to cost one keystroke and not a broken workflow.
 
 ## The worker contract (self-healing)
 
@@ -124,15 +126,32 @@ scripts/agent/pr-mergeability-watch.sh <pr>
 [`pr-mergeability-watch.sh`](../../scripts/agent/pr-mergeability-watch.sh) narrows the self-managed fallback to four fields, `state`, `mergeStateStatus`, `baseRefName` and `headRefOid`.
 It never reads the PR body or any comment stream, so nothing a third party can write reaches the session that acts on its exit; `baseRefName` is a branch in this repository rather than authored text, and the watch refuses one that is not a plain refname instead of quoting it into the wake.
 A second read, through `gh api graphql`, asks whether the PR is in the merge queue and for its latest `RemovedFromMergeQueueEvent`; the same boundary holds there, with the event's `reason`, timestamp and commit each refused unless they match a fixed shape.
+What admits a field is whether its value can carry authored characters, not how few fields there are: `headRefOid` is an object name git computed from content, so an author chooses which commit and never which characters, and it is refused unless it is forty hex digits.
 The base is read because the wake has to name a branch, and a stacked PR told to rebase onto `main` absorbs its own base into its diff (Q839).
-The wake names the base and never a `git rebase --onto` line: that needs the old base head, which `merge-base` cannot recover once the base has been force-pushed.
 It carries no CI output, so a batch of them does not fill the dispatcher's context with logs for failures the owning worker is fixing.
+
+**The base is armed as well as read, because a stack's shape is not in any single reading of it.** GitHub retargets a PR whose base branch is deleted, so a child stacked on its parent's branch reads `baseRefName` `main` the moment the parent merges, as an ordinary PR does, and the difference shows only against the base the watch armed on.
+Measured 2026-09-04 on `karlkfi/claude-bouncer`: three stacked children all read `main` at conflict time and all three carried `automatic_base_change_succeeded`.
+That decides the remedy.
+Where the parent squash-merged, its work is on the trunk as one commit the child does not descend from, so a plain `git rebase origin/main` re-applies the parent's commits: most drop or conflict, and one carrying a change the trunk no longer has comes back as the child's own, at exit 0.
+The repair is `git rebase --onto`, which needs the parent's pre-merge head, and that head outlives the branch at `refs/pull/<n>/head` (measured the same day on six merged-and-deleted branches across two repositories, three of them sixteen days old).
+So a retarget wake carries the `--onto` line, with the fork point named where one `gh pr list --head <old base> --state merged` read recovers it; that read fires once and admits two machine values under the same patterns.
+Every conflict wake also carries the reading that permits its command, because a `--onto` from a wrong base replays nothing, reports no error and leaves a branch that looks rebased.
+
+Four smaller rules of the watch, each with its reason:
+
+- **`UNKNOWN` is not a conflict.** GitHub computes mergeability asynchronously and reports `UNKNOWN` while it does, so treating it as `DIRTY` would wake the dispatcher for every freshly pushed PR.
+- **`BEHIND` wakes by default**, with the read that settles it in the wake, since only a strict required-status-checks rule with no merge queue blocks a behind branch; `--ignore-behind` keeps polling through it for a base where that read came back non-strict or queued.
+- **The budget counts time the process spent sleeping, not wall clock**, so a stubbed sleeper advances it deterministically and the timeout is assertable.
+- **An unrecognised flag is a usage error.** A watch launched in the background prints nothing where the caller is looking, so an ignored flag would read as armed.
+  There is no `--head` to pass: the watch takes a PR number and pins to whatever head its first poll reads.
 
 On `conflict` the dispatcher wakes the owning worker; the worker rebases onto the branch the wake names, re-runs the gate, pushes, and relaunches its own pr-sentinel watcher.
 
 **`head_change` is the fourth exit, and it is the only signal a push under a green PR produces.** The Q956 re-vendor brought it: the watch arms on the first readable head and exits when a later poll reads a different one, because whatever was verified against the armed head is void and the PR stayed mergeable throughout, so nothing else moved.
 A conflict outranks it, since the rebase a `conflict` asks for moves the head anyway and that signal regenerates.
 A head that is not a whole object name is a reading not taken, so it arms nothing and fires nothing rather than being compared.
+The wake prints both object names in full, because `gh run list --commit` matches the whole name and returns an empty list at exit 0 for a prefix, which reads as a commit nothing has run on.
 Treat the exit as a re-arm rather than as the end of the coverage.
 
 **`dequeued` is the fifth, for the eviction that changes none of those fields.** A PR the merge queue removes stays `OPEN` and `CLEAN`, so the watch reads the queue itself and exits when a removal newer than its first reading appears, or when a PR it saw queued has left the queue on two readings in a row.
@@ -236,6 +255,7 @@ The mechanics here:
   That is three calls, not two: `--assess` before the rebase, `--rebased` once the rebase is pushed, and `--confirm` after CI is green.
   The middle one is what re-measures against the commit the rebase produced, so skipping it leaves `--confirm` waking on a head the assessment never looked at.
   A conflict anywhere else changes what was reviewed, so it wakes the maintainer instead.
+  It is a script and not a rule in a prompt because the decision is four checks against two APIs plus a merge probe, re-derived on every eviction: prose gets it wrong silently, and the failure is an unattended merge of something nobody read.
   A read the checker could not take is a third answer, not a refusal: it exits 2 naming what it could not measure, because a `gh` failure otherwise reads as a measured "not OPEN", "not queued", or "nobody enqueued it", and that reason is what a later reader has instead of the eviction.
 - **`ELIGIBLE` is the authorization, not the mechanism.** Once the verdicts pass, the re-enqueue runs through the same mutation as a first enqueue.
   Report the verdict and its `measured:` line either way, so the decision is auditable; hand the re-enqueue to the maintainer whenever either verdict fails.
@@ -471,6 +491,7 @@ The local probe now runs first and the paginated timeline read stays behind the 
   That was filed upstream as [claude-skills#129](https://github.com/karlkfi/claude-skills/issues/129) rather than patched here, because an unmodified vendor is what keeps the next fix a clean overwrite, and the Q956 re-vendor is that fix arriving, so `UNMEASURABLE` is back and an absent record now means the assessment never ran.
   `--confirm` fails closed either way, since neither is `ELIGIBLE`.
   Records accumulate and the last one governs, which keeps a refusal that short-circuited before probing from erasing the measurement an earlier one took.
+  An `UNMEASURABLE` record carries whatever had been measured before the read failed, so a queue or timeline read that dies after the merge probe still preserves the conflict set the rebase is about to erase.
   That trade has an expiry, and [skills.md § Vendored from the skills repo](skills.md#vendored-from-the-skills-repo) records where it stands: this file is still an unmodified vendor and `make vendored-skills-check` holds it there, while `queue.py` is the one declared fork, so a fix there is a re-vendor rather than an overwrite (Q890, Q956).
 
 - **It is not a registry.** `tmp/` is gitignored and session-local; nothing reconciles it and no gate reads it.
