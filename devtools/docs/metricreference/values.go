@@ -7,17 +7,15 @@ package main
 // reaches only one — eviction_retries_total is Both, and cause="vanished" is
 // emitted from a scale-set-only file.
 //
-// Deriving the value set is what keeps the answer off a hand-kept list. Three
-// shapes carry a label value to a Prometheus call in this tree:
+// Three shapes carry a label value to a Prometheus call in this tree:
 //
 //	direct     WithLabelValues(…, reapReasonJobAbandoned)
 //	local      a variable the enclosing function assigns from a literal or const
 //	parameter  a value the caller supplies, resolved one hop up
 //
-// Anything else is left underived, and an underived label simply carries no
-// values — the same one-sidedness the contradiction check has. A value the
-// derivation misses is invisible here; a value it finds is one the source
-// demonstrably emits, which is what the checks are entitled to assert on.
+// Anything else is left underived, and an underived label carries no values. A
+// value the derivation misses is invisible here; a value it finds is one the
+// source demonstrably emits, which is what the checks may assert on.
 
 import (
 	"go/ast"
@@ -158,11 +156,10 @@ type decl struct {
 // the seams that carry a label value cross packages: the scale-set listener
 // reaches the shared counter through runnercore's PollErrorRecorder.
 //
-// A bare name is not an identity — 58 of the AGC's 580 function names have more
-// than one declaration — so every call is placed against a declaration before
-// its arguments are read. Reading argument N off a call to a same-named function
-// that holds the value somewhere else would invent a label value, and an invented
-// value produces findings rather than suppressing them.
+// A bare name is not an identity, so every call is placed against a declaration
+// before its arguments are read: argument N of a same-named function that holds
+// the value somewhere else would be an invented label value, which produces
+// findings rather than suppressing them.
 type resolver struct {
 	consts    map[string]map[string]string // dir -> ident -> string value
 	funcs     map[string][]decl            // bare name -> every declaration of it

@@ -1,18 +1,10 @@
 // Command usespin fails a build when a GitHub Actions `uses:` reference is not
-// immutably pinned.
-//
-// actionlint — v1.7.12, the version tools/ pins — validates that a `uses:` ref is
-// present and well formed, not that it is a commit SHA. Measured against that build:
-// `actions/checkout@v7.0.1`, `@v4` and `@main` all exit 0, and it resolves the
-// action's `with:` inputs against the tag's metadata while doing so, so it reads the
-// ref and simply never asserts 40-hex. A tag is mutable by whoever owns the action,
-// and a step runs with the job's token, so a tag-pinned `uses:` is a supply-chain
-// hole no other gate in this repo closes — Dependabot bumps pins, it cannot stop one
-// being written.
+// immutably pinned. Why a tag will not do, and what actionlint leaves
+// unasserted: docs/operations/release.md § Actions are pinned to full commit
+// SHAs.
 //
 // Rules by reference shape. Every shape GitHub accepts is either matched or
-// rejected; an unrecognized one is a finding, never a skip, because a gate that
-// passes what it cannot classify protects nothing:
+// rejected; an unrecognized one is a finding, never a skip:
 //
 //	owner/repo@<sha>                          remote action
 //	owner/repo/path@<sha>                     remote action in a subdirectory
@@ -20,18 +12,15 @@
 //	  — all three: 40-hex SHA plus a version comment
 //	./path                                    local action or reusable workflow;
 //	  exempt from pinning, it is in-tree code the same PR reviews
-//	docker://image@sha256:<64-hex>            Docker image; digest required, for
-//	  the reason a tag will not do above
+//	docker://image@sha256:<64-hex>            Docker image; digest required,
+//	  since an image tag is as mutable as an action's
 //
-// The version comment (`@<sha> # v7.0.1`) is required rather than cosmetic: it
-// is what Dependabot reads to learn which release a SHA is, so a pin without one
-// is a pin nothing will ever bump. Every reference in the tree already carries
-// one, so this costs no migration.
+// The version comment (`@<sha> # v7.0.1`) is required: it is what Dependabot
+// reads to learn which release a SHA is.
 //
 // Only the three places GitHub defines `uses:` are walked — jobs.<id>.uses,
-// jobs.<id>.steps[].uses, and an action's runs.steps[].uses. That is what makes
-// the gate immune to the word appearing in a comment or inside a `run:` block,
-// both of which occur in this repo's workflows and would defeat a regex.
+// jobs.<id>.steps[].uses, and an action's runs.steps[].uses — so the word in a
+// comment or inside a `run:` block is never read as a reference.
 //
 // Usage:
 //

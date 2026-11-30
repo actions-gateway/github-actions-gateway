@@ -2,10 +2,6 @@
 // share: one block of keyed records, one per line, merged by key set-semantics
 // with row order reconstructed.
 //
-// It replaces scripts/lib/merge-keyed-records.awk, which three drivers called
-// and none could unit-test — every suite drove a whole driver end to end, so
-// the order reconstruction below was only ever exercised through a file merge.
-//
 // The caller supplies the key reader, which is the only file-specific knowledge
 // involved. A record whose key is empty is not well formed, and that is what
 // makes an unparseable block a fallback rather than a guess.

@@ -292,13 +292,10 @@ func TestDashboardVariablesAreSubstituted(t *testing.T) {
 // The substitution must not become a way for a malformed expression to pass: the
 // stand-in goes in, and what surrounds it still has to parse.
 //
-// Two things make the assertion real, and both were needed. It is on the error's
-// CONTENT, because an unsubstituted `$__range` also fails to parse and a test
-// accepting any error would pass with substitution removed entirely. And the
-// malformation is placed AFTER the variable: the parser reports its first error,
-// so a broken paren ahead of the variable is reported either way and the content
-// assertion cannot discriminate. Trailing parens put the variable first, so
-// removing the substitution changes the reported error to `'$'` and this fails.
+// The assertion is on the error's CONTENT, because an unsubstituted `$__range`
+// also fails to parse. And the malformation is placed AFTER the variable: the
+// parser reports its first error, so trailing parens put the variable first,
+// and removing the substitution changes the reported error to `'$'`.
 func TestSubstitutionStillParsesTheRest(t *testing.T) {
 	body := strings.Replace(varDashboard, `/ 3600 * $rate`, `/ 3600 * $rate))))`, 1)
 	// A needle that matches nothing leaves the fixture intact and the test
@@ -321,18 +318,14 @@ func TestSubstitutionStillParsesTheRest(t *testing.T) {
 	t.Fatalf("a malformed expression around a substituted variable should still fail; got %v", findings)
 }
 
-// Grafana supplies the `__`-prefixed variables and no dashboard declares them, so
-// reporting one as undeclared names a cause that cannot be true and invites the
-// repair of inventing a templating entry to satisfy the gate. Both positions are
-// covered because they fail differently: inside a quoted matcher an unsubstituted
-// name still parses and only the finding misfires, while in scalar position it
-// reaches the parser and dies there.
+// Grafana supplies the `__`-prefixed variables and no dashboard declares them.
+// Both positions are covered because they fail differently: inside a quoted
+// matcher an unsubstituted name still parses and only the finding misfires,
+// while in scalar position it reaches the parser and dies there.
 //
 // The body is built by concatenation rather than substituted into varDashboard.
 // That fixture is JSON inside a Go raw string, so its quotes are already
-// backslash-escaped and a needle written with bare quotes silently matches
-// nothing — leaving the test running the unmodified fixture and asserting
-// something another test already covers.
+// backslash-escaped and a needle written with bare quotes matches nothing.
 func TestGrafanaBuiltinsAreNotReportedUndeclared(t *testing.T) {
 	for _, expr := range []string{
 		`rate(thing_total[$__interval]) * $__interval_ms / 1000`,

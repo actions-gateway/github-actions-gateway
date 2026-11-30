@@ -7,14 +7,8 @@
 // of N source lines contributes N-1 interior breaks; a one-line paragraph
 // contributes none, because it has no break to place. Headings, tables, code
 // fences, front matter and list markers are not paragraphs and contribute
-// nothing.
-//
-// Blocking with a parser rather than a line classifier is the whole point. A
-// regex-based reconstruction of this metric read 94.07% on a tree that was
-// above 99%, because it counted every list continuation and bullet as a prose
-// line that failed to end a sentence. The published figure and the
-// reconstruction disagreed by six points, and neither could be checked against
-// the other.
+// nothing. A line classifier in place of the parser counts every list
+// continuation and bullet as a prose line that failed to end a sentence.
 //
 // A line ends at a sentence boundary when its last non-space character is
 // terminal punctuation (. ? ! :), optionally followed by closing delimiters
@@ -24,20 +18,13 @@
 // A break the author placed on purpose is not residue. CommonMark hard breaks
 // (two trailing spaces, a trailing backslash), a trailing <br>, and a GitHub
 // alert marker on its own line all render as a break, so mdreflow keeps them.
-// Counting them blames an author for a break the format requires: on a
-// tree measured 2026-08-12 they were 17 of 59 apparent residue lines, and every one was
-// correct as written.
 //
 // Residue is what remains: interior breaks that sit mid-sentence. Those come
 // from paragraphs mdreflow declines to touch (`make md-reflow-explain` names
 // each one and why). A residue line in a paragraph mdreflow would reflow means
-// the tree is simply unformatted: run `make md-reflow`.
-//
-// The two counts should reconcile, and where they do not the gap is a finding
-// rather than a rounding error. On that same tree, 20 residue lines matched
-// --explain exactly and 22 sat in MkDocs admonition bodies mdreflow never
-// reports: an admonition reflows while it holds one block and silently leaves
-// scope once it holds two.
+// the tree is simply unformatted: run `make md-reflow`. Where the two counts do
+// not reconcile, the gap is a finding: that page's § What stays hard-wrapped,
+// and why it stays that way.
 //
 // Usage:
 //

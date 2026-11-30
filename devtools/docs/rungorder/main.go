@@ -1,21 +1,11 @@
 // Command rungorder reconciles the order of the classic admission ladder's rungs
 // as the design doc lists them against the order Provisioner.Admit evaluates
-// them in.
+// them in. The order is load-bearing: the rate rung comes last so that nothing
+// refuses after the bucket has been charged.
 //
-// The ladder's order is load-bearing, not presentational. The rate rung comes last
-// precisely so that nothing refuses after the bucket has been charged. A doc that lists
-// the two the other way round describes a system with different failure modes from the
-// one that ships.
-//
-// It drifted undetected: 04-operational-flows.md listed Rate before Ceiling until an
-// unrelated edit to that paragraph happened to catch it. Prose and code are the two
-// halves nothing paired.
-//
-// The code side is read from the AST rather than by grepping for the constants:
-// order is the whole question here, and a grep reports file order for a
-// declaration list as readily as for an evaluation sequence. Taking the rungs
-// from Admit's own body in position order means the checker reads the sequence
-// the gate actually walks.
+// The code side is Admit's own body in position order, read from the AST: a
+// grep for the constants reports file order for a declaration list as readily
+// as for an evaluation sequence.
 //
 // Usage:
 //
@@ -23,8 +13,7 @@
 //
 // Exits 1 on a finding, 2 on a read it could not take. A read it could not take
 // is never a pass: a doc block that has moved, or an Admit this cannot find, is
-// reported rather than treated as agreement, because a check whose subject is
-// absent has verified nothing.
+// reported rather than treated as agreement.
 package main
 
 import (

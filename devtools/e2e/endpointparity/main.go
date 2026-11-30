@@ -1,17 +1,10 @@
 // Command endpointparity fails when the AGC calls a GitHub REST endpoint the
-// e2e fake does not serve.
+// e2e fake does not serve. Why: docs/development/kind-iteration.md § A new
+// GitHub REST call has to reach the fake too.
 //
-// A run read was once added to the eviction path. test/fakegithub served two paths
-// on that prefix and 404'd the rest, so the drained-worker spec failed thirteen
-// merge-queue entries while the PR that introduced the call stayed green. The
-// venue and the code it exercises had drifted apart with nothing comparing them:
-// the fake's endpoints were a list somebody maintained by hand, and a list is
-// only ever as fresh as the last person who remembered it.
-//
-// So neither side is a list here. The caller side is folded out of the AGC's own
-// source at every http.NewRequest site (derive.go); the fake side is the running
-// fake answering a probe for each derived path (probe.go). Both move when the
-// code moves, which is the property a hand-kept inventory cannot have.
+// Neither side is a hand-kept list. The caller side is folded out of the AGC's
+// own source at every http.NewRequest site (derive.go); the fake side is the
+// running fake answering a probe for each derived path (probe.go).
 //
 // Two checks:
 //
@@ -19,12 +12,10 @@
 //	derivation  every request site either composes a path or is pinned as one
 //	            whose URL the caller was handed
 //
-// derivation is the one that reports the tool's own blind spot rather than the
-// venue's, and it is the load-bearing half: parity can only demand endpoints it
-// derived, so a call shape the fold stops recognising would quietly stop being
-// demanded and leave the gate green. Pins are the escape hatch, and they are
-// checked in both directions — a pin naming a site that now composes a path, or
-// no site at all, fails too.
+// derivation is the load-bearing half: parity can only demand endpoints it
+// derived, so a call shape the fold stops recognising would stop being demanded
+// and leave the gate green. Pins are checked in both directions — a pin naming
+// a site that now composes a path, or no site at all, fails too.
 package main
 
 import (

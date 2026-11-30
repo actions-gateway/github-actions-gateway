@@ -1,49 +1,35 @@
 // Command doctoc holds a page's hand-kept Table of Contents to the headings it
 // indexes. It is the checker behind scripts/docs/check-doc-toc.sh, which
-// selects the pages.
-//
-// doc-links already resolves every `#anchor` in the tree, but it can only fail
-// an anchor that is *written*: a heading the TOC never mentions has no link to
-// check, so the page's own index silently stops covering it. Measured
-// 2026-09-11 over the 20 pages carrying a `## Table of Contents`: five have
-// headings their own index never names — security-operations.md 16,
-// troubleshooting.md 12, and one each on backup-restore.md,
-// kata-dind-workloads.md and velero-backup-restore.md.
+// selects the pages. doc-links resolves the anchors a TOC writes; this covers
+// the heading the TOC never mentions, which has no link to check.
 //
 // It fails on:
 //
-//  1. An indexable heading with no TOC entry — the blind spot above.
+//  1. An indexable heading with no TOC entry.
 //  2. A TOC entry naming no indexable heading, or naming one twice.
 //  3. An entry sequence that does not follow document order, or whose nesting
 //     does not follow heading level.
 //
 // # How deep a page indexes is read off the page
 //
-// documentation-standards.md asks for h2s "plus h3 for operator docs", which
-// is a choice each page makes rather than one rule to apply to all 20. The
-// page states its choice in its own index: a TOC whose entries already name a
-// level-3 heading indexes level 3, and one that names only level-2 headings
-// indexes level 2. Nothing is registered anywhere, so a page gaining a TOC
-// needs no edit here.
+// A TOC whose entries already name a level-3 heading indexes level 3, and one
+// that names only level-2 headings indexes level 2. Nothing is registered
+// anywhere, so a page gaining a TOC needs no edit here. Level 4 and deeper are
+// never indexable: those are the procedure steps under a migration note.
 //
-// The blind spot that leaves: the gate cannot tell a page that indexes level 2
-// by convention from one that indexed level 3 and has since lost every level-3
-// entry, because both look the same from the index. It holds each page to the
-// depth the page currently demonstrates, so drift within a depth is caught and
-// a ratchet down a whole level is not. Level 4 and deeper are never indexable:
-// those are the procedure steps under a migration note, which the index stops
-// above whatever the page does.
+// So the gate holds each page to the depth it currently demonstrates: drift
+// within a depth is caught, and a page that indexed level 3 and has since lost
+// every level-3 entry is not, because it looks the same as one that indexes
+// level 2 by convention.
 //
-// Out of scope, deliberately: an entry's link *text*. The TOCs write some
-// heading titles with their code spans and some without, so holding the text
-// to the heading would be a rewrite of the pages rather than a gate on their
-// indexes — and the text is not what makes a section reachable. A heading
-// renamed within one slug therefore leaves the entry's text stale, which no
-// gate here reports.
+// Out of scope, deliberately: an entry's link text. The TOCs write some heading
+// titles with their code spans and some without, so holding the text to the
+// heading would be a rewrite of the pages, and the text is not what makes a
+// section reachable. A heading renamed within one slug therefore leaves the
+// entry's text stale, which no gate here reports.
 //
 // Slugs come from devtools/docs/markdown, the same source doc-links resolves
-// anchors against, so the two gates cannot disagree about what an anchor
-// points at.
+// anchors against.
 //
 // Usage:
 //

@@ -1,10 +1,7 @@
 // Command mergedriver is the git merge driver behind this repo's registry
 // files: one binary, one subcommand per driver, invoked by the thin
-// scripts/ entry points that git config points at.
-//
-// It replaces scripts/lib/merge-keyed-records.awk and the per-driver shell that
-// wrapped it. The set merge itself is devtools/git/keyedrecords, which is where
-// the behaviour is tested; this package is the plumbing around it.
+// scripts/ entry points that git config points at. The set merge itself is
+// devtools/git/keyedrecords, which is where the behaviour is tested.
 //
 // Every uncertainty ends the same way: re-run the plain three-way merge and
 // leave its conflict markers, with a one-line reason on stderr. A conflict

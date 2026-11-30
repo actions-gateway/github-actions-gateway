@@ -2,18 +2,16 @@
 // and summary flow metrics. It is the reporter behind
 // scripts/docs/backlog-metrics.sh, which runs the git logs and hands them over.
 //
-// The backlog process makes this possible without any recording step: every
-// mutation is an isolated commit and IDs are stable, so cumulative arrivals
-// fall out of the highest ID ever seen.
+// Every backlog mutation is an isolated commit and IDs are stable, so
+// cumulative arrivals fall out of the highest ID ever seen.
 //
 // # Two eras, one series
 //
-// The backlog was a single table at docs/STATUS.md until it moved to one
-// file per item under docs/queue/. Both eras produce the same event — an ID
-// arriving, an ID leaving — so the series is continuous across the move, and
-// the seam is reported rather than hidden: the summary prints an era boundary
-// at the cutover date and the event stream carries an `era` column, so a chart
-// over either can draw its delimiter where the storage changed.
+// The history holds the backlog as a single table at docs/STATUS.md, then as
+// one file per item under docs/queue/. Both eras produce the same event — an ID
+// arriving, an ID leaving — so the series is continuous across the move. The
+// summary prints an era boundary at the cutover date and the event stream
+// carries an `era` column.
 //
 // Two bulk commits at the seam are storage, not flow, and both are suppressed:
 // the migration adds every live item under docs/queue/ at once (each keeps the
@@ -27,21 +25,17 @@
 // Table era, on stdin: `git log --reverse -p --format='@COMMIT %as %s'` over
 // docs/STATUS.md. Within one commit, an ID present in both a `-` and a `+` line
 // is an edit (reorder, status flip, table move) — not an add or a removal.
-//
-// A diff line is a table row with no table around it, which is why the replay
-// reads cells through markdown.ParseRow rather than splitting on `|`: one
-// escaped pipe in any cell shifts every positional field after it. Only
-// Queue/Deferred rows repeat the bare ID right after the anchor
-// (`<a id="QNNN"></a>QNNN`), so an ID cell reading anything else — a
-// Progress-table row's plan link — is not an item.
+// Cells are read through markdown.ParseRow, because one escaped pipe shifts
+// every positional field after it. Only Queue/Deferred rows repeat the bare ID
+// right after the anchor (`<a id="QNNN"></a>QNNN`), so an ID cell reading
+// anything else — a Progress-table row's plan link — is not an item.
 //
 // Store era, from -store-log: `git log --reverse --name-status
 // --format='@COMMIT %as %s'` over docs/queue. One path per line, so an add and
-// a delete are the statuses git already reports and no parsing is involved.
+// a delete are the statuses git already reports.
 //
 // Removal reasons come from the docs(status) commit-subject verbs
-// (complete/prune/merge/defer); anything else is counted as "removed" — adopt
-// the verb vocabulary to make throughput honest.
+// (complete/prune/merge/defer); anything else is counted as "removed".
 //
 // Usage:
 //

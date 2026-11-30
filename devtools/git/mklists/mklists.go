@@ -1,13 +1,12 @@
 // Package mklists lifts a Makefile's whitespace-separated list assignments out
 // of the file and renders them back, so a merge driver can merge the entries as
-// a set while the rest of the Makefile merges as ordinary text.
-//
-// It is the file-specific half of the gate-lists driver; the set merge itself
-// is devtools/git/keyedrecords, reached with an identity key, because an entry
+// a set while the rest of the Makefile merges as ordinary text. It is the
+// file-specific half of the gate-lists driver; the set merge itself is
+// devtools/git/keyedrecords, reached with an identity key, because an entry
 // here is a bare word and the word is its own key.
 //
-// Confining the rewrite to a sentinel line is the safety argument: a conflict
-// anywhere else in the Makefile never reaches the list logic at all.
+// The rewrite is confined to a sentinel line, so a conflict anywhere else in
+// the Makefile never reaches the list logic.
 package mklists
 
 import (

@@ -1,25 +1,18 @@
 // Command eventreasons enumerates the condition and Event reasons the AGC emits, and
-// holds every Event reason to the runbook an operator looks it up in.
-//
-// An Event is met in `kubectl describe`, where a reason with no remedy is no help.
+// holds every Event reason to the runbook an operator looks it up in. An Event is
+// met in `kubectl describe`, where a reason with no remedy is no help.
 //
 // Two checks:
 //
 //	resolution  every recorder call's reason argument resolves to a name
 //	reference   every Event reason has a runbook entry
 //
-// resolution exists because an Event reason is an argument rather than a
-// declaration. It reaches the recorder as a literal at some sites, through a local
-// at others, and the wrappers forward it as a parameter, so a scan keyed on the call
-// name counts forwarding as emission and misses the computed cases. Every reason
+// An Event reason is an argument rather than a declaration: a literal at some
+// sites, a local at others, a forwarded parameter in the wrappers. Every reason
 // argument is placed in one of the forms placeReason lists, and what cannot be
-// placed is a finding.
-//
-// Which argument holds the reason is itself derived, not tabulated: two different
-// methods here are called Event and two are called recordEvent, and their reason
-// sits at a different index in each. Keying on the name alone read the scale-set
-// listener's action string as its reason and missed four reasons entirely, which
-// is why the index comes from the callee's own declaration.
+// placed is a finding. Which argument holds the reason is read off the callee's
+// own declaration (docs/development/testing.md § Extracting a call argument by
+// name is wrong wherever two functions share one).
 //
 // `-list <src-dir> <api-dir>` prints the same scan's reasons instead of checking
 // them, which is what the release pre-flight diffs between two refs. The
@@ -131,15 +124,11 @@ func main() {
 
 // list enumerates what the scan places, as "condition <value>" and
 // "event <value>" lines, for a caller that wants the set rather than a verdict
-// on it: the release pre-flight diffs it between two refs so the notes state
-// which reasons a tag publishes for the first time.
+// on it. Both kinds are printed; a caller takes the one it wants.
 //
 // Every way the scan can come back short is an error here rather than a shorter
 // list, because a caller diffing two refs cannot tell an empty enumeration from
-// an honest one — an unreadable ref would report every reason as new, and a ref
-// carrying a recorder shape this scanner cannot place would drop exactly the
-// reasons a release note most needs. Both sides are printed because the guards
-// establish both; a caller takes the kind it wants.
+// an honest one: an unreadable ref would report every reason as new.
 func list(srcDir, apiDir string) ([]string, error) {
 	values, err := reasonValues(apiDir, srcDir)
 	if err != nil {

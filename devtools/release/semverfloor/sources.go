@@ -30,7 +30,7 @@ import (
 // so reading it would mean tracking shell working-directory state to recover
 // two strings. It is declared below and gated instead: CheckSources fails when
 // publish.yml stops invoking that script, or invokes another script that builds
-// something, so the declaration cannot outlive what it describes.
+// something.
 
 // declaredBuild is a release binary whose build command is not derivable from
 // the Dockerfile. Each is pinned to the publish.yml step that produces it, so

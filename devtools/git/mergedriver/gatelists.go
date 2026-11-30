@@ -37,16 +37,12 @@ var orderedVars = map[string]bool{
 	"CHECK_HEAVY_GATES": true,
 }
 
-// gateListsDriver merges mk/gate-lists.mk. Only the variables it manages are
-// treated specially: each side's assignment is lifted out behind a sentinel,
-// the rest of the Makefile is merged exactly as git would have merged it, and
-// each lifted list is merged entry by entry.
-//
-// A set list runs under keyedrecords.BaseThenAdditions: inferring a reorder
-// would refuse a merge over a difference that means nothing there. An ordered
-// list runs under keyedrecords.Reconstruct, so an entry one side inserted
-// mid-list stays where that side put it rather than landing at the end, and a
-// reorder on both sides is refused.
+// gateListsDriver merges mk/gate-lists.mk. Each managed variable's assignment
+// is lifted out behind a sentinel, the rest of the Makefile is merged exactly
+// as git would have merged it, and each lifted list is merged entry by entry: a
+// set list under keyedrecords.BaseThenAdditions, an ordered one under
+// keyedrecords.Reconstruct. Why each:
+// docs/development/maintaining-backlog.md § And for `mk/gate-lists.mk`.
 type gateListsDriver struct {
 	vars    []string
 	ordered map[string]bool

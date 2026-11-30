@@ -9,13 +9,9 @@ import (
 // Level is the semver bump a commit forces. Ordered, so the window's floor is
 // the maximum over its commits.
 //
-// There is deliberately no major level. A breaking marker cannot be resolved
-// mechanically in this repo: whether it broke anything depends on whether the
-// FROM tag had published the surface it changed, which is a field-level
-// question. Every breaking marker in the repo's history — the three in
-// v1.2.0..v1.3.0, and there are no others — changed surface v1.2.0 never
-// published, and v1.3.0 duly shipped as a minor. So a marker raises a question
+// There is deliberately no major level: a breaking marker raises a question
 // (Result.Unresolved) rather than a floor, and api-surface-since.sh answers it.
+// Why: docs/operations/release.md § When to cut.
 type Level int
 
 const (

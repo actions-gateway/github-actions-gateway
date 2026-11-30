@@ -1,28 +1,21 @@
 // Command emdash enforces the em-dash density rule from
 // docs/development/documentation-standards.md: "above roughly 3 per
 // 1,000 words, rewrite". It is the counter behind
-// scripts/docs/check-em-dash.sh, which selects the files.
+// scripts/docs/check-em-dash.sh, which selects the files. Why each exclusion,
+// the baseline and the ratchet exist: that page's § Enforcing the em-dash rule.
 //
-// The exclusions are the point. A raw `grep -o '—' | wc -l` counts every
-// legitimate use alongside the prose it is meant to police, and regular
-// expressions cannot tell them apart. Counted over the parsed document
-// (devtools/docs/markdown), these are skipped — dashes and words
-// alike, so a doc cannot buy headroom with a long code block:
+// Counted over the parsed document (devtools/docs/markdown), these are skipped,
+// dashes and words alike:
 //
-//   - fenced and indented code blocks, and inline code spans — the dash is
-//     part of a command or an identifier, not punctuation;
-//   - heading text — the title separator, `2.1. Tier 1 — Gateway Manager
-//     Controller`, is this docset's section-naming convention;
-//   - link text — every one of the 127 in the tree is a title citation
-//     (`Appendix A — Capacity Targets & SLOs`), which is the same separator
-//     reproduced from a heading the linking file does not own;
-//   - raw HTML, block and inline — markup and comments the reader never sees.
+//   - fenced and indented code blocks, and inline code spans;
+//   - heading text;
+//   - link text;
+//   - raw HTML, block and inline.
 //
 // Table cells, blockquotes, and list items are prose and are counted.
 //
-// Measured against a raw byte count of the tree on 2026-08-04: 10,999 raw,
-// 9,988 prose plus 1,009 excluded, leaving 2 the AST carries in neither place.
-// Both under-count, which is the safe direction, and both are known:
+// Two known shapes carry a dash the AST keeps in neither place. Both
+// under-count, which is the safe direction:
 //
 //   - An MkDocs admonition title (`!!! warning "This changed — …"`) is consumed
 //     by the dialect as an attribute rather than as inline text. It is a title,
@@ -31,29 +24,15 @@
 //     wrong cells, and one dash lands in a fragment no node keeps. That row is
 //     malformed for GitHub too; the fix belongs in the doc.
 //
-// # The baseline
+// The baseline file freezes each listed file at its count as a ceiling: a
+// listed file may not gain em-dashes, and a file with no entry is held to the
+// rule. `-write-baseline` re-records the entries.
 //
-// The tree is at 17 per 1,000 today and 239 of 250 files are over the rule, so
-// a gate set at the rule would land red and be turned off. The baseline file
-// freezes each of those files at its current count as a ceiling: a listed file
-// may not gain em-dashes, and a file with no entry is held to the rule. Cleanup
-// lowers the entries; `-write-baseline` re-records them, and the diff is the
-// measurement of what it cleared.
-//
-// # The diff ratchet
-//
-// A ceiling is a whole-file total, so it is slack wherever a file sits under
-// its entry, and two changes can each spend that same slack on their own base
-// and merge to a total above it. The ratchet measures the change rather
-// than the total: with -base-dir holding the same files at the base revision, a
-// file may gain em-dashes only while it stays inside the density rule. One
-// already over the rule may only lose them.
-//
-// It never fails a reduction, and it holds under the merge queue's candidate
-// commit, where the base is main and the head carries every queued change at
-// once. That is the only view in which a jointly-red merge is visible before it
-// lands. A file with no copy under -base-dir is left to the ceiling check, so a
-// base the caller could not resolve degrades the gate rather than blocking it.
+// The diff ratchet: with -base-dir holding the same files at the base revision,
+// a file may gain em-dashes only while it stays inside the density rule, and
+// one already over the rule may only lose them. It never fails a reduction. A
+// file with no copy under -base-dir is left to the ceiling check, so a base the
+// caller could not resolve degrades the gate rather than blocking it.
 //
 // Usage:
 //

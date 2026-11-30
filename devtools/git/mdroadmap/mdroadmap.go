@@ -1,17 +1,13 @@
 // Package mdroadmap carves docs/roadmap.md into the prose and annotated-bullet
 // segments its merge driver merges separately, and reads the backlog binding
-// those bullets are merged by.
+// those bullets are merged by. It is the Markdown half of the driver behind
+// scripts/docs/git-merge-roadmap.sh; the set merge itself is in
+// devtools/git/keyedrecords.
 //
-// A bullet spans several source lines, which the shared record merge does not
-// model, so each one is encoded onto a single line with SOH standing in for the
-// newline and decoded again afterwards. The blank lines between bullets ride
-// beside the records rather than inside them: a bullet does not own the spacing
-// around it, and folding the trailing blank into the record turns deleting a
-// list's last bullet into an edit of its neighbour — the merge the driver
-// exists to resolve.
-//
-// It is the Markdown half of the driver behind scripts/docs/git-merge-roadmap.sh;
-// the set merge itself is in devtools/git/keyedrecords.
+// Each bullet is encoded onto a single line, with SOH standing in for the
+// newline, and the blank lines between bullets ride beside the records rather
+// than inside them. Why: docs/development/maintaining-backlog.md § And for
+// `docs/roadmap.md`.
 package mdroadmap
 
 import (

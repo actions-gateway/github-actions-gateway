@@ -247,21 +247,16 @@ func checkDashboard(path string, raw []byte) ([]string, int, error) {
 var grafanaVar = regexp.MustCompile(`\$(?:\{(\w+)\}|(\w+))`)
 
 // builtinVars are the Grafana built-ins, with a stand-in of the right PromQL
-// shape for each. Values are arbitrary within that shape: the check is that the
-// surrounding expression is well formed, not that the window is a particular
-// length.
-//
-// The shape is what matters, and it is not uniform. The interval family expands
-// to a duration and is written in a range selector; the rest expand to a number
-// and are written in scalar position, as in `rate(x[$__interval]) *
+// shape for each; the value within that shape is arbitrary. The interval family
+// expands to a duration and is written in a range selector; the rest expand to
+// a number and are written in scalar position, as in `rate(x[$__interval]) *
 // $__interval_ms / 1000`. A number where a duration belongs does not parse and
 // nor does the reverse, so one stand-in cannot serve both.
 //
-// Substituting the numeric ones is not merely cosmetic. Exempting them from the
-// undeclared-variable finding is enough only where they sit inside a quoted
-// matcher; in scalar position, which is the only place `$__interval_ms` and
-// `$__range_s` are ever written, an unsubstituted name reaches the parser and
-// fails there instead.
+// The numeric ones must be substituted, not only exempted from the
+// undeclared-variable finding: in scalar position, the only place
+// `$__interval_ms` and `$__range_s` are written, an unsubstituted name reaches
+// the parser and fails there.
 var builtinVars = map[string]string{
 	"__range":         "5m",
 	"__interval":      "5m",
@@ -275,28 +270,21 @@ var builtinVars = map[string]string{
 
 // isBuiltin reports whether name is supplied by Grafana rather than by the
 // dashboard. The `__` prefix is Grafana's own reserved namespace, so this stays
-// correct as they add more, which the map above would not.
+// correct as they add more, which builtinVars would not.
 //
-// The two work together: builtinVars carries a stand-in for every built-in whose
-// shape is known, and this exempts the rest from the undeclared-variable finding,
-// which would otherwise name a cause that cannot be true and invite the repair of
-// inventing a templating entry. One not in the map still fails to parse in
-// syntactic position, which is honest — its shape is unknown, and a guessed
-// stand-in of the wrong shape would fail anyway.
+// It exempts a built-in with no stand-in from the undeclared-variable finding,
+// which would name a cause that cannot be true. Such a name still fails to
+// parse in syntactic position: its shape is unknown.
 func isBuiltin(name string) bool { return strings.HasPrefix(name, "__") }
 
 // dashboardVars returns the substitutions a dashboard's own templating declares,
-// and the set of every name it declares at all.
+// and the set of every name it declares at all. The literal-valued types reach
+// scalar or range position and must be substituted, while a query variable
+// resolves to a label value and parses as written. Both are declared, so both
+// are exempt from the undeclared-variable finding; only the first is rewritten.
 //
-// The two differ, and the gap is the point: the literal-valued types reach scalar
-// or range position and must be substituted, while a query variable resolves to a
-// label value and parses as written. Both are declared, so both are exempt from
-// the undeclared-variable finding; only the first is rewritten.
-//
-// `interval` is the one worth naming: it exists to fill a range selector, so it is
-// what a dashboard needing a variable window reaches for first. Its value and
-// `custom`'s are comma-separated option lists, and Grafana defaults to the first,
-// so that is what stands in.
+// `interval` and `custom` values are comma-separated option lists, and Grafana
+// defaults to the first, so that is what stands in.
 func dashboardVars(d dashboard) (map[string]string, map[string]bool) {
 	vars := make(map[string]string, len(builtinVars))
 	for k, v := range builtinVars {
@@ -347,16 +335,13 @@ func firstOption(raw json.RawMessage) string {
 // stand-ins, and returns the names the dashboard declares nowhere.
 //
 // An unknown name is returned rather than substituted, so the expression still
-// reaches the parser carrying it and fails there too. Substituting a default for
-// one would let a panel referencing a variable that does not exist parse clean
-// and then render an error, which is the state this whole check exists to catch.
+// reaches the parser carrying it and fails there too: a default would let a
+// panel referencing a variable that does not exist parse clean.
 //
-// The match runs over the raw expression with no position awareness, so what it
-// detects is "a $word here we could not attribute" rather than strictly an
-// undeclared variable: a literal `$` inside a quoted label value is reported too.
-// That is the intended trade. A misspelled variable lands inside a quoted matcher
-// (namespace=~"$namespaec"), which is precisely where the check has to reach, and
-// making it position-aware would exempt the case it exists for.
+// The match runs over the raw expression with no position awareness, so a
+// literal `$` inside a quoted label value is reported too. That is the intended
+// trade: a misspelled variable lands inside a quoted matcher
+// (namespace=~"$namespaec"), and a position-aware match would exempt it.
 func substituteVars(expr string, vars map[string]string, declared map[string]bool) (string, []string) {
 	var unknown []string
 	seen := map[string]bool{}

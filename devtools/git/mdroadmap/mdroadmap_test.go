@@ -323,17 +323,12 @@ func TestDecodeLastRecordTakesAMergedTailNoSideRecorded(t *testing.T) {
 	}
 }
 
-// The seam between encode and MarkerKey, asserted rather than only described.
-//
 // encode admits a run on the annotation matching; MarkerKey additionally
 // requires every ID well formed. So a run whose bullets all carry malformed
 // bindings is encoded as a list and reaches the merge with empty keys, where it
-// is refused as unparseable — one uncertain merge taking the fallback, rather
-// than every malformed bullet colliding on a single empty key.
-//
-// Tightening encode to match MarkerKey would fold such a run into prose
-// instead, which is a different and worse outcome: git would merge those
-// bullets by line position, which is what the driver exists to avoid.
+// is refused as unparseable. Tightening encode to match MarkerKey would fold
+// such a run into prose instead, and git would merge those bullets by line
+// position.
 func TestAMalformedBindingReachesTheMergeAndIsRefusedThere(t *testing.T) {
 	doc, err := Split(page(
 		"intro",
