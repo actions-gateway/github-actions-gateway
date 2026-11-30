@@ -216,7 +216,7 @@ It does its own moves, since nothing runs beside it.
 
 | Slice | Paths | Receiving pages | Route | Runs |
 |---|---|---|---|---|
-| A1 | The nine non-agent starting-set headers | `testing.md`, `maintaining-backlog.md`; `release.md` and `kata-dind-workloads.md` rationale logged for B-pub | Agent | First, alone |
+| A1 | The nine non-agent starting-set headers | `testing.md`, `maintaining-backlog.md`; `kata-dind-workloads.md` rationale logged for B-pub, and none for `release.md` | Agent | First, alone, merged |
 | A1-agent | `scripts/agent/local-throttle.sh`, `pr-mergeability-watch.py`, `pr-requeue-eligible.py`, and the rest of `scripts/agent/`, `devtools/agent/` | `parallel-dispatch.md`, `testing.md` | Maintainer | After A1, beside A2 if no A2 slice is moving into `testing.md` (none does) |
 | A2-1 | `cmd/agc/internal/provisioner/` | Ledger only | Agent | Parallel |
 | A2-2 | `cmd/agc/internal/controller/`, including `integration/` | Ledger only | Agent | Parallel |
@@ -244,6 +244,8 @@ It does its own moves, since nothing runs beside it.
 
 **A1-agent cannot shrink two of its three starting-set headers here.** `scripts/agent/pr-mergeability-watch.py` and `scripts/agent/pr-requeue-eligible.py` are unmodified copies of files in the skills repo, held byte for byte by `make vendored-skills-check` ([skills.md](../development/skills.md#vendored-from-the-skills-repo)).
 Their headers shrink upstream and arrive by re-vendor, or stay long and are named as kept; `local-throttle.sh` and the rest of the slice are unaffected.
+The same holds for the rows above that send the pair's rationale to `parallel-dispatch.md`: copying it there is an edit this repo can make, and removing it from the header is not.
+The starting-set figures for the pair are also stale, since a re-vendor on 2026-11-30 replaced both files: their module docstrings are 102 and 72 lines at `f54191f0c`, against 78 and 73 when the table was measured.
 
 The A2 slices are sized at roughly 1,000 to 2,900 lines of long blocks each, from [the area table](#the-population), which is the range the mechanical sweeps carried.
 `scripts/` rest and `scripts/docs/` sit at the top of it; split either by subdirectory if a worker finds it does not fit one session.
@@ -339,7 +341,9 @@ The nine rewritten headers, counted 2026-11-30 at `f54191f0c` as the run of `#` 
 One of nine is at ten lines or fewer.
 `mirror-timing.sh` holds 45 lines of rationale [ledgered](#a1) for Phase B and is 22 without them.
 The PR that landed them, #2500, gives the reason each of the other seven stays over ten: usage, environment variables and exit contract, and for `validate-release.sh` a block on what the script does to the production cluster.
-So the condition the recommendation set for gating at ten, headers that short with no invocation detail lost, did not hold; what is left of the choice is a higher number read off this table, or moving usage into a `usage()` heredoc and keeping ten.
+So the condition the recommendation set for gating at ten, headers that short with no invocation detail lost, did not hold.
+The recommendation's two remaining branches are a higher number read off this table, or moving usage into a `usage()` heredoc and keeping ten; declining the gate stays open to the maintainer as before.
+A1 also corrects [the starting set](#the-starting-set)'s reading of `validate-release.sh`: that table counts 25 header lines as rationale with no other copy, and A1's claim-by-claim read against `docs/operations/release.md` found one sentence, which stayed in the header, so [the ledger](#a1) holds nothing for `release.md`.
 The two merge drivers' `--help` kept every flag and argument and no longer prints the operational consequences (the silent fallback before setup, that the driver does not run in the merge queue), which are on the page the help now names.
 
 ### Should the Go two-line cap on added in-body comments be built as a `devtools/` tool?
