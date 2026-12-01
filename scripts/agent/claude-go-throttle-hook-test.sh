@@ -1,37 +1,16 @@
 #!/usr/bin/env bash
 #
-# Contract tests for scripts/agent/claude-go-throttle-hook.sh — the PreToolUse
-# hook that auto-throttles raw `go build`/`go test` commands.
+# Contract tests for scripts/agent/claude-go-throttle-hook.sh, the PreToolUse
+# hook that auto-throttles raw `go build`/`go test` commands, driven with
+# synthetic hook payloads. Runs under `make scripts-test`.
 #
-# The load-bearing property is that a heavy `-race` run never escapes the
-# throttle: a bare form is rewritten and auto-allowed, a compound/redirected/
-# wrapped `-race` form is rewritten and returned as an `ask` (not blocked),
-# and a `-race` form the hook cannot pin a single go token in is denied
-# with a specific reason. These are asserted against synthetic hook payloads.
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
-#
-# The decision itself is devtools/agent/gothrottle and its table test
-# carries the case matrix. What this suite covers is everything around it: that
-# the entry point builds and execs the binary, that whatever the probe returns
-# lands in the right place, and that the emitted JSON is the shape Claude Code
-# reads. A failed probe is re-asked rather than read as a decision, and the
-# probe is a stub (see below), so the one thing that leaves uncovered — that
-# the entry point reaches the repo's *own* throttle script — is asserted on its
-# own at the end.
-#
-# Both directions are asserted, because both fail silently. The hook
-# counts a `go` in *command position*, or behind an allowlisted wrapper,
-# so a command that merely NAMES one — a `git commit` message, a heredoc body —
-# must pass through untouched; but a matcher that stopped matching would let a
-# real unthrottled `-race` run freeze the GUI, which is the more expensive
-# error. Every must-not-match case below is paired with a must-match one built
-# from the same text.
-#
-# Every assertion here reports the hook's GOTHROTTLE_DEBUG trace alongside its
-# own message. Without it a failure reads `got decision= reason=`, which
-# every silent path across the hook and the binary produces identically — the
-# symptom an occurrence under `run-parallel` left behind, and no mechanism. The
-# gothrottle package comment counts those paths and names the trace's contract.
+# The decision's case matrix is the table test in devtools/agent/gothrottle.
+# This suite covers what surrounds it: the entry point builds and execs the
+# binary, the probe's answer lands in the right place, and the emitted JSON is
+# the shape Claude Code reads. Every must-not-match case is paired with a
+# must-match one built from the same text, and every failure prints the hook's
+# GOTHROTTLE_DEBUG trace. Why: docs/development/testing.md § Resource
+# auto-throttle on GUI dev machines.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -63,30 +42,9 @@ trap 'rm -f "$TRACE_FILE"; rm -rf "$STUB_DIR" "$MIRROR"' EXIT
 
 # --- the probe cannot be made fast, so its failure is not read as a verdict ---
 #
-# gothrottle bounds `local-throttle.sh prefix` at 5 s and denies a `-race` it
-# cannot throttle. That is the right production answer and the wrong test input:
-# a starved probe turns 12 of the assertions below into the same probe-failure
-# deny.
-#
-# The cost is the exec, not the script. Measured 2026-09-03 under this repo's
-# own `make scripts-test` fan-out at load 57-65, a stub doing no work at all
-# took 68-633 ms and a bare /bin/echo 46-477 ms, and a `make check` killed that
-# same do-nothing stub at 5.002 s. So the kill is a tail event on process
-# startup rather than anything a lighter probe or a longer budget reaches, and
-# both of those are guesses at a number the host is free to exceed.
-#
-# What removes the dependency is reading a failed probe as the absence of a
-# verdict rather than as one, which is gothrottle's own rule pointed at the suite
-# instead of the hook: hook_decision re-runs while the trace says the probe never
-# answered. The assertions themselves are untouched.
-#
-# The mirror is the other half and does not fix the flake. It makes the probe
-# deterministic in content, so the expected rewrite is a fixed string rather
-# than one derived per-platform from the script under test, and it retires a
-# SKIP that passed this suite having asserted nothing wherever
-# local-throttle.sh reports throttling off. What it cannot cover — that the
-# entry point reaches the repo's *own* script — is asserted on its own at the
-# end.
+# hook_decision re-runs while the trace says the probe never answered, and the
+# probe is a stub in a mirror of the repo layout, so the expected rewrite is a
+# fixed string. The reasons are in testing.md § Resource auto-throttle.
 PREFIX='gag-stub-throttle -d throttle'
 MIRROR_HOOK="$MIRROR/scripts/agent/claude-go-throttle-hook.sh"
 
@@ -376,14 +334,9 @@ expect_unchanged 'non-go: cargo test        -> unchanged' \
 
 # --- a probe that could not run is not "throttling is off" --------------------
 #
-# Both arrive at the decision as an empty prefix, and reading the failure as the
-# verdict dropped the deny: the -race the hook exists to catch ran at full tilt
-# with nothing said about it. The discriminator is the probe's exit status, so
-# both directions are asserted from stub probes — a failing one and one that
-# reports throttling off the way local-throttle.sh does on CI.
-#
-# These go through the binary directly: the entry point always resolves the real
-# local-throttle.sh, which by then has already answered.
+# Both arrive as an empty prefix and the probe's exit status tells them apart,
+# so both directions are asserted from stub probes. These go through the binary
+# directly: the entry point always resolves the real local-throttle.sh.
 BIN="$REPO_ROOT/.build/gothrottle"
 
 printf '#!/usr/bin/env bash\necho "boom: cannot fork" >&2\nexit 1\n' >"$STUB_DIR/failing"
@@ -457,26 +410,10 @@ fi
 
 # --- the entry point reaches the repo's own throttle script -------------------
 #
-# The mirror supplies its own local-throttle.sh, so it catches the entry point
-# reading the wrong path *relative to itself* and cannot catch the real file
-# being absent, moved, or non-executable. That failure is silent by design: the
-# hook exits 0 with no output, so it becomes a permanent no-op and every `-race`
-# in every session runs unthrottled. This is the one case that runs the hook
-# where it lives, which is what closes that half.
-#
-# It deliberately does not assert a decision. The probe here is the real script
-# under a real 5 s budget, and while hook_decision re-asks a starved one, five
-# attempts is a bound rather than a guarantee. So the property asserted is the
-# one both outcomes carry: that the script at the hook's own path is what
-# answered. A rewrite carries that script's prefix; a deny that outlasts the
-# retries names its path. Neither is reachable if the entry point looked
-# somewhere else.
-#
-# The probe's exit status, not its output, is what says the script is there:
-# `prefix` prints nothing on an unsupported OS and exits 0, which is exactly
-# what a missing script's empty output looks like. Reading the two as one is
-# the mistake the failed-probe deny guards against, and it would have made this
-# case pass on the very tree it exists to catch.
+# The one case that runs the hook where it lives. It asserts no decision, only
+# that the script at the hook's own path is what answered: a rewrite carries
+# its prefix, a deny names its path. Whether the script is there is read from
+# the probe's exit status, since `prefix` prints nothing on an unsupported OS.
 if real_prefix="$(throttle_env "$THROTTLE" prefix 2>/dev/null)"; then
 	real_probe_ran=1
 else

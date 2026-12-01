@@ -1,36 +1,20 @@
 #!/usr/bin/env bash
 #
-# claude-no-subagent-workers-hook.sh — Claude Code PreToolUse hook that steers
-# parallel-dispatch *workers* away from being spawned as Agent/Task sub-agents.
+# claude-no-subagent-workers-hook.sh — Claude Code PreToolUse hook that asks
+# before an Agent/Task spawn that looks like a parallel-dispatch worker, which
+# must be a task chip. Why, and why it asks and does not deny:
+# docs/development/parallel-dispatch.md § The sub-agent rule is enforced here.
 #
-# Why this exists: docs/development/parallel-dispatch.md requires every worker to
-# be a full, independent Claude Code session (a task chip via
-# mcp__ccd_session__spawn_task) — never a sub-agent of the dispatcher. A
-# sub-agent shares the dispatcher's session, has no worktree or branch of its
-# own, cannot open and self-heal its own PR, and dies when the dispatcher's turn
-# ends. CLAUDE.md and the playbook say this in prose; this hook adds a light
-# enforcement nudge so the mistake is caught at spawn time.
-#
-# It is deliberately a *soft* gate (permissionDecision: "ask", not "deny"): the
-# Agent/Task tool is used constantly for legitimate read-only work (Explore,
-# Plan, research), and a stateless hook cannot know whether the user is in a
-# dispatch run. So it fires only on the misuse *shape* and asks rather than
-# blocks — a false positive costs one keystroke, not a broken workflow.
-#
-# Behaviour (fail-open everywhere — a parse/tool error never blocks a spawn):
-#   * Non-Agent/Task tool                                   -> allow unchanged.
-#   * subagent_type is a known read-only type (Explore,
-#     Plan, claude-code-guide, statusline-setup)            -> allow unchanged.
-#   * The spawn looks like a dispatch worker — it requests
-#     its own worktree (isolation == "worktree") OR its
-#     prompt carries PR-producing verbs (gh pr create,
-#     git push/commit, "open a PR", self-heal, implement
-#     Q<NN>)                                                -> ask, with a reason
-#     pointing at parallel-dispatch.md and the chip mechanism.
-#   * Anything else                                         -> allow unchanged.
+# Decision (fail-open: a parse or tool error, or a missing jq, allows):
+#   * not Agent/Task, or a read-only subagent_type (Explore, Plan,
+#     claude-code-guide, statusline-setup)             -> allow unchanged
+#   * isolation == "worktree", or a prompt carrying PR-producing verbs
+#     (gh pr create, git push/commit, "open a PR", self-heal,
+#     implement Q<NN>)                                  -> ask
+#   * anything else                                     -> allow unchanged
 #
 # Wired up by .claude/settings.json as a PreToolUse hook on the Task|Agent
-# matcher. Requires jq; if jq is missing the hook is a no-op (fail-open).
+# matcher.
 set -euo pipefail
 # Fail open on bash 3.2 (stock macOS), where inherit_errexit does not exist:
 # a hook must never block a tool call, which outranks the errexit coverage.

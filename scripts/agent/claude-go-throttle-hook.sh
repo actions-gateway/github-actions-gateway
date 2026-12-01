@@ -4,32 +4,13 @@
 # raw `go build` / `go test` commands run outside `make`, so a forgotten
 # `$(scripts/agent/local-throttle.sh prefix)` does not mean an unthrottled run.
 #
-# This script is only the entry point. The decision is devtools/agent/gothrottle,
-# a Go program over a real shell parser (mvdan.cc/sh); this file resolves the
-# binary and the throttle script and gets out of the way. The three outcomes it
-# emits — a bare invocation rewritten and allowed, a compound or redirected
-# `-race` rewritten and asked, an unpinnable `-race` denied — live in that
-# program's package comment, and in the assertions of
-# claude-go-throttle-hook-test.sh.
-#
-# Why Go, measured 2026-08-06: the shell version this replaces spent
-# 178 of its 423 lines hand-rolling a shell-grammar scanner (quote state,
-# heredoc bodies, command position), because regular expressions cannot count
-# brackets. That is the parsing-density criterion in technical-debt.md § A shell
-# gate becomes a Go devtool on parsing density, not length, and the since-retired
-# piped-gate hook was ported for the same reason. It failed the way that section
-# predicts, silently and in both directions: a heredoc body naming `go test
-# -race` read as an invocation, and a `-race` passed to a wrapper read as none.
-#
-# The build seam came from that hook, for the same reasons: the binary is cached in
-# .build/ and staleness decided by one `find` (a cold `go build` costs ~1.6 s and
-# an up-to-date one still ~226 ms); concurrent sessions each fire this on every
-# Bash call, so the build writes a PID-suffixed file and renames it into place,
-# which is atomic within a filesystem; and every failure — no Go toolchain, a
-# build error, a missing throttle script — exits 0 with no output, which Claude
-# Code reads as "no opinion". GOTHROTTLE_DEBUG makes each of those name itself on
-# stderr without touching stdout, because otherwise they and the binary's own
-# silent paths are one symptom with no mechanism (see trace below).
+# This is only the entry point: it builds devtools/agent/gothrottle on demand
+# into .build/, execs it, and exits 0 with no output on every failure, which
+# Claude Code reads as "no opinion". GOTHROTTLE_DEBUG names each silent path on
+# stderr. The decision and its reasons: docs/development/testing.md § Resource
+# auto-throttle on GUI dev machines. The build-and-cache shape:
+# docs/development/technical-debt.md § A shell gate becomes a Go devtool on
+# parsing density, not length.
 #
 # Wired up by .claude/settings.json as a PreToolUse hook on the Bash matcher.
 set -euo pipefail

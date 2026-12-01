@@ -1,18 +1,11 @@
 #!/usr/bin/env bash
 #
 # pr-mergeability-watch.sh — this repo's entry point for the mergeability watch.
-#
-# The logic is pr-mergeability-watch.py, vendored byte-identical from the
-# session-orchestrator skill. Keeping it unmodified is the point: the shell
-# original this replaces was written here, the skill ported it, and the port
-# then fixed defects the original still carried — so the copies drifted with
-# nothing reporting it. An unmodified vendor means the next upstream fix
-# applies as a clean overwrite, and this wrapper is the one place a repo
-# specific lives.
-#
-# It forwards every argument, so `--interval`, `--timeout`, `--trunk` and a
-# `--gate` override all reach the Python; the defaults below are simply what
-# this repo means when it says nothing.
+# The logic is pr-mergeability-watch.py, vendored unmodified
+# (docs/development/skills.md § Vendored from the skills repo), so this wrapper
+# is the one place a repo specific lives: the `--gate` default below. Every
+# argument is forwarded, so `--interval`, `--timeout`, `--trunk` and a `--gate`
+# override all reach the Python.
 #
 # Usage: pr-mergeability-watch.sh <pr> [args...]
 set -euo pipefail

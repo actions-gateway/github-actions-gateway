@@ -1,144 +1,41 @@
 #!/usr/bin/env bash
 #
-# local-throttle.sh — emit resource-throttle settings for heavy local builds.
+# local-throttle.sh — emit resource-throttle settings for heavy local builds, so
+# a `make check` on an interactive GUI dev machine does not starve the desktop.
 #
-# A full `make check` runs golangci-lint per module (each fanning out to one
-# worker per logical CPU — golangci-lint ignores GOMAXPROCS) plus `go test`
-# across every module. On a small machine that saturates every core and starves
-# the desktop:
-#   * macOS: the WindowServer compositor misses its kernel watchdog deadline and
-#     gets restarted — the entire GUI freezes (visible as
-#     `WindowServer ... userspace_watchdog_timeout` in the crash reports).
-#   * Linux/WSL desktops: no watchdog kill, but the session goes sluggish —
-#     input lag and compositor stutter while the build runs.
-#
-# To keep the machine usable, an interactive GUI dev shell throttles the heavy
-# phases two ways:
-#   1. Demote both the disk I/O and the CPU priority of the build below the
-#      desktop, so foreground apps (the compositor included) preempt it. This is
-#      the root-cause fix. Why I/O and not just CPU: an unthrottled build already
-#      runs at a *lower* QoS than WindowServer yet still triggers the watchdog,
-#      so CPU priority alone is not the fix — the I/O demotion is load-bearing.
-#        - macOS: `nice -n 10 taskpolicy -d throttle`. `-d throttle` sets the
-#          disk I/O policy alone (taskpolicy is the only macOS way to express
-#          that — there is no ionice); `nice -n 10` supplies the CPU-priority
-#          demotion separately.
-#        - Linux: `nice -n 19` (lowest CPU priority), plus `ionice -c 3` (idle
-#          I/O class) when ionice is installed — the same CPU+I/O demotion, via
-#          Linux's separate knobs.
-#   2. Cap parallelism to (physical cores - 2), leaving cores for the UI. This
-#      is the only lever that reaches golangci-lint, which takes `-j` but reads
-#      no GOMAXPROCS/GOFLAGS env.
-#
-# The macOS prefix was once `taskpolicy -c utility`. That is a QoS *clamp*,
-# and it did far more than deprioritize: it confined the whole build to a single
-# performance cluster — 21% of an M5 Max's compute on synthetic load, 37-39% mean
-# CPU on a real cold-cache lint — with no higher tier selectable, since `-c` only
-# ever ratchets QoS down. Splitting the two demotions apart (`-d throttle` for
-# I/O, `nice` for CPU) returns the idle clusters: measured 3.6x faster on the
-# cold-cache lint that dominates `make check`, for +1.4 ms of p99 desktop
-# scheduling latency, with zero stutter events past 50 ms, zero swapins and zero
-# WindowServer reports across nine runs. The variant keeping a CPU demotion was
-# both faster and lower-jitter than bare `-d throttle`, so there was no
-# speed-versus-safety trade to adjudicate. Evidence and method: the
-# local-gate-throughput plan (indexed in docs/plan/README.md); instruments:
-# scripts/agent/qos-cluster-probe.sh
-# (compute ceiling) and scripts/agent/validate-throttle.sh (desktop cost).
-#
-# `fanout-jobs` is the one setting that also answers on CI, and it answers a
-# different question there: not "leave the desktop some cores" but "do
-# not start 130 shell suites at once on a 4-vCPU runner". It is sized by
-# CI_OVERSUBSCRIPTION below rather than by GUI_CORE_HEADROOM. Everything else —
-# `jobs`, the QoS prefix, the lock, the slot count — stays off on CI, because
-# each protects a desktop or arbitrates between sibling sessions, and a runner
-# has neither.
-#
-# The desktop throttling below is auto-detected and applies ONLY to an
-# interactive, GUI-bearing dev machine that is not CI:
-#   * GAG_LOCAL_THROTTLE must not be `off` (the local opt-out), and
-#   * the CI env var must be unset (GitHub Actions et al. set it), and
-#   * macOS — always (Macs have a GUI worth protecting), or
-#   * Linux — only when a graphical session is present (DISPLAY or
-#     WAYLAND_DISPLAY set). Headless servers, plain SSH sessions, and CI runners
-#     have neither, so they are NOT throttled and build at full speed.
-#   * any other OS (native Windows Git Bash/MSYS, etc.) — no-op. Windows
-#     developers use WSL2, which reports as Linux and follows the Linux rule
-#     (WSLg sets DISPLAY, so a WSL desktop session is throttled; a headless WSL
-#     shell is not).
-#
-# Memory is not a throttle input: the failure mode is CPU/scheduling contention,
-# not memory pressure (builds here ran with RAM to spare). Sizing by cores
-# addresses the actual binding constraint.
-#
-# Usage (consumed by the root Makefile):
-#   scripts/agent/local-throttle.sh jobs       # heavy-phase cap, or empty when off
-#   scripts/agent/local-throttle.sh fanout-jobs # run-parallel fan-out cap (answers on CI)
-#   scripts/agent/local-throttle.sh prefix     # command priority wrapper, or empty when off
+# Usage (consumed by the root Makefile and scripts/lib/common.sh):
+#   scripts/agent/local-throttle.sh jobs         # heavy-phase parallelism cap
+#   scripts/agent/local-throttle.sh fanout-jobs  # run-parallel fan-out cap
+#   scripts/agent/local-throttle.sh prefix       # command priority wrapper
 #   scripts/agent/local-throttle.sh lockfile [N] # Nth cross-session lock path (default 1)
-#   scripts/agent/local-throttle.sh slots      # how many concurrent heavy runs are allowed
-#   scripts/agent/local-throttle.sh workers    # concurrent parallel-dispatch sessions
+#   scripts/agent/local-throttle.sh slots        # concurrent heavy runs allowed
+#   scripts/agent/local-throttle.sh workers      # parallel-dispatch sessions to host
 #
-# Capping parallelism (jobs) bounds ONE run's fan-out, but nothing stops three
-# concurrent worktree/session `make check` runs from each launching that many
-# workers and collectively saturating a small core count — at which point every
-# phase stretches and golangci-lint blows its deadline (it counts the wait for
-# its own parallel-runner lock against that budget too). `lockfile` names a
-# shared advisory lock the heavy phases hold (see serialize_heavy_build in
-# scripts/lib/common.sh) so sibling runs queue and each runs at full throttle in
-# turn instead of trampling each other.
+# `jobs`, `prefix`, `lockfile` and `slots` print nothing unless throttling is
+# active: macOS, or Linux with DISPLAY or WAYLAND_DISPLAY set, and in both
+# cases CI unset and GAG_LOCAL_THROTTLE not `off`. `fanout-jobs` also answers
+# on CI, and `workers` answers everywhere. An unknown verb exits 2 while
+# throttling is active; otherwise it prints nothing and exits 0.
 #
-# That lock started out EXCLUSIVE — one heavy run machine-wide. On a box running
-# several worktree sessions that made the gate, not the work, set the pace: one
-# run used `jobs` of the machine's threads while every sibling blocked for its
-# whole duration (waits up to 5 h were observed). It is now an N-slot semaphore
-# (`slots`): N runs proceed at once, the rest queue. N holders at `jobs` each can
-# oversubscribe the physical cores, deliberately — the desktop-safety property is
-# the priority demotion (CPU *and* I/O below the compositor), which every holder
-# still carries; the parallelism cap is a secondary bound. Set
-# GAG_HEAVY_BUILD_SLOTS=1 to restore strict serialization.
+# Environment:
+#   GAG_LOCAL_THROTTLE=off   local opt-out
+#   CI                       any value turns the desktop throttle off
+#   GAG_HEAVY_BUILD_SLOTS=N  overrides `slots` (1 is strict serialization)
+#   GAG_DISPATCH_WORKERS=N   overrides `workers`
 #
-# N=2 is measured, not guessed. Aggregate throughput of M concurrent
-# cold-cache lints, relative to one: 2 holders 1.25x, 3 holders 1.30x, 4 holders
-# 1.31x — the second slot is the only one that pays, and the tail keeps growing
-# past it (worst single wake 16.8 ms at 4 holders, past a 60 Hz frame). One
-# holder already reaches 81-85% CPU on this machine, which is why there is so
-# little left for a second to claim. Slot 2 still earns its place on LATENCY as
-# much as throughput: two holders finish in 36.7 s where strict serialization
-# needs 23.0 + 23.0 = 46 s, and the sibling starts immediately instead of
-# blocking for a full run.
-#
-# `workers` sizes a different thing: how many parallel-dispatch worker SESSIONS
-# a machine should host (docs/development/parallel-dispatch.md). A worker costs
-# its own Claude Code session plus a share of the gate — but the gate share is
-# already bounded by `slots` no matter how many workers exist, so the marginal
-# cost of one more worker is the session alone (measured 0.43 GB mean / 0.60 GB
-# peak RSS). That is small enough that on a wide machine neither RAM nor cores
-# binds at any number worth running: 128 GB leaves room for ~138 sessions past a
-# desktop reserve and two gate holders. So the value is a MIN of the two
-# hardware terms under a flat ceiling, and on anything modern the ceiling is what
-# answers. Above it the binding constraints are not local at all — dispatcher
-# review throughput and GitHub Actions concurrency — which is why raising it is a
-# policy call (GAG_DISPATCH_WORKERS), not a hardware one. The terms still earn
-# their place downward: a 16 GB laptop correctly gets 1.
+# Why each setting is what it is, with the measurements:
+# docs/development/testing.md § Resource auto-throttle on GUI dev machines and
+# § The fast gates fan out past the heavy-build semaphore; `workers` is in
+# docs/development/parallel-dispatch.md § Concurrency and contention.
 set -euo pipefail
 shopt -s inherit_errexit
 
 # Physical cores left for the GUI/foreground apps when throttling.
 readonly GUI_CORE_HEADROOM=2
 
-# How far a CI fan-out may oversubscribe the runner's vCPUs. These
-# suites are dominated by process creation rather than computation — measured
-# 2026-09-16 over `make scripts-test`, 63% of the fan-out's CPU is system time
-# (339s sys against 196s user) — so a cap at 1x vCPUs idles cores whenever a
-# suite blocks, and the cap itself becomes the constraint.
-#
-# 4 is the largest ratio this repo has evidence for rather than an optimum: no
-# crossover could be measured locally, because within-cap variance on an
-# 18-core dev Mac (cap 18 ran 106s and 182s on one tree) swamped every
-# between-cap difference. What the local runs do establish is that 130 suites
-# on 18 cores — 7.2x — costs nothing against any capped run, so 4x sits inside
-# the only band shown to be harmless while still taking a 4-vCPU runner from
-# 32x down to 4x.
+# How far a CI fan-out may oversubscribe the runner's vCPUs. Not an optimum:
+# the evidence is in testing.md § The fast gates fan out past the heavy-build
+# semaphore, so re-measure before changing it.
 readonly CI_OVERSUBSCRIPTION=4
 
 # Concurrent heavy runs allowed on a machine with enough cores to overlap two of
@@ -254,15 +151,8 @@ compute_jobs() {
 
 # compute_ci_jobs prints the fan-out cap for a CI runner: its vCPU count times
 # CI_OVERSUBSCRIPTION, or 0 when the vCPU count cannot be read, which leaves the
-# run uncapped.
-#
-# The count is the host's, so it is right only on a lane with no cgroup CPU
-# quota. Neither lane this repo runs sets one: every job here is `ubuntu-latest`
-# unless a workflow_dispatch routes it to gag-ci-scaleset, whose RunnerTemplate
-# takes CPU requests-only with no limit on purpose, so a worker bursts to its
-# whole node. A lane whose template set `limits.cpu`, as
-# deploy/templates/kata-dind does, would need this re-derived from the quota
-# rather than from the core count.
+# run uncapped. The count is the host's, so it is wrong on a lane with a cgroup
+# CPU quota (`limits.cpu`); no lane this repo runs sets one.
 compute_ci_jobs() {
 	local cpus
 	cpus="$(logical_cpus)"
@@ -270,17 +160,10 @@ compute_ci_jobs() {
 	printf '%s\n' $(( cpus * CI_OVERSUBSCRIPTION ))
 }
 
-# compute_fanout_jobs prints the cap for a run-parallel.sh fan-out. It agrees
-# with `jobs` on a GUI dev shell and is a separate verb because the two size
-# different things, and CI is where they diverge.
-#
-# `jobs` is a share of the machine handed to ONE toolchain: init_throttle feeds
-# it to GOMAXPROCS, `golangci-lint -j` and `go test -p`. A fan-out cap bounds
-# how many independent shell suites are in flight. Routing the CI number
-# through `jobs` would have set GOMAXPROCS=16 and -j 16 on a 4-vCPU runner in
-# every Go job in CI — oversubscribing the Go scheduler repo-wide to bound a
-# shell fan-out. So `jobs` stays empty on CI, as it was, and only this verb
-# answers there.
+# compute_fanout_jobs prints the cap for a run-parallel.sh fan-out: `jobs` on a
+# GUI dev shell, compute_ci_jobs on CI. Keep it a separate verb: init_throttle
+# feeds `jobs` to GOMAXPROCS, `golangci-lint -j` and `go test -p`, so a CI
+# answer from `jobs` would oversubscribe every Go job to bound a shell fan-out.
 compute_fanout_jobs() {
 	if [[ -n "${CI:-}" ]]; then
 		compute_ci_jobs
@@ -306,7 +189,7 @@ qos_prefix() {
 			# `-d throttle` demotes disk I/O only (taskpolicy is the only macOS
 			# knob that throttles I/O — there is no ionice); `nice -n 10` adds the
 			# CPU demotion. Deliberately NOT a `-c` QoS clamp: that confines the
-			# build to one performance cluster. See the header note on the QoS clamp.
+			# build to one performance cluster (testing.md § Resource auto-throttle).
 			printf '%s\n' "nice -n 10 taskpolicy -d throttle"
 			;;
 		linux)
@@ -382,15 +265,10 @@ compute_workers() {
 }
 
 # lock_file [N] prints the path of the Nth advisory lock (default 1) bounding the
-# heavy local build phases across concurrent worktrees/sessions on one machine.
-# They live in the per-user cache dir — OUTSIDE any worktree — so every checkout
-# of this repo (the main tree and each .claude/worktrees/* clone) coordinates on
-# the SAME files. Printed only when throttling is active (the same GUI-dev-shell
-# gate as jobs/prefix); empty on CI/headless so those runs stay fully parallel.
-#
-# Slot 1 keeps the original single-lock filename on purpose: a worktree still on
-# the pre-semaphore code takes exactly that path, so it contends with slot 1 here
-# rather than running unbounded alongside us until every checkout has this change.
+# heavy build phases across sessions on one machine. The files live in the
+# per-user cache dir, outside any worktree, so every checkout shares them.
+# Slot 1 has no index in its filename because a checkout on the single-lock
+# code takes exactly that path and must contend with slot 1.
 lock_file() {
 	local index="${1:-1}"
 	[[ "$index" =~ ^[0-9]+$ ]] && (( index >= 1 )) || index=1

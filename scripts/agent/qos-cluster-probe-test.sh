@@ -3,22 +3,13 @@
 # Unit tests for the parsers in scripts/agent/qos-cluster-probe.sh: summarize
 # (a powermetrics capture -> per-cluster active residency and effective compute
 # in GHz-cores) and pct_of_max (one candidate's GHz-cores as a share of the
-# unthrottled ceiling).
+# unthrottled ceiling). Runs under `make scripts-test`, on every platform:
+# docs/development/testing.md § Measuring the local gate.
 #
-# GHz-cores is the whole output of that probe — it is the number that said
-# `taskpolicy -c utility` confines a build to ~21% of the machine while
-# `taskpolicy -d throttle` reaches ~96%, which is the evidence the throttle
-# prefix is chosen on. Collecting a capture needs macOS AND root; turning the
-# capture into the number needs neither, so the parsers are asserted here on
-# every platform.
-#
-# Because a capture cannot be taken without root, the fixtures below are built
-# from powermetrics' OWN printf format strings rather than transcribed by hand.
-# Read them back out of the shipped binary with:
+# A capture needs macOS and root, so the fixtures are built from powermetrics'
+# own printf format strings, read out of the shipped binary with:
 #
 #   strings -a /usr/bin/powermetrics | grep -E 'Cluster|CPU %u|active (freq|resid)'
-#
-# which is where each line shape here comes from:
 #
 #   %s-Cluster / %s%u-Cluster          -> "E-Cluster", "P0-Cluster", "P1-Cluster"
 #   %s %s active frequency: %0.0f MHz  -> "E-Cluster HW active frequency: 1000 MHz"
@@ -26,11 +17,8 @@
 #   CPU %u frequency: %0.0f MHz        -> "CPU 0 frequency: 1000 MHz"
 #   CPU %u active residency: %6.2f%% ( -> "CPU 0 active residency:  40.00% ("
 #
-# The %6.2f width is why "100.00%" carries one leading space and "50.00%" two;
-# awk splits on whitespace runs, so the parser is indifferent, but keeping the
-# real spacing means these fixtures stay diffable against a genuine capture.
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# The %6.2f width is why "100.00%" carries one leading space and "50.00%" two.
+# The parser is indifferent; the fixtures keep the real spacing.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -62,28 +50,21 @@ expect_eq() {
 
 # --- summarize: powermetrics -> residency + GHz-cores ------------------------
 #
-# The parser pairs three line kinds, and every case below is about what happens
-# when that pairing is incomplete:
-#
 #   "<name>-Cluster HW active frequency: <MHz> MHz"   -> $5 is the clock
 #   "<name>-Cluster HW active residency:  <pct>% ..." -> $5 is the residency
 #   "CPU <n> frequency: ..."                          -> $2 counts cores
 #
 # GHz-cores = sum over clusters of (residency/100 x cores x MHz/1000), so a
-# cluster that is registered but missing any ONE of the three contributes zero
-# to a total that still prints as a confident number.
+# cluster missing any one of the three contributes zero to a total that still
+# prints. The cases below are about that pairing being incomplete.
 
 # Two 1-second samples over an E cluster (4 cores) and a P cluster (2 cores).
 # E: freq (1000+1200)/2 = 1100 MHz, residency (50+60)/2 = 55%
 #    -> 0.55 x 4 x 1.100 = 2.42
 # P0: freq 3000 MHz, residency 100% -> 1.00 x 2 x 3.000 = 6.00
 #    -> total 8.42 -> 8.4
-#
-# Every non-cluster line powermetrics interleaves is present, because each one
-# is a chance to over-count: "GPU HW active frequency:" is one word away from
-# the cluster pattern, "E-Cluster idle residency:" is the complement of the line
-# being summed, and "CPU 0 active residency:" shares its prefix with the line
-# that counts cores. None of them may register a cluster or a core.
+# The GPU, idle-residency and per-CPU residency lines powermetrics interleaves
+# are present because each is near a pattern; none may register.
 cat >"$FIXTURE_DIR/two-samples.txt" <<'EOF'
 *** Sampled system activity (1000.13ms elapsed) ***
 

@@ -1,36 +1,14 @@
 #!/usr/bin/env bash
 #
-# validate-throttle.sh — decide a throttle prefix on evidence, not on a spin loop.
+# validate-throttle.sh — run a real `make check` phase under each candidate
+# throttle prefix while scripts/agent/uijitter.c samples scheduling latency at
+# the QoS tier the compositor runs at. A trial whose workload did not load the
+# machine (CPU busy% below MIN_SATURATION_PCT) is marked INVALID. Why, and why
+# the default workload is cold-cache lint: docs/development/testing.md
+# § Measuring the local gate.
 #
-# scripts/agent/qos-cluster-probe.sh established what share of the machine each candidate
-# prefix can reach (`taskpolicy -c utility` confines a build to one CPU cluster,
-# ~21% of an M5 Max; `taskpolicy -d throttle` reaches ~96%). That measured
-# compute ceiling with synthetic spin threads — no I/O, no memory pressure, no
-# process churn — so it cannot answer the question that gates the change: does
-# the faster prefix still leave the desktop responsive under a real build?
-#
-# This runs a real `make check` phase under each candidate while scripts/agent/uijitter.c
-# samples scheduling latency at the QoS tier the compositor runs at.
-#
-# SATURATION IS THE PRECONDITION, NOT A DETAIL. Two earlier workload choices both
-# produced confident-looking nulls. `cmd/agc` alone: all three candidates at an
-# identical 14 s, jitter pinned to the idle floor. The full workspace race tier:
-# all three at an identical 42 s and only 12-14% mean CPU — about 2.3 of 18
-# cores. Neither had loaded the machine, so neither could discriminate between
-# prefixes or exercise desktop contention, yet both read as a clean bill of
-# health. The harness now samples CPU busy% throughout each trial and marks any
-# trial below MIN_SATURATION_PCT as INVALID.
-#
-# The default workload is therefore `lint`, not the race tier: golangci-lint
-# fans out one worker per logical CPU and ignores GOMAXPROCS, and the repo's own
-# baseline (the local-gate-throughput plan, indexed in docs/plan/README.md) puts
-# `make check` cost in lint
-# and coverage — `-race` is not part of `make check` at all.
-#
-# Read a VALID row as a trade: wall_s is what the prefix buys, p99/max/over_* are
-# what it costs. A prefix that cuts wall_s while holding p99 near the idle floor
-# is strictly better; one that pushes p99 into the hundreds of ms is producing
-# visible stutter whatever the throughput column says.
+# Read a VALID row as a trade: wall_s is what the prefix buys, p99/max/over_*
+# are what it costs.
 #
 # Usage:
 #   scripts/agent/validate-throttle.sh                 # lint phase, 1 trial per candidate
@@ -38,15 +16,15 @@
 #   scripts/agent/validate-throttle.sh 2 test          # unit tier instead (`go test -p`)
 #   scripts/agent/validate-throttle.sh 1 race          # race tier instead (expect INVALID)
 #
-# GAG_THROTTLE_CANDIDATES (newline-separated) replaces the candidate list, so the
-# same harness re-derives the OTHER two knobs once a prefix is settled. Each entry
-# is a prefix optionally followed by `|jobs=N` and/or `|holders=M`:
+# GAG_THROTTLE_CANDIDATES (newline-separated) replaces the candidate list, which
+# is how the parallelism and slot-count knobs are re-derived under one prefix.
+# Each entry is a prefix optionally followed by `|jobs=N` and/or `|holders=M`:
 #
 #   jobs=N     parallelism for this row (golangci-lint -j / go test -p), instead
 #              of whatever scripts/agent/local-throttle.sh currently sizes.
-#   holders=M  run M copies of the workload CONCURRENTLY, as M sibling worktree
-#              sessions holding M semaphore slots would. WALL_S is then the time
-#              until the last one finishes, so throughput is M/WALL_S — a second
+#   holders=M  run M copies of the workload concurrently, as M sibling sessions
+#              holding M semaphore slots would. WALL_S is then the time until
+#              the last one finishes, so throughput is M/WALL_S: a second
 #              holder pays for itself only when WALL_S grows by less than 2x.
 #
 #   # sweep parallelism under one prefix, interleaved so drift hits rows equally
@@ -81,15 +59,9 @@ readonly GOLANGCI_LINT="${REPO_ROOT}/.build/golangci-lint"
 readonly LINT_MODULE="${3:-cmd/agc}"
 
 # Below this mean CPU busy%, the workload did not load the machine and the trial
-# cannot distinguish the candidates or exercise desktop contention.
-#
-# Judged per TRIAL against the highest CPU% any candidate reached, never per row.
-# A restrictive candidate showing low CPU is the effect under measurement, not a
-# failed measurement: `taskpolicy -c utility` runs the cold-cache lint at 37-39%
-# precisely because the clamp is working, and an earlier per-row version of this
-# check libelled exactly those rows INVALID while the real conclusion sat in
-# them. The workload is adequate as soon as the least restrictive candidate
-# saturates.
+# cannot distinguish the candidates. Judged per trial against the highest CPU%
+# any candidate reached, never per row: a restrictive candidate showing low CPU
+# is the effect under measurement.
 readonly MIN_SATURATION_PCT=50
 
 # Candidates, current-first so the baseline is established before anything is
@@ -159,21 +131,10 @@ swapins() {
 }
 
 # mean_busy_pct averages (100 - idle) over an iostat capture. iostat's trailing
-# columns are "us sy id 1m 5m 15m", so idle is the 4th field from the end
-# regardless of how many disks the machine reports.
-#
-# The first data row is iostat's since-boot average, not an interval sample, so
-# it is skipped — including it dragged a calibration run of 18 spin threads from
-# 100% down to 89%.
-#
-# The NF >= 4 guard is load-bearing, not defensive noise: awk treats $(NF-3) on a
-# short or blank line as a negative field index, which is a FATAL error, not an
-# empty string. Without the guard one blank line in the capture aborts the whole
-# harness under `set -e`, discarding every candidate measured so far in the trial.
-# iostat's own header block is skipped by the same test that skips it today — the
-# idle column reads "id" there, which is not numeric — and that matters because
-# iostat reprints the header every 20 data rows, so any trial long enough to be
-# worth running contains at least one.
+# columns are "us sy id 1m 5m 15m", so idle is the 4th field from the end. The
+# first data row is a since-boot average and is skipped. Keep the NF >= 4
+# guard: awk treats $(NF-3) on a short or blank line as a fatal negative field
+# index. The numeric test also skips the header iostat reprints every 20 rows.
 mean_busy_pct() {
 	awk 'NF >= 4 && $(NF-3) ~ /^[0-9]+$/ { if (++row == 1) next; sum += 100 - $(NF-3); n++ }
 	     END { printf "%.0f", (n > 0) ? sum / n : 0 }' "$1"
@@ -194,19 +155,9 @@ run_race() {
 	) || true
 }
 
-# run_test runs the whole unit tier as one invocation, matching scripts/go/go-test.sh
-# minus -race. This is the OTHER half of what `jobs` reaches: go-lint.sh spends it
-# on `golangci-lint -j`, while go-test.sh and coverage.sh spend it on `go test -p`
-# plus GOMAXPROCS, and a lint-only sweep cannot speak for either.
-#
-# GOCACHE is COLD per run, for the same reason run_lint busts it. A warm-cache
-# version of this workload was tried first and is the third null this harness has
-# produced: 40 s at every parallelism level from 4 to 24 and only 18-36% mean CPU,
-# INVALID under MIN_SATURATION_PCT. With the build cache warm, `-count=1` defeats
-# only the RESULT cache, so what is left is test execution — a few slow suites
-# waiting on timers and envtest, which no amount of `-p` makes faster. Cold, the
-# run is compile-bound, which is both what actually saturates and the regime that
-# matters: a fresh worktree is exactly when the local gate is expensive.
+# run_test runs the whole unit tier as one invocation, matching
+# scripts/go/go-test.sh minus -race. GOCACHE is cold per run: warm, `-count=1`
+# defeats only the result cache and the trial comes back INVALID.
 run_test() {
 	local jobs="$2" gocache
 	local pfx=() patterns=() dir
@@ -222,16 +173,10 @@ run_test() {
 }
 
 # run_lint lints one heavy module under the candidate prefix, mirroring
-# scripts/go/go-lint.sh's invocation but with BOTH caches cold.
-#
-# GOCACHE is the load-bearing one. Busting GOLANGCI_LINT_CACHE alone leaves the
-# linter reading type information from the warm Go build cache, and the whole
-# api module then lints in 1 s — another null result. With a cold GOCACHE,
-# cmd/agc measures 29 s at 54% mean CPU, which is enough to separate candidates.
-#
-# Cold-cache is also the regime that matters: it is what a fresh worktree pays,
-# and the only case where the local gate is genuinely CPU-heavy. Each trial
-# writes ~1.1 GB into tmp/ and removes it afterwards.
+# scripts/go/go-lint.sh's invocation but with both caches cold. GOCACHE is the
+# one that matters: with it warm the linter reads type information from the
+# build cache and finishes in about a second. Each trial writes ~1.1 GB into
+# tmp/ and removes it afterwards.
 run_lint() {
 	local jobs="$2" gocache lintcache
 	local pfx=()

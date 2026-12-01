@@ -1,20 +1,13 @@
 #!/usr/bin/env bash
 #
 # Unit tests for scripts/agent/pr-mergeability-watch.py, exercised through its
-# own module rather than through the wrapper: the runner and the sleeper are
-# injected, so no case touches the network or a real clock.
+# own module: the runner and the sleeper are injected, so no case touches the
+# network or a real clock, and the budget counts what the stub sleeper was
+# asked to sleep.
 #
-# The budget counts what the stub sleeper was asked to sleep. That single-clock
-# property is what makes the timeout assertable at all, and it is why the shell
-# predecessor's tests could not be kept when the Python replaced it: they
-# stubbed the `sleep` *binary*, which `time.sleep` never calls, so every case
-# would have slept for real.
-#
-# Both directions, because both fail silently: it must exit on DIRTY, BEHIND and
-# a closed PR, and must **not** exit on CLEAN, BLOCKED or UNKNOWN. BLOCKED is
-# the one upstream's suite does not cover — it means checks failing or a review
-# outstanding, which is not a conflict, and a watch that woke on it would fire
-# on every red PR in a batch.
+# Both directions: it must exit on DIRTY, BEHIND and a closed PR, and must not
+# exit on CLEAN, BLOCKED or UNKNOWN. BLOCKED means checks failing or a review
+# outstanding, not a conflict, and upstream's suite does not cover it.
 set -euo pipefail
 shopt -s inherit_errexit
 

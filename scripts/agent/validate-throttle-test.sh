@@ -3,17 +3,10 @@
 # Unit tests for the instrument parsers in scripts/agent/validate-throttle.sh:
 # mean_busy_pct (iostat -> mean CPU busy%), field (the uijitter report line ->
 # one latency statistic), parse_swapins (vm_stat -> the swapin counter) and
-# windowserver_reports (crash-report count). Every fixture below is recorded
-# output from the real instrument on an Apple Silicon Mac, not a guess at its
-# shape.
-#
-# These four numbers ARE the throttle decision: mean_busy_pct alone decides
-# whether a trial is VALID, and a trial marked INVALID discards a real result
-# while a trial wrongly marked VALID publishes a null one. The measurement paths
-# need macOS (and in the probe's case a compiled binary); the text-to-number
-# parsers need neither, so they are asserted here on every platform.
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# windowserver_reports (crash-report count). Every fixture is recorded output
+# from the real instrument on an Apple Silicon Mac. Runs under
+# `make scripts-test`, on every platform: docs/development/testing.md
+# § Measuring the local gate.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -45,15 +38,9 @@ expect_eq() {
 #
 # iostat's trailing columns are "us sy id 1m 5m 15m", so idle is the 4th field
 # from the end however many disks the machine reports. Two properties of the
-# real stream drive every case below:
-#
-#   1. The FIRST data row is iostat's since-boot average, not an interval
-#      sample, and on a machine that has been up a while it reads near-idle. It
-#      must be dropped or it drags the mean toward "the workload never loaded
-#      the machine" — the exact false INVALID this script exists to avoid.
-#   2. iostat REPRINTS its two-line header every 20 data rows. A real trial
-#      samples for ~30 s at -w 1, so every capture worth reading contains at
-#      least one mid-stream header block.
+# real stream drive the cases below: the first data row is a since-boot
+# average that must be dropped, and the two-line header is reprinted every 20
+# data rows.
 
 # Verbatim `iostat -c 25 -w 1` output, sample rows elided to keep the fixture
 # readable — the mid-capture header block at the same offset iostat emits it,

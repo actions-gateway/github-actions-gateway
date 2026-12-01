@@ -1,18 +1,9 @@
 #!/usr/bin/env bash
 #
-# record-launch.sh — run a long command in the background with a stop handle that
-# outlives the session's memory of it.
-#
-# The launching task id is normally the only handle a background run has, and a
-# compaction drops it while the process keeps running. What is left is a kill by
-# pattern, which is how `pkill -f 'make scripts-test'` reached the `make check`
-# running in the same worktree for verification: the gate died mid-run and two
-# contaminated results were recorded as genuine red. See
-# docs/development/testing.md#stopping-a-run-name-the-target-never-the-program.
-#
-# So the handle goes on disk rather than in context: one record per live run
-# under tmp/launches/, naming what was launched, which worktree launched it, and
-# the exact command that stops it. Reading a record is not recall.
+# record-launch.sh — run a long command in the background with a stop handle on
+# disk: one record per live run under tmp/launches/, naming what was launched,
+# which worktree launched it, and the exact command that stops it. Why:
+# docs/development/testing.md § The launch record.
 #
 # Usage:
 #   scripts/agent/record-launch.sh make check > tmp/check.log 2>&1
@@ -20,15 +11,11 @@
 #   scripts/agent/record-launch.sh --prune    # drop records whose process is gone
 #
 # The run gets its own process group, so the recorded stop command reaches its
-# children too — a `make` killed alone leaves its whole fan-out behind, which is
-# what sends the next person back to a pattern kill. Two consequences:
+# children too. Two consequences:
 #
-#   - The run must not read stdin. A background process group that reads the
-#     terminal takes SIGTTIN and stops. Redirect output to a log and read the
-#     log, which is the shape a background run wants anyway.
-#   - This wrapper owns the run. Killing the wrapper stops the run, because a
-#     surviving process whose record has just been deleted is exactly the state
-#     this script exists to prevent.
+#   - The run must not read stdin: a background process group that reads the
+#     terminal takes SIGTTIN and stops. Redirect output to a log.
+#   - This wrapper owns the run: killing the wrapper stops the run.
 #
 # LAUNCH_RECORD_DIR overrides where records live; tests point it at scratch.
 set -euo pipefail
@@ -115,17 +102,9 @@ prune_records() {
 }
 
 # warn_concurrent COMMAND — warn when a live record already names this exact
-# command in this worktree. Measured 2026-08-29: two `make check` runs
-# went live in one worktree, both redirected to the same log by habit, and the
-# second launch's truncation left an interleaved file that still read as one
-# coherent gate run — a green status beside a log describing a different tree.
-# The pattern kill in the header is the same shape one step further on, where
-# two contaminated results were recorded as genuine red.
-#
-# The log path is the caller's redirect and this script is never told it, so the
-# warning names the other run instead: the caller then knows to pick a different
-# log or stop it. A warning rather than a refusal, because a deliberate second
-# run of the same command is legitimate and this cannot tell the two apart.
+# command in this worktree, since two such runs usually share one log. It names
+# the other run because the log path is the caller's redirect, and it does not
+# refuse because a deliberate second run is legitimate.
 warn_concurrent() {
 	local wanted="$1" file
 	for file in "${LAUNCH_RECORD_DIR}"/*.launch; do

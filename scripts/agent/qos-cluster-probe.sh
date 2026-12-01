@@ -1,16 +1,8 @@
 #!/usr/bin/env bash
 #
 # qos-cluster-probe.sh — measure how much of this Mac a throttle prefix actually
-# lets a build use.
-#
-# Context: scripts/agent/local-throttle.sh wraps heavy phases in a low-priority prefix
-# and caps parallelism at (physical cores - 2). On Apple Silicon a `-c` QoS clamp
-# turns out to confine work to a single CPU cluster at a pinned frequency, so the
-# parallelism cap can be sizing against cores the build will never get — this
-# probe is what established that, and it is why the macOS prefix demotes I/O and
-# CPU separately (`nice -n 10 taskpolicy -d throttle`) instead of clamping QoS.
-# Re-run it whenever the prefix is revisited: it measures the real ceiling per
-# candidate.
+# lets a build use. Re-run it whenever the local-throttle.sh prefix is revisited
+# (docs/development/testing.md § Resource auto-throttle on GUI dev machines).
 #
 # Method: saturate N spin threads under a candidate prefix, sample per-cluster
 # HW active residency and frequency with powermetrics, tear the load down, and

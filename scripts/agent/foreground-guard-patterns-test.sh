@@ -1,23 +1,13 @@
 #!/usr/bin/env bash
 #
-# Assertions for this repo's foreground-guard slow-command patterns.
+# Assertions for this repo's foreground-guard slow-command patterns in
+# `.claude/foreground-guard.json`. Runs under `make scripts-test`.
 #
-# `.claude/foreground-guard.json` registers regexes for commands too slow to
-# finish inside a foreground Bash timeout, so an agent is asked to background
-# them instead. The hook applies each one as `re.compile(pat).search(command)`
-# against the whole command string — which is why a pattern written as a bare
-# path catches every command that merely NAMES the script: `git show`, `grep`,
-# `ls`, a diff. That shipped once and made reading the file a permission prompt.
-#
-# Both directions are asserted here, because both are silent: a pattern that
-# stopped matching lets an hour-long gate run in the foreground and be killed
-# mid-run, and one that matches too much turns ordinary reads into prompts.
-#
-# Python because the hook is Python: bash and `re` disagree about enough
-# (\s, \b, alternation) that testing these regexes in bash would assert a
-# different language than the one that runs them.
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# The hook applies each pattern as `re.compile(pat).search(command)` against
+# the whole command string, so both directions are asserted: a pattern that
+# stopped matching lets a slow gate run in the foreground, and one that matches
+# too much prompts on a command that merely names the script. Python, because
+# bash and `re` disagree about \s, \b and alternation.
 set -euo pipefail
 shopt -s inherit_errexit
 
