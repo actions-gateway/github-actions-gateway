@@ -350,7 +350,7 @@ That is the larger of the opt-out's two costs, because it does not need a `privi
 The other two blockers are deployment facts and stay unobserved: whether a node could complete the mount, and whether a tenant who may create pods directly has the same path without a template.
 The rule was added anyway because it costs a tenant only the move to a `PersistentVolumeClaim`, and no later minor can add it.
 
-**Evidence.** `docs/design/05-security.md:120`, `docs/design/05-security.md:329`, `docs/design/05-security.md:752`, `cmd/agc/internal/provisioner/pod.go:302`, `docs/operations/admission-policies.md:14`.
+**Evidence.** `docs/design/05-security.md:120`, `docs/design/05-security.md:329`, `docs/design/05-security.md:752`, `cmd/agc/internal/provisioner/pod.go:314`, `docs/operations/admission-policies.md:14`.
 
 ### Template projected serviceAccountToken volume survives buildPod despite the documented 'no Kubernetes API credentials in the worker pod' floor invariant
 
@@ -382,7 +382,7 @@ The whole reserved prefix is refused, not the one named signer, so a signer Kube
 Left open on purpose: a `podCertificate` from any other signer (a workload certificate, an API credential only if the cluster administrator configures the apiserver to trust that CA), and a token a mutating admission webhook injects at pod creation (IRSA, EKS Pod Identity, Azure Workload Identity), which `buildPod` runs before and cannot see; the second is read from the order of operations and was not run on a cluster.
 The remaining blockers (what the worker ServiceAccount's token can reach, tenant RBAC) are deployment facts and stay unobserved.
 
-**Evidence.** `docs/design/05-security.md:907`, `docs/design/05-security.md:869`, `cmd/agc/internal/provisioner/pod.go:337`, `cmd/gmc/internal/controller/actionsgateway_v2_builder.go:137`, `cmd/gmc/internal/controller/shared_agc_deployment.go:219`.
+**Evidence.** `docs/design/05-security.md:907`, `docs/design/05-security.md:869`, `cmd/agc/internal/provisioner/pod.go:349`, `cmd/gmc/internal/controller/actionsgateway_v2_builder.go:137`, `cmd/gmc/internal/controller/shared_agc_deployment.go:219`.
 
 ## Confirmed low findings
 
@@ -612,7 +612,7 @@ They are not gated here because both are unvalidated, they need two mutually unt
 ### Worker-pod reaper deletes whichever GitHub runner the pod's runner-name annotation names, with no ownership test
 
 `agc/reaper/deregister-by-unverified-runner-name-annotation`: needs validation.
-Starts at `cmd/agc/internal/provisioner/target.go:49`.
+Starts at `cmd/agc/internal/provisioner/target.go:53`.
 
 reapTarget.delete (cmd/agc/internal/controller/runner_shared.go:356) passes a mutable pod annotation, unvalidated, as the selector for a credentialed DELETE, and Client.DeregisterRunnerByName / resolveRunnerID (scaleset/client.go:564, 711) match that name across the whole org or repo listing with no scale-set, runner-group, minted-name-shape, online or claimed test.
 The ownership test the sweep applies (mintedRunnerSuffix, cmd/agc/internal/scalesetlistener/listener.go:1053) is absent on this path.
@@ -637,7 +637,7 @@ With the plan's fixture, the reaper on `main` issued four REST deletes and remov
 It now deregisters only a name `scalesetlistener.MintedBy` accepts for the listener's own scale-set name, the test the start-up sweep applies, so the same fixture issues one delete (`TestRunnerSetReaper_LeavesRunnerRecordsItDidNotMint`).
 Whether GitHub deletes an idle online runner was not measured, and the fix does not depend on it.
 
-**Evidence.** `cmd/agc/internal/controller/runner_shared.go:356`, `cmd/agc/internal/controller/runner_shared.go:324`, `cmd/agc/internal/controller/runner_shared.go:484`, `cmd/agc/internal/controller/runnerset_gateway_teardown.go:62`, `scaleset/client.go:742`, `cmd/agc/internal/scalesetlistener/listener.go:1053`, `docs/design/05-security.md:737`, `cmd/agc/internal/provisioner/target.go:47`, `docs/operations/observability-metrics.md:229`.
+**Evidence.** `cmd/agc/internal/controller/runner_shared.go:356`, `cmd/agc/internal/controller/runner_shared.go:324`, `cmd/agc/internal/controller/runner_shared.go:484`, `cmd/agc/internal/controller/runnerset_gateway_teardown.go:62`, `scaleset/client.go:742`, `cmd/agc/internal/scalesetlistener/listener.go:1053`, `docs/design/05-security.md:737`, `cmd/agc/internal/provisioner/target.go:51`, `docs/operations/observability-metrics.md:229`.
 
 ### Editing runnerLabels[0] releases the scale-set name claim while the AGC keeps its live session on the old name
 
@@ -979,7 +979,7 @@ The call carries the tenant's own installation token, so a writer reaches only r
 The 05-security claim that a run ID cannot be substituted now says the identity is trusted on read, and [Recovery state in the tenant namespace is trusted on read](../design/05-security.md#recovery-state-in-the-tenant-namespace-is-trusted-on-read) records the residual and its bound.
 Binding a stored identity to the set's scope needs that scope in the provisioner, which it does not hold; who holds ConfigMap update without the App key in a real install was not established.
 
-**Evidence.** `docs/design/05-security.md:200`, `cmd/agc/internal/provisioner/pending_rerun.go:278`, `cmd/agc/internal/provisioner/pending_rerun.go:125`, `cmd/agc/internal/provisioner/eviction_scaleset.go:366`, `cmd/agc/internal/provisioner/abandoned_scaleset.go:177`, `cmd/agc/internal/provisioner/abandoned.go:124`, `cmd/agc/internal/provisioner/rerun_ledger.go:398`, `cmd/agc/internal/provisioner/rerun_futility.go:46`, `cmd/agc/internal/provisioner/naming.go:12`, `cmd/agc/internal/scalesetlistener/listener.go:2318`.
+**Evidence.** `docs/design/05-security.md:200`, `cmd/agc/internal/provisioner/pending_rerun.go:285`, `cmd/agc/internal/provisioner/pending_rerun.go:132`, `cmd/agc/internal/provisioner/eviction_scaleset.go:434`, `cmd/agc/internal/provisioner/abandoned_scaleset.go:218`, `cmd/agc/internal/provisioner/abandoned.go:138`, `cmd/agc/internal/provisioner/rerun_ledger.go:399`, `cmd/agc/internal/provisioner/rerun_futility.go:45`, `cmd/agc/internal/provisioner/naming.go:12`, `cmd/agc/internal/scalesetlistener/listener.go:2318`.
 
 ### One repository's OOM-killed jobs can fill the per-set failure ledger and withhold automatic re-runs for every repository on the RunnerSet
 
@@ -1012,7 +1012,7 @@ Now one parked re-run is kept per run attempt, since its release re-runs every f
 With the fix, 768 such jobs left 228.7 KiB (234,204 bytes) and the other repository's reservation succeeded; that measurement took 44 s, so the shipped tests are smaller: 40 killed jobs of one attempt add one parked re-run and 16 merged entries (`TestRerunLedger_KilledJobsOfOneAttemptAddNoBudgetState`), and a ledger past the cap with floors alone gives up its oldest floors, freed in one batch, rather than the re-run (`TestRerunLedger_FloorsAreEvictedBeforeABudgetIsRefused`); each of the three mechanisms, deleted, turns one of the two red.
 Budget records stay unevictable by design, so one repository can still spend the documented budget capacity over 30 days.
 
-**Evidence.** `cmd/agc/internal/provisioner/rerun_ledger.go:523`, `cmd/agc/internal/provisioner/flaky_jobs.go:346`, `cmd/agc/internal/provisioner/eviction.go:250`, `cmd/agc/internal/provisioner/oom_class.go:364`, `cmd/agc/internal/provisioner/oom_class.go:120`, `cmd/agc/internal/provisioner/oom_class.go:183`, `cmd/agc/internal/provisioner/pending_rerun.go:342`, `cmd/agc/internal/controller/runnerset_sizing_profile.go:120`, `cmd/agc/internal/provisioner/rerun_ledger_internal_test.go:523`, `docs/operations/upgrade.md:770`, `docs/design/04-operational-flows.md:617`.
+**Evidence.** `cmd/agc/internal/provisioner/rerun_ledger.go:524`, `cmd/agc/internal/provisioner/flaky_jobs.go:344`, `cmd/agc/internal/provisioner/eviction.go:266`, `cmd/agc/internal/provisioner/oom_class.go:378`, `cmd/agc/internal/provisioner/oom_class.go:134`, `cmd/agc/internal/provisioner/oom_class.go:197`, `cmd/agc/internal/provisioner/pending_rerun.go:349`, `cmd/agc/internal/controller/runnerset_sizing_profile.go:120`, `cmd/agc/internal/provisioner/rerun_ledger_internal_test.go:523`, `docs/operations/upgrade.md:770`, `docs/design/04-operational-flows.md:617`.
 
 ### Throughput sizing profile derives the worker memory limit from job-controlled peak usage with no maxRequests clamp, so the limit can exceed the operator's envelope and may ratchet
 
@@ -1083,7 +1083,7 @@ The `ParseReference` and `NO_PROXY` unit cases were not written; the `NO_PROXY` 
 ### AGC run-status, re-run and force-cancel errors carry the raw upstream body into logs, and run-status and re-run errors into a tenant-namespace Event, bypassing SanitizeBody
 
 `agc-rest-error-body-unsanitized`: needs validation.
-Starts at `cmd/agc/internal/provisioner/eviction.go:756`.
+Starts at `cmd/agc/internal/provisioner/eviction.go:793`.
 
 The provisioner's REST helpers sit outside the shared redactor: they format strings.TrimSpace(string(body)) directly into the error, and recordRerunFailure forwards the error text into an Event note.
 The sibling scale-set client routes the same kind of body through githubapp.SanitizeBody with a 512-byte cap.
@@ -1106,7 +1106,7 @@ A non-2xx body echoing a `ghs_`-shaped token plus 100 KiB of padding reached the
 All six sites now pass the body through `githubapp.SanitizeBody` with a 512-byte cap, so the token and padding are gone, and reverting any one site turns a case of `TestRESTErrors_UpstreamBodyIsSanitized` red.
 No upstream was observed echoing a credential; the fix does not depend on one doing so.
 
-**Evidence.** `docs/design/05-security.md:199`, `cmd/agc/internal/provisioner/abandoned.go:148`, `cmd/agc/internal/provisioner/eviction.go:818`, `scaleset/client.go:414`, `cmd/agc/internal/controller/runnerset_controller.go:538`, `cmd/agc/internal/controller/runnerset_target.go:152`.
+**Evidence.** `docs/design/05-security.md:199`, `cmd/agc/internal/provisioner/abandoned.go:162`, `cmd/agc/internal/provisioner/eviction.go:858`, `scaleset/client.go:414`, `cmd/agc/internal/controller/runnerset_controller.go:538`, `cmd/agc/internal/controller/runnerset_target.go:152`.
 
 ## Worker pod and NetworkPolicy leads
 
@@ -1146,7 +1146,7 @@ Review found two gaps in that first fix, each now a test that went red on it: a 
 Not observed: how a CNI treats a pod whose policy is deleted, since no kind cluster was available (Docker was not running); the fix no longer depends on it, because the policy now outlives the pods.
 The owner check was not run.
 
-**Evidence.** `cmd/gmc/internal/controller/actionsgateway_v2_builder.go:294`, `cmd/agc/internal/provisioner/pod.go:302`, `cmd/agc/internal/provisioner/pod.go:335`, `cmd/gmc/internal/controller/actionsgateway_v2_controller.go:1260`, `cmd/agc/internal/controller/runner_shared.go:402`, `cmd/agc/internal/controller/runnerset_controller.go:373`, `cmd/gmc/internal/controller/egressproxy_controller.go:182`, `docs/design/05-security.md:120`, `docs/design/04-operational-flows.md:69`, `docs/operations/troubleshooting.md:1785`.
+**Evidence.** `cmd/gmc/internal/controller/actionsgateway_v2_builder.go:294`, `cmd/agc/internal/provisioner/pod.go:314`, `cmd/agc/internal/provisioner/pod.go:347`, `cmd/gmc/internal/controller/actionsgateway_v2_controller.go:1260`, `cmd/agc/internal/controller/runner_shared.go:402`, `cmd/agc/internal/controller/runnerset_controller.go:373`, `cmd/gmc/internal/controller/egressproxy_controller.go:182`, `docs/design/05-security.md:120`, `docs/design/04-operational-flows.md:69`, `docs/operations/troubleshooting.md:1785`.
 
 ### Unmarking a tenant namespace revokes only the one canonical reader RoleBinding, so other GMC-written bindings keep granting Secret access there
 
