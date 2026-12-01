@@ -112,7 +112,7 @@ Exception: a Go build-/codegen-time tool may be added to the vendored `tools/` m
 **Before writing or editing a comment in any source file (Go, Bash, Python, YAML, Makefile), invoke the `code-comments` skill**; [code-comments.md](docs/development/code-comments.md) holds the reasons.
 A comment keeps only what a later reader of the file needs to read the code correctly or change it safely, in one or two lines.
 What changed, why this approach won, the incident behind it, measurements, and finished `QNNN`/PR numbers go in the commit message, the PR description, or `docs/`, never the comment; a backlog ID appears only as `TODO(QNNN):` for open work.
-**Do not match the surrounding file's comment density**: Go here runs 0.50 comment lines per code line, and 96% of the backlog IDs its comments cite are deleted rows.
+**Do not match the surrounding file's comment density**: non-test Go here still runs 0.44 comment lines per code line after the sweeps that cut it from 0.50.
 A comment asserting how something **upstream** behaves cites the measured version or the gate pinning it ([documentation-standards.md](docs/development/documentation-standards.md#an-upstream-behavior-claim-cites-a-measurement)) — Q270's unmeasured one was the safety argument for dropping a job, and Q551 refuted it.
 CRD field godoc (it becomes the API description) stays complete.
 
