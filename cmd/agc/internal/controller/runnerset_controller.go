@@ -79,9 +79,10 @@ type RunnerSetReconciler struct {
 
 	// EventReader reads Events straight from the apiserver, bypassing the controller
 	// cache (production wires mgr.GetAPIReader()), for the capacity gate on a cluster
-	// whose gateway reports nodeAutoscaling: Present. Uncached because an Event informer
-	// would cost every AGC to serve an opt-in gate; the reads are field-selected to one
-	// stuck pod. Nil makes that path fail open.
+	// whose gateway reports nodeAutoscaling: Present. Uncached because Events are the
+	// highest-churn object in a cluster, so an informer would cost every AGC to serve
+	// an opt-in gate; the reads are field-selected to one stuck pod. Nil makes that
+	// path fail open.
 	EventReader client.Reader
 
 	// Now is the clock used by the worker-pod reaper. Nil means time.Now.
@@ -230,7 +231,8 @@ func (r *RunnerSetReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	// ClusterRunnerTemplate is cluster-scoped, served from a cluster-wide informer even
 	// by the namespace-scoped manager cache. Only a GMC-provisioned AGC (which carries
 	// GATEWAY_NAME) holds the ClusterRoleBinding to read it, and without the grant the
-	// informer fails RBAC and aborts the manager's cache sync. main.go registers no
+	// informer fails RBAC and aborts the manager's cache sync. The watch is what flips a
+	// referencing RunnerSet Ready the moment its template syncs. main.go registers no
 	// reconciler on an unscoped AGC, so only a test harness has an empty GatewayName.
 	if r.GatewayName != "" {
 		b = b.Watches(

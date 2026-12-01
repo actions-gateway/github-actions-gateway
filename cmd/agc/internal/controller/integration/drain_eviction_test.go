@@ -220,7 +220,8 @@ func TestAGC_Drain_ScaleSetWorkerEviction_DoesNotRecover(t *testing.T) {
 	requirePodGone(t, ns, pod.Name)
 
 	// An evicted-by-API pod that published no terminal phase is not in the recovery
-	// scan's list. The eviction API also stamps the same DisruptionTarget condition a
+	// scan's list, and the deletion arm requires PodFailed, so the watch path refuses
+	// it too. The eviction API also stamps the same DisruptionTarget condition a
 	// preemption does, with its own reason, so this is the boundary a detector keyed on
 	// the condition type alone would cross; the drain path is gated on the deletion mark
 	// at terminal publish, which this pod never reaches.

@@ -18,12 +18,10 @@ import (
 
 // These tests close the residual TestV2_RunnerSet_RestartReclaimsOrphanedWorkers
 // leaves open: a Running worker with no completion stamp has no reaper deadline, and
-// at reconcile time it is indistinguishable from a worker running a long job. The
-// bound is the pod's activeDeadlineSeconds, stamped at creation and enforced by the
-// kubelet, which keeps running when the AGC does not
-// (docs/design/02-architecture.md §2.2, "Worker-Pod Reaper").
-//
-// envtest runs no kubelet, so the claim is split in two against a real apiserver: the
+// at reconcile time it is indistinguishable from one running a long job. The bound is
+// the pod's activeDeadlineSeconds, stamped at creation and enforced by the kubelet,
+// which runs when the AGC does not (docs/design/02-architecture.md §2.2, "Worker-Pod
+// Reaper"). envtest runs no kubelet, so the claim is split in two against a real apiserver: the
 // deadline is stamped on a pod the real provisioner created, and a pod killed the way
 // a kubelet kills one is reclaimed legibly.
 

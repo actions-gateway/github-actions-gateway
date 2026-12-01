@@ -101,7 +101,8 @@ func wakeReconciler(wake chan<- event.GenericEvent, namespace, name string) {
 // Entries are keyed by owner then condition type, so only the latest push per type is
 // retained and a stale condition cannot resurrect over a newer one. drainConditions
 // re-applies each retained condition every reconcile and drops it once the live
-// status reflects it; the reconciler is the sole writer of these conditions.
+// status reflects it; the reconciler is the sole writer of these conditions, so
+// re-applying one never fights another writer.
 type pendingConditions struct {
 	mu sync.Mutex
 	m  map[types.NamespacedName]map[string]metav1.Condition

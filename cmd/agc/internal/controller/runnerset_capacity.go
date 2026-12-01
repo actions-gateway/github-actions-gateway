@@ -172,16 +172,16 @@ func (r *RunnerSetReconciler) applyCapacityGateCondition(ctx context.Context, rs
 //   - The gate evaluated and found capacity (reason CapacityAvailable). An unsupported
 //     mode's fail-open is not a capacity verdict and must not latch.
 //   - No stuck pod exists. Not-declined with stuck pods present is the autoscaler's
-//     own answer, and fail-open owns it. A not-starting pod declines outright.
+//     own answer, and fail-open owns it. A not-starting pod declines outright, so a
+//     fresh CapacityAvailable means none is present.
 //   - No worker pod has started since the condition became True, whenever the pod
 //     was created. A container start, not a bind, is what releases: a probe pod binds
 //     within a second and only reveals seconds later that it cannot start. A pod that
 //     starts has necessarily bound, so this costs a healthy probe only that gap.
 //
-// Holding on absence of evidence inverts the rung's fail-open habit, which is safe
-// because the latch never closes intake: its floor is one probe job per deadline
-// window, so a wrongly-held latch throttles a tenant and never starves one. Design:
-// docs/design/04-operational-flows.md §4.2, step 2a.
+// Holding on absence of evidence is safe because the latch never closes intake: its
+// floor is one probe job per deadline window, so a wrong hold throttles a tenant and
+// never starves one. Design: docs/design/04-operational-flows.md §4.2, step 2a.
 func capacityGateLatchHolds(prev *metav1.Condition, freshReason string, unsched workersUnschedulable) bool {
 	if prev == nil || prev.Status != metav1.ConditionTrue {
 		return false
@@ -212,7 +212,8 @@ func latchedCapacityMessage(prev *metav1.Condition) string {
 // the tenant's; the signal is chosen from the platform operator's cluster fact on gw,
 // so no tenant value can gate on the scheduler's verdict where a node may still
 // arrive. An unrecognized mode fails open: the CRDs ship as their own chart, so a
-// newer CRD's mode can reach an older AGC. Design:
+// newer CRD's mode can reach an older AGC, and guessing an implemented mode would
+// apply semantics the operator did not ask for. Design:
 // docs/design/04-operational-flows.md §4.2, step 2a, "Two inputs, from two parties".
 func (r *RunnerSetReconciler) evalCapacityGate(ctx context.Context, mode string, unsched workersUnschedulable, gw *v2.ActionsGateway) (declined bool, reason, message string, recheck time.Duration) {
 	if mode != v2.CapacityGateModeObserve {

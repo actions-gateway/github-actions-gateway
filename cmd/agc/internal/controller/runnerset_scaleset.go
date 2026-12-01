@@ -512,7 +512,8 @@ func (r *RunnerSetReconciler) claimedRunnerNames(ctx context.Context, key types.
 // scaleSetCapacityFunc returns the CapacityFunc advertised as X-ScaleSetMaxCapacity:
 // this tier's whole admission ladder as one integer per poll. GitHub keeps
 // totalAssignedJobs at or below it, so a withheld slot is a job never assigned.
-// provisioner.AdvertiseCapacity owns the rungs and their composition for both tiers;
+// provisioner.AdvertiseCapacity owns the rungs and their composition, and Admit walks
+// the same rungs for the classic tier (TestAdmissionRungParity_* holds the pairing);
 // this function supplies the no-ceiling default and publishes the accounting. The
 // provisioner's ceilingCheck still backstops per pod, so a stale read never
 // over-provisions. Design: docs/design/04-operational-flows.md § The ladder as an

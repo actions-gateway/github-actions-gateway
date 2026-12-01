@@ -2,8 +2,9 @@
 
 // Package controller's live cluster-autoscaler test: it runs the declination matcher
 // against events a real upstream cluster-autoscaler emits in a kind cluster of kwok
-// fake nodes, because a reword upstream fails the recorded-sample table open and
-// leaves every other test green. scripts/e2e/autoscaler-cluster.sh stands the cluster
+// fake nodes, because a reword upstream makes the matcher fail open while the
+// recorded-sample table and every other test stay green.
+// scripts/e2e/autoscaler-cluster.sh stands the cluster
 // up and `make test-autoscaler` runs this; it is not in `make check`. The Karpenter
 // arm is karpenter_verdict_live_test.go. See docs/development/testing.md § The
 // live-autoscaler drift gate.
