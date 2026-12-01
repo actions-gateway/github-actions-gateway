@@ -1,37 +1,23 @@
 #!/usr/bin/env bash
 #
-# check-page-density.sh — catch the two page-density defects that a reader sees
-# and a reviewer reading the source does not.
+# check-page-density.sh — catch the two page-density defects a reader sees and a
+# reviewer reading the source does not:
 #
-# Both come from one review of the marketing pages (documentation-standards.md
-# § Cut before you polish), where 24 rounds of feedback collapsed into four
-# causes. These are the two of the four a machine can judge; the other two,
-# "does this block belong on this page" and "does this prose restate the diagram
-# under it", need a reader.
+#   1. An admonition wall: more than --limit consecutive `!!!` blocks. A heading
+#      between blocks resets the run (docs/development/documentation-standards.md
+#      § "Cut before you polish").
+#   2. A `.gag-stats` lead appearing on two pages (docs/development/website.md
+#      § "Measure the render; the source cannot answer these questions").
 #
-#   1. An admonition wall. Six consecutive `!!!` blocks ran 94 lines on
-#      why-gag.md. Because all six were styled identically, the most important
-#      of them looked exactly like the four routing notes above it: repeating an
-#      emphasis device destroys the emphasis. A heading between blocks resets
-#      the run, which is the fix the rule wants anyway.
+# Two other causes of a dense page, whether a block belongs on it and whether
+# prose restates a diagram, need a reader and are not checked.
 #
-#   2. A component saying the same thing on two pages. index.md and why-gag.md
-#      both carried a `.gag-stats` band whose first and third tiles matched
-#      verbatim, number and lead text alike, so the comparison page read as a
-#      repeat of the landing page. Only those two pages use these components, so
-#      a duplicate lead is always a mistake rather than a coincidence.
+# The limit of 3 is calibrated against the tree: with the wall that prompted the
+# gate removed, the highest admonition run anywhere in docs/ was 2.
 #
-# Thresholds are calibrated against the tree, not guessed. Measured 2026-08-08
-# with the wall already removed: the highest admonition run anywhere in docs/ is
-# 2, and no stat lead appears in more than one file. The limit of 3 therefore
-# leaves a file's worth of headroom while still failing the 6-run that prompted
-# this.
-#
-# Deliberately not checked: card-bullet text across pages. Calibration found two
-# legitimate shared bullets (the Pod Security Admission and signed-images lines
-# appear in a "Secure by default" card on both pages, which is fair), and a
-# naive extractor also matches indented YAML inside fenced code blocks. A gate
-# that needs a real Markdown parser belongs in devtools/, not here.
+# Deliberately not checked: card-bullet text across pages. Two bullets are
+# legitimately shared, and a naive extractor also matches indented YAML inside
+# fenced code blocks; a gate needing a real Markdown parser belongs in devtools/.
 #
 # Usage:
 #   scripts/docs/check-page-density.sh [--limit N] [file ...]

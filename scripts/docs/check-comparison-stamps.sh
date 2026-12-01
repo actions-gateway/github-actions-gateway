@@ -2,45 +2,23 @@
 #
 # check-comparison-stamps.sh — fail when a competitor-side cell in the GAG vs ARC
 # comparison table renders a verdict without an ARC version and a measurement
-# date.
-#
-# The table is a green-check/red-X verdict table, and a verdict table needs a
-# definite cell in every row. The working notes it was built from had marked most
-# competitor-side facts unverified, and the format had nowhere to put "we believe
-# this but have not checked it" — so eleven unverified ARC-side facts shipped as
-# red X's, none carrying an ARC version or a date. Two then went false at datable
-# upstream releases with nothing going red. The settled format gives the column a
-# third state and this gate enforces it: no version and date, no verdict.
+# date. Why per cell, why only the ARC column, and why a stale stamp is reported
+# and never failed: docs/development/documentation-standards.md § "A
+# competitor-side verdict carries its own stamp".
 #
 # The rule, per ARC-column cell:
 #   * a verdict (.gag-yes / .gag-no) requires exactly one <span class="gag-asof">
 #     holding exactly one version token and exactly one ISO date;
 #   * the unverified state (.gag-unverified) carries neither a verdict icon nor a
-#     stamp, because a stamp is what a verdict rests on;
-#   * every cell is one or the other. A cell that is neither is a row the format
-#     cannot express, which is the failure this gate exists to catch.
-#
-# Only the competitor column is checked. A wrong claim about GAG's own behavior
-# goes red in a test, which is the gate a citation would only restate
-# (docs/development/documentation-standards.md#an-upstream-behavior-claim-cites-a-measurement).
-#
-# Staleness is deliberately NOT a failure. A gate that goes red on a date nobody
-# committed turns main red with no change to revert, so the age of each stamp is
-# reported by `--report` instead and read at release pre-flight
-# (docs/operations/release.md#1-pre-flight).
+#     stamp;
+#   * every cell is one or the other.
 #
 # Usage:
 #   check-comparison-stamps.sh [--report] [file...]
 #
-# With no file named, docs/why-gag.md. Exits 1 on any finding, and 2 when the
-# table could not be located or holds no body rows — an empty scan cannot tell
-# "every cell is stamped" from "my parser no longer sees the table".
-#
-# Runs under `make comparison-stamps-check`, in `make check` and the doc-links.yml
-# CI workflow, so local and CI verdicts match. The CI half is load-bearing rather
-# than belt-and-braces: unit-test.yml path-ignores docs, so without a job there a
-# cell losing its stamp would reach no gate on a PR at all.
-# Assertions: scripts/docs/check-comparison-stamps-test.sh.
+# With no file named, docs/why-gag.md. `--report` prints each stamp's age. Exits
+# 1 on any finding, and 2 when the table could not be located or holds no body
+# rows, which would otherwise pass by checking nothing.
 
 set -euo pipefail
 shopt -s inherit_errexit

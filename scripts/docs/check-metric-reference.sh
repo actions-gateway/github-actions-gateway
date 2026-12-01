@@ -5,9 +5,7 @@
 # and why the emission analysis reads the AST rather than the type graph, are in the
 # package comment beside devtools/docs/metricreference.
 #
-# Usage:
-#   check-metric-reference.sh [AGC_SRC METRICS_DOC]
-#
+# Usage: check-metric-reference.sh [AGC_SRC METRICS_DOC]
 # With no arguments the two shipped paths are used. Exits 1 on any finding.
 
 set -euo pipefail

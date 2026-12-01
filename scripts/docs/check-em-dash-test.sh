@@ -3,18 +3,10 @@
 # Unit tests for scripts/docs/check-em-dash.sh — the em-dash density gate.
 # What the counter excludes is asserted in Go
 # (devtools/docs/emdash/main_test.go); this suite covers the half that lives in
-# shell — which files are selected, and how the baseline of per-file ceilings
-# changes the verdict.
-#
-# The first pair is the injected defect and its controls: an em-dash added to
-# prose must go red, and the same character added inside a code fence or a
-# heading's title separator must stay green. Reading the counter predicts
-# coverage; running it measures it.
-#
-# Each case builds a throwaway git repo and asserts the gate's exit status,
-# which is what `make check` and the doc-links workflow consume.
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# shell: which files are selected, and how the baseline of per-file ceilings
+# changes the verdict. Each case builds a throwaway git repo and asserts the
+# gate's exit status. An em-dash added to prose must go red, and the same
+# character inside a code fence or a heading's title separator must stay green.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -76,15 +68,10 @@ prose_page() {
 
 # run_gate NAME WANT [gha] — run the gate inside WORK against WORK/baseline.txt
 # and compare its exit status. Every environment variable the gate reads is
-# pinned rather than inherited, because each of them makes an assertion pass or
-# fail on where the suite runs rather than on what the gate did:
-#   GITHUB_ACTIONS      switches findings between `file:` and `::error`
+# pinned, never inherited, so a verdict cannot depend on where the suite runs:
+#   GITHUB_ACTIONS       switches findings between `file:` and `::error`
 #   EM_DASH_REQUIRE_BASE turns the no-base skip into a hard error, and every
-#                       fixture repo here is deliberately without a base
-# The second matters on a runner: a gate keyed on `CI` instead would read a
-# variable no caller here sets and the runner sets for everything, so the suite
-# would go red on CI and stay green locally. Pin what the gate reads; a gate
-# that reads an ambient variable cannot be tested where that variable is ambient.
+#                        fixture repo here is deliberately without a base
 run_gate() {
     local name="$1" want="$2" mode="${3:-plain}" got=0
     if [[ "$mode" == "gha" ]]; then

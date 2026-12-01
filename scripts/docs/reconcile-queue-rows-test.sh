@@ -1,18 +1,10 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/docs/reconcile-queue-rows.sh.
-#
-# Every case is paired: a resolution that must pass and the same resolution
-# carrying one lost item that must fail. The tool exists because the loss it
-# reports is silent by construction — a rebase that drops the branch's own rows
-# prints `Successfully rebased` and leaves no marker — so a pass that was never
-# shown failing would look exactly like a real one.
-#
-# The fixtures drive real `git rebase` and `git merge` conflicts rather than
-# simulating the state, because what the tool reads differs per state: mid
-# operation the resolution is in the index and `HEAD` is the replay so far. A
-# fixture that staged a tree by hand would agree with an implementation reading
-# either one, which is the distinction under test.
+# Unit tests for scripts/docs/reconcile-queue-rows.sh. Every case is paired: a
+# resolution that must pass and the same resolution carrying one lost item that
+# must fail. The fixtures drive real `git rebase` and `git merge` conflicts,
+# because a hand-staged tree agrees with an implementation reading either HEAD
+# or the index, which is the distinction under test.
 #
 # refs/remotes/origin/main is set with update-ref rather than pushed: a push to
 # a fixture remote is denied by this workstation's branch guard.

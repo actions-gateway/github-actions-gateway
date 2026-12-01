@@ -1,24 +1,11 @@
 #!/usr/bin/env bash
 #
 # check-rung-order.sh — reconcile the classic admission ladder's rung order in
-# the design doc against the order Provisioner.Admit evaluates it in.
-#
-# The order is load-bearing rather than presentational: the rate rung is last so
-# nothing refuses after the bucket has been charged, and Provisioner.Admit's own
-# godoc records a transient that exists only because the ceiling rung reserves
-# before the rate rung refuses. A doc listing them the other way round describes
-# a system with different failure modes from the one that ships.
-#
-# It drifted for real. 04-operational-flows.md listed Rate before Ceiling until
-# an unrelated edit to that paragraph caught it, and nothing reported it —
-# prose and evaluation order are two halves nobody paired.
-#
-# What the checker asserts, and why the code side is read from the AST rather
-# than grepped, are in the package comment beside devtools/docs/rungorder.
-#
-# Usage:
-#   check-rung-order.sh [ADMISSION_SRC FLOWS_DOC]
-#
+# the design doc against the order Provisioner.Admit evaluates it in. Why the
+# order is load-bearing: docs/design/04-operational-flows.md § "4.2. Job
+# Execution Flow (AGC)". What the checker asserts, and why the code side is
+# read from the AST, are in the package comment beside devtools/docs/rungorder.
+# Usage: check-rung-order.sh [ADMISSION_SRC FLOWS_DOC]
 # With no arguments the two shipped paths are used. Exits 1 on a finding, 2 on a
 # read it could not take.
 

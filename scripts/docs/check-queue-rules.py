@@ -1,53 +1,30 @@
 #!/usr/bin/env python3
 """check-queue-rules.py — the backlog rules `queue.py lint` has no equivalent for.
 
-`queue.py lint` is a pure function of a directory: frontmatter, rank shape,
-filename/id agreement, the title cap, unresolvable targets. This repo's own
-rules cannot be expressed that way. Four are functions of what the *branch
-changed* rather than of what the store holds:
+`queue.py lint` is a pure function of a directory. Four of these rules are functions
+of what the branch changed, measured against the merge base with origin/main (never
+its tip, where an item `main` deleted while this branch was behind reads as one this
+branch removed):
 
-  8. A `flake` item may not simply vanish. A shipped mitigation parks it in
-     flake watch, and it leaves only through the ledger; deleting it throws
-     away the memory that a fix was already attempted, so a second occurrence
-     reads as a fresh find. A groom retires it once it soaks or goes obsolete,
-     but the fixing change may retire it directly when the fix already makes
-     it obsolete -- what the rule reads is the ledger entry, not who wrote it.
-  9. Deleting the last item targeting a plan obliges that plan's index row to
-     stop reading as open work -- except a release plan whose release is not yet
-     tagged, which stays open until the tag (check-plan-index.sh says why).
- 11. Every label an item wears is declared, so a typo cannot stick silently.
- 13. An item this branch files cites any near-duplicate the matcher flagged, so
-     a warning that fired is a warning somebody answered.
+  8. A `flake` item may not simply vanish: it leaves only through the flake-watch
+     ledger, whoever writes the entry.
+  9. Deleting the last item targeting a plan obliges that plan's index row to stop
+     reading as open work, except a release plan whose release is not yet tagged.
+ 11. Every label an item wears is declared.
+ 13. An item this branch files cites any near-duplicate the matcher flagged. This is
+     the one rule that shells out, to `find-duplicate-rows.sh`.
 
-The fifth is a function of the store and of where this repo publishes it, which
-is why it is here rather than in the vendored checker:
+The fifth is a function of the store and of where this repo publishes it:
 
- 14. A link a row carries resolves for MkDocs. `docs/queue/` publishes at
-     `/dev/queue/`, so a link that leaves `docs/` and points back into it is one
-     MkDocs cannot serve, and `mkdocs --strict` aborts the build. No local gate
-     builds the site, so the whole class is invisible until CI.
+ 14. A link a row carries resolves for MkDocs: one that leaves `docs/` and points
+     back into it cannot be served.
 
-Rule 13 is the one rule here that shells out. `find-duplicate-rows.sh` already
-scores a candidate title against a store, and `make queue-id` prints its verdict
-at filing time, but that verdict is advisory and leaves no trace: a row filed
-while the matcher scored a live one at 0.50 shipped citing it zero times, which is
-how three rows came to describe one defect and two sessions collided on it.
-The matcher is quiet enough to gate on: 25 flagged pairs out of 17,955
-across the 190 items at 2eec06d51, measured 2026-08-31 with `--audit`. It names
-a commit rather than "the merge base", which is what a rebase moves underneath
-it -- this figure was already stale once that way.
-
-Rule 10 of the table-era linter is deliberately absent. It guarded a
-*relocated* row outvoting a *deleted* one, which a line-position merge cannot
-tell apart. One file per item makes those a modify and a delete of one path,
-which git refuses rather than resolves, so the silent default is gone; the
-measurement is in docs/plan/q889-backlog-item-store.md. Rule 12 is
-`queue.py claims`.
-
-The baseline is the merge base with origin/main, never its tip: an item `main`
-deleted while this branch was behind is absent from the tip and present at the
-base, so a tip-keyed check reads it as one this branch removed and demands the
-ledger for finished work.
+Rule 10 of the table-era linter is deliberately absent, and rule 12 is `queue.py
+claims`. Why each rule: docs/development/maintaining-backlog.md § "Flake fixes go
+first" (8), § "Plan-level status lives in the plan index" (9), § "A label earns its
+place by discriminating" (11), § "Search before you file" (13), § "Rule 14: a row's
+link may leave `docs/`, but it must not come back" (14), and § "A moved row defeated
+conflict detection, and one file per item ends it" (10).
 
 Exit: 0 all rules pass, 1 a rule failed, 2 a read that could not be taken.
 """
@@ -350,20 +327,11 @@ def rule13(base_items, head_items, root, base_dir, failures):
 def unservable(target):
     """`(reason, suggestion)` when MkDocs cannot serve this link, else None.
 
-    MkDocs resolves a `docs/queue/` page's links from `queue/` inside
-    `docs_dir`, so enough `../` to leave `docs/` puts the link outside anything
-    this build can serve. Two ways that ends badly, and one way it does not:
-
-    - It points back *into* `docs/`. `hooks/source_links.py` sees a resolved
-      path under `docs/` that the `dev` build publishes and leaves it alone, so
-      the dead link reaches MkDocs and `--strict` aborts. The suggestion is the
-      same file written relative to the store.
-    - It leaves the repository altogether. source_links builds no URL for a
-      path it cannot resolve under the root, so that link is dead too. There is
-      no rewrite to suggest.
-    - It escapes and stays inside the repo — `../../scripts/go/coverage.sh`, a
-      workflow, `../../.mdreflow.yaml`. This is the ordinary case and it is
-      fine: source_links rewrites it to a `repo_url` blob URL.
+    A link that leaves `docs/` and points back into it gets the same file written
+    relative to the store as its suggestion; one that leaves the repository has no
+    rewrite to suggest; one that leaves `docs/` and stays in the repo is fine. Why:
+    docs/development/maintaining-backlog.md § "Rule 14: a row's link may leave
+    `docs/`, but it must not come back".
     """
     path = target.split("#", 1)[0]
     path = LINE_SUFFIX.sub("", path)

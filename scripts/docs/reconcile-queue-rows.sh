@@ -7,27 +7,18 @@
 #
 # Run it while a conflicted rebase or merge is still in progress — before
 # `git rebase --continue` or `git commit` — or immediately after one finishes.
+# An item is accounted for when the side that no longer has it is the side that
+# deleted it; anything else is collateral from the resolution.
 #
-# Deleting an item is how an item closes, so no lint pass can tell a completed
-# item from a casualty of a hand-resolved hunk, and `check-queue-rules.py` rule
-# 8 only refuses the deletion of a `flake` item: every other dropped row passes
-# clean. What separates the two here is *who* deleted it. An item that leaves
-# your row set is accounted for when the side you are merging deleted it, and an
-# item on their side that your resolution does not carry is accounted for when
-# you deleted it. Anything else is collateral from the resolution, which is what
-# this prints and exits 1 for.
-#
-# Three states, because the row set being resolved does not live in the same
-# place in each. Measured on git 2.55.0:
+# Where the row set being resolved lives, per state:
 #
 #   rebase in progress  base .git/rebase-*/orig-head  ours index  theirs onto
 #   merge in progress   base HEAD                     ours index  theirs MERGE_HEAD
 #   neither             base ORIG_HEAD                ours HEAD   theirs origin/main
 #
-# Mid-operation the resolution is in the **index**, not in `HEAD`: `HEAD` is the
-# replay so far and excludes the commit being resolved, so reading it reports
-# every row the branch adds as a casualty and buries the real one. Only the
-# third state needs `ORIG_HEAD`, which the next rebase or merge overwrites.
+# Mid-operation the resolution is in the index, not `HEAD`. `ORIG_HEAD` is
+# overwritten by the next rebase or merge; pass --base once it is gone. Why:
+# docs/development/maintaining-backlog.md § "A hand-resolved conflict drops rows the markers never named".
 #
 # Exits 0 when every difference is accounted for, 1 on collateral, and 2 on a
 # read it could not take — never a verdict.

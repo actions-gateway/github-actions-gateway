@@ -1,44 +1,14 @@
 #!/usr/bin/env python3
 """Fail a branch that states an operator-visible scope in docs/design/ and nowhere else.
 
-[doc-update-matrix.md](../../docs/development/doc-update-matrix.md) calls this "the
-classic miss" in so many words — "A design-doc-only update is the classic miss: the
-operator who hits the rejection never reads `docs/design/`" — and nothing enforced it.
-The 1.4 cycle missed it three times.
-
-**The trigger is a scope phrase this branch ADDED, not the file pair.** Keying on "a
-`docs/design/` file changed, so a `docs/operations/` file must too" would fire on every
-typo fix and be waived into meaninglessness within a week. Keying on the sentence that
-states something an operator can trip fires only when there is an operator surface to
-propagate, which is the case the matrix row is about.
-
-The vocabulary is calibrated rather than guessed. Measured 2026-09-12 over the whole
-`docs/design/` tree: 65 lines match, across 10 of its files — dense enough that the
-patterns find real statements, sparse enough that a branch adding one has genuinely
-added a claim about operator-visible behaviour. Two categories carry all 65:
-
-  * **admission-reject** (29) — a request the API server or a webhook refuses. The
-    operator meets it as an error on `kubectl apply`, and the matrix row names the two
-    places it has to be written down: a troubleshooting runbook keyed on the exact
-    message, and the usage doc for the action that now gets rejected.
-  * **default-change** (36) — what the system does when the operator says nothing. A
-    changed default is the one change that reaches every existing tenant without anyone
-    editing a manifest.
-
-Three further categories were drafted and cut, because each matched zero lines in the
-corpus: a pattern never validated against real prose is a guess about how this project
-writes, and a gate is a bad place to keep one. Add one here when a real sentence needs
-it, with the count that justified it.
-
-**The escape is inline and reviewable**, following `no-plan-refs`: a line carrying
-`operator-surface: <reason>` is silenced, and only that line. A design doc restating a
-rejection an operations page already documents is the legitimate case, and it should
-show up in the diff rather than being covered by a whole-file allowlist.
-
-Base resolution and the fail-open posture follow `check-em-dash.sh`: no merge-base means
-a shallow clone, and a gate that reddened every PR whenever its inputs were missing
-would be switched off. `DESIGN_SCOPE_REQUIRE_BASE=1` turns that skip into a hard error
-for a caller that knows it arranged a base.
+The trigger is a scope phrase the branch ADDED under docs/design/, in one of two
+categories: an admission rejection or a changed default. A line carrying
+`operator-surface: <reason>` is silenced, and only that line. With no merge-base (a
+shallow clone) the gate skips, because a gate that reddened every PR whenever its inputs
+were missing would be switched off; `DESIGN_SCOPE_REQUIRE_BASE=1` turns that skip into a
+hard error for a caller that arranged a base. Why the
+trigger, the vocabulary and the escape are these, and what adding a category takes:
+docs/development/testing.md § "The design-doc scope gate".
 
 Usage:
     check-design-scope.py [--base REV]

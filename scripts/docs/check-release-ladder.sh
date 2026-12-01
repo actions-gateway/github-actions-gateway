@@ -5,65 +5,39 @@
 # `X.Y-gate` labels. The page is
 # docs/plan/release-ladder.md  no-plan-refs: it is this gate's subject, so naming it is the point
 #
-# The page partitions seven items: a table of what is punted past `v2.0.0`,
-# every entry of which claims to be Deferred with a revive trigger, and a
-# paragraph naming the ones whose triggers have since fired. Both halves are
-# claims about `status:` in the item store, and nothing read either.
-# `check-plan-index` is the neighbouring gate and does not cover this: its
-# invariants bind a Status cell to a row *existing* (`[[ -f "$store/$id.md" ]]`),
-# never to what that row's status says. So a revived item stays in the punted
-# table indefinitely, and the page goes on calling it punted.
-#
-# Three assertions, two of them directions of each other:
-#   1. Every item the punted table names is `status: deferred`. This is the
-#      five-day defect.
-#   2. Every item the revived paragraph names is NOT deferred. The same claim
-#      pointed the other way, and the half that decays quietest: re-parking an
+# The page's two halves are claims about `status:` in the item store, which
+# check-plan-index does not read: it binds a Status cell to a row existing.
+#   1. Every item the punted table names is `status: deferred`.
+#   2. Every item the revived paragraph names is NOT deferred. Re-parking an
 #      item is a one-word edit in its own file, nowhere near this page.
-#   3. The prose counts agree with what the sections hold — the punted count,
-#      the revived count, and their sum against the stated original total. The
-#      page states all three in words, so each is a claim that outlives the
-#      edit that falsified it.
+#   3. The prose counts agree with what the sections hold: the punted count,
+#      the revived count, and their sum against the stated original total.
 #
-# The revived paragraph may legitimately name nobody, once the last revived item
-# ships. That is spelled "None of the original N are back", and only the spelled
-# count makes the emptiness legal: a page naming no ID while still claiming one
-# has drifted, which is the case the emptiness check exists for.
+# The revived paragraph may name nobody, spelled "None of the original N are
+# back"; only the spelled count makes the emptiness legal. Every count reads
+# `is|are`, as does the marker that finds the paragraph, since a section down to
+# one item takes the singular. The verb is required, not wildcarded: dropping it
+# must refuse, so a rewrite cannot take the count out of the gate's reach.
 #
-# Every count reads `is|are`, and so does the marker that finds the paragraph at
-# all. A section down to one item takes the singular, and pinning the plural left
-# "One of the original M are back" as the only sentence this gate would accept
-# The verb is still required rather than wildcarded: dropping it must
-# refuse, so a rewrite cannot quietly take the count out of the gate's reach.
-#
-# Assertion 1 alone would pass a tree where every punted row is correctly
-# deferred and the revived paragraph still named one of them.
-#
-# Three more bind each rung's plan to the store; 4 and 5 are each the
-# other's direction:
+# Three more bind each rung's plan to the store
+# (docs/development/maintaining-backlog.md § "Cutting a release: the scope ledger"):
 #   4. An item labelled `X.Y-gate` is marked `X.Y-gate` in the scope ledger of
 #      the plan the ladder's X.Y rung links. A label with no rung, a rung with no
 #      plan, and a plan with no ledger all fail rather than pass unread.
-#   5. Every row a scope ledger marks as gating carries that label, and a ledger
-#      marks only its own rung's label. A closed row has no item file and is
-#      skipped, since the ledger keeps its Q-ID once it ships. A cell naming a
-#      gate with anything else in it fails, since read loosely it would drop a
-#      gating row out of this check.
-#   6. A ledger row links its Q-ID while the item is live and writes it bare once it
-#      is closed. A closed item's row does not read as open (🔲 ❌ 🚧), and a live
-#      one's does not read ✅ unless the item is deferred, which is how a fixed
-#      flake is watched. The ledger is the one place that says what a release waits
-#      for, so its Status column is held to the store the way a plan's
-#      Status cell is.
-# "Names as gating" is the ledger's `Gates?` column, which every release plan
-# already carries by convention; the rest of a plan mentions many rows.
+#   5. Every row a scope ledger marks as gating carries that label. Gating is
+#      read off the `Gates?` column alone, since the rest of a plan mentions many
+#      rows, and a ledger marks only its own rung's label. A closed row has
+#      no item file and is skipped. A cell naming a gate with anything else in it
+#      fails, since read loosely it would drop a gating row out of this check.
+#   6. A ledger row links its Q-ID while the item is live and writes it bare once
+#      it is closed. A closed item's row does not read as open (🔲 ❌ 🚧), and a
+#      live one's does not read ✅ unless the item is deferred.
 #
 # Usage:
 #   check-release-ladder.sh [--page PATH] [--store PATH]
 #
 # Exits 1 on a finding, and 2 when a section it reads is absent, empty, or a
-# scope ledger lacks its `Gates?` column — a
-# page whose shape moved must not report every claim in it verified.
+# scope ledger lacks its `Gates?` column.
 # File-wide: the patterns below are awk source and markdown text, so a `$` in
 # one is a literal the page or the parser owns, not a shell expansion.
 # shellcheck disable=SC2016

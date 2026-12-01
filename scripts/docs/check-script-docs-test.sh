@@ -1,18 +1,12 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/docs/check-script-docs.sh — the shell half:
-# file selection, the --readme-relative argument contract, and the exit
-# statuses. What counts as a mention is asserted in Go beside the package, where
-# the fenced-code and filename-boundary cases live.
+# Unit tests for scripts/docs/check-script-docs.sh — the shell half: file
+# selection, the --readme-relative argument contract, and the exit statuses.
+# What counts as a mention is asserted in Go beside the package.
 #
-# The selection assertions are the ones that earn their keep. A coverage gate
-# that silently checks nothing passes a drifted tree exactly like a clean one,
-# and the specific way this one could stop checking is by missing the file that
-# was just added — an untracked script is precisely the shape of a script whose
-# README entry was forgotten. So both directions are planted in
-# throwaway repos: an untracked script must be caught, a gitignored one must not.
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# Both selection directions are planted in throwaway repos: an untracked script
+# must be caught, since that is the shape of a script whose README entry was
+# forgotten, and a gitignored one must not.
 set -euo pipefail
 shopt -s inherit_errexit
 

@@ -1,15 +1,10 @@
 #!/usr/bin/env bash
 #
 # gen-api-reference.sh - Generate docs/reference/api.md from the api/v2
-# kubebuilder markers.
-#
-# The CRD schemas were the only field-level authority, so an operator asking what
-# a field does had `kubectl explain` and nothing on the docs site. crd-ref-docs
-# reads the same Go doc comments and validation markers controller-gen turns into
-# the CRD schemas, so the page cannot describe a field the API does not have.
-#
-# Scope is v2, the only version served. Readers of the versions v2.0.0 removed are
-# served by docs/operations/v1alpha1-deprecation.md and migration-v1-to-v2.md.
+# kubebuilder markers, with crd-ref-docs: it reads the same Go doc comments and
+# validation markers controller-gen turns into the CRD schemas, so the page
+# cannot describe a field the API does not have. Scope is v2, the only version
+# served.
 #
 #   scripts/docs/gen-api-reference.sh          # write docs/reference/api.md (make api-reference)
 #   scripts/docs/gen-api-reference.sh --check  # fail if the committed page is stale

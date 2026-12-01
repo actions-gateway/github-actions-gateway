@@ -1,24 +1,11 @@
 #!/usr/bin/env bash
 #
 # Unit tests for scripts/docs/check-card-bullets.sh — the card-bullet column
-# gate.
-#
-# The checker's own rules are tested in Go, beside the code that holds them
-# (devtools/docs/cardbullets/main_test.go). What only this layer can answer is
-# the wrapper's: that the page arguments reach the checker, that the two pages
-# the repo ships are green as they stand, and that a page which is not there is
-# a refusal rather than a pass — the shape a rename would otherwise take the
-# verdict green with.
-#
-# The first pair is the injected defect and its control: a bullet lengthened
-# past its column must go red, and the same page with it restored must go
-# green. A gate asserted only against a compliant document has demonstrated
-# nothing, because a checker that measures no bullet at all passes it too.
-#
-# Each case asserts the gate's exit status, which is what `make check`, `make
-# docs-gates` and the doc-links workflow consume.
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# gate. The checker's rules are tested in Go (devtools/docs/cardbullets); this
+# suite covers the wrapper: the page arguments reach the checker, the two
+# shipped pages are green, a missing page is a refusal and not a pass, and a
+# bullet lengthened past its column goes red beside its restored control.
+# Each case asserts the gate's exit status, which is what its callers consume.
 set -euo pipefail
 shopt -s inherit_errexit
 

@@ -660,19 +660,12 @@ expect_rc 1 "claims: an id the branch adds with no claim fails" \
     python3 "$Q" --store "$CS" claims
 rm "$CS/Q2.md"
 
-# The two scripts agree or the rule is unenforceable, and they encode the ref
-# namespace separately. Asserted by running the real allocator rather than by
-# comparing the two spellings, which would flag every legal difference too.
-#
-# This repo's allocator claims through `gh api -X POST repos/<slug>/git/refs`
-# rather than the `git push` form, which is the path the skill names as the one
-# proven here at 460+ live claims. A local bare remote cannot serve it, so the
-# fixture below reaches the wrong half of the mechanism and the allocator
-# correctly emits nothing. The case reports that it did not run rather than
-# passing vacuously, which is the behaviour to keep; what it cannot do here is
-# assert the agreement. Both sides still encode `refs/queue-ids/` and the
-# namespace is asserted directly below, so the gap is the cross-script call,
-# not the convention.
+# The two scripts encode the ref namespace separately and must agree, which is
+# asserted by running the real allocator, not by comparing the two spellings.
+# This repo's allocator claims through `gh api -X POST repos/<slug>/git/refs`,
+# which a local bare remote cannot serve, so the allocator emits nothing here
+# and the case reports that it did not run rather than passing vacuously. Keep
+# that; the namespace itself is asserted directly below.
 got=""
 if [[ "${QUEUE_TEST_ALLOCATOR_FIXTURE:-}" == "push" ]]; then
     got="$(cd "$C/work" && bash "$HERE/alloc-queue-id.sh" 'A properly claimed item' 2>/dev/null)"
@@ -870,14 +863,11 @@ expect_eq "Release 1.9 (1)|Unscheduled (2)|" "$(heads "$K")" \
 
 # --- next: the open-PR check ---------------------------------------------
 #
-# A stub gh rather than the real one: the check reaches the network by design,
-# and this suite runs in a gate that has none. FAKE_GH_CLAIMED is the set of
-# ids an open PR names; FAKE_GH_FAIL makes the call fail the way an offline or
-# unauthenticated gh does; FAKE_GH_FLOOD pads the list past the read limit.
-#
-# Each claimed id gets a PR that names it in the *body* only. That is the shape
-# the check has to catch and the one a title match would miss, so a stub that
-# put the id in the title would pass a matcher that only ever read titles.
+# A stub gh, since this suite runs in a gate with no network. FAKE_GH_CLAIMED is
+# the set of ids an open PR names; FAKE_GH_FAIL makes the call fail the way an
+# offline or unauthenticated gh does; FAKE_GH_FLOOD pads the list past the read
+# limit. Each claimed id is named in the PR *body* only, the shape a matcher
+# that read only titles would miss.
 GHBIN="$TMP/ghbin"
 mkdir -p "$GHBIN"
 cat > "$GHBIN/gh" <<'STUB'

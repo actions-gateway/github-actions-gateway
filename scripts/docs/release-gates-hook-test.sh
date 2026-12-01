@@ -2,21 +2,12 @@
 #
 # Unit tests for hooks/release_gates.py — the MkDocs hook that renders each
 # roadmap bullet's release commitment as a chip derived from the backlog's
-# `X.Y-gate` labels.
+# `X.Y-gate` labels. The cases that matter are where a chip must NOT appear: an
+# ungated row, a shipped row, a label mentioned in prose. The last case guards
+# the other direction, a store format change that makes every lookup miss.
 #
-# The whole point of deriving the chip is that the page cannot promise a release
-# the backlog does not, so the cases that matter are the ones where a chip must
-# NOT appear: an ungated row, a shipped row, a label mentioned in prose. A
-# renderer that emitted a chip for those would be exactly as wrong as the
-# hand-typed sentence it replaced, and just as quiet about it. The last case
-# guards the other direction — a store format change that makes every lookup
-# miss would otherwise render a chipless page that looks intentional.
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
-#
-# python3 is an extended-tier prerequisite (scripts/ci/check-tools.sh), not a
-# required one, so this skips rather than fails when it is absent. CI runners
-# always have it.
+# python3 is an extended-tier prerequisite (scripts/ci/check-tools.sh), so this
+# skips rather than fails when it is absent.
 set -euo pipefail
 shopt -s inherit_errexit
 

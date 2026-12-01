@@ -1,12 +1,8 @@
 #!/usr/bin/env bash
 #
-# check-tier-claims.sh — entry point for the prose tier-claim stamps.
-#
-# The logic is check-tier-claims.py. This wrapper exists for the same reason
-# check-queue-rules.sh does: every gate in this repo is a scripts/ file, which
-# the Makefile recipe, the workflow step and gate-list.sh's derivation all key
-# on, and it brings the gate under the shell linter and the errexit prologue
-# check alongside its siblings.
+# check-tier-claims.sh — entry point for the prose tier-claim stamps, which are
+# check-tier-claims.py. A gate is a scripts/ shell file because the Makefile
+# recipe, the workflow step and gate-list.sh's derivation all key on one.
 #
 # Usage: check-tier-claims.sh [--write] [page.md...]
 set -euo pipefail

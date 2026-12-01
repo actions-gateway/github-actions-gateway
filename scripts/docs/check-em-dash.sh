@@ -1,30 +1,12 @@
 #!/usr/bin/env bash
 #
-# check-em-dash.sh — enforce the em-dash density rule.
-#
-# docs/development/documentation-standards.md rations the em-dash and names a
-# threshold ("above roughly 3 per 1,000 words, rewrite"), but nothing enforced
-# it, so it drifted the way the prose-only rule before it did.
-#
-# The counting is done by devtools/docs/emdash over the parsed document
-# (devtools/docs/markdown); this script is the entry point that selects
-# the files, so the gate map stays in scripts/. What it excludes from the count
-# — code, headings, link text, raw HTML — and why each is legitimate is in that
-# program's package comment.
-#
-# It walks the same file set as check-doc-links.sh: every present, non-vendored
-# Markdown file, tracked or untracked-and-not-gitignored, minus symlinks.
-#
-# On top of the ceilings it runs a diff ratchet: a whole-file ceiling is
-# slack wherever a file sits under it, and two PRs can each spend that same slack
-# on their own base and merge to a total above it, which per-PR CI never sees.
-# So the files that changed since the base revision are also measured there, and
-# a file already over the rule may only lose em-dashes. The base is the
-# `origin/main` merge-base, which under the merge queue resolves to the tip the
-# candidate commit was built on — the one view holding every queued change at
-# once. No base resolves in a shallow clone, and there the gate degrades to the
-# ceilings alone rather than blocking every PR; a caller that arranged a base and
-# wants the skip to be an error instead sets EM_DASH_REQUIRE_BASE=1.
+# check-em-dash.sh — enforce the em-dash density rule: per-file ceilings from
+# the baseline, plus a diff ratchet over files changed since the `origin/main`
+# merge-base (docs/development/documentation-standards.md § "Enforcing the
+# em-dash rule"). The counting is devtools/docs/emdash, whose package comment
+# says what it excludes; this script selects the files, the same set as
+# check-doc-links.sh minus symlinks. With no base the gate degrades to the
+# ceilings alone, unless EM_DASH_REQUIRE_BASE=1 makes that an error.
 #
 # Usage:
 #   scripts/docs/check-em-dash.sh [--write] [--report]
@@ -103,28 +85,12 @@ fi
 
 # resolve_base — print the revision the diff ratchet measures against, or
 # nothing when there is none. `--base` wins; otherwise the origin/main
-# merge-base, which is the branch point on a PR and the tip the candidate was
-# built on under the merge queue.
-#
-# A base equal to HEAD is still a base, not a reason to skip: the comparison
-# below runs against the worktree, so on `main` — or on a branch that has not
-# committed yet — it is what holds an uncommitted edit to the ratchet. A clean
-# tree there simply has nothing to extract.
-#
-# Fails open by default, the way scripts/go/go-lint.sh scopes itself: a clone
-# with no merge-base leaves the ceilings enforcing the rule, because a gate that
-# went red whenever its inputs were missing would be turned off.
-#
-# A caller that knows it arranged a base sets EM_DASH_REQUIRE_BASE=1, and the
-# skip becomes a hard error. A skipped ratchet is a gate silently not checking
-# what it claims to, so the run that is supposed to ratchet must not report the
-# ceilings as the whole verdict when it could not. The doc-links workflow sets
-# it beside the fetch that provides the base.
-#
-# Deliberately not keyed on `CI`. That reads an ambient variable the caller did
-# not set, which made the gate behave one way under `make check` and another on
-# a runner, and it fired inside this gate's own fixtures, whose repos have no
-# origin/main on purpose. An explicit opt-in cannot be tripped by an environment.
+# merge-base. A base equal to HEAD is still a base: the comparison runs against
+# the worktree, so it is what holds an uncommitted edit to the ratchet.
+# Fails open with no merge-base, because a gate that went red whenever its
+# inputs were missing would be turned off; EM_DASH_REQUIRE_BASE=1 makes the skip
+# an error. Deliberately not keyed on `CI` (documentation-standards.md
+# § "Enforcing the em-dash rule").
 resolve_base() {
     local base
     if [[ -n "$BASE_REV" ]]; then

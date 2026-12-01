@@ -2,16 +2,11 @@
 #
 # Unit tests for scripts/docs/backlog-metrics.sh — the STATUS.md history replay.
 #
-# The replay reads raw diff lines with no section context, so the assertion
-# that matters is a negative one: a Progress-table anchor must never register
-# as a backlog item (a ✅ plan anchor would otherwise sit at the top of the
-# aging-WIP report, the groom's staleness signal). A negative assertion needs
-# positive controls, so the same fixture proves a real Queue row IS counted,
-# a Deferred row counts as open but stays out of the aging list, and a commit
-# that deletes a Queue row while adding a Progress anchor for the same ID
-# still records the removal (the shape that would keep the item "open").
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# The assertion that matters is negative: the replay reads raw diff lines with
+# no section context, so a Progress-table anchor must never register as a
+# backlog item. The fixture's positive controls: a real Queue row is counted, a
+# Deferred row is open but out of the aging list, and a commit that deletes a
+# Queue row while adding a Progress anchor for the same ID records the removal.
 set -euo pipefail
 shopt -s inherit_errexit
 

@@ -1,31 +1,10 @@
 #!/usr/bin/env bash
 #
 # Unit tests for scripts/docs/check-tier-claims.sh — the prose tier-claim stamp
-# gate.
-#
-# Each case builds a throwaway repo holding a summary page and the canonical page
-# it paraphrases, so the assertions are about the rules rather than about whatever
-# the shipped pages happen to say today.
-#
-# The case that matters is the third: it replays a real tier move — the measured
-# failure this gate exists to catch — against a stamp taken before it, and requires
-# red. Its control is the fourth, a non-tier edit to the same section, which must
-# stay green. A digest gate that fired on every edit to a long section would be
-# re-stamped without anyone re-reading the paraphrase, which is the same nothing
-# the upkeep comment already was.
-#
-# The first two cases pin the second direction: a tier claim with no stamp is a
-# finding, so deleting a stamp cannot quietly turn the gate off. That direction is
-# why this suite exists at all — the gate passed its own first run because an
-# upkeep comment and the paragraph under it are one block when no blank line
-# separates them, and a "skip blocks that open with a comment" exemption swallowed
-# exactly the paragraph being watched.
-#
-# The refusals pin the shapes that would otherwise pass by checking nothing: a
-# stamp naming a file that is not there, and one naming an anchor that matches no
-# heading.
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# gate. Each case builds a throwaway repo holding a summary page and the
+# canonical page it paraphrases. What the cases pin, and the block shape that
+# let the gate pass its first run by checking nothing:
+# docs/development/testing.md § "The prose tier-claim gate".
 set -euo pipefail
 shopt -s inherit_errexit
 

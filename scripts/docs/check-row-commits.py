@@ -1,36 +1,10 @@
 #!/usr/bin/env python3
 """Require a deleted backlog row to be recorded by a commit that names it.
 
-`queue.py metrics` attributes each removal to a closure verb, read off the
-`docs(queue):`/`docs(status):` line that names the row. A `git rm` committed inline
-with the work carries no such line, so the row falls to the residual however clearly
-the pull request describes it, and the summary's `completed`/`pruned`/`retired`
-figures under-count by whatever the residual holds.
-
-The convention that fixes it is already written down: an isolated row commit is what
-`session-backlog` asks for and what `CLAUDE.md` states. Nothing checked it.
-`check-queue-rules.py` scores the store's *tree* at base against head, so commit shape
-is outside every rule it has, and the repo had no commit-message gate of any kind.
-
-**The rung is a branch-commit walk, because no tree check can see this.** Staging is
-one tree; the defect is which commit the deletion lands in. So the gate resolves the
-same merge-base `check-design-scope.sh` does and reads the commits above it.
-
-**It asks the metric, rather than re-deriving what the metric asks.** The verb test is
-`queue.py`'s own `_closure_verb`, imported from the vendored copy, so the gate and the
-summary can never disagree about what counts: a row line naming *other* rows is a
-sibling's and is declined for this one, an unnamed row line is the single-row case, and
-the verb table is whatever upstream ships. A re-vendor that renames the function is a
-refusal here (exit 2), never a silent pass.
-
-Measured 2026-09-12 at `fb0ca1aa5`, once a re-vendor of queue.py made the metric
-readable: 33 of 221 removals are unclassified. Twenty have no row line at all, and the
-rate there has fallen off, the last one landing eight days before that reading. The
-other thirteen carry a row line naming other rows, and **five of those are one pull
-request merged the same morning this gate was written**, which deleted five rows inside
-their feature commits while its only `docs(queue):` line filed a sixth. That is the case
-for the gate: the shape recurs from an author who knows the rule, which is the shape
-prose cannot hold.
+The gate walks the commits above the merge-base and asks `queue.py`'s own
+`_closure_verb`, imported from the vendored copy, whether one of them records each
+deleted row. Why a commit walk, why the metric's own verb test, and the measurement
+behind the gate: docs/development/testing.md § "The row-deletion commit gate".
 
 Usage:
     check-row-commits.py [--base REV]

@@ -1,23 +1,11 @@
 #!/usr/bin/env bash
 #
 # backlog-metrics.sh — replay the backlog's git history into per-item events and
-# summary flow metrics, across both storage eras.
-#
-# The backlog was a single table at docs/STATUS.md before it moved to one
-# file per item under docs/queue/. The series is continuous across that move:
-# this script runs one git log per era and hands both to the reporter, which
-# suppresses the two bulk seam commits and marks where the storage changed.
-# The table's history is read by path, so it keeps answering after the file is
-# deleted — deletion ends the era, it does not end the record.
-#
-# The replay is done by devtools/docs/backlogmetrics, a Go program reading the
-# rows through a real Markdown parser; this script is the entry point
-# that runs the git logs, so the gate map stays in scripts/. What the replay
-# counts, how removal reasons are derived, and what happens at the seam are
-# documented in that program's package comment.
-#
-# This script only reads, and stays offline; the authoritative allocation count
-# is the ref namespace (`git ls-remote origin 'refs/queue-ids/*' | wc -l`).
+# summary flow metrics, across both storage eras: the single table at
+# docs/STATUS.md (read by path, so it answers after the file's deletion) and one
+# file per item under docs/queue/. The replay is devtools/docs/backlogmetrics,
+# whose package comment says what it counts and what happens at the seam; this
+# script runs one git log per era. It only reads, and stays offline.
 #
 # Usage:
 #   backlog-metrics.sh [--events] [path/to/STATUS.md]

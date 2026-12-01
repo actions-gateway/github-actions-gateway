@@ -1,12 +1,9 @@
 #!/usr/bin/env bash
 #
-# check-queue-rules.sh — entry point for the backlog store rules.
-#
-# The logic is check-queue-rules.py. This wrapper exists because every gate in
-# this repo is a scripts/ file: the Makefile recipe, the workflow step and
-# gate-list.sh's own derivation all key on that, and a recipe reading
-# `python3 <file>` satisfies none of them. It also brings the gate under the
-# shell linter and the errexit prologue check, like its siblings.
+# check-queue-rules.sh — entry point for the backlog store rules, which are
+# check-queue-rules.py. A gate is a scripts/ shell file because the Makefile
+# recipe, the workflow step and gate-list.sh's derivation all key on one, and a
+# recipe reading `python3 <file>` satisfies none of them.
 #
 # Usage: check-queue-rules.sh
 set -euo pipefail

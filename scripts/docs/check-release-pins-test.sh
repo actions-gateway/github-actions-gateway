@@ -1,14 +1,9 @@
 #!/usr/bin/env bash
 #
 # Assertions for scripts/docs/check-release-pins.sh — the gate that keeps the
-# install/upgrade pages naming the current release.
-#
-# The gate's whole value is that it fires when a page goes stale, so the cases
-# below are mostly planted failures: a checker that silently matches nothing
-# passes a stale tree exactly like a clean one. Each fixture is written to a
-# throwaway tree so no assumption about the caller's docs leaks in.
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# install/upgrade pages naming the current release. The cases are mostly planted
+# failures, since a checker that silently matches nothing passes a stale tree
+# like a clean one. Each fixture is written to a throwaway tree.
 
 set -euo pipefail
 shopt -s inherit_errexit

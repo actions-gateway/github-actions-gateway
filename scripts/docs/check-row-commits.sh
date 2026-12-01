@@ -1,12 +1,8 @@
 #!/usr/bin/env bash
 #
-# check-row-commits.sh — entry point for the row-deletion commit rule.
-#
-# The logic is check-row-commits.py. This wrapper exists for the same reason
-# check-agc-names.sh does: every gate in this repo is a scripts/ file, which the
-# Makefile recipe, the workflow step and gate-list.sh's derivation all key on,
-# and it brings the gate under the shell linter and the errexit prologue check
-# alongside its siblings.
+# check-row-commits.sh — entry point for the row-deletion commit rule, which is
+# check-row-commits.py. A gate is a scripts/ shell file because the Makefile
+# recipe, the workflow step and gate-list.sh's derivation all key on one.
 #
 # Usage: check-row-commits.sh
 set -euo pipefail

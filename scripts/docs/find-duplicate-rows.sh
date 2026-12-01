@@ -1,44 +1,11 @@
 #!/usr/bin/env bash
 #
 # find-duplicate-rows.sh — surface backlog rows that look like near-duplicates
-# of a row about to be filed.
-#
-# The "search before you file" rule in docs/development/maintaining-backlog.md
-# has been tripped three times, twice against one live row. Every one satisfied
-# the lint (a semantic duplicate is well-formed), and every one was filed
-# mid-task, when the doc carrying the rule was not in context. `make queue-id`
-# is the one chokepoint every row passes through, so the search runs there.
-#
-# What the matcher keys on comes from those pairs, not from a guess:
-#
-#   "The GMC CRD manifests are stale and no gate notices"
-#   "GMC CRD manifest drifts from the AGC types it embeds"
-#        -> 3 shared content words, and the SAME Item-cell link target.
-#   "`doc-links` never reads a new doc's own links until it is staged..."
-#   "Three gates scan tracked files only, so a new file misses its own..."
-#        -> 4 shared content words, and the same Item-cell link target.
-#   "Two live-GitHub runs collide invisibly, and a killed one poisons..."
-#   "Two concurrent live-GitHub runs collide on the fixture repo"
-#        -> 5 shared content words, different targets.
-#
-# So neither signal alone covers the evidence: two pairs agreed on the target
-# and barely on the words, one agreed on the words and not the target. The rule
-# below is their union, with a shared-word floor that a threshold ratio alone
-# does not provide — containment divides by the *shorter* title, so a five-word
-# row scores 0.40 on two incidental words.
-#
-# Deferred and flake-watch items are searched too. A row duplicating a parked
-# item is the same mistake, and parked items are exactly the ones nobody greps.
-# They are `status: deferred` in the store; a `flake` label separates the two,
-# the same split `migrate` made when the tables became one directory.
-#
-# Notes cells are deliberately NOT matched. Containment normalises by the
-# shorter side, so folding a ~250-char Notes cell into the row's token set can
-# only raise every score; it inflates the ranking without adding a cut.
-#
-# Advisory by construction: this always exits 0 and never blocks a filing. The
-# filer routinely knows something the matcher cannot — that two rows sharing a
-# file are genuinely separate defects, say.
+# of a row about to be filed; `make queue-id` runs it before every claim. A row
+# is a candidate on shared content words or on an exact Item-link match, across
+# open, deferred and flake-watch items; Notes are deliberately not matched
+# (docs/development/maintaining-backlog.md § "What it keys on, and why").
+# Advisory by construction: it always exits 0 and never blocks a filing.
 #
 # Usage:
 #   find-duplicate-rows.sh "<the item title you are about to file>"
@@ -201,25 +168,11 @@ audit() {
 		"$rows" "$((rows * (rows - 1) / 2))" "$flagged"
 }
 
-# audit_bodies is the body-reading counterpart of the audit above.
-#
-# The title matcher cannot reach two rows that describe one defect at different
-# altitudes: "docs name the deleted lint-backlog.sh as live" and its twin
-# shared one content word, `backlog`, and scored 0.143 where the bar is 0.25.
-# Their bodies did overlap. Whether that generalises is what this measures.
-#
-# It scores JACCARD, not the containment the title matcher uses, and the
-# difference is the whole finding. Containment divides by the shorter side, so a
-# short body is contained in many long ones and becomes a hub: measured
-# 2026-09-10 over 176 rows, containment at 0.40 flagged 290 pairs with ONE row
-# in 65 of them, which is an advisory nobody would read. Jaccard over the same
-# bodies flags 1 pair at 0.30 and hubs on nothing.
-#
-# So this stays a measurement rather than a second live signal. The pairs it
-# surfaces that the title matcher misses are topical adjacency worth a
-# cross-link, not duplicates worth blocking a filing, and folding it into the
-# live path would re-raise every score for no new cut. Re-run it before anyone
-# proposes changing a threshold.
+# audit_bodies is the body-reading counterpart of the audit above. It scores
+# Jaccard, not the containment the title matcher uses: under containment a short
+# body is contained in many long ones and becomes a hub. It stays a measurement,
+# not a second live signal (docs/development/maintaining-backlog.md § "The body
+# is a real signal, and only under Jaccard").
 audit_bodies() {
 	local store=$1 floor=${2:-0.30}
 	awk -v floor="$floor" '

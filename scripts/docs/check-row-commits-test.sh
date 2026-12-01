@@ -1,25 +1,12 @@
 #!/usr/bin/env bash
 #
 # Unit tests for scripts/docs/check-row-commits.sh — the row-deletion commit
-# rule.
-#
-# The gate reads a branch's commits rather than its tree, so each case builds a
-# throwaway repo with a base commit, an origin/main pointing at it, and one or
-# more commits on top. The assertion is about which commit the deletion landed
-# in, which is the one thing no tree check can see.
-#
-# The red case and its controls are the point. A row deleted inside a feature
-# commit must fail; the same deletion in its own `docs(queue): close QNNN`
-# commit must pass; and a branch that deletes no row at all must pass, or the
-# gate would have degenerated into "this branch touched docs/queue/".
-#
-# The remaining cases pin the shapes that would otherwise pass by checking
-# nothing: a row commit naming *other* rows must not count for this one (a groom
-# must not spend its verb on whatever else the diff holds), an unloadable
-# queue.py is a refusal rather than a clean run, and the fail-open skip on a
-# missing base is opt-out via ROW_COMMITS_REQUIRE_BASE.
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# rule. The gate reads a branch's commits, so each case builds a throwaway repo
+# with a base commit, an origin/main pointing at it, and commits on top. The red
+# case and its two controls: docs/development/testing.md § "The row-deletion
+# commit gate". The rest pin a row commit naming other rows, an unloadable
+# queue.py (a refusal), and the ROW_COMMITS_REQUIRE_BASE opt-out of the
+# fail-open skip on a missing base.
 set -euo pipefail
 shopt -s inherit_errexit
 

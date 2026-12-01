@@ -2,26 +2,11 @@
 """Fail when a published page is wider than the viewport it is read in.
 
 The checker behind scripts/docs/check-render-overflow.sh, which provisions the
-browser and builds the site; this serves that build and measures it. See that
-script's header for why the gate exists at all.
-
-What it asserts is absolute rather than budgeted: `scrollWidth > clientWidth` on
-the document element means the reader gets a horizontal scrollbar, which is a
-defect at any width and needs no threshold chosen from the current site. That is
-the whole reason this gate can hold a render while the density rules next door
-stay proxies over the Markdown (website.md § Card bullets fit on one line).
-
-It has to be a real browser. The pills that motivated the gate are built by
-docs/javascripts/extra.js at page load from a `> **Audience:**` blockquote, so
-they exist in no built HTML file and no Markdown-AST gate can reach them.
-
-Each finding names the `article` child that owns the overflow, found by hiding
-each in turn and watching scrollWidth drop. The largest drop wins: overflow is a
-maximum and not a sum, so a page can have one owner masking another, and the
-owner reported is the one to fix first.
-
-Exits 0 clean, 1 on any finding, and 2 when it measured nothing -- a gate that
-passes by checking no pages reads exactly like a clean one.
+browser and builds the site; this serves that build and measures
+`scrollWidth > clientWidth` on the document element. Each finding names the
+`article` child whose removal shrinks the document most
+(docs/development/testing.md § "The render-overflow gate").
+Exits 0 clean, 1 on any finding, and 2 when it measured nothing.
 """
 
 import argparse

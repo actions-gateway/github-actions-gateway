@@ -1,32 +1,13 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/docs/check-render-overflow.sh and its checker.
+# Unit tests for scripts/docs/check-render-overflow.sh and its checker, split by
+# what each half needs (docs/development/testing.md § "The render-overflow gate"):
 #
-# Split by what each half needs, so that no green is weaker on one machine than
-# another. An earlier cut ran the render assertions when .venv-render/ happened
-# to be provisioned and skipped them when it did not, which made `make check`
-# mean one thing locally and another in CI. A suite whose coverage depends on
-# the machine cannot be read at all, so the split is by mechanism instead:
-#
-#   default        the surface that needs no browser, driven with the SYSTEM
-#                  python3. Identical everywhere, and what `make scripts-test`
-#                  (so `make check`) runs. The checker imports its browser
-#                  inside measure(), so argument handling, page discovery and
-#                  the refusal paths are all reachable without one.
-#
+#   default        the surface that needs no browser, driven with the system
+#                  python3; what `make scripts-test` runs.
 #   --render-only  the planted-fixture pair that needs the pinned browser.
-#                  check-render-overflow.sh runs this itself after provisioning
-#                  and before it measures the site, so these assertions run
-#                  wherever the gate runs rather than wherever a venv happens to
-#                  exist.
-#
-# The render pair is the injected defect and its control: a planted over-wide
-# element must go red and name the element that owns it, and the same tree
-# without it must go green. A gate asserted only against a clean document has
-# demonstrated nothing, because a checker that measures no page passes it too.
-#
-# Runs under `make check` (via `make scripts-test`), and its --render-only half
-# under `make render-overflow-check` and the CI doc-links job.
+#                  check-render-overflow.sh runs it after provisioning and
+#                  before it measures the site.
 set -euo pipefail
 shopt -s inherit_errexit
 

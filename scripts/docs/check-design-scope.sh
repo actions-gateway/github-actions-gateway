@@ -1,12 +1,8 @@
 #!/usr/bin/env bash
 #
-# check-design-scope.sh — entry point for the design-doc scope rule.
-#
-# The logic is check-design-scope.py. This wrapper exists for the same reason
-# check-queue-rules.sh does: every gate in this repo is a scripts/ file, which
-# the Makefile recipe, the workflow step and gate-list.sh's derivation all key
-# on, and it brings the gate under the shell linter and the errexit prologue
-# check alongside its siblings.
+# check-design-scope.sh — entry point for the design-doc scope rule, which is
+# check-design-scope.py. A gate is a scripts/ shell file because the Makefile
+# recipe, the workflow step and gate-list.sh's derivation all key on one.
 #
 # Usage: check-design-scope.sh [--base REV]
 set -euo pipefail

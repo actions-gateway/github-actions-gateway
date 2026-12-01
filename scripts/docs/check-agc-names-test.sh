@@ -1,30 +1,10 @@
 #!/usr/bin/env bash
 #
 # Unit tests for scripts/docs/check-agc-names.sh — the AGC Deployment-name gate.
-#
-# The gate reads the tree it is pointed at, so each case builds a throwaway repo
-# holding just the two inputs it consumes: the GMC builder the v2 suffix is read
-# from, and one page under docs/operations/. That keeps the assertions about the
-# rules rather than about whichever pages this repo happens to ship today.
-#
-# The first pair is the injected defect and its control — a v1-named Deployment
-# with no version label must go red, and the same command under a `# v1 (legacy)`
-# marker must go green. A gate asserted only against compliant documents has
-# demonstrated nothing, because a checker whose pattern stopped matching passes
-# those too.
-#
-# Rule 3 carries its own red case and two controls, because its remedy
-# differs from rule 1's: the `app=` selector has a version-neutral answer in
-# `app.kubernetes.io/name`, so that form must pass unmarked, while the bare label
-# a NetworkPolicy selects on still takes the v1 marker.
-#
-# The remaining cases pin the parts that would otherwise pass by checking
-# nothing: an unreadable suffix constant and an empty scope are refusals (exit 2)
-# rather than clean runs, a misspelled v2 suffix is caught, the sibling suffixes
-# the same builder mints are left alone, and an upstream version string
-# (`v1.35.0`) does not pass for a version label.
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# Each case builds a throwaway repo holding only the gate's two inputs: the GMC
+# builder the v2 suffix is read from, and one page under docs/operations/.
+# The cases and what each one pins: docs/development/testing.md § "The AGC
+# Deployment-name gate".
 set -euo pipefail
 shopt -s inherit_errexit
 

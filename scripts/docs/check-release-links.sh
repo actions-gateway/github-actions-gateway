@@ -1,40 +1,11 @@
 #!/usr/bin/env bash
 #
 # check-release-links.sh — resolve a release note's absolute site links against a
-# local docs-site build.
-#
-# Release notes are the one doc whose links are all absolute. They point into the
-# versioned site (https://actions-gateway.com/X.Y.Z/…) so an operator reading the
-# notes for a release gets that release's instructions, and docs/releases/ is
-# excluded from every site version, so a relative link would fail
-# `mkdocs build --strict` instead. check-doc-links.sh skips external URLs by
-# design, so nothing checked them.
-#
-# The oracle is a local `site/` build, never the network: a gate that fetches URLs
-# fails when a third party sneezes. `mkdocs build` lays the release publication
-# scope out exactly as the site serves it, so `…/1.3.0/operations/upgrade/#gmc-rollback`
-# resolves to `site/operations/upgrade/index.html` carrying `id="gmc-rollback"`.
-#
-# Three scope decisions, each load-bearing:
-#
-#   1. Only the site host is resolved. A github.com or third-party URL has no
-#      local oracle; those are counted and reported, never failed. That is also
-#      why check-doc-links.sh keeps its external-URL exclusion — "external" there
-#      means "unresolvable", and these are resolvable only because the site is
-#      built from this same tree.
-#
-#   2. Only ONE version is resolvable: the newest note in docs/releases/. The
-#      build comes from the working tree, which is the tip of development after
-#      that tag — a faithful oracle for the notes being authored or amended, and
-#      a wrong one for a frozen older release whose pages have since moved. Links
-#      naming any other version are skipped and the skip is printed with its
-#      count, because a gate that quietly checks nothing reads exactly like a
-#      clean one.
-#
-#   3. A missing site/ is built, not skipped past. The build is the whole gate;
-#      no-opping when it is absent would make a green verdict meaningless. An
-#      explicit $GAG_SITE_DIR that does not exist is an error instead — the
-#      caller named a tree, so building a different one would be a lie.
+# local docs-site build, never the network. Only the site host is resolved, and
+# only for the newest note in docs/releases/; other links are counted and
+# printed as skipped. A missing site/ is built, and an explicit $GAG_SITE_DIR
+# that does not exist is an error. Why each:
+# docs/development/testing.md § "The release-link gate".
 #
 # Usage:
 #   scripts/docs/check-release-links.sh
@@ -45,9 +16,8 @@
 #   GAG_RELEASE_NOTES_DIR   notes to scan (default: docs/releases)
 #   GAG_SITE_HOST           site host (default: mkdocs.yml's site_url)
 #
-# Runs under `make release-links-check` and the doc-links.yml CI workflow. It is
-# not part of `make check`: the oracle is an mkdocs build, which the fast gate
-# has no business provisioning. Assertions: scripts/docs/check-release-links-test.sh.
+# Runs under `make release-links-check` and the doc-links.yml CI workflow, not
+# `make check`. Assertions: scripts/docs/check-release-links-test.sh.
 
 set -euo pipefail
 shopt -s inherit_errexit

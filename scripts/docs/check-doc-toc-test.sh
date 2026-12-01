@@ -1,23 +1,13 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/docs/check-doc-toc.sh — the hand-kept-index gate.
-#
-# The first pair is the injected defect and its control: a TOC that has lost an
-# entry must go red, and the same page with the entry restored must go green. A
-# gate asserted only against a corrected document has demonstrated nothing,
-# because a checker that reads no headings at all passes it too — which is why
-# the three shape cases at the end require exit 2 rather than 0.
-#
-# The fence case is the one the gate is easiest to get wrong: a `# comment`
-# inside a shell block is a heading to any line-oriented reading, and the
-# operator pages are most of a thousand lines of `kubectl` blocks each. Counting those inflates the
-# heading total by nine on the real page, so a naive gate reports a permanent,
-# unfixable failure and gets switched off.
-#
-# Each case builds a throwaway page and asserts the gate's exit status, which is
-# what `make check` and the doc-links workflow consume.
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# Unit tests for scripts/docs/check-doc-toc.sh — the hand-kept-index gate. Each
+# case builds a throwaway page and asserts the gate's exit status. A TOC that
+# lost an entry must go red beside its restored control, and the three shape
+# cases at the end require exit 2, since a checker that reads no headings passes
+# a corrected page too.
+# The fence case is the one easiest to get wrong: a `# comment` inside a shell
+# block is a heading to any line-oriented reading, and counting those leaves a
+# permanent, unfixable failure on the operator pages.
 set -euo pipefail
 shopt -s inherit_errexit
 

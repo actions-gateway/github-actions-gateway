@@ -1,24 +1,13 @@
 #!/usr/bin/env bash
 #
 # Unit tests for scripts/docs/check-make-targets.sh — the named-but-absent make
-# target gate.
+# target gate. Each case builds a throwaway root holding its own Makefiles and
+# page, and asserts the gate's exit status. A page naming an undeclared target
+# must go red beside its control, and an empty target set must exit 2.
 #
-# The first pair is the injected defect and its control: a page naming a target
-# no Makefile declares must go red, and the same page naming a real one must go
-# green. A gate asserted only against a correct page has demonstrated nothing,
-# because a checker that reads no Makefile at all passes it too — which is why
-# the last case requires exit 2 when the target set comes back empty.
-#
-# The two cases the gate is easiest to get wrong are the ones that decide
-# whether anybody keeps it. Prose is full of "make sure" and "make room", so the
-# English cases must stay green; and `deploy` lives in api/Makefile rather than
-# the root one, so the union case must stay green too. Getting either wrong
-# turns the gate into a permanent unfixable failure.
-#
-# Each case builds a throwaway root holding its own Makefiles and page, and
-# asserts the gate's exit status, which is what `make check` consumes.
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# Two cases must stay green or the gate is a permanent unfixable failure: the
+# English ones ("make sure", "make room"), and the union one (`deploy` lives in
+# api/Makefile, not the root one).
 set -euo pipefail
 shopt -s inherit_errexit
 

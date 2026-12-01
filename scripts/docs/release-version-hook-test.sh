@@ -1,15 +1,12 @@
 #!/usr/bin/env bash
 #
 # Unit tests for hooks/release_version.py — the MkDocs hook that derives the
-# docs-site announce bar's release from the git tags. The banner is
-# published permanently under a stable tag, so the tag it names has to be right
-# the first time; this asserts that selection in hermetic throwaway repos so no
-# assumption about the caller's tree leaks in. Runs under `make check` (via
-# `make scripts-test`) and the CI shellcheck job.
+# docs-site announce bar's release from the git tags. The banner is published
+# permanently under a stable tag, so the selection is asserted in hermetic
+# throwaway repos.
 #
-# python3 is an extended-tier prerequisite (scripts/ci/check-tools.sh), not a
-# required one, so this skips rather than fails when it is absent. CI runners
-# always have it.
+# python3 is an extended-tier prerequisite (scripts/ci/check-tools.sh), so this
+# skips rather than fails when it is absent.
 set -euo pipefail
 shopt -s inherit_errexit
 
