@@ -2974,7 +2974,12 @@ A date passes beside the word <code>measured</code> or a version on the same lin
 <code>make comment-header-check</code>, also in <code>make check</code> and CI, fails a branch that adds a shell or Python script whose header runs over 30 lines.
 The header is every comment line above the first line of code, a Python module docstring included and the shebang and <code># shellcheck</code> directives left out.
 Ten lines stays the standard review holds a header to; 30 is only the ceiling a machine can hold without firing on usage text a script really needs.
-It reads added files alone, so an edit to one of the existing long headers passes, as does a rename and a file vendored from the skills repo (<a href="../skills/#vendored-from-the-skills-repo">skills.md</a>), whose header can only shrink upstream.</p>
+It reads added files alone, so an edit to one of the existing long headers passes, as does a rename and a file vendored from the skills repo (<a href="../skills/#vendored-from-the-skills-repo">skills.md</a>), whose header can only shrink upstream.
+<code>make comment-body-check</code>, also in <code>make check</code> and CI, fails a branch that adds or changes a line in a comment block inside a Go function body when that block runs over three lines.
+A block is a run of whole-line comments on consecutive lines inside a function or function-literal body, test files included; <code>//go:</code> and <code>//nolint</code> directives sit in the run without counting.
+Two lines stays the review standard for an implementation comment, and three is the mechanical ceiling.
+The gate judges the whole block, not the added line, so editing one line of an existing long block means trimming it to three; a block the branch leaves alone passes however long it is.
+Generated and vendored Go is skipped, as for the provenance gate.</p>
 <p>Everything else on this page is review's to hold: the other length limits, other narration wording ("no longer" describes runtime state four times in five here, so it cannot be gated), and whether a sentence passes the test.</p>
 <h2 id="sources">Sources<a class="headerlink" href="#sources" title="Permanent link">&para;</a></h2>
 <p>Read 2026-11-27.

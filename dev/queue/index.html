@@ -4918,6 +4918,14 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td><code>ReasonAgentProvisioningFailed</code>, <code>ReasonListenerStartFailed</code>, <code>ReasonVersionAccepted</code> and <code>ReasonVersionTooOld</code> are exported from …</td>
 </tr>
 <tr>
+<td><a href="Q1453/">Q1453</a></td>
+<td>comment-provenance-check flags old provenance in a renamed file</td>
+<td><code>ci</code> <code>debt</code></td>
+<td>🔲</td>
+<td>S</td>
+<td><code>make comment-provenance-check</code> judges a file moved with <code>git mv</code> as though every line in it were new, so moving a file that already …</td>
+</tr>
+<tr>
 <td><a href="Q1440/">Q1440</a></td>
 <td>Comments still describe a kustomize deploy and a field nothing reads</td>
 <td><code>debt</code> <code>docs</code></td>
