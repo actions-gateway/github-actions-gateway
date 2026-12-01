@@ -476,6 +476,10 @@ conflict-markers-check: ## Fail if any tracked, non-vendored file contains a lef
 comment-provenance-check: ## Fail when a branch adds a comment line carrying a backlog ID, PR number, date, or change narration
 	scripts/ci/check-comment-provenance.sh
 
+.PHONY: comment-header-check
+comment-header-check: ## Fail when a branch adds a shell or Python script whose header comment runs over 30 lines
+	scripts/ci/check-comment-header.sh
+
 # The shipped runner template library (deploy/templates/) may contain only what
 # CI exercises. A golden template is an implicit validation claim, so an
 # entry nothing runs is indistinguishable from a validated one and the library

@@ -104,7 +104,12 @@ Write new comments to this page, trim a comment when you change the code it desc
 
 `make comment-provenance-check`, in `make check` and CI, fails a branch that adds a comment line carrying a backlog ID outside `TODO(Q123):`, a pull request number, a date, or the phrase "used to" in its history sense.
 A date passes beside the word `measured` or a version on the same line, which is the upstream citation above; an upstream issue is written `owner/repo#123`; and a line that must keep the text carries `comment-provenance: <reason>`.
-Everything else on this page is review's to hold: the length limits, other narration wording ("no longer" describes runtime state four times in five here, so it cannot be gated), and whether a sentence passes the test.
+`make comment-header-check`, also in `make check` and CI, fails a branch that adds a shell or Python script whose header runs over 30 lines.
+The header is every comment line above the first line of code, a Python module docstring included and the shebang and `# shellcheck` directives left out.
+Ten lines stays the standard review holds a header to; 30 is only the ceiling a machine can hold without firing on usage text a script really needs.
+It reads added files alone, so an edit to one of the existing long headers passes, as does a rename and a file vendored from the skills repo ([skills.md](skills.md#vendored-from-the-skills-repo)), whose header can only shrink upstream.
+
+Everything else on this page is review's to hold: the other length limits, other narration wording ("no longer" describes runtime state four times in five here, so it cannot be gated), and whether a sentence passes the test.
 
 ## Sources
 
