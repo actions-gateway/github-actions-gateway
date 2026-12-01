@@ -23,7 +23,7 @@
     
     
       
-        <title>Docs and comments contradict the code in twelve places - GitHub Actions Gateway</title>
+        <title>Docs and comments contradict the code in fifteen places - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#docs-and-comments-contradict-the-code-in-twelve-places" class="md-skip">
+        <a href="#docs-and-comments-contradict-the-code-in-fifteen-places" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Docs and comments contradict the code in twelve places
+              Docs and comments contradict the code in fifteen places
             
           </span>
         </div>
@@ -2733,8 +2733,8 @@
   
 
 
-<h1 id="docs-and-comments-contradict-the-code-in-twelve-places">Docs and comments contradict the code in twelve places<a class="headerlink" href="#docs-and-comments-contradict-the-code-in-twelve-places" title="Permanent link">&para;</a></h1>
-<p>Reviewers of the Q1433 comment sweeps reported these in passing, and each was re-read at <code>baec6a373</code> on 2026-11-30: the two sides are quoted from the tree at that commit, and wherever one side is code, the code is the side to keep.
+<h1 id="docs-and-comments-contradict-the-code-in-fifteen-places">Docs and comments contradict the code in fifteen places<a class="headerlink" href="#docs-and-comments-contradict-the-code-in-fifteen-places" title="Permanent link">&para;</a></h1>
+<p>Reviewers of the Q1433 comment sweeps reported these in passing, and each was re-read at <code>baec6a373</code> on 2026-11-30 (the metric, heavy-phases and <code>security.md</code> items at <code>106073f3c</code> on 2026-12-01): the two sides are quoted from the tree at that commit, and wherever one side is code, the code is the side to keep.
 Line numbers were repointed at <code>732948c27</code> on 2026-12-01 and move with any edit above them, so search by the quoted text.
 None is a behaviour defect.
 Items under <code>docs/operations/</code> and <code>docs/design/</code> are published pages and route to the maintainer.</p>
@@ -2753,10 +2753,14 @@ Items under <code>docs/operations/</code> and <code>docs/design/</code> are publ
 <li><code>:3657</code> and <code>:4487</code> say the Calico lane runs per pull request; <code>.github/workflows/e2e-calico.yml:121</code> runs its heavy job on <code>merge_group</code>, <code>push</code> and <code>workflow_dispatch</code>, as the same page says at <code>:4243</code>.</li>
 <li><code>:3685</code>, and <code>docs/design/07-test-plan.md:282</code>, say <code>E2E_GMC_HPADrivesScaleUp</code> patches <code>HPA.spec.minReplicas</code>; <code>cmd/gmc/test/e2e/hpa_pdb_test.go:54-73</code> patches the <code>EgressProxy</code>.</li>
 <li><code>:3960</code> says the chart ships its CRDs under <code>templates/crds/</code>, and <code>:3968</code> describes the helm upgrade gate through a <code>RunnerGroup</code> schema change; <code>scripts/e2e/chart-upgrade-check.sh:12-15</code> says the chart owns no tenant CRD, and no <code>RunnerGroup</code> kind exists.</li>
+<li><code>:102</code> says <code>make check</code> ends in three sequential heavy phases; <code>CHECK_HEAVY_GATES</code> at <code>mk/gate-lists.mk:60</code> lists four, <code>api-fields-check</code> being the missing one.</li>
 </ul>
 <p>Other pages:</p>
 <ul>
 <li><code>docs/development/kubernetes-conventions.md:212-213</code> and <code>docs/design/04-operational-flows.md:1158</code> say <code>eviction-handled-at</code> is written under an optimistic lock; <code>cmd/agc/internal/provisioner/eviction_scaleset.go:375-379</code> writes it with a plain merge patch and names the recovery-claim ledger as the lock.</li>
+<li><code>docs/design/02-architecture.md:181</code> and <code>docs/design/04-operational-flows.md:125</code> say a skipped delivery increments <code>actions_gateway_jobs_admission_rejected_total</code>; no code registers that metric, <code>cmd/agc/internal/scalesetlistener/metrics.go:30</code> calls it structurally unreachable on the scale-set tier, and <code>docs/operations/upgrade.md:547</code> says the AGC no longer exports it.
+  Both passages describe the classic tier's acquire path, so the fix may be larger than the metric's name.</li>
+<li><code>docs/plan/security.md:328</code> places <code>rerunFailedJobs</code> at lines 244-270 of <code>cmd/agc/internal/provisioner/provisioner.go</code> and <code>repoSegmentRE</code> at line 526; they are at <code>cmd/agc/internal/provisioner/eviction.go:882</code> and <code>cmd/agc/internal/provisioner/naming.go:12</code>.</li>
 <li><a href="../Q1234/">Q1234</a> quotes line 181 of <code>check-candidate-covers-main-test.sh</code> as it stood before its own diagnostic shipped, a past-state paragraph the present-tense rule drops.</li>
 </ul>
 <p>Seen beside these and not counted: <code>docs/design/01</code> and <code>02</code> still use <code>RunnerGroup</code> as a kind throughout, which is a larger rewrite than this row.</p>
