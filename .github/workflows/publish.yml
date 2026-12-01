@@ -115,7 +115,7 @@ jobs:
           # and history back to the validated commit for the surface diff. The
           # default depth-1, tagless checkout can answer neither.
           fetch-depth: 0
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           # check-artifact-unchanged.sh derives the released surface by building
           # semverfloor from the vendored devtools module.
@@ -320,7 +320,7 @@ jobs:
           subject-digest: ${{ steps.image.outputs.digest }}
           push-to-registry: true
       - name: Install cosign
-        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           # Pin the signer version (the action otherwise floats to latest).
           # `make cosign-pin-check` holds pins.env's COSIGN_VERSION to the
@@ -478,7 +478,7 @@ jobs:
             prerelease=false
           fi
           echo "prerelease=${prerelease}" >> "${GITHUB_OUTPUT}"
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           # Cross-compiles the gag-migrate release binaries. Same Go version
           # source as the other workflows so the CLI is built with the toolchain the
@@ -486,7 +486,7 @@ jobs:
           go-version-file: go.work
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
       - name: Install cosign
-        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           # Pin the signer version (the action otherwise floats to latest).
           # `make cosign-pin-check` holds pins.env's COSIGN_VERSION to the
