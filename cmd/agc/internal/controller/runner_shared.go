@@ -194,20 +194,11 @@ func reconcileRateLimiter() workqueue.TypedRateLimiter[reconcile.Request] {
 // workerPodPhaseChangePredicate restricts a worker-Pod watch to this project's
 // worker pods (those carrying labelKey: LabelRunnerGroup on v1, LabelRunnerSet on v2)
 // and to the events that carry new status for the owning CR: Create, Delete,
-// phase-changing Updates, and four Update edges that change no phase. Generic events
-// and every other Update (status heartbeats) are dropped.
-//
-//   - Preemption: the scheduler stamps DisruptionTarget and deletes the victim, which
-//     can stay Pending through its grace period, so the Delete would otherwise be the
-//     first event, and by then the pod is out of the cache with its workflow-run
-//     identity. The condition is only ever added, so this fires at most once per pod.
-//   - Container restart: the kubelet drops a restarted sidecar's crash from the
-//     status it writes as the pod finishes, so no later phase change carries it.
-//   - Job start stamped after a failure: a kill waiting for its job's start changes
-//     only an annotation when the start arrives. A start on a running worker is not one.
-//   - Memory-limit reason: a reporter's condition follows the worker's failure. The
-//     handler records it and queues no reconcile; it starts a recovery only for a kill
-//     that was waiting for that reason.
+// phase-changing Updates, and four Update edges that change no phase: a newly added
+// DisruptionTarget, a container restart, a job start stamped after a failure, and a
+// memory-limit reason. Generic events and every other Update are dropped. Why each
+// edge: docs/design/04-operational-flows.md, "Why re-running a preempted job is
+// not a double report".
 func workerPodPhaseChangePredicate(labelKey string) predicate.Predicate {
 	hasLabel := func(obj client.Object) bool {
 		_, ok := obj.GetLabels()[labelKey]

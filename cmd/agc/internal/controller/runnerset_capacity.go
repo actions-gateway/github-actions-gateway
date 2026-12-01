@@ -248,15 +248,8 @@ func (r *RunnerSetReconciler) evalCapacityGate(ctx context.Context, mode string,
 }
 
 // startupVerdictRecheck is how often a gated set re-reads a bound worker pod that is
-// still Pending with no startup verdict either way. The Pod watch drops updates that
-// change no phase, and entering ImagePullBackOff changes none, so without the
-// re-check the gate would learn of an unpullable image at the pendingPodDeadline
-// reap. It is a third of the elastic path's interval because it re-reads a pod list
-// the reconcile already holds, where that path spends uncached Event reads per stuck
-// pod. The kubelet reaches its verdict about 2s after the pod is created (measured
-// on kind), so this interval is what bounds how long intake continues past it.
-// Recovery needs no re-check: a pod that starts changes phase and a reaped one is
-// deleted, and the watch delivers both.
+// still Pending with no startup verdict either way, since the Pod watch drops the
+// update that enters ImagePullBackOff. Why 10s: docs/design/04-operational-flows.md § 4.2, step 2a.
 const startupVerdictRecheck = 10 * time.Second
 
 // startupRecheck returns the re-check a not-yet-decided bound worker pod needs, or 0
