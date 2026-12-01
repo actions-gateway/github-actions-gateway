@@ -308,7 +308,8 @@ release_identity_regexp() {
 # "The release" is the highest stable vX.Y.Z tag: 0.x and any `-rc`/`-alpha`/
 # `-beta` suffix are prereleases. hooks/release_version.py, publish.yml and
 # pages.yml apply the same test. Tags are read locally first, then off origin,
-# since a shallow CI checkout carries none; $GAG_RELEASE_TAG overrides both.
+# since a shallow CI checkout carries none; $GAG_RELEASE_TAG overrides both, for
+# exercising a gate against a version that does not exist yet.
 resolve_release_tag() {
 	local tree="${1:-.}" tag
 	if [[ -n "${GAG_RELEASE_TAG:-}" ]]; then

@@ -15,8 +15,8 @@
 # pass/fail gate. The review it feeds is docs/development/api-review.md § The
 # pre-release review.
 #
-# Needs Go when the window holds AGC or GMC source: the Event reasons are
-# enumerated by devtools/docs/eventreasons. A window with none skips it.
+# Needs Go when the window touches cmd/agc, cmd/gmc or api: the Event reasons
+# are enumerated by devtools/docs/eventreasons. A window with none skips it.
 #
 # Exit status is 0 whether or not surface changed; `--quiet` suppresses the
 # per-section output and exits 1 when nothing changed, for scripted callers that

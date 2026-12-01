@@ -26,8 +26,9 @@ merge_driver_note() {
 # and rename it in, keeping the build's output in ERRFILE so a failure names a
 # cause. BIN is shared by concurrent invocations, and go's cross-filesystem
 # placement would let one exec an incomplete file; the rename is atomic
-# whichever route go took (docs/development/testing.md § The fast gates fan out
-# past the heavy-build semaphore).
+# whichever route go took, and every build emits the same bytes so the winner
+# does not matter (docs/development/testing.md § The fast gates fan out past the
+# heavy-build semaphore).
 #
 # devtools/ is outside the Go workspace, hence GOWORK=off; see
 # docs/development/go-workspaces.md.

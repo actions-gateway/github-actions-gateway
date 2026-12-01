@@ -60,8 +60,8 @@ if ! git -C "$repo_root" rev-parse --verify --quiet "${to}^{commit}" >/dev/null;
 	exit 2
 fi
 
-# Tags only, and cheap: no candidate outstanding is the common case (the windows
-# above cover 39% of the repository's tagged lifetime, so most pushes land
+# Tags only, and cheap: no candidate outstanding is the common case (candidate
+# windows cover 39% of the repository's tagged lifetime, so most pushes land
 # outside one) and answering it here avoids building the surface tool at all.
 release="$(resolve_prepared_release "$repo_root")"
 if [[ -z "$release" ]]; then

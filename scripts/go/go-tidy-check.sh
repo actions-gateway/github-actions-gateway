@@ -2,10 +2,10 @@
 #
 # go-tidy-check.sh - Fail if any module's go.mod/go.sum drifts from the tidy
 # flow: it re-runs scripts/go/go-work-tidy.sh + `go work sync` and fails on any
-# diff in go.mod / go.sum / go.work.sum. vendor/ is the sibling vendor-check
-# gate's. Single source of truth for `make tidy-check` and the CI tidy-check
-# job. Why, and the remedy when a Dependabot bump fails here:
-# docs/development/go-workspaces.md § Module-file tidiness is gated in CI.
+# diff in go.mod / go.sum / go.work / go.work.sum. vendor/ is the sibling
+# vendor-check gate's. Single source of truth for `make tidy-check` and the CI
+# tidy-check job. Why: docs/development/go-workspaces.md § Module-file tidiness
+# is gated in CI; the remedy when a bump fails here: § Changing dependencies.
 #
 # Usage: scripts/go/go-tidy-check.sh
 #   GO_FETCH_ATTEMPTS and GO_FETCH_RETRY_DELAY bound the retry on a

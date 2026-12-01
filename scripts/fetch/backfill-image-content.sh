@@ -3,11 +3,13 @@
 # of an image's platform manifest, so `docker save --platform` can export it.
 #
 # On the containerd image store, `docker pull` skips fetching a layer whose
-# unpacked snapshot already exists, so a pull made after loading an image that
-# shares the layer leaves the pulled manifest's blobs absent from the content
-# store and `docker save --platform` refuses it ("does not provide the specified
-# platform"). A plain `docker save` exits 0 with an archive holding no layers.
-# moby/moby#52193, measured 2026-11-01 on Docker 29.4.1 and 29.6.2.
+# unpacked snapshot already exists. Another image sharing the uncompressed layer
+# under a different compressed blob is enough, so a pull made after loading that
+# image leaves the pulled manifest's blobs absent from the content store and
+# `docker save --platform` refuses it ("does not provide the specified
+# platform"). A plain `docker save` exits 0 with an archive holding no layers,
+# and `docker load` of that archive also exits 0 and leaves the same image
+# behind. moby/moby#52193, measured 2026-11-01 on Docker 29.4.1 and 29.6.2.
 #
 # A BuildKit export of `FROM <image>` on the daemon's own builder fetches the
 # missing blobs into the content store it shares with the daemon.

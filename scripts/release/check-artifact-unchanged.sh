@@ -7,7 +7,8 @@
 # files are listed), 2 on a usage or git error.
 #
 # --lane scopes the answer to one path-skipped gate: only changes that lane's
-# `filters:` patterns match count, read at both ends of the window and unioned.
+# `filters:` patterns match count, read at both ends of the window and unioned,
+# so a filter narrowed inside it cannot hide a change.
 #
 # The surface is derived by `semverfloor -ships`, never listed here. Why the
 # rule is byte-identical artifacts and not "docs only" is in
