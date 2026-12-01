@@ -16,7 +16,7 @@ import (
 // parked re-run therefore re-runs only the jobs whose workers the class killed, found in
 // the latest attempt's jobs list by their runners' names. Display names are not enough: two
 // jobs of one run can share one. The operator-facing account is
-// docs/design/04-operational-flows.md §4.2.
+// docs/design/04-operational-flows.md, "The re-run takes only the killed jobs".
 
 // rerunWithheldReasonJobNotFound is the EvictionRerunWithheld reason for a parked re-run
 // no failed job of the run ran on the runner of, so there is nothing to re-run.

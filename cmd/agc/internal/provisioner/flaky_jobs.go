@@ -22,7 +22,8 @@ import (
 // completion of the same job (same run, same display name, a new job ID, and a re-run by
 // the run's job list) pairs with the record and is attributed to whoever re-ran it, from
 // GAG's own re-runs of the run in the same ledger. Detection changes no behaviour. The
-// operator-facing account is docs/design/04-operational-flows.md §4.2.
+// operator-facing account is docs/design/04-operational-flows.md, "Flaky jobs: pairing
+// a failure with its later attempt".
 
 // JobCompleted results. "canceled" is GitHub's spelling on this wire.
 const (
@@ -324,7 +325,8 @@ type recordedFailure struct {
 // keyed by namespace/runner name: byID holds the snapshots that arrived first, and
 // recorded the failures. A job that ends on a step's result completes before its worker
 // finishes, and one whose runner was killed after (measured on dogfood, 2026-11-22,
-// docs/design/04-operational-flows.md §4.2). A restart loses both.
+// docs/design/04-operational-flows.md, "Flaky jobs: pairing a failure with its later
+// attempt"). A restart loses both.
 type workerSnapshots struct {
 	mu       sync.Mutex
 	byID     map[string]*workerSnapshot

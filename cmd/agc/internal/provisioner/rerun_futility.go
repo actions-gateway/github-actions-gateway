@@ -14,8 +14,8 @@ import (
 	"time"
 )
 
-// Known-futile re-runs on the scale-set tier (docs/design/04-operational-flows.md
-// §4.2 has the operator account). A disruption arm's re-run that GitHub will refuse,
+// Known-futile re-runs on the scale-set tier (docs/design/04-operational-flows.md,
+// "Futile re-runs are withheld before a slot is spent", has the operator account). A disruption arm's re-run that GitHub will refuse,
 // or that a newer commit has made pointless, still costs a budget slot, a node and queue
 // time, and ends in an Event asking for a manual re-run that would not help either.
 // futileRerun judges the run read handleScaleSetEviction already makes, before the

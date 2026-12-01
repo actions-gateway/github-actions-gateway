@@ -12,7 +12,7 @@ import (
 // (cmd/oomreporter/internal/controller/words.go). Whoever can write pods/status can write
 // one too, so the record repeats it as words of its own beside a kill the pod's status
 // shows, and no action rests on it. The limits on that are in
-// docs/design/04-operational-flows.md §4.2.
+// docs/design/04-operational-flows.md, "The limit a pod condition names".
 
 // oomConditionPrefix starts the type of a reporter's condition; the container's name ends it.
 const oomConditionPrefix = "oom.actions-gateway.com/"

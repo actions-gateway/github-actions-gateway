@@ -8,7 +8,8 @@ import (
 )
 
 // The out-of-memory class acting on a reporter's reason, where the gateway opts in. The
-// operator-facing account is docs/design/04-operational-flows.md §4.2.
+// operator-facing account is docs/design/04-operational-flows.md, "Acting on the limit
+// a pod condition names".
 
 // OOMKillReasonsMode is what the out-of-memory class does with the reason a reporter
 // writes on a killed worker's pod.
