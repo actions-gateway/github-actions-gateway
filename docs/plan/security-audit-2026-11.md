@@ -146,7 +146,7 @@ No traffic, CNI enforcement or data read was observed.
 Otherwise correct the godoc and 05-security.md so they stop claiming a single scoped peer and that apiServerCIDRs closes everything.
 Add an AGC-with-peer case to TestBuildNetworkPolicy_DeniesCloudMetadataServer and a webhook rejection test.
 
-**Evidence.** `api/v2/actionsgateway_types.go:530`, `docs/design/05-security.md:979`, `docs/design/05-security.md:361`, `docs/design/05-security.md:985`, `charts/actions-gateway-crds-v2/templates/crds/actionsgateway-crd.yaml:2110`, `cmd/gmc/internal/controller/metadata_egress_test.go:117`.
+**Evidence.** `api/v2/actionsgateway_types.go:530`, `docs/design/05-security.md:998`, `docs/design/05-security.md:378`, `docs/design/05-security.md:1004`, `charts/actions-gateway-crds-v2/templates/crds/actionsgateway-crd.yaml:2110`, `cmd/gmc/internal/controller/metadata_egress_test.go:117`.
 
 ### Namespaced RunnerTemplate privilege gate checks only securityContext.privileged, so the documented 'platform-owned template pins the pod shape' property is not enforced in a privileged-profile namespace
 
@@ -157,12 +157,12 @@ validateReservedPodFields equates 'a privileged worker shape' with the single bo
 It reads no other host-reaching field (capabilities.add, hostPath and other volume sources, procMount, seccomp or AppArmor profile, runtimeClassName), buildPod passes those fields through, applySecurityDefaults is a no-op under the privileged profile, and nothing binds a RunnerSet in a privileged-profile namespace to a ClusterRunnerTemplate.
 
 **Established by source.** Derived by reading, not running: the RunnerTemplate admission function returns no error for this spec, and buildPod returns a Pod whose spec still carries the hostPath volume, the added capabilities, the Unconfined seccomp profile and uid 0 with no runtimeClassName.
-Source therefore establishes that no GAG control distinguishes this tenant-authored shape from the platform's kata-dind shape, contrary to kata-dind-workloads.md:45, :176, :293 and 05-security.md:884.
+Source therefore establishes that no GAG control distinguishes this tenant-authored shape from the platform's kata-dind shape, contrary to kata-dind-workloads.md:45, :176, :298 and 05-security.md:903.
 Whether the apiserver admits the pod is decided only by the namespace Pod Security level; admission in a privileged namespace and any node effect were not observed.
 
 **Fix.** Decide which statement is authoritative.
 To deliver the documented property, make the namespaced-kind gate evaluate the Pod Security Standards baseline level rather than one boolean: when rejectPrivileged is true in validateReservedPodFields, reject capabilities.add outside the baseline set, hostPath volumes, hostPort, procMount other than Default, Unconfined seccomp or AppArmor, and non-baseline sysctls on the pod and every container and init container, and add a table case per field to the existing validateReservedPodFields tests in cmd/gmc/internal/webhook/v2/runnertemplate_webhook_test.go.
-If the narrower check is kept by design, correct docs/design/05-security.md:884, docs/operations/kata-dind-workloads.md:45, :176 and :293 and deploy/templates/kata-dind/template.yaml:30-32 to say that a tenant in a privileged-profile namespace can author any pod shape short of privileged: true and the reserved host-namespace fields, so platform ownership of the template does not pin the worker shape there.
+If the narrower check is kept by design, correct docs/design/05-security.md:903, docs/operations/kata-dind-workloads.md:45, :176 and :298 and deploy/templates/kata-dind/template.yaml:30-32 to say that a tenant in a privileged-profile namespace can author any pod shape short of privileged: true and the reserved host-namespace fields, so platform ownership of the template does not pin the worker shape there.
 
 **Resolved in `v2.0.0` by enforcing, not by correcting the docs.** The namespaced-kind webhook now evaluates the whole `podTemplate` against the Pod Security Standards `baseline` level on every profile, through the upstream evaluator (`k8s.io/pod-security-admission/policy` v0.37.2, vendored) and not the hand-written field list sketched above, so the webhook and a `baseline` namespace cannot drift on what `baseline` means.
 The evaluation is pinned to Pod Security Standards 1.37 and does not use the library's latest version: at latest, a Dependabot bump of `k8s.io/pod-security-admission` that carried a stricter check would refuse, in a minor release, a manifest the previous one admitted.
@@ -175,7 +175,7 @@ The rule and the volume-type rule have one install-wide opt-out, the GMC flag `-
 It exists because admission is conjunctive: a platform's own `ValidatingAdmissionPolicy` or policy engine cannot admit a template this webhook refuses, so without the flag a platform that already decides tenant pod shape, more finely than baseline-or-nothing, would lose that decision to a rule it cannot configure.
 With the flag set and no such policy, the finding stands as audited, and so does the volume-source finding below, which the same flag covers; the flag does not reach the API-credential rule.
 
-**Evidence.** `docs/operations/kata-dind-workloads.md:45`, `docs/operations/kata-dind-workloads.md:176`, `docs/operations/kata-dind-workloads.md:293`, `deploy/templates/kata-dind/template.yaml:30`, `docs/design/05-security.md:884`, `docs/design/appendix-h-v2-api-decomposition.md:449`, `cmd/gmc/internal/webhook/v2/runnertemplate_webhook.go:81`, `docs/design/05-security.md:754`, `docs/operations/runner-template-library.md:126`.
+**Evidence.** `docs/operations/kata-dind-workloads.md:45`, `docs/operations/kata-dind-workloads.md:176`, `docs/operations/kata-dind-workloads.md:298`, `deploy/templates/kata-dind/template.yaml:30`, `docs/design/05-security.md:903`, `docs/design/appendix-h-v2-api-decomposition.md:449`, `cmd/gmc/internal/webhook/v2/runnertemplate_webhook.go:81`, `docs/design/05-security.md:773`, `docs/operations/runner-template-library.md:126`.
 
 ### FQDN-mode EgressProxy policy admits any hostname a tenant puts in ActionsGateway.spec.githubURL, without consulting the platform egress allowlist
 
@@ -187,17 +187,17 @@ The only allowlist check on any admission path is validateEgressDestinations, wh
 
 **Established by source.** Derived by reading the source, not by running it: both objects are admitted with an empty platform allowlist, and the GMC emits a CiliumNetworkPolicy (or the Calico/GKE equivalent) for the pool whose TCP/443 egress rule lists exfil.example.net beside the six GitHub hosts, with a proxy Deployment carrying no CONNECT destination allowlist.
 No step on the path calls EgressDestinationAllowlist.
-This contradicts docs/design/05-security.md:159 and :329.
+This contradicts docs/design/05-security.md:159 and :346.
 Whether packets then reach the host depends on the CNI and DNS and was not observed.
 
 **Fix.** Gate referrer GitHub hosts on the same platform allowlist as destinationFQDNs.
 Give the EgressProxy reconciler the shared EgressDestinationAllowlist and drop any referrer host that is not in the built-in GitHub set and not covered by CoversFQDN, reporting it on the GitHubEgressIncomplete condition with a new reason, so a GitHub Enterprise Server host needs one platform allowlist entry in FQDN mode exactly as its ranges do in CIDR mode.
 Optionally also reject at ActionsGateway/RunnerSet admission when the bound proxy is FQDN-mode and the host is uncovered.
 Validate the extracted host as an RFC 1123 name before emitting it, so no wildcard or pattern character can reach a matchPattern/pattern rule.
-If self-serve GHES in FQDN mode is the intended design instead, correct docs/design/05-security.md:156-159 and :329 and the threat row at :203 to say githubURL is a tenant-controlled egress destination there.
+If self-serve GHES in FQDN mode is the intended design instead, correct docs/design/05-security.md:156-159 and :346 and the threat row at :203 to say githubURL is a tenant-controlled egress destination there.
 Regression cases: extend TestResolveReferrerGitHubHosts in cmd/gmc/internal/controller/egressproxy_referrers_test.go with an off-allowlist GHES referrer expecting no host, an allowlisted one expecting the host, and a wildcard host expecting none; add an FQDN-mode case to cmd/gmc/internal/controller/integration/v2_egressproxy_ghes_egress_test.go asserting the emitted policy omits an unallowlisted githubURL host.
 
-**Evidence.** `cmd/gmc/internal/webhook/v2/egressproxy_webhook.go:48`, `cmd/gmc/internal/webhook/validation/validation.go:62`, `cmd/gmc/internal/controller/egressproxy_referrers.go:92`, `cmd/gmc/internal/controller/egressproxy_builder.go:171`, `cmd/proxy/main.go:16`, `docs/design/05-security.md:156`, `docs/design/05-security.md:329`, `docs/design/network-architecture.md:309`, `docs/operations/security-operations.md:656`, `docs/plan/archive/q506-ghes-endpoint-audit.md:85`, `cmd/gmc/internal/controller/egressproxy_referrers.go:57`, `cmd/gmc/internal/controller/egressproxy_builder.go:492`.
+**Evidence.** `cmd/gmc/internal/webhook/v2/egressproxy_webhook.go:48`, `cmd/gmc/internal/webhook/validation/validation.go:62`, `cmd/gmc/internal/controller/egressproxy_referrers.go:92`, `cmd/gmc/internal/controller/egressproxy_builder.go:171`, `cmd/proxy/main.go:16`, `docs/design/05-security.md:156`, `docs/design/05-security.md:346`, `docs/design/network-architecture.md:312`, `docs/operations/security-operations.md:656`, `docs/plan/archive/q506-ghes-endpoint-audit.md:85`, `cmd/gmc/internal/controller/egressproxy_referrers.go:57`, `cmd/gmc/internal/controller/egressproxy_builder.go:492`.
 
 **Resolution.** The EgressProxy reconciler now holds the shared `EgressDestinationAllowlist`, and `resolveReferrerGitHubHosts` splits referrer hosts into allowed and refused.
 Only an allowed host reaches the FQDN policy and the proxy's CONNECT allowlist, in every egress mode.
@@ -305,7 +305,7 @@ Candidate fix: fold the three DeriveAPIBaseURL public hosts to github.com in Git
 
 **Owner check.** Owner-observed, in a scratch org: register one ScaleSet RunnerSet under a gateway with https://github.com/<org>, then a second in another namespace under https://www.github.com/<org> with the same first label, and observe whether the second AGC's RunnerSet reaches Ready reporting the same scale set ID, or fails at runner-registration.
 
-**Evidence.** `cmd/gmc/internal/scalesetscope/scalesetscope.go:38`, `githubapp/auth.go:223`, `scaleset/client.go:272`, `docs/design/05-security.md:668`, `cmd/gmc/internal/controller/actionsgateway_scaleset_collision.go:47`, `api/v2/actionsgateway_types.go:39`.
+**Evidence.** `cmd/gmc/internal/scalesetscope/scalesetscope.go:38`, `githubapp/auth.go:223`, `scaleset/client.go:272`, `docs/design/05-security.md:687`, `cmd/gmc/internal/controller/actionsgateway_scaleset_collision.go:47`, `api/v2/actionsgateway_types.go:39`.
 
 **Resolution.** `GitHubScope` now folds `www.github.com` and `api.github.com` to `github.com`, and a unit test holds its alias list to the hosts `DeriveAPIBaseURL` treats as public GitHub.
 It also drops a trailing dot on the host, since `github.com.` resolves as `github.com` does.
@@ -350,7 +350,7 @@ That is the larger of the opt-out's two costs, because it does not need a `privi
 The other two blockers are deployment facts and stay unobserved: whether a node could complete the mount, and whether a tenant who may create pods directly has the same path without a template.
 The rule was added anyway because it costs a tenant only the move to a `PersistentVolumeClaim`, and no later minor can add it.
 
-**Evidence.** `docs/design/05-security.md:120`, `docs/design/05-security.md:329`, `docs/design/05-security.md:752`, `cmd/agc/internal/provisioner/pod.go:302`, `docs/operations/admission-policies.md:14`.
+**Evidence.** `docs/design/05-security.md:120`, `docs/design/05-security.md:346`, `docs/design/05-security.md:771`, `cmd/agc/internal/provisioner/pod.go:300`, `docs/operations/admission-policies.md:14`.
 
 ### Template projected serviceAccountToken volume survives buildPod despite the documented 'no Kubernetes API credentials in the worker pod' floor invariant
 
@@ -382,7 +382,7 @@ The whole reserved prefix is refused, not the one named signer, so a signer Kube
 Left open on purpose: a `podCertificate` from any other signer (a workload certificate, an API credential only if the cluster administrator configures the apiserver to trust that CA), and a token a mutating admission webhook injects at pod creation (IRSA, EKS Pod Identity, Azure Workload Identity), which `buildPod` runs before and cannot see; the second is read from the order of operations and was not run on a cluster.
 The remaining blockers (what the worker ServiceAccount's token can reach, tenant RBAC) are deployment facts and stay unobserved.
 
-**Evidence.** `docs/design/05-security.md:907`, `docs/design/05-security.md:869`, `cmd/agc/internal/provisioner/pod.go:337`, `cmd/gmc/internal/controller/actionsgateway_v2_builder.go:129`, `cmd/gmc/internal/controller/shared_agc_deployment.go:203`.
+**Evidence.** `docs/design/05-security.md:926`, `docs/design/05-security.md:888`, `cmd/agc/internal/provisioner/pod.go:335`, `cmd/gmc/internal/controller/actionsgateway_v2_builder.go:129`, `cmd/gmc/internal/controller/shared_agc_deployment.go:203`.
 
 ## Confirmed low findings
 
@@ -403,7 +403,7 @@ Which provider's data is present at a given moment depends on reconcile order, w
 Independently, have applyProxyShare and applyProjectedSecret refuse to overwrite an object whose proxy-namespace/proxy-name labels name a different pool, and have resolveSharedProxy reject a projection whose proxy-namespace/proxy-name data keys do not match the reference.
 Add a table case to egressproxy_sharing_test.go asserting distinct names for ("a-b","c") versus ("a","b-c"), and update the name documented at docs/operations/security-operations.md:922.
 
-**Evidence.** `cmd/agc/internal/controller/runnerset_target.go:85`, `cmd/gmc/internal/controller/egressproxy_attribution.go:730`, `cmd/gmc/internal/controller/egressproxy_sharing.go:64`, `cmd/gmc/internal/controller/egressproxy_sharing.go:287`, `cmd/gmc/internal/controller/egressproxy_sharing_test.go:77`, `api/v2/egressproxy_types.go:308`.
+**Evidence.** `cmd/agc/internal/controller/runnerset_target.go:85`, `cmd/gmc/internal/controller/egressproxy_attribution.go:730`, `cmd/gmc/internal/controller/egressproxy_sharing.go:64`, `cmd/gmc/internal/controller/egressproxy_sharing.go:286`, `cmd/gmc/internal/controller/egressproxy_sharing_test.go:77`, `api/v2/egressproxy_types.go:308`.
 
 ### ActionsGateway defaultProxyRef status tells a tenant whether a named EgressProxy exists in another namespace
 
@@ -422,7 +422,7 @@ Keep ProxyNotFound for same-namespace references.
 Reword security-operations.md:939-940 so it says a consumer cannot tell the two apart for a cross-namespace reference and should ask the provider.
 Add an envtest beside TestV2_ProxySharing_UngrantedCrossNamespaceRefIsDenied in cmd/gmc/internal/controller/integration/v2_egressproxy_sharing_test.go asserting that a missing cross-namespace proxy and an ungranted one yield identical reason and message.
 
-**Evidence.** `cmd/gmc/internal/controller/actionsgateway_v2_controller.go:259`, `cmd/agc/internal/controller/runnerset_target.go:655`, `cmd/gmc/internal/webhook/v2/scaleset_scope.go:21`, `docs/design/05-security.md:669`, `docs/design/05-security.md:181`, `docs/operations/security-operations.md:939`, `cmd/gmc/internal/controller/integration/v2_egressproxy_sharing_test.go:69`, `cmd/gmc/internal/controller/integration/v2_actionsgateway_test.go:569`.
+**Evidence.** `cmd/gmc/internal/controller/actionsgateway_v2_controller.go:259`, `cmd/agc/internal/controller/runnerset_target.go:655`, `cmd/gmc/internal/webhook/v2/scaleset_scope.go:21`, `docs/design/05-security.md:688`, `docs/design/05-security.md:181`, `docs/operations/security-operations.md:939`, `cmd/gmc/internal/controller/integration/v2_egressproxy_sharing_test.go:69`, `cmd/gmc/internal/controller/integration/v2_actionsgateway_test.go:569`.
 
 ### An attributed namespace named 'ca' overwrites the attribution CA in the clients Secret and forces a bundle regeneration on every reconcile
 
@@ -437,7 +437,7 @@ The resulting TLS verification failure in consumer AGCs and the pool rollout loo
 **Fix.** Separate the key spaces: store client pairs under a prefix a DNS label cannot collide with the fixed key (for example 'client.<ns>.crt' / 'client.<ns>.key', with attributionClientNamespaces and buildProxyAttributionSecret reading the same prefix), or take the projected CA from the server Secret / the returned caPEM instead of the clients map.
 Add a unit test in cmd/gmc/internal/controller/egressproxy_attribution_test.go with a consumer named 'ca' asserting that the clients Secret's CA key equals bundle.caPEM, that attributionClientNamespaces round-trips the namespace set, and that a second ensureAttributionCerts call issues nothing.
 
-**Evidence.** `cmd/gmc/internal/controller/shared_pki.go:41`, `cmd/gmc/internal/controller/egressproxy_attribution.go:549`, `cmd/gmc/internal/controller/egressproxy_attribution.go:298`, `cmd/gmc/internal/controller/egressproxy_controller.go:708`, `cmd/agc/internal/proxyattribution/poller.go:302`, `cmd/gmc/internal/webhook/validation/validation.go:20`.
+**Evidence.** `cmd/gmc/internal/controller/shared_pki.go:41`, `cmd/gmc/internal/controller/egressproxy_attribution.go:549`, `cmd/gmc/internal/controller/egressproxy_attribution.go:298`, `cmd/gmc/internal/controller/egressproxy_controller.go:706`, `cmd/agc/internal/proxyattribution/poller.go:302`, `cmd/gmc/internal/webhook/validation/validation.go:20`.
 
 ### A direct-egress gateway's workload NetworkPolicy permits direct GitHub egress for proxied workers in the same namespace, while their status reports Proxied and attributed
 
@@ -454,7 +454,7 @@ Whether a given CNI then passes the packet was not observed; it follows from the
 If the shared posture is kept by design, report it instead: set EgressUnattributed=True (or a dedicated condition) on every proxied RunnerSet and gateway whose namespace holds a direct gateway, state the caveat in 05-security.md, network-architecture.md and tenant-onboarding.md, and correct troubleshooting.md:3936-3937.
 Regression case in cmd/gmc/internal/controller: build the workload policies for a direct and a proxied gateway in one namespace and assert that no policy whose selector matches a proxied set's worker labels carries an ipBlock egress peer.
 
-**Evidence.** `cmd/gmc/internal/controller/actionsgateway_v2_builder.go:84`, `cmd/gmc/internal/controller/actionsgateway_v2_builder.go:259`, `cmd/agc/internal/controller/runnerset_controller.go:625`, `cmd/gmc/internal/controller/actionsgateway_v2_controller.go:785`, `cmd/gmc/internal/controller/ipranges.go:551`, `docs/design/05-security.md:147`, `docs/operations/troubleshooting.md:3936`, `docs/plan/archive/q168-direct-egress.md:23`, `docs/design/network-architecture.md:96`, `cmd/gmc/internal/webhook/v2/actionsgateway_webhook.go:76`.
+**Evidence.** `cmd/gmc/internal/controller/actionsgateway_v2_builder.go:84`, `cmd/gmc/internal/controller/actionsgateway_v2_builder.go:259`, `cmd/agc/internal/controller/runnerset_controller.go:625`, `cmd/gmc/internal/controller/actionsgateway_v2_controller.go:785`, `cmd/gmc/internal/controller/ipranges.go:551`, `docs/design/05-security.md:147`, `docs/operations/troubleshooting.md:3936`, `docs/plan/archive/q168-direct-egress.md:23`, `docs/design/network-architecture.md:99`, `cmd/gmc/internal/webhook/v2/actionsgateway_webhook.go:76`.
 
 ### A tenant can pre-claim scale-set names in a GitHub org it holds no credentials for, and another tenant's RunnerSet or gateway is then rejected at admission
 
@@ -471,7 +471,7 @@ The admission of the two tenant-b objects themselves follows from the same funct
 Keep same-namespace and same-gateway collisions unconditional.
 Whichever is chosen, state the remaining first-come behaviour between tenants that both hold the org in docs/design/05-security.md, and correct the label-usage wording at line 670.
 
-**Evidence.** `cmd/gmc/internal/scalesetscope/scalesetscope.go:130`, `cmd/gmc/internal/webhook/validation/validation.go:62`, `cmd/gmc/internal/webhook/v2/actionsgateway_webhook.go:127`, `cmd/gmc/cmd/wiring.go:304`, `docs/design/05-security.md:669`, `docs/operations/troubleshooting.md:3657`.
+**Evidence.** `cmd/gmc/internal/scalesetscope/scalesetscope.go:130`, `cmd/gmc/internal/webhook/validation/validation.go:62`, `cmd/gmc/internal/webhook/v2/actionsgateway_webhook.go:127`, `cmd/gmc/cmd/wiring.go:304`, `docs/design/05-security.md:688`, `docs/operations/troubleshooting.md:3657`.
 
 ## Egress proxy sharing leads
 
@@ -484,8 +484,8 @@ The first is the most consequential lead in the audit and was reported independe
 `gmc/egressproxy-share/unvalidated-ca-projection`: needs validation.
 Starts at `cmd/gmc/internal/controller/egressproxy_controller.go:303`.
 
-ensureProxyCert (egressproxy_controller.go:301-306) accepts an existing proxy TLS Secret on first-block parse and expiry alone, and reconcileProxyShares (egressproxy_sharing.go:243-248) distributes its tls.crt verbatim across the namespace boundary as trust material.
-The consumers (trustpool.go:41, cmd/worker/main.go:769) install every certificate in those bytes as a general-purpose root rather than pinning one non-CA leaf to the proxy Service name.
+ensureProxyCert (egressproxy_controller.go:301-306) accepts an existing proxy TLS Secret on first-block parse and expiry alone, and reconcileProxyShares (egressproxy_sharing.go:242-247) distributes its tls.crt verbatim across the namespace boundary as trust material.
+The consumers (trustpool.go:41, cmd/worker/main.go:740) install every certificate in those bytes as a general-purpose root rather than pinning one non-CA leaf to the proxy Service name.
 
 **Blocked on:**
 
@@ -510,7 +510,7 @@ The GMC now accepts only the shape `generateEgressProxyCert` issues (one non-CA 
 The projected bytes then fail to verify the `api.github.com` leaf (`TestReconcileProxyShares_PlantedCAIsNeverProjected`).
 Whether tenants can write the Secret was not established, and the fix does not depend on it.
 
-**Evidence.** `cmd/gmc/internal/controller/shared_pki.go:107`, `cmd/gmc/internal/controller/egressproxy_cert.go:50`, `charts/actions-gateway/files/agc-tenant-role-rules.yaml:57`, `cmd/gmc/internal/controller/egressproxy_builder.go:85`, `docs/design/05-security.md:184`, `docs/design/05-security.md:204`, `docs/operations/security-operations.md:922`.
+**Evidence.** `cmd/gmc/internal/controller/shared_pki.go:107`, `cmd/gmc/internal/controller/egressproxy_cert.go:50`, `charts/actions-gateway/files/agc-tenant-role-rules.yaml:49`, `cmd/gmc/internal/controller/egressproxy_builder.go:85`, `docs/design/05-security.md:184`, `docs/design/05-security.md:204`, `docs/operations/security-operations.md:922`.
 
 ### A tenant can stall another tenant's EgressProxy reconcile with a labelled ConfigMap and an unblankable Secret in its own namespace
 
@@ -542,7 +542,7 @@ Envtest on Kubernetes 1.35 returns `Invalid` for an Update that blanks an immuta
 A withdrawal now acts only on a ConfigMap at the projection's own name and leaves a Secret it cannot blank, so the planted pair no longer stalls the victim's pool (`TestV2_EgressProxy_Attribution_ForeignUnblankableSecretDoesNotStallThePool`, `TestEgressProxyReconcile_ForeignProjectionsDoNotStallThePool`).
 The revocation half has no stall left to retain access through, so it was not tested separately.
 
-**Evidence.** `cmd/gmc/internal/controller/egressproxy_attribution.go:787`, `cmd/gmc/internal/controller/egressproxy_attribution.go:842`, `cmd/gmc/internal/controller/egressproxy_controller.go:171`, `cmd/gmc/cmd/wiring.go:207`, `cmd/gmc/internal/controller/egressproxy_controller.go:20`, `cmd/gmc/internal/controller/tenant_secret_access.go:225`, `cmd/gmc/internal/controller/egressproxy_sharing.go:204`, `docs/design/05-security.md:191`.
+**Evidence.** `cmd/gmc/internal/controller/egressproxy_attribution.go:787`, `cmd/gmc/internal/controller/egressproxy_attribution.go:842`, `cmd/gmc/internal/controller/egressproxy_controller.go:171`, `cmd/gmc/cmd/wiring.go:207`, `cmd/gmc/internal/controller/egressproxy_controller.go:20`, `cmd/gmc/internal/controller/tenant_secret_access.go:225`, `cmd/gmc/internal/controller/egressproxy_sharing.go:203`, `docs/design/05-security.md:191`.
 
 ### Bring-your-own-autoscaled EgressProxy lets the live Deployment replica count drive an unbounded repeated-addition loop on the GMC's single EgressProxy worker
 
@@ -574,7 +574,7 @@ With the repeated addition restored, one `footprintFromResources` call at `math.
 `mulQuantity` now calls `Quantity.Mul`, which apimachinery provides and which stays exact past int64, so the same call returns immediately with the exact product (`TestFootprintFromResources_MaxInt32ReplicasIsExact`).
 Tenant scale RBAC was not established, and the fix does not depend on it.
 
-**Evidence.** `cmd/gmc/internal/controller/shared_quota.go:69`, `cmd/gmc/internal/controller/egressproxy_quota.go:24`, `api/v2/egressproxy_types.go:65`, `cmd/gmc/internal/controller/egressproxy_controller.go:706`, `cmd/gmc/internal/controller/egressproxy_controller.go:562`, `cmd/gmc/internal/controller/egressproxy_builder.go:137`, `vendor/k8s.io/apimachinery/pkg/api/resource/quantity.go:601`, `charts/actions-gateway/values.yaml:284`, `docs/operations/tenant-onboarding.md:279`.
+**Evidence.** `cmd/gmc/internal/controller/shared_quota.go:69`, `cmd/gmc/internal/controller/egressproxy_quota.go:24`, `api/v2/egressproxy_types.go:65`, `cmd/gmc/internal/controller/egressproxy_controller.go:704`, `cmd/gmc/internal/controller/egressproxy_controller.go:560`, `cmd/gmc/internal/controller/egressproxy_builder.go:137`, `vendor/k8s.io/apimachinery/pkg/api/resource/quantity.go:601`, `charts/actions-gateway/values.yaml:284`, `docs/operations/tenant-onboarding.md:279`.
 
 ### Transport-only proxy tunnels to its own loopback listeners, so a worker can replace its source address and arrival port with the proxy's
 
@@ -600,7 +600,7 @@ A transport-only proxy returned 200 to CONNECTs naming its own CONNECT and healt
 The proxy now refuses any dial that lands on one of its own listening ports at a loopback, unspecified or local interface address, checked on the resolved address, and still tunnels to other loopback ports (`TestHandleConnect_RefusesTheProxysOwnListeners`).
 The nested audit and failure-record tests the lead describes were not written, because the tunnel they depend on is now refused.
 
-**Evidence.** `cmd/gmc/internal/controller/egressproxy_builder.go:171`, `cmd/proxy/main.go:96`, `cmd/proxy/proxy.go:419`, `cmd/proxy/proxy.go:715`, `cmd/proxy/audit.go:152`, `cmd/proxy/attribution.go:124`, `cmd/gmc/internal/controller/egressproxy_attribution.go:332`, `docs/design/05-security.md:401`.
+**Evidence.** `cmd/gmc/internal/controller/egressproxy_builder.go:171`, `cmd/proxy/main.go:96`, `cmd/proxy/proxy.go:419`, `cmd/proxy/proxy.go:715`, `cmd/proxy/audit.go:152`, `cmd/proxy/attribution.go:124`, `cmd/gmc/internal/controller/egressproxy_attribution.go:332`, `docs/design/05-security.md:418`.
 
 ## Scale-set identity leads
 
@@ -614,8 +614,8 @@ They are not gated here because both are unvalidated, they need two mutually unt
 `agc/reaper/deregister-by-unverified-runner-name-annotation`: needs validation.
 Starts at `cmd/agc/internal/provisioner/target.go:49`.
 
-reapTarget.delete (cmd/agc/internal/controller/runner_shared.go:335) passes a mutable pod annotation, unvalidated, as the selector for a credentialed DELETE, and Client.DeregisterRunnerByName / resolveRunnerID (scaleset/client.go:557, 700) match that name across the whole org or repo listing with no scale-set, runner-group, minted-name-shape, online or claimed test.
-The ownership test the sweep applies (mintedRunnerSuffix, cmd/agc/internal/scalesetlistener/listener.go:994) is absent on this path.
+reapTarget.delete (cmd/agc/internal/controller/runner_shared.go:324) passes a mutable pod annotation, unvalidated, as the selector for a credentialed DELETE, and Client.DeregisterRunnerByName / resolveRunnerID (scaleset/client.go:557, 694) match that name across the whole org or repo listing with no scale-set, runner-group, minted-name-shape, online or claimed test.
+The ownership test the sweep applies (mintedRunnerSuffix, cmd/agc/internal/scalesetlistener/listener.go:979) is absent on this path.
 
 **Blocked on:**
 
@@ -623,7 +623,7 @@ The ownership test the sweep applies (mintedRunnerSuffix, cmd/agc/internal/scale
   With credentials.type GitHubApp the key Secret sits in the tenant namespace, and with any credential type a principal who can create a pod running as the AGC ServiceAccount can obtain the same signing authority, so a namespace admin is same-principal for this delete.
   A boundary is crossed only where the pod writer lacks that authority, for example RBAC granting pods patch or update without Secret read or pod create, or a WorkloadIdentity signer that the writer cannot reach.
 - Scope co-tenancy is a deployment fact: whether another tenant's scale sets or non-gateway self-hosted runners are registered in the same org or repo that this gateway's githubURL names, under an App installation the pod writer does not otherwise control.
-- GitHub behaviour, not in source: whether GET /orgs/{org}/actions/runners?name= with this App's installation token returns runners of other scale sets and other runner groups (05-security.md:735 records this as unmeasured).
+- GitHub behaviour, not in source: whether GET /orgs/{org}/actions/runners?name= with this App's installation token returns runners of other scale sets and other runner groups (05-security.md:754 records this as unmeasured).
 - GitHub behaviour, not in source: whether DELETE /actions/runners/{id} succeeds for an idle online runner or only for an offline one; the code relies solely on a 422 'running' answer for a busy runner.
 - Source-only run with no sandbox: no test was executed, so the AGC issuing a DELETE for a foreign name is read from source, not observed.
 
@@ -637,7 +637,7 @@ With the plan's fixture, the reaper on `main` issued four REST deletes and remov
 It now deregisters only a name `scalesetlistener.MintedBy` accepts for the listener's own scale-set name, the test the start-up sweep applies, so the same fixture issues one delete (`TestRunnerSetReaper_LeavesRunnerRecordsItDidNotMint`).
 Whether GitHub deletes an idle online runner was not measured, and the fix does not depend on it.
 
-**Evidence.** `cmd/agc/internal/controller/runner_shared.go:335`, `cmd/agc/internal/controller/runner_shared.go:303`, `cmd/agc/internal/controller/runner_shared.go:463`, `cmd/agc/internal/controller/runnerset_gateway_teardown.go:53`, `scaleset/client.go:731`, `cmd/agc/internal/scalesetlistener/listener.go:994`, `docs/design/05-security.md:737`, `cmd/agc/internal/provisioner/target.go:47`, `docs/operations/observability-metrics.md:229`.
+**Evidence.** `cmd/agc/internal/controller/runner_shared.go:324`, `cmd/agc/internal/controller/runner_shared.go:292`, `cmd/agc/internal/controller/runner_shared.go:452`, `cmd/agc/internal/controller/runnerset_gateway_teardown.go:53`, `scaleset/client.go:725`, `cmd/agc/internal/scalesetlistener/listener.go:979`, `docs/design/05-security.md:756`, `cmd/agc/internal/provisioner/target.go:47`, `docs/operations/observability-metrics.md:229`.
 
 ### Editing runnerLabels[0] releases the scale-set name claim while the AGC keeps its live session on the old name
 
@@ -669,7 +669,7 @@ The listener handle now records the scale-set name it registered, and a reconcil
 The GMC half, a second tenant admitted onto the released name, was not tested, and whether GitHub refuses a second session was not measured; the fix removes the stale session that question was about.
 It does not remove the old scale set, which stays registered and is adopted by exact name by the next tenant admitted onto that name, filed as Q1344 (read from source).
 
-**Evidence.** `cmd/agc/internal/controller/runnerset_scaleset.go:586`, `cmd/agc/internal/controller/runnerset_scaleset.go:279`, `cmd/agc/internal/controller/runnerset_scaleset.go:303`, `api/v2/runnerset_types.go:84`, `cmd/gmc/internal/controller/actionsgateway_scaleset_collision.go:41`, `docs/design/05-security.md:672`, `docs/operations/upgrade.md:331`, `docs/operations/troubleshooting.md:2439`.
+**Evidence.** `cmd/agc/internal/controller/runnerset_scaleset.go:586`, `cmd/agc/internal/controller/runnerset_scaleset.go:279`, `cmd/agc/internal/controller/runnerset_scaleset.go:303`, `api/v2/runnerset_types.go:84`, `cmd/gmc/internal/controller/actionsgateway_scaleset_collision.go:41`, `docs/design/05-security.md:691`, `docs/operations/upgrade.md:331`, `docs/operations/troubleshooting.md:2439`.
 
 ### Scale-set name uniqueness guard is check-then-act across two objects, so one tenant creating its RunnerSet and ActionsGateway concurrently may claim another tenant's scale-set name
 
@@ -682,7 +682,7 @@ The uncached reader removes informer staleness but not the gap between one webho
 **Blocked on:**
 
 - Source-only run with no sandbox: whether two parallel CREATE requests both finish their webhook Lists before either object is persisted depends on apiserver admission timing and could not be exercised.
-- Whether GitHub lets a second listener open a message session on a scale set that already has one, and so whether tenant B receives tenant A's jobs, is GitHub runtime behaviour not determinable from this repository; docs/design/05-security.md:658 asserts it but the repository tests it against a fake server only.
+- Whether GitHub lets a second listener open a message session on a scale set that already has one, and so whether tenant B receives tenant A's jobs, is GitHub runtime behaviour not determinable from this repository; docs/design/05-security.md:677 asserts it but the repository tests it against a fake server only.
 - Tenant B's gateway must authenticate against the same GitHub org, enterprise or repository as tenant A. Whether tenants share a scope, and whether a tenant holding a GitHub App key valid for that scope could adopt the same scale-set name directly at GitHub regardless of admission (which would make this same-principal), are deployment facts about App installation and permissions outside source.
 
 **Local test.** In the envtest suite cmd/gmc/internal/controller/integration, beside v2_scaleset_name_collision_test.go and webhook_admission_test.go, add a test that stores gateway G_a (githubURL https://github.com/acme) and RunnerSet R_a (runnerLabels [shared]) in namespace a, then from two goroutines released by one channel creates gateway G_b (same githubURL) and RunnerSet R_b (runnerLabels [shared], gatewayRef G_b) in namespace b, deleting both and repeating up to a fixed bound whenever either is rejected.
@@ -699,7 +699,7 @@ The bound turned out to be mostly the guard itself: the GMC's first write to the
 The same refusal blocked every update to the held tenant's gateway while the pair stood, filed as Q1342 and fixed by exempting an update to a gateway that already carries the GMC finalizer.
 The sentence in `05-security.md` saying both halves were complete in every apply order now says one object after the other.
 
-**Evidence.** `cmd/gmc/internal/scalesetscope/scalesetscope.go:74`, `cmd/gmc/internal/webhook/v2/actionsgateway_webhook.go:128`, `cmd/gmc/internal/controller/actionsgateway_scaleset_collision.go:26`, `docs/design/05-security.md:672`, `docs/design/05-security.md:210`, `charts/actions-gateway/templates/webhook.yaml:31`.
+**Evidence.** `cmd/gmc/internal/scalesetscope/scalesetscope.go:74`, `cmd/gmc/internal/webhook/v2/actionsgateway_webhook.go:128`, `cmd/gmc/internal/controller/actionsgateway_scaleset_collision.go:26`, `docs/design/05-security.md:691`, `docs/design/05-security.md:210`, `charts/actions-gateway/templates/webhook.yaml:31`.
 
 ### AGC adopts the first scale set a server-side name filter returns without comparing its name, while admission compares first labels as exact case-sensitive strings
 
@@ -728,7 +728,7 @@ With the stub's filter widened, the lookup on `main` returned `ci-linux` for `ci
 Admission keeps comparing first labels exactly, pinned by a `CollidesWith` case, since the AGC can no longer adopt one as the other.
 Whether github.com's filter is exact, and whether it refuses `CI` beside `ci`, was not measured, and the fix holds either way.
 
-**Evidence.** `scaleset/client.go:730`, `scaleset/client.go:464`, `cmd/agc/internal/scalesetlistener/listener.go:887`, `docs/design/05-security.md:711`, `scaleset/scalesetstub/stub.go:1199`.
+**Evidence.** `scaleset/client.go:724`, `scaleset/client.go:464`, `cmd/agc/internal/scalesetlistener/listener.go:879`, `docs/design/05-security.md:730`, `scaleset/scalesetstub/stub.go:1199`.
 
 ## Release and CI leads
 
@@ -752,7 +752,7 @@ The 'Resolve publish tag' steps validate the ref class (refs/tags/*) and the inp
 - Whether GHCR lets an existing `ghcr.io/actions-gateway/<image>:<version>` tag and the OCI chart version tags be moved by a later push is a registry and package-settings fact; publish.yml itself calls the version tag 'floating' (716) but source cannot establish registry behaviour.
 - Who may run workflow_dispatch on publish.yml and who may create or move v* tags depends on repository roles and tag rulesets that are not in the repository.
   If every dispatcher can also create v* tags, the actor already holds an equivalent path (a new tag whose commit carries an edited publish.yml) and the finding reduces to a robustness and documentation gap; if tag creation is restricted to fewer principals than dispatch, the input is a gate bypass for the wider group.
-- Whether the release steps stop the run for an already published name is a repository setting: release.md:855 says published releases are immutable and uploads fail HTTP 422.
+- Whether the release steps stop the run for an already published name is a repository setting: release.md:927 says published releases are immutable and uploads fail HTTP 422.
   Those steps run in chart-publish after the images (job publish) and both charts (641-680) were already pushed and signed, so the setting decides only whether release assets are also replaced.
 - Whether the publish.yml copies at old tags (v1.0.0 and v1.2.0 have neither gate job; v1.5.0 and v1.6.0 have one) still run through the push and sign steps on today's hosted runners is a runtime fact.
 - Which existing stable names still have unexpired gate evidence (90-day retention) decides whether the validated-candidate gate passes for a stable input name when dispatching from a tag that carries the gate.
@@ -766,14 +766,14 @@ Add a case to scripts/release/check-validated-candidate-test.sh in which HEAD is
 Then list publish.yml runs with event=workflow_dispatch (`gh run list --workflow=publish.yml --event=workflow_dispatch --json headBranch,displayTitle,createdAt`) and compare each run's head ref with the version it published.
 Do not dispatch publish.yml against the real registry to test this.
 
-**Evidence.** `.github/workflows/publish.yml:185`, `.github/workflows/publish.yml:193`, `.github/workflows/publish.yml:58`, `scripts/release/check-validated-candidate.sh:39`, `scripts/lib/common.sh:301`, `docs/operations/release.md:1485`, `docs/operations/release.md:728`, `.github/workflows/validate-candidate.yml:144`.
+**Evidence.** `.github/workflows/publish.yml:185`, `.github/workflows/publish.yml:193`, `.github/workflows/publish.yml:58`, `scripts/release/check-validated-candidate.sh:39`, `scripts/lib/common.sh:301`, `docs/operations/release.md:1570`, `docs/operations/release.md:800`, `.github/workflows/validate-candidate.yml:136`.
 
 ### Release verification identity pattern accepts a publish.yml signature from any v* tag for any version
 
 `release-signing-identity-not-bound-to-version`: needs validation.
 Starts at `scripts/release/verify-release.sh:30`.
 
-release_identity_regexp (scripts/lib/common.sh:299-302) takes only the owner/repo slug and ends in `@refs/tags/v.*$`. verify-release.sh:47 computes it once with no VERSION argument and check() passes it to every cosign verify, verify-attestation and verify-blob call; validate-release.sh:1487 and 1634 and the operator docs use the same wildcard.
+release_identity_regexp (scripts/lib/common.sh:299-302) takes only the owner/repo slug and ends in `@refs/tags/v.*$`. verify-release.sh:47 computes it once with no VERSION argument and check() passes it to every cosign verify, verify-attestation and verify-blob call; validate-release.sh:1478 and 1634 and the operator docs use the same wildcard.
 The verifier proves a signature came from publish.yml at some v* tag, and does not bind the signing ref to the version under verification.
 
 **Blocked on:**
@@ -790,7 +790,7 @@ Extend the stub-cosign section of the same test to assert the --certificate-iden
 **Owner check.** Owner-observed, read-only: (1) list the repository rulesets and report whether any targets refs/tags/v* with a creation restriction and who is on its bypass list; (2) report whether the GHCR packages gmc, agc, proxy, worker, wrapper, build-runner, cache-runner and charts/* have tag immutability or restrict Actions write access to specific workflows or refs; (3) confirm whether every published Release is immutable, so a released tag cannot be deleted and re-pushed.
 If (1) restricts tag creation to maintainers, the finding reduces to a hardening note; if not and (2) permits a tag move, exact-tag binding in release_identity_regexp, validate-release.sh and the operator docs is the fix.
 
-**Evidence.** `scripts/lib/common.sh:299`, `scripts/release/verify-release.sh:116`, `scripts/release/verify-release-test.sh:49`, `scripts/dogfood/validate-release.sh:1541`, `.github/workflows/publish.yml:185`, `.github/workflows/publish.yml:155`, `docs/operations/release.md:1485`, `docs/design/05-security.md:289`, `docs/operations/release.md:820`, `docs/operations/release.md:718`, `docs/operations/security-operations.md:1411`, `docs/operations/gitops.md:120`, `docs/operations/install.md:218`.
+**Evidence.** `scripts/lib/common.sh:299`, `scripts/release/verify-release.sh:116`, `scripts/release/verify-release-test.sh:49`, `scripts/dogfood/validate-release.sh:1532`, `.github/workflows/publish.yml:185`, `.github/workflows/publish.yml:155`, `docs/operations/release.md:1570`, `docs/design/05-security.md:306`, `docs/operations/release.md:892`, `docs/operations/release.md:780`, `docs/operations/security-operations.md:1411`, `docs/operations/gitops.md:120`, `docs/operations/install.md:218`.
 
 ### Historical publish.yml copies at 28 v* tags have no validated-candidate gate and accept a free-form version name, under a signing identity verify-release accepts for any version
 
@@ -818,7 +818,7 @@ Every historical tag is therefore a standing release entry point with weaker gat
 If tag creation is not narrower than dispatch, close as same-principal.
 If it is narrower, the candidate stands as a gate bypass for the dispatch-only principals and the remaining platform-behaviour blockers are for the owner to settle.
 
-**Evidence.** `.github/workflows/publish.yml:104`, `.github/workflows/publish.yml:70`, `scripts/release/check-validated-candidate.sh:39`, `scripts/release/verify-release.sh:101`, `docs/operations/release.md:1485`, `docs/operations/release.md:1436`, `.github/workflows/pages.yml:19`.
+**Evidence.** `.github/workflows/publish.yml:104`, `.github/workflows/publish.yml:70`, `scripts/release/check-validated-candidate.sh:39`, `scripts/release/verify-release.sh:101`, `docs/operations/release.md:1570`, `docs/operations/release.md:1521`, `.github/workflows/pages.yml:19`.
 
 ### pages.yml publish job deploys dispatch-chosen content from any ref and serves the whole gh-pages branch
 
@@ -842,7 +842,7 @@ Run only where the repository's test sandbox is available.
 
 **Owner check.** A repository admin reads, without changing anything: the github-pages environment's deployment branches and tags setting and required reviewers; the rulesets covering gh-pages and whether main's ruleset requires an approving review; the list of collaborators, teams and apps with write or higher; and `gh run list --workflow pages.yml --event workflow_dispatch` to see whether any run used a ref other than main or a release tag, or a docs_ref other than a tag or release-X.Y branch.
 
-**Evidence.** `.github/workflows/pages.yml:154`, `.github/workflows/pages.yml:158`, `.github/workflows/pages.yml:360`, `.github/workflows/pages.yml:48`, `docs/development/website.md:216`, `requirements-docs.txt:4`.
+**Evidence.** `.github/workflows/pages.yml:154`, `.github/workflows/pages.yml:158`, `.github/workflows/pages.yml:352`, `.github/workflows/pages.yml:48`, `docs/development/website.md:218`, `requirements-docs.txt:4`.
 
 ### Dependabot sync and rebase writers compile and run a freshly bumped build tool in a job holding a contents:write token
 
@@ -873,7 +873,7 @@ Neither ruleset targets tags (read 2026-11-11), so as far as the rulesets go eit
 The bound and the control, the same `v*` tag ruleset the first four need, are in [05-security.md](../design/05-security.md#who-can-start-a-release-is-held-by-a-headcount-not-a-control); moving tool execution out of the writing job is [Q1341](../queue/Q1341.md).
 The sandboxed fixture-module test above was not run: the run log already shows tool code executing beside the credential, which is what it would establish.
 
-**Evidence.** `.github/workflows/dependabot-go-sync.yml:44`, `.github/workflows/dependabot-rebase-stale.yml:63`, `scripts/ci/dependabot-rebase-stale.sh:420`, `Makefile:631`, `.github/workflows/dependabot-go-sync.yml:7`, `docs/development/go-workspaces.md:259`.
+**Evidence.** `.github/workflows/dependabot-go-sync.yml:44`, `.github/workflows/dependabot-rebase-stale.yml:63`, `scripts/ci/dependabot-rebase-stale.sh:420`, `Makefile:635`, `.github/workflows/dependabot-go-sync.yml:7`, `docs/development/go-workspaces.md:259`.
 
 ### No source-visible control stops a fork pull request from naming a dogfood scale-set label in runs-on
 
@@ -904,7 +904,7 @@ Owner checks the repository's existing Actions run history and the dogfood AGC's
 **Outcome.** Closed by Q1330, which refuses fork jobs by default on every `RunnerSet` unless it sets `spec.forkPullRequests: Accept`; it binds the dogfood sets once the dogfood cluster runs a release carrying it.
 GitHub's fork approval policy read `first_time_contributors` on 2026-11-11, the same value Q1052 recorded, so until that deploy that setting is what holds the lead, as [05-security.md](../design/05-security.md#who-can-start-a-release-is-held-by-a-headcount-not-a-control) records.
 
-**Evidence.** `scripts/dogfood/start.sh:3`, `.github/workflows/unit-test.yml:262`, `.github/actionlint.yaml:8`, `docs/plan/archive/q468-jobcompleted-retention.md:66`, `docs/queue/Q1052.md:54`, `docs/operations/personas.md:93`, `deploy/dogfood-e2e/README.md:37`, `scripts/dogfood/e2e-start.sh:9`, `docs/development/testing.md:2288`.
+**Evidence.** `scripts/dogfood/start.sh:3`, `.github/workflows/unit-test.yml:262`, `.github/actionlint.yaml:8`, `docs/plan/archive/q468-jobcompleted-retention.md:66`, `docs/queue/Q1052.md:54`, `docs/operations/personas.md:93`, `deploy/dogfood-e2e/README.md:37`, `scripts/dogfood/e2e-start.sh:9`, `docs/development/testing.md:2343`.
 
 ### go-throttle hook returns `allow` for single `go build`/`go test` commands whose flags or GOFLAGS run a caller-named program or write to a caller-named path
 
@@ -917,7 +917,7 @@ A CallExpr's leading assignments and go's own program-executing or path-writing 
 **Blocked on:**
 
 - Whether Claude Code skips its permission prompt when a PreToolUse hook returns permissionDecision allow with updatedInput, in the default permission mode and in auto mode, is third-party runtime behaviour not visible in this repository and not executable in this source-only run.
-- How a hook allow composes with an ask or deny from the contributor's other installed hooks (workspace-guard, branch-guard, prod-guard), which are user-installed plugins and not part of this repository, is undocumented, as docs/development/testing.md:295 notes.
+- How a hook allow composes with an ask or deny from the contributor's other installed hooks (workspace-guard, branch-guard, prod-guard), which are user-installed plugins and not part of this repository, is undocumented, as docs/development/testing.md:296 notes.
 - Whether a given contributor already allowlists Bash(go build *) / Bash(go test *) in personal or local settings, in which case the hook grants nothing beyond what that contributor already granted, is a per-machine fact.
 - The mvdan.cc/sh parse of the example commands (single CallExpr, flags as plain words, GOFLAGS as a CallExpr assignment, no CmdSubst) was derived by reading decide.go and the pinned GOFLAGS test case, not by running the parser.
 
@@ -938,7 +938,7 @@ The auto-allow now also requires literal words with no shell escape, neither a b
 Twenty-five new `TestDecide` cases go red with the checks removed.
 The owner check above was not run, because the fix holds whatever Claude Code does with an allow.
 
-**Evidence.** `devtools/agent/gothrottle/decide_test.go:48`, `devtools/agent/gothrottle/main.go:11`, `.claude/settings.json:6`, `devtools/agent/gothrottle/decide.go:270`, `devtools/agent/gothrottle/main.go:13`, `scripts/agent/local-throttle.sh:180`, `docs/development/testing.md:284`.
+**Evidence.** `devtools/agent/gothrottle/decide_test.go:48`, `devtools/agent/gothrottle/main.go:11`, `.claude/settings.json:6`, `devtools/agent/gothrottle/decide.go:270`, `devtools/agent/gothrottle/main.go:13`, `scripts/agent/local-throttle.sh:180`, `docs/development/testing.md:285`.
 
 ## AGC run and recovery leads
 
@@ -979,12 +979,12 @@ The call carries the tenant's own installation token, so a writer reaches only r
 The 05-security claim that a run ID cannot be substituted now says the identity is trusted on read, and [Recovery state in the tenant namespace is trusted on read](../design/05-security.md#recovery-state-in-the-tenant-namespace-is-trusted-on-read) records the residual and its bound.
 Binding a stored identity to the set's scope needs that scope in the provisioner, which it does not hold; who holds ConfigMap update without the App key in a real install was not established.
 
-**Evidence.** `docs/design/05-security.md:200`, `cmd/agc/internal/provisioner/pending_rerun.go:278`, `cmd/agc/internal/provisioner/pending_rerun.go:125`, `cmd/agc/internal/provisioner/eviction_scaleset.go:366`, `cmd/agc/internal/provisioner/abandoned_scaleset.go:177`, `cmd/agc/internal/provisioner/abandoned.go:124`, `cmd/agc/internal/provisioner/rerun_ledger.go:398`, `cmd/agc/internal/provisioner/rerun_futility.go:46`, `cmd/agc/internal/provisioner/naming.go:12`, `cmd/agc/internal/scalesetlistener/listener.go:2204`.
+**Evidence.** `docs/design/05-security.md:200`, `cmd/agc/internal/provisioner/pending_rerun.go:278`, `cmd/agc/internal/provisioner/pending_rerun.go:125`, `cmd/agc/internal/provisioner/eviction_scaleset.go:365`, `cmd/agc/internal/provisioner/abandoned_scaleset.go:177`, `cmd/agc/internal/provisioner/abandoned.go:123`, `cmd/agc/internal/provisioner/rerun_ledger.go:398`, `cmd/agc/internal/provisioner/rerun_futility.go:46`, `cmd/agc/internal/provisioner/naming.go:12`, `cmd/agc/internal/scalesetlistener/listener.go:2190`.
 
 ### One repository's OOM-killed jobs can fill the per-set failure ledger and withhold automatic re-runs for every repository on the RunnerSet
 
 `agc/rerun-ledger/unevictable-per-job-records-fill-shared-cap`: needs validation.
-Starts at `scaleset/types.go:210`.
+Starts at `scaleset/types.go:193`.
 
 updateRerunLedger enforces one aggregate byte cap over four maps but evicts only the failures map, while memoryFloors, pending and the per-attempt jobs/disruptions lists accept one entry per workflow-controlled (run, job display name) with no per-run, per-repository or per-entry length bound, so the shared cap is reachable from one repository's jobs and its failure mode is refusal for every other writer on the set.
 
@@ -1012,7 +1012,7 @@ Now one parked re-run is kept per run attempt, since its release re-runs every f
 With the fix, 768 such jobs left 228.7 KiB (234,204 bytes) and the other repository's reservation succeeded; that measurement took 44 s, so the shipped tests are smaller: 40 killed jobs of one attempt add one parked re-run and 16 merged entries (`TestRerunLedger_KilledJobsOfOneAttemptAddNoBudgetState`), and a ledger past the cap with floors alone gives up its oldest floors, freed in one batch, rather than the re-run (`TestRerunLedger_FloorsAreEvictedBeforeABudgetIsRefused`); each of the three mechanisms, deleted, turns one of the two red.
 Budget records stay unevictable by design, so one repository can still spend the documented budget capacity over 30 days.
 
-**Evidence.** `cmd/agc/internal/provisioner/rerun_ledger.go:523`, `cmd/agc/internal/provisioner/flaky_jobs.go:346`, `cmd/agc/internal/provisioner/eviction.go:250`, `cmd/agc/internal/provisioner/oom_class.go:364`, `cmd/agc/internal/provisioner/oom_class.go:120`, `cmd/agc/internal/provisioner/oom_class.go:183`, `cmd/agc/internal/provisioner/pending_rerun.go:342`, `cmd/agc/internal/controller/runnerset_sizing_profile.go:114`, `cmd/agc/internal/provisioner/rerun_ledger_internal_test.go:523`, `docs/operations/upgrade.md:770`, `docs/design/04-operational-flows.md:617`.
+**Evidence.** `cmd/agc/internal/provisioner/rerun_ledger.go:523`, `cmd/agc/internal/provisioner/flaky_jobs.go:346`, `cmd/agc/internal/provisioner/eviction.go:250`, `cmd/agc/internal/provisioner/oom_class.go:364`, `cmd/agc/internal/provisioner/oom_class.go:120`, `cmd/agc/internal/provisioner/oom_class.go:183`, `cmd/agc/internal/provisioner/pending_rerun.go:342`, `cmd/agc/internal/controller/runnerset_sizing_profile.go:114`, `cmd/agc/internal/provisioner/rerun_ledger_internal_test.go:523`, `docs/operations/upgrade.md:770`, `docs/design/04-operational-flows.md:638`.
 
 ### Throughput sizing profile derives the worker memory limit from job-controlled peak usage with no maxRequests clamp, so the limit can exceed the operator's envelope and may ratchet
 
@@ -1078,7 +1078,7 @@ So a template author gets a reachability and status-code oracle for in-cluster e
 Refusing cluster-internal hosts would break in-cluster registries; the residual is in [05-security.md](../design/05-security.md#the-registry-read-behind-runnerversiontooold).
 The `ParseReference` and `NO_PROXY` unit cases were not written; the `NO_PROXY` set is the one 05-security already lists.
 
-**Evidence.** `cmd/agc/main.go:805`, `cmd/agc/internal/runnerimage/resolver.go:208`, `cmd/agc/internal/runnercore/runnerversion.go:128`, `cmd/agc/internal/runnerimage/client.go:121`, `cmd/gmc/internal/controller/actionsgateway_v2_builder.go:262`, `cmd/agc/main.go:549`, `docs/design/05-security.md:345`, `docs/design/05-security.md:298`.
+**Evidence.** `cmd/agc/main.go:805`, `cmd/agc/internal/runnerimage/resolver.go:208`, `cmd/agc/internal/runnercore/runnerversion.go:128`, `cmd/agc/internal/runnerimage/client.go:121`, `cmd/gmc/internal/controller/actionsgateway_v2_builder.go:262`, `cmd/agc/main.go:549`, `docs/design/05-security.md:362`, `docs/design/05-security.md:315`.
 
 ### AGC run-status, re-run and force-cancel errors carry the raw upstream body into logs, and run-status and re-run errors into a tenant-namespace Event, bypassing SanitizeBody
 
@@ -1106,7 +1106,7 @@ A non-2xx body echoing a `ghs_`-shaped token plus 100 KiB of padding reached the
 All six sites now pass the body through `githubapp.SanitizeBody` with a 512-byte cap, so the token and padding are gone, and reverting any one site turns a case of `TestRESTErrors_UpstreamBodyIsSanitized` red.
 No upstream was observed echoing a credential; the fix does not depend on one doing so.
 
-**Evidence.** `docs/design/05-security.md:199`, `cmd/agc/internal/provisioner/abandoned.go:148`, `cmd/agc/internal/provisioner/eviction.go:818`, `scaleset/client.go:411`, `cmd/agc/internal/controller/runnerset_controller.go:526`, `cmd/agc/internal/controller/runnerset_target.go:144`.
+**Evidence.** `docs/design/05-security.md:199`, `cmd/agc/internal/provisioner/abandoned.go:147`, `cmd/agc/internal/provisioner/eviction.go:818`, `scaleset/client.go:411`, `cmd/agc/internal/controller/runnerset_controller.go:526`, `cmd/agc/internal/controller/runnerset_target.go:144`.
 
 ## Worker pod and NetworkPolicy leads
 
@@ -1146,7 +1146,7 @@ Review found two gaps in that first fix, each now a test that went red on it: a 
 Not observed: how a CNI treats a pod whose policy is deleted, since no kind cluster was available (Docker was not running); the fix no longer depends on it, because the policy now outlives the pods.
 The owner check was not run.
 
-**Evidence.** `cmd/gmc/internal/controller/actionsgateway_v2_builder.go:281`, `cmd/agc/internal/provisioner/pod.go:302`, `cmd/agc/internal/provisioner/pod.go:335`, `cmd/gmc/internal/controller/actionsgateway_v2_controller.go:1220`, `cmd/agc/internal/controller/runner_shared.go:381`, `cmd/agc/internal/controller/runnerset_controller.go:361`, `cmd/gmc/internal/controller/egressproxy_controller.go:175`, `docs/design/05-security.md:120`, `docs/design/04-operational-flows.md:69`, `docs/operations/troubleshooting.md:1785`.
+**Evidence.** `cmd/gmc/internal/controller/actionsgateway_v2_builder.go:281`, `cmd/agc/internal/provisioner/pod.go:300`, `cmd/agc/internal/provisioner/pod.go:333`, `cmd/gmc/internal/controller/actionsgateway_v2_controller.go:1220`, `cmd/agc/internal/controller/runner_shared.go:370`, `cmd/agc/internal/controller/runnerset_controller.go:361`, `cmd/gmc/internal/controller/egressproxy_controller.go:175`, `docs/design/05-security.md:120`, `docs/design/04-operational-flows.md:69`, `docs/operations/troubleshooting.md:1785`.
 
 ### Unmarking a tenant namespace revokes only the one canonical reader RoleBinding, so other GMC-written bindings keep granting Secret access there
 
@@ -1180,7 +1180,7 @@ Stop at that one Get.
 What unmarking cannot do, recall what a GMC compromised while the namespace was marked already read, is recorded in [05-security.md §5.1 Residuals](../design/05-security.md#51-gmc-level-threats-cluster-scoped).
 Bounding it found one more route, a ServiceAccount token Secret the GMC creates and reads back, unmeasured and filed as Q1343, which the guard now refuses; a Deployment running as a tenant ServiceAccount is the remaining route, [Q1373](../queue/Q1373.md).
 
-**Evidence.** `charts/actions-gateway/templates/tenant-resource-guard.yaml:4-5`, `docs/design/05-security.md:54`, `docs/operations/upgrade.md:595`, `charts/actions-gateway/templates/tenant-resource-guard.yaml:86`, `charts/actions-gateway/files/agc-tenant-role-rules.yaml:57`, `cmd/gmc/internal/controller/integration/tenant_secret_access_test.go:217`, `docs/operations/tenant-onboarding.md:25`.
+**Evidence.** `charts/actions-gateway/templates/tenant-resource-guard.yaml:4-5`, `docs/design/05-security.md:54`, `docs/operations/upgrade.md:595`, `charts/actions-gateway/templates/tenant-resource-guard.yaml:86`, `charts/actions-gateway/files/agc-tenant-role-rules.yaml:49`, `cmd/gmc/internal/controller/integration/tenant_secret_access_test.go:217`, `docs/operations/tenant-onboarding.md:25`.
 
 ### namespace-psa-guard admits the GMC ServiceAccount setting Pod Security enforce=privileged on a marked tenant namespace that lacks the platform eligibility label
 
@@ -1195,7 +1195,7 @@ namespace-psa-guard has no validation tying the pod-security.kubernetes.io/* val
   The admission of the namespace UPDATE itself is determined by the policy text and is not a blocker.
 - The precondition is control of the GMC ServiceAccount identity outside its reconciler.
   No tenant-reachable route to the write exists in source: the reconciler stamps only the value derived from the security-profile label, which namespace-security-profile-guard gates on eligibility.
-- The missing privileged ban is documented as deliberate at docs/design/05-security.md:805.
+- The missing privileged ban is documented as deliberate at docs/design/05-security.md:824.
   Whether this is a finding or an accepted residual turns on whether the confinement claims at lines 54 and 806 hold once a non-eligible tenant namespace can be made privileged, which needs the runtime observation above and then an owner triage decision.
 - Deployment facts not in source: whether tenant worker nodes are shared with platform or other-tenant workloads, and whether any additional pod-spec policy engine sits behind Pod Security Admission.
 
@@ -1210,7 +1210,7 @@ Step 1 ran: as the GMC ServiceAccount, `enforce=privileged` on a `restricted` te
 Step 3 is done: `namespace-psa-guard` now pins each mode label to the profile derived from `oldObject`'s `security-profile` (`baseline` when absent) at version `latest`, refuses a dropped mode label, and requires `privileged-profile=allowed` for `privileged`; `TestGMC_NamespacePSAGuard_PinsStampToDerivedProfile` covers the deny and the reconciler's own stamps, and the reconciler suites still pass.
 Step 2, a privileged pod reaching Pod Security admission on kind, was not run (no kind cluster), and is not needed once the stamp itself is refused.
 
-**Evidence.** `charts/actions-gateway/templates/namespace-security-profile-guard.yaml:61`, `cmd/gmc/internal/controller/namespace_psa_controller.go:79`, `docs/design/05-security.md:805`, `docs/design/05-security.md:783`.
+**Evidence.** `charts/actions-gateway/templates/namespace-security-profile-guard.yaml:61`, `cmd/gmc/internal/controller/namespace_psa_controller.go:79`, `docs/design/05-security.md:824`, `docs/design/05-security.md:802`.
 
 ### DNS egress rule confines which resolver a pod may contact, not which names it resolves; the design states the DNS exfiltration channel is closed
 
@@ -1232,7 +1232,7 @@ Use only dummy data and the in-cluster fixture.
 
 **Owner check.** Owner inspects the cluster DNS Corefile (forward, stub domains, any acl/view/policy plugin scoped to tenant pods) and the source address upstream DNS queries carry, and states whether, on the cloud in use, a recursive resolver answers port 53 on a link-local address from a pod network namespace.
 No live probing by the auditor.
-If recursion is confirmed, either reword 05-security.md:310-319, network-architecture.md:368/375 and the shared_networkpolicy.go comment to claim only removal of direct any-resolver access and record recursion through cluster DNS as an accepted residual, or add a resolver-side name policy.
+If recursion is confirmed, either reword 05-security.md:327-336, network-architecture.md:371/375 and the shared_networkpolicy.go comment to claim only removal of direct any-resolver access and record recursion through cluster DNS as an accepted residual, or add a resolver-side name policy.
 
 **Outcome.** The claim was wrong; corrected and recorded as an accepted residual, with no code change.
 No live probe ran: Docker was not running, so neither the CoreDNS fixture nor a kind cluster was available, and the GKE cluster was not touched.
@@ -1241,7 +1241,7 @@ Whether that spec ran on the Calico lane could not be read from the run log (run
 A NetworkPolicy cannot match names, so a recursed query for an attacker's zone leaves the same way.
 `05-security.md`, `network-architecture.md`, `security-operations.md` and the `dnsEgressRule` comment now claim only that a pod cannot pick its resolver, and [05-security.md](../design/05-security.md#dns-exfiltration-side-channel-containment) bounds the residual and names the resolver-side controls that would close it.
 
-**Evidence.** `docs/design/05-security.md:310`, `docs/design/05-security.md:319`, `docs/design/05-security.md:201`, `cmd/gmc/internal/controller/shared_networkpolicy.go:93`, `docs/design/network-architecture.md:368`, `cmd/gmc/internal/controller/shared_networkpolicy_test.go:60`.
+**Evidence.** `docs/design/05-security.md:327`, `docs/design/05-security.md:336`, `docs/design/05-security.md:201`, `cmd/gmc/internal/controller/shared_networkpolicy.go:91`, `docs/design/network-architecture.md:371`, `cmd/gmc/internal/controller/shared_networkpolicy_test.go:60`.
 
 ### GitHub CIDR allowlist admits /meta `actions` ranges that serve Azure blob storage, so direct-mode worker 443 egress may not be GitHub-only
 
