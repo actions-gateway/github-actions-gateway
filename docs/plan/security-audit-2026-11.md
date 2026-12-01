@@ -979,7 +979,7 @@ The call carries the tenant's own installation token, so a writer reaches only r
 The 05-security claim that a run ID cannot be substituted now says the identity is trusted on read, and [Recovery state in the tenant namespace is trusted on read](../design/05-security.md#recovery-state-in-the-tenant-namespace-is-trusted-on-read) records the residual and its bound.
 Binding a stored identity to the set's scope needs that scope in the provisioner, which it does not hold; who holds ConfigMap update without the App key in a real install was not established.
 
-**Evidence.** `docs/design/05-security.md:200`, `cmd/agc/internal/provisioner/pending_rerun.go:278`, `cmd/agc/internal/provisioner/pending_rerun.go:125`, `cmd/agc/internal/provisioner/eviction_scaleset.go:366`, `cmd/agc/internal/provisioner/abandoned_scaleset.go:177`, `cmd/agc/internal/provisioner/abandoned.go:124`, `cmd/agc/internal/provisioner/rerun_ledger.go:398`, `cmd/agc/internal/provisioner/rerun_futility.go:45`, `cmd/agc/internal/provisioner/naming.go:12`, `cmd/agc/internal/scalesetlistener/listener.go:2318`.
+**Evidence.** `docs/design/05-security.md:200`, `cmd/agc/internal/provisioner/pending_rerun.go:278`, `cmd/agc/internal/provisioner/pending_rerun.go:125`, `cmd/agc/internal/provisioner/eviction_scaleset.go:366`, `cmd/agc/internal/provisioner/abandoned_scaleset.go:177`, `cmd/agc/internal/provisioner/abandoned.go:124`, `cmd/agc/internal/provisioner/rerun_ledger.go:398`, `cmd/agc/internal/provisioner/rerun_futility.go:46`, `cmd/agc/internal/provisioner/naming.go:12`, `cmd/agc/internal/scalesetlistener/listener.go:2318`.
 
 ### One repository's OOM-killed jobs can fill the per-set failure ledger and withhold automatic re-runs for every repository on the RunnerSet
 
