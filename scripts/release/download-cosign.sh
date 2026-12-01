@@ -9,7 +9,9 @@
 #
 # Why the bytes are pinned, and how the pins move on a version bump:
 # docs/operations/release.md § Build inputs and the signer binary are
-# integrity-checked. By hand, from the source updatecli.d/cosign.yaml reads:
+# integrity-checked. By hand, from the release's sigstore-signed
+# cosign_checksums.txt, whose signature updatecli.d/cosign.yaml verifies before
+# reading it and this plain fetch does not:
 #   curl -fsSL https://github.com/sigstore/cosign/releases/download/<ver>/cosign_checksums.txt
 #
 # COSIGN_COMPAT_VERSION in scripts/ci/pins.env names one more version, the

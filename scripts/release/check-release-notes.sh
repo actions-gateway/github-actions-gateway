@@ -9,7 +9,8 @@
 # in a helm command, a drafting banner in a note whose filename is a tag here, a
 # commit count off the range the note names, and a backticked commit hash that
 # resolves to no commit (plan docs are scanned too when run without arguments).
-# Index truncation is reported, never failed. Each rule is stated in
+# Index truncation is reported, never failed, and what it reports is
+# deliberately NOT collapsed height. Each rule is stated in
 # docs/operations/release.md § Writing the curated notes, and the rules measured
 # and left to a reader are in § Checks that stay human, and why.
 set -euo pipefail

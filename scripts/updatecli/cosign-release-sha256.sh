@@ -7,7 +7,10 @@
 # platform. It verifies the checksums file's sigstore signature first, reads a
 # digest out of it second, and prints nothing if it does not verify. The
 # verifier is the currently pinned cosign ($(COSIGN), from `make cosign`). Why:
-# docs/development/dependency-updates.md § The manifests.
+# docs/development/dependency-updates.md § The manifests. The signed file is
+# trustworthy where the asset is not because sigstore signs cosign_checksums.txt
+# keylessly, and neither that signature nor its transparency-log entry is the
+# release author's to rewrite.
 #
 # sigstore signs its releases under a Google service-account identity rather than
 # a GitHub Actions workflow one (measured on v2.5.2 and v3.1.4). Identity and

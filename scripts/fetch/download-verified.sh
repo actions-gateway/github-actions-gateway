@@ -3,7 +3,8 @@
 # download-verified.sh — download a pinned release asset with bounded retries
 # and verify it against an expected SHA256 before it lands at the output path.
 # The digest is a required argument and nothing skips the check; any nonzero
-# curl exit is retried on an exponential, jittered, capped schedule. Why both:
+# curl exit is retried on an exponential, jittered, capped schedule. Both live
+# here so the retry can never drift away from the verification. Why both:
 # docs/development/testing.md § Pinned tool installs: always via
 # `download-verified.sh`.
 #

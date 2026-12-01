@@ -8,7 +8,8 @@
 #
 # --lane scopes the answer to one path-skipped gate: only changes that lane's
 # `filters:` patterns match count, read at both ends of the window and unioned,
-# so a filter narrowed inside it cannot hide a change.
+# so a filter narrowed inside it cannot hide a change. Without --lane every
+# change counts, which is what the freeze callers want.
 #
 # The surface is derived by `semverfloor -ships`, never listed here. Why the
 # rule is byte-identical artifacts and not "docs only" is in

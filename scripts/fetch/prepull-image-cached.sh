@@ -5,7 +5,8 @@
 # prepull-manifest-images.sh.
 #
 # The local tag exists because `docker load` cannot restore a manifest digest,
-# so a digest-pinned ref never resolves from the cache. The cold-path pull is
+# so a digest-pinned ref never resolves from the cache (measured on Docker 29.6,
+# containerd image store; the classic store behaves the same). The cold-path pull is
 # still by the digest-pinned <image-ref>: docs/development/testing.md § Registry
 # pulls: always via `pull-image-with-retry.sh`.
 #
