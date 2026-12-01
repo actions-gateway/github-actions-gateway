@@ -303,6 +303,8 @@ A `README.md` beside a manifest is named where its readers are that manifest's o
 - `artifacthub-repo.yml:10`, 9 lines, `docs/operations/release.md` (the listing steps, which that page defers to this header for)
 - `Makefile:1403`, 5 lines, `docs/development/dependency-updates.md` (why cosign's rule depends on a version-named sentinel)
 - `claude-usage/compute_metrics.py:442`, 5 lines, `claude-usage/README.md` (a removal closes a row only once the other backlog home drops it)
+- `claude-usage/compute_metrics.py:811`, 4 lines, `claude-usage/README.md` (the generated-YAML markers are held in two copies that scan different lengths; its `summary.json` section names only the vendor and symlink exclusions as shared)
+- `claude-usage/compute_metrics.py:1165`, 2 lines, `claude-usage/README.md` (the gaps between prompts show no valley, so no idle threshold is natural)
 - `claude-usage/make_charts.py:1401`, 3 lines, `claude-usage/README.md` (why the lines and words series are not indexed to a baseline)
 - `deploy/athens/base/deployment.yaml:36`, 8 lines, `deploy/athens/README.md`
 - `deploy/athens/base/networkpolicy.yaml:6`, 3 lines, `deploy/athens/README.md`

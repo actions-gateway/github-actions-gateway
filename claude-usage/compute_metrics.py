@@ -808,6 +808,11 @@ def git_series():
     ``go_code + md + yaml + scripts``; ``go_test`` is a subset of ``go_code``
     and is not a band.
 
+    Generated YAML is excluded by the three markers ``head_snapshot`` also
+    tests (``code generated``, ``controller-gen``, a ``/crd/`` path), held in
+    two copies that differ: this one greps the whole file, the snapshot only
+    its first 500 characters.
+
     ``active_hours`` is the one column that is not cumulative: the count of
     distinct clock hours that day with a commit landing in them. It says when
     work landed, not hours worked.
@@ -1157,7 +1162,8 @@ def prompt_minutes():
     Stored at this resolution and never as durations: a prompt is a point
     event, so any hours figure needs an assumed bucket width or idle threshold,
     and these rows let a consumer pick its own without the transcripts
-    (README.md, "Parallel sessions").
+    (README.md, "Parallel sessions"). No threshold is natural: the gaps between
+    prompts decay smoothly, with no valley between "still here" and "left".
 
     The ``authored`` column is the one value a re-run can want to revise
     *downward*, since sharpening the classifier moves prompts out of it, and
