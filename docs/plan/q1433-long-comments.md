@@ -297,7 +297,7 @@ One heading per slice keeps parallel PRs out of each other's hunks.
 - `devtools/docs/doctoc/main.go:1`, 41 lines, `docs/development/documentation-standards.md`
 - `devtools/monitoring/promqlcheck/main.go:1`, 31 lines, `docs/development/testing.md`
 - `devtools/release/semverfloor/main.go:63`, 26 lines, `docs/operations/release.md`
-- `devtools/e2e/endpointparity/derive.go:3`, 21 lines, `docs/development/kind-iteration.md`
+- `devtools/e2e/endpointparity/derive.go:3`, 22 lines, `docs/development/kind-iteration.md`
 
 #### A2-12
 
