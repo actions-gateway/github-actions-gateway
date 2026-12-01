@@ -51,20 +51,11 @@ var _ = Describe("E2E_GMC_HPA_PDB", Ordered, Serial, func() {
 		Expect(out).To(Equal(proxyName))
 	})
 
-	// Patching the HPA's spec.minReplicas directly would make this test flaky for a
-	// reason no timeout increase can fix. The GMC owns the
-	// HPA's whole spec, derived from the EgressProxy's spec.minReplicas
-	// (1 here) — and it reconciles on every proxy Deployment event because it
-	// Owns(&appsv1.Deployment{}). So the HPA's own scale-out write would
-	// trigger the reconcile that resets spec.minReplicas back to 1.
-	// desiredReplicas==2 would then be true
-	// only inside the window between the HPA's scale-out and its next sync, and
-	// an assertion polling every 5s has to land in it. Once the window closes
-	// it never reopens, so a longer Eventually cannot help.
-	//
-	// Drive the floor through the EgressProxy CR instead: that is the supported
-	// path, the GMC keeps the HPA's minReplicas at 2 rather than fighting it, and
-	// the resulting state is steady rather than transient.
+	// The floor is driven through the EgressProxy CR, never by patching the HPA's
+	// spec.minReplicas. The GMC owns the HPA's whole spec and reconciles on every
+	// proxy Deployment event, so the HPA's own scale-out would trigger the reconcile
+	// that resets a patched floor to 1. desiredReplicas==2 would then hold only until
+	// the HPA's next sync, a window no longer Eventually can reopen.
 	It("E2E_GMC_HPADrivesScaleUp: HPA drives proxy Deployment replica count", func() {
 		// The HPA controller only enforces minReplicas when it can read metrics.
 		// Wait for ScalingActive=True before patching so the HPA is guaranteed to act.
@@ -110,16 +101,10 @@ var _ = Describe("E2E_GMC_HPA_PDB", Ordered, Serial, func() {
 			g.Expect(out).To(Equal("2"), "GMC has not propagated the EgressProxy minReplicas to the HPA yet")
 		}, 2*time.Minute, 2*time.Second).Should(Succeed())
 
-		// minReplicas is a hard floor the HPA enforces via its
-		// currentReplicas<minReplicas branch, independent of metric readings —
-		// so the scale-up is deterministic once the controller reconciles. The
-		// only remaining variable is reconcile latency: kube-controller-manager's
-		// HPA sync loop can lag on a CPU-starved CI runner (notably under Calico,
-		// where it competes with slower pod networking).
-		//
-		// desiredReplicas reflects the HPA's computed target (min-clamped);
-		// currentReplicas requires the pod to actually start, which is
-		// unreliable on a resource-constrained cluster (pod may stay Pending).
+		// minReplicas is a hard floor the HPA enforces independent of metric readings, so
+		// the scale-up is deterministic once the controller reconciles; only its sync
+		// latency varies. desiredReplicas is asserted, not currentReplicas, which needs
+		// the pod to start, and it may stay Pending on a constrained cluster.
 		By("waiting for HPA desiredReplicas to reach 2")
 		Eventually(func(g Gomega) {
 			cmd := exec.Command("kubectl", "get", "hpa", proxyName,
@@ -129,16 +114,15 @@ var _ = Describe("E2E_GMC_HPA_PDB", Ordered, Serial, func() {
 			g.Expect(out).To(Equal("2"), "HPA desired replicas have not reached 2 yet")
 		}, 5*time.Minute, 5*time.Second).Should(Succeed())
 
-		// Regression guard: the reconciler must not claim .spec.replicas back
-		// from the HPA. Every proxy pod that reaches Ready re-triggers a reconcile
-		// via the Owns(Deployment) watch, so this window covers many passes.
+		// Regression guard: the reconciler must not claim .spec.replicas back from the
+		// HPA. Every proxy pod that reaches Ready re-triggers a reconcile via the
+		// Owns(Deployment) watch, so this window covers many passes.
 		//
-		// 15s, not 30s: this is a fixed cost paid on every run, inside a Serial
-		// spec, so it lands whole on the suite's critical tail. The reconcile
-		// rate is what determines whether a revert would be caught, not the
-		// wall-clock window — and at 2s polling this still samples the
-		// Deployment eight times across many reconcile passes. Widen it again if
-		// a replica-reclaiming regression ever slips through.
+		// 15s, not 30s: this is a fixed cost paid on every run, inside a Serial spec, so
+		// it lands whole on the suite's critical tail. The reconcile rate is what
+		// determines whether a revert would be caught, not the wall-clock window, and at
+		// 2s polling this samples the Deployment eight times. Widen it if a
+		// replica-reclaiming regression ever slips through.
 		By("asserting the reconciler leaves the HPA's replica count alone")
 		Consistently(func(g Gomega) {
 			cmd := exec.Command("kubectl", "get", "deployment", proxyName,
@@ -154,20 +138,13 @@ var _ = Describe("E2E_GMC_HPA_PDB", Ordered, Serial, func() {
 			By("waiting for proxy deployment to stabilize before eviction")
 			utils.WaitForDeploymentReady(tenantNS, proxyName, 2*time.Minute)
 
-			// The preceding Ordered/Serial test (HPADrivesScaleUp) patches the
-			// EgressProxy's minReplicas back to 1 in its DeferCleanup,
-			// which lowers the HPA's floor and eventually triggers an HPA-driven
-			// scale-down from 2 → 1 that runs asynchronously (the HPA's 5-minute
-			// downscale stabilisation window means the pool usually still has two
-			// replicas here, so the eviction below typically succeeds). Between
-			// reading a pod name and issuing the eviction the pod we sampled
-			// may be terminated by the ReplicaSet controller — surfacing as
-			// "Error from server (NotFound)" instead of the PDB's 429
-			// TooManyRequests. WaitForDeploymentReady above is not sufficient
-			// to close the race (it only checks readyReplicas != 0 and does
-			// not block on terminating pods, see commit a86b262). Retry the
-			// {fetch pod name, attempt eviction} pair until we land on either
-			// the PDB rejection or a successful eviction.
+			// The preceding spec's DeferCleanup patches the EgressProxy's minReplicas back to
+			// 1, and the HPA's scale-down from 2 runs asynchronously. Between reading a pod
+			// name and evicting it the ReplicaSet controller may terminate that pod, which
+			// surfaces as NotFound instead of the PDB's 429. WaitForDeploymentReady does not
+			// close the race (it checks readyReplicas != 0 only), so the {fetch pod name,
+			// attempt eviction} pair is retried until it lands on the PDB rejection or a
+			// successful eviction.
 			By("evicting a proxy pod and asserting PDB outcome (retries on transient NotFound)")
 			var evictionSucceeded bool
 			Eventually(func(g Gomega) {

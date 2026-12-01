@@ -286,6 +286,18 @@ One heading per slice keeps parallel PRs out of each other's hunks.
 
 #### A2-4
 
+- `cmd/gmc/test/e2e/worker_scaleset_recovery_test.go:18`, 27 lines, `docs/development/testing.md`
+- `cmd/gmc/test/e2e/worker_drain_test.go:21`, 14 lines, `docs/development/testing.md`
+- `cmd/gmc/test/e2e/worker_preemption_test.go:21`, 13 lines, `docs/development/testing.md`
+- `cmd/gmc/test/e2e/provisioning_test.go:234`, 15 lines, `docs/development/testing.md`
+- `cmd/gmc/test/e2e/github_e2e_test.go:785`, 11 lines, `docs/development/testing.md`
+- `cmd/gmc/test/e2e/node_pressure_test.go:20`, 10 lines, `docs/development/testing.md`
+- `cmd/gmc/test/utils/cni_enforcer.go:17`, 8 lines, `docs/development/testing.md`
+- `cmd/gmc/test/e2e/github_e2e_test.go:633`, 5 lines, `docs/development/testing.md`
+- `cmd/gmc/test/e2e/mirror_np_test.go:50`, 5 lines, `docs/development/testing.md`
+- `cmd/gmc/test/e2e/e2e_suite_test.go:480`, 5 lines, `docs/development/testing.md`
+- `cmd/gmc/test/e2e/hpa_pdb_test.go:117`, 5 lines, `docs/development/testing.md`
+
 #### A2-5
 
 #### A2-6

@@ -65,19 +65,14 @@ var webhookTransportErrorRe = regexp.MustCompile(
 
 // ApplyManifestWithWebhookRetry applies a manifest that triggers the GMC
 // admission webhooks, retrying ONLY while the apiserver reports it could not
-// reach the webhook. Under the parallel e2e suite (`--procs 6`) a single
-// webhook POST can transiently hit `context deadline exceeded` even though the
-// GMC pod is `1/1 Running` with programmed endpoints; with `failurePolicy: Fail`
-// and no apiserver-side retry, that one stall hard-fails a plain one-shot apply.
-// Retrying rides out the blip.
+// reach the webhook: under the parallel suite a single webhook POST can hit
+// `context deadline exceeded` with the GMC pod Ready, and failurePolicy: Fail
+// turns that one stall into a hard failure.
 //
-// It is NOT a blind retry: a clean apply returns nil immediately, and a genuine
-// webhook DENIAL (or any non-transport error) is returned on the FIRST attempt
-// so real failures fail fast instead of burning the budget. kubectl apply is
-// idempotent, so re-applying objects an earlier attempt already created is safe.
-// A persistent webhook outage still surfaces the last transport error once the
-// bounded budget elapses — this waits for the webhook to actually respond, it
-// does not paper a real outage over.
+// A webhook DENIAL, or any non-transport error, is returned on the first attempt.
+// kubectl apply is idempotent, so re-applying objects an earlier attempt created
+// is safe. A persistent outage surfaces the last transport error once the bounded
+// budget elapses.
 func ApplyManifestWithWebhookRetry(yaml string) error {
 	const (
 		budget = 90 * time.Second
@@ -98,14 +93,10 @@ func ApplyManifestWithWebhookRetry(yaml string) error {
 
 // CreateNamespace creates a namespace and applies the given labels.
 //
-// Every namespace created here is a GMC-managed tenant namespace, so it is
-// stamped with the actions-gateway.com/tenant=managed marker label that the GMC
-// admission policies require: namespace-psa-guard before the GMC may patch Pod
-// Security Admission labels on it, and tenant-resource-guard before the GMC may
-// create any tenant resource (Deployments, Secrets, RoleBindings, …) in it (see
-// cmd/gmc/config/admission-policy/). Without the marker the GMC reconcile is
-// denied at the PSA-stamping step and never provisions tenant resources. A
-// caller may override the marker by passing it in labels, or drop it with
+// It stamps the actions-gateway.com/tenant=managed marker the GMC admission
+// policies require (cmd/gmc/config/admission-policy/): without it the GMC
+// reconcile is denied at the PSA-stamping step and provisions nothing. A caller
+// may override the marker by passing it in labels, or drop it with
 // UnlabelNamespace.
 func CreateNamespace(name string, labels map[string]string) {
 	cmd := exec.Command("kubectl", "create", "namespace", name, "--dry-run=client", "-o", "yaml")
@@ -145,12 +136,9 @@ func DeleteNamespace(name string) {
 // in the given namespace. The privateKeyPEM must be a valid RSA PEM block.
 //
 // The key goes through a temp file and --from-file, never --from-literal: Run
-// echoes every command's argv to the GinkgoWriter and folds it into the error
-// on failure, so a literal PEM would reach the run log, the JUnit report, and
-// any `ps` snapshot taken while kubectl is running. live-GitHub passes a live GitHub
-// App key here (other tiers use a throwaway), so that exposure is real. appId
-// and installationId are not secret and stay inline. This matches how
-// scripts/dogfood/{setup,e2e-setup}.sh already stamp the same Secret.
+// echoes every command's argv to the GinkgoWriter and into failure messages, and
+// the live-GitHub tier passes a live App key
+// (docs/development/testing.md § End-to-end tests).
 func CreateGitHubAppSecret(ns, name string, appID, installID int64, privateKeyPEM []byte) {
 	// CreateTemp opens at 0600, so the PEM is never world-readable on disk.
 	keyFile, err := os.CreateTemp("", "e2e-github-app-key-*.pem")
@@ -179,17 +167,10 @@ func CreateGitHubAppSecret(ns, name string, appID, installID int64, privateKeyPE
 // workload-labeled pods in `ns` reach the fakegithub Service in the e2e-infra
 // namespace on port 8080.
 //
-// Why this is needed: the per-tenant workload NetworkPolicy created by the GMC
-// restricts port-8080 egress to the proxy pods only (selected by
-// `app: actions-gateway-proxy`). That is the production-correct shape — workers
-// must not reach arbitrary cluster endpoints. The e2e suite, however, points
-// the AGC at the fakegithub Service running in `e2e-infra`, which sits on
-// port 8080 and is reached directly (NO_PROXY includes `svc.cluster.local`).
-// Without this additive policy, kindnet correctly drops the AGC→fakegithub
-// connect and no broker session ever registers.
-//
-// NetworkPolicies are additive: this policy adds an allowed egress path
-// without weakening the workload NP's deny-by-default for everything else.
+// The GMC's workload NetworkPolicy restricts port-8080 egress to the proxy pods,
+// and the e2e AGC reaches fakegithub directly (NO_PROXY includes
+// `svc.cluster.local`), so without this policy no broker session registers.
+// NetworkPolicies are additive, so the deny-by-default for everything else stands.
 func ApplyFakegithubEgressNetworkPolicy(ns string) {
 	manifest := fmt.Sprintf(`apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -216,16 +197,12 @@ spec:
 	Expect(ApplyManifest(manifest)).To(Succeed(), "apply fakegithub egress NP in %s", ns)
 }
 
-// DeleteActionsGatewayCR deletes a namespace's RunnerSets and then its ActionsGateway,
-// waiting on each so their finalizers clear while the controller that owns them is
-// still running.
-//
-// The order is load-bearing. A RunnerSet's agentpool-cleanup finalizer is cleared by
-// the gateway's AGC, and v2's gateway teardown deliberately leaves RunnerSets alone
-// (they reference the gateway, they are not owned by it), so deleting the gateway
-// first removes the only controller that could release them and wedges the namespace
-// in Terminating. Every caller tears down its own namespace, so the RunnerSet
-// delete is namespace-wide. Timeouts prevent hangs if a controller is unavailable.
+// DeleteActionsGatewayCR deletes a namespace's RunnerSets and then its
+// ActionsGateway, waiting on each so their finalizers clear while the AGC that
+// owns them is still running. Gateway-first wedges the namespace in Terminating
+// (docs/development/testing.md § End-to-end tests). The RunnerSet delete is
+// namespace-wide because every caller tears down its own namespace; timeouts
+// prevent hangs if a controller is unavailable.
 func DeleteActionsGatewayCR(ns, name string) {
 	_, _ = Run(exec.Command("kubectl", "delete", "runnersets.actions-gateway.com", "--all",
 		"-n", ns, "--ignore-not-found", "--timeout=2m"))
@@ -249,26 +226,11 @@ func WaitForDeploymentReady(ns, name string, timeout time.Duration) {
 
 // WaitForRunnerSetReconciled waits until at least one RunnerSet in ns has a
 // populated .status.observedGeneration and a Ready condition that is not a
-// reference-resolution failure. The AGC sets observedGeneration at the end of a full
-// reconcile — after the installation-token fetch, agent-pool registration
-// (EnsureAgents), and listener-multiplexer start have all succeeded — so this is the
-// signal that the AGC is operationally past startup and a broker session is
-// imminent. It also sets it when a template, proxy, or gateway reference fails to
-// resolve, which is why a Ready reason ending in NotFound does not count.
-//
-// Deployment readiness (readyReplicas>=1, WaitForDeploymentReady) is a far
-// weaker signal and must not be mistaken for it: the AGC's health server binds
-// within a few seconds of pod start and is deliberately decoupled from token
-// acquisition (see cmd/agc/main.go — readiness is bound early so rollout success
-// does not hinge on GitHub reachability). The initial token fetch alone has a
-// budget of up to ~2 minutes there. Gating a session-registration wait on
-// Deployment readiness therefore folds the AGC's entire startup (token +
-// registration + first session, all round-trips to the shared single-replica
-// fakegithub) into the session budget; under parallel CI load those round-trips
-// slow and the budget is exhausted before any session appears, surfacing as a
-// misleading "no session registered" timeout. Waiting for this stronger
-// signal first separates "AGC still starting up" from "session failed to
-// register" and keeps each phase within its own budget.
+// reference-resolution failure (a reason ending in NotFound). The AGC reaches
+// that only after its token fetch, agent registration and listener start have
+// succeeded, so it is the signal that a broker session is imminent. Deployment
+// readiness is a far weaker one and must not gate a session wait:
+// docs/development/testing.md § End-to-end tests, "Waiting for the AGC".
 func WaitForRunnerSetReconciled(ns string, timeout time.Duration) {
 	EventuallyWithOffset(1, func(g Gomega) {
 		cmd := exec.Command("kubectl", "get", "runnersets.actions-gateway.com",

@@ -30,18 +30,12 @@ const (
 	// namespace so the two gateways cannot see each other's workers, Secrets, or quota.
 	scaleSetTenantNS = "tenant-github-scaleset"
 
-	// scaleSetLabel is the RunnerSet's single runs-on label, which on this protocol IS
-	// the scale set's name, which in turn is the prefix of every runner it registers
-	// (listener.runnerName: "<scaleSetName>-<jobID>").
-	//
-	// It therefore has to extend the classic gateway's name. suiteRunnerPrefixes
-	// identifies everything this suite registered by the "<agName>-" prefix, and the
-	// preflight and `make e2e-github-cleanup` both work off that: a label chosen
-	// independently would register runners on the shared fixture repo that nothing knows
-	// to sweep. Same reasoning as the sibling gateway's name.
-	//
-	// agName is scoped to the Describe closure and cannot be referenced here, so the spec
-	// asserts the prefix relation rather than this const expressing it.
+	// scaleSetLabel is the RunnerSet's single runs-on label, which on this protocol
+	// is the scale set's name and so the prefix of every runner it registers
+	// (listener.runnerName). It must extend the classic gateway's name so
+	// suiteRunnerPrefixes covers its runners. agName is scoped to the Describe
+	// closure, so the spec asserts the prefix relation instead of this const
+	// expressing it.
 	scaleSetLabel = "real-ag-ss"
 
 	scaleSetGatewayName = scaleSetLabel
@@ -51,24 +45,15 @@ const (
 	scaleSetSecretName  = "scaleset-github-app-secret" //nolint:gosec // G101: the NAME of a Kubernetes Secret object, not a credential value.
 )
 
-// scaleSetLiveManifest is the v2 object set for the scale-set tenant, pointed at real
-// GitHub.
+// scaleSetLiveManifest is the v2 object set for the scale-set tenant, pointed at
+// real GitHub.
 //
-// githubURL names the fixture REPO rather than the org, which is what scopes the scale
-// set to it. That is not a stylistic choice: this repo is public and the org's Default
-// runner group sets allows_public_repositories: false, so an org-scoped scale set never
-// receives the job (the same constraint the cmd/probe scale-set investigations run
-// under).
-//
-// No defaultProxyRef and no proxyRef — the tenant runs on direct egress. Worker traffic
-// still leaves under the GitHub-CIDR NetworkPolicy the GMC programs from its live /meta
-// fetch; E2E_V2_DirectEgress proves that path reaches real GitHub on this cluster. A
-// proxy pool would add an HPA, an anti-affinity-pinned node, and a second failure mode
-// to a measurement that is about eviction recovery.
-//
-// The runner's resources are the node-pressure eviction lever's footprint, the same as
-// the classic tenant's (utils.NodePressureWorkerResources): a low memory request so the
-// kubelet's ranking picks this worker, a limit that clears the spec's fill.
+// githubURL names the fixture REPO, not the org: the repo is public and the org's
+// Default runner group sets allows_public_repositories: false, so an org-scoped
+// scale set never receives the job. No defaultProxyRef and no proxyRef: the
+// tenant runs on direct egress, which keeps a proxy pool's HPA and
+// anti-affinity-pinned node out of an eviction-recovery measurement. The runner's
+// resources are utils.NodePressureWorkerResources, as for the classic tenant.
 func scaleSetLiveManifest(ns, orgURL, secretName, workerImage string) string {
 	res := utils.NodePressureWorkerResources()
 	return fmt.Sprintf(`apiVersion: actions-gateway.com/v2
@@ -176,16 +161,11 @@ func scaleSetWorkerForRun(g Gomega, ns, runID string) (podName, diag string) {
 	return "", fmt.Sprintf("no Running worker carries run-id=%s; workers in %s: %s", runID, ns, strings.TrimSpace(all))
 }
 
-// deleteScaleSetTenant tears the v2 object set down in dependency order.
-//
-// The RunnerSet goes first and is waited on: its agentpool-cleanup finalizer is cleared
-// by the AGC, which lives in this namespace, so a bare namespace delete races the AGC
-// pod's own termination and a lost race wedges the namespace in Terminating on a
-// finalizer whose controller is already gone. Deregistration also needs a live token, so
-// the gateway — and with it the AGC's NetworkPolicies — must outlive the set.
-//
-// Best-effort throughout: this runs in an AfterAll that must also cope with a spec that
-// failed before creating any of it.
+// deleteScaleSetTenant tears the v2 object set down in dependency order: the
+// RunnerSet first and waited on, the gateway second, so the AGC that clears the
+// set's finalizer outlives it (docs/development/testing.md § End-to-end tests).
+// Best-effort throughout: its AfterAll must cope with a spec that failed before
+// creating any of it.
 func deleteScaleSetTenant() {
 	_, _ = utils.Run(exec.Command("kubectl", "delete", "runnerset", scaleSetName,
 		"-n", scaleSetTenantNS, "--ignore-not-found", "--timeout=2m"))

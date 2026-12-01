@@ -7,16 +7,12 @@ import (
 	"strings"
 )
 
-// ProxyConnectAttribution is what an EgressProxy's own logs say about the
-// CONNECT requests it handled, for a `real-github-egress` spec that failed with
-// `curl: (56) CONNECT tunnel failed, response 502`.
-//
-// The proxy emits exactly two CONNECT-path log lines and each names a distinct
-// hop (cmd/proxy/proxy.go handleConnect): a destination the allowlist rejects
-// logs "CONNECT destination not allowed" and answers 403, and a net.DialTimeout
-// that fails logs "upstream dial failed" and answers 502. A CONNECT it
-// establishes logs nothing, which is why silence is its own verdict rather than
-// a success.
+// ProxyConnectAttribution is what an EgressProxy's own logs say about the CONNECT
+// requests it handled, for a `real-github-egress` spec that failed with
+// `curl: (56) CONNECT tunnel failed, response 502`. The proxy logs "CONNECT
+// destination not allowed" (answering 403) and "upstream dial failed" (answering
+// 502), and nothing for a CONNECT it establishes, so silence is its own verdict
+// and not a success (cmd/proxy/proxy.go handleConnect).
 type ProxyConnectAttribution int
 
 const (

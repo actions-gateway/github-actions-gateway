@@ -8,27 +8,19 @@ import (
 	. "github.com/onsi/ginkgo/v2" //nolint:revive,staticcheck
 )
 
-// DumpAGCSessionDiagnostics writes best-effort cluster state to the Ginkgo
-// output for debugging an AGC broker-session-registration failure — the
-// "no session registered for this RunnerSet yet" / "no worker pod scheduled
-// yet" e2e timeouts.
+// DumpAGCSessionDiagnostics writes best-effort cluster state to the Ginkgo output
+// for an AGC broker-session-registration failure: the "no session registered for
+// this RunnerSet yet" and "no worker pod scheduled yet" e2e timeouts.
 //
-// The session-registration specs poll fakegithub (the source of truth) for a
-// session but capture nothing AGC-side on timeout, so a recurrence in CI gives
-// no hint whether the AGC listener never started, started but failed
-// createSession / the OAuth token exchange and is backing off, or hit a
-// non-retriable exit that nothing revived. This dumps the signals that
-// distinguish those: the RunnerSet status (activeSessions, conditions,
-// observedGeneration), the AGC pod logs (where the listener logs broker-call
-// errors), pod/Deployment descriptions (scheduling + image-pull events), every
-// ReplicaSet's pod template (the only surviving record of a revision a mid-run
-// roll superseded), the namespace event stream, and fakegithub's own
-// logs/description (to spot a contended or restarting single-replica broker
-// under parallel CI load).
+// It dumps what separates a listener that never started from one that is backing
+// off or one that exited: the RunnerSet status, the AGC pod logs, pod and
+// Deployment descriptions, every ReplicaSet's pod template (the only surviving
+// record of a revision a mid-run roll superseded), the namespace event stream,
+// and fakegithub's own logs and description.
 //
-// It is best-effort: every command failure is logged and skipped, never
-// propagated, so calling it from a failure-gated AfterEach cannot mask the
-// original failure. Call it only when the spec has already failed.
+// Every command failure is logged and skipped, never propagated, so calling it
+// from a failure-gated AfterEach cannot mask the original failure. Call it only
+// when the spec has already failed.
 func DumpAGCSessionDiagnostics(tenantNS, agcDeployment, infraNS, fakegithubDeployment string) {
 	_, _ = fmt.Fprintf(GinkgoWriter,
 		"\n===== AGC session-registration diagnostics (tenant=%s) =====\n", tenantNS)
@@ -75,34 +67,25 @@ func DumpAGCSessionDiagnostics(tenantNS, agcDeployment, infraNS, fakegithubDeplo
 }
 
 // DumpProvisioningDiagnostics writes best-effort cluster state to the Ginkgo
-// output for a GMC provisioning-or-policy failure in the given namespaces — the
-// multi-minute WaitForDeploymentReady, resource-existence and NetworkPolicy-
-// enforcement timeouts. It is the GMC-side counterpart to
-// DumpAGCSessionDiagnostics, which covers broker-session registration instead.
+// output for a GMC provisioning-or-policy failure in the given namespaces, the
+// GMC-side counterpart to DumpAGCSessionDiagnostics. The suites that call it
+// delete their namespace in teardown, so a timeout would otherwise leave nothing
+// behind.
 //
-// The suites that call it delete their namespace in teardown, so a timeout would
-// otherwise leave nothing behind. Per namespace it captures the signals that
-// separate the failure modes: the namespace object (the pod-security and
-// selector labels several specs assert on), the workload inventory, the
-// ActionsGateway status (conditions and observedGeneration separate "GMC never
-// reconciled" from "reconciled and failed"), the NetworkPolicies (asserted for
-// existence and for egress shape, so the rule set is what attributes a blocked
-// connection to policy rather than to a dead endpoint), pod descriptions
-// (scheduling, image-pull, probe and pod-security rejections), each pod's log
-// tail and its previous container's, and the event stream. It then adds the
-// shared manager's ingress NetworkPolicies — a regression there blocks
-// admission for every tenant at once, so it presents as nothing
-// provisioning anywhere — and the manager's log tail, the only record of a
-// reconcile that never ran.
+// Per namespace: the namespace object (the pod-security and selector labels
+// specs assert on), the workload inventory, the ActionsGateway status (conditions
+// and observedGeneration separate "GMC never reconciled" from "reconciled and
+// failed"), the NetworkPolicies (the rule set attributes a blocked connection to
+// policy and not to a dead endpoint), pod descriptions, each pod's log tail and
+// its previous container's, and the event stream. Then the shared manager's
+// ingress NetworkPolicies, whose regression presents as nothing provisioning
+// anywhere, and the manager's log tail, the only record of a reconcile that
+// never ran.
 //
-// Nothing here reads a Secret. Credentials reach a tenant pod as Secret volume
-// mounts rather than env vars (E2E_GMC_AGCNoCredentialEnvVars asserts that), and
-// describe renders a volume as its Secret name; the ActionsGateway spec carries
-// a SecretReference, also a name.
-//
-// It is best-effort: every command failure is logged and skipped, never
-// propagated, so calling it from a failure-gated AfterEach cannot mask the
-// original failure. Call it only when the spec has already failed.
+// Nothing here reads a Secret: credentials reach a tenant pod as Secret volume
+// mounts, which describe renders by name, and the ActionsGateway spec carries a
+// SecretReference, also a name. Best-effort like DumpAGCSessionDiagnostics: call
+// it only when the spec has already failed.
 func DumpProvisioningDiagnostics(managerNS, managerDeployment string, namespaces ...string) {
 	scope := strings.Join(namespaces, ",")
 	_, _ = fmt.Fprintf(GinkgoWriter,
@@ -234,25 +217,13 @@ func dumpCommand(label, name string, args ...string) {
 
 // DumpEgressProxyDiagnostics writes the EgressProxy's own account of a failed
 // `real-github-egress` CONNECT spec to the Ginkgo output, and stamps a verdict
-// that names which hop refused.
+// that names which hop refused. The banner distinguishes a proxy whose log could
+// not be read from one that handled no CONNECT at all:
+// docs/development/testing.md § EgressProxy CONNECT attribution.
 //
-// The two proxy-CONNECT specs have failed together with
-// `curl: (56) CONNECT tunnel failed, response 502`, and only one of them
-// captured anything proxy-side: the v1 spec dumps every pod in the namespace
-// via DumpProvisioningDiagnostics and so caught nine "upstream dial failed"
-// lines across two replicas, while the v2 spec dumps its AGC Deployments alone
-// and caught none. The banner closes that gap for both and, unlike a raw log
-// dump, distinguishes a proxy whose log could not be read from one that handled
-// no CONNECT at all — the two produce identical empty text, and only one of
-// them attributes anything.
-//
-// It reads pod logs, the proxy's NetworkPolicy and the pod descriptions.
-// Nothing here reads a Secret: describe renders a Secret-backed volume as its
-// name, which is how the proxy's TLS material reaches the pod.
-//
-// It is best-effort: every command failure is reported inline and skipped,
-// never propagated, so calling it from a failure-gated AfterEach cannot mask
-// the original failure. Call it only when the spec has already failed.
+// It reads pod logs, the proxy's NetworkPolicy and the pod descriptions, never a
+// Secret (describe renders a Secret-backed volume by name). Every command failure
+// is reported inline and skipped; call it only when the spec has already failed.
 func DumpEgressProxyDiagnostics(ns, proxyDeployment string) {
 	_, _ = fmt.Fprintf(GinkgoWriter,
 		"\n===== EgressProxy CONNECT diagnostics (namespace=%s deployment=%s) =====\n", ns, proxyDeployment)
@@ -286,16 +257,12 @@ func DumpEgressProxyDiagnostics(ns, proxyDeployment string) {
 }
 
 // proxyPodSelector reads the Deployment's own `.spec.selector.matchLabels` and
-// renders it as a `kubectl -l` selector.
-//
-// Read rather than assumed, because v1 and v2 do not share a label and v2's
-// absence of v1's is deliberate. v1 selects `app: actions-gateway-proxy`; a v2
-// EgressProxy selects `actions-gateway.com/egress-proxy: <name>` and carries no
-// bare `app` key at all, so that a v2 pod is never claimed by v1's PDB, HPA or
-// anti-affinity during a migration's coexistence window
-// (`egressProxyPodSelector`). A selector hardcoded from either side therefore
-// matches nothing on the other, and matching nothing is indistinguishable from
-// a proxy that handled no CONNECT.
+// renders it as a `kubectl -l` selector. Read, not assumed: v1 selects
+// `app: actions-gateway-proxy`, while a v2 EgressProxy selects
+// `actions-gateway.com/egress-proxy: <name>` and carries no bare `app` key
+// (`egressProxyPodSelector`), so a selector hardcoded from either side matches
+// nothing on the other, which is indistinguishable from a proxy that handled no
+// CONNECT.
 func proxyPodSelector(ns, proxyDeployment string) (string, error) {
 	const tmpl = `{{range $k, $v := .spec.selector.matchLabels}}{{$k}}={{$v}},{{end}}`
 	out, err := Run(exec.Command("kubectl", "get", "deployment", proxyDeployment,
@@ -315,17 +282,13 @@ func proxyPodSelector(ns, proxyDeployment string) (string, error) {
 	return selector, nil
 }
 
-// collectProxyReplicaEvidence reads each proxy replica's log and scores it.
+// collectProxyReplicaEvidence reads each proxy replica's log and scores it. Per
+// pod, because `logs deploy/<name>` follows one replica only. A pod whose log
+// will not fetch is carried as unreadable, not dropped, so the verdict can tell
+// an empty dump from a silent proxy.
 //
-// Per pod rather than `logs deploy/<name>`, which follows one replica only: one
-// failure spread its dial failures over both, so a single-replica
-// read would have reported seven of the nine and no second replica at all. A
-// pod whose log will not fetch is carried as unreadable rather than dropped, so
-// the verdict can tell an empty dump from a silent proxy.
-//
-// An empty selector yields no evidence rather than every pod in the namespace:
-// `kubectl get pods -l ""` matches everything, which would score the curl pod's
-// own logs as the proxy's.
+// An empty selector yields no evidence: `kubectl get pods -l ""` matches every
+// pod in the namespace, which would score the curl pod's own logs as the proxy's.
 func collectProxyReplicaEvidence(ns, selector string) []ProxyReplicaEvidence {
 	if selector == "" {
 		return nil

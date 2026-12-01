@@ -14,22 +14,15 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/gmc/test/utils"
 )
 
-// E2E_VaultWorkloadIdentity proves the no-PEM delegation path live on
-// kind: a gateway with credentials.type=WorkloadIdentity holds NO GitHub App
-// Secret, yet its AGC authenticates to the GitHub broker by having an in-cluster
-// TEST Vault sign the App JWT via transit — the AGC proving its pod identity to
-// Vault with a kubelet-projected ServiceAccount token.
+// E2E_VaultWorkloadIdentity proves the no-PEM delegation path on kind: a gateway
+// with credentials.type=WorkloadIdentity holds NO GitHub App Secret, and its AGC
+// authenticates by having an in-cluster test Vault sign the App JWT via transit,
+// proving its pod identity with a kubelet-projected ServiceAccount token.
 //
-// The decisive assertion is a LIVE broker session for the gateway's RunnerSet: the
-// AGC can only open one after minting an installation token, which it can only mint
-// by (a) logging in to Vault with its projected SA token and (b) getting Vault
-// transit to sign the App JWT. No App private key exists anywhere in the cluster —
-// the round-trip succeeds purely on the delegated signature.
-//
-// The Vault here is a dev-mode TEST instance (in-memory, root token, HTTP listener)
-// with a throwaway transit key; no real Vault and no real credential are involved.
-// fakegithub does not verify the JWT signature, so this exercises the no-PEM PATH
-// (the AGC mints a token with no PEM), not GitHub's signature check.
+// The decisive assertion is a LIVE broker session for the gateway's RunnerSet,
+// which needs an installation token only that round-trip can mint. The Vault is a
+// dev-mode instance with a throwaway key, and fakegithub does not verify the JWT
+// signature, so this exercises the no-PEM path, not GitHub's signature check.
 var _ = Describe("E2E_VaultWorkloadIdentity", Ordered, Label("vault-workload-identity"), func() {
 	const (
 		tenantNS   = "tenant-vault-wi"
@@ -177,17 +170,14 @@ vault write auth/kubernetes/role/%[2]s \
 	}, 2*time.Minute, 5*time.Second).Should(Succeed())
 }
 
-// testVaultManifest renders a dev-mode Vault Deployment + Service + ServiceAccount,
-// with a ClusterRoleBinding granting the Vault SA system:auth-delegator so Vault can
-// review the AGC's projected token via the TokenReview API.
+// testVaultManifest renders a dev-mode Vault Deployment, Service and
+// ServiceAccount, with a ClusterRoleBinding granting the Vault SA
+// system:auth-delegator so Vault can review the AGC's projected token.
 //
-// The pod deliberately requests NO IPC_LOCK capability and sets SKIP_SETCAP=true: a
-// dev-mode Vault keeps everything in memory and does not mlock, and on the
-// unprivileged Kata e2e runner the nested runc cannot grant IPC_LOCK at all —
-// `unable to apply caps: operation not permitted` crashlooped the pod and failed the
-// suite's BeforeAll deterministically. SKIP_SETCAP stops the image entrypoint from
-// running setcap on the vault binary (which would fail the same way for the non-root
-// container user).
+// The pod requests NO IPC_LOCK capability and sets SKIP_SETCAP=true: dev-mode
+// Vault does not mlock, and on the unprivileged Kata e2e runner the nested runc
+// cannot grant IPC_LOCK, which crashloops the pod. SKIP_SETCAP stops the image
+// entrypoint running setcap on the vault binary, which fails the same way.
 func testVaultManifest(image, ns string) string {
 	return fmt.Sprintf(`apiVersion: v1
 kind: ServiceAccount

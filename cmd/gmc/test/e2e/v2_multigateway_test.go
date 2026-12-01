@@ -16,19 +16,15 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/gmc/test/utils"
 )
 
-// E2E_V2_MultiGateway proves the M3b headline live on kind: two v2
-// ActionsGateways in ONE namespace each provision their own AGC control plane
-// under disjoint per-gateway names, and each AGC reconciles only its own gateway's
-// RunnerSet — the field-selector scoping isolation boundary. It also proves v2
-// parity: a queued job yields a worker pod (the job → pod link), and a
-// workload-labeled pod reaches GitHub through the v2 EgressProxy (the pod → proxy
-// → GitHub link).
+// E2E_V2_MultiGateway proves two v2 ActionsGateways in ONE namespace each
+// provision their own AGC under disjoint per-gateway names, and each AGC
+// reconciles only its own gateway's RunnerSet. It also proves v2 parity: a queued
+// job yields a worker pod, and a workload-labeled pod reaches GitHub through the
+// v2 EgressProxy.
 //
-// The decisive isolation assertion is the worker pod's ServiceAccount: gateway
-// "alpha"'s AGC carries WORKER_SERVICE_ACCOUNT=alpha-worker and is field-scoped to
-// RunnerSets targeting "alpha", so a worker pod for set-alpha running as
-// alpha-worker proves alpha's AGC (not beta's) handled set-alpha's job — N AGCs in
-// one namespace do not fight over the same RunnerSets.
+// The decisive isolation assertion is the worker pod's ServiceAccount: a worker
+// for set-alpha running as alpha-worker proves alpha's AGC, not beta's, handled
+// the job.
 var _ = Describe("E2E_V2_MultiGateway", Ordered, func() {
 	const (
 		tenantNS   = "tenant-v2-multigw"

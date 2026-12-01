@@ -18,42 +18,20 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/gmc/test/utils"
 )
 
-// E2E_AGC_ScaleSetAcquisition gates the scale-set tier's ACQUISITION
-// half, run end-to-end on a real cluster.
+// E2E_AGC_ScaleSetAcquisition gates the scale-set tier's ACQUISITION half end to
+// end on a real cluster, against fakegithub's scale-set protocol
+// (scaleset/scalesetstub). E2E_AGC_ScaleSetRecovery covers the other half.
 //
-// Its sibling E2E_AGC_ScaleSetRecovery covers the other half and says plainly that
-// this one is missing — the e2e fakegithub spoke only the classic broker protocol,
-// so a scale-set listener's session could never open there and that spec has to
-// stage its worker pod by hand. fakegithub now serves the scale-set protocol too
-// (scaleset/scalesetstub, the same model the scaleset client's unit tests run
-// against), which is what makes this spec possible.
+// Real: the deployed AGC's two-hop bootstrap, scale-set resolution and creation,
+// the message-queue session, the long poll, the JobAvailable→acquire claim,
+// generatejitconfig, and ProvisionScaleSetWorker creating a worker pod under the
+// chart's agc-tenant-role. Not real: the runner. The JIT config fakegithub mints
+// is a placeholder, so nothing starts from it, and the terminal assertion is the
+// staged JIT-config Secret, not a pod phase.
 //
-// # What runs for real here, and what does not
-//
-// Real: the deployed AGC's two-hop bootstrap (registration-token, then the
-// RemoteAuth runner-registration hop), scale-set resolution and creation, the
-// message-queue session, the capacity-advertising long poll, the JobAvailable→
-// acquire claim, generatejitconfig, and ProvisionScaleSetWorker creating a worker
-// pod on a real kubelet under the chart's real agc-tenant-role. Every one of those
-// had previously run only against envtest and the in-process stub.
-//
-// Not real: the runner. The JIT config fakegithub mints is a syntactic placeholder,
-// so nothing starts from it — the same boundary every fake-GitHub spec has (the
-// classic job-lifecycle specs assert a worker pod appears and stop there too). A
-// real runner executing a real job belongs to the live-GitHub tier
-// (E2E_GitHub_RealDispatch).
-//
-// So the terminal assertion is the staged JIT-config Secret rather than a pod
-// phase: ProvisionScaleSetWorker stages the blob as a per-job Secret the pod mounts,
-// and its presence is what proves the whole chain — assignment, JIT mint, Secret
-// stage, pod create — completed. The container's own exit says nothing either way.
-//
-// # Why this spec must not run in parallel with another scale-set spec
-//
-// The acquire-flow toggle is process-wide on fakegithub (the flow is a property of
-// the backend, not of a tenant), unlike the classic tier's owner-scoped single-use
-// and redelivery toggles. Both flows are exercised inside one Ordered container so
-// the ordering is under this spec's control.
+// It must not run in parallel with another scale-set spec: the acquire-flow
+// toggle is process-wide on fakegithub, so both flows are exercised inside this
+// one Ordered container.
 var _ = Describe("E2E_AGC_ScaleSetAcquisition", Ordered, func() {
 	const (
 		tenantNS   = "tenant-ss-acquire"
@@ -392,20 +370,13 @@ func podContainerEnv(ns, pod, container, envName string) string {
 // scaleSetAcquisitionManifest renders the tenant: one gateway, one template, one
 // ScaleSet-protocol RunnerSet.
 //
-// The gateway's githubURL names the fakegithub Service over https, at the port it
-// serves plaintext on. The CRD pattern and the webhook forbid writing http into that
-// field, so the AGC swaps the scheme for the plaintext one the stub actually serves —
-// but only because this host:port is the one STUB_BROKER_URL names
-// (cmd/agc/internal/controller.scaleSetStubURLs). A gateway pointed anywhere else is
-// left alone, which is what keeps E2E_AGC_ScaleSetRecovery's listener down. The org
-// path is read off githubURL either way, so the REST prefix the client derives is a
-// real one.
-//
-// The worker container's command is deliberately NOT overridden: the provisioner
-// replaces it with the wrapper binary either way (provisioner/pod.go), so a template
-// command would be silently discarded and read as if it were in effect. What the
-// container then does is out of scope — the spec asserts the pod's shape and the
-// staged JIT config, not the runner's execution.
+// githubURL names the fakegithub Service over https at its plaintext port: the
+// CRD pattern and the webhook forbid http there, and the AGC swaps the scheme
+// only for the host:port STUB_BROKER_URL names
+// (cmd/agc/internal/controller.scaleSetStubURLs). The worker container's command
+// is NOT overridden: the provisioner replaces it with the wrapper binary either
+// way (provisioner/pod.go), so a template command would be discarded while
+// reading as if it were in effect.
 func scaleSetAcquisitionManifest(ns, secretName, workerImage string) string {
 	githubURL := fmt.Sprintf("https://%s.%s.svc.cluster.local:%s/ssacqorg",
 		fakegithubServiceName, infraNamespace, fakegithubServicePort)

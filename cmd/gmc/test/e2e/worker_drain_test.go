@@ -18,61 +18,39 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/gmc/test/utils"
 )
 
-// E2E_AGC_WorkerNodeDrain measures whether a node drain reaches eviction
-// recovery.
-//
-// The two disruptions are different mechanisms and the AGC only handles one of
-// them. The kubelet's node-pressure eviction leaves the worker pod in PodFailed
-// with Status.Reason "Evicted", which the AGC acts on from the owning reconciler.
-// `kubectl drain` does
-// something else entirely: it cordons the node and POSTs to each pod's eviction
-// subresource, and an admitted eviction is a graceful DELETE. Reading the code
-// says that never produces reason "Evicted" and so never reaches recovery, and
-// that the drain path is already owned by the worker wrapper's SIGTERM relay.
-// Reading is a hypothesis; this
-// spec is the measurement.
-//
-// It is the tier that has a kubelet, which is what the envtest half
-// (cmd/agc/internal/controller/integration/drain_eviction_test.go) cannot supply:
-// there a worker pod has no node, so eviction removes it instantly and the
-// question of what a real `kubectl drain` does to a real scheduled pod cannot even
-// be asked. Here the pod is bound to a node and holds one of its set's worker slots,
-// and a real drain is what takes it away.
+// E2E_AGC_WorkerNodeDrain measures what a real `kubectl drain` does to a
+// scheduled worker pod object, which is all the AGC's eviction detection reads. A
+// drain cordons the node and POSTs each pod's eviction subresource, and an
+// admitted eviction is a graceful DELETE, not the kubelet's Failed/Evicted. The
+// envtest half (cmd/agc/internal/controller/integration/drain_eviction_test.go)
+// has no kubelet, so there a worker pod has no node to drain.
 //
 // # Why the drained pod is deliberately held Pending
 //
 // The worker pod here never starts its container: its image cannot be pulled, so
 // it is *scheduled* (it has a nodeName, and a drain evicts it) and stays Pending
-// indefinitely, holding its worker slot until the drain removes it. That is the only way to make the drain the cause of the pod's removal at
-// this tier. A worker pod running the real runner image against fakegithub exits
-// on its own within seconds — fakegithub's synthetic payload is not a job the
-// runner can execute — so a drain aimed at it would land on a pod that had already
-// failed by itself, and "no rerun fired" would be measuring the runner's exit
-// rather than the drain.
+// indefinitely, holding its worker slot until the drain removes it. That is the
+// only way to make the drain the cause of the pod's removal at this tier. A
+// worker pod running the real runner image against fakegithub exits on its own
+// within seconds, because fakegithub's synthetic payload is not a job the runner
+// can execute, so a drain aimed at it would land on a pod that had already failed
+// by itself, and "no rerun fired" would be measuring the runner's exit.
 //
-// What that costs, stated plainly: this spec does not exercise the wrapper's
-// SIGTERM relay, because there is no live container to signal. That half is
-// covered by the wrapper unit tests, and its end-to-end form needs a real
-// GitHub job to report — a live-GitHub question, not a fake-GitHub one. What is measured
-// here is the half that decides recovery: what a real drain does to the worker
-// *pod object*, which is the only thing the AGC's eviction detection reads.
+// The cost: this spec does not exercise the wrapper's SIGTERM relay, because
+// there is no live container to signal. The wrapper unit tests cover that half,
+// and its end-to-end form needs a real GitHub job to report.
 //
-// The held-Pending shape also pins this spec on the side of drained-worker recovery's boundary that
-// stays unrecovered — and it is the spec that caught a mark-only rule crossing it: a
-// real kubelet publishes a transient Failed-with-deletionTimestamp even for a deleted
-// worker whose container never started, so recovery must (and does) additionally
-// require a recorded container exit that the mark predates. This worker has none, so it
-// takes the never-started handling instead: its run is force-cancelled and
-// re-run only once the group places a worker again, which nothing in this spec does,
-// so "no rerun fired" remains the correct assertion. The
-// recovered side — a running worker publishing Failed with the mark and the exit — is
-// the envtest TerminalWithMark pair. Design boundary:
-// docs/design/04-operational-flows.md §4.2; operator-facing behaviour:
+// A never-started worker also sits on the unrecovered side of drained-worker
+// recovery. A real kubelet publishes a transient Failed-with-deletionTimestamp
+// even for it, so recovery additionally requires a recorded container exit that
+// the mark predates; this worker has none, so "no rerun fired" is the correct
+// assertion. Design boundary: docs/design/04-operational-flows.md § Which
+// disruptions are recovered, and which are not; operator-facing:
 // docs/operations/troubleshooting.md, "Draining a Worker Auto-Re-Runs the Jobs It
 // Interrupts".
 //
-// Serial and multi-node. Serial because it cordons a node; multi-node because a
-// cordoned node must leave somewhere for the cluster's other workloads to live.
+// Serial because it cordons a node; multi-node because a cordoned node must leave
+// somewhere for the cluster's other workloads to live.
 var _ = Describe("E2E_AGC_WorkerNodeDrain", Ordered, Serial, Label("multi-node"), func() {
 	const (
 		tenantNS   = "tenant-drain"
@@ -205,16 +183,11 @@ var _ = Describe("E2E_AGC_WorkerNodeDrain", Ordered, Serial, Label("multi-node")
 		stopSampling := observed.start(200 * time.Millisecond)
 
 		By("cordoning the node and draining this tenant's worker pods off it")
-		// A real `kubectl drain`, scoped by --pod-selector to this RunnerSet's
-		// workers. The scope is what keeps a shared e2e cluster usable: an unscoped
-		// drain would also evict the GMC, cert-manager and fakegithub onto the other
-		// node and destabilise every spec that follows. The per-pod action is
-		// identical either way — cordon, then POST the eviction subresource — and
-		// that action is the whole subject of the experiment.
-		//
-		// --force is required because a worker pod's controller is a RunnerSet CR,
-		// which kubectl cannot resolve as a known controller kind; an operator
-		// draining a node with GAG workers on it hits the same requirement.
+		// A real `kubectl drain`, scoped by --pod-selector to this RunnerSet's workers:
+		// an unscoped drain would also evict the GMC, cert-manager and fakegithub and
+		// destabilise every spec that follows, and the per-pod action is identical.
+		// --force is required because kubectl cannot resolve a RunnerSet CR as a known
+		// controller kind; an operator draining a node with workers on it needs it too.
 		drainOut, drainErr := utils.Run(exec.Command("kubectl", "drain", drainedNode,
 			"--pod-selector", "actions-gateway.com/runner-set="+rsName,
 			"--ignore-daemonsets",

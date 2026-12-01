@@ -36,18 +36,14 @@ const (
 	webhookNPNamespace = "gmc-np-webhook"
 )
 
-// E2E_GMC_ManagerMetricsNP verifies, at runtime on an enforcing CNI, that the
-// default-on manager NetworkPolicy restricts the metrics endpoint
-// (:8443) to namespaces labeled `metrics: enabled` while leaving the webhook
-// port (:9443) open so admission keeps working.
+// E2E_GMC_ManagerMetricsNP verifies on an enforcing CNI that the default-on
+// manager NetworkPolicy restricts the metrics endpoint (:8443) to namespaces
+// labeled `metrics: enabled` while leaving the webhook port (:9443) open.
 //
-// The metrics-ingress specs require a CNI that actually enforces NetworkPolicy
-// (Calico/Cilium); kindnet's bundled enforcer does not reliably drop the traffic
-// (see provisioning_test.go's egressEnforcingCNI comment), so they
-// self-skip on kindnet. The webhook-admission spec runs everywhere — admission
-// must always succeed — but under an enforcing CNI it additionally proves the NP
-// admits :9443 (a regression that source-restricted that port, combined with
-// failurePolicy: Fail, would drop every admission call).
+// The metrics-ingress specs self-skip on kindnet, which does not reliably drop
+// the traffic. The webhook-admission spec runs everywhere; under an enforcing CNI
+// it also proves the NP admits :9443, where a source restriction combined with
+// failurePolicy: Fail would drop every admission call.
 var _ = Describe("Manager NetworkPolicy", Ordered, func() {
 	BeforeAll(func() {
 		By("waiting for the manager metrics + webhook NetworkPolicies to be reconciled")
@@ -132,20 +128,12 @@ var _ = Describe("Manager NetworkPolicy", Ordered, func() {
 		utils.CreateNamespace(metricsNPLabeledNS, map[string]string{"metrics": "enabled"})
 		DeferCleanup(func() { utils.DeleteNamespace(metricsNPLabeledNS) })
 
-		// Gate on NetworkPolicy enforcement being live and ADMITTING the labeled
-		// namespace before the single asserting scrape below. The manager's
-		// allow-metrics-traffic NP is programmed asynchronously by the CNI; under
-		// Calico the default-deny half can already be in effect while the
-		// namespaceSelector allow rule for `metrics: enabled` is still propagating,
-		// so a lone scrape can race ahead of the allow and be dropped, which flakes
-		// this positive assertion. Mirror
-		// the deterministic gate for the cross-tenant block
-		// (isolation_test.go), inverted: drive a probe pod in the labeled namespace
-		// that loops a scrape against :8443 and exits 0 only after the connection
-		// SUCCEEDS on several consecutive attempts — a "policy is live and allowing
-		// now" signal. If the allow never settles within the loop budget the probe
-		// exits non-zero and ends Failed, surfacing a real NP regression (the allow
-		// rule never took effect) rather than a propagation flake.
+		// Gate on the policy being live and ADMITTING the labeled namespace before the
+		// asserting scrape: under Calico the default-deny half can be in effect while the
+		// namespaceSelector allow rule is still propagating, so a lone scrape can be
+		// dropped. The probe pod loops a scrape against :8443 and exits 0 only after
+		// several consecutive successes, the inverse of the cross-tenant gate in
+		// isolation_test.go; if the allow never settles it ends Failed.
 		const gatePodName = "metrics-allow-gate"
 
 		By("deploying a probe pod in the labeled namespace that polls until the metrics scrape is consistently allowed")
@@ -208,22 +196,12 @@ spec:
 				"NetworkPolicy allow rule for `metrics: enabled` is not live in the dataplane; got phase=%s logs:\n%s",
 			gatePhase, gateLogs)
 
-		// Positive control: the gate pod above IS the proof the endpoint is
-		// reachable when the NP admits it — it exits 0 only after several
-		// consecutive successful scrapes (curl exit 0, i.e. a completed HTTP
-		// exchange, never HTTP_CODE=000), which makes the negative case
-		// attributable to NP enforcement and not a dead endpoint. Assert on the
-		// gate's sustained-allow marker rather than spinning a *second* one-shot
-		// probe afterward: a freshly scheduled source pod re-races Calico's
-		// per-endpoint policy programming (its IP must propagate into the
-		// manager's allow ipset before the namespaceSelector admits it), so a
-		// lone post-gate scrape could be dropped before that completes — the
-		// exact propagation flake the gate exists to absorb, re-incurred per new
-		// pod (a second probe after the gate flakes on e2e-calico with
-		// HTTP_CODE=000). The gate's loop already is
-		// the "wait until the scrape is consistently allowed" retry, so folding
-		// the positive control into it removes the residual race without
-		// weakening the assertion (3 consecutive allowed scrapes > 1).
+		// Positive control: the gate pod's sustained-allow marker is the proof the
+		// endpoint is reachable when the NP admits it, which makes the negative
+		// attributable to enforcement and not to a dead endpoint. Do not add a second
+		// one-shot probe after the gate: a fresh source pod re-races Calico's
+		// per-endpoint programming (its IP must reach the manager's allow ipset), so a
+		// lone post-gate scrape can be dropped with HTTP_CODE=000.
 		By("positive: the labeled-namespace gate pod confirmed the metrics endpoint :8443 is reachable through the NP")
 		Expect(gateLogs).To(ContainSubstring("ENFORCED: metrics scrape allowed"),
 			"gate pod reached Succeeded but its logs lack the sustained-allow marker — the positive-control "+
@@ -235,21 +213,13 @@ spec:
 		utils.CreateNamespace(webhookNPNamespace, nil)
 		DeferCleanup(func() { utils.DeleteNamespace(webhookNPNamespace) })
 
-		// Negative admission: an ActionsGateway naming an infra PriorityClass that is
-		// not on the platform allowlist must be REJECTED by the validating webhook's
-		// own logic. This case is chosen deliberately: it passes the CRD's
-		// OpenAPI/CEL schema validation (spec.scheduling.priorityClassName is a plain
-		// optional string), and no ValidatingAdmissionPolicy covers ActionsGateways
-		// (priorityclass-allowlist-guard matches RunnerSets and RunnerTemplates), so
-		// the apiserver forwards the request to the :9443 webhook and only the
-		// webhook can reject it — making the rejection genuine proof the webhook was
-		// reached and ran. (A non-https githubURL, by contrast, is caught by the CRD
-		// schema's `^https://` pattern before the webhook is ever called, so it
-		// proves nothing about :9443.) The error message is the proof of
-		// reachability: only the webhook code emits "is not in the platform infra
-		// allowlist". If the NP had blocked :9443, failurePolicy: Fail would surface a
-		// webhook *call* error ("failed calling webhook"/"context deadline exceeded")
-		// instead.
+		// The rejection must come from the webhook's own logic to prove :9443 was
+		// reached. An infra PriorityClass off the platform allowlist qualifies: it passes
+		// the CRD schema, and no ValidatingAdmissionPolicy covers ActionsGateways, so only
+		// the webhook can emit "is not in the platform infra allowlist". A non-https
+		// githubURL would not: the CRD's `^https://` pattern rejects it before the
+		// webhook is called. Had the NP blocked :9443, failurePolicy: Fail would surface
+		// a webhook call error instead.
 		By("negative admission: an invalid ActionsGateway is rejected by the webhook (proves it ran)")
 		invalidAG := fmt.Sprintf(`apiVersion: actions-gateway.com/v2
 kind: ActionsGateway

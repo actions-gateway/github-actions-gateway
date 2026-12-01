@@ -19,64 +19,37 @@ import (
 )
 
 // E2E_AGC_WorkerPreemption backs the oversubscription claim end to end: a worker
-// displaced by a higher-priority `priorityTiers` tier gets its run re-run automatically,
-// with no human in the loop.
-//
-// `priorityTiers` maps a PriorityClass onto a RunnerSet's worker pods so low-priority
-// CI can be packed into capacity reserved for higher-priority work, and the claim is
-// that this is safe *because* a displaced job recovers automatically. The packing half
-// was already covered elsewhere; this spec is the recovery half.
-//
-// kube-scheduler DELETES its victim rather than producing PodFailed/Evicted (measured
-// live), so recovery is keyed on the DisruptionTarget condition
-// and this spec asserts exactly one re-run. The never-Evicted assertion stays:
-// recovery here must be reached by the scheduler's marker rather than by the pod
-// taking the kubelet shape, and a failure of that assertion means this spec is no
-// longer measuring what it believes.
-//
-// Why the mechanism works this way, and why the worker's disruption-safety annotations
-// and PodDisruptionBudgets cannot deflect it: docs/design/04-operational-flows.md §4.2,
-// which also carries the measurement this spec produced and the verdict it led to.
+// displaced by a higher-priority `priorityTiers` tier gets its run re-run with no
+// human in the loop. kube-scheduler DELETES its victim; it does not produce
+// PodFailed/Evicted, so recovery is keyed on the DisruptionTarget condition and
+// this spec asserts exactly one re-run. The never-Evicted assertion stays: if it
+// fails, this spec is no longer measuring the scheduler's path. Design:
+// docs/design/04-operational-flows.md § Worker Pod Eviction and Auto-Retry;
+// operator-facing: docs/operations/troubleshooting.md, "A Preempted Worker's Job
+// Is Not Re-Run".
 //
 // # How the preemption is forced
 //
-// Node CPU and memory are the obvious contended resources and the wrong ones to use:
-// how much of a kind node is free depends on everything else the suite has running, so
-// a preemption forced that way is a race with the rest of the cluster. Instead the spec
-// advertises a custom EXTENDED RESOURCE — exactly one unit, on exactly one node — and
-// has both the worker and the displacing pod request it. Extended resources are
-// integers the kubelet does not manage, so the arithmetic is exact and unaffected by
-// anything else running: one slot, two claimants, the higher priority wins. The
-// preemption is then the scheduler's only way to place the second pod.
+// Node CPU and memory are the obvious contended resources and the wrong ones to
+// use: how much of a kind node is free depends on everything else the suite has
+// running, so a preemption forced that way is a race with the rest of the
+// cluster. Instead the spec advertises a custom EXTENDED RESOURCE, exactly one
+// unit on exactly one node, and has both the worker and the displacing pod
+// request it. Extended resources are integers the kubelet does not manage, so the
+// arithmetic is exact: one slot, two claimants, the higher priority wins, and
+// preemption is the scheduler's only way to place the second pod.
 //
-// The displacing pod is a plain high-priority pod rather than a second tenant's worker.
-// The mechanism under test is the scheduler's, and it is identical either way; a second
-// gateway would add a second AGC, a second proxy pool and a second session to the parts
-// of the run that could go wrong, none of which the measurement is about.
+// The displacing pod is a plain high-priority pod, not a second tenant's worker.
+// The scheduler's mechanism is identical either way, and a second gateway would
+// add a second AGC, proxy pool and session to what could go wrong.
 //
-// # Why the victim is deliberately held Pending
-//
-// Same reason as E2E_AGC_WorkerNodeDrain, and the same cost. The worker's image cannot
-// be pulled, so the pod is *scheduled* — it holds the slot, and it is a preemption
-// victim like any other assigned pod — but never starts a container. A worker running
-// the real runner image against fakegithub exits by itself within seconds, so a
-// preemption aimed at one would land on a pod that had already ended, and the result
-// would be measuring the runner's exit rather than the preemption.
-//
-// What that costs, stated plainly: the first spec does not exercise the wrapper's
-// SIGTERM relay, because there is no live container to signal, and cannot show what
-// phase the kubelet publishes on the way out. The second spec in this file
-// (E2E_AGC_PreemptedRunningPodPhaseFollowsItsExitCode) covers that half on a RUNNING
-// victim; between them the two answer both questions. What a Pending victim
-// additionally shows is the worse case — a job displaced before its runner ever
-// connected has no report of its own to fall back on.
-//
-// The operator-facing behaviour is docs/operations/troubleshooting.md — "A Preempted
-// Worker's Job Is Not Re-Run" for this path, and "Draining a Worker Auto-Re-Runs the
-// Jobs It Interrupts" for the drain slice, recovered separately via the deletion mark.
+// The victim is deliberately held Pending, for the reason and at the cost
+// E2E_AGC_WorkerNodeDrain states. The second spec in this file
+// (E2E_AGC_PreemptedRunningPodPhaseFollowsItsExitCode) covers a RUNNING victim.
 //
 // Serial and multi-node: it advertises a resource on a named node, creates
-// cluster-scoped PriorityClasses, and edits the cluster-scoped PriorityClassAllowlist.
+// cluster-scoped PriorityClasses, and edits the cluster-scoped
+// PriorityClassAllowlist.
 var _ = Describe("E2E_AGC_WorkerPreemption", Ordered, Serial, Label("multi-node"), func() {
 	const (
 		tenantNS   = "tenant-preempt"
@@ -187,16 +160,12 @@ var _ = Describe("E2E_AGC_WorkerPreemption", Ordered, Serial, Label("multi-node"
 
 	AfterAll(func() {
 		// ORDER IS LOAD-BEARING: the tenant must be fully gone before the allowlist is
-		// narrowed again.
-		//
-		// The priorityclass-allowlist-guard policy re-validates STORED objects on
-		// update, which is the point of it (a webhook only sees writes). Tearing the
-		// tenant down is a sequence of updates, among them the AGC clearing its
-		// agentpool-cleanup finalizer from the RunnerSet, which still names
-		// tenantPriorityClass. Narrow the allowlist first and every one of those updates
-		// is denied — the finalizer can never be removed, and the namespace wedges in Terminating with no controller able to
-		// free it. Observed exactly that way while building this spec; recovering needs
-		// a human to re-widen the allowlist and strip the finalizer by hand.
+		// narrowed. priorityclass-allowlist-guard re-validates STORED objects on update,
+		// and tearing the tenant down is a sequence of updates, among them the AGC
+		// clearing its agentpool-cleanup finalizer from the RunnerSet, which still names
+		// tenantPriorityClass. Narrow first and each is denied, the finalizer is never
+		// removed, and the namespace wedges in Terminating until a human re-widens the
+		// allowlist and strips the finalizer.
 		utils.DeleteActionsGatewayCR(tenantNS, agName)
 		utils.DeleteNamespace(tenantNS)
 		utils.DeleteNamespace(preemptorNS)
@@ -387,24 +356,16 @@ var _ = Describe("E2E_AGC_WorkerPreemption", Ordered, Serial, Label("multi-node"
 		}, 30*time.Second, 3*time.Second).Should(Succeed())
 	})
 
-	// The spec above cannot answer what phase a preempted worker publishes on its way
-	// out, because its victim is held Pending and so has no container to terminate. That
-	// question decides whether recovery could ever key on the phase, and the graceful-deletion
-	// spec answers a neighbouring version of it: a gracefully deleted RUNNING worker lands in PodFailed
-	// with an empty reason — the same shape a genuinely failing job produces, which is
-	// why drained-worker recovery reaches for `deletionTimestamp` instead.
+	// Answers what phase a preempted worker publishes on its way out, which the spec
+	// above cannot: its victim is held Pending and has no container to terminate. The
+	// victim here is worker-shaped (the same disruption-safety annotations, no
+	// PodDisruptionBudget) and runs a process that exits 0 on SIGTERM; preempted, it
+	// lands in `Succeeded`. So the terminal phase on this path follows the exit code,
+	// and no phase/reason pair can discriminate a disruption from an ordinary outcome.
 	//
-	// This spec shows the phase is weaker still. Its victim is worker-shaped — the same
-	// disruption-safety annotations, no PodDisruptionBudget — and running a process that
-	// exits 0 on SIGTERM. Preempted, it lands in `Succeeded`. So the terminal phase on
-	// this path is not merely ambiguous, it is not stable: Pending, Succeeded and Failed
-	// all occur, decided by what the interrupted process was doing and what it exited
-	// with. No phase/reason pair can discriminate a disruption from an ordinary outcome.
-	//
-	// It is deliberately NOT a gateway worker. A worker's command is the injected
-	// wrapper, so its exit code is the runner's, and a fake-GitHub worker cannot be made to
-	// exit 0 on demand. What is under test here is the kubelet's behaviour on a
-	// preemption, which is worker-independent — so the pod is built to isolate it.
+	// It is deliberately NOT a gateway worker: a worker's command is the injected
+	// wrapper, so a fake-GitHub worker cannot be made to exit 0 on demand, and the
+	// kubelet's behaviour on a preemption is worker-independent.
 	It("E2E_AGC_PreemptedRunningPodPhaseFollowsItsExitCode: a preempted running pod can end Succeeded, never Evicted", func() {
 		By("freeing the preempt slot the previous spec's displacing pod holds")
 		_, _ = utils.Run(exec.Command("kubectl", "delete", "pod", preemptorPodName,

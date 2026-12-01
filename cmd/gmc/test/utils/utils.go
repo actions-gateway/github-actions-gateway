@@ -16,14 +16,11 @@ func warnError(err error) {
 
 // Run executes the provided command within this context.
 //
-// On success it returns stdout ALONE. Callers feed that straight back into the
-// next command as a value — a jsonpath result, a resource name — so anything
-// kubectl writes to stderr must not reach them: a CRD deprecationWarning is
-// emitted on every read of a deprecated version, and folding it in spliced the
-// notice into label selectors and rendered manifests.
-//
-// On failure it returns both streams. Diagnosis wants everything, and an
-// admission rejection an e2e spec asserts on arrives on stderr.
+// On success it returns stdout ALONE: callers feed it into the next command as a
+// value, and kubectl's stderr (a CRD deprecationWarning on every read of a
+// deprecated version) must not be spliced into selectors and manifests. On
+// failure it returns both streams, since an admission rejection a spec asserts on
+// arrives on stderr.
 func Run(cmd *exec.Cmd) (string, error) {
 	dir, _ := GetProjectDir()
 	cmd.Dir = dir

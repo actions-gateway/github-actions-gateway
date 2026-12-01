@@ -15,9 +15,9 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/gmc/test/utils"
 )
 
-// E2E_AGC_WorkerPodLifecycle proves the worker-pod cleanup contract on a
-// real cluster — the tier where kubelet-set phases, image-pull failures, and
-// the live Kubernetes GC controller exist:
+// E2E_AGC_WorkerPodLifecycle proves the worker-pod cleanup contract on a real
+// cluster, the tier with kubelet-set phases, image-pull failures and the live
+// Kubernetes GC controller:
 //
 //   - worker pods carry a controller OwnerReference to their RunnerSet;
 //   - a completed worker pod is deleted once completedPodTTL elapses, along
@@ -25,11 +25,10 @@ import (
 //   - a stuck-Pending worker pod (unpullable image) is reaped once
 //     pendingPodDeadline elapses, with a WorkerPodStuckPending Warning event.
 //
-// NOT Serial: each tenant's scale set is named after its own RunnerSet, and the
-// RunnerSet after its ActionsGateway, so a job enqueued by name reaches exactly this
-// suite's tenant and the specs can run in the parallel phase. That matters: Ginkgo
-// runs Serial specs after every parallel spec completes. The two tenants therefore
-// need ActionsGateway names distinct from each other AND from every other suite's.
+// NOT Serial, and it should stay that way: Ginkgo runs Serial specs after every
+// parallel spec completes. A job enqueued by name reaches only this suite's
+// tenant, so the two tenants need ActionsGateway names distinct from each other
+// AND from every other suite's.
 var _ = Describe("E2E_AGC_WorkerPodLifecycle", Ordered, func() {
 	const (
 		cleanNS    = "tenant-pod-clean" // worker completes fast; short completedPodTTL
