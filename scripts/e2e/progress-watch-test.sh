@@ -2,13 +2,10 @@
 #
 # Assertions for scripts/e2e/progress-watch.sh's heartbeat rendering.
 #
-# The heartbeat is the only live signal a reviewer has during a 25-minute e2e
-# run, so a wrong line is worse than no line: "31/73, running: X" that omits a
-# stuck spec reads as healthy progress. The cases below pin the parts that are
-# easy to get subtly wrong — which states count as failures, which process is
-# still running, and the silence before the suite's total arrives.
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# A wrong heartbeat line is worse than no line: "31/73, running: X" that omits a
+# stuck spec reads as healthy progress. The cases below pin which states count
+# as failures, which process is still running, and the silence before the
+# suite's total arrives.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -140,11 +137,9 @@ echo '== interval 0 turns the watcher off =='
 #
 # main() sleeps only inside that loop, so a stub `sleep` ahead of the real one
 # on PATH records exactly the ticks the guard is meant to prevent, and kills the
-# watcher at the first. Off is zero ticks; a regression fails on the tick it
-# took rather than spinning for the length of the gate. Nothing here bounds real
-# seconds: a deadline around the watcher measures the scheduler, which is what
-# failed this case only under a loaded `make check` (testing.md
-# § The clock is as often a deadline around a process as a `sleep` inside one).
+# watcher at the first. Nothing here bounds real seconds:
+# docs/development/testing.md § "The clock is as often a deadline around a
+# process as a `sleep` inside one".
 mkdir -p "$WORK/bin"
 cat >"$WORK/bin/sleep" <<'STUB'
 #!/usr/bin/env bash

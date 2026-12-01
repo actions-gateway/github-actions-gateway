@@ -1,19 +1,13 @@
 #!/usr/bin/env bash
 #
-# Single source of truth for the Helm chart's CRD templates.
-#
-# The charts ship every CRD as a template, but the authoritative schema is the
-# controller-gen output under api/config/crd, from the neutral api module.
-# Hand-copying invites silent drift: a field added to a CRD type but not
-# propagated to the chart copy is silently pruned at apply time. This script
-# regenerates the chart copies FROM the controller-gen sources, injecting the
-# per-CRD `helm.sh/resource-policy: keep` annotation the chart needs (so
-# `helm upgrade` carries field changes and `helm uninstall` preserves the CRD).
+# Regenerate the Helm charts' CRD templates from the controller-gen output
+# under api/config/crd, adding the `helm.sh/resource-policy: keep` annotation
+# so `helm uninstall` preserves each CRD. Never hand-edited: a field missing
+# from a chart copy is silently pruned at apply time.
+# docs/development/code-generation.md § "Sync the Helm chart CRDs (after any CRD change)".
 #
 #   scripts/manifest/sync-chart-crds.sh            # write the chart CRD templates (make chart-crds)
 #   scripts/manifest/sync-chart-crds.sh --check    # fail if the chart copies are stale (make chart-crds-check)
-#
-# The --check mode backs the CI drift gate (manifest-validate.yml) and `make check`.
 set -euo pipefail
 shopt -s inherit_errexit
 

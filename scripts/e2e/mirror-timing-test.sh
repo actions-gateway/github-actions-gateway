@@ -1,17 +1,12 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/e2e/mirror-timing.sh — the probe that asks whether
-# a mirror cache hit is distinguishable from a miss from inside a Kata guest.
-#
-# Why the pure half is worth testing when the probe only reports. The numbers are
-# taken in a booked Kata window and read once; a summariser that got them wrong
-# would be believed, and nothing downstream would contradict it. Three ways it
-# could:
+# Unit tests for the summariser in scripts/e2e/mirror-timing.sh, the probe that
+# asks whether a mirror cache hit is distinguishable from a miss from inside a
+# Kata guest. The numbers are taken in a booked Kata window and read once, so a
+# summary that got them wrong would be believed. Three ways it could:
 #
 #   1. Reading a reading that was not taken. An arm with no samples must refuse,
-#      never render as a refuted channel — "the hits and misses did not separate"
-#      and "there were no hits" are opposite findings that a careless summary
-#      prints identically.
+#      never render as a refuted channel.
 #   2. Grading the ratio instead of the overlap. An attacker times ONE fetch, so
 #      arms whose ranges touch leak nothing however far apart their medians sit.
 #      The case that separates those two verdicts is arms with a wide median gap
@@ -138,11 +133,9 @@ check_contains "the miss arm holds one sample" "miss  n=1" "${V_OUT}"
 
 # --- main(), which nothing above reaches ---------------------------------------
 #
-# Everything before this exercises the two pure helpers. main() holds the parts
-# the probe is actually FOR -- the interleave, the pairing, the trailing hit, and
-# the formatting of a fetch that produced nothing -- and none of it was covered.
-# That is not hypothetical: the `timeoutms` defect lived here and shipped, caught
-# by a reader rather than by this file.
+# Everything before this exercises the two pure helpers. main() holds the
+# interleave, the pairing, the trailing hit, and the formatting of a fetch that
+# produced nothing.
 #
 # mirror_for, blob_digest and fetch_ms are replaced, so no network and no mirror.
 # fetch_ms answers from a per-reference queue, which is what lets a run be given

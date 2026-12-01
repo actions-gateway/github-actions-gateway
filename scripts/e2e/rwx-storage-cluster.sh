@@ -1,18 +1,9 @@
 #!/usr/bin/env bash
 # rwx-storage-cluster.sh — stand up a kind cluster with a real ReadWriteMany
-# storage class, so the shared worker storage reference architecture is validated
-# rather than asserted. Idempotent: safe to re-run.
-#
-# Why this exists: GAG's workers are storage-less, and a shared RWX volume is
-# entirely a tenant podTemplate concern — the provisioner never provisions one. So
-# nothing in the fast tiers can observe whether such a pod actually mounts the
-# volume, whether two workers on two nodes really see one filesystem, or whether
-# the worker's gap-filled UID can write to it. Those belong to a kubelet, a CSI
-# driver and two nodes. This cluster supplies all three.
-#
-# The RWX backend is csi-driver-nfs in front of an in-cluster NFS server, which is
-# what lets the harness run on a laptop with no cloud filesystem. The driver, the
-# server and the mount are genuine; only the storage appliance is disposable.
+# storage class, csi-driver-nfs in front of an in-cluster NFS server, for
+# `make test-rwx-storage`. Idempotent: safe to re-run. What only a real cluster
+# can observe here: docs/development/testing.md § "The shared worker storage
+# validation".
 #
 # Environment:
 #   RWX_STORAGE_CLUSTER — kind cluster name (default: gag-rwx)
@@ -25,7 +16,6 @@
 #                         is the point: a driver whose fsGroupPolicy or provisioning
 #                         behaviour changed fails `make test-rwx-storage`.
 #
-# After this script runs, `make test-rwx-storage` drives workers through it.
 # Tear down with `make rwx-storage-cluster-delete`.
 
 set -euo pipefail

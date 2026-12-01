@@ -19,12 +19,9 @@
 #      addon is still converging when preflight runs.
 #
 # Backs `make validate-cluster`. Detection-based by design: it classifies the
-# installed CNI rather than scheduling a live deny-policy probe, so it needs no
+# installed CNI and schedules no live deny-policy probe, so it needs no
 # workload images, no RBAC to create pods, and is safe to run against a fresh
-# cluster. The cluster-free helpers (classify_cni, parse_k8s_minor,
-# k8s_meets_min, retry_until) and the metrics-server check's retry behaviour
-# against faked probes are unit-tested by scripts/e2e/validate-cluster-test.sh under
-# `make check`.
+# cluster.
 #
 # Env:
 #   KUBECTL                   kubectl binary to use (default: kubectl on PATH).

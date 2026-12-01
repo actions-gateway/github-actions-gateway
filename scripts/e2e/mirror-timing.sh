@@ -110,13 +110,11 @@ stats() {
 }
 
 # separation_verdict — read `hit <ms>` / `miss <ms>` lines on stdin and print the
-# reading: each arm's min/median/max, and whether they overlap.
-#
-# Overlap is the whole question. An attacker times ONE fetch and asks which arm
-# it came from, so two arms whose ranges touch leak nothing however far apart
-# their medians are. `max(hit) < min(miss)` is therefore the line, and it is
-# reported as a property of this sample rather than of the channel: a bigger
-# sample can only close a gap this one showed, never open one it did not.
+# reading: each arm's min/median/max, and whether they overlap. The line is
+# `max(hit) < min(miss)`, because an attacker times ONE fetch
+# (docs/operations/kata-dind-workloads.md#choosing-a-mirror-topology). It is
+# reported as a property of this sample, not of the channel: a bigger sample
+# can only close a gap this one showed, never open one it did not.
 #
 # Returns 1 when either arm is empty — a reading that was not taken, which must
 # never read as a refuted channel.

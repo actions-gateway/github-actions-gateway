@@ -3,17 +3,9 @@
 # check-dashboard-tables.sh — compare the dashboard doc's panel tables to the
 # shipped dashboard JSON.
 #
-# Both sides are machine-readable and nothing compared them, so all four
-# dashboards were once reconciled by hand: the tenant section numbered nine rows 1..7, 7, 8,
-# and a Cross-tenant Throughput panel had escaped its table to render as literal
-# pipe-separated text mid-paragraph. check-promql.sh parses panel expressions
-# out of the JSON and never reads the prose; check-dashboard-render.sh is a
-# screenshot gate. Neither instance was visible to either.
-#
-# The checking is [check-dashboard-tables.py](check-dashboard-tables.py); this
-# script is the entry point that selects the files, so the gate map stays in
-# scripts/. What it asserts, and why panel titles are deliberately out of scope,
-# are in that program's docstring.
+# The checking is check-dashboard-tables.py, whose docstring says what is
+# asserted and why panel titles are out of scope. This script is the entry
+# point that selects the files, so the gate map stays in scripts/.
 #
 # Usage:
 #   check-dashboard-tables.sh [DOC [DASHBOARD...]]

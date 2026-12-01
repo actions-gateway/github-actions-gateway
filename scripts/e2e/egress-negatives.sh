@@ -1,34 +1,15 @@
 #!/usr/bin/env bash
 #
 # egress-negatives.sh — prove, from inside the job, that the Kata worker's only
-# registry path is the in-cluster mirror.
+# registry path is the in-cluster mirror. Why it runs in the job and not from a
+# probe pod, and why every negative is paired with a positive:
+# docs/operations/kata-dind-workloads.md § "Confirming it holds".
 #
-# Wiring the clients proved they ride the mirror, by reading the
-# mirror's own access log. That reading says nothing about enforcement: the
-# tenant still carried an allow-all `e2e-open-egress` policy, so an upstream a
-# client reached anyway was invisible. Closing egress deletes that policy, and what
-# separates the two paths is a probe that must FAIL.
+# The controls: `mirror-reachable` and `github-reachable` must pass for the
+# blocked checks to mean anything, and `docker-mirror-pull` is what makes
+# `docker-upstream-blocked` a statement about the upstream, not about dockerd.
 #
-# WHY IT RUNS IN THE JOB RATHER THAN FROM A PROBE POD. The dogfood mirror battery
-# (scripts/dogfood/e2e-mirror-validate.sh) probes from a pod carrying the
-# workload label, which rides the same NetworkPolicy pair. That is the right
-# instrument for the mirror's own service and the wrong one here: it is an
-# ordinary pod, and the claim this battery makes is about a Kata worker, whose
-# dockerd runs inside a micro-VM guest and whose inner containers reach the
-# network through a bridge NAT inside that guest. Whether policy still binds at
-# the end of that path is exactly what a plain pod cannot answer. So the
-# runner-container probes and one dockerd-level pair run here, in the job, on
-# the worker whose posture is being claimed.
-#
-# EVERY NEGATIVE IS PAIRED WITH A POSITIVE, and that is the whole design. A
-# battery of nothing-is-reachable checks passes identically when the pod has no
-# network at all, when DNS is down, or when the step ran somewhere it was never
-# meant to — a green verdict from an instrument that could not have failed. So
-# `mirror-reachable` and `github-reachable` must pass for the blocked checks to
-# mean anything, and `docker-mirror-pull` is what makes `docker-upstream-blocked`
-# a statement about the upstream rather than about dockerd.
-#
-# WHAT A VALUE MEANS. Each probe reports one token:
+# Each probe reports one token:
 #
 #   200, 405, …   the HTTP status curl received, so the peer was reached
 #   -             curl produced no status: connect timed out or was refused,
@@ -36,12 +17,9 @@
 #   ok / fail     a `docker pull` exited zero, or did not
 #
 # A dropped packet has no error to distinguish it from a slow one, so a blocked
-# probe is bounded by `--max-time` rather than by the peer. The whole battery
-# therefore costs ~80 s when the posture holds (78 s measured on the dogfood
-# Kata lane, 2026-08-28), almost all of it spent waiting on the three
-# destinations that correctly say nothing. The timeouts are named constants
-# because shortening them makes a slow upstream look blocked, which is the one
-# way this battery reports a false PASS.
+# probe is bounded by `--max-time`, and the battery costs ~80 s when the posture
+# holds. The timeouts are named constants because shortening them makes a slow
+# upstream look blocked, which is the one way this battery reports a false PASS.
 #
 # Usage:
 #   scripts/e2e/egress-negatives.sh

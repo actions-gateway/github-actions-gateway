@@ -1,38 +1,17 @@
 #!/usr/bin/env bash
 # autoscaler-cluster.sh — stand up a kind cluster running a REAL upstream
-# cluster-autoscaler against fake kwok nodes. Idempotent: safe to re-run.
-#
-# Why this exists: the capacity gate's elastic-cluster signal
-# (cmd/agc/internal/controller/autoscaler_verdict.go) recognizes cluster-autoscaler
-# by two Event reasons and a reporter name. Those are upstream's strings, pinned in
-# our unit table from recorded samples, and a reword upstream silently disables the
-# gate — a missed declination fails open, so nothing breaks loudly. This cluster is
-# what turns that silence into a test failure.
-#
-# The kwok cloud provider is upstream's own answer to "run CA without a cloud":
-# it materializes each scaled-up node as a fake Node object that kwok marks Ready.
-# So the autoscaler, its evaluation, and its events are all real; only the nodes
-# are not.
+# cluster-autoscaler against fake kwok nodes, for `make test-autoscaler`.
+# Idempotent: safe to re-run. What the gate catches and how its pins move:
+# docs/development/testing.md § "The live-autoscaler drift gate".
 #
 # Environment:
 #   AUTOSCALER_CLUSTER  — kind cluster name (default: gag-autoscaler)
-#   KIND_NODE_IMAGE     — pin the node image, e.g. kindest/node:vX.Y.Z@sha256:...
-#                         (optional; leave UNSET here — riding kind's release
-#                         default is what ties the cluster's Kubernetes minor to
-#                         the kind version, and so to CA_VERSION's minor below.
-#                         The e2e tier pins its node image DOWN; this harness
-#                         must not copy that. See docs/development/testing.md.)
-#   CA_VERSION          — cluster-autoscaler image tag (default below). Bumping
-#                         this is the point: a bump that reworded the vocabulary
-#                         fails `make test-autoscaler`. CI runs the gate on any
-#                         PR that edits this file (.github/workflows/autoscaler-drift.yml),
-#                         so a bump cannot land untested. Patch bumps
-#                         inside the pinned minor arrive weekly by themselves
-#                         (updatecli.d/cluster-autoscaler.yaml); the minor
-#                         still moves by hand, with the kind bump.
+#   KIND_NODE_IMAGE     — pin the node image (optional; leave UNSET here, so
+#                         the cluster's Kubernetes minor is kind's default,
+#                         which CA_VERSION's minor below has to match)
+#   CA_VERSION          — cluster-autoscaler image tag (default below)
 #   KWOK_VERSION        — kwok release providing the fake kubelet (default below)
 #
-# After this script runs, `make test-autoscaler` drives pods through it.
 # Tear down with `make autoscaler-cluster-delete`.
 
 set -euo pipefail
@@ -42,16 +21,11 @@ REPO_ROOT="$(git rev-parse --show-toplevel)"
 cd "$REPO_ROOT"
 
 AUTOSCALER_CLUSTER=${AUTOSCALER_CLUSTER:-gag-autoscaler}
-# Keep CA_VERSION on the same minor as the node image: cluster-autoscaler is
-# released per Kubernetes minor and its scheduler-framework predicates are the
-# ones from that release. With KIND_NODE_IMAGE unset that minor is kind's
-# default node image (kind v0.32.0 -> kindest/node:v1.36.1), so a kind bump that
-# moves the default is what moves this MINOR — by hand, in that PR.
-#
-# The PATCH moves on its own: updatecli.d/cluster-autoscaler.yaml rewrites the
-# line below weekly to the newest patch published inside this minor, and the
-# resulting PR trips the drift gate's path filter. Keep the assignment on
-# one line in this exact shape — the manifest matches it by regex.
+# Keep CA_VERSION on the same Kubernetes minor as the node image. The minor
+# moves by hand with the kind bump and updatecli moves the patch:
+# docs/development/testing.md § "Its cadence: the version bump, not a clock".
+# Keep the assignment on one line in this exact shape:
+# updatecli.d/cluster-autoscaler.yaml matches it by regex.
 CA_VERSION=${CA_VERSION:-v1.36.2}
 KWOK_VERSION=${KWOK_VERSION:-v0.8.0}
 

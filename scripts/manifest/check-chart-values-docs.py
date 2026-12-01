@@ -2,9 +2,7 @@
 """Hold each chart's README values table to its values.yaml, in both directions.
 
 A chart README ships inside the chart tarball, so a key it never documents is
-a gap every release publishes, and fixing it after a release candidate is cut
-costs a new candidate. Six of the actions-gateway chart's egress and priority
-allowlists shipped undocumented through v1.10.0 that way.
+a gap every release publishes.
 
 For every charts/<name>/values.yaml that declares a top-level key:
 

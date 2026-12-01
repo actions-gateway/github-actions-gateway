@@ -368,12 +368,8 @@ helm template actions-gateway-crds-v2 "${work_dir}/actions-gateway-crds-v2-${rel
 kc apply --server-side --force-conflicts -f "${work_dir}/released-crds-v2.yaml" >/dev/null
 
 # Pre-pull the released GMC image on the host and load it onto the kind nodes,
-# so kubelet's pull from ghcr.io is a local hit — same de-flake pattern as the
-# cert-manager/metrics-server pre-pulls in e2e-reusable.yml. kind-load-image.sh
-# exports only the daemon's platform, which a containerd-store daemon needs for a
-# registry-pulled multi-arch image. Best-effort: kubelet's own retried pull is a
-# working fallback everywhere — the chart's imagePullPolicy is IfNotPresent, so a
-# successful load is still a per-node cache hit.
+# so kubelet's pull from ghcr.io is a local hit. Best-effort: kubelet's own
+# retried pull is the fallback, and the chart's imagePullPolicy is IfNotPresent.
 # awk consumes the whole stream (no early exit): exiting at the first match
 # closes the pipe while tar may still be writing, and the resulting EPIPE fails
 # the pipeline under pipefail — a timing-dependent flake.
@@ -565,20 +561,13 @@ for crd in ${head_root_crds[@]+"${head_root_crds[@]}"}; do
 done
 
 # --- 4. A values-set upgrade must reach the schema preflight, then clear it ---
-# Everything above replays the release's captured values, which for a stock
-# install are the chart's defaults — so allowedInfraPriorityClasses is empty and
-# the chart omits it from the rendered CR entirely. That is deliberate (it keeps
-# the default upgrade safe against a stale CRD with no cluster read at all), and
-# it is exactly why the preflight guarding the SET case needs this step: without
-# it, the lookup guard is verified only by hand on kind, not by a gate.
-#
-# The negative half is doubly anchored — on HEAD's chart still carrying the
-# guard, and on the cluster's stored CRD actually predating the field. The
-# second anchor is not decoration: whether the stored CRD is current depends on
-# which branch step 2 took (the documented step in step 3 applies crds/, a
-# plain success does not), and on what the last released chart happened to ship.
-# Asserting the failure unconditionally would redden the gate the day a release
-# ships the field.
+# The steps above replay the release's own values, the chart defaults for a
+# stock install, so no preflight gated on a value being SET is reached without
+# this one. The negative half is anchored
+# twice: on HEAD's chart still carrying the guard, and on the cluster's stored
+# CRD predating the field, which depends on the branch step 2 took (only the
+# documented step in step 3 applies crds/) and on what the last released chart
+# shipped. docs/development/testing.md § "The released-chart upgrade gate".
 step "an upgrade that SETS the PriorityClass allowlists must reach the schema preflight"
 before_revision="$(release_revision)"
 if ! grep -q "allowedInfraPriorityClasses is set, but the PriorityClassAllowlist CRD" \

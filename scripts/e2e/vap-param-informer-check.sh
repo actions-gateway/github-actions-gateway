@@ -3,46 +3,34 @@
 # vap-param-informer-check.sh — reproduce the kube-apiserver ValidatingAdmissionPolicy
 # param-informer defect deterministically, with no chart involved.
 #
-# The defect: the param informer for a `paramKind` dies permanently, in that
-# kube-apiserver process, the moment the set of BINDINGS whose policy names that
-# paramKind becomes empty for at least one policy-refresh tick (default 1s).
-#
-# Why, from staging/src/k8s.io/apiserver/pkg/admission/plugin/policy/generic/policy_source.go:
-#   - calculatePolicyData builds usedParams by iterating bindings, so a policy
-#     with no binding contributes nothing.
-#   - Dropping a paramKind from usedParams calls info.cancelFunc().
-#   - For a CORE type, ensureParamsForPolicyLocked takes the informer from the
-#     shared informerFactory and calls informerFactory.Start(instanceContext.Done()).
-#     sharedInformerFactory marks startedInformers[type]=true and never clears it,
-#     so cancelling that context stops a shared informer that Start() will never
-#     run again. Its store FREEZES at its last contents rather than emptying.
-#   - For a CRD paramKind the fallback path allocates a fresh dynamic informer per
-#     context, so it is immune.
+# The defect: the param informer for a core-type `paramKind` dies permanently,
+# in that kube-apiserver process, the moment the set of BINDINGS whose policy
+# names that paramKind becomes empty for at least one policy-refresh tick
+# (default 1s). The mechanism is in docs/development/kubernetes-conventions.md §
+# "ValidatingAdmissionPolicy `paramKind`: never a core type"; in the apiserver
+# it is calculatePolicyData and ensureParamsForPolicyLocked in
+# staging/src/k8s.io/apiserver/pkg/admission/plugin/policy/generic/policy_source.go.
 #
 # Three arms on one apiserver isolate the trigger — object churn, gap length and
 # Helm are held constant between them, and only the empty-set transition and the
-# paramKind's type differ:
+# paramKind's type differ. They run in this order:
 #
-#   Arm 1  a second ConfigMap-paramKind binding is held throughout, so usedParams
-#          never loses the GVK. The probe binding and its param are still deleted
+#   Arm 1  a second ConfigMap-paramKind binding is held throughout, so the GVK
+#          is never unnamed. The probe binding and its param are still deleted
 #          and recreated with a long gap.        Expected: FRESH-PARAM.
 #   Arm 3  the SAME empty-set transition as arm 2 below, but against a
 #          cluster-scoped CRD paramKind — the shape the product's
 #          PriorityClass guard uses. Runs BEFORE arm 2 so no one can attribute a
-#          pass to contamination from the ConfigMap break (the two GVKs are
-#          independent, but the ordering removes the argument).
-#          Expected: FRESH-PARAM — the dynamic-informer path is per-context.
+#          pass to contamination from the ConfigMap break.
+#          Expected: FRESH-PARAM.
 #   Arm 2  the keeper is dropped too, so NO binding names v1/ConfigMap for more
 #          than one tick, then everything is restored.
 #          Expected: STALE-PARAM or NO-PARAMS — both mean the informer is dead.
 #
 # It then shows the two consequences directly: the frozen store still answers for
 # a ConfigMap deleted from etcd, and a ConfigMap created after the break is
-# invisible (`no params found`, the exact error operators report).
-#
-# Arm 3 is the load-bearing evidence for the CRD paramKind: arm 2 failing and arm 3 passing on
-# one apiserver, under an identical transition, is what makes "move the paramKind
-# to a CRD" a fix rather than an inference from reading the source.
+# invisible (`no params found`, the exact error operators report). What the arms
+# prove: docs/development/testing.md § "The deterministic reproducer".
 #
 # DISPOSABLE CLUSTERS ONLY. Arm 2 permanently breaks ConfigMap param resolution
 # for the target apiserver process; the only recovery is restarting it. Never

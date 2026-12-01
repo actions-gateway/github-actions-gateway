@@ -9,13 +9,10 @@
 #   REGISTRY_PORT    — host port the registry binds to (default: 5000)
 #   KIND_NODE_IMAGE  — pin the node image, e.g. kindest/node:vX.Y.Z@sha256:...
 #                      (optional; when unset kind picks its release default)
-#   KIND_CNI         — "kindnet" (default: kind's bundled CNI) or "calico".
-#                      calico creates the cluster with disableDefaultCNI and
-#                      podSubnet 192.168.0.0/16, applies the pinned Calico
-#                      manifest, and waits for it to be ready. Use this profile
-#                      to observe NetworkPolicy egress negatives enforce at
-#                      runtime — kindnet's kube-network-policies does not drop
-#                      egress traffic (Q7b).
+#   KIND_CNI         — "kindnet" (default: kind's bundled CNI) or "calico",
+#                      which enforces NetworkPolicy egress where kindnet does
+#                      not: docs/development/kind-iteration.md § "CNI
+#                      selection: kindnet (default) vs Calico"
 #   CALICO_VERSION   — Calico release tag for KIND_CNI=calico (default: v3.31.5)
 #
 # After this script runs:
@@ -85,23 +82,14 @@ install_calico() {
   curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 -o "${manifest}" \
     "https://raw.githubusercontent.com/projectcalico/calico/${CALICO_VERSION}/manifests/calico.yaml"
 
-  # Pin Calico's node-IP autodetection to the node's Kubernetes InternalIP by
-  # editing the manifest BEFORE it is applied, so calico-node starts exactly
-  # once with the correct config. kind nodes are Docker containers with several
-  # interfaces (the kind-network eth0 plus docker/veth interfaces); Calico's
-  # default `first-found` autodetection intermittently binds BIRD to the wrong
-  # one, so BIRD never initialises `/var/lib/calico/nodename`, the readiness
-  # check never passes, and the whole cluster cascades into
-  # FailedCreatePodSandBox (the "BIRD/nodename" bring-up flake).
-  # `kubernetes-internal-ip` reads the address kind assigns as the node
-  # InternalIP — deterministic and always the kind-network interface — the
-  # method the Tigera kind quickstart recommends. Earlier we applied the
-  # manifest and then `kubectl set env`, but that second, disruptive rollout
-  # meant calico-node started twice (first with the racy `first-found` method),
-  # which is itself a source of the wedge; baking the env in removes that start.
-  # Inject the env entry right after the `IP: autodetect` pair, matching the
-  # surrounding indentation. Verified below so a CALICO_VERSION bump that
-  # reshapes the upstream env block fails loudly instead of silently regressing.
+  # Pin Calico's node-IP autodetection to the node's Kubernetes InternalIP: the
+  # default `first-found` can bind BIRD to the wrong one of a kind node's
+  # interfaces (docs/development/kind-iteration.md § "CNI selection: kindnet
+  # (default) vs Calico"). BIRD then never writes /var/lib/calico/nodename and
+  # the cluster cascades into FailedCreatePodSandBox. The manifest is edited
+  # BEFORE it is applied, so calico-node starts once; a `kubectl set env` after
+  # is a second rollout whose first start still races. The entry goes after the
+  # `IP: autodetect` pair and is verified below, so a reshaped env block fails.
   local patched
   patched="$(mktemp)"
   # shellcheck disable=SC2064  # intentional: capture this call's patched path now
@@ -161,16 +149,12 @@ install_calico() {
 }
 
 # tune_kindnet_limits widens the resource limits kind ships on the kindnetd
-# DaemonSet (cpu=100m, memory=50Mi). kindnetd is not just the CNI: its embedded
-# kube-network-policies enforcer verdicts the first packet(s) of every new
-# connection involving a policied pod in userspace (nfqueue), and its NRI plugin
-# sits in the RunPodSandbox path.
+# DaemonSet (cpu=100m, memory=50Mi). Idempotent: a strategic-merge patch to the
+# same values is a no-op and triggers no rollout.
 #
-# CPU: at 100m the container is CFS-throttled even at bring-up idle, and e2e
-# load starves it — allowed traffic times out (webhook calls, broker long-polls,
-# curl connects) while freshly created NetworkPolicies go unenforced for minutes.
-# The limit is removed; the 100m request is kept so scheduling is
-# unchanged.
+# CPU: the limit is removed and the 100m request kept, so scheduling is
+# unchanged. Why: docs/development/kind-iteration.md § "CNI selection: kindnet
+# (default) vs Calico".
 #
 # Memory: 50Mi is not enough for the informer caches this suite's namespace and
 # NetworkPolicy churn builds. Measured on a failed cross-tenant probe run, both worker
@@ -179,11 +163,7 @@ install_calico() {
 # failed container kindnet-cni`). That is not a slow enforcer but an absent one,
 # and kindnetd runs kube-network-policies with FailOpen — its nftables rules
 # carry `queue flags bypass`, so with no process bound to the nfqueue every
-# packet is accepted and NetworkPolicy is not enforced at all on that node. The
-# earlier "no OOM ever observed" reading of this limit is what that run refuted.
-#
-# Idempotent: a strategic-merge patch to the same values is a no-op and triggers
-# no rollout.
+# packet is accepted and NetworkPolicy is not enforced at all on that node.
 KINDNET_MEMORY_LIMIT=${KINDNET_MEMORY_LIMIT:-256Mi}
 
 tune_kindnet_limits() {
@@ -247,13 +227,9 @@ fi
 #    registry container's hostname on the kind network. The host portion here
 #    must match the registry-host prefix of the image refs the workload pods
 #    use (set via the *_IMG env vars / docker-bake.hcl IMAGE_REGISTRY): containerd
-#    keys the certs.d mirror config on that literal string. We use 127.0.0.1 (not
-#    "localhost") so the host-side buildx/docker push target is unambiguously
-#    IPv4 — the registry is published IPv4-only, and a pusher that resolves
-#    "localhost" to IPv6 [::1] first fails intermittently with "connection
-#    refused". This in-cluster routing is otherwise independent of the host
-#    address: the mirror always forwards to ${REGISTRY_NAME}:5000 on the kind
-#    network, which is unaffected by the host-side family choice.
+#    keys the certs.d mirror config on that literal string. 127.0.0.1, not
+#    "localhost", because the registry is published IPv4-only
+#    (docs/development/kind-iteration.md § "Standing up the cluster").
 REGISTRY_DIR="/etc/containerd/certs.d/127.0.0.1:${REGISTRY_PORT}"
 for node in $(kind get nodes --name "${KIND_CLUSTER}"); do
   docker exec "${node}" mkdir -p "${REGISTRY_DIR}"

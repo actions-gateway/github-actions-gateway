@@ -4,11 +4,8 @@
 # kustomize target and assert what each render must contain.
 #
 # deploy/registry-mirror/ ships five targets an operator applies with
-# `kubectl apply -k`, and until this gate nothing rendered any of them.
-# manifest-validate.sh yamllints the tree and kubeconforms the files named in its
-# standalone_manifests list -- the base plus overlays/persistent/pvc.yaml. A
-# kustomization.yaml that does not render is caught by neither, and first fails
-# at apply time on the operator's cluster.
+# `kubectl apply -k`. manifest-validate.sh yamllints the tree and kubeconforms
+# its standalone files and builds no kustomization, so nothing else renders them.
 #
 # Exit status alone is not enough here, because the shared topology's patch
 # REPLACES the mirror-side `ingress` wholesale: NetworkPolicyIngressRule has no

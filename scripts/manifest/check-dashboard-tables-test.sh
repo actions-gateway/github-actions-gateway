@@ -3,18 +3,13 @@
 # Unit tests for scripts/manifest/check-dashboard-tables.sh — the gate holding
 # observability-dashboards.md's panel tables to the shipped dashboard JSON.
 #
-# The first pair is the injected defect and its control: each of the page's two real
-# instances, reproduced as a fixture, must go red, and the same fixture repaired
-# must go green. A gate asserted only against a reconciled page has demonstrated
-# nothing, because a checker that reads no row at all passes it too — which is
-# why the shape cases at the end require exit 2 rather than 0.
+# The first pair is the injected defect and its control: each of the two defects
+# the page once held, reproduced as a fixture, must go red, and the same fixture
+# repaired must go green. A checker that reads no row at all passes a reconciled
+# page too, which is why the shape cases at the end require exit 2 and not 0.
 #
-# The panel-title case is the control for what the gate ignores on purpose: the
-# doc shortens seven labels, so a fixture whose panel titles disagree entirely
-# must still pass. Without it the gate could silently tighten into a rewrite of
-# the page.
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# The panel-title case is the control for what the gate ignores on purpose: a
+# fixture whose panel titles disagree entirely must still pass.
 set -euo pipefail
 shopt -s inherit_errexit
 

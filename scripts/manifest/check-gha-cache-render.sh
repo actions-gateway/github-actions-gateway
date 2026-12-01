@@ -6,8 +6,7 @@
 #
 # An operator copies deploy/gha-cache/example/, sets its namespace, and runs
 # `kubectl apply -k`. manifest-validate.sh yamllints the tree and kubeconforms
-# its standalone files, and neither builds a kustomization, so a copy that does
-# not render first fails on the operator's cluster.
+# its standalone files and builds no kustomization, so nothing else renders it.
 #
 # Exit status alone is not enough, because the example's replacement can be
 # wrong and still render. Measured 2026-11-01 on kubectl v1.34 (kustomize

@@ -4,28 +4,17 @@
 # renders every shipped registry-mirror kustomize target and asserts what each
 # render must contain.
 #
-# Why every failure mode is asserted rather than just the happy path. The gate's
-# subject is a set of renders that all currently succeed, so "it passes" is the
-# state of the tree, not evidence the gate works: an assertion that stopped
-# firing would be indistinguishable from a whole tree. Two of the failures it
-# exists for return exit 0 from kubectl — a rule silently dropped by the shared
-# topology's wholesale ingress replacement, and a peer widened from AND to OR —
-# so exit status cannot stand in for any case below.
+# Every failure mode is asserted, and none on exit status: the shipped renders
+# all succeed, so "it passes" is the state of the tree, and two of the failures
+# the gate exists for return exit 0 from kubectl — a rule silently dropped by
+# the shared topology's wholesale ingress replacement, and a peer widened from
+# AND to OR. Each case mutates a copy of the real tree, under the repo's
+# gitignored tmp/ because the checker resolves its tree against
+# `git rev-parse --show-toplevel`.
 #
-# Each case mutates a copy of the real tree rather than a hand-written fixture: a
-# fixture asserts the shape its author had in mind, and the shape that matters is
-# the one the repo actually ships.
-#
-# Fixtures live under the repo's gitignored tmp/ rather than host temp, because
-# the checker resolves its tree against `git rev-parse --show-toplevel`.
-#
-# Every case runs concurrently and reports in source order. Each checker run
-# renders five targets, about 1.2 CPU-seconds, and run one after another the
-# fourteen of them made this the last suite to finish on CI: 152s of a 155s
-# scripts-test job, measured 2026-10-24. Concurrency overlaps that work
-# rather than removing it, so it shortens this suite and not the job, which is
-# bound by total work. Cases share nothing but WORKDIR, so the only
-# ordering left is the order their output is read back in.
+# Every case runs concurrently and reports in source order: each checker run
+# renders five targets, and run one after another the cases made this the
+# slowest suite in scripts-test. Cases share nothing but WORKDIR.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -379,29 +368,21 @@ resources:'
 # --- the kubectl guard -------------------------------------------------------
 #
 # Without kubectl the render rules degrade to a printed skip, and --require-render
-# turns that skip into a failure. The CI step passes it, so a hosted runner that
-# lost kubectl fails loudly instead of leaving this gate green while checking
-# nothing — the same silent-pass shape the gate exists to close.
+# turns that skip into a failure, which the CI step passes.
 #
-# kubectl is hidden by replacing each PATH directory that provides one with a
-# directory of symlinks to everything in it EXCEPT kubectl.
+# With kubectl present it is hidden by replacing each PATH directory that
+# provides one with a directory of symlinks to everything in it EXCEPT kubectl.
+# Dropping those directories outright is wrong: one can also provide bash 5
+# (/opt/homebrew/bin does), and a stripped PATH sends `#!/usr/bin/env bash` to
+# macOS's bash 3.2, where the checker dies on `shopt -s inherit_errexit` and
+# every case "fails as expected" on rc while measuring nothing. Every providing
+# directory is shimmed, and the result is verified below before anything is
+# asserted over it.
 #
-# Dropping those directories outright is the obvious move and it is wrong: on
-# this machine kubectl sits in /opt/homebrew/bin, which also provides bash 5, so
-# a stripped PATH sent `#!/usr/bin/env bash` to macOS's bash 3.2 and the checker
-# died on `shopt -s inherit_errexit` before reaching anything these cases assert.
-# All four still "failed as expected" on rc, which is what makes the shortcut
-# worth naming: the cases were green-adjacent while measuring nothing.
-#
-# More than one directory can provide it (this machine has /opt/homebrew/bin and
-# /usr/local/bin), so every one is shimmed, and the result is verified below
-# before anything is asserted over it.
-# With kubectl present the absent lane is synthesized by shimming it off PATH.
-# With kubectl genuinely absent -- a runner image that ships none, which is what
-# the dogfood scaleset runs -- that lane is already the one under test, so the
-# cases run against PATH as it stands. Gating the whole block on have_kubectl
-# left them unrun exactly where the render rules skip and these are the only
-# assertions still covering the gate.
+# With kubectl genuinely absent the cases run against PATH as it stands: that
+# lane is already the one under test, and these are the only assertions still
+# covering the gate there (docs/development/testing.md § "Three suites went
+# green on `ubuntu-latest` while asserting nothing on the dogfood runner").
 case_kubectl_absent() {
 	local nopath="" shim_n=0 shim d f b root
 	if ((have_kubectl)); then

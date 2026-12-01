@@ -1,21 +1,14 @@
 #!/usr/bin/env bash
 #
-# Single source of truth for the Helm chart's GMC manager-role RBAC rules.
-#
-# The chart's manager ClusterRole (charts/actions-gateway/templates/rbac.yaml)
-# templates the role's metadata/names/binding, but its *rules* are the
-# controller-gen output of the `+kubebuilder:rbac` markers on the GMC
-# controllers. Hand-copying those rules into the chart invites silent drift: a
-# permission added via a marker but not propagated to the chart copy is missing
-# from the deployed GMC, which then fails closed at runtime when it first needs
-# the grant. This script regenerates the chart's rules fragment FROM the
-# controller-gen source so the chart can `.Files.Get` it — the rules live in one
-# place (the markers → role.yaml), the chart wraps them.
+# Regenerate the Helm chart's GMC manager-role rules fragment from the
+# controller-gen output of the `+kubebuilder:rbac` markers
+# (cmd/gmc/config/rbac/role.yaml), which the chart's ClusterRole embeds with
+# `.Files.Get`. The fragment is never hand-edited:
+# docs/development/code-generation.md § "Sync the Helm chart RBAC (after any
+# RBAC marker change)".
 #
 #   scripts/manifest/sync-chart-rbac.sh            # write the chart rules fragment (make chart-rbac)
 #   scripts/manifest/sync-chart-rbac.sh --check    # fail if the chart fragment is stale (make chart-rbac-check)
-#
-# The --check mode backs the CI drift gate (manifest-validate.yml) and `make check`.
 set -euo pipefail
 shopt -s inherit_errexit
 

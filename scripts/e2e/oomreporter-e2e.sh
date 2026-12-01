@@ -1,21 +1,18 @@
 #!/usr/bin/env bash
 #
 # oomreporter-e2e.sh — the oom-reporter's kind e2e lane: one kill at each limit, and the
-# condition and the Event the reporter writes for it.
+# condition and the Event the reporter writes for it. Backs `make e2e-oomreporter`.
 # The chart's kernelLog option is on: each kill's line reaches the agent's report, and a line a
 # job forged is refused.
 #
 # Makes its own kind cluster, a control plane and one worker, so that nothing else's pods
-# share the worker's limits. The worker reserves all but 1 GiB of the host's memory for the
-# system, which leaves its pods about 1 GiB to share: a pod that takes 2 GiB is killed
-# at that limit and not at the host's. The kill above the pods is a limit the test sets on
-# the worker's cgroup above them and takes off again.
-#
-# Builds the reporter's image and the hog's, loads them, installs charts/oom-reporter as an
-# operator would, runs cmd/oomreporter's e2e test, and deletes the cluster however it ended.
+# share the worker's limits. Builds the reporter's image and the hog's, loads them, installs
+# charts/oom-reporter as an operator would, runs cmd/oomreporter's e2e test, and deletes the
+# cluster however it ended. How the worker's memory is laid out so each limit can be hit:
+# docs/development/testing.md § "The oom-reporter e2e lane".
 # OOM_E2E_KEEP=1 leaves the cluster for a look; delete it with `kind delete cluster --name`.
 #
-# Needs docker, kind, kubectl, helm and go. Backs `make e2e-oomreporter`.
+# Needs docker, kind, kubectl, helm and go.
 set -euo pipefail
 shopt -s inherit_errexit
 

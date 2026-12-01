@@ -2,20 +2,12 @@
 #
 # check-endpoint-parity-test.sh — assertions for check-endpoint-parity.sh.
 #
-# The Go checker's own cases live in devtools/e2e/endpointparity/main_test.go and
-# cover what each finding means. What only this suite can cover is the entry
-# point: that the gate defaults to the shipped paths, that it reports the real
-# tree as clean, that it fails on a venue missing an endpoint rather than passing
-# by checking nothing, and that it refuses rather than reporting parity when the
-# fake stops marking its unserved answers.
-#
-# That last case is the one worth the fixtures. Every negative the gate takes
-# rests on the marker arriving, so a fake that stopped sending it would report
-# full parity with nothing checked — the exact failure this gate exists to end.
-#
-# Both directions are asserted throughout. The shipped-tree case is the one that
-# would go quiet if the gate ever stopped checking anything, so it is paired with
-# the failure cases rather than standing alone.
+# The Go checker's own cases (devtools/e2e/endpointparity/main_test.go) cover
+# what each finding means. This suite covers the entry point: that the gate
+# defaults to the shipped paths, reports the real tree as clean, fails on a
+# venue missing an endpoint, and refuses, never reporting parity, when the fake
+# stops marking its unserved answers. Every negative the gate takes rests on
+# that marker arriving.
 
 set -euo pipefail
 shopt -s inherit_errexit

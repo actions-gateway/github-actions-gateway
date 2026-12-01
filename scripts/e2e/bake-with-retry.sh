@@ -1,15 +1,10 @@
 #!/usr/bin/env bash
 # bake-with-retry.sh — run `docker buildx bake` with bounded retries.
 #
-# The e2e image build bakes six images and pushes them to the kind local
-# registry (127.0.0.1:5000) as it goes. That registry occasionally resets the
-# connection mid-push under the concurrent load of six parallel pushes, failing
-# the whole bake with a "connection reset by peer" / "unexpected EOF" and
-# needing a manual job re-run (seen on the e2e-calico lane). buildx has no
-# push retry of its own, so wrap the bake in a bounded retry loop: the build
-# layers are already in the buildkit cache after the first attempt, so a retry
-# only re-pushes and is cheap. This is the push-side analogue of
-# pull-image-with-retry.sh.
+# The kind local registry (127.0.0.1:5000) occasionally resets a connection
+# mid-push under the bake's parallel pushes, and buildx has no push retry of
+# its own. A retry is cheap: the build layers are already in the buildkit
+# cache after the first attempt, so it only re-pushes.
 #
 # Usage:
 #   scripts/e2e/bake-with-retry.sh [docker buildx bake args...]
