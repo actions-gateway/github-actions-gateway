@@ -2,16 +2,10 @@
 #
 # Assertions for scripts/dogfood/release-sentinel.sh.
 #
-# The sentinel is what turns an hour-long billable gate into something a session
-# can walk away from, and both of its failure directions are silent. Too eager
-# and it wakes the session on every poll, which is the clock-driven reporting
-# this milestone exists to avoid; too reluctant and a wedged gate goes unnoticed
-# until someone thinks to look. The decision helpers below are where that is
-# decided, so they are asserted directly — and the wake itself is asserted live
-# against a stream that transitions underneath a running watcher, because
-# "exits when the phase changes" is the whole claim.
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# Both failure directions are silent: too eager and it wakes the session on
+# every poll, too reluctant and a wedged gate goes unnoticed. The decision
+# helpers are asserted directly, and the wake itself against a stream that
+# transitions underneath a running watcher.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -252,15 +246,8 @@ echo '== live: the watcher exits when the stream transitions under it =='
 #
 # Nothing below bounds real seconds. The watcher reads the clock through `date`
 # and paces itself through `sleep`, both PATH commands, so stubbing the two
-# gives every case a virtual clock that advances only when the watcher sleeps.
-# "Still asleep" becomes a count of the watcher's own polls, and the transition
-# lands on a poll rather than after a wall-clock guess.
-#
-# The two clocks are what made this suite fail only under a loaded `make check`:
-# the window was `sleep`, a timer, while the watch budget was `date +%s`, wall
-# clock. Any forward step of the clock between them retires a 60s budget inside
-# a 3s window, and the watcher reports `timeout` before the window is up (see
-# testing.md § Two clocks in one assertion).
+# gives every case a virtual clock that advances only when the watcher sleeps
+# (docs/development/testing.md § "Two clocks in one assertion").
 mkdir -p "${WORK}/bin" "${WORK}/hooks"
 
 # Resolved before ${WORK}/bin goes on PATH, so the stub can still reach the real
@@ -313,11 +300,9 @@ fake_gh() {
 # should have reported and did not fails these cases. A guard would report that
 # as KILLED rather than as the failure it is.
 #
-# run_watcher STREAM OUT — run a watcher to completion. In the foreground, and
-# with no pid to track: the watcher either reports and returns, or its own
-# capped poll kills it, so nothing here has to decide when to stop waiting.
-# Leaves the exit status in `watcher_rc` and the polls it took in
-# `watcher_ticks`.
+# run_watcher STREAM OUT — run a watcher to completion, in the foreground: it
+# either reports and returns, or its own capped poll kills it. Leaves the exit
+# status in `watcher_rc` and the polls it took in `watcher_ticks`.
 run_watcher() {
 	local stream="$1" out="$2"
 	: >"$SENTINEL_TICKS"

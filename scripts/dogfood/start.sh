@@ -42,15 +42,13 @@ AGC_WAIT_INTERVAL="${AGC_WAIT_INTERVAL:-3}"
 
 # wait_agc_rollout NS DEPLOYMENT — block until the GMC-provisioned AGC Deployment
 # in NS has rolled out.
-#
 # Not a pod-label `kubectl wait`: that selector matches the outgoing ReplicaSet's
-# pod while a rollout is in flight, and a terminating pod never reaches Ready. It
-# consumes the entire timeout and kubectl then reports EVERY selected pod as timed
-# out — including the healthy new one it never evaluated — so a successful rollout
-# reads as a failure. rollout status tracks only the new ReplicaSet.
-#
-# The GMC creates the Deployment asynchronously after the gateway CR is applied,
-# and rollout status fast-fails "not found" before it exists, so poll for it first.
+# terminating pod during a rollout, which never reaches Ready, so the wait
+# consumes its whole timeout and kubectl reports EVERY selected pod as timed
+# out, the healthy new one included. rollout status tracks only the new
+# ReplicaSet. The GMC creates the Deployment asynchronously after the gateway
+# CR is applied, and rollout status fast-fails "not found" before it exists, so
+# poll for it first.
 wait_agc_rollout() {
 	local ns="$1" dep="deployment/$2" i
 	for ((i = 0; i < AGC_WAIT_POLLS; i++)); do

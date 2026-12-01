@@ -1,28 +1,17 @@
 #!/usr/bin/env bash
-# Spin up the on-demand e2e tenant on GKE. The system pool must already be
-# running (run dogfood/start.sh first) and the one-time e2e setup must have run
-# once (dogfood/e2e-setup.sh — node pool + Kata runtime + GitHub App Secret).
-# See the GKE dogfood plan (indexed in docs/plan/README.md), Part F.
+# Spin up the on-demand e2e tenant on GKE: scale the system pool up for the
+# window, apply the selected worker-isolation overlay, and wait for the AGC.
+# The system pool must already be running (dogfood/start.sh) and the one-time
+# dogfood/e2e-setup.sh must have run. The AGC is on-demand because its ~500m
+# CPU does not fit on the resting system pool beside the always-on tenants;
+# e2e-stop.sh deletes it and scales the pool back (lib/pool.sh).
 #
-# Routing is NOT wired by default: flipping the repo-wide
-# vars.GAG_E2E_RUNNER routes EVERY e2e job — other sessions' PRs and merges
-# included — onto this tenant for as long as it stays set; a job caught mid-
-# window wedged main CI when the teardown deleted the AGC under it. Route a
-# single run instead via the workflows' `runner` dispatch input (what
-# validate-release.sh does), or opt into the repo-wide window with
-# E2E_ROUTE_VAR=1 for a standing dogfood soak.
-#
-# On-demand: the e2e tenant's ~500m-CPU AGC pod is NOT kept always-on —
-# it competes with the CI AGC + GMC + Athens on the system pool. This script
-# applies the selected worker-isolation overlay to spin the AGC up per e2e run;
-# e2e-stop.sh deletes the ActionsGateway to tear it back down.
-#
-# Capacity: a single e2-standard-2 system node no longer has ~500m free
-# for the on-demand AGC (DaemonSet/kube-dns growth), so it stays Pending and the
-# Ready wait below times out. This script scales the system pool up for the e2e
-# window; e2e-stop.sh scales it back to the running size dogfood/start.sh
-# leaves it in (derived from the deployed always-on tenants — lib/pool.sh;
-# dogfood/stop.sh later takes it to 0).
+# Routing is NOT wired by default: the repo-wide vars.GAG_E2E_RUNNER routes
+# EVERY e2e job, other sessions' PRs and merges included, onto this tenant for
+# as long as it stays set. Route a single run through the workflows' `runner`
+# dispatch input instead (what validate-release.sh does), or opt into the
+# repo-wide window with E2E_ROUTE_VAR=1 for a standing dogfood soak. See
+# docs/operations/release.md § "The legs the gate runs", step 2.
 #
 # Required env vars (export before running):
 #   PROJECT      GCP project ID (e.g. actions-gateway-dogfood)
@@ -88,37 +77,15 @@ E2E_MIRROR_BACKEND="${E2E_MIRROR_BACKEND:-distribution}"
 SYSTEM_POOL="${SYSTEM_POOL:-default-pool}"
 E2E_SYSTEM_NODES="${E2E_SYSTEM_NODES:-2}"
 
-# The in-cluster registry pull-through cache — one Distribution instance
-# per upstream registry, plus the additive NetworkPolicy that gives workload pods
-# their only registry path. Applied here rather than in e2e-setup.sh so it shares
-# the tenant's on-demand lifecycle: five standing pods on the contended system
-# pool is exactly the cost the e2e AGC's on-demand lifecycle avoids. e2e-stop.sh
-# scales them back to zero.
-#
-# Idempotent server-side apply. Both overlays wire dockerd, the docker-client
-# refs, buildkit and helm to these instances
-# (deploy/dogfood-e2e/base/mirror-wiring.yaml), so a worker on either needs
-# them up. On the dind overlay, whose allow-all e2e-open-egress remains, the
-# mirror's additive policy is a no-op and the wiring is a route rather than a
-# fence. On the Kata overlay it is the whole of a worker's registry reach
-# (the untrusted-PR egress plan, Phase 4).
 # enforce_kata_egress — remove the allow-all `e2e-open-egress` policy when the
-# Kata overlay is selected.
+# Kata overlay is selected. That overlay ships no such policy, but an absent
+# manifest is not a deletion: `kubectl apply -k` does not prune, and
+# e2e-stop.sh leaves the tenant's NetworkPolicies standing. Left in place,
+# every Kata worker keeps open egress the manifests deny, and no gate off the
+# cluster can see it. --ignore-not-found because it is usually already gone.
 #
-# The Kata overlay ships no additive egress policy, and an absent manifest is
-# not a deletion: `kubectl apply -k` does not prune, and e2e-stop.sh leaves the
-# tenant's NetworkPolicies standing on purpose so a window can be reopened
-# without re-deriving them. So a cluster that ran the Kata lane before this
-# phase keeps the old policy indefinitely, and every worker keeps open egress
-# while the manifests say otherwise — the exact drift the posture cannot
-# tolerate, and one no gate off the cluster can see.
-#
-# Deleting it here rather than by hand is what makes the recipe reproducible:
-# an operator adopting the mirror on their own cluster hits the same gap.
-# --ignore-not-found because the steady state is that it is already gone.
-#
-# The dind variant is deliberately untouched: that overlay OWNS the policy, and
-# the apply above has just (re)created it.
+# The dind variant is untouched: that overlay OWNS the policy, and the apply
+# above has just (re)created it.
 enforce_kata_egress() {
 	[[ "${E2E_VARIANT}" == "kata" ]] || return 0
 	echo "Removing any allow-all e2e-open-egress (Kata is mirror-only, Q408)..."
@@ -213,6 +180,14 @@ apply_dragonfly_nodes() {
 		daemonset/dragonfly-client --timeout=300s
 }
 
+# apply_registry_mirror — the in-cluster registry pull-through cache: one
+# Distribution instance per upstream registry, plus the additive NetworkPolicy
+# that gives workload pods their registry path. Applied here rather than in
+# e2e-setup.sh so it shares the tenant's on-demand lifecycle; e2e-stop.sh
+# scales the instances back to zero. Both overlays wire their clients to these
+# instances (deploy/dogfood-e2e/base/mirror-wiring.yaml), so a worker on either
+# needs them up: a route on dind, whose allow-all egress remains, and the whole
+# of a worker's registry reach on Kata.
 apply_registry_mirror() {
 	# Ephemeral caches by default (emptyDir — $0 at rest, cold on the first pull
 	# of each e2e window). Set REGISTRY_MIRROR_PERSISTENT=1 to render the

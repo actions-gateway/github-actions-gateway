@@ -5,14 +5,11 @@
 #   # shellcheck source=scripts/dogfood/lib/workers.sh
 #   source "$REPO_ROOT/scripts/dogfood/lib/workers.sh"
 #
-# Why this exists: worker pods are reaped by their tenant AGC and by
-# nothing else. Take the system pool to 0 while a CI job is in flight and the
-# AGC is evicted with nowhere to reschedule, so its workers keep running, their
-# `workers`-pool nodes stay pinned by pods no controller will ever delete, and
-# the cluster bills spot nodes until a human notices. One incident stranded 82
-# spot node-hours that way. Every script that scales the system pool down or
-# deletes the cluster therefore reads worker occupancy first, and reads it the
-# same way from here.
+# Worker pods are reaped by their tenant AGC and by nothing else, so every
+# script that scales the system pool down or deletes the cluster reads worker
+# occupancy first, the same way, from here. What scaling down under a live job
+# strands: docs/operations/troubleshooting.md § "Workers Left Behind by an AGC
+# That Was Down".
 #
 # Callers must have `set -euo pipefail` active and point kubectl at the dogfood
 # cluster first (these read the active context — gate them with
@@ -93,17 +90,12 @@ WORKER_DRAIN_FINAL_PODS=""
 # list_inflight_workers — print one `namespace/name` line per worker pod in a
 # non-terminal phase. Exits 1 when the cluster cannot be read, so a caller can
 # tell an empty cluster from an unreadable one.
-#
-# Non-terminal, not just Running: a Pending worker pod means a job was already
-# acquired and will start the moment its node is up, so scaling down on it
-# strands exactly as much as scaling down on a Running one.
-#
-# Identities, not just a count, because the count alone cannot tell a slow drain
-# from a wedged one: a tenant sitting at its concurrency ceiling admits a new pod
-# for every one it reaps, holding the count flat while work still completes.
-# Columns are named explicitly rather than parsed out of the default `get pods`
-# output, whose leading namespace column is present under --all-namespaces and
-# absent under --namespace.
+# Non-terminal, not just Running: a Pending worker pod has a job already
+# acquired, so scaling down on it strands as much as on a Running one.
+# Identities, not just a count: a tenant at its concurrency ceiling admits a
+# new pod for every one it reaps, so a flat count cannot tell a slow drain from
+# a wedged one. Columns are named explicitly because the default `get pods`
+# output has a namespace column only under --all-namespaces.
 list_inflight_workers() {
 	local out
 	out="$(worker_kubectl get pods "$(worker_pod_scope)" \
@@ -203,15 +195,11 @@ describe_inflight_workers() {
 }
 
 # explain_inflight_workers — print the latest warning event for each in-flight
-# worker pod, one `namespace/name  REASON: message` line apiece.
-#
-# The columns above say a pod is stuck; only its events say why, and the two
-# stalls seen on the dogfood cluster are indistinguishable without them:
-# FailedScheduling names the resource the pod cannot get, and FailedMount names
-# the `job-payload` secret that does not exist — which reads as a bare
-# ContainerCreating in every other view. Runs once, on the timeout path, so a
-# lookup per pod is cheap. Best-effort throughout: a pod whose events cannot be
-# read still gets a line.
+# worker pod, one `namespace/name  REASON: message` line apiece. Only a pod's
+# events say why it is stuck: FailedScheduling names the resource it cannot
+# get, and FailedMount names the missing `job-payload` secret, which reads as a
+# bare ContainerCreating in every other view. Runs once, on the timeout path.
+# Best-effort throughout: a pod whose events cannot be read still gets a line.
 explain_inflight_workers() {
 	local ref ns pod why
 	while IFS= read -r ref; do
@@ -259,12 +247,10 @@ drain_progress_summary() {
 }
 
 # count_queued_scale_set_jobs LABEL — print how many queued GitHub Actions jobs
-# in REPO target LABEL as a runs-on label, or "unknown" when GitHub cannot be
-# read. Worker pods only exist for jobs an AGC has already acquired; a job still
-# queued at GitHub has no pod, so the pod probes above cannot see it — yet
-# deleting the AGC strands it just as surely (nothing is left to acquire it, and
-# its run wedges the workflow's concurrency group). Reads
-# REPO from the environment like the callers' other gh touchpoints.
+# in REPO (read from the environment) target LABEL as a runs-on label, or
+# "unknown" when GitHub cannot be read. A job still queued at GitHub has no
+# worker pod, so the pod probes above cannot see it, yet deleting the AGC
+# strands it just as surely: nothing is left to acquire it.
 #
 # A read failure is "unknown", never 0: callers gate an AGC delete on this, and
 # an unreachable GitHub must not read as an empty queue.

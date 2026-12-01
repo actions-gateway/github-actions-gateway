@@ -11,12 +11,6 @@
 # (dind = privileged DinD, kata = unprivileged kind-in-Kata) and applied
 # on demand by e2e-start.sh (E2E_VARIANT selects the overlay) — not here.
 #
-# Validating unprivileged dockerd + kind inside a Kata microVM on GKE
-# corrected this script's Kata install (the old release-asset URLs 404; the
-# RuntimeClass used an invalid scheduling.nodeClassification field; the pool did
-# not pin --image-type so it got COS). GAG's e2e suite runs through it —
-# see the kata-on-gke plan (indexed in docs/plan/README.md).
-#
 # Run once after the main cluster setup (Parts A–B of the runbook).
 # Idempotent and safe to re-run: the e2e node-pool create is skipped if the
 # pool already exists, and every kubectl object is server-side upserted.
@@ -53,27 +47,21 @@ create_node_pool() {
 	fi
 	echo "Creating e2e node pool with nested virtualization..."
 	# --enable-nested-virtualization exposes /dev/kvm on the node, which Kata uses
-	# to spin up a microVM per pod. GCP rejects the create outright for a family
-	# that cannot do it, naming the ones that can:
+	# to spin up a microVM per pod. Only some machine families take it, and it
+	# needs --image-type=UBUNTU_CONTAINERD (or COS_CONTAINERD at
+	# 1.28.4-gke.1083000+): GKE otherwise defaults to COS, and kata-deploy cannot
+	# install onto it. --workload-metadata=GKE_METADATA is a SECURITY PREREQUISITE:
+	# Kata isolates the kernel, not the pod network, so without it the runner can
+	# mint the node's service-account token from the metadata server. It requires
+	# --workload-pool on the cluster. All three are in
+	# docs/operations/kata-dind-workloads.md § "Prerequisite —
+	# nested-virtualization nodes".
 	#
-	#   A2, A3, C2, C3, C4, C4D, C4N, G2, H3, H4D, N1, N2, N4, N4D, Z3, M4
-	#
-	# Intel-only in practice — the AMD families (C2D, N2D) are NOT on it, whatever
-	# older notes here said. It also needs --image-type=UBUNTU_CONTAINERD (or
-	# COS_CONTAINERD at 1.28.4-gke.1083000+); without the explicit image type GKE
-	# defaults to COS and kata-deploy cannot install onto it.
-	#
-	# --workload-metadata=GKE_METADATA is a SECURITY PREREQUISITE, not a nicety:
-	# Kata isolates the kernel, not the pod network, so without Workload Identity
-	# the runner can still mint the node's service-account token from the metadata
-	# server. Requires --workload-pool on the cluster.
-	#
-	# n2 rather than c2 for quota headroom, not performance. The regional
-	# C2_CPUS default is 8 — one node of the 8-vCPU shape this pool needs, so a
-	# refused scale-up has nowhere to retry — and a request to raise it was
-	# denied. N2_CPUS defaults to 200, and n2 is on the nested-virt list above
-	# at the same 8 vCPU/32 GB. It is also this pool's original family, so it is
-	# already proven here.
+	# n2 rather than c2 for quota headroom, not performance: the regional C2_CPUS
+	# default is 8, one node of the 8-vCPU shape this pool needs, so a refused
+	# scale-up has nowhere to retry, while N2_CPUS defaults to 200 and n2 takes
+	# nested virtualization at the same 8 vCPU/32 GB. n2 is also this pool's
+	# original family, so it is already proven here.
 	gcloud container node-pools create e2e \
 		--project="${PROJECT}" \
 		--cluster="${CLUSTER}" \

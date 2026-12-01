@@ -4,19 +4,14 @@
 # release gate tell an orphaned run from a cluster somebody is using, on
 # any host that can reach the cluster.
 #
-# Why it is tested: the lease is the sole trigger for a destructive teardown of a
-# prod-classified GKE cluster, so every state it can report is a decision about
-# whether to delete somebody's environment. Both directions are silent and both
-# are expensive. Reading a live gate — or a hand-run debugging session — as
-# orphaned tears down work in progress, which is strictly worse than the leak
-# this mechanism exists to stop. Reading a dead gate as live leaves the leak in
-# place, unfixed and now believed fixed.
-#
-# The hard cases are pid reuse, another host, and an unreadable record: a
-# recycled pid is a live process that is NOT the gate (reclaiming is correct),
-# another host's pid means nothing here so only its renewal can be judged, and a
-# failed read must never read as free. Each is asserted below, along with the
-# compare-and-swap that decides a two-gate race and a two-reclaimer one.
+# The lease is the sole trigger for a destructive teardown of a prod-classified
+# cluster, and both misreadings are silent: a live gate or a hand-run debugging
+# session read as orphaned tears down work in progress, and a dead gate read as
+# live leaves the leak in place. The hard cases asserted: a recycled pid is a
+# live process that is NOT the gate (reclaiming is correct), another host's pid
+# means nothing here so only its renewal can be judged, a failed read never
+# reads as free, and the compare-and-swap decides a two-gate race and a
+# two-reclaimer one.
 #
 # No cluster: lib/lease-fake.sh replaces the four API primitives, and
 # `lease_process_command` is stubbed, so a pid is whatever the test says it is.

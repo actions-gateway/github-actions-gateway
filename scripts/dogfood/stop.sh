@@ -1,29 +1,26 @@
 #!/usr/bin/env bash
 # Take the dogfood GKE cluster offline and reset the GAG runner label. Opt-in
 # dispatches are one-shot, so there is no standing push/PR CI route to revert;
-# resetting the label just makes a later dispatch a safe no-op (and undoes any
-# end-state global routing). See the GKE dogfood plan (indexed in docs/plan/README.md), Part D.
+# resetting the label just makes a later dispatch a safe no-op.
 #
-# Order matters. The system pool carries the tenant AGCs, and an AGC is
-# the only thing that reaps its worker pods. Scaling the pool to 0 with a job in
-# flight evicts the AGC with nowhere to reschedule, so its workers keep running
-# on the `workers` pool, those nodes stay pinned by pods no controller will ever
-# delete, and the cluster bills spot nodes until a human notices — one incident
-# stranded 82 spot node-hours. So this script: routes CI off GAG, waits for the
-# in-flight workers to drain, and only then takes the pool to 0. A drain that
-# does not finish inside DRAIN_TIMEOUT fails the stop rather than scaling down,
-# because leaving the (small, fixed-size) system pool up costs far less than
-# stranding worker nodes, and it keeps the AGC alive to finish reaping.
+# Order matters: the system pool carries the tenant AGCs, and an AGC is the
+# only thing that reaps its worker pods. Scaling the pool to 0 with a job in
+# flight strands its workers on billable nodes
+# (docs/operations/troubleshooting.md § "Workers Left Behind by an AGC That Was
+# Down"). So this script routes CI off GAG, waits for the in-flight workers to
+# drain, and only then takes the pool to 0. A drain that does not finish inside
+# DRAIN_TIMEOUT fails the stop rather than scaling down: leaving the small
+# system pool up costs far less than stranding worker nodes, and it keeps the
+# AGC alive to finish reaping.
 #
-# The drain is cluster-wide on purpose: the resize below evicts every tenant's
-# AGC, so scoping it to one namespace (WORKER_POD_NAMESPACE) would scale down
-# under another tenant's live workers — the incident above. e2e-stop.sh scopes
-# its drain because it deletes one gateway and touches no other tenant.
+# The drain is cluster-wide on purpose: the resize evicts every tenant's AGC,
+# so scoping it to one namespace (WORKER_POD_NAMESPACE) would scale down under
+# another tenant's live workers. e2e-stop.sh scopes its drain because it
+# deletes one gateway and touches no other tenant.
 #
-# On timeout it reports why each pod is stuck and whether the drain was moving
-# at all, because those take opposite remedies: a converging drain just needs a
-# larger DRAIN_TIMEOUT, while a stalled one needs the stuck pods deleted and
-# will never clear on its own.
+# On timeout it reports why each pod is stuck and whether the drain was moving,
+# because those take opposite remedies: a converging drain needs a larger
+# DRAIN_TIMEOUT, while a stalled one needs the stuck pods deleted.
 #
 # Required env vars (export before running):
 #   PROJECT   GCP project ID (e.g. actions-gateway-dogfood)

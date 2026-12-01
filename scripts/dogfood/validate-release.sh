@@ -144,21 +144,11 @@ WORKERS_MAX_CAP=""
 WORKERS_MAX_RESTORE=""
 
 # The e2e tenant's ResourceQuota, and the rungs of the pre-acquisition admission
-# ladder its RunnerSet must publish. ci-e2e is authored at
-# v2, which is ScaleSet-only, so it advertises a capacity per long-poll and
-# attributes every withheld slot in status.withheldCapacity — the surface the
-# capacity leg reads. A classic-tier set would publish neither.
-#
-# All three rungs are asserted PRESENT rather than zero: withhold() writes an
-# explicit zero for every rung it evaluates, so an absent reason means the rung
-# was not evaluated at all.
-#
-# This sees the SCALE-SET tier only, because status.withheldCapacity is written
-# by that path alone — it cannot observe a rung missing from the classic tier.
-# The rung roster itself is already gated in both directions by
-# TestAdmissionRungParity_CoversEveryAdmitReason, which reads the
-# AdmitReason* declarations from source. What this adds is that the ladder was
-# evaluated at all against a live cluster, which no unit test can say.
+# ladder its RunnerSet must publish in status.withheldCapacity. All three are
+# asserted PRESENT rather than zero: withhold() writes an explicit zero for
+# every rung it evaluates, so an absent reason means the rung was not evaluated
+# at all. Scale-set tier only, which is the tier ci-e2e runs on. See
+# docs/operations/release.md § "The legs the gate runs", step 4.
 E2E_QUOTA="dogfood-e2e-quota"
 CAPACITY_RUNGS="quota capacity scaleup"
 
@@ -229,19 +219,13 @@ USAGE
 }
 
 # gh_retry ARGS... — run `gh ARGS...` with bounded retries on an exponential,
-# jittered schedule. One `HTTP 401: Bad credentials` at 645s of the settle
-# wait killed a v1.5.0-rc.1 run after 43 good polls, and twenty-odd calls
-# succeeded immediately afterwards: a token that had to be refreshed, not an
-# outage. An hour-long billable gate must absorb that rather than die on it.
+# jittered schedule (the same one as download-verified.sh), so one transient
+# denial does not end an hour-long billable gate.
 #
 # Every call routed through here is a READ, so a retry can only ask the same
 # question twice. `gh workflow run` deliberately is not one of them: a dispatch
 # that failed after GitHub accepted it would queue a second e2e run into the
 # concurrency group, which is the collision settle_e2e_lane exists to avoid.
-#
-# Same schedule as download-verified.sh — doubled, clamped, and jittered,
-# because a denial that is really a rate limit is not cleared by re-asking on a
-# fixed cadence.
 gh_retry() {
 	local rc=0
 	retry_backoff "$((GH_RETRIES + 1))" "${GH_RETRY_DELAY}" "${GH_RETRY_MAX_DELAY}" "gh $*" -- gh "$@" || rc=$?
@@ -272,18 +256,9 @@ scale_system_pool() {
 
 # quota_preflight — reserve the e2e and system pools' CPU ceilings out of the
 # project's global budget and derive what is left for `workers`, into
-# WORKERS_MAX_CAP. Runs BEFORE anything billable, like preflight_cosign.
-#
-# The gate is its own competitor: deploy_leg routes CI to GAG, whose
-# `workers` pool autoscales out of the same CPUS_ALL_REGIONS budget e2e_leg then
-# needs 16 vCPU from. When the budget cannot cover both, the e2e pool is the leg
-# that loses — the autoscaler reports FailedScaleUp, names no quota, and the
-# gate dies ~25 minutes in with a full cluster cycle already paid for. Two
-# v1.3.0-rc.5 runs went that way.
-#
-# Reading the budget live rather than assuming today's 64 is the point of the
-# check: the limit has already moved once, and the ceilings on the other side of
-# the arithmetic move whenever a pool is resized or a tenant is added.
+# WORKERS_MAX_CAP. Runs BEFORE anything billable, like preflight_cosign. The
+# budget is read live, never assumed. Why the gate reserves:
+# docs/operations/release.md § "The gate reserves the e2e pool's CPU budget".
 quota_preflight() {
 	# Pinned fail-closed for required_system_nodes below, which reads the
 	# deployed tenant AGCs off the active context.
@@ -345,12 +320,7 @@ quota_preflight() {
 # (which creates the pool at its full ceiling) and BEFORE start.sh routes CI:
 # once CI is routed the autoscaler grows the pool within seconds, and lowering
 # the ceiling under running nodes drains live jobs instead of preventing them.
-#
-# A no-op in the ordinary case, which is the intended shape. At today's 64-vCPU
-# budget the reservation leaves room for more `workers` nodes than the pool is
-# configured to run, so nothing is touched; the cap binds only when the budget
-# has shrunk relative to the cluster, which is exactly when the gate would
-# otherwise starve itself.
+# A no-op unless the budget has shrunk relative to the cluster.
 reserve_cpu_budget() {
 	# quota_preflight always runs first in main(); this is the guard against a
 	# future caller reordering them, since an empty cap would resize the pool to
@@ -398,16 +368,14 @@ restore_cpu_budget() {
 	WORKERS_MAX_RESTORE=""
 }
 
-# prewarm_e2e_node — start the e2e pool's first node without waiting for it, so the
-# Kata leg's cold path (node boot, CSI and scheduler placement, image pulls: 3m59s
-# from dispatch to runner on v2.0.1-rc.1) overlaps start.sh and e2e-start.sh
-# instead of following them. Called only after reserve_cpu_budget: the
-# node's vCPUs are inside the ceiling quota_preflight reserved, but `workers` is
-# capped only once reserve_cpu_budget has run, so raising it earlier would let the
-# two draw on the project quota unaccounted. --async returns once the resize is
-# submitted. Best-effort: a refused resize costs the saving, never the gate, and
-# e2e-start.sh and the autoscaler still bring the node up on demand. Skipped when
-# the kata leg is not selected, so a run that never uses the node never starts it.
+# prewarm_e2e_node — start the e2e pool's first node without waiting for it, so
+# the Kata leg's cold path (node boot, CSI and scheduler placement, image
+# pulls) overlaps start.sh and e2e-start.sh instead of following them. Called
+# only after reserve_cpu_budget: `workers` is capped only once that has run, so
+# raising the e2e pool earlier would let the two draw on the project quota
+# unaccounted. --async returns once the resize is submitted. Best-effort: a
+# refused resize costs the saving, never the gate. Skipped when the kata leg is
+# not selected.
 prewarm_e2e_node() {
 	leg_selected kata || return 0
 	echo "Starting the e2e pool's first node ahead of the Kata leg..."
@@ -514,31 +482,20 @@ dispatch_e2e_run() {
 	echo "  dispatched run is ${E2E_RESOLVED_RUN_ID}."
 }
 
-# e2e_leg — spin the on-demand e2e AGC, then dispatch the e2e matrix onto the
-# RC's GAG runners (run-scoped routing) and require it green. The e2e-window
-# pool sizing belongs to e2e-start.sh (it resizes to at least the derived
-# running size) — a fixed pre-resize here could briefly shrink a larger
-# pool and evict a tenant AGC. The AGC comes up before the dispatch: a job
-# queued against a scale set that never registers waits forever.
 # census_mirror_clients — the mirror census: every address that reached a registry
 # mirror, resolved to a pod or node, and whether each carries the
 # `actions-gateway/component: workload` label the shared topology's ingress peer
 # ANDs into its `from` element. A prediction of who that narrowing cuts off.
 #
-# It runs HERE rather than as a step in e2e-reusable.yml beside mirror-timing,
-# and the difference is a capability rather than a preference: mirror-timing
-# fetches over HTTP from inside the guest, while the census reads the mirror
-# pods' proxy logs and resolves addresses against THIS cluster's pods and nodes.
-# The e2e job's kubectl addresses the kind cluster `make e2e` stands up, not the
-# dogfood cluster, so the census can only be taken by something holding these
-# credentials.
+# It runs HERE rather than as a step in e2e-reusable.yml beside mirror-timing
+# because it reads the mirror pods' proxy logs and resolves addresses against
+# THIS cluster's pods and nodes, and the e2e job's kubectl addresses the kind
+# cluster `make e2e` stands up, not the dogfood cluster.
 #
-# Never gates, and the exit-1 case is the interesting one. 1 means a client
-# reached a mirror without the label, which predicts breakage for an adopter
-# running the SHARED topology — not for this cluster, which runs the isolated
-# one and applies no such narrowing. Failing a release on a finding about a
-# topology the candidate does not run would be wrong; losing the finding would
-# also be wrong, so it is reported loudly and the gate continues.
+# Never gates. Exit 1 means a client reached a mirror without the label, which
+# predicts breakage for an adopter running the SHARED topology, not for this
+# cluster, which runs the isolated one. So it is reported loudly and the gate
+# continues.
 census_mirror_clients() {
 	echo "Mirror client census (Q1048)..."
 	local rc=0
@@ -580,6 +537,12 @@ census_mirror_clients() {
 	return 0
 }
 
+# e2e_leg — spin the on-demand e2e AGC, then dispatch the e2e matrix onto the
+# RC's GAG runners (run-scoped routing) and require it green. The e2e-window
+# pool sizing belongs to e2e-start.sh: a fixed pre-resize here could briefly
+# shrink a larger pool and evict a tenant AGC. The AGC comes up before the
+# dispatch: a job queued against a scale set that never registers waits
+# forever.
 e2e_leg() {
 	echo "Spinning up the on-demand e2e tenant (e2e-start.sh)..."
 	bash "${SCRIPT_DIR}/e2e-start.sh"
@@ -609,16 +572,12 @@ e2e_leg() {
 	# they are cheap to get.
 	report_e2e_run "${run_id}"
 
-	# The mirror census, here and nowhere later. The AGC reaps a worker pod within
-	# a TTL of its job ending, and the script resolves every address that
-	# reached a mirror to a pod, so each minute after the run converts a
-	# resolvable client into an exit 2. Before the watch_rc check for
-	# mirror-timing's reason: a red matrix leaves a client set as informative as
-	# a green one's, and the booked window is the scarce resource.
-	# Kata only: its tenant is the one whose egress is mirror-only, which is
-	# what makes the client set complete. The DinD tenant is wired to the
-	# mirrors too, but a client there that skips them still succeeds,
-	# so its census would be a partial set nothing could size.
+	# The mirror census, here and nowhere later: the AGC reaps a worker pod within
+	# a TTL of its job ending, so each minute after the run converts a resolvable
+	# client into an exit 2. Before the watch_rc check, because a red matrix leaves
+	# a client set as informative as a green one's. Kata only: its tenant's egress
+	# is mirror-only, which is what makes the client set complete, while a DinD
+	# client that skips the mirrors still succeeds.
 	if [[ "${E2E_VARIANT:-kata}" == kata ]]; then
 		census_mirror_clients
 	fi
@@ -656,18 +615,12 @@ dind_leg() {
 }
 
 # dragonfly_leg — the e2e matrix on Kata again, with the registry mirrors
-# fetching through the Dragonfly seed peer instead of from their upstreams
-# directly. Kata because only its tenant's egress is mirror-only; DinD is wired
-# to the mirrors but keeps open egress, so a pull there that skips the
-# back end still succeeds and the leg could not show it was on the path. A red matrix fails the gate, as on the other two legs.
-#
-# A green matrix alone says nothing about Dragonfly, because the mirrors serve
-# either way, so e2e_leg also takes dragonfly_readings. After dind_leg, which
-# leaves the DinD tenant up and E2E_VARIANT exported as dind.
-#
-# It also installs the node client, so the worker images are pulled
-# through it: this leg is the one full e2e run that recipe gets.
-# E2E_DRAGONFLY_NODES=0 runs the leg without it.
+# fetching through the Dragonfly seed peer and the node client installed
+# (E2E_DRAGONFLY_NODES=0 runs it without). A red matrix fails the gate; a green
+# one says nothing about Dragonfly, so e2e_leg also takes dragonfly_readings.
+# Runs after dind_leg, which leaves the DinD tenant up and E2E_VARIANT exported
+# as dind. Why Kata: docs/operations/release.md § "The legs the gate runs",
+# step 9.
 dragonfly_leg() {
 	echo "Taking the DinD e2e tenant down for the Kata + Dragonfly one (e2e-stop.sh)..."
 	bash "${SCRIPT_DIR}/e2e-stop.sh"
@@ -772,10 +725,9 @@ dragonfly_interrupted() {
 }
 
 # dragonfly_readings — the readings that make a Dragonfly leg say something
-# about Dragonfly: Phase 3 of the Dragonfly back-end plan, beside the matrix and the census. Readings, not gates: each records
-# pass, finding or not-taken and the function returns 0 whatever it finds,
-# because each is evidence about the back end rather than about whether the
-# matrix ran.
+# about Dragonfly. Readings, not gates: each records pass, finding or not-taken
+# and the function returns 0 whatever it finds (what each means:
+# docs/operations/release.md § "The legs the gate runs", step 9).
 #
 # Taken at once, since the two worker probes each wait out a timeout
 # that is the expected answer, and emitted in a fixed order. The seed lane is
@@ -1046,16 +998,14 @@ b=\$(curl -sk -o /dev/null -w '%{http_code}' --max-time 20 -x ${DRAGONFLY_PROXY}
 	fi
 }
 
-# report_e2e_run <run-id> — render the run's JUnit report into this terminal.
-# The dispatched run already writes it to its own job summary; this is the copy
-# for an operator who is watching from here and should not have to open a
-# browser to find out which spec failed.
+# report_e2e_run <run-id> — render the run's JUnit report into this terminal, so
+# an operator watching from here does not have to open a browser to find out
+# which spec failed.
 #
 # Wholly best-effort: an artifact that is missing (a run that died before the
-# suite wrote one) must not turn into a second, misleading failure on top of the
-# real one. Not gh_retry for the same reason — a run with no artifact is the
-# expected miss here, and retrying it would spend the whole backoff schedule
-# before printing the line that says so.
+# suite wrote one) must not turn into a second, misleading failure. Not
+# gh_retry for the same reason: a missing artifact is the expected miss here,
+# and retrying it would spend the whole backoff schedule first.
 report_e2e_run() {
 	# A folder per run: gh refuses to extract e2e-report.xml over an existing
 	# one, so legs sharing a folder read as a missing artifact after the first.
@@ -1105,31 +1055,14 @@ capture_worker_sizing() {
 	return 0
 }
 
-# sizing_leg — assert the v1.3 headline sizing profiles actually actuated on
-# real workers. Without this the gate can pass having exercised NONE of them:
-# a profile that falls back to Static still provisions a healthy pod and still
-# runs the matrix green, so every other leg here would report success while the
-# release's headline feature sat inert, the shape of a
-# gate that cannot observe the thing it gates.
-#
-# The two profiles are asserted differently ON PURPOSE:
-#   NodeShare  — hard failure. It needs no sample history, so it MUST be Active
-#                whenever the overlay is applied. Anything else is a defect.
-#   Throughput — reported, never fatal. It needs >=20 samples per template
-#                container (usage.MinSamplesForDrift), which the CI tenant's
-#                ordinary traffic supplies, not this gate's ~7-job matrix. A
-#                release must not be blocked on history maturing — but shipping
-#                the profile unvalidated must not be SILENT either.
-# Binpack is already live-validated and is not re-asserted here.
-#
-# Sampling is UNCONDITIONAL: the sampler tracks every worker pod carrying
-# provisioner.LabelRunnerSet in the namespace and the reconciler persists
-# status.sizingRecommendation whether or not spec.sizing is set, and the
-# aggregate re-seeds from that status — so history accrues without the profile
-# and survives stop/start rather than being re-earned. That makes the two
-# non-Active states different diagnoses, which is why the report below splits
-# them: an EMPTY state means the CR never reached the cluster, and only
-# AwaitingSamples means history is genuinely short.
+# sizing_leg — assert the sizing profiles actually actuated on real workers: a
+# profile that falls back to Static still provisions a healthy pod and runs the
+# matrix green. NodeShare is a hard failure unless Active; Throughput is
+# reported, never fatal, since its samples come from the CI tenant's ordinary
+# traffic. An EMPTY state means the CR never reached the cluster, and only
+# AwaitingSamples means history is short, so the report splits them. The table
+# and the reasons: docs/operations/release.md § "The legs the gate runs",
+# step 3.
 sizing_leg() {
 	gke_get_credentials_and_verify "${PROJECT}" "${ZONE}" "${CLUSTER}"
 	echo "Asserting the v1.3 sizing profiles actuated on real workers..."
@@ -1285,32 +1218,12 @@ capacity_wait_quota_slots() {
 	return 1
 }
 
-# capacity_leg — assert the pre-acquisition admission ladder is evaluated
-# on real infra, and drive its quota rung through bind and release.
-#
-# Without this the gate can pass having exercised NONE of the ladder. Every
-# other leg builds an autoscaling cluster with headroom and asks for two
-# workers, which is the one shape under which no rung ever binds — so a ladder
-# that silently stopped being evaluated against real infra would leave every leg
-# here green. Same failure shape as the sizing leg above: a
-# gate that cannot observe the thing it gates.
-#
-# The three assert different things ON PURPOSE:
-#   evaluated — hard failure, and cheap: it needs no constraint to detect.
-#               withhold() writes an explicit zero for every rung it evaluates,
-#               so an ABSENT reason means the rung was skipped entirely.
-#               TestAdmissionRungParity_CoversEveryAdmitReason already
-#               gates the rung ROSTER both ways in unit tests; this says the
-#               ladder ran here, on this cluster.
-#   binding   — hard failure, quota rung only. Driven by tightening the tenant's
-#               own ResourceQuota to zero headroom, which is reversible, costs
-#               no nodes, and needs no scale-up.
-#   verdict   — hard failure, placeability rung only. The rung's withheldCapacity
-#               zero says the LADDER ran; it does not say the GATE did, because
-#               withhold() writes that zero whether or not the set opted in. The
-#               WorkerCapacityDeclined condition is the opt-in's own evidence, and
-#               mode Off removes it rather than publishing False. See
-#               capacity_gate_verdict.
+# capacity_leg — assert the pre-acquisition admission ladder is evaluated on
+# real infra, and drive its quota rung through bind and release. Three hard
+# failures: every rung evaluated (an ABSENT reason means the rung was skipped),
+# the quota rung binding under a ResourceQuota tightened to zero headroom, and
+# the placeability rung publishing a verdict (capacity_gate_verdict). What each
+# proves: docs/operations/release.md § "The legs the gate runs", step 4.
 #
 # The placeability rung's NEGATIVE verdict is still not driven: binding it needs a
 # worker pod the cluster cannot place, and an autoscaling cluster answers that by
@@ -1425,27 +1338,15 @@ capacity_leg() {
 	capacity_gate_verdict
 }
 
-# capacity_gate_verdict — assert the placeability rung published a real verdict for
-# this tenant, which is the half of the placeability check that needs no
-# unplaceable pod.
-#
-# The rung's withheldCapacity zero, asserted above, says the LADDER ran. It does not
-# say the gate did: withhold() writes that zero whether or not the set opted in, and
-# mode Off REMOVES WorkerCapacityDeclined rather than publishing it False. So the
-# condition's presence is the only evidence on this cluster that the opt-in path
-# evaluates end to end — that the CRD carries the field, the AGC implements the mode,
-# and the gateway's clusterCapacity reached the verdict.
-#
-# The NEGATIVE verdict is still not driven: it needs a worker pod the cluster cannot
-# place, and this pool autoscales, so it answers unplaceability by growing a node.
-# TODO(Q1025): drive that half.
-#
-# What is asserted is PRESENCE, which survives a stale value: the condition shares
-# applyWorkerCapacityConditions with withheldCapacity, so on an idle set its VALUE
-# can be up to a resync stale. Presence cannot be — the condition is only ever
-# written by a set that opted in, and nothing clears it while the opt-in stands, so
-# a stale CapacityAvailable still proves the path evaluated. The decline branch is
-# the one that reads a value, and it reports rather than asserts.
+# capacity_gate_verdict — assert the placeability rung published a real verdict
+# for this tenant: the WorkerCapacityDeclined condition is PRESENT. The rung's
+# withheldCapacity zero is written whether or not the set opted in, and mode
+# Off removes the condition rather than publishing it False, so presence is the
+# only evidence that the opt-in path evaluates end to end. Presence also
+# survives a stale value; the decline branch is the one that reads a value, and
+# it reports rather than asserts. See docs/operations/release.md § "The legs
+# the gate runs", step 4.
+# TODO(Q1025): drive the NEGATIVE verdict (see capacity_leg).
 capacity_gate_verdict() {
 	local status reason message
 	status="$(capacity_gate_field status)"
@@ -1513,16 +1414,13 @@ preflight_cosign() {
 }
 
 # soak_leg — the v2 GA soak reading that every kind reconciles on this cluster.
-#
-# This is a READING, not a gate. A criterion closes when evidence exists, and a negative
-# reading is the release working: it names the shape fix still needed. So a reading that
-# comes back bad is reported and recorded, and only a reading that could not be TAKEN is
-# worth failing over — and not even then, because the candidate is sound either way.
+# A READING, not a gate: a bad reading is reported and recorded, and the
+# candidate stands (docs/operations/release.md § "The legs the gate runs",
+# step 6).
 #
 # Placed after crd-smoke and before teardown: the readings need the control
-# plane and a live GMC and none needs workers, so this is the cheapest point in
-# the window at which all are available. The mirror census cannot live here for the opposite reason — it needs
-# workers, which are reaped long before this line.
+# plane and a live GMC and none needs workers. The mirror census cannot live
+# here for the opposite reason: it needs workers, which are reaped long before.
 soak_leg() {
 	gke_get_credentials_and_verify "${PROJECT}" "${ZONE}" "${CLUSTER}"
 
@@ -1719,10 +1617,8 @@ stored_versions_not_v2() {
 # actions-gateway.com CRD's storedVersions reads [v2].
 #
 # Mutates dogfood for good: once pruned, storedVersions stays [v2], so later runs
-# take the sweep's "nothing to do" path and still assert the reading. The sweep's
-# own preconditions (every CRD storing v2, no EgressProxy naming a CiliumFQDN or
-# CalicoFQDN alias) are checked by its dry run, which writes nothing and names
-# what blocks it.
+# take the sweep's "nothing to do" path and still assert the reading. The
+# sweep's dry run checks its own preconditions and writes nothing.
 storage_leg() {
 	await_publish_run || return 1
 	gke_get_credentials_and_verify "${PROJECT}" "${ZONE}" "${CLUSTER}"
@@ -1825,11 +1721,10 @@ arm_teardown() {
 # step is guarded so one failure does not skip the rest. On failure, diagnostics
 # are captured FIRST — the scale-down below destroys the evidence.
 #
-# stop.sh waits for in-flight workers before scaling down and fails rather than
-# stranding them, so the guard below can leave the system pool up. That
-# is the cheaper failure: two e2-standard-2 nodes still billing beats worker
-# nodes pinned by pods no AGC is left alive to reap. The lease stays held in
-# that case, so --reclaim retries the stop scripts once the drain can finish.
+# stop.sh fails rather than stranding in-flight workers, so the guard below can
+# leave the system pool up, which is the cheaper failure. The lease stays held
+# in that case, so --reclaim retries the stop scripts once the drain can
+# finish.
 teardown() {
 	local rc="$?"
 	# A hangup leaves nobody to want the cluster up, and a second one arrives
@@ -1914,10 +1809,8 @@ teardown() {
 }
 
 # progress_reset_unless_held — empty the previous run's phase stream, so that
-# nothing can read it as this run's during the minutes a preflight takes. A
-# settle wait alone can run to E2E_WAIT_TIMEOUT, and a spent stream still holds
-# its terminal event: release-sentinel.sh read a `passed` left by an earlier RC
-# and published it as a verdict for a run that had not started.
+# nothing can read its terminal event as this run's during the minutes a
+# preflight takes (docs/operations/release.md § "Where is it right now?").
 #
 # Held is the state that must not be cleared: a live gate may own that stream,
 # and lease_acquire refuses this run moments later anyway. Unknown is treated
@@ -1934,19 +1827,12 @@ progress_reset_unless_held() {
 # before this run spends anything. CONFIRM=1 asks first (the --reclaim entry;
 # the gate proper has already confirmed the same target).
 #
-# The lease is the only trigger. Nodes being up is not evidence of an orphan —
-# an operator debugging by hand leaves exactly that state, and tearing theirs
-# down would be worse than the leak this fixes — so `free` returns having
-# touched nothing, and a `foreign` record (one it cannot attribute) or an
-# `unknown` one (the read failed) is reported rather than acted on.
-#
-# A live lease is the two-sessions-at-once case, wherever the other gate runs:
-# refuse, and touch nothing. Both gates would otherwise fight over the pool size
-# and each other's teardown.
-#
-# An orphaned lease is taken over before anything is torn down, and renewed
-# while the stop scripts drain, so a second reclaimer cannot run alongside and
-# a gate that starts after this one cannot be torn down by it.
+# The lease is the only trigger: `free` returns having touched nothing, a
+# `foreign` or `unknown` record is reported rather than acted on, and a live
+# lease is refused. An orphaned lease is taken over before anything is torn
+# down and renewed while the stop scripts drain, so a second reclaimer cannot
+# run alongside. Why: docs/operations/release.md § "A killed gate is reclaimed
+# by the next one".
 reclaim_orphaned_gate() {
 	local confirm="${1:-0}" state
 	state="$(lease_state "${PROJECT}" "${ZONE}" "${CLUSTER}")"

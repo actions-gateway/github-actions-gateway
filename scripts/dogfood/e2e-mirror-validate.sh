@@ -36,10 +36,8 @@ PROBE_IMAGE="curlimages/curl:8.10.1"
 
 # --- the instance table ------------------------------------------------------
 #
-# One row per upstream: <instance> <repository> <reference>. The instance set is
-# the five of the measured e2e job-time inventory (plan §2.2 as corrected by
-# §2.5); the refs are one real pull per upstream, taken from that same inventory
-# so each probe exercises a path the suite actually walks.
+# One row per upstream: <instance> <repository> <reference>, each ref a pull
+# the e2e suite actually makes.
 #
 # Kept as data rather than derived from the live Deployments on purpose: derived,
 # a missing instance would shrink the battery instead of failing it, and every
@@ -74,11 +72,9 @@ MIRROR_CONTAINER="registry"
 # `<instance> <check> <value>` line per probe and nothing else, so the grader
 # parses a fixed shape rather than curl's or the registry's prose.
 #
-# Every curl carries `|| true`: a connection refused by NetworkPolicy is a
-# finding to report, not a reason for the pod to exit before the later probes
-# run. Every probe here addresses 5000 and carries an HTTP status, so a
-# connection the dataplane never completes surfaces as an empty value, which the
-# grader reports as an unreported check rather than as a status.
+# Every curl carries `|| true`, so a refused connection does not end the pod
+# before the later probes run: its value is whatever curl printed for a request
+# that got no response (`000` on curl 8.7.1), which the grader fails.
 mirror_probe_script() {
 	local ns="$1" row instance repo ref
 	local accept='application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json'
@@ -104,11 +100,8 @@ mirror_probe_script() {
 # `PASS`/`FAIL <reason>` line per expected check, in table order. Exits 1 if any
 # check failed OR did not report.
 #
-# The missing-line case is the whole reason this is a function rather than a
-# grep. A probe pod that is evicted, times out, or dies before its first echo
-# produces empty output, and a grader that walks what it received reports zero
-# failures over it — a green verdict from an instrument that ran nothing. So the
-# expected set is the table, not the transcript, and an absent line is a FAIL
+# The expected set is the table, not the transcript: a probe pod that died
+# before its first echo produces empty output, and an absent line is a FAIL
 # with its own reason.
 grade_probe_output() {
 	local -A seen=()
@@ -171,21 +164,17 @@ probe_pod_overrides() {
 
 # check_instance_objects — grade the two checks that are properties of the
 # Deployment rather than of a request: `available` and `debug`. Reads each
-# instance by name rather than listing the label, for the reason the instance
-# table gives: a listing shrinks the battery when an instance is missing instead
-# of failing it.
+# instance by name rather than listing the label, so a missing instance fails
+# the battery instead of shrinking it.
 #
 # One read per instance, three fields, pipe-separated. Both the env name and its
-# value are read because they answer different halves: an entry present with an
-# empty value is what unbinds :5001, while no entry at all leaves the bundled
-# config's listener bound. kubectl's jsonpath renders those identically on the
-# value alone, so reading only the value would grade the dangerous state green.
-# A kubectl that fails outright leaves all three empty, which fails both checks.
+# value are read: an entry present with an empty value is what unbinds :5001,
+# no entry at all leaves the listener bound, and kubectl's jsonpath renders the
+# two identically on the value alone. A kubectl that fails outright leaves all
+# three empty, which fails both checks.
 #
-# The container is selected by name rather than by index: a sidecar prepended to
-# the pod would shift index 0, and the env read would then come back empty and
-# fail with a reason line describing a missing variable rather than the wrong
-# container.
+# The container is selected by name, so a sidecar prepended to the pod cannot
+# shift the read onto the wrong container.
 check_instance_objects() {
 	local row instance repo ref raw status envname envvalue failed=0
 	local c="containers[?(@.name==\"${MIRROR_CONTAINER}\")]"

@@ -1,37 +1,24 @@
 #!/usr/bin/env bash
-# Delete the dogfood GKE cluster outright — the "not needed for a while" state,
-# one level beyond `stop.sh`.
+# Delete the dogfood GKE cluster outright — one level beyond `stop.sh`, which
+# scales to 0 nodes and keeps everything inside (restart is `start.sh`, ~5 min).
+# This destroys everything inside the cluster; recreate is a full bootstrap,
+# `setup.sh` plus `e2e-setup.sh` for the e2e tenant (~20 min), not a resume.
 #
-#   stop.sh    Scale to 0 nodes. Cluster object survives; GAG install, tenant
-#              CRs, cert-manager PKI, and the GitHub App secret all persist.
-#              Restart is `start.sh` (~5 min). Use between CI sessions — this
-#              is the normal at-rest state.
-#   delete.sh  Delete the cluster object. Everything inside it is destroyed.
-#              Recreate is `setup.sh` (+ `e2e-setup.sh` for the e2e tenant),
-#              which is a full bootstrap (~20 min), not a resume.
+# Deleting is NOT a cost optimisation: a zonal Standard cluster is free, one
+# per billing account, so at 0 nodes `stop.sh` already bills $0.00/hr. Delete
+# when the environment is done with for the foreseeable future, when the
+# cluster has drifted (hand-made pools, hand-patched objects) and recreating is
+# the cheapest way back onto the scripted shape, or when the free
+# zonal-cluster slot is wanted for something else.
 #
-# Deleting is NOT a cost optimisation. The dogfood cluster is a zonal Standard
-# cluster, one of which is free per billing account, so at 0 nodes it already
-# bills $0.00/hr — `stop.sh` captures the entire saving. Delete for one of the
-# real reasons instead:
-#   - Done with the environment for the foreseeable future and you would rather
-#     not leave a cluster lying around accruing config drift.
-#   - The cluster HAS drifted (hand-made pools, hand-patched objects) and you
-#     want it converged back onto the scripted shape — recreate is the cheapest
-#     way to get a known-good environment.
-#   - The free zonal-cluster slot is wanted for something else.
-# If the goal is just "stop paying for it", run stop.sh and stop reading here.
+# Survives, so recreate is possible: the GCP project, billing link, enabled
+# APIs, quota, the GitHub App and its installation, and the App private key in
+# the local Keychain. This script deletes ONLY the cluster.
 #
-# What survives a delete (so recreate is possible): the GCP project, billing
-# link, enabled APIs, quota, the GitHub App and its installation, and the App
-# private key in the local Keychain. This script deletes ONLY the cluster — it
-# never touches the project or the App.
-#
-# What does NOT survive: the GAG control-plane install, all tenant namespaces
-# and CRs, the cert-manager CA and every cert minted from it, the per-tenant
+# Does NOT survive: the GAG control-plane install, all tenant namespaces and
+# CRs, the cert-manager CA and every cert minted from it, the per-tenant
 # metrics PKI, the in-cluster GitHub App secret, and every node pool including
-# any created by hand. Recreate rebuilds these from scratch; it does not
-# restore them.
+# any created by hand.
 #
 # Required env vars (export before running):
 #   PROJECT   GCP project ID (e.g. actions-gateway-dogfood)

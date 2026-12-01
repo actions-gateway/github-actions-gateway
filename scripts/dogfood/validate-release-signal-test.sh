@@ -6,20 +6,18 @@
 #
 # Bash runs an EXIT trap after an untrapped signal with the last command's
 # status, 0, so without the gate's signal traps a Ctrl-C, a `kill` or a closed
-# terminal reaches teardown as a pass: no failure event, no diagnostics, and a stream still
-# reading `running`. A closed terminal also fails teardown's first echo, and
-# errexit ends the trap there with the nodes still billing.
+# terminal reaches teardown as a pass. A closed terminal also fails teardown's
+# first echo, and errexit ends the trap there with the nodes still billing.
 #
 # Each case runs a real gate process: validate-release.sh sourced with its
-# teardown armed by arm_teardown, as main() arms it, around one step that
-# blocks. Cluster calls and the stop scripts are stubbed; the stubs print before
-# they log, as the real stop scripts print before they act, so an output that
-# is gone fails them the way it fails the real ones. python3 starts each gate in
-# a session of its own with INT, TERM and HUP at their defaults, delivers the
-# ending, and reports the gate's exit status. A closed terminal is a pty whose
-# session leader stands in for the shell, resending the hangup to its job as
-# bash does: on macOS closing the master HUPs the session leader alone. Nothing
-# touches a cluster.
+# teardown armed by arm_teardown, around one step that blocks. Cluster calls
+# and the stop scripts are stubbed; the stubs print before they log, as the
+# real stop scripts print before they act, so an output that is gone fails them
+# the same way. python3 starts each gate in a session of its own with INT, TERM
+# and HUP at their defaults, delivers the ending, and reports the gate's exit
+# status. A closed terminal is a pty whose session leader resends the hangup to
+# its job as bash does: on macOS closing the master HUPs the session leader
+# alone. Nothing touches a cluster.
 set -euo pipefail
 shopt -s inherit_errexit
 

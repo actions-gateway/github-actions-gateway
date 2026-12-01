@@ -10,11 +10,9 @@
 # enabled). This script does NOT create the project or link billing — those
 # are one-time, account-scoped, and awkward to script idempotently.
 #
-# Fully idempotent: every step is guarded or uses an apply/upsert, so it is
-# safe to run with some of the work already done (e.g. cluster created but GAG
-# not yet installed) and safe to re-run after a partial failure. The gcloud
-# cluster/node-pool creates are skipped when the resource already exists;
-# helm uses `upgrade --install`; kubectl objects are server-side upserted.
+# Idempotent: the gcloud cluster and node-pool creates are skipped when the
+# resource already exists, helm uses `upgrade --install`, and kubectl objects
+# are server-side upserted, so it is safe to re-run after a partial failure.
 #
 # Required env vars (export before running):
 #   PROJECT          GCP project ID (e.g. actions-gateway-dogfood)
@@ -31,17 +29,16 @@
 #                    fail if it is absent or names a different App or installation.
 #                    For CI, which has no keychain; rotating the key still
 #                    needs a keychain run.
-#   GAG_IMAGE_TAG    Git ref (SHA, branch, or tag) identifying the GAG control-
-#                    plane build to install (default below). It is used TWICE and
-#                    must resolve BOTH ways: (a) as a published image tag under
+#   GAG_IMAGE_TAG    Git ref (SHA, branch, or tag) of the GAG control-plane build
+#                    to install (default below). It must resolve BOTH ways: as a
+#                    published image tag under
 #                    ghcr.io/actions-gateway/{gmc,agc,proxy,wrapper}:<ref>, and
-#                    (b) as a git object git-archived for the matching v2 CRD chart
-#                    (install_crds). The single ref keeps the image and the CRD
-#                    chart on the SAME code, so the v2 alpha schema can never drift
-#                    between them. Dogfood deliberately exercises PRE-RELEASE code,
-#                    so this is NOT limited to cut `v*` releases: point it at any
-#                    ref whose CRD chart stores v2 and whose control-plane image has been built + pushed
-#                    to GHCR. Build one for a ref with (amd64 GKE nodes):
+#                    as a git object git-archived for the matching v2 CRD chart
+#                    (install_crds), so the image and the CRD schema cannot
+#                    drift apart. Not limited to cut `v*` releases: any ref
+#                    whose CRD chart stores v2 and whose images have been
+#                    pushed to GHCR works. Build one for a ref with (amd64 GKE
+#                    nodes):
 #                      SHA=<ref>; GIT_SHA="$SHA" docker buildx bake gmc agc proxy wrapper \
 #                        --set '*.platform=linux/amd64' \
 #                        --set "gmc.tags=ghcr.io/actions-gateway/gmc:$SHA" \
@@ -64,13 +61,8 @@ source "${REPO_ROOT}/scripts/dogfood/lib/gmc.sh"
 # fails. Any git ref with a GHCR image works: a `v*` tag is published by the
 # pipeline, while a plain main SHA has to be built + pushed by hand (see the
 # GAG_IMAGE_TAG note above). `latest` is never published, so never float to it.
-#
-# This default only ever moves forward, and re-running with it must never roll the
-# cluster BACK. The script is advertised as safe to re-run, so a default older than
-# what is deployed turns an innocuous re-run into a silent downgrade of the whole
-# control plane — CRDs included. That is not hypothetical: the default sat at a
-# ref weeks older than the code dogfood ran, so a defaults run would have
-# withdrawn the capacity-gate rung.
+# This default only ever moves forward: one older than what is deployed turns
+# a re-run into a silent downgrade of the whole control plane, CRDs included.
 # When you pin a newer ref by hand, update this line in the same change.
 GAG_IMAGE_TAG="${GAG_IMAGE_TAG:-v1.10.0-rc.2}"
 
@@ -111,14 +103,10 @@ create_cluster() {
 	# Standard zonal cluster — one free per billing account, no cluster fee.
 	# --enable-dataplane-v2: Cilium CNI that enforces NetworkPolicy (GAG needs it).
 	# --workload-pool: Workload Identity. Control-plane-only here (node pools opt
-	# in per-pool via --workload-metadata), but it is a HARD PREREQUISITE of the
-	# Part F e2e pool, whose --workload-metadata=GKE_METADATA is rejected with a
-	# 400 without it. Omitting it here is invisible until
-	# e2e-setup.sh runs, and can then only be repaired by a separate control-plane
-	# update — so create the cluster right the first time. This flag was
-	# missing from the script while the runbook's Part A3 documented it, because
-	# every previous run took the "already exists" branch against a cluster that
-	# had had Workload Identity retrofitted by hand.
+	# in per-pool via --workload-metadata), but a HARD PREREQUISITE of the e2e
+	# pool, whose --workload-metadata=GKE_METADATA is rejected with a 400 without
+	# it. Omitting it is invisible until e2e-setup.sh runs, and can then only be
+	# repaired by a separate control-plane update.
 	# No autoscaling on default-pool — it's manually scaled 0/1 to stop/start.
 	gcloud container clusters create "${CLUSTER}" \
 		--project="${PROJECT}" \
@@ -147,14 +135,11 @@ create_worker_pool() {
 	# Taint keeps GMC/AGC/proxy off worker nodes; worker pods tolerate it.
 	# disk-type=pd-standard (HDD), NOT the GKE default pd-balanced (SSD-class):
 	# pd-balanced counts against the 500 GB regional SSD_TOTAL_GB quota, so a
-	# 100 GB balanced boot disk per worker capped the pool at ~4 nodes —
-	# a self-inflicted ceiling, not a real quota shortage. pd-standard counts
-	# against DISKS_TOTAL_GB (4096 GB) instead, so worker capacity becomes
-	# CPU/mem-bound (200 CPU quota), not SSD-bound. The CI job classes are Go
-	# build/test/lint/envtest — CPU/mem-bound, not scratch-IOPS-bound — so HDD is
-	# fine; the 100 GB size is kept for container-image pull scratch. This lifts
-	# max-nodes 4->8 within the existing quota (no quota bump). See the
-	# dogfood-runner-rightsizing plan (indexed in docs/plan/README.md).
+	# 100 GB balanced boot disk per worker caps the pool at ~4 nodes. pd-standard
+	# counts against DISKS_TOTAL_GB (4096 GB) instead, so worker capacity is
+	# CPU/mem-bound (200 CPU quota). The CI job classes are Go
+	# build/test/lint/envtest, CPU/mem-bound rather than scratch-IOPS-bound, so
+	# HDD is fine; the 100 GB size is kept for container-image pull scratch.
 	gcloud container node-pools create workers \
 		--project="${PROJECT}" \
 		--cluster="${CLUSTER}" \
@@ -180,27 +165,15 @@ create_worker_od_pool() {
 		return
 	fi
 	echo "Creating on-demand worker node pool (fixed size, starts at 0)..."
-	# The `workers` pool above is spot, which is the right default for routine CI:
-	# cheap, and a preemption just re-runs a job. It is the WRONG shape for a
-	# benchmark. One run chased a job-starvation signal that turned out to be spot
-	# preemption mid-burst (nodes dropping 3->1) rather than anything in GAG; the
-	# run only became readable once it was pinned to a non-preemptible pool, where
-	# all nodes stayed Ready across 58 monitor samples and the phantom starvation
-	# did not recur. The protocol benchmarks used the same pool for the same
-	# reason. See the gke-dogfood-turnup-findings and
-	# q260-fanout-completion-reconciliation plans (indexed in
-	# docs/plan/README.md).
-	#
+	# The `workers` pool above is spot, the right default for routine CI (cheap,
+	# and a preemption just re-runs a job) and the WRONG shape for a benchmark,
+	# where preemption mid-burst reads as job starvation. This pool is on-demand.
 	# Deliberately NOT autoscaled: a benchmark wants a fixed, known node count so
-	# the capacity under test is a constant, not something the autoscaler moves
-	# mid-run. Size it per run with `ops.sh pool-scale workers-od <n>` and return
-	# it to 0 afterwards — at 0 nodes it costs nothing, so it is safe to leave in
-	# place between campaigns.
-	#
-	# pd-standard for the same quota reason as `workers`: pd-balanced boot
-	# disks count against the 500 GB regional SSD quota and capped this pool at ~4
-	# nodes. Same taint as `workers` so the identical worker-pod toleration
-	# schedules onto either pool.
+	# the capacity under test is a constant. Size it per run with
+	# `ops.sh pool-scale workers-od <n>` and return it to 0 afterwards; at 0 nodes
+	# it costs nothing, so it is safe to leave in place between campaigns.
+	# pd-standard for the same quota reason as `workers`, and the same taint so
+	# the identical worker-pod toleration schedules onto either pool.
 	gcloud container node-pools create workers-od \
 		--project="${PROJECT}" \
 		--cluster="${CLUSTER}" \
@@ -236,18 +209,12 @@ preflight() {
 
 # ---------------------------------------------------------------------------
 # Parts B2–B3 (prereq) — the v2 CRDs ship in a separate, opt-in chart
-# (actions-gateway-crds-v2) because bundling them would push the main chart's
-# release Secret past its 1 MiB limit. This GMC build runs its v2 controllers
-# unconditionally, so without the v2 CRDs it error-loops and the IP-range
-# reconciler fails to list EgressProxies. Install them alongside the GMC.
-#
+# (actions-gateway-crds-v2). The GMC runs its v2 controllers unconditionally,
+# so without them it error-loops; install them alongside the GMC.
 # CRITICAL: install the CRDs from the SAME ref as the GMC image (GAG_IMAGE_TAG),
-# not the local worktree. The v2 alpha API schema drifts between refs (e.g.
-# ActionsGateway spec.githubAppRef in v1.1.0-rc.2 became the spec.credentials
-# discriminated union in v1.1.0-rc.3); a mismatch makes
-# every reconcile fail validation ("unknown field" / "spec.X: Required value"),
-# and a stale githubAppRef CRD silently drops the credential so the AGC
-# crash-loops on a missing App key. git-archive pins the CRDs to the image's tag.
+# not the local worktree. The v2 schema drifts between refs, and a mismatch
+# makes every reconcile fail validation ("unknown field" / "spec.X: Required
+# value"). git-archive pins the CRDs to the image's tag.
 # ---------------------------------------------------------------------------
 
 # A 1.x CRD's conversion webhook carries a caBundle another field manager set, which
@@ -276,17 +243,13 @@ install_crds() {
 	trap 'rm -rf "${crd_src:-}"' EXIT
 	git -C "${REPO_ROOT}" archive "${GAG_IMAGE_TAG}" charts/actions-gateway-crds-v2 \
 		| tar -x -C "${crd_src}"
-	# apply-render, NOT `helm upgrade --install`. The rendered chart can
-	# exceed Helm's 1 MiB release-Secret limit, so Helm cannot be relied on to store the
-	# release and `helm install`/`upgrade` fails outright. Render the chart and
-	# apply it server-side instead — the supported, deliberate install≡upgrade
-	# path (also clears kubectl's 256 KB client-side-apply annotation ceiling that
-	# each ~1.16 MB RunnerTemplate CRD blows on its own). Dogfood deliberately uses
-	# the from-source render (not the signed release asset): it installs a locally
-	# git-archived chart at an arbitrary build tag to exercise pre-release code, so
-	# it cannot depend on the release-only `v*` asset. --force-conflicts takes field
-	# ownership from any older helm-installed release of this chart so re-runs stay
-	# idempotent.
+	# apply-render, NOT `helm upgrade --install`: the rendered chart exceeds Helm's
+	# 1 MiB release-Secret limit, and server-side apply also clears kubectl's
+	# 256 KB client-side-apply annotation ceiling
+	# (docs/design/appendix-h-v2-api-decomposition.md §H.13). Rendered from source,
+	# not the signed release asset, because dogfood installs a git-archived chart
+	# at an arbitrary build tag. --force-conflicts takes field ownership from any
+	# older helm-installed release of this chart so re-runs stay idempotent.
 	helm template actions-gateway-crds-v2 \
 		"${crd_src}/charts/actions-gateway-crds-v2" \
 		--namespace gmc-system >"${crd_src}/crds.yaml"
@@ -492,14 +455,13 @@ EOF
 }
 
 # ---------------------------------------------------------------------------
-# Part B6b — Athens in-cluster Go module proxy. Athens caches Go
-# modules so vendor-check/tidy-check can run on GAG runners without external
-# egress to proxy.golang.org. The Athens pod (app=athens) is not labelled
-# actions-gateway/component=workload, so it is not covered by the workload
-# NetworkPolicy and retains free egress to fetch modules. Worker pods reach
-# Athens via an additive NetworkPolicy in deploy/athens/networkpolicy.yaml
-# that opens port 3000 from workload pods to Athens pods. Workers are wired
-# via GOPROXY/GONOSUMDB env vars in the RunnerTemplate (Part B7 below).
+# Part B6b — Athens in-cluster Go module proxy, so vendor-check/tidy-check run
+# on GAG runners without egress to proxy.golang.org. The Athens pod
+# (app=athens) is not labelled actions-gateway/component=workload, so the
+# workload NetworkPolicy does not cover it and it keeps free egress to fetch
+# modules. Workers reach it through the additive policy in
+# deploy/athens/networkpolicy.yaml (port 3000), and are wired by
+# GOPROXY/GONOSUMDB env vars in the RunnerTemplate (Part B7 below).
 # ---------------------------------------------------------------------------
 
 apply_athens() {

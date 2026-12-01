@@ -3,13 +3,10 @@
 # Unit tests for scripts/dogfood/lib/workers.sh — the worker-pod occupancy
 # probes the dogfood teardown scripts gate on.
 #
-# Why this is tested: the drain gate decides whether a billable scale-down is
-# allowed to proceed, and both of its failure modes are silent and expensive.
-# Reading an unreachable cluster as "idle" scales the pool down under a live
-# job, evicting the AGC that is the only thing that reaps worker pods — the
-# incident that stranded 82 spot node-hours. Reading a settled cluster as "busy"
-# leaves the system pool billing forever. kubectl and sleep are stubbed, so no
-# network, no cluster, and no wall-clock wait.
+# Both failure modes are silent and expensive: reading an unreachable cluster
+# as "idle" scales the pool down under a live job, and reading a settled one as
+# "busy" leaves the system pool billing forever. kubectl and sleep are stubbed,
+# so no network, no cluster, and no wall-clock wait.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -32,8 +29,7 @@ check() {
 # --- Stubs -----------------------------------------------------------------
 #
 # Stub state lives in files, not variables: the probes read kubectl inside a
-# command substitution, so a counter or a consumed queue entry updated in that
-# subshell would vanish before the assertion could see it.
+# command substitution, so state updated in that subshell would vanish.
 #
 #   readings  A queue of successive kubectl results, one per line, consumed one
 #             per poll — so a drain run can be scripted busy → busy → empty. The

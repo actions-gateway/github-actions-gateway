@@ -4,40 +4,34 @@
 # the dogfood cluster and its node pools, installs the v2 CRDs and the GAG
 # chart, and provisions the gag-dogfood tenant.
 #
-# Why it is tested: the script is idempotent by design, which is what makes its
-# failures durable. Every create is guarded by an exists check, so a flag left
-# off the first run is skipped by every run after it and can only be repaired by
-# deleting the resource. --workload-pool is the recorded instance: it went
-# missing from the cluster create while the runbook documented it, and nobody
-# saw it because every subsequent run took the already-exists branch. The pool
-# flags below are the same shape: --disk-type=pd-standard is what keeps worker
-# capacity off the 500 GB regional SSD quota that capped the pool at
-# ~4 nodes.
+# The script is idempotent by design, which makes its failures durable: every
+# create is guarded by an exists check, so a flag left off the first run is
+# skipped by every run after it and can only be repaired by deleting the
+# resource. Asserted for --workload-pool on the cluster create and for the pool
+# flags, including --disk-type=pd-standard, which keeps worker capacity off the
+# regional SSD quota.
 #
-# The other class is ordering. GAG_IMAGE_TAG is used twice — as the image tag
-# and as the git ref the CRD chart is archived from — and the whole point is
-# that one ref keeps the schema and the code together; and the CRDs must reach
-# the cluster before the GMC starts or it never enables its v2 controllers.
+# Ordering: GAG_IMAGE_TAG is both the image tag and the git ref the CRD chart
+# is archived from, so one ref keeps the schema and the code together, and the
+# CRDs must reach the cluster before the GMC starts or it never enables its v2
+# controllers.
 #
-# And the App private key: it comes off the keychain through a pipe, so a miss
-# yields an empty file rather than an error. A Secret built from that fails much
-# later as an opaque GAG auth error, so the read must abort instead — and the key
-# must never reach argv.
+# The App private key comes off the keychain through a pipe, so a miss yields an
+# empty file, not an error: the read must abort, and the key must never reach
+# argv.
 #
-# The script is sourced with SETUP_LIB_ONLY=1 so main() does not run; `gcloud`,
-# `kubectl`, `helm`, `git`, `tar`, `security` and `xxd` are stubbed, so no
-# cluster, no keychain and no billable create, and REPO_ROOT is repointed at a
-# fixture tree so preflight runs a stub rather than the real validate-cluster.sh.
+# Sourced with SETUP_LIB_ONLY=1 so main() does not run; `gcloud`, `kubectl`,
+# `helm`, `git`, `tar`, `security` and `xxd` are stubbed, so no cluster, no
+# keychain and no billable create, and REPO_ROOT is repointed at a fixture tree
+# so preflight runs a stub rather than the real validate-cluster.sh.
 # confirm_or_exit and gke_get_credentials_and_verify run for real against those
-# stubs — they are the two gates standing between a fat-fingered run and someone
+# stubs: they are the two gates standing between a fat-fingered run and someone
 # else's cluster.
 #
-# What that repoint costs, so the next reader does not assume otherwise: the
-# chart path, the git-archive directory and the Athens overlay are all arguments
-# to stubbed commands under the fake root, so the helm render itself is out of
-# scope here. Deliberately untested as a result: the CRD apply's --server-side
-# --force-conflicts, `helm template --namespace gmc-system`, the chart's install
-# namespace, and apply_quota's pod count.
+# Deliberately untested, because the repoint puts the chart path, the
+# git-archive directory and the Athens overlay under the fake root: the CRD
+# apply's --server-side --force-conflicts, `helm template --namespace
+# gmc-system`, the chart's install namespace, and apply_quota's pod count.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -612,19 +606,16 @@ check_contains "authors the tenant CRs at v2" \
 
 # Every spec field these CRs author must exist on the v2 Go type.
 #
-# The assertion above reads the apiVersion and not the schema, and the same shape
-# passed for the whole life of the defect that took that window down: a
-# field another version had, sitting in a v2 spec. The apiserver's strict decoding
-# catches it an hour in, with billable nodes already up. So this reconciles the
-# rendered manifests against the committed types instead of against a remembered
-# field list.
+# The assertion above reads the apiVersion and not the schema, so a field
+# another version had, sitting in a v2 spec, passes it; the apiserver's strict
+# decoding then rejects the CR an hour in, with billable nodes already up. This
+# reconciles the rendered manifests against the committed types instead.
 #
-# The field set is grepped from the kind's own types file, which is a superset:
-# it holds the status struct's tags too. That is deliberate. The check this
-# needs to survive is "does v2 have this name anywhere", which is what
-# separates a field v2 lacks from one merely misplaced, and
-# a superset cannot produce a false failure. It will not catch a real field at
-# the wrong nesting level; the apiserver is still the authority on that.
+# The field set is grepped from the kind's own types file, a deliberate
+# superset (it holds the status struct's tags too): the question is "does v2
+# have this name anywhere", and a superset cannot produce a false failure. It
+# will not catch a real field at the wrong nesting level; the apiserver is
+# still the authority on that.
 spec_keys() {
 	awk -v want="$1" '
 		/^kind:/ { kind = $2; inspec = 0 }

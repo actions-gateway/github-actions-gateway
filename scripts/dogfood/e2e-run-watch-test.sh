@@ -1,21 +1,13 @@
 #!/usr/bin/env bash
 #
-# Assertions for scripts/dogfood/e2e-run-watch.sh's relay helpers.
+# Assertions for scripts/dogfood/e2e-run-watch.sh's relay helpers: a conclusion
+# mapped to the wrong exit status passes a red release, a broken already-seen
+# calculation replays the whole heartbeat every poll or stops relaying it, a
+# log fetch that propagates its exit status kills the gate, and the watch's
+# deadline must neither be unbounded nor fail a healthy run.
 #
-# This watcher decides whether an hour-long billable release gate passes, and it
-# is the operator's only live view of a run happening on someone else's machine.
-# The helpers below are where that can go quietly wrong: a conclusion mapped to
-# the wrong exit status passes a red release, a broken already-seen calculation
-# either replays the whole heartbeat every poll or stops relaying it entirely,
-# and a log fetch that propagates its exit status kills the gate outright. The
-# watch's own deadline is asserted here too: unbounded, it holds the
-# cluster on a run that never concludes; too tight, it fails a healthy release.
-#
-# The log fixture is real: lines copied verbatim from run 30751971883, timestamp
-# prefixes and all, so the filter is asserted against what GitHub actually
-# serves rather than an idealized shape.
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# The log fixture is lines copied verbatim from a real run, timestamp prefixes
+# and all.
 set -euo pipefail
 shopt -s inherit_errexit
 

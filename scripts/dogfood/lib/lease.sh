@@ -4,39 +4,25 @@
 #   # shellcheck source=scripts/dogfood/lib/lease.sh
 #   source "$REPO_ROOT/scripts/dogfood/lib/lease.sh"
 #
-# validate-release.sh self-cleans through `trap teardown EXIT`, and traps TERM,
-# INT and HUP to exits so that each reaches it as a failure. SIGKILL
-# cannot be trapped at all, a killed parent takes the whole
-# process group with it, a teardown that is itself killed part-way through stops
-# between the two stop scripts, and a CI runner can vanish mid-run. Every one of
-# those leaves the same state: no process, and a cluster still billing.
+# The gate holds the lease for exactly the window in which it owns billable
+# cluster state: taken before the first scale-up, released last in teardown,
+# after the stop scripts. A lease whose owner is gone IS an orphaned run, and
+# nothing else is: no lease, no reclaim. Which endings leave one, why the
+# record lives in the cluster, and the trade renewal makes:
+# docs/operations/release.md § "A killed gate is reclaimed by the next one".
 #
-# The lease is the out-of-process record that makes that state legible. The gate
-# holds one for exactly the window in which it owns billable cluster state —
-# taken before the first scale-up, released last in teardown, after the stop
-# scripts — so a lease whose owner is gone IS an orphaned run, and nothing else
-# is. A cluster that merely has nodes up is never evidence of an orphan: an
-# operator debugging by hand leaves exactly that state. No lease, no reclaim.
+# The record is a coordination.k8s.io Lease in the target cluster. Writes are
+# compare-and-swap: create fails when one exists, and every update is a JSON
+# patch whose first op tests the holder it expects. Ownership is judged two
+# ways, because a pid means nothing off its host:
 #
-# The record is a coordination.k8s.io Lease in the target cluster itself, so a
-# maintainer's machine and a CI runner read the same one. The control
-# plane answers with every node pool at zero, nothing the gate tears down
-# deletes a Lease, and deleting the cluster deletes the record with the billing
-# it described. Writes are compare-and-swap: create fails when one exists, and
-# every update is a JSON patch whose first op tests the holder it expects.
-#
-# Who owns it is judged two ways, because a pid means nothing off its host:
-#
-#   same host   the holder's pid, as before: alive and still running the gate
-#               is held, anything else is orphaned. Immediate, so the reclaim a
-#               CI job runs on its own runner needs no wait.
+#   same host   the holder's pid: alive and still running the gate is held,
+#               anything else is orphaned. Immediate.
 #   other host  renewal. The owner renews every RELEASE_LEASE_RENEW_INTERVAL;
 #               a renewTime older than leaseDurationSeconds is orphaned.
 #
-# Renewal can misjudge a live owner whose renewer stalled (a laptop asleep), and
-# the gate fences against that rather than trusting the clock: an owner that
-# finds another holder on its lease stops, and its teardown touches nothing.
-# docs/operations/release.md § "Why another host's lease expires" has the trade.
+# An owner that finds another holder on its lease stops, and its teardown
+# touches nothing.
 # shellcheck shell=bash
 
 # RELEASE_LEASE_DIR — host-local state: the kubeconfig the lease's kubectl calls
@@ -323,13 +309,11 @@ lease_children() {
 # lease_renew_start PROJECT ZONE CLUSTER [stop-owner] — renew in the background
 # for as long as this process lives. With stop-owner, finding the lease lost
 # TERMs this process, whose teardown then sees `lost` and leaves the cluster to
-# its new owner. The gate traps TERM, and bash runs a trap only once the command
-# it is waiting on ends, which can be a 25-minute e2e watch, so the owner's
-# children are TERMed too: listed before the owner's TERM, so none is a process
-# the teardown starts. Without stop-owner the renewer only stops renewing: a
-# teardown or a reclaim already running its stop scripts gains nothing from a
-# TERM, which kills bash mid-trap and leaves the stop script it was running
-# carrying on.
+# its new owner. The owner's children are TERMed too, listed before the owner's
+# TERM so none is a process the teardown starts: bash runs a trap only once the
+# command it is waiting on ends, which can be a 25-minute e2e watch. Without
+# stop-owner the renewer only stops renewing: a TERM would kill a teardown or
+# a reclaim mid-trap and leave the stop script it was running carrying on.
 lease_renew_start() {
 	local owner="$$" on_lost="${4:-}"
 	(

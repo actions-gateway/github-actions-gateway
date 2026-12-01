@@ -1,44 +1,29 @@
 #!/usr/bin/env bash
 #
-# Who actually connects to the registry mirrors, and does every one of them carry
-# the workload label? A reading taken BEFORE the shared
-# topology's ingress peer is narrowed to `actions-gateway/component: workload`.
-#
-# WHY IT HAS TO BE TAKEN AT ALL. The narrowing is fail-closed and total: a client
-# that does not carry the label loses the path entirely and cannot pull, and the
-# four wired clients read four separate configurations
+# e2e-mirror-clients.sh — who actually connects to the registry mirrors, and
+# does every one of them carry the workload label? A reading taken BEFORE the
+# shared topology's ingress peer is narrowed to
+# `actions-gateway/component: workload`. The narrowing is fail-closed: a client
+# without the label loses the path and cannot pull, and the four wired clients
+# read four separate configurations
 # (deploy/registry-mirror/README.md#how-the-job-is-wired-to-these-instances), so
-# a source read that finds them all labelled has checked the clients somebody
-# thought of. This checks the clients that connected.
+# a source read checks the clients somebody thought of. This checks the ones
+# that connected. What the reading tells an operator:
+# docs/operations/kata-dind-workloads.md § "Confirming it holds".
 #
-# WHERE THE SOURCE ADDRESS LIVES. In the deny proxy's log, not the registry's.
-# Every mirror pod fronts its registry with the `catalog-deny` container,
-# so the registry's own access log records 127.0.0.1 for every request and the
-# client address survives only in the proxy's. That is also why this is a
-# separate script from e2e-mirror-hits.sh, which reads the other container to
-# answer a different question — what was fetched, not by whom.
+# The source address is read from the `catalog-deny` proxy's log: the registry
+# behind it logs 127.0.0.1 for every request.
 #
-# WHAT THE VERDICT MEANS, AND WHAT IT CANNOT MEAN. A pod that has since been
-# deleted does not resolve, and a worker pod is deleted at the end of every job.
-# An unresolved address is therefore the ORDINARY case for a window that has
-# finished, and grading it green would make this script report safety it never
-# measured. So an unresolved address is a refusal (exit 2), not a pass: run this
-# while the workers are still up, or accept that the reading was not taken.
-#
-# The kubelet's readiness and liveness probes reach 5000 too, and are exempt.
-# A probe from a node address resolves to that node. On the dogfood cluster
-# (GKE Dataplane V2) the window measured 2026-09-14 saw no node address, only a
-# workload pod and `169.254.4.6`, which no pod or node lists. Every request it
-# made in the v1.9.0-rc.2 and v1.10.0-rc.2 windows carried
-# `kube-probe/`. Whatever the kubelet's probe source is, it
-# passes the mirror's ingress policy, whose only peer is a namespace selector:
-# e2e-start.sh applies that policy and then waits for Available, which needs
-# those probes. So selectors do not govern it here.
-# So a probe is also recognised by what it says it is: the proxy logs the
-# User-Agent, and an unresolved address whose every request was a
-# `kube-probe/` `GET /v2/` is exempt. Both
-# are resolved from evidence rather than pattern-matched on the address: an
-# address assumed to be a host is an address not checked.
+# An address that resolves to no pod or node is a refusal (exit 2), not a pass.
+# A worker pod is deleted at the end of its job, so run this while the workers
+# are still up. The kubelet's probes are exempt: by node address, or, where the
+# probe's source is an address no pod or node lists, by what the proxy logged
+# (every request a `kube-probe/` `GET /v2/`; see grade_clients for why that is
+# safe). Whatever that source is, it passes the mirror's ingress policy, whose
+# only peer is a namespace selector: e2e-start.sh applies the policy and then
+# waits on `rollout status`, which needs those probes. Neither exemption is
+# pattern-matched on the address itself: an address assumed to be a host is an
+# address not checked.
 #
 # Required env vars (export before running):
 #   PROJECT   GCP project ID
@@ -108,16 +93,12 @@ client_addresses() {
 # probe_addresses — read a HAProxy log on stdin, print each client address whose
 # EVERY logged request was a kubelet probe: a `kube-probe/` User-Agent AND the
 # registry container's probe request, `GET /v2/`. The agent alone is a string a
-# client chooses; the path is the one the probe is configured with, so a pull
-# sent under that agent still disqualifies the address. The proxy captures the
-# header into the first `{…}` field (catalog-deny.cfg):
+# client chooses, so a pull sent under it still disqualifies the address. The
+# proxy captures the header into the first `{…}` field (catalog-deny.cfg):
 #
 #   169.254.4.6:40112 [14/Sep/2026:…] mirror registry/local … 0/0 {kube-probe/1.33} "GET /v2/ HTTP/1.1"
 #
-# One request that is not a probe disqualifies the address, and so does a log
-# written before the capture existed, which has no `{…}` field: both fall
-# through to the pod-or-node grade rather than being exempted on the evidence
-# of the others.
+# A log line with no `{…}` field also disqualifies its address.
 probe_addresses() {
 	awk '
 		$1 ~ /^\[?[0-9a-fA-F.:]+\]?:[0-9]+$/ {
@@ -212,14 +193,9 @@ grade_clients() {
 #                                 `probe` when every request it made there was
 #                                 a kubelet probe (probe_addresses)
 #
-# The `read` record is the whole point, and keying it on `kubectl logs`' EXIT
-# STATUS rather than on an empty address list is what makes it usable. An
-# instance that was read and saw nobody is legitimate -- not every mirror gets
-# traffic in every window -- while an instance that could not be read at all is
-# a hole in the reading. An empty address list cannot tell those apart, and the
-# earlier version could not either: it pooled all five instances through one
-# `sort -u`, so one unreadable log left no trace whatever and a four-of-five
-# read produced byte-identical output to a five-of-five one.
+# `read` is keyed on `kubectl logs`' EXIT STATUS, not on an empty address list:
+# an instance that was read and saw nobody is legitimate, one that could not be
+# read is a hole in the reading, and an empty list cannot tell them apart.
 collect_client_addresses() {
 	local instance logs rc addr probes class
 	for instance in "${MIRROR_INSTANCES[@]}"; do
@@ -291,15 +267,10 @@ client_classes() {
 # every node address. A pod whose label is absent renders as an empty third
 # field, which is what distinguishes pod-unlabelled from pod-workload.
 #
-# BOTH LOOKUPS ARE TAKEN, and a collision is reported rather than resolved by
-# ordering. A hostNetwork pod's `status.podIP` IS its node's address, so an
-# address can genuinely match both, and neither answer is right: as a pod it
-# would be graded on a label that no selector can usefully apply to it, and as a
-# node it would be waved through as the kubelet. Checking pods first would have
-# graded the kubelet's own probes as an unlabelled pod wherever a hostNetwork
-# pod holds that address, which on a Dataplane V2 cluster is routine. Whichever
-# way it were ordered the wrong answer would be silent, so the collision is its
-# own kind and a human settles it.
+# An address matching BOTH lookups is reported as its own kind, never resolved
+# by ordering. A hostNetwork pod's `status.podIP` IS its node's address, so
+# pods-first would grade the kubelet's probes as an unlabelled pod, nodes-first
+# would wave a pod through as the kubelet, and either wrong answer is silent.
 #
 # The probe class is consulted only for an address neither lookup resolves, so
 # a pod sending a kube-probe User-Agent is still graded on its label.

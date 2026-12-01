@@ -4,13 +4,9 @@
 #   # shellcheck source=scripts/dogfood/lib/pool.sh
 #   source "$REPO_ROOT/scripts/dogfood/lib/pool.sh"
 #
-# Derives how many system-pool nodes the deployed tenant AGCs need, instead of
-# each script hardcoding a count. The hardcoded predecessors kept
-# re-hitting the same ceiling as tenants were added: a new
-# ~500m AGC no longer fit, the loser of the scheduling race stayed Pending
-# forever, and the cause was only visible by measuring allocatable vs. requests
-# on a live node. Deriving the size makes a new tenant grow the pool instead of
-# silently re-breaking scheduling.
+# Derives how many system-pool nodes the deployed tenant AGCs need, so a new
+# tenant grows the pool. With a hardcoded count a new ~500m AGC stops fitting,
+# and the loser of the scheduling race stays Pending forever.
 #
 # Callers must have `set -euo pipefail` active and point kubectl at the dogfood
 # cluster first (count_always_on_gateways reads the active context — gate it

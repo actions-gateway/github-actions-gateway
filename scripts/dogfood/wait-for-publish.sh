@@ -4,30 +4,25 @@
 #
 #   REPO=owner/name scripts/dogfood/wait-for-publish.sh [--images] <rc-tag>
 #
-# validate-candidate.yml dispatches the gate the moment a candidate tag is pushed,
-# and publish.yml starts from the same push, so nothing orders the gate's deploy
-# after the six images it pulls. On v1.9.0-rc.2 the margin was 2m18s, eaten by a
-# slower publish or a free e2e lane; a lost race fails `kubectl rollout status`
-# in start.sh, a gate failure that says nothing about the candidate.
+# validate-candidate.yml dispatches the gate the moment a candidate tag is
+# pushed, and publish.yml starts from the same push, so nothing else orders the
+# gate's deploy after the six images it pulls. A deploy that wins the race
+# fails `kubectl rollout status` in start.sh, a gate failure that says nothing
+# about the candidate.
 #
 # The publish run is found by the tag's name and commit and the push event: a tag
 # push records the tag as the run's branch, so a manual dispatch cannot stand in
-# for it, and neither can a sibling tag on the same commit (v1.2.0 and v1.2.0-rc.1
-# share one, and the commit alone returns v1.2.0's run for the candidate). Its conclusion
-# is read once it completes: `success` returns 0, anything else returns 1, so a
-# red publish fails the gate rather than deploying what it left behind.
+# for it, and neither can a sibling tag on the same commit. `success` returns 0
+# and anything else returns 1, a wait that runs out included: every path that
+# is not a successful publish is non-zero.
 #
 # --images returns as soon as every `publish (…)` image job has succeeded, without
 # waiting for `chart-publish`, which creates the GitHub Release and attaches the
-# CRD manifest and gag-migrate binaries and finishes about 5.5
-# minutes later. The deploy reads only the images: setup.sh installs the chart from the
-# checkout and git-archives the CRD chart at the tag. A red or cancelled image job
-# returns 1, as does a finished run with no succeeded image set (a stop-ship gate
-# that failed ahead of every image). Whatever reads the release's assets must then
+# CRD manifest and gag-migrate binaries. The deploy reads only the images:
+# setup.sh installs the chart from the checkout and git-archives the CRD chart
+# at the tag. A red or cancelled image job returns 1, as does a finished run
+# with no succeeded image set. Whatever reads the release's assets must then
 # run the plain form, which still requires the whole run to succeed.
-#
-# A wait that runs out returns 1 too. Nothing here treats "no verdict yet" as
-# "no problem": every path that is not a successful publish is non-zero.
 #
 # Env: REPO (required); WAIT_TIMEOUT seconds (default 2700); WAIT_INTERVAL
 # seconds between polls (default 30).

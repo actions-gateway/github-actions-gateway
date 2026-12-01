@@ -1,42 +1,26 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/dogfood/e2e-mirror-clients.sh — the reading that
-# says who actually reached the mirrors and whether every one of them carries the
-# workload label.
+# Unit tests for scripts/dogfood/e2e-mirror-clients.sh — the reading that says
+# who reached the mirrors and whether every one of them carries the workload
+# label. Three ways it can lie, each asserted below:
 #
-# Why it is tested. The narrowing this reading gates is fail-closed and total: a
-# client that loses the path cannot pull at all. So the two ways this script can
-# lie both matter, and they are opposite:
+#   1. Grading an ungradeable window green: an address that resolves to
+#      nothing (a worker pod is deleted at the end of its job, so this is the
+#      ordinary case for a finished window), or a window in which nothing
+#      connected. Both are refusals.
+#   2. Missing an unlabelled client, which must outrank a refusal beside it,
+#      or one deleted pod would bury the finding.
+#   3. Grading a partial read as a whole one. Every instance is graded by name
+#      and keyed on `kubectl logs`' exit status: one that was read and saw
+#      nobody is legitimate, one that could not be read is a hole, and an empty
+#      address list cannot tell them apart.
 #
-#   1. Grading an ungradeable window green. A worker pod is deleted at the end of
-#      its job, so its address resolves to nothing afterwards — the ORDINARY case
-#      for a finished window. A script that skipped what it could not resolve
-#      would report safety over exactly the clients it failed to check, and a
-#      window in which nothing connected at all would read the same way. Both are
-#      refusals here, and both are asserted below.
-#   2. Missing an unlabelled client. That is the finding the whole reading is
-#      for, and it must outrank a refusal sitting beside it, or one deleted pod
-#      would bury it.
+# The proxy log lines are HAProxy's, from a local run of the pinned image
+# against the config the manifests render: the client field is
+# `<address>:<port>` and the proxy's startup NOTICE lines share the stream.
 #
-# The proxy log lines are HAProxy's, taken from a local run of the pinned image
-# against the config the manifests render, not invented: the client
-# field is `<address>:<port>` and the proxy's own startup NOTICE lines share the
-# stream.
-#
-#   3. Grading a PARTIAL read as a whole one. Measured on the first version: with
-#      one instance's log unreadable, the output was byte-identical to a
-#      five-of-five read, because all five were pooled through one `sort -u`.
-#      That satisfied this script's own draft-exit condition. Every instance is
-#      now graded by name, and the case is asserted below in both directions.
-#
-# The distinction that makes the per-instance grade usable is `read` vs `clients
-# seen`: an instance that was read and saw nobody is legitimate, since not every
-# mirror gets traffic in every window, while one that could not be read is a
-# hole. Keying on an empty address list would conflate them and refuse a
-# perfectly good window; keying on `kubectl logs`' exit status does not.
-#
-# The script is sourced with E2E_MIRROR_CLIENTS_LIB_ONLY=1 so main() does not
-# run; `kubectl` is stubbed for the collector's cases, so no cluster.
+# Sourced with E2E_MIRROR_CLIENTS_LIB_ONLY=1 so main() does not run; `kubectl`
+# is stubbed for the collector's cases, so no cluster.
 set -euo pipefail
 shopt -s inherit_errexit
 

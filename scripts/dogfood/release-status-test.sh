@@ -2,14 +2,10 @@
 #
 # Assertions for the release-validation status renderer.
 #
-# The status object is what an agent reads to tell an operator where an
-# hour-long billable gate is, and the sentinel's every decision is derived from
-# it. Both consequences of getting it wrong are silent: a failure attributed to
-# the wrong phase sends the diagnosis in the wrong direction, and a torn line
-# that kills the render leaves a running gate looking like one that never
-# started.
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# The sentinel's every decision is derived from the status object, and both
+# errors are silent: a failure attributed to the wrong phase misdirects the
+# diagnosis, and a torn line that kills the render leaves a running gate
+# looking like one that never started.
 set -euo pipefail
 shopt -s inherit_errexit
 

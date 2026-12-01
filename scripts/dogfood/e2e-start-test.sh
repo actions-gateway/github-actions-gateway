@@ -4,22 +4,17 @@
 # — pool sizing, the overlay apply, the AGC readiness wait, and the routing flip
 # the wait gates.
 #
-# Why it is tested: the readiness wait is the whole bring-up's verdict, and both
-# of its failure directions are silent. A healthy tenant reported as timed out
-# is what killed the v1.3.0-rc.3 validation gate from start.sh (a pod-label wait
-# selecting the outgoing ReplicaSet's terminating pod); here the same verdict
-# turns on the wait's shape, on running after the apply that creates the CR, and
-# on a resize that never drops the system pool below the size the deployed
-# tenant AGCs need — undersize it and the on-demand AGC stays Pending for the
-# whole timeout on a cluster that is fine. The other direction is
-# worse: a wait whose failure does not abort would flip repo-wide e2e routing
-# onto a tenant that never came up, wedging every other session's CI. That
-# blast radius is why routing is opt-in at all.
+# The readiness wait is the bring-up's verdict and fails silently both ways. A
+# healthy tenant reads as timed out when the wait selects pods instead of the
+# rollout, runs before the apply that creates the CR, or follows a resize that
+# dropped the system pool below what the deployed tenant AGCs need. And a wait
+# whose failure does not abort would flip repo-wide e2e routing onto a tenant
+# that never came up, wedging every other session's CI.
 #
-# The script is sourced with E2E_START_LIB_ONLY=1 so main() does not run;
-# `kubectl`, `gcloud`, `gh` and require_cmd are stubbed, so no cluster and no
-# GitHub. The pool sizing runs for real against a stubbed gateway listing, so
-# this covers the e2e-start.sh/lib/pool.sh seam rather than restating it.
+# Sourced with E2E_START_LIB_ONLY=1 so main() does not run; `kubectl`, `gcloud`,
+# `gh` and require_cmd are stubbed, so no cluster and no GitHub. The pool
+# sizing runs for real against a stubbed gateway listing, so this covers the
+# e2e-start.sh/lib/pool.sh seam.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -387,15 +382,11 @@ check_not_contains "never applies the tenant with no agent ready" \
 
 # --- the Kata lane's open-egress policy is deleted, not merely unmanifested ---
 #
-# The Kata overlay ships no additive egress policy, and an absent
-# manifest deletes nothing: `kubectl apply -k` does not prune and e2e-stop.sh
-# leaves the tenant's NetworkPolicies standing between windows. So a cluster
-# that ran this lane before the phase keeps allow-all egress forever while the
-# manifests claim otherwise, and no gate off the cluster can see it.
-#
-# Both directions are asserted. The dind overlay OWNS that policy, so deleting
-# it there would revoke the trusted-CI fallback's egress one line after the
-# apply created it.
+# `kubectl apply -k` does not prune and e2e-stop.sh leaves the tenant's
+# NetworkPolicies standing, so a cluster that ever applied the allow-all policy
+# keeps it unless e2e-start.sh deletes it (enforce_kata_egress). Both
+# directions are asserted: the dind overlay OWNS that policy, so deleting it
+# there would revoke its egress right after the apply created it.
 
 reset_stubs gag-dogfood gag-dogfood-ci
 run_main

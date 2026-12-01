@@ -3,16 +3,10 @@
 # Unit tests for scripts/dogfood/lib/nodes.sh — the instance-occupancy probes
 # that answer "is the dogfood cluster back at rest?".
 #
-# Why this is tested: the answer gates whether an operator walks away from a
-# billable GKE cluster, and the failure mode it replaces is silent in the
-# expensive direction. A probe that reports "0" when it could not read anything
-# looks exactly like a clean teardown, and the reading it replaced did that by
-# construction — a `value(currentNodeCount)` projection prints empty both when
-# the cluster is at 0 nodes and when the key resolved to nothing at all.
-#
-# So both directions are asserted: an empty *successful* read is 0, an
-# unreadable project is "unknown", and the probe never regresses to asking the
-# cluster object for a node count. gcloud is stubbed — no network, no project.
+# The answer gates whether an operator walks away from a billable cluster, so
+# both directions are asserted: an empty *successful* read is 0, an unreadable
+# project is "unknown", and the probe never asks the cluster object for a node
+# count (lib/nodes.sh says why). gcloud is stubbed: no network, no project.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -55,11 +49,9 @@ check_not_contains() {
 # --- Stubs -----------------------------------------------------------------
 #
 # Stub state lives in files: the probes call gcloud inside a command
-# substitution, so an argv recorded in that subshell would vanish before the
-# assertion could read it.
+# substitution, so an argv recorded in that subshell would vanish.
 #
-#   argv     The gcloud arguments of the last call, so a test can assert what
-#            was asked as well as what came back.
+#   argv     The gcloud arguments of the last call.
 #   result   `FAIL` for a read that could not answer, `EMPTY` for one that
 #            answered with no instances, otherwise the instance lines with `|`
 #            separating them.

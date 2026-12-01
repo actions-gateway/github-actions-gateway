@@ -1,18 +1,15 @@
 #!/usr/bin/env bash
 # Build and push the build-capable dogfood runner image.
 #
-# This is a dev convenience, NOT part of the signed release pipeline: it lets the
-# GKE dogfood run this repo's own make-based CI green by giving the worker pods a
-# runner image that carries make + a C toolchain (the bare upstream
-# actions-runner the AGC gap-fills by default has none, so every `make …` job
-# fails exit 127). The wrapper is still injected on top at provision time.
-# See scripts/dogfood/runner/Dockerfile and the GKE dogfood plan (indexed in
-# docs/plan/README.md).
+# A dev convenience, NOT part of the signed release pipeline: the bare upstream
+# actions-runner the AGC gap-fills by default has no make or C toolchain, so
+# this repo's own make-based CI needs a runner image that carries them
+# (scripts/dogfood/runner/Dockerfile). The wrapper is still injected on top at
+# provision time.
 #
-# Pushes to ghcr.io/actions-gateway/dogfood-runner. Set it as the dogfood
-# RunnerTemplate's workerImage (scripts/dogfood/setup.sh wires this when
-# DOGFOOD_RUNNER_IMAGE is exported). Single-arch linux/amd64 — the dogfood
-# workers pool is e2-standard-4 (amd64).
+# Pushes to ghcr.io/actions-gateway/dogfood-runner; scripts/dogfood/setup.sh
+# sets it as the RunnerTemplate's workerImage when DOGFOOD_RUNNER_IMAGE is
+# exported. Single-arch linux/amd64, which is what the dogfood workers pool is.
 #
 # Usage:
 #   scripts/dogfood/runner-build.sh                 # build + push :<runner-version>

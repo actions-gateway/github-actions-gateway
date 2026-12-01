@@ -1,37 +1,25 @@
 #!/usr/bin/env bash
 #
-# Watch a dispatched e2e run and relay its spec-level progress locally.
-#
-# Replaces `gh run watch` in the release-validation gate. Not because gh is
-# broken — it degrades to plain append-only text when stdout is not a TTY, so a
-# background run captures cleanly — but because it BLOCKS. The e2e job already
-# prints a spec heartbeat every 30 s (scripts/e2e/progress-watch.sh); sitting
-# inside gh's loop means the operator sees job-level status only, while the
-# spec-level detail they want stays in a log they have to leave the terminal to
-# read. Watching the run ourselves lets that heartbeat come through.
-#
-# The in-flight log is reachable: `gh run view --log` refuses on a run that is
-# still going, but the jobs/<id>/logs REST endpoint returns partial logs for a
-# running job. When it serves nothing — which it did for a whole 22-minute leg
-# that passed — the relay falls back to job-level progress off the run record
-# (job_progress), so the leg is never silent for its full duration.
-#
-# Poll cadence defaults to the heartbeat's own 30 s — the log grows to a few
-# hundred KB and each fetch returns all of it, so polling faster costs transfer
-# and buys nothing.
+# e2e-run-watch.sh — watch a dispatched e2e run and relay its spec-level
+# progress locally, in place of `gh run watch`, which blocks and shows
+# job-level status only. The relay reads the running job's partial log from the
+# jobs/<id>/logs REST endpoint (`gh run view --log` refuses a run in progress)
+# and falls back to job-level progress off the run record (job_progress) when
+# that serves nothing. It polls at the heartbeat's own 30 s: each fetch returns
+# the whole log, so polling faster costs transfer and buys nothing. What the
+# operator sees: docs/operations/release.md § "Running it in your own terminal
+# instead".
 #
 # Usage:
 #   REPO=owner/repo scripts/dogfood/e2e-run-watch.sh <run-id>
 #
 # Exits with the run's conclusion: 0 for success, non-zero otherwise. A run that
-# never concludes exits 124 once E2E_RUN_WATCH_TIMEOUT elapses, so the
-# gate fails and its EXIT trap tears the cluster back down instead of the watch
-# holding billable nodes for as long as the process lives.
+# never concludes exits 124 once E2E_RUN_WATCH_TIMEOUT elapses, so the gate
+# fails and its EXIT trap tears the cluster back down.
 #
-# Each relayed heartbeat is also folded into the gate's event stream, so
-# the status file answers "how far into the e2e leg" rather than only "in the
-# e2e phase, 18 minutes". A standalone run writes nothing: progress_heartbeat
-# appends only to a stream the gate already started.
+# Each relayed heartbeat is also folded into the gate's event stream. A
+# standalone run writes nothing: progress_heartbeat appends only to a stream
+# the gate already started.
 #
 # Sourcing this file defines its helpers without watching anything, which is how
 # e2e-run-watch-test.sh asserts them.
@@ -48,16 +36,11 @@ source "${E2E_RUN_WATCH_REPO_ROOT}/scripts/dogfood/lib/progress.sh"
 E2E_JOB_FILTER="${E2E_JOB_FILTER:-e2e}"
 E2E_RUN_WATCH_INTERVAL="${E2E_RUN_WATCH_INTERVAL:-30}"
 
-# Upper bound on one watch. The loop's only other exit is `completed`, so
-# a run that never gets there — the rc.5 case, stuck `queued` because the AGC
-# stopped provisioning — holds the gate, and its nodes, indefinitely.
-#
-# 90 minutes = the 60-minute job ceiling (`timeout_minutes` in e2e-calico.yml,
-# the largest any gate-dispatchable e2e workflow passes; GitHub cancels the job
-# past it, which concludes the run and ends the loop on its own) plus the 30
-# minutes validate-release.sh already allows an e2e run to move in
-# (E2E_WAIT_TIMEOUT). A healthy leg measures 25-33 minutes end to end, so this
-# cannot fire on a run that is merely slow.
+# Upper bound on one watch, whose only other exit is `completed`. 90 minutes:
+# the 60-minute job ceiling (`timeout_minutes` in e2e-calico.yml, the largest
+# any gate-dispatchable e2e workflow passes) plus validate-release.sh's
+# E2E_WAIT_TIMEOUT. See docs/operations/release.md § "Validate the release
+# candidate on dogfood".
 E2E_RUN_WATCH_TIMEOUT="${E2E_RUN_WATCH_TIMEOUT:-5400}"
 
 # Exit status for a watch that hit its deadline, distinct from a run that
@@ -128,19 +111,13 @@ collect_heartbeats() {
 }
 
 # job_progress RUN_ID — one line of job-level progress read off the run record,
-# or nothing while the run has no jobs yet.
-#
-# The fallback for what the heartbeat relay cannot cover. The relay needs
-# a fetchable job log, and GitHub served none for the whole 22-minute e2e leg of
-# the v1.5.0-rc.1 run that PASSED — so `heartbeat` stayed null and the operator's
-# only in-flight signal was absent on a healthy run. The jobs endpoint is the run
-# record rather than the log, and the two fail independently: the same split
-# release-sentinel.sh's stall check turns on.
+# or nothing while the run has no jobs yet. The fallback for when GitHub serves
+# no job log: the run record and the log fail independently.
 #
 # `[e2e run]` rather than the suite's `[e2e t+` marker, so a job-level summary is
-# never mistaken for spec-level detail it does not carry — in the terminal or in
-# the status object. jq runs here rather than through `gh --jq` so the filter is
-# exercised by e2e-run-watch-test.sh against a real payload.
+# never mistaken for spec-level detail it does not carry. jq runs here rather
+# than through `gh --jq` so e2e-run-watch-test.sh exercises the filter against
+# a real payload.
 job_progress() {
 	local jobs
 	jobs="$(gh api "repos/${REPO}/actions/runs/$1/jobs?per_page=100" 2>/dev/null || true)"

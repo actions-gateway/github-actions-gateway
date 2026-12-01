@@ -1,15 +1,11 @@
 #!/usr/bin/env bash
 # ci-identity-setup-test.sh — asserts the keyless CI identity bootstrap against a
-# scripted `gcloud` and `gh`.
-#
-# The subject writes IAM on the dogfood project and protection rules on the
-# repository, and its whole value is the trust boundary those writes draw. So
-# the boundary is asserted as written — the provider's condition, the principal
-# allowed to impersonate, the refs the environment admits — along with the
-# idempotency that makes a re-run safe: nothing is re-created, and the provider
-# is rewritten rather than trusted. The order is asserted too: the environment is
-# protected before GCP trusts its claim, because a workflow naming a missing
-# environment creates it unprotected.
+# scripted `gcloud` and `gh`: the trust boundary as written (the provider's
+# condition, the principal allowed to impersonate, the refs the environment
+# admits), idempotency (nothing re-created, the provider rewritten rather than
+# trusted), and order (the environment is protected before GCP trusts its
+# claim, because a workflow naming a missing environment creates it
+# unprotected).
 #
 # Both CLIs are stubbed on PATH, so the real script runs end to end.
 set -euo pipefail

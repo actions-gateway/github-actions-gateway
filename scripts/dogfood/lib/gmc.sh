@@ -3,18 +3,11 @@
 #   REPO_ROOT="$(git rev-parse --show-toplevel)"
 #   source "${REPO_ROOT}/scripts/dogfood/lib/gmc.sh"
 #
-# The GMC's validating webhooks fail closed, so applying a v2 object fails with
-# `no endpoints available for service "webhook-service"` while the GMC is down.
-# That message names the dataplane rather than the cause, so each of the three
-# entrypoints that applies a v2 object waits here first.
-#
-# At rest the dogfood cluster sits at 0 nodes, which makes that the ordinary
-# state rather than an edge one: the pool resize is what gives the GMC somewhere
-# to schedule, so every caller waits *after* its resize and *before* its apply.
-#
-# The same resize gives GKE's konnectivity agents a node. They carry the API
-# server's calls to pods, so with none up every webhook call fails with `No agent
-# available` while the GMC and its endpoints read healthy.
+# The GMC's validating webhooks fail closed, so each entrypoint that applies a
+# v2 object waits here *after* its pool resize and *before* its apply: at rest
+# the cluster sits at 0 nodes, and the resize is what gives the GMC and GKE's
+# konnectivity agents a node. What an early apply reports instead:
+# docs/operations/troubleshooting.md § "Applying Any v2 Object Fails With …".
 
 # shellcheck shell=bash
 
@@ -39,14 +32,10 @@ gmc_ready() {
 # agent is ready, failing the caller when either does not happen. TIMEOUT bounds
 # each wait, and defaults to GMC_ROLLOUT_TIMEOUT, then to 5m.
 #
-# rollout status rather than a pod-label `kubectl wait`, for the reason
-# start.sh's wait_agc_rollout records: that selector matches the outgoing
-# ReplicaSet's terminating pod during a rollout, which never reaches Ready, so a
-# healthy rollout reads as a timeout.
-#
-# One ready agent rather than the Deployment's rollout, so a replica that cannot
-# schedule does not fail a bring-up. The API omits readyReplicas at zero, and a
-# jsonpath wait with no value returns once the field is there.
+# rollout status, not a pod-label `kubectl wait`: see start.sh's
+# wait_agc_rollout. One ready agent, not the agents' rollout, so a replica that
+# cannot schedule does not fail a bring-up. The API omits readyReplicas at
+# zero, and a jsonpath wait with no value returns once the field is there.
 wait_for_gmc() {
 	local timeout="${1:-${GMC_ROLLOUT_TIMEOUT:-5m}}"
 	echo "Waiting for the GMC rollout (it serves the validating webhooks)..."

@@ -3,17 +3,10 @@
 # Unit tests for scripts/dogfood/lib/gmc.sh — the shared GMC readiness helpers
 # three dogfood entrypoints wait on before applying a v2 object.
 #
-# Why it is tested: the helper exists because every v2 apply goes through the
-# GMC's validating webhooks, which fail closed, so a wait that silently stops waiting is
-# a bring-up that fails later with `no endpoints available for service
-# "webhook-service"`, a message naming the dataplane rather than the cause. Two
-# failure directions matter and both are silent. A wait that swallows a failed
-# rollout lets the caller apply against a webhook that is not there; and
-# gmc_ready doing the opposite — failing its caller instead of answering — would
-# abort setup.sh at the probe it uses to decide whether to restart, which is the
-# one call site that must survive a not-ready GMC.
-#
-# kubectl is stubbed, so no cluster.
+# Two failure directions, both silent: a wait that swallows a failed rollout
+# lets the caller apply against a webhook that is not there, and a gmc_ready
+# that fails its caller instead of answering would abort setup.sh at the probe
+# it uses to decide whether to restart. kubectl is stubbed, so no cluster.
 set -euo pipefail
 shopt -s inherit_errexit
 

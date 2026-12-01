@@ -2,10 +2,9 @@
 #
 # Print where the release-validation gate is, as one JSON object.
 #
-# The gate keeps this rendered at tmp/release-validation-status.json, so an
-# operator or an agent usually just reads that file. This is the same renderer
-# as a command, for reading a stream that is not the default one, or for
-# re-rendering after the gate's own process is gone.
+# The gate keeps this rendered at tmp/release-validation-status.json; this is
+# the same renderer as a command, for a stream that is not the default one or
+# whose gate process is gone.
 #
 # Usage:
 #   scripts/dogfood/release-status.sh [progress-file]

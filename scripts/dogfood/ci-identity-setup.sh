@@ -3,11 +3,10 @@
 # project, so the release-candidate gate can run in CI instead of on a
 # maintainer's machine.
 #
-# CI has no GCP access today, and a service-account key would contradict the
-# no-PEM workload identity this project ships as a feature. So the job proves who
-# it is with its own GitHub OIDC token, exchanged through Workload Identity
-# Federation for a short-lived token of one service account. Nothing long-lived
-# is stored anywhere.
+# The job proves who it is with its own GitHub OIDC token, exchanged through
+# Workload Identity Federation for a short-lived token of one service account.
+# Nothing long-lived is stored: a service-account key would contradict the
+# no-PEM workload identity this project ships.
 #
 # The trust boundary is enforced on the GCP side, where no repository setting can
 # loosen it:
@@ -23,10 +22,9 @@
 # before any GCP write, because a workflow naming a missing environment creates
 # it with no protection rules at all.
 #
-# ROLES are the gate's: it resizes node pools, updates the
-# cluster, writes the GMC's Helm release and the CRDs, and reads the project's
-# CPU quota and managed instance groups. The list is derived from the gcloud and
-# kubectl calls the dogfood scripts make, so the gate's first CI run confirms it.
+# ROLES are what the gate's gcloud and kubectl calls need: it resizes node
+# pools, updates the cluster, writes the GMC's Helm release and the CRDs, and
+# reads the project's CPU quota and managed instance groups.
 #
 # Usage:
 #   PROJECT=… CLUSTER=… ZONE=… REPO=owner/name REVIEWERS=login[,login…] \

@@ -3,14 +3,11 @@
 # Assertions for the soak-reading writer (progress.sh § progress_reading) and
 # the renderer that turns a window's readings into plan table rows.
 #
-# These two are the only durable record of a dogfood window's v2 GA evidence.
-# A window is billable and cannot be replayed, so every failure mode here is
-# expensive and quiet: a writer that drops a record loses evidence nothing will
-# notice is gone, a renderer that mislabels a verdict writes a claim into the
-# plan that the reading did not support, and a `not-taken` rendered as a failure
-# turns "we did not measure this" into "we measured it and it was bad".
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# These two are the only durable record of a dogfood window's v2 GA evidence,
+# and a window cannot be replayed. Asserted: a writer that drops a record, a
+# renderer that mislabels a verdict, and a `not-taken` rendered as a failure,
+# which would turn "we did not measure this" into "we measured it and it was
+# bad".
 set -euo pipefail
 shopt -s inherit_errexit
 

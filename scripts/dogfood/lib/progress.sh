@@ -1,20 +1,12 @@
 #!/usr/bin/env bash
 #
 # Phase event stream for the release-validation gate, and the status renderer
-# over it.
-#
-# The gate is an hour-long walk-away command with a phase per leg. This records
-# each transition as one JSON line so a renderer can answer "where is it" at any
-# moment without replaying the terminal. Same shape and the same reasons as the
-# e2e suite's spec stream (docs/development/testing.md § Watching an e2e run in
-# progress): the stream is the contract, renderers read it, and nothing parses
-# human-readable output to derive state.
-#
-# Two renderers consume it. The human-facing one is the gate's own terminal
-# output. The agent-facing one is progress_status_json below, reduced to a
-# single object the gate rewrites into RELEASE_STATUS_FILE after every event —
-# one read answers "where is it" without replaying the stream. release-sentinel.sh
-# renders the same object to decide when to wake a session.
+# over it. The gate records each phase transition as one JSON line. The stream
+# is the contract: renderers read it, and nothing parses human-readable output
+# to derive state (same shape as the e2e suite's spec stream,
+# docs/development/testing.md § "Watching an e2e run in progress").
+# progress_status_json reduces it to the single object the gate rewrites into
+# RELEASE_STATUS_FILE after every event, which release-sentinel.sh renders too.
 #
 # Best-effort by design: a progress-reporting failure must never fail a release
 # gate, so every error path is silent.
@@ -47,21 +39,15 @@ RELEASE_STATUS_FILE="${RELEASE_STATUS_FILE-${RELEASE_PROGRESS_FILE:+$(dirname "$
 RELEASE_READINGS_FILE="${RELEASE_READINGS_FILE-${RELEASE_PROGRESS_FILE:+$(dirname "${RELEASE_PROGRESS_FILE}")/soak-readings.jsonl}}"
 
 # progress_reading ID CRITERION VERDICT DETAIL — append one soak reading.
-#
-# DETAIL RECORDS WHAT WAS OBSERVED, NEVER WHY. These strings are pasted into
-# the v2 GA plan by soak-readings.sh, so a guess baked in here becomes a claim
-# in a plan document that nobody re-examines -- the reading looks like evidence
-# because it came out of a gate. Measured 2026-09-14: this arm's detail read
-# "workers are reaped on a TTL", the window's unresolved address was link-local
-# and so had never been a pod, and the wrong cause reached the plan table
-# unchallenged. Put the hypothesis in the echo a human reads during the run.
-#
-# The verdict vocabulary is closed and small, because these records are read
-# back by a renderer rather than by eye: `pass` the reading was taken and is
-# positive, `finding` taken and negative (which is evidence, not a failure),
-# `not-taken` the window could not produce it. A reading that was not taken is
-# never a pass; that distinction is the whole reason the census exits 2 rather
-# than 0 on an unresolved address.
+# DETAIL RECORDS WHAT WAS OBSERVED, NEVER WHY: soak-readings.sh pastes these
+# strings into a plan table, where a guessed cause reads as evidence. Put the
+# hypothesis in the echo a human reads during the run
+# (docs/development/documentation-standards.md § "A field a renderer reads back
+# takes the observation, never the cause").
+# The verdict vocabulary is closed, because a renderer reads it back: `pass`
+# the reading was taken and is positive, `finding` taken and negative (which is
+# evidence, not a failure), `not-taken` the window could not produce it. A
+# reading that was not taken is never a pass.
 progress_reading() {
 	[[ -n "${RELEASE_READINGS_FILE}" ]] || return 0
 	local id="$1" criterion="$2" verdict="$3" detail="${4:-}"
@@ -155,15 +141,12 @@ progress_phase() {
 
 # progress_status_json [STREAM_FILE] — reduce the stream to one status object on
 # stdout. Pure: reads the stream, writes nothing. An absent or empty stream is
-# not an error — it renders gate="preflight", which is the true state of a gate
-# that has not committed to running yet. The gate empties the stream before its
-# preflight and writes its first event after it, so both an aborted preflight
-# and an in-progress one leave an empty stream, and neither can be mistaken for
-# an in-flight gate or for the previous run's verdict.
+# not an error: it renders gate="preflight", the true state of a gate that has
+# not committed to running yet (the gate empties the stream before its
+# preflight and writes its first event after it).
 #
 # Malformed lines are skipped rather than fatal: the gate appends while a reader
 # may be mid-read, and a torn final line must cost a field, not the whole object.
-#
 # RELEASE_STATUS_NOW pins "now" for the elapsed fields (tests).
 progress_status_json() {
 	local stream="${1:-${RELEASE_PROGRESS_FILE}}"
