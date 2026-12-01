@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 #
 # check-page-density.sh — catch the two page-density defects a reader sees and a
-# reviewer reading the source does not. The same review found two more causes,
-# whether a block belongs on the page and whether prose restates a diagram, and
-# those need a reader:
+# reviewer reading the source does not:
 #
 #   1. An admonition wall: more than --limit consecutive `!!!` blocks. A heading
 #      between blocks resets the run (docs/development/documentation-standards.md
 #      § "Cut before you polish").
 #   2. A `.gag-stats` lead appearing on two pages (docs/development/website.md
 #      § "Measure the render; the source cannot answer these questions").
+#
+# Two other causes of a dense page, whether a block belongs on it and whether
+# prose restates a diagram, need a reader and are not checked.
 #
 # The limit of 3 is calibrated against the tree: with the wall that prompted the
 # gate removed, the highest admonition run anywhere in docs/ was 2.

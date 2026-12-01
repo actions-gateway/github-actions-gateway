@@ -286,7 +286,7 @@ One heading per slice keeps parallel PRs out of each other's hunks.
 - `scripts/docs/check-doc-toc.sh:6`, 9 lines, `docs/development/testing.md`
 - `scripts/docs/check-em-dash.sh:90`, 2 lines, `docs/development/documentation-standards.md`
 - `scripts/docs/check-make-targets.py:4`, 16 lines, `docs/development/testing.md`
-- `scripts/docs/check-page-density.sh:14`, 6 lines, `docs/development/documentation-standards.md`
+- `scripts/docs/check-page-density.sh:15`, 6 lines, `docs/development/documentation-standards.md`
 - `scripts/docs/check-release-ladder.sh:8`, 13 lines, `docs/development/maintaining-backlog.md`
 
 #### A2-7
