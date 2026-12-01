@@ -1,24 +1,16 @@
 // Command roadmapcheck keeps the public roadmap honest against the backlog,
 // and keeps the feature index from regrowing into prose. It is the checker
-// behind scripts/docs/check-roadmap.sh, which selects the files.
+// behind scripts/docs/check-roadmap.sh, which selects the files. Why the gate
+// exists, and why a deleted backlog row is its signal:
+// docs/development/testing.md § The roadmap coherence gate.
 //
-// docs/roadmap.md is adopter-facing narrative; docs/queue/ is the terse
-// internal backlog, one file per item. Neither can be generated from the
-// other, so they drift: an audit measured 2026-07-25 found six of seven "In progress / near-term" roadmap items
-// had already shipped, some of them release-frozen into published docs.
-//
-// The signal that makes this mechanical: this repo deletes an item when its
-// work ships (git is the archive). So a roadmap bullet naming a Q-ID that no
-// longer exists in the backlog is an exact, zero-false-negative indicator that
-// the item shipped and the bullet belongs under "Available now". Each
-// forward-looking bullet therefore carries an invisible annotation naming the
+// Each forward-looking bullet carries an invisible annotation naming the
 // backlog rows behind it:
 //
 //   - **Capacity-aware job intake.** <!-- q:QNNN,QNNN --> Additional opt-in …
 //
-// HTML comments render nowhere, on github.com or the MkDocs site. An annotation
-// inside a code fence is prose about the format, not an annotation, and does
-// not count.
+// An annotation inside a code fence is prose about the format, not an
+// annotation, and does not count.
 //
 // Rules:
 //
@@ -48,10 +40,8 @@
 //     heading, where rules 9 and 10 can reach them.
 //  12. A capped bullet holds one paragraph. A blank line splits it in two, and
 //     what a reader sees as a bullet is then measured over both.
-//  13. A bullet's source lines hold one sentence each. `make md-reflow` cannot
-//     enforce it here: mdreflow declines every paragraph carrying the
-//     `<!-- q:QN -->` annotation rule 1 requires, so this page is the one place
-//     the formatter never reaches.
+//  13. A bullet's source lines hold one sentence each, which `make md-reflow`
+//     cannot enforce on a paragraph carrying rule 1's annotation.
 //  14. A backlog ID is named by one roadmap bullet. Two bullets binding the
 //     same row promise one piece of work twice, and a merge of two edits can
 //     leave them that way without a conflict.
@@ -72,20 +62,14 @@
 // rule nothing to check — which is the intended end state rather than a blind
 // spot, because rule 7 never depended on it.
 //
-// Rules 9-11 are the marketing badges, and badges.go carries their reasoning.
-// They belong here rather than in a gate of their own because they ask the same
-// question rules 2 and 7 ask — does this page's claim still agree with the
-// backlog — of a different rendering of it.
+// Rules 9-11 are the marketing badges, in badges.go. They belong here rather
+// than in a gate of their own because they ask the same question rules 2 and 7
+// ask — does this page's claim still agree with the backlog — of a different
+// rendering of it.
 //
-// Rule 12 exists because rules 5 and 6 measure a Markdown list item, and an
-// item swallows more than a reader thinks. Deleting a bullet and leaving its
-// indented continuation lines behind attaches them to the bullet above, whose
-// cap then breaks on words that are not its own: an accurate finding against an
-// innocent bullet, which reads as pre-existing debt rather than as the deletion
-// that caused it. Naming the stray paragraph is what makes it a fixable
-// finding, and the caps report the line span they measured for the same reason.
-// The two pages this reaches use no multi-paragraph bullets; the grid cards on
-// docs/index.md and docs/why-gag.md do, and are checked for badges alone.
+// Rule 12 names a stray paragraph that a deleted bullet left attached to the
+// bullet above, and the caps report the line span they measured, so a cap
+// broken by words that are not the bullet's own is a fixable finding.
 //
 // A hand-typed version means a gating verb followed by a numbered release:
 // "Gating the 1.5 release", "so it gates the 1.5 release". Naming a version
@@ -281,27 +265,16 @@ func (c *checker) report(file string, line int, msg string) {
 	c.failed = true
 }
 
-// checkSentencePerLine is rule 13, and it exists because the formatter that
-// enforces sentence-per-line everywhere else cannot see these bullets.
-//
-// documentation-standards.md requires one sentence per source line, and
-// `make md-reflow` is what applies it. mdreflow declines any paragraph holding
-// a raw `<!` opener outside a code span, and every gated bullet on this page
-// carries one: the `<!-- q:QN -->` annotation rule 1 requires. Measured
-// 2026-09-10 on mdreflow v0.3.0, `--explain` reports 18 skipped paragraphs for
-// 18 markers, so the decline tracks the bullet count exactly. Nothing else here
-// reads line breaks, so a bullet can pack three sentences onto one line and no
-// gate says a word.
+// checkSentencePerLine is rule 13: one sentence per source line in a gated
+// bullet, which `make md-reflow` cannot hold on these pages
+// (docs/development/documentation-standards.md § The two pages the formatter
+// never reaches).
 //
 // The scan masks code spans, HTML comments and link targets before looking for
-// a boundary, which is what keeps `v2.0.0` and `v1.3.0` from reading as three
-// sentences each. Masking with a capital letter rather than a space is
-// deliberate: a sentence that *opens* with a code span is a real boundary, and
-// blanking the span would hide it.
-//
-// A candidate boundary only counts when what follows is itself terminated. A
-// trailing link is not a second sentence, and that shape is common enough that
-// counting it would make the rule unkeepable.
+// a boundary, with a capital letter rather than a space: a sentence that opens
+// with a code span is a real boundary, and blanking the span would hide it. A
+// candidate boundary counts only when what follows is itself terminated, so a
+// trailing link is not a second sentence.
 func (c *checker) checkSentencePerLine(file string, lines []string, b bullet) {
 	for n := b.line; n <= b.endLine && n <= len(lines); n++ {
 		line := lines[n-1]
@@ -487,16 +460,13 @@ func (c *checker) checkHandTypedRelease(file string, b bullet, gates []string) {
 }
 
 // checkGateCoverage is rule 7: every gated row that an adopter would read
-// about is bound to a bullet by its `<!-- q:QN -->` annotation. A gate label
-// with nowhere to render is a release commitment published nowhere, and it is
-// the one direction here that reads only machine-readable inputs, so it cannot
-// go quiet when the rendering changes.
+// about is bound to a bullet by its `<!-- q:QN -->` annotation. It is the one
+// direction here that reads only machine-readable inputs, so it cannot go
+// quiet when the rendering changes.
 //
-// Scoped to rows carrying `feature` or `security`, because a gate label answers
-// two different questions at once. "Blocks the tag" covers the CI, test, docs
-// and dogfood work a release also waits on; "an adopter would upgrade for
-// this" does not. Requiring a bullet for both put our own release harness on
-// the page people read to evaluate the product.
+// Scoped to rows carrying `feature` or `security`; why:
+// docs/development/maintaining-backlog.md § A gate label and its roadmap bullet
+// are two commits, and the first one is red.
 func (c *checker) checkGateCoverage(roadmapFile string, bound map[string]bool) {
 	var uncovered []struct {
 		id  string
@@ -560,16 +530,12 @@ type statusRow struct {
 }
 
 // storeRows reads the backlog store into the two sets the roadmap rules
-// distinguish: live items, and parked ones.
-//
-// Labels are re-rendered into the backticked cell the table wrote, so
-// gateVersions and adopterFacingLabelRE go on reading exactly what they read
-// before. The label vocabulary is the calibrated part of rules 7 and 8; the
-// container it arrives in is not.
+// distinguish: live items, and parked ones. Labels are rendered as a table
+// cell of backticked words, the form gateVersions and adopterFacingLabelRE match.
 //
 // labelled reports whether any item carried labels at all, which is what
 // separates "nothing is gated" from "the field moved and rules 7-8 now check
-// nothing" — the same distinction the missing-column check drew.
+// nothing".
 func storeRows(dir string) (queue, deferred map[string]statusRow, labelled bool, err error) {
 	queue, deferred = map[string]statusRow{}, map[string]statusRow{}
 	items, err := filepath.Glob(filepath.Join(dir, "Q*.md"))

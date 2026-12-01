@@ -13,8 +13,7 @@ import (
 
 // MkDocsDialect parses the two Python-Markdown extensions MkDocs Material
 // enables that CommonMark has no equivalent for, the way the site renders them.
-// Both hide links from a stock parser, and both were checked by the awk this
-// package replaces — measured on this repo: 19 links across four pages.
+// Both hide links from a stock parser.
 //
 //   - `admonition`: a `!!! note "Title"` line plus a four-space-indented body,
 //     which CommonMark reads as an indented code block.

@@ -1,14 +1,7 @@
 // Command progress renders a `go test -json` stream as an ordinary `go test`
-// log plus a periodic heartbeat naming what is still running.
-//
-// The unit tier's silence is measured: the -race gate runs 200 s at 8 % output
-// density with 58 s between lines, and a deadlocked test says nothing at all
-// until -timeout fires. Plain `go test` cannot do better, because it buffers
-// each package's output until that package ends *and* releases packages in
-// command-line order, so one slow package holds back every package behind it.
-// `go test -json` has neither property — measured: a second package's events
-// land while the first is still running — which is what makes a live heartbeat
-// possible with no change to a single test.
+// log plus a periodic heartbeat naming what is still running. Why the unit tier
+// streams through it, and what it relies on in the -json stream:
+// docs/development/testing.md § Watching a unit run in progress.
 //
 // Usage:
 //

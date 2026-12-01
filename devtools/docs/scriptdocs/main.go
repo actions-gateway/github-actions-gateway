@@ -1,33 +1,18 @@
 // Command scriptdocs fails when a script under scripts/ has no mention in
 // scripts/README.md. It is the checker behind
-// scripts/docs/check-script-docs.sh, which selects the files.
+// scripts/docs/check-script-docs.sh, which selects the files. Why the map is
+// gated: docs/development/testing.md § `scripts/` is grouped by blast radius.
 //
-// scripts/README.md maps every script to the gate that runs it, which is the
-// only place that mapping exists. A script added without an entry is invisible
-// to that map, and the drift is silent: sixteen *-test.sh files had accumulated
-// with no mention by the time this gate was written, plus check-page-density.sh
-// itself. Listing them fixes the day; this fixes the week.
+// A mention is either a link whose destination resolves to the script, or the
+// script's basename appearing in the document's prose. Both routes are needed
+// because the README documents scripts two ways: an entry-point script gets its
+// own table row, and a *-test.sh is usually named inside its subject's row.
 //
-// # What counts as a mention
-//
-// Either a link whose destination resolves to the script, or the script's
-// basename appearing in the document's prose. Both routes are needed because
-// the README documents scripts two ways: an entry-point script gets its own
-// table row, and a *-test.sh is usually named inside its subject's row instead
-// ("assertions in `gate-list-test.sh` under `make scripts-test`"), since a test
-// inherits its subject's gate.
-//
-// Prose here is what a Text or String node carries — the same corpus the
-// em-dash counter measures, and for the same reason. goldmark keeps a fenced
-// code block's content and raw HTML as source segments rather than child text
-// nodes, so neither reaches the walk: a filename inside a fenced example is an
-// illustration, not documentation, and a `grep` cannot tell the two apart. A
-// code span's contents do reach it, which is what the *-test.sh convention
-// needs.
-//
-// A mention must stand on its own filename boundary. Plain substring matching
-// makes scripts/dogfood/start.sh look documented by any sentence naming
-// e2e-start.sh, which is the false pass a coverage gate can least afford.
+// Prose here is what a Text or String node carries. A code span's contents
+// reach the walk, which is what the *-test.sh convention needs; a fenced code
+// block's content and raw HTML do not, so a filename inside a fenced example is
+// not a mention. A mention must stand on its own filename boundary:
+// scripts/dogfood/start.sh is not documented by a sentence naming e2e-start.sh.
 //
 // Usage:
 //

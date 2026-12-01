@@ -4,10 +4,8 @@
 // `on.push.paths` and `on.pull_request.paths` lists.
 //
 // A `filters:` value is a YAML string whose contents are themselves YAML, so
-// it is parsed twice. Reading it with a real parser rather than by indentation
-// is the point: the awk it replaces accepted only `filters: |` written exactly
-// that way, and a valid reformat (`|-`, flow style, an anchor) made the gate
-// report a wall of coverage errors naming patterns that were already present.
+// it is parsed twice, by a YAML parser both times and never by indentation:
+// `|-`, flow style and an anchor are all valid spellings of the block.
 //
 // Usage:
 //

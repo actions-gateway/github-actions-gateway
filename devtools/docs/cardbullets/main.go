@@ -1,27 +1,13 @@
 // Command cardbullets holds every bullet inside a `.gag-pillars` card to the
-// width of the column it renders in. It is the checker behind
+// character budget of the column it renders in. It is the checker behind
 // scripts/docs/check-card-bullets.sh, which resolves the pages.
 //
-// The grid is a scanning surface: one wrapped bullet reads as prose among
-// labels, so the copy is written to the column rather than the column widened
-// to the copy. Nothing enforced that, and the invariant drifted — measured
-// 2026-09-10 against `make docs-serve` at 1440px, two bullets on
-// docs/why-gag.md wrapped to a second line, on a page website.md had recorded
-// as compliant.
+// The budgets, why they are a proxy for a proportional face, and the render
+// check for what they miss: docs/development/website.md § Card bullets fit on
+// one line.
 //
-// The budgets are website.md's, measured in the browser rather than derived:
-// 50 characters in the three-across grid, 77 in `.gag-cols-2`. They are a
-// proxy, because the body face is proportional — the same column takes 90
-// narrow characters and 25 wide ones — so this gate can only catch a bullet
-// that is over budget in characters, and a bullet under budget that still
-// wraps on its glyphs is left to the render check website.md documents.
-// Measured against that render on the two pages as they stand: the character
-// rule flags exactly the two bullets that wrap and none of the other 73.
-//
-// It measures the *rendered* text, the way a reader sees it: a link
-// contributes its text and not its destination, a code span its contents
-// without the backticks. Counting the Markdown source would bill a bullet for
-// a URL nobody reads.
+// It measures the rendered text: a link contributes its text and not its
+// destination, a code span its contents without the backticks.
 //
 // Usage:
 //

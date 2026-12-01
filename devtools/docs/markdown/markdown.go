@@ -1,13 +1,8 @@
 // Package markdown reads Markdown the way the docs gates need it: links,
 // headings with their GitHub anchor slugs, and explicit HTML anchors, each
-// carrying the source line the gate reports.
-//
-// It exists because regular expressions cannot count brackets. The awk it
-// replaces collected links with `\[[^]]*\]\([^)]*\)`, which matches the inner
-// image of `[![badge](img)](target)` and so never sees the outer destination —
-// a shape the README uses. Parsing is delegated to goldmark with
-// the GitHub Flavored Markdown extensions enabled, so what the gates read is
-// what GitHub renders.
+// carrying the source line the gate reports. Parsing is delegated to goldmark
+// with the GitHub Flavored Markdown extensions enabled, so what the gates read
+// is what GitHub renders.
 //
 // Root and Line are exported so a gate needing a construct this package does
 // not model (GFM table rows, for one) can walk the AST itself and still report

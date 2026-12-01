@@ -3,11 +3,9 @@ package main
 // Fake-side derivation.
 //
 // The served set comes from the fake answering, not from reading how it
-// dispatches. Reading would undercount by construction: handleReposAPI and
-// handleRunnerAPI each route several endpoints by path suffix inside a single
-// mux.HandleFunc, so the three endpoints the eviction-path regression turned on
-// are invisible to a walk over the registrations. Asking the running server
-// removes the whole class of question.
+// dispatches: handleReposAPI and handleRunnerAPI each route several endpoints
+// by path suffix inside a single mux.HandleFunc, which a walk over the
+// registrations cannot see.
 //
 // "Serves this path" cannot be read off the status code. A served endpoint 404s
 // for a resource that does not exist — deleting an unregistered runner is the
@@ -18,9 +16,7 @@ package main
 // Each path is probed under both API base shapes the venue produces. The AGC
 // addresses GITHUB_API_BASE_URL, which the e2e suite sets to the fake's root,
 // while GithubRegistrar derives the GHES /api/v3 prefix from the org URL for the
-// same host. Which one reaches a given endpoint depends on how that caller is
-// configured, so an endpoint served under either is in parity; one served under
-// neither is the hole this gate exists to fail.
+// same host. An endpoint served under either is in parity.
 
 import (
 	"errors"
@@ -139,17 +135,10 @@ func freePorts(n int) ([]int, func(), error) {
 // Readiness is any HTTP response at all: the root path is not served, so a reply
 // carrying the unserved marker is exactly the proof that dispatch is running.
 //
-// The three ways this ends want three different next steps, and silence looks
-// identical from outside, so the failure says which it was: the child exited, or
-// it is still alive and never bound. Its own output is quoted either way, since
-// that is where a bind error lands.
-//
-// A child still alive at the deadline is the ambiguous one, so two further
-// readings are taken for it: when its output was first observed, and what the OS
-// makes of it now. Neither settles whether the child was starved, but both bear
-// on it, which the log alone does not — that is what this gate's timeouts under a
-// loaded host turn on. What each reading can and cannot carry is stated at
-// firstWriteAt and childProc rather than claimed here.
+// The failure says whether the child exited or is still alive and never bound,
+// and quotes its output either way, since that is where a bind error lands. For
+// a child still alive at the deadline it adds two readings that bear on whether
+// the child was starved; firstWriteAt and childProc state what each can carry.
 func waitReady(base string, client *http.Client, exited <-chan error, logPath string, pid int) error {
 	start := time.Now()
 	deadline := start.Add(readyTimeout)
@@ -209,15 +198,13 @@ func firstWriteAt(wrote bool, d time.Duration) string {
 // half that bears on scheduling — R is runnable and waiting for CPU, S is blocked
 // on something else — and one sample of it is evidence rather than proof.
 //
-// The CPU time is a floor, not a verdict, and coarsest on the platform this gate
-// runs on: procps-ng 4.0.4 prints whole seconds, so on ubuntu-latest a child that
-// burned 200ms and one that burned none both read 00:00:00 (measured 2026-08-27
-// against ubuntu:24.04; macOS ps prints hundredths). Do not read 00:00:00 as
-// never having run.
+// The CPU time is a floor, not a verdict: procps-ng 4.0.4 prints whole seconds,
+// so on ubuntu-latest a child that burned 200ms and one that burned none both
+// read 00:00:00 (measured 2026-08-27 against ubuntu:24.04; macOS ps prints
+// hundredths).
 //
-// Best effort: ps is a diagnostic here rather than a dependency of the gate, so a
-// reading that could not be taken says so instead of being asserted either way.
-// A pid ps cannot find is a reading that succeeded, and is reported as one.
+// Best effort: a reading that could not be taken says so, and a pid ps cannot
+// find is a reading that succeeded, reported as one.
 func childProc(pid int) string {
 	out, err := exec.Command("ps", "-o", "state=,time=", "-p", strconv.Itoa(pid)).Output() //nolint:gosec // G204: the only argument is this process's own child pid
 	state := strings.Join(strings.Fields(string(out)), " ")

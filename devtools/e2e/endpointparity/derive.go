@@ -2,11 +2,6 @@ package main
 
 // Caller-side derivation.
 //
-// The set of GitHub REST endpoints the AGC calls has to come from the source
-// that calls them. A hand-kept list is the thing this gate exists to replace:
-// a run read was added and nothing re-walked the fake, so the e2e venue 404'd
-// an endpoint the AGC had started depending on while the PR stayed green.
-//
 // Every outbound call is built at an http.NewRequest[WithContext] site, so the
 // walk starts there and folds the URL expression into a path template. Four
 // shapes carry a path to one of those sites in this tree:
@@ -19,11 +14,9 @@ package main
 // Opaque parts fold to a hole rather than failing the fold, because a hole is
 // still a probeable path: the AGC's own path segments are what parity is about,
 // and the owner/repo/run-id in them are not. A site whose URL folds to holes
-// ALONE composes no path — the URL came from config or from a server response,
-// which is a URL the fake minted itself and cannot be out of parity with. Those
-// are reported rather than dropped: an endpoint that stops being derived stops
-// being demanded, so silent under-derivation would leave the gate green with
-// the hole it exists to catch.
+// ALONE composes no path: the URL came from config or from a server response.
+// Those are reported rather than dropped (docs/development/kind-iteration.md §
+// A new GitHub REST call has to reach the fake too).
 //
 // Resolution runs into callees only, never up into callers. A parameter
 // resolved one hop up would pull every caller's literal into the site, which is

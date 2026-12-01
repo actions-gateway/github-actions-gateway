@@ -10,28 +10,13 @@ import (
 )
 
 // A marketing badge is an inline `<span class="gag-…">label</span>` pill on a
-// page an adopter reads. Four exist; two of them make a claim that expires on
-// its own, and those two are what this file checks.
-//
-// `gag-new-badge` says a capability arrived in a named release. It is declared
-// by the pull request that ships the capability and never backfilled — absence
-// means "not new", which is the only reading that works on a page written after
-// 1.0-1.2 shipped. What makes it safe to write is that it comes off by itself:
-// the gate expires a chip once it trails the current release by more than
-// maxChipAge, so nothing has to remember.
-//
-// `gag-tier-badge` says a shipped capability reaches only one acquisition tier.
-// That is a caveat rather than a property, so it must name the backlog row
-// tracking the port — `<!-- tier:QN -->` — and the gate removes it on parity by
-// the same signal roadmapcheck's rule 2 uses: a deleted row means the work
-// shipped. It must also link an operator doc, because a tier limitation an
-// operator cannot read about anywhere else is a marketing claim with nothing
-// behind it.
+// page an adopter reads. This file checks the two whose claim expires on its
+// own, `gag-new-badge` and `gag-tier-badge`; what each says and what expires
+// it: docs/development/website.md § Marketing badges.
 //
 // Both live on a bullet, below the page's first section heading. A page's
 // lead-in explains its badges and is deliberately out of scope; a badge
-// anywhere else — a table cell, a paragraph — is reported rather than skipped,
-// since a badge the rules never reach is worse than no badge at all.
+// anywhere else — a table cell, a paragraph — is reported rather than skipped.
 
 var (
 	// A badge and the text between its tags. The label matters: the release a

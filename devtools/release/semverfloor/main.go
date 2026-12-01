@@ -1,47 +1,21 @@
 // Command semverfloor reports the minimum semver bump the merged work already
-// requires — the floor a release cannot be cut below.
+// requires — the floor a release cannot be cut below. It is a report, not a
+// gate.
 //
-// The question it answers is "what has landed", not "what should we call it".
-// Counting `feat` subjects answers neither: of the 17 in the v1.3.0..v1.4.0
-// window, 11 are dev tooling, CI, and docs that ship in no image and no chart.
-// So a commit's weight is read from the paths it touched, checked against the
-// surface the publish pipeline actually packages (see sources.go), and its
-// Conventional Commit type only says how much that weighs.
-//
-// The path is where attribution starts. A commit that edits a godoc line inside
-// a released package directory touches the surface and ships a byte-identical
-// binary, so the shipped files are read again as source and kept only when the
-// change reaches the compiler — see narrow.go, which errs toward keeping them.
-//
-// It is a report, not a gate. The floor is monotonic and saturates early —
-// measured across the four release windows to date, it reached `minor` at
-// commit 15 of 341, 6 of 95, 40 of 463, and 16 of 121 — so a gate that fired on
-// the transition would speak on 4 pull requests out of 1,020 and be silent for
-// the rest of every cycle. What that gate would catch is not an accident worth
-// catching: the first shipping feature after a tag is the expected event.
-//
-// The Dockerfile compiles no package, so it joins the surface by what changed
-// in it: a commit that edits a stage a published image is built from ships,
-// whatever its subject says — see dockerfile.go.
-//
-// The one thing here that can silently rot is gated instead — see CheckSources.
-//
-// # Two readings of one classification
+// A commit's weight is read from the paths it touched, checked against the
+// surface the publish pipeline packages (sources.go); its Conventional Commit
+// type only says how much that weighs. A shipped Go file is then read again as
+// source and kept only when the change reaches the compiler (narrow.go, which
+// errs toward keeping it), and the Dockerfile counts by what changed in it
+// (dockerfile.go). The one declaration that can silently rot is gated: see
+// CheckSources. Why each of these: docs/operations/release.md § When to cut.
 //
 // -notes emits the same classification as the release notes need it: the
 // shipping commits to curate, the commits of other types that ship with no
-// semver weight, and the residue that reaches no released artifact. It
-// replaces a hand-written scope allow-list in release.md that admitted commits
-// by their scope string, which fails in both directions —
-// across v1.2.0..v1.3.0 it dropped seven shipping fixes whose scopes nobody had
-// listed, and at v1.4.0 it dropped a scopeless headline `feat:` while
-// keeping a `feat(metrics)` that touched only the usage tooling.
-//
-// Paths close that whole class. What they cannot close is an artifact a release
-// publishes outside an image or chart, which is why the residue is printed
-// rather than summarised: v1.4.0's runner template library is a headline
-// feature living in deploy/templates/, and no surface derived from publish.yml
-// will ever see it. See notes.go for the signal that raises it to the top.
+// semver weight, and the residue that reaches no released artifact. The residue
+// is printed rather than summarised, because a release can publish an artifact
+// outside any image or chart; notes.go ranks those first
+// (docs/operations/release.md § The section skeleton).
 //
 // Usage:
 //

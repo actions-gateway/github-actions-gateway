@@ -11,24 +11,14 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// The published CRD schema is the one part of the major question that can be
-// measured rather than asserted.
-//
 // A breaking marker is major only if the FROM tag had already published the
-// surface it changed, and the committed controller-gen output answers that
-// directly: every property the tag published is in its CRD schemas. A field
-// added and reshaped inside the window is absent at FROM, so it broke nothing.
-// That is what all three markers in v1.2.0..v1.3.0 were — `capacityGate` and
-// `windowStartTime` are both absent at v1.2.0 and present at v1.3.0 — and why
-// v1.3.0 shipped as a minor.
+// surface it changed, and the committed controller-gen output answers that:
+// every property the tag published is in its CRD schemas.
 //
-// This narrows the question; it does not answer it. Property *names* are all it
-// compares, so a published field whose type changed, whose enum narrowed, or
-// whose default moved reads as unchanged here. Nor does it see the other
-// operator-visible contracts — metric names, condition reasons, Event reasons,
-// chart values, env tunables — which release.md § Diff every surface enumerates
-// separately. So a clean result means "no published property was removed",
-// never "nothing broke".
+// Property names are all this compares, so a published field whose type, enum
+// or default changed reads as unchanged, and the non-CRD contracts are not read
+// at all. A clean result means "no published property was removed", never
+// "nothing broke" (docs/operations/release.md § When to cut).
 //
 // The chart's copies are Helm templates and will not parse as YAML; the
 // controller-gen output under */config/crd/ is the same schema untemplated, and

@@ -86,12 +86,10 @@ func (d *Document) tableRow(n ast.Node) Row {
 // hunk's `+`/`-` line, where the marker is the caller's to strip. Reports false
 // when the line is not a table row.
 //
-// A lone row is an ordinary paragraph to a Markdown parser, so it is parsed as
-// the header of a synthesized table. GFM recognizes that table only when the
-// delimiter is at least as wide as the row (a short header is padded, a long
-// one rejected), which makes acceptance monotone in the width and the narrowest
-// accepted width the row's own cell count. Binary-searching that width leaves
-// every escaping rule to goldmark instead of restating it here.
+// The row is parsed as the header of a synthesized table whose delimiter width
+// is binary-searched: GFM accepts only a delimiter at least as wide as the row,
+// so the narrowest accepted width is the row's cell count, and every escaping
+// rule stays goldmark's.
 func ParseRow(line string) (Row, bool) {
 	line = strings.TrimRight(line, "\r\n")
 	if !strings.Contains(line, "|") {

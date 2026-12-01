@@ -15,12 +15,8 @@
 //     rename is caught, where the prose form is verbatim the day it is written
 //     and silently wrong afterwards.
 //  4. Dead links in named YAML frontmatter fields, when `-frontmatter-keys`
-//     names them. A backlog row's `target:` is a relative path with an
-//     optional heading anchor, written where no Markdown parser looks, so a
-//     one-character anchor typo passed every gate that runs on a pull request.
-//     The keys are a flag rather than a constant so this program stays a link
-//     checker: which frontmatter fields hold links is the caller's knowledge,
-//     and check-doc-links.sh is where the backlog store is already known about.
+//     names them. Which fields hold links is the caller's knowledge
+//     (docs/development/testing.md § The doc-link gate).
 //
 // Out of scope, deliberately: external URLs (http/https/mailto/tel and every
 // other scheme, which is what an autolink always is), links inside fenced or
@@ -228,16 +224,13 @@ func (c *checker) scanFrontmatter(file string, src []byte) {
 const sectionMark = "§"
 
 // checkSectionRefs reports a file link followed by a section citation in prose.
-//
-// Walked here rather than read off Document.Links: the rule is about what
-// *follows* a link, which is a relation between siblings that the package's
-// flat link list cannot express, and its doc comment names this as the case for
-// walking the AST directly.
+// It walks the AST because the rule is about what follows a link, a relation
+// between siblings that Document.Links cannot express.
 //
 // A code span carries its content as a source segment rather than as child
-// nodes, so `[testing.md](testing.md) § X` written as an example is not a Link
-// at all and never reaches here. That is what lets documentation-standards.md
-// state the rule using the very form it forbids, and the tests assert it.
+// nodes, so the forbidden form written as an example is not a Link and is not
+// reported. That is what lets documentation-standards.md state the rule using
+// the form it forbids, and the tests assert it.
 func (c *checker) checkSectionRefs(file string, doc *markdown.Document) {
 	_ = ast.Walk(doc.Root, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		if !entering {

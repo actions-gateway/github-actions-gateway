@@ -1,12 +1,7 @@
 // Command apifields fails a build when a served API field has no consumer: a
-// spec field nothing reads, or a status field nothing writes.
-//
-// A field in a served CRD schema is a promise. The API server accepts and
-// stores it whether or not any controller acts on it, so a field that ships
-// unread is accepted silently and then ignored: `sharing.allowedNamespaces`
-// shipped served-but-unenforced in v2beta1 and only a manual docs sweep caught
-// it. The status side fails the same way in the other direction:
-// v1alpha1's `status.activeSessions` was served, described, and never set.
+// spec field nothing reads, or a status field nothing writes. Why the gate
+// exists, and what satisfies it without the field doing anything:
+// docs/development/testing.md § The served-API-field gate.
 //
 // Each argument names one API group as a comma-separated list of the packages
 // serving its versions. Versions convert through a JSON round-trip, so they are
@@ -34,24 +29,12 @@
 //	both    its address is taken, or it is the receiver of a pointer-receiver
 //	        method call
 //
-// Uses in generated and conversion code do not count: `zz_generated.*` copies
-// every field and `conversion.go` moves every field between versions, so both
-// would satisfy the gate for a field no controller ever looks at. Test files
-// are not loaded, for the same reason.
+// Uses in `zz_generated.*` and `conversion.go` do not count, and test files are
+// not loaded: each would satisfy the gate for a field no controller looks at.
 //
 // A field with no qualifying use is a finding unless the baseline file lists
 // it, in the form the finding prints; a baseline entry whose field now has a
-// use, or no longer exists, is a finding too, so the list cannot rot.
-//
-// The check is a lower bound on neglect, not a proof of enforcement. Each of
-// these satisfies it without the field doing anything:
-//
-//   - a webhook that only validates a field's format
-//   - a reader of another kind that shares the field's Go type (above)
-//   - a function in the API package itself, whether or not anything calls it
-//   - a status field whose address is passed to a function that only reads it,
-//     including a read-only method with a pointer receiver, such as
-//     metav1.Time.IsZero or resource.Quantity.Cmp
+// use, or no longer exists, is a finding too.
 //
 // Usage:
 //
