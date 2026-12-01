@@ -57,29 +57,13 @@
 //
 // # Lease / acquire-vs-redeliver fidelity
 //
-// Opt-in via /control/redelivery?enabled=true. When on for an in-scope owner,
-// GET /message no longer drops a delivered job: it *leases* it, holding it out
-// of circulation until one of two things happens, which models the GitHub
-// broker contract the pre-acquire admission gate rests on:
-//
-//   - AcquireJob claims the job → it is consumed and never delivered again,
-//     even though the runner may then abandon it at the worker pod-capacity
-//     ceiling. This is GitHub keeping an *acquired* job (the runner owns it; an
-//     unrenewed lock is cancelled, not handed to a sibling) — the assumption
-//     the pre-acquire gate is designed around.
-//   - the lease expires unclaimed → the job returns to the owner pool and is
-//     redelivered. This is GitHub returning a *delivered-but-not-acquired* job
-//     (the gate skipped it for lack of capacity) to the queue, so a skipped job
-//     is not lost.
-//
-// Control endpoints (only meaningful with redelivery enabled):
+// Opt-in and owner-scoped via /control/redelivery: GET /message leases a delivered
+// job until AcquireJob consumes it or the lease expires and it returns to the owner
+// pool. What it models and why: docs/design/07-test-plan.md § 7.3, "Lease versus
+// redelivery".
 //
 //	POST /control/redelivery?enabled=true[&owner=<prefix>][&leaseMs=<n>]
 //	GET  /control/jobstats?requestId=<runner_request_id>  — {deliveries,leased,acquired}
-//
-// Off by default; the immediate-dequeue model the other specs rely on is
-// unchanged. Owner-scoped like the single-use simulation so it does not disturb
-// specs running in parallel against the shared instance.
 package main
 
 import (

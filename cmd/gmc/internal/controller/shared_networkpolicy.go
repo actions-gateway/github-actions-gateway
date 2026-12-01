@@ -21,9 +21,7 @@ const (
 	// labels their Prometheus namespace `metrics: enabled`, the convention of the
 	// chart's own metrics-allow NetworkPolicy
 	// (charts/actions-gateway/templates/networkpolicy.yaml). No kubelet ingress
-	// rule is needed: probe traffic originates from the node, which every CNI this
-	// project targets exempts from NetworkPolicy, and node IPs are not portably
-	// expressible as a peer.
+	// rule; why: docs/design/network-architecture.md § NetworkPolicy Rules.
 	metricsScrapeNamespaceLabel = "metrics"
 	metricsScrapeNamespaceValue = "enabled"
 

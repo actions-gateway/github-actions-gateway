@@ -449,6 +449,9 @@ Upstream's fourth value, `Auto`, is deliberately **not** exposed.
 It is an alias whose actuation mechanism is version-dependent (today it evicts like `Recreate`; in-place pod resize is still alpha), so a gateway pinned to `Auto` would silently change its restart behavior on a VPA upgrade.
 Naming `Recreate` makes the eviction explicit.
 
+The GMC addresses the `autoscaling.k8s.io` kinds as unstructured objects, as it does the CNI-native FQDN policies and the tenant ServiceMonitors, so it takes no compile-time dependency on the autoscaler's API module.
+Those CRDs are an optional add-on, so every path that touches them first checks they are installed, and treats any residual `NoMatch` as not installed ([E.11.2](#e112-when-the-vpa-crds-are-absent)).
+
 ### E.11.1. Precedence against `agcResources`
 
 Both `agcResources` and the autoscaler influence the AGC container's resources, so the division is fixed and explicit rather than last-writer-wins.

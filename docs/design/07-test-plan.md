@@ -301,6 +301,13 @@ That carry rides the session's `DELETE`, which the AGC issues best-effort — so
 Without it, a `DeleteSession` that exhausted its retries left a session registered but polled by nobody, and any job the control API had addressed to that session was unreachable for the rest of the run: a liveness failure that reads as a slow spec, since no `Eventually` budget can wait it out.
 The real broker has no such state — work stays in the pool until a session polls for it — so the ageing restores the invariant that an enqueued job is always reachable by *some* session.
 
+**Lease versus redelivery.** The fake can also model the broker contract the pre-acquire admission gate rests on (`POST /control/redelivery?enabled=true[&owner=<prefix>][&leaseMs=<n>]`).
+With it on, `GET /message` no longer drops a delivered job; it leases it, holding it out of circulation until one of two things happens.
+`acquirejob` claims it, and it is never delivered again, even if the runner then abandons it at the worker ceiling: that is GitHub keeping an acquired job, whose unrenewed lock is cancelled rather than handed to a sibling, which is the assumption the gate is designed around.
+Or the lease expires unclaimed and the job returns to the owner's pool for redelivery: that is GitHub returning a delivered but unacquired job, one the gate skipped for lack of capacity, so a skipped job is not lost.
+`GET /control/jobstats?requestId=<runner_request_id>` reports a job's deliveries, leases and acquisitions.
+It is off by default, leaving the immediate-dequeue model the other specs rely on unchanged, and owner-scoped like the single-use simulation so it does not disturb specs running in parallel.
+
 **The run-conclusion gate on re-runs.** The fake models this GitHub behaviour as well (Q517): a run marked not-yet-concluded (`POST /control/runstate?run=<id>&concluded=false`) refuses `rerun-failed-jobs` with the measured `403 This workflow is already running` answer real GitHub gives until it concludes the run — the refusal the AGC's Q503 retry loop keys on and the gap that let a fire-once-and-give-up recovery pass every fake-backed tier while failing live.
 
 Accepted and refused calls are reported separately on `/control/reruns`, so a spec asserts the refusal window and the post-conclusion acceptance without the refusals inflating its accepted count; unmarked runs conclude instantly, so only a spec that opts its own run in sees refusals.

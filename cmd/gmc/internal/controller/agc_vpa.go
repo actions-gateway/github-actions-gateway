@@ -18,11 +18,8 @@ import (
 // Deployment, and removing the block deletes it again
 // (docs/design/appendix-e-capacity-planning.md § E.11).
 //
-// The autoscaling.k8s.io kinds are addressed as unstructured objects, exactly like
-// the CNI-native FQDN policies and the tenant ServiceMonitors, so the GMC never
-// takes a compile-time dependency on the autoscaler's API module. Those CRDs are
-// an optional add-on, so every path here is guarded by vpaCRDInstalled and every
-// residual NoMatch is treated as "not installed".
+// The autoscaling.k8s.io kinds are unstructured (why: § E.11); every path here is
+// guarded by vpaCRDInstalled, and a residual NoMatch means "not installed".
 
 // verticalPodAutoscalerGVK identifies the managed autoscaler kind. autoscaling.k8s.io/v1
 // is the GA version shipped by every supported vertical-pod-autoscaler release.
