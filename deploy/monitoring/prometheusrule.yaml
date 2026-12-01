@@ -172,19 +172,8 @@ spec:
 
         # Page: worker pods bound to a node and the kubelet cannot start them
         #
-        # Disjoint from ActionsGatewayWorkersUnschedulable above by construction: the
-        # two conditions read opposite halves of PodScheduled, so a pod counted here
-        # scheduled perfectly well and can never be counted there. Separate alerts
-        # because the remedies do not overlap — that one sends an operator after a
-        # node, a taint or a quota, this one after an image.
-        #
-        # No v1 twin in the expression: the condition is v2 RunnerSet-only.
-        #
-        # `for` is 10m to match the sibling rather than the kubelet, which reaches
-        # ImagePullBackOff in about two seconds. The signal is trustworthy long before
-        # that, but a shorter window would page on a registry blip that the next pull
-        # clears; 10m is also under the default pendingPodDeadline, so the alert fires
-        # while the evidence pod is still there to inspect.
+        # Never counts a pod WorkersUnschedulable counts; why the two are
+        # separate and why `for` is 10m: docs/operations/observability-alerting.md.
         - alert: ActionsGatewayWorkersNotStarting
           expr: |
             actions_gateway_runnerset_workers_not_starting == 1

@@ -212,6 +212,11 @@ The complete form (the raw block volume for `/var/lib/docker`, the six-step entr
 GAG's own e2e tenant consumes that same base and patches only its cluster specifics ([`deploy/dogfood-e2e/overlays/kata/`](../../deploy/dogfood-e2e/README.md)), so what you apply is what CI runs jobs on.
 The single-pod (non-GAG) reference the spike validated is [`deploy/kata-ci/runner-pod.yaml`](../../deploy/kata-ci/runner-pod.yaml).
 
+**Size the template by its limits, because under Kata the limits are the guest's whole world.** The guest's vCPUs come from the CPU limits and its RAM, page cache included, from the memory limits, with no burst into the node's spare capacity.
+The template splits CPU evenly between the runner and the `dind` sidecar and gives the sidecar the larger memory share, because a job's nested kind cluster lives inside that sidecar; a 3/5 split carried over from the DinD template starved it.
+Add the RuntimeClass overhead (250m and 160Mi) when sizing nodes: the guest total, 4+4 CPU and 12Gi of memory plus overhead, fits one worker per 8-vCPU node.
+Re-measure for your own workload ([worker-rightsizing.md](worker-rightsizing.md)).
+
 The AGC honours a template-set `runtimeClassName` and applies no override that strips it.
 If `dockerd` still fails inside the guest, add one Linux capability at a time to the container's `securityContext.capabilities.add` and re-test — **never** reach for `privileged: true`.
 Record the final minimal capability set for your runbook.
@@ -385,6 +390,20 @@ It reports and never fails the run.
 Its first live run, from inside a Kata guest on the dogfood cluster in the `v1.8.0-rc.1` window, returned `SEPARATED`: every hit at 46 ms or less and every miss at 147 ms or more, over 4 references.
 That is one window, and its arms did not touch, so one timed fetch tells a warm repository from a cold one there.
 
+**`SEPARATED` is the trustworthy verdict, and `OVERLAPPING` is the weaker one, not the safe one.** The probe cannot verify that its references were cold: it picks ones the suite does not pull, but nothing in the job can ask the mirror what it already holds.
+A reference the cache already had reports a "miss" that is really a hit, which narrows the apparent gap, so contamination can hide a channel and never invent one.
+A gap that survives it is real.
+An `OVERLAPPING` run says only that the arms did not separate in that window, and contamination is the leading explanation for exactly that result, which is also the likelier outcome.
+Do not read it as "no channel", and do not take the shared topology on it.
+
+Three properties of the probe decide whether a reading counts:
+
+- **Only the first reading against a given mirror pod counts.** The probe warms its own references, and the cache is an `emptyDir` on a long-lived Deployment, so a second run against a surviving pod has a fully contaminated miss arm and reports a clean-looking `OVERLAPPING` without refusing.
+- **It rests on one unmeasured assumption: resolving a digest does not warm the blob.** The probe fetches every manifest before any timing, so if the mirror prefetched layers on manifest resolution, every run would report `OVERLAPPING`.
+  The 2026-08-28 reading is consistent with the assumption (manifests overlapped, because a pull-through cache revalidates them upstream, while blobs did not), but it has not been measured directly.
+  A miss arm indistinguishable from its hit arm on every reference is that failure, not a refuted channel, and the probe prints every sample so it is visible.
+- **The fetches are interleaved**, rather than run as a pass of misses then a pass of hits, so drift in the network over the run does not land entirely on the difference; and a hit is never timed immediately after its own miss, the most favourable moment a hit ever has.
+
 With the catalog closed this timing is the whole of what a shared set exposes, and it is real: a tenant can learn whether another tenant pulled a given image.
 Tenants who must not learn what each other build should take isolation without waiting for it.
 
@@ -402,6 +421,10 @@ No two image clients read the same configuration, so one endpoint set has to rea
 
 `dockerd`'s `registry-mirrors` setting mirrors Docker Hub and only Docker Hub, which is why the other upstreams need the rewrite rather than another entry in `daemon.json`.
 The rewrite re-tags each image to the ref the caller asked for, so everything downstream of the pull is untouched.
+
+Docker Hub is in the map as well, even though the inner `dockerd` would serve every Hub pull without it.
+The reason is buildkit, which reads neither `daemon.json` nor a rewritten `docker` ref, and a `Dockerfile`'s base images are often Hub's (GAG's own `golang` and `docker:29-cli` stages are), so one map covering all five upstreams is what keeps the generated `buildkitd.toml` complete.
+Rewriting a Hub ref is therefore redundant rather than wrong, and the rewrite resolves Hub's implicit forms, a bare `alpine` and an implicit `library/` namespace, so the redundancy stays correct.
 
 Image identity survives the redirection.
 Schema-2 and OCI digests are content addresses over bytes that carry no registry hostname, so a digest-pinned pull re-verifies client-side and a cosign signature still checks out.

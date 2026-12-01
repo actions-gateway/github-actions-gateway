@@ -146,6 +146,20 @@ What the readings from that run showed:
 So DinD with this recipe gives every job a path to an unauthenticated gRPC port on its node.
 That fits the trusted-CI use DinD is already limited to, and it is one more reason never to run untrusted code there.
 
+### The registry mirrors' seed peer
+
+The [registry mirrors](../../deploy/registry-mirror/README.md#dragonfly-back-end) can fetch through a Dragonfly seed peer in [`deploy/dragonfly-core/`](../../deploy/dragonfly-core/README.md), and the dogfood e2e start script brings it up under `E2E_MIRROR_BACKEND=dragonfly`.
+It applies the seed peer before the mirrors, because a registry container pings its upstream through the seed peer while starting and exits if it cannot.
+
+**A seed peer that cannot load its upstream certificate bundle forwards unverified.** When dfdaemon cannot load `proxy.registryMirror.cert`, it logs an error and forwards to any upstream without verifying it; a self-signed host answered 200 through it (measured on client v1.5.7).
+Its log is the only signal, so the start script applies the mirrors only once some seed pod has logged `load registry cert success` and none has logged `load registry cert failed`.
+It reads every seed pod's whole log, because just after a rollout the pod `kubectl logs deployment/…` picks can be the old one, still terminating, which loaded the old image's bundle.
+Both strings are v1.5.7's wording, so re-check them on a client bump: a new pod logging neither would pass the check while a terminating old pod still shows success.
+
+**The seed peer's interception CA is minted once.** Every render of its chart is a new key, so the start script renders it only when its Secret is absent, pipes it from `helm` to `kubectl` without touching disk, and creates rather than applies it, which would copy the key into a `last-applied-configuration` annotation.
+The certificate-only ConfigMap the mirrors mount is rewritten from that Secret on every run, so the two cannot disagree.
+Both dfdaemon and the registry containers load the CA only at startup, so the script restarts both after a mint; to rotate, delete the Secret and re-run it.
+
 ## Operational notes
 
 - **Pull Secrets still matter for the first pull.** The node performing the back-to-source pull authenticates to the registry as usual (the worker's `imagePullSecrets`; see [air-gapped install](air-gapped-install.md) for the secure pull-Secret pattern).

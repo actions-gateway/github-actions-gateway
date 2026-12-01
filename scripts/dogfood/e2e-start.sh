@@ -101,30 +101,11 @@ mirror_persistent() {
 # through, before the mirrors themselves: a registry container pings its
 # upstream through the seed peer while starting and exits if it cannot.
 #
-# The CA is minted only when its Secret is absent, because every render of
-# deploy/dragonfly-core/ca-chart is a new key. It goes from helm to kubectl through a
-# pipe and never touches disk, and through `create` rather than `apply`, which
-# would copy the key into a last-applied-configuration annotation. The
-# certificate-only ConfigMap the mirrors mount is then rewritten from the Secret
-# on every run, so the two cannot disagree.
-#
-# dfdaemon and the registry containers both load their CA at startup, so a mint
-# under running pods (a rotation: delete the Secret, re-run) leaves them on the
-# old key until restarted. Restarting matches nothing on a first window.
-#
-# The waits are `rollout status`, not `wait --for=condition=Available`: a
-# deployment just restarted, or scaled up from e2e-stop.sh's zero, still reports
-# Available from before, so the condition can be read before the new pods exist.
-#
-# dfdaemon fails OPEN when it cannot load proxy.registryMirror.cert: it logs an
-# error and forwards to any upstream unverified (measured: a self-signed host
-# answered 200). Its log is the only signal, so the mirrors are applied only
-# when some seed pod logged success and none logged the failure. Every seed pod
-# is read, not the one `logs deployment/` picks: just after a rollout that can
-# be the old pod, still terminating, which loaded the old image's bundle. A
-# selector read defaults to the last 10 lines, hence --tail=-1. Both strings
-# are v1.5.7's wording: a client bump must re-check them, since a new pod
-# logging neither passes while a terminating old pod still shows success.
+# The CA is minted only when its Secret is absent, and the mirrors wait on the
+# seed peer's `load registry cert success` log line, because dfdaemon fails open
+# without it. Why each step: docs/operations/p2p-image-distribution.md § "The
+# registry mirrors' seed peer". The waits are `rollout status`, not `wait
+# --for=condition=Available`, which a just-restarted deployment still reports.
 apply_dragonfly_backend() {
 	echo "Applying the Dragonfly back end for the registry mirrors (Q539)..."
 	kubectl apply -k "${REPO_ROOT}/deploy/dragonfly-core"
