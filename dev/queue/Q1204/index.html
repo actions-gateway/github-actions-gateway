@@ -2740,7 +2740,7 @@ A <code>run:</code> step reads <code>$KIND_VERSION</code> straight from the envi
 <p>What empty does depends on the consumer (measured 2026-10-24):</p>
 <ul>
 <li><strong>A <code>*_SHA256</code> fails closed.</strong> <code>scripts/fetch/download-verified.sh</code> exits 2 with a usage line on an empty digest.</li>
-<li><strong><code>CALICO_VERSION</code> does not.</strong> <code>scripts/e2e/kind-with-registry.sh:38:CALICO_VERSION=${CALICO_VERSION:-v3.31.5}</code> falls back on empty as well as unset, so an unloaded pin silently runs that hardcoded default, which nothing bumps.</li>
+<li><strong><code>CALICO_VERSION</code> does not.</strong> <code>scripts/e2e/kind-with-registry.sh:35:CALICO_VERSION=${CALICO_VERSION:-v3.31.5}</code> falls back on empty as well as unset, so an unloaded pin silently runs that hardcoded default, which nothing bumps.</li>
 </ul>
 <p>Today there are no instances: the review of PR #2113 scanned every job at <code>a048b02</code> and found no <code>run:</code> read of a <code>pins.env</code> key without a <code>pins</code> step, where the same scanner flagged 54 reads on <code>main</code> before the move.
 The gap is the next edit that adds one.</p>
