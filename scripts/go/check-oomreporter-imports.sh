@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 #
 # Fail when cmd/oomreporter imports another module of this repository, or one of
-# them imports it. The reporter is a tool of its own with its own image
-# and chart, and moving it to a repository of its own stays a move only while
+# them imports it. The reporter is a tool of its own with its own image and
+# chart, and moving it to a repository of its own stays a move only while
 # nothing imports across.
 #
 # Reads the tracked Go files as text, so a file behind a build tag counts too,
 # and every go.mod. Refuses with rc 2 where it finds no import on either side.
-#
 # Usage: scripts/go/check-oomreporter-imports.sh
 set -euo pipefail
 shopt -s inherit_errexit

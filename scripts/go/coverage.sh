@@ -1,26 +1,10 @@
 #!/usr/bin/env bash
 #
 # Measure per-module unit-test coverage and gate it against a recorded baseline.
-#
-# The repo is a Go workspace, so coverage — like the unit tests themselves — is
-# reported per module, never with a repo-root `go test ./...`. It is *measured*
-# with one workspace-wide `go test -coverprofile` over an explicit `./<module>/...`
-# pattern per go.work module (the same shape scripts/go/go-test.sh uses for `make
-# test`), and the merged profile is then split back per module. One invocation
-# lets Go schedule the whole workspace as a single build graph, so the many
-# small modules overlap with the big cmd/agc / cmd/gmc dependency compiles
-# instead of queueing behind them. Each module's number is the aggregate
-# statement coverage reported by `go tool cover -func`, computed over its slice
-# of the profile with generated and thin wiring code filtered out (see
-# EXCLUDE_RE) so the floor reflects hand-written logic, not boilerplate that
-# churns whenever a CRD field is added or a binary is rewired.
-#
-# We gate by a *no-regression ratchet*, not an absolute percentage target: the
-# baseline in coverage-baseline.txt records each module's floor, and `check`
-# fails only if a module drops more than TOLERANCE below its floor. This avoids
-# manufacturing low-value tests to hit an arbitrary bar while still catching a
-# real coverage regression between sessions. See docs/development/testing.md
-# (§"Coverage measurement and the ratchet").
+# One workspace-wide `go test -coverprofile` is split back per module, with
+# generated and test-helper code filtered out (see EXCLUDE_RE), and `check` is a
+# no-regression ratchet against coverage-baseline.txt, not a percentage target:
+# docs/development/testing.md § Coverage measurement and the ratchet.
 #
 # Modes:
 #   report   Run coverage and print the per-module table. Writes nothing.
@@ -30,29 +14,13 @@
 #   check    Run coverage and fail if any module is below its baseline floor
 #            minus TOLERANCE. This is the gate CI and `make cover-check` run.
 #
-# The -timeout below is 5m: not Go's 10m default, and not as tight as 2m.
-# It is a hang canary, and at 2m on this machine it was measuring scheduling
-# instead: `go test -timeout` is per-test-binary WALL clock, so a binary that is
-# not scheduled spends the budget doing nothing. Measured 2026-08-24, api/apinames
-# reported 37.983s and 0.645s across two runs at an identical 98.6% coverage, and
-# that package has no sleep, poll or TestMain to block on -- 58.9x on provably
-# identical work. 5m is ~3.6x the worst wall observed (84.084s, agc/internal/
-# controller) and still trips early enough under the coverage job's own
-# timeout-minutes: 15 for Go to print its goroutine dump. Measured on that job:
-# 186s total, 6s of it overhead, test binaries starting between 13s and 176s in.
-# The dump prints one budget after the wedged binary starts, so 5m lands around
-# 320-480s of 900 and 10m around 620-780s. Both print, so the job deadline does
-# not decide between them: it caps the budget from above and the false red 2m
-# produced caps it from below. What picks 5m over 10m is margin -- it clears
-# that floor at the 3.6x above and holds at least twice 10m's, and a later
-# start only widens that: 10m prints nothing once a binary starts 294s in.
-# Rationale and the numbers: docs/development/testing.md (§"The coverage budget
-# is wall clock, so it measures scheduling").
+# The -timeout below is 5m, a hang canary. `go test -timeout` is per-test-binary
+# WALL clock, so a binary that is not scheduled spends the budget doing nothing.
+# Why 5m and neither 2m nor 10m: docs/development/testing.md § The coverage
+# budget is wall clock, so it measures scheduling.
 #
-# A bare `go test` here is rewritten to carry the local-throttle prefix by the
-# Claude Code go-throttle hook, and the run also applies scripts/agent/local-throttle.sh
-# itself, so a manual run on a GUI dev machine stays desktop-safe; on CI/headless
-# the prefix is empty and it runs at full speed (same convention as `make test`).
+# Applies scripts/agent/local-throttle.sh, so a manual run on a GUI dev machine
+# stays desktop-safe; on CI/headless the prefix is empty.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -65,15 +33,11 @@ BASELINE_FILE="${BASELINE_FILE:-coverage-baseline.txt}"
 
 # How far a module may drop below its recorded floor without failing the gate:
 # the LARGER of TOLERANCE percentage points and TOLERANCE_STMT statements, sized
-# per module by effective_tolerance below.
-#
-# Two units because a statement is worth 100/N pp, so a flat pp figure buys the
-# 5,523-statement cmd/agc 27.6 statements of slack and the 192-statement api
-# 0.96. Both knobs are needed: pp alone fails a small module on one flipped
-# block, statements alone would tighten cmd/agc to 0.05pp. Rationale and
-# the measurement: docs/development/testing.md (§"Coverage measurement and the
-# ratchet"). TOLERANCE_STMT sits above the observed noise (two
-# statements, and 1-3 load-dependent blocks) and under any real regression.
+# per module by effective_tolerance below. Two units because a statement is
+# worth 100/N pp: pp alone fails a small module on one flipped block, and
+# statements alone would tighten the largest to a fraction of a point
+# (docs/development/testing.md § Coverage measurement and the ratchet).
+# TOLERANCE_STMT sits above the observed noise and under any real regression.
 TOLERANCE="${COVERAGE_TOLERANCE:-0.5}"
 TOLERANCE_STMT="${COVERAGE_TOLERANCE_STMT:-3}"
 
@@ -82,35 +46,10 @@ TOLERANCE_STMT="${COVERAGE_TOLERANCE_STMT:-3}"
 # without any test change:
 #   zz_generated.*       controller-gen DeepCopy methods
 #   groupversion_info.go kubebuilder scheme-registration boilerplate
-#   /<pkg>test/, /<pkg>stub/, /test/   test-only helper packages (see below)
-#
-# Test-helper packages exist only to support other packages' tests, not to ship
-# in any binary: the `<pkg>test` external-helper convention (e.g. broker/brokertest,
-# an HTTP stub for the broker protocol), the `<pkg>stub` protocol-model convention
-# the doubles are built on (broker/brokerstub, scaleset/scalesetstub), and anything
-# under a `test/` helper tree (e.g. gmc/test/utils, the e2e kubectl/diagnostics
-# helpers; test/fakegithub).
-# Their own coverage is partial and irrelevant to shipped code, so folding it
-# into a module's floor made the ratchet track helper code — e.g. broker measured
-# ~48% blended while its production package was ~80%.
-# Excluding them makes each floor track the production packages it's meant to
-# defend.
-#
-# The `<pkg>stub` half covers scalesetstub, which holds 1,400 lines of scale-set
-# protocol model moved out of scalesettest so a `package main` could
-# link it. Nothing about how well that code is tested changed — it is driven by
-# the AGC listener suite, cmd/probe, and the fakegithub tests — but those live in
-# other modules, and per-package coverage credits none of them. Counting it sank
-# the scaleset module from 84.6% to 59.4% on a refactor that added tests.
-#
-# We deliberately do NOT exclude main.go. In this repo several binaries
-# (cmd/worker, cmd/proxy) keep real, unit-tested logic in their `package main`,
-# so a blanket main.go exclusion would hide tested logic and leave those modules
-# ungated — the opposite of the intent. The genuinely-thin entrypoints
-# (cmd/agc, cmd/gmc) instead contribute a lower but still-defended floor, which
-# costs the ratchet nothing: a lower floor never causes a false failure, and the
-# only thing that grows mechanically without a test change (generated code) is
-# already filtered above.
+#   /<pkg>test/, /<pkg>stub/, /test/   test-only helper packages
+# main.go is deliberately NOT excluded: cmd/worker and cmd/proxy keep unit-tested
+# logic in `package main`. docs/development/testing.md § Coverage measurement
+# and the ratchet.
 EXCLUDE_RE='(zz_generated.*\.go|groupversion_info\.go|/[a-z]+test/|/[a-z]+stub/|/test/)'
 
 # effective_tolerance NSTMT — echo how many percentage points a module of NSTMT
@@ -164,21 +103,13 @@ module_profile() {
 
 # profile_statements FILTERED -- echo the statement denominator for an
 # already-filtered profile: the NumStmt column summed once per DISTINCT block,
-# never once per line.
-#
-# A workspace-wide `go test -coverprofile` emits one row per (block, reporting
-# test binary), so a package linked by three instrumented binaries is written
-# three times while one served from the test cache is written once. `go tool
-# cover -func` merges those rows, so the percentage is invariant to that
-# multiplicity and a raw line sum is not: it tracks the cache instead of the
-# tree, and effective_tolerance is sized off it. Measured 2026-09-04 over one
-# unchanged tree: a colder run gave cmd/proxy 456 rows over 228 blocks (772
-# statements by line sum, 0.5000pp of tolerance) and a fully cached run 228 rows
-# (386, 0.7772pp), both reporting 80.8%.
-#
+# never once per line. A merged profile carries one row per (block, reporting
+# test binary), so a raw line sum tracks the test cache instead of the tree:
+# docs/development/testing.md § The denominator is counted per block, not per
+# profile row.
 # Only the denominator folds. Duplicate rows always agree on NumStmt but not
-# always on the hit count (2 blocks of 11,031 in that run), so dropping the rows
-# themselves would drop a hit and move the percentage.
+# always on the hit count, so dropping the rows themselves would drop a hit and
+# move the percentage.
 profile_statements() {
 	awk 'NR > 1 && !seen[$1]++ { n += $(NF - 1) } END { print n + 0 }' "$1"
 }
@@ -197,16 +128,11 @@ uncached_packages() {
 	done <<<"$listing"
 }
 
-# run_uncached_pass [GO FLAGS...] — force a fresh run of those packages, the way
-# scripts/go/go-test.sh does for `make test`.
-#
-# `go test` keys a result on the files the testlog records, so a test that
-# derives its root at runtime, or whose reads happen in a subprocess, has no key
-# that tracks the tree. Measured 2026-09-04 on cmd/probe/compat: warm the cover
-# cache, add an import (`_ "net/http/httptest"` in cmd/proxy's package
-# main), and the workspace-wide run replays `(cached)` at 83.5% and exits 0, while
-# -count=1 over that same tree exits 1 naming the import. `make check` runs
-# cover-check rather than go-test.sh, so this is the local gate that needs it.
+# run_uncached_pass [GO FLAGS...] — force a fresh run of the packages `go test`
+# cannot key a result for, the way scripts/go/go-test.sh does for `make test`
+# (docs/development/testing.md § A root derived at runtime carries no `..` to
+# sweep for). `make check` runs cover-check rather than go-test.sh, so this is
+# the local gate that needs it.
 #
 # Uninstrumented: it must not clobber the merged profile run_coverage is
 # building, and the package's coverage number already comes from there. The pass
@@ -242,15 +168,10 @@ run_coverage() {
 	[[ -n "$THROTTLE_JOBS" ]] && export GOMAXPROCS="$THROTTLE_JOBS"
 
 	# go test's per-package output goes to stderr so a green run still shows the
-	# `ok pkg` lines (make test parity) while this script's STDOUT stays the
-	# DIR<TAB>PCT table its callers parse. GOMAXPROCS + -p match make test's
-	# throttle. -trimpath makes the test-result cache key path-independent so a
-	# fresh worktree inherits an already-measured package instead of re-running
-	# it (see scripts/go/go-test.sh's header).
-	# A cached package replays the same blocks with the same counts, so the
-	# ratchet reads the same number either way, but not the same ROWS: an
-	# uncached package is written once per instrumented test binary linking it,
-	# so the profile's line count tracks the cache rather than the tree. Nothing
+	# `ok pkg` lines while this script's STDOUT stays the DIR<TAB>PCT table its
+	# callers parse. GOMAXPROCS + -p match make test's throttle, and -trimpath
+	# keeps the test-result cache key path-independent (scripts/go/go-test.sh).
+	# The profile's line count tracks the cache rather than the tree, so nothing
 	# downstream may sum those lines; see profile_statements.
 	echo "==> go test -coverprofile ${patterns[*]}" >&2
 	# shellcheck disable=SC2086  # flag strings and the throttle prefix word-split intentionally
@@ -463,16 +384,11 @@ main() {
 	export GOTOOLCHAIN
 	echo "==> GOTOOLCHAIN=$GOTOOLCHAIN" >&2
 
-	# All coverage temp files live in a per-run directory under the repo-local,
-	# gitignored tmp/ — never the host-wide $TMPDIR (/var/folders on macOS, /tmp
-	# elsewhere). Host-wide temp is shared across worktrees and sessions, so
-	# concurrent runs collide on the fixed `cover.XXXXXX.*` template; a per-run
-	# directory under this worktree's tmp/ keeps every run's scratch isolated (the
-	# e2e JUnit report lives here for the same reason). The trap removes the
-	# directory on any exit — including SIGTERM/SIGINT from an interrupted `make
-	# check` timeout — so a killed run can't strand `cover.XXXXXX.out` files that
-	# would make the next `mktemp` fail (`File exists`) and report spurious "no
-	# coverage" regressions.
+	# Coverage temp files live in a per-run directory under the repo-local,
+	# gitignored tmp/, never the host-wide $TMPDIR, which concurrent worktrees
+	# and sessions share. The trap removes it on any exit, SIGTERM/SIGINT
+	# included, so a killed run cannot strand a `cover.XXXXXX.out` that makes the
+	# next `mktemp` fail and report spurious "no coverage" regressions.
 	mkdir -p "$REPO_ROOT/tmp"
 	# Best-effort sweep of any cover.* run directory left by a prior run that was
 	# SIGKILLed or crashed before its trap could fire (SIGTERM is handled by the

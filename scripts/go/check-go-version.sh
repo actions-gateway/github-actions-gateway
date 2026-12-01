@@ -1,25 +1,15 @@
 #!/usr/bin/env bash
 #
-# check-go-version.sh — enforce a single Go version across the workspace.
+# check-go-version.sh — enforce a single Go version across the workspace: the
+# `go X.Y.Z` directive must be identical across go.work, every non-vendored
+# go.mod, and every go.work.gen (consumed by `make manifests` via GOWORK=, so
+# drift there breaks code generation). The canonical version is go.work's.
 #
-# CLAUDE.md requires that "all go modules in the repo must use the same Go
-# version", but the rule was unenforced: the two go.work.gen files (consumed by
-# `make manifests` via GOWORK=) silently drifted off the repo `go` directive,
-# which breaks code generation. This gate asserts the `go X.Y.Z` directive is
-# identical across go.work, every (non-vendored) go.mod, and every go.work.gen,
-# failing with a message naming the offending files.
+# It only compares declared versions and never bumps them. Bumping is a coupled
+# change: docs/development/building.md § Go version bumps (the
+# `GOTOOLCHAIN=local` coupling).
 #
-# The canonical version is the one declared in go.work; every other file must
-# match it. This check only compares declared versions — it never bumps them.
-# Bumping the Go version is a deliberate, coupled change (GOTOOLCHAIN=local is
-# pinned to the golang base-image digest; see reference docs), so this gate
-# deliberately does not normalise — it only reports drift for a human to fix.
-#
-# Usage:
-#   scripts/go/check-go-version.sh
-#
-# Operates on the tracked go.work / go.mod / go.work.gen files under the repo
-# root, excluding vendored copies (vendor/, tools/vendor/).
+# Usage: scripts/go/check-go-version.sh
 
 set -euo pipefail
 shopt -s inherit_errexit

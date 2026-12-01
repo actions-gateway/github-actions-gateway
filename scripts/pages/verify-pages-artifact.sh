@@ -3,14 +3,11 @@
 # verify-pages-artifact.sh — fail when the assembled Pages artifact does not
 # contain the version the run is deploying.
 #
-# The publish job builds a version with mike, pushes the gh-pages tree, then
-# assembles the artifact from that branch with `git archive`. Every one of those
-# steps can report success while the tree that reaches _site is the PREVIOUS
-# one: a stale archive still has a root index.html and a CNAME, so a check for
-# those two files alone passes a deploy of the wrong tree and reports green.
-#
-# Reads the assembled directory, not the site. The published half is
-# verify-pages-live.sh, which runs after the deploy.
+# A stale archive still has a root index.html and a CNAME, so this asserts the
+# version itself. It reads the assembled directory, not the site; the published
+# half is verify-pages-live.sh, which runs after the deploy. Why two checks:
+# docs/development/website.md § What the publish job verifies, and why it takes
+# two checks.
 #
 # Usage:
 #   verify-pages-artifact.sh --site DIR --version V [--alias A]
@@ -119,20 +116,11 @@ else
 	fi
 fi
 
-# The alias assertion above compares against what the mike step REPORTED it
-# claimed, and that report comes from the same `mike list` comparison the check
-# exists to audit. Taking it at face value is fail-open in the one property that
-# matters: a `mike list` that errors or changes shape leaves `highest` empty, so
-# the step takes its backport branch, `stable` is never moved, and the claim
-# arrives empty — which switches the assertion off rather than failing it. The
-# run then goes green with /stable/ on the previous release, which is the
-# user-visible symptom of the incident this check was written for, reached by a
-# different cause.
-#
-# So derive the rule again here, from the artifact's own versions.json, and
-# require the alias independently. `--stable-tag` comes from the ref, and the
-# version list is read as `.version` fields rather than scraped as text, so
-# neither input can fail the way the step's does.
+# The alias the step claimed comes from the same `mike list` comparison this
+# check audits, and an empty claim switches the assertion above off. So on a
+# stable tag the rule is derived again here, from the ref and the artifact's
+# own versions.json (docs/development/website.md § What the publish job
+# verifies, and why it takes two checks).
 if ((stable_tag)) && [[ -f "$versions" ]] && jq -e . "$versions" > /dev/null 2>&1; then
 	highest="$(jq -r '.[].version' "$versions" |
 		grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)"

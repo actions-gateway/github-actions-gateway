@@ -19,10 +19,8 @@
 #   COSIGN_TIMEOUT  Seconds one signature check or index lookup may take
 #           (default 180). cosign's own --timeout does not bound the registry
 #           credential lookup: a hung Docker credential helper stalled v2.5.2
-#           for over 10 minutes with no output (measured 2026-10-26), past its 3m
-#           default, and hangs `docker buildx imagetools inspect` the same way.
-#           The first timeout ends the run, because every later check goes
-#           through the same helper.
+#           past its 3m default (measured 2026-10-26). The first timeout ends
+#           the run, because every later check goes through the same helper.
 set -euo pipefail
 shopt -s inherit_errexit
 

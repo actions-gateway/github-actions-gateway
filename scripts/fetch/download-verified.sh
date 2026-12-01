@@ -2,35 +2,10 @@
 #
 # download-verified.sh — download a pinned release asset with bounded retries
 # and verify it against an expected SHA256 before it lands at the output path.
-#
-# Every CI step that installs a pinned third-party binary (kind, shellcheck,
-# kubeconform, polaris, syft) and the local `$(COSIGN)` rule need the same two
-# properties:
-#
-#   1. A transient GitHub releases-CDN denial must be retried in-step, on a
-#      schedule long enough to outlast the denial. curl's own retry misses on
-#      both counts. `--retry` covers 408/429/5xx and connection failures only,
-#      so a 403 — the denial the CDN actually serves under load — failed the
-#      download instantly (observed in CI run 30207434700: `curl: (22)
-#      ... 403` after 0.08s, which reddened the whole workflow via
-#      `security-scan-gate`). And `--retry-delay` pins the wait flat, so
-#      the whole budget burned in 10.3s against a syft release 503. The
-#      loop below retries any nonzero curl exit, on the exponential
-#      jittered schedule pull-image-with-retry.sh already uses: the syft
-#      and kind installs run from concurrent matrix shards, so a brown-out
-#      denies them in the same second and a fixed delay retries them in
-#      lockstep against the limit that is denying them.
-#   2. The bytes must be checked against a pinned digest. GitHub release assets
-#      are mutable for an existing tag, so a raw download is not trustworthy on
-#      its own.
-#
-# Both live here so the retry can never drift away from the verification: the
-# digest is a required argument, the download goes to a temp file, and the
-# output path is only written after the digest matches. There is no flag or
-# environment variable that skips the check.
-#
-# Sibling of retry.sh (any command) and pull-image-with-retry.sh (docker pull);
-# this one is the `curl` + integrity-check case.
+# The digest is a required argument and nothing skips the check; any nonzero
+# curl exit is retried on an exponential, jittered, capped schedule. Why both:
+# docs/development/testing.md § Pinned tool installs: always via
+# `download-verified.sh`.
 #
 # Usage:
 #   scripts/fetch/download-verified.sh <url> <sha256> <output-path>

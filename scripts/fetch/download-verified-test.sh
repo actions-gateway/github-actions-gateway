@@ -1,22 +1,13 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/fetch/download-verified.sh. The property
-# that matters is that the retry can never become a path around the integrity
-# check: a mismatched digest must fail and leave nothing at the output path, a
-# malformed or absent digest must be rejected outright, there must be no flag or
-# environment variable that skips verification, and a mismatch must not be
-# retried at all.
-#
-# The retry SCHEDULE is asserted too, because that is where the flake was: six flat 2s
-# attempts burned the whole budget in 10.3s against a syft release 503. So these
-# pin the same three properties the sibling's fix rests on — exponential growth,
-# jitter on every delay (concurrent matrix shards must not retry in the same
-# second), and a cap — plus the retry covering a 4xx at all, which is the CDN's
-# 403, as a property of the loop rather than of `--retry-all-errors`.
-#
-# Downloads use file:// URLs, so these assertions need no network; the schedule
-# half stubs `curl` and `sleep` on PATH, so none of it waits.
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# Unit tests for scripts/fetch/download-verified.sh. The retry must never become
+# a path around the integrity check: a mismatched digest fails and leaves nothing
+# at the output path, a malformed or absent digest is rejected outright, no flag
+# or environment variable skips verification, and a mismatch is not retried.
+# The retry schedule is asserted too: exponential growth, jitter on every delay,
+# a cap, and a 4xx retried as a property of the loop.
+# Downloads use file:// URLs and the schedule half stubs `curl` and `sleep` on
+# PATH, so nothing needs the network or waits. Runs under `make scripts-test`.
 set -euo pipefail
 shopt -s inherit_errexit
 

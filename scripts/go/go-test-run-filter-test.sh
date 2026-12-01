@@ -1,24 +1,13 @@
 #!/usr/bin/env bash
 #
-# Assertions for the RUN= spec filter on the test make targets.
-# One contract spans them: RUN narrows the run, and a RUN that selects nothing
-# FAILS. `go test -run` and `ginkgo --focus` both exit 0 when their filter
-# matches no test, so a mistyped name otherwise reports a green suite — the
-# worst shape of failure, because it reads exactly like the filter worked.
-#
-# The unit half runs scripts/go/go-test.sh for real against a PATH shim that
-# records each `go test` argv and replays canned output, forwarding every other
-# subcommand to the real toolchain: the guard's input is what `go test -v`
-# printed, so a shim that produces it exercises the whole decision without a
-# workspace-wide compile. The shim answers per working directory, which is what
-# lets a case cover the aggregate rule — a regex may match nothing in the
-# workspace and still be right about devtools/.
-#
-# The e2e half is here rather than beside a scripts/e2e/ script because it is
-# the same contract on the same knob, and it asserts the resolved `ginkgo run`
-# command (`make -n`) rather than launching the tier: the wiring is what this
-# repo owns, and --fail-on-empty is ginkgo's own guarantee. Runs under `make
-# check` (via `make scripts-test`) and the CI shellcheck job.
+# Assertions for the RUN= spec filter on the test make targets: RUN narrows the
+# run, and a RUN that selects nothing FAILS (docs/development/testing.md
+# § Narrowing a run with `RUN=`).
+# The unit half runs scripts/go/go-test.sh against a PATH shim that records each
+# `go test` argv and replays canned output per working directory, which lets a
+# case cover the aggregate rule: a regex may match nothing in the workspace and
+# still be right about devtools/. The e2e half asserts the resolved `ginkgo run`
+# command (`make -n`), since --fail-on-empty is ginkgo's own guarantee.
 set -euo pipefail
 shopt -s inherit_errexit
 

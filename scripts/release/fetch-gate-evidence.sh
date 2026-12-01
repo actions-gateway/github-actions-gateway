@@ -4,17 +4,10 @@
 #
 #   REPO=owner/name scripts/release/fetch-gate-evidence.sh <stable-tag> <dir>
 #
-# The evidence is the artifact validate-candidate.yml uploads from each gate run:
-# the candidate's tag, the commit it names, and each leg that passed
-# (scripts/dogfood/validate-release.sh, GATE_EVIDENCE_FILE). A failed run uploads
-# the legs it passed too, so a gate finished by re-running one leg has its other
-# legs on an earlier run.
-#
-# Only runs of that workflow dispatched on main count, read from each run's own
-# path, branch and event rather than from the query that listed it. Main's copy
-# is the one the dogfood identity trusts and the one that runs main's gate, so an
-# artifact on a branch's copy, or on the tag push's dispatch job, is not evidence.
-# The run-name carries the candidate tag, which keeps the fetch to this line.
+# Only validate-candidate.yml runs dispatched on main count, read from each
+# run's own path, branch and event rather than from the query that listed it:
+# docs/operations/release.md § The gate records its verdict, and publish reads
+# it. A failed run uploads the legs it passed too.
 #
 # Writes each artifact's files under <dir>/<run-id>-<artifact-name>/. Exit 0 with
 # whatever was found, nothing included; 2 when the runs cannot be listed.

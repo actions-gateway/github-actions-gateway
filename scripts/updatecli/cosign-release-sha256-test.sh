@@ -1,19 +1,9 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/updatecli/cosign-release-sha256.sh.
-#
-# This script decides, unattended and weekly, which SHA-256 digests land in
-# scripts/release/download-cosign.sh — the pin that decides which bytes are
-# allowed to become the binary verifying every release. The property that makes
-# it safe to automate is that it reads those digests out of a checksums file it
-# has verified against a pinned sigstore identity, and prints nothing at all if
-# that verification fails. Neither half shows up in review of the manifest.
-#
-# So the assertions here are: the identity and issuer are actually passed to
-# `cosign verify-blob` (not merely written in a comment), a failed verification
-# produces an empty stdout rather than a digest, and the digest that is printed
-# comes from the checksums file rather than from hashing whatever was
-# downloaded.
+# Unit tests for scripts/updatecli/cosign-release-sha256.sh: the identity and
+# issuer are actually passed to `cosign verify-blob`, a failed verification
+# produces an empty stdout rather than a digest, and the digest printed comes
+# from the checksums file rather than from hashing whatever was downloaded.
 #
 # `curl` is stubbed on PATH to serve fixture assets and `cosign` is stubbed
 # through $COSIGN, so the whole path runs with no network and no Rekor lookup.

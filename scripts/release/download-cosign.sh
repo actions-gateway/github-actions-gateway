@@ -1,28 +1,15 @@
 #!/usr/bin/env bash
 #
 # Download a pinned cosign release binary for the current platform and verify it
-# against an in-repo pinned SHA256. cosign is a non-Go-vendored binary tool (its
-# dependency tree is too large to vendor like the kubebuilder-ecosystem tools),
-# so it is downloaded at a pinned version — the same pattern as the kubeconform
-# and pinned-linter CI installs. Backs the Makefile's $(COSIGN) rule (which in
-# turn backs `make verify-release`); the version pin lives there
-# (COSIGN_VERSION).
+# against the SHA256 pinned below per (version, platform). Fails closed on a
+# mismatch, and on a version with no pinned digest. cosign is downloaded, not
+# vendored like the kubebuilder-ecosystem tools, because its dependency tree is
+# too large to vendor. Backs the Makefile's $(COSIGN) rule, where the version
+# pin lives (COSIGN_VERSION).
 #
-# Integrity: GitHub release assets are mutable for an existing tag,
-# so a raw download is not trustworthy on its own — and cosign is the sharpest
-# case, since it is the binary that verifies release signatures. We therefore
-# pin the expected SHA256 per (version, platform) below and fail closed if the
-# downloaded bytes don't match, or if the requested version has no pinned digest
-# (a deliberate gate: bumping COSIGN_VERSION must add the new digests here,
-# mirroring the KIND_BINARY_SHA256 pin in e2e-test.yml). The publish pipeline
-# obtains cosign via the SHA-pinned sigstore/cosign-installer action instead
-# (which performs its own signature verification); this script covers the local
-# verify path.
-#
-# Updating the pins on a version bump: updatecli.d/cosign.yaml does it weekly,
-# rewriting the four lines below together with COSIGN_VERSION and publish.yml's
-# cosign-release, from the release's sigstore-signed cosign_checksums.txt.
-# By hand, the same source:
+# Why the bytes are pinned, and how the pins move on a version bump:
+# docs/operations/release.md § Build inputs and the signer binary are
+# integrity-checked. By hand, from the source updatecli.d/cosign.yaml reads:
 #   curl -fsSL https://github.com/sigstore/cosign/releases/download/<ver>/cosign_checksums.txt
 #
 # COSIGN_COMPAT_VERSION in scripts/ci/pins.env names one more version, the

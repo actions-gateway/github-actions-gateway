@@ -1,16 +1,12 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/fetch/pull-image-with-retry.sh. What matters is the
-# retry SCHEDULE, since that is what the flake was: a fixed 5s delay retried six
-# concurrent trivy shards in lockstep and burned the whole budget in ~95s. So
-# these assert the three properties the fix rests on — the delay grows
-# exponentially, every delay carries jitter (concurrent callers must not retry in
-# the same second), and the growth is capped so a registry that is genuinely down
-# still fails on a bounded schedule instead of hanging.
+# Unit tests for scripts/fetch/pull-image-with-retry.sh, asserting the retry
+# schedule: the delay grows exponentially, every delay carries jitter (concurrent
+# callers must not retry in the same second), and the growth is capped so a
+# registry that is genuinely down still fails on a bounded schedule.
 #
-# `docker` and `sleep` are stubbed on PATH: the schedule is observable from the
-# arguments the script passes to sleep, so none of this needs a daemon, a
-# network, or any real waiting.
+# `docker` and `sleep` are stubbed on PATH: the schedule is read off the
+# arguments passed to sleep, so nothing needs a daemon, a network, or a wait.
 # Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
 set -euo pipefail
 shopt -s inherit_errexit

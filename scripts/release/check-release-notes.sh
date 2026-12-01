@@ -5,45 +5,13 @@
 #
 # Exit 0 when every note passes, 1 on a finding, 2 on a usage error.
 #
-# Scope is deliberately narrow. Most of what the runbook asks of a release note is
-# judgement — whether a caveat is a landmine, whether a claim still holds — and a
-# gate that guessed at those would fail good notes and train its reader to ignore
-# it. See release.md § Checks that stay human for the ones that were measured and
-# rejected on exactly that ground.
-#
-# What is left is genuinely mechanical, and each rule below is a defect the
-# runbook records as having shipped:
-#
-#   - A `# ` heading duplicates the Releases page's own <h1>, which is the tag.
-#   - An in-page anchor is dead: release-body headings carry no id, so `](#…)`
-#     renders as a link that goes nowhere.
-#   - Images are tagged `vX.Y.Z` and charts `X.Y.Z`, so a copy-pasteable helm
-#     command carrying the `v` fails for the reader who trusts it.
-#   - A drafting banner outlives its release's tag: a `> **Draft` line, or one
-#     saying "before publishing", in a note whose filename is a tag here.
-#   - A backticked commit hash resolves to no commit: a release note or a plan
-#     doc names one that does not exist, as `v2.0.0-rc.1`'s was written
-#     `00b4f4e` for the real `0c0048d5a`. The scan covers the plan docs
-#     as well as the notes when run without arguments, because that error was
-#     in a plan doc.
-#
-# Index truncation is reported, never failed, and what it reports is deliberately
-# NOT collapsed height.
-#
-# Measured 2026-08-15 against the live Releases index: every stable release this
-# project has cut is truncated behind "Read more" — v1.3.0, v1.4.0 and v1.5.0
-# alike — and the cut lands around 9k of source, before which the body is served
-# and after which it is genuinely absent from the page, not merely hidden.
-#
-# So folding is not the lever the runbook assumed. v1.5.0 carries six folds and
-# every one of them begins past the cut, which is why adding a seventh would
-# change nothing: the reader is already looking at the first 9k. Only content
-# ABOVE the cut is visible, so what this reports is how much of the body sits
-# there and whether any fold is positioned early enough to matter.
-#
-# Truncation is normal and not a defect. It is worth measuring because it decides
-# what a reader sees before clicking, which is where the danger banner and the
-# upgrade steps need to be.
+# The rules: a `# ` heading, a dead in-page anchor, a `v`-prefixed chart version
+# in a helm command, a drafting banner in a note whose filename is a tag here, a
+# commit count off the range the note names, and a backticked commit hash that
+# resolves to no commit (plan docs are scanned too when run without arguments).
+# Index truncation is reported, never failed. Each rule is stated in
+# docs/operations/release.md § Writing the curated notes, and the rules measured
+# and left to a reader are in § Checks that stay human, and why.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -165,31 +133,15 @@ for note in "${notes[@]}"; do
 		fi
 	fi
 
-	# The "Everything since" commit count, against the range the note names.
-	#
-	# The number is the opening line of the most-read paragraph in the notes and
-	# nothing derived it, so it went stale silently: during 1.6 it was written as
-	# 158 at the rc.1 cut, was still 158 after rc.2 (actual 165), and reached 166
-	# only because the promote pass happened to re-derive it. A stale count reads
-	# exactly like a fresh one, which is what makes this worth a gate.
-	#
-	# The note declares its own range — the heading names the previous tag and the
-	# filename names this one — so nothing here guesses at tag ordering. That also
-	# means a note is checked against the range it claims, not the range it should
-	# have claimed; getting the heading wrong is a different defect.
-	#
-	# A figure may be deliberately approximate — v1.3.0 opens `Over 450 commits`
-	# against a 463-commit window, where the exact number carries nothing the
-	# reader wants. That form is recognised and reported rather than checked, so
-	# the one thing left to fail on is a note that names a range and asserts no
-	# figure at all.
+	# The "Everything since" commit count, against the range the note names: the
+	# heading names the previous tag and the filename this one, so nothing here
+	# guesses at tag ordering, and a note is checked against the range it claims.
+	# An approximate figure (`Over 450 commits`) is recognised and reported
+	# rather than checked; a note naming a range and asserting no figure fails.
 	#
 	# Both figures are read from inside the section, never from the whole file.
 	# md-reflow puts every sentence at column 0, so an unscoped match lets any
-	# sentence anywhere decide the verdict: a note whose count was deleted passed
-	# as `approximate` on the strength of `Nearly 20 commits, mostly documentation,
-	# land after the freeze.` sitting further down, which is the same deletion this
-	# rule exists to fail.
+	# sentence anywhere decide the verdict.
 	from_tag="$(awk '/^## Everything since v/ { print $4; exit }' "$note")"
 	claimed="$(awk '
 		/^## Everything since v/ { inrange = 1; next }
@@ -272,18 +224,13 @@ done
 # candidate; one needs both a digit and a letter, which spares an all-digit
 # number (a port, a byte count) and an all-letter word, at the price of missing a
 # fabricated hash that happens to be all one kind. A `sha256:` digest has a
-# prefix and is never a bare token. Fenced blocks are skipped, since a command
-# shown there is an example. The length is tested with length() rather than an
-# interval, which mawk on the CI runner does not take.
+# prefix and is never a bare token, and fenced blocks are skipped. The length is
+# tested with length() rather than an interval, which mawk on the CI runner does
+# not take.
 #
-# A hash passes when it resolves to a commit in the fetched history, and the job
-# fetches every branch and tag, so a commit a squash merge orphaned still passes
-# while its objects are here and an invented one never does. A shallow checkout
-# cannot answer, so it reports a skip rather than a pass.
-#
-# Tokens the docs already carried that are not commits here (an abbreviated image
-# digest, another project's commit, an orphaned one) are listed per doc in
-# cited-commits-baseline.txt and exempt only there.
+# A hash passes when it resolves to a commit in the fetched history. A shallow
+# checkout cannot answer, so it reports a skip rather than a pass. Tokens exempt
+# in one doc are listed per doc in cited-commits-baseline.txt.
 BASELINE="$(dirname "${BASH_SOURCE[0]}")/cited-commits-baseline.txt"
 cites_checked=0
 cites_skipped=0

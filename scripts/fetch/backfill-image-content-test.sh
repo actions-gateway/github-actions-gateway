@@ -1,16 +1,13 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/fetch/backfill-image-content.sh. The defect is
-# a containerd-store daemon holding an image without its layer blobs, which
-# needs two docker images sharing layers to reproduce, so the daemon is stubbed:
-# these pin the decision the script makes on each save outcome. An image that
-# exports is left alone, only the missing-platform error triggers the BuildKit
-# fetch, the fetch goes to the daemon's own builder and through the registry
-# mirror, and a fetch that does not fix the export fails loudly.
-#
-# docker and sleep are stubbed on PATH, so none of it touches a daemon, the
-# network, or the clock. Runs under `make check` (via `make scripts-test`) and
-# the CI shellcheck job.
+# Unit tests for scripts/fetch/backfill-image-content.sh, with the daemon
+# stubbed, since the real defect needs two docker images sharing layers. They
+# pin the decision made on each save outcome: an image that exports is left
+# alone, only the missing-platform error triggers the BuildKit fetch, the fetch
+# goes to the daemon's own builder and through the registry mirror, and a fetch
+# that does not fix the export fails loudly.
+# docker and sleep are stubbed on PATH, so nothing touches a daemon, the
+# network, or the clock. Runs under `make check` (via `make scripts-test`).
 set -euo pipefail
 shopt -s inherit_errexit
 

@@ -1,26 +1,12 @@
 #!/usr/bin/env bash
 #
-# vendor-sync.sh - Re-sync the workspace module files, vendor trees, and notices.
-#
-# Runs the full "Changing dependencies" remedy flow (docs/development/
-# go-workspaces.md § Changing dependencies) in one shot, in dependency order:
-#   1. scripts/go/go-work-tidy.sh    - tidy every module
-#   2. go work sync               - push the resolved build list into each module
-#   3. go work vendor             - rebuild the shared repo-root vendor/ from go.sum
-#   4. (cd tools; go mod vendor)    - rebuild the tools module's own vendor/ (GOWORK=off)
-#   5. (cd devtools; go mod vendor) - same, for the first-party tooling module
-#   6. gen-third-party-notices.sh   - regenerate THIRD-PARTY-NOTICES from vendor/
-#
-# This is the single command that clears all three drift gates at once —
-# tidy-check, vendor-check, and license-notices. It is the remedy a
-# human runs after changing a dependency, and the action the dependabot-go-sync
-# workflow runs to auto-repair a Dependabot Go bump, which updates a
-# module's go.mod/go.sum but cannot run `go work vendor` itself.
-#
-# It mutates the working tree (unlike the read-only *-check siblings); pair it
-# with `git diff` / `git status` to review or commit the result. It no-ops
-# cleanly (no diff) when the committed tree is already in sync.
-#
+# vendor-sync.sh - Re-sync the workspace module files, vendor trees, and
+# notices: tidy every module, `go work sync`, `go work vendor`, `go mod vendor`
+# in tools/ and devtools/ (GOWORK=off), then regenerate THIRD-PARTY-NOTICES. The
+# one command that clears tidy-check, vendor-check and license-notices, run by
+# hand after a dependency change and by the dependabot-go-sync workflow:
+# docs/development/go-workspaces.md § Changing dependencies.
+# It mutates the working tree; it no-ops when the committed tree is in sync.
 # Usage: scripts/go/vendor-sync.sh
 set -euo pipefail
 shopt -s inherit_errexit

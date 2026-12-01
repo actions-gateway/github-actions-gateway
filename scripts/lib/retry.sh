@@ -11,16 +11,13 @@
 # up to ATTEMPTS times, sleeping between attempts, and return 0 on the first
 # success or the last attempt's status when the budget runs out.
 #
-# The schedule is exponential, capped and jittered: the delay starts at DELAY,
-# doubles after every sleep, and is clamped to MAX_DELAY, so DELAY=5 and
-# MAX_DELAY=60 give 5, 10, 20, 40, 60 seconds before jitter. Each sleep adds up
-# to half its delay again at random, so callers that failed in the same second
-# do not retry in the same second and land every round as one burst on the
-# service that is denying them.
-#
-# Nothing sleeps after the final attempt. LABEL names the command in the stderr
-# line printed before each sleep. Any nonzero status is retried; a caller whose
-# command has permanent failures (a digest mismatch) keeps them out of COMMAND.
+# The delay starts at DELAY, doubles after every sleep, and is clamped to
+# MAX_DELAY (DELAY=5, MAX_DELAY=60 give 5, 10, 20, 40, 60 seconds before jitter).
+# Each sleep adds up to half its delay again at random, so concurrent callers do
+# not retry in the same second. Nothing sleeps after the final attempt. LABEL
+# names the command in the stderr line printed before each sleep. Any nonzero
+# status is retried; a caller whose command has permanent failures (a digest
+# mismatch) keeps them out of COMMAND.
 retry_backoff() {
 	local attempts="$1" backoff="$2" max_delay="$3" label="$4"
 	[[ "${5:-}" == -- ]] || {

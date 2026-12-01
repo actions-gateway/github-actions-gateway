@@ -1,22 +1,13 @@
 #!/usr/bin/env bash
 #
-# Unit tests for the build half of scripts/lib/merge-driver-common.sh — the one
-# part of the shared entry point no driver suite can see, because a driver suite
-# only ever runs against a build that worked.
-#
-# The first case is the build race. Every invocation of a ported driver rebuilds
-# devtools/git/mergedriver into one shared .build/mergedriver, and `make
-# scripts-test` runs the scriptindex, planindex and roadmap suites
-# concurrently, so placements and execs of that path overlap. The second is the
-# report a failed build leaves: three CI sightings and one local one reported
-# `the driver could not be built` with no cause, because the build's output
-# went to /dev/null.
-#
+# Unit tests for the build half of scripts/lib/merge-driver-common.sh, which no
+# driver suite can see because a driver suite only runs against a build that
+# worked: the shared .build/mergedriver path is replaced and never written
+# through, and a failed build relays its own output. The race and the lost
+# report are in docs/development/testing.md § The fast gates fan out past the
+# heavy-build semaphore.
 # The fixture is its own tiny Go module rather than devtools/, so a build can be
-# made to fail on demand without touching the real driver, and a successful one
-# costs a compile of one file.
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# made to fail on demand without touching the real driver.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -62,17 +53,12 @@ bad_source() { printf 'package main\n\nfunc main() { this is not go }\n' >"$FIXT
 
 # --- the shared path is replaced, never written through ----------------------------
 #
-# This is the whole fix, and the assertion that can tell it from the old
-# behaviour. Renaming gives the shared path a new inode on every build, so a
-# process already exec'ing the old one is never disturbed. The window it closes
-# is go's cross-filesystem placement, which unlinks and streams a copy: for the
-# length of that stream the path holds an incomplete file open for writing, and
-# a concurrent exec gets ETXTBSY (measured on go1.26.8, 4,106 of 4,109).
+# Renaming gives the shared path a new inode on every build, so a process
+# already exec'ing the old one is never disturbed.
 #
-# It asserts a cache *hit*: an unchanged source. Under the old code a cache hit
-# wrote nothing at all, so the inode stood still; a changed source relinks, and
-# go renames there itself, so a test that edited the source in between would
-# pass either way and prove nothing.
+# It asserts a cache *hit*, an unchanged source, where a rename is the only
+# thing that moves the inode. A changed source relinks, and go renames there
+# itself, so a test that edited the source in between would pass either way.
 
 good_source
 BIN="$FIXTURE_DIR/bin/mergedriver"

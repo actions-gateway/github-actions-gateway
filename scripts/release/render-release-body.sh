@@ -3,33 +3,12 @@
 #
 #   scripts/release/render-release-body.sh docs/releases/vX.Y.Z.md > tmp/body.md
 #
-# Writes to stdout; exit 2 on a usage or read error.
-#
-# Two rules govern release-note prose and they disagree in this one directory.
-# `md-reflow-check` keeps every tracked markdown file at sentence-per-line, so a
-# changed sentence is a changed line and the most-reviewed prose the project ships
-# stays reviewable. But GitHub renders a release body with comment-flavour GFM,
-# where a single newline is a hard break: publishing the file verbatim turns each
-# sentence into its own rendered line. Measured 2026-08-15 on the live v1.5.0
-# body, 59 <br> across 31 paragraphs, and the count has grown every release
-# (20 -> 22 -> 33 in-paragraph breaks at v1.3.0 -> v1.4.0 -> v1.5.0).
-#
-# Rendering at publish time keeps both properties instead of trading one away: the
-# repository keeps its per-sentence diffs, and the published body reads as
-# paragraphs.
-#
-# Paragraphs, list-item continuations and blockquote bodies are joined, which is
-# the runbook's rule verbatim: keep every paragraph, blockquote, and list
-# continuation on one line. Structure is never touched — fences, tables, headings,
-# HTML and the bullets themselves survive byte for byte, and a `> [!WARNING]`
-# marker stays on its own line or the alert stops rendering as one.
-#
-# Verify against the renderer, never the source: `gh release view --json body`
-# returns raw Markdown, which contains no <br> however badly it is wrapped, so
-# grepping that is a check that cannot fail. The oracle is GitHub's own comment
-# flavour, which is what release-notes-check and this script's test both use:
-#
-#   gh api -X POST /markdown -f mode=gfm -f "text=$(cat FILE)" > out.html
+# Writes to stdout; exit 2 on a usage or read error. Paragraphs, list-item
+# continuations and blockquote bodies are joined onto one line. Structure is
+# never touched: fences, tables, headings, HTML and the bullets themselves
+# survive byte for byte, and a `> [!WARNING]` marker stays on its own line.
+# Why, and how to verify a rendered body against GitHub's own renderer:
+# docs/operations/release.md § The section skeleton, "Do not hard-wrap".
 set -euo pipefail
 shopt -s inherit_errexit
 

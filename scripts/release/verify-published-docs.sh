@@ -1,32 +1,15 @@
 #!/usr/bin/env bash
 #
 # verify-published-docs.sh — fail when the published /X.Y.Z/ docs advertise a
-# release other than X.Y.Z.
+# release other than X.Y.Z. It reads the PUBLISHED pages, not the tree, so it is
+# a release step and not part of `make check`: docs/operations/release.md § The
+# bump on `main` does not reach the published release.
 #
-# check-release-pins.sh holds the working tree to the newest tag, which fixes
-# `main` and the `dev` docs and nothing else: the site builds each version from
-# its own tag, so /X.Y.Z/ is frozen at what that tag's tree said — the PREVIOUS
-# release's pins. Three of the four releases cut since 1.0.0 published the
-# previous version's install command as their landing page: /1.1.0/ and /1.2.0/
-# still advertise `--version 1.0.0`, and /1.4.0/ advertised 1.3.0 (with the
-# v1.3.0 CRD manifest URL) until it was reported three hours later. The republish
-# that repairs it is a hand step (release.md step 7); this is the check that says
-# whether it worked.
-#
-# Reads the PUBLISHED pages, not the tree — that is the whole point, and it is
-# why this is a release step rather than part of `make check`.
-#
-# Scanning is scoped to each page's <article> element. The surrounding chrome is
-# deliberately NOT the version being read: hooks/release_version.py resolves the
-# announce bar to the newest release at build time, so a correct /1.1.0/ page
-# announces v1.2.0 and asserting over the whole document would report site chrome
-# as a stale pin. A page whose <article> cannot be found fails rather than
-# passing by scanning nothing.
-#
-# Which literals count, and the two deliberate exemptions, come from
-# release_version_literals / release_pin_exempt_versions_regexp in
-# scripts/lib/common.sh — the same extractor check-release-pins.sh runs over the
-# sources, so a pin shape one gate sees cannot be invisible to the other.
+# Scanning is scoped to each page's <article>, because the announce bar names
+# the newest release; a page whose <article> cannot be found fails. Which
+# literals count, and the two exemptions, come from release_version_literals and
+# release_pin_exempt_versions_regexp in scripts/lib/common.sh, the extractor
+# check-release-pins.sh runs over the sources.
 #
 # Usage:
 #   verify-published-docs.sh vX.Y.Z [--no-stable] [--base URL]

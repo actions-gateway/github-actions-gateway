@@ -1,16 +1,14 @@
 #!/usr/bin/env bash
 # probe-investigations-cd.sh — runs Milestone 1 Investigations C and D.
 #
-# Investigation C (Session Reuse): tests whether a broker session remains valid
-# for GetMessage polling immediately after AcquireJob. Runs the probe with
-# PROBE_SESSION_REUSE_TEST=true, then fires a second workflow_dispatch the
-# moment "job acquired" appears in the probe log so there is a job ready when
-# the probe re-enters GetMessage.
-#
-# Investigation D (Job Delivery Throttling): tests whether GitHub delivers a
-# queued job to a session registered after the job was queued (opportunistic
-# delivery). Runs the probe with PROBE_JOB_DELIVERY_TEST=true; the probe
-# creates a second internal session immediately after AcquireJob.
+# C (session reuse): is a broker session still valid for GetMessage polling
+# right after AcquireJob? Runs the probe with PROBE_SESSION_REUSE_TEST=true and
+# fires a second workflow_dispatch the moment "job acquired" appears in its log,
+# so a job is ready when the probe re-enters GetMessage.
+# D (job delivery throttling): does GitHub deliver a queued job to a session
+# registered after the job was queued? Runs the probe with
+# PROBE_JOB_DELIVERY_TEST=true, which creates a second internal session
+# immediately after AcquireJob.
 #
 # After both runs, findings are extracted from the probe logs and written
 # into docs/plan/milestone-1.md §8.C and §8.D automatically. no-plan-refs: a

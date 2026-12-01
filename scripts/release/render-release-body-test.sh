@@ -1,12 +1,9 @@
 #!/usr/bin/env bash
 # render-release-body-test.sh — asserts the renderer joins prose and nothing else.
 #
-# A renderer that silently reflowed a table or a fenced block would corrupt the
-# most-read document the project publishes, and the corruption would only be
-# visible after the release was sealed. Every structure the notes actually use
-# therefore gets a case asserting it survives byte for byte, alongside the cases
-# asserting prose really is joined — a renderer that changed nothing would pass a
-# one-sided suite while fixing none of the 59 hard breaks it exists to remove.
+# Every structure the notes use gets a case asserting it survives byte for byte,
+# alongside the cases asserting prose really is joined: a renderer that changed
+# nothing would pass a one-sided suite.
 # Fixtures below are markdown, so single-quoted strings are full of backticks
 # and `$` that must stay literal. Disabled file-wide rather than per case.
 # shellcheck disable=SC2016

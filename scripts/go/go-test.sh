@@ -3,14 +3,9 @@
 # Run the unit tests across the Go workspace in a single `go test` invocation
 # covering every go.work module (a repo-root `./...` does not work in a
 # workspace, but explicit per-module patterns — `./api/... ./broker/... …` —
-# do). One invocation lets Go schedule the whole workspace as a single build
-# graph: modules no longer compile and test one after another, so the many
-# small modules overlap with the big cmd/agc / cmd/gmc dependency compiles.
-# Measured on the CI -race unit gate: 189s → 163s — the 4-vCPU runner
-# was already near CPU-bound during the big compiles, so the win is the
-# removal of the serial inter-module barriers, not a multiple.
-# A second, forced `-count=1` pass covers the packages go's test cache cannot
-# key at all (see below); the out-of-module read gate names them.
+# do), so Go schedules the whole workspace as one build graph. A second, forced
+# `-count=1` pass covers the packages go's test cache cannot key at all (see
+# below); the out-of-module read gate names them.
 #
 # Backs `make test` and `make test-race`.
 #
@@ -35,30 +30,20 @@
 #                `go test` with no renderer at all. The same knob paces the
 #                e2e watcher (scripts/e2e/progress-watch.sh).
 #
-# Progress. The run streams through devtools/gotest/progress, which turns
+# Progress: the run streams through devtools/gotest/progress, which turns
 # `go test -json` back into an ordinary test log and interleaves one heartbeat
-# line per interval naming what is still running. The measured problem is the
-# -race gate: 200 s at 8 % output density, 58 s between lines, and a deadlocked
-# test that says nothing whatsoever until -timeout fires. -json is what makes
-# the fix possible — plain `go test` both buffers a package until it ends and
-# releases packages in command-line order, so nothing can be reported live.
-# Rendering from the -json stream also means no test changed. Details:
+# line per interval naming what is still running:
 # docs/development/testing.md § Watching a unit run in progress.
 #
 # Applies the local throttle (GOMAXPROCS + `go test -p` cap and a low-priority
 # QoS prefix) on a GUI dev shell; a no-op on CI/headless — see
 # scripts/agent/local-throttle.sh.
 #
-# -trimpath is load-bearing for parallel worktree sessions, not a build-hygiene
-# nicety: it removes the absolute worktree path from the test binary, which
-# makes go's test-RESULT cache key identical across checkouts of the same
-# content. Without it every .claude/worktrees/* clone re-runs the whole unit
-# suite once (measured: cmd/agc coverage 226s cold vs 5s in a second worktree
-# with the flag, same coverage numbers). See the local-gate-throughput plan
-# (indexed in docs/plan/README.md). It is deliberately NOT set globally via
-# GOFLAGS: cmd/gmc/test/e2e resolves the v2 CRD chart dir from
-# runtime.Caller(0), which a trimmed path breaks. The unit tier does not do
-# that, and the release images already build with -trimpath.
+# -trimpath makes go's test-RESULT cache key identical across checkouts of the
+# same content, so a second worktree does not re-run the suite. It is NOT set
+# globally via GOFLAGS: cmd/gmc/test/e2e resolves the v2 CRD chart dir from
+# runtime.Caller(0), which a trimmed path breaks. docs/development/testing.md
+# § Build and lint caches across worktrees.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -157,14 +142,10 @@ run_tests "${patterns[@]}"
 
 # A second, forced pass over the packages `go test` cannot key a result for: a
 # test that derives its root at runtime, or whose reads happen in a subprocess
-# the testlog never sees. Measured 2026-08-21 on cmd/probe/compat —
-# warm, `(cached)`, then an `_ "net/http/httptest"` import added to cmd/proxy's
-# package main still replayed `(cached)` and exited 0, while -count=1 failed.
-# The symlink fix does not reach these, because there is no path to rewrite.
-# The package list comes from the out-of-module read gate's own UNCACHED map, so
-# the two cannot drift: that gate fails when an undeclared one appears. The
-# packages replay from cache in the run above, so the cost here is their cold
-# run alone (cmd/probe/compat: ~2.4 s). A RUN= run already forces -count=1.
+# the testlog never sees (docs/development/testing.md § A root derived at
+# runtime carries no `..` to sweep for). The package list comes from the
+# out-of-module read gate's own UNCACHED map, so the two cannot drift. A RUN=
+# run already forces -count=1.
 if [[ -z "${RUN:-}" ]]; then
 	uncached=()
 	while IFS= read -r pkg; do

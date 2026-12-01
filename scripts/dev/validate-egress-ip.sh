@@ -2,26 +2,15 @@
 # validate-egress-ip.sh — live GKE validation of per-tenant egress-IP pinning.
 #
 # WHAT THIS PROVES
-#   An earlier live campaign (the q243-q245-q230 live-validation-campaign plan,
-#   indexed in docs/plan/README.md)
-#   proved the Cloud NAT *mechanism* — two tenants on two pod secondary ranges
-#   egress from distinct, stable IPs — but found that a real EgressProxy could not
-#   be pinned to one tenant pool: its built-in cross-node anti-affinity *spread* a
-#   2-replica pool across both pools, so one tenant egressed from TWO IPs.
-#   EgressProxy.spec.scheduling (nodeSelector/tolerations/affinity) is the fix, and a
-#   supplied podAntiAffinity REPLACES the built-in spread — but that fix was only
-#   asserted in envtest, never live. This script closes that gap end-to-end:
-#
-#     For each tenant, a GMC-provisioned EgressProxy pinned via spec.scheduling
-#     lands ALL its replicas on that tenant's node pool (pod IPs in that tenant's
-#     secondary range), so the whole pool egresses from exactly ONE Cloud NAT IP —
-#     distinct per tenant and stable across a pod reschedule.
+#   For each tenant, a GMC-provisioned EgressProxy pinned via spec.scheduling
+#   lands ALL its replicas on that tenant's node pool (pod IPs in that tenant's
+#   secondary range), so the whole pool egresses from exactly ONE Cloud NAT IP,
+#   distinct per tenant and stable across a pod reschedule.
 #
 #   PASS = each tenant's proxy pool egresses from a single reserved IP, the two
 #   tenants' IPs are disjoint, and the IP is unchanged after a pod delete/recreate.
 #   FAIL = a proxy pool spans pools / ranges (>1 egress IP), or the IPs collide, or
-#   an IP moves on reschedule — a real regression of per-tenant pinning; record it
-#   honestly (secure-by-default), do not paper over it.
+#   an IP moves on reschedule.
 #
 # SAFETY / COST
 #   This creates BILLABLE cloud resources (a GKE Standard cluster, 3 node pools,

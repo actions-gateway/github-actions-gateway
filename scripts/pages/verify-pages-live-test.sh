@@ -1,24 +1,15 @@
 #!/usr/bin/env bash
 #
-# Assert what verify-pages-live.sh catches.
+# Assert what verify-pages-live.sh catches. The gate reads a live site, so the
+# suite runs the real script end to end behind a stub `curl` serving a fixture
+# site: asserting the JSON handling alone leaves the poll loop, the
+# cache-busting and the timeout unexecuted.
 #
-# The gate reads a live site, so the suite runs the real script end to end behind
-# a stub `curl` serving a fixture site — the same shape verify-published-docs-
-# test.sh uses, and for the same reason: asserting the JSON handling alone leaves
-# the poll loop, the cache-busting and the timeout unexecuted.
-#
-# The positive control is the v1.6.0 incident: versions.json listing 1.5.0 as
-# `stable` with no 1.6.0 entry, served from a run whose artifact was correct.
-# Every tree-side check in that run was green, so a suite that only proved the
-# artifact assertion would be proving the half that did not fail.
-#
-# Three cases carry the loop rather than the comparison. A site that goes correct
-# on a later attempt must pass, or the check would report a red for ordinary
-# propagation; the loop's own attempt counter says it retried rather than
-# sampling once; and the stub records the query string of every request, because
-# a poll that re-reads one cached URL would report the stale copy for as long as
-# the edge holds it, which is exactly what the incident's manual cache-busting
-# had to work around. None of the three may rest on wall clock.
+# The positive control is versions.json listing the previous release as `stable`
+# with no entry for the deployed one. Three cases carry the loop: a site that
+# goes correct on a later attempt passes, the attempt counter says it retried,
+# and every request carries a fresh query string. None of the three may rest on
+# wall clock.
 #
 # Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
 set -euo pipefail
@@ -165,25 +156,14 @@ unset STUB_FLIP_AFTER
 
 # --- propagation that arrives late is a pass, not a red run ---
 #
-# All three assertions here are about HOW MANY attempts the loop makes, so none
-# of them may be a function of the clock. The stub supplies the deterministic
-# half: it serves the stale tree for the first two requests whatever the host
-# does, so success requires a third attempt.
-#
-# The budget supplies the other half, and it is set where no run can reach it
-# rather than merely raised. The loop stops starting attempts at
-# `SECONDS + INTERVAL >= TIMEOUT`, and behind a stubbed curl that expression
-# measures the host instead of the subject: under a loaded `make scripts-test`
-# one simulated attempt has cost 606s, which broke the previous 60s budget after
-# a single attempt and collapsed all three assertions at once. Raising
-# the budget only moves that threshold. What removes it is a budget the run
-# cannot reach. $STUB_GIVE_UP_AFTER caps this case at 8 requests, so a runaway
-# ends by the tenth and even at that 606s attempt the case is bounded near
-# 6,000s against a budget of a day, and the assertions below are counted in
-# attempts rather than seconds.
-#
-# Should this case fail anyway, its log names the budget: a `(86400s budget,
-# 1 attempt(s))` line is the clock binding again, not a retry defect.
+# All three assertions here count attempts, so none may be a function of the
+# clock. The stub serves the stale tree for the first two requests, so success
+# requires a third attempt, and $STUB_GIVE_UP_AFTER caps a runaway in requests.
+# The budget is a day, which no run can reach: behind a stubbed curl the loop's
+# `SECONDS + INTERVAL >= TIMEOUT` measures the host (docs/development/testing.md
+# § A test that can reach a timeout path controls the deadline). A
+# `(86400s budget, 1 attempt(s))` line in this case's log is the clock binding
+# again, not a retry defect.
 export STUB_FLIP_AFTER=2
 export STUB_GIVE_UP_AFTER=8
 export STUB_GIVE_UP_VERSIONS="$CORRECT"

@@ -1,19 +1,12 @@
 #!/usr/bin/env bash
 # Print the upstream SHA-256 of the syft linux/amd64 release tarball for a given
-# syft version tag, with no trailing newline.
+# syft version tag, with no trailing newline, read from the release's published
+# checksums file.
 #
 # Used by updatecli (updatecli.d/syft.yaml) as a shell source so SYFT_SHA256 in
-# scripts/ci/pins.env, which publish.yml and security-scan.yml both read, stays in
-# lockstep with SYFT_VERSION: updatecli resolves the latest syft tag, then calls
-# this with that tag to pull the matching hash from the release's published
-# checksums file (the same file a human would copy by hand). This
-# version+checksum pair is exactly what Dependabot cannot track, because the pins
-# are env-file lines rather than a package-manifest entry — and syft is a
-# runtime tool download, so nothing else bumps it either.
-#
-# syft embeds the version WITHOUT the leading "v" in both the asset names and the
-# checksums filename (tag v1.45.1 -> syft_1.45.1_linux_amd64.tar.gz, listed in
-# syft_1.45.1_checksums.txt), so the tag's "v" is stripped for both.
+# scripts/ci/pins.env moves with SYFT_VERSION. syft names both the asset and the
+# checksums file WITHOUT the leading "v" (tag v1.45.1 ->
+# syft_1.45.1_linux_amd64.tar.gz in syft_1.45.1_checksums.txt), so it is stripped.
 #
 # Usage: syft-linux-amd64-sha256.sh <syft-version-tag>   # e.g. v1.45.1
 set -euo pipefail

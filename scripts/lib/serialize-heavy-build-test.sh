@@ -2,17 +2,12 @@
 #
 # Behavioural tests for serialize_heavy_build in scripts/lib/common.sh, and the
 # RunRelayed.pm signal relay it shares with deploy/monitoring/preview/render.sh.
-#
-# The lock lives in a perl launcher and the work in its child, so a signal that
-# kills the launcher alone frees the lock while the work runs on. The
-# single-pid cases assert the work is gone by the time the launcher has exited:
-# that is the only order in which the next holder cannot enter beside it. The
+# The lock lives in a perl launcher and the work in its child, so the single-pid
+# cases assert the work is gone by the time the launcher has exited, and the
 # group cases pin the paths that already worked (Ctrl-C, record-launch.sh's
-# group stop), so the relay cannot trade a rare orphan for a routine one.
-#
-# Each run's work is a bash script running a grandchild in the foreground, the
-# shape of a real gate: bash killed alone leaves its running command behind,
-# so relaying to the child alone would pass a child-only check.
+# group stop). Each run's work is a bash script running a grandchild in the
+# foreground: bash killed alone leaves its running command behind, so relaying
+# to the child alone would pass a child-only check.
 set -euo pipefail
 shopt -s inherit_errexit
 

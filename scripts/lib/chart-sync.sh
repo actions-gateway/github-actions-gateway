@@ -1,11 +1,7 @@
-# Shared skeleton for the sync-chart-{crds,rbac,webhook}.sh chart generators.
-# Each of those scripts regenerates a Helm chart artifact FROM its
-# controller-gen source and offers a `--check` drift mode. This file centralises
-# the three things they had triplicated verbatim: a temp-file registry with a
-# single EXIT-trap cleanup (--check renders a candidate to a temp file and diffs
-# it, never mutating the working tree), and the `--check` / write / usage
-# argument dispatch. The per-artifact render/sync/check logic stays in each
-# script because it genuinely differs.
+# Shared skeleton for the sync-chart-{crds,rbac,webhook}.sh chart generators: a
+# temp-file registry with a single EXIT-trap cleanup (--check renders a
+# candidate to a temp file and diffs it, never mutating the working tree), and
+# the `--check` / write / usage argument dispatch.
 #
 # Source AFTER `cd "$REPO_ROOT"` and having `set -euo pipefail` active (every
 # script in this repo does, per the bash conventions):

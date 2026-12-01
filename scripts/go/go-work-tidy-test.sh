@@ -1,19 +1,13 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/go/go-work-tidy.sh. One property: the script
-# tidies every Go module the repo tracks, not just the go.work members.
+# Unit tests for scripts/go/go-work-tidy.sh. One property: the script tidies
+# every Go module the repo tracks, not just the go.work members, because a
+# module it never visits is one tidy-check cannot fail on
+# (docs/development/go-workspaces.md § Module-file tidiness is gated in CI).
 #
-# That property is the whole of tidy-check's reach. The gate re-runs this script
-# and then diffs '**/go.mod' across the repo, so the diff already covered
-# devtools/ and tools/ — but nothing rewrote them, and a tidy defect committed
-# in both passed the gate clean. A module the script never visits is a module
-# the gate cannot fail on, silently.
-#
-# `go mod tidy` needs a warm module cache (a network on a cold one) and rewrites
-# tracked files, so the assertions run the script against a PATH shim that
-# records each tidy's working directory and forwards every other `go`
-# subcommand to the real toolchain. Runs under `make check` (via `make
-# scripts-test`) and the CI shellcheck job.
+# `go mod tidy` needs a warm module cache and rewrites tracked files, so the
+# assertions run the script against a PATH shim that records each tidy's working
+# directory and forwards every other `go` subcommand to the real toolchain.
 set -euo pipefail
 shopt -s inherit_errexit
 

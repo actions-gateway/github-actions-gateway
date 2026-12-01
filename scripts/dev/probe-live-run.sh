@@ -1,18 +1,9 @@
 #!/usr/bin/env bash
 # probe-live-run.sh — end-to-end setup and execution of the Milestone 1 wire
-# protocol probe against a real GitHub App installation.
-#
-# What this script does:
-#   1. Validates prerequisites (go, jq, curl, openssl)
-#   2. Mints a GitHub App JWT and exchanges it for an installation access token
-#   3. Gets a runner registration token and downloads the official runner binary
-#   4. Runs config.sh (unattended) to register a temporary virtual runner and
-#      extract the broker URL written to the runner's .runner config file
-#   5. Creates a minimal workflow in the target repo (if not already present)
-#   6. Triggers a workflow_dispatch to queue a job
-#   7. Builds and runs cmd/probe — payload (stdout) captured, logs to terminal
-#   8. Redacts sensitive tokens and writes testdata/job_payload.json
-#   9. Deregisters the temporary runner from GitHub
+# protocol probe against a real GitHub App installation: registers a temporary
+# runner, queues a workflow_dispatch job, runs cmd/probe against it, writes the
+# redacted payload to testdata/job_payload.json, and deregisters the runner.
+# Needs go, jq, curl and openssl.
 #
 # Required environment variables:
 #   GITHUB_APP_ID              — numeric App ID from the App settings page

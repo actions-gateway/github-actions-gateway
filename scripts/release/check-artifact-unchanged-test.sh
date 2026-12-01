@@ -111,18 +111,11 @@ fi
 
 # The other exit-2 branch: the tool never builds at all. Posed with a `go` on
 # PATH that refuses and an empty DEVTOOL_BIN_DIR, so no cached binary skips the
-# build. This is the half a no-working-tree clone cannot reach —
-# there the build succeeds from the real checkout and it is `-ships` that fails.
-# Asserted on the message, not the code, because both branches exit 2 and only
-# the message says which one ran.
+# build. Asserted on the message, not the code, because both branches exit 2.
 #
-# Deliberately unguarded, and an empty window on purpose. The build runs before
-# the diff is taken, so it is reached whatever the window holds; the `-ships`
-# case above needs a real two-commit window only because an empty diff never
-# reaches the tool at all. Guarding this one on `has_parent` as well — the
-# obvious move, since it sits next to a case that needs it — skips it on CI's
-# depth-1 clone, which is the checkout where the exit-2 class most needs a
-# verdict and the one where a caller acts on the answer.
+# Not guarded on `has_parent`, unlike the `-ships` case above: the build runs
+# before the diff is taken, so an empty window reaches it, and the guard would
+# skip this case on CI's depth-1 clone.
 stub_bin="$(mktemp -d)/bin"
 mkdir -p "$stub_bin"
 printf '#!/usr/bin/env bash\nexit 1\n' >"$stub_bin/go"

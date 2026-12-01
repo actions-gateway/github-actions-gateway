@@ -26,24 +26,15 @@ require_cmd() {
 step() { echo; echo "==> $*"; }
 die() { echo; echo "ERROR: $*" >&2; exit 1; }
 
-# die_if_killed NAME RC [WANT] — hand a signal death back instead of comparing
-# it against a wanted status.
+# die_if_killed NAME RC [WANT] — exit with RC when it is a signal death (above
+# 128) and not the status the caller wanted, so run-parallel.sh classifies the
+# suite as KILLED rather than FAILED: docs/development/bash-style.md § Shared
+# helpers and Makefile wiring. 128 itself is not a signal death: git spends it
+# on any fatal error.
 #
-# A test suite that captures a command's status and compares it numerically
-# reads 128+n — a signal, not an answer — as the subject having answered wrongly:
-# `expected rc=1, got rc=143` names the assertion as the defect when the truth is
-# that SIGTERM ended the command before it reached a verdict. Exiting
-# with that same status instead lets run-parallel.sh classify the suite as
-# KILLED rather than FAILED, which is where the distinction is already drawn and
-# explained.
-#
-# The split is > 128, not >= 128, matching run-parallel.sh: 128 itself is not a
-# signal death — git spends it on any fatal error.
-#
-# WANT, when given, is the status the caller wanted. A suite that deliberately
-# asserts a kill reached its verdict and must be left alone: run-parallel-test.sh
-# expects 137 and 143 from the runner's own KILLED path, so a want-blind guard
-# would break the one suite that proves this distinction works.
+# WANT, when given, is the status the caller wanted, so a suite that
+# deliberately asserts a kill (run-parallel-test.sh expects 137 and 143) is
+# left alone.
 die_if_killed() {
 	local name="$1" rc="$2" want="${3:-}"
 	(( rc > 128 )) || return 0
@@ -57,19 +48,13 @@ die_if_killed() {
 
 # git_candidates PATHSPEC... — emit the git-known paths matching PATHSPEC, one
 # per line: tracked (--cached) PLUS untracked-and-not-gitignored (--others
-# --exclude-standard). With no PATHSPEC, the whole worktree.
-#
-# The untracked half is load-bearing for any gate that scans the tree. Listing
-# `--cached` alone makes a brand-new file invisible to its own first `make
-# check` — a false green until the commit that tracks it. The
-# consequence for callers' users: a scratch file is opted out by *gitignoring*
-# it, not by leaving it untracked — write it under the gitignored tmp/ at the
-# repo root, per the repo temp-file convention.
+# --exclude-standard). With no PATHSPEC, the whole worktree. Why the untracked
+# half: docs/development/testing.md § Gates scan present files, not just tracked
+# ones.
 #
 # core.quotePath=false keeps a non-ASCII path literal rather than C-quoted, so
-# it survives to the reader instead of being silently dropped by
-# select_present_files. Impure (queries git) and cwd-sensitive: call it with the
-# repo root as the working directory. Filtering lives in select_present_files.
+# select_present_files does not silently drop it. Impure (queries git) and
+# cwd-sensitive: call it with the repo root as the working directory.
 git_candidates() {
 	git -c core.quotePath=false ls-files --cached --others --exclude-standard -- "$@"
 }
@@ -84,22 +69,16 @@ shell_candidates() {
 }
 
 # select_present_files — read candidate paths on stdin, emit the ones a reader
-# can actually open, in input order. Two classes have to go:
-#   * a deleted-but-tracked path — `--cached` still lists a file removed from
-#     the worktree, and a reader exits non-zero on a path it cannot open;
-#   * duplicates — `--cached` lists an unmerged path once per merge stage, and
-#     reading the same file three times triples its findings.
-# Pure (reads stdin, stats paths). Drains all of stdin, so a `git_candidates |
-# select_present_files` pipeline under `set -o pipefail` reports a failing
-# candidate query instead of degrading to an empty — silently green — file set.
-# Asserted by scripts/ci/shellcheck-scripts-test.sh.
+# can open, in input order, dropping a deleted-but-tracked path and the
+# duplicates `--cached` lists once per merge stage. Pure (reads stdin, stats
+# paths). Drains all of stdin, so a `git_candidates | select_present_files`
+# pipeline under `set -o pipefail` reports a failing candidate query instead of
+# an empty file set. Asserted by scripts/ci/shellcheck-scripts-test.sh.
 #
-# The seen-set is an associative array, not a string scanned with a glob: the
-# doc-links oracle feeds this the whole tree (13.8k paths, 90% of them vendor/),
-# and a substring test against an accumulating string costs O(N^2) — 38s there,
-# against 0.5s for the keyed lookup. It is named `seen_paths` rather than `seen`
-# because shellcheck carries a sourced file's declarations into the sourcing
-# script: a `local seen=0` there is then read as an array and warns (SC2178).
+# The seen-set is an associative array: a substring test against an
+# accumulating string is O(N^2) over the whole tree. It is named `seen_paths`
+# rather than `seen` because shellcheck carries a sourced file's declarations
+# into the sourcing script, where a `local seen=0` then warns (SC2178).
 select_present_files() {
 	local path
 	local -A seen_paths=()
@@ -185,19 +164,11 @@ workspace_modules() {
 }
 
 # nonworkspace_modules — print the disk path of every tracked Go module kept OUT
-# of go.work, one per line, sorted. Vendored trees are the sole exclusion: they
-# are third-party source, not modules this repo maintains.
-#
-# DISCOVERED, not enumerated — every tracked go.mod minus the go.work members.
-# As a hand-maintained list this was a gate that covers a new module only if
-# someone remembers to widen it, and the cost of forgetting is silence: nothing
-# tests, lints, scans, or tidies the module, and every gate stays green.
-# Discovery makes a new module opt OUT rather than opt IN.
-#
-# This is the whole-repo view — the one the tidy flow needs, because `go mod
-# tidy` normalises a module's go.mod/go.sum whoever wrote its imports.
-# firstparty_nonworkspace_modules is the narrower view for gates that only
-# reason about first-party code.
+# of go.work, one per line, sorted, vendored trees excluded. Discovered (every
+# tracked go.mod minus the go.work members), so a new module is covered with no
+# edit here: docs/development/go-workspaces.md § Wiring a new first-party
+# module. This is the whole-repo view the tidy flow needs;
+# firstparty_nonworkspace_modules is the narrower one.
 #
 # Impure (queries git and go) and cwd-sensitive: call it with the repo root as
 # the working directory. Asserted by scripts/go/go-lint-scope-test.sh.
@@ -217,15 +188,12 @@ nonworkspace_modules() {
 
 # firstparty_nonworkspace_modules — nonworkspace_modules minus `tools/`, which
 # pins third-party build tools via blank imports and holds no first-party code.
-# These are the modules deliberately kept out of go.work
-# (docs/development/go-workspaces.md § First-party Go tooling stays outside the
-# workspace): a workspace module would drag every change to it through an image
-# bake and an e2e cluster, because check-path-filters.sh requires the
-# workspace-covering filters to match every go.work module.
+# Why these stay out of go.work: docs/development/go-workspaces.md § First-party
+# Go tooling stays outside the workspace.
 #
-# The cost of that choice is that go-test.sh, go-lint.sh and go-vulncheck.sh
-# each need a separate GOWORK=off pass over these: they run one workspace-wide
-# invocation, which cannot reach a module go.work does not list.
+# go-test.sh, go-lint.sh and go-vulncheck.sh each run a separate GOWORK=off pass
+# over these, because one workspace-wide invocation cannot reach a module
+# go.work does not list.
 #
 # coverage.sh is a partial exception: its ratchet derives one profile from the
 # workspace build list and filters it per module, so these modules carry no
@@ -241,18 +209,14 @@ firstparty_nonworkspace_modules() {
 }
 
 # init_throttle — populate THROTTLE_JOBS / THROTTLE_PREFIX from
-# scripts/agent/local-throttle.sh: a parallelism cap (physical cores − 2) and a
-# low-priority QoS command prefix on an interactive GUI dev shell, both empty
-# on CI/headless/SSH so heavy phases run at full speed there. `jobs` and not
-# `fanout-jobs`, deliberately: THROTTLE_JOBS reaches GOMAXPROCS and
-# `golangci-lint -j`, which must stay unset on a runner. See that
-# script's header for the detection rules and rationale (an unthrottled run
-# can trip the macOS WindowServer watchdog and freeze the GUI).
+# scripts/agent/local-throttle.sh: a parallelism cap and a low-priority QoS
+# command prefix on an interactive GUI dev shell, both empty on CI/headless/SSH
+# (docs/development/testing.md § Resource auto-throttle on GUI dev machines).
+# `jobs` and not `fanout-jobs`: THROTTLE_JOBS reaches GOMAXPROCS and
+# `golangci-lint -j`, which must stay unset on a runner.
 #
-# THROTTLE_PREFIX is a command prefix ("nice -n 10 taskpolicy -d throttle",
-# "nice -n 19 ionice -c 3")
-# that callers expand UNQUOTED so it word-splits into command + args; when
-# empty it disappears entirely.
+# Callers expand THROTTLE_PREFIX UNQUOTED so it word-splits into command + args;
+# when empty it disappears entirely.
 init_throttle() {
 	# shellcheck disable=SC2034  # consumed by the sourcing scripts
 	THROTTLE_JOBS="$("$REPO_ROOT/scripts/agent/local-throttle.sh" jobs)"
@@ -260,46 +224,24 @@ init_throttle() {
 	THROTTLE_PREFIX="$("$REPO_ROOT/scripts/agent/local-throttle.sh" prefix)"
 }
 
-# serialize_heavy_build — bound how many of the calling script's heavy phases run
-# at once across concurrent worktrees/sessions on one dev machine, so several
-# `make check` runs don't collectively saturate a small core count and blow the
-# linter/test timeouts. The parallelism cap (init_throttle) bounds ONE run's
-# fan-out but is blind to siblings; this holds one of N machine-wide slots
-# (`local-throttle.sh slots`, default 2) so the N+1st run queues instead of
-# piling on. Idle servers and CI are NOT bounded (local-throttle.sh reports no
-# lock there) — those SHOULD run fully parallel.
+# serialize_heavy_build — hold one of N machine-wide slots for the calling
+# script's lifetime, so concurrent worktrees/sessions on one dev machine queue
+# their heavy phases instead of piling on. Why, how N is chosen, and the flock
+# it is built on: docs/development/testing.md § Resource auto-throttle on GUI
+# dev machines.
 #
-# N = 1 is strictly one heavy run machine-wide, which makes the gate set the
-# pace for a machine running several sessions: one run uses `jobs` threads
-# while every sibling blocks for its whole duration. GAG_HEAVY_BUILD_SLOTS=1
-# selects that behaviour; see scripts/agent/local-throttle.sh for how the
-# default is chosen.
-#
-# It re-execs the calling script once holding an advisory lock for the script's
-# whole lifetime, then proceeds normally in the re-exec'd child. Call it AFTER
-# `cd "$REPO_ROOT"` and sourcing this file, passing the script's own "$@":
+# It re-execs the calling script once holding the lock, then proceeds in the
+# re-exec'd child. Call it AFTER `cd "$REPO_ROOT"` and sourcing this file,
+# passing the script's own "$@":
 #
 #   serialize_heavy_build "$@"
 #
 # No-op when there is no lock file (CI/headless/SSH/non-GUI), when perl is
 # absent, or when a slot is already held (the sentinel env var), so a locked
-# script may invoke other locked scripts without deadlocking on itself.
-#
-# Implemented with perl's flock: an advisory lock available on both macOS (which
-# ships no flock(1)) and Linux, and — crucially — released automatically when the
-# holding process dies, so a Ctrl-C'd or killed build never strands a stale lock
-# that wedges every later run. With N > 1 the acquire is a non-blocking sweep
-# over the slots plus a 1 s retry, since flock cannot block on "any of N".
-#
-# The wait is REPORTED, not just endured: a heartbeat every 30 s while queued and
-# a one-line total on acquire. The recommended way to run the gate under
-# contention is in the background while you do the docs/PR work the gate's
-# verdict doesn't gate (docs/development/parallel-dispatch.md), and then the run's
-# log is the only signal there is — a single line followed by hours of silence is
-# indistinguishable from a hang, which is why the queue depth this semaphore
-# exists to bound was only ever anecdotal ("waits up to 5 h were observed").
-# stderr only: the lock paths, their count, and the acquire protocol are
-# unchanged, so a worktree still on older code contends here exactly as before.
+# script may invoke other locked scripts without deadlocking on itself. With
+# N > 1 the acquire is a non-blocking sweep over the slots plus a 1 s retry,
+# since flock cannot block on "any of N". While queued it prints a heartbeat
+# every 30 s and a one-line total on acquire, on stderr only.
 serialize_heavy_build() {
 	[[ -n "${GAG_HEAVY_BUILD_LOCK_HELD:-}" ]] && return 0
 	local throttle="$REPO_ROOT/scripts/agent/local-throttle.sh"
@@ -364,14 +306,9 @@ release_identity_regexp() {
 # The caller decides whether that is a skip or an error.
 #
 # "The release" is the highest stable vX.Y.Z tag: 0.x and any `-rc`/`-alpha`/
-# `-beta` suffix are prereleases nobody installs. That is the same test
-# hooks/release_version.py applies to the docs-site announce bar, and publish.yml
-# and pages.yml to a tag they are handed — one definition, three readers.
-#
-# Tags are read locally first, then off origin: a shallow CI checkout carries no
-# tags, and an unfetched tag list is indistinguishable from a tagless repo
-# without asking. $GAG_RELEASE_TAG overrides both, for exercising a gate against
-# a version that does not exist yet.
+# `-beta` suffix are prereleases. hooks/release_version.py, publish.yml and
+# pages.yml apply the same test. Tags are read locally first, then off origin,
+# since a shallow CI checkout carries none; $GAG_RELEASE_TAG overrides both.
 resolve_release_tag() {
 	local tree="${1:-.}" tag
 	if [[ -n "${GAG_RELEASE_TAG:-}" ]]; then
@@ -397,22 +334,14 @@ _stable_release_tag() {
 }
 
 # resolve_prepared_release [repo_root] — print the release a candidate is being
-# cut for, as `vX.Y.Z`, or nothing when no candidate is outstanding.
+# cut for, as `vX.Y.Z`, or nothing when no candidate is outstanding: a
+# prerelease tag exists for a version with no stable tag yet. Derived from tags
+# alone, so nothing declares or clears it.
 #
-# A release is "prepared" when a prerelease tag exists for a version that has no
-# stable tag yet: `v1.5.0-rc.3` present and `v1.5.0` absent means 1.5.0 is being
-# cut. It is derived from tags alone, so nothing declares or clears it, and it
-# stops answering the moment the stable tag lands.
-#
-# It exists so the docs can pin the release they are about to publish *before*
-# the tag. The site builds each version from its own tag, so pins bumped after
-# the tag never reach the release's published page: three of the four releases
-# cut since 1.0.0 shipped the previous version's install command as their landing
-# page, and v1.3.0 avoided it only because a hand-fix happened to land first.
-#
-# Deliberately NOT folded into resolve_release_tag, whose answer means "the
-# release an adopter is running" and is read by publish.yml, pages.yml and the
-# announce bar. A candidate is not something anybody runs.
+# It lets the docs pin the release they are about to publish before the tag
+# (docs/operations/release.md § The bump on `main` does not reach the published
+# release). Not folded into resolve_release_tag, whose answer means "the release
+# an adopter is running": a candidate is not something anybody runs.
 resolve_prepared_release() {
 	local tree="${1:-.}" tags newest_pre stable
 	tags="$(git -C "$tree" tag --list 'v*')"
@@ -441,21 +370,11 @@ release_pin_exempt_versions_regexp() {
 
 # release_thirdparty_projects_regexp — print the pattern matching the name a
 # THIRD-PARTY version may be attributed to, immediately before the version
-# itself. A pin-bearing page has to be able to say which upstream release a
-# measurement was taken against: the release pre-flight asks for that
-# re-measurement every cycle, and without this attribution the only way to write
-# it would be a commit SHA, because a bare `0.14.0` reads as a stale GAG pin and
-# fails the gate.
-#
-# Attribution is VISIBLE PROSE, deliberately, and an HTML comment would not do.
-# verify-published-docs.sh scans the rendered page through article_text, which
-# splits on `<` and keeps only what follows the `>` — so a `<!-- marker -->`
-# is dropped while the version beside it survives. A marker the source gate
-# honoured and the published-site gate could not see would break the one
-# property these two share an extractor for.
-#
-# Keep the list short and add to it deliberately: every name here is a hole in a
-# gate whose whole tractability rests on a two-literal noise floor.
+# itself, so a pin-bearing page can say which upstream release a measurement was
+# taken against without the version reading as a stale GAG pin. Why attribution
+# is visible prose, and why the list stays short:
+# docs/development/documentation-standards.md § Naming that version on a
+# pin-bearing page.
 release_thirdparty_projects_regexp() {
 	printf '%s' 'ARC|actions-runner-controller'
 }
@@ -484,10 +403,9 @@ release_upgrade_source_regexp() {
 # to sit immediately before it, so one attributed version on a line leaves every
 # other literal there still checked.
 #
-# Shared by check-release-pins.sh, which reads the working tree, and
-# verify-published-docs.sh, which reads the pages that tree published —
-# one extractor, so a pin shape the source gate sees cannot be invisible to the
-# published-site gate.
+# Shared by check-release-pins.sh (the working tree) and
+# verify-published-docs.sh (the pages that tree published), so both gates see
+# the same pin shapes.
 release_version_literals() {
 	awk -v projects="$(release_thirdparty_projects_regexp)" -v upgrade_source="$(release_upgrade_source_regexp)" '
 		function flanked(before, after, after2) {

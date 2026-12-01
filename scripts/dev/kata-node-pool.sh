@@ -1,16 +1,12 @@
 #!/usr/bin/env bash
 #
 # Provision (or print) a GKE Standard node pool with nested virtualization
-# enabled on a nested-virt-capable machine family — the node-level prerequisite
-# for Kata Containers (see docs/operations/kata-ci-spike-runbook.md). Kata runs
-# each pod inside a lightweight VM via QEMU/KVM; GKE nodes are themselves GCE
-# VMs, so KVM must be
-# exposed to the node guest. This is a node-pool property — the runner pod that
-# later uses `runtimeClassName: kata` needs no privileged context.
+# enabled on a nested-virt-capable machine family, the node-level prerequisite
+# for Kata Containers: docs/operations/kata-dind-workloads.md § Prerequisite —
+# nested-virtualization nodes, and docs/operations/kata-ci-spike-runbook.md.
 #
 # This is a LIVE step: it requires authenticated `gcloud` and mutates the target
-# GCP project. Set DRY_RUN=1 to print the exact command without executing it
-# (used for offline review and by the spike runbook to show the invocation).
+# GCP project. Set DRY_RUN=1 to print the exact command without executing it.
 #
 # Required env (no real values are hardcoded — pass them at call time):
 #   PROJECT   GCP project ID                       (e.g. my-ci-project)
@@ -37,27 +33,17 @@
 #   LOCATION_FLAG      --region         use --zone for a zonal cluster
 #   DRY_RUN            unset            set to 1 to print, not run
 #
-# VALIDATED (measured 2026-07): --enable-nested-virtualization is a GA gcloud flag on
-# `container node-pools create`, and the resulting node exposes /dev/kvm
-# (crw-rw---- 10, 232) with the CPU `vmx` flag. Confirmed on GKE
-# 1.35.5-gke.1241004 / Ubuntu 24.04 / c2-standard-4.
+# Measured 2026-07 on GKE 1.35.5-gke.1241004 / Ubuntu 24.04 / c2-standard-4: the
+# flag is GA on `container node-pools create` and the node exposes /dev/kvm.
+# Capacity stockouts, the per-family quota, and why to prefer `gcloud container
+# clusters create --enable-nested-virtualization` where you can, are in
+# kata-dind-workloads.md § Caveats and limitations.
 #
-# CAPACITY: a nested-virt pool draws from the ordinary machine-family capacity
-# pool (nested virt does not narrow it). n2/n2d were ZONE_RESOURCE_POOL_EXHAUSTED
-# in us-central1-a during validation while quota sat at 0/200 -- a stockout, not a
-# quota error. c2/c2d worked. Check the PER-FAMILY regional quota too (C2_CPUS
-# defaults to 8 on a fresh project).
-#
-# PREFER `gcloud container clusters create --enable-nested-virtualization` where
-# you can: it accepts the same flag, and a stockout during a *separate*
-# `node-pools create` holds a cluster-level lock that blocks every other mutation
-# -- including deleting the stuck pool -- for tens of minutes.
-#
-# SECURITY: this script does not enable Workload Identity. Kata isolates the
-# kernel, NOT the pod network: the GKE metadata server stays reachable from inside
-# the micro-VM and will serve the node's service-account token. Pass
-# --workload-metadata=GKE_METADATA on the pool (and --workload-pool on the cluster)
-# before running untrusted code. See docs/operations/kata-dind-workloads.md.
+# SECURITY: this script does not enable Workload Identity, and Kata does not
+# isolate the pod network, so the GKE metadata server stays reachable from
+# inside the micro-VM. Pass --workload-metadata=GKE_METADATA on the pool (and
+# --workload-pool on the cluster) before running untrusted code:
+# docs/operations/kata-ci-spike-runbook.md § Step 1 — Create a nested-virt cluster.
 set -euo pipefail
 shopt -s inherit_errexit
 

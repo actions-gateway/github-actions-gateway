@@ -1,37 +1,14 @@
 #!/usr/bin/env bash
-# pull-image-with-retry.sh — `docker pull` an image with bounded retries.
+# pull-image-with-retry.sh — `docker pull` an image with bounded retries, on an
+# exponential, jittered, capped backoff. Why that schedule:
+# docs/development/testing.md § Registry pulls: always via
+# `pull-image-with-retry.sh`.
 #
-# `docker pull` has no built-in retry, so a transient registry hiccup — a Docker
-# Hub timeout, a 5xx, or an anonymous rate-limit (HTTP 429) — otherwise fails the
-# whole CI step and needs a manual job re-run. Wrap the pull in a retry loop so a
-# transient failure is absorbed in-step. Used by the e2e and security-scan
-# workflows to pre-pull the buildkit builder image and mirror the curl test
-# image; equivalent to `curl --retry` for the steps that go through `docker pull`.
-#
-# Backoff is EXPONENTIAL WITH JITTER, not fixed. The security-scan trivy
-# job pre-pulls the same buildkit image from seven matrix shards at once, so a Hub
-# brown-out fails all seven inside the same second. The former fixed 5s delay was
-# wrong on both counts: it retried the six shards in lockstep — six synchronised
-# requests per round against an IP-shared anonymous rate limit, which is itself
-# what the limit responds to — and it exhausted the whole budget in ~95s, shorter
-# than the brown-out that caused it. Doubling the delay per attempt de-correlates
-# nothing on its own, so each sleep also carries up to 50% jitter; together they
-# spread concurrent callers out and stretch the budget from ~20s of backoff to
-# 135-202s. The growth is capped (PULL_RETRY_MAX_DELAY) and the attempt count is
-# finite, so a registry that is genuinely down still fails clearly and on a
-# bounded schedule — worst case ~5 minutes with the defaults, counting the
-# attempts themselves, well inside every caller's job timeout — never hanging.
-#
-# THIS IS ALSO THE REGISTRY-MIRROR CHOKEPOINT. Every docker pull
-# the e2e job makes goes through here, so pointing the job at the in-cluster
-# pull-through cache is one rewrite here rather than one per call site. When
-# REGISTRY_MIRRORS maps the ref's registry (see scripts/lib/registry-mirror.sh),
-# the pull is made against the mirror and the image is then re-tagged to the ref
-# the caller asked for and the mirror tag dropped — so the daemon is left in
-# exactly the state a direct pull would have left it in, and every downstream
-# `docker tag` / `docker save` / `kind load` of the original ref is unaffected.
-# With no map configured nothing is rewritten, which is what the hosted lane,
-# publish.yml and a developer's `make e2e` all see.
+# It is also the registry-mirror chokepoint. When REGISTRY_MIRRORS maps the
+# ref's registry (see scripts/lib/registry-mirror.sh), the pull is made against
+# the mirror, the image is re-tagged to the ref the caller asked for and the
+# mirror tag dropped, so the daemon is left as a direct pull would have left it.
+# With no map configured nothing is rewritten.
 #
 # Usage:
 #   scripts/fetch/pull-image-with-retry.sh <image-ref>

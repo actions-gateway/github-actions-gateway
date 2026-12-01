@@ -3,11 +3,10 @@
 # tag-deploy-inputs.sh — turn a pushed release tag into the `pages.yml`
 # workflow_dispatch inputs that deploy its docs.
 #
-# A stable tag's own run has failed verify-pages-live at v1.9.0, v1.10.0, v2.0.0
-# and v2.0.1, and a `main` dispatch of the same commit passed it each time (see
-# docs/postmortems/2026-08-26-the-tag-published-no-docs.md). So the tag's deploy
-# is dispatched on `main` with `docs_ref` naming the tag, and the version and
-# alias are computed here from the tag and the repository's tag list.
+# The tag's deploy is dispatched on `main` with `docs_ref` naming the tag, and
+# the version and alias are computed here from the tag and the repository's tag
+# list. Why not the tag's own run: docs/development/website.md § Versioned
+# deploy (mike).
 #
 # Usage:
 #   tag-deploy-inputs.sh vX.Y.Z < tag-names

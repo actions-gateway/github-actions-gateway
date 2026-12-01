@@ -1,24 +1,13 @@
 #!/usr/bin/env bash
 #
 # Unit tests for helpers in scripts/lib/common.sh: devtool_bin, at the end, and
-# die_if_killed, the guard the scripts/ test suites put in front of a
-# numeric exit-status comparison so a signal death is reported as a kill rather
-# than as the subject answering wrongly.
+# die_if_killed, the guard the scripts/ test suites put in front of a numeric
+# exit-status comparison.
 #
-# Why both directions are asserted. The guard sits on the path every suite takes
-# to report a failure, so the two ways it can be wrong are equally quiet and
-# point opposite ways. A guard that stops firing puts the repo back where it
-# started: `expected rc=1, got rc=143` blaming a gate for a SIGTERM. A guard
-# that fires too eagerly is worse, because it swallows real verdicts — an
-# assertion that should have failed exits with a signal status instead, and
-# run-parallel.sh files it under KILLED, which reads as host contention and is
-# explicitly not something to go and read. So every case here pins one side: a
-# genuine rc=1 mismatch must still reach the caller's own comparison untouched,
-# and only a status above 128 that is not the wanted one may exit.
-#
-# The 128 boundary is its own case in both directions. git spends 128 on any
-# fatal error, so treating it as a signal death would hand a real git failure
-# back as contention (run-parallel.sh draws the same line).
+# Every die_if_killed case pins one side: a genuine rc=1 mismatch must reach the
+# caller's own comparison untouched, and only a status above 128 that is not the
+# wanted one may exit. 128 itself is not a signal death (git spends it on any
+# fatal error), so the boundary is its own case in both directions.
 set -euo pipefail
 shopt -s inherit_errexit
 

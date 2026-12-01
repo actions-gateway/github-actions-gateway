@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
 #
 # Render the Helm charts that run pods (digest-pinned, matching the production
-# posture) and audit the rendered Kubernetes manifests with polaris. The gate fails on
-# `danger` findings only; `warning` findings are reported but do not block —
-# tuned exceptions live in charts/actions-gateway/polaris.yaml, each with a
-# justifying comment. Backs `make polaris-scan` and mirrors the CI `polaris`
-# job in .github/workflows/security-scan.yml exactly so local and CI verdicts
-# match.
+# posture) and audit the rendered manifests with polaris. Fails on `danger`
+# findings only; tuned exceptions live in charts/actions-gateway/polaris.yaml.
+# Backs `make polaris-scan` and mirrors the CI `polaris` job in
+# .github/workflows/security-scan.yml so local and CI verdicts match.
 #
 # Env:
 #   POLARIS_RENDER_DIGEST  Placeholder digest the chart is rendered with — see

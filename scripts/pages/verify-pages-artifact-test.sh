@@ -2,17 +2,12 @@
 #
 # Assert what verify-pages-artifact.sh catches.
 #
-# The positive control is the incident's own shape: the tree gh-pages held
-# BEFORE the v1.6.0 mike commit — 1.5.0 carrying `stable`, no 1.6.0 anywhere —
-# with a root index.html and a CNAME beside it. That artifact passed the check
-# this script replaces, which asserted only those two files, so the suite fails
-# the old check by construction and the new one has to earn its pass.
-#
-# The intermediate shape is a control in its own right, and it is not
-# hypothetical: mike writes the version and the alias in two commits, so the run
-# genuinely passed through a tree listing 1.6.0 with `stable` still on 1.5.0
-# (gh-pages 5f8cd7940). An artifact assembled there is wrong in a way a
-# version-only assertion cannot see.
+# The positive control is a tree holding the previous release under `stable`,
+# with a root index.html and a CNAME beside it, which a check for those two
+# files alone passes. The intermediate shape is a control too: mike writes the
+# version and the alias in two commits, so an artifact can list the new version
+# with `stable` still on the old one (docs/development/website.md § What the
+# publish job verifies, and why it takes two checks).
 #
 # Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
 set -euo pipefail

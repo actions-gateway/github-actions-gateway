@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
 # check-gates-green-test.sh — pins the classification the gate check turns on.
 #
-# The defect this script was rewritten to fix is a false GREEN: a run whose heavy
-# job was path-skipped still concludes `success`, so a run-level reading called a
-# commit validated when nothing had run on it. The cases below therefore assert the
-# *skip* direction as hard as the pass direction — a classifier that only ever
-# answered "ok" would have shipped the original bug again.
+# The skip direction is asserted as hard as the pass direction: a run whose
+# heavy job was path-skipped still concludes `success`, and a classifier that
+# only ever answered "ok" would call that commit validated.
 #
 # The pure helpers are sourced rather than driven through the network, so the suite
 # stays offline and deterministic under `make scripts-test`.

@@ -4,23 +4,12 @@
 # then golangci-lint (which includes govet) per module. Backs `make lint` and
 # the `lint` job in .github/workflows/unit-test.yml.
 #
-# Local runs scope golangci-lint to the modules a change can actually affect:
-# the modules owning files changed vs the origin/main merge-base (committed,
-# uncommitted, and untracked), plus every module that depends on one of them,
-# transitively — a dependency change can break a dependent's typecheck and
-# therefore its lint. Every other module lints byte-identically
-# to the merge-base commit (same sources, same .golangci.yml, same
-# tools/-pinned linter), and that commit is on main where the CI full sweep
-# already ran green, so re-linting it proves nothing. Skipping it saves real
-# time — most branches touch one or two modules — and releases the
-# machine-wide heavy-build lock sooner for sibling worktree sessions.
-#
-# The full per-module sweep still runs whenever scoping can't be trusted or is
-# asked for: on CI (the authority), with LINT_ALL=1, when no origin/main
-# merge-base resolves, or when the change touches anything with
-# workspace-wide effect (go.work*, .golangci.yml, vendor/, tools/, this
-# script and its helpers). The gofmt check always covers every module — it
-# costs seconds.
+# Local runs scope golangci-lint to the modules owning files changed vs the
+# origin/main merge-base, plus every module that depends on one of them,
+# transitively. The full per-module sweep runs on CI, with LINT_ALL=1, when no
+# merge-base resolves, or when the change touches anything with workspace-wide
+# effect. The gofmt check always covers every module. Why scoping is sound:
+# docs/development/testing.md § Change-scoped lint on local runs.
 #
 # Env:
 #   GOLANGCI_LINT  Path to the golangci-lint binary (default .build/golangci-lint
@@ -30,8 +19,7 @@
 #                  keeps golangci-lint's user-level default — see lint_cache_dir.
 #   LINT_ALL=1     Force the full per-module sweep on a local run.
 #
-# Applies the local throttle (GOMAXPROCS + `-j` cap and a low-priority QoS
-# prefix) on a GUI dev shell; a no-op on CI/headless — see
+# Applies the local throttle on a GUI dev shell; a no-op on CI/headless — see
 # scripts/agent/local-throttle.sh. golangci-lint ignores GOMAXPROCS, so the `-j`
 # flag is the lever that actually caps its fan-out.
 set -euo pipefail
