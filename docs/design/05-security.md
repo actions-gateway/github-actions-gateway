@@ -279,6 +279,23 @@ Where every principal with ConfigMap update or pod patch in the namespace can al
 **Accepted residual.** A principal holding ConfigMap update or pod patch in a tenant namespace and not the App key can re-run or force-cancel any run that tenant's installation reaches.
 Grant those verbs as you would the App key.
 
+### What the AGC's namespaced grants are for
+
+Every grant in `agc-tenant-role` is confined to the tenant namespace by its `RoleBinding`, and several are narrower than the reconciler's work would suggest.
+The reason for each narrow one:
+
+| Kind | Verbs | Why it is that narrow |
+|---|---|---|
+| `serviceaccounts` | `get` | The worker-image registry read presents the worker ServiceAccount's `imagePullSecrets` when the pod template names none ([below](#the-registry-read-behind-runnerversiontooold)). |
+| `configmaps` | `get`, `create`, `update` | The per-`RunnerSet` guard ConfigMap that persists a scale-set listener's concluded-job state across a hard kill. Reads are uncached, with no informer, so there is no `list` or `watch`; the ConfigMap is owner-referenced to its `RunnerSet`, so deletion is the garbage collector's. |
+| `pods` | `get`, `list`, `watch`, `create`, `patch`, `delete`; `pods/status` `get` | `patch` writes metadata-only annotation stamps: the reaper's deletion-reason mark, the scale-set eviction-recovery claim, and the job-completed-at reap deadline. Never a spec or status write. |
+| `events`, core group | `get`, `list`, `create`, `patch` | `create` and `patch` are needed in both groups, because the recorder writes `events.k8s.io/v1` Events, which a core-only grant leaves silently 403'd. `get` and `list` serve the capacity gate's elastic-cluster path, which reads a stuck worker pod's own Events to learn whether the cluster autoscaler declined to add a node for it; without them that path fails open, never gating, rather than erroring. They are core-only because the two groups serve one underlying store. `watch` is withheld, because the reads are field-selected to one pod at a time, uncached, with no Event informer. |
+| `events` (`events.k8s.io`) | `create`, `patch` | As above. |
+| `resourcequotas` | `get`, `list`, `watch` | Read to compute the `WorkerQuotaPressure` and `WorkerQuotaExceeded` conditions, against the worker pool's footprint. The quota is platform-owned, and the AGC never creates or mutates it. |
+| `pods` (`metrics.k8s.io`) | `get`, `list` | The worker usage sampler lists `PodMetrics` for per-`RunnerSet` CPU and memory peaks for right-sizing. `PodMetrics` are namespaced, so the binding scopes this to the tenant namespace, and the sampler degrades gracefully when metrics-server is absent. |
+
+The two cluster-scoped kinds are the next section's.
+
 ### The AGC's cluster-scoped read surface
 
 The AGC's cache and RBAC are namespace-scoped by design: the GMC binds the `agc-tenant-role` `ClusterRole` with a per-tenant **`RoleBinding`**, so every grant in it is confined to the tenant namespace.
@@ -287,7 +304,7 @@ Two kinds the AGC genuinely depends on are cluster-scoped, and a `RoleBinding` c
 | Kind | Verbs | Why it cannot be namespaced |
 |---|---|---|
 | `clusterrunnertemplates` (`actions-gateway.com`) | `get`/`list`/`watch` | The platform-authored worker template a tenant `RunnerSet` resolves through `templateRef`. |
-| `runtimeclasses` (`node.k8s.io`) | `get`/`list`/`watch` | A worker pod's `ResourceQuota` charge includes its `RuntimeClass` `overhead.podFixed` (`250m`/`160Mi` on the reference Kata shape), and that value exists only on the cluster-scoped object — not on the pod template (Q450). |
+| `runtimeclasses` (`node.k8s.io`) | `get`/`list`/`watch` | A worker pod's `ResourceQuota` charge includes its `RuntimeClass` `overhead.podFixed` (`250m`/`160Mi` on the reference Kata shape), and that value exists only on the cluster-scoped object — not on the pod template (Q450). Without it the quota conditions, the pre-claim gate, and the scale-set capacity integer all under-count a Kata worker. |
 
 This list is the whole of the AGC's cluster-wide authority, and the bar for adding to it is high.
 Three properties keep the surface acceptable:
@@ -463,6 +480,8 @@ Today the opt-ins that exist shrink the residual without closing it: an FQDN-mod
 ### The registry read behind `RunnerVersionTooOld`
 
 The AGC reads the worker image out of its registry to learn the runner version it ships (Q988): a manifest GET, an index GET for a multi-arch reference, and a streamed blob GET per layer scanned, topmost first, until `bin/Runner.Listener.deps.json` turns up.
+It reads that file, the one the wrapper reads, because it is the only version record the image carries: the config blob's `org.opencontainers.image.version` label is the Ubuntu base's (`24.04` on `ghcr.io/actions/actions-runner:2.335.1`, measured 2026-09-07), and the image history names no tarball, since the runner arrives by `COPY` from a build stage.
+The client speaks the OCI distribution API with the Go standard library alone, the token exchange for a challenging registry included, which keeps a vendored registry library out of the tree.
 It is the attestable counterpart of the wrapper's self-report (`observedRunnerVersion`, Q792), and the trust argument is the one the tag already rests on: both are tenant-authored, and the registry copy is the stronger, because it is immutable once addressed by digest and nothing running inside the container can rewrite it.
 That is what lets the reading move the condition where the self-report deliberately does not.
 
@@ -1041,6 +1060,7 @@ But a *deliberate* relaxation — for example rolling back a `baseline → restr
 Requiring the explicit annotation keeps the relaxation auditable while keeping the safe direction (hardening) cheap and the unsafe direction (relaxing) intentional.
 
 The check is a ValidatingAdmissionPolicy because the label and the annotation it reads both live on the namespace being admitted, so `object` and `oldObject` hold everything it needs.
+A policy runs in the API server, so there is no webhook pod whose availability the check depends on.
 It ships in the Helm chart (`charts/actions-gateway/templates/namespace-security-profile-guard.yaml`, gated on `admissionPolicy.enabled`).
 (`gitHubAppRef.name` is deliberately left mutable: changing it is the supported credential-rotation mechanism — see §3.2.)
 

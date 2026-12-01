@@ -2,16 +2,10 @@
 // the image in its registry, before any pod runs it. Why that reading is trusted:
 // docs/design/05-security.md § The registry read behind `RunnerVersionTooOld`.
 //
-// The version is read from the same file the wrapper reads,
-// bin/Runner.Listener.deps.json, because it is the only version record the image
-// carries: the config blob's org.opencontainers.image.version label is the Ubuntu
-// base's ("24.04" on ghcr.io/actions/actions-runner:2.335.1, measured 2026-09-07)
-// and the history names no tarball, the runner arriving by COPY from a build stage.
-//
-// The client speaks the OCI distribution API with the standard library alone: a
-// manifest GET, an index GET when the reference is multi-arch, a token exchange when
-// the registry challenges, and a streamed blob GET per layer scanned. That keeps a
-// vendored registry library out of the tree.
+// The version is read from bin/Runner.Listener.deps.json, the file the wrapper reads,
+// over the OCI distribution API with the standard library alone (a manifest GET, an
+// index GET when multi-arch, a token exchange when challenged, a streamed blob GET
+// per layer). Why that file and no registry library: the same section.
 package runnerimage
 
 import (
