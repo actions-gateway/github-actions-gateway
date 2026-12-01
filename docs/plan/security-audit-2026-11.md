@@ -699,7 +699,7 @@ The bound turned out to be mostly the guard itself: the GMC's first write to the
 The same refusal blocked every update to the held tenant's gateway while the pair stood, filed as Q1342 and fixed by exempting an update to a gateway that already carries the GMC finalizer.
 The sentence in `05-security.md` saying both halves were complete in every apply order now says one object after the other.
 
-**Evidence.** `cmd/gmc/internal/scalesetscope/scalesetscope.go:74`, `cmd/gmc/internal/webhook/v2/actionsgateway_webhook.go:128`, `cmd/gmc/internal/controller/actionsgateway_scaleset_collision.go:32`, `docs/design/05-security.md:672`, `docs/design/05-security.md:210`, `charts/actions-gateway/templates/webhook.yaml:31`.
+**Evidence.** `cmd/gmc/internal/scalesetscope/scalesetscope.go:74`, `cmd/gmc/internal/webhook/v2/actionsgateway_webhook.go:128`, `cmd/gmc/internal/controller/actionsgateway_scaleset_collision.go:26`, `docs/design/05-security.md:672`, `docs/design/05-security.md:210`, `charts/actions-gateway/templates/webhook.yaml:31`.
 
 ### AGC adopts the first scale set a server-side name filter returns without comparing its name, while admission compares first labels as exact case-sensitive strings
 

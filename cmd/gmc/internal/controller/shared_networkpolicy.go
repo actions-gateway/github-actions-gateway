@@ -112,7 +112,8 @@ func dnsEgressRule() networkingv1.NetworkPolicyEgressRule {
 				},
 			},
 			// NodeLocal DNSCache redirect-to-pod path (GKE Dataplane V2). Google's
-			// NodeLocal DNSCache docs say no extra rule is needed there; see
+			// NodeLocal DNSCache docs say no extra rule is needed there, but DNS is
+			// dropped without this peer (measured); see
 			// docs/operations/troubleshooting.md "DNS Times Out Under the Egress
 			// NetworkPolicy".
 			{
