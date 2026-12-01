@@ -102,7 +102,7 @@ The count inside functions is a floor, since that census does not see a function
 [Q1455](../queue/Q1455.md) carries the headers over 30, the eleven, and a read of the doc comments.
 
 Most of the Go blocks that remain are doc comments, which have no limit but the contract.
-The sweeps cut the long blocks they reached to a contract and a pointer, leaving the 59 above unread, and moved 129 blocks of design argument, the ones with no other copy, to `docs/` pages; the doc comment above `Admit` in `cmd/agc/internal/provisioner/admission.go` went from 98 lines to 22, a contract and a pointer to its design section.
+The sweeps cut the long blocks they reached to a contract and a pointer, without recording which of the 59 above they kept on purpose, and moved 129 blocks of design argument, the ones with no other copy, to `docs/` pages; the doc comment above `Admit` in `cmd/agc/internal/provisioner/admission.go` went from 98 lines to 22, a contract and a pointer to its design section.
 
 So **do not match the density of the file you are editing.** The tree is still denser than this page asks for.
 Write new comments to this page, trim a comment when you change the code it describes, and leave the rest for a change that is about comments.
