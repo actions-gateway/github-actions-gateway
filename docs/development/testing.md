@@ -834,6 +834,10 @@ The decisions are in the delegate, which has its own suite, so driving the wrapp
 **A closing assertion holds that derivation to the tree, both directions.** Every workflow running an acting command must be driven or listed in the suite's `acting_registry()` with a reason, and a registry line naming a workflow that no longer exists, or no longer acts, fails too.
 Without it the suite would cover a frozen pair and a thirty-first workflow could start opening issues uncovered, which is the same false negative the [path-filter gate](#the-path-filter-gate) exists for one rung over.
 
+The scan behind it is line-based over every non-comment line rather than scoped to `run:` bodies, so at worst it over-reports, and an over-report costs one registry line.
+It under-reports one shape: a body whose whole content is a call into `scripts/` never matches the acting pattern.
+Those are the registry's `delegated` entries, listed for the reader and exempt from the stale-entry check, since they never matched in the first place.
+
 #### publish.yml has its own suite
 
 [`workflow-publish-steps-test.sh`](../../scripts/ci/workflow-publish-steps-test.sh) drives the six acting `run:` bodies in `publish.yml`'s release lane (Q1056), on the same extractor and the same case shape as the suite above.
@@ -915,6 +919,26 @@ Behaviour is asserted beside the packages in Go; the file-selection half is `scr
 `make docs-build` is the site-side half, running `mkdocs build --strict` over both publication scopes; CI runs it in `pages.yml`'s PR `build` job.
 It is not in `make check` (it needs the pinned Python venv, and `pages.yml` is already path-gated on the docs sources), so **run it yourself when a change adds a heading or a relative link under `docs/`**.
 What diverges, and how to write links that survive both: [website.md § The two link gates](website.md#the-two-link-gates).
+
+### The table-of-contents gate
+
+`make doc-toc-check` (`scripts/docs/check-doc-toc.sh`) holds every hand-kept Table of Contents under `docs/` to the headings it indexes.
+The doc-link gate cannot: it resolves every `#anchor` that is written, so it is blind to a heading the index never mentions.
+The checking is [`devtools/docs/doctoc`](../../devtools/docs/doctoc/), over the same parser and slugger the link gate uses.
+
+The script selects pages by content rather than by a list: every Markdown file under `docs/` carrying a `## Table of Contents` heading.
+A page that loses its index therefore drops out of the gate rather than failing it, because the index the gate exists to hold is gone and there is nothing left to hold.
+
+### The make-target gate
+
+`make make-targets-check` (`scripts/docs/check-make-targets.py`) fails when prose names a `make` target that exists in no Makefile.
+The target set is the union of every Makefile in the repo, not the root one alone, because `deploy`, `undeploy` and `deepcopy` live in `api/Makefile` and the `cmd/*/Makefile`s and the docs name them bare.
+Targets come from `make -qp`, which resolves includes and pattern rules; it exits non-zero by design when a target is out of date, so its status is discarded.
+
+A mention counts only at command position: the start of a code span, the start of a line inside a fenced block, or straight after `&&`, `||`, `;` or `|`.
+Prose is full of "make sure" and "make room".
+`docs/plan/` is out of scope, because a plan records what was run rather than instructing anyone, so a target renamed since is not a defect there.
+A deliberate negative mention ("there is no `make next-task`") cannot be told from a defect, so a line carrying `<!-- make-targets-check: ignore -->` is skipped, with the reason written beside it.
 
 ### The executable-install-doc gate
 
@@ -1006,6 +1030,7 @@ The escape is inline and reviewable, following `no-plan-refs`: a line carrying `
 A design doc restating a rejection an operations page already documents is the legitimate case, and it belongs in the diff rather than under a whole-file allowlist.
 
 Base resolution and the fail-open posture follow the em-dash ratchet's, with `DESIGN_SCOPE_REQUIRE_BASE=1` turning the skip into a hard error where CI has arranged a base.
+With no merge-base, as in a shallow clone, the gate skips rather than failing, because a gate that reddened every PR whenever its inputs were missing would be switched off.
 `scripts/docs/check-design-scope-test.sh` asserts the red case and **two** controls: the same statement alongside an operations edit, and an edit to the same design file stating no scope.
 The second control is what stops a gate that had degenerated into "design changed, operations did not" from passing the suite.
 
@@ -1163,6 +1188,28 @@ Every count fell by 5 to 24 words on the roadmap and by exactly 1 on `features.m
 **A word cap measures a list item, which swallows more than a bullet looks like.** Deleting a bullet and leaving its indented continuation lines behind attaches them to the bullet above, so the cap breaks on words that are not that bullet's own: an accurate finding against an innocent bullet, which reads as pre-existing debt rather than as the deletion that caused it.
 Rule 12 reports the stray paragraph at its own line and names the bullet it landed on, and both caps state the line span they counted, so a count that disagrees with the bullet on screen can be reconciled without re-parsing the page.
 The two capped pages use no multi-paragraph bullets; the grid cards on `index.md` and `why-gag.md` do, and are checked for badges alone.
+
+**The word caps keep the feature index from regrowing into prose.** Every top-level bullet in `docs/features.md` carries a Markdown link and stays under `maxFeatureWords`, because a capability with no doc to link is a documentation gap to file rather than a longer bullet.
+The roadmap's gated bullets get a looser cap, `maxRoadmapWords`, because a roadmap bullet also has to name the gate it waits on.
+Each bullet's source lines hold one sentence apiece, which `make md-reflow` cannot enforce on a paragraph carrying the `<!-- q: -->` annotation.
+And a backlog ID is named by one roadmap bullet only: two bullets binding the same row promise one piece of work twice, and a merge of two edits can leave them that way without a conflict.
+
+**Rules 7 and 8 reconcile the one promise the roadmap makes with a date attached.** A release gate lives on an item as an `X.Y-gate` label, meaning the item blocks that tag, and the roadmap is where an adopter reads it.
+Rule 7 requires every row labelled `X.Y-gate` to be named by a roadmap bullet, and it is the load-bearing half: it reads nothing but the `<!-- q:QN -->` binding and the label, both machine-readable, so it is indifferent to how the bullet renders the commitment, as prose, a version chip, or anything else.
+A rule that instead matched the sentence "Gating the 1.5 release" would go quiet the moment that sentence became a pill, and a gate that stops matching fails exactly as silently as one that matches everything.
+Rule 8 is the narrower guard: a bullet that writes a release version into its prose must name a row labelled with that gate.
+A chip that is derived and never hand-typed leaves rule 8 nothing to check, which is the intended end state rather than a blind spot, because rule 7 never depended on it.
+
+A hand-typed version means a gating verb followed by a numbered release: "Gating the 1.5 release", "so it gates the 1.5 release".
+Naming a version without one is context rather than a commitment: a bullet saying `v2.0.0` "removes all four" describes where the removal lands and does not claim the page publishes that gate.
+That exemption is about the verb alone and says nothing about the row's labels.
+A `docs` row can carry `2.0-gate` with both rules green, because rule 8 never fires without the verb and rule 7 obliges a bullet only from a row also carrying `feature` or `security` ([maintaining-backlog.md](maintaining-backlog.md#a-gate-label-and-its-roadmap-bullet-are-two-commits-and-the-first-one-is-red)).
+
+**The marketing badges are checked here too** (rules 9 to 11, in `badges.go`), because they ask the question rules 2 and 7 ask, whether a page's claim still agrees with the backlog, of a different rendering of it.
+A `gag-new-badge` chip must read `new in X.Y` and name a release no more than `-max-chip-age` behind the current one; without `-release` that rule is skipped, loudly, since a fresh fork has no tag to be behind.
+A `gag-tier-badge` must carry a `<!-- tier:QN -->` annotation naming a live row, and its bullet must link an `operations/` page.
+Both must sit on a bullet below the page's first section heading, where those two rules can reach them.
+Pages passed after the three required arguments are scanned for badges only: they are the other marketing surfaces, with no roadmap bullets and no capability index.
 
 CI runs the same script from [`status-lint.yml`](../../.github/workflows/status-lint.yml) — alongside the backlog store's own lint and rules, under the same `status-lint-gate` required check — rather than from `unit-test.yml`, which path-ignores docs.
 That placement is load-bearing: the drift arrives on docs-only PRs, which never trigger the Go suite.
@@ -1341,12 +1388,15 @@ Wired into `make check` and CI's `lint` job.
 That list must stay in step with `BUILD_TAGS` in `scripts/go/go-vet-tags.sh`, and [the build-tag gate](#the-build-tag-gate) asserts the two match before it vets.
 Its coverage assertion cannot do that job: it reads the Go tree, where a tag added to `BUILD_TAGS` alone is already covered, so the lint config could drift out of step unwatched (Q532).
 
-Two things to know when a finding lands in a tagged package:
+Three things to know before answering a finding or changing a linter rule:
 
 - **`gosec` `G204` is narrowed by *source*, not by path.** A repo-wide exclusion rule drops `G204` only where the launched binary is a string literal (`exec.Command("kubectl"|"gh"|"make", …)`).
   `os/exec` does not go through a shell, so a variable *argument* to a fixed binary cannot inject a command, and the e2e harness does exactly that ~60 times with generated namespace, pod, and selector names.
   The two forms that can actually go wrong — a shell (`exec.Command("bash", "-c", script)`) and a variable binary name (`exec.Command(somePath(), …)`) — still fail the gate everywhere, including in production code, and the two that exist today carry audited inline accepts.
   Adding a binary to that list means making the same argument for it.
+  `kubectl exec … -- sh -c <script>` matches the rule and is accepted: that shell runs in a throwaway kind-cluster pod, not on the host.
+- **`noctx` is deliberately not enabled beside `forbidigo`.** It was evaluated for the request-without-context half of the `http.DefaultClient` class, and is too coarse: golangci-lint exposes no `noctx` config, so it also fails `net.Listen`, `net.DialTimeout` and `os/exec.Command`, all legitimate and unrelated to the no-read-timeout bug (the egress proxy's listeners, for one).
+  Production request construction already uses `http.NewRequestWithContext` throughout, so `forbidigo`'s ban on `http.DefaultClient` and the `http.Get`/`Post` helpers covers the class alone.
 - **Everything else is per-occurrence.** Test scaffolding gets no blanket pass: the `_test.go` exclusions are limited to `dupl`, `funlen`, and `forbidigo` (see the rules in `.golangci.yml`), so a `gosec`, `errcheck`, `staticcheck`, or `unused` finding in a tagged file is fixed or annotated with a justified `//nolint:<linter> // <rule>: <reason>`.
   `nolintlint` (`allow-unused: false`) then fails the build if that annotation ever stops suppressing anything.
 
@@ -2341,6 +2391,10 @@ It covers both languages and every tier those nine jobs carry: Go unit tests, th
 `TestBuildTrustPool_PreservesSystemRoots` (`cmd/agc/internal/transport/trustpool_test.go`) and the `python3` guards in `scripts/docs/*-hook-test.sh` are the models in each.
 For the mode-bits case in Go, `writeUnreadable` (`cmd/worker/worker_test.go`) is the direct port of Q596's shell probe: it `chmod 000`s the fixture, reads it back, and skips only when that read succeeds (Q641).
 
+**An environment variable the dogfood runner sets is an environment assumption too.** The AGC provisioner sets `WORKER_MODE=scaleset` on scale-set-protocol runner pods, and when this repo's own CI runs on such a pod the job's `go test` process inherits it.
+That would flip every `run()`-based classic-path test in `cmd/worker` into the scale-set branch and fail its assertions, so that package's `TestMain` unsets `WORKER_MODE` before anything runs.
+The scale-set tests call `runScaleSet` directly rather than through `run()`, so none of them relies on an ambient value, and a test that wants a specific mode sets it with `t.Setenv`.
+
 **Directory iteration order is an environment assumption too, and it cannot be arranged around.** `glob.glob` and `os.scandir` return whatever order the filesystem gives: measured on one path here it was creation order, and on another, alphabetical.
 So a test that needs a specific walk order cannot get it by naming its fixtures.
 A `claude-usage` test for "a replayed record is credited to the earliest session" was written that way, passed, and then still passed with the mechanism deleted, because the ordering it relied on happened to be the correct one on that filesystem.
@@ -3098,6 +3152,13 @@ CI runs on ubuntu, so a bump adding only the linux digests passed there and brok
 
 The same reasoning covers the caller: [`verify-release-test.sh`](../../scripts/release/verify-release-test.sh) runs `verify-release.sh` against a stub `cosign` that logs its arguments, which is what makes the artifact list, the identity/issuer constraints on every check, and "one bad signature fails the run" assertable without a published release.
 
+### A manifest the dogfood bootstrap renders is reconciled against the v2 types
+
+[`setup-test.sh`](../../scripts/dogfood/setup-test.sh) asserts that every spec field the tenant CRs author in `setup.sh` exists on the v2 Go type, beside its assertion that they are authored at v2.
+The apiVersion assertion reads the version and not the schema, so a field another API version had, sitting in a v2 spec, passes it, and the apiserver's strict decoding then rejects the CR an hour into the bootstrap, with billable nodes already up.
+The field set is grepped from the kind's own types file, a deliberate superset that holds the status struct's tags too: the question is whether v2 has the name anywhere, and a superset cannot produce a false failure.
+It will not catch a real field at the wrong nesting level, where the apiserver is still the authority.
+
 ## Where each tier can physically run (and what it costs)
 
 The tier above says *what* observes a bug; this says *where that tier can run*.
@@ -3590,6 +3651,11 @@ The figure is re-derived rather than inherited: it read five while only four fil
 That PR was filed against a suspected run of enforcement-negative failures which [turned out to be a different spec entirely](maintaining-backlog.md#repurposing-an-id-is-a-closure-with-every-step-skipped); the instrument it added stands on its own.
 CI runs this profile per-PR whenever a change touches NetworkPolicy/proxy code — see [the Calico e2e lane](#the-calico-e2e-lane) below.
 
+**An observed allow is only evidence while the kindnet enforcer is alive.** `utils.CNIEnforcerGeneration()` fingerprints the enforcer pods (name, restart count, current container start time), and a spec that observes cross-tenant traffic being allowed compares it across its own probe window.
+On the kindnet lane, kindnetd runs kube-network-policies with `FailOpen`, which puts `queue flags bypass` on its nftables rules: with no process bound to the nfqueue, every packet is accepted and NetworkPolicy is not enforced at all.
+A changed fingerprint therefore means the observation says nothing about the policy.
+Calico programs its rules into the kernel, so they survive a calico-node restart, and the fingerprint is informational there.
+
 **Curl test image.** The connectivity, isolation, and metrics specs run a `curlimages/curl` pod.
 It defaults to the upstream Docker Hub ref (`curlimages/curl:8.10.1`), which is fine locally.
 CI sets `E2E_CURL_IMAGE` to a local-registry mirror (`127.0.0.1:5000/curlimages/curl:8.10.1`, populated by the workflow's mirror step) so the kind nodes never pull from Docker Hub — anonymous Hub rate limits (HTTP 429) were starving these pods and flaking three specs.
@@ -3612,6 +3678,14 @@ For a faster local inner loop on a 1-worker cluster, `make e2e SUITE=single-node
 To narrow further, `RUN='<regex>'` adds a `--focus` over the spec text within whatever `SUITE` selected; see [Narrowing a run with `RUN=`](#narrowing-a-run-with-run).
 Both filters are covered by `--fail-on-empty`, so a `SUITE` or `RUN` that selects no spec fails the run instead of reporting a green e2e.
 The HPA scale-up spec (`E2E_GMC_HPADrivesScaleUp`) is unlabelled and CI-safe: it patches `HPA.spec.minReplicas` to drive the HPA→Deployment control path deterministically rather than burning CPU to trigger autoscaling, so it runs everywhere.
+
+**Do not add `--metric-resolution` to metrics-server to settle the HPA specs sooner.** The suite patches metrics-server only with `--kubelet-insecure-tls`, because a kind kubelet's TLS certificate is self-signed.
+10s is the minimum resolution metrics-server accepts, but the value must also exceed the kubelet's housekeeping interval (10s by default), or metrics-server discards every cAdvisor sample as a duplicate timestamp and serves no usage at all, and both specs that gate on `ScalingActive=True` then time out.
+
+**The HPA spec's hands-off window is 15s, not 30s.** After the HPA reaches two replicas, the spec asserts with `Consistently` that the reconciler does not claim `.spec.replicas` back; every proxy pod reaching Ready re-triggers a reconcile through the `Owns(Deployment)` watch, so the window covers many passes.
+It is a fixed cost paid on every run inside a `Serial` spec, so it lands whole on the suite's critical tail.
+The reconcile rate decides whether a revert would be caught, not the wall-clock window, and at 2s polling 15s samples the Deployment eight times.
+Widen it if a replica-reclaiming regression ever slips through.
 
 **A proxy replica costs a whole worker node, so a pool sized past the cluster strands replicas.** Every proxy pod — v1's inline `actions-gateway-proxy` pool and v2's `<proxy>-proxy` pool alike — carries a `requiredDuringScheduling` `podAntiAffinity` on `kubernetes.io/hostname`, so a pool's N replicas need N worker nodes and the default cluster has two.
 The pods request `10m` CPU, so 60 % utilization is 6 millicores and any startup burst trips the HPA; a pool whose `maxReplicas` exceeds the worker count will therefore park the surplus in `Pending`.
@@ -3700,6 +3774,63 @@ The live-GitHub tier is the only one that hands the harness a **live** App key �
 `utils.CreateGitHubAppSecret` therefore routes the PEM through a `0600` temp file and `--from-file`, per [the credential rule](github-app-credentials.md#creating-the-kubernetes-secret).
 Never switch it back to `--from-literal`: `utils.Run` echoes each command's argv to the `GinkgoWriter` and folds it into the failure message, so a literal PEM would land in the run log, the JUnit report, and any `ps` snapshot taken mid-run (Q493).
 
+### What the disruption and egress specs measure
+
+Most of these specs have an envtest twin that proves the mechanism.
+Each paragraph below says what the e2e version adds that the twin cannot, and why the spec is built the way it is.
+
+**`E2E_AGC_ScaleSetRecovery` runs recovery under the chart's real `agc-tenant-role`.** The envtest pair (`TestAGC_Drain_ScaleSetWorkerTerminalWithMark_Recovers` and its preemption twin) proves the mechanism, but envtest's client runs as admin, so a claim or completed-at pod patch missing its `pods` `patch` grant passes there and is refused with 403 on every real install.
+Here that refusal means no rerun fires, and the rerun assertion goes red.
+The recovery half of the scale-set tier runs for real: the deployed AGC's RunnerSet reconciler, its worker-pod watch, the Failed-with-deletion-mark discriminator, the optimistic-lock claim patch, and the rerun-failed-jobs call to fakegithub.
+The acquisition half does not: the listener's session never opens, and the spec stages the worker pod itself with the shape `ProvisionScaleSetWorker` stamps that recovery reads (the runner-set owner label, the acquisition-protocol label the recovery scan filters on, and the run-identity annotations it re-runs from).
+Recovery lists by labels and reads annotations, so who created the pod does not matter to it.
+The disruption is a bare `kubectl delete pod` on a running worker with a real kubelet: the deletion mark must land before the container's recorded exit, and the claim must land inside the real teardown window between terminal publish and the kubelet removing the object, which envtest can only simulate with a finalizer ([design § Worker Pod Eviction and Auto-Retry](../design/04-operational-flows.md#worker-pod-eviction-and-auto-retry)).
+What happened when its listener came up by accident is [below](#a-focused-run-is-a-path-filter-you-applied-yourself).
+
+**`E2E_AGC_WorkerNodeDrain` measures what a real `kubectl drain` does to a scheduled worker pod object**, which is all the AGC's eviction detection reads.
+A drain cordons the node and POSTs each pod's eviction subresource, and an admitted eviction is a graceful DELETE, not the kubelet's Failed/Evicted.
+The envtest half (`drain_eviction_test.go`) has no kubelet, so there a worker pod has no node to drain.
+The drained worker is deliberately held Pending: its image cannot be pulled, so it is scheduled (it has a `nodeName`, and a drain evicts it) and holds its worker slot until the drain removes it.
+That is the only way to make the drain the cause of the pod's removal at this tier.
+A worker running the real runner image against fakegithub exits on its own within seconds, because fakegithub's synthetic payload is not a job the runner can execute, so a drain aimed at it would land on a pod that had already failed and "no rerun fired" would be measuring the runner's exit.
+The cost is that the spec does not exercise the wrapper's SIGTERM relay, because there is no live container to signal; the wrapper's unit tests cover that half, and its end-to-end form needs a real GitHub job.
+
+**`E2E_AGC_WorkerPreemption` backs the oversubscription claim end to end**: a worker displaced by a higher `priorityTiers` tier gets its run re-run with no human in the loop.
+The scheduler deletes its victim rather than producing `PodFailed`/`Evicted`, so recovery is keyed on the `DisruptionTarget` condition ([design](../design/04-operational-flows.md#worker-pod-eviction-and-auto-retry)) and the spec asserts exactly one re-run.
+Its never-Evicted assertion stays: if it fails, the spec is no longer measuring the scheduler's path.
+The preemption is forced through a custom **extended resource**, one unit on one node, which both the worker and the displacing pod request.
+Node CPU and memory are the obvious contended resources and the wrong ones, because how much of a kind node is free depends on everything else the suite has running, so a preemption forced that way races the rest of the cluster.
+Extended resources are integers the kubelet does not manage, so the arithmetic is exact: one slot, two claimants, the higher priority wins, and preemption is the scheduler's only way to place the second pod.
+
+**The node-pressure lever produces a genuine kubelet node-pressure kill of one chosen worker**, the ungraceful SIGKILL the live eviction specs measure.
+A pod-level ephemeral-storage overshoot will not do: that is an own-limit eviction, which recovery withholds.
+The lever raises the kubelet's `memory.available` hard threshold on the worker's node to just under what the node has free, so the spec's memory fill is what crosses it.
+The threshold is computed from the node's own `stats/summary` at the moment of use, because a kind node's capacity is the Docker host's memory and a fixed threshold would be wrong on the next host (measured on kind v1.35.5 with a 1GiB fill: evicted 17s after the fill began, exit 137).
+The kubelet ranks pods by how far over their request they are, so the worker's low request (`utils.NodePressureWorkerResources`) makes it the victim, and kind sets `evictionPressureTransitionPeriod` to 0s, so `MemoryPressure` clears as soon as the fill is gone.
+
+**`E2E_GitHub_CancelledRunLeavesNoDeletionMark` measures the discriminator drained-worker recovery rests on.** A worker taken by a drain or a delete carries `metadata.deletionTimestamp` when its terminal phase publishes, and the worker of a run a human cancelled in GitHub must not, or recovery would re-run against an explicit stop ([design § Which disruptions are recovered, and which are not](../design/04-operational-flows.md#which-disruptions-are-recovered-and-which-are-not)).
+Nothing relays a cancel to the pod, so the runner executes the fixture's whole 600s sleep after it, and the spec's wait is budgeted past that.
+It also records the renew loop's lines across the cancel window, to answer whether `renewjob` starts failing once GitHub concludes a cancelled job.
+If it does, the renew loop abandons the job and the actuator reclaims the worker, stamping it `job_abandoned` before deleting it, so the deletion assertion is about an *unaccounted* mark rather than about no mark at all.
+Why its assertion is bound to the AGC's delete paths by a test is [above](#a-credential-gated-spec-that-skips-is-not-defending-anything).
+
+**`E2E_GitHub_QuotaBlockedJobRunsOnSibling` is the live half of the pre-claim quota rung.** The rung refuses to claim a job the namespace ResourceQuota cannot house, on the premise that GitHub then redelivers it to a sibling session with room.
+The envtest half (`q422_quota_admission_test.go`) proves the refusal, but a fake broker redelivers because it was written to, so only live GitHub can prove the premise.
+The sibling gateway is stood up only after the decline is observed: both register under the same label, so with both up at dispatch the sibling could take the first offer and the spec would pass without the decline it is about.
+"No worker pod appeared" does not prove the job was never claimed, since a claimed job whose pod the quota rejects leaves no pod either.
+The discriminator is the absence of `createPodWithQuotaRetry`'s "pod creation blocked by namespace quota" line beside the gate's own decline line.
+The quota is on `pods` because it is the one key that constrains a worker without rejecting control-plane pods that declare no CPU request.
+
+**The proxy CONNECT spec's curl pod asserts traversal, not a 200.** The pod carries the workload label, so the workload NetworkPolicy admits its egress to the proxy pods on 8080, and it mounts only `tls.crt` from the EgressProxy's `<ep>-proxy-tls` Secret for `--proxy-cacert`, so the CONNECT handshake is TLS-verified end to end.
+It runs without `--fail-with-body` because the property under test is that egress traversed the proxy and reached GitHub, and `api.github.com` answers unauthenticated requests from shared CI addresses with 403.
+A 403 or a 200 is a completed transfer that needed the tunnel, so the pod ends `Succeeded` and the code is asserted as 200-or-403; a proxy, NetworkPolicy or TLS regression fails tunnel establishment (curl exit 56, 60 or 28) and the pod ends `Failed`.
+It passes `--retry-all-errors` because plain `--retry` covers only an upstream 5xx through an established tunnel: a failed upstream dial makes the proxy answer the CONNECT with 502 (`cmd/proxy`'s `TestProxy_DialFailure`), curl exits 56 with `HTTP_CODE=000`, and 56 is not in curl's default retry set.
+The 403 is not retried either way.
+The retries are bounded, so a persistent failure still fails on every one, and `--retry-max-time` is 150s because Felix's ipBlock programming on the Calico lane can outlast 60s while still fitting inside the 4-minute pod-phase wait.
+
+**`E2E_Mirror_SharedTenantsNP`'s two negatives would each go red on a real defect.** A peer that misses a client black-holes that client's pulls, and a policy whose `podSelector` stopped matching the mirror pods admits everyone.
+Its probe is a curl pod, so it grades the peer *expression*; that a real worker's source address resolves to its workload-labelled pod under GKE Dataplane V2 across the Kata bridge is [`e2e-mirror-clients.sh`'s reading](#the-registry-mirror-instruments-on-dogfood) on dogfood.
+
 ### The credential-gated probe scenarios
 
 Some questions are about GitHub's behaviour rather than ours, and no tier that runs against a double can answer them — a stub answers with whatever we assumed.
@@ -3717,6 +3848,14 @@ They are operator-run, never CI-run: they need live App credentials and, in one 
 
 Investigation I is one run against one throwaway scale set, with no job and no wall clock, which makes it the cheapest of the five to re-run against a future GitHub.
 Its verdicts come from an independent `GET` rather than the `PATCH` response, because a service echoing its input is byte-identical to one that stored it, and reading the response instead is exactly what its `LabelPatchEcho` unit case fails on.
+
+Its arms run in a fixed order, and each position is a reason.
+The create arm is the control: an appliance that drops extra labels at create (the GHES before 3.21 shape) makes every later verdict unreadable, because a shortfall after a `PATCH` is indistinguishable from the create-time drop, so the run stops `INCONCLUSIVE` there rather than reporting a `NOT-HONOURED` it cannot support.
+The append arm asks the row's question.
+The shrink arm patches back down, because a reconciler that can add but not remove diverges silently from the declared set, so "honoured" has to mean both directions.
+The live-session arm repeats the append with a session open, because a `PATCH` that invalidated the session would make in-place reconcile cost a listener restart.
+The name-omitted arm sends a list whose first entry is not the scale set's name: label 0 is load-bearing identity, so what the service does with a list that drops it decides whether the reconcile path may ever pass a caller-ordered list straight through.
+The shrink and name-omitted arms run only when the append landed; otherwise the set already carries what they ask for, and the arm would name an outcome nothing caused.
 
 Investigation G is one run, three session generations, so it needs no state file and no multi-hour gap.
 Its `DeleteMessage` verdict turns on **whether the wire deleted anything**, not on the client's error: a 404/410 completes an ack (for a listener, a message already gone is nothing left to do) but deletes nothing, and a backend that does not serve the endpoint answers 404 too.
@@ -3915,6 +4054,10 @@ The battery's own requests are excluded by user agent, for the reason [two instr
 The exclusion fails safe.
 An unrecognised client under-counts and reports FAIL, which gets investigated, while a probe whose curl version changes stays excluded, because the pattern is the client name.
 
+**`e2e-mirror-clients.sh` grades every source address the proxy logged, and refuses to guess at one.** An address that matches both a pod and a node is reported as its own kind, never resolved by lookup order: a `hostNetwork` pod's `status.podIP` *is* its node's address, so pods-first would grade the kubelet's probes as an unlabelled pod, nodes-first would wave a pod through as the kubelet, and either wrong answer is silent.
+The probe class is consulted only for an address neither lookup resolves, so a pod sending a `kube-probe` user agent is still graded on its label.
+That class is exempt, like the node addresses, because narrowing the peer ANDs a pod label into a selector a host source never matched, so the narrowing leaves its fate unchanged: admitted where the dataplane leaves host traffic unpoliced, and already dropped where it does not ([cilium/cilium#17839](https://github.com/cilium/cilium/issues/17839)).
+
 ## CI workflows and scripts
 
 CI must use the same commands as [Running tests](#running-tests) above — per-module invocations or the explicit multi-module patterns `scripts/go/go-test.sh` builds; never `go test ./...` from the repo root, which does not work with the Go workspace layout.
@@ -3947,6 +4090,22 @@ The script exists because both halves of that fetch are easy to get subtly wrong
   [`scripts/fetch/download-verified-test.sh`](../../scripts/fetch/download-verified-test.sh) (under `make scripts-test`) asserts that: a mismatch fails and leaves nothing at the output path, a malformed digest is rejected outright, and a mismatch is **not** retried, since bytes that miss the pin will not become the pinned ones.
   It asserts the retry half off a stubbed `curl` and `sleep`, so none of it waits: a `curl: (22)` is retried rather than fatal, a download that recovers on a later attempt is still digest-verified, and the schedule doubles, jitters and caps.
 
+### A tool rule must name its version pin as a prerequisite
+
+`make tool-pin-check` (`scripts/ci/check-tool-pins.sh`) asserts that every `.build/` tool rule declares the file carrying its version pin as a prerequisite.
+Without one, make treats an existing binary as up to date forever, so a version bump keeps serving the old binary.
+
+It reads rules from `make -pnq` rather than matching the Makefile with a regexp, so variable expansion and continuations are make's problem.
+A target-specific variable prints in rule position under GNU make 4.x and as a comment under 3.81, so assignment lines are dropped, and the 4.x shape is asserted through `--database` ([the probe is not the gate](#the-probe-is-not-the-gate)).
+A tool binary is a `.build/` target that is not a prerequisite of another `.build/` target, which separates the tools from the pin sentinels such as `$(COSIGN_PIN)`.
+Each tool gets two assertions:
+
+1. It declares at least one **normal** prerequisite.
+   Order-only prerequisites, everything after the `|`, never make a target out of date when they are newer.
+2. Every normal prerequisite is tracked in git, is a manifest that moves on a bump (`tools/go.mod`, `tools/vendor/modules.txt`, `cmd/gmc/go.sum`), or is version-keyed.
+   Version-keyed is measured rather than pattern-matched: the database is read a second time with every Makefile `*_VERSION` variable overridden, and the path must move.
+   A `.build/trivy.stamp` that is touched once and never again passes the first assertion alone.
+
 ### Registry pulls: always via `pull-image-with-retry.sh`
 
 `docker pull` has no retry of its own, so every CI step that pulls an external image goes through [`scripts/fetch/pull-image-with-retry.sh`](../../scripts/fetch/pull-image-with-retry.sh) (`<image-ref>`) — the buildkit builder pre-pull in `e2e-reusable.yml`, `security-scan.yml` and `publish.yml`, the curl and Vault mirror steps, and [`prepull-manifest-images.sh`](../../scripts/fetch/prepull-manifest-images.sh).
@@ -3964,6 +4123,12 @@ One constraint drives its shape, and it is easy to get wrong: **`docker load` ca
 The cached image is therefore re-exposed under a local-only tag (`BUILDKIT_LOCAL_IMAGE`) and the consumer points at that.
 The job creates the builder itself with `docker buildx create` rather than passing the tag through `setup-buildx-action`'s `driver-opts`: from v4.4.0 that action runs `docker pull` on the driver-opts image, which a local-only tag fails, and it skips the pull only for a builder that already exists.
 This does not weaken the pin: the cold-path pull is still digest-verified against the pinned ref, and the cache key carries that same digest, so the local tag can only ever name the bytes the pin selected.
+
+**A pulled image is not always an exportable one.** On the containerd image store, `docker pull` skips fetching a layer whose unpacked snapshot already exists, and another image sharing the uncompressed layer under a different compressed blob is enough.
+So a pull made after loading that other image leaves the pulled manifest's blobs absent from the content store, and `docker save --platform` refuses it ("does not provide the specified platform").
+A plain `docker save` exits 0 with an archive holding no layers, and `docker load` of that archive also exits 0 and leaves the same image behind (moby/moby#52193, measured 2026-11-01 on Docker 29.4.1 and 29.6.2).
+[`backfill-image-content.sh`](../../scripts/fetch/backfill-image-content.sh), which `prepull-manifest-images.sh` and `kind-load-image.sh` call, repairs that by running a BuildKit export of `FROM <image>` on the daemon's own builder, which fetches the missing blobs into the content store it shares with the daemon.
+It exports with `--output type=cacheonly`, which writes nothing, and leaves an image whose platform already exports untouched.
 
 ### Image builds: retry the transport, never the pin
 
@@ -3995,6 +4160,10 @@ A first attempt that pushed and then failed leaves its index in GHCR untagged, r
 
 Publish runs only on a `v*` tag, so no PR ever executes that job and a bad edit would surface during a release.
 [`check-publish-digest.sh`](../../scripts/ci/check-publish-digest.sh) (`make publish-digest-check`, CI job `publish-digest`) is therefore the only reading available beforehand: it fails when a step outside the resolver reads an attempt's digest, when the retry is ungated or masked, or when the two attempts' `with:` blocks drift apart, and refuses with rc 2 rather than reporting green when a subject it compares is absent.
+A retry that ran unconditionally would republish every release, and a second `continue-on-error` would let a wholly failed build reach the sign steps.
+The `with:` blocks are hand-kept copies, so a build-arg or a `no-cache: true` changed on one side alone means the retry publishes something the first attempt was not allowed to build.
+Keeping every consumer on the resolver also means a superseded digest has nowhere to reach, and a new consumer copied from a sibling step copies the resolved output, because no other example remains in the file.
+The gate also requires that the resolver reads both attempts and that something downstream reads the resolver, since either half missing is a gate comparing nothing.
 
 ### Path-gated workflows: verify the heavy gates actually ran
 
@@ -4399,3 +4568,98 @@ The [oom-reporter chart](../../charts/oom-reporter) gets the same layers, and ch
 
 The tool versions are pinned in the workflow (`KUBECONFORM_VERSION`, `YAMLLINT_VERSION`); bump them deliberately, since a new kubeconform can change validation behaviour.
 CI persists kubeconform's downloaded JSON schemas in an `actions/cache` keyed on the validated Kubernetes version so runs do not re-fetch the schema set from GitHub.
+
+**The `deploy/` trees it lints are the ones an operator applies by hand.** Tabs, a duplicate key or a missing final newline in any of them would reach the operator, so each is yamllinted, and kubeconform adds what it can:
+
+- **`deploy/templates`** is the shipped runner template library.
+  It gets nothing from kubeconform, because `ClusterRunnerTemplate` is one of this repo's own CRDs and `-ignore-missing-schemas` skips it.
+  The schema and CEL half is covered where a real apiserver is available (`TestTemplateLibrary_Admitted` in the AGC integration suite), and the shipped-versus-exercised half by [the template-library gate](#the-runner-template-library-gate).
+- **`deploy/monitoring/prometheusrule.yaml`** is the reference PrometheusRule its README tells an operator to `kubectl apply`.
+  The kubeconform layer skips it too, since PrometheusRule is a Prometheus Operator kind, and its PromQL and its agreement with the docs are [the PromQL gate](#the-promql-gate)'s, which needs no host tool.
+  `deploy/monitoring/preview/` is deliberately excluded: it is a throwaway kind-cluster harness for screenshotting the dashboards, part of no install path, and its fixtures use flow mappings this config rejects.
+- **`deploy/registry-mirror`** is the untrusted-PR pull-through cache, applied with `kubectl apply -k`, and a security surface: its NetworkPolicies are the workers' only registry path.
+  Its base manifests are plain native kinds, so kubeconform covers them as standalone manifests; the `kustomization.yaml` files are not Kubernetes manifests and are yamllint-only, as `deploy/kata-ci/kata-values.yaml` is.
+  `deploy/dragonfly-core` (the mirrors' peer-to-peer back end, whose `ca-chart` is linted and rendered like the CRD chart) and `deploy/dragonfly-node` (its node client) are the same class, and so is `deploy/gha-cache`, the per-tenant cache server.
+- **`deploy/dogfood-metrics`** is the dogfood Google Managed Prometheus scrape, applied with `kubectl apply -k`; kubeconform covers its Role and RoleBinding and skips the `PodMonitoring`, a GMP kind.
+
+Since none of those trees is rendered here, each `kubectl apply -k` tree has a render gate of its own, below.
+
+### The runner template-library gate
+
+`make template-library-check` (`scripts/ci/check-template-library.sh`) reconciles the shipped library under `deploy/templates/` with the set CI actually exercises, enforcing the admission rule in [runner-template-library.md](../operations/runner-template-library.md#what-may-be-added-to-the-library).
+Each rule is there for a consequence:
+
+- An entry is one `ClusterRunnerTemplate` whose `metadata.name` is its directory name, because that is what an operator's `templateRef` points at.
+- No entry carries the cluster-default annotation: a shipped default would apply a privileged pod shape to sets that named no template.
+- Shipped equals exercised: an entry counts only when a dogfood e2e overlay consumes it as a kustomize base **and** that overlay is a variant `scripts/dogfood/e2e-start.sh` will actually select.
+- No overlay declares its own `ClusterRunnerTemplate`, because a parallel copy drifts silently while both render fine.
+- A patch against a `ClusterRunnerTemplate` is JSON 6902, never a strategic merge, which kustomize degrades to replacing a list wholesale at exit 0.
+  The render rule is the direct catch for that failure mode: each overlay's render must be a superset of its base's load-bearing lines.
+- Every patch `target:` must select a resource the overlay's render holds, because kustomize skips a patch whose selector matches nothing and exits 0 (measured on kubectl v1.36.3), so a template moved to a new apiVersion would leave the superset rule holding.
+- Every overlay sets its own `workerImage` to the build-capable e2e runner, because without it the overlay gap-fills the AGC's default runner, which has no helm, kubectl or jq.
+  It is read twice: from the overlay's patches, which needs no kubectl but is blind to an entry that sets the image itself, and from the render, which is what applies.
+
+The render rules need kubectl, which is `e2e`-tier in `check-tools.sh`, so without it they are skipped with a notice.
+
+### The registry-mirror gates
+
+Three gates hold `deploy/registry-mirror/` together, because its posture is spread over files that cannot see each other.
+
+**`make registry-mirror-render-check` renders every kustomize target, and exit status alone is not enough.** The shared topology's patch *replaces* the mirror-side `ingress` wholesale: `NetworkPolicyIngressRule` has no patch merge key, so the list is atomic.
+That is wanted, since the base's single-namespace peer must go, and it is also the hazard: a second ingress rule added to the base does not reach the shared render and disappears at exit 0 (measured 2026-09-04 by adding one on port 5999 and rendering: present in the root render, absent from `overlays/shared-tenants`).
+Both that and a failed render read as green, which is what its assertions are for.
+Its render rules need kubectl, which is `e2e`-tier, so `make check` cannot require it, and without kubectl they degrade to a printed skip as the template-library gate's render half does.
+`--require-render` turns that skip into a failure, and the CI step passes it, because a hosted runner that lost kubectl would otherwise leave the gate green while checking nothing, the same silent-pass shape the gate exists to close.
+
+**`make registry-mirror-wiring-check` holds the mirror instances, their Services, and the e2e tenant's wiring ConfigMap to one set of endpoints.** A sixth upstream added to the instances without the ConfigMap's map leaves that upstream's pulls going direct.
+While the tenant still has open egress that is green: the run passes, the mirror is simply unused, and the only reading that would catch it is `scripts/dogfood/e2e-mirror-hits.sh` on a booked dogfood session.
+With egress closed, the same drift becomes a failed e2e run on another booked session, and both are expensive ways to learn about a typo.
+The upstream a mirror serves is read from `REGISTRY_PROXY_REMOTEURL` rather than inferred from the instance name, so `ghcr.io=mirror-quay-io…` fails here rather than at pull time.
+Docker Hub is the one instance whose remote URL is not its upstream host (`registry-1.docker.io` is the v2 API host), and the script spells that out rather than pattern-matching it.
+Each e2e overlay's template patch is what reaches the worker, the `daemon.json` mount on the DinD sidecar and the `REGISTRY_MIRRORS` env on the runner, and an overlay that drops either renders clean and pulls direct, so each overlay is checked for both.
+The DinD overlay keeps open egress and must say so with `E2E_EGRESS_POSTURE=open`, or `scripts/e2e/egress-negatives.sh` fails every run there; the Kata overlay must not carry it, or the battery that proves Kata's posture skips.
+The per-overlay checks run twice.
+Against the overlay source they need only `python3`, so they hold in a `make check` without kubectl, but they read one file in one YAML style.
+Against `kubectl kustomize` output they also see a value set in flow style, in another key order, or in the template or base the overlay pulls in, because kustomize normalizes all of it; without kubectl that half prints a skip, and `--require-render`, which CI passes, turns the skip into a refusal.
+
+**`make registry-mirror-catalog-deny-check` holds the catalog-deny posture, and the worker label on both sides of the path.** A sixth instance added without a deny container serves its catalog to every tenant that can reach it, and nothing else in the repo would notice: the render gate renders these manifests, but a dropped sidecar renders perfectly, and the cluster battery that would catch it needs a booked dogfood session.
+A registry quietly returned to `0.0.0.0` is the same hole by another route, since the proxy is still there and no longer the only way in.
+The worker label is the same shape of fact as the port, in the same two files.
+The worker-side egress rule says which pods may leave for the mirror, and the shared topology's ingress peer ANDs that same label into its `from` element, so each file keeps its own copy and nothing compared them.
+That drift is fail-closed and expensive rather than dangerous: workers lose the path entirely, which surfaces as a booked Kata window in which nothing pulls.
+Green on the label means the two YAML halves agree with each other, never that they agree with the set the cluster governs, because both are derived copies of the value in Go (`cmd/agc/internal/provisioner/pod.go`, `cmd/gmc/internal/controller/shared_labels.go`).
+Equality is also stricter than the functional invariant, which needs only the peer to be a subset of the egress set, and it is demanded anyway because widening the peer is the regression it guards against.
+Comparing the two in the shared render instead would be immune to parse shapes, kustomize having normalized them, but would not run at all without kubectl; this gate is pure text, so `make check` always reconciles.
+
+Both Python gates exit 2 on an empty extraction rather than 0: an empty extraction is a parser that stopped matching, and grading green off one is the failure the gate would otherwise become.
+
+### The gha-cache render gate
+
+`make gha-cache-render-check` renders the `deploy/gha-cache/` tenant example with and without its persistence component, since an operator copies the example and runs `kubectl apply -k` and nothing else builds it.
+Exit status alone is not enough, because the example's replacement can be wrong and still render.
+Measured 2026-11-01 on kubectl v1.34 (kustomize v5.8.1): `index: 2` in place of `index: 1` exits 0 and renders `API_BASE_URL` as `http://gha-cache.NAMESPACE.tenant-a.cluster.local:3000`, a URL that resolves nowhere, and every job's cache then fails its upload, and its artifacts with it.
+
+### The webhook-selector gate
+
+`make webhook-selectors-check` (`scripts/manifest/check-webhook-selectors.py`) holds every query that selects the GMC's admission webhooks by name to exactly the webhooks the chart ships.
+The apiserver's `apiserver_admission_webhook_rejection_count` carries no group or resource label, only the webhook's `name`, and `.kb.io` is kubebuilder's default suffix for every operator's webhooks.
+So the `ActionsGatewayWebhookRejections` alert and the security dashboard's denied series select this repo's webhooks with an explicit alternation, `name=~"v(actionsgateway-v2|...)\\.kb\\.io"`, that nothing else ties to the webhooks themselves.
+A renamed webhook's denials would match nothing: the alert could not fire and the panel would read as no webhook ever refusing.
+
+### The dashboard-table gate
+
+`make dashboard-tables-check` compares the panel tables in [observability-dashboards.md](../operations/observability-dashboards.md) with the shipped dashboard JSON.
+Panel titles are deliberately not compared.
+Seven panels carry a shortened label in the doc (`p95 latency` for `p95 pod creation latency`, and the `(1h)` window suffixes the Job Throughput table drops), and those labels read better in a table that already carries the query beside them, so verbatim parity would be a rewrite of the page rather than a gate on it.
+Row titles are compared, because a row title is the heading an operator matches against Grafana rather than a label beside a query.
+
+### The PromQL gate
+
+`make promql-check` runs [`devtools/monitoring/promqlcheck`](../../devtools/monitoring/promqlcheck/) over the shipped monitoring artifacts.
+`deploy/monitoring/prometheusrule.yaml` is appliable, since its README tells an operator to `kubectl apply` it, but nothing parsed its PromQL, so a malformed expression merged and then silently never fired: the failure the alerts exist to catch, arriving through the alerts.
+It runs four checks, because the artifacts can be wrong in four ways that all read as healthy: every rule's expression parses, the alerting doc reproduces the shipped rules exactly, every alert's `runbook_url` resolves to a runbook heading, and every Grafana panel target's expression parses.
+
+The dashboard check exists because manifest-validate parses the dashboards with `jq empty`, which asserts the JSON is well formed and says nothing about the query strings inside it: `sum by ((((` is a valid JSON string.
+The dashboards are appliable by the same argument as the rule file, since their README tells an operator to import them, and a panel whose query does not parse shows an error where a number should be.
+The mirror check is why this is a Go program rather than `promtool`, which validates expressions and nothing else, cannot read a PrometheusRule (it wants a top-level `groups:`, not `spec.groups`), and would need `yq` or `python3` with PyYAML on `PATH` to extract the spec first; reading the YAML in Go costs one dependency the module already had.
+Every set comparison is asserted in both directions: a rule shipped but undocumented and a rule documented but unshipped are both drift, and the second is a rule the docs describe that no operator ever receives.
