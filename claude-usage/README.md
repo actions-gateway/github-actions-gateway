@@ -502,7 +502,7 @@ The one number for them is `vendor_files` in `summary.json`.
 Also cumulative: `prs` (commits whose subject ends in `(#N)`, this repo's squash-merge signature) and `queue_closed` / `queue_filed` (backlog rows leaving and entering, counted on a row's *first* removal so a re-filed id can't book the same work twice; a work proxy rather than a completion ledger, since it catches a declined or pruned row too).
 The backlog has had two homes, anchored rows in `docs/STATUS.md` until Q889 and one file per row under `docs/queue/` after it, so both are walked and a removal only closes a row the other home doesn't still hold.
 Reading either walk alone books the migration as 178 closures and 178 filings for work that never moved, and then flatlines: the table walk alone recorded 178 closures on 2026-08-18 and nothing at all after it, since the file it reads no longer exists.
-Both homes were live for a day, which is why neither walk can stand alone.
+Both homes were live for a day, which is why a removal from one is checked against the other.
 Each home is read with one `git log` walk because a `git show` per table revision takes about 40 s.
 
 `go_words`, `md_words`, `yaml_words`, `scripts_words` and their sum `words` are tree snapshots like the line counts above, in the other unit, one per band so the cost ratio's denominator decomposes the same way.

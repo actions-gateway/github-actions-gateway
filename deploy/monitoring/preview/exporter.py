@@ -273,7 +273,8 @@ def render():
 
     # Admission decisions, for the security dashboard: webhook requests carry
     # code="200" and denials come from the apiserver's rejection counter. Why
-    # each series has this shape: README.md, "The admission series".
+    # each series has this shape: README.md, "The admission series for the
+    # security dashboard".
     for path, name, rate, denied in WEBHOOKS:
         L.append(f'controller_runtime_webhook_requests_total{{webhook="{path}",code="200"}} {counter_total(rate, elapsed)}')
         L.append(f'apiserver_admission_webhook_rejection_count{{name="{name}",type="validating",operation="CREATE",error_type="no_error",rejection_code="403"}} {counter_total(denied, elapsed)}')
