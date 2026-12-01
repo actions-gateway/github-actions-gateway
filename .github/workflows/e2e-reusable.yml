@@ -197,13 +197,10 @@ jobs:
           fi
 
       - name: Prove the worker's egress is mirror-only
-        # The Kata overlay ships no additive egress policy, so a dogfood worker
-        # reaches cluster DNS, GitHub and the in-cluster mirrors and nothing
-        # else. This asserts it: three destinations that must NOT answer, each
-        # paired with a control that must, since unreachable checks pass
-        # identically on a worker with no network at all. It runs on every run
-        # because a policy that stops selecting the worker is invisible in a
-        # green suite.
+        # Asserts the Kata worker reaches nothing but cluster DNS, GitHub and
+        # the in-cluster mirrors; why each negative has a control and why it
+        # runs on every run: docs/operations/kata-dind-workloads.md
+        # § Confirming it holds.
         #
         # No `if:`: the script reads REGISTRY_MIRRORS, which only the dogfood
         # tenant sets, and reports a skip everywhere else and on the DinD

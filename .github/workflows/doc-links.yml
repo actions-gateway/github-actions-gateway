@@ -52,20 +52,10 @@ permissions:
 
 # Every job's checkout is three steps: the first has a step timeout and
 # continue-on-error; a `::warning::` annotation and the retry run only when the
-# first did not succeed. The
-# stall is a fetch that prints nothing until the job's own timeout cancels it
-# (runs 44168970558, 44169518457, 44192442984, measured 2026-11-17: each checkout step
-# ran to the 5-minute job limit; reruns finished in about 20 s), so a step
-# timeout turns a hang into a restart instead of a lost job. The step budget is
-# 6 minutes for fetch-depth: 0 and 2 for shallow; the job budgets are sized to
-# hold both attempts. Measured 2026-11-03, 10 of the 12 full-history checkouts that ran
-# past 180 s completed (185 to 319 s) and 2 hung to the cancel, so the full-history
-# budget sits above the completed tail rather than at the p95 (171 s); the 523
-# shallow checkouts that day peaked at 64 s. A
-# composite action cannot do this once: a local action needs the checkout it
-# would perform. A retry that rescues a stall ends the job green, so each retry
-# is preceded by a `::warning::` annotation: it is what makes a rescued stall
-# visible on the run, and what the backlog rows' revive triggers key on.
+# first did not succeed. Step budgets are 6 minutes for fetch-depth: 0 and 2 for
+# shallow, and each job budget holds both attempts. Why:
+# docs/development/testing.md § Checkouts in `doc-links.yml`: a step timeout and
+# an announced retry.
 jobs:
   # Classify the diff and skip the content gates when nothing they read
   # changed; on push to main they always run.

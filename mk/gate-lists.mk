@@ -9,8 +9,7 @@
 
 # What `make check` runs: the fast gates concurrently through
 # scripts/ci/run-parallel.sh, then the heavy phases in order, each holding a
-# machine-wide build slot. build-tags-check runs first of the heavy three, so a
-# compile break does not wait out lint and the suite. These two variables are the
+# machine-wide build slot. These two variables are the
 # single source of truth, and `make list-gates` renders them with each gate's own
 # `##` description.
 #

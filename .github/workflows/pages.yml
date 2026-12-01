@@ -317,16 +317,8 @@ jobs:
           DOCS_REF: ${{ github.event.inputs.docs_ref }}
         # mike commits each version into a subdir of gh-pages; the branch is pushed
         # once at the end. --alias-type=copy makes an alias (e.g. `stable`) a real
-        # directory rather than a symlink.
-        #
-        # That is robustness, not a requirement. A symlinked alias would not 404
-        # for want of Pages following symlinks: upload-pages-artifact
-        # dereferences them — v1.0.0, v2.0.0, v3.0.1 and the pinned v5.0.0 all
-        # tar with `--dereference --hard-dereference` (measured 2026-08-27), so
-        # a symlink is materialised into the artifact. Keep the flag anyway: it
-        # holds if the action ever drops those flags.
-        # scripts/pages/verify-pages-artifact.sh asserts the alias serves a
-        # page, and deliberately passes a symlinked one for the same reason.
+        # directory; why it is kept though a symlink would also serve:
+        # docs/development/website.md § Versioned deploy (mike).
         run: |
           set -euo pipefail
           # Which alias this run actually put on the version. The two checks
