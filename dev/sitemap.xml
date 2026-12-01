@@ -433,10 +433,6 @@
          <lastmod>2026-12-01</lastmod>
     </url>
     <url>
-         <loc>https://actions-gateway.com/dev/plan/q1433-long-comments/</loc>
-         <lastmod>2026-12-01</lastmod>
-    </url>
-    <url>
          <loc>https://actions-gateway.com/dev/plan/q215-worker-cache/</loc>
          <lastmod>2026-12-01</lastmod>
     </url>
@@ -750,6 +746,10 @@
     </url>
     <url>
          <loc>https://actions-gateway.com/dev/plan/archive/q143-single-source-webhook-roles/</loc>
+         <lastmod>2026-12-01</lastmod>
+    </url>
+    <url>
+         <loc>https://actions-gateway.com/dev/plan/archive/q1433-long-comments/</loc>
          <lastmod>2026-12-01</lastmod>
     </url>
     <url>
@@ -1849,10 +1849,6 @@
          <lastmod>2026-12-01</lastmod>
     </url>
     <url>
-         <loc>https://actions-gateway.com/dev/queue/Q1433/</loc>
-         <lastmod>2026-12-01</lastmod>
-    </url>
-    <url>
          <loc>https://actions-gateway.com/dev/queue/Q1435/</loc>
          <lastmod>2026-12-01</lastmod>
     </url>
@@ -1926,6 +1922,10 @@
     </url>
     <url>
          <loc>https://actions-gateway.com/dev/queue/Q1454/</loc>
+         <lastmod>2026-12-01</lastmod>
+    </url>
+    <url>
+         <loc>https://actions-gateway.com/dev/queue/Q1455/</loc>
          <lastmod>2026-12-01</lastmod>
     </url>
     <url>

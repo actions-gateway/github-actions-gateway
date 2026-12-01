@@ -2737,7 +2737,7 @@
 <p><code>TestV2_ActionsGateway_FinalizerUpdateDrivesNextReconcile</code> was written to fail if the ActionsGateway controller filtered out the update that adds its finalizer, as a <code>GenerationChangedPredicate</code> on <code>For()</code> would, leaving a new gateway unprovisioned until the next resync.
 Its header now says something that makes that doubtful: <code>cmd/gmc/internal/controller/integration/v2_finalizer_watch_test.go:17:The reconcile that adds the finalizer carries on to provisioning</code>.
 If the first reconcile provisions in the same pass, the Deployment appears whether or not the finalizer update ever reaches the watch, and the test passes with the regression in place.</p>
-<p>Unmeasured, and raised by a reviewer reading the test during <a href="../Q1433/">Q1433</a>, not by a failure.
+<p>Unmeasured, and raised by a reviewer reading the test during Q1433, not by a failure.
 The controller side was read on 2026-11-29 at <code>06e3e18da</code>: the reconcile adds the finalizer, updates, and falls through with no return (<code>cmd/gmc/internal/controller/actionsgateway_v2_controller.go:213:if added := controllerutil.AddFinalizer(&amp;ag, gmcv2.ActionsGatewayFinalizer); added || ag.Status.ObservedGeneration == 0 {</code>), and the comment above it says the pass carries on to provisioning.
 What is unmeasured is whether that first pass gets as far as the Deployment.</p>
 <p><strong>Measure:</strong> add a <code>GenerationChangedPredicate</code> to the controller's <code>For()</code>, run the test, and require red on the assertion that names the Deployment; then restore.

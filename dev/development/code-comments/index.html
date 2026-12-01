@@ -2925,48 +2925,65 @@ The history of a job's failures goes in the PR that fixed them.</p>
 <p><strong>Makefile.</strong> <code>target: ## description</code> is the help text and stays one line.
 A block comment above a target explains a non-obvious prerequisite or ordering, and nothing about how the target came to exist.</p>
 <h2 id="where-this-repos-comments-stand">Where this repo's comments stand<a class="headerlink" href="#where-this-repos-comments-stand" title="Permanent link">&para;</a></h2>
-<p>Measured 2026-11-27 at <code>036f6ccc9</code>, over tracked first-party source outside <code>vendor/</code>, <code>testdata/</code>, and generated files.
-Density is comment lines per non-blank code line.</p>
+<p>Measured over tracked first-party source outside <code>vendor/</code>, <code>testdata/</code>, and generated files, on 2026-11-27 at <code>036f6ccc9</code> and again on 2026-12-01 at <code>60cb70c4c</code>, after the comment sweeps.
+Density is comment lines per non-blank code line.
+The second measurement re-runs a reconstruction of the first, which reproduces the first's Go and <code>Makefile</code> rows exactly, its shell block count within two and its workflow density within 0.02.</p>
 <table>
 <thead>
 <tr>
 <th>Source</th>
-<th>Density</th>
-<th>Comment blocks of 10 lines or more</th>
+<th>Density, before</th>
+<th>Density, after</th>
+<th>Blocks of 10 lines or more, before</th>
+<th>After</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>Go, non-test</td>
 <td>0.50</td>
+<td>0.44</td>
 <td>550</td>
+<td>365</td>
 </tr>
 <tr>
 <td>Go, tests</td>
 <td>0.19</td>
+<td>0.17</td>
 <td>182</td>
+<td>59</td>
 </tr>
 <tr>
 <td>Shell, non-test</td>
 <td>0.65</td>
+<td>0.47</td>
 <td>320</td>
+<td>186</td>
 </tr>
 <tr>
 <td>Workflow YAML</td>
 <td>0.69</td>
+<td>0.56</td>
 <td>88</td>
+<td>9</td>
 </tr>
 <tr>
 <td><code>Makefile</code></td>
 <td>1.04</td>
+<td>0.88</td>
 <td>13</td>
+<td>0</td>
 </tr>
 </tbody>
 </table>
-<p>Comments cite a backlog ID 5,139 times, and 4,915 of those citations (96%) name an ID with no row left in <code>docs/queue/</code>.
-The longest doc comment on a function is 98 lines, above <code>Admit</code> in <code>cmd/agc/internal/provisioner/admission.go</code>: three headed sections of design argument, a rejected alternative with its measurements, and eight backlog IDs.
-Most of it argues for the design, which is a <code>docs/design/</code> page a caller of <code>Admit</code> could be pointed at in one line.</p>
-<p>So <strong>do not match the density of the file you are editing.</strong> The surrounding comments are the thing this page exists to stop, and matching them reproduces it.
+<p>Before the sweeps, comments cited a backlog ID 5,139 times, and 4,915 of those citations (96%) named an ID with no row left in <code>docs/queue/</code>.
+After them, <code>scripts/ci/check-comment-provenance.sh --all --report</code> finds nothing in 68,063 comment lines.</p>
+<p>What is still long, sized by kind with the provenance gate's lexers at the same commit: 235 file headers over ten lines, 28 of them over 30; 59 doc comments of eighteen lines or more, the longest the 70-line one above <code>PodScheduling</code> in <code>api/v2/scheduling_types.go</code>, which renders into the API reference; and eleven comments of ten lines or more inside a function.
+The count inside functions is a floor, since that census does not see a function literal assigned at package level.
+<a href="../../queue/Q1455/">Q1455</a> carries the headers over 30, the eleven, and a read of the doc comments.</p>
+<p>Most of the Go blocks that remain are doc comments, which have no limit but the contract.
+The sweeps cut the long blocks they reached to a contract and a pointer, without recording which of the 59 above they kept on purpose, and moved 129 blocks of design argument, the ones with no other copy, to <code>docs/</code> pages; the doc comment above <code>Admit</code> in <code>cmd/agc/internal/provisioner/admission.go</code> went from 98 lines to 22, a contract and a pointer to its design section.</p>
+<p>So <strong>do not match the density of the file you are editing.</strong> The tree is still denser than this page asks for.
 Write new comments to this page, trim a comment when you change the code it describes, and leave the rest for a change that is about comments.</p>
 <h2 id="what-enforces-this">What enforces this<a class="headerlink" href="#what-enforces-this" title="Permanent link">&para;</a></h2>
 <p><code>make comment-provenance-check</code>, in <code>make check</code> and CI, fails a branch that adds a comment line carrying a backlog ID outside <code>TODO(Q123):</code>, a pull request number, a date, or the phrase "used to" in its history sense.

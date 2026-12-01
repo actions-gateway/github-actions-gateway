@@ -2735,7 +2735,7 @@
 
 <h1 id="comment-provenance-check-skips-helm-env-and-tsv-comments"><code>comment-provenance-check</code> skips Helm, <code>.env</code> and <code>.tsv</code> comments<a class="headerlink" href="#comment-provenance-check-skips-helm-env-and-tsv-comments" title="Permanent link">&para;</a></h1>
 <p>The gate that holds comment provenance reads <code>#</code> and <code>//</code> comments in <code>.go</code>, <code>.sh</code>, <code>.py</code>, <code>.yml</code>, <code>.yaml</code>, <code>.mk</code> and Makefiles, by the suffix switch in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/ci/check-comment-provenance.py"><code>check-comment-provenance.py</code></a>, read 2026-11-29 at <code>06e3e18da</code>.
-Running <a href="../Q1433/">Q1433</a>'s sweeps against its <code>--all --report</code> found three things it cannot see.</p>
+Running Q1433's sweeps against its <code>--all --report</code> found three things it cannot see.</p>
 <p><strong>Misses.</strong></p>
 <ul>
 <li>A Helm template comment, <code>{{/* … */}}</code>, is not a <code>#</code> line, so a finished backlog ID inside one is never reported.
@@ -2746,9 +2746,7 @@ Running <a href="../Q1433/">Q1433</a>'s sweeps against its <code>--all --report<
 <li>The "used to" rule is per line, so the phrase split across a line break is not reported.
   Reviews met a few during the sweeps; the rate over the tree is unmeasured.</li>
 </ul>
-<p><strong>Not a gate defect.</strong> The report also lists 22 lines under <code>scripts/docs/</code> (measured 2026-11-28 at <code>ad02b0c0a</code>) where the backlog tooling uses an ID as data: <code>Q12</code> in <code>queue-unblock.sh</code>'s usage text, <code>Q456 vs Q440</code> in the duplicate-matcher's test fixtures.
-The gate already has the answer for those, a per-line <code>comment-provenance: &lt;reason&gt;</code> marker that its header documents and <code>EXEMPT_RE</code> reads, with no use in the tree at <code>06e3e18da</code>; clearing them is <a href="../Q1433/">Q1433</a>'s work and needs no change here.
-Two more flagged lines sit in scripts vendored byte-for-byte with pinned digests (<code>scripts/agent/pr-requeue-eligible.py</code>, <code>scripts/agent/pr-mergeability-watch.py</code>); those are fixed upstream or not at all.</p>
+<p><strong>Not a gate defect.</strong> Where the backlog tooling uses an ID as data, such as the duplicate-matcher's test fixtures under <code>scripts/docs/</code>, the line carries the per-line <code>comment-provenance: &lt;reason&gt;</code> marker, and <code>--all --report</code> finds nothing at <code>60cb70c4c</code> (2026-12-01).</p>
 <p><strong>Controls for whoever builds it.</strong> Must go red: an added <code>{{/* (Q298) */}}</code> in a chart template.
 Must stay green: a line carrying the <code>comment-provenance:</code> marker, which the gate's own test already pins; a Helm comment with no ID, such as the one opening <code>charts/actions-gateway/templates/webhook.yaml</code>; and the purpose sense of "used to" (<code>is used to key the cache</code>) across a line break, which the per-line rule already excuses on one line.</p>
 
