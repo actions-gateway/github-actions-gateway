@@ -84,12 +84,12 @@ install_calico() {
 
   # Pin Calico's node-IP autodetection to the node's Kubernetes InternalIP: the
   # default `first-found` can bind BIRD to the wrong one of a kind node's
-  # interfaces and stall the rollout (docs/development/kind-iteration.md § "CNI
-  # selection: kindnet (default) vs Calico"). The manifest is edited BEFORE it
-  # is applied, so calico-node starts exactly once; a `kubectl set env` after
-  # the apply is a second rollout whose first start still races. The env entry
-  # goes right after the `IP: autodetect` pair and is verified below, so a
-  # CALICO_VERSION bump that reshapes the upstream env block fails loudly.
+  # interfaces (docs/development/kind-iteration.md § "CNI selection: kindnet
+  # (default) vs Calico"). BIRD then never writes /var/lib/calico/nodename and
+  # the cluster cascades into FailedCreatePodSandBox. The manifest is edited
+  # BEFORE it is applied, so calico-node starts once; a `kubectl set env` after
+  # is a second rollout whose first start still races. The entry goes after the
+  # `IP: autodetect` pair and is verified below, so a reshaped env block fails.
   local patched
   patched="$(mktemp)"
   # shellcheck disable=SC2064  # intentional: capture this call's patched path now

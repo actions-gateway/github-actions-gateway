@@ -561,8 +561,9 @@ for crd in ${head_root_crds[@]+"${head_root_crds[@]}"}; do
 done
 
 # --- 4. A values-set upgrade must reach the schema preflight, then clear it ---
-# The steps above replay the chart's default values, so no preflight gated on a
-# value being SET is reached without this one. The negative half is anchored
+# The steps above replay the release's own values, the chart defaults for a
+# stock install, so no preflight gated on a value being SET is reached without
+# this one. The negative half is anchored
 # twice: on HEAD's chart still carrying the guard, and on the cluster's stored
 # CRD predating the field, which depends on the branch step 2 took (only the
 # documented step in step 3 applies crds/) and on what the last released chart

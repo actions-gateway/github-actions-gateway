@@ -15,7 +15,8 @@
 #
 # Prints the path it wrote, for docker/setup-buildx-action's `buildkitd-config`
 # input, and prints NOTHING when REGISTRY_MIRRORS is unset or empty (the hosted
-# lane and a developer's `make e2e`). Exit 0 in both cases.
+# lane and a developer's `make e2e`). Exit 0 in both cases: no mirror
+# configured is a configuration, not a failure.
 #
 # Environment:
 #   REGISTRY_MIRRORS — <upstream>=<mirror> map (scripts/lib/registry-mirror.sh)

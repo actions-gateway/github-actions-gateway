@@ -14,7 +14,8 @@
 #   KARPENTER_CLUSTER   — kind cluster name (default: gag-karpenter)
 #   KIND_NODE_IMAGE     — pin the node image (optional; leave UNSET. Karpenter
 #                         is not released per Kubernetes minor, so there is no
-#                         minor to keep in lockstep with kind's default)
+#                         minor to keep in lockstep, and kind's default is
+#                         simply the cheapest current cluster)
 #   KARPENTER_VERSION   — kubernetes-sigs/karpenter tag to build (default below)
 #   KWOK_VERSION        — kwok release providing the fake kubelet (default
 #                         below; kept the same as autoscaler-cluster.sh)
