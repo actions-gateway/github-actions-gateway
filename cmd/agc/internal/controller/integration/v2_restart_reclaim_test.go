@@ -19,21 +19,13 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// The reaper is documented as restart-safe — it lives in the reconciler
-// rather than the session goroutine precisely so it "also reaps pods orphaned by
-// an AGC crash" (02-architecture.md). That claim had never been measured against
-// the state a crashed AGC actually leaves behind: worker pods that already exist
-// when the process starts, for which no goroutine, listener, or session state
-// survives.
-//
-// The restart is modelled by creating the orphans BEFORE starting the manager.
-// That is the whole of what an AGC restart means to the reaper: the pods are in
-// the apiserver, and the new process has no in-memory knowledge of any of them.
-// A test that starts the reconciler first would instead be measuring the live
-// path, which the live-reaper tests already cover.
-//
-// The four classes below are exhaustive over what the reaper can see on a worker
-// pod it did not create — phase, plus the presence of the completion stamp.
+// The reaper's restart safety, measured against the state a crashed AGC leaves: worker
+// pods that exist when the process starts, with no goroutine, listener, or session
+// state behind them. The restart is modelled by creating the orphans before starting
+// the manager; starting the reconciler first would measure the live path instead.
+// The four classes below are exhaustive over what the reaper can see on a worker pod
+// it did not create: phase, plus the presence of the completion stamp. Criteria:
+// docs/design/07-test-plan.md §7.2, "Worker-pod reaper".
 
 // createOrphanedV2WorkerPod creates a worker pod for setName as if a previous AGC
 // process had provisioned it and then died. The pod is left in the phase and with
@@ -84,21 +76,17 @@ func driveToSucceeded(t *testing.T, pod *corev1.Pod, finishedAgo time.Duration) 
 	require.NoError(t, k8sClient.Status().Update(ctx, pod))
 }
 
-// TestV2_RunnerSet_RestartReclaimsOrphanedWorkers measures which worker pods a
-// freshly started AGC reclaims when they were orphaned before it came up — the
-// shape of a dogfood incident, where the AGC was evicted with jobs
-// in flight and its workers pinned their nodes for 16 hours.
+// TestV2_RunnerSet_RestartReclaimsOrphanedWorkers measures which worker pods a freshly
+// started AGC reclaims when they were orphaned before it came up.
 //
 // Three of the four classes are reclaimed, because their deadline is derivable from
-// state the pod itself carries. The fourth is not: a Running pod with no completion
-// stamp has no deadline of any kind, and the only writer of that stamp is a live
-// listener processing the job's terminal message. An AGC that was down when the job
-// ended never wrote it, and nothing on restart backfills it — so the pod is retained
-// forever. That is asserted here as the measured behaviour, not as the desired one:
-// the durable deadline that bounds it is the pod's activeDeadlineSeconds
-// (TestV2_RunnerSet_RestartReclaimsWorkerKilledByLifetimeCap), and the
-// operator-facing recovery is in operations/troubleshooting.md ("Workers Left Behind
-// by an AGC That Was Down").
+// state the pod carries. A Running pod with no completion stamp is not: only a live
+// listener processing the job's terminal message writes the stamp, and nothing
+// backfills it on restart. That retention is asserted as the measured behaviour, not
+// the desired one; what bounds it is the pod's activeDeadlineSeconds
+// (TestV2_RunnerSet_RestartReclaimsWorkerKilledByLifetimeCap), and the operator-facing
+// recovery is docs/operations/troubleshooting.md, "Workers Left Behind by an AGC That
+// Was Down".
 func TestV2_RunnerSet_RestartReclaimsOrphanedWorkers(t *testing.T) {
 	const ns = "v2-rs-restart-reclaim"
 	createNSForAGC(t, ns)

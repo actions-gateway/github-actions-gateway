@@ -1,25 +1,13 @@
 //go:build autoscaler
 
-// Package controller's live cluster-autoscaler test.
-//
-// TestAutoscalerDeclination's table pins the matcher against RECORDED
-// cluster-autoscaler messages. Recorded samples rot: upstream owns those strings,
-// and a reword there does not break anything loudly on our side — an unrecognized
-// vocabulary yields declined=false, which is exactly today's ungated behavior. The
-// capacity gate would simply stop closing, on every elastic cluster, and every
-// existing test would stay green.
-//
-// This file closes that by running the same matcher against events a REAL upstream
-// cluster-autoscaler emits, in a kind cluster whose nodes are fakes made by kwok
-// (scripts/e2e/autoscaler-cluster.sh stands it up; `make test-autoscaler` runs this).
-// The autoscaler, its scheduler-framework evaluation, and its events are genuine;
-// only the machines are not, which is the whole reason the harness fits on a laptop.
-//
-// It is deliberately NOT part of `make check` or per-PR CI: it costs a cluster, and
-// what it detects is upstream drift, which arrives on upstream's schedule rather
-// than on a pull request's. Run it when bumping CA_VERSION, and on the cadence
-// docs/development/testing.md sets. The Karpenter arm of the same gate is
-// karpenter_verdict_live_test.go, against its own cluster.
+// Package controller's live cluster-autoscaler test: it runs the declination matcher
+// against events a real upstream cluster-autoscaler emits in a kind cluster of kwok
+// fake nodes, because a reword upstream makes the matcher fail open while the
+// recorded-sample table and every other test stay green.
+// scripts/e2e/autoscaler-cluster.sh stands the cluster
+// up and `make test-autoscaler` runs this; it is not in `make check`. The Karpenter
+// arm is karpenter_verdict_live_test.go. See docs/development/testing.md § The
+// live-autoscaler drift gate.
 package controller
 
 import (

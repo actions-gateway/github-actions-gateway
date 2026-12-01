@@ -15,15 +15,12 @@ import (
 // condition as a gauge: the per-set twin of the GMC's gateway-scoped
 // actions_gateway_egress_audit_unattributed, which reads only defaultProxyRef.
 //
-// It is shaped like the WorkerCapacityDeclined family in runnerSetCapacityCollector,
-// for the same reasons. The reason label is closed and small (EgressAuditJoined,
-// EgressAuditDisabled, WorkerAuditDisabled, ProxySourceAuditDisabled,
-// WorkerAuditWithoutProxy, DirectEgress) and is what lets a panel keep only tenants
-// with at least one half of the pair on: EgressAuditDisabled and DirectEgress are the
-// two that mean neither. It
-// reads at scrape time, so a reason change replaces the series and a deleted set's
-// disappears. And it is emitted only once the condition is present: a set whose
-// references never resolved has no pool to judge, and a 0 there would read as joined.
+// It is shaped like the WorkerCapacityDeclined family in runnerSetCapacityCollector.
+// The reason label is closed; EgressAuditDisabled and DirectEgress are the two
+// reasons that mean neither half of the audit pair is on. It reads at scrape time,
+// so a reason change replaces the series and a deleted set's disappears, and it is
+// emitted only once the condition is present: a set whose references never resolved
+// has no pool to judge, and a 0 there would read as joined.
 type runnerSetEgressAuditCollector struct {
 	reader       client.Reader
 	unattributed *prometheus.Desc

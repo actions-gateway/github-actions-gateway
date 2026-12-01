@@ -17,21 +17,13 @@ import (
 )
 
 // These tests close the residual TestV2_RunnerSet_RestartReclaimsOrphanedWorkers
-// measures and deliberately leaves open: a Running worker with no completion stamp
-// has no deadline of any kind, so a restarted AGC retains it forever. The fix is a
-// deadline stamped when the pod is created — the pod's activeDeadlineSeconds —
-// because at reconcile time that orphan is indistinguishable from a worker running
-// a legitimately long job.
-//
-// The mechanism is deliberately NOT the reaper: in the dogfood incident the AGC
-// was Pending for the whole 16 hours, so a reaper-side deadline would not have
-// bounded it either. activeDeadlineSeconds is enforced by the kubelet, which is
-// the only actor still running in that failure.
-//
-// envtest runs no kubelet, so these tests split the claim in two and measure each
-// half against a real apiserver: the deadline really is stamped on a pod the real
-// provisioner created (below), and a pod killed the way a kubelet kills one is
-// reclaimed legibly (further below). Neither half is asserted by inspection.
+// leaves open: a Running worker with no completion stamp has no reaper deadline, and
+// at reconcile time it is indistinguishable from one running a long job. The bound is
+// the pod's activeDeadlineSeconds, stamped at creation and enforced by the kubelet,
+// which runs when the AGC does not (docs/design/02-architecture.md §2.2, "Worker-Pod
+// Reaper"). envtest runs no kubelet, so the claim is split in two against a real apiserver: the
+// deadline is stamped on a pod the real provisioner created, and a pod killed the way
+// a kubelet kills one is reclaimed legibly.
 
 // driveToDeadlineExceeded flips pod to the terminal state a kubelet leaves behind
 // when it kills a pod for exceeding activeDeadlineSeconds. This is the one part of

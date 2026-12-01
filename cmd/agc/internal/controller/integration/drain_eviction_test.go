@@ -29,30 +29,15 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// What does a node drain reach on each tier?
-//
-// `kubectl drain` does not signal pods; it POSTs to each pod's `pods/<name>/eviction`
-// subresource, and a permitted eviction is a DELETE. That is a different thing from the
-// kubelet's node-pressure eviction, which leaves a pod in PodFailed with
-// Status.Reason == "Evicted". A real drain of a *running* worker ends in the kubelet
-// winning the race against the object's removal: the pod publishes PodFailed with an
-// empty reason while carrying its deletionTimestamp and a container exit the mark
-// predates (measured at live GitHub). That shape IS recovered on both
-// tiers — gated on the mark ordered against the recorded exit. A deleted worker with
-// no container exit on record never ran its job to a reportable end and is
-// deliberately not recovered, whether it vanishes outright or (as a real kubelet does
-// even for a drained Pending pod — the fake-GitHub E2E_AGC_WorkerNodeDrain caught a
-// mark-only rule firing on exactly that) publishes a transient Failed-with-mark first.
-//
-// These tests pin both sides of that boundary against a REAL apiserver, with worker
-// pods that came out of the real provisioning path. envtest runs no kubelet, so an
-// admitted eviction ordinarily removes the pod at once with no terminal phase — the
-// unrecovered side. The recovered side is reproduced by holding the pod with a
-// finalizer while its terminal status is written, which is exactly the object sequence
-// a real kubelet produces (mark first, then the terminal phase with the exit record). The design boundary is
-// docs/design/04-operational-flows.md §4.2; the operator-facing behaviour is
-// docs/operations/troubleshooting.md, "Draining a Worker Auto-Re-Runs the Jobs It
-// Interrupts".
+// What a node drain reaches on each tier. `kubectl drain` POSTs to a pod's eviction
+// subresource, and an admitted eviction is a DELETE. envtest runs no kubelet, so an
+// evicted pod vanishes with no terminal phase, which is the unrecovered side; the
+// recovered side holds the pod with a finalizer while the status a real kubelet
+// publishes (deletion mark, then PodFailed with the container exit) is written.
+// Criteria: docs/design/07-test-plan.md §7.2, "Node-drain recovery boundary". Design:
+// docs/design/04-operational-flows.md §4.3, "Which disruptions are recovered, and
+// which are not". Operator-facing: docs/operations/troubleshooting.md, "Draining a
+// Worker Auto-Re-Runs the Jobs It Interrupts".
 
 // evictPod POSTs to the pod's eviction subresource, which is precisely what
 // `kubectl drain` does for each pod it removes. It deliberately does NOT delete the pod
@@ -234,16 +219,12 @@ func TestAGC_Drain_ScaleSetWorkerEviction_DoesNotRecover(t *testing.T) {
 	evictPod(t, &pod)
 	requirePodGone(t, ns, pod.Name)
 
-	// The measurement. RecoverEvictedScaleSetWorkers runs every reconcile and lists from
-	// the informer cache; an evicted-by-API pod that published no terminal phase is not
-	// in that list at all, and would not pass disruptionAwaitingRecovery if it were —
-	// the deletion arm requires PodFailed.
-	//
-	// This is also a boundary preemption recovery must not cross. The eviction API stamps the SAME
-	// DisruptionTarget condition a preemption does, with its own reason — so a detector
-	// that keyed on the condition type alone would have recovered this shape by
-	// accident. The drain path is instead gated on the deletion mark at terminal
-	// publish, which this pod never reaches.
+	// An evicted-by-API pod that published no terminal phase is not in the recovery
+	// scan's list, and the deletion arm requires PodFailed, so the watch path refuses
+	// it too. The eviction API also stamps the same DisruptionTarget condition a
+	// preemption does, with its own reason, so this is the boundary a detector keyed on
+	// the condition type alone would cross; the drain path is gated on the deletion mark
+	// at terminal publish, which this pod never reaches.
 	assert.Never(t, func() bool { return rerunCalls.Load() > 0 }, 3*time.Second, 100*time.Millisecond,
 		"a scale-set worker deleted without ever publishing a terminal phase must not reach "+
 			"disruption recovery: there is no reportable failure to re-run")
@@ -454,20 +435,14 @@ func markPreempted(t *testing.T, pod *corev1.Pod) {
 		"the preemption marker must be writable, or the test cannot pose its question")
 }
 
-// TestAGC_Drain_ScaleSetWorkerRecovers_WhileTheReconcileQueueIsHeld: the
-// recovered-side twin above proves the drain shape is recovered when a reconcile gets
-// to run; the e2e sightings showed it is not recovered when none does — the scan reads
-// the informer cache at the top of a reconcile, so a drained pod's few-second window
-// was reachable only if a reconcile began inside it, and one already in flight held
-// the next one past it (an 8-second gap between reconcile completions swallowed a
-// 3.4-second window on run 32933225396).
-//
-// This reproduces that gap against the real apiserver: a second RunnerSet whose
-// listener bootstrap never returns parks the controller's single reconcile worker
-// (MaxConcurrentReconciles is the default 1, and the bootstrap's GitHub I/O runs inside
-// Reconcile) for the whole drain. The drained worker is claimed and its run re-run off
-// the worker-pod watch event while no reconcile runs at all — the reconcile count is
-// the control, and it must not move.
+// TestAGC_Drain_ScaleSetWorkerRecovers_WhileTheReconcileQueueIsHeld: the recovery scan
+// reads the informer cache at the top of a reconcile, so a drained pod's few-second
+// window is reachable by the scan only if a reconcile begins inside it. Here a second
+// RunnerSet whose listener bootstrap never returns parks the controller's single
+// reconcile worker (MaxConcurrentReconciles defaults to 1, and the bootstrap's GitHub
+// I/O runs inside Reconcile) for the whole drain. The drained worker must be claimed
+// and its run re-run off the worker-pod watch event; the reconcile count is the
+// control, and it must not move.
 func TestAGC_Drain_ScaleSetWorkerRecovers_WhileTheReconcileQueueIsHeld(t *testing.T) {
 	const ns = "v2-rs-ss-drain-held"
 	const label = "linux-drain-held"

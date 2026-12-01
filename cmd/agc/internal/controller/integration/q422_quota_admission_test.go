@@ -20,25 +20,12 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// The pre-claim quota rung under real contention,
-// against a real apiserver rather than a fake client.
-//
-// What already existed: unit coverage of the arithmetic and of Admit's return values
-// over a fake client (provisioner/worker_quota_internal_test.go), and envtest coverage
-// of the *advisory* WorkerQuota{Pressure,Exceeded} conditions
-// (v2_runnerset_capacity_test.go). Neither observes the thing the rung exists to do —
-// leave the job at GitHub instead of claiming it. These tests close that gap on both
-// tiers the rung now serves: the classic per-delivered-job form (Provisioner.Admit) and
-// the scale-set per-poll form (Provisioner.AdvertiseCapacity).
-//
-// Both fill the quota the way a busy namespace does — `status.used` at or near
-// `status.hard` — rather than declaring a hard limit too small to ever fit a worker.
-// That is what exercises the `hard − used` remaining arithmetic the gate actually runs;
-// every existing envtest sets only `spec.hard`. envtest runs no resourcequota
-// controller, so the tests own `status` outright and nothing rewrites it underneath
-// them.
-//
-// The coverage these two cases provide, and what envtest cannot show, are recorded in
+// The pre-claim quota rung under contention, against a real apiserver, on both tiers
+// it serves: the classic per-delivered-job form (Provisioner.Admit) and the scale-set
+// per-poll form (Provisioner.AdvertiseCapacity). Both fill the quota the way a busy
+// namespace does, `status.used` at or near `status.hard`, so the `hard − used`
+// arithmetic decides; envtest runs no resourcequota controller, so the tests own
+// `status` outright. Coverage and what envtest cannot show:
 // docs/design/07-test-plan.md § Pre-claim quota gate under contention.
 
 // filledCPUQuota builds a namespace ResourceQuota that is *occupied*: hard and used are

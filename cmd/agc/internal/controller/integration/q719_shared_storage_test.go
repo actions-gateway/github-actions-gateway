@@ -15,19 +15,13 @@ import (
 	"k8s.io/utils/ptr"
 )
 
-// Shared worker storage against the real apiserver.
-//
-// The unit half (cmd/agc/internal/provisioner/worker_shared_storage_test.go) drives
-// the pod builder against a fake client, which cannot fail on a schema: it holds Go
-// structs. The RunnerTemplate CustomResourceDefinition is 1.2 MB of generated
-// OpenAPI wrapping a full PodTemplateSpec, and a field it fails to publish is
-// silently dropped on write — the tenant applies a claim reference, the apiserver
-// stores a template without one, and the worker starts with no shared volume and no
-// error anywhere. Only a real apiserver can observe that.
-//
-// The live half, that such a pod actually mounts an RWX volume on two nodes, is
-// cmd/agc/internal/provisioner/worker_shared_storage_live_test.go and needs a
-// cluster. Reference architecture: docs/operations/worker-shared-storage.md.
+// Shared worker storage against the real apiserver. A fake client holds Go structs
+// and cannot fail on a schema; a field the RunnerTemplate CustomResourceDefinition
+// fails to publish is silently dropped on write, and only a real apiserver shows
+// that. The unit half is cmd/agc/internal/provisioner/worker_shared_storage_test.go
+// and the live half worker_shared_storage_live_test.go beside it. Criteria:
+// docs/design/07-test-plan.md §7.2, "Shared worker storage". Reference architecture:
+// docs/operations/worker-shared-storage.md.
 
 // sharedStorageRunnerTemplate builds a template mounting a pre-existing RWX claim
 // into the runner container, with the fsGroup that makes it writable.

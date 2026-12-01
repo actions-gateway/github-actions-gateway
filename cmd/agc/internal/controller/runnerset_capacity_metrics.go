@@ -11,27 +11,18 @@ import (
 	crmetrics "sigs.k8s.io/controller-runtime/pkg/metrics"
 )
 
-// runnerSetCapacityCollector exports the v2 RunnerSet worker-capacity conditions
-// as gauges, each family a distinct name plus a runner_set label like every
-// other RunnerSet-scoped family here.
+// runnerSetCapacityCollector exports the v2 RunnerSet worker-capacity conditions as
+// gauges (1 when True, 0 otherwise), each family carrying a runner_set label. It
+// reads the cached reader at scrape time, so a deleted RunnerSet's series disappears
+// with no reconcile-path cost and no stale-series cleanup.
 //
-// It reads at scrape time from the cached reader, so a deleted
-// RunnerSet stops being listed and its series disappears with no reconcile-path cost
-// and no stale-series cleanup. Each value mirrors the condition the reconciler wrote
-// to .status.conditions (1 when True, 0 otherwise).
-//
-// WorkerCapacityDeclined is the one condition whose value alone does not say
-// what an operator needs to know, so its family differs from the other four in two
-// ways. It carries a reason label, because the latched AwaitingProbe state is a
-// True the operator must be able to tell apart from a live decline — it means intake is
-// throttled to one probe job per deadline window rather than gated on present evidence,
-// and it outlives the stuck pod that WorkersUnschedulable reports. The reason set is
-// closed and small (CapacityAvailable, PodsUnschedulable, ScaleUpDeclined,
-// AwaitingProbe, GateModeUnsupported), so the label adds no unbounded cardinality; the
-// scrape-time read means a reason change replaces the series rather than leaving the
-// old one frozen. And it is emitted only when the condition is present, because the
-// reconciler removes rather than falsifies it for a set with no gate: a 0 there would
-// read as "evaluated, capacity available" on every ungated set in the fleet.
+// The WorkerCapacityDeclined family differs in two ways. It carries a reason label,
+// so the latched AwaitingProbe state (intake throttled to one probe job per deadline
+// window, outliving the stuck pod WorkersUnschedulable reports) can be told from a
+// live decline; the reason set is closed, and a reason change replaces the series.
+// And it is emitted only when the condition is present: the reconciler removes the
+// condition on an ungated set, where a 0 would read as "evaluated, capacity
+// available".
 type runnerSetCapacityCollector struct {
 	reader        client.Reader
 	pressure      *prometheus.Desc

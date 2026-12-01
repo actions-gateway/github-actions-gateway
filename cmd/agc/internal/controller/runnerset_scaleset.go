@@ -194,16 +194,10 @@ func (r *RunnerSetReconciler) reconcileScaleSetListener(ctx context.Context, log
 		return ctrl.Result{}, nil
 	}
 	if scaleSetSessionHeld(err) {
-		// A predecessor still holds the scale set's single session — the ordinary shape
-		// of a rollout, where the outgoing AGC is finishing its shutdown teardown
-		// (reading outstanding conclusions, deleting their messages, then the session).
-		// It is a wait, not a fault: reported as an error it would take the work queue's
-		// exponential backoff, whose ceiling is far longer than the teardown it is
-		// waiting on, so one collision idles the set long after the session is free.
-		//
-		// Status is left alone deliberately: the set does have an active session, the
-		// predecessor's, so publishing NoActiveSessions here would flap Ready=False
-		// through every rollout for a condition that resolves itself.
+		// A predecessor still holds the scale set's single session, the ordinary shape of a
+		// rollout. Requeue, not an error: the work queue's backoff ceiling far outlasts the
+		// teardown being waited on. Status is left alone: the set does have an active
+		// session, so NoActiveSessions would flap Ready=False through every rollout.
 		r.stopScaleSetListener(key)
 		log.Info("scale-set session still held by a predecessor; retrying shortly", "err", err)
 		return ctrl.Result{RequeueAfter: scaleSetSessionRetry}, nil
@@ -515,20 +509,15 @@ func (r *RunnerSetReconciler) claimedRunnerNames(ctx context.Context, key types.
 	return claimed, nil
 }
 
-// scaleSetCapacityFunc returns the CapacityFunc advertised as X-ScaleSetMaxCapacity —
-// this tier's whole admission ladder, expressed as one integer per poll. GitHub keeps
-// totalAssignedJobs at or below the advertised value, so a slot this function withholds
-// is a job that is never assigned: the same outcome the classic tier's Admit produces by
-// declining to claim, without spending a JIT runner record or a job lock to get there.
-//
-// provisioner.AdvertiseCapacity owns the rungs and their composition (the declared
-// ceiling, then live namespace-ResourceQuota headroom, then placeability, then the
-// opt-in scale-up rate limit), so the two tiers cannot drift apart the way they did
-// while the quota rung was classic-only. This function
-// only supplies the no-ceiling default and publishes the resulting accounting.
-//
-// The provisioner's own ceilingCheck still backstops per pod, so a stale read never
-// over-provisions.
+// scaleSetCapacityFunc returns the CapacityFunc advertised as X-ScaleSetMaxCapacity:
+// this tier's whole admission ladder as one integer per poll. GitHub keeps
+// totalAssignedJobs at or below it, so a withheld slot is a job never assigned.
+// provisioner.AdvertiseCapacity owns the rungs and their composition, and Admit walks
+// the same rungs for the classic tier (TestAdmissionRungParity_* holds the pairing);
+// this function supplies the no-ceiling default and publishes the accounting. The
+// provisioner's ceilingCheck still backstops per pod, so a stale read never
+// over-provisions. Design: docs/design/04-operational-flows.md § The ladder as an
+// integer.
 func (r *RunnerSetReconciler) scaleSetCapacityFunc(key types.NamespacedName, target *runnerSetTarget, rec *capacityRecord) scalesetlistener.CapacityFunc {
 	advertise := r.Provisioner.AdvertiseCapacity(target, defaultScaleSetMaxCapacity)
 	// Read once here, in the reconcile goroutine that built this closure, rather than
@@ -541,16 +530,10 @@ func (r *RunnerSetReconciler) scaleSetCapacityFunc(key types.NamespacedName, tar
 		for reason, slots := range adv.Withheld {
 			r.ScaleSetMetrics.SetCapacityWithheld(key.Namespace, key.Name, reason, slots)
 		}
-		// The same accounting on status, for a tenant who cannot read Prometheus.
-		// Recorded here rather than published here: status belongs to the reconcile
-		// goroutine, and a poll that wrote it directly would race every other status
-		// write on the object.
-		//
-		// A change wakes that goroutine on wakeCh, with the non-blocking send a pushed
-		// condition uses. An idle set requeues after nothing — no pods to reap, no
-		// pending workers, no projected proxy share to re-check — so without the wake
-		// the record sits unread until controller-runtime's 10h default resync, and
-		// status keeps reporting intake as withheld long after the rung released.
+		// Recorded, not published: status belongs to the reconcile goroutine, and a poll
+		// writing it would race every other status write. A change wakes that goroutine,
+		// because an idle set requeues after nothing and the record would otherwise sit
+		// unread until controller-runtime's 10h default resync.
 		if rec.record(adv) {
 			wakeReconciler(wake, key.Namespace, key.Name)
 		}
@@ -590,18 +573,14 @@ func (r *RunnerSetReconciler) buildScaleSetClient(rs *v2.RunnerSet, gw *v2.Actio
 }
 
 // scaleSetStubConfigURL re-points a gateway's config URL at a fake-GitHub stub,
-// keeping the org (or owner/repo) path — the client derives the runners REST prefix
-// from it and rejects a pathless one outright, so dropping the path would wedge the
-// bootstrap rather than merely misaddress it.
+// keeping the org (or owner/repo) path: the client derives the runners REST prefix
+// from it and rejects a pathless URL outright.
 //
-// It applies only to a gateway whose githubURL ALREADY names the stub's host:port,
-// which is the whole scope of the rewrite — swapping that gateway's https scheme for
-// the plaintext one the stub actually serves, since the CRD pattern and the webhook
-// forbid writing http into the field. A gateway naming any other host is left alone,
-// so pointing one at an unreachable host still fails to bootstrap on a cluster where
-// the stub env is set. `E2E_AGC_ScaleSetRecovery` depends on exactly that: its
-// subject is the recovery scan running on a set whose listener is NOT up, and a
-// blanket rewrite silently started that listener and broke it.
+// It applies only to a gateway whose githubURL already names the stub's host:port,
+// swapping the https scheme the CRD pattern and webhook require for the plaintext one
+// the stub serves. Any other host is left alone, so a gateway pointed at an
+// unreachable host still fails to bootstrap where the stub env is set;
+// `E2E_AGC_ScaleSetRecovery` depends on that listener staying down.
 func scaleSetStubConfigURL(stubBase, githubURL string) (string, bool) {
 	if stubBase == "" {
 		return "", false
@@ -635,27 +614,18 @@ func (r *RunnerSetReconciler) stopScaleSetListener(key types.NamespacedName) {
 }
 
 // applyRunnerLabelsCondition publishes RunnerLabelsIncomplete: whether the scale set at
-// GitHub carries every label the RunnerSet declares. registered is what the
-// server reported when the listener ensured the set.
+// GitHub carries every label the RunnerSet declares. registered is what the server
+// reported when the listener ensured the set; nil means no observation yet, which is
+// not "the server returned no labels", and leaves the condition untouched.
 //
-// It is compared on every reconcile rather than once at listener start, because the two
-// ways the sets diverge arrive at different times. A GHES appliance below 3.21 drops the
-// labels past the first at creation; an operator appending a label diverges later, and
-// the listener does not restart for a spec change — the scale set is reused by name, so
-// nothing re-registers and the new label never reaches GitHub. Re-deriving the verdict
-// here catches the second the reconcile after the edit.
-//
-// Reporting is the whole remedy because there is no other one: a labels PATCH is
-// accepted and discarded, so the divergence cannot be corrected in place at any
-// point in the listener's life.
+// It is compared on every reconcile, not once at listener start, because an operator
+// appending a label diverges after it: the scale set is reused by name, so the
+// listener does not restart and nothing re-registers. (A GHES appliance below 3.21
+// drops the labels past the first at creation.) Reporting is the whole remedy, since
+// a labels PATCH is accepted and discarded.
 //
 // Advisory: it never gates Ready. The set still serves every job targeting the labels
-// that did register, and a job targeting one that did not simply stays queued at GitHub,
-// which is a configuration mismatch for the operator to fix rather than an outage.
-//
-// A listener that has not ensured its scale set yet reports nil, which is not the same
-// claim as "the server returned no labels" and must not be published as a shortfall —
-// the condition is left untouched until there is an observation to publish.
+// that did register, and a job targeting one that did not stays queued at GitHub.
 func (r *RunnerSetReconciler) applyRunnerLabelsCondition(rs *v2.RunnerSet, registered []string) {
 	if registered == nil {
 		return
@@ -706,16 +676,12 @@ func scaleSetNameOf(rs *v2.RunnerSet) string {
 }
 
 // applyAdvertisedCapacity publishes the listener's most recent capacity advertisement
-// on status, so a tenant can read why intake is throttled without Prometheus.
-//
-// Before the first poll it leaves both fields at their zero values rather than writing
-// an advertisement of 0, which would read as "intake fully withheld" — the opposite of
-// "not yet advertised", and the reason advertisedCapacity is a pointer.
-//
-// The reasons are sorted so the rendered list is stable across reconciles: the
-// advertisement carries them in a map, and an unsorted write would reorder the list on
-// every reconcile, producing a status update (and a watch event) whenever Go's map
-// iteration order changed rather than when the capacity did.
+// on status, so a tenant can read why intake is throttled without Prometheus. Before
+// the first poll it leaves both fields at their zero values: an advertisement of 0
+// would read as "intake fully withheld", which is why advertisedCapacity is a
+// pointer. The reasons are sorted, because the advertisement carries them in a map
+// and an unsorted write would produce a status update whenever Go's map iteration
+// order changed.
 func applyAdvertisedCapacity(rs *v2.RunnerSet, rec *capacityRecord) {
 	adv, ok := rec.last()
 	if !ok {

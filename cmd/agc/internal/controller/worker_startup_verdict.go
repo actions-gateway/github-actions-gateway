@@ -6,44 +6,29 @@ import (
 	corev1 "k8s.io/api/core/v1"
 )
 
-// The kubelet's startup verdict — the third source under the capacity gate,
-// and the sibling of the scheduler verdict podUnschedulable reads.
-//
-// podUnschedulable answers "no node can host this pod". This file answers the
-// opposite half of PodScheduled: a pod a node DID accept, whose container the kubelet
-// then could not start. An unpullable worker image is that case, and it is the one a
-// first-time operator meets, because both 1.4 DinD templates ship an example.invalid
-// placeholder to be replaced. Such a pod binds, sits Pending in ImagePullBackOff, and
-// is reaped at pendingPodDeadline — spending a single-use JIT runner record and
-// holding a GitHub job lock for the whole window, once per delivered job.
-//
-// Why it gates on every cluster, while the scheduler's verdict gates only where the
-// operator asserted nothing can add a node: the asymmetry that split is built on is
-// whether another actor is waiting on the pod to make capacity appear (§D.8). A
-// Pending unschedulable pod may BE the request for a node. A bound one is not a
-// request for anything — it is already placed, and no node an autoscaler adds changes
-// whether its image resolves.
+// The kubelet's startup verdict: the third source under the capacity gate, and the
+// sibling of the scheduler verdict podUnschedulable reads. It covers a pod a node
+// accepted whose container the kubelet then could not start, an unpullable worker
+// image above all. It gates on every cluster, whatever nodeAutoscaling says, because
+// a bound pod is not a request for a node. Design:
+// docs/design/04-operational-flows.md §4.2, step 2a, "A third signal, selected by
+// nothing".
 
 // podStartupBackoff reports whether the kubelet has bound this pod and then failed to
 // start it, returning the kubelet's own waiting message for the first such container.
+// Init containers and native sidecars count alongside regular containers.
 //
-// Narrow by construction, in three ways, because the rung may under-gate freely and
-// must never over-gate:
+// Narrow in three ways, because the rung may under-gate freely and must never
+// over-gate:
 //
 //   - The pod must still be Pending. A Running pod whose sidecar is restarting is a
-//     job in progress, not a worker that never started.
-//   - The verdict is the kubelet's BACKOFF state, not its first failure. ErrImagePull
-//     is one failed pull, which a registry blip produces and the next attempt clears;
-//     ImagePullBackOff means the kubelet has already tried, failed, and scheduled a
-//     retry. That distinction is this signal's grace — see startupBackoffReasons.
-//   - Only the image-pull family counts. Placeability is a property of the pod SHAPE
-//     (§4), and so is an unpullable image: every worker this owner would create next
-//     carries the same reference and fails identically. A per-pod config error is not
-//     evidence about the next pod, so CreateContainerConfigError and friends are
-//     deliberately out.
-//
-// Init containers and native sidecars count alongside regular containers: a worker
-// whose injected proxy sidecar cannot pull never runs its job either.
+//     job in progress.
+//   - The verdict is the kubelet's backoff state, not its first failure: ErrImagePull
+//     is one failed pull that the next attempt can clear. That distinction is this
+//     signal's grace; see startupBackoffReasons.
+//   - Only the image-pull family counts: every worker this owner creates next carries
+//     the same reference and fails identically, while a per-pod config error
+//     (CreateContainerConfigError and friends) says nothing about the next pod.
 func podStartupBackoff(pod *corev1.Pod) (bool, string) {
 	if pod.Status.Phase != corev1.PodPending {
 		return false, ""

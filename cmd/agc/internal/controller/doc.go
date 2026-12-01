@@ -16,12 +16,10 @@
 // +kubebuilder:rbac:groups="",resources=pods/status,verbs=get
 // events: both the core ("") and events.k8s.io grants are required — the
 // new-style recorder (mgr.GetEventRecorder) writes events.k8s.io/v1 Events.
-// get/list on the core group additionally serve the capacity gate's
-// gate on a cluster that can grow, which reads a stuck worker pod's Events to learn
-// whether the cluster autoscaler declined to add a node for it. Read-only, and
-// core-only because the two groups serve one underlying store; watch is
-// deliberately withheld — the reads are field-selected to a single pod and there is
-// no Event informer, which is the whole point of doing them uncached.
+// get/list on the core group additionally serve the capacity gate on a cluster that
+// can grow, which reads a stuck worker pod's Events for the autoscaler's declination.
+// Core-only because the two groups serve one underlying store; watch is withheld
+// because the reads are field-selected to one pod and uncached, with no Event informer.
 // +kubebuilder:rbac:groups="",resources=events,verbs=get;list;create;patch
 // +kubebuilder:rbac:groups=events.k8s.io,resources=events,verbs=create;patch
 // resourcequotas read-only: the RunnerSet reconciler reads the namespace
@@ -42,16 +40,13 @@
 // agc-clusterrunnertemplate-reader ClusterRoleBinding, not the tenant RoleBinding.
 // +kubebuilder:rbac:groups=node.k8s.io,resources=runtimeclasses,verbs=get;list;watch
 //
-// The RunnerSet reconciler reconciles RunnerSets and reads their references
-// (gatewayRef → ActionsGateway, proxyRef/defaultProxyRef → EgressProxy,
-// templateRef → RunnerTemplate/ClusterRunnerTemplate) at runtime to resolve the worker pod shape and egress proxy (§H.7). These markers mirror the
-// chart's hand-maintained agc-tenant-role and agc-clusterrunnertemplate-reader
-// grants (charts/actions-gateway/files/agc-*-rules.yaml) so the generated agc-role
-// no longer drifts from the shipped v2 permission set. That pairing is gated by
-// rbac_chart_drift_test.go: every marker here must be shipped by one of the
-// two chart roles, and the cluster-scoped reader's rules must match these verbs
-// exactly — so a marker added without its chart rule fails the build, not a
-// production install.
+// The RunnerSet reconciler reads its references (gatewayRef → ActionsGateway,
+// proxyRef/defaultProxyRef → EgressProxy, templateRef →
+// RunnerTemplate/ClusterRunnerTemplate) at runtime. These markers mirror the chart's
+// hand-maintained agc-tenant-role and agc-clusterrunnertemplate-reader grants
+// (charts/actions-gateway/files/agc-*-rules.yaml), and rbac_chart_drift_test.go fails
+// on a marker without its chart rule. See docs/development/code-generation.md § AGC
+// ClusterRole rules.
 // +kubebuilder:rbac:groups=actions-gateway.com,resources=runnersets,verbs=get;list;watch;update;patch
 // +kubebuilder:rbac:groups=actions-gateway.com,resources=runnersets/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=actions-gateway.com,resources=runnersets/finalizers,verbs=get;update;patch

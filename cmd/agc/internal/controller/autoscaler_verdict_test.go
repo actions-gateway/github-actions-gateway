@@ -10,16 +10,11 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// The real messages the two autoscaler projects emit, so the matcher is exercised
-// against the strings an operator will actually see rather than against placeholders.
-//
-// These are recorded samples, and recorded samples rot: upstream owns them. The
-// matcher never parses a message body — it switches on Reason and the reporting
-// controller, and carries the body verbatim into the condition — so a reword can
-// only change what an operator reads, not what the gate decides. That is why both
-// taint spellings below must classify identically. What a reword CAN break is the
-// Reason itself, and nothing in this file would notice; the live gate that does is
-// `make test-autoscaler` (autoscaler_verdict_live_test.go).
+// The real messages the two autoscaler projects emit. The matcher never parses a
+// message body: it switches on Reason and the reporting controller and carries the
+// body verbatim into the condition, which is why both taint spellings below must
+// classify identically. A reworded Reason is what this file cannot notice; the live
+// gate that does is `make test-autoscaler` (autoscaler_verdict_live_test.go).
 const (
 	// As emitted by cluster-autoscaler v1.36.1, measured 2026-07-28 against the live
 	// harness. Note the bare "taint(s)": the taint's key and value are NOT in the

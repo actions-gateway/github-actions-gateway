@@ -78,18 +78,11 @@ type RunnerSetReconciler struct {
 	Recorder events.EventRecorder
 
 	// EventReader reads Events straight from the apiserver, bypassing the controller
-	// cache (production wires mgr.GetAPIReader()). It serves the capacity gate on a
-	// cluster whose gateway reports nodeAutoscaling: Present, where the
-	// gate reads a stuck worker pod's Events to learn whether the cluster autoscaler
-	// declined to add a node for it.
-	//
-	// Uncached deliberately: Events are the highest-churn object in a busy cluster, so
-	// an informer would impose an unbounded steady-state cost on every AGC to serve an
-	// opt-in gate most sets never enable. The reads are instead field-selected to one
-	// pod and only happen for pods already stuck past the scheduling grace.
-	//
-	// Nil (unit tests, or an AGC wired without it) makes that path fail open — the gate
-	// never closes and intake is exactly today's behavior.
+	// cache (production wires mgr.GetAPIReader()), for the capacity gate on a cluster
+	// whose gateway reports nodeAutoscaling: Present. Uncached because Events are the
+	// highest-churn object in a cluster, so an informer would cost every AGC to serve
+	// an opt-in gate; the reads are field-selected to one stuck pod. Nil makes that
+	// path fail open.
 	EventReader client.Reader
 
 	// Now is the clock used by the worker-pod reaper. Nil means time.Now.
@@ -235,17 +228,12 @@ func (r *RunnerSetReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		// EnqueueRequestForObject maps straight to its reconcile.Request.
 		WatchesRawSource(source.Channel(r.wakeCh, &handler.EnqueueRequestForObject{}))
 
-	// ClusterRunnerTemplate (cluster-scoped) is watched only when GatewayName is set.
-	// Only a GMC-provisioned AGC (which carries GATEWAY_NAME) holds the per-gateway
-	// ClusterRoleBinding to agc-clusterrunnertemplate-reader; establishing this
-	// cluster-scoped informer without that grant fails RBAC and aborts the manager's
-	// cache sync. A RunnerSet referencing a ClusterRunnerTemplate flips Ready the
-	// moment it syncs (§H.7). The namespace-scoped manager cache
-	// serves cluster-scoped kinds from a cluster-wide informer.
-	//
-	// Only a test harness reaches this with an empty GatewayName — main.go
-	// declines to register the reconciler on an unscoped AGC. The guard
-	// stays so an unscoped harness never establishes the cluster-scoped informer.
+	// ClusterRunnerTemplate is cluster-scoped, served from a cluster-wide informer even
+	// by the namespace-scoped manager cache. Only a GMC-provisioned AGC (which carries
+	// GATEWAY_NAME) holds the ClusterRoleBinding to read it, and without the grant the
+	// informer fails RBAC and aborts the manager's cache sync. The watch is what flips a
+	// referencing RunnerSet Ready the moment its template syncs. main.go registers no
+	// reconciler on an unscoped AGC, so only a test harness has an empty GatewayName.
 	if r.GatewayName != "" {
 		b = b.Watches(
 			&v2.ClusterRunnerTemplate{},

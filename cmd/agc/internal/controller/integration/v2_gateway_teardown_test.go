@@ -14,17 +14,12 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
-// Deleting an ActionsGateway removes the AGC that is the tenant's only worker
-// reaper, but not the worker pods — they are owned by the RunnerSet, which survives
-// gateway deletion by design. The pods then keep their do-not-disrupt annotations and
-// pin a billable node until the kubelet's activeDeadlineSeconds fires, up to
-// maxWorkerLifetime (12h by default) later.
-//
-// This runs against a real apiserver because the whole design rests on an API
-// behaviour a fake client only imitates: a gateway carrying a finalizer *persists* in
-// a terminating state, so the AGC has a window in which to observe the deletion
-// timestamp and still hold the RBAC to act on it. Here the finalizer stands in for the
-// GMC's own cleanup finalizer, which is what holds that window open in production.
+// Gateway teardown reaps the worker pods a deleted ActionsGateway would otherwise
+// leave owned by a surviving RunnerSet (docs/design/02-architecture.md §2.2,
+// "Worker-Pod Reaper"). Against a real apiserver because the design rests on an API
+// behaviour a fake client only imitates: a gateway carrying a finalizer persists in a
+// terminating state, so the AGC can observe the deletion timestamp while it still
+// holds the RBAC to act. The finalizer here stands in for the GMC's cleanup finalizer.
 
 // TestV2_RunnerSet_GatewayTeardownReapsWorkers proves the reap end to end: pods the
 // ordinary reaper would retain indefinitely are deleted once the gateway starts
