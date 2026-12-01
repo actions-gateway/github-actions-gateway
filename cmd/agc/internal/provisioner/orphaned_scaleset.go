@@ -21,9 +21,12 @@ import (
 // (AnnotationStartedJobID), which need not be the pod created for it.
 //
 // The reading is sound only where the call sits in Reconcile: BEFORE the reaper, BEFORE
-// the listener starts, and ONCE per process, claimed on the first reconcile that reads
-// the set at all, empty or not. An entry a previous process made can already have been
-// recovered, so the scan also consults the recovery-claim ledger.
+// the listener starts, and ONCE per process, because the live pod watch covers an entry
+// this process made, so re-examining one can only misfire. The claim is taken on the
+// first reconcile that reads the set at all, empty or not: keyed on the first non-empty
+// read it would date the verdict after this process's own entries and adjudicate them.
+// An entry a previous process made can already have been recovered, so the scan also
+// consults the recovery-claim ledger.
 //
 // It reports cause="vanished" rather than guessing, and does not force-cancel first: a
 // worker deleted before it started has its re-run refused by GitHub and dropped.
