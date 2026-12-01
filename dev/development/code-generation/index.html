@@ -3010,7 +3010,11 @@ Editing a field's description means editing the Go doc comment, then:</p>
 <p>The <code>actions-gateway-crds-v2</code> chart ships the five tenant CRDs (<code>ActionsGateway</code>, <code>EgressProxy</code>, <code>RunnerSet</code>, <code>RunnerTemplate</code>, <code>ClusterRunnerTemplate</code>) under <code>charts/actions-gateway-crds-v2/templates/crds/</code>, but the <strong>authoritative</strong> schema is the controller-gen output under <code>api/config/crd</code>.
 The chart copies are <em>generated</em> from those sources — do not hand-edit them.
 They live in a <strong>separate chart</strong> because the <code>RunnerTemplate</code>/<code>ClusterRunnerTemplate</code> CRDs each embed a full <code>PodTemplateSpec</code> (~600 KB), and adding them to the main chart pushed its Helm release Secret past the hard <strong>1 MiB</strong> limit (Helm stores the rendered manifest <em>plus</em> a copy of the chart source, gzipped, in one Secret) (<a href="../../queue/">Q149</a>).
-The main chart ships one CRD, <code>PriorityClassAllowlist</code>, in its chart-root <code>crds/</code> directory.</p>
+The main chart ships one CRD, <code>PriorityClassAllowlist</code>, in its chart-root <code>crds/</code> directory.
+It is an <code>actions-gateway.com</code> kind in the main chart rather than the opt-in v2 chart because it is the <code>paramKind</code> of the <code>priorityclass-allowlist-guard</code> policy, which <code>admissionPolicy.enabled</code> turns on by default.
+A main-chart install that could not create the CRD would render a policy whose params never resolve, and <code>parameterNotFoundAction: Deny</code> turns that into a cluster-wide denial of every <code>runnersets</code>/<code>runnertemplates</code> write.
+The 1 MiB budget that forced the v2 split is not at risk: this CRD is a list of strings (~4 KB), not an embedded <code>PodTemplateSpec</code>.
+It sits in <code>crds/</code> rather than <code>templates/crds/</code> because the same release also renders a <code>PriorityClassAllowlist</code> CR (<a href="../kubernetes-conventions/#validatingadmissionpolicy-paramkind-never-a-core-type-q444q492">kubernetes-conventions.md</a> says why that forces it).</p>
 <p><code>scripts/manifest/sync-chart-crds.sh</code> writes the chart copies in one pass.
 <code>make generate</code> runs it as its last step, so a type change needs nothing more.
 <code>make manifests</code> does not run it, so run it by hand after that one:</p>

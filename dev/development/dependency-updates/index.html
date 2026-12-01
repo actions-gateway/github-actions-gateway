@@ -2773,6 +2773,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#the-cosign-and-syft-pins" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The cosign and syft pins
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#running-it-locally" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2939,6 +2950,8 @@ Until Q1166 every manifest that rewrote a workflow failed at push, so kind, Cali
 Each job that needs one loads the file right after checkout with a step that has <code>id: pins</code> and runs <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/ci/load-pins.sh"><code>scripts/ci/load-pins.sh</code></a>.
 A <code>run:</code> step reads a pin as <code>$KIND_VERSION</code>; a <code>with:</code> input, cache key or step name reads it as <code>${{ steps.pins.outputs.KIND_VERSION }}</code>.
 Use the <code>steps</code> form there, never <code>env.&lt;KEY&gt;</code>: actionlint rejects a reference to a step id the job does not define, so a job missing its <code>pins</code> step fails <code>make actionlint</code>, where <code>env.&lt;KEY&gt;</code> would expand to empty and an action such as cosign-installer would install its own default.</p>
+<p><code>load-pins.sh</code> writes every pin to <code>$GITHUB_ENV</code>, and that file can set anything a later step inherits, <code>PATH</code>, <code>LD_PRELOAD</code> and <code>BASH_ENV</code> included.
+So it accepts only a key ending in <code>_VERSION</code>, <code>_SHA256</code> or <code>_IMAGE</code> whose value holds no whitespace or shell syntax, and fails the job on a malformed line, a duplicate key, or an empty file.</p>
 <p>A GitHub App token with <code>workflows: write</code> was the alternative, and is not used: it would add a stored secret that can rewrite workflows on any branch, for a change the existing token can already make to any other file.
 A pin moved here needs <code>scripts/ci/pins.env</code> added to the path filter of every lane that reads it, or a bump that touches only this file goes green without running the lane it bumps.
 The supply-chain gates that catch drift on any of these (<code>vendor-check</code>, <code>tidy-check</code>, <code>license-notices</code>, trivy, govulncheck) run in CI and via <code>make check</code>.</p>
@@ -2961,7 +2974,11 @@ They share a shape:</p>
 <li><strong>Verify a signed checksum file.</strong> <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/updatecli/cosign-release-sha256.sh"><code>scripts/updatecli/cosign-release-sha256.sh</code></a> checks the sigstore signature on cosign's <code>cosign_checksums.txt</code> before reading a digest out of it, and prints nothing if it does not verify.
      Reach for this where the pin is a trust anchor rather than a convenience.
      Both cheaper strategies trust bytes fetched from the release, and a GitHub release asset stays mutable for an existing tag (Q126/Q127): tolerable for a linter, not for the binary that verifies every release this repo publishes.
-     The verifier is the <em>currently pinned</em> cosign, downloaded by a <code>make cosign</code> step in the workflow, so the chain is anchored in the pin being replaced rather than in the release being fetched.</li>
+     The verifier is the <em>currently pinned</em> cosign, downloaded by a <code>make cosign</code> step in the workflow, so the chain is anchored in the pin being replaced rather than in the release being fetched.
+     The signed file is trustworthy where the asset is not because sigstore signs <code>cosign_checksums.txt</code> keylessly, and neither that signature nor its transparency-log entry is the release author's to rewrite.
+     The sigstore project signs its releases under a Google service-account identity rather than a GitHub Actions workflow identity (measured on v2.5.2 and v3.1.4), and the script pins that identity and its issuer, so a change of release identity fails closed.
+     It reads the signature from one Sigstore bundle, <code>cosign_checksums.txt.sigstore.json</code>: v3 releases ship only that and v2 releases only a detached pair, so a v2 tag 404s and fails closed too.
+     The pinned v3.1.4 verifies the bundle with <code>--new-bundle-format</code>, which v3 accepts as deprecated; passing it names the format rather than leaving it to detection.</li>
 <li><strong>File targets</strong> — regex-replace each pin in place and open one PR.</li>
 </ol>
 <p>Three exceptions to the <code>githubrelease</code> source.
@@ -3037,6 +3054,18 @@ Its source is the registry's own OCI tag list rather than GitHub releases: the h
 The bump PR running CI is exactly the point — a human adopts the new version (fixing or justifying the new findings) or holds it, instead of the pin silently rotting.
 <code>cluster-autoscaler.yaml</code> and <code>karpenter.yaml</code> are the strongest form of this: the bump is not a refresh with a test attached, it <em>is</em> the experiment.
 Their PRs exist so the <a href="../testing/#its-cadence-the-version-bump-not-a-clock">live-autoscaler drift gate</a> installs the new release and checks whether upstream reworded the event vocabulary the capacity gate matches on.</p>
+<h3 id="the-cosign-and-syft-pins">The cosign and syft pins<a class="headerlink" href="#the-cosign-and-syft-pins" title="Permanent link">&para;</a></h3>
+<p><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/cosign.yaml"><code>cosign.yaml</code></a> is the only thing that bumps cosign.
+<code>make cosign-pin-check</code> (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/ci/check-cosign-pin.sh"><code>scripts/ci/check-cosign-pin.sh</code></a>) holds the three copies to <em>each other</em>, not to upstream.
+In <code>download-cosign.sh</code> the version sits inside each digest's case key (<code>"v3.1.4 darwin-arm64"</code>), so each of the manifest's four digest targets rewrites the version and its digest in one substitution.</p>
+<p>The pin check is scoped to cosign on purpose.
+<code>CALICO_VERSION</code> is the repo's other Makefile pin duplicated into <code>pins.env</code>, and <code>calico.yaml</code> rewrites both copies together; a general cross-file pin gate is a larger change.</p>
+<p>cosign's dependency tree is too large to vendor, so <code>make cosign</code> downloads it at the pinned version rather than building it from <code>tools/</code>.
+The pin is a make variable with no file to depend on, so the rule depends on a sentinel, <code>.build/cosign-&lt;version&gt;.pin</code>, that carries the resolved version in its name.
+The download then fires when the version changes, a <code>COSIGN_VERSION=</code> override included, and only then.
+A failed download leaves the sentinel newer than the binary, so the next invocation retries.</p>
+<p><code>publish.yml</code> and <code>security-scan.yml</code> both install syft from the pinned tarball through <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/fetch/download-verified.sh"><code>scripts/fetch/download-verified.sh</code></a>, not through <code>anchore/sbom-action</code>'s <code>syft-version</code> input, whose installer has no retry.
+So <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/syft.yaml"><code>syft.yaml</code></a> is the only thing that moves the syft pin.</p>
 <h3 id="running-it-locally">Running it locally<a class="headerlink" href="#running-it-locally" title="Permanent link">&para;</a></h3>
 <p><code>updatecli diff</code> is a read-only dry run — it prints the changes and opens no PR:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># Download the binary once (e.g. into the gitignored tmp/), then from the repo root:</span>

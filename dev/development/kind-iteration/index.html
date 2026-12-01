@@ -2823,6 +2823,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#kind-load-fails-on-a-multi-arch-pull-under-the-containerd-image-store" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        kind load fails on a multi-arch pull under the containerd image store
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#gmc-rejects-floating-agc_imageproxy_image-tags-by-default" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3008,7 +3019,11 @@ A CNI cannot be swapped in place — if the cluster already exists with kindnet,
 <p>The runtime egress-negative e2e specs (<code>E2E_GMC_TenantProvisioning_WorkloadEgressBlockedToNonProxyPod</code>, <code>E2E_GMC_TenantProvisioning_WorkerCannotReachK8sAPI</code>) detect the CNI at runtime and skip themselves on kindnet, so the standard CI flow is unaffected; they only assert enforcement on a Calico/Cilium cluster.</p>
 <p>On the kindnet lane the script also <strong>removes the CPU limit kind ships on the kindnetd DaemonSet</strong> (100m). kindnetd is in-band for far more than packet forwarding: its embedded <code>kube-network-policies</code> enforcer verdicts the first packet(s) of each new policied connection in userspace (nfqueue), and its NRI plugin sits in the pod-sandbox-creation path.
 At 100m it is CFS-throttled even at idle, and under e2e load a starved enforcer times out <em>allowed</em> traffic (webhook calls, broker long-polls) while leaving <em>fresh</em> NetworkPolicies unenforced for minutes — the Q300 cross-spec flake signature.
-The CPU request and memory limit are unchanged.</p>
+The CPU request is unchanged, so scheduling is too.</p>
+<p>It also <strong>raises kind's 50Mi memory limit</strong>, to 256Mi by default (<code>KINDNET_MEMORY_LIMIT</code>), because 50Mi is not enough for the informer caches this suite's namespace and NetworkPolicy churn builds.
+Measured on a failed cross-tenant probe run: both worker kindnetd containers sat at 47 to 49Mi of the 50Mi ceiling with <code>memory.events</code> reading <code>max=3733</code> and <code>max=609</code>, and crash-looped (3 and 4 restarts, <code>BackOff restarting failed container kindnet-cni</code>).
+That is not a slow enforcer but an absent one.
+The kindnetd daemon runs <code>kube-network-policies</code> with FailOpen: its nftables rules carry <code>queue flags bypass</code>, so with no process bound to the nfqueue every packet is accepted and NetworkPolicy is not enforced at all on that node.</p>
 <h2 id="inner-loop-gotchas">Inner-loop gotchas<a class="headerlink" href="#inner-loop-gotchas" title="Permanent link">&para;</a></h2>
 <h3 id="target-the-cluster-explicitly--dont-trust-the-active-context">Target the cluster explicitly — don't trust the active context<a class="headerlink" href="#target-the-cluster-explicitly--dont-trust-the-active-context" title="Permanent link">&para;</a></h3>
 <p><code>~/.kube/config</code> is a single shared file.
@@ -3073,17 +3088,29 @@ The design survived because its reasoning was independent, not because the premi
 <a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>kubectl<span class="w"> </span><span class="nb">set</span><span class="w"> </span>env<span class="w"> </span>-n<span class="w"> </span>gmc-system<span class="w"> </span>deployment/gmc-controller-manager<span class="w"> </span><span class="nv">AGC_IMAGE</span><span class="o">=</span><span class="m">127</span>.0.0.1:5000/agc:e2e-d667096-v2
 </code></pre></div>
 - Or set <code>imagePullPolicy: Always</code> on the deployment template (only viable for components where you control the spec).</p>
+<h3 id="kind-load-fails-on-a-multi-arch-pull-under-the-containerd-image-store"><code>kind load</code> fails on a multi-arch pull under the containerd image store<a class="headerlink" href="#kind-load-fails-on-a-multi-arch-pull-under-the-containerd-image-store" title="Permanent link">&para;</a></h3>
+<p><code>kind load docker-image</code> cannot load a multi-arch image pulled into a Docker daemon that uses the containerd image store.
+<code>docker pull</code> fetches only the host's platform but keeps the full index, <code>docker save</code> exports that index, and kind imports it with <code>ctr images import --all-platforms</code>, which fails on the first platform whose content was never pulled:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>ctr: content digest sha256:...: not found
+</code></pre></div>
+<p>Measured 2026-10-27 on Docker 29.6.2 (containerd store) with kind v0.32.0 against <code>registry.k8s.io/pause:3.10</code>, and on the hosted runner's Docker 29.4.2 with kind v0.33.0 against <code>quay.io/calico/calico:v3.33.0</code>, where the missing digest was the index's arm64 entry.
+Docker 28.0.4's classic store, which the hosted runner used until then, loaded the same kind of pull cleanly.</p>
+<p>So <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/e2e/kind-load-image.sh"><code>scripts/e2e/kind-load-image.sh</code></a> exports only the daemon's own platform (<code>docker save --platform</code>) and loads that archive.
+That loads on both stores, from a fresh pull and from an image restored by <code>docker load</code> out of a cached tarball alike.
+A daemon whose <code>save</code> has no <code>--platform</code> flag predates the containerd store default, so the script uses plain <code>kind load docker-image</code> there.</p>
+<p>A pull made after loading an image that shares its layers can leave the image without its layer blobs, and the save then fails with <code>does not provide the specified platform</code>.
+The script then fetches the blobs with <code>backfill-image-content.sh</code> and retries the save once.</p>
 <h3 id="gmc-rejects-floating-agc_imageproxy_image-tags-by-default">GMC rejects floating <code>AGC_IMAGE</code>/<code>PROXY_IMAGE</code> tags by default<a class="headerlink" href="#gmc-rejects-floating-agc_imageproxy_image-tags-by-default" title="Permanent link">&para;</a></h3>
 <p>The GMC requires <code>AGC_IMAGE</code> and <code>PROXY_IMAGE</code> to be pinned by <code>@sha256:</code> digest, so a floating tag like <code>127.0.0.1:5000/agc:e2e-d667096-v2</code> makes it exit at startup with a "not digest-pinned" error.
 For local iteration, start the GMC with <code>--allow-floating-image-tags=true</code> (the e2e suite patches this flag in automatically):</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>kubectl<span class="w"> </span>patch<span class="w"> </span>deployment<span class="w"> </span>-n<span class="w"> </span>gmc-system<span class="w"> </span>gmc-controller-manager<span class="w"> </span>--type<span class="o">=</span>json<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span>-p<span class="o">=</span><span class="s1">'[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--allow-floating-image-tags=true"}]'</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>kubectl<span class="w"> </span>patch<span class="w"> </span>deployment<span class="w"> </span>-n<span class="w"> </span>gmc-system<span class="w"> </span>gmc-controller-manager<span class="w"> </span>--type<span class="o">=</span>json<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">  </span>-p<span class="o">=</span><span class="s1">'[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--allow-floating-image-tags=true"}]'</span>
 </code></pre></div>
 <h3 id="kubectl-rollout-restart-is-sometimes-a-no-op"><code>kubectl rollout restart</code> is sometimes a no-op<a class="headerlink" href="#kubectl-rollout-restart-is-sometimes-a-no-op" title="Permanent link">&para;</a></h3>
 <p>If the deployment spec hash hasn't changed, no new pod gets created.
 On a GMC older than the Q552 fix, a GMC-managed Deployment (the tenant AGC, the egress proxy pool) never changes hash on a restart at all: the reconcile reverted the <code>kubectl.kubernetes.io/restartedAt</code> annotation that carries it, so kubectl reported the old ReplicaSet as rolled out.</p>
 <p>Either way — after bumping a referenced Secret/ConfigMap, to force a fresh pull, or on a pre-fix GMC — the workaround is the same:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>kubectl<span class="w"> </span>delete<span class="w"> </span>pod<span class="w"> </span>-n<span class="w"> </span>&lt;ns&gt;<span class="w"> </span>-l<span class="w"> </span>&lt;selector&gt;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>kubectl<span class="w"> </span>delete<span class="w"> </span>pod<span class="w"> </span>-n<span class="w"> </span>&lt;ns&gt;<span class="w"> </span>-l<span class="w"> </span>&lt;selector&gt;
 </code></pre></div>
 <p>The Deployment controller will recreate it with the latest spec and pull policy.</p>
 <h3 id="distroless-pods-cant-be-kubectl-execd">Distroless pods can't be <code>kubectl exec</code>'d<a class="headerlink" href="#distroless-pods-cant-be-kubectl-execd" title="Permanent link">&para;</a></h3>
@@ -3091,14 +3118,14 @@ On a GMC older than the Q552 fix, a GMC-managed Deployment (the tenant AGC, the 
 For connectivity checks from a pod that <em>should</em> be allowed by NetworkPolicy, spawn a temporary debugger with the same labels as the real pod.
 The AGC NetworkPolicy selects on the bare <code>app</code> label, whose value is the AGC's own name: <code>&lt;gateway&gt;-agc</code> under v2, the fixed <code>actions-gateway-controller</code> under v1.
 The recommended <code>app.kubernetes.io/name</code> label will not do here, because it is not what the policy selects on.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="c1"># v2: substitute your own gateway name</span>
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>kubectl<span class="w"> </span>run<span class="w"> </span>dbg<span class="w"> </span>--image<span class="o">=</span>alpine<span class="w"> </span>--restart<span class="o">=</span>Never<span class="w"> </span>--rm<span class="w"> </span>-i<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="w">  </span>--labels<span class="o">=</span><span class="s1">'actions-gateway/component=workload,app=&lt;gateway&gt;-agc'</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="w">  </span>--command<span class="w"> </span>--<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s1">'</span>
-<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="s1">    apk add --no-cache curl bind-tools &gt;/dev/null 2&gt;&amp;1</span>
-<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="s1">    nc -zv -w 5 actions-gateway-proxy 8080</span>
-<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="s1">    curl -sv --max-time 10 --proxy-insecure --proxy https://actions-gateway-proxy:8080 https://api.github.com/zen</span>
-<a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a><span class="s1">  '</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="c1"># v2: substitute your own gateway name</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>kubectl<span class="w"> </span>run<span class="w"> </span>dbg<span class="w"> </span>--image<span class="o">=</span>alpine<span class="w"> </span>--restart<span class="o">=</span>Never<span class="w"> </span>--rm<span class="w"> </span>-i<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="w">  </span>--labels<span class="o">=</span><span class="s1">'actions-gateway/component=workload,app=&lt;gateway&gt;-agc'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="w">  </span>--command<span class="w"> </span>--<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s1">'</span>
+<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="s1">    apk add --no-cache curl bind-tools &gt;/dev/null 2&gt;&amp;1</span>
+<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="s1">    nc -zv -w 5 actions-gateway-proxy 8080</span>
+<a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a><span class="s1">    curl -sv --max-time 10 --proxy-insecure --proxy https://actions-gateway-proxy:8080 https://api.github.com/zen</span>
+<a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a><span class="s1">  '</span>
 </code></pre></div>
 <p>NetworkPolicy enforces on labels, so the test only validates the path if the labels match the real pod's.
 Ephemeral containers (<code>kubectl debug --image=...</code>) don't work on the kind versions this project pins (<code>failed to call webhook</code> / <code>no kind "EphemeralContainers" is registered</code>).</p>
@@ -3106,16 +3133,16 @@ Ephemeral containers (<code>kubectl debug --image=...</code>) don't work on the 
 <p>This is the trap that caused half the bugs in PR #59.
 When a pod connects to a Service ClusterIP, kube-proxy rewrites the destination to a Pod IP <strong>before</strong> the NetworkPolicy layer sees the packet.
 An egress rule like:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">ports</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[{</span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="nv">8080</span><span class="p p-Indicator">}]</span>
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="w">  </span><span class="nt">to</span><span class="p">:</span>
-<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">ipBlock</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">cidr</span><span class="p">:</span><span class="w"> </span><span class="nv">10.96.123.103/32</span><span class="p p-Indicator">}</span><span class="w">   </span><span class="c1"># the Service ClusterIP</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">ports</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[{</span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="nv">8080</span><span class="p p-Indicator">}]</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="w">  </span><span class="nt">to</span><span class="p">:</span>
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">ipBlock</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">cidr</span><span class="p">:</span><span class="w"> </span><span class="nv">10.96.123.103/32</span><span class="p p-Indicator">}</span><span class="w">   </span><span class="c1"># the Service ClusterIP</span>
 </code></pre></div>
 <p>never matches real packets.
 The fix is to target the destination by pod selector:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">ports</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[{</span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="nv">8080</span><span class="p p-Indicator">}]</span>
-<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="w">  </span><span class="nt">to</span><span class="p">:</span>
-<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">podSelector</span><span class="p">:</span>
-<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="w">      </span><span class="nt">matchLabels</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">app</span><span class="p">:</span><span class="w"> </span><span class="nv">actions-gateway-proxy</span><span class="p p-Indicator">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">ports</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[{</span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="nv">8080</span><span class="p p-Indicator">}]</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="w">  </span><span class="nt">to</span><span class="p">:</span>
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">podSelector</span><span class="p">:</span>
+<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="w">      </span><span class="nt">matchLabels</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">app</span><span class="p">:</span><span class="w"> </span><span class="nv">actions-gateway-proxy</span><span class="p p-Indicator">}</span>
 </code></pre></div>
 <p>Same problem in reverse: a NetworkPolicy ingress rule targeting a Service ClusterIP doesn't work either.</p>
 <h4 id="the-port-axis-variant-kube-apiserver-access-in-kind">The port-axis variant: kube-apiserver access in kind<a class="headerlink" href="#the-port-axis-variant-kube-apiserver-access-in-kind" title="Permanent link">&para;</a></h4>
@@ -3123,13 +3150,13 @@ The fix is to target the destination by pod selector:</p>
 When a pod connects to <code>kubernetes.default.svc</code> (ClusterIP <code>10.96.0.1:443</code>), kube-proxy DNATs to the apiserver's host endpoint — in kind, that's <code>&lt;node-ip&gt;:6443</code>.
 By the time <code>kube-network-policies</code> evaluates the packet, the destination port is <strong>6443</strong>, not 443.
 An NP rule like:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">ports</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[{</span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="nv">443</span><span class="p p-Indicator">}]</span><span class="w">   </span><span class="c1"># apiserver in production: 443→443</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">ports</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[{</span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="nv">443</span><span class="p p-Indicator">}]</span><span class="w">   </span><span class="c1"># apiserver in production: 443→443</span>
 </code></pre></div>
 <p>silently drops every k8s API call in kind, even though it works in production where the Service backends listen on 443.
 The fix is to allow both ports explicitly:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">ports</span><span class="p">:</span>
-<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="nv">443</span><span class="p p-Indicator">}</span><span class="w">    </span><span class="c1"># production: kubernetes Service backends on 443</span>
-<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="nv">6443</span><span class="p p-Indicator">}</span><span class="w">   </span><span class="c1"># kind: post-DNAT host port of the apiserver</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">ports</span><span class="p">:</span>
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="nv">443</span><span class="p p-Indicator">}</span><span class="w">    </span><span class="c1"># production: kubernetes Service backends on 443</span>
+<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="nv">6443</span><span class="p p-Indicator">}</span><span class="w">   </span><span class="c1"># kind: post-DNAT host port of the apiserver</span>
 </code></pre></div>
 <p><code>agcAPIServerEgressRule</code> in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/internal/controller/shared_networkpolicy.go"><code>cmd/gmc/internal/controller/shared_networkpolicy.go</code></a> does this.
 The full diagnosis (and why removing the workload label is <strong>not</strong> a fix) is in <a href="../networkpolicy-port-matching/"><code>networkpolicy-port-matching.md</code></a>.
@@ -3137,18 +3164,18 @@ The pattern generalises: any NP rule that allows egress through a Service should
 <h2 id="pointing-agc-at-fakegithub-vs-real-github">Pointing AGC at fakegithub vs real GitHub<a class="headerlink" href="#pointing-agc-at-fakegithub-vs-real-github" title="Permanent link">&para;</a></h2>
 <p>The GMC has an <code>--allow-agc-extra-env=true</code> flag (set by the e2e suite) that forwards any <code>AGC_EXTRA_*</code> env vars from the GMC pod into the AGC Deployments it creates.
 The suite uses this to point AGC at fakegithub:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>kubectl<span class="w"> </span><span class="nb">set</span><span class="w"> </span>env<span class="w"> </span>-n<span class="w"> </span>gmc-system<span class="w"> </span>deployment/gmc-controller-manager<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="w">  </span><span class="nv">AGC_EXTRA_GITHUB_API_BASE_URL</span><span class="o">=</span>http://fakegithub.e2e-infra.svc.cluster.local:8080<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="w">  </span><span class="nv">AGC_EXTRA_GITHUB_BROKER_URL</span><span class="o">=</span>http://fakegithub.e2e-infra.svc.cluster.local:8080<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="w">  </span><span class="nv">AGC_EXTRA_STUB_AUTH_URL</span><span class="o">=</span>http://fakegithub.e2e-infra.svc.cluster.local:8080/token<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a><span class="w">  </span><span class="nv">AGC_EXTRA_STUB_BROKER_URL</span><span class="o">=</span>http://fakegithub.e2e-infra.svc.cluster.local:8080
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>kubectl<span class="w"> </span><span class="nb">set</span><span class="w"> </span>env<span class="w"> </span>-n<span class="w"> </span>gmc-system<span class="w"> </span>deployment/gmc-controller-manager<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="w">  </span><span class="nv">AGC_EXTRA_GITHUB_API_BASE_URL</span><span class="o">=</span>http://fakegithub.e2e-infra.svc.cluster.local:8080<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="w">  </span><span class="nv">AGC_EXTRA_GITHUB_BROKER_URL</span><span class="o">=</span>http://fakegithub.e2e-infra.svc.cluster.local:8080<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="w">  </span><span class="nv">AGC_EXTRA_STUB_AUTH_URL</span><span class="o">=</span>http://fakegithub.e2e-infra.svc.cluster.local:8080/token<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="w">  </span><span class="nv">AGC_EXTRA_STUB_BROKER_URL</span><span class="o">=</span>http://fakegithub.e2e-infra.svc.cluster.local:8080
 </code></pre></div>
 <p>To swap to real GitHub, unset those (suffix <code>-</code>):</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>kubectl<span class="w"> </span><span class="nb">set</span><span class="w"> </span>env<span class="w"> </span>-n<span class="w"> </span>gmc-system<span class="w"> </span>deployment/gmc-controller-manager<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="w">  </span>AGC_EXTRA_GITHUB_API_BASE_URL-<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="w">  </span>AGC_EXTRA_GITHUB_BROKER_URL-<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="w">  </span>AGC_EXTRA_STUB_AUTH_URL-<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="w">  </span>AGC_EXTRA_STUB_BROKER_URL-
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>kubectl<span class="w"> </span><span class="nb">set</span><span class="w"> </span>env<span class="w"> </span>-n<span class="w"> </span>gmc-system<span class="w"> </span>deployment/gmc-controller-manager<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="w">  </span>AGC_EXTRA_GITHUB_API_BASE_URL-<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="w">  </span>AGC_EXTRA_GITHUB_BROKER_URL-<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="w">  </span>AGC_EXTRA_STUB_AUTH_URL-<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="w">  </span>AGC_EXTRA_STUB_BROKER_URL-
 </code></pre></div>
 <p>The AGC reads the GitHub URL from the gateway's <code>spec.gitHubURL</code>, so a real-GitHub run points that field at <code>https://github.com/&lt;org&gt;/&lt;repo&gt;</code>.</p>
 <p>The GMC rolls itself after env changes; tenant AGC pods pick up the new env on their next reconcile (force with <code>kubectl annotate actionsgateway &lt;name&gt; -n &lt;ns&gt; poke=$(date +%s) --overwrite</code>).</p>
@@ -3161,6 +3188,10 @@ Neither side is a list anyone maintains: the served set is the fake answering, w
 <p>Some URLs the AGC is handed rather than composes: the broker root, or a message-queue URL the fake minted in an earlier hop.
 Those have no path of their own to hold the fake to, and each is pinned in the checker with who supplies it.
 The gate fails on a request site that is neither resolved nor pinned, because an endpoint that stops being derived stops being demanded.</p>
+<p>The fold turns any part it cannot resolve (a parameter, a field, a method result) into a hole rather than failing, because a hole is still a probeable path: the AGC's own path segments are what parity is about, and the owner, repo and run ID inside them are not.
+A site whose URL folds to holes alone composes no path, which is how the handed-in URLs above are found.
+Resolution runs into callees only, never up into callers.
+Resolving a parameter one hop up would pull every caller's literal into the site, which is how the Vault signer's endpoint (<code>githubapp/vaultsigner</code>, not GitHub at all) would arrive looking like a GitHub path.</p>
 <h2 id="tightening-the-inner-loop">Tightening the inner loop<a class="headerlink" href="#tightening-the-inner-loop" title="Permanent link">&para;</a></h2>
 <p>A full <code>make e2e-up</code> run is ~10 minutes per cycle.
 To iterate on a single component:</p>
@@ -3178,8 +3209,8 @@ To iterate on a single component:</p>
 <h3 id="re-running-the-suite-over-skipped-teardown-state">Re-running the suite over skipped-teardown state<a class="headerlink" href="#re-running-the-suite-over-skipped-teardown-state" title="Permanent link">&para;</a></h3>
 <p>Part of what a skipped teardown leaves behind is a GMC Deployment whose <code>.args</code> are owned by the <code>kubectl-patch</code> field manager: the suite appends <code>--allow-agc-extra-env=true</code> with <code>kubectl patch --type=json</code>, and <code>args</code> is an atomic list, so that patch claims all of it.
 Helm 4 applies server-side, so the next run's <code>helm upgrade</code> fails instead of overwriting:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>Apply failed with 1 conflict: conflict with "kubectl-patch" using apps/v1:
-<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>.spec.template.spec.containers[name="manager"].args
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>Apply failed with 1 conflict: conflict with "kubectl-patch" using apps/v1:
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>.spec.template.spec.containers[name="manager"].args
 </code></pre></div>
 <p><code>setupGMC</code> deletes the leftover Deployment before <code>make deploy</code> for exactly this reason (Q590), and Helm recreates it chart-owned.
 Nothing else the skipped teardown left is touched, so the fakegithub, cert-manager, and tenant-namespace state of a failed run stays inspectable right up until you start the next run.</p>
@@ -3188,34 +3219,34 @@ Nothing else the skipped teardown left is touched, so the fakegithub, cert-manag
 <h2 id="watching-whats-actually-happening">Watching what's actually happening<a class="headerlink" href="#watching-whats-actually-happening" title="Permanent link">&para;</a></h2>
 <p>Distroless pods log to stdout.
 Useful one-shots:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="c1"># GMC</span>
-<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>kubectl<span class="w"> </span>logs<span class="w"> </span>-n<span class="w"> </span>gmc-system<span class="w"> </span>deployment/gmc-controller-manager<span class="w"> </span>--tail<span class="o">=</span><span class="m">50</span>
-<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>
-<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a><span class="c1"># AGC in a tenant — named per gateway on v2, one per namespace on v1</span>
-<a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a><span class="c1"># v2</span>
-<a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a>kubectl<span class="w"> </span>logs<span class="w"> </span>-n<span class="w"> </span>&lt;tenant-ns&gt;<span class="w"> </span>deployment/&lt;gateway&gt;-agc<span class="w"> </span>--tail<span class="o">=</span><span class="m">50</span>
-<a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a><span class="c1"># v1 (legacy)</span>
-<a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a>kubectl<span class="w"> </span>logs<span class="w"> </span>-n<span class="w"> </span>&lt;tenant-ns&gt;<span class="w"> </span>deployment/actions-gateway-controller<span class="w"> </span>--tail<span class="o">=</span><span class="m">50</span>
-<a id="__codelineno-16-9" name="__codelineno-16-9" href="#__codelineno-16-9"></a>
-<a id="__codelineno-16-10" name="__codelineno-16-10" href="#__codelineno-16-10"></a><span class="c1"># Worker pods (selected by the managed-by label; the canonical worker labels are</span>
-<a id="__codelineno-16-11" name="__codelineno-16-11" href="#__codelineno-16-11"></a><span class="c1"># app.kubernetes.io/managed-by=actions-gateway-controller and</span>
-<a id="__codelineno-16-12" name="__codelineno-16-12" href="#__codelineno-16-12"></a><span class="c1"># actions-gateway/component=workload)</span>
-<a id="__codelineno-16-13" name="__codelineno-16-13" href="#__codelineno-16-13"></a>kubectl<span class="w"> </span>logs<span class="w"> </span>-n<span class="w"> </span>&lt;tenant-ns&gt;<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/managed-by<span class="o">=</span>actions-gateway-controller<span class="w"> </span>--tail<span class="o">=</span><span class="m">50</span>
-<a id="__codelineno-16-14" name="__codelineno-16-14" href="#__codelineno-16-14"></a>
-<a id="__codelineno-16-15" name="__codelineno-16-15" href="#__codelineno-16-15"></a><span class="c1"># Fakegithub control API (sessions, enqueued jobs, rerun calls)</span>
-<a id="__codelineno-16-16" name="__codelineno-16-16" href="#__codelineno-16-16"></a>kubectl<span class="w"> </span>port-forward<span class="w"> </span>-n<span class="w"> </span>e2e-infra<span class="w"> </span>svc/fakegithub<span class="w"> </span><span class="m">9090</span>:9090<span class="w"> </span><span class="p">&amp;</span>
-<a id="__codelineno-16-17" name="__codelineno-16-17" href="#__codelineno-16-17"></a>curl<span class="w"> </span>-s<span class="w"> </span>http://localhost:9090/control/sessions
-<a id="__codelineno-16-18" name="__codelineno-16-18" href="#__codelineno-16-18"></a><span class="c1"># Optional ?owner=&lt;prefix&gt; filters to one RunnerGroup's sessions (ownerName is "&lt;group&gt;-&lt;index&gt;")</span>
-<a id="__codelineno-16-19" name="__codelineno-16-19" href="#__codelineno-16-19"></a>curl<span class="w"> </span>-s<span class="w"> </span><span class="s1">'http://localhost:9090/control/sessions?owner=my-ag-'</span>
-<a id="__codelineno-16-20" name="__codelineno-16-20" href="#__codelineno-16-20"></a><span class="c1"># Single-use JIT runner simulation (Q114): a job acquisition consumes the</span>
-<a id="__codelineno-16-21" name="__codelineno-16-21" href="#__codelineno-16-21"></a><span class="c1"># delivering session's runner record; scope with owner= to avoid affecting</span>
-<a id="__codelineno-16-22" name="__codelineno-16-22" href="#__codelineno-16-22"></a><span class="c1"># other suites on the shared instance</span>
-<a id="__codelineno-16-23" name="__codelineno-16-23" href="#__codelineno-16-23"></a>curl<span class="w"> </span>-s<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="s1">'http://localhost:9090/control/singleuse?enabled=true&amp;owner=my-ag-'</span>
-<a id="__codelineno-16-24" name="__codelineno-16-24" href="#__codelineno-16-24"></a><span class="c1"># Eviction auto-retry calls the AGC has made (the re-run POST is the</span>
-<a id="__codelineno-16-25" name="__codelineno-16-25" href="#__codelineno-16-25"></a><span class="c1"># only externally visible sign that eviction recovery fired). Filter by run so</span>
-<a id="__codelineno-16-26" name="__codelineno-16-26" href="#__codelineno-16-26"></a><span class="c1"># the count is one spec's own rather than the whole process's.</span>
-<a id="__codelineno-16-27" name="__codelineno-16-27" href="#__codelineno-16-27"></a>curl<span class="w"> </span>-s<span class="w"> </span>http://localhost:9090/control/reruns
-<a id="__codelineno-16-28" name="__codelineno-16-28" href="#__codelineno-16-28"></a>curl<span class="w"> </span>-s<span class="w"> </span><span class="s1">'http://localhost:9090/control/reruns?run=%2Fruns%2F12345%2F'</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="c1"># GMC</span>
+<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>kubectl<span class="w"> </span>logs<span class="w"> </span>-n<span class="w"> </span>gmc-system<span class="w"> </span>deployment/gmc-controller-manager<span class="w"> </span>--tail<span class="o">=</span><span class="m">50</span>
+<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>
+<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a><span class="c1"># AGC in a tenant — named per gateway on v2, one per namespace on v1</span>
+<a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a><span class="c1"># v2</span>
+<a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a>kubectl<span class="w"> </span>logs<span class="w"> </span>-n<span class="w"> </span>&lt;tenant-ns&gt;<span class="w"> </span>deployment/&lt;gateway&gt;-agc<span class="w"> </span>--tail<span class="o">=</span><span class="m">50</span>
+<a id="__codelineno-17-7" name="__codelineno-17-7" href="#__codelineno-17-7"></a><span class="c1"># v1 (legacy)</span>
+<a id="__codelineno-17-8" name="__codelineno-17-8" href="#__codelineno-17-8"></a>kubectl<span class="w"> </span>logs<span class="w"> </span>-n<span class="w"> </span>&lt;tenant-ns&gt;<span class="w"> </span>deployment/actions-gateway-controller<span class="w"> </span>--tail<span class="o">=</span><span class="m">50</span>
+<a id="__codelineno-17-9" name="__codelineno-17-9" href="#__codelineno-17-9"></a>
+<a id="__codelineno-17-10" name="__codelineno-17-10" href="#__codelineno-17-10"></a><span class="c1"># Worker pods (selected by the managed-by label; the canonical worker labels are</span>
+<a id="__codelineno-17-11" name="__codelineno-17-11" href="#__codelineno-17-11"></a><span class="c1"># app.kubernetes.io/managed-by=actions-gateway-controller and</span>
+<a id="__codelineno-17-12" name="__codelineno-17-12" href="#__codelineno-17-12"></a><span class="c1"># actions-gateway/component=workload)</span>
+<a id="__codelineno-17-13" name="__codelineno-17-13" href="#__codelineno-17-13"></a>kubectl<span class="w"> </span>logs<span class="w"> </span>-n<span class="w"> </span>&lt;tenant-ns&gt;<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/managed-by<span class="o">=</span>actions-gateway-controller<span class="w"> </span>--tail<span class="o">=</span><span class="m">50</span>
+<a id="__codelineno-17-14" name="__codelineno-17-14" href="#__codelineno-17-14"></a>
+<a id="__codelineno-17-15" name="__codelineno-17-15" href="#__codelineno-17-15"></a><span class="c1"># Fakegithub control API (sessions, enqueued jobs, rerun calls)</span>
+<a id="__codelineno-17-16" name="__codelineno-17-16" href="#__codelineno-17-16"></a>kubectl<span class="w"> </span>port-forward<span class="w"> </span>-n<span class="w"> </span>e2e-infra<span class="w"> </span>svc/fakegithub<span class="w"> </span><span class="m">9090</span>:9090<span class="w"> </span><span class="p">&amp;</span>
+<a id="__codelineno-17-17" name="__codelineno-17-17" href="#__codelineno-17-17"></a>curl<span class="w"> </span>-s<span class="w"> </span>http://localhost:9090/control/sessions
+<a id="__codelineno-17-18" name="__codelineno-17-18" href="#__codelineno-17-18"></a><span class="c1"># Optional ?owner=&lt;prefix&gt; filters to one RunnerGroup's sessions (ownerName is "&lt;group&gt;-&lt;index&gt;")</span>
+<a id="__codelineno-17-19" name="__codelineno-17-19" href="#__codelineno-17-19"></a>curl<span class="w"> </span>-s<span class="w"> </span><span class="s1">'http://localhost:9090/control/sessions?owner=my-ag-'</span>
+<a id="__codelineno-17-20" name="__codelineno-17-20" href="#__codelineno-17-20"></a><span class="c1"># Single-use JIT runner simulation (Q114): a job acquisition consumes the</span>
+<a id="__codelineno-17-21" name="__codelineno-17-21" href="#__codelineno-17-21"></a><span class="c1"># delivering session's runner record; scope with owner= to avoid affecting</span>
+<a id="__codelineno-17-22" name="__codelineno-17-22" href="#__codelineno-17-22"></a><span class="c1"># other suites on the shared instance</span>
+<a id="__codelineno-17-23" name="__codelineno-17-23" href="#__codelineno-17-23"></a>curl<span class="w"> </span>-s<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="s1">'http://localhost:9090/control/singleuse?enabled=true&amp;owner=my-ag-'</span>
+<a id="__codelineno-17-24" name="__codelineno-17-24" href="#__codelineno-17-24"></a><span class="c1"># Eviction auto-retry calls the AGC has made (the re-run POST is the</span>
+<a id="__codelineno-17-25" name="__codelineno-17-25" href="#__codelineno-17-25"></a><span class="c1"># only externally visible sign that eviction recovery fired). Filter by run so</span>
+<a id="__codelineno-17-26" name="__codelineno-17-26" href="#__codelineno-17-26"></a><span class="c1"># the count is one spec's own rather than the whole process's.</span>
+<a id="__codelineno-17-27" name="__codelineno-17-27" href="#__codelineno-17-27"></a>curl<span class="w"> </span>-s<span class="w"> </span>http://localhost:9090/control/reruns
+<a id="__codelineno-17-28" name="__codelineno-17-28" href="#__codelineno-17-28"></a>curl<span class="w"> </span>-s<span class="w"> </span><span class="s1">'http://localhost:9090/control/reruns?run=%2Fruns%2F12345%2F'</span>
 </code></pre></div>
 <p>For the runner side, <code>gh run list --repo &lt;org&gt;/&lt;repo&gt;</code> and <code>gh run view &lt;id&gt; --json status,conclusion</code> give the GitHub-side view that <code>kubectl</code> can't.</p>
 <h2 id="cleanup">Cleanup<a class="headerlink" href="#cleanup" title="Permanent link">&para;</a></h2>

@@ -2767,6 +2767,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#where-each-declared-floor-comes-from" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where each declared floor comes from
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-claude-code-hooks-swallow-the-shopts-own-failure" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2966,6 +2977,18 @@ The registry gained a seventh field for that minimum; leave it empty for a tool 
 <p><code>check-tools.sh</code> is itself one of the scripts that needs 4.4, so its own floor check sits <strong>above</strong> its prologue in 3.2-safe syntax.
 Without that the tool meant to diagnose an old bash would die of the old bash first, reporting <code>invalid shell option name</code> like everything else.
 Both directions are asserted by <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/ci/check-tools-test.sh"><code>check-tools-test.sh</code></a>, which stubs a <code>bash</code> on <code>PATH</code> to fake the version and, where the host has a real pre-4.4 bash to measure with, runs the checker under it.</p>
+<h3 id="where-each-declared-floor-comes-from">Where each declared floor comes from<a class="headerlink" href="#where-each-declared-floor-comes-from" title="Permanent link">&para;</a></h3>
+<p>bash is not the only registry row with a minimum, and each one names something the project depends on:</p>
+<ul>
+<li><strong>go</strong>: the <code>go</code> directive in <code>go.work</code>, because below it the modules need a toolchain download to build at all.</li>
+<li><strong>shellcheck, yamllint, kubeconform, polaris</strong>: whatever CI runs, because a linter older than CI's finds less, so local goes green and CI goes red.</li>
+<li><strong>kind</strong>: node-image and config compatibility with what e2e actually runs.</li>
+<li><strong>helm</strong>: 3.20, because <code>helm template</code> checks the charts' <code>kubeVersion</code> against the Kubernetes version Helm was built for, so a 3.x below 3.20 refuses the 1.35 floor.
+  Helm v4.0.x refuses it too and still passes this probe: it builds against client-go 0.34.</li>
+</ul>
+<p>Two tools carry no floor on purpose.
+<strong>kubectl</strong>: the charts' <code>kubeVersion: "&gt;=1.35.0-0"</code> constrains the <em>cluster</em>, and kubectl's own skew policy is relative to whatever server it talks to, so neither yields a client floor this project depends on.
+<strong>make</strong>: GNU make installs as <code>gmake</code>, so a 4.x floor probed through <code>make --version</code> would stay red after the row's own install instruction is followed (<a href="../testing/#the-probe-is-not-the-gate">testing.md § The probe is not the gate</a>).</p>
 <h3 id="the-claude-code-hooks-swallow-the-shopts-own-failure">The Claude Code hooks swallow the shopt's own failure<a class="headerlink" href="#the-claude-code-hooks-swallow-the-shopts-own-failure" title="Permanent link">&para;</a></h3>
 <p><code>inherit_errexit</code> arrived in bash 4.4, and stock macOS still ships 3.2 at <code>/bin/bash</code>.
 There the <code>shopt</code> itself fails, and <code>set -e</code> turns that into a non-zero exit before the script does anything.

@@ -3171,7 +3171,10 @@ A number earns its place when it is a measurement (15 to 26 s) or a declared sce
 A paragraph in #1437 said a scan fired on six rows; it fired on seven hours later, inside its own merge window.
 Where the subject moves, say what it is a count <em>of</em> and when it was taken, or state the invariant instead, so a reader who re-derives a different number learns that it moved rather than that the doc is wrong.</p>
 <p><strong>Scarcity is what makes an emphasis device work, and that is not only true of bold.</strong> Six consecutive admonitions ran 94 lines on one page, and because all six were styled identically the most important of them, the honest where-ARC-is-ahead list, looked exactly like the four routing notes above it.
-Budget roughly one callout per screen; promote anything that needs more to a heading of its own.</p>
+Budget roughly one callout per screen; promote anything that needs more to a heading of its own.
+<code>make page-density-check</code> fails a run of more than three consecutive admonitions, and a heading between two of them resets the run.
+The limit is calibrated against the tree: with the wall that prompted the gate removed, the highest admonition run anywhere in <code>docs/</code> was 2.
+It deliberately does not compare card-bullet text across pages, since two bullets are legitimately shared and a naive extractor also matches indented YAML inside fenced code blocks; a gate that needs a real Markdown parser belongs in <code>devtools/</code>.</p>
 <h2 id="commands-and-code-blocks">Commands and code blocks<a class="headerlink" href="#commands-and-code-blocks" title="Permanent link">&para;</a></h2>
 <p>A reader copies a block and runs it.
 Make that safe.</p>
@@ -3230,6 +3233,7 @@ A file inside the rule may still gain them, and a reduction is never a failure.<
 <p>The base is a merge-base rather than a parent commit, so it is the branch point on a PR, and inside the merge queue it is the tip the candidate was built on, which is the one view holding every queued change at once (Q743 put these gates on <code>merge_group</code> for that).
 The CI job takes <code>fetch-depth: 0</code> and fetches <code>refs/heads/main</code> to have that base.
 A clone without one degrades to the ceilings alone and says so on stderr.
+It fails open there, because a gate that went red whenever its inputs were missing would be turned off.
 A caller that arranged a base sets <code>EM_DASH_REQUIRE_BASE=1</code> and the skip becomes a hard error instead, which is what the job does beside its fetch: a gate silently not checking what it claims is the defect this closes, so the run that is meant to ratchet must not report the ceilings as the whole verdict.
 That failure names itself a checkout fault and points at the job, because a reader who meets it in a red PR must not go looking at their own prose.
 Keying it on <code>CI</code> instead would read a variable the caller never set, and it fired inside the gate's own fixtures, whose repos have no <code>origin/main</code> by construction.</p>
@@ -3270,6 +3274,10 @@ The counter reads the parsed document instead (<a href="https://github.com/actio
 </table>
 <p>Words are skipped with them, so a long code block buys a page no headroom.
 Table cells, blockquotes and list items are prose and are counted.</p>
+<p>Two shapes carry a dash the parsed document keeps in no node, so the counter misses it; both under-count, which is the safe direction.
+An MkDocs admonition title (<code>!!! warning "This changed — …"</code>) is consumed by the dialect as an attribute rather than as inline text, and since it is a title, not counting it agrees with the heading rule anyway.
+A GFM table row with an unescaped <code>|</code> inside a code span splits into the wrong cells, and one dash lands in a fragment no node keeps.
+That row is malformed for GitHub too, so the fix belongs in the doc.</p>
 <p><strong>The baseline.</strong> With those exclusions the tree measured 9,993 em-dashes in 584,490 prose words on 2026-08-04, 17.1 per 1,000, with 231 of 249 files above the rule.
 A gate set at 3 would land red on everything and be switched off, so <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/docs/em-dash-baseline.txt"><code>scripts/docs/em-dash-baseline.txt</code></a> freezes each of those files at its current count as a ceiling.
 A listed file may not gain em-dashes; a file with no entry, including every new doc, is held to the rule itself.</p>
@@ -3519,7 +3527,7 @@ Two instances already ship on the tenant dashboard (<code>Denied CONNECTs/s (SSR
 </tr>
 <tr>
 <td><strong>Table of contents</strong></td>
-<td>Long docs (~400+ lines) carry a <code>## Table of Contents</code> after the intro listing h2s (plus h3 for operator docs), in document order. Anchors follow GitHub slug rules (duplicate headings get <code>-1</code>/<code>-2</code>); verify against the rendered page. <strong>Gated on every page that carries one</strong> (Q865, Q911): <code>make doc-toc-check</code> fails a heading the page's index never gained, an entry naming no heading, or entries out of document order. <code>make doc-links</code> does not cover this: it resolves the anchors a page writes, so a heading the index never mentions has no link for it to fail. How deep each page is held is read off its own entries: an index already naming an h3 is held to h3, one naming only h2s is held to h2, so the choice above stays the page's.</td>
+<td>Long docs (~400+ lines) carry a <code>## Table of Contents</code> after the intro listing h2s (plus h3 for operator docs), in document order. Anchors follow GitHub slug rules (duplicate headings get <code>-1</code>/<code>-2</code>); verify against the rendered page. <strong>Gated on every page that carries one</strong> (Q865, Q911): <code>make doc-toc-check</code> fails a heading the page's index never gained, an entry naming no heading, or entries out of document order. <code>make doc-links</code> does not cover this: it resolves the anchors a page writes, so a heading the index never mentions has no link for it to fail. How deep each page is held is read off its own entries: an index already naming an h3 is held to h3, one naming only h2s is held to h2, so the choice above stays the page's. Level 4 and deeper are never indexable: those are the procedure steps under a migration note. The cost of reading depth off the page is one blind spot: a page that indexed h3 and has since lost every h3 entry looks the same as one indexing h2 by convention, so that drift is not caught. An entry's link text is deliberately not checked either. The indexes write some heading titles with their code spans and some without, so holding the text to the heading would mean rewriting the pages, and the text is not what makes a section reachable; a heading renamed within one slug therefore leaves its entry's text stale, which no gate reports.</td>
 </tr>
 <tr>
 <td><strong>A decision carries its reason and its date, never who made it</strong></td>
