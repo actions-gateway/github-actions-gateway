@@ -24,8 +24,9 @@
 #   4. An item labelled `X.Y-gate` is marked `X.Y-gate` in the scope ledger of
 #      the plan the ladder's X.Y rung links. A label with no rung, a rung with no
 #      plan, and a plan with no ledger all fail rather than pass unread.
-#   5. Every row a scope ledger marks as gating (its `Gates?` column) carries
-#      that label, and a ledger marks only its own rung's label. A closed row has
+#   5. Every row a scope ledger marks as gating carries that label. Gating is
+#      read off the `Gates?` column alone, since the rest of a plan mentions many
+#      rows, and a ledger marks only its own rung's label. A closed row has
 #      no item file and is skipped. A cell naming a gate with anything else in it
 #      fails, since read loosely it would drop a gating row out of this check.
 #   6. A ledger row links its Q-ID while the item is live and writes it bare once

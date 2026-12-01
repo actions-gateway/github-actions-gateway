@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 #
 # Unit tests for scripts/docs/check-plan-index.sh, the docs/plan/README.md
-# consistency gate. The blocks cover invariants 3, 4, 7 and 5, numbered as in
+# consistency gate. The blocks cover invariants 1, 3, 4, 7 and 5 and the rule
+# that a release plan stays active until its tag, numbered as in
 # docs/development/maintaining-backlog.md § "What `make plan-index-check` holds".
-# Each red case has a green twin, because a matcher that stopped firing looks
-# exactly like a clean tree. The escaped-pipe case plants `\|` in the Scope cell
+# Red cases sit beside the green ones that must not trip the rule, because a
+# matcher that stopped firing looks exactly like a clean tree.
+#
+# The escaped-pipe case plants `\|` in the Scope cell
 # and still requires red: without the protection before the column split, the
 # Status cell shifts out of column 3 and every check below reads the wrong text.
 set -euo pipefail

@@ -6,8 +6,9 @@
 # conflict markers, with a one-line reason on stderr, for anything it is not
 # certain about, including a merged result listing one plan in two tables. The
 # merge is Go, in devtools/git/mergedriver; this script is the entry point git
-# config names. Why, what it refuses, and where it does not run:
+# config names. Why and what it refuses:
 # docs/development/maintaining-backlog.md § "The same treatment for `docs/plan/README.md`".
+# Where it does not run: § "The merge drivers: resolve registry rows by key, not by line position".
 #
 # One-time setup, per clone:   make merge-driver
 #

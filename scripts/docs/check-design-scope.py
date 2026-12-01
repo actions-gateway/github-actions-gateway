@@ -3,8 +3,10 @@
 
 The trigger is a scope phrase the branch ADDED under docs/design/, in one of two
 categories: an admission rejection or a changed default. A line carrying
-`operator-surface: <reason>` is silenced, and only that line. With no merge-base the
-gate skips; `DESIGN_SCOPE_REQUIRE_BASE=1` turns that skip into a hard error. Why the
+`operator-surface: <reason>` is silenced, and only that line. With no merge-base (a
+shallow clone) the gate skips, because a gate that reddened every PR whenever its inputs
+were missing would be switched off; `DESIGN_SCOPE_REQUIRE_BASE=1` turns that skip into a
+hard error for a caller that arranged a base. Why the
 trigger, the vocabulary and the escape are these, and what adding a category takes:
 docs/development/testing.md § "The design-doc scope gate".
 
