@@ -53,8 +53,9 @@ permissions:
 # Every job's checkout is three steps: the first has a step timeout and
 # continue-on-error; a `::warning::` annotation and the retry run only when the
 # first did not succeed. Step budgets are 6 minutes for fetch-depth: 0 and 2 for
-# shallow, and each job budget holds both attempts. Why: docs/development/testing.md
-# § Checkouts in `doc-links.yml`: a step timeout and an announced retry.
+# shallow, and each job budget holds both attempts. Why:
+# docs/development/testing.md § Checkouts in `doc-links.yml`: a step timeout and
+# an announced retry.
 jobs:
   # Classify the diff and skip the content gates when nothing they read
   # changed; on push to main they always run.

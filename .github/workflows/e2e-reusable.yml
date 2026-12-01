@@ -197,9 +197,10 @@ jobs:
           fi
 
       - name: Prove the worker's egress is mirror-only
-        # Asserts the Kata worker reaches nothing but cluster DNS, GitHub and the
-        # in-cluster mirrors; why each negative has a control and why it runs on
-        # every run: docs/operations/kata-dind-workloads.md § Confirming it holds.
+        # Asserts the Kata worker reaches nothing but cluster DNS, GitHub and
+        # the in-cluster mirrors; why each negative has a control and why it
+        # runs on every run: docs/operations/kata-dind-workloads.md
+        # § Confirming it holds.
         #
         # No `if:`: the script reads REGISTRY_MIRRORS, which only the dogfood
         # tenant sets, and reports a skip everywhere else and on the DinD
