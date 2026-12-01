@@ -303,7 +303,7 @@ One heading per slice keeps parallel PRs out of each other's hunks.
 - `.github/workflows/pages.yml:318`, 12 lines, `docs/development/website.md`, whose § Versioned deploy (mike) says a symlinked alias would 404 where this block measures that it would not
 - `.github/workflows/publish.yml:247`, 16 lines, `docs/operations/release.md`
 - `.github/workflows/release-freeze-watch.yml:3`, 23 lines, `docs/operations/release.md`
-- `.github/workflows/rung-order.yml:1`, 8 lines, `docs/development/testing.md`
+- `.github/workflows/rung-order.yml:1`, 9 lines, `docs/development/testing.md`
 - `.github/workflows/unit-test.yml:579`, 23 lines, `docs/development/testing.md`
 - `.github/workflows/validate-candidate.yml:1`, 15 lines, `docs/operations/release.md`
 
