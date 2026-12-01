@@ -21,7 +21,7 @@
 # (every request a `kube-probe/` `GET /v2/`; see grade_clients for why that is
 # safe). Whatever that source is, it passes the mirror's ingress policy, whose
 # only peer is a namespace selector: e2e-start.sh applies the policy and then
-# waits for Available, which needs those probes. Neither exemption is
+# waits on `rollout status`, which needs those probes. Neither exemption is
 # pattern-matched on the address itself: an address assumed to be a host is an
 # address not checked.
 #

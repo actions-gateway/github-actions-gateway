@@ -60,7 +60,8 @@ create_node_pool() {
 	# n2 rather than c2 for quota headroom, not performance: the regional C2_CPUS
 	# default is 8, one node of the 8-vCPU shape this pool needs, so a refused
 	# scale-up has nowhere to retry, while N2_CPUS defaults to 200 and n2 takes
-	# nested virtualization at the same 8 vCPU/32 GB.
+	# nested virtualization at the same 8 vCPU/32 GB. n2 is also this pool's
+	# original family, so it is already proven here.
 	gcloud container node-pools create e2e \
 		--project="${PROJECT}" \
 		--cluster="${CLUSTER}" \
