@@ -73,12 +73,8 @@ const defaultRunnerGroupID = 1
 const defaultPollBackoff = 2 * time.Second
 
 // minPollInterval is the floor on the time between two polls that deliver nothing (a
-// 202), so a server that answers "nothing to deliver" promptly (a GHES tenant with a
-// short poll window, an intermediary that terminates the long poll, a backend that
-// declines to hold a zero-capacity poll) cannot spin the loop into a request storm.
-// It is a floor on the interval, not a sleep per poll: only a 202 that came back
-// faster than the floor is padded out to it, so a server that really long-polls never
-// waits on it.
+// 202): only a 202 faster than the floor is padded out to it. Why:
+// docs/design/02-architecture.md § 2.2.
 const minPollInterval = 100 * time.Millisecond
 
 // defaultWorkFolder is the runner work directory baked into a JIT config when Config
@@ -991,9 +987,7 @@ func (l *Listener) recordRegisteredLabels(ss *scaleset.RunnerScaleSet) {
 // has not started yet has an offline record that is about to be used, so an unreadable
 // claim set aborts the sweep.
 //
-// It runs synchronously on Start, before the poll loop, so no assignment this listener
-// makes can race it. That puts it on the reconcile path, so the whole sweep is bounded
-// by sweepTimeout.
+// It runs synchronously on Start, before the poll loop, bounded by sweepTimeout.
 func (l *Listener) sweepUnclaimedRunners(ctx context.Context) {
 	if l.cfg.ClaimedRunnerNames == nil {
 		return
@@ -1957,13 +1951,9 @@ func (l *Listener) workerTerminating(ctx context.Context, jobID string) bool {
 // replay the same request forever); and provisionRetry on any other error, so the
 // message redelivers.
 //
-// The deterministic base name ({scaleSet}-{jobID}) collides when a reaped never-started
-// worker left an offline record under it. The first recovery deletes that stale record
-// and re-registers under the SAME base name. Only if the record cannot be reclaimed (a
-// live runner holds it, or a transient delete error) does it fall back to the bounded
-// fresh-name retry, since replaying the colliding name would 409 indefinitely and
-// wedge the queue cursor; the worker pod's own jobID-deterministic name keeps a
-// fresh-name re-register from double-executing.
+// On a conflict with the base name ({scaleSet}-{jobID}) it first reclaims the stale
+// record and re-registers under the same name, and only then falls back to the bounded
+// fresh-name retry. Why that order: docs/design/02-architecture.md § 2.2.
 func (l *Listener) generateJITConfig(ctx context.Context, ssID int, jobID string) (*scaleset.JITRunnerConfig, string, provisionOutcome) {
 	base := l.runnerName(jobID, 0)
 	jit, err := l.cfg.Client.GenerateJITConfig(ctx, ssID, base, l.workFolder)

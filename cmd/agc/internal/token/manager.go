@@ -28,12 +28,9 @@ var RealClock Clock = realClock{}
 
 const refreshLeadTime = 5 * time.Minute
 
-// minRefreshInterval floors the wait between successful token fetches. A token that
-// arrives already inside the refreshLeadTime window (a TTL under 5 minutes, or clock
-// skew against GitHub) computes a non-positive wait, and clamping that to 0 would
-// spin fetch→wait(0)→fetch against the token endpoint. 30s still renews a
-// short-TTL token well ahead of a 1-minute expiry. Failed fetches use the
-// exponential backoff instead.
+// minRefreshInterval floors the wait between successful token fetches, so a token
+// already inside refreshLeadTime cannot spin the fetch loop. Failed fetches use the
+// exponential backoff instead. Why 30s: docs/design/02-architecture.md § 2.2.
 const minRefreshInterval = 30 * time.Second
 
 // MetricsRecorder is implemented by runnercore.Metrics to record token events.

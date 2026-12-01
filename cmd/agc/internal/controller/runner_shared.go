@@ -98,11 +98,9 @@ func wakeReconciler(wake chan<- event.GenericEvent, namespace, name string) {
 // an early return that skips the write); a listener-only condition is pushed once and
 // never re-derived, so a lost drain would leave it missing until the next transition.
 //
-// Entries are keyed by owner then condition type, so only the latest push per type is
-// retained and a stale condition cannot resurrect over a newer one. drainConditions
-// re-applies each retained condition every reconcile and drops it once the live
-// status reflects it; the reconciler is the sole writer of these conditions, so
-// re-applying one never fights another writer.
+// Entries are keyed by owner then condition type, keeping only the latest push per
+// type; drainConditions re-applies each every reconcile and drops it once the live
+// status reflects it. Why that is safe: docs/design/02-architecture.md § 2.2.
 type pendingConditions struct {
 	mu sync.Mutex
 	m  map[types.NamespacedName]map[string]metav1.Condition
