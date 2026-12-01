@@ -133,6 +133,19 @@ new_repo
 replace_line 7 $'\t// comment line edited'
 run_gate "an uncommitted edit inside the long block fails" 1
 
+new_repo
+git -C "$WORK" mv old.go moved.go
+branch_commit
+run_gate "a renamed file with an untouched long block passes" 0
+
+new_repo
+git -C "$WORK" mv old.go moved.go
+awk 'NR == 7 { print "\t// comment line edited"; next } { print }' "$WORK/moved.go" >"$WORK/moved.go.new"
+mv "$WORK/moved.go.new" "$WORK/moved.go"
+branch_commit
+run_gate "an edit inside the long block of a renamed file fails" 1
+expect_out "it names the new path" 'moved.go:4: in-body comment block is 8 lines'
+
 # --- what is out of scope ----------------------------------------------------
 
 new_repo

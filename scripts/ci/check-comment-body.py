@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import os
+import re
 import subprocess
 import sys
 
@@ -39,6 +40,29 @@ def in_scope(path: str) -> bool:
     except (OSError, UnicodeDecodeError):
         return False
     return not cp.GENERATED_HEADER_RE.search(head)
+
+
+def added_lines(base: str) -> dict[str, set[int]] | None:
+    """Map each changed path to its added line numbers, pairing renames so a moved file adds none."""
+    rc, out = cp.git("-c", "core.quotePath=false", "diff", "--unified=0", "--find-renames",
+                     "--diff-filter=d", "--no-color", "--no-ext-diff",
+                     "--src-prefix=a/", "--dst-prefix=b/", base)
+    if rc != 0:
+        return None
+    added: dict[str, set[int]] = {}
+    path, prev = None, ""
+    for line in out.splitlines():
+        header, prev = prev.startswith("--- ") and line.startswith("+++ "), line
+        if header:
+            path = line[6:] if line.startswith("+++ b/") else None
+            if path is not None:
+                added.setdefault(path, set())
+            continue
+        m = re.match(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", line)
+        if m and path is not None:
+            start, count = int(m.group(1)), int(m.group(2) or "1")
+            added[path].update(range(start, start + count))
+    return added
 
 
 def main() -> int:
@@ -67,22 +91,20 @@ def main() -> int:
             return 0
         rc, sha = cp.git("rev-parse", "--verify", "--quiet", f"{base}^{{commit}}")
         base = sha.strip() if rc == 0 and sha.strip() else base
-        rc, out = cp.git("-c", "core.quotePath=false", "diff", "--name-only", "--diff-filter=d", base)
-        if rc != 0:
+        added = added_lines(base)
+        if added is None:
             print(f"check-comment-body: git diff against {base} failed", file=sys.stderr)
             return 2
         _, untracked = cp.git("-c", "core.quotePath=false", "ls-files", "--others", "--exclude-standard")
         new = {f for f in untracked.splitlines() if f}
         print(f"check-comment-body: Go lines added since {base[:12]}", flush=True)
-        for path in sorted({f for f in out.splitlines() if f} | new):
+        for path in sorted(set(added) | new):
             if not in_scope(path):
                 continue
             if path in new:
                 spec.append(f"{path}\t*")
-                continue
-            added = cp.added_line_numbers(base, path)
-            if added:
-                spec.append(f"{path}\t{','.join(map(str, sorted(added)))}")
+            elif added[path]:
+                spec.append(f"{path}\t{','.join(map(str, sorted(added[path])))}")
 
     cmd = [args.bin] + (["-report"] if args.all else [])
     rc = subprocess.run(cmd, input="\n".join(spec) + "\n", text=True, check=False).returncode
