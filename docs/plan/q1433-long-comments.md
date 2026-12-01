@@ -372,7 +372,7 @@ One heading per slice keeps parallel PRs out of each other's hunks.
 #### A2-10
 
 - `scripts/release/check-candidate-covers-main.sh:13`, 12 lines, `docs/operations/release.md`
-- `scripts/fetch/backfill-image-content.sh:5`, 11 lines, `docs/development/testing.md`
+- `scripts/fetch/backfill-image-content.sh:5`, 13 lines, `docs/development/testing.md`
 - `scripts/lib/registry-mirror.sh:23`, 9 lines, `docs/operations/kata-dind-workloads.md`
 - `scripts/updatecli/cosign-release-sha256.sh:12`, 9 lines, `docs/development/dependency-updates.md`
 
