@@ -162,7 +162,7 @@ Whether the apiserver admits the pod is decided only by the namespace Pod Securi
 
 **Fix.** Decide which statement is authoritative.
 To deliver the documented property, make the namespaced-kind gate evaluate the Pod Security Standards baseline level rather than one boolean: when rejectPrivileged is true in validateReservedPodFields, reject capabilities.add outside the baseline set, hostPath volumes, hostPort, procMount other than Default, Unconfined seccomp or AppArmor, and non-baseline sysctls on the pod and every container and init container, and add a table case per field to the existing validateReservedPodFields tests in cmd/gmc/internal/webhook/v2/runnertemplate_webhook_test.go.
-If the narrower check is kept by design, correct docs/design/05-security.md:884, docs/operations/kata-dind-workloads.md:45, :176 and :293 and deploy/templates/kata-dind/template.yaml:30-32 to say that a tenant in a privileged-profile namespace can author any pod shape short of privileged: true and the reserved host-namespace fields, so platform ownership of the template does not pin the worker shape there.
+If the narrower check is kept by design, correct docs/design/05-security.md:884, docs/operations/kata-dind-workloads.md:45, :176 and :293 and deploy/templates/kata-dind/template.yaml:33-35 to say that a tenant in a privileged-profile namespace can author any pod shape short of privileged: true and the reserved host-namespace fields, so platform ownership of the template does not pin the worker shape there.
 
 **Resolved in `v2.0.0` by enforcing, not by correcting the docs.** The namespaced-kind webhook now evaluates the whole `podTemplate` against the Pod Security Standards `baseline` level on every profile, through the upstream evaluator (`k8s.io/pod-security-admission/policy` v0.37.2, vendored) and not the hand-written field list sketched above, so the webhook and a `baseline` namespace cannot drift on what `baseline` means.
 The evaluation is pinned to Pod Security Standards 1.37 and does not use the library's latest version: at latest, a Dependabot bump of `k8s.io/pod-security-admission` that carried a stricter check would refuse, in a minor release, a manifest the previous one admitted.
@@ -175,7 +175,7 @@ The rule and the volume-type rule have one install-wide opt-out, the GMC flag `-
 It exists because admission is conjunctive: a platform's own `ValidatingAdmissionPolicy` or policy engine cannot admit a template this webhook refuses, so without the flag a platform that already decides tenant pod shape, more finely than baseline-or-nothing, would lose that decision to a rule it cannot configure.
 With the flag set and no such policy, the finding stands as audited, and so does the volume-source finding below, which the same flag covers; the flag does not reach the API-credential rule.
 
-**Evidence.** `docs/operations/kata-dind-workloads.md:45`, `docs/operations/kata-dind-workloads.md:176`, `docs/operations/kata-dind-workloads.md:293`, `deploy/templates/kata-dind/template.yaml:30`, `docs/design/05-security.md:884`, `docs/design/appendix-h-v2-api-decomposition.md:449`, `cmd/gmc/internal/webhook/v2/runnertemplate_webhook.go:81`, `docs/design/05-security.md:754`, `docs/operations/runner-template-library.md:126`.
+**Evidence.** `docs/operations/kata-dind-workloads.md:45`, `docs/operations/kata-dind-workloads.md:176`, `docs/operations/kata-dind-workloads.md:293`, `deploy/templates/kata-dind/template.yaml:33`, `docs/design/05-security.md:884`, `docs/design/appendix-h-v2-api-decomposition.md:449`, `cmd/gmc/internal/webhook/v2/runnertemplate_webhook.go:81`, `docs/design/05-security.md:754`, `docs/operations/runner-template-library.md:126`.
 
 ### FQDN-mode EgressProxy policy admits any hostname a tenant puts in ActionsGateway.spec.githubURL, without consulting the platform egress allowlist
 
@@ -873,7 +873,7 @@ Neither ruleset targets tags (read 2026-11-11), so as far as the rulesets go eit
 The bound and the control, the same `v*` tag ruleset the first four need, are in [05-security.md](../design/05-security.md#who-can-start-a-release-is-held-by-a-headcount-not-a-control); moving tool execution out of the writing job is [Q1341](../queue/Q1341.md).
 The sandboxed fixture-module test above was not run: the run log already shows tool code executing beside the credential, which is what it would establish.
 
-**Evidence.** `.github/workflows/dependabot-go-sync.yml:63`, `.github/workflows/dependabot-rebase-stale.yml:83`, `scripts/ci/dependabot-rebase-stale.sh:473`, `Makefile:631`, `.github/workflows/dependabot-go-sync.yml:11`, `docs/development/go-workspaces.md:259`.
+**Evidence.** `.github/workflows/dependabot-go-sync.yml:63`, `.github/workflows/dependabot-rebase-stale.yml:83`, `scripts/ci/dependabot-rebase-stale.sh:473`, `Makefile:666`, `.github/workflows/dependabot-go-sync.yml:11`, `docs/development/go-workspaces.md:259`.
 
 ### No source-visible control stops a fork pull request from naming a dogfood scale-set label in runs-on
 
