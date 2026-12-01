@@ -82,22 +82,29 @@ A block comment above a target explains a non-obvious prerequisite or ordering, 
 
 ## Where this repo's comments stand
 
-Measured 2026-11-27 at `036f6ccc9`, over tracked first-party source outside `vendor/`, `testdata/`, and generated files.
+Measured over tracked first-party source outside `vendor/`, `testdata/`, and generated files, on 2026-11-27 at `036f6ccc9` and again on 2026-12-01 at `60cb70c4c`, after the comment sweeps.
 Density is comment lines per non-blank code line.
+The second measurement re-runs a reconstruction of the first, which reproduces the first's Go and `Makefile` rows exactly, its shell block count within two and its workflow density within 0.02.
 
-| Source | Density | Comment blocks of 10 lines or more |
-|---|---|---|
-| Go, non-test | 0.50 | 550 |
-| Go, tests | 0.19 | 182 |
-| Shell, non-test | 0.65 | 320 |
-| Workflow YAML | 0.69 | 88 |
-| `Makefile` | 1.04 | 13 |
+| Source | Density, before | Density, after | Blocks of 10 lines or more, before | After |
+|---|---|---|---|---|
+| Go, non-test | 0.50 | 0.44 | 550 | 365 |
+| Go, tests | 0.19 | 0.17 | 182 | 59 |
+| Shell, non-test | 0.65 | 0.47 | 320 | 186 |
+| Workflow YAML | 0.69 | 0.56 | 88 | 9 |
+| `Makefile` | 1.04 | 0.88 | 13 | 0 |
 
-Comments cite a backlog ID 5,139 times, and 4,915 of those citations (96%) name an ID with no row left in `docs/queue/`.
-The longest doc comment on a function is 98 lines, above `Admit` in `cmd/agc/internal/provisioner/admission.go`: three headed sections of design argument, a rejected alternative with its measurements, and eight backlog IDs.
-Most of it argues for the design, which is a `docs/design/` page a caller of `Admit` could be pointed at in one line.
+Before the sweeps, comments cited a backlog ID 5,139 times, and 4,915 of those citations (96%) named an ID with no row left in `docs/queue/`.
+After them, `scripts/ci/check-comment-provenance.sh --all --report` finds nothing in 68,063 comment lines.
 
-So **do not match the density of the file you are editing.** The surrounding comments are the thing this page exists to stop, and matching them reproduces it.
+What is still long, sized by kind with the provenance gate's lexers at the same commit: 235 file headers over ten lines, 28 of them over 30; 59 doc comments of eighteen lines or more, the longest the 70-line one above `PodScheduling` in `api/v2/scheduling_types.go`, which renders into the API reference; and eleven comments of ten lines or more inside a function.
+The count inside functions is a floor, since that census does not see a function literal assigned at package level.
+[Q1455](../queue/Q1455.md) carries the headers over 30, the eleven, and a read of the doc comments.
+
+Most of the Go blocks that remain are doc comments, which have no limit but the contract.
+The sweeps cut the long blocks they reached to a contract and a pointer, without recording which of the 59 above they kept on purpose, and moved 129 blocks of design argument, the ones with no other copy, to `docs/` pages; the doc comment above `Admit` in `cmd/agc/internal/provisioner/admission.go` went from 98 lines to 22, a contract and a pointer to its design section.
+
+So **do not match the density of the file you are editing.** The tree is still denser than this page asks for.
 Write new comments to this page, trim a comment when you change the code it describes, and leave the rest for a change that is about comments.
 
 ## What enforces this
