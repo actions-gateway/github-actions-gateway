@@ -243,7 +243,8 @@ The mechanics here:
   It arbitrates green-ness, freshness, and the jointly-red case.
   It does **not** decide whether a change should land; the enqueue does, so who may enqueue is the whole merge policy.
 - **The dispatcher may make a first enqueue only for a PR the posture routes to it.** `merge-posture.py --route actions-gateway/github-actions-gateway <pr> --head=<sha>`, in the skill's `scripts/`, prints `agent` or `maintainer` for that head.
-  `--head` is required and is the full SHA the enqueue is pinned to: GitHub updates a PR's file list a moment after a push, so a route with no head named can answer for the commit before it.
+  `--head` is required and is the full SHA the enqueue is pinned to; without it the script prints usage and exits 2, which is no route.
+  GitHub updates a PR a moment after a push, so run the route in a later call than the push: while GitHub still holds another head the script exits 2 and names it, and the answer is to run it again, not to enqueue.
   An `agent` answer also names the classes it cannot read off paths, and the dispatcher judges the diff for each; any yes routes the PR to the maintainer.
   A PR routed `maintainer` is enqueued by the maintainer from the PR's web UI, after their review.
   Workers never make a first enqueue, whatever the route says.
