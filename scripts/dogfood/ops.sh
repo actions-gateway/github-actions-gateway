@@ -5,7 +5,9 @@
 # kubectl call, like the setup/start/stop lifecycle scripts. That pinning is
 # the safety layer: the prod-guard hook does not parse the kubectl/gcloud
 # commands inside a `bash scripts/...` invocation
-# (docs/development/kind-iteration.md § Verify the resolved target).
+# (docs/development/kind-iteration.md § Verify the resolved target). So no
+# PROD_GUARD_OVERRIDE belongs inside: an op is reviewed once here instead of
+# overridden per command.
 #
 # Idempotent + safe to re-run: a pool resize to the current node count is a
 # no-op, `helm upgrade --install` and `kubectl apply` converge, `rollout

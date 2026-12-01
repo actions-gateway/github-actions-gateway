@@ -80,9 +80,9 @@ E2E_SYSTEM_NODES="${E2E_SYSTEM_NODES:-2}"
 # enforce_kata_egress — remove the allow-all `e2e-open-egress` policy when the
 # Kata overlay is selected. That overlay ships no such policy, but an absent
 # manifest is not a deletion: `kubectl apply -k` does not prune, and
-# e2e-stop.sh leaves the tenant's NetworkPolicies standing so a window can be
-# reopened without re-deriving them. --ignore-not-found because the steady
-# state is that it is already gone.
+# e2e-stop.sh leaves the tenant's NetworkPolicies standing. Left in place,
+# every Kata worker keeps open egress the manifests deny, and no gate off the
+# cluster can see it. --ignore-not-found because it is usually already gone.
 #
 # The dind variant is untouched: that overlay OWNS the policy, and the apply
 # above has just (re)created it.

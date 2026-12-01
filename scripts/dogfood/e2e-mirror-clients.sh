@@ -19,8 +19,11 @@
 # are still up. The kubelet's probes are exempt: by node address, or, where the
 # probe's source is an address no pod or node lists, by what the proxy logged
 # (every request a `kube-probe/` `GET /v2/`; see grade_clients for why that is
-# safe). Neither is pattern-matched on the address itself: an address assumed
-# to be a host is an address not checked.
+# safe). Whatever that source is, it passes the mirror's ingress policy, whose
+# only peer is a namespace selector: e2e-start.sh applies the policy and then
+# waits for Available, which needs those probes. Neither exemption is
+# pattern-matched on the address itself: an address assumed to be a host is an
+# address not checked.
 #
 # Required env vars (export before running):
 #   PROJECT   GCP project ID

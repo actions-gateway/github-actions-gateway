@@ -17,7 +17,8 @@
 # Sourced with E2E_SETUP_LIB_ONLY=1 so main() does not run; `gcloud`, `kubectl`,
 # `helm`, `security` and `xxd` are stubbed, so no cluster, no keychain and no
 # billable create. confirm_or_exit and gke_get_credentials_and_verify run for
-# real against those stubs.
+# real against those stubs: they are the two gates standing between a
+# fat-fingered run and someone else's cluster.
 set -euo pipefail
 shopt -s inherit_errexit
 

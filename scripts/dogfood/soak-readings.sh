@@ -92,8 +92,8 @@ fi
 # `not-taken` gets its own symbol and is never a failure: a window that could
 # not produce a reading has said nothing about the criterion.
 #
-# A literal `|` in a detail ends the markdown cell early and silently shifts
-# every column after it, so it is escaped here.
+# A `|` in a detail (kubectl and gcloud output, which this repo does not
+# control) ends the markdown cell and shifts every column after it.
 jq -r '
 	def cell: tostring | gsub("\\|"; "\\|");
 	.[] |

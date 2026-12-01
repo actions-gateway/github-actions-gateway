@@ -25,7 +25,8 @@
 # keychain and no billable create, and REPO_ROOT is repointed at a fixture tree
 # so preflight runs a stub rather than the real validate-cluster.sh.
 # confirm_or_exit and gke_get_credentials_and_verify run for real against those
-# stubs.
+# stubs: they are the two gates standing between a fat-fingered run and someone
+# else's cluster.
 #
 # Deliberately untested, because the repoint puts the chart path, the
 # git-archive directory and the Athens overlay under the fake root: the CRD

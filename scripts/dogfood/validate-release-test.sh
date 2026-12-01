@@ -10,7 +10,9 @@
 # a run dispatched into a busy concurrency group parks in its single pending
 # slot, where the next push to main cancels it, after the node scale-up, RC
 # deploy and e2e AGC; and a missing .build/cosign aborts the CRD-smoke leg
-# after a full cluster cycle. dispatch_e2e_run carries the run-scoped routing
+# after a full cluster cycle. Both checks therefore run before any billable
+# work, and the paths that regress (in-flight wait, timeout, missing or
+# overridden cosign) are asserted. dispatch_e2e_run carries the run-scoped routing
 # (the `runner` input): a dispatch that dropped it would re-run the matrix on
 # GitHub-hosted runners and validate nothing.
 #

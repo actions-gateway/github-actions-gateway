@@ -73,8 +73,8 @@ MIRROR_CONTAINER="registry"
 # parses a fixed shape rather than curl's or the registry's prose.
 #
 # Every curl carries `|| true`, so a refused connection does not end the pod
-# before the later probes run: it surfaces as an empty value, which the grader
-# reports as an unreported check.
+# before the later probes run: its value is whatever curl printed for a request
+# that got no response (`000` on curl 8.7.1), which the grader fails.
 mirror_probe_script() {
 	local ns="$1" row instance repo ref
 	local accept='application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json'

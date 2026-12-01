@@ -6,7 +6,9 @@
 #
 # validate-candidate.yml dispatches the gate the moment a candidate tag is
 # pushed, and publish.yml starts from the same push, so nothing else orders the
-# gate's deploy after the six images it pulls.
+# gate's deploy after the six images it pulls. A deploy that wins the race
+# fails `kubectl rollout status` in start.sh, a gate failure that says nothing
+# about the candidate.
 #
 # The publish run is found by the tag's name and commit and the push event: a tag
 # push records the tag as the run's branch, so a manual dispatch cannot stand in
