@@ -225,7 +225,8 @@ func Split(lines []string) (*Doc, error) {
 // bindings are malformed is encoded, reaches the merge with empty keys, and is
 // refused there as unparseable — one uncertain merge taking the fallback,
 // rather than every malformed bullet colliding on a single empty key. Tightening
-// this to match MarkerKey would turn that refusal into a silent collision.
+// this to match MarkerKey would stop such a run being a list at all: Split
+// would carve it as prose, where the merge is by line position.
 func encode(run []string, offset int) (*List, bool, error) {
 	list := &List{}
 	pend, pendN := "", 0
