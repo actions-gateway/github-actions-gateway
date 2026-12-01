@@ -244,22 +244,10 @@ jobs:
           build-args: |
             REVISION=${{ github.sha }}
             VERSION=${{ steps.tag.outputs.tag }}
-          # Release images build every layer from source — NO build cache.
-          # A `cache-from: type=gha` would let layers of a signed,
-          # released image be served from the PR-populated GHA BuildKit cache
-          # rather than the tagged source: a poisoned cache entry (writable by any
-          # PR build) would be baked into the release and keyless-signed as the
-          # publish identity. `no-cache: true` closes that supply-chain surface;
-          # the extra build minutes are acceptable on the rare release path.
-          #
-          # That also means this leg executes the Dockerfile's `deps` stage for
-          # real, compiling the whole vendored tree rather than just this
-          # binary's dependency closure — the stage exists to make the e2e bake's
-          # cache reusable across runs, and an uncached release build cannot
-          # benefit from it. Measured cost is a couple of minutes on the smaller
-          # legs (proxy/worker/wrapper), well inside this job's 30-minute
-          # timeout, and it is the price of e2e exercising the exact same
-          # Dockerfile the release builds from.
+          # Never cache a release build: a PR-writable cache layer would be
+          # signed as the publish identity. Why, and the cost:
+          # docs/operations/release.md § "Build inputs and the signer binary
+          # are integrity-checked".
           no-cache: true
           # Disable buildx's default provenance attestation (mode=max for public
           # repos): it is UNSIGNED and would embed extra attestation manifests in

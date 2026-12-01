@@ -23,8 +23,7 @@ const abandonedForceCancelTimeout = 30 * time.Second
 // forceCancelAbandonedRun force-cancels the run of an acquired-but-never-run job, which
 // nothing else will ever report, and registers it for automatic re-run once the owner
 // can place a worker pod again. It is a standalone REST force-cancel with no prior
-// plain cancel, which alone is sluggish against an orphaned acquire. Both tiers run the
-// same call.
+// plain cancel. Both tiers run the same call.
 //
 // Best-effort: on an unknown identity or a refused call GitHub's unstarted-job timeout
 // remains the backstop, so every outcome is logged and counted, none returned.

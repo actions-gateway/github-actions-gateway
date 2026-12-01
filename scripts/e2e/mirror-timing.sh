@@ -7,48 +7,10 @@
 # two arms overlap. What the reading means for an operator, and what it does not
 # decide: docs/operations/kata-dind-workloads.md#choosing-a-mirror-topology.
 #
-# THE FETCHES ARE INTERLEAVED rather than run as two passes, because two passes
-# put every miss before every hit and any drift in the network over the run
-# lands entirely on the difference. Each hit is deliberately NOT taken
-# immediately after its own miss either, which would time the most favourable
-# moment a hit ever has.
-#
-# COLDNESS CANNOT BE VERIFIED FROM HERE. The references below are chosen because
-# the suite does not pull them, but nothing in the job can ask the mirror what
-# it already holds. A reference the cache already had reports a "miss" that is
-# really a hit, which NARROWS the apparent gap — so a contaminated sample
-# under-reports the channel and never invents one. Every sample is printed
-# rather than only the summary, so a miss arm holding a hit-shaped outlier is
-# visible to whoever reads it.
-#
-# READ WHICH VERDICT THAT PROTECTS. A gap that survives contamination is real,
-# so SEPARATED is trustworthy. It buys OVERLAPPING nothing: contamination is the
-# leading alternative explanation for exactly that null, so a null is the
-# WEAKER reading rather than the safe one, and it is also the likelier outcome.
-# An OVERLAPPING run says the arms did not separate HERE. It does not say there
-# is no channel.
-#
-# CARRY THAT CAVEAT WHEREVER THE VERDICT GOES. When a window's reading is folded
-# into the operator page, the result without "OVERLAPPING is the weaker
-# reading" is worse than no result: an operator reads a null as "no channel"
-# and takes the shared topology on it.
-#
-# THE PROBE WARMS ITS OWN REFERENCES, so it is single-shot per mirror pod. The
-# cache is an emptyDir on a long-lived Deployment and these four references are
-# cold only until this runs once. A second run against a surviving pod has a
-# fully contaminated miss arm and reports a clean-looking OVERLAPPING WITHOUT
-# refusing, which nothing here catches. Only the first reading against a given
-# mirror pod counts.
-#
-# THE WHOLE PROBE RESTS ON ONE ASSUMPTION: that resolving a digest does not warm
-# the blob. blob_digest fetches every manifest before any timing, so if proxy
-# mode prefetched layers on manifest resolution then every blob would be warm
-# before the first "miss" and every run would report OVERLAPPING. It is
-# consistent with the reading measured 2026-08-28 -- manifests overlapped because a
-# pull-through cache revalidates them upstream, while blobs did not -- and with
-# blob content being stored separately, but it has not been measured directly.
-# The printed samples are what would show it: a miss arm indistinguishable from
-# its hit arm on EVERY reference is that failure, not a refuted channel.
+# SEPARATED is the trustworthy verdict and OVERLAPPING the weaker one; carry
+# that caveat wherever a verdict goes. Only the first run against a given
+# mirror pod counts. Why, and the probe's one unmeasured assumption, are on the
+# same page.
 #
 # IT REPORTS AND DOES NOT FAIL, because a timing threshold enforced in CI is a
 # flake generator. The only failure is a reading that could not be taken.

@@ -189,15 +189,9 @@ const (
 	// worker orphaned while the AGC was down. It is applied as the pod's
 	// activeDeadlineSeconds, so the kubelet enforces it with no live AGC.
 	//
-	// Twelve hours is 2× GitHub's own 360-minute default job timeout, the anchor
-	// design/03-api-contracts.md (maxWorkerLifetime) gives; the operator view is in
+	// Twelve hours is 2× GitHub's own 360-minute default job timeout; why not lower:
+	// design/03-api-contracts.md (maxWorkerLifetime). The operator view is in
 	// operations/troubleshooting.md.
-	//
-	// It also strictly tightens a bound GitHub already imposes: a self-hosted job is
-	// terminated at 5 days regardless. Going lower was considered and rejected —
-	// between 8 and 12 hours the affected job population is effectively identical
-	// (both are far past the 6-hour default), so the extra aggression buys little
-	// while making a legitimate long job likelier to die on a default nobody chose.
 	DefaultMaxWorkerLifetime = 12 * time.Hour
 )
 

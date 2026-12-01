@@ -81,6 +81,9 @@ The GMC creates three `NetworkPolicy` objects per tenant in the tenant namespace
 The split (over a single combined policy) closes M-12 — worker pods inherit egress to the proxy and DNS only, not the Kubernetes API server.
 Only the AGC Deployment has API-server egress.
 
+The proxy and AGC metrics ports admit ingress only from namespaces labelled `metrics: enabled`, the convention the chart's own metrics-allow NetworkPolicy uses.
+No policy carries a rule for the kubelet's probes: probe traffic originates from the node, which every CNI this project targets exempts from NetworkPolicy, and node IPs are not portably expressible as a peer.
+
 The policies below are the v1 (`actions-gateway.github.com`) shape, whose names and selectors are fixed because v1 permits one gateway and one proxy pool per namespace.
 **v2 emits the same three policies with the same posture**, per-object rather than per-namespace: the workload and AGC policies are named for the gateway (`<gateway>-workload`, `<gateway>-agc`), the proxy policy for the `EgressProxy`.
 The *selectors* move less than the names do, and only one of the three reaches for an identity label.

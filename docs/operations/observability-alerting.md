@@ -383,6 +383,12 @@ groups:
           description: "The opt-in capacity gate has held slots back from the set's advertised ceiling for 30+ minutes while GitHub was still assigning it work, so runs are waiting on capacity the set is declining to advertise. Read the reason label on actions_gateway_runnerset_worker_capacity_declined for the evidence, and actions_gateway_scaleset_advertised_capacity for what is left."
 ```
 
+**`ActionsGatewayWorkersNotStarting` and `ActionsGatewayWorkersUnschedulable` never count the same pod.** They read opposite halves of the pod's `PodScheduled` condition, so a pod counted as not starting was scheduled.
+They are separate alerts because the remedies do not overlap: an unschedulable worker sends you after a node, an affinity or a taint, and one that will not start sends you after an image.
+The not-starting expression has no v1 twin, because its condition exists only on a v2 `RunnerSet`.
+Its `for` is 10m to match its sibling rather than the kubelet, which reaches `ImagePullBackOff` in about two seconds.
+The signal is trustworthy long before that, but a shorter window would page on a registry blip that the next pull clears.
+
 ---
 
 ## SLO Recording Rules

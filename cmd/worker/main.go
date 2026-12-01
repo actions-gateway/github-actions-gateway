@@ -1,40 +1,11 @@
 // Command worker is the entrypoint wrapper for an ephemeral GitHub Actions
-// runner pod. It bridges the Kubernetes Secret world into the anonymous-pipe
-// world that Runner.Worker expects:
-//
-//  1. Read the job payload from the mounted Secret directory
-//     (PAYLOAD_SECRET_PATH, default /run/secrets/job-payload).
-//  2. Materialize the runner configuration files (.runner, .credentials,
-//     .credentials_rsaparams) from the Secret's "jitconfig" key into the
-//     runner's home directory (RUNNER_HOME_DIR, default /home/runner).
-//     Runner.Worker reads these files at startup via ConfigurationStore.
-//  3. Create two OS anonymous pipes (not FIFOs — inherited file descriptors):
-//     pipe-in (fd 3 in child): wrapper → worker
-//     pipe-out (fd 4 in child): worker → wrapper
-//  4. Start Runner.Worker with three positional args: "spawnclient" and the
-//     inherited FD numbers (3 and 4). Reference: actions/runner v2.327.1
-//     src/Runner.Worker/Program.cs — args.Length must equal 3, args[0] must
-//     be "spawnclient", args[1] is pipeIn (read fd), args[2] is pipeOut
-//     (write fd).
-//  5. Write the job payload as a NewJobRequest message to pipe-in
-//     concurrently (the write blocks until Runner.Worker reads).
-//  6. Drain pipe-out to prevent the worker from blocking on writes.
-//  7. Relay Runner.Worker stdout/stderr to our own stdout/stderr, and relay
-//     termination signals the other way. See terminationRelay.
-//  8. Translate Runner.Worker's exit code, which is 100 on success. See
-//     translateWorkerExitCode.
-//
-// Wire format (ProcessChannel / StreamString in the runner source,
-// src/Runner.Common/ProcessChannel.cs and StreamString.cs):
-//
-//	[4 bytes LE] MessageType (1 = NewJobRequest)
-//	[4 bytes LE] byte-length of body encoded as UTF-16LE
-//	[N bytes]    job payload JSON encoded as UTF-16LE
-//
-// The pipe handles are OS anonymous pipes — not named pipes / FIFOs. On Linux,
-// AnonymousPipeClientStream in .NET opens the pipe by its integer FD number
-// (passed as a string argument). Go's ExtraFiles maps index 0 → fd 3 and
-// index 1 → fd 4 in the child process, which is why those constants are fixed.
+// runner pod. In the classic mode it reads the job payload and JIT config from the
+// mounted Secret, writes the runner's configuration files, and hands the payload to
+// `Runner.Worker spawnclient 3 4` as a ProcessChannel NewJobRequest over two
+// anonymous pipes (ExtraFiles index 0 and 1 are fds 3 and 4 in the child); the
+// scale-set mode runs run.sh --jitconfig instead. Each step and the wire format:
+// docs/design/03-api-contracts.md, "The worker wrapper's hand-off to
+// Runner.Worker". Signals: terminationRelay; exit codes: translateWorkerExitCode.
 package main
 
 import (

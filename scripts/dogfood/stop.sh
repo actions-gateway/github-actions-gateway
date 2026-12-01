@@ -3,24 +3,11 @@
 # dispatches are one-shot, so there is no standing push/PR CI route to revert;
 # resetting the label just makes a later dispatch a safe no-op.
 #
-# Order matters: the system pool carries the tenant AGCs, and an AGC is the
-# only thing that reaps its worker pods. Scaling the pool to 0 with a job in
-# flight strands its workers on billable nodes
-# (docs/operations/troubleshooting.md § "Workers Left Behind by an AGC That Was
-# Down"). So this script routes CI off GAG, waits for the in-flight workers to
-# drain, and only then takes the pool to 0. A drain that does not finish inside
-# DRAIN_TIMEOUT fails the stop rather than scaling down: leaving the small
-# system pool up costs far less than stranding worker nodes, and it keeps the
-# AGC alive to finish reaping.
-#
-# The drain is cluster-wide on purpose: the resize evicts every tenant's AGC,
-# so scoping it to one namespace (WORKER_POD_NAMESPACE) would scale down under
-# another tenant's live workers. e2e-stop.sh scopes its drain because it
-# deletes one gateway and touches no other tenant.
-#
-# On timeout it reports why each pod is stuck and whether the drain was moving,
-# because those take opposite remedies: a converging drain needs a larger
-# DRAIN_TIMEOUT, while a stalled one needs the stuck pods deleted.
+# Routes CI off GAG, waits for in-flight workers cluster-wide to drain, then
+# scales the system pool to 0; a drain that misses DRAIN_TIMEOUT fails the stop
+# without scaling down, and reports why each pod is stuck. Why that order and
+# that scope: docs/operations/release.md § "Stopping the dogfood cluster, and
+# deleting it".
 #
 # Required env vars (export before running):
 #   PROJECT   GCP project ID (e.g. actions-gateway-dogfood)

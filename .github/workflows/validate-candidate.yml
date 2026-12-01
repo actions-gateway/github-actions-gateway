@@ -2,17 +2,9 @@
 # in CI on every release-candidate tag, so its verdict is a job result on the
 # tag rather than a ref a maintainer's machine writes.
 #
-# Two jobs, because trust is anchored on `main`. The GCP provider set up by
-# scripts/dogfood/ci-identity-setup.sh exchanges a token only for THIS file on
-# refs/heads/main, inside the `dogfood-validation` environment. A tag push runs
-# the tag's own copy of this file, and a tag can be cut from any commit, so the
-# `dispatch` job holds no cloud access at all: it dispatches `validate` on `main`
-# with the tag as input. The gate then runs main's scripts against the tag's
-# signed artifacts, which is how the local gate has always run.
-#
-# The runner is GitHub-hosted, never dogfood: the gate scales the dogfood cluster
-# from zero and redeploys the gateway its runners depend on.
-# Plan: the archived CI release-validation plan doc.
+# Two jobs: `dispatch` holds no cloud access and re-dispatches `validate` on
+# main, the only ref the GCP provider trusts, and the runner is GitHub-hosted.
+# Why: docs/operations/release.md § "The gate's CI identity".
 name: validate-candidate
 # The candidate tag, so publish.yml's evidence fetch lists only one release
 # line's runs (scripts/release/fetch-gate-evidence.sh).

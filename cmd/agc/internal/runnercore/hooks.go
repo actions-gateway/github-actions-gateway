@@ -66,19 +66,9 @@ const (
 type AdmitFunc func(ctx context.Context) (release func(AdmitOutcome), ok bool, reason string)
 
 // AdmitReason* are the AdmitFunc rejection reasons, used verbatim as the `reason`
-// label of actions_gateway_jobs_admission_rejected_total. All mean the job was
-// deliberately left queued at GitHub, but they call for different operator action:
-// ceiling → raise maxWorkers/priorityTiers (or accept the throttling); quota →
-// raise the namespace ResourceQuota (see the owner's WorkerQuotaExceeded condition
-// for the binding resource); capacity → the cluster cannot place this owner's
-// worker shape at all (see its WorkerCapacityDeclined condition for which signal
-// said so), so restore the capacity or relax the shape; scaleup → the owner's own
-// spec.scaleUp token bucket is empty, so raise maxPerSecond/burst or accept the
-// ramp.
-//
-// scaleup is the one that clears on its own: the bucket refills at maxPerSecond, so
-// a steady stream of these is the rate limit working rather than a stall. The other
-// three clear only when something changes.
+// label of actions_gateway_jobs_admission_rejected_total. Each leaves the job queued
+// at GitHub; what each asks of an operator: docs/design/04-operational-flows.md
+// § 4.2, step 2a.
 const (
 	AdmitReasonCeiling  = "ceiling"
 	AdmitReasonQuota    = "quota"

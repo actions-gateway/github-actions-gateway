@@ -113,6 +113,7 @@ Operators declare long-running build sidecars that way.
 Because nothing in a pod spec declares that a container "runs forever" (`dockerd` never exits; `busybox true` exits at once), the detection is necessarily a **heuristic** — "a regular, non-runner container may block reaping."
 That is why every outlet is a **non-blocking warning**, never a rejection: an admission `Warning:`, the advisory `PossibleReapBlockingSidecar` condition on the `RunnerSet`, and the `actions_gateway_reap_blocking_sidecar_templates` gauge.
 A per-template `actions-gateway.com/self-exiting-sidecars` name-list annotation acknowledges sidecars the operator asserts exit cleanly, silencing all three for the named containers only (a name-list, not a boolean, so a newly added footgun still warns).
+It mirrors the acknowledgment pattern of `allow-profile-downgrade` and `privileged-profile`: the operator consciously asserts that this sidecar exits, or converts it to a native sidecar, rather than disabling the check wholesale.
 The operator-facing how-to lives in [in-runner image builds § Sidecar containers must be native sidecars](../operations/in-runner-image-builds.md#sidecar-containers-must-be-native-sidecars-q249).
 
 ---

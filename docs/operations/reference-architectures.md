@@ -25,6 +25,11 @@ All three also run on [separate node pools](security-operations.md#recommended-s
 The GMC is pinned to the system pool, `default-pool`.
 The AGCs pin to nothing, and land there because every other pool is tainted.
 Workers run on tainted pools and are pinned to them: the e2e legs' workers to the `e2e` pool, and the standing tenant's to `workers` and `workers-od`.
+`workers` is spot and autoscales from zero, the right default for routine CI, where a preemption only re-runs a job.
+`workers-od` is on-demand and is not autoscaled, because a benchmark wants a fixed node count, and a preemption mid-burst would read as job starvation; it is sized per run and costs nothing at zero.
+Both carry the same taint, so one worker toleration schedules onto either, and both boot from `pd-standard` disks rather than GKE's SSD-class `pd-balanced` default.
+A 100 GB `pd-balanced` boot disk per worker would cap the pool at about four nodes against the 500 GB regional `SSD_TOTAL_GB` quota, while `pd-standard` counts against `DISKS_TOTAL_GB` (4,096 GB), leaving worker capacity bound by CPU and memory.
+The CI jobs are Go builds, tests, lint and envtest, bound by CPU and memory rather than scratch IOPS, so the slower disk suits them; the 100 GB is kept for image-pull scratch.
 The cluster has no egress pool, because its tenants run direct egress with no egress proxy.
 The egress-pool half of the topology was validated on throwaway GKE clusters instead ([per-tenant egress IP reference architecture](../plan/q243-egress-ip-reference-arch.md)).
 

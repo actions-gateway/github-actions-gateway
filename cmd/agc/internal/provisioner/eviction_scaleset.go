@@ -239,10 +239,9 @@ func (p *Provisioner) recoverDisruptedScaleSetWorker(ctx context.Context, target
 	// A worker whose runner started no job carries the identity of the job it was
 	// created for, so its run is spared where another worker started that job or an
 	// idle one can still take it, and the job left without a runner is recovered in its
-	// place. The idle check comes first: this worker was placed, so an idle one beside
-	// it is not waiting on capacity and can take a job. A failed List recovers the pod's
-	// own run: the check only ever withholds an action. Cases:
-	// docs/design/04-operational-flows.md, "Orphaned Running Worker Pod".
+	// place. The idle check comes first, and a failed List recovers the pod's own run.
+	// Why, and the cases: docs/design/04-operational-flows.md, "Orphaned Running Worker
+	// Pod".
 	if pod.Annotations[AnnotationStartedJobID] == "" {
 		neverStarted := !podEverStarted(pod)
 		workers, err := p.liveScaleSetWorkers(ctx, target)

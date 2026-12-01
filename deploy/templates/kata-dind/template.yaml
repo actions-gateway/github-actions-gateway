@@ -195,14 +195,9 @@ spec:
                 # operation not permitted". The fix is to tighten the nested
                 # workload (drop the cap request), NOT to widen this set. Only
                 # add a cap here if a workload genuinely cannot drop it.
-          # Under Kata the limits are the GUEST's whole world: vCPUs come from
-          # CPU limits and guest RAM (page cache included) from memory limits,
-          # with no burst-to-node headroom. A nested kind cluster lives inside
-          # this container, so it gets the even CPU split and the larger memory
-          # share; a dind-derived 3/5 split starved it. Add the RuntimeClass
-          # overhead (250m/160Mi) when sizing nodes: the guest total (4+4 cpu,
-          # 12Gi+overhead) fits one worker per 8-vCPU node. Re-measure for your
-          # own workload: docs/operations/worker-rightsizing.md.
+          # Limits are the Kata guest's whole world; why this split, and node
+          # sizing: docs/operations/kata-dind-workloads.md § "Configure the
+          # worker podTemplate".
           resources:
             requests:
               cpu: "2"

@@ -98,11 +98,9 @@ func wakeReconciler(wake chan<- event.GenericEvent, namespace, name string) {
 // an early return that skips the write); a listener-only condition is pushed once and
 // never re-derived, so a lost drain would leave it missing until the next transition.
 //
-// Entries are keyed by owner then condition type, so only the latest push per type is
-// retained and a stale condition cannot resurrect over a newer one. drainConditions
-// re-applies each retained condition every reconcile and drops it once the live
-// status reflects it; the reconciler is the sole writer of these conditions, so
-// re-applying one never fights another writer.
+// Entries are keyed by owner then condition type, keeping only the latest push per
+// type; drainConditions re-applies each every reconcile and drops it once the live
+// status reflects it. Why that is safe: docs/design/02-architecture.md § 2.2.
 type pendingConditions struct {
 	mu sync.Mutex
 	m  map[types.NamespacedName]map[string]metav1.Condition
@@ -194,20 +192,11 @@ func reconcileRateLimiter() workqueue.TypedRateLimiter[reconcile.Request] {
 // workerPodPhaseChangePredicate restricts a worker-Pod watch to this project's
 // worker pods (those carrying labelKey: LabelRunnerGroup on v1, LabelRunnerSet on v2)
 // and to the events that carry new status for the owning CR: Create, Delete,
-// phase-changing Updates, and four Update edges that change no phase. Generic events
-// and every other Update (status heartbeats) are dropped.
-//
-//   - Preemption: the scheduler stamps DisruptionTarget and deletes the victim, which
-//     can stay Pending through its grace period, so the Delete would otherwise be the
-//     first event, and by then the pod is out of the cache with its workflow-run
-//     identity. The condition is only ever added, so this fires at most once per pod.
-//   - Container restart: the kubelet drops a restarted sidecar's crash from the
-//     status it writes as the pod finishes, so no later phase change carries it.
-//   - Job start stamped after a failure: a kill waiting for its job's start changes
-//     only an annotation when the start arrives. A start on a running worker is not one.
-//   - Memory-limit reason: a reporter's condition follows the worker's failure. The
-//     handler records it and queues no reconcile; it starts a recovery only for a kill
-//     that was waiting for that reason.
+// phase-changing Updates, and four Update edges that change no phase: a newly added
+// preemption DisruptionTarget, a container restart, a job start stamped after a failure, and a
+// memory-limit reason. Generic events and every other Update are dropped. Why each
+// edge: docs/design/04-operational-flows.md, "Why re-running a preempted job is
+// not a double report".
 func workerPodPhaseChangePredicate(labelKey string) predicate.Predicate {
 	hasLabel := func(obj client.Object) bool {
 		_, ok := obj.GetLabels()[labelKey]

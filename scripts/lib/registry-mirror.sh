@@ -20,15 +20,9 @@
 # registry-mirror-wiring ConfigMap),
 # so the address of a cluster-local Service never enters this repo's workflows.
 #
-# docker.io is IN that map, alongside the four hosts whose clients have no
-# mirror setting of their own. The inner dockerd also carries `registry-mirrors`
-# in the same ConfigMap's daemon.json and would serve every Hub pull without
-# help — but buildkit reads neither that nor a rewritten docker ref, and the
-# Dockerfile's `golang` and `docker:29-cli` stages are Hub's. One map covering
-# all five is what keeps the buildkit config complete. Rewriting a Hub ref is
-# therefore redundant rather than wrong, and the implicit forms of Hub's
-# grammar — a bare `alpine`, an implicit `library/` namespace — are resolved
-# below so that redundancy stays correct.
+# docker.io is in the map too, and Hub's implicit forms (a bare `alpine`, an
+# implicit `library/`) are resolved below. Why a Hub ref is rewritten at all:
+# docs/operations/kata-dind-workloads.md § "Wiring the job's image clients".
 # shellcheck shell=bash
 
 # mirror_for HOST — print the mirror endpoint configured for registry HOST, or

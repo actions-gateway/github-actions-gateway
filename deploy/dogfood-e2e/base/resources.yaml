@@ -48,12 +48,9 @@ spec:
   # this tenant has no use for.
   runnerLabels: ["gag-ci-e2e"]
   maxWorkers: 2
-  # Opt in to the placeability rung so the release gate sees it produce a real
-  # verdict: Off, the default, REMOVES WorkerCapacityDeclined rather than
-  # publishing it False. Observe gates intake, but cannot starve this tenant:
-  # clusterCapacity.nodeAutoscaling stays at its Present default, where a
-  # decline needs the autoscaler's OWN declination, which a pool with budget
-  # headroom does not produce. So the NEGATIVE verdict stays undriven here.
+  # Observe so the release gate's capacity leg sees a real verdict; why it
+  # cannot starve this tenant: docs/operations/release.md § "The legs the gate
+  # runs", step 4.
   # TODO(Q1025): drive the negative verdict on real infra.
   capacityGate:
     mode: Observe

@@ -1,18 +1,8 @@
 # One falcondev cache server per tenant, in the tenant's namespace, so its
-# storage counts against that tenant's ResourceQuota. Design and
-# trust model: docs/plan/q215-worker-cache.md.
-#
-# Token validation stays on (SKIP_TOKEN_VALIDATION unset): the server takes each
-# job's cache scope from the signed ACTIONS_RUNTIME_TOKEN, which is the whole
-# defence against an untrusted pull request writing a scope it was not granted.
-# MANAGEMENT_API_KEY stays unset too, which leaves v10's /management-api off.
-#
-# API_BASE_URL is the URL the server hands back in upload and download links,
-# so it must be the fully qualified Service name: the AGC's default NO_PROXY
-# exempts svc.cluster.local and nothing shorter, so a bare `gha-cache` would be
-# sent to the egress proxy. The namespace in it is a placeholder that the
-# tenant kustomization's replacement fills in (see ../example).
-#
+# storage counts against that tenant's ResourceQuota. Token validation stays on
+# and the management API off; API_BASE_URL must be the fully qualified Service
+# name. Why each: docs/operations/in-cluster-cache.md. The namespace in it is a
+# placeholder the tenant kustomization's replacement fills in (see ../example).
 # The image is distroless with no USER, so the pod sets a non-root uid itself,
 # and every path the server writes is under the /data volume.
 apiVersion: apps/v1

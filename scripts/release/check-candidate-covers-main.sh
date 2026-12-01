@@ -7,21 +7,8 @@
 # `to-ref`, 1 when it no longer does, 2 on a usage or git error.
 #
 # It runs post-merge on `main`, from release-freeze-watch.yml, never on a pull
-# request, and it is author-blind. The reasons and the measurements behind them
-# are in this script's row in scripts/README.md.
-#
-# Tag creation fires no `pull_request` event, so a check on that trigger is also
-# blind to a candidate cut after the branch last moved: measured on the 29 firing
-# pull requests since `v1.3.0-rc.1`, 2 had heads predating the tag they went on to
-# invalidate (one by four days, one by thirteen minutes). Post-merge on `main`
-# both halves are facts rather than predictions, and the trigger is the event that
-# flips the answer, the way autoscaler-drift.yml picks its own.
-#
-# The reference is the newest prerelease tag, not the commit a candidate was
-# validated at, so nothing has to be declared: `v1.6.0-rc.1` was never validated
-# at all, and a check keyed on a recorded validation would have had nothing to
-# key on. resolve_prepared_release derives an outstanding candidate from tags
-# alone on the same reasoning.
+# request; it is author-blind, and the candidate is the newest prerelease tag,
+# so nothing is declared. Why: docs/operations/release.md § "2. Tag and push".
 set -euo pipefail
 shopt -s inherit_errexit
 

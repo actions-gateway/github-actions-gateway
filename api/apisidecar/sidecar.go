@@ -37,9 +37,8 @@ const RunnerContainerName = "runner"
 // warns, so a blanket opt-out cannot let the next footgun through silently. Naming a
 // sidecar here silences all three reap-blocking-sidecar outlets (the admission
 // warning, the RunnerSet PossibleReapBlockingSidecar condition, and the metric) for
-// that sidecar only. It mirrors the allow-profile-downgrade / privileged-profile
-// acknowledgment pattern: the operator must consciously assert "this one exits" (or
-// convert it to a native sidecar) rather than disable the check wholesale.
+// that sidecar only. The acknowledgment pattern it follows:
+// docs/design/appendix-b-worker-isolation.md §B.5.
 const SelfExitingSidecarsAnnotation = "actions-gateway.com/self-exiting-sidecars"
 
 // ReapBlocking returns the sorted names of the regular sidecar containers in a worker

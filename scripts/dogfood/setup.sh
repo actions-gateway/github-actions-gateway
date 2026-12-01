@@ -133,13 +133,8 @@ create_worker_pool() {
 	fi
 	echo "Creating spot worker node pool (autoscaling 0->8)..."
 	# Taint keeps GMC/AGC/proxy off worker nodes; worker pods tolerate it.
-	# disk-type=pd-standard (HDD), NOT the GKE default pd-balanced (SSD-class):
-	# pd-balanced counts against the 500 GB regional SSD_TOTAL_GB quota, so a
-	# 100 GB balanced boot disk per worker caps the pool at ~4 nodes. pd-standard
-	# counts against DISKS_TOTAL_GB (4096 GB) instead, so worker capacity is
-	# CPU/mem-bound (200 CPU quota). The CI job classes are Go
-	# build/test/lint/envtest, CPU/mem-bound rather than scratch-IOPS-bound, so
-	# HDD is fine; the 100 GB size is kept for container-image pull scratch.
+	# pd-standard, not pd-balanced, so the SSD quota does not cap the pool:
+	# docs/operations/reference-architectures.md § "Gated every release".
 	gcloud container node-pools create workers \
 		--project="${PROJECT}" \
 		--cluster="${CLUSTER}" \
@@ -165,15 +160,9 @@ create_worker_od_pool() {
 		return
 	fi
 	echo "Creating on-demand worker node pool (fixed size, starts at 0)..."
-	# The `workers` pool above is spot, the right default for routine CI (cheap,
-	# and a preemption just re-runs a job) and the WRONG shape for a benchmark,
-	# where preemption mid-burst reads as job starvation. This pool is on-demand.
-	# Deliberately NOT autoscaled: a benchmark wants a fixed, known node count so
-	# the capacity under test is a constant. Size it per run with
-	# `ops.sh pool-scale workers-od <n>` and return it to 0 afterwards; at 0 nodes
-	# it costs nothing, so it is safe to leave in place between campaigns.
-	# pd-standard for the same quota reason as `workers`, and the same taint so
-	# the identical worker-pod toleration schedules onto either pool.
+	# On-demand and not autoscaled, for benchmarks; same taint and disk as
+	# `workers`. Why: docs/operations/reference-architectures.md § "Gated every
+	# release". Size it per run with `ops.sh pool-scale workers-od <n>`, then 0.
 	gcloud container node-pools create workers-od \
 		--project="${PROJECT}" \
 		--cluster="${CLUSTER}" \

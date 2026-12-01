@@ -618,14 +618,8 @@ func (r *RunnerSetReconciler) stopScaleSetListener(key types.NamespacedName) {
 // reported when the listener ensured the set; nil means no observation yet, which is
 // not "the server returned no labels", and leaves the condition untouched.
 //
-// It is compared on every reconcile, not once at listener start, because an operator
-// appending a label diverges after it: the scale set is reused by name, so the
-// listener does not restart and nothing re-registers. (A GHES appliance below 3.21
-// drops the labels past the first at creation.) Reporting is the whole remedy, since
-// a labels PATCH is accepted and discarded.
-//
-// Advisory: it never gates Ready. The set still serves every job targeting the labels
-// that did register, and a job targeting one that did not stays queued at GitHub.
+// Compared on every reconcile, not once at listener start, and advisory: it never
+// gates Ready. Why: docs/design/appendix-h-v2-api-decomposition.md §H.7.
 func (r *RunnerSetReconciler) applyRunnerLabelsCondition(rs *v2.RunnerSet, registered []string) {
 	if registered == nil {
 		return

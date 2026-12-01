@@ -1,43 +1,18 @@
 // Package controller implements the RunnerSet reconciler.
 //
+// Why each namespaced grant below is as narrow as it is: docs/design/05-security.md
+// § What the AGC's namespaced grants are for; the cluster-scoped runtimeclasses read
+// is § The AGC's cluster-scoped read surface.
+//
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;create;update;patch;delete
-// serviceaccounts get-only: the worker-image registry read presents the worker
-// ServiceAccount's imagePullSecrets when the pod template names none.
 // +kubebuilder:rbac:groups="",resources=serviceaccounts,verbs=get
-// configmaps: the per-RunnerSet guard ConfigMap persisting a scale-set listener's
-// concluded-job state across a hard kill. get/create/update only — reads are
-// uncached (no informer, so no list/watch), and the ConfigMap is owner-ref'd to its
-// RunnerSet, so deletion is the garbage collector's.
 // +kubebuilder:rbac:groups="",resources=configmaps,verbs=get;create;update
-// pods patch: metadata-only annotation stamps — the reaper's deletion-reason mark,
-// the scale-set eviction-recovery claim, and the job-completed-at reap
-// deadline. Never a spec or status write.
 // +kubebuilder:rbac:groups="",resources=pods,verbs=get;list;watch;create;patch;delete
 // +kubebuilder:rbac:groups="",resources=pods/status,verbs=get
-// events: both the core ("") and events.k8s.io grants are required — the
-// new-style recorder (mgr.GetEventRecorder) writes events.k8s.io/v1 Events.
-// get/list on the core group additionally serve the capacity gate on a cluster that
-// can grow, which reads a stuck worker pod's Events for the autoscaler's declination.
-// Core-only because the two groups serve one underlying store; watch is withheld
-// because the reads are field-selected to one pod and uncached, with no Event informer.
 // +kubebuilder:rbac:groups="",resources=events,verbs=get;list;create;patch
 // +kubebuilder:rbac:groups=events.k8s.io,resources=events,verbs=create;patch
-// resourcequotas read-only: the RunnerSet reconciler reads the namespace
-// ResourceQuota to compute the WorkerQuota{Pressure,Exceeded} conditions.
 // +kubebuilder:rbac:groups="",resources=resourcequotas,verbs=get;list;watch
-// pods.metrics.k8s.io read-only: the worker usage sampler lists PodMetrics to
-// aggregate per-RunnerSet CPU/memory peaks for right-sizing. PodMetrics
-// are namespaced, so the per-tenant RoleBinding scopes this to the tenant
-// namespace; the sampler degrades gracefully when metrics-server is absent.
 // +kubebuilder:rbac:groups=metrics.k8s.io,resources=pods,verbs=get;list
-// runtimeclasses read-only: a worker pod's ResourceQuota charge includes its
-// RuntimeClass pod overhead (250m/160Mi on the reference Kata shape), and overhead
-// lives on the cluster-scoped RuntimeClass, not the pod template. Without this the
-// WorkerQuota conditions, the pre-claim gate, and the scale-set capacity integer all
-// under-count a Kata worker. Read-only on a kind that carries no tenant data; the
-// read is fail-open, so an install that has not yet been granted it counts no overhead
-// it would have read from the RuntimeClass. Cluster-scoped, so it is bound by the per-gateway
-// agc-clusterrunnertemplate-reader ClusterRoleBinding, not the tenant RoleBinding.
 // +kubebuilder:rbac:groups=node.k8s.io,resources=runtimeclasses,verbs=get;list;watch
 //
 // The RunnerSet reconciler reads its references (gatewayRef → ActionsGateway,

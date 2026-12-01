@@ -1,24 +1,9 @@
 #!/usr/bin/env bash
 # Delete the dogfood GKE cluster outright — one level beyond `stop.sh`, which
 # scales to 0 nodes and keeps everything inside (restart is `start.sh`, ~5 min).
-# This destroys everything inside the cluster; recreate is a full bootstrap,
-# `setup.sh` plus `e2e-setup.sh` for the e2e tenant (~20 min), not a resume.
-#
-# Deleting is NOT a cost optimisation: a zonal Standard cluster is free, one
-# per billing account, so at 0 nodes `stop.sh` already bills $0.00/hr. Delete
-# when the environment is done with for the foreseeable future, when the
-# cluster has drifted (hand-made pools, hand-patched objects) and recreating is
-# the cheapest way back onto the scripted shape, or when the free
-# zonal-cluster slot is wanted for something else.
-#
-# Survives, so recreate is possible: the GCP project, billing link, enabled
-# APIs, quota, the GitHub App and its installation, and the App private key in
-# the local Keychain. This script deletes ONLY the cluster.
-#
-# Does NOT survive: the GAG control-plane install, all tenant namespaces and
-# CRs, the cert-manager CA and every cert minted from it, the per-tenant
-# metrics PKI, the in-cluster GitHub App secret, and every node pool including
-# any created by hand.
+# Deletes ONLY the cluster. When to delete rather than stop, and what survives
+# a delete: docs/operations/release.md § "Stopping the dogfood cluster, and
+# deleting it".
 #
 # Required env vars (export before running):
 #   PROJECT   GCP project ID (e.g. actions-gateway-dogfood)

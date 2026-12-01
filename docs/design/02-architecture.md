@@ -196,12 +196,14 @@ It runs with RBAC permissions limited to its own namespace and manages the lifec
   The RunnerGroup controller ensures at least one listener goroutine is always running, restarting it if it exits unexpectedly.
   Empty polls are also floored at 100 ms apart (`broker.MinPollInterval`, Q788), so a backend that declines to hold the long poll (a GHES tenant with a short window, an intermediary that terminates it) cannot spin the loop into a request storm GitHub's rate limiter would answer instead.
   The floor costs nothing against a backend that does hold the poll, and it is applied after the idle accounting so it can neither delay nor suppress an idle shutdown.
+  The scale-set listener floors its own empty polls the same way, at 100 ms: only a `202` that came back faster than the floor is padded out to it, so a server that really long-polls never waits on it.
 
   **Reconcile triggers.** Besides reconciling on `RunnerGroup` spec changes, the controller watches the worker Pods its provisioner creates (filtered by the `actions-gateway/runner-group` label, reusing the shared Pod informer).
   A worker-Pod create (job acquired), terminal-phase transition, eviction, or delete re-triggers a reconcile, so `status.activeSessions` and any listener-pushed conditions refresh promptly off the most operationally visible signal — pod churn — rather than going stale until the next spec change or the cache resync.
   The watch is Pods-only by design: a watch on the per-agent Secrets would establish a Secret informer and cache credential material in-process, which the AGC explicitly forbids (see [§5 security](05-security.md), H-2/W3 — Secrets bypass the cache).
   A listener or provisioner goroutine also pushes conditions and Events back to the reconciler over in-process channels; those pushes additionally wake the reconciler directly through a controller-runtime `source.Channel` (Q333), so a condition raised on an otherwise-idle RunnerGroup — one with no pod churn — is drained on the next reconcile rather than lagging up to the cache-resync period.
   A drained condition is retained until the live object is observed to reflect it, so a status write that loses a conflict with a concurrent update does not drop a one-shot listener condition.
+  Only the latest push per owner and condition type is retained, so a stale condition cannot resurrect over a newer one, and the reconciler is the sole writer of these conditions, so re-applying one every reconcile never fights another writer.
   The same wiring backs the v2 RunnerSet reconciler.
 
   This adaptive model means steady-state rate-limit consumption is one session per RunnerGroup (~72 `GET /message` requests/hour), regardless of the configured `maxListeners`.
@@ -346,6 +348,7 @@ It runs with RBAC permissions limited to its own namespace and manages the lifec
     Setting `maxQuotaRetries: 0` disables this path.
 * **Token Manager:** A single background goroutine holds the current GitHub App installation access token in a mutex-protected struct shared across all session goroutines.
   Installation tokens expire after one hour; the Token Manager proactively refreshes at T-5 minutes before expiry.
+  The wait between successful fetches is floored at 30 seconds: a token that arrives already inside that 5-minute window (a TTL under 5 minutes, or clock skew against GitHub) would otherwise compute a wait of zero and spin fetch after fetch against the token endpoint, and 30 seconds still renews a short-lived token well ahead of a one-minute expiry.
   In-flight long-poll connections are unaffected — the token is only consulted when initiating new connections, not mid-connection.
   On refresh failure, the manager retries with exponential backoff (5s → 60s cap) and emits `actions_gateway_token_refresh_errors_total`; if the old token expires before refresh succeeds, in-flight session goroutines will start failing on next reconnection and re-register as the new token becomes available.
 * **Job Lock Renewer:** After a job is acquired, a per-job background goroutine calls `renewjob` on the run service every 60 seconds to keep the job lock alive (GitHub grants a 10-minute window per renewal).
@@ -397,6 +400,13 @@ It runs with RBAC permissions limited to its own namespace and manages the lifec
   So the name goes on the pod as `actions-gateway.com/runner-name`, for the same reason the run identity and the reap deadline do, and the pod becomes the registry — the reaper deregisters the record it names, and the listener's start-up sweep treats a name stamped on a live pod as claimed.
   That claim check is what makes the sweep safe: a worker still `Pending` has an offline record indistinguishable from a stale one, and the REST runner object carries no timestamp to age records by, so pod-claimed-or-not is the only sound test available.
   It reads this set's pods only, and a set whose first label extends this one's has records under this set's prefix, so the sweep first requires the rest of the name to be what this set mints: a job UUID and an optional attempt ([why](05-security.md#cross-tenant-deletion-of-a-runner-record-by-first-label-overlap)).
+  The sweep runs synchronously when the listener starts, before its poll loop, so no assignment the listener makes can race it.
+  That puts it on the reconcile path, so it is bounded at 30 seconds, past which it gives up and the next listener start retries it; nothing depends on it completing, since it is the backstop for records the reap path could not deregister.
+
+  When a job's name collides with a record a reaped, never-started worker left behind, the listener's first recovery deletes that stale record and registers again under the same name.
+  Only when the record cannot be reclaimed, because a live runner holds it or the delete failed transiently, does it fall back to a bounded retry under a fresh name, since replaying the colliding name would answer 409 indefinitely and wedge the queue cursor.
+  The worker pod's own name is derived from the job ID, so registering a fresh runner name cannot run the job twice.
+  A conflict that outlasts the bound gives up on that attempt, and the job joins the deferred re-offers described above.
 
   A deletion whose worker never ran its container stays out of scope on both tiers: the job never ran to a reportable end, so there is no failed job for `rerun-failed-jobs` to act on.
   For a running worker, Q385's SIGTERM relay hands the signal to the runner, which reports its own outcome — but the relay makes the job *conclude* (as `failure`), not succeed, so the Q502 re-run is the repair rather than a double report.

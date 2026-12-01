@@ -487,15 +487,9 @@ dispatch_e2e_run() {
 # `actions-gateway/component: workload` label the shared topology's ingress peer
 # ANDs into its `from` element. A prediction of who that narrowing cuts off.
 #
-# It runs HERE rather than as a step in e2e-reusable.yml beside mirror-timing
-# because it reads the mirror pods' proxy logs and resolves addresses against
-# THIS cluster's pods and nodes, and the e2e job's kubectl addresses the kind
-# cluster `make e2e` stands up, not the dogfood cluster.
-#
-# Never gates. Exit 1 means a client reached a mirror without the label, which
-# predicts breakage for an adopter running the SHARED topology, not for this
-# cluster, which runs the isolated one. So it is reported loudly and the gate
-# continues.
+# Never gates: an unlabelled client is reported and the gate continues. Why it
+# runs here and not in e2e-reusable.yml: docs/operations/release.md § "The legs
+# the gate runs", step 9.
 census_mirror_clients() {
 	echo "Mirror client census (Q1048)..."
 	local rc=0
@@ -729,11 +723,8 @@ dragonfly_interrupted() {
 # and the function returns 0 whatever it finds (what each means:
 # docs/operations/release.md § "The legs the gate runs", step 9).
 #
-# Taken at once, since the two worker probes each wait out a timeout
-# that is the expected answer, and emitted in a fixed order. The seed lane is
-# serial: p2p counts the seed's log lines, which the battery's fetches add to
-# and connect's CONNECTs would. At most three probe pods share the e2e tenant,
-# which with its AGC and two workers is its ResourceQuota's six.
+# Lanes run concurrently and emit in a fixed order; the seed lane is serial
+# because p2p counts the seed's log lines (why, and the pod budget: same page).
 #
 # The traps are what lets Ctrl-C end the gate here: bash starts a background lane
 # with INT ignored, so nothing under it dies of the signal. They replace the

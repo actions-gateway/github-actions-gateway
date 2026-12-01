@@ -30,15 +30,9 @@ const podReasonDeletionByTaintManager = "DeletionByTaintManager"
 // TerminationByKubelet or DeletionByPodGC, or with reason DeletionByTaintManager while
 // the runner container is still recorded Running.
 //
-// TerminationByKubelet is also what the kubelet stamps on a node-pressure eviction and
-// on a kubelet critical-pod preemption; the eviction arm, ordered ahead of this one,
-// keeps the first labelled as an eviction, and the second is a node-side kill of a
-// running job like the shutdown it is grouped with. DeletionByTaintManager follows any
-// untolerated NoExecute taint, so it is taken only while the runner, not a sidecar, is
-// still Running: a live kubelet records the exit first and the deletion arm takes it.
-//
-// PodFailed is required because the kubelet leaves an already-Succeeded pod's phase
-// alone. A worker none of whose containers ever started is excluded on every reason;
+// The eviction arm must run ahead of this one, since it shares TerminationByKubelet.
+// DeletionByTaintManager is taken only while the runner, not a sidecar, is still
+// Running. A worker none of whose containers ever started is excluded on every reason;
 // LostToNodeShutdownBeforeStart routes it to the abandoned handling. The reasoning per
 // reason: docs/design/04-operational-flows.md, "Which disruptions are recovered".
 func LostToNodeShutdown(pod *corev1.Pod) bool {
