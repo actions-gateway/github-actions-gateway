@@ -2739,7 +2739,7 @@
 The same suite passed inside a <code>make check</code> over a tree differing only by one new <code>docs/queue/</code> file about ten minutes earlier, and passed 11 of 11 when run alone a minute later.
 Load average was 82 on 18 cores at the failure and 33 at the rerun.</p>
 <p>Exit 2 is the subject's "could not measure" status, not a finding.
-<strong>Why it could not measure is unknown, because the case discards the subject's output</strong>: <code>scripts/release/check-candidate-covers-main-test.sh:194:  (cd "$INCIDENT" &amp;&amp; "$SUBJECT" 0d9a40cbc &gt;/dev/null 2&gt;&amp;1) || neg_rc=$?</code>, where the positive case beside it keeps <code>inc_out</code> and prints it on failure.
+<strong>Why it could not measure is unknown, because the case discards the subject's output</strong>: <code>scripts/release/check-candidate-covers-main-test.sh:181:  (cd "$INCIDENT" &amp;&amp; "$SUBJECT" 0d9a40cbc &gt;/dev/null 2&gt;&amp;1) || neg_rc=$?</code>, where the positive case beside it keeps <code>inc_out</code> and prints it on failure.
 So the first step is to print the subject's output on this case's failure as the positive case does, which is what turns the next occurrence into a diagnosis.</p>
 <p>The mechanism is unverified; load is a correlation from one sighting, not a cause.</p>
 <p><strong>Reach.</strong> Every <code>make check</code> and every CI run of <code>scripts-test</code>: a red gate on PRs that did not touch release tooling.</p>

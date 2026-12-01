@@ -2736,7 +2736,7 @@
 <h1 id="testingmd-misplaces-the-release-pin-exemptions-and-miscounts-them">testing.md misplaces the release-pin exemptions and miscounts them<a class="headerlink" href="#testingmd-misplaces-the-release-pin-exemptions-and-miscounts-them" title="Permanent link">&para;</a></h1>
 <p><a href="../../development/testing/#the-release-pin-gate">testing.md § The release-pin gate</a> says the pin-bearing pages' noise floor is "two literals, both exempted in the script header".
 Neither half matches the tree, read 2026-11-30 at <code>f844ffadc</code>.</p>
-<p>The exemptions are code in <code>scripts/lib/common.sh</code>, not text in <code>scripts/docs/check-release-pins.sh</code>'s header: <code>scripts/lib/common.sh:438:release_pin_exempt_versions_regexp() {</code> holds the <code>v2.0.0</code> pattern, and <code>scripts/lib/common.sh:507:/^Measured on kind / { next }</code> skips the measurement line.
+<p>The exemptions are code in <code>scripts/lib/common.sh</code>, not text in <code>scripts/docs/check-release-pins.sh</code>'s header: <code>scripts/lib/common.sh:368:release_pin_exempt_versions_regexp() {</code> holds the <code>v2.0.0</code> pattern, and <code>scripts/lib/common.sh:426:/^Measured on kind / { next }</code> skips the measurement line.
 And before the Q1433 comment sweep shortened it, that script's header counted three literals and said the upgrade-source release was exempt "in prose only", so the page's "two" was already behind the script it cited.
 Which exemptions the scan applies today is unmeasured here; count them from <code>common.sh</code> before rewriting the sentence.</p>
 <p>The script header now points at this section for why the file set is small, so the section is the only prose copy and should be right.
