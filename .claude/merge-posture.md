@@ -9,7 +9,7 @@ human-review: breaking, feature, interface, security, performance, architecture,
 # Merge posture
 
 Read by `session-orchestrator`'s smart review mode.
-The schema is the skill's `references/merge-posture.md`; `scripts/merge-posture.py --route <repo> <pr>` applies it to one PR.
+The schema is the skill's `references/merge-posture.md`; `scripts/merge-posture.py --route <repo> <pr> --head=<sha>` applies it to one PR at one head.
 
 **`reaches: opt-in-channel`.** A merge to `main` deploys the website only to the `dev` version (`pages.yml`), which a reader reaches by choosing it in the version selector.
 Images, the Helm chart and the `stable` site publish on a `v*` tag (`publish.yml`, `pages.yml`).
