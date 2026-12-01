@@ -44,13 +44,9 @@ type RunnerSetCustomValidator struct {
 	// reader lists RunnerSets and the ActionsGateways that give them a GitHub scope
 	// for the label-uniqueness guard, and resolves the gatewayRef/proxyRef pair
 	// for the noProxyCIDRs GitHub-bypass guard (validateProxyGitHubBypass). It is
-	// the manager's uncached API reader in production (wired by
-	// SetupRunnerSetWebhookWithManager): a just-created sibling may not be in the
-	// informer cache yet, and admitting a colliding scale-set label through a stale
-	// cache is exactly the race the guard exists to prevent — mirroring the v1
-	// ActionsGateway singleton guard. A nil reader disables the check (direct-
-	// construction unit tests that are not exercising it); the integration/e2e and
-	// production paths always wire a reader.
+	// the manager's uncached API reader in production: a just-created sibling may
+	// not be in the informer cache yet. A nil reader disables both checks
+	// (direct-construction unit tests).
 	reader client.Reader
 }
 
@@ -94,16 +90,11 @@ func (v *RunnerSetCustomValidator) ValidateUpdate(ctx context.Context, oldObj, n
 }
 
 // validatePriorityTiers rejects any priorityTiers[].priorityClassName not on the
-// platform PriorityClass allowlist. The RunnerSet is tenant-authored —
-// it is the v2 front door — and the AGC stamps the matched tier's class verbatim
-// onto worker pods (provisioner.buildPod), so an ungated tier is a direct route to
-// the escalation the allowlist exists to stop: Kubernetes ships
-// system-cluster-critical (value 2000000000, preemptionPolicy PreemptLowerPriority)
-// in every cluster with nothing restricting it to kube-system, so a tenant naming it
-// would have the scheduler evict OTHER tenants' running workers — and their egress
-// proxies — to place its own. Mirrors the v1 ActionsGateway webhook's
-// validatePriorityClasses; the tier name is required, so an empty string is itself
-// off-allowlist rather than "unset".
+// platform PriorityClass allowlist. The AGC stamps the matched tier's class
+// verbatim onto worker pods (provisioner.buildPod), so an ungated tier lets a
+// tenant preempt other tenants' pods (docs/design/05-security.md § Cross-tenant
+// pod preemption via PriorityClass). The tier name is required, so an empty
+// string is itself off-allowlist rather than "unset".
 func (v *RunnerSetCustomValidator) validatePriorityTiers(rs *agcv2.RunnerSet) error {
 	for i, tier := range rs.Spec.PriorityTiers {
 		if !v.PriorityClasses.Allowed(tier.PriorityClassName) {
@@ -123,25 +114,16 @@ func (v *RunnerSetCustomValidator) ValidateDelete(_ context.Context, _ *agcv2.Ru
 }
 
 // validateScaleSetLabelUniqueness rejects a RunnerSet whose FIRST runnerLabel is
-// already claimed by another RunnerSet in the same GitHub scope — the org, enterprise,
+// already claimed by another RunnerSet in the same GitHub scope: the org, enterprise,
 // or repo its gateway's githubURL names. The first label is the scale set's name at
-// GitHub, so two sets sharing it are two controllers driving one scale-set object.
+// GitHub, so the scope, NOT the namespace, is the uniqueness boundary (package
+// scalesetscope). A same-gateway claim counts even when that gateway is not yet
+// applied.
 //
-// The scope, NOT the namespace, is the uniqueness boundary: the AGC adopts a
-// scale set by name against the Actions service the gateway's githubURL reaches, so
-// two tenants in different namespaces under one org collide. A same-gateway claim also
-// counts even when that gateway is not yet applied — two sets naming one gateway share
-// its scope whatever it resolves to. See scaleset_scope.go for both halves of the
-// guard and the create-order gap the gateway webhook closes.
+// Labels after the first are NOT checked: they are ordinary match targets, and
+// which set an ambiguous runs-on reaches is GitHub's decision.
 //
-// Labels after the first are deliberately NOT checked. They are ordinary match
-// targets, so "linux" on a dozen sets is the expected shape, and which set an
-// ambiguous runs-on reaches is GitHub's decision rather than an admission-time
-// collision. For a single-label set this is the same comparison it has
-// always been.
-//
-// The check is fail-closed: if a List errors, the request is rejected rather than admitted on
-// faith — admitting a possible collision is the failure mode this guards against.
+// The check is fail-closed: if a List errors, the request is rejected.
 //
 // claimUnchanged is true for an update that keeps the first label and the gateway.
 // Such a write cannot create a collision, so it is judged on the scopes as written and

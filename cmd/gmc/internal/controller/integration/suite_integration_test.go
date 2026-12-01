@@ -207,17 +207,10 @@ func startValidatingWebhook() error {
 	if err := webhookv2.SetupRunnerTemplateWebhooksWithManager(mgr, &webhookv2.RunnerTemplateCustomValidator{}); err != nil {
 		return fmt.Errorf("register RunnerTemplate webhooks: %w", err)
 	}
-	// The same ValidatingWebhookConfiguration also carries the EgressProxy webhook
-	// (failurePolicy=Fail), so this server must serve its path or every
-	// EgressProxy create in the suite would fail closed. It is wired to a fixed
-	// static allowlist (egressTestAllowlist) broad enough to permit the destinations
-	// the reconciler tests request; the dedicated admission test asserts off-allowlist
-	// rejection against the same set. The FQDN backend is cilium so an FQDN-intent
-	// EgressProxy is admitted here (backend != none); the FQDN+none admission rejection is
-	// covered by the webhook unit test, which can vary the backend freely.
-	// Also gate spec.scheduling.priorityClassName against the infra-only
-	// allowlist. Wired to infraTestAllowlist so the dedicated scheduling admission test
-	// can exercise both allow and deny against a known set.
+	// The same ValidatingWebhookConfiguration carries the EgressProxy webhook
+	// (failurePolicy=Fail), so this server must serve its path. The FQDN backend is
+	// cilium so an FQDN-intent EgressProxy is admitted; the FQDN+none rejection is
+	// covered by the webhook unit test.
 	if err := webhookv2.SetupEgressProxyWebhookWithManager(mgr, egressTestAllowlist, controller.FQDNBackendCilium, infraTestAllowlist); err != nil {
 		return fmt.Errorf("register EgressProxy webhook: %w", err)
 	}

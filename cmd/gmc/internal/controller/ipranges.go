@@ -23,18 +23,12 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// IPRangeCache holds the most recently fetched GitHub IP CIDRs.
+// IPRangeCache holds the most recently fetched GitHub IP CIDRs. Reconcilers read
+// it in memory on every reconcile while IPRangeReconciler refreshes it, so a slow
+// or unreachable api.github.com/meta cannot stall the reconciler queue.
 //
-// The cache decouples reads from network I/O: the gateway and EgressProxy
-// reconcilers read from the cache on every reconcile (non-blocking, in-memory) while
-// IPRangeReconciler refreshes the cache periodically. Without this split,
-// per-reconcile fetches of api.github.com/meta serialise behind a single
-// goroutine and can stall the entire reconciler queue when the GitHub API
-// is slow or unreachable — a real failure observed in e2e where multiple
-// tenant CRs created at once would time out waiting for proxy readiness.
-//
-// Reconcile paths must tolerate an empty Snapshot. At startup the cache
-// holds only what IPRangeStore seeded, which may be nothing, until
+// Reconcile paths must tolerate an empty Snapshot. At startup the cache holds
+// only what IPRangeStore seeded, which may be nothing, until
 // IPRangeReconciler.Start completes its initial fetch; any NetworkPolicies
 // created with an empty snapshot are patched once that fetch lands.
 type IPRangeCache struct {
@@ -369,18 +363,10 @@ func (r *IPRangeReconciler) Start(ctx context.Context) error {
 }
 
 // reconcileInitial runs reconcileAll, retrying with capped exponential backoff
-// until the first fetch succeeds or ctx is cancelled.
-//
-// The first successful fetch populates the IP-range cache. Every managed proxy
-// NetworkPolicy's ipBlock egress allowlist is derived from that cache (by the
-// EgressProxy reconciler at NP-creation time and reconcileAll's patch pass),
-// so until the first fetch lands, proxy egress to GitHub is empty and silently
-// dropped. Because the periodic refresh Interval is 24h in production, a single
-// transient failure or stall on the very first fetch would otherwise leave
-// egress broken for a full day — observed as the ProxyConnectWorks e2e flake.
-// Retrying the initial fetch on a sub-Interval cadence closes that gap;
-// the subsequent patch pass repairs any NP that was created with the empty
-// cache during the retry window.
+// until the first fetch succeeds or ctx is cancelled. Until that fetch lands every
+// managed proxy NetworkPolicy's GitHub allowlist is empty, and the periodic
+// Interval is 24h, so waiting for it would leave egress broken for a day
+// (docs/design/02-architecture.md § 2.1, IP Range Reconciler).
 //
 // A rate-limited fetch waits as rateLimitWait directs instead of on the backoff
 // cadence: /meta is unauthenticated, so its budget is 60 calls an hour per source

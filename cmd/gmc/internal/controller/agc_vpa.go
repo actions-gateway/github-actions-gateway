@@ -13,18 +13,16 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 )
 
-// Managed vertical right-sizing of the AGC control plane. A gateway that sets
-// spec.agcAutoscaling gets a VerticalPodAutoscaler stamped next to its AGC Deployment,
-// so the autoscaler observes the pod's real CPU/memory usage and sizes its *requests*
-// instead of the operator guessing them. The opt-in is off by default and the block's
-// presence is the switch: removing it deletes the managed object again.
+// Managed vertical right-sizing of the AGC control plane: a gateway that sets
+// spec.agcAutoscaling gets a VerticalPodAutoscaler stamped next to its AGC
+// Deployment, and removing the block deletes it again
+// (docs/design/appendix-e-capacity-planning.md § E.11).
 //
-// The autoscaling.k8s.io kinds are addressed as unstructured objects, exactly like the
-// CNI-native FQDN policies and the tenant ServiceMonitors, so the GMC never takes a
-// compile-time dependency on the autoscaler's API module. Because those CRDs are an
-// optional add-on rather than core Kubernetes, every path here is guarded by
-// vpaCRDInstalled and every residual NoMatch is treated as "not installed" — the opt-in
-// degrades to a condition + Event, never to a failed reconcile.
+// The autoscaling.k8s.io kinds are addressed as unstructured objects, exactly like
+// the CNI-native FQDN policies and the tenant ServiceMonitors, so the GMC never
+// takes a compile-time dependency on the autoscaler's API module. Those CRDs are
+// an optional add-on, so every path here is guarded by vpaCRDInstalled and every
+// residual NoMatch is treated as "not installed".
 
 // verticalPodAutoscalerGVK identifies the managed autoscaler kind. autoscaling.k8s.io/v1
 // is the GA version shipped by every supported vertical-pod-autoscaler release.
@@ -58,23 +56,12 @@ func agcVPAUpdateMode(a *gmcv2.AGCVerticalAutoscaling) gmcv2.VPAUpdateMode {
 }
 
 // agcVPABounds derives the managed autoscaler's container-policy bounds from
-// spec.agcResources — the precedence contract between the two fields:
-//
-//   - minAllowed comes from the requests the tenant EXPLICITLY set (the raw override,
-//     not the defaulted merge). An explicit request is an operator's deliberate floor,
-//     so it is honored as the floor the autoscaler may not size below rather than
-//     silently overwritten. A gateway that sets no requests gets no minAllowed, which
-//     is the configuration where right-sizing has the most to win — the autoscaler is
-//     free to shrink the AGC down to its own global floor.
-//   - maxAllowed comes from the EFFECTIVE limits (default overlaid with the override),
-//     which is a correctness requirement rather than a preference: the limits are what
-//     the GMC stamps on the container, and a container whose request exceeds its own
-//     limit is rejected by the apiserver, so the autoscaler must never recommend above
-//     them. This is also exactly the pairing upstream requires — controlledValues:
-//     RequestsOnly on a container that HAS limits is only safe when maxAllowed is at
-//     most those limits, which is why the ceiling is always emitted, never optional.
-//
-// Only cpu and memory are carried across, matching agcVPAControlledResources.
+// spec.agcResources. minAllowed comes from the requests the tenant EXPLICITLY set
+// (the raw override, not the defaulted merge), so no explicit request means no
+// minAllowed. maxAllowed comes from the EFFECTIVE limits and is always emitted:
+// the apiserver rejects a container whose request exceeds its limit. Only cpu and
+// memory are carried, matching agcVPAControlledResources. The precedence is argued
+// in docs/design/appendix-e-capacity-planning.md § E.11.1.
 func agcVPABounds(override *corev1.ResourceRequirements) (minAllowed, maxAllowed map[string]interface{}) {
 	pick := func(list corev1.ResourceList) map[string]interface{} {
 		out := map[string]interface{}{}

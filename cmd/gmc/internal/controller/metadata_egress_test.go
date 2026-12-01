@@ -92,21 +92,14 @@ func ipBlockContains(block *networkingv1.IPBlock, ip net.IP) bool {
 // no policy governing a worker pod admits the cloud metadata server at
 // 169.254.169.254:80.
 //
-// The mechanism is easy to misread, and the docs advising "a NetworkPolicy
-// denying 169.254.169.254/32" describe an operator's cluster rather than this
-// one. NetworkPolicy is allowlist-only and has no deny primitive, so nothing here
-// names the metadata address at all. What keeps it unreachable is that the ONLY
-// rule admitting its address — the link-local ipBlock 169.254.0.0/16 that
-// NodeLocal DNSCache needs — is scoped to port 53, which the metadata
-// service does not serve. Widening that rule's ports, or adding any rule with an
-// empty To, hands a worker pod the node's cloud credentials.
+// NetworkPolicy is allowlist-only, so nothing here names the metadata address.
+// What keeps it unreachable is that the ONLY rule admitting its address, the
+// link-local ipBlock 169.254.0.0/16 that NodeLocal DNSCache needs, is scoped to
+// port 53. Widening that rule's ports, or adding any rule with an empty To,
+// hands a worker pod the node's cloud credentials. Kata does not help
+// (docs/operations/kata-dind-workloads.md).
 //
-// Kata does not help: it bounds the kernel, not the pod network. A measurement found
-// the address still reachable from inside a Kata micro-VM on GKE, with the token
-// endpoint returning HTTP 200 (docs/operations/kata-dind-workloads.md).
-//
-// This is the authoring-level half of the guard and runs on every PR. Live
-// enforcement needs a policy-enforcing CNI and is asserted by
+// Live enforcement needs a policy-enforcing CNI and is asserted by
 // E2E_V2_DirectEgress_MetadataServerBlocked on the Calico lane.
 func TestBuildNetworkPolicy_DeniesCloudMetadataServer(t *testing.T) {
 	require.NotNil(t, cloudMetadataIP, "metadata IP must parse")

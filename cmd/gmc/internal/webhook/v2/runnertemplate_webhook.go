@@ -83,32 +83,18 @@ func isPrivileged(sc *corev1.SecurityContext) bool {
 }
 
 // validatePodTemplatePriorityClass rejects a namespaced RunnerTemplate whose
-// podTemplate.spec.priorityClassName is not on the platform allowlist.
-//
-// podTemplate is a full corev1.PodTemplateSpec and the AGC copies it verbatim into
-// the worker pod (provisioner.buildPod), overriding priorityClassName only when a
-// priorityTiers tier matches. So this field is a SECOND, previously ungated route to
-// the very escalation the PriorityClass allowlist exists to stop: a tenant naming a
-// high-priority, preempting cluster-scoped PriorityClass has the scheduler evict
-// OTHER tenants' running worker pods — and their egress proxies — to place its own.
-//
-// The escalation needs no setup on the tenant's part. Kubernetes ships
-// system-cluster-critical (value 2000000000, preemptionPolicy PreemptLowerPriority)
-// in every cluster, and — verified against a real apiserver, not assumed — nothing
-// restricts it to kube-system: a pod naming it in a tenant namespace is admitted and
-// resolves to that value. Gating the field here is what makes the allowlist's guarantee
-// ("a tenant cannot preempt another tenant") actually hold.
+// podTemplate.spec.priorityClassName is not on the platform allowlist. The AGC
+// copies podTemplate verbatim into the worker pod (provisioner.buildPod), so the
+// field is a second route to the preemption the allowlist exists to stop
+// (docs/design/05-security.md § Cross-tenant pod preemption via PriorityClass).
 //
 // The empty string means the pod names no PriorityClass and is always permitted, so
-// the secure default (an unset --allowed-priority-classes flag) forbids every named
-// class without forbidding ordinary unprioritized workers.
+// an unset --allowed-priority-classes forbids every named class without forbidding
+// unprioritized workers.
 //
-// Only the namespaced kind is gated. ClusterRunnerTemplate is cluster-scoped and
-// therefore platform-authored — a tenant cannot create one — so the platform may name
-// any class there, exactly as it may declare privileged containers there (§H.4/§H.6).
-//
-// This is a webhook check, not a CRD CEL rule, because the allowlist is dynamic
-// platform config a spec-scoped CEL XValidation cannot read.
+// Only the namespaced kind is gated: ClusterRunnerTemplate is cluster-scoped and
+// therefore platform-authored. This is a webhook check, not a CRD CEL rule, because
+// the allowlist is dynamic platform config a CEL XValidation cannot read.
 func validatePodTemplatePriorityClass(spec *agcv2.RunnerTemplateSpec, list *allowlist.PriorityClassAllowlist) error {
 	name := spec.PodTemplate.Spec.PriorityClassName
 	if list.AllowedPodPriorityClass(name) {

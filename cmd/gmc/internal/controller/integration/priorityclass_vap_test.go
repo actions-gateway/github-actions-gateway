@@ -129,16 +129,11 @@ func TestGMC_PriorityClassGuard_GatesRunnerSetAndTemplateWrites(t *testing.T) {
 	runV2GuardSubtests(t, ns)
 
 	t.Run("missing param object fails closed for every write", func(t *testing.T) {
-		// parameterNotFoundAction: Deny is the never-silently-off contract: the
-		// apiserver resolves binding params before any per-object filtering, so a
-		// deleted param object denies EVERY matched write, class-free ones included,
-		// until it is recreated. Loud and fail-closed by design; the object ships
-		// with the policy, so this state is an explicit deletion.
-		//
-		// It ALSO pins why the paramKind is a CRD: with a core-type paramKind,
-		// deleting and recreating the param is exactly the transition that leaves
-		// the apiserver's param resolution permanently broken. The recovery
-		// assertion below is what a ConfigMap paramKind could not satisfy.
+		// parameterNotFoundAction: Deny denies EVERY matched write, class-free ones
+		// included, while the param object is deleted. The recovery assertion below
+		// is what a core-type paramKind could not satisfy
+		// (docs/development/kubernetes-conventions.md § ValidatingAdmissionPolicy
+		// `paramKind`: never a core type).
 		var pca agcv2.PriorityClassAllowlist
 		require.NoError(t, k8sClient.Get(ctx, types.NamespacedName{Name: vapParamName}, &pca))
 		require.NoError(t, k8sClient.Delete(ctx, &pca))

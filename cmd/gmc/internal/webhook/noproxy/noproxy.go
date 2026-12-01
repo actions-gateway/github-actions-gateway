@@ -29,26 +29,19 @@ var GitHubHosts = []string{
 }
 
 // ValidateEntries rejects any NO_PROXY entry that would route traffic for one of the
-// protected hosts around the per-tenant egress proxy, defeating the egress-IP
-// attribution that isolates tenants. The entries are joined with commas into the
-// AGC/worker NO_PROXY env var (buildNoProxy), so the guard reads each entry the way
-// the AGC's consumer, Go's net/http, parses that variable (matches). fieldPath names
+// protected hosts around the per-tenant egress proxy. The entries are joined with
+// commas into the AGC/worker NO_PROXY env var (buildNoProxy), so the guard reads
+// each entry the way Go's net/http parses that variable (matches). fieldPath names
 // the CRD field in the error (e.g. "spec.noProxyCIDRs").
 //
-// The check is surgical, not a blanket "CIDRs only" rule: NO_PROXY legitimately
-// takes domain-suffix entries for cluster-internal destinations (the GMC's own
-// default appends svc.cluster.local/localhost, and tenants reach in-cluster
-// services that way), so forbidding all hostnames would break a supported,
-// load-bearing pattern. Only entries that NO_PROXY-match a protected host are
-// rejected. A CIDR/IP entry matches only a protected host that is itself an IP
-// literal, because net/http compares an address entry with an IP-literal host and
-// never resolves a name first. An address entry covering GitHub's published ranges
-// is therefore allowed through; those ranges rotate, and what the other NO_PROXY
-// consumers in a worker pod do with one is the operator's residual
-// (05-security.md §5.2).
+// Only entries that NO_PROXY-match a protected host are rejected: domain-suffix
+// entries for cluster-internal destinations are a supported pattern. A CIDR/IP
+// entry matches only a protected host that is itself an IP literal, so an address
+// entry covering GitHub's published ranges is allowed through, the operator's
+// residual (docs/design/05-security.md §5.2).
 //
 // This is a webhook check, not a CRD CEL rule, because the protected set is dynamic
-// (the referring gateways' gitHubURL hosts) and the check is version-agnostic.
+// (the referring gateways' gitHubURL hosts).
 func ValidateEntries(fieldPath string, entries, protectedHosts []string) error {
 	for i, entry := range entries {
 		for _, host := range protectedHosts {

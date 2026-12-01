@@ -24,15 +24,10 @@ import (
 // the CRD enforces (§H.6): "<ep>-proxy" adds 6 chars, "<ep>-proxy-tls" adds 10.
 const (
 	// egressProxyComponentLabel carries the owning EgressProxy's name on every
-	// child object and pod. It is load-bearing twice over:
-	//   1. Selector isolation — multiple EgressProxy pools in one namespace must not
-	//      collide on a shared selector (v1 could assume a single proxy per
-	//      namespace). It is the SOLE key of every Deployment/Service/PDB/
-	//      NetworkPolicy selector and of the pod anti-affinity term, which is what
-	//      also keeps a pool clear of v1's coexisting one — see
-	//      egressProxyPodSelector.
-	//   2. Free observability win (§H.8) — a per-EgressProxy Deployment means proxy
-	//      metrics carry the proxy identity automatically once a scrape is wired.
+	// child object and pod. It is the SOLE key of every Deployment/Service/PDB/
+	// NetworkPolicy selector and of the pod anti-affinity term, which keeps the
+	// pools in one namespace, and a coexisting v1 pool, from selecting each
+	// other's pods (see egressProxyPodSelector).
 	egressProxyComponentLabel = "actions-gateway.com/egress-proxy"
 
 	// proxyContainerName / egressProxyResourceSuffix / egressProxyTLSSuffix derive
@@ -76,21 +71,16 @@ func egressProxyLabels(ep *gmcv2.EgressProxy) map[string]string {
 
 // egressProxyPodSelector returns the label set used as both the pod template
 // labels and the Deployment/Service/PDB/NetworkPolicy selector. The per-EgressProxy
-// identity is the whole selector, so it never selects another EgressProxy's pods —
+// identity is the whole selector, so it never selects another EgressProxy's pods,
 // nor v1's.
 //
-// It deliberately does NOT carry v1's generic `app: actions-gateway-proxy`.
-// v1 has one fixed-name pool per namespace and keys its PDB selector, its Deployment
-// selector, and its required hostname anti-affinity term on that bare label, so a v2
-// pod wearing it is claimed by all three throughout a migration's coexistence window:
-// each pool's pods fall under the other's PDB, both HPAs wedge on AmbiguousSelector
-// (the HPA controller reads the scale target's — the Deployment's — selector and
-// refuses to act on pods another HPA also controls, so neither pool autoscales;
-// measured on Kubernetes v1.35.5 and v1.36.1), and the two pools repel each
-// other off every node. The generic "this is a proxy pod"
-// identity for humans and tooling is the recommended `app.kubernetes.io/name` label,
-// which is additive metadata that nothing selects on; the v2 workload NetworkPolicy
-// reaches proxy pods via egressProxyPodPeerSelector instead.
+// It must NOT carry v1's generic `app: actions-gateway-proxy`: v1 keys its PDB
+// selector, its Deployment selector and its anti-affinity term on that label, and
+// an HPA refuses to act on pods another HPA's target also selects
+// (AmbiguousSelector, measured on Kubernetes v1.35.5 and v1.36.1). See
+// docs/development/kubernetes-conventions.md § A selector a coexisting controller
+// also matches is a cross-wire. The v2 workload NetworkPolicy reaches proxy pods
+// via egressProxyPodPeerSelector instead.
 func egressProxyPodSelector(ep *gmcv2.EgressProxy) map[string]string {
 	return map[string]string{egressProxyComponentLabel: ep.Name}
 }
@@ -166,22 +156,16 @@ func egressProxyResources(ep *gmcv2.EgressProxy) corev1.ResourceRequirements {
 	return res
 }
 
-// proxyAllowlistEnv returns the CONNECT destination-allowlist env (design G.1) for
-// the proxy container, or nil when the operator has not opted in.
+// proxyAllowlistEnv returns the CONNECT destination-allowlist env for the proxy
+// container, or nil when the EgressProxy lists no extra destination
+// (destinationFQDNs/destinationCIDRs): the proxy then stays transport-only, its
+// pod template is unchanged, and the NetworkPolicy alone gates egress.
 //
-// The proxy's CONNECT check is defense-in-depth on top of the pod-egress policy
-// (the hard gate). To keep existing proxies byte-for-byte unchanged, the env is
-// injected ONLY when the EgressProxy lists at least one extra destination
-// (destinationFQDNs/destinationCIDRs); with no extras the proxy stays
-// transport-only and the NetworkPolicy alone gates egress.
-//
-// When opted in, the proxy must permit the FULL set the egress policy allows, so:
+// When set, the proxy must permit the FULL set the egress policy allows:
 //   - PROXY_ALLOWED_HOST_SUFFIXES carries the implicit GitHub hostnames, the GitHub
-//     Enterprise Server hosts this proxy's referrers bind to it, PLUS the
-//     operator's destinationFQDNs. Workers always reach GitHub by hostname, so the
-//     GitHub set is expressed as host suffixes here regardless of egressPolicyMode;
-//     the ~7400 GitHub CIDRs are deliberately NOT injected (no worker CONNECTs to
-//     GitHub by literal IP, and an env var of thousands of CIDRs would be unwieldy).
+//     Enterprise Server hosts this proxy's referrers bind to it, and the
+//     operator's destinationFQDNs. The GitHub CIDRs are NOT injected: no worker
+//     CONNECTs to GitHub by literal IP.
 //   - PROXY_ALLOWED_CIDRS carries the operator's destinationCIDRs only.
 func proxyAllowlistEnv(ep *gmcv2.EgressProxy, gitHubHosts []string) []corev1.EnvVar {
 	if len(ep.Spec.DestinationFQDNs) == 0 && len(ep.Spec.DestinationCIDRs) == 0 {
@@ -201,18 +185,12 @@ func proxyAllowlistEnv(ep *gmcv2.EgressProxy, gitHubHosts []string) []corev1.Env
 	return env
 }
 
-// proxyAuditEnv returns the per-connection egress audit env (design G.3)
-// for the proxy container, or nil when the pool has not opted in.
-//
-// Injected only when spec.auditLogging is a non-Off value, for the same reason
-// proxyAllowlistEnv is conditional: a pool that has not opted in keeps a
-// byte-for-byte unchanged pod template, so upgrading the GMC does not roll every
-// proxy pool in the cluster. The proxy binary defaults to Off with the variable
-// absent, so the off-by-default guarantee holds at both ends independently.
-//
-// POD_NAMESPACE rides along from the downward API rather than being formatted in
-// here: the record must name the namespace the pod actually runs in, and the
-// downward API is the one source a template substitution cannot get wrong.
+// proxyAuditEnv returns the per-connection egress audit env for the proxy
+// container, or nil when spec.auditLogging is unset or Off, so a pool that has
+// not opted in keeps an unchanged pod template and a GMC upgrade does not roll
+// it. The proxy binary also defaults to Off with the variable absent.
+// POD_NAMESPACE comes from the downward API, so the record names the namespace
+// the pod actually runs in.
 func proxyAuditEnv(ep *gmcv2.EgressProxy) []corev1.EnvVar {
 	if ep.Spec.AuditLogging == "" || ep.Spec.AuditLogging == auditLoggingOff {
 		return nil
@@ -247,18 +225,11 @@ func defaultEgressProxyAntiAffinity(selector map[string]string) *corev1.PodAntiA
 }
 
 // egressProxyAffinity composes spec.scheduling.affinity with the built-in cross-node
-// anti-affinity. The precedence contract, documented on the PodScheduling API
-// type and in docs/operations/:
-//
-//   - No affinity supplied ⇒ the built-in anti-affinity alone.
-//   - nodeAffinity / podAffinity supplied ⇒ applied as given, and the built-in
-//     anti-affinity is PRESERVED alongside them (the common case: pin to a node pool,
-//     keep spreading across that pool's nodes).
-//   - podAntiAffinity supplied (any non-nil value) ⇒ it REPLACES the built-in term
-//     entirely — set it and you own it. An explicit `podAntiAffinity: {}` is a non-nil
-//     pointer with no terms, so it opts out of spreading altogether. That is the
-//     escape hatch a single-node tenant node pool needs: the required built-in term
-//     would otherwise strand every replica after the first in Pending.
+// anti-affinity. nodeAffinity and podAffinity are applied alongside the built-in
+// term; any non-nil podAntiAffinity REPLACES it, so an explicit
+// `podAntiAffinity: {}` opts out of spreading. The table is in
+// docs/operations/security-operations.md § Pinning a tenant's proxy pool to its
+// egress IP.
 func egressProxyAffinity(ep *gmcv2.EgressProxy, selector map[string]string) *corev1.Affinity {
 	builtIn := defaultEgressProxyAntiAffinity(selector)
 	if ep.Spec.Scheduling == nil || ep.Spec.Scheduling.Affinity == nil {
@@ -326,19 +297,14 @@ func egressProxyPriorityClassName(ep *gmcv2.EgressProxy) string {
 }
 
 // buildEgressProxyDeployment builds the proxy pool Deployment for an EgressProxy.
-// It mirrors v1's buildProxyDeployment (hardened container/pod SecurityContext,
-// cross-node anti-affinity, self-signed proxy TLS mount, /healthz + /readyz probes,
-// 60s graceful drain, mTLS /metrics listener) but is keyed on the EgressProxy: the
-// pod labels/selector and the anti-affinity term use the per-EgressProxy identity so
-// pools in one namespace stay isolated. Unlike v1's, the anti-affinity is a *default*
-// the author can override via spec.scheduling.affinity — see egressProxyAffinity.
+// The pod labels, selector and anti-affinity term use the per-EgressProxy
+// identity so pools in one namespace stay isolated; the anti-affinity is a
+// default the author can override (see egressProxyAffinity).
 //
-// Metrics mTLS: the proxy serves /metrics over mutual TLS on metricsPort,
-// verifying scraper client certs against the per-EgressProxy metrics CA. The three
-// PROXY_METRICS_* env vars mirror the classic proxy exactly; without them the proxy
-// binary falls back to serving /metrics plaintext on the health port, so mounting
-// the bundle is what keeps the endpoint from regressing to unauthenticated plaintext.
-// The bundle is a per-EgressProxy PKI (ensureMetricsCerts), never shared cross-tenant.
+// The proxy serves /metrics over mutual TLS on metricsPort against the
+// per-EgressProxy metrics CA (ensureMetricsCerts). Without the three
+// PROXY_METRICS_* env vars the proxy binary falls back to plaintext /metrics on
+// the health port, so mounting the bundle is what keeps the endpoint authenticated.
 func buildEgressProxyDeployment(ep *gmcv2.EgressProxy, proxyImage string, gitHubHosts []string) *appsv1.Deployment {
 	replicas := egressProxyMinReplicas(ep)
 	name := proxyResourceName(ep)
@@ -522,8 +488,7 @@ func buildEgressProxyPDB(ep *gmcv2.EgressProxy) *policyv1.PodDisruptionBudget {
 }
 
 // buildEgressProxyNetworkPolicy builds the egress-lockdown NetworkPolicy for an
-// EgressProxy's pool. It mirrors v1's buildProxyNetworkPolicy and preserves its
-// secure-by-default semantics exactly:
+// EgressProxy's pool:
 //   - Egress: DNS always; GitHub CIDRs on 443 only when managedNetworkPolicy is
 //     true (the default), the egress mode is CIDR (the default), and the IP cache is
 //     populated. managedNetworkPolicy=false omits the GitHub rule so an operator can
@@ -553,17 +518,9 @@ func buildEgressProxyNetworkPolicy(ep *gmcv2.EgressProxy, githubCIDRs []net.IPNe
 		}
 	}
 
-	// Operator-allowlisted extra CIDRs (design G.1) are native ipBlock peers on the
-	// standard NetworkPolicy, which is applied in EVERY egress mode — so a CIDR
-	// destination works without a DNS-aware CNI and regardless of how GitHub egress
-	// is expressed (CIDR rule here vs. toFQDNs on the CNI-native policy). FQDN-mode
-	// proxies still get the standard NetworkPolicy, so these peers are honored there
-	// too (NetworkPolicies are additive). Gated on managedNetworkPolicy: when the GMC
-	// is not managing this proxy's policy, it adds nothing for the operator to layer.
-	//
-	// This is deliberately NOT githubCIDREgressRule: destinationCIDRs are EXTRA,
-	// non-GitHub ranges (spec doc), a []string operator allowlist gated WITHOUT
-	// egressUsesCIDR (it applies in every egress mode).
+	// destinationCIDRs are native ipBlock peers on the standard NetworkPolicy, so
+	// they apply in EVERY egress mode, unlike githubCIDREgressRule, which is gated
+	// on egressUsesCIDR. Gated on managedNetworkPolicy only.
 	if managed && len(ep.Spec.DestinationCIDRs) > 0 {
 		peers := make([]networkingv1.NetworkPolicyPeer, 0, len(ep.Spec.DestinationCIDRs))
 		for _, c := range ep.Spec.DestinationCIDRs {

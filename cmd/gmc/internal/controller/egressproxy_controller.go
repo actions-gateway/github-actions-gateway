@@ -1,29 +1,22 @@
 // +kubebuilder:rbac:groups=actions-gateway.com,resources=egressproxies,verbs=get;list;watch;update;patch
 // +kubebuilder:rbac:groups=actions-gateway.com,resources=egressproxies/status,verbs=get;update;patch
-// CNI-native FQDN egress: for an FQDN egressPolicyMode the EgressProxy
-// reconciler creates/patches/deletes the CNI-native policy chosen by the operator
-// --fqdn-policy-backend — a CiliumNetworkPolicy, a Calico NetworkPolicy, or a GKE
-// FQDNNetworkPolicy — scoped to the GitHub FQDNs. These grants are no-ops on a cluster
-// without the corresponding CRD installed (the default CIDR mode emits no such object).
+// CNI-native FQDN egress: for an FQDN egressPolicyMode the reconciler manages the
+// policy kind --fqdn-policy-backend selects. These grants are inert on a cluster
+// without the corresponding CRD.
 // +kubebuilder:rbac:groups=cilium.io,resources=ciliumnetworkpolicies,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=projectcalico.org,resources=networkpolicies,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=networking.gke.io,resources=fqdnnetworkpolicies,verbs=get;list;watch;create;update;patch;delete
-// EgressProxy owns its proxy Deployment/Service/HPA/PDB/NetworkPolicy and the
-// self-signed proxy TLS Secret via controller owner references (§H.8); the
-// deployments/services/hpa/pdb/networkpolicies/secrets write verbs — and the
-// resourcequotas get;list;watch the quota watch needs — are already
-// granted to the GMC ClusterRole by the ActionsGateway reconciler markers, which
-// controller-gen aggregates into the same manager-role. EgressProxy carries NO
-// finalizer: deletion degrades referrers rather than blocking, and owner-ref GC
-// reclaims the children (§H.8) — so no egressproxies/finalizers grant.
+// The children's write verbs, and the resourcequotas read the quota watch needs,
+// come from the ActionsGateway reconciler's markers, which controller-gen
+// aggregates into the same manager-role. EgressProxy carries NO finalizer, since
+// owner-ref GC reclaims the children (§H.8), so there is no
+// egressproxies/finalizers grant.
 //
-// Cross-namespace sharing (M4, §H.9) projects the proxy's public CA and connection
-// facts into granted consumer namespaces as ConfigMaps, and deletes them when a
-// grant is revoked — so the pre-existing `configmaps: get` grant widens to the full
-// write set. The projected object carries no owner reference (the GC ignores a
-// cross-namespace owner), which is why delete is needed rather than cascade GC.
-// No `watch`: these reads go through the uncached APIReader, so no ConfigMap
-// informer is started and the name-pinned egress-allowlist scoping stays intact.
+// Cross-namespace sharing (§H.9) projects ConfigMaps into granted consumer
+// namespaces and deletes them on revocation; they carry no owner reference, so
+// delete is needed. No `watch`: these reads go through the uncached APIReader, so
+// no ConfigMap informer is started and the name-pinned egress-allowlist scoping
+// stays intact.
 // +kubebuilder:rbac:groups="",resources=configmaps,verbs=get;list;create;update;patch;delete
 
 package controller
@@ -466,34 +459,22 @@ func (r *EgressProxyReconciler) recordEvent(ep *gmcv2.EgressProxy, eventtype, re
 	r.Recorder.Eventf(ep, nil, eventtype, reason, action, "%s", fmt.Sprintf(note, args...))
 }
 
-// The apply* helpers follow the shared applyManagedChild pattern: CreateOrPatch
-// re-reads the object, the mutate closure writes only the controller-managed
-// fields, and every child gets a controller owner reference on the EgressProxy so
-// the apiserver garbage-collects it when the EgressProxy is deleted (§H.8).
-//
-// A whole-Spec overwrite is only safe where no other controller owns a subfield.
-// That holds for the HPA, PDB and NetworkPolicy below (their specs are derived
-// wholly from the EgressProxy spec, and none carries a scale subresource) but not
-// for the Service (the apiserver assigns ClusterIP) nor the Deployment (the HPA
-// owns `.spec.replicas`) — both of which assign fields selectively instead.
+// The apply* helpers follow the shared applyManagedChild pattern. A whole-Spec
+// overwrite is only safe where no other controller owns a subfield: that holds
+// for the HPA, PDB and NetworkPolicy below but not for the Service (the apiserver
+// assigns ClusterIP) or the Deployment (the HPA owns `.spec.replicas`), which
+// assign fields selectively. See docs/design/02-architecture.md § Design choice:
+// reconciler writes use `CreateOrPatch`, not Server-Side Apply.
 
-// applyDeployment creates or patches the proxy pool Deployment. It is the target
-// of the pool's autoscaler — the managed HPA, or the operator's own when
-// managedAutoscaling is false — so `.spec.replicas` is assigned selectively
-// rather than by a blanket spec overwrite: see assignHPATargetDeploymentSpec
-// and its externally-scaled variant.
+// applyDeployment creates or patches the proxy pool Deployment. `.spec.replicas`
+// is assigned selectively because the pool's autoscaler owns it: see
+// assignHPATargetDeploymentSpec and its externally-scaled variant.
 //
-// spec.selector is immutable, so an older pool — whose selector
-// still carries v1's `app: actions-gateway-proxy` alongside the identity label —
-// cannot be patched onto the narrowed selector: the apiserver rejects the update
-// and the reconcile wedges Degraded forever. Such a pool is deleted and recreated,
-// mirroring applyRoleBinding's immutable-roleRef path. The delete is explicitly
-// Background: Orphan would strand a ReplicaSet that keeps replacing pods no owner
-// reclaims, and those pods hold the hostname anti-affinity slots the replacement
-// needs. The replacement's pods still wait out the old pods' termination grace
-// period on that anti-affinity, so the pool is briefly unavailable — a one-time
-// cost, and one a migration never pays: gag-migrate creates the EgressProxy after
-// the upgrade, so its pool is born with the narrowed selector.
+// spec.selector is immutable, so a pool whose selector still carries v1's
+// `app: actions-gateway-proxy` is deleted and recreated, as applyRoleBinding does
+// for an immutable roleRef. The delete is explicitly Background: Orphan would
+// strand a ReplicaSet whose pods hold the hostname anti-affinity slots the
+// replacement needs. The pool is briefly unavailable while the old pods terminate.
 func (r *EgressProxyReconciler) applyDeployment(ctx context.Context, ep *gmcv2.EgressProxy, desired *appsv1.Deployment) error {
 	obj := &appsv1.Deployment{}
 	err := applyManagedChild(ctx, r.Client, r.Scheme, ep, obj, desired, func() error {

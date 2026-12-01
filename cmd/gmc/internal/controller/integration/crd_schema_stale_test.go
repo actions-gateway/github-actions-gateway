@@ -20,20 +20,12 @@ import (
 )
 
 // TestCRDSchemaStale_PrunedBoundaryFieldIsDetected pins the startup CRD schema
-// probe, and measures the failure it exists for against a real apiserver rather
-// than asserting it: with the RunnerSet CRD aged by one field, a RunnerSet
-// declaring spec.runnerGroup is ACCEPTED and comes back with the field gone.
-// Nothing rejects it, nothing warns, and the runner-group tenant boundary is
-// inert: scalesetlistener resolveRunnerGroup reads "" as GitHub's
-// installation-default runner group, which every repository in the organisation
-// can route into.
-//
-// The v2 CRDs are the exposed ones because they are applied out-of-band (they
-// exceed Helm's 1 MiB release-Secret limit), so `helm upgrade` never carries a
-// schema change into them and a skipped apply step leaves them behind.
+// probe against a real apiserver: with the RunnerSet CRD aged by one field, a
+// RunnerSet declaring spec.runnerGroup is ACCEPTED and comes back with the field
+// gone, which the probe must report (see boundaryField).
 //
 // It runs against its own envtest because it mutates a CRD the shared suite's
-// other tests depend on, and writes at v2 — the storage version, so the
+// other tests depend on, and writes at v2, the storage version, so the
 // apiserver never calls the conversion webhook this env has no server for.
 func TestCRDSchemaStale_PrunedBoundaryFieldIsDetected(t *testing.T) {
 	env := &envtest.Environment{

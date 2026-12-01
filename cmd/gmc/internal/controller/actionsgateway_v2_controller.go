@@ -8,12 +8,9 @@
 // +kubebuilder:rbac:groups=networking.k8s.io,resources=networkpolicies,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=autoscaling,resources=horizontalpodautoscalers,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=policy,resources=poddisruptionbudgets,verbs=get;list;watch;create;update;patch;delete
-// The namespace ResourceQuota (and any LimitRange) is platform-owned: the
-// platform admin manages it on the tenant namespace and GAG operates within it.
-// The GMC deliberately holds no resourcequotas/limitranges write verbs — dropping
-// that grant is least privilege. See docs/design/05-security.md.
-// Read-only access lets the EgressProxy status correlate the pool's maxReplicas
-// against the quota and surface ProxyQuotaPressure.
+// The namespace ResourceQuota (and any LimitRange) is platform-owned, so the GMC
+// holds no resourcequotas/limitranges write verbs (docs/design/05-security.md).
+// Read access lets the EgressProxy status surface ProxyQuotaPressure.
 // +kubebuilder:rbac:groups="",resources=resourcequotas,verbs=get;list;watch
 // +kubebuilder:rbac:groups="",resources=namespaces,verbs=get;list;watch;update;patch
 // Secret reads are not granted here: they come from the per-namespace
@@ -27,41 +24,32 @@
 // +kubebuilder:rbac:groups="",resources=events,verbs=create;patch
 // +kubebuilder:rbac:groups=events.k8s.io,resources=events,verbs=create;patch
 // +kubebuilder:rbac:groups=rbac.authorization.k8s.io,resources=rolebindings,verbs=get;list;watch;create;update;patch;delete
-// Per-tenant RoleBindings reference the shipped agc-tenant-role ClusterRole.
-// `bind` is scoped to that single name so a compromised GMC cannot wire its
-// SA into arbitrary ClusterRoles. Without this, the api server would require
-// the GMC to itself hold every permission inside agc-tenant-role (or escalate).
+// `bind` is scoped to the shipped agc-tenant-role, so a compromised GMC cannot
+// wire its SA into arbitrary ClusterRoles. Without it the apiserver would require
+// the GMC to itself hold every permission inside that role.
 // +kubebuilder:rbac:groups=rbac.authorization.k8s.io,resources=clusterroles,verbs=bind,resourceNames=agc-tenant-role
-// servicemonitors: the GMC creates per-tenant Prometheus-Operator ServiceMonitors
-// for the proxy and AGC mTLS metrics ports. The grant is always present, but
-// is only exercised when an operator opts in via metrics.serviceMonitor.enabled
-// (--enable-tenant-service-monitors) AND the monitoring.coreos.com CRD is installed;
-// the reconciler skips gracefully when the CRD is absent.
+// servicemonitors: exercised only under --enable-tenant-service-monitors with the
+// monitoring.coreos.com CRD installed; the reconciler skips when it is absent.
 // +kubebuilder:rbac:groups=monitoring.coreos.com,resources=servicemonitors,verbs=get;list;watch;create;update;patch;delete
 //
-// Multi-gateway (M3b): each gateway's AGC needs cluster-scoped read of the
-// cluster-scoped ClusterRunnerTemplate kind, which a namespaced RoleBinding cannot
-// grant. The GMC creates a per-gateway ClusterRoleBinding to the shipped
-// agc-clusterrunnertemplate-reader ClusterRole; it holds clusterrolebindings CRUD
-// and `bind` only on that exact ClusterRole name, so it never gains the read itself
-// nor can bind AGC SAs into arbitrary ClusterRoles.
+// Each gateway's AGC reads the cluster-scoped ClusterRunnerTemplate kind through a
+// per-gateway ClusterRoleBinding to the shipped agc-clusterrunnertemplate-reader
+// ClusterRole. `bind` is pinned to that name, so the GMC neither gains the read
+// itself nor can bind AGC SAs into arbitrary ClusterRoles.
 // +kubebuilder:rbac:groups=rbac.authorization.k8s.io,resources=clusterrolebindings,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=rbac.authorization.k8s.io,resources=clusterroles,verbs=bind,resourceNames=agc-clusterrunnertemplate-reader
 //
-// Managed AGC right-sizing: the per-gateway spec.agcAutoscaling opt-in has the
-// GMC stamp a VerticalPodAutoscaler next to each AGC Deployment. The grant is
-// unconditional because RBAC rules are declarative — a rule naming a group whose CRD is
-// not installed is inert, and the reconciler degrades on the missing CRD rather than on
-// a permission error. It grants nothing over pod resources directly: a VPA only ever
-// resizes the workload it targets, and the tenant-resource-guard admission policy
-// admits a GMC VerticalPodAutoscaler write only in a tenant namespace.
+// spec.agcAutoscaling has the GMC stamp a VerticalPodAutoscaler next to each AGC
+// Deployment. The grant is unconditional: a rule naming a group whose CRD is not
+// installed is inert, and the reconciler degrades on the missing CRD. The
+// tenant-resource-guard admission policy admits a GMC VerticalPodAutoscaler write
+// only in a tenant namespace.
 // +kubebuilder:rbac:groups=autoscaling.k8s.io,resources=verticalpodautoscalers,verbs=get;list;watch;create;update;patch;delete
 //
-// GHES private-CA trust: spec.githubCABundleRef names a tenant ConfigMap the
-// reconciler reads to validate before mounting it on the AGC. `get` only, and no
-// list/watch — the read is uncached, so no ConfigMap informer is started and the
-// name-pinned scoping of the egress-allowlist watch is left intact. Strictly narrower
-// than the secrets grant the credential path already holds.
+// spec.githubCABundleRef names a tenant ConfigMap the reconciler reads to validate
+// before mounting it on the AGC. `get` only: the read is uncached, so no ConfigMap
+// informer is started and the name-pinned scoping of the egress-allowlist watch
+// is left intact.
 // +kubebuilder:rbac:groups="",resources=configmaps,verbs=get
 
 package controller
@@ -98,26 +86,19 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 )
 
-// ActionsGatewayV2Reconciler reconciles a v2 ActionsGateway into the
-// per-tenant AGC control plane: the AGC Deployment/ServiceAccount/RoleBinding/
-// Service, the AGC and workload NetworkPolicies, the metrics mTLS Secrets, and the
-// AGC's egress wiring through the resolved EgressProxy. Every child carries a
-// controller owner reference for clean cascade GC (§H.8).
+// ActionsGatewayV2Reconciler reconciles a v2 ActionsGateway into the per-tenant
+// AGC control plane: the AGC Deployment/ServiceAccount/RoleBinding/Service, the
+// AGC and workload NetworkPolicies, the metrics mTLS Secrets, and the AGC's
+// egress wiring through the resolved EgressProxy. Every child carries a
+// controller owner reference (§H.8).
 //
-// It is the v2 counterpart of the v1 ActionsGatewayReconciler, minus two
-// responsibilities v2 moved elsewhere: the egress proxy pool is now a standalone
-// EgressProxy (M2 reconciler) the gateway only references, and the namespace Pod
-// Security Admission labels are stamped by the NamespacePSAReconciler from the
-// namespace security-profile label — this reconciler reads that label to
-// thread SECURITY_PROFILE to the AGC but never stamps PSA. Single-gateway per
-// namespace (M3a).
+// It provisions no proxy pool (a standalone EgressProxy the gateway references)
+// and stamps no Pod Security Admission labels (NamespacePSAReconciler); it reads
+// the namespace security-profile label only to thread SECURITY_PROFILE to the AGC.
 //
-// The egress proxy is optional (§H.10): a gateway with a defaultProxyRef
-// egresses through that EgressProxy (proxyMode Direct→Proxied), with stable
-// per-tenant egress IPs; a gateway with no defaultProxyRef egresses directly
-// (proxyMode Direct), still NetworkPolicy-restricted to DNS + GitHub CIDRs + the
-// kube API server — only the per-tenant IP *identity* is lost, surfaced via the
-// advisory EgressUnattributed condition. Restriction is never dropped.
+// A gateway with no defaultProxyRef egresses directly (§H.10), still
+// NetworkPolicy-restricted to DNS, the GitHub CIDRs and the kube API server, and
+// reports the advisory EgressUnattributed condition.
 type ActionsGatewayV2Reconciler struct {
 	client.Client
 	Scheme *runtime.Scheme
@@ -460,19 +441,11 @@ func (r *ActionsGatewayV2Reconciler) reconcileResources(ctx context.Context, ag 
 	if attributes {
 		applyAttributionEgress(workloadNP, agcNP, remoteProxies)
 	}
-	// In direct egress the GitHub-CIDR allowlist on these two policies is
-	// sourced from the IP-range cache. At GMC startup that cache is empty until
-	// IPRangeReconciler's first api.github.com/meta fetch lands, so rebuilding an
-	// already-programmed policy from it would strip the entire allowlist and
-	// default-deny GitHub egress for the AGC and every worker until the fetch
-	// completes — a window (live-measured at ~25s on a cold node) that widens under
-	// node CPU pressure and produced the "release-asset download times out"
-	// symptom. When the cache is not yet ready, preserve the existing policy's egress
-	// instead of blanking it; a not-yet-created policy is still created fail-closed
-	// (no GitHub rule), which is safe — no worker exists that early and
-	// IPRangeReconciler patches the rule in within seconds. The cache is empty only
-	// before its first successful fetch: a /meta fetch always yields ranges, so an
-	// empty snapshot unambiguously means "not fetched yet", never "GitHub has none".
+	// The IP-range cache is empty until IPRangeReconciler's first /meta fetch, so
+	// rebuilding a programmed policy from it would default-deny GitHub egress for
+	// the AGC and every worker until the fetch lands. Keep the existing egress
+	// instead; a policy not yet created is still created without the GitHub rule.
+	// An empty snapshot always means "not fetched yet": a fetch always yields ranges.
 	if direct && len(githubCIDRs) == 0 {
 		r.preserveExistingEgress(ctx, ag.Namespace, workloadNP)
 		r.preserveExistingEgress(ctx, ag.Namespace, agcNP)
@@ -1094,18 +1067,14 @@ type runnerSetHealth struct {
 }
 
 // evalRunnerSetHealth aggregates the health of the RunnerSets bound to this
-// ActionsGateway into the RunnerSetsDegraded rollup condition, the v2
-// counterpart of v1's evalRunnerGroupHealth. The rollup is True when at least one
-// bound set is impaired, naming the impaired sets and their tripped signals in the
-// message so the operator can act from the gateway's single pane without inspecting
-// each child. A read failure or zero bound sets yields a healthy (False) rollup —
-// the absence of evidence is not an alarm, and other conditions already cover a
-// broken gateway.
+// ActionsGateway into the RunnerSetsDegraded rollup condition: True when at least
+// one bound set is impaired, with the impaired sets and their tripped signals
+// named in the message. A read failure or zero bound sets yields a healthy
+// (False) rollup.
 //
-// Unlike v1 (where the GMC owns the RunnerGroups and selects them by owner labels),
-// v2 RunnerSets are not owned by the gateway — they only reference it via
-// spec.gatewayRef. The binding is resolved by listing the namespace and matching
-// gatewayRef.name, the same scoping the AGC applies server-side (§H.16 #1).
+// RunnerSets are not owned by the gateway, so the binding is resolved by listing
+// the namespace and matching spec.gatewayRef.name, the scoping the AGC applies
+// server-side.
 func (r *ActionsGatewayV2Reconciler) evalRunnerSetHealth(ctx context.Context, ag *gmcv2.ActionsGateway) runnerSetHealth {
 	var rsList gmcv2.RunnerSetList
 	if err := r.List(ctx, &rsList, client.InNamespace(ag.Namespace)); err != nil {
@@ -1143,25 +1112,16 @@ func (r *ActionsGatewayV2Reconciler) evalRunnerSetHealth(ctx context.Context, ag
 // as impaired for the RunnerSetsDegraded rollup: it cannot serve jobs. A set is
 // impaired on either of two independent axes:
 //
-//  1. Its Ready condition is present and not True for a non-transient reason — a
-//     reference did not resolve, a runtime provisioning step failed, or a token could
-//     not be obtained, which in v2's model all fold into Ready=False with a reason
-//     (unlike v1, where these stand as their own abnormal-is-True conditions). The
-//     benign startup reason NoActiveSessions (a healthy set before its first listener
-//     comes up) is excluded.
-//  2. Any of the abnormal-is-True impairing conditions is True. The shared
-//     listener goroutines push Degraded (revoked/invalid credentials) and
-//     RunnerVersionTooOld onto the RunnerSet independently of Ready, so a classic set
-//     whose sessions are all rejected as unauthorized converges to the benign
-//     Ready=NoActiveSessions while Degraded=True sits on its own condition — axis (1)
-//     alone would miss it. gmcv2.ImpairingConditionTypes is the single source of
-//     truth for this set (the v2 counterpart of v1's ImpairingConditionTypes), so it
-//     stays in sync with WorkersUnschedulable and any future impairing condition.
+//  1. Its Ready condition is present and not True for a non-transient reason. The
+//     benign startup reason NoActiveSessions is excluded.
+//  2. Any condition in gmcv2.ImpairingConditionTypes is True. The listeners push
+//     Degraded and RunnerVersionTooOld independently of Ready, so a set whose
+//     sessions are all rejected as unauthorized converges to Ready=NoActiveSessions
+//     with Degraded=True, which axis 1 alone would miss.
 //
 // The advisory conditions (RateLimited, the WorkerQuota ladder, EgressUnattributed,
-// PossibleReapBlockingSidecar) are deliberately excluded from that set — they are
-// trade-off or throughput signals, not "the set is broken", and including them would
-// flap the rollup on normal operation.
+// PossibleReapBlockingSidecar) are not in that set: they are trade-off or
+// throughput signals, and including them would flap the rollup on normal operation.
 func runnerSetImpairments(conditions []metav1.Condition) []string {
 	var tripped []string
 	if ready := meta.FindStatusCondition(conditions, gmcv2.ConditionReady); ready != nil &&
@@ -1279,42 +1239,25 @@ func (r *ActionsGatewayV2Reconciler) namespaceTerminating(ctx context.Context, a
 	return !ns.DeletionTimestamp.IsZero(), nil
 }
 
-// reconcileDelete tears down the per-gateway control plane fail-closed (ported
-// from v1's reconcileDelete): every child is deleted explicitly
-// and the finalizer is NOT removed until each one is verifiably gone. The
-// namespaced children carry a controller owner reference, so cascade GC would
-// eventually remove them too — but a transient GC failure would never be retried
-// or surfaced, so teardown does not trust it: a delete error or a lingering child
-// (e.g. one held by another controller's finalizer) retains the finalizer, emits a
-// TeardownIncomplete event, and requeues, so a live, credentialed AGC Deployment
-// is never orphaned by a half-finished teardown. A NotFound is success (the
-// desired end state) and every pass is idempotent, so already-deleted resources
-// converge to clean. Because every child name is per-gateway (§H.16 #1), deleting
-// one gateway touches only its own children, never a neighbor's.
+// reconcileDelete tears down the per-gateway control plane fail-closed: every
+// child is deleted explicitly and the finalizer stays until each is verifiably
+// gone. Owner-reference GC would remove the namespaced children too, but a GC
+// failure is never retried or surfaced, so a delete error or a lingering child
+// retains the finalizer, emits a TeardownIncomplete event, and requeues. NotFound
+// is success and every pass is idempotent.
 //
 // The ClusterRunnerTemplate ClusterRoleBinding is cluster-scoped and cannot carry
-// an owner ref to a namespaced object, so this explicit delete is its ONLY
-// cleanup. The metrics mTLS Secrets are left to owner-ref GC — the GMC
-// deliberately holds no delete verb on secrets (mirrors v1's proxy TLS Secret).
-// RunnerSets reference the gateway but are not owned by it, so they are not
-// deleted — they degrade to Ready=False/GatewayNotFound via their own watch. Their
-// worker pods do have to go, though, and only the AGC can reap them: teardown holds
-// until it has (undrainedRunnerSets) before deleting the AGC out from under
-// them.
+// an owner ref to a namespaced object, so this delete is its ONLY cleanup. The
+// metrics mTLS Secrets are left to owner-ref GC, since the GMC holds no delete
+// verb on secrets. RunnerSets are not owned and not deleted, but teardown holds
+// until the AGC has reaped their worker pods (undrainedRunnerSets). The sequence
+// is in docs/design/04-operational-flows.md § 4.1.1.
 func (r *ActionsGatewayV2Reconciler) reconcileDelete(ctx context.Context, ag *gmcv2.ActionsGateway) (ctrl.Result, error) {
 	log := logf.FromContext(ctx)
 
-	// Worker drain, before any child is deleted. The tenant's worker pods are
-	// owned by RunnerSets, which survive gateway deletion by design, so this AGC is
-	// their only reaper — and it reaps them itself once it observes the gateway's
-	// deletion timestamp. Deleting its Deployment (and, moments later, its RoleBinding
-	// and ServiceAccount) before it gets there strands the pods with their
-	// do-not-disrupt annotations, pinning a billable node until the kubelet's
-	// activeDeadlineSeconds fires up to maxWorkerLifetime later. So teardown waits for
-	// the counts to reach zero — which happens as soon as the deletes are ISSUED, since
-	// the AGC's reaper stops counting a pod that already carries a deletion timestamp —
-	// and for every bound worker pod to carry one, because a pod whose job finished is
-	// in no count and is left to the reaper's completedPodTTL.
+	// Worker drain, before any child is deleted: this AGC is the only reaper of the
+	// RunnerSets' worker pods, so deleting it first would strand them until
+	// maxWorkerLifetime (docs/design/04-operational-flows.md § 4.1.1).
 	undrained := r.undrainedRunnerSets(ctx, ag)
 	if unreaped := r.unreapedWorkerPods(ctx, ag); len(unreaped) > 0 {
 		undrained = append(undrained, "worker pods not yet deleted: "+strings.Join(unreaped, ", "))
@@ -1529,15 +1472,10 @@ func (r *ActionsGatewayV2Reconciler) secretToActionsGateways(ctx context.Context
 }
 
 // proxyToActionsGateways enqueues any v2 ActionsGateway whose defaultProxyRef names
-// this EgressProxy, in any namespace.
-//
-// The scan is cluster-wide rather than scoped to the proxy's namespace because a
-// grant (or its withdrawal) has to reach consumers that by definition live
-// elsewhere (M4, §H.9) — a namespace-scoped list would leave a revoked gateway
-// sitting Ready with wiring it is no longer entitled to. It also fixes a latent
-// mismatch in the same-namespace case: matching on name alone enqueued gateways for
-// a same-named proxy in an unrelated namespace, so the namespace is now compared
-// too.
+// this EgressProxy, in any namespace. The scan is cluster-wide because a grant or
+// its withdrawal has to reach consumers in other namespaces (§H.9): a
+// namespace-scoped list would leave a revoked gateway Ready with wiring it is no
+// longer entitled to. The reference's namespace is compared as well as its name.
 func (r *ActionsGatewayV2Reconciler) proxyToActionsGateways(ctx context.Context, obj client.Object) []ctrl.Request {
 	var list gmcv2.ActionsGatewayList
 	if err := r.List(ctx, &list); err != nil {

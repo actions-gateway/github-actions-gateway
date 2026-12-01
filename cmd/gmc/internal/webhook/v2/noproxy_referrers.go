@@ -13,37 +13,22 @@ import (
 )
 
 // This file holds the referrer-graph half of the noProxyCIDRs GitHub-bypass guard.
-// Unlike v1 — where the gitHubURL and the noProxyCIDRs live on the same
-// ActionsGateway CR and one webhook sees both — the v2 decomposition splits them:
-// the EgressProxy carries the noProxyCIDRs, while the GitHub host (including a
-// GitHub Enterprise Server host) lives on the referring ActionsGateway's gitHubURL.
-// A bypass can therefore be assembled from EITHER side, so both admission paths
-// consult the other object through the uncached API reader:
+// The EgressProxy carries the noProxyCIDRs while the GitHub host lives on the
+// referring ActionsGateway's gitHubURL, so a bypass can be assembled from EITHER
+// side and both admission paths consult the other object through the uncached API
+// reader:
 //
-//   - EgressProxy create/update collects the GitHub hosts of every referrer —
-//     gateways whose defaultProxyRef names the proxy, and RunnerSets whose proxyRef
-//     names it (their host is their gateway's gitHubURL) — and rejects any
-//     noProxyCIDRs entry matching one (referrerGitHubHosts).
+//   - EgressProxy create/update collects the GitHub hosts of every referrer and
+//     rejects any noProxyCIDRs entry matching one (referrerGitHubHosts).
 //   - ActionsGateway / RunnerSet create/update resolves the referenced proxy and
 //     rejects the write when the bound gitHubURL host falls in its noProxyCIDRs
 //     (validateGitHubHostAgainstProxy).
 //
-// Referential integrity itself stays a runtime condition (§H.7): a ref naming a
-// missing object is admitted, because with no referent there is no noProxyCIDRs/
-// gitHubURL pair to conflict — whichever object arrives later closes the pair and
-// is checked then. Read errors other than NotFound fail closed, matching the other
-// reader-backed guards (singleton, ScaleSet label uniqueness).
-//
-// A proxy reference may name another namespace (§H.9), and it binds only with the
-// provider's consent, so both directions resolve ProxyObjectRef.Namespace and count
-// a cross-namespace pair only where the proxy grants the referrer's namespace — the
-// binding the reconciler's resolveReferrerGitHubHosts applies. An ungranted
-// reference is admitted unread from the referrer side: it wires nothing, and judging
-// it would tell a tenant what another namespace's proxy excludes. The grant itself
-// is an EgressProxy write, which is where that pair is checked.
-//
-// On update each side judges only the pairs its own write can newly bind, so a pair
-// stored before a rule tightened does not refuse an edit to an unrelated field.
+// A ref naming a missing object is admitted (§H.7); whichever object arrives later
+// closes the pair and is checked then. Read errors other than NotFound fail closed.
+// A cross-namespace pair counts only where the proxy grants the referrer's
+// namespace, and on update each side judges only the pairs its own write can newly
+// bind. See docs/design/05-security.md §5.2.
 
 // gitHubURLHost returns the hostname of a gateway gitHubURL, or "" when the URL
 // does not parse or names no host (URL well-formedness is validated elsewhere;

@@ -25,18 +25,14 @@ import (
 const nsPSAFieldManager = "gmc-namespace-psa"
 
 // NamespacePSAReconciler stamps Pod Security Admission labels on managed v2 tenant
-// namespaces from their actions-gateway.com/security-profile label. v2 relocates the
-// security profile off the per-gateway ActionsGateway.spec onto the namespace
-// (appendix-h §H.16 #7): Pod Security Admission is a namespace-scoped control, so under
-// multi-gateway-per-namespace two gateways would otherwise fight over the single
-// namespace PSA label. The operator selects the profile via the namespace label; this
-// reconciler reconciles it into the enforce/warn/audit labels. The
-// gmc-namespace-security-profile-guard ValidatingAdmissionPolicy guards the operator's
-// edits to that label (enum, no-silent-downgrade, privileged eligibility), so this
-// reconciler trusts the label value and only stamps.
+// namespaces from their actions-gateway.com/security-profile label. The profile
+// lives on the namespace because Pod Security Admission is namespace-scoped and
+// two gateways in one namespace would otherwise fight over the label
+// (docs/design/appendix-h-v2-api-decomposition.md §H.16 #7). The
+// gmc-namespace-security-profile-guard ValidatingAdmissionPolicy guards edits to
+// that label, so this reconciler trusts its value and only stamps.
 //
-// It owns no children, sets no finalizer, and writes no status: a core Namespace is not
-// owned by the GMC, and the only effect is the SSA-managed PSA label keys.
+// It owns no children, sets no finalizer, and writes no status.
 type NamespacePSAReconciler struct {
 	client.Client
 	// Recorder emits Kubernetes Events on the namespace when a PSA stamp is denied

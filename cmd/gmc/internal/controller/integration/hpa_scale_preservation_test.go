@@ -18,19 +18,13 @@ import (
 )
 
 // These tests pin the replica-ownership contract for an HPA-targeted proxy pool
-// Deployment: the reconciler owns the replica *floor*, the HPA everything above it.
+// Deployment: the reconciler owns the replica *floor*, the HPA everything above it
+// (see assignHPATargetDeploymentSpec).
 //
-// Before the fix both proxy reconcilers blanket-copied the builder's DeploymentSpec
-// (whose Replicas is minReplicas) on every pass, so an HPA scale-out was reverted
-// within milliseconds — the Owns(&appsv1.Deployment{}) watch turns the HPA's own
-// write to the scale subresource into a requeue that undoes it. The pool could never
-// stay scaled out.
-//
-// envtest runs no kube-controller-manager, so there is no HPA controller to drive the
-// scale-out for us; the tests write the scale subresource directly, which is exactly
-// what the HPA controller does. Only a real apiserver serves that subresource, and
-// only a real apiserver defaults `.spec.replicas` on an existing Deployment — so this
-// behavior is unobservable with a fake client, hence the envtest tier.
+// envtest runs no kube-controller-manager, so the tests write the scale
+// subresource directly, as the HPA controller does. Only a real apiserver serves
+// that subresource and defaults `.spec.replicas` on an existing Deployment, hence
+// the envtest tier.
 
 // scaleDeployment sets .spec.replicas through the Deployment's scale subresource,
 // the same write the HPA controller issues.

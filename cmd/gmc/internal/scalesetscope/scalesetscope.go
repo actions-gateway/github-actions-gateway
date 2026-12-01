@@ -2,34 +2,20 @@
 // guard: the scope key, the per-RunnerSet claim on a scale-set name, and the
 // cluster-wide inventory both consumers read.
 //
-// A scale set's name is unique per GitHub config URL — the org, enterprise, or repo a
-// gateway's githubURL names — because the AGC adopts one BY NAME against the Actions
-// service that URL reaches (scaleset.Client.GetRunnerScaleSetByName). Namespaces do not
-// enter into it: two gateways in different namespaces bound to one org share one
-// scale-set namespace at GitHub, so two ScaleSet RunnerSets under them claiming one
-// first runnerLabel drive a single scale set and each tenant's AGC acquires the other's
-// jobs. That is the documented sharding topology (Appendix E.6 splits one org across
-// namespaces and recommends consistent labels), not only an adversarial one.
+// A scale set's name is unique per GitHub config URL (the org, enterprise, or repo
+// a gateway's githubURL names), not per namespace, so two ScaleSet RunnerSets
+// claiming one first runnerLabel under gateways bound to one org drive a single
+// scale set. That is the documented sharding topology (Appendix E.6), not only an
+// adversarial one. See docs/design/05-security.md § Cross-tenant job acquisition
+// via a shared scale-set name.
 //
-// Two consumers read the inventory, at the two moments a collision can be seen:
+// Admission (cmd/gmc/internal/webhook/v2) rejects a write that would create a
+// collision, from the RunnerSet side and from the ActionsGateway side. Reconcile
+// (cmd/gmc/internal/controller) reports one that already exists.
 //
-//   - Admission (cmd/gmc/internal/webhook/v2) rejects a write that would create
-//     one. Like the noProxyCIDRs GitHub-bypass guard, the pair is assembled from two objects —
-//     the label lives on the RunnerSet, the scope on its gateway — so both paths
-//     consult the other side. RunnerSet create/update resolves its own gateway's scope
-//     and rejects a first label already claimed anywhere in that scope; ActionsGateway
-//     create/update resolves the scope its RunnerSet referrers would land in, closing
-//     the create-order gap (a RunnerSet applied before its gateway admits unchecked,
-//     §H.7, leaving the arriving gateway the first object that can see the conflict).
-//   - Reconcile (cmd/gmc/internal/controller) reports one that already exists.
-//     Admission fires on write, so a pair that predates the guard — an upgrade from a
-//     release without the guard, or a window with the webhook uninstalled — is never
-//     re-validated and runs on silently.
-//
-// A RunnerSet whose gateway is not stored contributes no scope (§H.7). Errors are the
-// caller's to interpret: admission fails closed, since admitting an unverifiable claim
-// is the collision this prevents, while reconcile leaves the last observed verdict
-// standing rather than reporting a clean cluster it did not measure.
+// A RunnerSet whose gateway is not stored contributes no scope (§H.7). Errors are
+// the caller's to interpret: admission fails closed, while reconcile leaves the
+// last observed verdict standing.
 package scalesetscope
 
 import (

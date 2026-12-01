@@ -49,41 +49,23 @@ type docBlock struct {
 }
 
 // TestGettingStarted_Executable runs docs/getting-started.md against a real
-// apiserver.
-//
-// The page is the install procedure an operator follows verbatim, and nothing
-// ran a line of it: `make check` held it to link and prose rules, and the e2e
-// suite builds its tenant fixtures in Go, so a CRD field renamed under the doc
-// left it rendering perfectly and failing on contact.
-//
-// What this venue settles that reading the page cannot: the CRD structural
-// schemas, the GMC's validating webhooks, and the
-// CEL guardrails — every one of which this suite already stands up, so the walk
-// costs seconds on a job that is already running rather than a kind cluster of
-// its own. What it cannot settle is anything needing a kubelet: the two blocks
-// that roll a Deployment and read its logs are declared `mode=skip` in the doc
-// with that reason, and they stay skipped: TestGettingStarted_SkipBlockNames
-// below carries what they were covering, and says why.
+// apiserver, which settles what reading the page cannot: the CRD structural
+// schemas, the GMC's validating webhooks, and the CEL guardrails. Anything
+// needing a kubelet it cannot settle: the two blocks that roll a Deployment and
+// read its logs are declared `mode=skip` in the doc, and
+// TestGettingStarted_SkipBlockNames below carries what they were covering.
 //
 // Coverage is opt-in per block and the annotations live in the doc, so this test
-// parses nothing itself — scripts/docs/doc-blocks.sh is the single parser, the
+// parses nothing itself: scripts/docs/doc-blocks.sh is the single parser, the
 // same one `make getting-started-check` runs, handed the exact bytes read here.
 func TestGettingStarted_Executable(t *testing.T) {
 	doc, err := os.ReadFile(gettingStartedDoc)
 	require.NoError(t, err)
 
-	// Read every file the parse depends on, rather than only exec'ing the script.
-	// Exec is not a testlog read, so without this a change to doc-blocks.sh or to
-	// the lib it sources would replay a cached pass on any run that does not
-	// force -count=1 — and go-test-integration.sh forces that only under a -run
-	// filter. Reading both makes them real cache inputs, and doubles as the
-	// precondition check the exec would otherwise fail confusingly on.
-	//
-	// TODO(Q953): this is the first cached-tier test to shell out against the
-	// repo rather than against a temp dir it populated itself. The reads below
-	// are what keep it caching correctly; they are not a substitute for a gate
-	// that sees a subprocess's reads, which would catch the next one written
-	// without them.
+	// Read every file the parse depends on: exec is not a testlog read, so without
+	// this a change to doc-blocks.sh or its lib would replay a cached pass.
+	// TODO(Q953): a gate that sees a subprocess's reads would catch the next test
+	// written without these reads.
 	for _, dep := range []string{docBlocksScript, docBlocksLib} {
 		content, readErr := os.ReadFile(dep)
 		require.NoError(t, readErr)
@@ -170,25 +152,16 @@ const skippedDeployRefFloor = 3
 const docV2GatewayName = "team-a-gateway"
 
 // TestGettingStarted_SkipBlockNames pins the object names a `mode=skip` block
-// hardcodes to the constant that owns them.
+// hardcodes to the constant that owns them, standing in for a kind cluster on the
+// two credential-rotation blocks. A cluster would not reach them either: the
+// doc's Secret block supplies a placeholder private key that does not PEM-decode,
+// and buildTokenProvider parses it eagerly at AGC startup, so the rollout never
+// completes.
 //
-// This test takes the place of a kind cluster for the two
-// credential-rotation blocks. The walk above cannot reach them — envtest has no
-// kubelet, so nothing rolls and no pod logs — but the venue was never the whole
-// price. The doc's own Secret block supplies a placeholder private key that does
-// not PEM-decode, and buildTokenProvider parses it eagerly at AGC startup, so the
-// pod crash-loops and the rollout never completes wherever it runs; reaching the
-// blocks means the gate rewriting a block first, and a walk over rewritten text
-// is weaker evidence than the doc's own bytes.
-//
-// What that buys is small, which is the other half of the answer: the blocks are
-// mostly stock kubectl, and what they do name from the tree needs no kubelet to
-// check. This pins the AGC Deployment name against the constant the GMC builds it
-// from. It does NOT pin the log strings `rotate-verify-logs` tells the operator to
-// look for — those are inline literals in cmd/agc/internal/token/manager.go with no
-// constant to compare against, and one of them was once wrong on the page
-// (`token refresh successful`, which the AGC has never logged). Both blocks stay
-// declared uncovered with their reasons.
+// This pins the AGC Deployment name against the constant the GMC builds it from.
+// It does NOT pin the log strings `rotate-verify-logs` tells the operator to look
+// for: those are inline literals in cmd/agc/internal/token/manager.go with no
+// constant to compare against.
 func TestGettingStarted_SkipBlockNames(t *testing.T) {
 	doc, err := os.ReadFile(gettingStartedDoc)
 	require.NoError(t, err)

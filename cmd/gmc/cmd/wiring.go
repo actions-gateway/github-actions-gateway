@@ -65,17 +65,12 @@ func newManager(cfg *gmcFlags, rc *resolvedConfig, metricsOpts metricsserver.Opt
 	})
 }
 
-// registerControllers wires every GMC controller onto the manager. It detects the
-// opt-in v2 CRDs once (V2Installed), fails closed when an installed CRD's
-// schema is behind this binary on a field that bounds tenant access
-// (VerifyCRDSchemas), registers the GMC metrics collectors
-// and build-info gauge, parses the apiserver-CIDR allowlist, and registers the v1
-// ActionsGateway reconciler, the v2 controllers (only when the CRDs are present),
-// the periodic IP-range reconciler, and the two allowlist ConfigMap watches. It
-// returns an error instead of exiting so the flow stays test-reachable and main
-// owns the single exit. The v2 detection must happen before NewMetrics so the
-// scrape-time collectors can count v2 gateways without spinning a failed informer
-// on a cluster without the v2 CRDs.
+// registerControllers wires every GMC controller onto the manager, the v2 ones
+// only when the v2 CRDs are installed, and fails closed when VerifyCRDSchemas
+// reports a finding. It returns an error instead of exiting so the flow stays
+// test-reachable and main owns the single exit. V2Installed must run before
+// NewMetrics, so the scrape-time collectors do not spin a failed informer on a
+// cluster without the v2 CRDs.
 func registerControllers(mgr ctrl.Manager, cfg *gmcFlags, rc *resolvedConfig, img gmcImages) error {
 	// Bounded client for the GitHub meta IP-range fetch: an overall 60s
 	// deadline plus a transport ResponseHeaderTimeout, so a slow api.github.com

@@ -17,16 +17,11 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// The GitHub hosts an EgressProxy's referrers bind to it. The proxy's own
-// spec names no GitHub URL — that lives on the referring ActionsGateway's githubURL —
-// so without the referrer graph the FQDN allowlist and the CONNECT suffix list would
-// hold only six public hostnames, none of which a GitHub Enterprise Server tenant's
-// traffic uses.
-//
-// This is the reconcile-side twin of the v2 webhook's referrerGitHubHosts, which
-// resolves the same graph in the opposite direction to guard noProxyCIDRs. The
-// binding shapes are identical: an ActionsGateway whose defaultProxyRef names the
-// proxy, and a RunnerSet whose proxyRef names it (contributing its gateway's host).
+// The GitHub hosts an EgressProxy's referrers bind to it. The proxy's own spec
+// names no GitHub URL, so without the referrer graph the FQDN allowlist and the
+// CONNECT suffix list would hold only the public hostnames, none of which a
+// GitHub Enterprise Server tenant's traffic uses. The v2 webhook's
+// referrerGitHubHosts resolves the same graph in the opposite direction.
 
 // referrerGitHubHosts is the GitHub hosts an EgressProxy's referrers bind to it beyond
 // the built-in public set, split by the platform egress allowlist. githubURL is
@@ -73,22 +68,16 @@ func gitHubHostName(host string) string {
 }
 
 // resolveReferrerGitHubHosts returns the sorted, deduplicated GitHub hosts that
-// referrers in the proxy's namespace bind to it, excluding hosts the built-in public
-// GitHub allowlist already covers, and split by whether al covers them. An empty
-// result — every referrer on public GitHub, or none yet applied — leaves the emitted
-// allowlist byte-for-byte as before. A nil al covers nothing.
+// referrers bind to the proxy, excluding hosts the built-in public GitHub
+// allowlist already covers, and split by whether al covers them. A nil al covers
+// nothing. An empty result leaves the emitted allowlist unchanged.
 //
-// A RunnerSet whose gateway is missing contributes nothing: with no githubURL there is
-// no host to allow, and the gateway's own arrival requeues this proxy.
-// A cross-namespace referrer counts too (M4, §H.9): its GitHub host is just as
-// unreachable as a colocated one if the allowlist omits it, and a shared proxy exists
-// precisely to carry other namespaces' traffic.
+// A RunnerSet whose gateway is missing contributes nothing; the gateway's arrival
+// requeues this proxy. A cross-namespace referrer counts too (§H.9).
 //
-// The scan widens to cluster-wide only for a proxy that actually grants something.
-// A proxy sharing nothing can have no cross-namespace referrer, so scanning past its
-// own namespace could only cost — and it costs on every reconcile, for every proxy in
-// the cluster, against a resync that re-enqueues them all. Keeping the unshared case
-// namespace-scoped leaves it exactly as expensive as it was before M4.
+// The scan is cluster-wide only for a proxy that grants a namespace: one sharing
+// nothing can have no cross-namespace referrer, and the wider scan would cost on
+// every reconcile of every proxy.
 func resolveReferrerGitHubHosts(ctx context.Context, c client.Client, ep *gmcv2.EgressProxy, al *allowlist.EgressDestinationAllowlist) (referrerGitHubHosts, error) {
 	namespace, proxyName := ep.Namespace, ep.Name
 

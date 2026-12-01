@@ -14,29 +14,20 @@ import (
 // VerticalPodAutoscaler calls CreateOrPatch itself.
 //
 // It keys obj by desired's namespace and name, then creates or patches the live
-// object: it merges the controller-managed labels over the live ones (see
-// mergeLabels), invokes copyManaged to copy the type-specific managed fields (nil
-// for a labels-only child), and — only when owner is non-nil — stamps a controller
-// owner reference via controllerutil.SetControllerReference. obj must be an empty
-// shell of desired's concrete type (its namespace/name are set from desired); for an
-// unstructured child the caller sets the GVK on the shell before calling.
+// object: it merges the controller-managed labels over the live ones, invokes
+// copyManaged to copy the type-specific managed fields (nil for a labels-only
+// child), and stamps a controller owner reference when owner is non-nil. obj must
+// be an empty shell of desired's concrete type; for an unstructured child the
+// caller sets the GVK on the shell before calling.
 //
-// The owner argument is load-bearing: it selects whether the child is also
-// reclaimed by Kubernetes cascade garbage collection (owner set) or only by the
-// reconciler's own delete (owner nil). **Every namespaced child the ActionsGateway
-// and EgressProxy reconcilers apply through this helper passes a non-nil owner**, so
-// cascade GC reclaims it even if the ActionsGateway finalizer is force-removed. Their
-// one nil call site is the cluster-scoped applyClusterRunnerTemplateReaderBinding: a
-// namespaced ActionsGateway cannot own it (the apiserver rejects the cross-scope
-// reference and never collects it), so reconcileDelete removes it explicitly. The
-// TenantSecretAccessReconciler also passes nil, for its namespaced reader
-// RoleBinding, which no object owns: it deletes the binding when the namespace loses
-// its tenant marker, and a deleted namespace takes the binding with it. The
-// EgressProxy reconciler's cross-namespace projections (applyProxyShare,
-// applyProjectedSecret) bypass this helper and carry no owner, because an owner
-// reference cannot cross namespaces. Dropping the
-// owner on a namespaced child re-opens the leak; the apply_helpers
-// ownerRef-contract tests pin the per-helper contract.
+// owner selects whether cascade garbage collection also reclaims the child (set)
+// or only the reconciler's own delete does (nil). Every namespaced child the
+// ActionsGateway and EgressProxy reconcilers apply here passes a non-nil owner:
+// dropping it leaks the child when the finalizer is force-removed, and the
+// apply_helpers ownerRef-contract tests pin each helper. The nil callers are the
+// cluster-scoped applyClusterRunnerTemplateReaderBinding, which a namespaced
+// ActionsGateway cannot own, and the TenantSecretAccessReconciler's reader
+// RoleBinding, which no object owns.
 func applyManagedChild[T client.Object](
 	ctx context.Context,
 	c client.Client,

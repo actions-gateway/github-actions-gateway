@@ -1,17 +1,14 @@
 package controller
 
-// Cross-namespace EgressProxy sharing (M4, §H.9). Consent is provider-side: the
-// proxy owner lists consumer namespaces in spec.sharing.allowedNamespaces, and a
+// Cross-namespace EgressProxy sharing (§H.9). Consent is provider-side: the proxy
+// owner lists consumer namespaces in spec.sharing.allowedNamespaces, and a
 // consumer naming the proxy from the other side never authorizes the reference.
 //
-// The GMC mediates every cross-namespace resolution. The AGC's cache is pinned to
-// its own tenant namespace so it needs only a per-tenant Role rather than a
-// ClusterRole (cmd/agc/main.go), which means it cannot read a remote EgressProxy at
-// all. §H.9 already requires the GMC to distribute the proxy's CA certificate — the
-// public half, never the key — into each granted namespace as a ConfigMap. That
-// ConfigMap carries the connection facts alongside the trust material, so its
-// presence IS the grant: the AGC reads it from its own namespace, and a revoked
-// grant deletes it and fails the consumer closed.
+// The AGC's cache is pinned to its own tenant namespace, so it cannot read a
+// remote EgressProxy. The GMC projects the proxy's CA certificate (the public
+// half, never the key) and connection facts into each granted namespace as a
+// ConfigMap, whose presence IS the grant: a revoked grant deletes it and fails
+// the consumer closed.
 
 import (
 	"context"
@@ -183,18 +180,15 @@ func consumerNamespacesFor(ctx context.Context, c client.Client, ep *gmcv2.Egres
 	return slices.Compact(namespaces), nil
 }
 
-// grantedRemoteProxyNamespaces returns the namespaces this gateway's egress policies
-// must reach for cross-namespace proxies: the gateway's own defaultProxyRef plus the
-// proxyRef of every RunnerSet bound to it, keeping only references the provider has
-// consented to.
+// grantedRemoteProxies returns the cross-namespace proxies this gateway's egress
+// policies must reach: the gateway's own defaultProxyRef plus the proxyRef of
+// every RunnerSet bound to it, keeping only references the provider has
+// consented to. The consent filter is defence in depth: the provider's ingress
+// policy is what admits the traffic. An egress rule for an unconsented reference
+// would open nothing, but would misreport intent in a policy an operator reads.
 //
-// Filtering on consent here is defence in depth rather than the enforcement point —
-// the provider's own ingress policy is what actually admits the traffic, and it is
-// built from the grant. Emitting an egress rule for an unconsented reference would
-// open nothing, but it would misreport intent in a policy an operator reads.
-//
-// A read failure is returned rather than swallowed: silently returning no namespaces
-// would strip working egress rules from a live policy.
+// A read failure is returned rather than swallowed: returning nothing would strip
+// working egress rules from a live policy.
 func grantedRemoteProxies(ctx context.Context, c client.Client, ag *gmcv2.ActionsGateway) ([]remoteProxy, error) {
 	refs := map[remoteProxy]struct{}{}
 	remote := func(ref *gmcv2.ProxyObjectRef) {

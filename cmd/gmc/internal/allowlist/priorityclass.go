@@ -1,23 +1,15 @@
-// Package allowlist holds the GMC's PriorityClass admission allowlists. The
-// worker-facing allowlist is the set of cluster-scoped PriorityClass names a tenant
-// may cause a WORKER pod to reference, from ANY tenant-authorable surface —
-// priorityTiers on a RunnerGroup / ActionsGateway, and podTemplate.spec.priorityClassName
-// on a RunnerTemplate or a v1 runnerGroups[] entry. The infra-facing allowlist
-// is a SEPARATE instance gating spec.scheduling.priorityClassName on the
-// EgressProxy and v2 ActionsGateway INFRA pods (--allowed-infra-priority-classes).
+// Package allowlist holds the GMC's PriorityClass admission allowlists: the
+// worker-facing one, gating every tenant-authorable surface that names a class
+// for a WORKER pod, and a SEPARATE infra-facing instance gating
+// spec.scheduling.priorityClassName on the EgressProxy and v2 ActionsGateway
+// INFRA pods (--allowed-infra-priority-classes). Each is the union of a static
+// base (a flag) and a dynamic set sourced from a watched PriorityClassAllowlist CR.
 //
-// The same PriorityClassAllowlist type backs both, but the two instances must stay
-// DISJOINT — an infra class nameable from a worker pod would let a tenant lift its
-// workers to infra priority and preempt other tenants' proxies. Disjointness is
-// enforced at three points: Intersection powers the GMC startup check on the two
-// flags; ApplyDynamicPair refuses a watched-CR update that would create an overlap
-// against either static base; and a paired allowlist denies at READ time any name
-// that reached both sets anyway, so no ordering or wiring mistake can turn the
-// overlap into an admitted pod.
-//
-// Each allowlist is the union of a static base (a flag) and a dynamic set sourced
-// from a watched PriorityClassAllowlist CR, so a platform
-// admin can grow either without editing the flag and rolling out the GMC.
+// The two instances must stay DISJOINT. Intersection powers the GMC startup check
+// on the two flags, ApplyDynamicPair refuses a watched-CR update that would
+// overlap either static base, and a paired allowlist denies at READ time any name
+// that reached both sets anyway. Why: docs/design/05-security.md § The two
+// PriorityClass allowlists must stay disjoint.
 package allowlist
 
 import (
@@ -26,20 +18,15 @@ import (
 )
 
 // PriorityClassAllowlist is the effective set of cluster-scoped PriorityClass
-// names a tenant may reference from one family of surfaces. It is the union of an
-// immutable static set (from a GMC flag) and a dynamic set sourced from the watched
-// PriorityClassAllowlist CR.
+// names a tenant may reference from one family of surfaces: the union of an
+// immutable static set (from a GMC flag) and a dynamic set sourced from the
+// watched PriorityClassAllowlist CR.
 //
-// The dynamic set is strictly ADDITIVE: it can only ever widen the allowlist
-// beyond the static base, never narrow or replace it. This is the fail-safe
-// design — a missing, deleted, or malformed CR leaves the static flag allowlist
-// in force (the reconciler clears the dynamic set via SetDynamic(nil) in those
-// cases), so a bad CR can never silently widen the guardrail nor strip a class
-// the platform pinned via the flag.
+// The dynamic set is strictly ADDITIVE: it widens the allowlist beyond the
+// static base and never narrows or replaces it, so a missing, deleted, or
+// malformed CR (SetDynamic(nil)) leaves the static flag allowlist in force.
 //
-// All methods are safe for concurrent use. The admission webhook reads the
-// effective set on every ValidateCreate/ValidateUpdate while the reconciler
-// replaces the dynamic set on watch events.
+// All methods are safe for concurrent use.
 type PriorityClassAllowlist struct {
 	// static is fixed at construction from the flag and never mutated, so it is
 	// read without the lock.
@@ -230,21 +217,17 @@ func Intersection(a, b *PriorityClassAllowlist) []string {
 }
 
 // ApplyDynamicPair replaces the dynamic halves of the worker and infra allowlists
-// from one watched PriorityClassAllowlist CR, refusing
-// the update wholesale if the two effective sets would overlap.
+// from one watched PriorityClassAllowlist CR, refusing the update wholesale if
+// the two effective sets would overlap.
 //
-// The CRD's CEL rule already rejects a CR whose own two lists intersect, but it
-// cannot see the GMC's flags: a CR adding a class the OTHER surface's static flag
-// already pins is the overlap that reaches here. On any overlap both dynamic sets
-// are cleared and the shared names returned, so the GMC falls back to the two flag
-// allowlists — which the startup check proved disjoint — rather than serving a
-// partially applied pair.
+// The CRD's CEL rule rejects a CR whose own two lists intersect but cannot see
+// the GMC's flags, so the overlap that reaches here is a CR adding a class the
+// OTHER surface's static flag pins. On any overlap both dynamic sets are cleared
+// and the shared names returned, leaving the two flag allowlists the startup
+// check proved disjoint.
 //
 // Both sets are cleared before either is applied, so no intermediate state is
-// wider than the checked final pair: after the clear the effective sets are the
-// two disjoint static bases, and each subsequent set moves one side to a value
-// already proven disjoint from the other's final value. On the overlap path that
-// same clear IS the fail-safe.
+// wider than the checked final pair.
 func ApplyDynamicPair(worker, infra *PriorityClassAllowlist, workerNames, infraNames []string) []string {
 	shared := candidateOverlap(worker, workerNames, infra, infraNames)
 	worker.SetDynamic(nil)

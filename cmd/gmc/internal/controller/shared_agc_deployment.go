@@ -45,20 +45,12 @@ const (
 	vaultTokenExpirationSeconds int64 = 600
 
 	// defaultNoProxy is the static half of the AGC's cluster-internal proxy
-	// exclusions. NO_PROXY is an egress-control surface — everything listed here
-	// leaves the tenant's egress proxy unused, and so escapes the per-tenant
-	// egress-IP attribution that isolates tenants (§H.8) — so the list is kept to
-	// destinations that are cluster-internal by construction:
-	//
-	//   - svc.cluster.local     every in-cluster Service reached by FQDN (the
-	//                           EgressProxy Service itself, fakegithub in e2e).
-	//   - kubernetes.default.svc the API server's short in-cluster DNS name, which
-	//                           svc.cluster.local does not cover on a cluster whose
-	//                           cluster domain is not "cluster.local".
-	//   - localhost/127.0.0.1   the pod's own loopback.
-	//
-	// The API server's ClusterIP is deliberately absent: it is per-cluster, so
-	// apiServerNoProxyEntry derives it instead of guessing a Service CIDR.
+	// exclusions. Everything listed escapes the tenant's egress proxy and its
+	// egress-IP attribution, so the list holds only destinations that are
+	// cluster-internal by construction. kubernetes.default.svc is listed because
+	// svc.cluster.local does not cover it where the cluster domain is not
+	// "cluster.local". The API server's ClusterIP is per-cluster, so
+	// apiServerNoProxyEntry derives it.
 	defaultNoProxy = "kubernetes.default.svc,svc.cluster.local,localhost,127.0.0.1"
 
 	// apiServerHostEnv is the API server ClusterIP env var the kubelet injects into
@@ -68,22 +60,14 @@ const (
 )
 
 // apiServerNoProxyEntry returns the NO_PROXY entry that keeps the AGC's Kubernetes
-// API traffic off the tenant's egress proxy.
+// API traffic off the tenant's egress proxy. client-go dials the API server by
+// the ClusterIP in KUBERNETES_SERVICE_HOST, never by DNS name, and that address
+// differs per distribution, so it is read from the GMC's own environment
+// (docs/design/network-architecture.md § DNS Resolution).
 //
-// client-go's in-cluster config dials the API server by ClusterIP (read from
-// KUBERNETES_SERVICE_HOST), never by DNS name, so the DNS entries in
-// defaultNoProxy do not cover it: a proxied AGC CONNECTs to the API server through
-// the tenant proxy, cannot verify the proxy's CA, and CrashLoopBackOffs at startup.
-// That ClusterIP is the first address of the cluster's Service CIDR and differs per
-// distribution — 10.96.0.1 on kind/kubeadm, 172.20.0.1 on EKS, 10.0.0.1 on AKS,
-// 34.118.224.1 on the GKE cluster where this was measured — so the exemption must
-// come from the cluster rather than from a hardcoded range.
-//
-// The GMC provisions AGCs into its own cluster, so the ClusterIP it reads from its
-// own environment is the one the AGC pod will dial. When the variable is unset (a
-// GMC run out-of-cluster: `make run`, envtest) the literal "$(KUBERNETES_SERVICE_HOST)"
-// is emitted instead and the kubelet expands it from the AGC pod's own service env,
-// which yields the same value at pod start.
+// When the variable is unset (a GMC run out-of-cluster: `make run`, envtest) the
+// literal "$(KUBERNETES_SERVICE_HOST)" is emitted and the kubelet expands it from
+// the AGC pod's own service env.
 //
 // An IPv6 ClusterIP is emitted bare, with any brackets stripped. Measured on
 // go1.27.4 with http.ProxyFromEnvironment against https://[fd00::1]:443/api: a

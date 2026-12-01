@@ -1,24 +1,13 @@
 // Package logtest installs a controller-runtime root logger for GMC test
-// binaries. It is test support only — nothing in a shipped binary imports it.
+// binaries. It is test support only: nothing in a shipped binary imports it.
 //
-// controller-runtime's root logger starts life unfulfilled: every call through
-// it is a no-op until something calls log.SetLogger. If nothing does within 30
-// seconds of process start, the next call through the root logger fulfills it
-// with a null sink and prints a "log.SetLogger(...) was never called" banner
-// followed by that goroutine's entire stack to os.Stderr — see
-// eventuallyFulfillRoot in sigs.k8s.io/controller-runtime/pkg/log.
-//
-// Without this package no GMC test binary calls SetLogger, which makes their
-// output a function of wall-clock time: silent on a quiet machine, and on a
-// saturated one a stack trace spliced into the middle of a *passing* test —
-// exit code 0, and near-indistinguishable at a glance from a panic. Which test
-// wears it is whichever one makes the first log call after the 30-second mark,
-// so the attribution is decided by host load rather than by anything in the
-// test. One such report: a stack through reconcileDelete →
-// deleteIfExists in a cover-check run with two concurrent `make check` runs
-// saturating the host. Under heavier load the same package hands the stack to
-// an entirely different test. Fulfilling the root logger up front removes the
-// timer, and with it the whole class.
+// controller-runtime's root logger is a no-op until something calls
+// log.SetLogger. If nothing does within 30 seconds of process start, the next
+// call through it prints a "log.SetLogger(...) was never called" banner and that
+// goroutine's stack to os.Stderr (eventuallyFulfillRoot in
+// sigs.k8s.io/controller-runtime/pkg/log), in whichever test logs first after
+// the mark. See docs/development/testing.md § A goroutine stack in the output is
+// not always a failure.
 package logtest
 
 import (

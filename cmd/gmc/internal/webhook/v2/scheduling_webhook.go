@@ -8,26 +8,16 @@ import (
 )
 
 // validateSchedulingPriorityClass rejects a spec.scheduling.priorityClassName on an
-// INFRA pod — the EgressProxy pool pod or the v2 ActionsGateway control-plane pod —
-// that is not on the infra-only allowlist (--allowed-infra-priority-classes).
+// INFRA pod (the EgressProxy pool pod or the v2 ActionsGateway control-plane pod)
+// that is not on the infra-only allowlist (--allowed-infra-priority-classes). That
+// allowlist is disjoint from the worker-facing one, and priority is the one
+// PodScheduling field behind a gate: docs/design/05-security.md § The two
+// PriorityClass allowlists must stay disjoint.
 //
-// This is a SEPARATE gate from the worker-facing PriorityClass allowlist that
-// validatePodTemplatePriorityClass applies. The two allowlists are disjoint by
-// construction (the GMC refuses to start if they intersect): an infra class must not be
-// nameable from a worker pod, or a tenant could lift its workers to infra priority and
-// preempt other tenants' proxy pods, inverting the ordering the infra gate protects.
-//
-// Priority is the one PodScheduling field behind a gate. The rest of the block
-// (nodeSelector/tolerations/affinity/topologySpreadConstraints) is tenant-settable and
-// ungated: those weaken attribution, not isolation, and cannot preempt another tenant.
-// priorityClassName is a cluster-wide, cross-tenant preemption lever — and because
-// `system-*` classes are not kube-system-scoped (a pod in any namespace may name
-// system-cluster-critical), an ungated name is a cluster-wide preemption escape.
-//
-// The empty string means the pod names no class (the Kubernetes default) and is always
-// permitted, so an unset --allowed-infra-priority-classes forbids every named class
-// without forbidding an ordinary unprioritized infra pod. A nil scheduling block, or a
-// nil allowlist paired with an empty name, both pass.
+// The empty string means the pod names no class and is always permitted, so an
+// unset --allowed-infra-priority-classes forbids every named class without
+// forbidding an unprioritized infra pod. A nil scheduling block, or a nil
+// allowlist paired with an empty name, both pass.
 func validateSchedulingPriorityClass(s *agcv2.PodScheduling, list *allowlist.PriorityClassAllowlist) error {
 	if s == nil {
 		return nil

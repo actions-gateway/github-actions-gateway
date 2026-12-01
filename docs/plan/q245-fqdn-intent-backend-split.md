@@ -33,7 +33,7 @@ type EgressPolicyMode string
 - `CiliumFQDN` — the GMC emits a `cilium.io/v2 CiliumNetworkPolicy` with `toFQDNs` rules.
 - `CalicoFQDN` — the GMC emits a `projectcalico.org/v3 NetworkPolicy` with destination `domains`.
 
-The GMC picks the emitter by switching on the enum value directly ([`egressproxy_controller.go:146`](../../cmd/gmc/internal/controller/egressproxy_controller.go)):
+The GMC picks the emitter by switching on the enum value directly ([`egressproxy_controller.go:139`](../../cmd/gmc/internal/controller/egressproxy_controller.go)):
 
 ```go
 wantCilium := managed && mode == gmcv2alpha1.EgressPolicyModeCiliumFQDN
@@ -145,7 +145,7 @@ This inverts the fail-closed reasoning, and getting it wrong is a wide-open egre
 The design resolves it by leaning on an invariant GAG already maintains:
 
 > **The standard `NetworkPolicy` is always emitted, and in an FQDN intent it default-denies GitHub egress** (it drops the GitHub-CIDR rule but keeps `policyTypes: [Egress]` + the DNS-only allow).
-> See [`egressproxy_controller.go:126`](../../cmd/gmc/internal/controller/egressproxy_controller.go) — `applyNetworkPolicy` runs on every path.
+> See [`egressproxy_controller.go:119`](../../cmd/gmc/internal/controller/egressproxy_controller.go) — `applyNetworkPolicy` runs on every path.
 
 So the composition is:
 
