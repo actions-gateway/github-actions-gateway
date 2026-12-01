@@ -576,24 +576,10 @@ jobs:
         env:
           COMMENT_PROVENANCE_REQUIRE_BASE: '1'
 
-  # The scripts/ behavioural suites, split out of `shellcheck`.
-  #
-  # They are two different things and only one of them is a linter. Measured
-  # 2026-09-13 on the evicting run: `make shellcheck` 64s, `make scripts-test`
-  # 201s across 128 suites. Splitting also runs them concurrently, so the
-  # workflow's critical path through this pair drops from 287s to ~253s.
-  #
-  # Why 10 and not 5: ~253s of work here (16s setup + 201s + the tail), which
-  # leaves a 5-minute box 16% of headroom against a suite count that grows by
-  # one per new gate. Still a cap rather than room to
-  # grow into: it is here to kill a hang.
-  #
-  # The 201s is contention, not slow tests: the suites sum to 892 suite-seconds
-  # locally under a cap of 16 and 7,484 on CI. Nothing capped it on CI, so
-  # every suite started at once — 32x a 4-vCPU runner's cores. The Makefile now
-  # takes `fanout-jobs`, four times the vCPU count; `run-parallel.sh`
+  # The scripts/ behavioural suites, split out of `shellcheck`. The split, the
+  # 10-minute cap and the CI fan-out width: docs/development/testing.md § The
+  # fast gates fan out past the heavy-build semaphore. `run-parallel.sh`
   # announces the width it ran at, including on a run this timeout cancels.
-  # The LOCAL width is decided separately, in local-throttle.sh.
   #
   # Same `needs`/`if` as shellcheck: both gate the scripts/ tree, and the
   # `workflows` half is there because scripts-test asserts workflow-facing

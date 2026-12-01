@@ -30,16 +30,9 @@ spec:
         resources: ["namespaces"]
   matchConditions:
     # Only the GMC ServiceAccount is subject to this policy; every other principal
-    # is admitted unchanged.
-    #
-    # This file is the codegen + envtest fixture, NOT the deployed artifact: the
-    # Helm chart is the sole install path and its template
-    # (charts/actions-gateway/templates/namespace-psa-guard.yaml) parameterizes
-    # this username from .Release.Namespace + the serviceAccountName helper, so a
-    # GMC installed under any namespace/name is covered automatically (asserted by
-    # scripts/manifest/manifest-validate.sh). The literal below matches the envtest install
-    # identity; a hand-applied copy of THIS file under a different namespace/name
-    # must update this single string — prefer the chart.
+    # is admitted unchanged. The literal is the envtest install identity; the chart
+    # template derives it from the install: docs/development/kubernetes-conventions.md
+    # § A policy that gates the GMC by username takes it from the install.
     - name: only-gmc-service-account
       expression: "request.userInfo.username == 'system:serviceaccount:gmc-system:gmc-controller-manager'"
   variables:

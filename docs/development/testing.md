@@ -101,6 +101,7 @@ The shape is two phases.
 First a concurrent fan-out of the cheap gates — the backlog store and roadmap/plan-index coherence lints, the single-Go-version and license-header and conflict-marker checks, the v2 API and CI path-filter reconciliations, `shellcheck` and `actionlint`, the chart and codegen and API-reference drift gates, the Markdown link check, and the `scripts-test` and `claude-usage-test` suites — none of which takes a [heavy-build slot](#resource-auto-throttle-on-gui-dev-machines).
 Then three sequential heavy phases: [`build-tags-check`](#the-build-tag-gate), `lint` (gofmt across all modules plus `golangci-lint`), and [`cover-check`](#coverage-measurement-and-the-ratchet), which supersets `make test` — the same unit-test packages, run once per module with `-cover`, plus the per-module coverage floor.
 Each of the three takes a machine-wide slot, so they cannot usefully overlap.
+`build-tags-check` runs first so that a compile break fails without waiting out `lint` and the suite.
 The gates with behaviour worth knowing have their own `### The … gate` section below.
 
 Two subset targets cut the wait when a change touches only one kind of file, and both are strict subsets of `make check` rather than a second opinion: `make queue-gates` for a backlog-only edit, and `make docs-gates` for prose.
@@ -436,6 +437,10 @@ Ordered by the previous run's times, the same runs come out at 112 s median and 
 Measured on 2026-11-28 in three alternating pairs of `make scripts-test`, without then with history: 130 s against 75 s, 181 s against 154 s (at load 33 and 82), and one pair where every slow suite stretched five- to sevenfold at once in the history run (121 s against 487 s), a host stall the order cannot cause and that `pmset` shows was not sleep.
 Past that floor only less work helps, which is why a merge driver whose binary is current no longer invokes go at all.
 Measured 2026-11-29 at load 72 to 98, that took `git-merge-roadmap-test` from 180 s to 60 s and `git-merge-plan-index-test` from 90 s to 35 s, with their CPU time unchanged, so the cached `go build` cost wall time rather than compute.
+
+**On CI, `scripts-test` is a job of its own, split out of `shellcheck`.** Only one of the two is a linter, and on the run that prompted the split (measured 2026-09-13) `make shellcheck` took 64 s and `make scripts-test` 201 s across 128 suites; as concurrent jobs, the workflow's critical path through the pair dropped from 287 s to about 253 s.
+The job's 10-minute timeout is a cap to kill a hang, not room to grow into: about 253 s of work would leave a 5-minute box 16% headroom against a suite count that grows by one per new gate.
+The 201 s was contention, not slow tests: the suites summed to 892 suite-seconds locally under a cap of 16 and 7,484 on CI, where nothing capped the fan-out.
 
 **On CI the cap is four times the runner's vCPU count** (Q1105), sized in `CI_OVERSUBSCRIPTION`.
 It is a separate verb from `jobs` on purpose: `init_throttle` feeds `jobs` to `GOMAXPROCS`, `golangci-lint -j` and `go test -p`, so a CI answer there would hand the Go toolchain 4x the runner's vCPUs in every Go job in the repo.
@@ -4129,6 +4134,18 @@ So a pull made after loading that other image leaves the pulled manifest's blobs
 A plain `docker save` exits 0 with an archive holding no layers, and `docker load` of that archive also exits 0 and leaves the same image behind (moby/moby#52193, measured 2026-11-01 on Docker 29.4.1 and 29.6.2).
 [`backfill-image-content.sh`](../../scripts/fetch/backfill-image-content.sh), which `prepull-manifest-images.sh` and `kind-load-image.sh` call, repairs that by running a BuildKit export of `FROM <image>` on the daemon's own builder, which fetches the missing blobs into the content store it shares with the daemon.
 It exports with `--output type=cacheonly`, which writes nothing, and leaves an image whose platform already exports untouched.
+
+### Checkouts in `doc-links.yml`: a step timeout and an announced retry
+
+Every job in [`doc-links.yml`](../../.github/workflows/doc-links.yml) checks out in three steps: a first checkout with a step timeout and `continue-on-error`, then a `::warning::` annotation and a retry that run only when the first did not succeed.
+The stall is a fetch that prints nothing until the job's own timeout cancels it: in runs 44168970558, 44169518457 and 44192442984 (measured 2026-11-17) each checkout ran to the 5-minute job limit, and their reruns finished in about 20 s.
+A step timeout turns that hang into a restart instead of a lost job.
+
+The step budget is 6 minutes for `fetch-depth: 0` and 2 for a shallow checkout, and each job's budget holds both attempts.
+Measured 2026-11-03, 10 of the 12 full-history checkouts that ran past 180 s completed (185 to 319 s) and 2 hung to the cancel, so the full-history budget sits above the completed tail rather than at the p95 (171 s); the 523 shallow checkouts that day peaked at 64 s.
+A composite action cannot do this once for every job, because a local action needs the checkout it would perform.
+
+A retry that rescues a stall ends the job green, so the annotation ahead of it is what makes a rescued stall visible on the run, and what [Q1280](../queue/Q1280.md)'s revive trigger keys on.
 
 ### Image builds: retry the transport, never the pin
 

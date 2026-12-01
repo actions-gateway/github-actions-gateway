@@ -290,6 +290,13 @@ Upstream: [kubernetes/kubernetes#130887](https://github.com/kubernetes/kubernete
   `scripts/manifest/manifest-validate.sh` forbids that on a VAPB, because a retained binding keeps enforcing after the release is gone and makes `admissionPolicy.enabled=false` a silent no-op.
 - A chart that renders both a CRD and a CR of it must ship that CRD in the chart-root `crds/` dir: Helm resolves REST mappings for the whole manifest before applying any of it, so a CR whose CRD is a template in the same release fails the install with `no matches for kind`.
 
+## A policy that gates the GMC by username takes it from the install
+
+The policies under `cmd/gmc/config/admission-policy/` are what the envtest suite applies, not what ships: the Helm chart is the only install path, and its templates are the deployed copies.
+`namespace-psa-guard` and `tenant-resource-guard` apply only to the GMC ServiceAccount, matched on `request.userInfo.username`.
+The chart template builds that username from `.Release.Namespace` and the `serviceAccountName` helper, so a GMC installed under any namespace or name is covered, and [`manifest-validate.sh`](../../scripts/manifest/manifest-validate.sh) renders the chart under a non-default namespace and fails if the username does not follow it.
+The file's literal, `system:serviceaccount:gmc-system:gmc-controller-manager`, is the envtest install identity, so a hand-applied copy under a different namespace or name has to change that one string; prefer the chart.
+
 ## An admission rule must name a version a CRD serves
 
 A webhook or policy rule whose `apiVersions` name only versions nobody serves matches no request, and an unmatched rule is not a rejection.

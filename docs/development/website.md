@@ -158,7 +158,9 @@ That check reads each page's `<article>` and nothing around it, because the chro
 A theme change that renames or drops `<article>` therefore fails it rather than quietly reducing it to scanning nothing.
 
 Pages source stays **"GitHub Actions"**: `mike` maintains the tree on `gh-pages`, and the `publish` job serves that whole tree as the Pages artifact.
-`--alias-type=copy` makes `stable/` a real directory — GitHub Pages artifact deploys don't follow symlinks, so a symlinked alias would 404 on deep links.
+`--alias-type=copy` makes `stable/` a real directory rather than a symlink.
+That is robustness, not a requirement: a symlinked alias would not 404, because `actions/upload-pages-artifact` tars with `--dereference --hard-dereference` and so materialises a symlink into the artifact (measured 2026-08-27 at v1.0.0, v2.0.0, v3.0.1 and the pinned v5.0.0).
+The flag stays so the alias holds if the action ever drops those flags, and `verify-pages-artifact.sh` passes a symlinked alias for the same reason.
 
 ### What the publish job verifies, and why it takes two checks
 
