@@ -357,6 +357,32 @@ One heading per slice keeps parallel PRs out of each other's hunks.
 
 #### A2-13
 
+A `README.md` beside a manifest is named where its readers are that manifest's operators; none of those is on the published site.
+
+- `.golangci.yml:64`, 6 lines, `docs/development/testing.md` (why `noctx` is not paired with `forbidigo`)
+- `.golangci.yml:173`, 2 lines, `docs/development/testing.md` (the accepted `kubectl exec … sh -c` form of G204)
+- `artifacthub-repo.yml:10`, 9 lines, `docs/operations/release.md` (the listing steps, which that page defers to this header for)
+- `Makefile:1403`, 5 lines, `docs/development/dependency-updates.md` (why cosign's rule depends on a version-named sentinel)
+- `claude-usage/compute_metrics.py:442`, 5 lines, `claude-usage/README.md` (a removal closes a row only once the other backlog home drops it)
+- `claude-usage/compute_metrics.py:811`, 4 lines, `claude-usage/README.md` (the generated-YAML markers are held in two copies that scan different lengths; its `summary.json` section names only the vendor and symlink exclusions as shared)
+- `claude-usage/compute_metrics.py:1165`, 2 lines, `claude-usage/README.md` (the gaps between prompts show no valley, so no idle threshold is natural)
+- `claude-usage/make_charts.py:1401`, 3 lines, `claude-usage/README.md` (why the lines and words series are not indexed to a baseline)
+- `deploy/athens/base/deployment.yaml:36`, 8 lines, `deploy/athens/README.md`
+- `deploy/athens/base/networkpolicy.yaml:6`, 3 lines, `deploy/athens/README.md`
+- `deploy/dogfood-e2e/base/resources.yaml:51`, 6 lines, `docs/operations/release.md` (why the e2e tenant opts in to `Observe`)
+- `deploy/dogfood-e2e/base/resources.yaml:63`, 11 lines, `deploy/dogfood-e2e/README.md` (it holds the lower bound, not why CPU only or why 1500m)
+- `deploy/dragonfly-core/seed-client.yaml:10`, 3 lines, `deploy/dragonfly-core/README.md` (the PKCS#8 requirement)
+- `deploy/gha-cache/base/deployment.yaml:1`, 17 lines, `docs/operations/in-cluster-cache.md` (left as written; its own pointer is to a plan page)
+- `deploy/monitoring/preview/exporter.py:274`, 7 lines, `deploy/monitoring/preview/README.md`
+- `deploy/monitoring/prometheusrule.yaml:173`, 15 lines, `docs/operations/observability-alerting.md` (left as written)
+- `deploy/registry-mirror/base/deployment.yaml:5`, 11 lines, `deploy/registry-mirror/README.md` (Service naming, the image's development config)
+- `deploy/registry-mirror/base/deployment.yaml:26`, 6 lines, `deploy/registry-mirror/README.md` (`fsGroup`, node placement)
+- `deploy/registry-mirror/base/networkpolicy.yaml:47`, 4 lines, `deploy/registry-mirror/README.md` (why mirror egress is unrestricted)
+- `deploy/registry-mirror/components/dragonfly-backend/kustomization.yaml:7`, 12 lines, `deploy/registry-mirror/README.md`
+- `deploy/templates/kata-dind/template.yaml:198`, 8 lines, `docs/operations/kata-dind-workloads.md` (the sidecar's CPU and memory split)
+- `updatecli.d/cosign.yaml:3`, 5 lines, `docs/development/dependency-updates.md` (copies held to each other, and the one-substitution targets)
+- `updatecli.d/syft.yaml:3`, 3 lines, `docs/development/dependency-updates.md` (why the pin is not `sbom-action`'s input)
+
 #### A2-wf
 
 #### A2-ship

@@ -1,25 +1,12 @@
-# Keep the kind binary version and its linux/amd64 checksum in
-# scripts/ci/pins.env current; the e2e and live-autoscaler drift workflows both
-# load them from there. updatecli resolves the latest kind release, fetches the
-# matching upstream checksum, and opens a PR bumping KIND_VERSION and
-# KIND_BINARY_SHA256 together — the version+checksum pair Dependabot cannot track
-# because it is not a package-manifest entry. Run by
-# .github/workflows/updatecli.yml.
+# Keep KIND_VERSION and KIND_BINARY_SHA256 in scripts/ci/pins.env current,
+# bumped together. KIND_NODE_IMAGE is deliberately NOT auto-bumped here: it
+# changes the tested Kubernetes version, so review and bump it (and
+# CALICO_VERSION compatibility) by hand in the same PR.
 #
-# The kind *node* image (KIND_NODE_IMAGE) is deliberately NOT auto-bumped here:
-# the node image a kind release recommends is published in the release notes, not
-# a clean datasource, and bumping it changes the tested Kubernetes version — a
-# deliberate choice. Review and bump it (and CALICO_VERSION compatibility) by
-# hand in the same PR when the Kubernetes version should move.
-#
-# This PR is also the live-autoscaler drift gate's trigger. The autoscaler
-# harness pins no node image, so its cluster's Kubernetes minor is kind's default
-# node image — meaning a kind bump that moves that minor is the moment CA_VERSION
-# in scripts/e2e/autoscaler-cluster.sh must move to the matching cluster-autoscaler
-# minor. scripts/ci/pins.env is in autoscaler-drift.yml's path filter, so the
-# gate runs on this PR and says whether upstream reworded. Release the
-# PR's checks with "Approve and run" per docs/development/dependency-updates.md:
-# a GITHUB_TOKEN-authored PR has its runs created and then withheld.
+# This PR is also the live-autoscaler drift gate's trigger: a kind bump that
+# moves the default node image's Kubernetes minor is when CA_VERSION in
+# scripts/e2e/autoscaler-cluster.sh must move too. Release the PR's checks with
+# "Approve and run": docs/development/dependency-updates.md
 name: 'Bump kind (e2e + autoscaler drift) version + linux-amd64 checksum'
 
 scms:

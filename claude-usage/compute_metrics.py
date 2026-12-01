@@ -4,20 +4,9 @@
 Reads the local Claude Code session transcripts (``~/.claude/projects/*<repo>*``)
 and this repo's git history, then writes daily time series to ``claude-usage/data/``.
 
-Why this exists: session transcripts can be **archived or deleted**, which would
-permanently lose the token/message history. So the token + message series are
-SNAPSHOTTED into committed CSVs using a merge rule that only ever revises a past
-day's values *upward* — re-running after some sessions are archived can never
-erase data already recorded. Git-derived series (commits / tests / lines of Go)
-are recomputed from scratch each run, because git history is durable and those
-counts represent the state at a date (which can legitimately go down).
-
-Transcripts are per-machine, so every token/message row carries the ``host`` that
-measured it. A machine only ever sees its own sessions: the upward-only merge
-applies *within* a machine, and a day's true total is the SUM across machines.
-Each machine must declare a stable id (see ``resolve_host``) — without one the
-run aborts rather than guess, because an id that drifts between runs re-counts
-every day whose transcripts that machine can still read.
+Token and message series are merged upward-only per machine and summed across
+machines; git-derived series are recomputed each run. Why, and how a machine
+declares its id (``resolve_host``): README.md, "Why it's snapshotted".
 
 Run from anywhere:
 
@@ -396,13 +385,9 @@ def grep_count(rev, pattern, paths):
 def grep_words_per_file(rev, pattern, paths):
     """Word counts as a ``{path: words}`` map at a revision.
 
-    The reformat-proof half of the lines series: rewrapping a paragraph moves
-    every line count that spans it and leaves the word count identical, so a ratio
-    built on words survives a reflow that a per-line ratio cannot.
-
-    Per file rather than per corpus because every caller filters paths — generated
-    CRDs out of the YAML band, ``zz_generated.*`` out of Go, and each tree band out
-    of the rest. A corpus total would count output nobody authored.
+    Per file rather than per corpus because every caller filters paths (generated
+    CRDs out of the YAML band, ``zz_generated.*`` out of Go, each tree band out
+    of the rest). A corpus total would count output nobody authored.
     """
     out = git("grep", "-E", pattern, rev, "--", *paths)
     counts = {}
@@ -450,23 +435,15 @@ QUEUE_FILE = re.compile(r"^docs/queue/(Q\d+)\.md$")
 def queue_flow():
     """``(closed, filed)`` maps of ``{date: count}`` for rows leaving and entering.
 
-    Closures alone cannot tell progress from treading water: this project closed
-    15 rows a day in its busiest stretch while filing 21, so the backlog grew.
-    Both directions are counted from one walk per home.
+    A row leaving is a work proxy, not a completion ledger. Only a Q-id's
+    *first* removal counts, so a row re-filed under a shipped id can't book the
+    same work twice (README.md, "git_metrics.csv").
 
-    A row leaving is work shipped in the common case, and a decline or a prune in
-    the rest — a work proxy, not a completion ledger. Only a Q-id's *first*
-    removal counts, so a row re-filed under a shipped id can't book the same
-    work twice.
-
-    The backlog has had two homes: anchored table rows in ``docs/STATUS.md``, then
-    one file per row under ``docs/queue/``, with both live for a day.
-    So a removal only closes a row the *other* home doesn't still hold: reading
-    either diff alone books the migration as 178 closures and 178 filings for work
-    that never moved.
-
-    One ``git log`` walk per home, not a ``git show`` per revision: the table has
-    over a thousand revisions and the per-revision form takes ~40 s.
+    The backlog has had two homes: table rows in ``docs/STATUS.md``, then one
+    file per row under ``docs/queue/``, with both live for a day. So a removal
+    only closes a row the *other* home doesn't still hold, or the migration
+    books every row as closed and filed again. One ``git log`` walk per home: a
+    ``git show`` per table revision takes ~40 s.
     """
     closed, filed = defaultdict(int), defaultdict(int)
     seen_closed, seen_filed = set(), set()
@@ -555,12 +532,8 @@ def pr_series(existing_max):
 
     Returns ``{}`` and leaves the caller's data alone whenever the fetch cannot be
     trusted: no ``gh``, no network, an API error, or a rate budget too low to
-    spend. Every other series is computed from git and transcripts, so a failure
-    here costs this one column and never the run.
-
-    A merged PR's timestamps never change, so rows are immutable once written and
-    the merge is an insert rather than the upward-only maximum the token series
-    needs.
+    spend. A merged PR's timestamps never change, so the caller inserts rows
+    rather than max-merging them.
     """
     try:
         out = subprocess.run(
@@ -627,16 +600,11 @@ SURVIVAL_HORIZON_DAYS = 14
 def survival_series(existing_weeks):
     """``{week_start: row}`` of code that outlived its first fortnight.
 
-    For each 7-day bin, what fraction of the Go lines written in it were still
-    present ``SURVIVAL_HORIZON_DAYS`` later. Volume says how much was produced;
-    this says how much of it was still standing two weeks on.
-
-    Restricted to non-test Go, the output whose churn the ratio is about: docs and
-    YAML move for reasons (a reflow, a regenerated CRD) that have nothing to do
-    with whether the work held up.
-
-    Weeks already in ``existing_weeks`` are skipped, and a week whose horizon is
-    still in the future is left alone until it is final.
+    For each 7-day bin, what fraction of the non-test Go lines written in it
+    were still present ``SURVIVAL_HORIZON_DAYS`` later (README.md,
+    "survival_metrics.csv"). Weeks already in ``existing_weeks`` are skipped,
+    and a week whose horizon is still in the future is left alone until it is
+    final.
     """
     log = git("log", "--reverse", "--format=%H|%ad", "--date=short").splitlines()
     days = []
@@ -730,13 +698,9 @@ def local_offset():
 def rhythm_series(offset_hours):
     """Per weekday and per local hour, what the project does in it.
 
-    Two questions the daily series cannot answer: which days the work lands on,
-    and which hours. Both are aggregates over the whole span rather than a time
-    series, so they get their own table keyed ``(dim, bucket)``.
-
-    Everything is bucketed in local time. Every transcript timestamp is UTC and
-    this project works evenings, so a UTC key would move most of a night's work
-    onto the following day and flatten exactly the pattern being looked for.
+    Aggregates over the whole span, keyed ``(dim, bucket)``. Everything is
+    bucketed in local time: every transcript timestamp is UTC, and a UTC key
+    would move most of an evening's work onto the following day.
     """
     tz = timezone(timedelta(hours=offset_hours))
     rows = {}
@@ -839,28 +803,19 @@ def rhythm_series(offset_hours):
 def git_series():
     """Per-day cumulative commits, test count, and authored LOC at each day's last commit.
 
-    ``go_code`` is hand-written Go (code + tests, block comments counted as code);
-    ``md`` is non-blank Markdown; ``yaml`` is non-blank *hand-written* YAML.
-    Generated output is credited to nobody in either language — controller-gen's
-    ``zz_generated.*`` Go by filename, generated YAML (CRDs and the rest) by the
-    same content heuristic the HEAD snapshot uses.
+    What each column counts, what is treated as generated, and the ``band_*``
+    re-cut are in README.md, "git_metrics.csv". The bands sum to
+    ``go_code + md + yaml + scripts``; ``go_test`` is a subset of ``go_code``
+    and is not a band.
 
-    The ``band_*`` columns re-cut those same authored lines by what the work was
-    for — the shipped product, the machinery that checks it, project management,
-    and the two halves of the docs — so ``go_code`` no longer has to stand for
-    both "built the product" and "built the tooling". They sum to
-    ``go_code + md + yaml + scripts``; ``go_test`` is a subset of ``go_code`` and
-    is not a band.
+    Generated YAML is excluded by the three markers ``head_snapshot`` also
+    tests (``code generated``, ``controller-gen``, a ``/crd/`` path), held in
+    two copies that differ: this one greps the whole file, the snapshot only
+    its first 500 characters.
 
-    ``prs`` and ``queue_closed`` are cumulative like the rest. ``active_hours`` is
-    not: it is the count of distinct clock hours that day with a commit landing in
-    them, a per-day quantity that means nothing accumulated. It says when work was
-    landing across the whole project, including the era whose transcripts are gone.
-
-    It is not hours worked. Sessions sometimes run unattended and keep committing
-    with nobody watching, and merges get cleared in bulk, so the spread of the day
-    this covers is a property of the system rather than of anyone's presence, and
-    the attended share of it varies with what kind of work is in flight.
+    ``active_hours`` is the one column that is not cumulative: the count of
+    distinct clock hours that day with a commit landing in them. It says when
+    work landed, not hours worked.
     """
     rows = {}
     log = git("log", "--reverse", "--format=%H|%ad|%s",
@@ -1006,17 +961,11 @@ SYMLINK_MODE = "120000"
 def tracked_files():
     """Tracked paths present in the working tree, with symlinks dropped.
 
-    Opening every path from ``git ls-files`` follows the link and counts the
-    target a second time: `AGENTS.md` -> `CLAUDE.md` and two `testdata/` doc
-    links put 623 Markdown lines into the head snapshot that the series never
-    had, which is most of the gap between the two counts.
-
-    ``ls-files`` reads the index, so it still lists a tracked file the working
-    tree no longer has. The snapshot below opens every path it is handed, so an
-    unstaged deletion would raise ``FileNotFoundError`` and redden the whole gate
-    — in exactly the state a session mid-deletion runs ``make check`` from.
-    Dropping the absent path here rather than guarding each ``open`` keeps the
-    file census and the line counts derived from one list.
+    Opening a symlink counts its target a second time, which the daily series
+    never does (README.md, "summary.json"). ``ls-files`` reads the index, so a
+    tracked file deleted from the working tree is dropped here too: the
+    snapshot opens every path it is handed, and filtering once keeps the file
+    census and the line counts derived from one list.
     """
     paths = []
     for ln in git("ls-files", "-s").splitlines():
@@ -1112,18 +1061,10 @@ def is_estimated(row):
     return str(row.get("estimated", "0")) in ("1", "true", "True")
 
 
-# Text that arrives as a user record carrying ``origin.kind == "human"`` without a
-# human having typed anything: a bash line and its output, a slash command's
-# expansion, an injected reminder, a message from another session.
-#
-# Three of these are observed here (``<system-reminder>`` 44, ``<bash-input>`` 19,
-# ``<create-pr-command>`` 6) and the rest are defensive. ``<cross-session-message>``
-# is the one that was missing: a peer session's message is not a keystroke, and 8
-# were being counted as prompts a person submitted.
-# Prefixes are matched literally, so a tag that carries attributes must be listed
-# without its closing bracket: a peer message opens ``<cross-session-message
-# from="uds:...">``, which ``<cross-session-message>`` never matches. Same reason
-# ``<local-command`` is written open-ended.
+# Leading tags of user records that carry ``origin.kind == "human"`` though
+# nobody typed them (README.md, "The predicate for a prompt a person actually
+# submitted"). Matched as literal prefixes, so a tag that carries attributes is
+# listed without its closing bracket.
 NOT_A_PROMPT = ("<bash-input>", "<bash-stdout>", "<bash-stderr>", "<create-pr-command>",
                 "<system-reminder>", "<command-name>", "<local-command",
                 "<cross-session-message")
@@ -1152,13 +1093,9 @@ def prompt_body(rec):
 def is_human_prompt(rec):
     """True when a person actually typed this.
 
-    The only unambiguous presence signal in the transcripts. Everything else the
-    session series counts, including every assistant record, is produced whether
-    or not anyone is watching, so a bucket holding one of these is the one kind
-    that says somebody was at the keyboard.
-
-    ``origin.kind`` alone is not enough: four classes carry it without a person
-    typing, which is why they are stripped rather than trusted.
+    The only unambiguous presence signal in the transcripts: every other record
+    is produced whether or not anyone is watching. ``origin.kind`` alone is not
+    enough, so the ``NOT_A_PROMPT`` classes are stripped rather than trusted.
     """
     if rec.get("type") != "user" or not rec.get("timestamp"):
         return False
@@ -1171,27 +1108,13 @@ def is_human_prompt(rec):
     return not body.startswith(NOT_A_PROMPT)
 
 
-# A session opened by the dispatcher starts with a brief it composed rather than
-# anything a person wrote. Two shapes exist, because the convention changed:
-#
-#   measured 2026-07-27 .. 08-25: a second-person persona brief, 134 openings,
-#                         median 4,773 chars.
-#   measured 2026-08-08 .. 08-15: prose pointing the session at the worker
-#                         skill, 20 openings, median 2,827 chars, no persona line.
-#
-# Neither shape is retired: measured 2026-08-26, the persona one looked closed at
-# the previous snapshot and is the more recent of the two. Matching it alone put
-# the skill-brief dispatches in the authored bucket, which is the silent-drift
-# failure its own comment predicted. Detected on opening rather than on length:
-# 38 genuinely authored prompts here run past 2,000 characters, and the shortest
-# brief is 2,281.
-#
-# The skill-name half is deliberately a set, not a literal, because the skill was
-# renamed (``dispatch-worker`` -> ``session-worker``, karlkfi/claude-skills#45).
-# A further rename appends a name and leaves the history classified. Both shapes
-# remain conventions rather than contracts, which is why the marker below outranks
-# them: the dispatcher emits it deliberately (parallel-dispatch.md § How to start
-# a run), where these two are wordings that happen to agree.
+# A session opened by the dispatcher starts with a brief nobody typed. The
+# marker is the deliberate signal (parallel-dispatch.md § How to start a run)
+# and outranks the two older shapes, which are conventions kept to classify the
+# history: a second-person persona line, and prose naming the worker skill.
+# WORKER_SKILLS is a set because that skill was renamed; a further rename
+# appends a name. Detected on opening rather than on length: README.md,
+# "Parallel sessions".
 MACHINE_MARKER = "[dispatched-session]"
 MACHINE_PERSONA = "You are "
 WORKER_SKILLS = ("dispatch-worker", "session-worker")
@@ -1215,23 +1138,15 @@ def is_session_brief(rec):
 def is_authored_prompt(rec):
     """A human prompt that is not a dispatcher-composed session opening.
 
-    Distinct from ``is_human_prompt``, which asks whether a person was *there*.
-    Both are wanted, for different questions. Accepting a dispatch chip is a
-    keystroke and counts as presence, but the brief arriving with it was written
-    by the dispatcher, so counting its characters as authored would be wrong.
+    Distinct from ``is_human_prompt``, which asks whether a person was *there*:
+    accepting a dispatch chip is presence, but its brief was not authored. It
+    does **not** mean typed, since a paste is indistinguishable in a transcript
+    (README.md, "Parallel sessions").
 
-    It does **not** mean typed. A pasted hook hint, a pasted log, a pasted error
-    are all indistinguishable from typing in a transcript, which carries only the
-    submitted text and one timestamp. So this separates machine-composed openings
-    from everything else, and everything else still mixes writing with pasting.
-
-    ``MACHINE_MARKER`` is the deliberate signal and is checked first. The two
-    heuristics under it read the closed historical set, where no marker was
-    emitted; they stay because removing them would re-file that history.
-
+    ``MACHINE_MARKER`` is checked first. The two heuristics under it classify
+    the history that predates the marker; removing them would re-file it.
     Nothing here keys on a prompt's position in its session, so an authored
-    prompt discussing the worker skill by path would be misfiled. Measured at
-    zero across 1,585 human prompts: every match is its session's first.
+    prompt naming the worker skill by path would be misfiled.
     """
     if not is_human_prompt(rec):
         return False
@@ -1244,35 +1159,17 @@ def is_authored_prompt(rec):
 def prompt_minutes():
     """``{(date, minute): count}`` of UTC minutes a person submitted a prompt in.
 
-    The atomic fact behind every presence figure, stored at the finest resolution
-    the question needs, so nothing downstream has to be recomputed from
-    transcripts that may not survive.
+    Stored at this resolution and never as durations: a prompt is a point
+    event, so any hours figure needs an assumed bucket width or idle threshold,
+    and these rows let a consumer pick its own without the transcripts
+    (README.md, "Parallel sessions"). No threshold is natural: the gaps between
+    prompts decay smoothly, with no valley between "still here" and "left".
 
-    Durations are *not* stored, because none of them is stable. A prompt is a
-    point event, so turning 1,408 of them into hours requires assuming how long
-    presence extends around each one, and the answer moves six- to twelvefold
-    across defensible assumptions: 18.4h at 1-minute buckets, 102h at 10, 224h at
-    60; 22.9h to 139.1h for a gap model as its idle threshold runs 5 to 60
-    minutes. The gap distribution offers no way out either, decaying smoothly with
-    no valley between "still here" and "left".
-
-    So this keeps what is parameter-free and lets any consumer pick its own
-    assumption: bucket widths, idle thresholds, counts and shapes are all
-    derivable from these rows, and none of them needs the transcripts again.
-
-    The ``authored`` column is the one value here a re-run can want to revise
-    *downward*, since sharpening the classifier moves prompts out of it. The
-    upward-only merge refuses that, so a classifier change means deleting
-    ``prompt_minutes.csv`` and rebuilding it rather than re-running over it. Safe
-    while every row still comes from live transcripts; once a row outlives its
-    session, the old classification is all there is.
-
-    These are submissions, not keystrokes. A user record carries one timestamp and
-    nothing about composition, so a prompt typed over three minutes is a single
-    instant here and the time spent writing it is invisible. Length cannot stand in
-    for it either, since a paste and a paragraph look the same. The bias therefore
-    runs one way: this undercounts time engaged, and a minute holding a submission
-    is a minute someone was demonstrably present rather than a minute they typed.
+    The ``authored`` column is the one value a re-run can want to revise
+    *downward*, since sharpening the classifier moves prompts out of it, and
+    the upward-only merge refuses that. A classifier change means deleting
+    ``prompt_minutes.csv`` and rebuilding it, which is safe only while every
+    row still comes from live transcripts.
     """
     files = []
     for d in glob.glob(PROJECTS_GLOB):
@@ -1314,17 +1211,12 @@ def prompt_minutes():
 def session_series(host):
     """Per-day session concurrency for this machine, keyed ``(date, host)``.
 
-    A session is *active* in a bucket if it produced a record there; concurrency
-    is how many were active in the same bucket. Resumed sessions replay earlier
-    records verbatim, which would credit the resuming session with work it only
-    re-read, so each record is attributed to the earliest-starting session
-    holding it. Only records carrying a ``uuid`` count, since those are the ones
-    a replay can be recognised by.
-
-    Every measure is a count that can only rise as more transcripts become
-    visible, so the upward-only merge is right for all of them. This series has
-    no estimated rows: concurrency cannot be modelled from commit counts the way
-    token volume can, so it begins at the first day with surviving transcripts.
+    A session is *active* in a bucket if it produced a record there. A resumed
+    session replays earlier records verbatim, so each record is attributed to
+    the earliest-starting session holding it, and only records carrying a
+    ``uuid`` count, since that is what a replay is recognised by. Every measure
+    can only rise, so the upward-only merge fits, and no row is estimated
+    (README.md, "session_metrics.csv").
     """
     files = []
     for d in glob.glob(PROJECTS_GLOB):
@@ -1416,27 +1308,12 @@ def session_kind_series(host):
     ``dispatched``  its first prompt was a dispatcher brief (``is_authored_prompt``).
     ``unprompted``  no human prompt at all: resumed, or spawned and never driven.
 
-    The split answers what the concurrency series cannot. Many sessions at once
-    is equally consistent with one person driving them all and with a dispatcher
-    fanning them out, and the two mean opposite things about how the work was
-    done. Which one it was is only visible in who composed the opening.
-
-    Two clocks, deliberately. ``sessions`` counts on the day a session *started*,
-    since a session has one opening and therefore one kind. ``headline`` lands on
-    the day each record was produced, since a session that runs past midnight
-    spends on both days and crediting it all to the opening would move spend to
-    the wrong day. So the columns answer "how many began" and "what was spent",
-    and only the second reconciles with the token series.
-
-    Sessions are walked in start order so the token dedup keeps the earliest
-    holder of a replayed record, matching ``session_series``. Without the
-    ordering, a resumed session could be credited with work it only re-read, and
-    which one won would depend on the filesystem.
-
-    ``kind`` comes from a classifier over prompt text, so a re-run after that
-    classifier changes wants to revise a row *downward* — which the upward-only
-    merge refuses. Same constraint as ``prompt_minutes``: rebuild the file rather
-    than re-running over it.
+    ``sessions`` counts on the day a session *started* and ``headline`` on the
+    day each record was produced, so only ``headline`` reconciles with the
+    token series. Sessions are walked in start order so the token dedup keeps
+    the earliest holder of a replayed record, matching ``session_series``. A
+    classifier change needs the file rebuilt, as for ``prompt_minutes``.
+    README.md, "session_kinds.csv".
     """
     files = []
     for d in glob.glob(PROJECTS_GLOB):
@@ -1503,14 +1380,9 @@ def sessions_summary(rows):
     """Headline session figures, derived from the persisted bucket counts.
 
     ``hours_using_claude`` is wall-clock: buckets where at least one session did
-    something, so a session left open overnight adds nothing. ``session_hours``
-    sums concurrent sessions over the same buckets, and their ratio is the mean
-    concurrency — the multiplier between elapsed time and work in flight.
-
-    Neither figure is human presence. A session left to run unattended produces
-    records the whole time it works, so these count hours the *system* was active
-    rather than hours anyone was watching it, and how much of it was attended
-    varies with the work and with whatever else the day held.
+    something. ``session_hours`` sums concurrent sessions over the same buckets,
+    and their ratio is the mean concurrency. Neither is human presence
+    (README.md, "session_metrics.csv").
     """
     per_hour = 60 / SESSION_BUCKET_MIN
     active = sum(r["active_buckets"] for r in rows)
@@ -1529,17 +1401,9 @@ def sessions_summary(rows):
         "session_hours": round(sess_b / per_hour, 1),
         "parallel_share_pct": (round(100 * sum(r["parallel_buckets"] for r in rows) / active)
                                if active else 0),
-        # Presence, not activity. Its own first date: the transcripts only began
-        # carrying the marker that identifies a typed prompt partway through, so
-        # this series starts later than the rest and cannot be compared with them
-        # across that boundary.
-        #
-        # The hours are a scale rather than a measurement. Prompts are sparse point
-        # events and each one credits a whole bucket, so the total scales with the
-        # bucket width: 18.4h at 1 minute, 102h at 10, 224h at 60. The wall-clock
-        # series above is far less sensitive because its records are dense. What
-        # holds regardless is the prompt count and the shape across buckets, since
-        # every bucket everywhere uses the one width.
+        # Presence, not activity, and a scale that moves with the bucket width
+        # rather than a measurement (README.md, "Parallel sessions"). It starts
+        # later than the other series, hence its own first date.
         "attended_hours": round(att / per_hour, 1),
         "attended_share_pct": round(100 * att / active) if active else 0,
         "attended_first_date": min((r["date"] for r in rows
@@ -1580,15 +1444,9 @@ def _norm_key(k):
 def merge_max_into(merged, new_rows, key_cols, num_cols):
     """Fold ``new_rows`` into ``merged`` in place, taking the per-column MAX.
 
-    Preserves keys present in ``merged`` but absent from ``new_rows`` (dates whose
-    source sessions were archived), and only ever revises a value upward.
-
-    Keys carry the machine id, so the MAX is *within* one machine — it guards a
-    re-run after that machine's sessions were archived, which must never revise a
-    value downward. Two machines hold disjoint sessions and land on different
-    keys, so their shares of the same day stay as separate rows and are summed by
-    consumers (``sum_by_date``); taking a MAX across machines would silently keep
-    only the busier one.
+    Keeps keys absent from ``new_rows`` and only ever revises a value upward.
+    Keys carry the machine id, so the MAX is *within* one machine; two
+    machines' shares of a day stay separate rows for ``sum_by_date`` to add.
     """
     for k, r in new_rows.items():
         kk = _norm_key(k if isinstance(k, tuple) else (k,))

@@ -1,16 +1,9 @@
-# Keep the syft version and its linux/amd64 checksum in scripts/ci/pins.env
-# current. publish.yml and security-scan.yml both load them from there, so the
-# release-time and PR-time scanners run the same syft. updatecli resolves the
-# latest syft release, fetches the matching upstream checksum, and opens a PR
-# bumping SYFT_VERSION and SYFT_SHA256 together — the version+checksum pair
-# Dependabot cannot track because it is not a package-manifest entry. Run by
-# .github/workflows/updatecli.yml.
-#
-# Both workflows download the pinned tarball through
-# scripts/fetch/download-verified.sh rather than through anchore/sbom-action's
-# `syft-version` input, whose installer fetches syft with no retry, so a
-# transient CDN denial would fail the scan outright. That leaves this manifest
-# as the thing that keeps the pin fresh.
+# Keep SYFT_VERSION and SYFT_SHA256 in scripts/ci/pins.env current, bumped
+# together; publish.yml and security-scan.yml both load them, so the release-
+# and PR-time scanners run the same syft. Both fetch the pinned tarball through
+# scripts/fetch/download-verified.sh, not anchore/sbom-action's `syft-version`
+# input, whose installer has no retry, so only this manifest moves the pin.
+# docs/development/dependency-updates.md
 name: 'Bump syft (SBOM generator) version + linux-amd64 checksum'
 
 scms:

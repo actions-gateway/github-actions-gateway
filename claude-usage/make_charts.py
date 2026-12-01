@@ -1,15 +1,9 @@
 #!/usr/bin/env python3
 """Render the kept charts from the persisted CSVs in claude-usage/data/.
 
-Reads only the committed CSVs (never the raw transcripts), so the charts are
-reproducible even after the source sessions are archived. Rows flagged
-``estimated=1`` (the backfilled pre-transcript days) are drawn distinctly —
-hatched bars, dashed lines, and a shaded band — so estimates are never passed
-off as measured data.
-
-Colours use the Okabe–Ito colourblind-safe palette, and every multi-series chart
-adds a non-colour cue too (hatch patterns on stacked fills, distinct line styles
-and markers on line charts) so hue is never the only thing distinguishing series.
+Reads only the committed CSVs, never the raw transcripts. Rows flagged
+``estimated=1`` are drawn distinctly, and every multi-series chart adds a
+non-colour cue to the Okabe–Ito palette.
 Run:
 
     python3 claude-usage/make_charts.py        # needs matplotlib + numpy
@@ -86,17 +80,11 @@ OI = {
     "yellow": "#F0E442", "blue": "#0072B2", "vermillion": "#D55E00",
     "purple": "#CC79A7", "grey": "#999999",
 }
-# Machine ids are write-once in the CSVs, because renaming one makes it re-measure
-# its whole history under the new id on top of the rows already filed under the old
-# one. So a readable name belongs here, on the way to the chart, and never in the
-# data.
-#
-# This maps to the whole label, not just the name, and a mapped label may assert
-# what the series cannot: "Laptop Upgrade" says the earlier machine was replaced,
-# where `machine_starts` can only see that a new id started reporting. That is the
-# maintainer's own account, and the README states it directly ("mac-1 is
-# retired"). An unmapped id keeps the "<id> begins" form, which claims nothing and
-# is why that wording exists.
+# Machine ids are write-once in the CSVs (README.md, "Multiple machines"), so a
+# readable name is applied here, on the way to the chart, and never in the data.
+# The value is the whole label and may assert what the series cannot: "Laptop
+# Upgrade" says the earlier machine was replaced. An unmapped id keeps the
+# "<id> begins" form, which claims nothing.
 HOST_LABEL = {"mac-2": "Laptop Upgrade"}
 
 GOLD = "#9A6E1E"  # single-series "cost / line" accent (no CB clash — used alone)
@@ -227,10 +215,8 @@ def event_label(ax, x, y, label, col, yc="data"):
     """Rotated event label reading upward, clear of the line it annotates.
 
     ``rotation_mode="anchor"`` with va="bottom" rotates the glyph body to the left
-    of the anchor, so the line doesn't strike through the text.
-
-    The side comes from ``col`` rather than from the caller, so every chart that
-    draws these events gets the same separation without repeating the rule.
+    of the anchor, so the line doesn't strike through the text. The side comes
+    from ``col``, so every chart drawing these events separates them alike.
     """
     # va flips which side of the anchor the rotated glyph body falls on, so it is
     # what actually moves a label across its line; the offset only nudges it.
@@ -336,17 +322,13 @@ def segments(xs, breaks, gap_days=3):
 def stagger_labels(fig, texts, step):
     """Step a label down until it clears the ones already placed.
 
-    Raises on an empty list rather than returning quietly. This ran as a no-op
-    from the day it was written: ``event_label`` returned ``None``, every caller
-    filtered ``None`` out, and so every call staggered nothing while the labels
-    it exists to separate sat on top of each other. Nothing could notice, because
-    doing nothing is what this function looks like when it succeeds. A caller
-    with no labels to place should not be calling it.
+    Raises on an empty list. The None-return trap: if ``event_label`` returns
+    ``None`` and callers filter it out, every call staggers nothing, and doing
+    nothing is what this function looks like when it succeeds.
 
-    Horizontal event labels share one height, so two events close together on the
-    x axis collide, and they get closer every time the timeline lengthens under a
-    fixed figure width. Overlap is measured in display space, so a pair that fits
-    is left alone at any date spacing.
+    Horizontal event labels share one height, so two events close together on
+    the x axis collide. Overlap is measured in display space, so a pair that
+    fits is left alone at any date spacing.
     """
     if not texts:
         raise ValueError(
@@ -887,13 +869,9 @@ def chart_cumulative_cache():
 def chart_parallel_sessions():
     """Concurrency over time spent, on its own shorter timeline.
 
-    Peak is the dramatic number but a burst of it lasts one bucket; the mean is
-    what multiplies a day's output, so both are drawn on one axis. Below, the gap
-    between session-hours and wall-clock hours *is* that mean.
-
-    Its own timeline: concurrency needs session-level transcripts, so the series
-    starts where those survive rather than at the first project day. Drawing it
-    on the project timeline would show 71 empty days and read as idleness.
+    Peak and mean share one axis; below, the gap between session-hours and
+    wall-clock hours *is* that mean. The timeline starts where session-level
+    transcripts survive (README.md, "Parallel sessions").
     """
     rows = load("session_metrics.csv")
     if not rows:
@@ -1016,14 +994,10 @@ def pr_workflow_start(git):
 def chart_velocity():
     """Work shipped over time, on proxies a reformat and a workflow change can't move.
 
-    The lines series carries the ``DOCS_REFLOW`` reflow, and commits change units
-    mid-project when a repo adopts PR squash-merges, so neither tells a velocity
-    story on its own. These four do — with the two methodology steps drawn where
-    they fall rather than smoothed over.
-
-    Panel 4 is when work *landed*, not hours worked: sessions sometimes run
-    unattended and merges get cleared in bulk, so the spread of the day it shows
-    belongs to the system, not to anyone's presence.
+    The two methodology steps (the ``DOCS_REFLOW`` reflow, the move to PR
+    squash-merges) are drawn where they fall rather than smoothed over. Panel 4
+    is when work *landed*, not hours worked.
+    README.md, "Work shipped, on proxies a reformat can't move".
     """
     git = {r["date"]: r for r in load("git_metrics.csv")}
     if not git or "prs" not in next(iter(git.values())):
@@ -1421,16 +1395,12 @@ def chart_lines_vs_words():
     """The same corpus counted two ways, so a reformat is visible as a reformat.
 
     A rewrap moves every line count that spans a paragraph and leaves the words
-    alone, so drawing both puts the ``DOCS_REFLOW`` reflow where it belongs: a
-    cliff in one series and nothing in the other.
+    alone, so the ``DOCS_REFLOW`` reflow is a cliff in one series and nothing in
+    the other.
 
-    Log y, absolute counts, the same choice `chart_tokens_vs_lines` makes: words
-    outnumber lines by an order of magnitude, and on a linear axis the smaller
-    series is a sliver. Indexing both to a common baseline was worse still — it
-    reads as magnitude and is not, so two series 17x apart drew on top of each
-    other. On a log axis the vertical gap *is* the ratio, which is the mechanism
-    here: sentence-per-line put the same words on fewer lines, so the gap widens
-    at the reflow rather than either curve behaving strangely.
+    Log y, absolute counts, as `chart_tokens_vs_lines`: on a log axis the
+    vertical gap *is* the ratio. Indexing both series to a common baseline
+    reads as magnitude and is not.
     """
     git, dates, xs, ys, cum_on, lines, words, ys_line = _per_line_series()
     if not dates or "words" not in git[dates[0]]:
@@ -1490,21 +1460,13 @@ def chart_lines_vs_words():
 def chart_authored_bands():
     """Authored output split by what the work was for, in both units.
 
-    ``go_code`` answers "how much was written" and cannot answer "written for
-    what": the shipped controllers and the gates that check them are one number in
-    it. Both panels are that corpus re-cut by tree position, so the machinery the
-    project built for itself reads as its own share rather than as product growth.
+    Words on top, lines below: a rewrap moves only the lines, so the reflow
+    marker crosses both panels and only the lower one steps at it. The two are
+    not each other converted (the line bands subtract line comments, the word
+    bands count comment text). README.md, "git_metrics.csv".
 
-    Words on top because they are the unit closest to a token and a rewrap cannot
-    move them, which is what lets this split be put against spend. Lines below
-    because they are what a reformat does move — the reflow marker crosses both,
-    and only the lower panel steps at it. The two are not each other converted:
-    the line bands subtract line comments and the word bands count comment text,
-    so each panel is the corpus its own headline column covers.
-
-    Drawn only when the CSV carries the bands. The committed data is a dated
-    snapshot, so a checkout predating the split gets no chart rather than an
-    empty one.
+    Drawn only when the CSV carries the bands, so a checkout predating the
+    split gets no chart rather than an empty one.
     """
     git = {r["date"]: r for r in load("git_metrics.csv")}
     dates = [d for d in sorted(git)
@@ -1590,16 +1552,9 @@ KIND_BANDS = [
 def chart_session_kinds():
     """Who opened each session, against what each kind spent.
 
-    The concurrency chart cannot answer this. Sixteen sessions at once is equally
-    consistent with one person driving them all and with a dispatcher fanning them
-    out, and the two say opposite things about how the work was done. The opening
-    prompt is the only thing that distinguishes them.
-
-    The two share panels are the finding: the dispatched share of *sessions* runs
-    consistently above its share of *spend*, so dispatch is the smaller half of the
-    work by the measure that costs money. Drawn as shares rather than as tokens per
-    session because a daily ratio is undefined on any day a kind has no sessions,
-    which is most days for dispatch.
+    Drawn as shares rather than as tokens per session, because a daily ratio is
+    undefined on any day a kind has no sessions, which is most days for
+    dispatch. README.md, "Who opened each session".
     """
     rows = load("session_kinds.csv")
     if not rows:

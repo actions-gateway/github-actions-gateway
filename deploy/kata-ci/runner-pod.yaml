@@ -1,26 +1,14 @@
-# Unprivileged CI runner pod — runs dockerd + kind inside a Kata micro-VM.
+# Unprivileged CI runner pod: dockerd + kind inside a Kata micro-VM, with NO
+# `privileged: true` anywhere. `runtimeClassName: kata` gives the pod its own
+# guest kernel, so untrusted CI code never touches the node's kernel, /proc,
+# /sys, or devices.
 #
-# This is the Kata security thesis made concrete: a pod that runs a full Docker
-# daemon and a `kind` Kubernetes cluster with NO `privileged: true` anywhere.
-# Isolation is enforced at the hypervisor layer by `runtimeClassName: kata` — the
-# pod gets its own guest kernel, so untrusted contributor CI code never touches the
-# node's kernel, /proc, /sys, or devices.
-#
-# LIVE-VALIDATED (measured on GKE 1.35.5-gke.1241004, Ubuntu 24.04, c2-standard-4
-# nested-virt, Kata 3.32.0/QEMU):
-#   node kernel 6.8.0-1054-gke  vs  guest kernel 6.18.35   -> a real VM boundary
-#   `kind create cluster` (kindest/node v1.35.0): 58s cold, 43s warm
-#   `kind load docker-image`: 2s ; Kata VM boot overhead: ~2s over runc
-#
-# SECURITY INVARIANT — nothing below may be relaxed to `privileged: true`. The VM
-# boundary is what makes a *non-privileged* dockerd safe. If a step proves too
-# tight, add a single guest-scoped capability and record why — never host privilege.
+# SECURITY INVARIANT — nothing below may be relaxed to `privileged: true`. If a
+# step proves too tight, add a single guest-scoped capability and record why.
 #
 # !! Kata isolates the KERNEL, not the POD NETWORK. The GKE metadata server stays
-# !! reachable from inside the guest: measured, the node service-account token
-# !! endpoint returns 200 from within this pod. Kata alone does NOT close that
-# !! path — you MUST also enable Workload Identity (GKE_METADATA node metadata
-# !! mode). See docs/operations/kata-dind-workloads.md.
+# !! reachable from inside the guest, so you MUST also enable Workload Identity
+# !! (GKE_METADATA node metadata mode). See docs/operations/kata-dind-workloads.md.
 ---
 # Docker's overlay2 driver cannot run on virtiofs, which is how Kata surfaces an
 # emptyDir. Left on emptyDir, dockerd silently falls back to `vfs`; kind then

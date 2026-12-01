@@ -3,10 +3,9 @@
 
     python3 -m unittest discover -s claude-usage
 
-The merge rule is the load-bearing property of this dataset: it decides what a
-re-run may and may not change about already-committed history. These pin the two
-directions it has to get right — never revise one machine's day downward, and
-never collapse two machines' shares of the same day into the larger of the two.
+The merge rule decides what a re-run may change about committed history. These
+pin both directions: never revise one machine's day downward, and never
+collapse two machines' shares of the same day into the larger of the two.
 """
 
 import csv
@@ -953,13 +952,10 @@ class BandTotals(unittest.TestCase):
 class TrackedFiles(unittest.TestCase):
     """A symlink is a pointer, not a file, and counting it duplicates its target.
 
-    The daily series greps and `git grep` skips symlinks, so the head snapshot has
-    to skip them too or the two counts disagree by whatever the links point at.
-
-    A tracked path the working tree no longer has is the other way this list can
-    misrepresent the tree. `ls-files` reads the index, so it lists one; the
-    snapshot opens everything it is handed, so it would raise `FileNotFoundError`
-    on any unstaged deletion.
+    `git grep` skips symlinks, so the head snapshot has to skip them too or the
+    two counts disagree. A tracked path the working tree no longer has is the
+    other case: `ls-files` lists it, and the snapshot would raise
+    `FileNotFoundError` on opening it.
     """
 
     def setUp(self):
@@ -1037,13 +1033,10 @@ class BandUnits(unittest.TestCase):
 class BandSeriesWiring(unittest.TestCase):
     """``git_series`` sums each unit from its own corpus.
 
-    The defect this exists for is invisible to every other test here. Feed the word
-    bands from the line maps and the classification, the column names, and the
-    reconciliation against `go_code + md + yaml + scripts` all still look right,
-    because the same paths and the same ``classify_path`` are involved either way.
-    Only a row built from a corpus where the two units disagree can tell them
-    apart, so the fixtures below give each file a word count that is not a multiple
-    of its line count.
+    Feed the word bands from the line maps and every other test here still
+    passes, because the same paths and the same ``classify_path`` are involved
+    either way. So the fixtures below give each file a word count that is not a
+    multiple of its line count.
     """
 
     REV = "abc1234"

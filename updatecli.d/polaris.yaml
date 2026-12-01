@@ -1,15 +1,8 @@
-# Keep the polaris version + its linux/amd64 checksum in scripts/ci/pins.env
-# current; security-scan.yml loads them from there. polaris publishes a combined
-# checksums.txt per release, so the checksum source pulls our asset's line from
-# it (scripts/updatecli/polaris-linux-amd64-sha256.sh). updatecli bumps
-# POLARIS_VERSION and POLARIS_SHA256 together in one PR — the version+checksum
-# pair Dependabot cannot track because it is not a package-manifest entry. Run by .github/workflows/updatecli.yml.
-#
-# polaris is a security gate: a new release can add checks that change the
-# danger-findings verdict, so the bump PR may go red. That is the intended
-# signal — a human adopts the new version (vetting/justifying the new findings in
-# charts/actions-gateway/polaris.yaml) or holds it. See
-# docs/development/dependency-updates.md.
+# Keep POLARIS_VERSION and POLARIS_SHA256 in scripts/ci/pins.env current,
+# bumped together; the checksum is our asset's line in the release's
+# checksums.txt (scripts/updatecli/polaris-linux-amd64-sha256.sh). polaris is a
+# security gate, so a bump PR may go red on new checks, and a human adopts the
+# version or holds it: docs/development/dependency-updates.md
 name: 'Bump polaris (CI) version + linux-amd64 checksum'
 
 scms:

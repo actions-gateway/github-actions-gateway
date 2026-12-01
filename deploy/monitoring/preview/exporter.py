@@ -271,20 +271,13 @@ def render():
         L.append(f'actions_gateway_scale_set_name_collision{{namespace="{ns}",name="{name}"}} 0')
         L.append(f'actions_gateway_egress_unattributed{{namespace="{ns}",name="{name}"}} 0')
 
-    # Admission decisions, read by the security dashboard. The GMC's validating
-    # webhooks count every request on the controller-runtime counter, and a
-    # denial is an HTTP 200 whose body carries the 403, so the synthetic series
-    # carry code="200" only. The apiserver parses that body, so the denials the
-    # same panel plots come from its rejection counter instead, which
-    # the kind apiserver cannot produce without the GMC's webhooks installed. Its
-    # rates sit just above the 0.01/s floor rather than at a realistic fraction
-    # of the request rate: below it the counter is flat across the render window,
-    # which reads as a broken panel. The ValidatingAdmissionPolicy verdicts come from
-    # the apiserver's own counter, whose label values are lowercase (deny,
-    # audit, warn, and allow for an evaluation error admitted under
-    # failurePolicy Ignore) and whose error_type is never empty; the kind
-    # apiserver behind the preview has no such policy, so the exporter stands
-    # in for it under the names the chart's default namePrefix produces.
+    # Admission decisions, for the security dashboard. A webhook denial is an
+    # HTTP 200 whose body carries the 403, so the request series carry
+    # code="200" and the denials come from the apiserver's rejection counter.
+    # The ValidatingAdmissionPolicy series stand in for the apiserver's own
+    # counter (lowercase enforcement_action, error_type never empty), under the
+    # names the chart's default namePrefix produces. Rates sit just above the
+    # 0.01/s floor: below it a counter is flat across the render window.
     for path, name, rate, denied in WEBHOOKS:
         L.append(f'controller_runtime_webhook_requests_total{{webhook="{path}",code="200"}} {counter_total(rate, elapsed)}')
         L.append(f'apiserver_admission_webhook_rejection_count{{name="{name}",type="validating",operation="CREATE",error_type="no_error",rejection_code="403"}} {counter_total(denied, elapsed)}')

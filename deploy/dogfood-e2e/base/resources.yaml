@@ -48,45 +48,29 @@ spec:
   # this tenant has no use for.
   runnerLabels: ["gag-ci-e2e"]
   maxWorkers: 2
-  # Opt in to the placeability rung so the release gate observes it produce a
-  # real verdict on real infra. Off — the default — REMOVES WorkerCapacityDeclined
-  # rather than publishing it False, so without this the gate can only see the rung's
-  # withheldCapacity zero, never that the opt-in path evaluates end to end here.
-  #
-  # Observe is not report-only: it gates intake. It cannot starve this tenant, because
-  # the gateway leaves clusterCapacity.nodeAutoscaling at its Present default, and
-  # under Present a decline needs the autoscaler's OWN declination — which a pool with
-  # budget headroom does not produce. That is also why the NEGATIVE verdict stays
-  # undriven here.
+  # Opt in to the placeability rung so the release gate sees it produce a real
+  # verdict: Off, the default, REMOVES WorkerCapacityDeclined rather than
+  # publishing it False. Observe gates intake, but cannot starve this tenant:
+  # clusterCapacity.nodeAutoscaling stays at its Present default, where a
+  # decline needs the autoscaler's OWN declination, which a pool with budget
+  # headroom does not produce. So the NEGATIVE verdict stays undriven here.
   # TODO(Q1025): drive the negative verdict on real infra.
   capacityGate:
     mode: Observe
-  # NodeShare sizing. This tenant validates the profile the
-  # release gate can actually reach in a single run: NodeShare needs NO usage
-  # history, so it actuates on the first job, unlike Binpack/Throughput which
-  # wait for 20 samples. That is also why it is the profile an operator can
-  # enable on day one — and it was the least exercised of the four.
+  # NodeShare is the profile one release-gate run can reach: it needs NO usage
+  # history, so it actuates on the first job.
   #
-  # THE ENVELOPE IS A DELIBERATE LOWER BOUND, NOT THE NODE'S REAL ALLOCATABLE.
-  # The e2e pool is c2-standard-8 (8 vCPU), but the true allocatable after GKE
-  # system daemonsets has not been measured, and NodeShare divides the envelope
-  # into the RUNNER container only — the dind sidecar (2 CPU kata / 1 CPU dind)
-  # and the Kata RuntimeClass overhead (250m) are the operator's accounting, per
-  # the profile's design. Declaring an envelope too large would derive a runner
-  # request the node cannot hold and make the release's own e2e gate
-  # unschedulable, so this is pinned below BOTH variants' static runner request
-  # (kata 2, dind 3): actuation can only ever REDUCE the pod's ask, never grow
-  # it. 1500m is also observably different from either template, which is what
-  # lets validate-release.sh prove the profile actuated rather than assuming it.
-  #
-  # It leaves packing on the table by construction. Tighten it once someone
-  # measures the real number on a live e2e node:
+  # THE ENVELOPE IS A DELIBERATE LOWER BOUND, NOT THE NODE'S REAL ALLOCATABLE,
+  # which has not been measured. An envelope too large would derive a runner
+  # request the node cannot hold, so this sits below BOTH variants' static
+  # runner request (kata 2, dind 3): actuation can only REDUCE the pod's ask.
+  # 1500m also differs from either template, which lets validate-release.sh
+  # prove the profile actuated (../README.md).
+  # TODO(Q448): tighten the envelope to the measured allocatable:
   #   kubectl get node -l cloud.google.com/gke-nodepool=gag-e2e-pool \
   #     -o jsonpath='{.items[0].status.allocatable}'
-  # TODO(Q448): tighten the envelope to the measured allocatable.
-  # CPU only on purpose: memory is non-compressible and both
-  # variants already carry hand-measured requests/limits, so there is no
-  # safe reduction to make there without the same measurement.
+  # CPU only: memory is non-compressible and both variants already carry
+  # hand-measured requests/limits.
   sizing:
     profile: NodeShare
     nodeShare:

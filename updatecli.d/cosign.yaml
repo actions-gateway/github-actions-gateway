@@ -1,24 +1,12 @@
 # Keep the cosign pin current across all three files that carry it: the
-# Makefile's COSIGN_VERSION, COSIGN_VERSION in scripts/ci/pins.env (which both
-# `cosign-release` inputs in publish.yml read), and the four per-platform SHA-256
-# digests in scripts/release/download-cosign.sh. Run by .github/workflows/updatecli.yml.
-#
-# Nothing else bumps cosign. Dependabot cannot see a
-# Makefile variable or a shell `case` block, and check-cosign-pin.sh holds
-# the three copies to *each other* rather than to upstream, so three sites
-# agreeing on a stale version still agree.
-#
-# Two things make this manifest different from the other nine:
-#
-#   * The version appears inside each digest's case key ("<version> <os>-<arch>"),
-#     so each of the four targets rewrites the version and its digest in one
-#     substitution. Neither can land beside the other release's value.
-#   * The digests come from the release's *signed* checksums file, verified
-#     before any value is read out of it. scripts/updatecli/cosign-release-sha256.sh
-#     carries that reasoning; its test asserts the verification is real. The
-#     verifier is the pinned cosign in .build/, which updatecli.yml downloads
-#     with `make cosign` before applying, so the chain is anchored in the pin
-#     being replaced rather than in the release being fetched.
+# Makefile's COSIGN_VERSION, COSIGN_VERSION in scripts/ci/pins.env, and the four
+# per-platform SHA-256 digests in scripts/release/download-cosign.sh. Nothing
+# else bumps it: check-cosign-pin.sh holds the three copies to *each other*,
+# not to upstream. The version sits inside each digest's case key
+# ("<version> <os>-<arch>"), so each of the four targets rewrites the version
+# and its digest in one substitution. The digests come from the release's *signed* checksums file,
+# verified with the pinned cosign before any value is read:
+# docs/development/dependency-updates.md
 name: 'Bump cosign version + its four per-platform release digests'
 
 scms:

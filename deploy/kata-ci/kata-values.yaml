@@ -1,21 +1,12 @@
-# Helm values for upstream's kata-deploy chart.
-#
-# Kata Containers no longer ships raw `kata-deploy.yaml` / `kata-rbac.yaml` base
-# manifests -- as of 3.x the canonical installer is an OCI Helm chart, and the
-# old release-asset URLs 404. Install with:
+# Helm values for upstream's kata-deploy OCI chart, the canonical installer:
 #
 #   helm install kata-deploy \
 #     oci://quay.io/kata-containers/kata-deploy-charts/kata-deploy \
 #     --version 3.32.0 -n kube-system -f deploy/kata-ci/kata-values.yaml --wait
 #
-# The chart's DaemonSet is privileged by necessity: installing a node-level
-# container runtime means writing /opt/kata, /usr/local/bin and /etc/containerd.
-# That privilege is confined to the trusted, operator-run installer. The runner
-# pod that later uses `runtimeClassName: kata` stays fully unprivileged --
-# see runner-pod.yaml. That asymmetry IS the Kata model.
-#
-# Validated live on GKE 1.35.5-gke.1241004, Ubuntu 24.04 / containerd 2.1.5,
-# c2-standard-4 with nested virtualization. See docs/plan/archive/kata-on-gke.md.
+# The chart's DaemonSet is privileged because it installs a node-level runtime.
+# The runner pod that later uses `runtimeClassName: kata` stays unprivileged;
+# see runner-pod.yaml and docs/operations/kata-dind-workloads.md.
 
 # Install ONLY on the nested-virt CI pool.
 #

@@ -1,17 +1,11 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-# Opt-in persistence overlay for the registry mirrors — see ../../README.md.
-#
-# The base (../../base) mounts an ephemeral emptyDir per instance: $0 at rest, but
-# every e2e window starts on a cold cache, re-pulling from upstream. This overlay
-# swaps each for a PVC-backed Balanced PD so the caches survive the window.
-# The disks bill continuously while the PVCs exist, so delete them during long
-# idle stretches to stop paying.
+# Opt-in persistence overlay for the registry mirrors: each instance's emptyDir
+# becomes a PVC-backed disk that bills while the PVC exists (../../README.md).
 #
 # Each patch swaps one Deployment's `storage` volume source. Strategic merge
-# matches the list element by its `name` key; `emptyDir: null` deletes the base's
-# source so no leftover survives the merge (a volume must declare exactly one
-# source), and persistentVolumeClaim takes its place.
+# matches the list element by its `name` key; `emptyDir: null` deletes the
+# base's source, since a volume must declare exactly one.
 resources:
   - ../../base
   - pvc.yaml

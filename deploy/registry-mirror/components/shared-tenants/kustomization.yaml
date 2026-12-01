@@ -1,23 +1,14 @@
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
 # The shared-mirror-set topology, as a component so it composes with either
-# storage variant: ../../overlays/shared-tenants renders it over the ephemeral
-# base, ../../overlays/shared-tenants-persistent over the PVC-backed one. The
-# patch lives here once rather than in each, so the two cannot drift.
+# storage variant and the patch lives once.
 #
-# WHAT IT CHANGES. The mirror-side ingress stops naming a single namespace and
-# admits any namespace carrying the GMC's managed-tenant marker
-# (api/v2/shared_types.go: TenantNamespaceMarkerLabel/Value). The default
-# (../../base) is the isolated topology: one set serving one tenant, named
-# literally in both policies. Which one an adopter wants is a cost-against-risk
-# call only they can make -- see ../../README.md#two-topologies-one-shared-set-or-one-set-per-tenant
-# and ../../../../docs/operations/kata-dind-workloads.md#choosing-a-mirror-topology.
-#
-# WHAT THAT BUYS AND COSTS. It admits tenants created LATER, automatically: a
-# namespace becomes a mirror client the moment the platform admin marks it.
-# That is the point on a cluster whose tenant set churns, and it is the risk on
-# one where it must not. To admit a fixed subset instead, replace the peer below
-# with a matchExpressions form naming them:
+# The mirror-side ingress stops naming a single namespace and admits any
+# namespace carrying the GMC's managed-tenant marker
+# (api/v2/shared_types.go: TenantNamespaceMarkerLabel/Value), tenants created
+# later included. Choosing between this and the isolated default (../../base):
+# ../../README.md#two-topologies-one-shared-set-or-one-set-per-tenant
+# To admit a fixed subset instead, replace the peer below with:
 #
 #     - namespaceSelector:
 #         matchExpressions:
@@ -25,32 +16,16 @@ kind: Component
 #             operator: In
 #             values: [tenant-a, tenant-b]
 #
-# THE WORKER SIDE IS STILL PER-TENANT, under either topology: `e2e-mirror-egress`
-# lives in the tenant's own namespace, so each tenant needs its own copy. The
-# base renders exactly one, for `gag-dogfood-e2e`. Rendering this does NOT render
-# the others -- ../../README.md#the-shared-set has the copy.
+# THE WORKER SIDE IS STILL PER-TENANT: `e2e-mirror-egress` lives in the tenant's
+# own namespace, and rendering this does NOT render the other tenants' copies
+# (../../README.md#the-shared-set).
 #
-# THE PEER IS POD-SCOPED AS WELL AS NAMESPACE-SCOPED. The two selectors
-# below are keys of ONE `from` element, which ANDs them: a managed tenant
-# namespace AND a pod carrying the workload label. Split across two elements they
-# would OR, and the result is strictly wider -- rendered and read both ways.
-#
-# The narrowing matters here in a way it does not in the base. The base admits any
-# pod in ONE tenant namespace; without the podSelector this admits any pod in
-# EVERY managed tenant namespace, and the GMC's default-deny selects only
-# workload-labelled pods (actionsgateway_v2_builder.go), so an unlabelled pod is
-# governed by no egress policy at all and reaches whatever it likes.
-#
-# It also makes the two halves agree: the worker-side `e2e-mirror-egress` in
-# ../../base/networkpolicy.yaml already selects exactly this label.
-#
-# THE FAILURE IS FAIL-CLOSED AND TOTAL: a client that does not carry the label
-# cannot pull at all, and the four wired clients read four different
-# configurations. Every client in this repository is a container of an
-# AGC-provisioned worker pod, which sets the label unconditionally
-# (cmd/agc/internal/provisioner/pod.go), but an adopter running its own
-# non-worker puller must label that pod. `scripts/dogfood/e2e-mirror-clients.sh`
-# is the reading that says who is actually connecting, taken BEFORE narrowing.
+# THE PEER IS POD-SCOPED AS WELL AS NAMESPACE-SCOPED. The two selectors below
+# are keys of ONE `from` element, which ANDs them. Without the podSelector this
+# admits any pod in EVERY managed tenant namespace, and an unlabelled pod is
+# governed by no egress policy at all. The failure is fail-closed: a client
+# without the workload label cannot pull, so an adopter's own non-worker puller
+# must carry it. `scripts/dogfood/e2e-mirror-clients.sh` says who is connecting.
 patches:
   # Strategic merge REPLACES `ingress` wholesale: NetworkPolicyIngressRule has no
   # patch merge key, so the list is atomic. That is what is wanted -- the base's

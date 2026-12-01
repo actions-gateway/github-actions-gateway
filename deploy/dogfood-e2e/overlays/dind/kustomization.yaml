@@ -5,19 +5,10 @@ kind: Kustomization
 # TRUSTED CI ONLY. The worker runs a privileged dockerd (host-kernel exposure)
 # and broad egress. For untrusted PRs use the Kata variant (../kata). See ../../README.md.
 #
-# The worker pod shape is the SHIPPED library entry
-# ../../../templates/privileged-dind, consumed as a base here rather than
-# restated. This overlay adds only what is specific to GAG's own e2e cluster:
-# the build-capable runner image, and the GKE node pool and taint.
-#
-# The delta vs any other overlay is exactly: the namespace security profile
-# (below), which library entry is the base, and the egress policy.
-#
-# The mirror wiring is the same as ../kata's: one ConfigMap in
-# ../../base, mounted the same way. Here it routes rather than fences, since
-# the open egress in resources.yaml stays, and its point is that a job's pulls
-# reach Dragonfly when the mirrors fetch through it
-# (E2E_MIRROR_BACKEND=dragonfly), which an unwired dockerd never would.
+# The worker pod shape is the shipped library entry
+# ../../../templates/privileged-dind, consumed as a base. This overlay adds the
+# build-capable runner image, the GKE node pool and taint, the namespace
+# security profile and the egress policy. The mirror wiring is ../kata's.
 resources:
   - ../../base
   - ../../../templates/privileged-dind

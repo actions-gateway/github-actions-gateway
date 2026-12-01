@@ -1,13 +1,8 @@
-# Keep CALICO_VERSION current in both files that pin it: scripts/ci/pins.env,
-# which the egress-enforcing e2e lane loads, and the root Makefile, which must
-# match. updatecli resolves the latest projectcalico/calico release and rewrites
-# both in one PR, so the two copies can no longer drift by hand. Version-only:
-# Calico is referenced as a manifest URL built from the version, not a
-# checksummed binary. Run by .github/workflows/updatecli.yml.
-#
-# A bump can outrun the Kubernetes version the e2e cluster pins (KIND_NODE_IMAGE),
-# so the calico e2e lane must pass on the PR before merge — see
-# docs/development/dependency-updates.md.
+# Keep CALICO_VERSION current in both files that pin it, scripts/ci/pins.env
+# and the root Makefile. Version-only: Calico is referenced as a manifest URL
+# built from the version. A bump can outrun the Kubernetes version the e2e
+# cluster pins (KIND_NODE_IMAGE), so the calico e2e lane must pass on the PR
+# before merge: docs/development/dependency-updates.md
 name: 'Bump Calico (e2e) version'
 
 scms:

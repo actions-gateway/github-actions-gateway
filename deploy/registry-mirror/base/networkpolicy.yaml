@@ -10,20 +10,13 @@
 ---
 # Worker side. Workload pods in the e2e tenant may reach mirror pods on 5000 and
 # nothing else. `namespaceSelector` and `podSelector` are keys of ONE peer here,
-# which ANDs them. Split across two list elements they would OR instead, and the
-# result is wider in both directions: any pod in the mirror namespace on 5000,
-# whatever it is, plus any pod in the tenant's own namespace that carries the
-# label, since a bare `podSelector` peer means the policy's own namespace.
-#
+# which ANDs them. Split across two list elements they would OR, admitting any
+# pod in the mirror namespace plus any labelled pod in the tenant's own.
 # The tenant namespace is named twice across this file: here as
 # `metadata.namespace`, and below as the mirror-side policy's
 # `kubernetes.io/metadata.name` peer. See ../README.md before retargeting.
-#
-# On the Kata overlay this rule is the whole of a worker's registry reach: that
-# overlay ships no additive egress policy, so the managed default-deny plus this
-# is the complete set. On ../../dogfood-e2e/overlays/dind it is a no-op —
-# union with that overlay's allow-all `e2e-open-egress`, which the trusted-CI
-# fallback keeps.
+# On ../../dogfood-e2e/overlays/dind this rule is a no-op beside that overlay's
+# allow-all `e2e-open-egress`.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -47,22 +40,14 @@ spec:
           port: 5000
 ---
 # Mirror side. Selecting the mirror pods for Ingress makes this policy their
-# whole accepted set: only the worker namespace, only 5000. deployment.yaml
-# unbinds the :5001 debug listener the upstream image's bundled config carries,
-# so this is the second of two on that port rather than the only one.
-#
+# whole accepted set: only the worker namespace, only 5000.
 # The readiness/liveness probes are unaffected: the kubelet reaches a pod from
-# the node, outside pod-to-pod policy on GKE Dataplane V2. The managed AGC policy
-# already relies on this — it declares PolicyTypeIngress and admits only
-# monitoring scrapes of 8443, while the kubelet probes /healthz on 8081.
+# the node, outside pod-to-pod policy on GKE Dataplane V2.
 #
-# Egress is deliberately NOT restricted. The mirror pods carry no
-# `actions-gateway/component=workload` label, so the managed default-deny does
-# not select them and they keep the free egress a pull-through cache needs.
-# Bounding that by network is not available here: the upstreams are CDN-fronted,
-# GKE DPv2 enforces no FQDN policy on this cluster, and a CIDR allowlist rots.
-# What bounds it instead is `proxy.remoteurl` — one upstream per
-# instance, in the pod spec, which is content control rather than host control.
+# Egress is deliberately NOT restricted: the managed default-deny does not
+# select these pods, a pull-through cache needs it, the upstreams are
+# CDN-fronted, and GKE DPv2 enforces no FQDN policy on this cluster. What bounds
+# it instead is `proxy.remoteurl`, one upstream per instance.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

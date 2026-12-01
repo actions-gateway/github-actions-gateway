@@ -116,15 +116,8 @@ check: ## Fast pre-review gate — `make list-gates` names every gate it runs an
 list-gates: ## List every gate `make check` runs, in order, with what each one covers
 	@scripts/ci/gate-list.sh --list --fast '$(CHECK_FAST_GATES)' --heavy '$(CHECK_HEAVY_GATES)'
 
-# Keep the gate list from acquiring a second copy. The recipe above still names
-# the heavy phases line by line (one $(MAKE) each, so a `make -j check` cannot
-# overlap them), so this asserts those lines match CHECK_HEAVY_GATES, that the
-# fast phase runs nothing beyond the CHECK_FAST_GATES fan-out, that every gate is
-# a documented .PHONY target, that no target is declared .PHONY twice, that
-# SCRIPTS_TESTS names exactly the scripts/**/*-test.sh files on disk, that
-# testing.md still points at the list targets rather than re-transcribing them,
-# and that QUEUE_GATES and DOCS_GATES are each the complete subset of
-# CHECK_FAST_GATES their comments claim, in both directions.
+# Keeps `make check`'s gate and suite lists from acquiring a second copy; the
+# rules it asserts are in docs/development/testing.md#the-gate-list-gate.
 # queue-scope: none - the one docs/queue/ path this reads is a glob it hands git
 # to name any single item, so it can answer rule 7 for other gates. It reads the
 # filename and checks nothing in the file, so no backlog edit can fail it.
@@ -161,18 +154,10 @@ queue-gates: ## Every gate a docs/queue/-only change can fail — the seconds-lo
 docs-gates: ## Every gate a prose change can fail — run it when the prose is written, not after the code gate
 	scripts/ci/run-parallel.sh $(foreach gate,$(DOCS_GATES),"$(gate):$(MAKE) $(gate)")
 
-# Executable-install-doc gate. docs/getting-started.md is the procedure an
-# operator follows verbatim and nothing ran a line of it: the other docs gates
-# hold it to link and prose rules, and the e2e suite builds its tenant fixtures
-# in Go, so a CRD field renamed under the page left it rendering perfectly and
-# failing on contact. Coverage is opt-in per fenced block, one `gag:verify` HTML
-# comment above the fence, and this target is the OFFLINE half: annotation
-# integrity plus the floor that stops a block quietly dropping out of coverage.
-# It needs no host tool beyond git, which is what lets it sit in CHECK_FAST_GATES
-# beside the other page-scoped gates. The blocks are actually EXECUTED against a
-# real apiserver by TestGettingStarted_Executable in the GMC envtest integration
-# suite, off the same parser — the venue costs seconds on a job already running
-# rather than a kind cluster of its own.
+# The offline half of the executable-install-doc gate: annotation integrity and
+# the coverage floor. It needs no host tool beyond git, which is what lets it
+# sit in CHECK_FAST_GATES; the blocks are executed in the GMC envtest suite.
+# docs/development/testing.md#the-executable-install-doc-gate
 .PHONY: getting-started-check
 getting-started-check: ## Fail if an install-doc block lost its gag:verify annotation, or the annotations are malformed
 	scripts/docs/doc-blocks.sh --check
@@ -377,21 +362,15 @@ script-docs-check: ## Fail when a script under scripts/ has no scripts/README.md
 script-modes-check: ## Fail when a script under scripts/ carries the wrong executable bit
 	scripts/ci/check-script-modes.sh
 
-# The backlog rules queue.py lint has no equivalent for. Four are functions of
-# what the branch changed rather than of what the store holds: a flake item may
-# not vanish, deleting a plan's last item obliges its index row, the label
-# vocabulary is closed, and a filed item answers any near-duplicate the matcher
-# flagged. Rule 14 is a function of where this repo publishes the store
-# instead: a row link that leaves docs/ and points back into it aborts
-# `mkdocs --strict`, and no local gate builds the site. Rule 10 was
-# dropped on measurement and rule 12 is `queue.py claims`.
 # The store's own format lint: frontmatter, rank shape, filename/id agreement,
-# the 72-character title cap, targets that no longer resolve. Without it a dead
-# target sits in the store until a docs build trips over it.
+# the 72-character title cap, targets that no longer resolve.
 .PHONY: queue-lint
 queue-lint: ## Fail when the backlog store breaks its own format rules
 	scripts/docs/lint-queue.sh
 
+# The backlog rules queue.py lint has no equivalent for: those that depend on
+# what the branch changed, or on where this repo publishes the store
+# (docs/development/maintaining-backlog.md).
 .PHONY: queue-rules-check
 queue-rules-check: ## Fail when a backlog store change breaks rules 8, 9, 11, 13 or 14
 	scripts/docs/check-queue-rules.sh
@@ -578,17 +557,9 @@ scripts-test: ## Run every scripts/ behavioural suite; `make list-script-tests` 
 list-script-tests: ## List every scripts/ suite `make scripts-test` runs, grouped by directory
 	@scripts/ci/gate-list.sh --list-suites --suites '$(SCRIPTS_TESTS)'
 
-# The claude-usage/ Python suite. That module is the committed record of
-# the project's Claude Code usage, and its merge rule is what guarantees a re-run
-# can never revise an already-recorded day downward (the transcripts it reads
-# get archived) or collapse two machines' shares of one day. The module matches
-# no other path filter in .github/workflows/ — not Go code, not a shell script —
-# so until this gate existed the suite ran only when someone remembered.
-# stdlib-only: no venv, no pip install (those are for make_charts.py's
-# matplotlib/numpy). It also byte-compiles the module, which is the only gate
-# covering make_charts.py — that script has no tests and imports matplotlib, so
-# nothing else here even parses it. Part of `check` and the CI
-# `claude-usage-test` job.
+# The claude-usage/ Python suite, plus a byte-compile that is the only gate
+# parsing make_charts.py. Stdlib-only: no venv, no pip install.
+# docs/development/testing.md#the-claude-usage-snapshot-gate
 .PHONY: claude-usage-test
 claude-usage-test: ## Byte-compile claude-usage/ and run its Python unit tests (usage-snapshot merge semantics)
 	scripts/agent/claude-usage-test.sh
@@ -651,17 +622,11 @@ manifests: $(CONTROLLER_GEN) ## Regenerate CRD/RBAC/webhook manifests for all mo
 	$(MAKE) -C cmd/gmc manifests
 	$(MAKE) -C cmd/agc manifests
 
-# Fail if committed controller-gen output — CRD/RBAC/webhook manifests, or a
-# zz_generated.deepcopy.go — is stale relative to the Go types behind it.
-# Nothing runs `make generate` on a contributor's behalf, so a doc-comment edit
-# whose CRD never catches up hands every later contributor that hunk as diff
-# noise.
-# The DeepCopy half is not covered by the compiler: a missing DeepCopy fails to
-# compile for an existing type but not for an ADDED one, and an added type
-# nested in another leaves the outer type's DeepCopy() aliasing the informer
-# cache.
-# The script regenerates into a scratch tree, so it never mutates the working
-# tree. Fast: six controller-gen runs plus one ~30 MB tree copy, ~4s.
+# Fail if committed controller-gen output (CRD/RBAC/webhook manifests, or a
+# zz_generated.deepcopy.go) is stale relative to the Go types behind it. The
+# compiler does not cover the DeepCopy half for an ADDED type. Regenerates into
+# a scratch tree, never the working tree.
+# docs/development/testing.md#the-codegen-drift-gate
 .PHONY: codegen-check
 codegen-check: $(CONTROLLER_GEN) ## Fail if committed CRD/RBAC/webhook manifests or zz_generated.deepcopy.go drifted from the Go types controller-gen generates them from
 	CONTROLLER_GEN=$(CONTROLLER_GEN) scripts/go/check-codegen-drift.sh
@@ -741,32 +706,19 @@ docs-build: ## Build + strict-validate both docs site scopes (site/, site-dev/)
 docs-export: ## Export the docs site for offline viewing: site-export/actions-gateway-site/ + .zip
 	scripts/docs/docs-preview.sh export
 
-# The heavy phases (test: one workspace-wide `go test`; lint: a per-module
-# loop) live in scripts/go/go-test.sh and
-# scripts/go/go-lint.sh, which apply the local auto-throttle themselves
-# (scripts/agent/local-throttle.sh: parallelism cap + low-priority QoS prefix on an
-# interactive GUI dev shell; no-op on CI/headless — rationale in that script's
-# header). V=1 (or VERBOSE=1) streams `go test` output live (-v) for debugging
-# a slow or hanging test; make exports command-line variables to recipe
-# environments, so `make test V=1` (and `make check V=1`) reach the script.
-#
-# RUN='TestName' narrows to matching tests, the same spelling the integration
-# and e2e targets take. A value matching nothing fails the run rather than
-# reporting a green no-op — see the script's header.
+# scripts/go/go-test.sh applies the local auto-throttle itself
+# (docs/development/testing.md#resource-auto-throttle-on-gui-dev-machines).
+# V=1 (or VERBOSE=1) streams `go test` output live, for a slow or hanging test.
+# RUN='TestName' narrows to matching tests; a value matching nothing fails the
+# run rather than reporting a green no-op.
 .PHONY: test
 test: ## Run unit tests for all modules (RUN='TestName' narrows; V=1 streams output live for debugging a hang)
 	scripts/go/go-test.sh
 
-# The race-detector unit gate, run by the `unit-test` CI job. -race instruments
-# the concurrency core (agentpool, listener/mux, broker, token) that plain
-# `go test` never exercises for data races, at a ~2-10× CPU/memory/I/O cost.
-# It is a SEPARATE target from `test`, not folded into it: `make test`/`make
-# check` stay the fast local loop, and this heavier run is opt-in locally (like
-# `make vulncheck`) so the default dev gate doesn't become an unthrottled `-race`
-# run — the same throttle prefix/parallelism cap as `test` applies here, so a
-# local invocation on a GUI dev machine stays desktop-safe, while on CI (where
-# the throttle is a no-op) it runs at full speed. -timeout is bumped to 5m to
-# absorb the instrumentation slowdown.
+# The race-detector unit gate, run by the `unit-test` CI job, at a ~2-10x
+# CPU/memory/I/O cost. A SEPARATE target so `make test`/`make check` stay the
+# fast local loop; the same local throttle as `test` applies, and is a no-op
+# on CI.
 .PHONY: test-race
 test-race: ## Run unit tests under the race detector (the CI unit gate; RUN='TestName' narrows; throttled locally, full speed on CI)
 	scripts/go/go-test.sh --race
@@ -812,22 +764,15 @@ scaleset-mem-profile: ## Isolate AGC-only per-scale-set memory on the scale-set 
 lint: $(GOLANGCI_LINT) ## Run gofmt (all modules) + golangci-lint, change-scoped locally to modules affected vs origin/main (LINT_ALL=1 or CI = full sweep; includes govet)
 	GOLANGCI_LINT=$(GOLANGCI_LINT) scripts/go/go-lint.sh
 
-# IDs come from a ref claim, not from a counter line in the backlog: a shared
-# mutable counter conflicts by construction whenever two sessions file a row.
-# Every path through this target claims: a peek that reports the next free ID
-# and reserves nothing is that same counter behind a flag.
-#
-# TITLE is mandatory, because this target is the one chokepoint every filed row
-# passes through and the near-duplicate search needs text. It travels via
-# a target-scoped environment variable rather than an argument so the recipe
-# shell never re-parses the title's backticks, quotes or apostrophes — the
-# characters these titles are full of. Several IDs at once, or a title carrying
-# a literal `$` or `#`: call scripts/docs/alloc-queue-id.sh with one argument
-# per title.
-#
-# TARGET is the link the row's Item cell will carry, when it is already known:
-# two rows about one defect point at one file even when they word it
-# differently, so an exact match lowers the bar the text has to clear.
+# IDs come from a ref claim, and every path through this target claims one:
+# docs/development/queue-id-allocation.md
+# TITLE is mandatory, because the near-duplicate search needs text. It travels
+# in a target-scoped environment variable so the recipe shell never re-parses
+# the title's backticks, quotes or apostrophes. Several IDs at once, or a title
+# carrying a literal `$` or `#`: call scripts/docs/alloc-queue-id.sh with one
+# argument per title.
+# TARGET is the link the row will carry, when it is already known: an exact
+# match lowers the bar the title text has to clear.
 .PHONY: queue-id
 queue-id: export QUEUE_ID_TITLE = $(TITLE)
 queue-id: export QUEUE_ID_TARGET = $(TARGET)
@@ -1063,16 +1008,10 @@ manifest-validate: ## Validate the static install manifests + Helm chart (yamlli
 
 ##@ Operations
 
-# Pre-install cluster preflight. Validates the target cluster can uphold
-# tenant isolation BEFORE `helm install`: CNI NetworkPolicy enforcement (the
-# critical one — kindnet silently voids it = hard fail), Kubernetes >= 1.35,
-# cert-manager, and metrics-server. Detection-based (no workloads scheduled), so
-# it is safe to run against a fresh cluster — the metrics-server check retries
-# within a bounded budget, since a just-created cluster's addon is still
-# converging when preflight runs. KUBECTL/VALIDATE_STRICT env-override the
-# binary and warning strictness, VALIDATE_METRICS_* the retry budgets (see the
-# script header). Operators run this as the required first install step
-# (docs/operations/install.md).
+# Pre-install cluster preflight, the required first install step
+# (docs/operations/install.md lists what it checks). Detection-based, with no
+# workloads scheduled, so it is safe on a fresh cluster. KUBECTL,
+# VALIDATE_STRICT and VALIDATE_METRICS_* are in the script header.
 .PHONY: validate-cluster
 validate-cluster: ## Preflight the target cluster before install (CNI enforcement, K8s>=1.35, cert-manager, metrics-server)
 	scripts/e2e/validate-cluster.sh
@@ -1192,26 +1131,13 @@ docker-build-proxy: ## Build and push only the egress proxy image (bake target `
 docker-build-fakegithub: ## Build and push only the fakegithub image (bake target `fakegithub`)
 	$(BAKE) fakegithub
 
-# --procs 4: moderate parallelism tuned for the standard suite on a GitHub
-# Actions runner; --procs 8 caused burst scheduling failures.
-# E2E_GMC_HPA_PDB and E2E_GMC_Resilience are marked Serial in the test code so
-# Ginkgo runs them after all parallel specs complete — no separate invocation or
-# label-based split needed for cluster isolation.
-#
-# SUITE=single-node|multi-node|live-github filters to a subset for local iteration;
-# unset runs all specs.
-# single-node maps to --label-filter '!multi-node' (tests that run on a 1-worker cluster).
-#
-# live-github maps to the github-real container, and is the ONLY correct way to run it.
-# That container's BeforeAll strips the GMC's AGC_EXTRA_* fakegithub overrides
-# cluster-wide and holds them off for its whole duration, so every fakegithub-backed
-# spec that stands up a tenant in that window gets an AGC pointed at real GitHub and
-# times out unable to register a session. Measured 2026-08-03: five such specs failed
-# that way in one full-suite run while the GMC carried AGC_EXTRA_GITHUB_ORG_URL alone.
-#
-# live-github-scaleset narrows that to the one scale-set spec. It is last in an Ordered
-# container, so Ginkgo skips it whenever any spec ahead of it fails — this runs it alone
-# once the container is known green, instead of re-paying ~55 minutes to reach it.
+# SUITE=single-node|multi-node|live-github|live-github-scaleset filters to a
+# labelled subset for local iteration; unset runs all specs. single-node maps
+# to --label-filter '!multi-node'.
+# live-github is the ONLY correct way to run the github-real container, which
+# cannot share a run with the fakegithub-backed specs, and live-github-scaleset
+# runs that container's last spec alone: docs/development/testing.md
+# ("SUITE=live-github, not a bare make e2e").
 SUITE ?=
 _SUITE_FILTER = $(if $(filter single-node,$(SUITE)),!multi-node,$(if $(filter multi-node,$(SUITE)),multi-node,$(if $(filter live-github,$(SUITE)),github-real,$(if $(filter live-github-scaleset,$(SUITE)),scaleset-live,))))
 
@@ -1453,11 +1379,9 @@ verify-published-docs: ## Verify the published /X.Y.Z/ docs advertise X.Y.Z: mak
 # suite imports.
 #
 # Every tool rule declares the file that carries its version pin as a
-# prerequisite. Without one, make treats an existing binary as up to date
-# forever, so a bump serves the old binary against the new target: a stale
-# mdreflow met an unknown --explain flag (loud), then reported four false reflow
-# failures on a clean tree (silent). modules.txt is the vendored version
-# manifest, so it moves on a transitive bump that go.mod alone does not record.
+# prerequisite, or make serves an existing binary as up to date after a bump.
+# modules.txt is the vendored version manifest, so it also moves on a
+# transitive bump that go.mod alone does not record.
 $(ACTIONLINT):     TOOL_PKG := github.com/rhysd/actionlint/cmd/actionlint
 $(CONTROLLER_GEN): TOOL_PKG := sigs.k8s.io/controller-tools/cmd/controller-gen
 $(CRD_REF_DOCS):   TOOL_PKG := github.com/elastic/crd-ref-docs
@@ -1476,20 +1400,11 @@ $(GINKGO): $(REPO_ROOT)/cmd/gmc/go.mod $(REPO_ROOT)/cmd/gmc/go.sum
 	mkdir -p $(REPO_ROOT)/.build
 	cd $(REPO_ROOT)/cmd/gmc && go build -o $@ github.com/onsi/ginkgo/v2/ginkgo
 
-# cosign is a non-Go-vendored binary tool (its dependency tree is too large to
-# vendor like the kubebuilder-ecosystem tools above), so it is downloaded at a
-# pinned version — the same pattern as the shellcheck/kubeconform CI installs.
-#
-# Its pin is a make variable, not a file, so the rule has nothing on disk to
-# depend on the way the Go tool rules above do: without a prerequisite
-# make takes an existing .build/cosign for up to date forever, and a bump keeps
-# serving the old verifier to `make verify-release` and the dogfood CRD smoke.
-# COSIGN_PIN carries the resolved version in its name, so the rule fires on a
-# change and only on a change, keeping the network fetch off every other run.
-# Keying on the value also catches a COSIGN_VERSION= override, which a tracked
-# pin file would miss.
-# A failed download leaves the sentinel newer than the binary, so the next
-# invocation retries rather than going quietly green.
+# cosign's dependency tree is too large to vendor, so it is downloaded at a
+# pinned version. The pin is a make variable with no file to depend on, so
+# COSIGN_PIN carries the resolved version in its name: the rule fires on a
+# change, a COSIGN_VERSION= override included, and only then. A failed download
+# leaves the sentinel newer than the binary, so the next invocation retries.
 COSIGN_PIN := $(REPO_ROOT)/.build/cosign-$(COSIGN_VERSION).pin
 
 $(COSIGN): $(COSIGN_PIN)

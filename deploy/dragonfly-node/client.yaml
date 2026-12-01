@@ -1,19 +1,12 @@
-# The Dragonfly node client: one dfdaemon per Kata node, on the host
-# network, that containerd sends its registry pulls through so a worker image
-# is fetched once per cluster and shared node to node. Rendered from the
-# dragonfly chart 1.8.5 (client only) with the values
-# validated on dogfood, then trimmed of Helm labels and the unused Services.
-# The dfdaemon config is the chart's, unabridged, because that is what was
-# measured.
+# The Dragonfly node client: one dfdaemon per Kata node, on the host network,
+# that containerd sends its registry pulls through. Rendered from the dragonfly
+# chart 1.8.5 (client only), then trimmed of Helm labels and the unused
+# Services; the dfdaemon config is the chart's, unabridged.
 #
-# THE PEER PORTS ARE OPEN ON EVERY NODE ADDRESS. 4000 (upload gRPC) and 4002 to
-# 4005 accepted connections on every node address, unauthenticated (4006 is
-# UDP and untested), and no NetworkPolicy polices a host-network listener. A Kata worker under the GMC's workload egress policy
-# reaches none of them (measured, plan §6); a pod with no egress policy reaches
-# all of them. Only the proxy, 4001, is bound to loopback, so containerd on
-# the same node is its one client: it forwards to any host it is asked for.
-# See docs/operations/p2p-image-distribution.md before running this on a
-# cluster with untrusted pods outside GAG's policy.
+# THE PEER PORTS ARE OPEN ON EVERY NODE ADDRESS, unauthenticated, and no
+# NetworkPolicy polices a host-network listener. Only the proxy, 4001, is bound
+# to loopback. See docs/operations/p2p-image-distribution.md before running
+# this on a cluster with untrusted pods outside GAG's policy.
 apiVersion: v1
 kind: ConfigMap
 metadata:
