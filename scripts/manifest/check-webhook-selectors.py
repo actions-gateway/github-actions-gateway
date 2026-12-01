@@ -2,13 +2,9 @@
 """check-webhook-selectors.py — every query selecting the GMC's admission
 webhooks by name must name exactly the webhooks the chart ships.
 
-The apiserver's apiserver_admission_webhook_rejection_count carries no group or
-resource label, only the webhook's `name`, and `.kb.io` is kubebuilder's default
-suffix for every operator's webhooks. So the ActionsGatewayWebhookRejections
-alert and the security dashboard's denied series select ours with an explicit
-alternation, `name=~"v(actionsgateway-v2|...)\\.kb\\.io"`, that nothing else
-ties to the webhooks themselves. A renamed webhook's denials match nothing: the
-alert cannot fire and the panel reads as no webhook ever refusing.
+The rejection alert and the security dashboard select the webhooks by an
+explicit name alternation; why that is the only handle, and what a rename
+breaks: docs/development/testing.md § The webhook-selector gate.
 
 This gate reads the webhook names from controller-gen's output and holds every
 selector to them as a set, in both directions:

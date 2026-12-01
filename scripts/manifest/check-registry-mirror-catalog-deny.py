@@ -22,32 +22,12 @@ behind it. That posture is spread over five files that cannot see each other:
   components/shared-tenants/kustomization.yaml, whose patch replaces the base's
                            ingress wholesale
 
-The label is the same shape of fact as the port and the same two files. The
-worker-side egress rule says which pods may leave for the mirror; the shared
-topology's ingress peer ANDs that same label into its `from` element, so
-each file keeps its own copy and nothing compared them. That drift is fail-closed
-and expensive rather than dangerous — workers lose the path entirely, which
-surfaces as a booked Kata window in which nothing pulls.
-
-Green on the label means the two YAML halves agree with EACH OTHER, never that
-they agree with the set the cluster governs: both are derived copies, and the
-authoritative value is Go's (cmd/agc/internal/provisioner/pod.go,
-cmd/gmc/internal/controller/shared_labels.go). Equality is also stricter than the
-functional invariant — only `peer ⊆ egress` is needed, so a wider peer is safe —
-and is demanded anyway because WIDENING the peer is the regression it guards against.
-
-Comparing the two in the shared RENDER instead would be immune to the parse
-shapes below, kustomize having normalized them, but would not run at all:
-check-registry-mirror-render.sh degrades to a printed skip without kubectl, which
-is e2e-tier. This gate is pure text, so `make check` always reconciles.
-
-A sixth instance added to the first without a deny container serves its catalog
-to every tenant that can reach it, and nothing else in this repository would
-notice: check-registry-mirror-render.sh renders these manifests but a
-dropped sidecar renders perfectly, and the cluster battery that would catch it
-needs a booked dogfood session. A registry quietly returned to
-0.0.0.0 is the same hole by a different route — the proxy is still there and no
-longer the only way in.
+The worker label is compared for equality between the egress rule and the
+shared ingress peer, though only `peer ⊆ egress` is needed; green means the two
+YAML copies agree with each other, not with Go's authoritative value
+(cmd/agc/internal/provisioner/pod.go, cmd/gmc/internal/controller/shared_labels.go).
+Why the gate, the equality and the text-only read:
+docs/development/testing.md § The registry-mirror gates.
 
 Exit: 0 the posture is whole, 1 it is not, 2 a read that could not be taken. An
 empty extraction is a parser that stopped matching, and grading this green off

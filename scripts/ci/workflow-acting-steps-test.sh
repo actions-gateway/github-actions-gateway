@@ -715,11 +715,8 @@ fi
 # why it is not, and an entry naming a workflow that no longer acts fails too
 # (docs/development/testing.md § "Which steps are in scope").
 #
-# The scan is line-based over non-comment lines, not scoped to `run:` bodies,
-# so at worst it over-reports, which costs one registry line. It under-reports
-# one shape: a body whose whole content is a call into scripts/. Those are the
-# `delegated` entries, listed for the reader and exempt from the stale-entry
-# check, since they never matched the pattern.
+# The scan is line-based over non-comment lines; `delegated` entries are exempt
+# from the stale-entry check (why: the same section).
 ACTING_PATTERN='gh (issue|pr|release|label|workflow run) |git (push|tag)|docker push|helm push|crane |cosign sign|mike (deploy|set-default)'
 
 # workflow|disposition|why

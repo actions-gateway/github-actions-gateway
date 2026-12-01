@@ -16,32 +16,12 @@ import (
 )
 
 // E2E_AGC_ScaleSetRecovery gates scale-set disruption recovery end to end under
-// the chart's REAL agc-tenant-role, on a cluster that enforces RBAC. The envtest
-// pair (TestAGC_Drain_ScaleSetWorkerTerminalWithMark_Recovers and its preemption
-// twin) proves the mechanism, but envtest's client runs as admin, so a claim or
-// completed-at pod patch missing its `pods` `patch` grant passes there and 403s
-// on every real install. Here that refusal means no rerun fires and the rerun
-// assertion goes red.
-//
-// # What is and is not exercised
-//
-// The recovery half of the scale-set tier runs for real: the deployed AGC's
-// RunnerSet reconciler (under the chart role), its worker-pod watch, the
-// Failed-with-deletion-mark discriminator, the optimistic-lock claim patch, and
-// the rerun-failed-jobs call to fakegithub. The ACQUISITION half does not: the
-// listener's session never opens here and the worker pod is staged by the spec,
-// restating the recovery-relevant shape ProvisionScaleSetWorker stamps: the
-// runner-set owner label, the acquisition-protocol label the recovery scan
-// filters on, and the run-identity annotations it re-runs from
-// (cmd/agc/internal/provisioner/target.go, jobmeta.go). Recovery lists by labels
-// and reads annotations, so who created the pod does not matter to it.
-//
-// The disruption is a bare `kubectl delete pod` on a RUNNING worker with a real
-// kubelet: the deletion mark must land before the container's recorded exit, and
-// the claim must land inside the real teardown window between terminal publish
-// and the kubelet removing the object, which envtest can only simulate with a
-// finalizer. Design: docs/design/04-operational-flows.md § Worker Pod Eviction
-// and Auto-Retry, "On the scale-set tier".
+// the chart's real agc-tenant-role: a `kubectl delete pod` on a running worker
+// whose pod the spec stages with the labels and run-identity annotations
+// ProvisionScaleSetWorker stamps (cmd/agc/internal/provisioner/target.go,
+// jobmeta.go), asserting the rerun fires. Why this tier and what it leaves out:
+// docs/development/testing.md § What the disruption and egress specs
+// measure.
 //
 // # Why the listener failing to start is load-bearing
 //

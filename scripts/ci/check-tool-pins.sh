@@ -6,24 +6,15 @@
 # (check-cosign-pin.sh is a different gate: it compares two version strings and
 # never asks whether a rule fires on a bump.)
 #
-# Rules are read from `make -pnq`, not matched by regexp, so variable expansion
-# and continuations are make's problem. A target-specific variable prints in
-# rule position under GNU make 4.x and as a comment under 3.81; assignment
-# lines are dropped below, and the 4.x shape is asserted through --database:
-# docs/development/testing.md § "The probe is not the gate".
-#
-# A tool binary is a `.build/` target that is not a prerequisite of another
-# `.build/` target, which separates the tools from the pin sentinels
-# ($(COSIGN_PIN)). Two assertions per tool:
-#   1. It declares at least one NORMAL prerequisite. Order-only prerequisites —
-#      everything after the `|` — never make a target out of date when they are
-#      newer.
-#   2. Every normal prerequisite either is tracked in git, a manifest that moves
-#      on a bump (tools/go.mod, tools/vendor/modules.txt, cmd/gmc/go.sum), or is
-#      version-keyed. Version-keyed is measured rather than pattern-matched: the
-#      database is read a second time with every makefile `*_VERSION` variable
-#      overridden, and the path must move. A `.build/trivy.stamp` that is
-#      touched once and never again passes assertion 1 alone.
+# Rules are read from `make -pnq`, and assignment lines are dropped. A tool is
+# a `.build/` target that is no other `.build/` target's prerequisite. Two
+# assertions per tool:
+#   1. It declares at least one normal (not order-only) prerequisite.
+#   2. Every normal prerequisite is tracked in git, a manifest that moves on a
+#      bump (tools/go.mod, tools/vendor/modules.txt, cmd/gmc/go.sum), or
+#      version-keyed: its path moves when every `*_VERSION` is overridden.
+# Why each: docs/development/testing.md § A tool rule must name its version pin
+# as a prerequisite.
 #
 # Usage:
 #   check-tool-pins.sh [--makefile PATH]

@@ -604,18 +604,10 @@ run_main
 check_contains "authors the tenant CRs at v2" \
 	"apiVersion: actions-gateway.com/v2"$'\n' "$(cat "${MANIFESTS}")"$'\n'
 
-# Every spec field these CRs author must exist on the v2 Go type.
-#
-# The assertion above reads the apiVersion and not the schema, so a field
-# another version had, sitting in a v2 spec, passes it; the apiserver's strict
-# decoding then rejects the CR an hour in, with billable nodes already up. This
-# reconciles the rendered manifests against the committed types instead.
-#
-# The field set is grepped from the kind's own types file, a deliberate
-# superset (it holds the status struct's tags too): the question is "does v2
-# have this name anywhere", and a superset cannot produce a false failure. It
-# will not catch a real field at the wrong nesting level; the apiserver is
-# still the authority on that.
+# Every spec field these CRs author must exist on the v2 Go type, grepped from
+# the kind's types file as a deliberate superset. Why, and what it cannot catch:
+# docs/development/testing.md § A manifest the dogfood bootstrap renders is
+# reconciled against the v2 types.
 spec_keys() {
 	awk -v want="$1" '
 		/^kind:/ { kind = $2; inspec = 0 }

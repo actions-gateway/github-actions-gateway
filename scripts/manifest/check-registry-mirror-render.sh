@@ -8,13 +8,9 @@
 # its standalone files and builds no kustomization, so nothing else renders them.
 #
 # Exit status alone is not enough here, because the shared topology's patch
-# REPLACES the mirror-side `ingress` wholesale: NetworkPolicyIngressRule has no
-# patch merge key, so the list is atomic. That is what is wanted -- the base's
-# single-namespace peer must go -- and it is also the hazard. A second ingress
-# rule added to the base does not reach the shared render, and it disappears at
-# exit 0 (measured 2026-09-04 by adding one, port 5999, and rendering: present in
-# the root render, absent from overlays/shared-tenants). Both failure modes read
-# as green, which is what the assertions below are for.
+# replaces the mirror-side `ingress` list wholesale, so a rule added to the base
+# vanishes from the shared render at exit 0 (docs/development/testing.md § The
+# registry-mirror gates).
 #
 # What this asserts:
 #
@@ -36,12 +32,9 @@
 #      each trusting the seed peer's CA alone, and no other target routes any. Its component patches by label, so a
 #      label it no longer matches renders the plain base at exit 0.
 #
-# Rules 2-6 need kubectl, which is e2e-tier in scripts/ci/check-tools.sh, so
-# `make check` cannot require it: without it they degrade to a printed skip, as
-# check-template-library.sh's render half does. --require-render turns that skip
-# into a failure, and the CI step passes it -- a hosted runner that lost kubectl
-# would otherwise leave this gate green while checking nothing, which is the same
-# silent-pass shape the gate exists to close.
+# Rules 2-6 need kubectl, and without it degrade to a printed skip;
+# --require-render, which CI passes, turns the skip into a failure (why: the
+# same section).
 #
 # Backs `make registry-mirror-render-check`; assertions in
 # check-registry-mirror-render-test.sh under `make scripts-test`.

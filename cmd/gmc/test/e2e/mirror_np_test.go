@@ -51,15 +51,9 @@ var mirrorScaledDown = []string{
 // peer against live traffic. The peer ANDs a namespace carrying
 // `actions-gateway.com/tenant: managed` with a pod carrying
 // `actions-gateway/component: workload`; the three specs are the positive and the
-// two halves of that AND. A peer that misses a client black-holes its pulls, and
-// a policy whose podSelector stopped matching the mirror pods admits everyone, so
-// both negatives would go red.
-//
-// Calico-only via the BeforeAll skip, which also keeps the overlay apply off the
-// kindnet lane (docs/development/testing.md § End-to-end tests). The probe is a
-// curl pod, so it grades the peer EXPRESSION; that a real worker's source address
-// resolves to its workload-labelled pod under GKE Dataplane V2 across the Kata
-// bridge is scripts/dogfood/e2e-mirror-clients.sh's reading.
+// two halves of that AND. Calico-only via the BeforeAll skip. What each negative
+// catches, and what a curl probe cannot grade: docs/development/testing.md §
+// What the disruption and egress specs measure.
 //
 // ContinueOnFailure: the two negatives read different halves of one AND, and the
 // default Ordered stop-after-first-failure reports the second as skipped exactly

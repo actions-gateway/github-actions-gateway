@@ -115,14 +115,8 @@ var _ = Describe("E2E_GMC_HPA_PDB", Ordered, Serial, func() {
 		}, 5*time.Minute, 5*time.Second).Should(Succeed())
 
 		// Regression guard: the reconciler must not claim .spec.replicas back from the
-		// HPA. Every proxy pod that reaches Ready re-triggers a reconcile via the
-		// Owns(Deployment) watch, so this window covers many passes.
-		//
-		// 15s, not 30s: this is a fixed cost paid on every run, inside a Serial spec, so
-		// it lands whole on the suite's critical tail. The reconcile rate is what
-		// determines whether a revert would be caught, not the wall-clock window, and at
-		// 2s polling this samples the Deployment eight times. Widen it if a
-		// replica-reclaiming regression ever slips through.
+		// HPA. Why 15s: docs/development/testing.md § End-to-end tests, "The HPA
+		// spec's hands-off window".
 		By("asserting the reconciler leaves the HPA's replica count alone")
 		Consistently(func(g Gomega) {
 			cmd := exec.Command("kubectl", "get", "deployment", proxyName,

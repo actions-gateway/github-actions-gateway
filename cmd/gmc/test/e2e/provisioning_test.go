@@ -231,26 +231,9 @@ var _ = Describe("E2E_GMC_Provisioning", Ordered, func() {
 		proxyURL := fmt.Sprintf("https://%s.%s.svc.cluster.local:8080", proxyName, tenantNS)
 
 		By("deploying a workload-labeled curl pod that CONNECTs through the proxy")
-		// The pod carries the workload label so the workload NP admits its egress to the
-		// proxy pods on 8080, and mounts only tls.crt from the EgressProxy's
-		// "<ep>-proxy-tls" Secret for --proxy-cacert, so the CONNECT handshake is
-		// TLS-verified end to end.
-		//
-		// No --fail-with-body: the property under test is "egress traversed the proxy and
-		// reached GitHub", and api.github.com rate-limits unauthenticated requests from
-		// shared CI addresses with 403. A 403 or a 200 is a completed transfer that
-		// needed the tunnel, so the pod ends Succeeded; a proxy, NP or TLS regression
-		// fails tunnel establishment (curl 56, 60 or 28) and the pod ends Failed. The
-		// code is asserted as 200-or-403 below.
-		//
-		// --retry-all-errors because plain --retry covers only an upstream HTTP 5xx
-		// through an established tunnel, which is in curl's transient set; the 403 is not
-		// and is not retried. A failed upstream dial makes the proxy answer the CONNECT
-		// with 502 (cmd/proxy: TestProxy_DialFailure), curl exits 56 with HTTP_CODE=000,
-		// and 56 is not in curl's default retry set. The retries are bounded, so a
-		// persistent failure still fails on every one. --retry-max-time is 150s because
-		// Felix's ipBlock programming on the Calico lane can outlast 60s, and it stays
-		// inside the 4-minute pod-phase wait.
+		// The pod passes on a 200 or a 403, since either is a transfer that needed the
+		// tunnel; why no --fail-with-body, why --retry-all-errors and why 150s:
+		// docs/development/testing.md § What the disruption and egress specs measure.
 		manifest := fmt.Sprintf(`apiVersion: v1
 kind: Pod
 metadata:

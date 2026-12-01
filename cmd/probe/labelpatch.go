@@ -10,32 +10,19 @@
 //	  → PATCH/GET x4                                    (the arms below)
 //	  → cleanup: DELETE session, DELETE scale set
 //
-// # The arms, and why they run in this order
+// # The arms
 //
-//  0. create      — registers name + a base extra label. This is the CONTROL:
-//     an appliance that drops extra labels at create (the GHES
-//     <3.21 shape) makes every PATCH verdict below unreadable,
-//     because a shortfall after a PATCH would be indistinguishable
-//     from the create-time drop. The run stops INCONCLUSIVE there
-//     rather than reporting a NOT-HONOURED it cannot support.
-//  1. append      — PATCH a third label on. The question the row asks.
-//  2. shrink      — PATCH back down to name + base. A reconciler that can add
-//     but not remove diverges silently from the declared set, so
-//     "honoured" has to mean both directions. Runs only when arm 1
-//     landed: otherwise the set already carries what the shrink asks
-//     for, and the arm would name an outcome nothing caused.
-//  3. live session — repeat the append with a session open, then poll. The
-//     behaviour against a set with a live session is unknown, and a
-//     PATCH that invalidates the session would make in-place reconcile
-//     cost a listener restart.
-//  4. name omitted — PATCH a list whose first entry is NOT the scale set's name.
-//     Label[0] is load-bearing identity, so what the service
-//     does with a list that drops it decides whether the reconcile
-//     path may ever send a caller-ordered list straight through.
-//     Gated on arm 1 for the same reason as arm 2.
+//  0. create       — name + a base extra label; the control, which stops the run
+//     INCONCLUSIVE when the create drops extra labels.
+//  1. append       — PATCH a third label on.
+//  2. shrink       — PATCH back down to name + base. Runs only when arm 1 landed.
+//  3. live session — repeat the append with a session open, then poll.
+//  4. name omitted — PATCH a list whose first entry is not the scale set's name.
+//     Runs only when arm 1 landed.
 //
-// Every verdict is read from an independent GET, never from the PATCH response
-// body, which a service is free to echo.
+// Every verdict is read from an independent GET, never from the PATCH response.
+// Why each arm and its order: docs/development/testing.md § The
+// credential-gated probe scenarios.
 //
 // Required environment variables:
 //
