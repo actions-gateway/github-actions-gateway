@@ -113,7 +113,7 @@ Add a test that derives the namespaced write kinds from cmd/gmc/config/rbac/role
 Correct docs/design/05-security.md lines 23 and 52-54 to state what is and is not gated, including that ConfigMap get/list is cluster-wide and cannot be gated by admission; narrowing the role (dropping list and patch on configmaps if the controllers allow) reduces that read.
 The code change below is a sketch and was not rendered or tested.
 
-**Evidence.** `docs/design/05-security.md:54`, `docs/design/05-security.md:23`, `cmd/gmc/internal/controller/egressproxy_controller.go:27`, `cmd/gmc/internal/controller/actionsgateway_v2_controller.go:40`, `cmd/gmc/config/admission-policy/tenant-resource-guard.yaml:16`, `cmd/gmc/internal/controller/integration/tenant_resource_guard_test.go:107`, `charts/actions-gateway/templates/namespace-psa-guard.yaml:18`.
+**Evidence.** `docs/design/05-security.md:54`, `docs/design/05-security.md:23`, `cmd/gmc/internal/controller/egressproxy_controller.go:27`, `cmd/gmc/internal/controller/actionsgateway_v2_controller.go:40`, `cmd/gmc/config/admission-policy/tenant-resource-guard.yaml:41`, `cmd/gmc/internal/controller/integration/tenant_resource_guard_test.go:107`, `charts/actions-gateway/templates/namespace-psa-guard.yaml:18`.
 
 ## Stricter admission rules
 
@@ -126,7 +126,7 @@ Each rule must pass an unchanged stored value, as `spec.tracing.endpoint`'s does
 ### Tenant-authored EgressPeer accepts 0.0.0.0/0 on any port, so the AGC NetworkPolicy can be widened past the operator's apiServerCIDRs narrowing, contrary to the documented 'single scoped peer'
 
 `egresspeer-unbounded-peer-agc-networkpolicy`: confirmed, low.
-Starts at `api/v2/shared_types.go:300`.
+Starts at `api/v2/shared_types.go:304`.
 
 **Fixed by a rule on the CIDR, with the docs corrected for what it leaves.** Two CEL rules on `EgressPeer.cidr` refuse a value that is not a CIDR or is broader than `/16` for IPv4 or `/48` for IPv6, and one that is link-local or covers one of four metadata and platform addresses that clouds serve outside link-local space (Alibaba Cloud, Azure, and the IPv6 addresses of AWS and Google Cloud); each passes an unchanged stored value.
 That list is not complete and the docs no longer say the peer cannot name a metadata server: IPv6 forms that embed `169.254.169.254` for a translator (`64:ff9b::a9fe:a9fe`, `2002:a9fe:a9fe::/48`, `::a9fe:a9fe`) are admitted, because a NAT64 prefix is also how an IPv6-only cluster reaches a legitimate IPv4 peer, and whether any of them reaches a node's metadata server was not tested.
@@ -259,7 +259,7 @@ Then, with a RunnerSet proxyRef under a gateway that has no defaultProxyRef, run
 ### noProxyCIDRs/githubURL bypass guard ignores proxyRef.namespace, so a shared EgressProxy and its cross-namespace referrers are never compared at admission
 
 `gmc-webhook-noproxy:cross-namespace-proxyref-unchecked`: needs validation.
-Starts at `api/v2/shared_types.go:198`.
+Starts at `api/v2/shared_types.go:202`.
 
 **Resolved for `v2.0.0`: the admission gap is real and the rule is added.** The first blocker below is settled by the webhook unit tests and the envtest suite: with the namespace handling removed, the provider-side and consumer-side cases for a shared proxy are admitted, as the finding reads from source.
 Both directions now resolve `ProxyObjectRef.Namespace` and count a cross-namespace pair only where the proxy grants the referrer's namespace, the binding `resolveReferrerGitHubHosts` applies.
@@ -408,7 +408,7 @@ Add a table case to egressproxy_sharing_test.go asserting distinct names for ("a
 ### ActionsGateway defaultProxyRef status tells a tenant whether a named EgressProxy exists in another namespace
 
 `gmc-defaultproxyref-existence-oracle`: confirmed, low.
-Starts at `api/v2/shared_types.go:198`.
+Starts at `api/v2/shared_types.go:202`.
 
 ActionsGatewayV2Reconciler.Reconcile tests apierrors.IsNotFound on a cross-namespace EgressProxy read and returns ProxyNotFound before it evaluates provider consent, then reports an existing but ungranted proxy with a different reason and message.
 Both outcomes are written by setNotReady to an object and an Event the unconsented referrer can read.
@@ -1044,7 +1044,7 @@ The `Throughput` memory limit is now clamped like a request, and never below one
 A set with no `maxRequests.memory` keeps the unbounded limit; the CRD description and the operator page already name `maxRequests` as the bound.
 The sampler's undecayed peak was not changed or tested.
 
-**Evidence.** `cmd/agc/internal/controller/runnerset_sizing_profile.go:94`, `cmd/agc/internal/controller/runnerset_sizing_profile.go:111`, `cmd/agc/internal/controller/runnerset_sizing_profile_test.go:137`, `docs/operations/worker-rightsizing.md:134`, `api/v2/runnerset_types.go:370`, `docs/plan/q555-automatic-recovery-design.md:326`, `docs/plan/runner-sizing-profiles.md:439`, `api/v2/runnerset_types.go:360`.
+**Evidence.** `cmd/agc/internal/controller/runnerset_sizing_profile.go:94`, `cmd/agc/internal/controller/runnerset_sizing_profile.go:111`, `cmd/agc/internal/controller/runnerset_sizing_profile_test.go:137`, `docs/operations/worker-rightsizing.md:134`, `api/v2/runnerset_types.go:389`, `docs/plan/q555-automatic-recovery-design.md:326`, `docs/plan/runner-sizing-profiles.md:439`, `api/v2/runnerset_types.go:379`.
 
 ### Tenant-chosen workerImage host (and registry redirects) steer AGC GETs to in-cluster 443/6443 endpoints off the egress proxy, with the outcome reported in RunnerSet status
 
@@ -1151,7 +1151,7 @@ The owner check was not run.
 ### Unmarking a tenant namespace revokes only the one canonical reader RoleBinding, so other GMC-written bindings keep granting Secret access there
 
 `gmc/tenant-secret-access/unmark-revokes-only-the-named-reader-binding`: needs validation.
-Starts at `charts/actions-gateway/templates/tenant-resource-guard.yaml:100`.
+Starts at `charts/actions-gateway/templates/tenant-resource-guard.yaml:112`.
 
 Revocation on unmark is keyed to one object name and exact shape (deleteReaderRoleBinding) and is executed by the principal being revoked, while the grant path it is meant to undo (GMC-authored RoleBindings to its two bind-able ClusterRoles in a marked namespace) is unconstrained in name, roleRef and subject by the tenant-resource-guard.
 Nothing enumerates or removes other RoleBindings that reference gmc-tenant-secret-reader or agc-tenant-role when the marker goes, and the guard does not restrict which RoleBindings the GMC may write inside a tenant namespace.
@@ -1180,7 +1180,7 @@ Stop at that one Get.
 What unmarking cannot do, recall what a GMC compromised while the namespace was marked already read, is recorded in [05-security.md §5.1 Residuals](../design/05-security.md#51-gmc-level-threats-cluster-scoped).
 Bounding it found one more route, a ServiceAccount token Secret the GMC creates and reads back, unmeasured and filed as Q1343, which the guard now refuses; a Deployment running as a tenant ServiceAccount is the remaining route, [Q1373](../queue/Q1373.md).
 
-**Evidence.** `charts/actions-gateway/templates/tenant-resource-guard.yaml:5`, `docs/design/05-security.md:54`, `docs/operations/upgrade.md:595`, `charts/actions-gateway/templates/tenant-resource-guard.yaml:86`, `charts/actions-gateway/files/agc-tenant-role-rules.yaml:57`, `cmd/gmc/internal/controller/integration/tenant_secret_access_test.go:217`, `docs/operations/tenant-onboarding.md:25`.
+**Evidence.** `charts/actions-gateway/templates/tenant-resource-guard.yaml:10`, `docs/design/05-security.md:54`, `docs/operations/upgrade.md:595`, `charts/actions-gateway/templates/tenant-resource-guard.yaml:98`, `charts/actions-gateway/files/agc-tenant-role-rules.yaml:57`, `cmd/gmc/internal/controller/integration/tenant_secret_access_test.go:217`, `docs/operations/tenant-onboarding.md:25`.
 
 ### namespace-psa-guard admits the GMC ServiceAccount setting Pod Security enforce=privileged on a marked tenant namespace that lacks the platform eligibility label
 
