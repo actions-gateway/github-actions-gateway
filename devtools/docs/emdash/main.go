@@ -12,17 +12,9 @@
 //   - link text;
 //   - raw HTML, block and inline.
 //
-// Table cells, blockquotes, and list items are prose and are counted.
-//
-// Two known shapes carry a dash the AST keeps in neither place. Both
-// under-count, which is the safe direction:
-//
-//   - An MkDocs admonition title (`!!! warning "This changed — …"`) is consumed
-//     by the dialect as an attribute rather than as inline text. It is a title,
-//     so not counting it agrees with the heading rule anyway.
-//   - A GFM table row with an unescaped `|` inside a code span splits into the
-//     wrong cells, and one dash lands in a fragment no node keeps. That row is
-//     malformed for GitHub too; the fix belongs in the doc.
+// Table cells, blockquotes, and list items are prose and are counted. An
+// admonition title and a GFM row split by a `|` in a code span are under-counted;
+// that page says why that is safe.
 //
 // The baseline file freezes each listed file at its count as a ceiling: a
 // listed file may not gain em-dashes, and a file with no entry is held to the

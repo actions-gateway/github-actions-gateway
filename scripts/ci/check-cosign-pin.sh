@@ -12,10 +12,7 @@
 # docs/operations/release.md § "Build inputs and the signer binary are
 # integrity-checked". The `pins` step id itself is actionlint's to check
 # (docs/development/dependency-updates.md § "Why CI's tool pins live in `pins.env`").
-#
-# Scoped to cosign on purpose. CALICO_VERSION is the repo's other Makefile pin
-# duplicated into pins.env, and updatecli.d/calico.yaml rewrites both copies
-# together; a general cross-file pin gate is a larger change.
+# Scoped to cosign on purpose: dependency-updates.md § "The cosign and syft pins".
 #
 # Usage:
 #   check-cosign-pin.sh [path/to/Makefile] [path/to/publish.yml] [path/to/pins.env]

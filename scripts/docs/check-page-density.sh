@@ -11,13 +11,8 @@
 #
 # Two other causes of a dense page, whether a block belongs on it and whether
 # prose restates a diagram, need a reader and are not checked.
-#
-# The limit of 3 is calibrated against the tree: with the wall that prompted the
-# gate removed, the highest admonition run anywhere in docs/ was 2.
-#
-# Deliberately not checked: card-bullet text across pages. Two bullets are
-# legitimately shared, and a naive extractor also matches indented YAML inside
-# fenced code blocks; a gate needing a real Markdown parser belongs in devtools/.
+# Card-bullet text across pages is not checked either. Why, and where the limit
+# of 3 comes from: documentation-standards.md § "Cut before you polish".
 #
 # Usage:
 #   scripts/docs/check-page-density.sh [--limit N] [file ...]

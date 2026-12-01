@@ -38,6 +38,9 @@ Each job that needs one loads the file right after checkout with a step that has
 A `run:` step reads a pin as `$KIND_VERSION`; a `with:` input, cache key or step name reads it as `${{ steps.pins.outputs.KIND_VERSION }}`.
 Use the `steps` form there, never `env.<KEY>`: actionlint rejects a reference to a step id the job does not define, so a job missing its `pins` step fails `make actionlint`, where `env.<KEY>` would expand to empty and an action such as cosign-installer would install its own default.
 
+`load-pins.sh` writes every pin to `$GITHUB_ENV`, and that file can set anything a later step inherits, `PATH`, `LD_PRELOAD` and `BASH_ENV` included.
+So it accepts only a key ending in `_VERSION`, `_SHA256` or `_IMAGE` whose value holds no whitespace or shell syntax, and fails the job on a malformed line, a duplicate key, or an empty file.
+
 A GitHub App token with `workflows: write` was the alternative, and is not used: it would add a stored secret that can rewrite workflows on any branch, for a change the existing token can already make to any other file.
 A pin moved here needs `scripts/ci/pins.env` added to the path filter of every lane that reads it, or a bump that touches only this file goes green without running the lane it bumps.
 The supply-chain gates that catch drift on any of these (`vendor-check`, `tidy-check`, `license-notices`, trivy, govulncheck) run in CI and via `make check`.
@@ -66,6 +69,10 @@ They share a shape:
      Reach for this where the pin is a trust anchor rather than a convenience.
      Both cheaper strategies trust bytes fetched from the release, and a GitHub release asset stays mutable for an existing tag (Q126/Q127): tolerable for a linter, not for the binary that verifies every release this repo publishes.
      The verifier is the *currently pinned* cosign, downloaded by a `make cosign` step in the workflow, so the chain is anchored in the pin being replaced rather than in the release being fetched.
+     The signed file is trustworthy where the asset is not because sigstore signs `cosign_checksums.txt` keylessly, and neither that signature nor its transparency-log entry is the release author's to rewrite.
+     The sigstore project signs its releases under a Google service-account identity rather than a GitHub Actions workflow identity (measured on v2.5.2 and v3.1.4), and the script pins that identity and its issuer, so a change of release identity fails closed.
+     It reads the signature from one Sigstore bundle, `cosign_checksums.txt.sigstore.json`: v3 releases ship only that and v2 releases only a detached pair, so a v2 tag 404s and fails closed too.
+     The pinned v3.1.4 verifies the bundle with `--new-bundle-format`, which v3 accepts as deprecated; passing it names the format rather than leaving it to detection.
 3. **File targets** — regex-replace each pin in place and open one PR.
 
 Three exceptions to the `githubrelease` source.
@@ -95,6 +102,23 @@ Its source is the registry's own OCI tag list rather than GitHub releases: the h
 The bump PR running CI is exactly the point — a human adopts the new version (fixing or justifying the new findings) or holds it, instead of the pin silently rotting.
 `cluster-autoscaler.yaml` and `karpenter.yaml` are the strongest form of this: the bump is not a refresh with a test attached, it *is* the experiment.
 Their PRs exist so the [live-autoscaler drift gate](testing.md#its-cadence-the-version-bump-not-a-clock) installs the new release and checks whether upstream reworded the event vocabulary the capacity gate matches on.
+
+### The cosign and syft pins
+
+[`cosign.yaml`](../../updatecli.d/cosign.yaml) is the only thing that bumps cosign.
+`make cosign-pin-check` ([`scripts/ci/check-cosign-pin.sh`](../../scripts/ci/check-cosign-pin.sh)) holds the three copies to *each other*, not to upstream.
+In `download-cosign.sh` the version sits inside each digest's case key (`"v3.1.4 darwin-arm64"`), so each of the manifest's four digest targets rewrites the version and its digest in one substitution.
+
+The pin check is scoped to cosign on purpose.
+`CALICO_VERSION` is the repo's other Makefile pin duplicated into `pins.env`, and `calico.yaml` rewrites both copies together; a general cross-file pin gate is a larger change.
+
+cosign's dependency tree is too large to vendor, so `make cosign` downloads it at the pinned version rather than building it from `tools/`.
+The pin is a make variable with no file to depend on, so the rule depends on a sentinel, `.build/cosign-<version>.pin`, that carries the resolved version in its name.
+The download then fires when the version changes, a `COSIGN_VERSION=` override included, and only then.
+A failed download leaves the sentinel newer than the binary, so the next invocation retries.
+
+`publish.yml` and `security-scan.yml` both install syft from the pinned tarball through [`scripts/fetch/download-verified.sh`](../../scripts/fetch/download-verified.sh), not through `anchore/sbom-action`'s `syft-version` input, whose installer has no retry.
+So [`syft.yaml`](../../updatecli.d/syft.yaml) is the only thing that moves the syft pin.
 
 ### Running it locally
 

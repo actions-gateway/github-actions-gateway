@@ -32,7 +32,12 @@ The runtime egress-negative e2e specs (`E2E_GMC_TenantProvisioning_WorkloadEgres
 
 On the kindnet lane the script also **removes the CPU limit kind ships on the kindnetd DaemonSet** (100m). kindnetd is in-band for far more than packet forwarding: its embedded `kube-network-policies` enforcer verdicts the first packet(s) of each new policied connection in userspace (nfqueue), and its NRI plugin sits in the pod-sandbox-creation path.
 At 100m it is CFS-throttled even at idle, and under e2e load a starved enforcer times out *allowed* traffic (webhook calls, broker long-polls) while leaving *fresh* NetworkPolicies unenforced for minutes — the Q300 cross-spec flake signature.
-The CPU request and memory limit are unchanged.
+The CPU request is unchanged, so scheduling is too.
+
+It also **raises kind's 50Mi memory limit**, to 256Mi by default (`KINDNET_MEMORY_LIMIT`), because 50Mi is not enough for the informer caches this suite's namespace and NetworkPolicy churn builds.
+Measured on a failed cross-tenant probe run: both worker kindnetd containers sat at 47 to 49Mi of the 50Mi ceiling with `memory.events` reading `max=3733` and `max=609`, and crash-looped (3 and 4 restarts, `BackOff restarting failed container kindnet-cni`).
+That is not a slow enforcer but an absent one.
+The kindnetd daemon runs `kube-network-policies` with FailOpen: its nftables rules carry `queue flags bypass`, so with no process bound to the nfqueue every packet is accepted and NetworkPolicy is not enforced at all on that node.
 
 ## Inner-loop gotchas
 
@@ -125,6 +130,25 @@ Two options:
   kubectl set env -n gmc-system deployment/gmc-controller-manager AGC_IMAGE=127.0.0.1:5000/agc:e2e-d667096-v2
   ```
 - Or set `imagePullPolicy: Always` on the deployment template (only viable for components where you control the spec).
+
+### `kind load` fails on a multi-arch pull under the containerd image store
+
+`kind load docker-image` cannot load a multi-arch image pulled into a Docker daemon that uses the containerd image store.
+`docker pull` fetches only the host's platform but keeps the full index, `docker save` exports that index, and kind imports it with `ctr images import --all-platforms`, which fails on the first platform whose content was never pulled:
+
+```text
+ctr: content digest sha256:...: not found
+```
+
+Measured 2026-10-27 on Docker 29.6.2 (containerd store) with kind v0.32.0 against `registry.k8s.io/pause:3.10`, and on the hosted runner's Docker 29.4.2 with kind v0.33.0 against `quay.io/calico/calico:v3.33.0`, where the missing digest was the index's arm64 entry.
+Docker 28.0.4's classic store, which the hosted runner used until then, loaded the same kind of pull cleanly.
+
+So [`scripts/e2e/kind-load-image.sh`](../../scripts/e2e/kind-load-image.sh) exports only the daemon's own platform (`docker save --platform`) and loads that archive.
+That loads on both stores, from a fresh pull and from an image restored by `docker load` out of a cached tarball alike.
+A daemon whose `save` has no `--platform` flag predates the containerd store default, so the script uses plain `kind load docker-image` there.
+
+A pull made after loading an image that shares its layers can leave the image without its layer blobs, and the save then fails with `does not provide the specified platform`.
+The script then fetches the blobs with `backfill-image-content.sh` and retries the save once.
 
 ### GMC rejects floating `AGC_IMAGE`/`PROXY_IMAGE` tags by default
 
@@ -257,6 +281,11 @@ Neither side is a list anyone maintains: the served set is the fake answering, w
 Some URLs the AGC is handed rather than composes: the broker root, or a message-queue URL the fake minted in an earlier hop.
 Those have no path of their own to hold the fake to, and each is pinned in the checker with who supplies it.
 The gate fails on a request site that is neither resolved nor pinned, because an endpoint that stops being derived stops being demanded.
+
+The fold turns any part it cannot resolve (a parameter, a field, a method result) into a hole rather than failing, because a hole is still a probeable path: the AGC's own path segments are what parity is about, and the owner, repo and run ID inside them are not.
+A site whose URL folds to holes alone composes no path, which is how the handed-in URLs above are found.
+Resolution runs into callees only, never up into callers.
+Resolving a parameter one hop up would pull every caller's literal into the site, which is how the Vault signer's endpoint (`githubapp/vaultsigner`, not GitHub at all) would arrive looking like a GitHub path.
 
 ## Tightening the inner loop
 

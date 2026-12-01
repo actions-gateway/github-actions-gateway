@@ -1,9 +1,7 @@
 # Keep SYFT_VERSION and SYFT_SHA256 in scripts/ci/pins.env current, bumped
 # together; publish.yml and security-scan.yml both load them, so the release-
-# and PR-time scanners run the same syft. Both fetch the pinned tarball through
-# scripts/fetch/download-verified.sh, not anchore/sbom-action's `syft-version`
-# input, whose installer has no retry, so only this manifest moves the pin.
-# docs/development/dependency-updates.md
+# and PR-time scanners run the same syft. Only this manifest moves the pin:
+# docs/development/dependency-updates.md § "The cosign and syft pins"
 name: 'Bump syft (SBOM generator) version + linux-amd64 checksum'
 
 scms:

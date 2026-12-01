@@ -113,6 +113,10 @@ The `actions-gateway-crds-v2` chart ships the five tenant CRDs (`ActionsGateway`
 The chart copies are *generated* from those sources — do not hand-edit them.
 They live in a **separate chart** because the `RunnerTemplate`/`ClusterRunnerTemplate` CRDs each embed a full `PodTemplateSpec` (~600 KB), and adding them to the main chart pushed its Helm release Secret past the hard **1 MiB** limit (Helm stores the rendered manifest *plus* a copy of the chart source, gzipped, in one Secret) ([Q149](../queue/README.md)).
 The main chart ships one CRD, `PriorityClassAllowlist`, in its chart-root `crds/` directory.
+It is an `actions-gateway.com` kind in the main chart rather than the opt-in v2 chart because it is the `paramKind` of the `priorityclass-allowlist-guard` policy, which `admissionPolicy.enabled` turns on by default.
+A main-chart install that could not create the CRD would render a policy whose params never resolve, and `parameterNotFoundAction: Deny` turns that into a cluster-wide denial of every `runnersets`/`runnertemplates` write.
+The 1 MiB budget that forced the v2 split is not at risk: this CRD is a list of strings (~4 KB), not an embedded `PodTemplateSpec`.
+It sits in `crds/` rather than `templates/crds/` because the same release also renders a `PriorityClassAllowlist` CR ([kubernetes-conventions.md](kubernetes-conventions.md#validatingadmissionpolicy-paramkind-never-a-core-type-q444q492) says why that forces it).
 
 `scripts/manifest/sync-chart-crds.sh` writes the chart copies in one pass.
 `make generate` runs it as its last step, so a type change needs nothing more.

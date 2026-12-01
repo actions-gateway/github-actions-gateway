@@ -5,22 +5,17 @@
 # `X.Y-gate` labels. The page is
 # docs/plan/release-ladder.md  no-plan-refs: it is this gate's subject, so naming it is the point
 #
-# The page's two halves are claims about `status:` in the item store, which
-# check-plan-index does not read: it binds a Status cell to a row existing.
+# Why each check, all six: docs/development/maintaining-backlog.md
+# § "Cutting a release: the scope ledger". Three bind the page to the item store:
 #   1. Every item the punted table names is `status: deferred`.
-#   2. Every item the revived paragraph names is NOT deferred. Re-parking an
-#      item is a one-word edit in its own file, nowhere near this page.
+#   2. Every item the revived paragraph names is NOT deferred.
 #   3. The prose counts agree with what the sections hold: the punted count,
 #      the revived count, and their sum against the stated original total.
 #
-# The revived paragraph may name nobody, spelled "None of the original N are
-# back"; only the spelled count makes the emptiness legal. Every count reads
-# `is|are`, as does the marker that finds the paragraph, since a section down to
-# one item takes the singular. The verb is required, not wildcarded: dropping it
-# must refuse, so a rewrite cannot take the count out of the gate's reach.
+# The revived paragraph may name nobody only as "None of the original N are
+# back". Every count, and the paragraph's marker, must read `is|are`.
 #
-# Three more bind each rung's plan to the store
-# (docs/development/maintaining-backlog.md § "Cutting a release: the scope ledger"):
+# Three more bind each rung's plan to the store:
 #   4. An item labelled `X.Y-gate` is marked `X.Y-gate` in the scope ledger of
 #      the plan the ladder's X.Y rung links. A label with no rung, a rung with no
 #      plan, and a plan with no ledger all fail rather than pass unread.
