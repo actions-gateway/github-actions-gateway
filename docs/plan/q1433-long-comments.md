@@ -275,7 +275,7 @@ Re-run at `baec6a373` with [the script](#reproducing-the-figures), which reprodu
 What a slice left long on purpose, each for a reason the next phase has to know:
 
 - **Vendored files.** `scripts/agent/pr-mergeability-watch.py` (104-line header), `scripts/agent/pr-requeue-eligible.py` (74) and `scripts/docs/queue.py` (ten in-body blocks of ten lines or more) are held byte for byte by `make vendored-skills-check`.
-  They shrink upstream and arrive by re-vendor.
+  The two watch scripts are unmodified copies, so they shrink upstream and arrive by re-vendor; `queue.py` already carries a declared local edit in `scripts/ci/vendored-skills.tsv`, so a local shrink under a new declared digest is open to it too.
 - **`cmd/agc/main.go`**, six blocks holding 106 lines, one of them a 25-line in-body block.
   A2-3 left the file alone because an open draft PR, #2084, rewrites it.
 - **CRD type comments under `api/v2/`.** The exemption on [code-comments.md](../development/code-comments.md) names field godoc, and the type-level comments render into [`docs/reference/api.md`](../reference/api.md) the same way, so A2-ship kept them: 10 of the 15 long blocks left under `api/` sit in `api/v2/*_types.go`, the longest the 70-line one above `PodScheduling`.
@@ -286,7 +286,9 @@ Three things the slices met that this plan did not predict:
 - **A sweep repoints citations, so it does edit doc pages.** Shortening a comment moves every line below it, and backlog rows, this page and `docs/plan/security-audit-2026-11.md` cite source by `path:line`.
   The rule above says a slice edits no doc page but its ledger section; in practice each slice also repointed the citations into its own files.
 - **A page cited from two slices conflicts in the merge queue.** The security audit cites every area, so the slices left it at base and one PR, #2523, repoints it after the last merge.
-  Backlog rows were not pulled out the same way, and three of them (Q1055, Q448, Q1019) cite files in two slices: four textual conflicts across two PRs, each costing a rebase and a queue round.
+  Backlog rows were not pulled out the same way.
+  Five were edited by more than one slice (Q1055 by four; Q448, Q1019, Q1440 and Q1449 by two), and so were `docs/plan/security.md` (three) and `docs/development/testing.md` (two).
+  Three of the rows (Q1055, Q448, Q1019) conflicted in the queue: four textual conflicts across two PRs by the orchestrator's count during the run, each costing a rebase and a queue round.
   Phase B PRs that shrink blocks take the audit's route for any page or row more than one of them cites.
 - **Most first reviews found a deleted reason.** About twelve of the fifteen first reviews (recalled from the run, not recounted) found either rationale whose only copy the diff removed or a rewritten comment that had become false, and each was put back before merge.
   A review that traced every non-test file losing ten or more comment lines caught them; a sampled one did not.
