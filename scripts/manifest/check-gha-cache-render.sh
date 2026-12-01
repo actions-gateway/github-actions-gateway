@@ -9,10 +9,8 @@
 # its standalone files and builds no kustomization, so nothing else renders it.
 #
 # Exit status alone is not enough, because the example's replacement can be
-# wrong and still render. Measured 2026-11-01 on kubectl v1.34 (kustomize
-# v5.8.1): `index: 2` in place of `index: 1` exits 0 and renders API_BASE_URL as
-# http://gha-cache.NAMESPACE.tenant-a.cluster.local:3000, a URL that resolves
-# nowhere. Every job's cache then fails its upload, and its artifacts with it.
+# wrong and still render (docs/development/testing.md § The gha-cache render
+# gate).
 #
 # What this asserts:
 #

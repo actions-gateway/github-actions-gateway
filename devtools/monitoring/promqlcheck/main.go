@@ -1,34 +1,13 @@
-// Command promqlcheck validates the shipped monitoring artifacts.
-//
-// deploy/monitoring/prometheusrule.yaml is an appliable artifact — its README
-// tells an operator to kubectl apply it — but nothing parsed its PromQL, so a
-// malformed expression merged and then silently never fired. That is the same
-// failure mode the alerts themselves exist to catch, arriving through the alerts.
-//
-// Four checks, because the shipped monitoring artifacts can be wrong in four
-// ways that all read as healthy:
+// Command promqlcheck validates the shipped monitoring artifacts. Four checks,
+// each asserted in both directions where it compares two sets:
 //
 //	expr        every rule's expression parses as PromQL
 //	mirror      the alerting doc reproduces the shipped rules exactly
 //	runbook     every alert's runbook_url resolves to a runbook heading
 //	dashboard   every Grafana panel target's expr parses as PromQL
 //
-// The dashboard check exists because manifest-validate parses the dashboards with
-// `jq empty`, which asserts the JSON is well formed and says nothing about the
-// query strings inside it — `sum by ((((` is a valid JSON string. The dashboards
-// are appliable artifacts by the same argument as the rule file: their README
-// tells an operator to import them, and a panel whose query does not parse shows
-// an error where a number should be.
-//
-// The mirror check is why this is a Go program rather than promtool. promtool
-// validates expressions and nothing else, cannot read a PrometheusRule (it wants
-// a top-level `groups:`, not `spec.groups`), and would need yq or python3+pyyaml
-// on PATH to extract the spec first. Reading the YAML here costs one dependency
-// the module already had.
-//
-// Both directions are asserted on every set comparison: a rule shipped but
-// undocumented and a rule documented but unshipped are both drift, and the
-// second kind is a rule the docs describe that no operator ever receives.
+// Why each check exists, and why this is not promtool:
+// docs/development/testing.md § The PromQL gate.
 package main
 
 import (

@@ -1,22 +1,12 @@
 #!/usr/bin/env python3
 """Fail when a make target named in prose exists in no Makefile.
 
-**The target set is the union of every repo Makefile**, not the root one: `deploy`,
-`undeploy` and `deepcopy` live in `api/Makefile` and the `cmd/*/Makefile`s, and docs
-name them bare. Targets come from `make -qp`, which resolves includes and pattern
-rules; it exits non-zero by design when a target is out of date, so its status is
-discarded.
-
-**A mention counts only at command position**: the start of a code span or of a line
-inside a fenced block, or straight after `&&`, `||`, `;` or `|`. Prose is full of
-"make sure" and "make room".
-
-**`docs/plan/` is out of scope.** Plan docs record what was run and are not
-instructions, so a renamed target is not a defect there.
-
-A deliberate negative mention ("there is no `make next-task`") cannot be told from a
-defect, so a line carrying `<!-- make-targets-check: ignore -->` is skipped
-and the reason sits beside it.
+The target set is the union of every repo Makefile, read from `make -qp` (whose exit
+status is discarded). A mention counts only at command position: the start of a code
+span or of a line inside a fenced block, or straight after `&&`, `||`, `;` or `|`.
+`docs/plan/` is out of scope, and a line carrying
+`<!-- make-targets-check: ignore -->` is skipped. Why each of those:
+docs/development/testing.md § The make-target gate.
 
 Usage: check-make-targets.py [--root DIR] [file.md ...]
 """

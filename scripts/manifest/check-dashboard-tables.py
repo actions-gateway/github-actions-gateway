@@ -16,14 +16,8 @@ What is asserted:
      panel that escaped its table to render as literal pipe-separated text
      leaves its table one row short.
 
-Panel *titles* are deliberately not compared. Seven panels carry a shortened
-label in the doc (`p95 latency` for `p95 pod creation latency`, and the `(1h)`
-window suffixes the Job Throughput table drops), and those labels read better in
-a table that already carries the query beside them, so verbatim parity would be
-a rewrite of the page rather than a gate on it.
-
-The row title *is* compared, because it is the heading an operator matches
-against Grafana rather than a label beside a query.
+Panel titles are deliberately not compared; row titles are. Why:
+docs/development/testing.md § The dashboard-table gate.
 
 Usage:
     check-dashboard-tables.py <doc.md> <dashboard.json>...

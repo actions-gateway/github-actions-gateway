@@ -130,12 +130,9 @@ is_link_local() {
 #   pod-unlabelled <ns>/<name>   the narrowing CUTS THIS CLIENT OFF
 #   node           <name>        the kubelet's probes, exempt
 #   probe          -             no pod or node, but every request was a kubelet
-#                                probe (probe_addresses), exempt: the narrowing
-#                                ANDs a pod label into a selector a host source
-#                                never matched, so its fate is unchanged either
-#                                way -- admitted where the dataplane leaves host
-#                                traffic unpoliced, already dropped where it
-#                                does (cilium/cilium#17839)
+#                                probe (probe_addresses), exempt (why:
+#                                docs/development/testing.md § The
+#                                registry-mirror instruments on dogfood)
 #   unresolved     -             cannot be graded either way
 #
 # Exit 1 when any client is unlabelled, 2 when any is unresolved or nothing was
@@ -267,13 +264,10 @@ client_classes() {
 # every node address. A pod whose label is absent renders as an empty third
 # field, which is what distinguishes pod-unlabelled from pod-workload.
 #
-# An address matching BOTH lookups is reported as its own kind, never resolved
-# by ordering. A hostNetwork pod's `status.podIP` IS its node's address, so
-# pods-first would grade the kubelet's probes as an unlabelled pod, nodes-first
-# would wave a pod through as the kubelet, and either wrong answer is silent.
-#
-# The probe class is consulted only for an address neither lookup resolves, so
-# a pod sending a kube-probe User-Agent is still graded on its label.
+# An address matching BOTH lookups is reported as `ambiguous`, never resolved by
+# lookup order, and the probe class is consulted only for an address neither
+# lookup resolves. Why: docs/development/testing.md § The registry-mirror
+# instruments on dogfood.
 resolve_addresses() {
 	local pods nodes addr class pod_line node_line
 	pods="$(kubectl get pods --all-namespaces \

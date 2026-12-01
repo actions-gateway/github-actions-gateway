@@ -17,21 +17,11 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/gmc/test/utils"
 )
 
-// The node-pressure eviction lever: a genuine kubelet node-pressure kill of one
-// chosen worker, the ungraceful SIGKILL the live eviction specs measure. A
-// pod-level ephemeral-storage overshoot will not do: it is an own-limit eviction,
-// which recovery withholds.
-//
-// The lever raises the kubelet's memory.available hard threshold on the worker's
-// node to just under what that node has free, so the spec's memory fill is what
-// crosses it. It is computed from the node's own stats/summary at the moment of
-// use, because a kind node's capacity is the Docker host's memory and a fixed
-// threshold would be wrong on the next host (measured on kind v1.35.5 with a 1GiB
-// fill: evicted 17s after the fill began, exit 137). The kubelet ranks pods by how
-// far over their request they are, so the worker's low request
-// (utils.NodePressureWorkerResources) makes it the victim. kind sets
-// evictionPressureTransitionPeriod to 0s, so MemoryPressure clears as soon as the
-// fill is gone.
+// The node-pressure eviction lever: the worker's node gets a memory.available
+// hard threshold just under its free memory, read from stats/summary at use, so
+// the spec's fill makes the kubelet SIGKILL that worker. Why a node-pressure kill
+// and not an own-limit one, and why the threshold is not fixed:
+// docs/development/testing.md § What the disruption and egress specs measure.
 const (
 	// nodePressureFillMiB is what the worker is made to hold.
 	nodePressureFillMiB = 1024

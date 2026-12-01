@@ -5,36 +5,26 @@
 # The admission rule it enforces, "only what CI exercises", is
 # docs/operations/runner-template-library.md § "What may be added to the library".
 #
-# What this asserts:
+# What this asserts (why each: docs/development/testing.md § The runner
+# template-library gate):
 #
 #   1. Every entry directory is template.yaml + kustomization.yaml holding a
-#      single actions-gateway.com ClusterRunnerTemplate whose metadata.name IS
-#      the directory name, which is what an operator's templateRef points at.
-#   2. No entry carries the cluster-default annotation: a shipped default would
-#      apply a privileged pod shape to sets that named no template.
-#   3. Shipped == exercised, modulo INERT_ENTRIES below. An entry is exercised
-#      when a dogfood e2e overlay consumes it as a kustomize base AND that
-#      overlay is a variant scripts/dogfood/e2e-start.sh will actually select.
-#   4. No dogfood e2e overlay declares its own ClusterRunnerTemplate: a parallel
-#      copy drifts silently because both render fine.
+#      single ClusterRunnerTemplate whose metadata.name is the directory name.
+#   2. No entry carries the cluster-default annotation.
+#   3. Shipped == exercised, modulo INERT_ENTRIES below: a dogfood e2e overlay
+#      that e2e-start.sh will select consumes the entry as a kustomize base.
+#   4. No dogfood e2e overlay declares its own ClusterRunnerTemplate.
 #   5. A patch against a ClusterRunnerTemplate is JSON 6902, never a strategic
-#      merge, which kustomize degrades to replacing a list wholesale at exit 0
-#      (same page, § "A strategic-merge patch against a custom resource deletes
-#      list entries").
+#      merge (same page, § "A strategic-merge patch against a custom resource
+#      deletes list entries").
 #   6. The library README names every entry.
 #   7. With kubectl present: every entry and every overlay renders, and each
-#      overlay's render is a SUPERSET of its base's load-bearing lines, the
-#      direct catch for rule 5's failure mode. Skipped with a notice when
-#      kubectl is absent (it is `e2e`-tier in scripts/ci/check-tools.sh).
+#      overlay's render is a superset of its base's load-bearing lines. Skipped
+#      with a notice when kubectl is absent.
 #   8. Same render: every patch `target:` (group/version/kind/name) selects a
-#      resource the overlay's render holds. kustomize skips a patch whose
-#      selector matches nothing and exits 0 (measured on kubectl v1.36.3), so a
-#      template moved to a new apiVersion would leave rule 7 holding.
-#   9. Every overlay sets its own workerImage to the build-capable e2e runner;
-#      without it the overlay gap-fills the AGC's default runner, which has no
-#      helm, kubectl or jq. Read twice: from the overlay's patches, which needs
-#      no kubectl and is blind to an entry that sets the image itself, and from
-#      the render, which is what applies.
+#      resource the overlay's render holds.
+#   9. Every overlay sets its own workerImage to the build-capable e2e runner,
+#      read from the overlay's patches and again from the render.
 #
 # Backs `make template-library-check`; assertions in check-template-library-test.sh
 # under `make scripts-test`.

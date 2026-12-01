@@ -54,37 +54,10 @@ oom_chart="$REPO_ROOT/charts/oom-reporter"
 kubeconform_flags="-strict -summary -kubernetes-version $MANIFEST_K8S_VERSION -ignore-missing-schemas"
 [[ -n "$KUBECONFORM_CACHE" ]] && kubeconform_flags+=" -cache $KUBECONFORM_CACHE"
 
-# deploy/templates is the SHIPPED runner template library: hand-authored
-# YAML an operator applies directly, so tabs, a duplicate key or a missing final
-# newline would reach them. kubeconform cannot add to that — ClusterRunnerTemplate
-# is one of our own CRDs, which -ignore-missing-schemas skips. The schema and CEL
-# half is covered where a real apiserver is available instead
-# (TestTemplateLibrary_Admitted in the AGC integration suite), and the
-# shipped-vs-exercised half by `make template-library-check`.
-# deploy/monitoring/prometheusrule.yaml is the shipped reference PrometheusRule,
-# same class as deploy/templates above: deploy/monitoring/README.md tells
-# an operator to kubectl apply it, so malformed YAML reaches them. kubeconform
-# cannot add to that either — PrometheusRule is a Prometheus Operator kind, which
-# -ignore-missing-schemas skips. The rules' PromQL and their agreement with the
-# docs are checked separately, by `make promql-check`, which needs no host tool.
-# preview/ is deliberately excluded: it is a throwaway kind-cluster harness for
-# screenshotting the dashboards, "not part of the chart or any install path" per
-# its own README, and its fixtures use flow mappings this config rejects.
-# deploy/registry-mirror is the untrusted-PR pull-through cache: hand-authored
-# YAML an operator applies with `kubectl apply -k`, same class as deploy/templates
-# above, and a security surface (its NetworkPolicies are the workers' only
-# registry path). Its base manifests are plain native kinds, so kubeconform covers
-# them too via standalone_manifests below; the kustomization.yaml files are not
-# Kubernetes manifests and are yamllint-only, as deploy/kata-ci/kata-values.yaml is.
-# deploy/dragonfly-core is the same class (the mirrors' P2P back end), and its
-# ca-chart is linted and rendered like the CRD chart below; deploy/dragonfly-node
-# is its node client.
-# deploy/dogfood-metrics is the dogfood GMP scrape, applied with
-# `kubectl apply -k`; kubeconform covers its Role and RoleBinding and skips the
-# PodMonitoring, a GMP kind.
-# deploy/gha-cache is the per-tenant cache server, the same class as
-# deploy/registry-mirror: kustomize files yamllint-only, its native kinds
-# kubeconformed via standalone_manifests below.
+# The deploy/ trees are the ones an operator applies by hand. Which are
+# kubeconformed, which are yamllint-only, which gate covers what kubeconform
+# skips, and why deploy/monitoring/preview/ is excluded:
+# docs/development/testing.md § Install-artifact validation.
 yamllint_paths="charts/actions-gateway charts/actions-gateway-crds-v2 charts/oom-reporter cmd/agc/config cmd/gmc/config deploy/dogfood-metrics deploy/dragonfly-core deploy/dragonfly-node deploy/gha-cache deploy/kata-ci deploy/registry-mirror deploy/templates deploy/monitoring/prometheusrule.yaml"
 
 # The shipped Grafana dashboards. Without this step a stray comma

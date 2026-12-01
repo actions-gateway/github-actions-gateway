@@ -5,19 +5,13 @@
 # costs: docs/development/testing.md § "Image builds: retry the transport,
 # never the pin".
 #
-# What this asserts:
+# What this asserts (why each: the same section):
 #   1. Both attempts exist, the retry is gated on the first attempt's outcome,
-#      and only the first attempt is `continue-on-error`. A retry that ran
-#      unconditionally would republish every release; a second
-#      `continue-on-error` would let a wholly failed build reach the sign steps.
-#   2. The two attempts' `with:` blocks are identical. They are hand-kept copies,
-#      so a build-arg or a `no-cache: true` changed on one side alone means the
-#      retry publishes something the first attempt was not allowed to build.
-#   3. No step outside the resolver reads an attempt's digest, so a superseded
-#      digest has nowhere to reach, and a new consumer copying a sibling step
-#      copies the resolved output because no other example remains in the file.
+#      and only the first attempt is `continue-on-error`.
+#   2. The two attempts' `with:` blocks are identical.
+#   3. No step outside the resolver reads an attempt's digest.
 #   4. The resolver reads both attempts, and something downstream reads the
-#      resolver. Either half missing is a gate comparing nothing.
+#      resolver.
 #
 # Usage:
 #   check-publish-digest.sh [path/to/publish.yml]

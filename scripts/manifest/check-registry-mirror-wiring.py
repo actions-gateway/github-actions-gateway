@@ -12,33 +12,12 @@ Three files hold one fact between them, and none of them can see the others:
                                                 <upstream>=<mirror> map the ref
                                                 rewriting reads
 
-A sixth upstream added to the first without the third leaves that upstream's
-pulls going direct. While the tenant still has open egress, that is GREEN: the
-run passes, the mirror is simply unused, and the only reading that would have
-caught it is scripts/dogfood/e2e-mirror-hits.sh on a booked dogfood session.
-With egress closed, the same drift turns into a failed e2e run on another
-booked session. Both are expensive ways to learn about a typo, hence a gate.
-
-The upstream a mirror serves is read from REGISTRY_PROXY_REMOTEURL rather than
-inferred from the instance name, so `ghcr.io=mirror-quay-io...` fails here
-rather than at pull time. Docker Hub is the one instance whose remote URL is not
-its upstream host (registry-1.docker.io is the v2 API host), and that is spelt
-out below rather than pattern-matched.
-
-Both e2e overlays consume that ConfigMap, and each one's template patch
-is what reaches the worker: the daemon.json mount on the dind sidecar and the
-REGISTRY_MIRRORS env on the runner. An overlay that drops either renders clean
-and pulls direct, so each overlay is checked for both. The DinD overlay keeps
-open egress and must say so with E2E_EGRESS_POSTURE=open, or
-scripts/e2e/egress-negatives.sh fails every run there; the Kata overlay must not
-carry it, or the battery that proves Kata's posture skips.
-
-Those per-overlay checks run twice. Against the overlay source they need only
-python3, so they hold in a `make check` without kubectl, but they read one file
-in one YAML style. Against `kubectl kustomize` output they also see a value set
-in flow style, in another key order, or in the template or base the overlay
-pulls in, because kustomize normalizes all of it. Without kubectl that half
-prints a skip; --require-render, which CI passes, turns the skip into a refusal.
+Each mirror's upstream is read from REGISTRY_PROXY_REMOTEURL, with Docker Hub's
+spelt out below. Each e2e overlay must carry both the daemon.json mount and the
+REGISTRY_MIRRORS env, and E2E_EGRESS_POSTURE=open on the DinD overlay only;
+those checks run against the overlay source and again against the render, which
+without kubectl prints a skip that --require-render turns into a refusal. Why
+each: docs/development/testing.md § The registry-mirror gates.
 
 Usage: check-registry-mirror-wiring.py [--require-render]
 

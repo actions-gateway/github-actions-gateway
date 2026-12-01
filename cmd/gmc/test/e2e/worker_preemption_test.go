@@ -18,26 +18,12 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/gmc/test/utils"
 )
 
-// E2E_AGC_WorkerPreemption backs the oversubscription claim end to end: a worker
-// displaced by a higher-priority `priorityTiers` tier gets its run re-run with no
-// human in the loop. kube-scheduler DELETES its victim; it does not produce
-// PodFailed/Evicted, so recovery is keyed on the DisruptionTarget condition and
-// this spec asserts exactly one re-run. The never-Evicted assertion stays: if it
-// fails, this spec is no longer measuring the scheduler's path. Design:
-// docs/design/04-operational-flows.md § Worker Pod Eviction and Auto-Retry;
-// operator-facing: docs/operations/troubleshooting.md, "A Preempted Worker's Job
-// Is Not Re-Run".
-//
-// # How the preemption is forced
-//
-// Node CPU and memory are the obvious contended resources and the wrong ones to
-// use: how much of a kind node is free depends on everything else the suite has
-// running, so a preemption forced that way is a race with the rest of the
-// cluster. Instead the spec advertises a custom EXTENDED RESOURCE, exactly one
-// unit on exactly one node, and has both the worker and the displacing pod
-// request it. Extended resources are integers the kubelet does not manage, so the
-// arithmetic is exact: one slot, two claimants, the higher priority wins, and
-// preemption is the scheduler's only way to place the second pod.
+// E2E_AGC_WorkerPreemption asserts that a worker displaced by a higher
+// `priorityTiers` tier is re-run exactly once and never reads as Evicted. The
+// preemption is forced through a one-unit extended resource both pods request.
+// Why, and why never-Evicted stays: docs/development/testing.md § What the
+// disruption and egress specs measure. Operator-facing:
+// docs/operations/troubleshooting.md, "A Preempted Worker's Job Is Not Re-Run".
 //
 // The displacing pod is a plain high-priority pod, not a second tenant's worker.
 // The scheduler's mechanism is identical either way, and a second gateway would

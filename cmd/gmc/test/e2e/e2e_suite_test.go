@@ -477,13 +477,9 @@ func setupMetricsServer() {
 		_, _ = fmt.Fprintf(GinkgoWriter, "warning: metrics-server install: %v\n", err)
 		return
 	}
-	// Patch for kind (kubelet TLS is self-signed).
-	//
-	// Do NOT add --metric-resolution to settle the HPA specs sooner. 10s is the
-	// minimum metrics-server accepts, but the value must also exceed kubelet's
-	// housekeeping interval (10s by default), or metrics-server discards every
-	// cAdvisor sample as a duplicate timestamp and serves no usage at all. Both specs
-	// that gate on ScalingActive=True then time out.
+	// Patch for kind (kubelet TLS is self-signed). Do NOT add --metric-resolution:
+	// docs/development/testing.md § End-to-end tests, "Do not add
+	// --metric-resolution".
 	cmd = exec.Command("kubectl", "patch", "deployment", "metrics-server",
 		"-n", "kube-system",
 		"--type=json",

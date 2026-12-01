@@ -60,13 +60,8 @@ linters:
       # Bounded-by-default HTTP clients: production code builds its client with
       # githubapp/httpx.NewClient. The one exception, the broker long-poll
       # listener (broker.NewHTTPClient), holds its connection open by design.
-      #
-      # noctx was evaluated for the request-without-context half of this class but
-      # is too coarse to pair here: golangci-lint exposes no noctx config, so it
-      # also fails net.Listen, net.DialTimeout, and os/exec.Command — all
-      # legitimate and unrelated to the no-read-timeout bug (e.g. the egress
-      # proxy's listeners). Production request construction already uses
-      # http.NewRequestWithContext throughout, so forbidigo alone covers the class.
+      # Why noctx is not paired with this: docs/development/testing.md, "noctx is
+      # deliberately not enabled beside forbidigo".
       forbid:
         - pattern: ^http\.DefaultClient$
           msg: "http.DefaultClient has no timeout and wedges the caller on a slow peer (Q138); use githubapp/httpx.NewClient(). Long-poll is the documented exception: broker.NewHTTPClient."
@@ -167,11 +162,10 @@ linters:
         text: "SA1019.*Subjects"
       # gosec G204 is dropped only where exec.Command launches a literal binary
       # name: a variable argument to a fixed binary cannot inject a command. A
-      # shell or a variable binary still fails everywhere. Why, and what adding
+      # local shell or a variable binary still fails everywhere; a remote
+      # `kubectl exec … -- sh -c` is accepted. Why, and what adding
       # a binary to the list takes: docs/development/testing.md ("The rest of
       # the linters see the tagged trees too").
-      # `kubectl exec … -- sh -c <script>` matches and is accepted: that shell
-      # runs in a throwaway kind-cluster pod, not on the host.
       - linters:
           - gosec
         text: "^G204"

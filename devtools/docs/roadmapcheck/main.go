@@ -1,98 +1,45 @@
 // Command roadmapcheck keeps the public roadmap honest against the backlog,
 // and keeps the feature index from regrowing into prose. It is the checker
 // behind scripts/docs/check-roadmap.sh, which selects the files. Why the gate
-// exists, and why a deleted backlog row is its signal:
-// docs/development/testing.md § The roadmap coherence gate.
+// and each rule exist: docs/development/testing.md § The roadmap coherence gate.
 //
 // Each forward-looking bullet carries an invisible annotation naming the
-// backlog rows behind it:
+// backlog rows behind it; one inside a code fence is prose, not an annotation:
 //
 //   - **Capacity-aware job intake.** <!-- q:QNNN,QNNN --> Additional opt-in …
-//
-// An annotation inside a code fence is prose about the format, not an
-// annotation, and does not count.
 //
 // Rules:
 //
 //  1. Every top-level bullet under "In progress / near-term" and under
 //     "Exploring / longer-term" carries a `<!-- q:QN[,QM…] -->` annotation.
-//  2. Every annotated ID resolves to an item in the backlog. A dangling ID
-//     means the work shipped — move the bullet to "Available now", or drop just that
-//     ID when only part of a multi-item bullet shipped.
-//  3. A near-term bullet names at least one item that is not deferred (an
-//     all-deferred bullet was parked and belongs under "Exploring").
-//  4. An exploring bullet names at least one deferred item (an ID that went
-//     back to ready is active work and belongs under "In progress /
-//     near-term").
+//  2. Every annotated ID resolves to an item in the backlog.
+//  3. A near-term bullet names at least one item that is not deferred.
+//  4. An exploring bullet names at least one deferred item.
 //  5. Every top-level bullet in docs/features.md carries a Markdown link and
-//     stays under maxFeatureWords. A capability with no doc to link is a
-//     documentation gap to file, not a longer bullet.
-//  6. The same for the roadmap's own gated bullets, under maxRoadmapWords —
-//     looser, because a roadmap bullet also has to name the gate it waits on.
+//     stays under maxFeatureWords.
+//  6. The roadmap's gated bullets stay under maxRoadmapWords.
 //  7. Every row labelled `X.Y-gate` is named by a roadmap bullet.
-//  8. A bullet that writes a release version into its prose names a row
-//     labelled with that gate.
+//  8. A bullet that writes a gating verb and a release version into its prose
+//     names a row labelled with that gate.
 //  9. A `gag-new-badge` chip reads `new in X.Y` and names a release no more
 //     than -max-chip-age behind the current one.
 //  10. A `gag-tier-badge` badge carries a `<!-- tier:QN -->` annotation naming a
 //     live row, and its bullet links an `operations/` page.
-//  11. Both of those badges sit on a bullet below the page's first section
-//     heading, where rules 9 and 10 can reach them.
-//  12. A capped bullet holds one paragraph. A blank line splits it in two, and
-//     what a reader sees as a bullet is then measured over both.
-//  13. A bullet's source lines hold one sentence each, which `make md-reflow`
-//     cannot enforce on a paragraph carrying rule 1's annotation.
-//  14. A backlog ID is named by one roadmap bullet. Two bullets binding the
-//     same row promise one piece of work twice, and a merge of two edits can
-//     leave them that way without a conflict.
+//  11. Both badges sit on a bullet below the page's first section heading.
+//  12. A capped bullet holds one paragraph; a stray one is reported at its own
+//     line, and the caps report the line span they measured.
+//  13. A bullet's source lines hold one sentence each.
+//  14. A backlog ID is named by one roadmap bullet.
 //
-// Rules 7 and 8 reconcile the one promise this page makes with a date attached.
-// A release gate lives on an item as an `X.Y-gate` label, meaning the item
-// blocks that tag; the roadmap is where an adopter reads it.
-//
-// Rule 7 is the load-bearing half, and it reads nothing but the `<!-- q:QN -->`
-// binding and the label. Both are machine-readable, so it is indifferent to how
-// the bullet renders the commitment: prose, a version chip, or something else.
-// A rule that instead matched the sentence "Gating the 1.5 release" would go
-// quiet the moment that sentence became a pill, and a gate that stops matching
-// fails exactly as silently as one that matches everything.
-//
-// Rule 8 is the narrower guard that a version typed by hand agrees with the
-// label it duplicates. A chip that is derived and never hand-typed leaves this
-// rule nothing to check — which is the intended end state rather than a blind
-// spot, because rule 7 never depended on it.
-//
-// Rules 9-11 are the marketing badges, in badges.go. They belong here rather
-// than in a gate of their own because they ask the same question rules 2 and 7
-// ask — does this page's claim still agree with the backlog — of a different
-// rendering of it.
-//
-// Rule 12 names a stray paragraph that a deleted bullet left attached to the
-// bullet above, and the caps report the line span they measured, so a cap
-// broken by words that are not the bullet's own is a fixable finding.
-//
-// A hand-typed version means a gating verb followed by a numbered release:
-// "Gating the 1.5 release", "so it gates the 1.5 release". Naming a version
-// without one is context rather than a commitment, and is deliberately not a
-// claim: a bullet saying `v2.0.0` "removes all four" describes where
-// the removal lands and does not claim this page publishes that gate.
-//
-// The exemption is about the verb alone and says nothing about the row's
-// labels. A `docs` row can carry `2.0-gate` and both rules stay
-// green: rule 8 never fires without the verb, and rule 7 obliges a bullet only
-// from a row also carrying `feature` or `security`, which a `docs` row does not
-// (docs/development/maintaining-backlog.md, "A gate label and its roadmap
-// bullet are two commits, and the first one is red").
+// Rules 9-11 are in badges.go.
 //
 // Usage:
 //
 //	roadmapcheck [-release X.Y] [-max-chip-age N] \
 //	    <roadmap.md> <queue-dir> <features.md> [page.md…]
 //
-// Trailing pages are scanned for badges only — the other marketing surfaces,
-// which carry no roadmap bullets and no capability index. -release is the
-// current release, and rule 9 is skipped (loudly) without one, since a fresh
-// fork has no tag to be behind.
+// Trailing pages are scanned for badges only. Without -release, rule 9 is
+// skipped with a notice.
 //
 // Exits 1 on any finding, and 2 when either page's format drifted far enough
 // that the gate would otherwise pass by checking nothing.

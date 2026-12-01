@@ -19,26 +19,11 @@ import (
 )
 
 // E2E_AGC_WorkerNodeDrain measures what a real `kubectl drain` does to a
-// scheduled worker pod object, which is all the AGC's eviction detection reads. A
-// drain cordons the node and POSTs each pod's eviction subresource, and an
-// admitted eviction is a graceful DELETE, not the kubelet's Failed/Evicted. The
-// envtest half (cmd/agc/internal/controller/integration/drain_eviction_test.go)
-// has no kubelet, so there a worker pod has no node to drain.
-//
-// # Why the drained pod is deliberately held Pending
-//
-// The worker pod here never starts its container: its image cannot be pulled, so
-// it is *scheduled* (it has a nodeName, and a drain evicts it) and stays Pending
-// indefinitely, holding its worker slot until the drain removes it. That is the
-// only way to make the drain the cause of the pod's removal at this tier. A
-// worker pod running the real runner image against fakegithub exits on its own
-// within seconds, because fakegithub's synthetic payload is not a job the runner
-// can execute, so a drain aimed at it would land on a pod that had already failed
-// by itself, and "no rerun fired" would be measuring the runner's exit.
-//
-// The cost: this spec does not exercise the wrapper's SIGTERM relay, because
-// there is no live container to signal. The wrapper unit tests cover that half,
-// and its end-to-end form needs a real GitHub job to report.
+// scheduled worker pod object, which is all the AGC's eviction detection reads.
+// The worker's image cannot be pulled, so it is scheduled but held Pending until
+// the drain removes it. Why it is held, and what that leaves untested:
+// docs/development/testing.md § What the disruption and egress specs
+// measure.
 //
 // A never-started worker also sits on the unrecovered side of drained-worker
 // recovery. A real kubelet publishes a transient Failed-with-deletionTimestamp

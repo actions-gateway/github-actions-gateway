@@ -19,13 +19,10 @@ var cniEnforcerSelectors = []string{"app=kindnet", "k8s-app=calico-node"}
 // start time, one entry per pod, sorted.
 //
 // A spec that observes cross-tenant traffic being allowed compares this across
-// its own probe window. On the kindnet lane the answer is only meaningful while
-// kindnetd is alive: kindnetd runs kube-network-policies with FailOpen, which
-// puts `queue flags bypass` on its nftables rules, so with no process bound to
-// the nfqueue every packet is accepted and NetworkPolicy is not enforced at all.
-// A changed fingerprint therefore means the observation says nothing about the
-// policy. Calico programs its rules into the kernel, so they survive a
-// calico-node restart and the fingerprint is informational there.
+// its own probe window: on the kindnet lane a changed fingerprint means the
+// observation says nothing about the policy, and on Calico it is informational.
+// Why: docs/development/testing.md § End-to-end tests, "An observed allow is
+// only evidence while the kindnet enforcer is alive".
 //
 // Best-effort: an unreadable selector contributes nothing, and a cluster whose
 // enforcer matches no selector yields "", which callers must treat as "no

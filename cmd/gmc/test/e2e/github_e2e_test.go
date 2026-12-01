@@ -630,19 +630,10 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 		// spec's result depend on that is what turns a clean measurement into a flake.
 	})
 
-	// Measures the discriminator drained-worker recovery rests on. A worker taken by
-	// a drain or a delete carries metadata.deletionTimestamp when its terminal phase
-	// publishes; the worker of a run a human cancelled in GitHub must not, or
-	// recovery would re-run against an explicit stop
-	// (docs/design/04-operational-flows.md § Which disruptions are recovered, and
-	// which are not). Nothing relays a cancel to the pod, so the runner executes the
-	// fixture's whole 600s sleep after it, and the wait below is budgeted past that.
-	//
-	// It also records the renew loop's lines across the cancel window, to answer
-	// whether renewjob starts failing once GitHub concludes a cancelled job. If it
-	// does, the renew loop abandons the job and the actuator reclaims the worker,
-	// stamping it job_abandoned before deleting it. So the deletion assertion is about
-	// an UNACCOUNTED mark, not about no mark at all.
+	// Asserts a human-cancelled run's worker carries no unaccounted deletion mark;
+	// a job_abandoned reclaim is accounted. The wait outlasts the fixture's 600s
+	// sleep, which runs on after the cancel. Why: docs/development/testing.md §
+	// What the disruption and egress specs measure.
 	//
 	// This spec and the one above both match their worker on the run-id annotation
 	// (runningWorkerForRun), because the one above leaves a re-run's worker occupying
@@ -782,23 +773,10 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 			fmt.Sprintf("%s / %s", cancelledAt.UTC().Format(time.RFC3339), firstJobCompletedAt(Default, repoSlug, runID)))
 	})
 
-	// The live half of the pre-claim quota rung. The rung refuses to CLAIM a job the
-	// namespace ResourceQuota cannot house, on the premise that GitHub then redelivers
-	// it to a sibling session with room. The envtest half
-	// (cmd/agc/internal/controller/integration/q422_quota_admission_test.go) proves
-	// the refusal; a fake broker redelivers because it was written to, so only live
-	// GitHub can prove the premise.
-	//
-	// The sibling is stood up only AFTER the decline is observed. Both gateways
-	// register under the same label, so with both up at dispatch the sibling could
-	// take the first offer and the spec would pass without the decline it is about.
-	//
-	// "No worker pod appeared" does not prove the job was never claimed: a claimed
-	// job whose pod the quota rejects leaves no pod either. The discriminator is the
-	// ABSENCE of createPodWithQuotaRetry's "pod creation blocked by namespace quota"
-	// line beside the gate's own decline line. The quota is on `pods` because it is
-	// the one key that constrains a worker without rejecting control-plane pods that
-	// declare no CPU request.
+	// The live half of the pre-claim quota rung: a job the namespace quota cannot
+	// house is declined, then runs on a sibling gateway stood up only after the
+	// decline. Why that order, the log-line discriminator and the `pods` quota:
+	// docs/development/testing.md § What the disruption and egress specs measure.
 	It("E2E_GitHub_QuotaBlockedJobRunsOnSibling: a declined job is redelivered to a sibling gateway", func() {
 		repoSlug := creds.org + "/" + creds.repo
 
