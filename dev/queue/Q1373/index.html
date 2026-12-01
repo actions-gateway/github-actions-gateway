@@ -2739,7 +2739,7 @@
 <code>gmc-tenant-resource-guard</code> confines the GMC's Deployment writes to marked tenant namespaces and checks nothing in the pod template, so <code>spec.template.spec.serviceAccountName</code> may name any ServiceAccount there.
 Kubernetes checks no permission on the ServiceAccount a pod names, and a pod gets a projected token for it unless automount is off.
 After the unmark the guard refuses the GMC deleting that Deployment, so its pods keep refreshing the token for as long as they run.</p>
-<p>The GMC provisions two ServiceAccounts per gateway, the AGC's (bound to <code>agc-tenant-role</code>) and the worker's, and the AGC Deployment names the first (<code>cmd/gmc/internal/controller/shared_agc_deployment.go:265:ServiceAccountName: names.serviceAccount,</code>).
+<p>The GMC provisions two ServiceAccounts per gateway, the AGC's (bound to <code>agc-tenant-role</code>) and the worker's, and the AGC Deployment names the first (<code>cmd/gmc/internal/controller/shared_agc_deployment.go:249:ServiceAccountName: names.serviceAccount,</code>).
 Which ServiceAccount the egress proxy Deployment runs as has not been checked.
 Once that set is known, a guard rule refusing a GMC Deployment write whose pod template names any ServiceAccount outside it should cost nothing in normal operation.</p>
 <p><strong>Done when</strong> the guard refuses a GMC Deployment write naming a ServiceAccount outside the set the GMC provisions, with an envtest case in <code>cmd/gmc/internal/controller/integration/tenant_resource_guard_test.go</code> that goes red with the rule removed, and <code>docs/design/05-security.md</code> §5.1 says so.</p>

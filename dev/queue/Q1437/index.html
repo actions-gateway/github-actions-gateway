@@ -2739,11 +2739,11 @@
 An empty list closes this row with no code change.</p>
 <p>What the reading rests on:</p>
 <ul>
-<li>The reconciler has no finalizer and returns before doing anything for an object being deleted: <code>cmd/gmc/internal/controller/egressproxy_controller.go:142:if !ep.DeletionTimestamp.IsZero() {</code>.
+<li>The reconciler has no finalizer and returns before doing anything for an object being deleted: <code>cmd/gmc/internal/controller/egressproxy_controller.go:135:if !ep.DeletionTimestamp.IsZero() {</code>.
   Once the object is gone the <code>Get</code> returns not-found and the reconcile ends there too.</li>
-<li>Projections carry no owner reference, by design, because an owner cannot be in another namespace: <code>cmd/gmc/internal/controller/egressproxy_sharing.go:104:It carries no owner reference</code> and <code>cmd/gmc/internal/controller/egressproxy_attribution.go:800:Projections carry no owner reference</code>.
+<li>Projections carry no owner reference, by design, because an owner cannot be in another namespace: <code>cmd/gmc/internal/controller/egressproxy_sharing.go:101:It carries no owner reference</code> and <code>cmd/gmc/internal/controller/egressproxy_attribution.go:800:Projections carry no owner reference</code>.
   So garbage collection, which reclaims the proxy's own children, never reaches them.</li>
-<li>The prune that removes them is called from the reconcile of a live proxy, with the list of namespaces to keep: <code>cmd/gmc/internal/controller/egressproxy_sharing.go:286:r.pruneProxyShares(ctx, ep, wanted)</code>.
+<li>The prune that removes them is called from the reconcile of a live proxy, with the list of namespaces to keep: <code>cmd/gmc/internal/controller/egressproxy_sharing.go:280:r.pruneProxyShares(ctx, ep, wanted)</code>.
   A search of the GMC controller package for the share and attribution labels finds no other reader that deletes.</li>
 </ul>
 <p>The attribution projection is a ConfigMap and a same-named TLS Secret holding a per-namespace client certificate and its private key: <code>cmd/gmc/internal/controller/egressproxy_attribution.go:787:corev1.TLSPrivateKeyKey: clients[attributionClientKeyKey(consumerNS)],</code>.</p>

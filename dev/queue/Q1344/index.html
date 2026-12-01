@@ -2742,7 +2742,7 @@ A delete after the drain still stops the successor inheriting the runner group a
 <p><strong>The open question is which of two fixes, and it is a security call</strong> (<a href="../../plan/q1344-scaleset-delete/#what-the-readings-leave-to-decide">both laid out</a>):</p>
 <ul>
 <li><strong>Drain, then delete, in the AGC.</strong> The old name's listener serves until no job is queued, then deletes the scale set.
-  Admission has to keep the old name claimed until the delete lands, because <code>scalesetscope.Of</code> builds the inventory from stored <code>RunnerSet</code>s and releases a renamed name at once (<code>cmd/gmc/internal/scalesetscope/scalesetscope.go:187:func Of(</code>); the listener needs a drain signal and has to outlive a deleted spec.</li>
+  Admission has to keep the old name claimed until the delete lands, because <code>scalesetscope.Of</code> builds the inventory from stored <code>RunnerSet</code>s and releases a renamed name at once (<code>cmd/gmc/internal/scalesetscope/scalesetscope.go:173:func Of(</code>); the listener needs a drain signal and has to outlive a deleted spec.</li>
 <li><strong>Keep the residual and close the group half by declaration.</strong> The operator step stays, now with the measured reason, and every set binds a runner group through <code>runnerGroup</code> or <code>defaultRunnerGroup</code> (Q712, shipped).
   No code.</li>
 </ul>

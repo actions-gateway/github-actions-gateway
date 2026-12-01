@@ -4141,9 +4141,9 @@ Status legend: ✅ done, ⚠️ partial (residual accepted), ❌ open, ⓘ infor
 <h3 id="m-9-iprangereconciler-drops-workerproxy-egress-rule-on-every-refresh">M-9. <code>IPRangeReconciler</code> drops worker→proxy egress rule on every refresh<a class="headerlink" href="#m-9-iprangereconciler-drops-workerproxy-egress-rule-on-every-refresh" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Status (2026-05-23): Done.</strong> Closed by W1.
-  <code>patchNetworkPolicy</code> now only refreshes the proxy NetworkPolicy (<code>npProxyName</code>); the workload policy carrying the worker→proxy egress rule is left untouched (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/internal/controller/ipranges.go">ipranges.go:193-204</a>).
+  <code>patchNetworkPolicy</code> now only refreshes the proxy NetworkPolicy (<code>npProxyName</code>); the workload policy carrying the worker→proxy egress rule is left untouched (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/internal/controller/ipranges.go">ipranges.go:187-198</a>).
   The separation of policies makes the previous code-path conflation impossible by construction.</li>
-<li><strong>Location:</strong> <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/internal/controller/ipranges.go">cmd/gmc/internal/controller/ipranges.go:162-173</a></li>
+<li><strong>Location:</strong> <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/internal/controller/ipranges.go">cmd/gmc/internal/controller/ipranges.go:156-167</a></li>
 <li><strong>Category:</strong> OWASP A04:2025 — Insecure Design</li>
 <li><strong>Description:</strong> <code>patchNetworkPolicy</code> calls <code>buildNetworkPolicy(ag, "", cidrs)</code> — passing <code>""</code> for <code>proxyClusterIP</code>.
   In <code>buildNetworkPolicy</code>, the AGC-and-worker egress rule is only emitted when <code>proxyClusterIP != ""</code>.
@@ -4303,7 +4303,7 @@ Status legend: ✅ done, ⚠️ partial (residual accepted), ❌ open, ⓘ infor
 </ul>
 <h3 id="l-2-httpdefaultclient-has-no-timeout">L-2. <code>http.DefaultClient</code> has no timeout<a class="headerlink" href="#l-2-httpdefaultclient-has-no-timeout" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong>Location:</strong> <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/githubapp/auth.go">githubapp/auth.go:127</a>, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/broker/client.go">broker/client.go:138-143</a>, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v1.10.0/cmd/agc/internal/agentpool/github_registrar.go">cmd/agc/internal/agentpool/github_registrar.go:57-62</a>, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/internal/controller/ipranges.go">cmd/gmc/internal/controller/ipranges.go:57-59</a></li>
+<li><strong>Location:</strong> <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/githubapp/auth.go">githubapp/auth.go:127</a>, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/broker/client.go">broker/client.go:138-143</a>, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v1.10.0/cmd/agc/internal/agentpool/github_registrar.go">cmd/agc/internal/agentpool/github_registrar.go:57-62</a>, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/internal/controller/ipranges.go">cmd/gmc/internal/controller/ipranges.go:51-53</a></li>
 <li><strong>Category:</strong> OWASP A04:2025 — Insecure Design (no timeout)</li>
 <li><strong>Description:</strong> <code>http.DefaultClient</code> has no timeout.
   A hostile or unhealthy GitHub endpoint can hang an AGC goroutine indefinitely.

@@ -3013,7 +3013,7 @@ A v2beta1 (Q74) input alongside <a href="../archive/q242-g1-proxy-destination-al
 <li><code>CiliumFQDN</code> — the GMC emits a <code>cilium.io/v2 CiliumNetworkPolicy</code> with <code>toFQDNs</code> rules.</li>
 <li><code>CalicoFQDN</code> — the GMC emits a <code>projectcalico.org/v3 NetworkPolicy</code> with destination <code>domains</code>.</li>
 </ul>
-<p>The GMC picks the emitter by switching on the enum value directly (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/internal/controller/egressproxy_controller.go"><code>egressproxy_controller.go:146</code></a>):</p>
+<p>The GMC picks the emitter by switching on the enum value directly (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/internal/controller/egressproxy_controller.go"><code>egressproxy_controller.go:139</code></a>):</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nx">wantCilium</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">managed</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">mode</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nx">gmcv2alpha1</span><span class="p">.</span><span class="nx">EgressPolicyModeCiliumFQDN</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nx">wantCalico</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">managed</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">mode</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nx">gmcv2alpha1</span><span class="p">.</span><span class="nx">EgressPolicyModeCalicoFQDN</span>
 </code></pre></div>
@@ -3183,7 +3183,7 @@ An <code>FQDNNetworkPolicy</code> on its own does <strong>not</strong> deny anyt
 The design resolves it by leaning on an invariant GAG already maintains:</p>
 <blockquote>
 <p><strong>The standard <code>NetworkPolicy</code> is always emitted, and in an FQDN intent it default-denies GitHub egress</strong> (it drops the GitHub-CIDR rule but keeps <code>policyTypes: [Egress]</code> + the DNS-only allow).
-See <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/internal/controller/egressproxy_controller.go"><code>egressproxy_controller.go:126</code></a> — <code>applyNetworkPolicy</code> runs on every path.</p>
+See <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/internal/controller/egressproxy_controller.go"><code>egressproxy_controller.go:119</code></a> — <code>applyNetworkPolicy</code> runs on every path.</p>
 </blockquote>
 <p>So the composition is:</p>
 <ul>
