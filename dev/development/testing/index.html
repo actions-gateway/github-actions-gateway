@@ -4445,6 +4445,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#checkouts-in-doc-linksyml-a-step-timeout-and-an-announced-retry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Checkouts in doc-links.yml: a step timeout and an announced retry
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#image-builds-retry-the-transport-never-the-pin" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4763,6 +4774,7 @@ That is the list — this page names the target rather than transcribing it, bec
 First a concurrent fan-out of the cheap gates — the backlog store and roadmap/plan-index coherence lints, the single-Go-version and license-header and conflict-marker checks, the v2 API and CI path-filter reconciliations, <code>shellcheck</code> and <code>actionlint</code>, the chart and codegen and API-reference drift gates, the Markdown link check, and the <code>scripts-test</code> and <code>claude-usage-test</code> suites — none of which takes a <a href="#resource-auto-throttle-on-gui-dev-machines">heavy-build slot</a>.
 Then three sequential heavy phases: <a href="#the-build-tag-gate"><code>build-tags-check</code></a>, <code>lint</code> (gofmt across all modules plus <code>golangci-lint</code>), and <a href="#coverage-measurement-and-the-ratchet"><code>cover-check</code></a>, which supersets <code>make test</code> — the same unit-test packages, run once per module with <code>-cover</code>, plus the per-module coverage floor.
 Each of the three takes a machine-wide slot, so they cannot usefully overlap.
+<code>build-tags-check</code> runs first so that a compile break fails without waiting out <code>lint</code> and the suite.
 The gates with behaviour worth knowing have their own <code>### The … gate</code> section below.</p>
 <p>Two subset targets cut the wait when a change touches only one kind of file, and both are strict subsets of <code>make check</code> rather than a second opinion: <code>make queue-gates</code> for a backlog-only edit, and <code>make docs-gates</code> for prose.
 The prose one exists because those gates run at the very <em>end</em> of <code>make check</code>, so a docs slip costs a full ten-minute cycle to discover; running them when the prose is written costs seconds.
@@ -5046,6 +5058,9 @@ Ordered by the previous run's times, the same runs come out at 112 s median and 
 Measured on 2026-11-28 in three alternating pairs of <code>make scripts-test</code>, without then with history: 130 s against 75 s, 181 s against 154 s (at load 33 and 82), and one pair where every slow suite stretched five- to sevenfold at once in the history run (121 s against 487 s), a host stall the order cannot cause and that <code>pmset</code> shows was not sleep.
 Past that floor only less work helps, which is why a merge driver whose binary is current no longer invokes go at all.
 Measured 2026-11-29 at load 72 to 98, that took <code>git-merge-roadmap-test</code> from 180 s to 60 s and <code>git-merge-plan-index-test</code> from 90 s to 35 s, with their CPU time unchanged, so the cached <code>go build</code> cost wall time rather than compute.</p>
+<p><strong>On CI, <code>scripts-test</code> is a job of its own, split out of <code>shellcheck</code>.</strong> Only one of the two is a linter, and on the run that prompted the split (measured 2026-09-13) <code>make shellcheck</code> took 64 s and <code>make scripts-test</code> 201 s across 128 suites; as concurrent jobs, the workflow's critical path through the pair dropped from 287 s to about 253 s.
+The job's 10-minute timeout is a cap to kill a hang, not room to grow into: about 253 s of work would leave a 5-minute box 16% headroom against a suite count that grows by one per new gate.
+The 201 s was contention, not slow tests: the suites summed to 892 suite-seconds locally under a cap of 16 and 7,484 on CI, where nothing capped the fan-out.</p>
 <p><strong>On CI the cap is four times the runner's vCPU count</strong> (Q1105), sized in <code>CI_OVERSUBSCRIPTION</code>.
 It is a separate verb from <code>jobs</code> on purpose: <code>init_throttle</code> feeds <code>jobs</code> to <code>GOMAXPROCS</code>, <code>golangci-lint -j</code> and <code>go test -p</code>, so a CI answer there would hand the Go toolchain 4x the runner's vCPUs in every Go job in the repo.
 Uncapped, a 4-vCPU runner started all 130 suites at once, 32x its cores, which is where the 8.4x per-suite inflation above comes from.
@@ -8355,6 +8370,14 @@ So a pull made after loading that other image leaves the pulled manifest's blobs
 A plain <code>docker save</code> exits 0 with an archive holding no layers, and <code>docker load</code> of that archive also exits 0 and leaves the same image behind (moby/moby#52193, measured 2026-11-01 on Docker 29.4.1 and 29.6.2).
 <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/fetch/backfill-image-content.sh"><code>backfill-image-content.sh</code></a>, which <code>prepull-manifest-images.sh</code> and <code>kind-load-image.sh</code> call, repairs that by running a BuildKit export of <code>FROM &lt;image&gt;</code> on the daemon's own builder, which fetches the missing blobs into the content store it shares with the daemon.
 It exports with <code>--output type=cacheonly</code>, which writes nothing, and leaves an image whose platform already exports untouched.</p>
+<h3 id="checkouts-in-doc-linksyml-a-step-timeout-and-an-announced-retry">Checkouts in <code>doc-links.yml</code>: a step timeout and an announced retry<a class="headerlink" href="#checkouts-in-doc-linksyml-a-step-timeout-and-an-announced-retry" title="Permanent link">&para;</a></h3>
+<p>Every job in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/doc-links.yml"><code>doc-links.yml</code></a> checks out in three steps: a first checkout with a step timeout and <code>continue-on-error</code>, then a <code>::warning::</code> annotation and a retry that run only when the first did not succeed.
+The stall is a fetch that prints nothing until the job's own timeout cancels it: in runs 44168970558, 44169518457 and 44192442984 (measured 2026-11-17) each checkout ran to the 5-minute job limit, and their reruns finished in about 20 s.
+A step timeout turns that hang into a restart instead of a lost job.</p>
+<p>The step budget is 6 minutes for <code>fetch-depth: 0</code> and 2 for a shallow checkout, and each job's budget holds both attempts.
+Measured 2026-11-03, 10 of the 12 full-history checkouts that ran past 180 s completed (185 to 319 s) and 2 hung to the cancel, so the full-history budget sits above the completed tail rather than at the p95 (171 s); the 523 shallow checkouts that day peaked at 64 s.
+A composite action cannot do this once for every job, because a local action needs the checkout it would perform.</p>
+<p>A retry that rescues a stall ends the job green, so the annotation ahead of it is what makes a rescued stall visible on the run, and what <a href="../../queue/Q1280/">Q1280</a>'s revive trigger keys on.</p>
 <h3 id="image-builds-retry-the-transport-never-the-pin">Image builds: retry the transport, never the pin<a class="headerlink" href="#image-builds-retry-the-transport-never-the-pin" title="Permanent link">&para;</a></h3>
 <p>A <code>docker buildx build</code> resolves each <code>FROM</code> against the registry, and that resolution has no retry of its own, so one denial fails the whole build.
 Measured 2026-08-14 on #1515 (Q863): the <code>trivy (proxy)</code> shard got a 403 HEAD-ing the pinned distroless digest while the agc, gmc and fakegithub shards pulled <strong>that same digest</strong> green in the same run, and a rerun with no code change went green.

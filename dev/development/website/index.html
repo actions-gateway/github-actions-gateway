@@ -3407,7 +3407,9 @@ The procedure is <a href="../../operations/release/#the-bump-on-main-does-not-re
 <p>That check reads each page's <code>&lt;article&gt;</code> and nothing around it, because the chrome is deliberately <em>not</em> the version being read: the announce bar names the newest release site-wide, so a correct <code>/1.1.0/</code> page announces a later one.
 A theme change that renames or drops <code>&lt;article&gt;</code> therefore fails it rather than quietly reducing it to scanning nothing.</p>
 <p>Pages source stays <strong>"GitHub Actions"</strong>: <code>mike</code> maintains the tree on <code>gh-pages</code>, and the <code>publish</code> job serves that whole tree as the Pages artifact.
-<code>--alias-type=copy</code> makes <code>stable/</code> a real directory — GitHub Pages artifact deploys don't follow symlinks, so a symlinked alias would 404 on deep links.</p>
+<code>--alias-type=copy</code> makes <code>stable/</code> a real directory rather than a symlink.
+That is robustness, not a requirement: a symlinked alias would not 404, because <code>actions/upload-pages-artifact</code> tars with <code>--dereference --hard-dereference</code> and so materialises a symlink into the artifact (measured 2026-08-27 at v1.0.0, v2.0.0, v3.0.1 and the pinned v5.0.0).
+The flag stays so the alias holds if the action ever drops those flags, and <code>verify-pages-artifact.sh</code> passes a symlinked alias for the same reason.</p>
 <h3 id="what-the-publish-job-verifies-and-why-it-takes-two-checks">What the publish job verifies, and why it takes two checks<a class="headerlink" href="#what-the-publish-job-verifies-and-why-it-takes-two-checks" title="Permanent link">&para;</a></h3>
 <p>A deploy can go wrong on either side of the upload, and the two failures look identical from outside: the site keeps serving the previous release while the run reports success.
 So the job checks both sides (Q1000).</p>

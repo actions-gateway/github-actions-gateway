@@ -2866,6 +2866,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#a-policy-that-gates-the-gmc-by-username-takes-it-from-the-install" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A policy that gates the GMC by username takes it from the install
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#an-admission-rule-must-name-a-version-a-crd-serves" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3267,6 +3278,11 @@ Upstream: <a href="https://github.com/kubernetes/kubernetes/issues/130887">kuber
   <code>scripts/manifest/manifest-validate.sh</code> forbids that on a VAPB, because a retained binding keeps enforcing after the release is gone and makes <code>admissionPolicy.enabled=false</code> a silent no-op.</li>
 <li>A chart that renders both a CRD and a CR of it must ship that CRD in the chart-root <code>crds/</code> dir: Helm resolves REST mappings for the whole manifest before applying any of it, so a CR whose CRD is a template in the same release fails the install with <code>no matches for kind</code>.</li>
 </ul>
+<h2 id="a-policy-that-gates-the-gmc-by-username-takes-it-from-the-install">A policy that gates the GMC by username takes it from the install<a class="headerlink" href="#a-policy-that-gates-the-gmc-by-username-takes-it-from-the-install" title="Permanent link">&para;</a></h2>
+<p>The policies under <code>cmd/gmc/config/admission-policy/</code> are what the envtest suite applies, not what ships: the Helm chart is the only install path, and its templates are the deployed copies.
+<code>namespace-psa-guard</code> and <code>tenant-resource-guard</code> apply only to the GMC ServiceAccount, matched on <code>request.userInfo.username</code>.
+The chart template builds that username from <code>.Release.Namespace</code> and the <code>serviceAccountName</code> helper, so a GMC installed under any namespace or name is covered, and <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/manifest/manifest-validate.sh"><code>manifest-validate.sh</code></a> renders the chart under a non-default namespace and fails if the username does not follow it.
+The file's literal, <code>system:serviceaccount:gmc-system:gmc-controller-manager</code>, is the envtest install identity, so a hand-applied copy under a different namespace or name has to change that one string; prefer the chart.</p>
 <h2 id="an-admission-rule-must-name-a-version-a-crd-serves">An admission rule must name a version a CRD serves<a class="headerlink" href="#an-admission-rule-must-name-a-version-a-crd-serves" title="Permanent link">&para;</a></h2>
 <p>A webhook or policy rule whose <code>apiVersions</code> name only versions nobody serves matches no request, and an unmatched rule is not a rejection.
 <code>failurePolicy: Fail</code> never fires, because the webhook is never called, so admission validation for that kind stops without an error anywhere.
