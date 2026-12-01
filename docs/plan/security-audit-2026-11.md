@@ -399,7 +399,7 @@ The name is a '-'-joined concatenation of two fields that may each contain '-', 
 **Established by source.** Derived by reading source, not by running: both inputs produce the string "proxy-share-a-b-c" (and "proxy-attribution-a-b-c"), the GMC apply path replaces the Data of an existing object of that name unconditionally, and the AGC consumes it without an identity check.
 Which provider's data is present at a given moment depends on reconcile order, which was not observed; since one object cannot hold both pools' facts, at least one of the consumer's two references resolves to the other pool in every ordering.
 
-**Fix.** Make the derived name injective: add a short hash of the pair joined with a separator that cannot appear in either field (for example ShortHash(namespace + "/" + name)) at the GMC share and attribution derivations and at both AGC derivation sites (runnerset_target.go:85 and :626), migrating existing objects by their labels.
+**Fix.** Make the derived name injective: add a short hash of the pair joined with a separator that cannot appear in either field (for example ShortHash(namespace + "/" + name)) at the GMC share and attribution derivations and at both AGC derivation sites (runnerset_target.go:88 and :605), migrating existing objects by their labels.
 Independently, have applyProxyShare and applyProjectedSecret refuse to overwrite an object whose proxy-namespace/proxy-name labels name a different pool, and have resolveSharedProxy reject a projection whose proxy-namespace/proxy-name data keys do not match the reference.
 Add a table case to egressproxy_sharing_test.go asserting distinct names for ("a-b","c") versus ("a","b-c"), and update the name documented at docs/operations/security-operations.md:922.
 
@@ -1180,7 +1180,7 @@ Stop at that one Get.
 What unmarking cannot do, recall what a GMC compromised while the namespace was marked already read, is recorded in [05-security.md §5.1 Residuals](../design/05-security.md#51-gmc-level-threats-cluster-scoped).
 Bounding it found one more route, a ServiceAccount token Secret the GMC creates and reads back, unmeasured and filed as Q1343, which the guard now refuses; a Deployment running as a tenant ServiceAccount is the remaining route, [Q1373](../queue/Q1373.md).
 
-**Evidence.** `charts/actions-gateway/templates/tenant-resource-guard.yaml:10`, `docs/design/05-security.md:54`, `docs/operations/upgrade.md:595`, `charts/actions-gateway/templates/tenant-resource-guard.yaml:86`, `charts/actions-gateway/files/agc-tenant-role-rules.yaml:57`, `cmd/gmc/internal/controller/integration/tenant_secret_access_test.go:217`, `docs/operations/tenant-onboarding.md:25`.
+**Evidence.** `charts/actions-gateway/templates/tenant-resource-guard.yaml:4-5`, `docs/design/05-security.md:54`, `docs/operations/upgrade.md:595`, `charts/actions-gateway/templates/tenant-resource-guard.yaml:86`, `charts/actions-gateway/files/agc-tenant-role-rules.yaml:57`, `cmd/gmc/internal/controller/integration/tenant_secret_access_test.go:217`, `docs/operations/tenant-onboarding.md:25`.
 
 ### namespace-psa-guard admits the GMC ServiceAccount setting Pod Security enforce=privileged on a marked tenant namespace that lacks the platform eligibility label
 
