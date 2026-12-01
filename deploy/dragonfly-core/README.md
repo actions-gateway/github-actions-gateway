@@ -18,6 +18,9 @@ A path it cannot load fails open, logging `load registry cert failed`, so `e2e-s
 | `networkpolicy.yaml` | Default-deny ingress, then the mirrors to the proxy, peers to peers, and seeds to the scheduler |
 | `ca-chart/` | A Helm chart that mints the proxy's interception CA as a Secret here. The start script copies the certificate alone into a ConfigMap in `gag-registry-mirror` |
 
+**The CA key must be PKCS#8.** dfdaemon rejects a PKCS#1 RSA key (`Could not parse key pair`) and then keeps running on a self-generated CA the mirrors do not trust, so every upstream fetch fails TLS.
+`ca-chart` therefore mints an ed25519 key, which Helm's `genPrivateKey` emits as PKCS#8.
+
 The CA chart is rendered, never installed, and only when its Secret is absent: every render is a new key.
 It is created rather than applied, so the key is not copied into a `last-applied-configuration` annotation.
 `scripts/dogfood/e2e-start.sh` does that under `E2E_MIRROR_BACKEND=dragonfly`.

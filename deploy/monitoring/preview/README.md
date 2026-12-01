@@ -143,3 +143,9 @@ A counter only ever lives for `WAIT` seconds and is only ever shown across the `
 
 A counter that is *meant* to read zero, such as a healthy error counter, stays a literal `0` and skips `counter_total()`.
 That zero is a deliberate statement about a healthy system; the floor exists to stop an accidental one from impersonating it.
+
+### The admission series for the security dashboard
+
+A webhook denial is an HTTP 200 whose body carries the 403, so the exporter's webhook request series carry `code="200"` and the denials come from the apiserver's rejection counter, `apiserver_admission_webhook_rejection_count`.
+The `ValidatingAdmissionPolicy` series stand in for the apiserver's own counter, with its shape (a lowercase `enforcement_action`, an `error_type` that is never empty), under the policy names the chart's default `namePrefix` produces.
+Their rates sit at or just above the `MIN_COUNTER_RATE` floor above, 0.01/s.

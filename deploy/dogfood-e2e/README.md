@@ -42,6 +42,9 @@ What pins the pod unprivileged is the platform-owned `ClusterRunnerTemplate`, no
 ² The shared RunnerSet in [base/resources.yaml](base/resources.yaml) selects the `NodeShare` sizing profile, so the runner container's CPU **request** is derived (envelope ÷ `workersPerNode`) rather than taken from the template.
 This tenant is where the release gate validates that profile — it needs no usage history, so it actuates on the first job, and `validate-release.sh` fails the RC if it does not.
 The declared envelope is deliberately **below** both variants' static request, so actuation can only lower a worker's ask; tightening it needs a measured node allocatable ([Q448](../../docs/queue/Q448.md)).
+That lower bound is the safe side because the node's real allocatable has not been measured, and an envelope too large would derive a runner request the node cannot hold.
+It is 1500m, under the static requests of 2 (kata) and 3 (dind), and different from either template's value, which is what lets `validate-release.sh` prove the profile actuated.
+It sizes CPU only: memory is non-compressible, and both variants already carry hand-measured memory requests and limits.
 
 Both use one build-capable runner image (`scripts/dogfood/e2e-runner/Dockerfile` — docker CLI + buildx + helm + kubectl + jq; added by the Q231 wiring PR) and the wired [`e2e-reusable.yml`](../../.github/workflows/e2e-reusable.yml) (`GAG_E2E_RUNNER`).
 

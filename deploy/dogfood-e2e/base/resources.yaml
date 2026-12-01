@@ -60,17 +60,11 @@ spec:
   # NodeShare is the profile one release-gate run can reach: it needs NO usage
   # history, so it actuates on the first job.
   #
-  # THE ENVELOPE IS A DELIBERATE LOWER BOUND, NOT THE NODE'S REAL ALLOCATABLE,
-  # which has not been measured. An envelope too large would derive a runner
-  # request the node cannot hold, so this sits below BOTH variants' static
-  # runner request (kata 2, dind 3): actuation can only REDUCE the pod's ask.
-  # 1500m also differs from either template, which lets validate-release.sh
-  # prove the profile actuated (../README.md).
+  # THE ENVELOPE IS A DELIBERATE LOWER BOUND, below both variants' static runner
+  # request, and CPU only. Why 1500m and why CPU only: ../README.md, note 2.
   # TODO(Q448): tighten the envelope to the measured allocatable:
   #   kubectl get node -l cloud.google.com/gke-nodepool=gag-e2e-pool \
   #     -o jsonpath='{.items[0].status.allocatable}'
-  # CPU only: memory is non-compressible and both variants already carry
-  # hand-measured requests/limits.
   sizing:
     profile: NodeShare
     nodeShare:

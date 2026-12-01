@@ -44,10 +44,8 @@ spec:
 # The readiness/liveness probes are unaffected: the kubelet reaches a pod from
 # the node, outside pod-to-pod policy on GKE Dataplane V2.
 #
-# Egress is deliberately NOT restricted: the managed default-deny does not
-# select these pods, a pull-through cache needs it, the upstreams are
-# CDN-fronted, and GKE DPv2 enforces no FQDN policy on this cluster. What bounds
-# it instead is `proxy.remoteurl`, one upstream per instance.
+# Egress is deliberately NOT restricted; `proxy.remoteurl` bounds it instead.
+# Why: ../README.md#what-the-networkpolicies-do
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

@@ -304,6 +304,7 @@ In words, the unit the headline now uses, the second reformat is 1.4% against th
 The line series reads as a catastrophe, the word series as an ordinary productive day.
 
 Log y, absolute counts, the same choice the tokens-vs-lines chart makes: in the docs corpus words outnumber lines about 18 to 1, so a linear axis leaves the smaller series a sliver.
+Neither series is indexed to a common baseline, because an indexed chart reads as magnitude and is not.
 **Top:** the docs corpus in each unit, with the shaded gap between them being the words-per-line ratio, since on a log axis a ratio is a vertical gap.
 **Bottom:** cumulative tokens ÷ line against tokens ÷ word.
 Only the per-line ratio steps on 2026-08-09, which is why the headline is now the other one.
@@ -345,6 +346,7 @@ Everything else here, every assistant record and every tool result, is produced 
 
 **Treat that 221 as a scale, not a measurement.** Prompts are sparse point events, 2,671 of them, and crediting each one a whole bucket makes the total scale with the bucket: 37.8h at 1-minute buckets, 221.0h at 10, 586.0h at 60.
 A session-of-presence model instead of buckets does not rescue it: summing every gap between consecutive prompt minutes up to an idle threshold gives 44.8h at 5 minutes and 289.9h at 60.
+No threshold is natural either: the gaps between prompts decay smoothly, with no valley between "still here" and "left".
 Any single figure here needs an arbitrary parameter and moves six- to fifteen-fold across defensible choices, which is worse than the wall-clock series it sits inside, where dense records make the width matter far less.
 
 Two things survive that and are worth more than the hours: the **count**, 2,671 prompts, which no parameter touches, and the **shape**, since every bucket in every chart uses the one width, so comparisons across days and hours hold even where the level does not.
@@ -457,6 +459,7 @@ Drives the token-usage-by-model chart, which sums each (day, model) across machi
 Per-day (last commit of each day) cumulative `commits`, `tests` (count of `func Test*`), `go_code` (non-blank minus line-comment Go lines, code + tests), `go_test` (the test-file subset of `go_code`), `md` (non-blank Markdown), `yaml` (non-blank hand-written YAML), and `scripts` (non-blank shell, Python, CSS/JS/HTML, Makefile, Dockerfile).
 All exclude `vendor/`, at the repo root and inside every module.
 Generated output is credited to nobody: `zz_generated.*` Go and generated CRD/controller-gen YAML are both out.
+Generated YAML is recognised by three markers, `code generated`, `controller-gen`, and a `/crd/` path, which `head_snapshot` also tests, and the two copies of that test differ: this series greps the whole file, the snapshot only its first 500 characters.
 Go is matched by filename rather than by content, because a `controller-gen` content match also claims hand-written source that names the tool — `devtools/release/semverfloor/crdsurface.go` and the kubebuilder markers in several controllers.
 
 `band_product`, `band_machinery`, `band_project_mgmt`, `band_product_docs`, `band_machinery_docs` and `band_residual` are those same authored lines re-cut by what the work was **for** rather than what language it is in, so `go_code` no longer has to stand for both "built the product" and "built the tooling that checks it".
@@ -499,6 +502,8 @@ The one number for them is `vendor_files` in `summary.json`.
 Also cumulative: `prs` (commits whose subject ends in `(#N)`, this repo's squash-merge signature) and `queue_closed` / `queue_filed` (backlog rows leaving and entering, counted on a row's *first* removal so a re-filed id can't book the same work twice; a work proxy rather than a completion ledger, since it catches a declined or pruned row too).
 The backlog has had two homes, anchored rows in `docs/STATUS.md` until Q889 and one file per row under `docs/queue/` after it, so both are walked and a removal only closes a row the other home doesn't still hold.
 Reading either walk alone books the migration as 178 closures and 178 filings for work that never moved, and then flatlines: the table walk alone recorded 178 closures on 2026-08-18 and nothing at all after it, since the file it reads no longer exists.
+Both homes were live for a day, which is why neither walk can stand alone.
+Each home is read with one `git log` walk because a `git show` per table revision takes about 40 s.
 
 `go_words`, `md_words`, `yaml_words`, `scripts_words` and their sum `words` are tree snapshots like the line counts above, in the other unit, one per band so the cost ratio's denominator decomposes the same way.
 `yaml_words` applies the same generated-file exclusion `yaml` does; counting the CRDs would have diluted the headline ratio by a third.
