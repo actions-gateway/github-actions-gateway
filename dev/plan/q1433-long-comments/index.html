@@ -2800,6 +2800,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#what-phase-a-landed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What Phase A landed
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#phase-b-ledger" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3147,17 +3158,17 @@ Nothing in source changes in the PR that adds this page.</p>
 <tr>
 <td>A1</td>
 <td>The starting set: script headers over 70 lines under <code>scripts/</code></td>
-<td>✅ Nine non-agent headers merged 2026-11-30 at <code>f54191f0c</code> (<a href="#what-a1-landed">result</a>); the three <code>scripts/agent/</code> ones are A1-agent's, ❌ open</td>
+<td>✅ Nine non-agent headers merged 2026-11-30 at <code>f54191f0c</code> (<a href="#what-a1-landed">result</a>); the three <code>scripts/agent/</code> ones went to A1-agent, ✅ merged 2026-12-01 at <code>2d460c801</code> with the vendored pair <a href="#what-phase-a-landed">kept long</a></td>
 </tr>
 <tr>
 <td>A2</td>
 <td>Area sweeps: shrink every long block to its contract and a pointer, log the rationale that has no other copy</td>
-<td>❌ Open</td>
+<td>✅ All fifteen slices merged 2026-12-01, the last at <code>baec6a373</code> (<a href="#what-phase-a-landed">result</a>)</td>
 </tr>
 <tr>
 <td>B</td>
 <td>Move the logged rationale into its receiving pages, then shrink those blocks</td>
-<td>❌ Open, waits on A2</td>
+<td>❌ Open, unblocked by A2</td>
 </tr>
 <tr>
 <td>C</td>
@@ -3813,11 +3824,12 @@ No slice edits <a href="#status">§ Status</a> or this plan's row in <code>docs/
 Twelve shell scripts print some or all of their header: <code>scripts/ci/check-tools.sh</code>, <code>scripts/docs/alloc-queue-id.sh</code>, <code>scripts/docs/find-duplicate-rows.sh</code>, <code>scripts/dogfood/ci-identity-setup.sh</code>, <code>scripts/dogfood/soak-readings.sh</code>, <code>scripts/e2e/e2e-github-cleanup.sh</code>, and in <code>scripts/release/</code> <code>api-surface-since.sh</code>, <code>check-runner-window.sh</code>, <code>check-vuln-policy.sh</code>, <code>operator-caveats-since.sh</code>, <code>release-delta.sh</code> and <code>semver-floor.sh</code>.
 Four Python scripts pass their whole module docstring to <code>argparse</code> as the help description: <code>scripts/docs/check-design-scope.py</code>, <code>check-row-commits.py</code>, <code>check-tier-claims.py</code> and <code>scripts/manifest/check-dashboard-render.py</code>.
 Found with <code>git grep -n -E '(sed|awk|grep|head|tail).*("\$0"|\$0\b|BASH_SOURCE)' -- 'scripts/*.sh'</code> and <code>git grep -n __doc__ -- 'scripts/*.py'</code>, so a script that prints its header some other way is missed; treat the list as a floor.
-<code>soak-readings.sh</code> prints a fixed range, <code>sed -n '2,28p'</code>, which a shortened header silently breaks.
+<code>soak-readings.sh</code> printed a fixed range, <code>sed -n '2,28p'</code>, which a shortened header silently breaks; A2-7 moved its usage into a <code>usage()</code> heredoc.
 A slice shrinking one of these headers keeps the usage it prints, or moves that usage into a <code>usage()</code> heredoc in the same PR, and compares <code>--help</code> output before and after.
 Those sixteen fall in A2-6, A2-7, A2-8, A2-9 and A2-10.</p>
 <p>The two patterns missed a third route, which A1 found: a merge driver hands its own path to <code>scripts/lib/merge-driver-common.sh</code> as <code>DRIVER_SELF</code>, and <code>--help</code> prints that file's header through the <code>awk</code> at line 131 of the library.
-Four scripts do so, read 2026-11-30 at <code>f54191f0c</code> with <code>git grep -l merge-driver-common.sh -- scripts</code>: <code>scripts/ci/git-merge-gate-lists.sh</code> and <code>scripts/docs/git-merge-roadmap.sh</code>, both in A1's nine and already shrunk with their usage kept, and <code>scripts/docs/git-merge-plan-index.sh</code> and <code>scripts/docs/git-merge-script-index.sh</code>, which fall in A2-6.</p>
+Four scripts do so, read 2026-11-30 at <code>f54191f0c</code> with <code>git grep -l merge-driver-common.sh -- scripts</code>: <code>scripts/ci/git-merge-gate-lists.sh</code> and <code>scripts/docs/git-merge-roadmap.sh</code>, both in A1's nine and already shrunk with their usage kept, and <code>scripts/docs/git-merge-plan-index.sh</code> and <code>scripts/docs/git-merge-script-index.sh</code>, which fall in A2-6.
+A2-6 found a fourth route the patterns miss because it spans lines: <code>scripts/docs/reconcile-queue-rows.sh</code> runs <code>awk</code> over <code>"${BASH_SOURCE[0]}"</code> with the path on its own line.</p>
 <p><strong>A1 runs first and alone</strong>, because it is the worked example the A2 slices copy, and because the header decision waits on its rewritten headers.
 It does its own moves, since nothing runs beside it.</p>
 <table>
@@ -4021,6 +4033,63 @@ B-maint runs after the agent-routed B PRs on those pages have merged, so no two 
 The count is a floor: the sample is 36 of 1,447 blocks, and a ledger line logged after B-pub or B-maint has merged needs one more maintainer PR.</p>
 <p><strong>A block feeding two pages is shrunk once.</strong> Its ledger line names both pages, the first B PR to merge moves its part and leaves the block, and the second moves the rest and shrinks it.
 Two B PRs therefore never shrink the same block in parallel.</p>
+<h3 id="what-phase-a-landed">What Phase A landed<a class="headerlink" href="#what-phase-a-landed" title="Permanent link">&para;</a></h3>
+<p>Sixteen PRs merged on 2026-12-01 UTC, from <code>d53efa274</code> to <code>baec6a373</code>: A1-agent and the fifteen A2 slices.
+Re-run at <code>baec6a373</code> with <a href="#reproducing-the-figures">the script</a>, which reproduces the scoping figures exactly at <code>06e3e18da</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Blocks of ten lines or more, outside the exempt kinds</th>
+<th>At <code>06e3e18da</code></th>
+<th>At <code>baec6a373</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Blocks</td>
+<td>1,447</td>
+<td>735</td>
+</tr>
+<tr>
+<td>Lines they hold</td>
+<td>28,574</td>
+<td>12,968</td>
+</tr>
+<tr>
+<td>Shell headers over ten lines</td>
+<td>300 of 369</td>
+<td>179 of 371</td>
+</tr>
+<tr>
+<td>Longest shell header</td>
+<td>121, <code>scripts/agent/local-throttle.sh</code></td>
+<td>67, <code>scripts/e2e/mirror-timing.sh</code></td>
+</tr>
+</tbody>
+</table>
+<p>What a slice left long on purpose, each for a reason the next phase has to know:</p>
+<ul>
+<li><strong>Vendored files.</strong> <code>scripts/agent/pr-mergeability-watch.py</code> (104-line header), <code>scripts/agent/pr-requeue-eligible.py</code> (74) and <code>scripts/docs/queue.py</code> (ten in-body blocks of ten lines or more) are held byte for byte by <code>make vendored-skills-check</code>.
+  The two watch scripts are unmodified copies, so they shrink upstream and arrive by re-vendor; <code>queue.py</code> already carries a declared local edit in <code>scripts/ci/vendored-skills.tsv</code>, so a local shrink under a new declared digest is open to it too.</li>
+<li><strong><code>cmd/agc/main.go</code></strong>, six blocks holding 106 lines, one of them a 25-line in-body block.
+  A2-3 left the file alone because an open draft PR, #2084, rewrites it.</li>
+<li><strong>CRD type comments under <code>api/v2/</code>.</strong> The exemption on <a href="../../development/code-comments/">code-comments.md</a> names field godoc, and the type-level comments render into <a href="../../reference/api/"><code>docs/reference/api.md</code></a> the same way, so A2-ship kept them: 10 of the 15 long blocks left under <code>api/</code> sit in <code>api/v2/*_types.go</code>, the longest the 70-line one above <code>PodScheduling</code>.</li>
+<li><strong>Blocks the ledger holds.</strong> A block whose rationale is <a href="#phase-b-ledger">logged</a> stays long until Phase B moves it.</li>
+</ul>
+<p>Three things the slices met that this plan did not predict:</p>
+<ul>
+<li><strong>A sweep repoints citations, so it does edit doc pages.</strong> Shortening a comment moves every line below it, and backlog rows, this page and <code>docs/plan/security-audit-2026-11.md</code> cite source by <code>path:line</code>.
+  The rule above says a slice edits no doc page but its ledger section; in practice each slice also repointed the citations into its own files.</li>
+<li><strong>A page cited from two slices conflicts in the merge queue.</strong> The security audit cites every area, so the slices left it at base and one PR, #2523, repoints it after the last merge.
+  Backlog rows were not pulled out the same way.
+  Five were edited by more than one slice (Q1055 by four; Q448, Q1019, Q1440 and Q1449 by two), and so were <code>docs/plan/security.md</code> (three) and <code>docs/development/testing.md</code> (two).
+  Three of the rows (Q1055, Q448, Q1019) conflicted in the queue: four textual conflicts across two PRs by the orchestrator's count during the run, each costing a rebase and a queue round.
+  Phase B PRs that shrink blocks take the audit's route for any page or row more than one of them cites.</li>
+<li><strong>Most first reviews found a deleted reason.</strong> About twelve of the fifteen first reviews (recalled from the run, not recounted) found either rationale whose only copy the diff removed or a rewritten comment that had become false, and each was put back before merge.
+  A review that traced every non-test file losing ten or more comment lines caught them; a sampled one did not.</li>
+</ul>
+<p>Left for slice Z to settle against <a href="#done-for-the-row">Done for the row</a>, counted at <code>baec6a373</code>: 12 in-body blocks of ten lines or more (the ten in <code>queue.py</code>, the one in <code>cmd/agc/main.go</code>, and one in <code>api/v2/conditions_impairing_test.go</code>), 68 doc comments of eighteen lines or more, and 238 headers over ten lines across all languages.
+Whether each of the last two groups was named as kept by its slice's PR has not been checked.</p>
 <h3 id="phase-b-ledger">Phase B ledger<a class="headerlink" href="#phase-b-ledger" title="Permanent link">&para;</a></h3>
 <p>Each Phase A slice appends, under its own heading, one line per block whose unique rationale it left in place: <code>path:line</code>, how many lines, and the receiving page.
 One heading per slice keeps parallel PRs out of each other's hunks.</p>
