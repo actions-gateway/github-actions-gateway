@@ -1,18 +1,9 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/ci/check-tool-pins.sh: a `.build/` tool rule
-# with no version-pin prerequisite fails, the two shapes that carry a
-# prerequisite which cannot fire still fail, the two that can fire pass, and
-# every read that would leave the gate checking nothing refuses with rc 2.
-#
-# Both directions are asserted because the gate's own failure mode is silence.
-# It derives its rules from `make -pnq`, and a database it could not parse
-# yields no tool rules at all — which, without the rc-2 refusals below, is
-# indistinguishable from a tree where every rule is correctly pinned. The
-# order-only and stamp cases are here for the same reason one rung down: both
-# satisfy "declares a prerequisite" while leaving a stale tool in place, so a
-# gate that only counted prerequisites would pass them.
-#
+# Unit tests for scripts/ci/check-tool-pins.sh: a `.build/` tool rule with no
+# version-pin prerequisite fails, an order-only or stamp prerequisite still
+# fails, the two shapes that can fire pass, and every read that would leave the
+# gate checking nothing refuses with rc 2.
 # Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
 #
 # File-wide: every fixture line is make source text, so a `$(...)` in one must
@@ -149,17 +140,11 @@ expect unparseable 2 'a makefile make cannot parse refuses' \
 		'$(TRIVY):' \
 		'	touch $@')"
 
-# The parser against a GNU make 4.x database. This box has only 3.81, which
-# prints a target-specific variable as a comment; 4.x prints it in rule
-# position, and read naively that makes `TOOL_PKG`, `:=` and the package path
-# three prerequisites of .build/mdreflow. Every Go tool rule failed that way on
-# CI run 32275796483 while this same suite passed locally, so the shape is
-# asserted here rather than left to CI.
-#
-# Reconstructed from that run's output, not captured: no make 4.x is available
-# here and installing one is not this gate's business. It therefore pins the
-# defect CI found and cannot vouch for the rest of 4.x's formatting, which is
-# why the gate also runs in CI.
+# The parser against a GNU make 4.x database, which prints a target-specific
+# variable in rule position where this box's 3.81 prints a comment. The fixture
+# is reconstructed from a CI run's output, not captured, so it pins that one
+# shape and nothing else about 4.x: docs/development/testing.md § "The probe is
+# not the gate".
 db="$FIXTURE_DIR/make4.db"
 {
 	printf '# Files\n'

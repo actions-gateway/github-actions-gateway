@@ -26,16 +26,13 @@ cd "$REPO_ROOT"
 MAKEFILE="Makefile"
 DOC="docs/development/testing.md"
 SCRIPTS_DIR="scripts"
-# A backlog edit is an edit to one item file. Which item does not matter --
-# the question rule 7 asks is whether a gate's pathspec reaches into the store
-# -- so the first tracked item stands for all of them, and the answer stays
-# correct as items are filed and closed. Resolved once, here, rather than per
-# pathspec: `git ls-files` over the whole store is the expensive half.
-# The glob is a variable, not a literal on the `git ls-files` line, and that is
-# load-bearing: selection_pathspecs below scans a gate's scripts for the literal
-# pathspecs they hand git, and this script IS the script gate-lists-check runs.
-# A literal here would report this gate as one a backlog edit can fail, which it
-# cannot -- it reads one filename to answer rule 7 and checks nothing in it.
+# A backlog edit is an edit to one item file, and rule 7 asks only whether a
+# gate's pathspec reaches into the store, so the first tracked item stands for
+# all of them. Resolved once: `git ls-files` over the store is the expensive half.
+# The glob must stay a variable, not a literal on the `git ls-files` line:
+# selection_pathspecs below scans a gate's scripts for the literal pathspecs
+# they hand git, and this script IS the script gate-lists-check runs, so a
+# literal here would report this gate as one a backlog edit can fail.
 QUEUE_GLOB='docs/queue/Q*.md'
 QUEUE_FILE="$(git ls-files -- "$QUEUE_GLOB" | sort | head -1)"
 WORKFLOWS_DIR=".github/workflows"

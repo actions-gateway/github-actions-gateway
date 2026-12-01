@@ -25,31 +25,19 @@
 # instead, and a member's wall time then includes the cores it shared, so the
 # block ranks waiting as well as work.
 #
-# RUN_PARALLEL_JOBS — how many commands may run at once. Unset or 0 starts every
-# command immediately, so a 130-suite fan-out is 130 concurrent processes by
-# construction. The Makefile exports the throttle's `fanout-jobs` as the
-# default: physical cores minus two on a GUI dev shell, and four
-# times the vCPU count on CI, where the uncapped width was 32x a runner's
-# cores. The width in force is announced before the first spawn. A cap inherits
-# into a nested fan-out, so `make check` at N holds each level to N rather than
-# the whole tree. Slots are handed out in
-# argument order unless RUN_PARALLEL_HISTORY reorders them (below), and reaping is `wait -n -p` (bash 5.1+, the floor
-# check-tools.sh declares), because the parent has to learn which child freed a
-# slot, and a per-pid wait in spawn order cannot.
-#
-# RUN_PARALLEL_GIT_TRACE_DIR — when set to an absolute, existing directory, each
-# child runs under GIT_TRACE=$dir/<label>.trace. `make scripts-test` sets it so
-# check-fixture-maintenance.sh can hold every suite to the no-background-git
-# invariant off the run that already happens. The variable reaches one
-# level only; GIT_TRACE itself cascades, so every git a child runs at any depth
-# lands in that child's one file.
-#
-# RUN_PARALLEL_HISTORY — a file of each label's last wall time. A capped run
-# starts the slowest recorded labels first, and an unrecorded label ahead of
-# them all, so a long command is not left to run alone at the end. Every run
-# records its times. Unset means a per-user cache file shared by every
-# worktree; `off`, or CI, means no history and argument order. The order
-# changes when a command starts, never what it reports.
+# Environment, each argued in docs/development/testing.md § "The fast gates fan
+# out past the heavy-build semaphore":
+#   RUN_PARALLEL_JOBS          how many commands may run at once; unset or 0
+#                              starts every command immediately. A cap inherits
+#                              into a nested fan-out. Reaping is `wait -n -p`
+#                              (bash 5.1+, the floor check-tools.sh declares).
+#   RUN_PARALLEL_GIT_TRACE_DIR an absolute, existing directory: each child runs
+#                              under GIT_TRACE=$dir/<label>.trace. The variable
+#                              reaches one level only; GIT_TRACE itself cascades.
+#   RUN_PARALLEL_HISTORY       a file of each label's last wall time; a capped
+#                              run starts the slowest recorded labels first.
+#                              Unset means a per-user cache file; `off`, or CI,
+#                              means no history and argument order.
 #
 # Example:
 #   scripts/ci/run-parallel.sh \
@@ -185,14 +173,12 @@ reap_one() {
 timings="$(mktemp -d)"
 
 # cleanup signals only children still running: in idx_of (not yet collected by
-# reap_one) and in `jobs -rp`. bash reaps an exited child from its SIGCHLD
-# handler before `wait` collects it, so idx_of alone can name a pid the kernel
-# has already freed, and the host allocates pids fast enough to wrap within one
-# fan-out, so signalling it sends SIGTERM to an unrelated process.
-# `jobs -rp` read in the EXIT trap omits a child bash has reaped (measured on
-# bash 5.3.15). A child that exits between that read and its kill can still be
-# reaped in between; bash offers no way to close that window. It runs once, at
-# EXIT: a signal exits through on_signal, so no child is signalled twice.
+# reap_one) AND in `jobs -rp`. idx_of alone can name a pid bash already reaped
+# and the kernel has reused, so signalling it would SIGTERM an unrelated
+# process; `jobs -rp` read in the EXIT trap omits a reaped child (measured on
+# bash 5.3.15). A child exiting between that read and its kill can still be
+# reaped in between; bash cannot close that window. Runs once, at EXIT: a
+# signal exits through on_signal, so no child is signalled twice.
 #
 # shellcheck disable=SC2329 # invoked by `trap cleanup EXIT`; shellcheck 0.11 misses
 # that whenever the script ends in an explicit `exit`.
@@ -226,17 +212,14 @@ for i in "${order[@]}"; do
     if (( jobs > 0 && running >= jobs )); then
         reap_one
     fi
-    # Wrap in a subshell so $! is the subshell's PID and wait correctly reflects
-    # the pipeline's exit code (via inherited pipefail) rather than awk's.
-    # awk -v passes the label as a literal string, avoiding sed delimiter and
-    # metacharacter issues. fflush() ensures lines appear in real time.
+    # The subshell makes $! its own PID, so `wait` sees the pipeline's status
+    # (via inherited pipefail) rather than awk's. awk -v passes the label as a
+    # literal; fflush() keeps lines real-time.
     #
-    # The status is captured off the pipeline and the subshell exits on it, so
-    # nothing between the two can change the verdict — the timing write is
-    # advisory, and a full disk or an unwritable TMPDIR costs a duration rather
-    # than a gate's red or green. `date +%s` rather than SECONDS: resetting
-    # SECONDS per subshell reads to shellcheck as a lost assignment (SC2030), and
-    # the suppression would be wider than the line it covers.
+    # The subshell exits on the status captured off the pipeline, so the
+    # advisory timing write cannot change the verdict. `date +%s` rather than
+    # SECONDS: resetting SECONDS per subshell reads to shellcheck as a lost
+    # assignment (SC2030).
     (
         started="$(date +%s)"
         # Opt-in per-child git trace, so a fan-out can measure what git its

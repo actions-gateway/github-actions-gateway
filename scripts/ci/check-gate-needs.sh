@@ -1,37 +1,15 @@
 #!/usr/bin/env bash
 #
-# Reconcile every `*-gate` aggregator job's `needs:` with its workflow's job ids.
+# Reconcile every `*-gate` aggregator job's `needs:` with its workflow's job ids:
+# each job whose id ends `-gate` must `needs:` every other job in its workflow
+# that is not itself a `-gate`. A job left out runs and reports red while the
+# required check stays green; see docs/development/testing.md § "Path-gated
+# workflows: verify the heavy gates actually ran".
 #
-# A path-gated workflow reports one required check: a `*-gate` job that `needs:`
-# every real job and passes when they all did. The branch protection names the
-# gate, never the jobs, so a job left out of that list runs and reports red while
-# the required check reports green and blocks nothing. It is the same false
-# negative check-path-filters.sh exists for, arriving from the other direction: a
-# filter that omits a path makes a gate green by SKIPPING, and a `needs:` that
-# omits a job makes it green by NOT WAITING.
-#
-# One instance has shipped (`uses-pinned`, absent from unit-test.yml's
-# gate). A sweep of the aggregators found no other, so this is a recurrence
-# guard rather than a repair, which is exactly the kind that has to be mechanical:
-# the defect is invisible on a green PR, and the list grows by hand every time
-# someone adds a job.
-#
-# One assertion. For each workflow, every job whose id ends `-gate` must `needs:`
-# every other job in that workflow that is not itself a `-gate`. Gate jobs are
-# excluded from the requirement rather than forbidden: no workflow here has two,
-# and an aggregator waiting on an aggregator is a shape to decide on rather than
-# to mandate.
-#
-# Two refusals, both shapes that would otherwise pass by checking nothing: a
-# workflow directory that resolved to no files, and a tree with no `-gate` job in
-# it at all.
-#
-# One tolerance, which is the other side of the same coin: a file that has
-# disappeared between the listing and the open is skipped rather than fatal. The
-# directory is shared and unlocked, so this gate races every writer of it (a
-# rebase, a branch switch, an editor, a test probe), and a path that is
-# gone tells this gate nothing about any gate's `needs:`. A file that is still
-# there and still unreadable is a refusal, as before.
+# Exits 2 on a workflow directory that resolved to no files, on a tree with no
+# `-gate` job, and on a file that is present and unreadable. A file that
+# vanished between the listing and the open is skipped: the directory is
+# unlocked, so this gate races every writer of it.
 #
 # Usage: check-gate-needs.sh [--dir <workflows dir>]
 set -euo pipefail

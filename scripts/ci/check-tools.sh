@@ -50,15 +50,10 @@ set -euo pipefail
 shopt -s inherit_errexit
 
 # --- Tool registry ----------------------------------------------------------
-# This registry IS the project's approved set of host CLI dependencies. Keep it
-# authoritative:
-#   * Adding a tool is a project decision — surface the need to maintainers
-#     first; do NOT silently install a new host dependency to unblock a task.
-#     Once agreed, add a row here (and to CONTRIBUTING's prerequisites list when
-#     it belongs in the `required` tier) so every contributor learns to install
-#     it and `make doctor` validates it.
-#   * Go build-/codegen-time tools do NOT belong here — pin them in the vendored
-#     tools/ module (tools/tools.go, built by `make tools`) instead.
+# This registry IS the project's approved set of host CLI dependencies. Adding a
+# tool is a project decision, raised with maintainers first (CONTRIBUTING.md
+# § "Prerequisites"); Go build-/codegen-time tools go in the vendored tools/
+# module (tools/tools.go, built by `make tools`) instead.
 #
 # One line per tool:
 #   name | tier | brew pkg | apt pkg | docs url | custom cmd | min version | version cmd
@@ -69,27 +64,20 @@ shopt -s inherit_errexit
 #                        a gcloud component). Empty for the common case.
 #   min version        : the floor, compared against the first version number the
 #                        tool reports. Empty (the common case) accepts whatever
-#                        is installed; declare one only for a floor the project
-#                        actually depends on. Three forms:
+#                        is installed. Three forms:
 #                          4.4                    a dotted literal
 #                          @ci:SHELLCHECK_VERSION the lowest version
 #                                                 scripts/ci/pins.env or any
 #                                                 .github/workflows/*.yml pins
 #                                                 for that env var
 #                          @go.work               the go directive in go.work
-#                        The references exist so a floor that is really
-#                        "whatever CI runs" keeps ONE copy of the number:
-#                        updatecli bumps the pin and the floor follows. A
-#                        reference that resolves to nothing is reported as a
-#                        broken row, never as a tool that passed.
+#                        A reference keeps ONE copy of a floor that is really
+#                        "whatever CI runs". One that resolves to nothing is
+#                        reported as a broken row, never as a tool that passed.
 #   version cmd        : arguments that make the tool print its version, when
-#                        `--version` is not it (go, kubectl, helm, kubeconform
-#                        and polaris all reject that flag). Consulted only when
-#                        a floor is declared; recorded even where one is not, so
-#                        adding a floor later cannot land on a probe that has
-#                        never worked.
-# Cross-platform by construction: brew covers macOS, apt covers Debian/Ubuntu
-# and containers, and every tool carries a docs url for everything else.
+#                        `--version` is not it. Consulted only when a floor is
+#                        declared; recorded even where one is not, so a floor
+#                        added later does not land on a probe that never worked.
 #
 # Where each declared floor comes from:
 #   - bash: `wait -n -p`, which run-parallel.sh's fan-out cap reaps with,
@@ -105,13 +93,9 @@ shopt -s inherit_errexit
 # kubectl carries no floor on purpose: the charts' `kubeVersion: ">=1.35.0-0"`
 # constrains the CLUSTER, and kubectl's own skew policy is relative to whatever
 # server it talks to, so neither yields a client floor this project depends on.
-# make carries none on purpose either, and the reason is the brew column rather
-# than the dependency: GNU make installs as `gmake`, so a 4.x floor probed
-# through `make --version` stays red after this row's own install instruction is
-# followed, and macOS's 3.81 builds every target here regardless. What the
-# version DOES change is the `make -p` database, which check-tool-pins.sh parses
-# — that divergence is asserted by its own test seam and written up in
-# docs/development/testing.md § The probe is not the gate.
+# make carries none either: GNU make installs as `gmake`, so a 4.x floor probed
+# through `make --version` stays red after this row's own install instruction
+# is followed (docs/development/testing.md § "The probe is not the gate").
 tools_registry() {
   cat <<'EOF'
 bash|required|bash|bash|https://www.gnu.org/software/bash/||5.1|

@@ -1,16 +1,9 @@
 #!/usr/bin/env bash
 #
 # check-publish-digest.sh — hold publish.yml's retried image build to the one
-# digest it actually published.
-#
-# The release build is `no-cache: true`, so a second attempt rebuilds every
-# layer and its index digest does NOT match the first attempt's. Four steps bind
-# the release to that digest — the signed SLSA provenance subject, the per-arch
-# SBOM resolution, the cosign sign/attest, and the run-summary pin operators
-# copy into chart values — and a signature over the superseded index would be
-# cryptographically valid over an image the tag no longer serves. Publish runs
-# only on a v* tag, so no PR ever executes this job: a static gate is the only
-# check that can fail before a release rather than during one.
+# digest it actually published. Why a static gate, and what a superseded digest
+# costs: docs/development/testing.md § "Image builds: retry the transport,
+# never the pin".
 #
 # What this asserts:
 #   1. Both attempts exist, the retry is gated on the first attempt's outcome,
@@ -20,10 +13,9 @@
 #   2. The two attempts' `with:` blocks are identical. They are hand-kept copies,
 #      so a build-arg or a `no-cache: true` changed on one side alone means the
 #      retry publishes something the first attempt was not allowed to build.
-#   3. No step outside the resolver reads an attempt's digest. This is the whole
-#      point: with the reads centralized, a superseded digest has nowhere to
-#      reach, and a new consumer copying the pattern from a sibling step copies
-#      the resolved output because no other example remains in the file.
+#   3. No step outside the resolver reads an attempt's digest, so a superseded
+#      digest has nowhere to reach, and a new consumer copying a sibling step
+#      copies the resolved output because no other example remains in the file.
 #   4. The resolver reads both attempts, and something downstream reads the
 #      resolver. Either half missing is a gate comparing nothing.
 #

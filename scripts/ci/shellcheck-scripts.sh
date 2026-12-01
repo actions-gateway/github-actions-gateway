@@ -1,20 +1,13 @@
 #!/usr/bin/env bash
 #
 # Shellcheck every shell script in the tree outside the vendored trees and test
-# fixtures — the selection is shell_candidates in scripts/lib/common.sh. Its
-# pathspec matches recursively (git's default '*' spans '/'), so a script added
-# anywhere later is covered without re-touching the gate.
+# fixtures — the selection is shell_candidates in scripts/lib/common.sh:
+# tracked files plus untracked ones that are not gitignored, so a scratch
+# script you don't want linted goes under the gitignored tmp/.
 #
-# The file set is `git ls-files --cached --others --exclude-standard`: tracked
-# files PLUS untracked ones that are not gitignored. `--cached` alone made a
-# brand-new script invisible to its own first `make check` — a false green until
-# the commit that tracked it. So a scratch script you don't want linted
-# has to be *gitignored*, not merely left untracked: write it under the
-# gitignored tmp/ at the repo root, per the repo temp-file convention.
-#
-# Backs `make shellcheck`, mirrored by the `shellcheck` job in unit-test.yml —
-# CI pins shellcheck v0.11.0; install that version locally so verdicts match
-# (shellcheck's heuristics drift between releases).
+# Backs `make shellcheck`, mirrored by the `shellcheck` job in unit-test.yml,
+# which pins the shellcheck version; install the same one locally. Detail:
+# docs/development/testing.md § "The shellcheck gate".
 set -euo pipefail
 shopt -s inherit_errexit
 

@@ -2,18 +2,12 @@
 #
 # Fail when any present file contains a leftover merge-conflict marker line
 # (the seven-char <<<<<<< / ======= / >>>>>>> forms, or diff3's |||||||).
-# An edit-based conflict resolution can miss a marker sitting just outside
-# the text it replaced, and format-aware linters skip lines they don't
-# parse — and that combination can let a stray marker merge to main. Backs `make
-# conflict-markers-check` and the `conflict-markers` CI workflow.
-#
+# Backs `make conflict-markers-check` and the `conflict-markers` CI workflow;
+# why: docs/development/testing.md § "The conflict-marker gate".
 # Usage: check-conflict-markers.sh [file...]
-#   With no args, scans every present file — tracked, or untracked and not
-#   gitignored, so a brand-new file's markers are caught by its own first `make
-#   check` — except the vendored trees (vendor/, tools/vendor/ —
-#   third-party files may legitimately contain marker-shaped fixture lines).
-#   Explicit file args override the file set (used by
-#   check-conflict-markers-test.sh).
+#   With no args, scans every present file (tracked, or untracked and not
+#   gitignored) except the vendored trees, whose third-party files may hold
+#   marker-shaped fixture lines. Explicit file args override the file set.
 set -euo pipefail
 shopt -s inherit_errexit
 

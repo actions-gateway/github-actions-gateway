@@ -1,24 +1,13 @@
 #!/usr/bin/env python3
 """Fail a branch that adds a comment line carrying provenance instead of meaning.
 
-docs/development/code-comments.md sends four things out of a comment and into the
-commit message, the pull request, or docs/: a backlog ID, a pull request number, a
-date, and wording that narrates a change. This gate reads the comment lines a branch
-ADDED and fails on those four. Existing comments stay legal until a branch touches
-them, so there is no baseline file.
+Reads the comment lines a branch ADDED and fails on a backlog ID, a pull request
+number, a date, or wording that narrates a change. The rules and the allowed forms
+are in docs/development/code-comments.md § "What enforces this".
 
-Comments are found by lexing each file, not by searching for the comment marker: a
-`//` inside a Go string and a `#` inside a shell string, a heredoc, or a quoted YAML
-scalar are text, and a workflow `run:` block is lexed as the shell it is. Text inside
-a string is never checked, which is also the gate's blind spot: an awk or Python
-program embedded in a shell string is not read.
-
-Allowed forms:
-    TODO(Q123):                   open work, removed by the PR that closes it
-    owner/repo#123, issue URLs    an upstream reference, which resolves
-    a date beside `measured`      the upstream-behavior citation that
-    or a version                  documentation-standards.md requires
-    comment-provenance: <reason>  silences that line, visibly in the diff
+Comments are found by lexing each file, so text inside a string is never checked.
+That is also the blind spot: an awk or Python program embedded in a shell string
+is not read.
 
 Usage:
     check-comment-provenance.py [--base REV] [--report] [--all]

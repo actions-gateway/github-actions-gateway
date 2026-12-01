@@ -1,21 +1,13 @@
 #!/usr/bin/env bash
 #
-# check-dep-advisory.sh - Print a one-line reminder when a change touches Go
-# dependency files, and stay silent otherwise.
+# check-dep-advisory.sh - Print a one-line reminder when the working tree, the
+# index, or this branch's commits touch Go dependency files, and stay silent
+# otherwise. `make check` does not run the dependency-drift gates, so the line
+# points at `make deps-sync` and the CI gates that will judge the change:
+# docs/development/testing.md § "The `make check` pre-review gate".
 #
-# `make check` is the fast pre-review gate, but it deliberately does NOT run the
-# three dependency-drift gates — vendor-check and tidy-check can hit the network
-# on a cold cache, and all three already run as their own CI jobs (unit-test.yml
-# vendor-check/tidy-check, license-notices.yml). The consequence is a genuine
-# surprise: a change that edits go.mod/go.sum/vendor/go.work* can pass a green
-# `make check` locally and then fail unit-test.yml on push, one round-trip later.
-#
-# This script closes that gap the cheap way — advice, not a gate. It inspects the
-# working tree, the index, and this branch's commits that aren't on the base for
-# any dependency-file change, and if it finds one, prints a single line pointing
-# at `make deps-sync` (the one-shot remedy) and the CI gates that will judge it.
-# It NEVER fails: it is invoked as the last step of `make check` and must not turn
-# a green gate red. All git calls are read-only and offline (no fetch).
+# It NEVER fails: it is the last step of `make check` and must not turn a green
+# gate red. All git calls are read-only and offline (no fetch).
 #
 # Usage: scripts/ci/check-dep-advisory.sh   (invoked by `make check`)
 set -euo pipefail

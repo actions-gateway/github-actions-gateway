@@ -2,58 +2,39 @@
 #
 # check-template-library.sh - Reconcile the SHIPPED runner template library with
 # the set CI actually exercises, and with the rules that keep the two attached.
+# The admission rule it enforces, "only what CI exercises", is
+# docs/operations/runner-template-library.md § "What may be added to the library".
 #
-# deploy/templates/ ships golden ClusterRunnerTemplates an operator applies
-# directly. A shipped golden template is an implicit claim that it works, so the
-# library's admission rule is "only what CI exercises". That rule is worth
-# nothing if nothing enforces it: an entry added with no CI touching it looks
-# identical to a validated one, and the library rots one plausible-looking
-# addition at a time.
+# What this asserts:
 #
-# What this asserts, and why each one is a way the library rots:
-#
-#   1. Every entry directory is a well-formed library entry: template.yaml +
-#      kustomization.yaml, a single actions-gateway.com ClusterRunnerTemplate whose
-#      metadata.name IS the directory name. The name is the operator's whole
-#      interface (templateRef points at it), so a directory and a name that
-#      disagree make the README's instructions wrong.
-#   2. No entry carries the cluster-default annotation. Every entry is opt-in;
-#      choosing a cluster default is an operator decision, and a shipped default
-#      would silently apply a privileged pod shape to sets that named no
-#      template.
+#   1. Every entry directory is template.yaml + kustomization.yaml holding a
+#      single actions-gateway.com ClusterRunnerTemplate whose metadata.name IS
+#      the directory name, which is what an operator's templateRef points at.
+#   2. No entry carries the cluster-default annotation: a shipped default would
+#      apply a privileged pod shape to sets that named no template.
 #   3. Shipped == exercised, modulo INERT_ENTRIES below. An entry is exercised
 #      when a dogfood e2e overlay consumes it as a kustomize base AND that
 #      overlay is a variant scripts/dogfood/e2e-start.sh will actually select.
-#      An overlay CI cannot reach is not evidence.
-#   4. The other direction: no dogfood e2e overlay may declare its own
-#      ClusterRunnerTemplate. That is exactly how the parallel copy this change
-#      removed comes back, and a copy drifts silently because both render fine.
-#   5. A patch against a ClusterRunnerTemplate must be JSON 6902, never a
-#      strategic merge. kustomize has no schema for a CRD, so it degrades a
-#      strategic merge to an RFC 7386 JSON merge patch, which REPLACES a list
-#      wholesale instead of merging it by key: a patch naming only
-#      initContainers[0].resources drops that container's image, restartPolicy,
-#      capability set and startup probe, and renders at exit 0. Measured on
-#      kustomize v5.8.1 (kubectl 1.36).
-#   6. The library README names every entry, so a new entry cannot ship
-#      undocumented.
+#   4. No dogfood e2e overlay declares its own ClusterRunnerTemplate: a parallel
+#      copy drifts silently because both render fine.
+#   5. A patch against a ClusterRunnerTemplate is JSON 6902, never a strategic
+#      merge, which kustomize degrades to replacing a list wholesale at exit 0
+#      (same page, § "A strategic-merge patch against a custom resource deletes
+#      list entries").
+#   6. The library README names every entry.
 #   7. With kubectl present: every entry and every overlay renders, and each
-#      overlay's render is a SUPERSET of its base's load-bearing lines. This is
-#      the direct catch for rule 5's failure mode rather than its proxy — a
-#      clobbered list shows up as a base marker missing from the render.
-#      Skipped with a notice when kubectl is absent (it is `e2e`-tier in
-#      scripts/ci/check-tools.sh, so `make check` cannot require it).
+#      overlay's render is a SUPERSET of its base's load-bearing lines, the
+#      direct catch for rule 5's failure mode. Skipped with a notice when
+#      kubectl is absent (it is `e2e`-tier in scripts/ci/check-tools.sh).
 #   8. Same render: every patch `target:` (group/version/kind/name) selects a
 #      resource the overlay's render holds. kustomize skips a patch whose
-#      selector matches nothing and exits 0, so a template moved to a new
-#      apiVersion leaves the overlay's cluster specifics unapplied while rule 7
-#      still holds (the base is intact). Measured on kubectl v1.36.3.
-#   9. Every overlay sets its own workerImage to the build-capable e2e runner.
-#      No library entry sets one, so an overlay without the patch
-#      gap-fills the AGC's default runner, which has no helm, kubectl or jq, and
-#      the suite dies mid-run instead of at image pull. Read twice: from the
-#      overlay's patches, which needs no kubectl and is blind to an entry that
-#      sets the same image itself, and from the render, which is what applies.
+#      selector matches nothing and exits 0 (measured on kubectl v1.36.3), so a
+#      template moved to a new apiVersion would leave rule 7 holding.
+#   9. Every overlay sets its own workerImage to the build-capable e2e runner;
+#      without it the overlay gap-fills the AGC's default runner, which has no
+#      helm, kubectl or jq. Read twice: from the overlay's patches, which needs
+#      no kubectl and is blind to an entry that sets the image itself, and from
+#      the render, which is what applies.
 #
 # Backs `make template-library-check`; assertions in check-template-library-test.sh
 # under `make scripts-test`.
@@ -77,16 +58,14 @@ README="deploy/templates/README.md"
 RENDER=1
 
 # Library entries admitted WITHOUT a dogfood e2e overlay exercising them, each
-# with the reason it is nonetheless not an unvalidated claim. Adding to this list
-# is the deliberate act the rule exists to make visible; it is not a shortcut for
+# with the reason it is nonetheless not an unvalidated claim. Not a shortcut for
 # an entry whose e2e wiring is merely unfinished.
 #
-#   plain — carries no daemon, no capability adds, no RuntimeClass and no
-#           volumes. There is no pod shape here to validate beyond schema and
-#           CEL admission, which every entry gets on every integration run
-#           (TestTemplateLibrary_Admitted). It is also the shape the AGC's own
-#           security gap-fill is written against, so a dedicated e2e variant
-#           would exercise the provisioner rather than the template.
+#   plain — no daemon, capability adds, RuntimeClass or volumes, so there is no
+#           pod shape to validate beyond schema and CEL admission, which every
+#           entry gets on every integration run (TestTemplateLibrary_Admitted).
+#           It is also the shape the AGC's security gap-fill is written against,
+#           so an e2e variant would exercise the provisioner, not the template.
 INERT_ENTRIES=(plain)
 
 # The image scripts/dogfood/e2e-runner/Dockerfile builds. The tag moves with the
@@ -255,14 +234,11 @@ done < <(find "$OVERLAYS_DIR" -mindepth 1 -maxdepth 1 -type d | LC_ALL=C sort)
 # item names a ClusterRunnerTemplate as its own kind, or when an item targeting
 # one carries a body that is not an op list.
 #
-# Indent-aware on purpose. A plain search for `kind: ClusterRunnerTemplate`
-# inside an item matches three different things: the item's own `target.kind`,
-# the root `kind:` of a strategic-merge body, and a nested VALUE such as the
-# RunnerSet patch's `templateRef.kind`. Only the first two are this rule's
-# business, and reading the third as either is a false positive that would make
-# the correct overlay unfixable. So: items split at the two-space bullet,
-# leading `- ` normalised to spaces so an item's own keys share one indent, and
-# a body's root keys taken at the body's own minimum indent.
+# Indent-aware: `kind: ClusterRunnerTemplate` inside an item is its own
+# `target.kind`, the root `kind:` of a strategic-merge body, or a nested VALUE
+# such as the RunnerSet patch's `templateRef.kind`, and only the first two are
+# this rule's business. So items split at the two-space bullet, leading `- ` is
+# normalised to spaces, and a body's root keys are read at its minimum indent.
 check_patch_form() {
 	local kust="$1" report line
 	report="$(awk '

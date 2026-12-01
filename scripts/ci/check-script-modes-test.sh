@@ -1,18 +1,11 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/ci/check-script-modes.sh.
+# Unit tests for scripts/ci/check-script-modes.sh. Both directions get a
+# fixture that must go red, the empty selection gets its own exit status, and
+# the last case reconciles the gate against this repo's real scripts/ tree.
 #
-# Why it is tested: a mode gate is exposed to the same false green as any
-# reconciliation gate — a selection that quietly returns nothing reports "ok"
-# over an unchecked tree, and a one-way rule reports "ok" over the half it never
-# looks at. So both directions get a fixture that must go red, the empty
-# selection gets its own exit status, and the last case reconciles against this
-# repo's real scripts/ tree, which is the only assertion that would notice the
-# gate and the tree disagreeing after a refactor.
-#
-# The index-versus-filesystem split gets its own case each, because they are
-# what makes the gate catch a mode that a clone would get: a local `chmod +x`
-# that was never staged must still fail, and that is invisible to `test -x`.
+# The index and the filesystem each get a case: a local `chmod +x` that was
+# never staged must still fail, which `test -x` cannot see.
 set -euo pipefail
 shopt -s inherit_errexit
 

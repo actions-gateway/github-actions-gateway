@@ -1,25 +1,14 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/ci/check-uses-pinned.sh.
+# Unit tests for scripts/ci/check-uses-pinned.sh. Every `uses:` in the tree is
+# already a SHA, so each case breaks a fixture and asserts it is caught. The
+# reference classification is covered by the Go tests in devtools/ci/usespin;
+# asserted here is what the script adds around them:
 #
-# Every `uses:` in the tree is already a SHA, so the gate's real verdict is green
-# and stays green — which makes it unfalsifiable unless something drives it red
-# on purpose. Every case here therefore breaks a fixture and asserts it is
-# caught, the standing form of the invert-the-fix verification
-# (docs/development/testing.md § Diagnosing failures). Fixtures rather than the
-# tracked workflows, because the tracked ones are (and must stay) correct.
-#
-# The reference classification itself is exhaustively covered by the Go tests in
-# devtools/ci/usespin; what is asserted here is everything the script adds around
-# them, which is where this gate could go quietly narrow:
-#
-#   1. Exit codes end to end — 1 on a finding, 0 on a clean set. A gate that
-#      cannot report a finding through its own entry point protects nothing.
-#   2. Fail closed on a file that cannot be parsed or read: exit 2, never the 0
-#      that would let an unparseable workflow through.
-#   3. The empty-extraction tripwire. A file set yielding no `uses:` at all is an
-#      error, not a pass — that is what tells "the tree is clean" apart from "the
-#      walk stopped matching", the failure this repo has shipped before.
+#   1. Exit codes end to end — 1 on a finding, 0 on a clean set.
+#   2. Fail closed on a file that cannot be parsed or read: exit 2, never 0.
+#   3. The empty-extraction tripwire: a file set yielding no `uses:` at all is
+#      an error, which tells "the tree is clean" from "the walk stopped matching".
 #   4. Default file selection covers the whole tree, including the three
 #      cmd/gmc/.github/workflows/ scaffolding files that actionlint never sees,
 #      picks up an untracked new workflow and scans it rather than only listing
@@ -37,27 +26,13 @@ source "$REPO_ROOT/scripts/lib/common.sh"
 
 GATE="$REPO_ROOT/scripts/ci/check-uses-pinned.sh"
 FIXTURE_ROOT="$REPO_ROOT/tmp/check-uses-pinned-test.$$"
-# Group 4 needs an untracked workflow in the real tree to prove the selection
-# sees one. Two things about it are load-bearing.
-#
-# It lives under cmd/gmc/ rather than the root .github/workflows/. That root
-# directory is read concurrently by actionlint, check-gate-needs.sh and
-# check-path-filters.sh in the same `make check` fan-out. With the probe
-# churning there, 2 of 20 actionlint runs went red: one on a path its own walk
-# had just listed and was then unable to stat, one on the probe read
-# half-written (`"jobs" section is missing`). actionlint walks the directory
-# inside a third-party binary, so neither is reachable by tolerance in our own
-# readers. cmd/gmc/.github/workflows/ is in this gate's selection and in no
-# other reader's, so the probe still proves what it has to from the real tree.
-#
-# It is pinned, not tagged. A tag-pinned probe is a true finding to a
-# concurrent `make uses-pinned-check`, which failed on it in 12 of 20 runs. So
-# what group 4 takes from the probe is that default selection reaches an
-# untracked workflow AND feeds it to the scan; that a bad pin in the scanned
-# set exits 1 is group 1's subject, over an explicit file set.
-#
-# It is removed on every exit path, including a failed assertion, so a test run
-# cannot leave a stray workflow behind.
+# Group 4 needs an untracked workflow in the real tree. It lives under
+# cmd/gmc/.github/workflows/, which only this gate reads, and it is SHA-pinned,
+# so no concurrent gate in the `make check` fan-out trips on it; why both
+# matter: docs/development/testing.md § "A suite that writes into a directory
+# the fan-out reads has three ways to redden it". So group 4 asserts only that
+# default selection reaches an untracked workflow and feeds it to the scan; a
+# bad pin exiting 1 is group 1's subject. Removed on every exit path.
 PROBE="$REPO_ROOT/cmd/gmc/.github/workflows/zz-uses-pinned-test-probe.yml"
 mkdir -p "$FIXTURE_ROOT"
 trap 'rm -rf "$FIXTURE_ROOT" "$PROBE"' EXIT INT TERM

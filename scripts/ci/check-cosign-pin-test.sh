@@ -7,9 +7,6 @@
 # flags fails, and every shape that would leave the gate comparing
 # nothing refuses with rc 2 instead of reporting green.
 #
-# Both directions are asserted because the gate's own failure mode is silence:
-# a pattern that stopped matching would find no pins to compare and — without
-# the rc-2 refusals below — call every tree in step.
 # Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
 set -euo pipefail
 shopt -s inherit_errexit

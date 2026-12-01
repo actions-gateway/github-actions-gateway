@@ -306,6 +306,15 @@ One heading per slice keeps parallel PRs out of each other's hunks.
 
 #### A2-8
 
+- `scripts/ci/check-template-library.sh:8`, 31 lines, `docs/development/testing.md`
+- `scripts/ci/check-tool-pins.sh:9`, 18 lines, `docs/development/testing.md`
+- `scripts/ci/check-tools.sh:82`, 17 lines, `docs/development/bash-style.md`
+- `scripts/ci/check-publish-digest.sh:8`, 13 lines, `docs/development/testing.md`
+- `scripts/ci/check-uses-pinned.sh:9`, 6 lines, `docs/operations/release.md`
+- `scripts/ci/workflow-acting-steps-test.sh:718`, 5 lines, `docs/development/testing.md`
+- `scripts/ci/load-pins.sh:8`, 4 lines, `docs/development/dependency-updates.md`
+- `scripts/ci/check-cosign-pin.sh:16`, 3 lines, `docs/development/dependency-updates.md`
+
 #### A2-9
 
 #### A2-10

@@ -2,17 +2,10 @@
 #
 # Unit tests for scripts/ci/check-vendored-skills.sh: a vendored file
 # edited without its digest moving fails, one that matches passes, and every
-# read that would leave the gate checking nothing refuses with rc 2.
-#
-# Both directions are asserted because this gate's failure mode is silence. It
-# is a loop over the rows of a manifest, so a manifest it parsed as empty — a
-# comment-only file, a path that is not there, a row it skipped — reports every
-# file intact having compared nothing, and reads identically to a clean tree.
-# The rc-2 cases are what separate those.
-#
-# The shipped manifest is asserted too, at the end. The fixture cases prove the
-# checker works; only that one proves it is pointed at this repo's own vendored
-# files and green over them.
+# read that would leave the gate checking nothing (a comment-only manifest, a
+# missing path, a skipped row) refuses with rc 2.
+# The shipped manifest is asserted too, at the end: only that case proves the
+# checker is pointed at this repo's own vendored files and green over them.
 #
 # Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
 set -euo pipefail

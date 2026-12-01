@@ -1,32 +1,15 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/ci/check-path-filters.sh. The gate exists to fail on
-# a filter that has drifted from the repo, so every case here breaks a fixture and
-# asserts it is caught — the standing form of the invert-the-fix verification
-# (docs/development/testing.md § Diagnosing failures). Fixtures rather than the
-# tracked workflows, because the tracked ones are (and must stay) correct.
+# Unit tests for scripts/ci/check-path-filters.sh. Every case breaks a fixture
+# and asserts the gate catches it; fixtures rather than the tracked workflows,
+# because the tracked ones are (and must stay) correct.
 #
-# Seven groups:
-#
-#   1. parse_filters reads the nested YAML string faithfully — trailing comments,
-#      comment-only lines, and the dedent that ends the block.
-#   2. pattern_covers_dir counts only patterns that match a module's WHOLE tree.
-#      Its false negatives are fixable failures; a false positive would silently
-#      leave a module ungated, so the partial-cover cases are the important ones.
-#   3. literal_prefix extracts what a pattern actually pins.
-#   4. The assertions fail on a module a workspace-covering filter omits, on an
-#      unregistered filter, and on a pattern whose path no longer exists — each
-#      naming what to fix.
-#   5. Every TWICE_WRITTEN pair is held to one set of paths, in each of its three
-#      shapes: two lanes' filters compared under a scope, a push list
-#      against its changes filter, and a
-#      pull_request list against a push list. A stale side fails too.
-#   6. The trigger-list parsers read `on.push.paths` and `on.pull_request.paths`
-#      out of real YAML, and every trigger list that shares a workflow with
-#      another list must be registered — a single list must not be.
-#   7. A `**` sits where picomatch still expands it. Both sides are pinned: the
-#      sound shapes must not be flagged (a false positive fails the tracked
-#      tree, which carries '**.go') and the degraded one must be.
+# Seven groups: parse_filters, pattern_covers_dir, literal_prefix, the module,
+# registry and live-path assertions, the TWICE_WRITTEN pairs in each of their
+# three shapes, the trigger-list parsers, and globstar placement. The cases
+# that matter most are the partial covers in group 2 (a false positive there
+# leaves a module ungated) and the sound `**` shapes in group 7 (a false
+# positive there fails the tracked tree, which carries '**.go').
 #
 # Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
 set -euo pipefail

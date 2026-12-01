@@ -1,33 +1,13 @@
 #!/usr/bin/env bash
 #
-# check-fixture-maintenance.sh — hold every scripts/ suite to the invariant that
-# a throwaway fixture repo never spawns background git.
+# check-fixture-maintenance.sh — fail when a scripts/ suite's throwaway fixture
+# repo spawned background git (docs/development/testing.md § "A fixture repo
+# must not run background git").
 #
-# Usage:
-#   scripts/ci/check-fixture-maintenance.sh <trace-dir>
-#
-# <trace-dir> holds one GIT_TRACE file per suite, written by run-parallel.sh
-# under RUN_PARALLEL_GIT_TRACE_DIR. Reading a run that already happens is the
-# whole point: the suites are already `make check`'s slowest fast gate, and a
-# second pass over them to measure this would double that for one assertion.
-#
-# Git spawns `git maintenance run --auto --detach` from commit, merge, fetch, am
-# and pull unless `maintenance.auto false` is set on the repo. Detached, it
-# outlives the command that started it and runs while the next one writes to the
-# same fixture; once the fixture crosses gc.auto it reaches a prune that removes
-# an object fanout directory between the next command's mkdir and the open under
-# it — `unable to create temporary file`, exit 128, green on rerun.
-#
-# The assertion is on behaviour, never on the config key: a suite that sets the
-# key and greps for the key has tested its own setup. It also reaches the one
-# suite no text query can: pr-requeue-eligible-test.sh drives git from embedded
-# Python as git(["init", "-q", "-b", "main"], repo), so no search for a command
-# string sees its fixture.
-#
-# Refuses with rc 2 rather than reporting a clean tier whenever the evidence
-# cannot bear the verdict: a missing directory, or no trace carrying any git at
-# all. A loop over an empty directory reports zero spawns and exits 0, which is
-# exactly what a gate whose wiring has silently come undone looks like.
+# Usage: scripts/ci/check-fixture-maintenance.sh <trace-dir>
+#   <trace-dir> holds one GIT_TRACE file per suite, written by run-parallel.sh
+#   under RUN_PARALLEL_GIT_TRACE_DIR. Exits 2 when it is missing or no trace
+#   carries any git at all, which would otherwise read as a clean tier.
 
 set -euo pipefail
 shopt -s inherit_errexit

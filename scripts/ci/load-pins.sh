@@ -1,19 +1,14 @@
 #!/usr/bin/env bash
 #
-# load-pins.sh — export scripts/ci/pins.env to the current GitHub Actions job.
+# load-pins.sh — export scripts/ci/pins.env to the current GitHub Actions job:
+# every key becomes a job env var (via $GITHUB_ENV) and a step output (via
+# $GITHUB_OUTPUT). Run it as a step with `id: pins`; when to read which form:
+# docs/development/dependency-updates.md § "Why CI's tool pins live in `pins.env`".
 #
-# Every key becomes a job env var (via $GITHUB_ENV) for `run:` steps, and a step
-# output (via $GITHUB_OUTPUT) for expressions. Run it as a step with `id: pins`
-# and reference `steps.pins.outputs.<KEY>` in `with:`, cache keys and step
-# names: actionlint rejects a reference to a step id the job does not define, so
-# a job that forgot to load the pins fails the gate instead of expanding
-# `env.<KEY>` to an empty string, which an action such as cosign-installer
-# reads as "use your default".
-#
-# The file reaches $GITHUB_ENV, which can set anything a later step inherits
-# (PATH, LD_PRELOAD, BASH_ENV), so each line is held to a key ending in
-# _VERSION, _SHA256 or _IMAGE and a value with no whitespace or shell syntax.
-# A malformed line, a duplicate key or an empty file fails the job.
+# $GITHUB_ENV can set anything a later step inherits (PATH, LD_PRELOAD,
+# BASH_ENV), so each line is held to a key ending in _VERSION, _SHA256 or
+# _IMAGE and a value with no whitespace or shell syntax. A malformed line, a
+# duplicate key or an empty file fails the job.
 #
 # Usage: load-pins.sh [path/to/pins.env]
 set -euo pipefail

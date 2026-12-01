@@ -3,25 +3,14 @@
 # Unit tests for scripts/ci/run-parallel.sh — the fan-out behind `make check`,
 # `make status-gates` and `make scripts-test`.
 #
-# The load-bearing claim is that a failure is attributable, and attributable to
-# the right thing: output stays labeled, every pid is waited so a red suite is
-# never collateral from a sibling, and the summary carries each failure's exit
-# status. The status is what tells an assertion failure (small rc) apart from a
-# command the kernel killed (128+n; 137 is the OOM killer's) or one that was
-# never found (127). Five flakes in this family went undiagnosed while the
-# summary named only a label.
+# Pinned: output stays labeled, every pid is waited so a red suite is never
+# collateral from a sibling, and the summary carries each failure's exit
+# status. A signal death is reported under KILLED and exits with its own 128+n
+# status, never as FAILED and never silenced. Every run reports per-label
+# seconds slowest-first, and the timing costs no verdict: a failure, a kill and
+# a missing command each keep their status while gaining a duration.
 #
-# The status also decides the verdict: a signal death is reported under KILLED
-# and exits with its own 128+n status, because it reached no verdict and is not
-# a defect to go and read. The cases below pin both halves, since
-# silencing a kill and calling it a failure are both wrong.
-#
-# Wall time is the second claim: a fan-out's total is its slowest member,
-# so every run reports per-label seconds slowest-first. The timing sits inside
-# the same subshell whose exit status `wait` collects, so the cases below pin
-# that it costs no verdict — a failure, a kill and a missing command each keep
-# their status while gaining a duration.
-#
+# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
 # Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
 set -euo pipefail
 shopt -s inherit_errexit

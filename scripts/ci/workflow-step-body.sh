@@ -1,24 +1,9 @@
 #!/usr/bin/env bash
 #
-# workflow-step-body.sh — print one workflow step's `run:` body, dedented, so a
-# driver can execute it.
-#
-# `make check` runs targets over the tree and no target enters a workflow step's
-# shell, so a `run:` body is first executed by the runner on the event that
-# triggers it. For the eleven workflows with no `pull_request` trigger — measured
-# by parsing each `on:` block, not by grepping, since release-freeze-watch.yml
-# names `pull_request` only in a comment — that first execution is after merge,
-# or at a `v*` tag for publish.yml. Neither actionlint nor shellcheck's
-# integration executes a body, so a defect in what the script DECIDES is
-# invisible to both: release-freeze-watch.yml reached review classifying its
-# delegate's crash codes with `-eq 2` where they are 2 and above, and 7, 126 and
-# 137 each fell through to the report step and opened an issue retiring a
-# candidate nothing had measured.
-#
-# This is the extraction half. It reads the body out of the YAML through the
-# block-scalar dedent so a driver can run it under `bash -e -o pipefail`, the
-# shell Actions uses for a `run:` step, with stubs for whatever the body shells
-# out to. scripts/ci/workflow-acting-steps-test.sh is that driver.
+# workflow-step-body.sh — print one workflow step's `run:` body, dedented
+# through the block scalar, so a driver can execute it with stubs for whatever
+# the body shells out to. scripts/ci/workflow-acting-steps-test.sh is that
+# driver; why: docs/development/testing.md § "Driving a workflow `run:` body".
 #
 # Usage:
 #   workflow-step-body.sh WORKFLOW SELECTOR
@@ -32,9 +17,8 @@
 #   * the step has no `run:` (a `uses:` step has no shell to drive);
 #   * the body is a folded scalar (`>`), whose line joining this does not model;
 #   * the body carries a `${{ }}` expression, which the runner substitutes
-#     BEFORE bash sees it — so what a driver ran would not be what runs in CI.
-#     Steps that take their inputs through `env:` are drivable; ones that
-#     interpolate into the script text are not, and saying so is the point.
+#     BEFORE bash sees it. Steps that take their inputs through `env:` are
+#     drivable; ones that interpolate into the script text are not.
 set -euo pipefail
 shopt -s inherit_errexit
 

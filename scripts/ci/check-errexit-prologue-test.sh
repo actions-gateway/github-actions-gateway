@@ -1,14 +1,8 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/ci/check-errexit-prologue.sh. Both directions
-# are asserted: a script missing `shopt -s inherit_errexit` after its
-# `set -euo pipefail` must fail the gate, and every legal shape must pass — a
-# rule that stops matching fails as silently as one that matches everything,
-# and this gate exists precisely because a silent pass is the bug class.
-#
-# The no-args selection is exercised in a throwaway repo, including the case the
-# gate guards explicitly: a selection that returns nothing must fail rather than
-# report success over zero files.
+# Unit tests for scripts/ci/check-errexit-prologue.sh, both directions: a script
+# missing `shopt -s inherit_errexit` after `set -euo pipefail` must fail, every
+# legal shape must pass, and an empty no-args selection must fail, not pass.
 # Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
 #
 # File-wide: every fixture body is the source text of another script, so a

@@ -1,33 +1,17 @@
 #!/usr/bin/env bash
 #
 # q822-fs-probe.sh — reads how `go build -o` reaches its destination on this
-# runner. Dispatch-only, driven by .github/workflows/q822-fs-probe.yml; it is
-# an instrument, not a gate, and never fails on what it measures.
+# runner: a rename, or the unlink-and-copy go falls back to across filesystems.
+# Dispatch-only, driven by .github/workflows/q822-fs-probe.yml; it is an
+# instrument, not a gate, and never fails on what it measures. What the copy
+# path costs a concurrent exec: docs/development/testing.md § "The fast gates
+# fan out past the heavy-build semaphore".
 #
-# WHY. The pre-fix merge drivers all built into one shared .build/mergedriver
-# and exec'd it, so a second driver rebuilding under a concurrent exec could
-# strike the destination mid-exec. That is a hazard only on go's copy path: go
-# links into its temp work dir and then calls moveOrCopyFile, which is
-# os.Rename when work dir and destination share a filesystem, and an unlink
-# plus a stream copy when they do not. The copy is what opens the window —
-# ETXTBSY while the new image is open for writing, ENOENT between the unlink
-# and the create. Reproduced independently at 99.8% on a forced cross-device
-# layout; whether any runner here takes that path is what this reads.
-#
-# The fix does not depend on the answer: it builds to a private temp path in
-# the destination directory and renames within that directory, which is atomic
-# on any filesystem. This settles whether the pre-fix code was ever hazardous
-# in CI or only on a layout no runner has.
-#
-# WHAT IT READS. go branches on os.Rename failing with EXDEV, so the probe
-# takes that condition directly rather than inferring it from go's internals:
-# it attempts a real link/rename from go's work dir into .build/ and reports
-# which way it went. The device ids are printed beside it as the explanation.
-#
-# Deliberately NOT read by inode: go's copy branch unlinks the destination
-# before creating it, so a placed file is a fresh inode on both paths and an
-# inode comparison cannot tell them apart. GNU coreutils and Linux only, which
-# is what both runner types are.
+# It attempts a real link/rename from go's work dir into .build/ and reports
+# which way it went, with the device ids beside it. Not read by inode: go's
+# copy branch unlinks the destination first, so a placed file is a fresh inode
+# on both paths. GNU coreutils and Linux only, which is what both runner types
+# are.
 
 set -euo pipefail
 shopt -s inherit_errexit
