@@ -452,7 +452,7 @@ Measured 2026-09-16 over `make scripts-test`, 63% of the fan-out's CPU was syste
 Neither lane this repo runs sets a quota: every job is `ubuntu-latest` unless a `workflow_dispatch` routes it to `gag-ci-scaleset`, whose RunnerTemplate takes CPU requests with no limit on purpose, so a worker bursts to its whole node.
 A lane whose template set `limits.cpu`, as `deploy/templates/kata-dind` does, would need `compute_ci_jobs` re-derived from the quota.
 
-`fanout-jobs` is the only `local-throttle.sh` verb that answers on CI.
+`fanout-jobs` is the only build-sizing verb of `local-throttle.sh` that answers on CI; `workers`, which sizes sessions, answers everywhere.
 `jobs`, the QoS prefix, the lock and the slot count stay off there, because each protects a desktop or arbitrates between sibling sessions, and a runner has neither.
 
 Capping cuts per-suite inflation and is not known to cut the job's wall time; those are different quantities and this row's evidence only reaches the first.
@@ -1687,7 +1687,7 @@ It reads that registry rather than keeping a list of its own, so a tier added th
 It matches at command position, and peels an allowlist of wrappers first, so a tier behind `timeout`, `nice`, `stdbuf`, `xargs`, `env` or a `bash -c` body is still seen; nested shells are followed to a depth of three (`MAX_NESTING` in the hook), and past that it stops looking and says nothing, so a launch buried deeper escapes.
 Everything off the registry (`make check`, an ad-hoc `go test`) is still the prose rule above and nothing more.
 This is the half foreground-guard leaves open: that guard denies a *foreground* heavy tier and names `run_in_background: true` as the fix, then exempts the backgrounded form outright (measured 2026-09-16 against foreground-guard 0.7.0 by driving its hook), so the launch that needs the handle is the one it passes silently.
-The same measurement showed the registry's `hint` field reaching only the foreground deny, so it is not a way to carry this instruction.
+The same measurement showed that file's top-level `hint` reaching only the poll and watch denies, not the slow-command one, so it is not a way to carry this instruction.
 
 Why a hook, and why this shape:
 

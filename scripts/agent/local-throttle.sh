@@ -14,7 +14,8 @@
 # `jobs`, `prefix`, `lockfile` and `slots` print nothing unless throttling is
 # active: macOS, or Linux with DISPLAY or WAYLAND_DISPLAY set, and in both
 # cases CI unset and GAG_LOCAL_THROTTLE not `off`. `fanout-jobs` also answers
-# on CI, and `workers` answers everywhere. Exit 2 on an unknown verb.
+# on CI, and `workers` answers everywhere. An unknown verb exits 2 while
+# throttling is active; otherwise it prints nothing and exits 0.
 #
 # Environment:
 #   GAG_LOCAL_THROTTLE=off   local opt-out
