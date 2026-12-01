@@ -2,34 +2,13 @@ name: publish
 
 # Build, push, sign, and SBOM-attest the eight first-party images on a release.
 #
-# Images are MULTI-ARCH (linux/amd64 + linux/arm64): each push produces an
-# OCI image index, and the digest recorded everywhere (signature, run summary,
-# chart pins) is the INDEX digest — the kubelet resolves the per-arch manifest
-# from it at pull time. The Dockerfiles cross-compile Go in a $BUILDPLATFORM
-# builder stage and the runtime stages are COPY-only, so no QEMU setup is needed.
+# Images are multi-arch and every recorded digest is the INDEX digest. Signing,
+# SBOM attestation and SLSA build provenance are all keyless (GitHub OIDC ->
+# Fulcio -> Rekor): no signing key and no stored secret. See
+# docs/operations/release.md § What a release produces.
 #
-# Signing is KEYLESS (sigstore/Fulcio via GitHub Actions OIDC, id-token: write):
-# cosign exchanges the short-lived OIDC token for an ephemeral Fulcio certificate
-# and records the signature in the public Rekor transparency log. There is NO
-# long-lived signing key and NO stored signing secret — the project forbids
-# secrets-as-config, and keyless is the secure-by-default approach. Each image is
-# signed RECURSIVELY (the index and every per-arch manifest), and an SPDX-JSON
-# SBOM (generated with syft, one per architecture) is attached to each per-arch
-# manifest as a cosign attestation, itself keyless-signed.
-#
-# A signed SLSA BUILD-PROVENANCE attestation (actions/attest-build-provenance)
-# is also attached to each image's index digest as an OCI referrer. It
-# travels the SAME keyless path — ambient OIDC → Fulcio cert → Rekor — so the
-# provenance is authenticated (SLSA Build L2), not the unsigned, overwritable
-# attestation buildx emits by default (which we disable). Reaching SLSA Build
-# L3 would additionally need an isolated reusable-workflow builder.
-#
-# This runs ONLY on a v* tag push (or manual dispatch) — i.e. on PUBLISH, not on
-# PRs. PR CI (security-scan.yml) builds each image and generates its SBOM so that
-# path can't silently break, but it does NOT push, sign, or attest: signing needs
-# a registry push and the ambient OIDC identity that only this workflow has. PR CI
-# therefore does not exercise the cosign sign/attest steps — they are first
-# exercised when a tag is published.
+# Runs only on a v* tag push or manual dispatch, so no PR exercises the cosign
+# sign/attest steps (docs/operations/release.md § PR CI vs publish).
 on:
   push:
     tags: ['v*']
@@ -50,30 +29,15 @@ env:
   # COSIGN_VERSION) and loaded per job by its `pins` step.
 
 jobs:
-  # Stop-ship gate, ahead of every publishing job. A stable tag push makes
-  # pages.yml deploy THAT TAG's docs wholesale, so whatever the docs-site announce
-  # bar renders at tag time is what the released version advertises, permanently,
-  # and no later fix to `main` reaches it. Relying on the release checklist did not
-  # work: all three stable tags shipped a stale banner (v1.0.0 still said
-  # "Alpha - pre-1.0", v1.1.0 and v1.2.0 both said "v1.0.0 is here"), which left
-  # the site's default landing page advertising a two-releases-old version until
-  # it was caught by hand.
+  # Stop-ship gate, ahead of every publishing job. A stable tag publishes that
+  # tag's docs permanently, so this builds the site the way pages.yml will and
+  # asserts the RENDERED announce bar names this tag before any image is pushed
+  # (docs/development/website.md § The announce bar). The expected version is
+  # recomputed in shell, independently of the hook, so this stays a check
+  # rather than a restatement of the code under test.
   #
-  # The version is DERIVED from the git tags at build time (see
-  # hooks/release_version.py), so no hand-edited string is left to forget. This
-  # gate proves that derivation rather than trusting it: it builds the site the
-  # same way pages.yml will and asserts the RENDERED banner names this tag. A hook
-  # that resolves nothing (tags not fetched, git unavailable) falls back to a
-  # version-free banner, and a template regression drops the version entirely.
-  # Both fail here, before any image is pushed, rather than on the deployed site.
-  # The expected version is recomputed in shell, independently of the hook, so
-  # this stays a check rather than a restatement of the code under test.
-  #
-  # Prereleases are exempt: pages.yml publishes no docs for them, and the banner
-  # names the newest GA release rather than churning through every RC. A backport
-  # tag is exempt for the same reason pages.yml leaves the `stable` alias alone:
-  # the banner advertises the NEWEST release, so a v1.2.5 cut after v1.3.0
-  # correctly renders v1.3.0.
+  # Prereleases are exempt: pages.yml publishes no docs for them. A backport
+  # tag is exempt because the banner advertises the NEWEST release.
   announce-bar:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -129,30 +93,14 @@ jobs:
           echo "Rendered announce bar names ${tag}."
 
   # Second stop-ship gate, ahead of every publishing job: does a candidate that
-  # actually passed the dogfood validation cover this tag?
+  # passed the dogfood validation cover this tag? It reads the evidence
+  # artifact each validate-candidate.yml run on main uploads, never the newest
+  # prerelease tag, which may have spent no validation at all. See
+  # docs/operations/release.md § The gate records its verdict, and publish
+  # reads it.
   #
-  # The freeze rule between a validated candidate and the stable tag had two
-  # halves and only one was ever machine-checked. release-freeze-watch.yml asks
-  # whether the released surface moved after the newest PRERELEASE tag; nothing
-  # asked whether that candidate was ever validated. The validated one was named
-  # in prose — release notes, a plan doc — so promoting the wrong one could not
-  # fail anything.
-  #
-  # Newest-RC is the reading that suggests itself and it is unsafe. `v1.5.0-rc.2`
-  # was tagged and published having spent no validation at all
-  # (docs/postmortems/2026-08-15-rc2-tagged-a-stale-commit.md), and a gate keyed on
-  # the newest prerelease accepts whatever is newest, validated or not. What
-  # superseded rc.2 was a person questioning the tag's commit directly. This reads
-  # the CI gate's own evidence instead: the artifact each
-  # validate-candidate.yml run on main uploads, naming the candidate's commit and
-  # every gate leg that passed. Only main's workflow can put one there, so unlike
-  # the pushable `refs/validated/` marker it replaces, it is the gate's verdict
-  # rather than a record of one. It closes a promote with no validation behind it
-  # before an image is pushed, rather than at the pre-flight somebody may skip.
-  #
-  # Prereleases are exempt: a candidate is the thing that gets validated, so
-  # asking this of one is the wrong question. The check makes that call itself,
-  # with publish.yml's own prerelease test.
+  # Prereleases are exempt: a candidate is the thing that gets validated. The
+  # check makes that call itself, with publish.yml's own prerelease test.
   validated-candidate:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -266,21 +214,11 @@ jobs:
           tags: |
             type=raw,value=${{ steps.tag.outputs.tag }}
             type=sha,format=long
-      # Two attempts, and exactly one digest. The base-image pull inside the
-      # build reaches the registry with no retry of its own: measured 2026-08-14,
-      # a security-scan shard 403'd HEAD-ing the pinned distroless
-      # digest while three siblings pulled that same digest green in the same run.
-      # Same digest, different result, is the transport failing, so the
-      # retry is on the transport and the Dockerfile's pins are untouched.
-      #
-      # This is NOT a copy of that security-scan retry, because this build pushes
-      # and is `no-cache: true`: attempt 2 rebuilds every layer, so its index
-      # digest does not match attempt 1's. Signing attempt 1's digest after
-      # attempt 2 republished the tag would mint a valid signature over an index
-      # the tag no longer serves. So no step downstream reads an attempt's digest
-      # at all: the attempts feed `Resolve the published index digest` below,
-      # every consumer reads that step's output, and `make publish-digest-check`
-      # fails the build if a new step reaches past it.
+      # Two attempts, and exactly one digest: the build's base-image pull has no
+      # retry of its own, and a `no-cache: true` retry republishes the tag under
+      # a different index digest. So no step downstream reads an attempt's
+      # digest: both feed `Resolve the published index digest` below, and
+      # `make publish-digest-check` fails the build if a step reaches past it.
       # See docs/development/testing.md#image-builds-retry-the-transport-never-the-pin
       - name: Build and push ${{ matrix.name }}
         id: build
@@ -360,15 +298,9 @@ jobs:
         id: image
         # The ONE place an attempt's digest is read; everything downstream binds
         # to this output. Selection is on the first attempt's OUTCOME, never on
-        # whichever output happens to be non-empty: a `${RETRY:-${FIRST}}`
-        # fallback would quietly sign attempt 1's superseded index whenever
-        # attempt 2 pushed but reported no digest, which is the one failure this
-        # indirection exists to make unreachable. A retried build that yields no
-        # usable digest fails the job here instead, before anything is signed.
-        #
-        # A first attempt that pushed an index and then failed leaves that index
-        # in GHCR untagged. Nothing references it, nothing signs it, and the tag
-        # serves the retry's; GHCR reaps untagged manifests on its own.
+        # whichever output happens to be non-empty, so a retried build that
+        # yields no usable digest fails here before anything is signed. See
+        # docs/development/testing.md#image-builds-retry-the-transport-never-the-pin
         env:
           RETRIED: ${{ steps.build.outcome == 'failure' }}
           FIRST_DIGEST: ${{ steps.build.outputs.digest }}
@@ -389,16 +321,11 @@ jobs:
           echo "resolved published index digest ${digest}"
           echo "digest=${digest}" >> "${GITHUB_OUTPUT}"
       - name: Attest build provenance (signed, keyless)
-        # Signed SLSA build-provenance for the pushed multi-arch INDEX (the digest
-        # operators pin). KEYLESS, mirroring the cosign flow: the action mints the
-        # ambient GitHub OIDC token (id-token: write), exchanges it for a
-        # short-lived Fulcio cert, and records the in-toto SLSA provenance
-        # predicate in Rekor — no key material. push-to-registry attaches the
-        # attestation to GHCR as an OCI referrer of the index digest (needs
-        # packages: write + attestations: write), so a consumer resolves it from
-        # the same ref. This authenticated provenance — not buildx's unsigned
-        # default (disabled above) — is what backs the images' SLSA claim
-        # (SLSA Build L2; see docs/operations/release.md).
+        # Signed SLSA build-provenance for the pushed multi-arch INDEX, keyless
+        # like the cosign flow. push-to-registry attaches it to GHCR as an OCI
+        # referrer of the index digest, which needs packages: write +
+        # attestations: write. This, not buildx's unsigned default (disabled
+        # above), backs the SLSA Build L2 claim in docs/operations/release.md.
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-name: ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.name }}
@@ -413,12 +340,9 @@ jobs:
           # signed.
           cosign-release: ${{ steps.pins.outputs.COSIGN_VERSION }}
       - name: Install syft
-        # Installed from the pinned release rather than via
-        # anchore/sbom-action/download-syft: that action fetches anchore's
-        # install.sh from raw.githubusercontent and runs it with NO retry, so a
-        # single transient CDN denial failed the step outright.
-        # download-verified.sh retries and refuses to write bytes that miss
-        # SYFT_SHA256, so the flake is absorbed without loosening what runs.
+        # Installed from the pinned release through download-verified.sh, which
+        # retries and refuses bytes that miss SYFT_SHA256
+        # (docs/operations/release.md § Actions are pinned to full commit SHAs).
         #
         # No sbom-action scan mode either way: it has no per-platform option, and
         # a single syft scan of a multi-arch index silently picks ONE platform —
@@ -474,22 +398,15 @@ jobs:
           DIGEST_ARM64: ${{ steps.sbom.outputs.digest-arm64 }}
         run: |
           set -euo pipefail
-          # Keyless: cosign reads the ambient GitHub OIDC token (id-token: write),
-          # obtains a short-lived Fulcio cert, and logs to Rekor. No key material.
-          # scripts/fetch/retry.sh absorbs transient GHCR push errors (HTTP/2
-          # INTERNAL_ERROR / 5xx) — sign and attest are idempotent.
+          # Keyless (id-token: write). scripts/fetch/retry.sh absorbs transient
+          # GHCR push errors; sign and attest are idempotent.
           #
           # --new-bundle-format=false --use-signing-config=false, on every sign,
           # attest and sign-blob in this file, keep cosign v3 writing the v2
-          # format operators and Flux verify: v3.1.4's default stores image
-          # signatures as OCI referrers, which cosign v2.5.2 reports as "no
-          # signatures found" (measured). The flags are deprecated in v3,
-          # so a cosign that drops them fails here, at signing, rather than at an
-          # operator's verify. `make cosign-pin-check` requires both.
-          #
-          # --recursive signs the index AND each per-arch child manifest, so
-          # `cosign verify` succeeds against the index digest (what operators
-          # pin) and against the per-arch digest a kubelet reports as imageID.
+          # format operators and Flux verify; `make cosign-pin-check` requires
+          # both (docs/operations/release.md § Build inputs and the signer
+          # binary are integrity-checked). --recursive signs the index AND each
+          # per-arch manifest, the digest a kubelet reports as imageID.
           scripts/fetch/retry.sh cosign sign --yes --new-bundle-format=false --use-signing-config=false --recursive "${IMAGE}@${INDEX_DIGEST}"
           # Each arch's SBOM is attested onto that arch's manifest digest — the
           # precise binding. Note `cosign verify-attestation` therefore targets
@@ -717,22 +634,14 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          # Have publish.yml write the whole Release instead of leaving a
-          # minimal, wrong-flag one for a maintainer to fix by hand. The pipeline
-          # already holds every piece of data:
-          #   - the eight immutable multi-arch INDEX digests operators pin to,
-          #     resolved straight from the just-pushed tag (never the floating tag
-          #     after the fact) — same ref the "Record published digest" summary
-          #     bullets carry;
-          #   - the one-line `make verify-release` command that checks every
-          #     signature + SLSA provenance;
-          #   - a changelog, via gh's --generate-notes (auto-detects the previous
-          #     tag and appends a compare link after our curated block);
-          # and the tag-derived --prerelease flag so an RC is never mislabelled GA.
+          # Write the whole Release: the eight INDEX digests operators pin to,
+          # resolved from the just-pushed tag, the `make verify-release`
+          # command, gh's --generate-notes changelog, and the tag-derived
+          # --prerelease flag so an RC is never mislabelled GA.
           #
           # Guard: create ONLY if the tag has no Release yet, so a maintainer who
-          # curated notes ahead of the tag is never clobbered. When absent, this is
-          # the authoritative create; the v2-CRD asset step below only uploads.
+          # curated notes ahead of the tag is never clobbered. The v2-CRD asset
+          # step below only uploads.
           if gh release view "${TAG}" --repo "${REPO}" >/dev/null 2>&1; then
             echo "release ${TAG} already exists; leaving its notes and flags untouched"
             exit 0
@@ -783,16 +692,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          # A helm-free manual install path: the opt-in v2 CRD chart is too
-          # large to `helm install` (its release Secret exceeds the 1 MiB limit), so
-          # operators apply the rendered CRDs server-side. Ship that render as a
-          # signed release asset so the manual path is a single command with no helm
-          # or chart checkout:
-          #   kubectl apply --server-side -f <release-url>/actions-gateway-crds-v2.yaml
-          # Keyless-signed via the SAME Fulcio/Rekor path as the charts
-          # (sign-blob → a Sigstore bundle that `cosign verify-blob --bundle` checks
-          # with no key material), answering the "release assets are mutable" note in
-          # release.md.
+          # The opt-in v2 CRD chart is too large to `helm install` (its release
+          # Secret exceeds the 1 MiB limit), so ship its render as a release
+          # asset operators apply server-side, keyless-signed via the SAME
+          # Fulcio/Rekor path as the charts (docs/operations/install.md).
           out="${RUNNER_TEMP}/actions-gateway-crds-v2.yaml"
           helm template actions-gateway-crds-v2 charts/actions-gateway-crds-v2 \
             --namespace gmc-system > "${out}"

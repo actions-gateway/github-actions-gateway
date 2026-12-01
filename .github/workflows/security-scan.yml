@@ -126,23 +126,14 @@ jobs:
       - name: run govulncheck across workspace modules
         run: make vulncheck
 
-  # Build each image, scan it, and generate its SBOM. One matrix leg per image
-  # (a named stage of the root Dockerfile) so a finding points straight at the
-  # offending image and the builds run in parallel. The SBOM is generated
-  # from the same build, a PR-time check so SBOM generation can't silently break
-  # before a release. It is uploaded as a build artifact only; SIGNING and
-  # attaching the SBOM as a cosign attestation to a PUBLISHED image happen in
-  # publish.yml (needs a registry push + OIDC), never on PRs.
+  # Build each image, scan it, and generate its SBOM: one matrix leg per image
+  # (a named stage of the root Dockerfile). The SBOM is uploaded as a build
+  # artifact only; signing and attesting happen in publish.yml, never on PRs.
   #
-  # exit-code per leg: the images we build FROM a minimal/distroless base
-  # block the PR (exit-code 1) — their only packages are ones we chose, so a
-  # finding is actionable here. The worker image is built FROM the upstream
-  # ghcr.io/actions/actions-runner and inherits dozens of HIGH/CRITICAL CVEs in
-  # the bundled node20 runtime and the runner's own Go binaries that we cannot
-  # fix without forking the runner. Gating PRs on those would red-gate unrelated
-  # work, so worker is report-only (exit-code 0): findings are printed for
-  # visibility but never block. Runner-base CVEs are addressed by bumping the
-  # pinned tag, which the dependabot 'docker' ecosystem tracks.
+  # exit-code per leg: images built FROM a minimal/distroless base block the
+  # PR; the worker image inherits upstream actions-runner CVEs this repo cannot
+  # fix, so it is report-only. See docs/development/testing.md § Security
+  # scanning.
   # TODO(Q70): make the worker leg blocking once its upstream base scans clean.
   trivy:
     needs: [changes]
@@ -152,17 +143,15 @@ jobs:
     permissions:
       contents: read
     env:
-      # BUILDKIT_IMAGE (the digest-pinned builder image) and SYFT_VERSION +
-      # SYFT_SHA256 come from scripts/ci/pins.env, loaded by the `pins` step.
+      # BUILDKIT_IMAGE, SYFT_VERSION and SYFT_SHA256 come from
+      # scripts/ci/pins.env, loaded by the `pins` step.
       #
-      # Local-only tag the cached builder image is restored under, and what the
-      # buildx driver below boots from. `docker load` cannot restore a manifest
-      # digest, so ${BUILDKIT_IMAGE} itself would never resolve from the cache
-      # (see scripts/fetch/prepull-image-cached.sh). The pin is not weakened:
-      # the cold-path pull is still digest-verified against ${BUILDKIT_IMAGE} and
-      # the cache key below carries that digest, so this tag can only ever name
-      # the bytes that pin selected. Keep BUILDKIT_IMAGE as the source of truth —
-      # updatecli.d/buildkit.yaml bumps it by name.
+      # Local-only tag the cached builder image is restored under: `docker load`
+      # cannot restore a manifest digest, so ${BUILDKIT_IMAGE} would never
+      # resolve from the cache. The pin is not weakened; BUILDKIT_IMAGE stays
+      # the source of truth, bumped by name by updatecli.d/buildkit.yaml. See
+      # docs/development/testing.md § Registry pulls: always via
+      # `pull-image-with-retry.sh`.
       BUILDKIT_LOCAL_IMAGE: local/buildkit:pinned
     strategy:
       fail-fast: false
@@ -238,16 +227,11 @@ jobs:
           scripts/fetch/prepull-image-cached.sh \
             "${BUILDKIT_IMAGE}" /tmp/buildkit-image "${BUILDKIT_LOCAL_IMAGE}"
       - name: Create buildx builder from the pre-pulled image
-        # Pin the builder to the buildkit image pre-pulled above so the boot
-        # uses the local cache instead of pulling from Docker Hub. See the
-        # BUILDKIT_LOCAL_IMAGE note on the job env for why this is the local
-        # tag and not the digest-pinned ref.
-        #
-        # Created here rather than by the action's driver-opts: since v4.4.0 the
-        # action runs `docker pull` on the driver-opts image before creating a
-        # builder, which a local-only tag cannot satisfy (pull access
-        # denied for local/buildkit). It skips that pull for a builder that
-        # already exists, and buildx's own boot falls back to the local image.
+        # Boots the builder from the local tag (see BUILDKIT_LOCAL_IMAGE on the
+        # job env). Created here rather than by the action's driver-opts: since
+        # v4.4.0 the action runs `docker pull` on the driver-opts image, which a
+        # local-only tag cannot satisfy, and skips that pull for a builder that
+        # already exists.
         run: |
           docker buildx create --name scan-builder --driver docker-container \
             --driver-opt "image=${BUILDKIT_LOCAL_IMAGE}" --use
@@ -255,17 +239,9 @@ jobs:
         with:
           # Adopts and boots the builder created above; `use` is already set.
           name: scan-builder
-      # Two attempts: the base-image pull inside the build reaches the registry
-      # with no retry of its own. Measured 2026-08-14, this leg 403'd
-      # HEAD-ing the pinned distroless digest while three sibling shards pulled
-      # that same digest green in the same run. Same digest, different
-      # result, is the transport failing, so the retry is on the transport and
-      # the Dockerfile's digest pins are untouched.
-      #
-      # Two steps rather than a loop: a `uses:` step cannot be wrapped the way
-      # scripts/fetch/retry.sh wraps a command, and swapping the action for a
-      # raw `docker buildx build` would move `cache-from: type=gha` into a
-      # `run:` step where the cache credentials are not exposed the same way.
+      # Two attempts: the base-image pull inside the build has no retry of its
+      # own. Two steps rather than a loop because a `uses:` step cannot be
+      # wrapped the way scripts/fetch/retry.sh wraps a command.
       # See docs/development/testing.md#image-builds-retry-the-transport-never-the-pin
       - name: build ${{ matrix.name }} image
         id: build
@@ -373,19 +349,11 @@ jobs:
           severity: HIGH,CRITICAL
           vuln-type: os,library
 
-  # polaris audits the Kubernetes security/best-practice posture of the SHIPPED
-  # install artifact: it renders the Helm chart (digest-pinned, matching the
-  # production posture) and checks the rendered manifests. The gate fails on
-  # `danger` findings only (privileged, host namespaces, dangerous capabilities,
-  # missing securityContext, a floating :latest image tag, …) — a real security
-  # regression in the chart cannot merge. `warning`-level findings are reported
-  # for visibility but do not block; the handful that are false positives against
-  # a Helm-packaged operator chart are tuned to `ignore` in
-  # charts/actions-gateway/polaris.yaml, each with a justifying comment.
-  # `make polaris-scan` runs this exact gate locally so local and CI verdicts
-  # match. CIS-benchmark (kube-bench) posture is cluster-level and runs against a
-  # live node, not static manifests — see docs/operations/security-operations.md
-  # for that operator runbook.
+  # polaris audits the security posture of the SHIPPED install artifact: it
+  # renders the Helm chart digest-pinned and fails on `danger` findings only.
+  # False-positive warnings are tuned to `ignore` in
+  # charts/actions-gateway/polaris.yaml; `make polaris-scan` runs the same gate
+  # locally. See docs/development/testing.md § Security scanning.
   polaris:
     needs: [changes]
     if: needs.changes.outputs.chart == 'true' || github.event_name == 'push'

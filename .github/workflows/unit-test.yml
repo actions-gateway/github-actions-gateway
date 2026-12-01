@@ -332,22 +332,15 @@ jobs:
       # schema, so no manifest lands in the diff to route it elsewhere.
       - name: API reference drift (make api-reference-check)
         run: make api-reference-check
-  # Shellcheck the standalone helper scripts under scripts/. The `actionlint` job
-  # below covers the inline workflow `run:` blocks, but the scripts/*.sh files
-  # ship unlinted otherwise. Isolated from the `lint` job so a scripts-only
-  # change does not also trigger the full Go lint. `make shellcheck` (scripts/ci/shellcheck-scripts.sh) is
-  # the single source of truth for the file set (every present scripts/*.sh,
-  # recursive — tracked or untracked-and-not-gitignored).
+  # Shellcheck the standalone scripts under scripts/, isolated from `lint` so a
+  # scripts-only change does not trigger the full Go lint. `make shellcheck` is
+  # the single source of truth for the file set.
   #
   # Also gated on `workflows`, because `make scripts-test` runs
-  # workflow-acting-steps-test.sh, whose subject is .github/workflows/ rather
-  # than scripts/. It drives the `run:` bodies that act (open an issue,
-  # push, publish or tag) and asserts over the whole tree that any workflow
-  # running one is either driven or classified with a reason. A workflow-only
-  # change must re-run that, or a thirty-first workflow starts acting with the
-  # assertion that would notice never running. Reusing the `workflows` filter
-  # rather than widening `scripts` keeps that filter the only one watching all of
-  # .github/workflows/, which is what its own comment above turns on.
+  # workflow-acting-steps-test.sh, whose subject is .github/workflows/. The
+  # `workflows` filter is reused rather than `scripts` widened, so it stays the
+  # only filter watching all of .github/workflows/. See
+  # docs/development/testing.md § Driving a workflow `run:` body.
   shellcheck:
     needs: [changes]
     if: needs.changes.outputs.scripts == 'true' || needs.changes.outputs.workflows == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
@@ -443,16 +436,11 @@ jobs:
       - name: vendor integrity vs go.sum (make vendor-check)
         run: make vendor-check
 
-  # Tidiness gate for the workspace module files. A non-canonical committed
-  # go.sum makes the documented tidy flow (scripts/go/go-work-tidy.sh + go work sync)
-  # re-add the /go.mod hash rows to broker/probe/proxy/githubapp and re-resolve
-  # cmd/gmc's stale indirect requires, so contributors keep reverting spurious
-  # diffs. `make tidy-check` re-runs that flow and fails on any go.mod/go.sum/
-  # go.work.sum drift, keeping the committed files tidy-canonical. Sibling of
-  # vendor-check: this gates the module files, vendor-check gates that
-  # vendor/ matches them. Isolated as its own job (and its own narrower `modules`
-  # path filter) so a vendor-only or source-only change doesn't trigger the tidy
-  # re-run, and vice versa.
+  # Tidiness gate for the workspace module files: `make tidy-check` re-runs the
+  # tidy flow and fails on any go.mod/go.sum/go.work.sum drift. Its own job and
+  # narrower `modules` filter so a vendor-only or source-only change does not
+  # trigger the re-run. See docs/development/go-workspaces.md § Module-file
+  # tidiness is gated in CI.
   tidy-check:
     needs: [changes]
     if: needs.changes.outputs.modules == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
@@ -588,11 +576,7 @@ jobs:
         env:
           COMMENT_PROVENANCE_REQUIRE_BASE: '1'
 
-  # The scripts/ behavioural suites, split out of `shellcheck`. They
-  # shared one job and one 5-minute cap until the cap evicted a PR from the
-  # merge queue: the job's steps totalled 287s against 300s, and a 36s tail
-  # after `Complete job` crossed it, so every step read green and
-  # `unit-test-gate` still saw `cancelled`.
+  # The scripts/ behavioural suites, split out of `shellcheck`.
   #
   # They are two different things and only one of them is a linter. Measured
   # 2026-09-13 on the evicting run: `make shellcheck` 64s, `make scripts-test`
@@ -630,18 +614,10 @@ jobs:
         # release signing-identity regexp.
         run: make scripts-test
 
-  # Lint the workflows themselves. Three docs credited actionlint with
-  # keeping SHA-pinned `uses:` clean and with linting inline `run:` blocks while
-  # nothing in CI ran it, so a workflow-only PR shipped unlinted. Its own job
-  # rather than a step in `lint`, for the same reason as path-filters above: a
-  # workflow-only change must re-run this and nothing else.
-  #
-  # actionlint builds from the vendored tools/ module — a Go linter, so tools/ is
-  # its home the same way golangci-lint's is — which keeps it off the host
-  # dependency list while `make actionlint` still gives the identical local
-  # verdict. Its `run:` linting is delegated to shellcheck, which must therefore
-  # be installed here: with shellcheck absent actionlint silently disables that
-  # half and still exits 0 (scripts/ci/actionlint-workflows.sh fails instead).
+  # Lint the workflows themselves. Its own job so a workflow-only change
+  # re-runs this and nothing else. shellcheck must be installed here: actionlint
+  # delegates `run:` linting to it and silently disables that half when it is
+  # absent. See docs/development/testing.md § The actionlint gate.
   actionlint:
     needs: [changes]
     if: needs.changes.outputs.workflows == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
@@ -669,23 +645,11 @@ jobs:
       - name: lint workflows (make actionlint)
         run: make actionlint
 
-  # Assert every `uses:` is pinned to an immutable commit SHA. Its own job
-  # rather than a step in `actionlint` above, because it is the gate for what
-  # actionlint does NOT check and the two verdicts must be readable apart: folded
-  # into that job, a mutable pin would report as "actionlint failed" and send the
-  # reader to the linter that had in fact passed.
-  #
-  # Measured against actionlint v1.7.12, the version tools/ pins: `@v7.0.1`,
-  # `@v4` and `@main` all exit 0, and it resolves the action's inputs off the tag
-  # while doing so — it reads the ref and only ever asserts one is present and
-  # well formed. A tag is mutable by whoever owns the action, and an action runs
-  # inside a job holding the repository token. Dependabot bumps pins; nothing
-  # stopped one being written as a tag until this.
-  #
-  # Wider scope than actionlint, which lints only the root .github/workflows/:
-  # this covers every workflow and composite action in the tree, cmd/gmc/'s
-  # scaffolding included. Parses YAML and matches refs — no network, no toolchain
-  # beyond the Go build of devtools/ci/usespin.
+  # Assert every `uses:` is pinned to an immutable commit SHA, which actionlint
+  # does NOT check: it accepts a tag. Its own job so the two verdicts read
+  # apart. Wider scope than actionlint too: every workflow and composite action
+  # in the tree, cmd/gmc/'s scaffolding included. See docs/operations/release.md
+  # § Actions are pinned to full commit SHAs.
   uses-pinned:
     needs: [changes]
     if: needs.changes.outputs.workflows == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
@@ -734,15 +698,10 @@ jobs:
         run: make cosign-pin-check
 
   # Assert publish.yml's retried image build can only sign the digest it
-  # published. The release build is `no-cache: true`, so a retry rebuilds
-  # every layer and its index digest is not the first attempt's; four steps bind
-  # the release to that digest, the signed provenance subject among them.
-  # Publish runs only on a v* tag, so nothing here ever executes that job — this
-  # gate is the only reading available before a release rather than during one.
-  # Gated on `workflows` for the reason cosign-pin gives: publish.yml is its
-  # subject. Its own job so a superseded digest reads as a superseded digest
-  # rather than as one of the workflow linters failing. Pure shell over one file:
-  # no toolchain, seconds.
+  # published. Publish runs only on a v* tag, so this gate is the only reading
+  # available before a release. Gated on `workflows` for the reason cosign-pin
+  # gives: publish.yml is its subject. See
+  # docs/development/testing.md#image-builds-retry-the-transport-never-the-pin
   publish-digest:
     needs: [changes]
     if: needs.changes.outputs.workflows == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
@@ -753,16 +712,9 @@ jobs:
       - name: the release build signs only what it published (make publish-digest-check)
         run: make publish-digest-check
 
-  # Run the claude-usage/ Python suite. That module holds the committed
-  # record of the project's Claude Code usage — for days whose session transcripts
-  # have since been archived, the CSVs under claude-usage/data/ are the only
-  # surviving copy — and compute_metrics.py's merge rule is what keeps a re-run
-  # from revising a recorded day downward or collapsing two machines' shares of
-  # one day. test_compute_metrics.py pins that, but the module fell outside every
-  # filter above (neither Go code nor a shell script), so the suite ran only when
-  # someone remembered, and a model-mapping fix shipped that no gate would
-  # have caught. Its own job because its trigger set and its toolchain are
-  # different: Python, no Go, no build. Finishes in seconds.
+  # Run the claude-usage/ Python suite (docs/development/testing.md § The
+  # claude-usage snapshot gate). Its own job because its trigger set and its
+  # toolchain differ: Python, no Go, no build.
   #
   # Stays on ubuntu-latest even under a target_gag dispatch: the dogfood runner
   # image is provisioned for the Go/e2e jobs, and this gate has no reason to take

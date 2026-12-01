@@ -1,44 +1,12 @@
-# e2e on the Calico (egress-enforcing) CNI profile.
+# e2e on the Calico (egress-enforcing) CNI profile: the NetworkPolicy-
+# enforcement specs self-skip on kindnet, which does not drop egress, and
+# assert real packet drops here. egressEnforcingCNI()'s call sites are the
+# authoritative list; the three Mirror specs gate once in their container's
+# BeforeAll, so read the containers, not the calls.
 #
-# kindnet (the e2e CNI in e2e-test.yml) accepts NetworkPolicy objects but
-# its bundled kube-network-policies enforcer does not drop egress, so the
-# NetworkPolicy-enforcement specs cannot be validated there and self-skip. A local
-# run confirmed they enforce on Calico v3.31.5; this lane makes that a
-# standing CI gate. On Calico the full suite runs and these specs activate:
-#   - E2E_GMC_TenantProvisioning_ProxyConnectWorks       (runs on both CNIs)
-#   - E2E_GMC_TenantProvisioning_WorkloadEgressBlockedToNonProxyPod  (calico-only)
-#   - E2E_GMC_TenantProvisioning_WorkerCannotReachK8sAPI            (calico-only)
-#   - E2E_GMC_ManagerMetricsNP_DeniesUnlabeledNamespace            (calico-only)
-#   - E2E_GMC_ManagerMetricsNP_AllowsLabeledNamespace             (calico-only)
-#   - E2E_V2_DirectEgress_NonGitHubBlocked                        (calico-only)
-#   - E2E_V2_DirectEgress_MetadataServerBlocked                   (calico-only)
-#   - E2E_Mirror_SharedTenantsNP_AdmitsMarkedNamespaceWorkloadPod  (calico-only)
-#   - E2E_Mirror_SharedTenantsNP_DeniesUnlabeledPod               (calico-only)
-#   - E2E_Mirror_SharedTenantsNP_DeniesUnmarkedNamespace          (calico-only)
-#   - E2E_V2_ProxyAttribution_WorkerRefusedOnAnotherConsumersPort (calico-only)
-# The three Mirror specs gate once in their container's BeforeAll rather than per spec,
-# so the call-site count and the spec count differ — read the containers, not the
-# calls.
-# egressEnforcingCNI() is the authoritative list — this comment and testing.md's
-# copy have both drifted from it before, so grep the call sites rather than
-# trusting either count.
-#
-# The Calico leg only does real work when the diff touches code that can affect
-# NetworkPolicy enforcement — the GMC (which generates the tenant + manager
-# policies), the egress proxy, the chart's policy templates, or the cluster/CNI
-# plumbing itself — so the vast majority of PRs that cannot regress enforcement
-# stay on the fast kindnet leg and pay no Calico cost. The `changes` filter is
-# the sole automatic gate (there is no nightly catch-all), so it errs toward the
-# components that produce or police the enforced traffic; a manual run is always
-# available via workflow_dispatch. The Calico images are pre-pulled + cached
-# (see e2e-reusable.yml) so the per-run cost is bounded and quay.io is off the
-# critical path.
-#
-# This lane IS a required status check via its `gate` job. The workflow triggers
-# on every PR (no top-level pull_request path filter) and gates the expensive
-# leg on the internal `changes` job — the always-runs-then-skips
-# dorny/paths-filter pattern — so a non-matching PR still reports a green
-# `gate`. See docs/development/testing.md#path-gated-workflows-verify-the-heavy-gates-actually-ran.
+# Required via its `gate` job. The `changes` filter is the sole automatic gate
+# for the expensive leg, and skips it unless the diff can affect enforcement.
+# See docs/development/testing.md § The Calico e2e lane.
 name: e2e (calico)
 
 on:
