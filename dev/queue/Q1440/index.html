@@ -23,7 +23,7 @@
     
     
       
-        <title>Comments still describe a kustomize deploy and cite a deleted test - GitHub Actions Gateway</title>
+        <title>Comments still describe a kustomize deploy and a field nothing reads - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#comments-still-describe-a-kustomize-deploy-and-cite-a-deleted-test" class="md-skip">
+        <a href="#comments-still-describe-a-kustomize-deploy-and-a-field-nothing-reads" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Comments still describe a kustomize deploy and cite a deleted test
+              Comments still describe a kustomize deploy and a field nothing reads
             
           </span>
         </div>
@@ -2733,7 +2733,7 @@
   
 
 
-<h1 id="comments-still-describe-a-kustomize-deploy-and-cite-a-deleted-test">Comments still describe a kustomize deploy and cite a deleted test<a class="headerlink" href="#comments-still-describe-a-kustomize-deploy-and-cite-a-deleted-test" title="Permanent link">&para;</a></h1>
+<h1 id="comments-still-describe-a-kustomize-deploy-and-a-field-nothing-reads">Comments still describe a kustomize deploy and a field nothing reads<a class="headerlink" href="#comments-still-describe-a-kustomize-deploy-and-a-field-nothing-reads" title="Permanent link">&para;</a></h1>
 <p>The <a href="../Q1433/">Q1433</a> sweeps removed backlog IDs from comments and corrected a false sentence only where it sat on a line they were editing.
 Their reviews turned up comments elsewhere that describe behaviour the tree no longer has.
 Each entry below was re-read on 2026-11-29 at <code>06e3e18da</code> unless it says otherwise; the list is what review happened to meet, not a census, so derive the rest before fixing these alone.</p>
@@ -2745,8 +2745,6 @@ Each entry below was re-read on 2026-11-29 at <code>06e3e18da</code> unless it s
 <li><code>cmd/gmc/config/admission-policy/namespace-security-profile-guard.yaml:28:Kept OUT of the prefixed config/default kustomize tree</code></li>
 <li><code>cmd/gmc/config/admission-policy/priorityclass-allowlist-guard.yaml:123:This is the dev/</code></li>
 </ul>
-<p><strong>A test that no longer exists, cited by name.</strong> No function is named <code>TestAGC_Q260_FanoutCompletionReconciles</code>; <code>cmd/agc/internal/scalesetlistener/acceptance_test.go:13:TestAGC_Q260_FanoutCompletionReconciles</code> cites it in a comment.
-The <code>brokertest</code> paragraph of <a href="../../development/testing/">testing.md</a> names it too, in a past-tense account of a flake, which is history and can stay.</p>
 <p><strong>A field written and never read.</strong> <code>cmd/agc/internal/controller/workers_unschedulable.go:40:lastScheduledAt time.Time</code> is assigned on line 91 and compared only against itself; its own comment says another field supersedes it.
 Removing it is code, so it wants its own commit.</p>
 <p>Reported by review and not re-read here: the pods-patch list in <code>cmd/agc/internal/controller/doc.go</code> omitting a stamp the reaper writes.</p>
