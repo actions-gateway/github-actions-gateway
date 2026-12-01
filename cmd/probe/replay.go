@@ -1,17 +1,10 @@
 // Investigation G: does a cursor-acked message replay to a fresh session,
-// and does DeleteMessage stop it?
+// and does DeleteMessage stop it? The answer is indexed in
+// docs/development/testing.md § The credential-gated probe scenarios.
 //
 // Set PROBE_REPLAY_TEST=true to run this scenario instead of the classic broker
-// probe. It settles the two questions the delete-ack fix rests on, which the existing
-// evidence leaves open in opposite directions: the dogfood reconnect measured
-// 2026-07-05 observed the replay but recorded no message ids and had no controlled
-// before/after, and Investigation F acknowledged its JobAssigned in FULL (cursor
-// and DeleteMessage), so its result cannot separate "gone because deleted" from
-// "gone because cursor-acked".
-//
-// The shipping listener acks by cursor only. So the state this scenario stages is
-// the one a live AGC leaves behind — every message acked by cursor, none deleted —
-// and the question is what a restarted AGC then sees.
+// probe. It stages a queue in which every message is acked by cursor and none is
+// deleted, then asks what a new session sees.
 //
 // One run, three session generations, each under a different owner name so the
 // backend sees a new listener arriving rather than the same one resuming:
@@ -21,11 +14,6 @@
 //	gen 2 → poll from cursor 0. Does the assignment come back?      [measurement 1]
 //	        Then DeleteMessage everything it replayed.              [measurement 2]
 //	gen 3 → poll from cursor 0. Is it gone now?                     [measurement 3]
-//
-// Measurement 1 is the replay premise under control. Measurements 2 and 3 are the
-// DeleteMessage wire shape Investigation E left unknown — and together
-// they are the proof that delete-acking fixes the defect, taken before the fix is
-// written rather than after.
 //
 // The three verdicts are independent and all three are reported. A DELETE-FAILED
 // says nothing about whether the replay happened, and a PRUNED after a
@@ -39,8 +27,7 @@
 //	GITHUB_ORG_URL             - Org or repo URL (e.g. https://github.com/my-org)
 //
 // The App needs actions: write — the scenario cancels the workflow run to drive
-// the job terminal without a live runner, the same permission Investigation F
-// needs for the same reason.
+// the job terminal without a live runner.
 //
 // Optional:
 //

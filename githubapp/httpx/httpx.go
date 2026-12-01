@@ -1,24 +1,19 @@
 // Package httpx provides bounded-by-default HTTP clients.
 //
-// Go's http.DefaultClient — and a bare &http.Client{} — has no timeout. A peer
-// that accepts the TCP connection but is slow, or never, to send response
-// headers wedges the calling goroutine until the OS TCP timeout, which is
-// minutes long. In this system that goroutine is a listener acquiring a job or
-// a controller reconcile, so a single slow GitHub or broker endpoint stalls
-// real work.
+// http.DefaultClient, and a bare &http.Client{}, has no timeout: a peer that
+// accepts the connection and never sends response headers wedges the calling
+// goroutine (a listener acquiring a job, a controller reconcile) until the OS
+// TCP timeout, minutes later.
 //
-// Production code that makes short request/response HTTP calls (the GitHub REST
-// and OAuth APIs, the GitHub meta IP-range endpoint, the broker control plane)
-// must build its client with NewClient rather than falling back to
-// http.DefaultClient. The single sanctioned exception is the broker long-poll
-// listener, which holds the connection open by design and so cannot carry an
-// overall read deadline; it is bounded by a transport-level ResponseHeaderTimeout
-// instead — see broker.NewHTTPClient.
+// Production code making short request/response calls (the GitHub REST and
+// OAuth APIs, the GitHub meta IP-range endpoint, the broker control plane) must
+// build its client with NewClient. The one exception is the broker long-poll,
+// bounded by a transport-level ResponseHeaderTimeout instead: see
+// broker.NewHTTPClient.
 //
-// The package is also the home of the error taxonomy shared by the GitHub
-// protocol clients: RateLimitError and UnauthorizedError are declared here once
-// and aliased by the broker and scaleset packages, so a caller spanning both
-// protocols matches one type rather than two same-named ones.
+// RateLimitError and UnauthorizedError are declared here once and aliased by
+// the broker and scaleset packages, so a caller spanning both protocols matches
+// one type.
 package httpx
 
 import (

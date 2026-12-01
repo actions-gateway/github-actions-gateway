@@ -196,23 +196,16 @@ const longPollResponseHeaderSlack = 5 * time.Second
 const LongPollResponseHeaderTimeout = longPollHold + longPollResponseHeaderSlack
 
 // NewHTTPClient returns an *http.Client tuned for the broker protocol's
-// long-poll. It clones http.DefaultTransport (preserving proxy, TLS, and
-// connection-pool defaults) and sets ResponseHeaderTimeout to
+// long-poll. It clones http.DefaultTransport and sets ResponseHeaderTimeout to
 // LongPollResponseHeaderTimeout, so a connection the broker accepts but never
 // answers cannot wedge a listener goroutine for the multi-minute OS TCP timeout.
-// The connect phase is already bounded by the cloned transport's
-// DialContext timeout, so a broker that never completes the TCP handshake is
-// bounded too.
 //
-// The same tuned client backs every broker call. The short control-plane calls
-// (CreateSession, DeleteSession, AcquireJob, RenewJob) are bounded more tightly
-// by the listener's per-call ControlPlaneTimeout context; ResponseHeaderTimeout
-// is the long-poll's backstop and only a coarse ceiling for the rest.
+// The same client backs every broker call; the short control-plane calls are
+// bounded more tightly by the listener's per-call ControlPlaneTimeout context.
 //
-// This is the one sanctioned exception to the bounded-by-default httpx policy:
-// it deliberately sets no overall http.Client.Timeout, because such a
-// deadline would sever a healthy GetMessage long-poll. Short, non-long-poll
-// callers should use githubapp/httpx.NewClient instead.
+// It sets no overall http.Client.Timeout, which would sever a healthy GetMessage
+// long-poll: the one exception to the bounded-by-default policy of
+// githubapp/httpx, whose NewClient short callers should use instead.
 func NewHTTPClient() *http.Client {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.ResponseHeaderTimeout = LongPollResponseHeaderTimeout
@@ -352,20 +345,14 @@ func (c *Client) CreateSession(ctx context.Context, agentID int64, agentName, ru
 }
 
 // GetMessage opens a long-poll against the broker: the server holds the
-// connection open for up to longPollHold (50s) waiting for a job before
-// returning 202 Accepted.
-// Returns (nil, nil) on 202 Accepted (no job queued).
+// connection open for up to longPollHold (50s) waiting for a job.
+// Returns (nil, nil) on 202 Accepted (no job queued); callers retry with backoff.
 // Returns a non-nil *TaskAgentMessage when a job is available.
-// Callers are responsible for retrying on nil/nil with appropriate backoff.
 // Returns *RateLimitError on 429.
 //
-// Because the long-poll withholds response headers for the duration of the
-// hold, callers must drive GetMessage with an HTTPClient whose
-// ResponseHeaderTimeout sits above longPollHold (see NewHTTPClient). Otherwise a
-// black-holed connection — accepted by the broker but never answered — blocks
-// for the multi-minute OS TCP timeout, wedging the listener goroutine. A
-// timeout surfaces as a client-side net.Error with Timeout() == true, which the
-// listener classifies as a benign "no message, retry".
+// The HTTPClient's ResponseHeaderTimeout must sit above longPollHold (see
+// NewHTTPClient). A timeout surfaces as a net.Error with Timeout() == true,
+// which the listener classifies as a benign "no message, retry".
 func (c *Client) GetMessage(ctx context.Context, sessionID string) (*TaskAgentMessage, error) {
 	var reqURL string
 	if c.UseV2Flow {
@@ -524,15 +511,13 @@ func (c *Client) RenewJob(ctx context.Context, runServiceURL string, reqData Ren
 // Client.BrokerURL. reqData.AuthToken must be the job-scoped token — see
 // AcquireJobResponse.JobAuthToken.
 //
-// In GAG the worker pod's runner binary makes this call for a job it ran; the AGC
-// calls it directly only to release a deduplicated duplicate delivery it acquired
-// but will not run, so GitHub does not leave that per-delivery
-// assignment dangling until its ~15-minute unstarted-job timeout.
+// The worker pod's runner binary makes this call for a job it ran; the AGC calls
+// it only to release a deduplicated duplicate delivery it acquired but will not
+// run (see CompleteJobRequest).
 //
-// A 404/410 means the job (and its assignment) no longer exists server-side. For
-// the duplicate-delivery use that is a benign no-op — the dangling assignment is
-// already resolved — so it is returned as *JobNotFoundError (as RenewJob does) and
-// the caller may treat it as success rather than a fault.
+// A 404/410 means the job no longer exists server-side and is returned as
+// *JobNotFoundError (as RenewJob does); for the duplicate-delivery use the caller
+// may treat it as success.
 func (c *Client) CompleteJob(ctx context.Context, runServiceURL string, reqData CompleteJobRequest) error {
 	req, err := c.newJSONRequest(ctx, http.MethodPost, runServiceURL+"/completejob", reqData)
 	if err != nil {

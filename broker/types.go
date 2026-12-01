@@ -2,18 +2,11 @@
 // It covers the four pre-execution calls: CreateSession, GetMessage,
 // AcquireJob, and RenewJob, plus the DeleteSession teardown call.
 //
-// # Two-URL model
-//
-// GitHub's broker protocol uses two distinct base URLs that must never be
-// conflated:
-//
-//   - broker_url  — static for a given runner registration; used by
-//     CreateSession and GetMessage.
-//   - run_service_url — dynamic, extracted from each GetMessage response body;
-//     used for that job's AcquireJob and RenewJob calls.
-//
-// Caching run_service_url across jobs is the most common cause of mysterious
-// 404 errors in custom broker clients.
+// The protocol uses two base URLs that must never be conflated: broker_url is
+// static for a runner registration and serves CreateSession and GetMessage;
+// run_service_url arrives in each GetMessage response body and serves that job's
+// AcquireJob and RenewJob only. Caching run_service_url across jobs yields 404s.
+// See docs/design/03-api-contracts.md § 3.3.
 package broker
 
 import (
@@ -139,18 +132,15 @@ type RenewJobResponse struct {
 // TaskResult is a job's terminal result as reported to
 // POST {run_service_url}/completejob. The values mirror the runner SDK's
 // TaskResult enum (Microsoft.TeamFoundation.DistributedTask.WebApi.TaskResult).
-// The AGC itself sends the winner's pod-phase proxy when it fans completion out
-// to the deduped sibling deliveries of a fanned-out job (winner-driven completion
-// fan-out). The remaining values are defined for wire fidelity.
+// The AGC itself sends the winner's pod-phase proxy to the deduped sibling
+// deliveries of a fanned-out job; the remaining values are defined for wire
+// fidelity.
 //
-// Wire format measured live 2026-08-04: the run service accepted this lowercase
-// camelCase serialization with a 204. Value semantics measured for an
-// acquired-but-never-run WINNER's-own delivery
-// (docs/design/04-operational-flows.md § Stuck-Pending Worker Pod):
-// abandoned and canceled are accepted and conclude the whole run as SUCCESS one
-// second later, a false green for a job that never executed, and failed is
-// refused with a 401. The listener therefore never completes its own unrun
-// delivery.
+// Measured live 2026-08-04: the run service accepts this lowercase camelCase
+// serialization with a 204. For an acquired-but-never-run winner's own delivery,
+// abandoned and canceled conclude the whole run as success one second later and
+// failed is refused with a 401, so the listener never completes its own unrun
+// delivery (docs/design/04-operational-flows.md § Stuck-Pending Worker Pod).
 type TaskResult string
 
 const (
@@ -177,20 +167,15 @@ const (
 )
 
 // CompleteJobRequest is the request body for POST {run_service_url}/completejob.
-// A runner sends it to report a job's terminal result. In GAG the worker pod's
-// runner binary makes this call for a job it actually ran; the AGC itself sends it
-// only for a deduplicated sibling delivery of a fanned-out job (winner-driven
-// completion fan-out). Measured caveat (docs/design/04-operational-flows.md
-// § Stuck-Pending Worker Pod): for the winner's own (sole) delivery this call does
-// not release the job back to the queue — it concludes the run immediately, as
-// success for abandoned and canceled, while failed is refused (401) — so the AGC
-// never completes its own unrun delivery. The deduped-sibling case, where the
-// winner still reports the real result, is unmeasured live (a dogfood re-route measured
+// The worker pod's runner binary sends it for a job it ran; the AGC sends it only
+// for a deduplicated sibling delivery of a fanned-out job, never for its own
+// unrun delivery (see TaskResult). The deduped-sibling case, where the winner
+// still reports the real result, is unmeasured live (a dogfood re-route measured
 // 2026-07-04 confirmed per-delivery scoping).
 //
-// JobID is the delivery's own RunnerRequestID — distinct per sibling under GitHub's
-// broker fan-out — so, under the per-delivery lock model the renew path relies on,
-// completing it resolves only this phantom assignment and not the winner's.
+// JobID is the delivery's own RunnerRequestID, distinct per sibling under GitHub's
+// broker fan-out, so completing it resolves only this assignment and not the
+// winner's.
 type CompleteJobRequest struct {
 	// PlanID comes from the acquirejob response (AcquireJobResponse.Plan.PlanID).
 	PlanID string `json:"planId"`

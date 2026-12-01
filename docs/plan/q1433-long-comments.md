@@ -347,6 +347,14 @@ One heading per slice keeps parallel PRs out of each other's hunks.
 
 #### A2-12
 
+- `cmd/worker/worker_test.go:30`, 8 lines, `docs/development/testing.md`
+- `cmd/probe/labelpatch.go:13`, 23 lines, `docs/development/testing.md`
+- `test/fakegithub/main.go:58`, 25 lines, `docs/design/07-test-plan.md`
+- `cmd/worker/main.go:5`, 33 lines, `docs/design/03-api-contracts.md`
+- `scaleset/types.go:14`, 24 lines, `docs/design/03-api-contracts.md`
+- `scaleset/client.go:567`, 7 lines, `docs/design/03-api-contracts.md`
+- `broker/brokertest/server.go:367`, 7 lines, `docs/design/03-api-contracts.md`
+
 #### A2-13
 
 #### A2-wf

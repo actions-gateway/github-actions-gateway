@@ -1,23 +1,10 @@
 // Package brokerstub is the single implementation of the GitHub Actions broker
 // wire protocol's session and credential mechanics shared by every in-repo
-// broker test double.
+// broker test double: broker/brokertest, test/fakegithub, and cmd/agc/test/load.
+// Each double layers its own delivery and acquire policy on top.
 //
-// The doubles — broker/brokertest (the in-process integration stub),
-// test/fakegithub (the deployed fake-GitHub e2e image), and cmd/agc/test/load
-// (the load harness) — diverge in what a job delivery and an AcquireJob mean:
-// fan-out accounting, single-use JIT consumption, saturated auto-delivery. The
-// parts that are not scenario-specific — minting "session-<n>" IDs, resolving a
-// DELETE /session by its sessionId query param or its bearer token, listing the
-// live sessions, and the connection-reuse-safe JSON framing GitHub's clients
-// require — live here, implemented once, so a wire-protocol change is made in
-// one place rather than three.
-//
-// The package is deliberately dependency-free (standard library only): the
-// fakegithub image links it into a distroless binary that is Trivy-scanned, so
-// pulling in the broker client (and its transitive githubapp/JWT/Prometheus
-// dependencies) would enlarge the scanned surface for no benefit. The scenario
-// policies — job queues, fan-out state, lease models, single-use lifecycles —
-// stay in each double, layered on top of this shared core.
+// The package is standard library only, because the fakegithub image links it.
+// See docs/development/testing.md § The broker doubles share one protocol core.
 package brokerstub
 
 import (

@@ -1,14 +1,7 @@
-// Investigation I: is a runner-scale-set labels PATCH honoured?
+// Investigation I: is a runner-scale-set labels PATCH honoured? The answer is
+// indexed in docs/development/testing.md § The credential-gated probe scenarios.
 //
-// Set PROBE_LABELPATCH_TEST=true to run this scenario. It settles an unknown
-// that label reconciliation leaves open: a scale set registers its labels at
-// create, and nothing has ever measured whether PATCHing that list reaches the
-// store. ARC never patches — it reuses an existing scale set untouched — so
-// upstream carries no answer either, and the listener's group PATCH is
-// stub-tested only.
-//
-// Until this runs, a reconciler that appends a label to a live RunnerSet has no
-// evidence it would do anything at all.
+// Set PROBE_LABELPATCH_TEST=true to run this scenario.
 //
 //	installation token
 //	  → POST {api}/orgs/{org}/actions/runners/registration-token
@@ -41,13 +34,8 @@
 //     path may ever send a caller-ordered list straight through.
 //     Gated on arm 1 for the same reason as arm 2.
 //
-// # What the verdicts rest on
-//
-// Every verdict is read from an INDEPENDENT GET, never from the PATCH response
-// body. A service is free to echo the request it was handed, so a PATCH that
-// returns the labels asked for is consistent with a store that took none of
-// them — the same distinction Investigation G draws between what the client made
-// of a response and what the wire did.
+// Every verdict is read from an independent GET, never from the PATCH response
+// body, which a service is free to echo.
 //
 // Required environment variables:
 //
@@ -419,16 +407,13 @@ func (p *labelPatchProbe) measureNameOmitted(ctx context.Context, ss *scaleset.R
 
 // ── Shared mechanics ─────────────────────────────────────────────────────────
 
-// patchThenRead sends one labels PATCH and returns the label names an INDEPENDENT
-// GET reports afterwards.
-//
-// The GET is the whole point. A service may echo the body it was handed, so the
-// PATCH response is consistent with a store that took nothing; both are logged,
-// and only the GET feeds a verdict.
+// patchThenRead sends one labels PATCH and returns the label names an independent
+// GET reports afterwards. Both responses are logged, and only the GET feeds a
+// verdict (see the file header).
 //
 // RunnerGroupID is carried over explicitly because RunnerScaleSet.RunnerGroupID
-// has no omitempty — a patch that left it zero would ask to move the set into
-// group 0 while measuring something else entirely.
+// has no omitempty: a patch that left it zero would ask to move the set into
+// group 0.
 func (p *labelPatchProbe) patchThenRead(ctx context.Context, ss *scaleset.RunnerScaleSet,
 	want []string, arm string) ([]string, error) {
 	labels := make([]scaleset.Label, 0, len(want))

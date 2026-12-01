@@ -6,17 +6,13 @@ import (
 )
 
 // MinPollInterval is the floor on the time between two GetMessage polls that
-// deliver nothing (a 202). A poll loop otherwise re-polls an empty answer with
-// no pause at all: a server that answers "nothing to deliver" promptly — a GHES
-// tenant with a short poll window, an intermediary that terminates the long
-// poll, a test stub that never holds one — spins the caller into a request storm
-// against GitHub, and the rate limiter answers for us.
+// deliver nothing (a 202), so a server that answers an empty poll promptly (a
+// short GHES poll window, an intermediary that ends the long poll, a stub that
+// never holds one) cannot spin the caller into a request storm.
 //
-// It is a floor on the *interval*, not a sleep per poll, so a server that really
-// does hold the poll (the real broker blocks ~50s) never waits on it: only a 202
-// that came back faster than the floor is padded out to it. The cost on such a
-// server is exactly zero, and the delay it can add to a job assignment is
-// bounded by MinPollInterval. It matches the ScaleSet queue client's own floor.
+// It is a floor on the interval, not a sleep per poll: only a 202 that came back
+// faster than the floor is padded out to it, so a server that holds the poll
+// never waits, and the delay it can add to a job assignment is bounded by it.
 const MinPollInterval = 100 * time.Millisecond
 
 // PaceEmptyPoll waits out whatever is left of MinPollInterval after an empty

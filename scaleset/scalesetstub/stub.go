@@ -1,26 +1,18 @@
 // Package scalesetstub is the single implementation of GitHub's
 // runner-scale-set protocol shared by the in-repo scale-set test doubles. It
-// encodes the semantics the live probes settled (feasibility spike §2a/§2b):
-// auto-assign under an advertised capacity, the GHES-style JobAvailable→acquire
-// flow, cursor-based at-least-once message replay (including replay to a
-// re-created session), message-queue token expiry, claim-once acquisition, and
-// the queue's long poll — an empty poll is held until a message lands or the
-// poll window elapses, so a client looping on it does not spin (see
+// encodes the semantics the live probes settled: auto-assign under an advertised
+// capacity, the GHES-style JobAvailable→acquire flow, cursor-based at-least-once
+// message replay (including replay to a re-created session), message-queue token
+// expiry, claim-once acquisition, and the queue's long poll (see
 // DefaultPollTimeout).
 //
-// One handler serves the whole chain — the REST registration-token call, the
-// RemoteAuth runner-registration hop, and the Actions Service (runnergroups,
-// runnerscalesets CRUD, sessions, the message queue, acquirejobs,
-// generatejitconfig) — with self-referential URLs, mirroring the real backend's
-// broker-host tenant.
+// One handler serves the whole chain (the REST registration-token call, the
+// RemoteAuth runner-registration hop, and the Actions Service) with
+// self-referential URLs, mirroring the real backend's broker-host tenant.
 //
-// The package carries no transport of its own, so both doubles can build on it:
-// scaleset/scalesettest wraps it in an httptest.Server for the unit and envtest
-// suites, and test/fakegithub mounts it into the deployed fake-GitHub image.
-// That second consumer is why the httptest server lives in the wrapper rather
-// than here — fakegithub is package main, and no package main in the workspace
-// may link net/http/httptest (cmd/probe/compat). It is the same split
-// broker/brokerstub makes for the classic protocol.
+// The package carries no transport of its own: scaleset/scalesettest wraps it in
+// an httptest.Server and test/fakegithub mounts it into the deployed image. See
+// docs/development/testing.md § The scale-set protocol has exactly one model.
 package scalesetstub
 
 import (
@@ -1161,11 +1153,8 @@ func (s *Stub) handleRegistrationToken(w http.ResponseWriter, r *http.Request) {
 // belonging to that run goes terminal with result "cancelled", queueing its
 // JobCompleted on the owning scale set.
 //
-// It exists because cancelling a run is the only way to drive a job terminal
-// without a live runner, which is what the retention probe does to produce
-// the JobCompleted whose retention it measures. Modelling the causal chain — REST
-// call in, queue message out — means a test covers that wiring instead of
-// stubbing around it.
+// Cancelling a run is the only way to drive a job terminal without a live
+// runner, which is what the retention probe does.
 //
 // A run with nothing left to cancel answers 409, matching the real API's response
 // for an already-terminal run.

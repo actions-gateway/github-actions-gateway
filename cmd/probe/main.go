@@ -248,17 +248,11 @@ func runProbe(ctx context.Context, logger *slog.Logger, cfg probeConfig, provide
 
 	// ── 3. Obtain broker token (runner OAuth) ───────────────────────────────
 	//
-	// The VSTS Task Agent API (sessions, messages) requires the runner's OAuth
-	// token, NOT the GitHub App installation token.  After config.sh, GitHub
-	// writes two credential files:
-	//   .credentials           — clientId + authorizationUrl
-	//   .credentials_rsaparams — RSA private key in .NET RSAParameters format
-	//
-	// We exchange these for a short-lived OAuth2 bearer token via RFC 7523
-	// JWT bearer assertion.  The script exports the paths; fall back to the
-	// installation token only when the files are absent (e.g. unit-test mode).
-	// runnerKey is kept in scope so it can decrypt the AES session key from
-	// the CreateSession response later. It is nil when credential files are absent.
+	// Sessions and messages require the runner's OAuth token, not the App
+	// installation token: .credentials and .credentials_rsaparams (written by
+	// config.sh) are exchanged for a bearer via RFC 7523. Without the files (unit
+	// tests) the installation token stands in and runnerKey stays nil.
+	// runnerKey later decrypts the AES session key from CreateSession.
 	var runnerKey *rsa.PrivateKey
 	var brokerToken string
 	credsFile := getenv("GITHUB_RUNNER_CREDENTIALS_FILE")

@@ -3,9 +3,8 @@
 //
 // Set PROBE_SSDELETE_TEST=true to run this scenario instead of the classic broker
 // probe. A renamed or deleted RunnerSet leaves its scale set registered, and the next
-// tenant admitted onto that name adopts it by exact name. Deleting the scale
-// set when its listener stops would release the name at GitHub as well as in the
-// cluster, but whether that is safe turns on three things nothing here has measured:
+// tenant admitted onto that name adopts it by exact name. Whether deleting the scale
+// set when its listener stops is safe turns on three things:
 //
 //  1. Does the Actions Service accept the delete while a job is queued or
 //     assigned on the scale set, and while a runner record minted under it exists?

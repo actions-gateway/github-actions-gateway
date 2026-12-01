@@ -40,15 +40,11 @@ const (
 
 // workerReport is the wrapper's structured hand-back to the AGC, written to the
 // termination message path and read off the pod's terminated container status.
-// JSON rather than a bare version string so a later field does not need a
-// second channel or a format migration.
 //
-// It is a SELF-REPORT, not an attestation. The runner container runs the tenant's
-// image and the job's own steps run inside it, so anything in the container can
-// rewrite this file before it terminates and kubelet reads whatever is there last.
-// It answers "what does this image say it ships" for an operator debugging a custom
-// image; it must never carry a security verdict. The AGC's own read of the image in
-// its registry (agc/internal/runnerimage) is the attestable form.
+// It is a self-report, not an attestation: the container runs the tenant's image
+// and the job's own steps, so anything in it can rewrite this file before
+// termination. It must never carry a security verdict; the AGC's own read of the
+// image in its registry (agc/internal/runnerimage) is the attestable form.
 type workerReport struct {
 	// RunnerVersion is the actions/runner version read from the runner's own
 	// dependency manifest, which is the only version record in the release tarball.
@@ -119,16 +115,12 @@ func reportRunnerVersion(runnerHome string) {
 }
 
 // writeWorkerReport hands the report back to the AGC through the container's
-// termination message. An empty path is the ordinary opt-out (see terminationLogEnv)
-// and is not an error.
+// termination message. An empty path is the ordinary opt-out (see
+// terminationLogEnv) and is not an error; wrote reports whether a report was
+// written, which is the only way a test can observe the opt-out.
 //
-// Written once, early, rather than at exit: the wrapper does not own the process for
-// the whole of a scale-set worker's life, and a report the AGC never receives is
-// worse than one written before the job ran, which is the same instant the version
-// was true at.
-// Returns whether a report was actually written, which is the only way the opt-out is
-// observable: with no path there is no file anywhere to look for, so a test that
-// watches the filesystem cannot tell "declined to write" from "wrote somewhere else".
+// Callers write it once, early, rather than at exit: the wrapper does not own
+// the process for the whole of a scale-set worker's life.
 func writeWorkerReport(path string, report workerReport) (wrote bool) {
 	if path == "" {
 		return false

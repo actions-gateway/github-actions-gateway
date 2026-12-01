@@ -13,16 +13,12 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/scaleset/scalesettest"
 )
 
-// What these tests can and cannot establish. The stub implements the queue
-// semantics we BELIEVE the backend has — a scale-set-scoped log, cursor replay to a
-// fresh session, a delete that prunes — so a green suite here means the scenario
-// drives the protocol correctly and reads its own evidence correctly. It cannot mean
-// the backend behaves that way; that is what the live run is for, and it is the only
-// thing Investigation G exists to answer.
-//
-// What they do protect is the part a live run cannot re-check cheaply: that a
-// verdict is reported from the evidence rather than from an assumption, and that the
-// dependent measurements refuse to run when their premise failed.
+// The stub implements the queue semantics the backend is believed to have (a
+// scale-set-scoped log, cursor replay to a fresh session, a delete that prunes), so
+// a green suite means the scenario drives the protocol and reads its own evidence
+// correctly, not that the backend behaves that way. What the suite pins: a verdict
+// is reported from evidence, and the dependent measurements refuse to run when
+// their premise failed.
 
 // replayEnv builds a getenv function over a map with the credentials filled in, so a
 // test states only what it varies.

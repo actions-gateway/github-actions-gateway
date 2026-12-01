@@ -127,19 +127,14 @@ func auditPort(port string) string {
 // logConnectAudit writes the per-connection egress record: which destination
 // this pool reached, for how long, and how much moved each way.
 //
-// What it deliberately does NOT carry is the point of the field list. The
-// record is built from the CONNECT authority and two byte counters only — no
-// request header is read (Proxy-Authorization above all), no tunneled byte is
-// inspected, and nothing derived from the TLS session inside the tunnel is
-// available to it. The namespace comes from the downward API, not from the
-// request, so a worker cannot forge its own attribution. It names the POOL,
-// though, which is the consuming tenant only when no other namespace references
-// this pool (see Server.Namespace). The client's source address is carried only
-// under AuditConnectionsWithSource: joined with the worker-address records the
-// consuming AGC writes, it is what attributes a connection to one tenant and one
-// job, and that is a retention decision the platform opts into rather than gets
-// by default. It is read off the accepted connection, never from a
-// request header, so a worker cannot forge it.
+// The record is built from the CONNECT authority and two byte counters only: no
+// request header is read (Proxy-Authorization above all) and no tunneled byte is
+// inspected. The namespace comes from the downward API, not from the request, so
+// a worker cannot forge its own attribution; it names the pool, which is the
+// consuming tenant only when no other namespace references this pool (see
+// Server.Namespace). The client's source address is carried only under
+// AuditConnectionsWithSource and is read off the accepted connection, never
+// from a request header.
 //
 // hostport is the raw CONNECT authority; a value that does not split is logged
 // whole as the host with no port, rather than dropped. remoteAddr is

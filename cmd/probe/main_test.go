@@ -1030,16 +1030,10 @@ func TestRunProbe_HappyPath(t *testing.T) {
 		BillingOwnerID:  "owner-1",
 	})
 
-	// Wait until AcquireJob has returned *client-side* before cancelling, then
-	// cancel so runProbe proceeds past its blocking <-ctx.Done() and returns.
-	//
-	// We must not trigger on AcquireJobCalls(): the stub increments that counter
-	// at the start of its handler, before the response is written, so observing
-	// it == 1 can race a still-in-flight AcquireJob POST on the shared ctx —
-	// cancelling then aborts the request and runProbe fails. The probe
-	// calls the delete-message ("acknowledge") endpoint immediately *after*
-	// AcquireJob returns, so AcknowledgeCalls() reaching 1 guarantees the
-	// round-trip completed and the context is safe to cancel.
+	// Cancel only once AcquireJob has returned client-side. AcquireJobCalls()
+	// increments at the start of the stub's handler, so triggering on it can
+	// cancel a still-in-flight POST; the probe acknowledges (delete-message)
+	// right after AcquireJob returns, so AcknowledgeCalls() == 1 is the safe edge.
 	acquireDeadline := time.After(5 * time.Second)
 	for s.AcknowledgeCalls() == 0 {
 		select {

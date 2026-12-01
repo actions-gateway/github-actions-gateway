@@ -1,13 +1,9 @@
 // Investigation F: how long GitHub holds an unacknowledged JobCompleted
-// when the scale set has no session at all.
+// when the scale set has no session at all. The answer is indexed in
+// docs/development/testing.md § The credential-gated probe scenarios.
 //
 // Set PROBE_RETENTION_TEST to arm, check, or cleanup to run one phase of this
-// scenario instead of the classic broker probe. It settles the one question
-// the restart-orphan measurement left open: a Running worker whose job ended
-// while the AGC was down is reclaimed if and only if GitHub redelivers that
-// job's terminal JobCompleted to the restarted AGC's NEW session. The published
-// contract covers only within-session redelivery of unacknowledged messages, so
-// retention across a session gap is undocumented and can only be measured.
+// scenario instead of the classic broker probe.
 //
 // The experiment spans hours and must run with no session in existence for the
 // whole gap, so it cannot live in one process. It is three phases around a state
@@ -21,11 +17,9 @@
 //	          for a bounded window, report RETAINED or LOST against the elapsed gap.
 //	cleanup → delete any live session and the durable scale set.
 //
-// Why the JobCompleted is deliberately left unacknowledged: a LOST verdict is
-// only evidence if the message provably existed and was provably unacknowledged
-// when the gap began. The arm phase therefore neither advances the cursor past it
-// nor issues the DeleteMessage half of the ack, and records the id of the message
-// BEFORE it as the cursor a later check polls from.
+// The arm phase leaves the JobCompleted unacknowledged on purpose: it neither
+// advances the cursor past it nor issues the DeleteMessage half of the ack, and
+// records the id of the message before it as the cursor a later check polls from.
 //
 // Required environment variables:
 //
@@ -35,8 +29,7 @@
 //	GITHUB_ORG_URL             - Org or repo URL (e.g. https://github.com/my-org)
 //
 // The App needs actions: write — the arm phase cancels the workflow run to drive
-// the job terminal without a live runner, the same permission the Investigation
-// C/D driver already needs for workflow_dispatch.
+// the job terminal without a live runner.
 //
 // Optional:
 //

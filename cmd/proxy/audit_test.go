@@ -405,17 +405,13 @@ func TestAudit_UnsplittableAuthorityIsLoggedWhole(t *testing.T) {
 	assert.Equal(t, float64(2), recs[0]["durationSeconds"])
 }
 
-// TestLogging_OverLengthAuthorityIsBoundedOnEveryPath is the reachability test
-// behind the cap. The CONNECT authority is tenant-controlled and http.Server
-// admits a request line up to MaxHeaderBytes, so an uncapped log site is a
-// log-volume amplifier a worker drives on demand.
+// TestLogging_OverLengthAuthorityIsBoundedOnEveryPath: the CONNECT authority is
+// tenant-controlled and http.Server admits a request line up to MaxHeaderBytes,
+// so every log site that carries it must cap it.
 //
-// The dial-failure path is the one that matters in the GMC-built configuration:
-// with an allowlist injected, matchHostSuffix does a bare strings.HasSuffix
-// with no length bound, so junk+".github.com" PASSES the allowlist and reaches
-// the dial. The deny path is only reachable for a host that fails the match.
-// Both the host attr and the dial error must be bounded — the error embeds the
-// same authority, so capping only the attr halves the fix.
+// The dial-failure path matters most: with an allowlist, matchHostSuffix has no
+// length bound, so junk+".github.com" passes and reaches the dial. Both the host
+// attr and the dial error, which embeds the same authority, must be bounded.
 func TestLogging_OverLengthAuthorityIsBoundedOnEveryPath(t *testing.T) {
 	t.Cleanup(func() { goleak.VerifyNone(t) })
 

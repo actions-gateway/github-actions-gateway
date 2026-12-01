@@ -360,11 +360,6 @@ const (
 // CONCLUDED verdict adds. Trebling it leaves scheduler delay somewhere to go on
 // a loaded `-race` machine, so reaching the result means the probe is wedged
 // rather than slow.
-//
-// A flat bound is what this replaces, and the gap was not academic: seven
-// scenarios here run a 30s window behind a 20s bound, so the assertion expired
-// while the probe was still inside the window it had been configured with, which
-// is what a test clock shorter than the subject's own always eventually does.
 func verdictBudget(window time.Duration) time.Duration {
 	return 3 * (abandonedTestTimeout + window + abandonedTestJobTail + abandonedTestRerunWait)
 }

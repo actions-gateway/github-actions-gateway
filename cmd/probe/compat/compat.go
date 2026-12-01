@@ -5,24 +5,16 @@
 // §3.4 payload shapes, §3.5 rate-limit handling) plus the live-protocol
 // findings confirmed in the Milestone 1 plan §8.
 //
-// The suite is deliberately credential-free: it drives broker.Client against
-// the shared broker stub (broker/brokertest) and small purpose-built httptest
-// stubs for the error-status contracts, so it runs in `make check`/CI with no
-// secrets and no network. The live-against-real-GitHub probe — the
-// credential-gated cmd/probe binary — remains the companion that confirms the
-// model matches production; this suite is the repeatable, always-green asset
-// that turns a silent wire-protocol break into a visible test failure before
-// a release ships it.
+// The suite is credential-free: it drives broker.Client against the shared
+// broker stub (broker/brokertest) and small httptest stubs for the error-status
+// contracts, so it runs in `make check`/CI with no secrets and no network. The
+// credential-gated cmd/probe binary is the live companion.
 //
-// This is a test/diagnostic package: it imports net/http/httptest but is not
-// imported by the probe binary (package main), so it never ships in a compiled
-// artifact. That guarantee is machine-enforced, not conventional:
-// TestNoPackageMainReachesHTTPTest asserts no `package main` in the workspace
-// transitively imports net/http/httptest, so importing this package (or any
-// broker test double) into a production binary fails the build gate. Checks()
-// is the catalogue; RunAll executes it; Report renders the published markdown
-// report (docs/development/broker-compatibility.md), kept in sync by a golden
-// test.
+// This package imports net/http/httptest and must never be imported by a
+// package main; TestNoPackageMainReachesHTTPTest enforces that for the whole
+// workspace. Checks() is the catalogue; RunAll executes it; Report renders the
+// published markdown report (docs/development/broker-compatibility.md), kept in
+// sync by a golden test.
 package compat
 
 import (

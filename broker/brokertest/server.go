@@ -119,18 +119,14 @@ func (s *Server) RegisteredSessions() []string {
 }
 
 // ActiveSessionsForOwner returns the IDs of currently-active sessions owned by the
-// runner name of the given stem. A listener owns its session as its own registered
-// runner name, so a session matches when its ownerName is that stem, a "-", and a
-// decimal index. The index segment is matched exactly rather than by prefix, so a
-// stem that extends this one ("<name>-set") keeps its own bucket. Scoping by owner
-// lets a test assert on only its own CR's sessions, immune to sessions other tests
-// left active on this shared stub — the global RegisteredSessions/ActiveSessionCount
-// counters accumulate across the whole package and cause cross-test flakes when used
-// for exact-count assertions.
+// runner name of the given stem: those whose ownerName is that stem, a "-", and a
+// decimal index. The index is matched exactly, so a stem that extends this one
+// ("<name>-set") keeps its own bucket. Use it for exact-count assertions: the global
+// RegisteredSessions/ActiveSessionCount counters accumulate across every test
+// sharing this stub.
 //
-// The stem is the registered name's, not the CR's, and the two differ by kind: pass
-// "<name>" for a RunnerGroup and "rs-<name>" for a RunnerSet, matching the
-// kind-scoped name the listener sends. A same-named group and set are separable.
+// The stem is the registered name's, not the CR's: pass "<name>" for a RunnerGroup
+// and "rs-<name>" for a RunnerSet, matching the kind-scoped name the listener sends.
 func (s *Server) ActiveSessionsForOwner(name string) []string {
 	prefix := name + "-"
 	ids := s.sessions.ActiveIDs(prefix)
@@ -264,17 +260,14 @@ func (s *Server) RenewJobCalls() int {
 	return int(s.renewJobCount.Load())
 }
 
-// CompleteJobCalls returns the number of /completejob calls the stub has FULLY
-// SERVED — the counter is published only after the call's effects are committed,
+// CompleteJobCalls returns the number of /completejob calls the stub has fully
+// served. The counter is published only after the call's effects are committed,
 // so waiting on it and then reading LastCompleteJob or the fan-out accounting is
-// race-free. The AGC issues completejob for a deduplicated duplicate delivery it
-// abandons, so a test can assert the loser released its dangling
-// assignment.
+// race-free.
 //
 // It counts calls, not resolved deliveries: a call whose body never arrives (the
-// client's context was cancelled mid-request) is served and counted, yet resolves
-// nothing. Assert on DeliveryResults when what you mean is "these deliveries are
-// resolved".
+// client's context was cancelled mid-request) is counted yet resolves nothing.
+// Assert on DeliveryResults for "these deliveries are resolved".
 func (s *Server) CompleteJobCalls() int {
 	return int(s.completeJobCount.Load())
 }
@@ -371,14 +364,13 @@ func (s *Server) ExpireUnstartedDeliveries(planID string) {
 
 // reconcileLocked recomputes a job's state from its deliveries. Caller holds acctMu.
 //
-// The model encodes the invariant observed live in re-route #4: a fan-out job
-// concludes only when EVERY acquired delivery is resolved with a consistent, real
-// (non-skipped) terminal result. Completing a single sibling's own delivery is not
-// enough — the other acquired-but-unresolved siblings keep the job open, and at the
-// unstarted timeout (expire=true) they cancel it. A delivery resolved as "skipped"
-// (the immediate-loser-skipped dead end) acks the assignment but contributes no
-// real conclusion, so a skipped-contaminated job never goes green — matching the
-// live flag-ON result (indefinite in_progress rather than completed).
+// A fan-out job concludes only when every acquired delivery is resolved with a
+// consistent, real (non-skipped) terminal result, the invariant observed live in
+// re-route #4. An acquired-but-unresolved sibling keeps the job open, and at the
+// unstarted timeout (expire=true) cancels it. A "skipped" resolution acks the
+// assignment but contributes no conclusion, so a skipped-contaminated job never
+// goes green — matching the live flag-ON result (indefinite in_progress rather
+// than completed).
 func (s *Server) reconcileLocked(job *fanoutJob, expire bool) {
 	switch job.state {
 	case "completed", "failed", "cancelled":

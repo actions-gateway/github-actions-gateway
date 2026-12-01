@@ -662,16 +662,9 @@ func TestLongPollHoldsIdlePollAndDeliversPromptly(t *testing.T) {
 
 // TestStrandedSessionQueueAgesIntoPool: a job enqueued
 // onto a session that never polls again must still reach the owner's pool, even
-// though that session is never deleted.
-//
-// The e2e failure this reproduces: the AGC finished a job, recycled its
-// single-use agent, and its best-effort DeleteSession timed out three times.
-// The session stayed registered (so nothing requeued its jobs) with nobody
-// polling it (the listener had moved to a fresh session), and the job a spec
-// had enqueued onto it moments earlier was unreachable for the rest of the run
-// — a liveness failure no Eventually budget can wait out. Ageing an undelivered
-// job into the owner pool restores the invariant the real broker has by
-// construction: an enqueued job is always reachable by some session.
+// though that session is never deleted. That is the state a timed-out
+// DeleteSession leaves: registered, so nothing requeues its jobs, and polled by
+// nobody.
 func TestStrandedSessionQueueAgesIntoPool(t *testing.T) {
 	// Both sessions carry the same ownerName (createSession derives it from the
 	// agent id), as an AGC's recycled sessions do — ownerName is
@@ -760,10 +753,9 @@ func TestStrandedSessionQueueAgesIntoPool(t *testing.T) {
 }
 
 // TestRerunFailedJobsIsRecordedAndScoped covers the eviction auto-retry
-// observability (see the package doc): the call
-// is answered like GitHub answers it, recorded, and reportable per run — the last
-// part being what lets one spec assert "no rerun for MY run" while another spec's
-// rerun sits in the same list.
+// recording: the call is answered like GitHub answers it, recorded, and
+// reportable per run, which lets one spec assert "no rerun for MY run" while
+// another spec's rerun sits in the same list.
 //
 // Both routes are exercised because which one the AGC uses depends on its
 // configured API base: a GHES-shaped base carries the /api/v3 prefix, while the

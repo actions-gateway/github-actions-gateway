@@ -305,10 +305,10 @@ Status legend: ✅ done, ⚠️ partial (residual accepted), ❌ open, ⓘ infor
 ### M-3. AES-CBC unpadding has padding-oracle-shaped error returns
 
 - **Status (2026-05-23): Done.** Closed by W6.
-  `pkcs7Unpad` in [broker/crypto.go:84](../../broker/crypto.go) now returns a single `errInvalidPadding` sentinel for every malformed input (empty, bad length, wrong byte).
+  `pkcs7Unpad` in [broker/crypto.go:82](../../broker/crypto.go) now returns a single `errInvalidPadding` sentinel for every malformed input (empty, bad length, wrong byte).
   The byte comparison runs in constant time via `crypto/subtle`.
   The oracle shape is eliminated regardless of how the error is surfaced.
-- **Location:** [broker/crypto.go:75-89](../../broker/crypto.go)
+- **Location:** [broker/crypto.go:73-87](../../broker/crypto.go)
 - **Category:** OWASP A02:2025 — Cryptographic Failures
 - **Why Medium:** The vulnerability *class* is critical, but the only "attacker" in this code path is GitHub's broker (an authenticated trust boundary), and the decryption result is consumed locally — the unpadding error never reaches an untrusted observer.
   Recorded here because the code itself is oracle-shaped and would become exploitable if reused or if these errors are ever reflected in a response/log surface that an attacker can probe.
@@ -820,7 +820,7 @@ Originally framed as the next milestone after Phase 1; shipped in the same push.
 #### W6 — Crypto and injection hygiene (closes M-3, M-4, M-6) — **Done (2026-05-23, commit `1155d6f`)**
 
 - **What shipped:**
-  - `broker/crypto.go:19,84` — `errInvalidPadding` is the single sentinel returned by `pkcs7Unpad` for every malformed input.
+  - `broker/crypto.go:19,82` — `errInvalidPadding` is the single sentinel returned by `pkcs7Unpad` for every malformed input.
     Byte comparison runs through `crypto/subtle` in constant time.
   - `cmd/agc/internal/provisioner/provisioner.go` — `repoSegmentRE` (line 526) restricts `owner`/`repo` to `^[A-Za-z0-9][A-Za-z0-9._-]*$`.
     `rerunFailedJobs` (lines 250-276) rejects non-matching values pre-HTTP and wraps each path segment in `neturl.PathEscape`.

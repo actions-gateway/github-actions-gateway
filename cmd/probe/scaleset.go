@@ -3,8 +3,7 @@
 // Set PROBE_SCALESET_TEST=true to run this scenario instead of the classic
 // broker probe. It exercises the scale-set wire protocol end-to-end against
 // real GitHub with only GitHub App credentials — no pre-registered agent, no
-// broker URL — settling the protocol unknowns (auth chain, queue/message
-// semantics, rate-limit headers):
+// broker URL:
 //
 //	installation token
 //	  → POST {api}/orgs/{org}/actions/runners/registration-token
@@ -17,30 +16,10 @@
 //	  → POST {svc}/_apis/runtime/runnerscalesets/{id}/generatejitconfig
 //	  → cleanup: DELETE session, DELETE scale set
 //
-// # What drives the wire, and what the probe still asserts on its own
-//
-// Every call above is issued by the shipping scaleset package: the probe
-// drives scaleset.Client, so a live run is evidence about the code GAG actually
-// ships, and a divergence between the library and the wire — the single bug
-// class this scenario exists to catch — cannot hide behind a probe-local
-// dialect of the protocol.
-//
-// Three things stay deliberately outside the library, because delegating them
-// would make the probe agree with itself instead of with GitHub:
-//
-//  1. Raw-wire reporting. wireLog observes every response through the client's
-//     ResponseObserver hook and logs the status, the rate-limit/X-* headers, and
-//     the long-poll latency the typed API collapses (a 202 becomes (nil, nil), a
-//     404 becomes a typed error). The finding is what the wire did, not what the
-//     client made of it.
-//  2. The acquire route/token matrix (probeAcquireJobs). The library speaks one
-//     construction; the probe measures it against the alternatives — the same
-//     route under the admin JWT, ARC's acquirablejobs, and the queue-host route
-//     family — so "the shipped route 404s but another one answers" is visible.
-//  3. The delivered acquireJobUrl fallback (jobTest). The client always targets
-//     the static _apis/runtime acquire route; a JobAvailable may carry its own
-//     acquireJobUrl. The probe tries the client's construction first and, when it
-//     fails where the delivered URL succeeds, logs that divergence explicitly.
+// Every call above is issued by the shipping scaleset package. Three things stay
+// outside it, so the probe checks the library against GitHub and not against
+// itself: raw-wire reporting (wireLog), the acquire route and token matrix
+// (probeAcquireJobs), and the delivered acquireJobUrl fallback (acquireOffered).
 //
 // Required environment variables:
 //
@@ -54,23 +33,17 @@
 //	PROBE_SCALESET_JOB_TEST    - "true" to keep polling the queue for a
 //	                             JobAvailable (dispatch a workflow with
 //	                             runs-on: <scale set name> while it waits) and
-//	                             acquire it, observing JobAssigned. This is also
-//	                             the run-identity verification run: each JobAssigned is
-//	                             reported with an explicit verdict on whether it
-//	                             carried the run identity scale-set eviction
-//	                             recovery depends on (reportRunIdentity). Grep the
+//	                             acquire it, observing JobAssigned. Each
+//	                             JobAssigned is reported with a run-identity
+//	                             verdict (reportRunIdentity). Grep the
 //	                             output for "run identity present" or "GAP".
 //	PROBE_SCALESET_NAME        - Scale set name (default gag-probe-scaleset).
 //	PROBE_SCALESET_CLEANUP     - "true" to skip the scenario and instead LIST every
 //	                             scale set registered against the scope, then delete
-//	                             the one named by PROBE_SCALESET_NAME. The listing is
-//	                             the only way to see a scale set whose name nobody
-//	                             recorded, which is the state every orphan is in.
+//	                             the one named by PROBE_SCALESET_NAME.
 //	PROBE_SCALESET_PRUNE_PREFIX - With CLEANUP, also delete every scale set whose name
-//	                             starts with this. The orphan sweep: an orphan's name
-//	                             is the thing the operator does not have. Which listed
-//	                             sets are orphans is the operator's call — nothing here
-//	                             can see the cluster's RunnerSets.
+//	                             starts with this. Which listed sets are orphans is
+//	                             the operator's call.
 //	PROBE_SCALESET_DRY_RUN     - With CLEANUP, report what would be deleted and delete
 //	                             nothing. The listing runs either way.
 //
@@ -201,16 +174,12 @@ func parseScalesetConfig(getenv func(string) string) (scalesetConfig, error) {
 
 // wireLog is the probe's scaleset.ResponseObserver. It turns every response the
 // client receives into one log line carrying the status, latency, body size, and
-// the diagnostic response headers.
+// the diagnostic response headers: what GitHub sent, including the 202s
+// GetMessage reports as (nil, nil) and the rate-limit headers no typed return
+// carries.
 //
-// This is the probe's own evidence, and the reason driving the shipping client
-// costs the scenario nothing: the typed API answers "what did the client make of
-// the response", while these lines answer "what did GitHub actually send" —
-// including the 202s GetMessage reports as (nil, nil) and the rate-limit headers
-// (U4) no typed return carries.
-// tag names the investigation the line belongs to. Four scenarios share this
-// observer, so a hardcoded letter attributes every one of their wire lines to
-// whichever scenario happened to write the helper.
+// tag names the investigation the line belongs to; four scenarios share this
+// observer.
 type wireLog struct {
 	log *slog.Logger
 	tag string
@@ -297,16 +266,10 @@ func runScalesetProbe(ctx context.Context, logger *slog.Logger, cfg scalesetConf
 	return p.run(ctx)
 }
 
-// cleanupOnly reports every scale set registered against the scope, then deletes the
-// ones this run is asked to prune — recovery for a scale set leaked by an interrupted
-// or 401-ed run.
-//
-// The listing comes first and is unconditional, because a leaked scale set outlives
-// the cluster that made it and an operator chasing one usually cannot name it: a
-// deleted ActionsGateway, a renamed runnerLabels[0], or an interrupted probe each
-// strand a scale set that no by-name lookup reaches. Deciding which of the
-// listed sets is an orphan is the operator's call — nothing here can see the cluster's
-// RunnerSets — so the sweep is opt-in by prefix rather than automatic.
+// cleanupOnly reports every scale set registered against the scope, then deletes
+// the ones this run is asked to prune. The listing is unconditional; the prune is
+// opt-in by name or prefix, because nothing here can see the cluster's RunnerSets.
+// See docs/development/testing.md § Finding and pruning orphan scale sets.
 //
 // Destructive against real GitHub. PROBE_SCALESET_DRY_RUN=true reports and deletes
 // nothing.
@@ -646,16 +609,11 @@ func (p *scalesetProbe) holdAndObserve(ctx context.Context, sess *scaleset.Runne
 }
 
 // probeAcquireJobs measures the acquire construction the shipping client uses
-// against the alternatives it does not implement (U2 partial-batch semantics,
-// and the route/token question the broker-host backend raised).
-//
-// This is where the probe deliberately does NOT just call the library. Cases 1–2
-// are Client.AcquireJobs — the construction GAG ships, exercised for real. Cases
-// 3–6 are the same operation built differently: the same route under the admin
-// JWT, ARC's GET acquirablejobs, and the queue-host route family the observed
-// messageQueueUrl belongs to. If the shipped route ever stops answering while an
-// alternative does, that divergence shows up here as a status difference rather
-// than as a silent production failure.
+// against the alternatives it does not implement. Cases 1–2 are
+// Client.AcquireJobs; cases 3–6 build the same operation differently: the same
+// route under the admin JWT, ARC's GET acquirablejobs, and the queue-host route
+// family the observed messageQueueUrl belongs to. A shipped route that stops
+// answering while an alternative does shows up as a status difference.
 //
 // Neither call can affect a real job: no job has been dispatched to this
 // throwaway scale set.
@@ -861,23 +819,10 @@ func (p *scalesetProbe) jobTest(ctx context.Context, scaleSetID int, sess *scale
 	}
 }
 
-// reportRunIdentity states, as a finding rather than as something to be read out of
-// a body dump, whether the live assignment carried the workflow-run identity that
-// scale-set eviction recovery depends on.
-//
-// Why the probe asserts this at all: recovery on this tier has no acquire payload to
-// read identity from, so it reads back `ownerName`/`repositoryName`/`workflowRunId`
-// off the assignment message and stamps them on the worker pod. Those fields are
-// modelled from the official actions/scaleset client's JobMessageBase and
-// corroborated by §2a-3's live `scaleSetAssignTime` observation, but GAG has never
-// dumped these three specific fields off a live JobAssigned — so this is the
-// verification the plan doc names as outstanding.
-//
-// The raw body is already logged one line above, which is the primary evidence. This
-// exists because a truncated, redacted body blob is exactly the kind of evidence a
-// reader has to squint at and then forgets to write down: the GAP verdict names the
-// consequence, so a live run answers the question instead of merely containing the
-// answer.
+// reportRunIdentity logs an explicit verdict on whether the live assignment
+// carried the workflow-run identity (ownerName, repositoryName, workflowRunId)
+// that scale-set eviction recovery reads off the assignment message, so a run
+// answers the question without anyone reading the raw body logged above it.
 func (p *scalesetProbe) reportRunIdentity(a scaleset.JobMessage) {
 	owner, repo, runID, ok := a.RunIdentity()
 	if !ok {
@@ -910,14 +855,9 @@ func deliveredAcquireURL(jobs []scaleset.JobMessage) string {
 
 // acquireOffered claims ids through the shipping client and, only if that fails
 // while the message carried its own acquireJobUrl, retries against the delivered
-// URL and reports the difference.
-//
-// The order matters and is the point: Client.AcquireJobs always targets the
-// static _apis/runtime route, but a JobAvailable may name a different one — and
-// on the broker-host tenant the static route was observed to 404.
-// Trying the client's construction first means a live run answers "does the route
-// GAG ships still work", and a fallback that succeeds is logged as a
-// library-vs-wire DIVERGENCE rather than quietly papering over it.
+// URL and logs the difference as a library-vs-wire divergence. The client goes
+// first so a live run answers whether the static _apis/runtime route GAG ships
+// still works; on the broker-host tenant it was observed to 404.
 func (p *scalesetProbe) acquireOffered(ctx context.Context, scaleSetID int,
 	sess *scaleset.RunnerScaleSetSession, ids []int64, acquireURL string) {
 	won, err := p.client.AcquireJobs(ctx, scaleSetID, sess, ids)

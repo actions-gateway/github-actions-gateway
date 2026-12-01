@@ -4,23 +4,13 @@ package githubapp
 // JWT bearer client assertion (RFC 7523 §2.2), matching the VssOAuthCredential
 // flow used by the GitHub Actions runner to authenticate to the VSTS Task Agent API.
 //
-// After config.sh registers a runner, GitHub writes two credential files:
+// Its inputs are the two credential files config.sh writes on registration:
 //
 //   .credentials           — JSON with scheme "OAuth", clientId, and authorizationUrl.
 //   .credentials_rsaparams — JSON with the runner's RSA private key in .NET
 //                            RSAParameters format (Base64-encoded big-endian components).
 //
-// The exchange flow:
-//  1. Read clientId and authorizationUrl from .credentials.
-//  2. Read the RSA private key from .credentials_rsaparams.
-//  3. Build a JWT (RS256): header={alg,typ}, claims={iss,sub,aud,nbf,exp,jti}.
-//  4. POST to authorizationUrl with:
-//       grant_type=client_credentials
-//       client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer
-//       client_assertion=<JWT>
-//  5. Return the access_token from the JSON response.
-//
-// The returned token is suitable for Authorization: Bearer in VSTS Task Agent API calls
+// The returned token is the bearer for the VSTS Task Agent API calls
 // (CreateSession, GetMessage, DeleteSession).
 
 import (

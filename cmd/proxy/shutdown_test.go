@@ -45,16 +45,13 @@ func readyzStatus(t *testing.T, srv *Server) int {
 	return resp.StatusCode
 }
 
-// TestServer_ShutdownWaitsForInFlightTunnel pins the tunnel drain.
-//
+// TestServer_ShutdownWaitsForInFlightTunnel pins the tunnel drain:
 // http.Server.Shutdown neither closes nor waits for hijacked connections, and
-// every CONNECT tunnel is hijacked — so without the tunnel tracker,
-// ListenAndServe returns (and the process exits) while tunnels are still
-// relaying, cutting live CI egress on every rollout.
+// every CONNECT tunnel is hijacked.
 //
-// The assertion that matters is not "it shut down cleanly" — a shutdown test
-// asserting only that passes against the bug. It is that bytes still round-trip
-// through an established tunnel AFTER shutdown has demonstrably begun.
+// The assertion that matters is that bytes still round-trip through an
+// established tunnel after shutdown has demonstrably begun; "it shut down
+// cleanly" passes against the bug.
 func TestServer_ShutdownWaitsForInFlightTunnel(t *testing.T) {
 	t.Cleanup(func() { goleak.VerifyNone(t) })
 
@@ -181,16 +178,12 @@ func startDrainingServer(t *testing.T, tune func(*Server)) (*Server, context.Can
 	return srv, cancel, served
 }
 
-// TestServer_ShutdownLingerServesLateConnection pins the endpoint linger.
+// TestServer_ShutdownLingerServesLateConnection pins the endpoint linger: a
+// kube-proxy that has not yet applied this pod's endpoint removal keeps steering
+// new connections here, and the tunnel drain covers only established tunnels.
 //
-// Endpoint removal is a control loop concurrent with SIGTERM, not a predecessor,
-// so a kube-proxy that has not yet applied our removal keeps steering NEW
-// connections here. The tunnel drain covers only tunnels already established;
-// without the linger, the listener closes as soon as shutdown begins and those
-// arrivals are refused outright.
-//
-// The assertion that matters is not that shutdown was graceful — it is that a
-// CONNECT opened AFTER shutdown demonstrably began still completes.
+// The assertion that matters is that a CONNECT opened after shutdown
+// demonstrably began still completes.
 func TestServer_ShutdownLingerServesLateConnection(t *testing.T) {
 	t.Cleanup(func() { goleak.VerifyNone(t) })
 
