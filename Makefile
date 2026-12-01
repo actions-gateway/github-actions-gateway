@@ -480,6 +480,10 @@ comment-provenance-check: ## Fail when a branch adds a comment line carrying a b
 comment-header-check: ## Fail when a branch adds a shell or Python script whose header comment runs over 30 lines
 	scripts/ci/check-comment-header.sh
 
+.PHONY: comment-body-check
+comment-body-check: ## Fail when a branch adds a line to a Go in-body comment block over three lines
+	scripts/ci/check-comment-body.sh
+
 # The shipped runner template library (deploy/templates/) may contain only what
 # CI exercises. A golden template is an implicit validation claim, so an
 # entry nothing runs is indistinguishable from a validated one and the library

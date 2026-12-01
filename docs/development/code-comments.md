@@ -108,6 +108,11 @@ A date passes beside the word `measured` or a version on the same line, which is
 The header is every comment line above the first line of code, a Python module docstring included and the shebang and `# shellcheck` directives left out.
 Ten lines stays the standard review holds a header to; 30 is only the ceiling a machine can hold without firing on usage text a script really needs.
 It reads added files alone, so an edit to one of the existing long headers passes, as does a rename and a file vendored from the skills repo ([skills.md](skills.md#vendored-from-the-skills-repo)), whose header can only shrink upstream.
+`make comment-body-check`, also in `make check` and CI, fails a branch that adds or changes a line in a comment block inside a Go function body when that block runs over three lines.
+A block is a run of whole-line comments on consecutive lines inside a function or function-literal body, test files included; `//go:` and `//nolint` directives sit in the run without counting.
+Two lines stays the review standard for an implementation comment, and three is the mechanical ceiling.
+The gate judges the whole block, not the added line, so editing one line of an existing long block means trimming it to three; a block the branch leaves alone passes however long it is.
+Generated and vendored Go is skipped, as for the provenance gate.
 
 Everything else on this page is review's to hold: the other length limits, other narration wording ("no longer" describes runtime state four times in five here, so it cannot be gated), and whether a sentence passes the test.
 
