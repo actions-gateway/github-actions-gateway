@@ -544,7 +544,8 @@ jobs:
       - name: gate jobs wait on every job (make gate-needs-check)
         run: make gate-needs-check
 
-  # Hold the comment lines a branch adds to docs/development/code-comments.md.
+  # Hold the comment lines and script headers a branch adds to
+  # docs/development/code-comments.md.
   # No path gate: its subject is every Go, shell, Python, YAML and make file in
   # the tree, so a filter could only make it green by skipping.
   #
@@ -575,6 +576,10 @@ jobs:
         run: make comment-provenance-check
         env:
           COMMENT_PROVENANCE_REQUIRE_BASE: '1'
+      - name: added scripts keep headers to 30 lines (make comment-header-check)
+        run: make comment-header-check
+        env:
+          COMMENT_HEADER_REQUIRE_BASE: '1'
 
   # The scripts/ behavioural suites, split out of `shellcheck`.
   #

@@ -50,6 +50,7 @@ A finished row is deleted from `docs/queue/`, so its ID points at nothing; `git 
 - **Doc comment: as long as the contract**, one sentence for most functions.
   How the function works inside is not contract.
 - **File or script header: purpose and usage**, ten lines at most.
+  `make comment-header-check` fails a newly added script only past 30, so 11 to 30 is still review's to catch.
 - **Once.** Shared rationale sits at the declaration; other sites name it.
 
 Published documentation that lives in source is exempt from the length limits only: godoc on CRD fields, and comments in a chart's `values.yaml`.
