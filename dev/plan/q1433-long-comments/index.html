@@ -4030,6 +4030,14 @@ One heading per slice keeps parallel PRs out of each other's hunks.</p>
 </ul>
 <h4 id="a1-agent">A1-agent<a class="headerlink" href="#a1-agent" title="Permanent link">&para;</a></h4>
 <h4 id="a2-1">A2-1<a class="headerlink" href="#a2-1" title="Permanent link">&para;</a></h4>
+<ul>
+<li><code>cmd/agc/internal/provisioner/provisioner.go:187</code>, 5 lines, <code>docs/design/03-api-contracts.md</code></li>
+<li><code>cmd/agc/internal/provisioner/nodeshutdown.go:27</code>, 6 lines, <code>docs/design/04-operational-flows.md</code></li>
+<li><code>cmd/agc/internal/provisioner/pod.go:190</code>, 4 lines, <code>docs/design/appendix-h-v2-api-decomposition.md</code></li>
+<li><code>cmd/agc/internal/provisioner/eviction_scaleset.go:239</code>, 4 lines, <code>docs/design/04-operational-flows.md</code></li>
+<li><code>cmd/agc/internal/provisioner/orphaned_scaleset.go:13</code>, 5 lines, <code>docs/design/04-operational-flows.md</code></li>
+<li><code>cmd/agc/internal/provisioner/abandoned.go:23</code>, 1 line, <code>docs/design/04-operational-flows.md</code></li>
+</ul>
 <h4 id="a2-2">A2-2<a class="headerlink" href="#a2-2" title="Permanent link">&para;</a></h4>
 <h4 id="a2-3">A2-3<a class="headerlink" href="#a2-3" title="Permanent link">&para;</a></h4>
 <ul>
@@ -4110,6 +4118,32 @@ One heading per slice keeps parallel PRs out of each other's hunks.</p>
 <li><code>broker/brokertest/server.go:367</code>, 7 lines, <code>docs/design/03-api-contracts.md</code></li>
 </ul>
 <h4 id="a2-13">A2-13<a class="headerlink" href="#a2-13" title="Permanent link">&para;</a></h4>
+<p>A <code>README.md</code> beside a manifest is named where its readers are that manifest's operators; none of those is on the published site.</p>
+<ul>
+<li><code>.golangci.yml:64</code>, 6 lines, <code>docs/development/testing.md</code> (why <code>noctx</code> is not paired with <code>forbidigo</code>)</li>
+<li><code>.golangci.yml:173</code>, 2 lines, <code>docs/development/testing.md</code> (the accepted <code>kubectl exec … sh -c</code> form of G204)</li>
+<li><code>artifacthub-repo.yml:10</code>, 9 lines, <code>docs/operations/release.md</code> (the listing steps, which that page defers to this header for)</li>
+<li><code>Makefile:1403</code>, 5 lines, <code>docs/development/dependency-updates.md</code> (why cosign's rule depends on a version-named sentinel)</li>
+<li><code>claude-usage/compute_metrics.py:442</code>, 5 lines, <code>claude-usage/README.md</code> (a removal closes a row only once the other backlog home drops it)</li>
+<li><code>claude-usage/compute_metrics.py:811</code>, 4 lines, <code>claude-usage/README.md</code> (the generated-YAML markers are held in two copies that scan different lengths; its <code>summary.json</code> section names only the vendor and symlink exclusions as shared)</li>
+<li><code>claude-usage/compute_metrics.py:1165</code>, 2 lines, <code>claude-usage/README.md</code> (the gaps between prompts show no valley, so no idle threshold is natural)</li>
+<li><code>claude-usage/make_charts.py:1401</code>, 3 lines, <code>claude-usage/README.md</code> (why the lines and words series are not indexed to a baseline)</li>
+<li><code>deploy/athens/base/deployment.yaml:36</code>, 8 lines, <code>deploy/athens/README.md</code></li>
+<li><code>deploy/athens/base/networkpolicy.yaml:6</code>, 3 lines, <code>deploy/athens/README.md</code></li>
+<li><code>deploy/dogfood-e2e/base/resources.yaml:51</code>, 6 lines, <code>docs/operations/release.md</code> (why the e2e tenant opts in to <code>Observe</code>)</li>
+<li><code>deploy/dogfood-e2e/base/resources.yaml:63</code>, 11 lines, <code>deploy/dogfood-e2e/README.md</code> (it holds the lower bound, not why CPU only or why 1500m)</li>
+<li><code>deploy/dragonfly-core/seed-client.yaml:10</code>, 3 lines, <code>deploy/dragonfly-core/README.md</code> (the PKCS#8 requirement)</li>
+<li><code>deploy/gha-cache/base/deployment.yaml:1</code>, 17 lines, <code>docs/operations/in-cluster-cache.md</code> (left as written; its own pointer is to a plan page)</li>
+<li><code>deploy/monitoring/preview/exporter.py:274</code>, 7 lines, <code>deploy/monitoring/preview/README.md</code></li>
+<li><code>deploy/monitoring/prometheusrule.yaml:173</code>, 15 lines, <code>docs/operations/observability-alerting.md</code> (left as written)</li>
+<li><code>deploy/registry-mirror/base/deployment.yaml:5</code>, 11 lines, <code>deploy/registry-mirror/README.md</code> (Service naming, the image's development config)</li>
+<li><code>deploy/registry-mirror/base/deployment.yaml:26</code>, 6 lines, <code>deploy/registry-mirror/README.md</code> (<code>fsGroup</code>, node placement)</li>
+<li><code>deploy/registry-mirror/base/networkpolicy.yaml:47</code>, 4 lines, <code>deploy/registry-mirror/README.md</code> (why mirror egress is unrestricted)</li>
+<li><code>deploy/registry-mirror/components/dragonfly-backend/kustomization.yaml:7</code>, 12 lines, <code>deploy/registry-mirror/README.md</code></li>
+<li><code>deploy/templates/kata-dind/template.yaml:198</code>, 8 lines, <code>docs/operations/kata-dind-workloads.md</code> (the sidecar's CPU and memory split)</li>
+<li><code>updatecli.d/cosign.yaml:3</code>, 5 lines, <code>docs/development/dependency-updates.md</code> (copies held to each other, and the one-substitution targets)</li>
+<li><code>updatecli.d/syft.yaml:3</code>, 3 lines, <code>docs/development/dependency-updates.md</code> (why the pin is not <code>sbom-action</code>'s input)</li>
+</ul>
 <h4 id="a2-wf">A2-wf<a class="headerlink" href="#a2-wf" title="Permanent link">&para;</a></h4>
 <h4 id="a2-ship">A2-ship<a class="headerlink" href="#a2-ship" title="Permanent link">&para;</a></h4>
 <h2 id="the-two-decisions">The two decisions<a class="headerlink" href="#the-two-decisions" title="Permanent link">&para;</a></h2>

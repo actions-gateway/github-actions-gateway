@@ -2735,7 +2735,7 @@
 
 <h1 id="maxevictionretries-0-reports-every-disruption-as-budget-exhausted"><code>maxEvictionRetries: 0</code> reports every disruption as budget exhausted<a class="headerlink" href="#maxevictionretries-0-reports-every-disruption-as-budget-exhausted" title="Permanent link">&para;</a></h1>
 <p>A <code>RunnerSet</code> with automatic re-runs turned off still reports each disrupted worker as an exhausted retry budget.
-Read from source on 2026-11-27, not run: with a budget of 0 the scale-set recovery calls <code>recordRetriesExhausted</code> before anything else (<code>cmd/agc/internal/provisioner/eviction.go:242:if maxRetries &lt;= 0 {</code>), and the classic tier reaches the same call through a reservation that 0 always refuses.
+Read from source on 2026-11-27, not run: with a budget of 0 the scale-set recovery calls <code>recordRetriesExhausted</code> before anything else (<code>cmd/agc/internal/provisioner/eviction.go:226:if maxRetries &lt;= 0 {</code>), and the classic tier reaches the same call through a reservation that 0 always refuses.
 That emits a Warning <code>EvictionRetriesExhausted</code> Event reading <code>the auto-retry budget (0) is exhausted; a manual re-run is required</code> and increments <code>actions_gateway_eviction_retries_exhausted_total</code>.
 The shipped <code>ActionsGatewayEvictionRetriesExhausted</code> alert fires on any increase of that counter, so an operator who set 0 is alerted on every disruption.</p>
 <p>The API reference calls 0 the way to disable auto-retry entirely, and two runbooks tell operators to set it: the read-only <code>Actions</code> permission path in tenant onboarding, and a workload that fails consistently.

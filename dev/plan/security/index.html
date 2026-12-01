@@ -3834,7 +3834,7 @@ Status legend: ✅ done, ⚠️ partial (residual accepted), ❌ open, ⓘ infor
   <code>SecurityProfile</code> enum on <code>ActionsGatewaySpec</code> (default <code>baseline</code>); <code>applyNamespacePSA</code> in actionsgateway_controller.go:509 stamps <code>pod-security.kubernetes.io/{enforce,warn,audit}</code> labels on the tenant namespace at every reconcile.
   The in-tree PodSecurity admission plugin rejects any worker pod that violates the profile, including pods built by the AGC from a tenant's PodTemplate.
   A CEL <code>XValidation</code> on <code>RunnerGroupSpec.PodTemplate</code> also rejects <code>privileged: true</code> at <code>kubectl apply</code> time for the kinder failure path (per D-7).</li>
-<li><strong>Location:</strong> <a href="https://github.com/actions-gateway/github-actions-gateway/blob/bb7ca8d70a74baf6588f6b271a272ee6f7233d96/cmd/agc/api/v1alpha1/runnergroup_types.go">cmd/agc/api/v1alpha1/runnergroup_types.go:30-60</a>, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/provisioner/provisioner.go">cmd/agc/internal/provisioner/provisioner.go:349-439</a>, cmd/gmc/internal/controller/actionsgateway_controller.go</li>
+<li><strong>Location:</strong> <a href="https://github.com/actions-gateway/github-actions-gateway/blob/bb7ca8d70a74baf6588f6b271a272ee6f7233d96/cmd/agc/api/v1alpha1/runnergroup_types.go">cmd/agc/api/v1alpha1/runnergroup_types.go:30-60</a>, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/provisioner/provisioner.go">cmd/agc/internal/provisioner/provisioner.go:324-414</a>, cmd/gmc/internal/controller/actionsgateway_controller.go</li>
 <li><strong>Category:</strong> OWASP A04:2025 — Insecure Design / OWASP A01:2025 — Broken Access Control</li>
 <li><strong>Why Critical:</strong> Container breakout via privileged PodSpec fields is a direct path from "tenant author" to "root on the node".
   On any cluster that co-locates tenant workers on shared nodes (the common case for GPU capacity), <code>privileged: true</code> is cross-tenant impact.
@@ -4054,7 +4054,7 @@ Status legend: ✅ done, ⚠️ partial (residual accepted), ❌ open, ⓘ infor
 <li><strong>Status (2026-05-23): Done.</strong> Closed by W6.
   <code>rerunFailedJobs</code> at <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/provisioner/provisioner.go">provisioner.go:250-276</a> rejects any <code>owner</code>/<code>repo</code> not matching <code>repoSegmentRE</code> (line 526: <code>^[A-Za-z0-9][A-Za-z0-9._-]*$</code>) before building the URL, and wraps each segment in <code>neturl.PathEscape</code>.
   A unit test feeds adversarial <code>system.github.repository</code> values and asserts the call is rejected pre-HTTP.</li>
-<li><strong>Location:</strong> <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/provisioner/provisioner.go">cmd/agc/internal/provisioner/provisioner.go:248-293</a></li>
+<li><strong>Location:</strong> <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/provisioner/provisioner.go">cmd/agc/internal/provisioner/provisioner.go:230-275</a></li>
 <li><strong>Category:</strong> OWASP A03:2025 — Injection (URL/path injection)</li>
 <li><strong>Why Medium:</strong> The <code>owner</code>/<code>repo</code> inputs come from the AcquireJob response over a TLS-authenticated channel to GitHub.
   An attacker would need to MitM that channel or compromise the broker.
@@ -4227,7 +4227,7 @@ Status legend: ✅ done, ⚠️ partial (residual accepted), ❌ open, ⓘ infor
   Credential material is handled separately by H-1.</p>
 <h3 id="m-15-provisioneractivepodcount-reads-from-controller-runtime-cache-race-with-quick-pod-churn">M-15. <code>provisioner.activePodCount</code> reads from controller-runtime cache; race with quick pod churn<a class="headerlink" href="#m-15-provisioneractivepodcount-reads-from-controller-runtime-cache-race-with-quick-pod-churn" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong>Location:</strong> <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/provisioner/provisioner.go">cmd/agc/internal/provisioner/provisioner.go:296-312</a></li>
+<li><strong>Location:</strong> <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/provisioner/provisioner.go">cmd/agc/internal/provisioner/provisioner.go:274-287</a></li>
 <li><strong>Category:</strong> OWASP A04:2025 — Insecure Design (TOCTOU)</li>
 <li><strong>Description:</strong> The check <code>count &gt;= *rg.Spec.MaxWorkers</code> is followed by <code>Client.Create(ctx, pod)</code>.
   Between the two, the cache may be stale by multiple seconds; the AGC can exceed <code>MaxWorkers</code> under burst arrivals.
@@ -4238,7 +4238,7 @@ Status legend: ✅ done, ⚠️ partial (residual accepted), ❌ open, ⓘ infor
 </ul>
 <h3 id="m-16-safename-collapses-arbitrary-characters-collisions-possible">M-16. <code>safeName</code> collapses arbitrary characters; collisions possible<a class="headerlink" href="#m-16-safename-collapses-arbitrary-characters-collisions-possible" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong>Location:</strong> <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/provisioner/provisioner.go">cmd/agc/internal/provisioner/provisioner.go:507-525</a>, cmd/gmc/internal/controller/builder.go:454-466</li>
+<li><strong>Location:</strong> <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/provisioner/provisioner.go">cmd/agc/internal/provisioner/provisioner.go:482-501</a>, cmd/gmc/internal/controller/builder.go:454-466</li>
 <li><strong>Category:</strong> OWASP A04:2025 — Insecure Design</li>
 <li><strong>Description:</strong> Both <code>safeName</code> variants replace any non-DNS character with <code>-</code>.
   Two distinct inputs (e.g.
