@@ -107,6 +107,8 @@ def main() -> int:
                 return 2
             print(f"{msg}; skipping (shallow clone?)", file=sys.stderr)
             return 0
+        rc, sha = cp.git("rev-parse", "--verify", "--quiet", f"{base}^{{commit}}")
+        base = sha.strip() if rc == 0 and sha.strip() else base
         paths = added_files(base)
         if paths is None:
             print(f"check-comment-header: git diff against {base} failed", file=sys.stderr)

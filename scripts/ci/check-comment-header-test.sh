@@ -182,6 +182,10 @@ run_gate "an addition the vendored list does not name fails" 1
 # --- the base ----------------------------------------------------------------
 
 new_repo
+run_gate "a symbolic --base is accepted" 0 --base origin/main
+expect_out "and printed as the commit it names" 'since [0-9a-f]\{12\},'
+
+new_repo
 git -C "$WORK" update-ref -d refs/remotes/origin/main
 run_gate "no origin/main skips by default" 0
 expect_out "it says why" 'no merge-base'
