@@ -61,31 +61,10 @@ func main() {
 }
 
 // runShips filters stdin paths through the derived release surface and prints the
-// ones a released artifact is built from.
-//
-// It exists because the floor answers a different question. The floor reads a
-// commit's *type* first, so a `build:` or `docs:` commit that edits a shipped file
-// is withheld from it by design — correct for choosing a version bump, wrong for
-// asking whether an artifact moved. A chart README is the case that separates them:
-// it ships inside the chart tarball and carries no semver weight.
-//
-// Callers get the derivation rather than a path list of their own: the surface
-// follows publish.yml's image matrix through each Dockerfile's COPY --from= edges
-// to the go build behind it, so adding an image or a chart needs nothing updated
-// here. A hand-kept list in a caller would silently stop covering a new artifact.
-//
-// Test files are excluded where the floor keeps them. Surface.Ships matches a Go
-// package directory whole, so a _test.go beside shipped code reads as shipping —
-// harmless for a version bump, wrong here: the toolchain never compiles _test.go
-// into a released binary, so a test-only change leaves every artifact byte for
-// byte the same. Counting it would answer "the artifact moved" for added coverage
-// or a flake fix and cost a release candidate that nothing required.
-//
-// The Dockerfile has no path rule, since whether it ships depends on what changed
-// in it, so a path list alone cannot answer for it. Given the window the paths came
-// from, it is printed when a published stage differs between the window's two ends
-// — the same endpoints the caller diffed, so an edit reverted inside the window is
-// correctly no change. Without a window it is printed, since nothing can be compared.
+// ones a released artifact is built from. Unlike the floor it ignores commit type,
+// drops _test.go files, and prints the Dockerfile only when a published stage
+// differs between from and to (always, with no window). Why:
+// docs/operations/release.md § "2. Tag and push".
 func runShips(from, to string) error {
 	if (from == "") != (to == "") {
 		return fmt.Errorf("-ships takes -from and -to together, or neither")

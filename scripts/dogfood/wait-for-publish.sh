@@ -4,25 +4,13 @@
 #
 #   REPO=owner/name scripts/dogfood/wait-for-publish.sh [--images] <rc-tag>
 #
-# validate-candidate.yml dispatches the gate the moment a candidate tag is
-# pushed, and publish.yml starts from the same push, so nothing else orders the
-# gate's deploy after the six images it pulls. A deploy that wins the race
-# fails `kubectl rollout status` in start.sh, a gate failure that says nothing
-# about the candidate.
-#
-# The publish run is found by the tag's name and commit and the push event: a tag
-# push records the tag as the run's branch, so a manual dispatch cannot stand in
-# for it, and neither can a sibling tag on the same commit. `success` returns 0
-# and anything else returns 1, a wait that runs out included: every path that
-# is not a successful publish is non-zero.
-#
-# --images returns as soon as every `publish (…)` image job has succeeded, without
-# waiting for `chart-publish`, which creates the GitHub Release and attaches the
-# CRD manifest and gag-migrate binaries. The deploy reads only the images:
-# setup.sh installs the chart from the checkout and git-archives the CRD chart
-# at the tag. A red or cancelled image job returns 1, as does a finished run
-# with no succeeded image set. Whatever reads the release's assets must then
-# run the plain form, which still requires the whole run to succeed.
+# Finds the run by the tag's name and commit and the push event. Exit 0 only
+# on `success`; anything else, a wait that runs out included, exits 1.
+# --images returns once every `publish (…)` image job has succeeded, without
+# waiting for `chart-publish`; a red or cancelled image job, or a finished run
+# with no succeeded image set, exits 1. A reader of the release's assets must
+# run the plain form. Why the gate waits, and in two stages:
+# docs/operations/release.md § "Validate the release candidate on dogfood".
 #
 # Env: REPO (required); WAIT_TIMEOUT seconds (default 2700); WAIT_INTERVAL
 # seconds between polls (default 30).

@@ -3,28 +3,9 @@
 # project, so the release-candidate gate can run in CI instead of on a
 # maintainer's machine.
 #
-# The job proves who it is with its own GitHub OIDC token, exchanged through
-# Workload Identity Federation for a short-lived token of one service account.
-# Nothing long-lived is stored: a service-account key would contradict the
-# no-PEM workload identity this project ships.
-#
-# The trust boundary is enforced on the GCP side, where no repository setting can
-# loosen it:
-#   * the provider accepts a token only when it carries this repository's and its
-#     owner's numeric ids (which survive a rename), the `environment` claim below,
-#     and a job_workflow_ref naming WORKFLOW on `main` — so no other workflow, and
-#     no other branch or tag, can exchange a token. A candidate tag reaches the
-#     gate by dispatching WORKFLOW on `main`, never by running its own copy;
-#   * only that environment's principals may impersonate the service account.
-# The GitHub environment is a second layer: it admits only `main` and `v*-rc.*`
-# tags, and its jobs wait for a named reviewer. That reviewer is the same account
-# `gh` authenticates as, so it is a click, not a second person. It is created
-# before any GCP write, because a workflow naming a missing environment creates
-# it with no protection rules at all.
-#
-# ROLES are what the gate's gcloud and kubectl calls need: it resizes node
-# pools, updates the cluster, writes the GMC's Helm release and the CRDs, and
-# reads the project's CPU quota and managed instance groups.
+# The trust boundary this sets up (the provider's attribute condition, the
+# environment's ref policy and reviewer) and why each layer exists:
+# docs/operations/release.md § "The gate's CI identity".
 #
 # Usage:
 #   PROJECT=… CLUSTER=… ZONE=… REPO=owner/name REVIEWERS=login[,login…] \

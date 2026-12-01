@@ -6,12 +6,8 @@
 # the ones GitHub runs: docs/operations/release.md § "Actions are pinned to
 # full commit SHAs".
 #
-# The rules and the exempt shapes are in the package comment of
-# devtools/ci/usespin, which checks over a real YAML parser: `uses:` appears
-# inside a comment in unit-test.yml and could appear inside any `run:` block,
-# and neither is a mapping key, so a regex cannot do this. The file selection
-# below is derived from the tree, and the checker fails when it finds no
-# references at all.
+# The rules and exempt shapes live in devtools/ci/usespin, which parses YAML;
+# the file list below is derived from the tree, and zero references found fails.
 #
 # Usage:
 #   check-uses-pinned.sh [file...]     # defaults to every workflow/action file

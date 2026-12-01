@@ -4,25 +4,8 @@ name: release-freeze-watch
 # freeze between a validated candidate and its stable tag, documented in
 # docs/operations/release.md, evaluated at each merge instead of by hand.
 #
-# WHY THIS IS POST-MERGE AND NOT A PULL-REQUEST CHECK.
-# Measured over the 21 candidate windows from `v1.0.0-rc.1` to `v1.6.0`: 497 pull
-# requests merged inside one and 112 touched the released surface, against 16
-# candidates actually invalidated. A pull-request check therefore speaks about
-# seven times per thing worth saying, and 96 of those 112 would report a candidate
-# already dead. The only correct response — cut a new candidate — is the release
-# engineer's either way, so that volume lands on people who cannot act on it.
-# Windows cover 39% of the repository's tagged lifetime, so it would not be an
-# occasional interruption.
-#
-# Tag creation also fires no `pull_request` event, so a check on that trigger is
-# blind to a candidate cut after a branch last moved: of the 29 firing pull
-# requests since `v1.3.0-rc.1`, 2 had heads predating the tag they went on to
-# invalidate. Post-merge both halves of the question are facts. Same reasoning as
-# autoscaler-drift.yml: the trigger is the event that flips the answer.
-#
-# It never blocks: the right answer to a spent candidate is a new candidate,
-# not a held merge. It is deliberately author-blind — it reads what landed, so
-# Dependabot's merges are indistinguishable from anyone's.
+# Post-merge, never a pull-request check, never blocking, and author-blind.
+# Why: docs/operations/release.md § "2. Tag and push".
 on:
   push:
     branches: [main]

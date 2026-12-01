@@ -293,10 +293,14 @@ A patch line cuts and validates its own candidate like any other release: `publi
 The dogfood scripts pin GAG to any published ref via `GAG_IMAGE_TAG`, which resolves both as an image tag (`ghcr.io/actions-gateway/{gmc,agc,proxy,wrapper}:<ref>`) and as a git ref (for the matching CRDs) — an RC tag satisfies both by construction.
 
 **Pushing a candidate tag also starts the gate in CI.** [`validate-candidate.yml`](../../.github/workflows/validate-candidate.yml) dispatches the gate on `main` for the tag, and the run waits for approval in the `dogfood-validation` environment: open the run, choose **Review deployments**, tick the environment, and approve.
-It runs the same script from a GitHub-hosted runner with no stored credential; how that identity is set up and bounded is in the [Q880 plan](../plan/archive/q880-ci-release-validation.md).
+It runs the same script from a GitHub-hosted runner with no stored credential, under the identity [below](#the-gates-ci-identity).
 
-The tag also starts [`publish.yml`](../../.github/workflows/publish.yml) from the same push, so the gate's first step waits for that run (up to 45 minutes) and fails if it concluded anything but `success` or never finished, before taking any cloud access (Q1162).
-A gate that fails there says the publish needs attention, not the candidate: fix or re-run `publish.yml` for the tag, then re-run the gate.
+The tag also starts [`publish.yml`](../../.github/workflows/publish.yml) from the same push, and nothing else orders the gate's deploy after the images it pulls: a deploy that wins that race fails `kubectl rollout status`, which says nothing about the candidate.
+So the gate's first step waits for that run's image jobs (up to 45 minutes), and fails on a red or cancelled one, or on a wait that runs out, before taking any cloud access (Q1162).
+It does not wait for `chart-publish`, because the deploy reads only the images.
+In CI, the legs that read what `chart-publish` produces, the Release assets the CRD smoke and the storage sweep download and the OCI chart the storage sweep pulls, first wait for the whole run to succeed, so a red `chart-publish` stops the gate there.
+Both waits find the run by the tag's name and commit and the push event, so neither a manual dispatch nor a sibling tag on the same commit can stand in for it.
+A gate that fails at either wait says the publish needs attention, not the candidate: fix or re-run `publish.yml` for the tag, then re-run the gate.
 
 **Only the CI run produces a verdict `publish.yml` accepts.** Run the gate locally to diagnose or to iterate on the gate itself; a local run records nothing a stable tag can use.
 A local gate and a CI one read the same lease, so whichever starts second refuses rather than resizing the cluster under the first ([why](#a-killed-gate-is-reclaimed-by-the-next-one)).
@@ -318,6 +322,29 @@ Past that the gate fails with exit 124, names the run, and tears the cluster bac
 A healthy leg finishes in 25–33 minutes; raise the variable rather than removing the bound if yours is legitimately slower.
 
 The gate also checks every local tool it needs up front — including the pinned `cosign` the final CRD-smoke leg verifies with (`make cosign` downloads it to `.build/cosign`; `COSIGN=<path>` overrides) — so a missing binary fails the run before it spends anything, not 25 minutes in.
+
+##### The gate's CI identity
+
+**The CI gate holds no stored credential.** The job proves who it is with its own GitHub OIDC token, which Workload Identity Federation exchanges for a short-lived token of one service account.
+A service-account key would contradict the no-PEM workload identity this project ships, so none exists.
+[`scripts/dogfood/ci-identity-setup.sh`](../../scripts/dogfood/ci-identity-setup.sh) creates the pool, the provider, the service account and the GitHub environment, and is idempotent.
+
+**The trust boundary is enforced on the GCP side, where no repository setting can loosen it:**
+
+- The provider accepts a token only when it carries this repository's and its owner's numeric IDs, which survive a rename, the `dogfood-validation` environment claim, and a `job_workflow_ref` naming `validate-candidate.yml` on `main`.
+  No other workflow, and no other branch or tag, can exchange a token.
+- Only that environment's principals may impersonate the service account.
+
+That is why `validate-candidate.yml` has two jobs.
+A tag push runs the tag's own copy of the workflow, and a tag can be cut from any commit, so the `dispatch` job holds no cloud access at all: it dispatches `validate` on `main` with the tag as input.
+The gate then runs `main`'s scripts against the tag's signed artifacts, as the local gate always has.
+
+**The GitHub environment is a second layer.** It admits only `main` and `v*-rc.*` tags, and its jobs wait for a named reviewer.
+That reviewer is the same account `gh` authenticates as, so approving is a click, not a second person.
+The setup script creates the environment before any GCP write, because a workflow naming a missing environment creates it with no protection rules at all.
+
+The service account's roles are what the gate's `gcloud` and `kubectl` calls need: it resizes node pools, updates the cluster, writes the GMC's Helm release and the CRDs, and reads the project's CPU quota and managed instance groups.
+The runner is GitHub-hosted, never dogfood, because the gate scales the dogfood cluster from zero and redeploys the gateway its own runners depend on.
 
 ##### The gate records its verdict, and publish reads it
 
@@ -469,6 +496,25 @@ That third status is the point: an unreadable project is not an idle one, and on
 The field is output-only and deprecated in the GKE API, and proto3 JSON omits an integer holding its default, so at zero the key is absent from the describe output rather than present and zero. gcloud prints empty for any absent key and exits 0 (measured on 577.0.0), which is also what it prints when the projection never resolved at all.
 At rest and answered-nothing are then the same reading, and the safe-looking one wins: on 2026-08-09, just after a DNS outage, a teardown was nearly reported at rest on it (Q779).
 The instance list has no such hole, because every instance carries a name: an empty list means no instances, and the check reads the probe's own exit status rather than inferring it from the emptiness.
+
+##### Stopping the dogfood cluster, and deleting it
+
+**`scripts/dogfood/stop.sh` takes the cluster to 0 nodes and keeps everything inside it**, and `start.sh` brings it back in about five minutes.
+It routes CI off GAG first, then waits for in-flight workers to drain, and only then scales the system pool to 0.
+The order matters because the system pool carries the tenant AGCs, and an AGC is the only thing that reaps its worker pods: scaling it away with a job in flight strands that job's workers on billable nodes ([troubleshooting.md](troubleshooting.md#workers-left-behind-by-an-agc-that-was-down)).
+A drain that does not finish inside `DRAIN_TIMEOUT` fails the stop rather than scaling down, since leaving the small system pool up costs far less than stranding worker nodes, and it keeps the AGC alive to finish reaping.
+On a timeout it reports why each pod is stuck and whether the drain was moving, because the two take opposite remedies: a converging drain needs a larger `DRAIN_TIMEOUT`, while a stalled one needs its stuck pods deleted.
+
+The drain is cluster-wide on purpose.
+The resize evicts every tenant's AGC, so a drain scoped to one namespace would scale down under another tenant's live workers.
+`e2e-stop.sh` scopes its drain because it deletes one gateway and touches no other tenant.
+
+**`scripts/dogfood/delete.sh` deletes the cluster itself, and that is not a cost saving.** A zonal Standard cluster is free, one per billing account, so a stopped cluster already bills nothing.
+Delete it when the environment is done with for the foreseeable future, when the cluster has drifted (hand-made pools, hand-patched objects) and recreating is the cheapest way back onto the scripted shape, or when the free zonal-cluster slot is wanted for something else.
+Recreating is a full bootstrap, `setup.sh` and then `e2e-setup.sh` for the e2e tenant, about 20 minutes, not a resume.
+
+What survives a delete is what a recreate needs: the GCP project, its billing link, enabled APIs and quota, the GitHub App and its installation, and the App private key in the local Keychain.
+Everything inside the cluster is gone: the GAG control-plane install, every tenant namespace and CR, the cert-manager CA and every certificate minted from it, the per-tenant metrics PKI, the in-cluster GitHub App secret, and every node pool, including any created by hand.
 
 ##### Run it detached; the sentinel reports it back
 
@@ -686,6 +732,15 @@ From a detached checkout of the RC tag (`git switch --detach vX.Y.Z-rc.N`):
 
    **These are readings, not gates**, recorded under `Q539` (the last two under `Q540`) with the soak readings in step 6 and rendered by the same script.
    A `finding` on either network reading is a security property failing on the candidate's cluster: read it before promoting, even though the gate passed.
+
+   The readings are taken at once, since the two worker probes each wait out a timeout that is the expected answer.
+   The three on the seed peer run one after another, because `p2p-path` counts the seed's log lines and the battery's fetches and the `CONNECT`s add to them.
+   At most three probe pods run together, which with the AGC and two workers fills the e2e tenant's `ResourceQuota` of six pods.
+
+   **The mirror census is a reading too, and never gates.** It resolves every address that reached a registry mirror to a pod or a node, and checks each carries the `actions-gateway/component: workload` label that the shared topology's ingress rule requires.
+   A client without it predicts breakage for an adopter running the *shared* topology, not for dogfood, which runs the isolated one, so the gate reports it loudly and continues.
+   The plain Kata leg and this one each take a census, under separate readings, so the second cannot hide the first.
+   It runs in the gate rather than as a step in the e2e workflow because it reads the mirror pods' proxy logs and resolves addresses against the dogfood cluster's own pods and nodes, while the e2e job's `kubectl` addresses the kind cluster that `make e2e` stands up.
 10. **Tear down.** `scripts/dogfood/e2e-stop.sh`, then `scripts/dogfood/stop.sh` (dogfood scales to 0 at rest).
     **Teardown hands the worker and e2e pools to the cluster autoscaler rather than forcing them to zero**, so the gate can report success with a node still billing for several more minutes.
     Confirm at rest by asking the cluster (`scripts/dogfood/ops.sh at-rest`), never by reading the gate's own teardown line.
@@ -713,6 +768,13 @@ Exit 1 means the stable tag would ship something no candidate validated.
 Revert it, or cut and validate a new candidate.
 Exit 2 is different and is never a finding about the release: the check itself could not run, so nothing has been measured and the window is still an open question.
 
+**The check reads the shipped surface from `semverfloor -ships`, the derivation the [semver floor](#when-to-cut) uses, but it asks a different question.** The floor reads a commit's type first, so it withholds a `build:` or `docs:` commit that edits a shipped file, which is right for choosing a version and wrong for asking whether an artifact moved: the chart README carries no semver weight and still ships.
+Using the derivation rather than a path list of its own means an added image or chart is covered with nothing to update.
+Two differences from the floor follow from the question:
+
+- **A `_test.go` file does not count.** The toolchain never compiles one into a released binary, so a test-only change leaves every artifact byte for byte the same, and counting it would cost a candidate nothing required.
+- **The `Dockerfile` counts when a published stage differs between the window's two ends**, so an edit reverted inside the window is correctly no change.
+
 **`publish.yml` asks the same question at the tag, and it asks the other half too.** The pre-flight above takes the validated commit as an argument, so it is only as good as whichever candidate you name; the `validated-candidate` job derives that commit from the CI gate's evidence, so it also refuses a release line where *no* candidate was ever validated ([the verdict](#the-gate-records-its-verdict-and-publish-reads-it)).
 Both halves fail before an image is pushed.
 Running the pre-flight is still worth it, because failing here costs a command and failing there costs a burned tag.
@@ -721,6 +783,16 @@ Running the pre-flight is still worth it, because failing here costs a command a
 It closes that issue when a newer candidate covers `main` again, so an open one means a freeze is broken right now and the check above is about to exit 1.
 Until Q1001 nothing said so: `v1.6.0-rc.1` was tagged, three Dependabot pull requests merged on top of it, and the first anybody heard was this pre-flight the next morning.
 The watch never blocks a merge, because the merge is not the problem: those bumps were good changes and the answer was a new candidate.
+
+**It runs after the merge rather than as a pull-request check, for two reasons.** Across the 21 candidate windows from `v1.0.0-rc.1` to `v1.6.0`, 497 pull requests merged inside one and 112 touched the released surface, against 16 candidates actually invalidated.
+A pull-request check would therefore speak about seven times for each thing worth saying, and 96 of those 112 would report a candidate already dead, to authors who cannot act on it: the one correct response, a new candidate, is the release engineer's either way.
+Windows cover 39% of the repository's tagged lifetime, so this would not be an occasional interruption.
+And creating a tag fires no `pull_request` event, so a check on that trigger is blind to a candidate cut after the branch last moved: of the 29 firing pull requests since `v1.3.0-rc.1`, 2 had heads predating the tag they went on to invalidate.
+After the merge, both halves of the question are facts.
+
+The watch is author-blind: it reads what landed, so a Dependabot merge counts like anyone's.
+It takes the newest prerelease tag as the outstanding candidate rather than the commit a candidate was validated at, so nothing has to be declared; `v1.6.0-rc.1` was never validated at all, and a check keyed on a recorded validation would have had nothing to key on.
+The check it runs is [`scripts/release/check-candidate-covers-main.sh`](../../scripts/release/check-candidate-covers-main.sh).
 
 **Land [step 7](#7-bump-the-pinned-release-in-the-docs)'s pin bump on `main` before you tag a stable release**, and confirm the gate names the version you are about to cut:
 
@@ -1251,8 +1323,21 @@ The remaining items below are one-time setup or guardrails, not per-release step
   There is **no flip PR** to land before or after a cut.
   The v2 CRD chart and the oom-reporter chart are stamped the same way.
 - **Artifact Hub listing.** Discoverability metadata (description, keywords, prerelease flag) ships in the chart's own annotations.
-  Ownership verification uses [`artifacthub-repo.yml`](../../artifacthub-repo.yml) at the repo root — register the OCI repository in the Artifact Hub control panel, copy the assigned `repositoryID` into that file, and push it to the registry as the repository-metadata OCI artifact (the file's header documents the exact steps).
-  This is a one-time control-panel action, not part of `publish.yml`.
+  Ownership verification uses [`artifacthub-repo.yml`](../../artifacthub-repo.yml) at the repo root, which Artifact Hub reads from the registry and matches against the `repositoryID` it assigned at registration.
+  Until that field is filled, ownership is unverified, but the chart still indexes from its `Chart.yaml` annotations.
+  This is a one-time control-panel action, not part of `publish.yml`:
+
+  1. In the Artifact Hub control panel, add a repository of kind "Helm charts" with URL `oci://ghcr.io/actions-gateway/charts/actions-gateway`.
+  2. Copy the `repositoryID` it assigns into `artifacthub-repo.yml` and commit it.
+  3. Push the file to the registry as the repository-metadata OCI artifact:
+
+     ```bash
+     oras push \
+       ghcr.io/actions-gateway/charts/actions-gateway:artifacthub.io \
+       artifacthub-repo.yml:application/vnd.cncf.artifacthub.repository-metadata.layer.v1.yaml
+     ```
+
+  4. Trigger a refresh in the control panel; the listing then verifies as owned.
 - **Empty `values.yaml` digests.** **Do not** commit real `sha256:…` digests into [`values.yaml`](../../charts/actions-gateway/values.yaml).
   The empty `digest` fields are the *secure default*: an unconfigured install fails closed (the GMC rejects floating AGC/proxy tags at startup) until the operator pins a real digest at install time.
   Baking a digest into the shipped chart would defeat that fail-closed posture and immediately go stale.
@@ -1526,7 +1611,8 @@ The comment is not decoration: it is what Dependabot reads to know which release
 
 `make uses-pinned-check` enforces both halves, and the CI `uses-pinned` job (`unit-test.yml`) runs it on any workflow change.
 Exempt shapes, because neither is a mutable third-party reference: a local `./…` action or reusable workflow, which is in-tree code the same PR reviews, and a `docker://` image, which must carry an `@sha256:` digest instead.
-An unparseable workflow fails the gate rather than being skipped.
+An unparseable workflow fails the gate rather than being skipped, and so does a run that finds no `uses:` reference at all.
+The gate reads each file with a YAML parser rather than a pattern, because `uses:` can appear inside a comment or a `run:` script, where it is not a mapping key and pins nothing.
 
 The runtime tool downloads in the publish path are pinned the same way: `cosign` via `sigstore/cosign-installer` with an explicit `cosign-release` read from `COSIGN_VERSION` in [`scripts/ci/pins.env`](../../scripts/ci/pins.env) (held in step with the Makefile's copy by `make cosign-pin-check`, so a local `make verify-release` uses the same version that signed), and `syft` by `SYFT_VERSION` plus the `SYFT_SHA256` of its release tarball, also in `pins.env`, downloaded through [`scripts/fetch/download-verified.sh`](../../scripts/fetch/download-verified.sh).
 That download used to go through `anchore/sbom-action/download-syft`, which fetches anchore's `install.sh` and runs it with no retry, so one transient CDN denial failed the step outright (Q806).
@@ -1564,6 +1650,10 @@ Together these close the hole where repo-write could dispatch `publish.yml` from
 
 The first two controls protect *who* runs the pipeline and *how* signatures are trusted; this one protects *what goes into* the signed artifacts and *the tool that verifies them*.
 
+- **Release images build every layer from source, with no build cache.** A `cache-from: type=gha` would let layers of a signed, released image be served from the GitHub Actions BuildKit cache that pull-request builds populate, rather than from the tagged source.
+  A poisoned cache entry, which any pull-request build can write, would then be baked into the release and keyless-signed as the publish identity.
+  `no-cache: true` in `publish.yml` closes that surface.
+  It costs a few minutes per image, because the release build then compiles the Dockerfile's whole `deps` stage, which exists to make the e2e build's cache reusable; that is the price of e2e exercising the same Dockerfile the release builds from.
 - **Vendored dependencies are gated against `go.sum`.** Images build with `go build -mod=vendor`, but `-mod=vendor` only checks `vendor/modules.txt` consistency — it never verifies that the vendored *source* matches the hashes in `go.sum`.
   A malicious or accidental edit under `vendor/` (or `tools/vendor/`) would otherwise compile straight into the signed release images.
   The `vendor-check` job (in `unit-test.yml`, single source of truth `make vendor-check` → `scripts/go/vendor-check.sh`) re-runs the workspace-vendor flow — which re-fetches every module verified against `go.sum` — and fails on any diff against the committed trees.
