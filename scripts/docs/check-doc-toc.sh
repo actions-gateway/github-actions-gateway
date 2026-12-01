@@ -10,7 +10,8 @@
 # doc-links uses; its package comment says what it fails on, how deep each page
 # is held, and what it ignores. This script selects the pages by content: every
 # Markdown file under docs/ carrying a `## Table of Contents` heading, so a page
-# losing its index drops out rather than refusing.
+# losing its index drops out rather than refusing: the index this gate exists to
+# hold is gone, so there is nothing to hold.
 #
 # Usage:
 #   check-doc-toc.sh [path/to/page.md ...]

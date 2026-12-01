@@ -15,7 +15,8 @@ inside a fenced block, or straight after `&&`, `||`, `;` or `|`. Prose is full o
 instructions, so a renamed target is not a defect there.
 
 A deliberate negative mention ("there is no `make next-task`") cannot be told from a
-defect, so a line carrying `<!-- make-targets-check: ignore -->` is skipped.
+defect, so a line carrying `<!-- make-targets-check: ignore -->` is skipped
+and the reason sits beside it.
 
 Usage: check-make-targets.py [--root DIR] [file.md ...]
 """

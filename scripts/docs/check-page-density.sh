@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 #
 # check-page-density.sh — catch the two page-density defects a reader sees and a
-# reviewer reading the source does not:
+# reviewer reading the source does not. The same review found two more causes,
+# whether a block belongs on the page and whether prose restates a diagram, and
+# those need a reader:
 #
 #   1. An admonition wall: more than --limit consecutive `!!!` blocks. A heading
 #      between blocks resets the run (docs/development/documentation-standards.md

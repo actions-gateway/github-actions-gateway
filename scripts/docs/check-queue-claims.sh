@@ -6,6 +6,8 @@
 # already completed (docs/development/queue-id-allocation.md § "Reserving, not
 # reporting"). `claims` skips when the remote cannot be read; `--strict` makes
 # that a failure and is CI's to pass, since this is also the local gate.
+# It is a scripts/ shell file because the Makefile recipe, the workflow step and
+# gate-list.sh's derivation all key on one.
 #
 # Usage: check-queue-claims.sh [--strict] [--allow QNNN] [--allow-shipped QNNN]
 set -euo pipefail

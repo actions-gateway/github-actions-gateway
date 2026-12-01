@@ -6,7 +6,8 @@
 #
 # Usage:
 #   claude -n "$(scripts/docs/next-task.sh --title)" "$(scripts/docs/next-task.sh)"
-#     -> session named "QN: <title>", prompted with the full kickoff
+#     -> session named "QN: <title>", prompted with the full kickoff; the Q-ID
+#        keeps `claude --resume` history and after-the-fact metrics readable
 #   scripts/docs/next-task.sh [--title]   # just print
 
 set -euo pipefail

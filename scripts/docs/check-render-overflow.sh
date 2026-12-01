@@ -4,9 +4,10 @@
 # viewport it is read in: `scrollWidth > clientWidth` in a real browser, over
 # both publication scopes, since a reader uses both. It first runs the
 # planted-fixture half of scripts/docs/check-render-overflow-test.sh, so the
-# browser is shown to see an over-wide element before the site is measured. Why one assertion, why a
-# browser and what it costs: docs/development/testing.md § "The render-overflow
-# gate". Why it is outside `make check`: § "The release-link gate".
+# browser is shown to see an over-wide element before the site is measured. Why
+# one assertion, why a browser and what it costs: docs/development/testing.md
+# § "The render-overflow gate". Why outside `make check`: § "The release-link
+# gate".
 #
 # Usage:
 #   scripts/docs/check-render-overflow.sh [--widths 320,1440] [--scope site|site-dev]
