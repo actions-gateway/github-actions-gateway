@@ -11,16 +11,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Tests for one discrimination: which identifier makes two assignments the same
-// assignment. A live scale-set run left two workers carrying one run id, and the reading
-// on record was that a replayed queue message had built the second. The two readings
-// predict different counts — a replay carries the job's own UUID and yields one worker,
-// sibling jobs of one run yield two — and nothing in that capture separated them.
-//
-// The run id is deliberately the shared field: it is what the eviction harness looked a
-// worker up by, and one run legitimately has many jobs, so it can never name a worker.
-// The stub gives every enqueued job a run of its own so that per-run bookkeeping bugs
-// stay visible, which is why this shape has to be seeded.
+// Tests for which identifier makes two assignments the same assignment: a replay
+// carries the job's own UUID and yields one worker, while sibling jobs of one run share
+// a run id and yield two. One run legitimately has many jobs, so the run id can never
+// name a worker. The stub gives every enqueued job a run of its own, which is why this
+// shape has to be seeded.
 
 // The identifiers the live capture recorded, extended to whole UUIDs — the capture kept
 // only each one's first group, and both are jobIDs.

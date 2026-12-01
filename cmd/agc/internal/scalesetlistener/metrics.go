@@ -4,13 +4,10 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 )
 
-// Metrics holds the Prometheus counters the scale-set acquisition tier emits, mirroring
-// the classic listener.Metrics for the scale-set path. The scale-set tier runs
-// one Listener session per ScaleSet-protocol RunnerSet, so every counter is labelled by
+// Metrics holds the Prometheus collectors the scale-set acquisition tier emits. The
+// tier runs one Listener session per RunnerSet, so every series is labelled by
 // (namespace, runner_set); job-completion additionally carries the server-reported
-// result. These are distinct from the classic actions_gateway_* series — a Classic
-// RunnerSet never touches them — so an operator can watch either tier independently
-// during the P4 dogfood validation.
+// result.
 //
 // The Listener's MetricsRecorder interface is label-free (one Listener owns one set):
 // RecorderFor binds a per-RunnerSet adapter over these vectors and is what the
@@ -50,19 +47,10 @@ type Metrics struct {
 	// freezes at its last non-zero reading.
 	JobsDeferred *prometheus.GaugeVec
 	// AvailableJobs is the server-authoritative totalAvailableJobs from the most recent
-	// statistics reading: jobs GitHub holds queued for this scale set that it has not
-	// assigned to anyone. It is the demand signal the other series cannot supply — every
-	// one of them starts at assignment, so a set that is advertising no capacity looks
-	// idle on all of them while work piles up at GitHub. Read it against
-	// AdvertisedCapacity to answer "why is this job still queued": available jobs with a
-	// zero ceiling is the AGC withholding, and available jobs with a ceiling to spare is
-	// GitHub not delivering.
-	//
-	// Not refreshed on every poll. Statistics ride on queue messages and session
-	// responses, and a 202 (nothing to deliver) carries none, so the gauge holds its last
-	// reading across an idle stretch rather than tracking one. The readings are the
-	// every session open (the first and the re-create after a 404), every delivered
-	// message, and the assignment check's session refresh while jobs are deferred.
+	// statistics reading: jobs GitHub holds queued for this scale set and has assigned to
+	// nobody. It is a last-reading gauge, not refreshed on every poll, because a 202
+	// carries no statistics. See docs/design/02-architecture.md § 2.2 ("The same
+	// statistics carry the tier's only demand signal").
 	AvailableJobs *prometheus.GaugeVec
 	// JobsAbandonedTotal counts assignments the listener gave up on because the scale
 	// set stopped counting them as assigned — GitHub no longer holds the job, and no
@@ -82,16 +70,12 @@ type Metrics struct {
 
 // NewMetrics creates the scale-set tier's metrics and registers them with reg, which
 // must be non-nil. Production passes the controller-runtime registry
-// (sigs.k8s.io/controller-runtime/pkg/metrics.Registry) so the collectors are exposed
-// on the AGC's /metrics endpoint; a test passes a throwaway prometheus.NewRegistry()
-// so each call is isolated.
+// (sigs.k8s.io/controller-runtime/pkg/metrics.Registry); a test passes a throwaway
+// prometheus.NewRegistry() so each call is isolated.
 //
-// Registration uses MustRegister, so calling NewMetrics twice against the *same*
-// registry panics on the duplicate collector. That is deliberate: a second registration
-// against the process registry means the production wiring built two metric sets and
-// half the increments would be invisible, and the panic surfaces it at startup. Taking
-// the registry as a parameter (rather than reaching for the global) is what lets a test
-// call NewMetrics repeatedly — once per `go test -count` iteration — without tripping it.
+// Registration uses MustRegister, so calling NewMetrics twice against the same
+// registry panics: a second registration against the process registry would mean two
+// metric sets with half the increments invisible.
 func NewMetrics(reg prometheus.Registerer) *Metrics {
 	m := &Metrics{
 		JobsAssignedTotal: prometheus.NewCounterVec(prometheus.CounterOpts{

@@ -23,20 +23,13 @@ const scalesetMemScaleSetID = 7
 
 // scalesetMemTransport answers the runner-scale-set protocol's bootstrap and its
 // resting long poll with canned responses and no server, no socket, and no
-// per-session server-side state.
-//
-// It is the scale-set counterpart of memTransport, and exists for the same reason.
-// scalesettest serves the real protocol model over an httptest.Server, which is the
-// right venue for behaviour — but every parked long poll there holds a server
-// goroutine and its read/write buffers in this same process, so a whole-process
-// sample folds them into the per-session figure the probe is trying to isolate.
-// Stripping the server away leaves only the AGC structures: the Listener, its
-// scaleset.Client and transports, and its live session state.
+// per-session server-side state, so a whole-process sample holds only the AGC's
+// structures (docs/design/appendix-a-capacity-slos.md § The scale-set tier measures
+// a different unit, and a smaller one).
 //
 // The message-queue GET parks the caller on its request context until teardown
-// cancels it, which is the steady state of a scale set with nothing to deliver:
-// one goroutine blocked in GetMessage per live Listener. No job is ever delivered,
-// so no provisioning path is entered.
+// cancels it: one goroutine blocked in GetMessage per live Listener. No job is ever
+// delivered, so no provisioning path is entered.
 type scalesetMemTransport struct {
 	sessionCounter atomic.Int64
 	// parkedPolls is how many message polls are blocked right now. It is the

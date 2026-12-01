@@ -10,18 +10,13 @@ import (
 )
 
 // Tests for the in-flight record, the listener's half of re-running a drained worker's run
-// across an AGC restart.
+// across an AGC restart: the runs this listener currently has workers for, written into
+// the guard ConfigMap. See docs/design/02-architecture.md § 2.2 ("The same object also
+// records which runs currently have workers").
 //
-// A preempted or drained worker is readable only while it terminates, so an AGC down for
-// that window loses the only record of which run to re-run — the pod. The replacement is
-// a record of the runs this listener currently has workers for, written into the guard
-// ConfigMap it already persists ahead of every message delete. The owning reconciler
-// reads it back at startup and re-runs whatever no longer has a pod.
-//
-// These tests pin the record's whole lifecycle from the listener's side. What makes them
-// meaningful rather than tautological is the pairing: the record must be there while the
-// job is in flight AND gone once it concludes, because a record that never retires
-// re-runs finished work on the next restart.
+// The tests pair two assertions: the record is there while the job is in flight AND gone
+// once it concludes, because a record that never retires re-runs finished work on the
+// next restart.
 
 // inFlightRunIDs returns the run ids the store currently holds an in-flight record for.
 func inFlightRunIDs(store *fakeGuardStore) []string {

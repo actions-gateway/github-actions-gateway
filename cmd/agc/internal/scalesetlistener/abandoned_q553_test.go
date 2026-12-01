@@ -13,16 +13,12 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// Tests for the assignment check. The re-offer machinery holds an assignment
-// until it provisions or the queue reports it complete, and the backend does not always
-// report a completion for a job it has stopped honouring — so the Listener re-offered a
-// job that no longer existed, forever. Every re-offer that got through provisioned a
-// worker with nothing to run, which is what stops a drain converging: the drain waits on
-// worker pods, and the listener kept making them.
-//
-// scalesettest's DropAssignedJob is the lever: it ends an assignment server-side WITHOUT
-// appending a JobCompleted, so the statistics are the only thing that changes — the shape
-// the v1.3.0-rc.3 dogfood gate recorded (fifteen held against zero assigned).
+// Tests for the assignment check: the Listener stops re-offering an assignment the
+// backend has stopped honouring without reporting a completion. scalesettest's
+// DropAssignedJob is the lever: it ends an assignment server-side WITHOUT appending a
+// JobCompleted, so the statistics are the only thing that changes. See
+// docs/design/02-architecture.md § 2.2 ("Holding a job is only safe if something
+// ends the hold").
 
 // fastAssignmentCheck shortens the assignment-check interval so a test drives the path in
 // test time; production reads the statistics once a minute while it is holding anything.

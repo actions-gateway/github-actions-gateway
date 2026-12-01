@@ -1,68 +1,44 @@
 // Package scalesetlistener implements the AGC's runner-scale-set acquisition tier.
-// One Listener runs per ScaleSet-protocol RunnerSet: it holds a
-// single message-queue session against the scale set and provisions exactly one
-// worker pod per assigned job, replacing — for ScaleSet sets only — the classic
-// multiplexer/maxListeners/planID-dedup/SpawnReplacement machinery. The classic tier
-// is untouched; a RunnerSet stays on it unless spec.acquisitionProtocol is ScaleSet.
-//
-// # Why this removes the fan-out race
-//
-// The classic tier's many-acquirers topology fans one logical job out to N sibling
-// sessions that all acquire it (shared planID), leaving N−1 dangling deliveries
-// GitHub eventually cancels. The scale-set protocol enqueues each job
-// once in the scale set's single serialized queue, claimed by this Listener's single
-// session: 1 job : 1 queue entry : 1 acquirer : 1 runner. There are no sibling
-// deliveries, so nothing to dedup or reconcile, and the fan-out race cannot occur.
+// One Listener runs per ScaleSet-protocol RunnerSet: it holds a single message-queue
+// session against the scale set and provisions exactly one worker pod per assigned
+// job. The protocol enqueues each job once in the scale set's single serialized
+// queue, claimed by this Listener's single session, so there are no sibling
+// deliveries to dedup or reconcile.
 //
 // # The loop
 //
 // After ensuring the scale set and opening a session, the Listener long-polls the
 // queue advertising its worker capacity as the X-ScaleSetMaxCapacity header (the
 // admission ladder as one integer). GitHub holds totalAssignedJobs at or below that
-// value, assigning each job exactly once (dotcom auto-assign; on GHES the JobAvailable→AcquireJobs path claims
-// them — one rule, §5a-U8). Each JobAssigned mints a per-job JIT config and provisions
-// one worker; the worker pulls its job through its own session and reports its own
-// completion (the runner renews/completes its job, not the AGC — §2.4). The
-// server-authoritative statistics.totalAssignedJobs is the ARC clamp target the
-// Listener reconciles against and reports as status.
+// value, assigning each job exactly once (dotcom auto-assigns; on GHES the
+// JobAvailable→AcquireJobs path claims them). Each JobAssigned mints a per-job JIT
+// config and provisions one worker; the worker pulls its job through its own session
+// and reports its own completion. The server-authoritative
+// statistics.totalAssignedJobs is what the Listener reports as status.
 //
 // # Recovery
 //
 // There is no in-memory acquisition registry: queue messages the Listener has not
-// deleted replay to a re-created session (poll from cursor 0), so a session drop or an
-// AGC restart re-reads assigned-but-unprovisioned jobs from the queue (§2b-3).
-// Provisioning is idempotent per jobID (a deterministic worker name), so a replay never
-// double-runs a job.
+// deleted replay to a re-created session (poll from cursor 0), and provisioning is
+// idempotent per jobID (a deterministic worker name), so a replay never double-runs a
+// job. A message is deleted once every job it names has concluded, and the
+// conclusions are persisted through Config.Guards before any delete is issued.
 //
-// What bounds that replay is the delete half of the ack: a message is deleted once
-// every job it names has concluded, so a restart re-reads only work still owed a worker
-// rather than the scale set's whole history. The conclusions themselves are
-// persisted through Config.Guards before any delete is issued, so a hard kill between
-// a conclusion and its DELETE does not turn the replay back into a re-provision.
-// A conclusion the loop had not yet read is the third case, and needs no kill at all:
-// the exit path reads what the queue is still holding before it flushes.
+// An assignment the Listener acked past because it could not be provisioned (a runner
+// name a stale registration holds, or a worker ceiling already full) is outside that
+// replay: the Listener keeps it and re-offers it until it runs, reporting the stall as
+// JobProvisionStalled, and reconcileDeferred ends the hold once GitHub no longer
+// counts the assignment.
 //
-// One job class is outside that replay: an assignment the Listener acked past because it
-// could not be provisioned — a runner name a stale registration holds, or a worker
-// ceiling already full. The cursor has moved beyond it, so no session will deliver
-// it again — the Listener keeps it and re-offers it until it runs, reporting the stall as
-// JobProvisionStalled meanwhile. Redelivery is reserved for genuinely transient failures,
-// because the queue redelivers immediately: a condition that will still hold a moment
-// later would spin the loop, and each pass would mint (and then have to deregister)
-// another runner registration.
-//
-// Holding a job is only safe if something ends the hold. A terminal JobCompleted does,
-// but the backend does not always send one for an assignment it has stopped honouring,
-// and a re-offer of a job that no longer exists provisions a worker with nothing to run —
-// which is what livelocks a drain. So the Listener also reconciles what it holds
-// against the scale set's server-authoritative statistics: see reconcileDeferred.
+// The reasoning behind each of these is in docs/design/02-architecture.md § 2.2, from
+// "On the scale-set tier the same ceiling has a different pre-check" on.
 //
 // # Security
 //
-// The Listener's Actions Service traffic routes through the per-tenant egress proxy
-// exactly like the classic tier: its scaleset.Client clones the proxy-patched
-// http.DefaultTransport. The App/admin/queue tokens never leave the AGC; only the
-// per-job JIT config reaches a worker pod (staged into its Secret by the provisioner).
+// The Listener's Actions Service traffic routes through the per-tenant egress proxy:
+// its scaleset.Client clones the proxy-patched http.DefaultTransport. The
+// App/admin/queue tokens never leave the AGC; only the per-job JIT config reaches a
+// worker pod (staged into its Secret by the provisioner).
 package scalesetlistener
 
 import (
@@ -97,17 +73,12 @@ const defaultRunnerGroupID = 1
 const defaultPollBackoff = 2 * time.Second
 
 // minPollInterval is the floor on the time between two polls that deliver nothing (a
-// 202). It exists because the loop otherwise re-polls a 202 with no pause at all: a
-// server that answers "nothing to deliver" promptly — a GHES tenant with a short poll
-// window, an intermediary that terminates the long poll, a backend that declines to
-// hold a zero-capacity poll — would spin the Listener into a request storm against
-// GitHub, and the rate limiter would answer for us. Every error path already backs off;
-// this is the same pacing for the one path that lacked it.
-//
-// It is a floor on the *interval*, not a sleep per poll, so a server that really does
-// long-poll (the real queue blocks ~50s) never waits on it: only a 202 that came back
-// faster than the floor is padded out to it. The cost on such a server is exactly zero,
-// and the delay it can add to a job assignment is bounded by minPollInterval.
+// 202), so a server that answers "nothing to deliver" promptly (a GHES tenant with a
+// short poll window, an intermediary that terminates the long poll, a backend that
+// declines to hold a zero-capacity poll) cannot spin the loop into a request storm.
+// It is a floor on the interval, not a sleep per poll: only a 202 that came back
+// faster than the floor is padded out to it, so a server that really long-polls never
+// waits on it.
 const minPollInterval = 100 * time.Millisecond
 
 // defaultWorkFolder is the runner work directory baked into a JIT config when Config
@@ -128,16 +99,11 @@ const sweepTimeout = 30 * time.Second
 // spend the budget the other one needs.
 const teardownBudget = 10 * time.Second
 
-// drainBudget bounds the exit read of conclusions the loop had not got to yet.
-// Far smaller than teardownBudget, and not for symmetry: the session cannot be deleted
-// until this returns, a scale set allows one session at a time, and a successor's
-// CreateSession answers SessionConflictError until the predecessor's is gone. Every
-// millisecond spent here is a millisecond the next AGC cannot start acquiring.
-//
-// A second buys the read without paying for a wait: the messages it exists to collect
-// are already queued and come back immediately, while the poll that finds nothing left
-// is held server-side for the backend's whole long-poll window — pure cost, since a
-// queue with nothing to say has nothing this can use.
+// drainBudget bounds the exit read of conclusions the loop had not got to yet. It is
+// far smaller than teardownBudget because the session cannot be deleted until the read
+// returns, and a successor's CreateSession answers SessionConflictError until then. See
+// docs/design/02-architecture.md § 2.2 ("A conclusion the listener never read needs no
+// hard kill to strand its message").
 const drainBudget = time.Second
 
 // defaultRateLimitConditionAfter is how long GetMessage must have been answered 429
@@ -184,19 +150,13 @@ const defaultCapacityRetryInterval = 5 * time.Second
 const defaultAssignmentCheckInterval = 60 * time.Second
 
 // defaultDemandRefreshInterval paces the statistics reading a scale set advertising no
-// capacity takes on the empty-poll path. A 202 carries no statistics, so a set
-// withholding capacity is delivered nothing to read a count from — which is the state
-// the demand gauge exists to explain, and the one it would otherwise report a stale
-// zero for.
+// capacity takes on the empty-poll path, where a 202 carries no statistics and the
+// demand gauge would otherwise hold a stale reading. Its cost is in
+// docs/design/03-api-contracts.md § 3.5 ("Per-withholding-set cost").
 //
-// Only a set advertising zero capacity pays: one with a free slot is delivered a message
-// whenever GitHub has anything to assign, and every delivery carries the statistics.
-//
-// Five minutes is what §3.5's budget affords. The reading is a session refresh, so it
-// costs 12 requests/hour on top of the ~72 an idle session already spends long-polling,
-// against 15,000 per installation per hour. A minute would cost 60 — comparable to the
-// poll budget that §3.5 says already dominates everything else — to resolve a queue
-// backing up, which is a minutes-scale state that no alert samples faster than this.
+// A minute would cost 60 requests/hour, comparable to the ~72 an idle session spends
+// long-polling, to resolve a queue backing up, which is a minutes-scale state that no
+// alert samples faster than this.
 const defaultDemandRefreshInterval = 5 * time.Minute
 
 // Job is one assigned job the Listener hands to its ProvisionFunc. The listener has
@@ -279,25 +239,21 @@ type ProvisionFunc func(ctx context.Context, job Job) error
 
 // CapacityCheckFunc reports whether the owner can run another worker pod right now. The
 // Listener calls it for each newly assigned job BEFORE minting that job's JIT config,
-// because minting one registers a runner at GitHub: without the check, a job the
-// provisioner is about to reject for capacity still costs a registration, which the next
-// attempt's name conflict then has to deregister — 704 deregister calls for one job on
-// the rc.3 dogfood gate.
+// because minting registers a runner at GitHub, which a job about to be rejected for
+// capacity would then have to deregister.
 //
 // A nil return means provision. An error wrapping ErrCapacityUnavailable defers the job
 // onto the re-offer backoff, having registered nothing. Any other error means the check
-// itself could not be made, and is logged and ignored: this is an optimisation over the
-// authoritative check ProvisionFunc still makes, so failing it open keeps an unreadable
-// pod count from stalling assignments.
+// itself could not be made, and is logged and ignored: ProvisionFunc still makes the
+// authoritative check, so failing open keeps an unreadable pod count from stalling
+// assignments.
 //
 // Nil disables the pre-check, leaving the authoritative check as the only one.
 type CapacityCheckFunc func(ctx context.Context) error
 
 // WorkerCheckFunc reports whether jobID's worker pod can be created now. The Listener
-// calls it after CapacityCheckFunc and before minting the job's JIT config, for the same
-// reason: a job re-offered while its previous worker pod is still terminating would
-// otherwise register a runner on every re-offer, which the next attempt's name conflict
-// then deregisters.
+// calls it after CapacityCheckFunc and before minting the job's JIT config, so a job
+// re-offered while its previous worker pod is still terminating registers no runner.
 //
 // A nil return means provision. An error wrapping ErrWorkerTerminating defers the job
 // onto the re-offer backoff, having registered nothing. Any other error is logged and
@@ -378,20 +334,16 @@ type InFlightJob struct {
 	Started       bool      `json:"started,omitempty"`
 }
 
-// GuardStore persists GuardState across a process boundary. The in-memory
-// guards close every stop the exit flush can reach, but a hard kill — SIGKILL at grace
-// expiry, OOM, node loss — between a conclusion and its message's DELETE loses the
-// conclusion, and the next process replays the assignment and provisions a worker for a
-// job that is over. The store is written ahead of the deletes (flushDeletes), so once a
-// DELETE is even attempted the conclusion that authorised it survives a kill.
+// GuardStore persists GuardState across a process boundary, so a hard kill between a
+// conclusion and its message's DELETE does not lose the conclusion. The store is
+// written ahead of the deletes (flushDeletes); see docs/design/02-architecture.md § 2.2
+// ("The conclusion survives a hard kill by being persisted ahead of the delete").
 //
 // Load is called once, before the poll loop starts; a Load error fails Start, because
 // polling without the guards silently reopens the window. Save replaces the whole
-// state — the guards are bounded by the messages still in the queue and the
-// in-flight set by the jobs whose workers are still running, neither by history.
-// Both are called from the poll goroutine only, which is what lets Save replace rather
-// than merge; the reconciler reads the same object but never writes it. Nil disables
-// persistence.
+// state. Both are called from the poll goroutine only, which is what lets Save replace
+// rather than merge; the reconciler reads the same object but never writes it. Nil
+// disables persistence.
 type GuardStore interface {
 	Load(ctx context.Context) (GuardState, error)
 	Save(ctx context.Context, state GuardState) error
@@ -935,16 +887,13 @@ func (l *Listener) resolveRunnerGroup(ctx context.Context) (int, bool, error) {
 
 // ensureScaleSet returns the id of the scale set named Config.ScaleSetName, creating
 // it (ephemeral, one System label per declared runnerLabel) if it does not yet exist.
-// Reusing an existing scale set is the restart-safe path: one scale-set object per
-// group, created once (§2.1) — reconciled into Config.RunnerGroupName when one is
-// declared.
+// An existing scale set is reused, and reconciled into Config.RunnerGroupName when one
+// is declared: the runner group is an authorization boundary, not a match target.
 //
 // Either way it records the label set the SERVER reports back, which is not always the
 // one asked for: a reused scale set predates any label appended since, and a GHES
 // appliance below 3.21 keeps only the name label and drops the rest with no error.
-// Nothing here corrects that — the caller reports the difference. The runner
-// group is the one property an existing set IS reconciled on, because it is an
-// authorization boundary rather than a match target.
+// Nothing here corrects that; the caller reports the difference.
 func (l *Listener) ensureScaleSet(ctx context.Context) (int, error) {
 	groupID, pinned, err := l.resolveRunnerGroup(ctx)
 	if err != nil {
@@ -1031,29 +980,20 @@ func (l *Listener) recordRegisteredLabels(ss *scaleset.RunnerScaleSet) {
 }
 
 // sweepUnclaimedRunners deletes this scale set's registration records that no live
-// worker pod claims — the recovery half of the registration-leak fix.
-//
-// Every generatejitconfig pre-registers a runner under a name derived from the job ID,
-// and a worker that never runs its job leaves that record behind. Deregistering on reap
-// closes the leak going forward, but nothing re-derives the name of a record whose pod
-// is already gone (an AGC that crashed between the two) or of the suffixed names the
-// conflict-retry path mints and never revisits. Those records hold the very names the
-// affected jobs need, so a scale set can wedge against its own leftovers until an
-// operator prunes them by hand.
+// worker pod claims: the leftovers of workers that never ran their job, which hold the
+// names the affected jobs need. See docs/design/02-architecture.md § 2.2 ("The same
+// substitution closes the registration lifecycle").
 //
 // A name under the prefix may be another set's, so a record is examined only when what
-// follows the prefix is exactly what runnerName appends. One set's first label
-// extending another's is admissible, and a pair may already be running.
+// follows the prefix is exactly what runnerName appends.
 //
-// Three tests keep a record: claimed by a live worker pod, busy, or online. Claimed is
-// the load-bearing one — a pod that has not started yet has an offline, unclaimed-looking
-// record that is nonetheless about to be used, and deleting it would strand exactly the
-// job this function exists to protect. So an unreadable claim set aborts the sweep
-// rather than licensing a delete.
+// Three tests keep a record: claimed by a live worker pod, busy, or online. A pod that
+// has not started yet has an offline record that is about to be used, so an unreadable
+// claim set aborts the sweep.
+//
 // It runs synchronously on Start, before the poll loop, so no assignment this listener
-// makes can race it. That ordering is worth the latency, but it is on the reconcile
-// path, so the whole sweep is bounded by sweepTimeout: a slow or paging-heavy listing
-// gives up rather than holding a reconcile open.
+// makes can race it. That puts it on the reconcile path, so the whole sweep is bounded
+// by sweepTimeout.
 func (l *Listener) sweepUnclaimedRunners(ctx context.Context) {
 	if l.cfg.ClaimedRunnerNames == nil {
 		return
@@ -1182,18 +1122,11 @@ func (l *Listener) run(ctx context.Context, ssID int, sess *scaleset.RunnerScale
 }
 
 // refreshDemand takes a paced statistics reading for a scale set that is advertising no
-// capacity, so its demand gauge tracks GitHub's queue instead of holding whatever the
-// session opened with.
+// capacity, so its demand gauge tracks GitHub's queue. A set with a free slot reads the
+// same statistics off every delivery, so it is skipped.
 //
-// Zero capacity is the whole blind spot. A set with a free slot is delivered a message
-// whenever GitHub has anything to assign and every delivery carries the statistics, so
-// its gauge cannot go stale in a way an operator could act on; a set withholding capacity
-// is delivered nothing, and that is exactly the state the gauge exists to explain.
-//
-// Paced off lastStatsAt rather than a deadline of its own, so a reading any other path
-// already took counts: a set the assignment check is refreshing every assignmentInterval
-// adds nothing here. Cost when it does call, and the reason the interval is what it is,
-// are on defaultDemandRefreshInterval.
+// It is paced off lastStatsAt, not a deadline of its own, so a reading any other path
+// already took counts. The interval is argued on defaultDemandRefreshInterval.
 func (l *Listener) refreshDemand(ctx context.Context, ssID int, sess *scaleset.RunnerScaleSetSession, capacity int) {
 	if capacity > 0 {
 		return
@@ -1242,15 +1175,10 @@ func (l *Listener) paceEmptyPoll(ctx context.Context, elapsed time.Duration) boo
 // rejected as unauthorized surface the Degraded condition; a successful
 // refresh or re-create clears it.
 //
-// The failures that are poll failures rather than heal triggers — a 429, and the
-// transport/decode errors of the default branch — also increment the shared
-// actions_gateway_message_poll_errors_total counter, giving the tier the
-// rate-able signal its conditions cannot carry: a condition only trips once an
-// episode outlasts rateLimitAfter, so a stream of brief episodes is invisible to it.
-// The reason labels are the classic tier's, and the two heal branches deliberately
-// count nothing, because the classic listener heals a 401/403 or 404/410 without
-// touching the counter either — an operator's alert on the series keeps meaning what
-// it did before the classic machinery goes away.
+// A 429 and the default branch's transport/decode errors also increment
+// actions_gateway_message_poll_errors_total. The two heal branches count nothing: see
+// that counter's row in docs/operations/observability-metrics.md § Full Metrics
+// Reference.
 func (l *Listener) handlePollError(ctx context.Context, ssID int, sess *scaleset.RunnerScaleSetSession, err error) bool {
 	switch {
 	case ctx.Err() != nil:
@@ -1447,16 +1375,9 @@ func (l *Listener) handleMessage(ctx context.Context, ssID int, sess *scaleset.R
 		}
 	}
 
-	// Completions first, then assignments. A batch can carry both messages for one job
-	// — a run cancelled between two polls, and every job in the queue when a re-created
-	// session replays from cursor 0 — and provisioning first builds a worker whose
-	// Secret the completion then deletes, stranding the pod Pending on a Secret that no
-	// longer exists. Handling the completion first lets provisionAssigned ack
-	// past the assignment instead, so no pod is created for a job already over.
-	//
-	// Starts go ahead of both: a batch can carry one runner's JobStarted beside another
-	// job's runnerless JobCompleted, and the start is what keeps that completion off the
-	// busy worker.
+	// Starts, then completions, then assignments: a completion handled first lets
+	// provisionAssigned ack past its job's assignment in the same batch, and a start
+	// keeps another job's runnerless completion off the busy worker.
 	ackable := true
 	for _, sj := range startedJobs(jobs) {
 		if !l.startJob(ctx, sj) {
@@ -1581,29 +1502,14 @@ func (l *Listener) retryDeferred(ctx context.Context, ssID int) {
 }
 
 // reconcileDeferred gives up on the assignments GitHub no longer holds, so the Listener
-// stops re-offering — and eventually provisioning a worker for — a job that no longer
-// exists.
+// stops re-offering a job that no longer exists. A deferred job is assigned and not
+// complete, so GitHub counts it in totalAssignedJobs; a job is abandoned only once a
+// zero reading brackets it on both sides, and the cutoff walks forward each round.
 //
-// Until this existed the only thing that ended a re-offer was a terminal JobCompleted,
-// and the backend does not always send one: a run deleted, a job re-queued elsewhere, a
-// queued job GitHub concluded on its own. The v1.3.0-rc.3 dogfood gate recorded the
-// end state — fifteen assignments still being retried against a scale set whose
-// statistics reported zero — and it clears only by hand, because every exit from the
-// deferred set is one the backend has to volunteer.
-//
-// The statistics are the missing signal. A deferred job is by construction assigned and
-// not complete, so GitHub counts it in totalAssignedJobs; a reading of zero while the
-// Listener holds any is a contradiction with exactly one resolution. Reading zero says
-// nothing about *which* jobs are gone when it is positive, so the check acts only on the
-// unambiguous case — and that is precisely the draining set this exists to unwedge.
-//
-// Two readings, not one. A count is server state the assignment may briefly lead, so a
-// job is abandoned only once a zero reading brackets it on both sides; the cutoff walks
-// forward each round, so a job deferred mid-run is caught on the round after the next.
-//
-// The reading comes from a session refresh because a stalled set has nothing to poll for:
-// GetMessage answers 202, and a 202 carries no statistics. The call is made only while
-// something is held, and at most once per assignmentInterval.
+// The reading comes from a session refresh, because a 202 carries no statistics. The
+// call is made only while something is held, and at most once per assignmentInterval.
+// See docs/design/02-architecture.md § 2.2 ("Holding a job is only safe if something
+// ends the hold").
 func (l *Listener) reconcileDeferred(ctx context.Context, ssID int, sess *scaleset.RunnerScaleSetSession) {
 	if len(l.deferred) == 0 {
 		l.nextAssignmentCheck = time.Time{}
@@ -2052,13 +1958,12 @@ func (l *Listener) workerTerminating(ctx context.Context, jobID string) bool {
 // message redelivers.
 //
 // The deterministic base name ({scaleSet}-{jobID}) collides when a reaped never-started
-// worker left an offline record under it. The first recovery is to delete that
-// stale record and re-register under the SAME base name — clearing the collision at its
-// source so the offline records stop accumulating. Only if the record cannot be reclaimed
-// (a live runner holds it, or a transient delete error) does it fall back to the bounded
-// fresh-name retry: replaying the same colliding name would 409 indefinitely and
-// wedge the queue cursor, so a suffixed fresh name is the safe last resort — the worker
-// pod's own jobID-deterministic name keeps a fresh-name re-register from double-executing.
+// worker left an offline record under it. The first recovery deletes that stale record
+// and re-registers under the SAME base name. Only if the record cannot be reclaimed (a
+// live runner holds it, or a transient delete error) does it fall back to the bounded
+// fresh-name retry, since replaying the colliding name would 409 indefinitely and
+// wedge the queue cursor; the worker pod's own jobID-deterministic name keeps a
+// fresh-name re-register from double-executing.
 func (l *Listener) generateJITConfig(ctx context.Context, ssID int, jobID string) (*scaleset.JITRunnerConfig, string, provisionOutcome) {
 	base := l.runnerName(jobID, 0)
 	jit, err := l.cfg.Client.GenerateJITConfig(ctx, ssID, base, l.workFolder)
@@ -2122,15 +2027,11 @@ func (l *Listener) generateJITConfig(ctx context.Context, ssID int, jobID string
 // once per job even if the message replays to a re-created session, and reclaiming the
 // job's staged worker Secret.
 //
-// The metric is deduped; the cleanup deliberately is NOT. Re-running an idempotent
-// delete costs one tolerated NotFound, and running it on every delivery makes replay a
-// free backstop: a completion the previous process handled just before it crashed —
-// after the queue message was written but before the Secret was deleted — is reclaimed
-// when a re-created session replays that completion from cursor 0.
+// The cleanup is NOT deduped: the delete is idempotent, and re-running it on every
+// delivery reclaims a Secret the previous process crashed before deleting.
 //
-// It returns whether the job is now fully concluded — reclaim included. A false keeps
-// the completion's message in the queue, which is what preserves that backstop
-// now that a handled message is otherwise deleted.
+// It returns whether the job is now fully concluded, reclaim included. A false keeps
+// the completion's message in the queue.
 func (l *Listener) completeJob(ctx context.Context, cj scaleset.JobMessage) bool {
 	l.mu.Lock()
 	first := !l.completed[cj.JobID]
@@ -2214,13 +2115,9 @@ func (l *Listener) advanceCursor(messageID int64) {
 // holdForDelete registers a cursor-acked message for the delete half of the ack:
 // assigned is the jobs it carries a JobAssigned for, unsettled the jobs it names that
 // have not concluded. A message naming none is registered settled, so the next
-// flushDeletes removes it.
-//
-// The wait is what keeps replay working where it is the recovery path rather than the
-// bug: a job provisioned but still running, and a deferred job the previous
-// process never provisioned at all, both hold their message in the queue, so a restart
-// re-reads them. Only a job that has concluded — completed with its Secret reclaimed,
-// or abandoned — releases one.
+// flushDeletes removes it. An unconcluded job holds its message in the queue so a
+// restart re-reads it; see docs/design/02-architecture.md § 2.2 ("Acking is cursor
+// advance plus a delete").
 func (l *Listener) holdForDelete(messageID int64, assigned, unsettled map[string]bool) {
 	l.mu.Lock()
 	l.pending[messageID] = &pendingMessage{assigned: assigned, unsettled: unsettled}
@@ -2242,18 +2139,11 @@ func (l *Listener) settle(jobID string) {
 
 // retireGuards drops the replay guards for the jobs a just-deleted message assigned,
 // keeping any whose assignment another held message still carries. Caller holds mu, with
-// the message already out of pending.
+// the message already out of pending, and has confirmed the delete removed something.
 //
-// The guards answer exactly one thing: a redelivered JobAssigned. So an entry is dead
-// once every message carrying a JobAssigned for its job has been deleted — and at least
-// one has, which is why a completion-only message retires nothing (its job's assignment
-// may still be ahead of the cursor; the replayed-after-completion case). Deleting is
-// itself gated on the job having concluded, so this cannot retire a guard for work still
-// in flight. The caller gates this on the wire confirming the delete removed
-// something, so "deleted" here means the queue really no longer holds it.
-//
-// This is the prompt retirement path; sweepStaleGuards is the drained-queue backstop
-// for the entries it structurally cannot reach.
+// A completion-only message retires nothing: its job's assignment may still be ahead of
+// the cursor. sweepStaleGuards is the backstop for the entries this cannot reach. See
+// docs/design/02-architecture.md § 2.2 ("The same delete is what bounds the guards").
 func (l *Listener) retireGuards(p *pendingMessage) {
 	if p == nil {
 		return
@@ -2296,15 +2186,11 @@ func assignedJobIDs(jobs []scaleset.JobMessage) map[string]bool {
 
 // flushDeletes issues the delete half of the ack for every settled message, dropping
 // each one it deletes along with the replay guards that delete retires. A failure
-// leaves the entry in place, so the next poll cycle retries it — which is why this runs
-// per cycle rather than only at settle time.
+// leaves the entry in place, so the next poll cycle retries it.
 //
-// A 404/410 completes the ack too — a message already gone is nothing left to do — so
-// the entry is dropped either way. That is only safe because the endpoint is known
-// served (Investigation G measured it answering 204), which is why a delete the
-// wire reports as already-gone is logged: systematic 404s mean the endpoint stopped
-// serving deletes and the queue is no longer being pruned, and nothing else would say
-// so.
+// A 404/410 completes the ack too, so the entry is dropped either way, and is logged:
+// systematic 404s mean the endpoint stopped serving deletes and the queue is no longer
+// being pruned.
 func (l *Listener) flushDeletes(ctx context.Context, sess *scaleset.RunnerScaleSetSession) {
 	// Write-ahead: a DELETE is irreversible at the queue, so the conclusion that
 	// authorised it must be durable before any is issued. A failed save skips the whole
@@ -2439,19 +2325,15 @@ func (l *Listener) saveGuards(ctx context.Context) bool {
 	return true
 }
 
-// sweepStaleGuards retires, on an empty poll, every guard no held message assigns —
-// the entries retireGuards structurally cannot reach: a store-loaded guard whose
-// messages a previous process already deleted, and a completed guard re-added by a
-// replayed completion after its assignment's message was gone. A 202 is what makes the
-// judgement sound: it means the queue is drained (an unacked message redelivers
-// instead), so a guard with no pending assignment has no message left anywhere that
-// could replay it. Without this the persisted set would accrete such entries forever —
-// the unbounded set again, in etcd.
+// sweepStaleGuards retires, on an empty poll, every guard no held message assigns: a
+// store-loaded guard whose messages a previous process already deleted, and a completed
+// guard re-added by a replayed completion after its assignment's message was gone. A 202
+// means the queue is drained (an unacked message redelivers instead), so such a guard
+// has no message left that could replay it.
 //
-// The retained set is the one exemption: a delete the wire reported as removing
-// nothing dropped its message from pending while the message may still be in the
-// queue, and there the guard is the only recognition left. Between 202s,
-// nothing here fires — prompt retirement stays the confirmed delete's.
+// The retained set is exempt: a delete the wire reported as removing nothing may have
+// left its message in the queue. See docs/design/02-architecture.md § 2.2 ("The conclusion
+// survives a hard kill by being persisted ahead of the delete").
 func (l *Listener) sweepStaleGuards() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -2514,24 +2396,15 @@ func sortedInFlight(m map[string]InFlightJob) []InFlightJob {
 
 // drainConclusionsOnExit reads the conclusions the queue is already holding for the jobs
 // this Listener still owes a delete, so the flush that follows can release their
-// messages. A job concludes at GitHub, not here: its JobCompleted sits in the
-// queue until a poll reads it, and the loop is single-goroutine, so everything it does
-// between two polls — provisioning, re-offering a deferred job, refreshing the session —
-// is a window in which a stop takes the process away with the conclusion unread. The
-// held assignment then replays and the next process builds a worker for a job that ran.
+// messages.
 //
-// It settles nothing on its own authority. A job is concluded only by completeJob, off a
-// terminal JobCompleted GitHub published, which is the same authority the poll loop acts
-// on; the messages it reads go through the same holdForDelete bookkeeping, so one still
-// naming an unconcluded job stays in the queue and replays. An assignment it reads is
-// neither provisioned nor acked — the cursor it walks is local, and a cursor ack is
-// session-scoped at the backend (measured 2026-08-01), so a message this skips
-// still replays to the next session.
-//
-// The poll advertises zero capacity: the process is leaving and must not invite another
-// assignment. That does not cost it the completions it came for — a Listener at its
-// ceiling polls with zero capacity for as long as it is full, and a saturated scale set
-// drains because those polls keep delivering JobCompleted.
+// It settles nothing on its own authority: a job is concluded only by completeJob, off a
+// terminal JobCompleted, and the messages it reads go through the same holdForDelete
+// bookkeeping. An assignment it reads is neither provisioned nor acked: the cursor it
+// walks is local, so the message still replays to the next session. The poll advertises
+// zero capacity, which still delivers completions. See
+// docs/design/02-architecture.md § 2.2 ("A conclusion the listener never read needs no
+// hard kill to strand its message").
 func (l *Listener) drainConclusionsOnExit(sess *scaleset.RunnerScaleSetSession) {
 	if sess == nil || sess.SessionID == "" {
 		return

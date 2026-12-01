@@ -33,35 +33,18 @@ func (scalesetMemTokenProvider) Token(context.Context) (string, error) {
 	return "scaleset-mem-installation", nil
 }
 
-// TestScaleSetPerListenerMemory isolates the AGC's own per-scale-set memory
-// footprint on the **scale-set** acquisition tier, which is the default protocol
-// and the one the density claim on the marketing surfaces had never been measured
-// against.
+// TestScaleSetPerListenerMemory measures the AGC's own per-scale-set memory
+// footprint with a three-point heap+stack differential:
 //
-// The unit differs from the classic tier's, which is the substance of the finding
-// rather than a detail of the harness. On the classic tier one listener goroutine
-// holds one virtual runner session, so per-session and per-goroutine are the same
-// quantity and TestAGCPerSessionMemory measures it directly. On the scale-set tier
-// one Listener holds one *scale set's* acquisition session and multiplexes every
-// job assigned to that set through it, so the resident cost scales with the number
-// of RunnerSets, not with the number of concurrent jobs. A fleet's session count is
-// therefore its RunnerSet count, which is orders of magnitude smaller.
+//   - mBase: shared infra only (in-process transport, http.Client).
+//   - mClients: N scaleset.Clients and N Listeners built, none started, so no
+//     session exists and no goroutine has been launched.
+//   - mFull: all N Listeners started and parked in their message long-poll.
 //
-// Methodology mirrors TestAGCPerSessionMemory's three-point heap+stack differential
-// so the two figures are comparable:
-//
-//   - mBase     — shared infra only (in-process transport, http.Client).
-//   - mClients  — N scaleset.Clients constructed, N Listeners built, but no Start
-//     called, so no session exists and no goroutine has been launched.
-//   - mFull     — all N Listeners started and parked in their message long-poll,
-//     the steady state of a scale set with nothing to deliver.
-//
-// The headline is (mFull-mClients)/N for heap+stack: the marginal cost of holding
-// one more live scale-set session given its client already exists. Nothing from the
-// server side is in it, because scalesetMemTransport answers every call in-process
-// with no server, socket, or per-session server-side state — the reason this probe
-// does not use scalesettest, whose httptest.Server would hold a parked goroutine and its
-// read/write buffers per session in this same process.
+// The headline is (mFull-mClients)/N: the marginal cost of one more live scale-set
+// session given its client already exists. Why the unit is a scale set, and why the
+// probe does not use scalesettest: docs/design/appendix-a-capacity-slos.md § The
+// scale-set tier measures a different unit, and a smaller one.
 //
 // Runs only under `-tags load`, via `make scaleset-mem-profile`. Knobs (env):
 //

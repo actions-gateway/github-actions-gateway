@@ -276,6 +276,14 @@ One heading per slice keeps parallel PRs out of each other's hunks.
 
 #### A2-3
 
+- `cmd/agc/internal/runnercore/hooks.go:68`, 14 lines, `docs/design/04-operational-flows.md`
+- `cmd/agc/internal/runnerimage/reference.go:5`, 10 lines, `docs/design/05-security.md`
+- `cmd/agc/internal/scalesetlistener/listener.go:75`, 7 lines, `docs/design/02-architecture.md`
+- `cmd/agc/internal/scalesetlistener/listener.go:157`, 3 lines, `docs/design/03-api-contracts.md`
+- `cmd/agc/internal/scalesetlistener/listener.go:994`, 3 lines, `docs/design/02-architecture.md`
+- `cmd/agc/internal/scalesetlistener/listener.go:1960`, 7 lines, `docs/design/02-architecture.md`
+- `cmd/agc/internal/token/manager.go:31`, 6 lines, `docs/design/02-architecture.md`
+
 #### A2-4
 
 #### A2-5

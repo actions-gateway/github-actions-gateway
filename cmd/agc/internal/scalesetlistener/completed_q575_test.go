@@ -11,16 +11,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Tests for the completions-first ordering. A worker pod's JIT-config Secret is reclaimed
-// by the job's terminal JobCompleted, so provisioning a worker for a job already reported
-// complete builds a pod that can never mount its Secret — it sits Pending until the
-// pendingPodDeadline reaper collects it ten minutes later, which is what the v1.3.0-rc.3
-// dogfood gate recorded (eight pods at once).
-//
-// The batch is the lever. handleMessage handles a batch's completions before its
-// assignments, because a batch carrying both messages for one job — a run cancelled
-// between two polls, and every job in the queue when a re-created session replays from
-// cursor 0 — would otherwise provision a doomed worker deterministically, not on a race.
+// Tests for the completions-first ordering: handleMessage handles a batch's
+// completions before its assignments, because a batch carrying both for one job (a
+// run cancelled between two polls, or a re-created session replaying from cursor 0)
+// would otherwise provision a worker whose JIT-config Secret the completion has
+// already reclaimed, leaving the pod Pending until the reaper collects it.
 
 // seedAssignedThenCompleted seeds one message carrying a JobAssigned and a JobCompleted
 // for the same job, in that wire order: the batch shape the gate captured. SeedMessage is

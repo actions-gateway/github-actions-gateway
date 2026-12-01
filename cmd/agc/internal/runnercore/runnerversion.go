@@ -21,10 +21,9 @@ import (
 //	acme.io/runner:v3-cuda                          -> "", false
 //
 // A digest-only reference, a floating tag, and a tenant's own tag say nothing about
-// the runner inside, so they report false. Unlike the app.kubernetes.io/version
-// label (provisioner.imageVersion), which reports whatever the tag says, this must
-// not fall back to the pinned default: a guess here would read as a verified version
-// on a condition whose whole job is to say what the image ships.
+// the runner inside, so they report false. It must not fall back to the pinned
+// default as the app.kubernetes.io/version label does (provisioner.imageVersion):
+// a guess would read as a verified version on the condition.
 func WorkerImageRunnerVersion(image string) (string, bool) {
 	if at := strings.IndexByte(image, '@'); at >= 0 {
 		image = image[:at]
@@ -73,36 +72,32 @@ func runnerVersionLess(a, b [3]uint64) bool {
 
 // WorkerRunnerVersionCondition judges the effective worker image against GitHub's
 // enforced registration minimum and returns the RunnerVersionTooOld condition to
-// publish. It reaches GitHub for nothing, so both acquisition tiers can
-// publish it every reconcile — including the scale-set tier, where the protocol
-// carries no runner version at session creation and the listener therefore has no
-// too-old failure to report.
+// publish. It reaches GitHub for nothing, so it can be published every reconcile,
+// which matters on the scale-set tier, whose protocol reports no too-old failure.
 //
 // Three outcomes, all advisory (the condition never gates Ready):
 //
-//   - True/WorkerImageBelowMinimum — the image declares a version below the floor.
-//   - False/WorkerImageCurrent — it declares one at or above the floor.
-//   - Unknown/WorkerImageVersionUnknown — the reference declares no runner version,
-//     so nothing has been verified. Said out loud rather than assumed good: a custom
-//     image is exactly where a stale runner hides.
+//   - True/WorkerImageBelowMinimum: the image declares a version below the floor.
+//   - False/WorkerImageCurrent: it declares one at or above the floor.
+//   - Unknown/WorkerImageVersionUnknown: the reference declares no runner version,
+//     so nothing has been verified. Why Unknown and not False:
+//     docs/design/appendix-h-v2-api-decomposition.md § H.7.
 func WorkerRunnerVersionCondition(image string, generation int64) metav1.Condition {
 	return WorkerRunnerVersionConditionWithRegistry(image, nil, generation)
 }
 
 // WorkerRunnerVersionConditionWithRegistry is WorkerRunnerVersionCondition with the
 // registry's reading of the image folded in. The tag reading is the immediate
-// answer, as before; the registry reading, once Done, is what the image actually
-// ships and overrides it, with the message naming the digest it was read at and any
+// answer; the registry reading, once Done, is what the image actually ships and
+// overrides it, with the message naming the digest it was read at and any
 // disagreement with the tag. A Pending or Failed reading leaves the tag verdict
-// standing with the state appended, so a reference whose tag names a runner version
-// never regresses to Unknown because a registry was unreachable — that is today's
-// behaviour exactly, and it is what an FQDN-mode egress policy or a tenant's own
-// registry produces (neither admits the AGC).
+// standing with the state appended, so a tag naming a runner version never
+// regresses to Unknown because a registry was unreachable, which is what an
+// FQDN-mode egress policy or a tenant's own registry produces.
 //
-// The trust argument is the one the tag already rests on: both are tenant-authored,
-// and the registry copy is the stronger of the two, because it is immutable once
-// addressed by digest and nothing running inside the container can rewrite it. A nil
-// lookup means no resolver is wired and reports the tag alone.
+// A nil lookup means no resolver is wired and reports the tag alone. Why the
+// registry reading may override the tag: docs/design/05-security.md § The registry
+// read behind `RunnerVersionTooOld`.
 func WorkerRunnerVersionConditionWithRegistry(image string, lookup *runnerimage.Lookup, generation int64) metav1.Condition {
 	cond := metav1.Condition{
 		Type:               apiconditions.ConditionRunnerVersionTooOld,

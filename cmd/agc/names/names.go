@@ -1,19 +1,15 @@
-// Package names provides the canonical on-cluster resource names — and the
-// pinned actions/runner version — shared between the Gateway Manager Controller
-// (GMC) and the Actions Gateway Controller (AGC).
+// Package names provides the canonical on-cluster resource names, and the pinned
+// actions/runner version, shared between the Gateway Manager Controller (GMC) and
+// the Actions Gateway Controller (AGC).
 //
 // Both controllers must use the same string for the app.kubernetes.io/managed-by
 // label on worker pods and agent Secrets, and, on the v1 API, for the AGC
 // Deployment name, its ServiceAccount, and the NetworkPolicy that grants it
-// Kubernetes API egress. A single constant here is the single source of truth;
-// changing it in only one place would silently break the v1 NetworkPolicy
+// Kubernetes API egress: a mismatch silently breaks the v1 NetworkPolicy
 // pod-selector match at runtime.
 //
-// The same single-source-of-truth discipline applies to the runner version: it
-// must be identical in the default worker image the AGC pulls and the FROM tag in
-// the root Dockerfile's `worker` stage. RunnerVersion below drives the first; the
-// lockstep test in runner_version_test.go pins it to the second so a Dependabot
-// Dockerfile bump that forgets the constant fails CI.
+// RunnerVersion must likewise match the FROM tag in the root Dockerfile's `worker`
+// stage, which the lockstep test in runner_version_test.go enforces.
 package names
 
 // ControllerName is the canonical name used for:
@@ -34,32 +30,25 @@ const ControllerName = "actions-gateway-controller"
 const WorkerSAName = "actions-gateway-worker"
 
 // RunnerVersion is the pinned actions/runner version embedded in the default
-// worker image. It is the single source of truth for the runner version:
-// cmd/agc/internal/provisioner derives DefaultWorkerImage from it, and falls back to
-// it for the version label of a worker image whose reference has no tag.
-//
-// The runner version a tenant's spec.workerImage ships is a separate fact, detected
-// per RunnerSet and checked against MinRunnerVersion.
+// worker image: cmd/agc/internal/provisioner derives DefaultWorkerImage from it, and
+// falls back to it for the version label of a worker image whose reference has no
+// tag. The runner version a tenant's spec.workerImage ships is a separate fact,
+// detected per RunnerSet and checked against MinRunnerVersion.
 //
 // It MUST equal the FROM tag in the root Dockerfile's `worker` stage; the
-// lockstep test in runner_version_test.go enforces that so a future bump cannot
-// drift.
+// lockstep test in runner_version_test.go enforces that.
 const RunnerVersion = "2.338.2"
 
 // MinRunnerVersion is the lowest actions/runner version GitHub accepts when a
-// runner registers. Below it, GitHub refuses the registration outright, so a worker
-// image shipping an older runner cannot take jobs.
+// runner registers; below it GitHub refuses the registration, so a worker image
+// shipping an older runner cannot take jobs. Measured 2026-08-11 against the GitHub
+// Actions changelog of 2026-06-12, "Minimum version enforcement timeline for
+// self-hosted runners": GHEC enforces it fully after a brownout period, GHEC with
+// data residency enforces it too, and GHES is unaffected.
 //
-// Measured 2026-08-11 against the GitHub Actions changelog of 2026-06-12,
-// "Minimum version enforcement timeline for self-hosted runners": GHEC enforces
-// it fully after a brownout period, GHEC with data residency enforces it too,
-// and GHES is unaffected.
-//
-// This is the registration floor only. GitHub separately requires each new runner
-// release be installed within 30 days of publication to keep executing jobs — a
-// rolling floor no compiled-in constant can track, so an image at or above this
-// version is checkable-good, not guaranteed-current. Bump it alongside
-// RunnerVersion when GitHub publishes a new minimum.
+// This is the registration floor only: GitHub separately requires each new runner
+// release be installed within 30 days of publication, a rolling floor no constant
+// can track. Bump it alongside RunnerVersion when GitHub publishes a new minimum.
 const MinRunnerVersion = "2.329.0"
 
 // WorkerImageRepo is the actions/runner image repository. It matches the ARC
@@ -70,13 +59,10 @@ const WorkerImageRepo = "ghcr.io/actions/actions-runner"
 // WorkerImageDigest is the multi-arch manifest-index digest of WorkerImageRepo
 // at RunnerVersion (covers linux/amd64 + linux/arm64). It MUST equal the
 // @sha256 in the root Dockerfile `worker` stage's FROM line; the lockstep test
-// enforces that.
-//
-// Re-resolve on a version bump with:
+// enforces that. Re-resolve on a version bump with the top-level "Digest:" (the
+// OCI image index, not a per-platform one) of:
 //
 //	docker buildx imagetools inspect ghcr.io/actions/actions-runner:<X.Y.Z>
-//
-// using the top-level "Digest:" (the OCI image index), not a per-platform one.
 const WorkerImageDigest = "sha256:6d0b2d80d80f143f77dcb676e50920100bbb547e39e883454d57f45ab8c31300"
 
 // DefaultWorkerImage is the fully digest-pinned default worker image

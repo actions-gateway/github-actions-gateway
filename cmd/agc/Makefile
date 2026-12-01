@@ -32,17 +32,12 @@ build: ## Build the agc binary into .build/
 test: ## Run unit tests (no envtest required)
 	go test -race -timeout 2m ./...
 
-# RUN narrows the run to matching test names. The two halves a
-# hand-assembled KUBEBUILDER_ASSETS gets wrong are already right here:
-# ENVTEST_K8S_VERSION is the pin, and --bin-dir is absolute, since `-p path`
-# echoes the shape it is given and each test binary resolves a relative one
-# against its own package dir. -v -count=1 ride along with RUN: a targeted run
-# wants the test's output, and a cached PASS prints none.
-# go-test-integration.sh owns -race, the `integration` tag and the -timeout
-# budget, so the budget is one number for both modules and both CI steps, and a
-# breach of it says the suite ran out of time rather than blaming whichever test
-# held the wall. It owns the RUN contract too: the -v -count=1 a filtered
-# run needs, and the failure when the filter selects nothing.
+# RUN narrows the run to matching test names. ENVTEST_K8S_VERSION is the pin and
+# --bin-dir stays absolute: `-p path` echoes the shape it is given, and each test
+# binary resolves a relative one against its own package dir.
+# go-test-integration.sh owns -race, the `integration` tag, the -timeout budget
+# (so a breach reads as the suite running out of time, not as one test's fault)
+# and the RUN contract: see docs/development/testing.md § Integration tests.
 .PHONY: test-integration
 test-integration: manifests $(SETUP_ENVTEST) ## Run envtest-backed integration tests; RUN='TestName' narrows to matching tests
 	KUBEBUILDER_ASSETS="$(shell "$(SETUP_ENVTEST)" use $(ENVTEST_K8S_VERSION) --bin-dir "$(LOCALBIN)" -p path)" \

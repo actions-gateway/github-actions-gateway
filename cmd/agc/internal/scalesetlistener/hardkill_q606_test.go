@@ -13,18 +13,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Tests for the hard-kill window, which the exit flush cannot close. A hard kill —
-// SIGKILL at grace expiry, OOM, node loss — between concluding a job and its message's
-// DELETE landing loses the conclusion with the process, and the next listener replays the
-// assignment and provisions a worker for a job that is over. No ordering closes that (the
-// conclusion is in memory, the ack is at GitHub), so the conclusion is persisted through
-// a GuardStore, written ahead of every delete: once a DELETE is even attempted, the state
-// it rested on survives the process.
+// Tests for the hard-kill window: a kill between concluding a job and its message's
+// DELETE landing loses the in-memory conclusion, so the conclusion is persisted through a
+// GuardStore ahead of every delete. See docs/design/02-architecture.md § 2.2 ("The
+// conclusion survives a hard kill by being persisted ahead of the delete").
 //
-// The queue's DELETE being refused is the hard-kill window held open: the message is
-// certainly still in the queue when the process goes away, exactly as it is when the
-// kill lands before the DELETE. The store shared across the two listeners is the etcd
-// that survives it.
+// A refused DELETE stands in for the kill: the message is certainly still in the queue
+// when the process goes away. The store shared across the two listeners stands in for
+// etcd.
 
 // fakeGuardStore is an in-memory GuardStore shared across a test's listener
 // generations.
