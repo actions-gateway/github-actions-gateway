@@ -147,12 +147,8 @@ const defaultAssignmentCheckInterval = 60 * time.Second
 
 // defaultDemandRefreshInterval paces the statistics reading a scale set advertising no
 // capacity takes on the empty-poll path, where a 202 carries no statistics and the
-// demand gauge would otherwise hold a stale reading. Its cost is in
-// docs/design/03-api-contracts.md § 3.5 ("Per-withholding-set cost").
-//
-// A minute would cost 60 requests/hour, comparable to the ~72 an idle session spends
-// long-polling, to resolve a queue backing up, which is a minutes-scale state that no
-// alert samples faster than this.
+// demand gauge would otherwise hold a stale reading. Its cost, and why five minutes
+// and not one: docs/design/03-api-contracts.md § 3.5 ("Per-withholding-set cost").
 const defaultDemandRefreshInterval = 5 * time.Minute
 
 // Job is one assigned job the Listener hands to its ProvisionFunc. The listener has

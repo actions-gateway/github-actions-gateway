@@ -822,6 +822,9 @@ type RunnerGroupStatus struct {
 }
 ```
 
+**Why `maxWorkerLifetime` defaults to 12 hours, and not lower.** The default strictly tightens a bound GitHub already imposes, since GitHub terminates a self-hosted job at 5 days regardless.
+Going lower was considered and rejected: between 8 and 12 hours the affected job population is effectively identical, since both are far past the 6-hour default job timeout, so the extra aggression buys little while making a legitimate long job likelier to die on a default nobody chose.
+
 ---
 
 ## 3.2. GitHub App Credentials Secret Schema
@@ -894,9 +897,37 @@ After 50 consecutive empty-body (202) responses within 30 minutes, apply the sam
 **Session reuse after `acquirejob`.** Confirmed in Milestone 1 (Investigation C): a goroutine may call `GET /message` again on the same `sessionId` immediately after a successful `acquirejob` — the session remains live and returns `202` without error.
 The AGC does not need a delete→create cycle between jobs.
 
+**A fanned-out job concludes only when every acquired delivery is resolved with a consistent, real terminal result**, the invariant observed live in re-route #4.
+An acquired sibling delivery that is never resolved keeps the job open, and at the unstarted-job timeout GitHub cancels it.
+A `skipped` resolution acknowledges the assignment but contributes no conclusion, so a job any delivery resolved as skipped never goes green: it stays `in_progress` indefinitely, which is what the live run with fan-out completion turned on showed.
+The test broker in `broker/brokertest` models exactly this.
+
 **One active session per registered runner agent.** `POST /sessions` returns `409 Conflict` if the supplied `agentId` already has an active session (confirmed in Milestone 1, Investigation D).
 The AGC must assign a distinct pre-registered agent to each concurrent listener goroutine.
 Agent provisioning (runner registration) is a RunnerGroup setup concern, not a per-session concern — see [§2.2](02-architecture.md#22-tier-2--actions-gateway-controller-agc) for the agent pool model.
+
+### The scale-set protocol's credentials
+
+The scale-set tier speaks GitHub's runner-scale-set message-queue protocol, the one modern Actions Runner Controller (ARC) uses, through GAG's own client in `scaleset/`.
+That protocol leaves the public REST API after two bootstrap hops:
+
+1. **Registration token.** `POST {api}/orgs|repos/…/actions/runners/registration-token`, with a GitHub App installation token, returns a short-lived registration token.
+2. **Admin connection.** `POST {api}/actions/runner-registration`, with the nonstandard header `Authorization: RemoteAuth <registration token>`, returns the Actions Service tenant URL, discovered at runtime, and an admin JWT.
+
+Everything after that targets `{actionsServiceURL}/_apis/runtime/…` with `Authorization: Bearer <admin JWT>` and `api-version=6.0-preview`.
+Five credentials are in play:
+
+| Credential | Minted by | Authorizes |
+|---|---|---|
+| App installation token | The GitHub App | The registration-token call, and deleting a runner record through the REST runners API |
+| Registration token | The registration-token call | The `RemoteAuth` runner-registration hop |
+| Admin JWT | The runner-registration hop | Scale-set create, read, update and delete, sessions, and `generatejitconfig`. Its stated TTL is about an hour, but it was observed live to expire within about 17 minutes, so the client refreshes it about 60 seconds before expiry |
+| Queue access token | Session create or refresh | The queue long-poll **and** `acquirejobs`, which the admin JWT does not; refreshed with a session `PATCH` on a 401 from the queue |
+| JIT config | `generatejitconfig`, once per job | The worker pod's own runner session |
+
+**The runner records `generatejitconfig` pre-registers are ordinary runner records.** They are visible and deletable through the REST runners API, the endpoint operators use to prune offline runners, with the installation token rather than the admin JWT.
+The AGC relies on that to delete a record a reaped, never-started worker left behind: the record holds the deterministic `<scaleSet>-<jobID>` name offline, so every re-provision of the same job would otherwise answer 409 at `generatejitconfig`, stranding the job until the AGC restarted.
+A record still running a job cannot be deleted (422), and the AGC keeps it.
 
 ---
 
@@ -987,6 +1018,31 @@ type RenewJobResponse struct {
 }
 ```
 
+### The worker wrapper's hand-off to `Runner.Worker`
+
+On the classic tier the AGC has already acquired the job, so the worker pod hands its payload straight to `Runner.Worker`.
+Its entrypoint wrapper, `cmd/worker`, bridges the Kubernetes Secret the provisioner stages into the anonymous-pipe interface `Runner.Worker` expects.
+On the scale-set tier there is no payload, and the same wrapper runs the full runner with `run.sh --jitconfig` instead.
+The classic hand-off:
+
+1. Read the job payload from the mounted Secret directory (`PAYLOAD_SECRET_PATH`, default `/run/secrets/job-payload`).
+2. Write the runner configuration files (`.runner`, `.credentials`, `.credentials_rsaparams`) from the Secret's `jitconfig` key into the runner's home directory (`RUNNER_HOME_DIR`, default `/home/runner`), where `Runner.Worker` reads them at startup.
+3. Create two OS anonymous pipes, not FIFOs, passed as inherited file descriptors: fd 3 carries wrapper to worker, and fd 4 worker to wrapper.
+4. Start `Runner.Worker spawnclient 3 4`.
+   In actions/runner v2.327.1 (`src/Runner.Worker/Program.cs`) it requires exactly those three arguments, the pipe-in read descriptor then the pipe-out write descriptor.
+5. Write the job payload to pipe-in as a `NewJobRequest` message, concurrently, since the write blocks until `Runner.Worker` reads it, and drain pipe-out so the worker never blocks on its writes.
+6. Relay `Runner.Worker`'s stdout and stderr, relay termination signals the other way, and translate its exit code, which is 100 on success.
+
+The message is `ProcessChannel`'s wire format (`src/Runner.Common/ProcessChannel.cs` and `StreamString.cs` in the runner source):
+
+```text
+[4 bytes LE] MessageType (1 = NewJobRequest)
+[4 bytes LE] byte length of the body, encoded as UTF-16LE
+[N bytes]    the job payload JSON, encoded as UTF-16LE
+```
+
+On Linux, .NET's `AnonymousPipeClientStream` opens each pipe by the integer descriptor number it is passed as a string, and Go's `ExtraFiles` maps index 0 to fd 3 and index 1 to fd 4 in the child, which is why those numbers are fixed.
+
 ---
 
 ## 3.5. GitHub API Rate Limit Budget
@@ -1011,6 +1067,7 @@ The AGC's per-session and per-job request mix produces a predictable steady-stat
   It exists because such a set is delivered nothing and a 202 carries no statistics, so `actions_gateway_scaleset_jobs_available` would otherwise hold the reading it took at session open.
   Only a set advertising zero pays: one with a free slot reads the same statistics off the work GitHub delivers it.
   The interval is paced off the last reading rather than a clock of its own, so a set the once-a-minute assignment check (Q553) is already refreshing adds nothing on top.
+  Five minutes rather than one: a minute would cost 60 requests an hour, comparable to the ~72 an idle session spends long-polling, to resolve a queue backing up, which is a minutes-scale state that no alert samples faster than every five minutes.
 
 **Steady-state ceiling.** A reasonable safe target is **≤ 250 concurrent sessions per installation**, leaving headroom for bursts:
 

@@ -364,13 +364,10 @@ func (s *Server) ExpireUnstartedDeliveries(planID string) {
 
 // reconcileLocked recomputes a job's state from its deliveries. Caller holds acctMu.
 //
-// A fan-out job concludes only when every acquired delivery is resolved with a
-// consistent, real (non-skipped) terminal result, the invariant observed live in
-// re-route #4. An acquired-but-unresolved sibling keeps the job open, and at the
-// unstarted timeout (expire=true) cancels it. A "skipped" resolution acks the
-// assignment but contributes no conclusion, so a skipped-contaminated job never
-// goes green — matching the live flag-ON result (indefinite in_progress rather
-// than completed).
+// A fan-out job concludes only when every acquired delivery has a consistent,
+// non-skipped terminal result; an unresolved one cancels it at expire=true, and a
+// skipped one never lets it go green. The live behaviour this models:
+// docs/design/03-api-contracts.md § 3.3.
 func (s *Server) reconcileLocked(job *fanoutJob, expire bool) {
 	switch job.state {
 	case "completed", "failed", "cancelled":

@@ -11,30 +11,13 @@
 // cmd/probe drives this package to re-check them, reporting the raw wire through
 // ResponseObserver and comparing un-modelled routes through RawServiceCall.
 //
-// # Two-hop auth bootstrap
+// # Auth bootstrap and token matrix
 //
-// The protocol pivots off the public REST API after two bootstrap hops:
-//
-//  1. Registration token — POST {api}/orgs|repos/.../actions/runners/registration-token
-//     with a GitHub App installation token → short-lived registration token.
-//  2. Admin connection — POST {api}/actions/runner-registration with the
-//     nonstandard header "Authorization: RemoteAuth <registration token>" →
-//     the runtime-discovered Actions Service tenant URL and an admin JWT.
-//
-// Everything else targets {actionsServiceURL}/_apis/runtime/... with
-// "Authorization: Bearer <admin JWT>" and api-version=6.0-preview.
-//
-// # Token matrix (feasibility spike §2.5)
-//
-//	App installation token — minted by githubapp; authorizes the registration-token call.
-//	Registration token     — authorizes the RemoteAuth runner-registration hop.
-//	Admin JWT              — authorizes scale-set CRUD, sessions, and generatejitconfig.
-//	                         ~1h TTL, but observed live to expire within ~17 min, so it
-//	                         is refreshed lazily ~60s before expiry (mandatory — §2b-7).
-//	Queue access token     — minted by session create/refresh; authorizes the queue
-//	                         long-poll AND acquirejobs (NOT the admin JWT). Refreshed
-//	                         via session PATCH on a 401 from the queue.
-//	JIT config             — one-shot per job; consumed by the runner pod's own session.
+// Two hops off the REST API (a registration token, then the RemoteAuth
+// runner-registration call) yield the Actions Service URL and an admin JWT, which is
+// refreshed lazily ~60s before expiry (mandatory — §2b-7). The queue access token,
+// not the admin JWT, authorizes the long-poll and acquirejobs. Each hop and token:
+// docs/design/03-api-contracts.md, "The scale-set protocol's credentials".
 //
 // # Security invariants
 //
