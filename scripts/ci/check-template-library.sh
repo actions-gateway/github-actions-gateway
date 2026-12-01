@@ -19,7 +19,7 @@
 #      copy drifts silently because both render fine.
 #   5. A patch against a ClusterRunnerTemplate is JSON 6902, never a strategic
 #      merge, which kustomize degrades to replacing a list wholesale at exit 0
-#      (same page, § "A strategic merge patch against a custom resource deletes
+#      (same page, § "A strategic-merge patch against a custom resource deletes
 #      list entries").
 #   6. The library README names every entry.
 #   7. With kubectl present: every entry and every overlay renders, and each
