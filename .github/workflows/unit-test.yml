@@ -544,8 +544,8 @@ jobs:
       - name: gate jobs wait on every job (make gate-needs-check)
         run: make gate-needs-check
 
-  # Hold the comment lines and script headers a branch adds to
-  # docs/development/code-comments.md.
+  # Hold the comment lines, script headers and Go in-body comment blocks a
+  # branch adds to docs/development/code-comments.md.
   # No path gate: its subject is every Go, shell, Python, YAML and make file in
   # the tree, so a filter could only make it green by skipping.
   #
@@ -570,6 +570,9 @@ jobs:
         timeout-minutes: 6
         with:
           fetch-depth: 0
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.work
       - name: fetch the diff base
         run: git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
       - name: added comments carry no provenance (make comment-provenance-check)
@@ -580,6 +583,10 @@ jobs:
         run: make comment-header-check
         env:
           COMMENT_HEADER_REQUIRE_BASE: '1'
+      - name: added Go in-body comments keep to three lines (make comment-body-check)
+        run: make comment-body-check
+        env:
+          COMMENT_BODY_REQUIRE_BASE: '1'
 
   # The scripts/ behavioural suites, split out of `shellcheck`. The split, the
   # 10-minute cap and the CI fan-out width: docs/development/testing.md § The

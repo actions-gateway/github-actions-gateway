@@ -24,6 +24,7 @@ CHECK_FAST_GATES := roadmap-check \
                     plan-index-check no-plan-refs-check \
                     go-version-check license-header-check conflict-markers-check \
                     comment-provenance-check comment-header-check \
+                    comment-body-check \
                     test-cache-inputs-check \
                     path-filters-check gate-lists-check shellcheck \
                     errexit-prologue-check \
@@ -247,4 +248,5 @@ SCRIPTS_TESTS := agent/claude-go-throttle-hook-test agent/local-throttle-test \
                  manifest/check-gha-cache-render-test \
                  go/check-oomreporter-imports-test \
                  ci/check-comment-provenance-test \
-                 ci/check-comment-header-test
+                 ci/check-comment-header-test \
+                 ci/check-comment-body-test
