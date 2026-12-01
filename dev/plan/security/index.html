@@ -4032,10 +4032,10 @@ Status legend: ✅ done, ⚠️ partial (residual accepted), ❌ open, ⓘ infor
 <h3 id="m-3-aes-cbc-unpadding-has-padding-oracle-shaped-error-returns">M-3. AES-CBC unpadding has padding-oracle-shaped error returns<a class="headerlink" href="#m-3-aes-cbc-unpadding-has-padding-oracle-shaped-error-returns" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Status (2026-05-23): Done.</strong> Closed by W6.
-  <code>pkcs7Unpad</code> in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/broker/crypto.go">broker/crypto.go:84</a> now returns a single <code>errInvalidPadding</code> sentinel for every malformed input (empty, bad length, wrong byte).
+  <code>pkcs7Unpad</code> in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/broker/crypto.go">broker/crypto.go:82</a> now returns a single <code>errInvalidPadding</code> sentinel for every malformed input (empty, bad length, wrong byte).
   The byte comparison runs in constant time via <code>crypto/subtle</code>.
   The oracle shape is eliminated regardless of how the error is surfaced.</li>
-<li><strong>Location:</strong> <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/broker/crypto.go">broker/crypto.go:75-89</a></li>
+<li><strong>Location:</strong> <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/broker/crypto.go">broker/crypto.go:73-87</a></li>
 <li><strong>Category:</strong> OWASP A02:2025 — Cryptographic Failures</li>
 <li><strong>Why Medium:</strong> The vulnerability <em>class</em> is critical, but the only "attacker" in this code path is GitHub's broker (an authenticated trust boundary), and the decryption result is consumed locally — the unpadding error never reaches an untrusted observer.
   Recorded here because the code itself is oracle-shaped and would become exploitable if reused or if these errors are ever reflected in a response/log surface that an attacker can probe.</li>
@@ -4594,7 +4594,7 @@ Originally framed as the next milestone after Phase 1; shipped in the same push.
 <h4 id="w6--crypto-and-injection-hygiene-closes-m-3-m-4-m-6--done-2026-05-23-commit-1155d6f">W6 — Crypto and injection hygiene (closes M-3, M-4, M-6) — <strong>Done (2026-05-23, commit <code>1155d6f</code>)</strong><a class="headerlink" href="#w6--crypto-and-injection-hygiene-closes-m-3-m-4-m-6--done-2026-05-23-commit-1155d6f" title="Permanent link">&para;</a></h4>
 <ul>
 <li><strong>What shipped:</strong></li>
-<li><code>broker/crypto.go:19,84</code> — <code>errInvalidPadding</code> is the single sentinel returned by <code>pkcs7Unpad</code> for every malformed input.
+<li><code>broker/crypto.go:19,82</code> — <code>errInvalidPadding</code> is the single sentinel returned by <code>pkcs7Unpad</code> for every malformed input.
     Byte comparison runs through <code>crypto/subtle</code> in constant time.</li>
 <li><code>cmd/agc/internal/provisioner/provisioner.go</code> — <code>repoSegmentRE</code> (line 526) restricts <code>owner</code>/<code>repo</code> to <code>^[A-Za-z0-9][A-Za-z0-9._-]*$</code>.
     <code>rerunFailedJobs</code> (lines 250-276) rejects non-matching values pre-HTTP and wraps each path segment in <code>neturl.PathEscape</code>.</li>
