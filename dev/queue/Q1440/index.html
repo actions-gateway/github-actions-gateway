@@ -2740,10 +2740,10 @@ Each entry below was re-read on 2026-11-29 at <code>06e3e18da</code> unless it s
 <p><strong>A kustomize layout that is gone.</strong> Four admission-policy files say they are kept out of a <code>config/default</code> tree and applied separately by <code>make deploy</code>.
 <code>cmd/gmc/config/</code> holds only <code>admission-policy</code>, <code>rbac</code> and <code>webhook</code>, and <code>make deploy</code> in <code>cmd/gmc/Makefile</code> is a <code>helm upgrade --install</code> of the chart.</p>
 <ul>
-<li><code>cmd/gmc/config/admission-policy/namespace-psa-guard.yaml:9:It is kept OUT of the prefixed</code></li>
-<li><code>cmd/gmc/config/admission-policy/tenant-resource-guard.yaml:49:Kept OUT of the prefixed config/default kustomize tree</code></li>
-<li><code>cmd/gmc/config/admission-policy/namespace-security-profile-guard.yaml:28:Kept OUT of the prefixed config/default kustomize tree</code></li>
-<li><code>cmd/gmc/config/admission-policy/priorityclass-allowlist-guard.yaml:123:This is the dev/</code></li>
+<li><code>cmd/gmc/config/admission-policy/namespace-psa-guard.yaml:14:Kept OUT of the prefixed</code></li>
+<li><code>cmd/gmc/config/admission-policy/tenant-resource-guard.yaml:22:Kept OUT of the prefixed config/default kustomize tree</code></li>
+<li><code>cmd/gmc/config/admission-policy/namespace-security-profile-guard.yaml:19:Kept OUT of the prefixed config/default kustomize tree</code></li>
+<li><code>cmd/gmc/config/admission-policy/priorityclass-allowlist-guard.yaml:96:This is the dev/</code></li>
 </ul>
 <p><strong>A field written and never read.</strong> <code>cmd/agc/internal/controller/workers_unschedulable.go:40:lastScheduledAt time.Time</code> is assigned on line 91 and compared only against itself; its own comment says another field supersedes it.
 Removing it is code, so it wants its own commit.</p>
