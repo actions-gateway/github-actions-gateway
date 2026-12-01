@@ -1,12 +1,9 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/fetch/prepull-manifest-images.sh. The manifest
-# fetch is the one network call left on the e2e critical path on a cache miss,
-# and a flat curl `--retry 5 --retry-delay 2` spent its whole budget in 12.7s of
-# release-CDN 500s. So these pin what replaced it: every nonzero curl exit is
-# retried, the schedule is exponential, jittered and capped, an exhausted budget
-# exits with curl's code and leaves no cache entry behind, and a cache hit never
-# fetches at all.
+# Unit tests for scripts/fetch/prepull-manifest-images.sh, pinning the manifest
+# fetch's retry: every nonzero curl exit is retried, the schedule is exponential,
+# jittered and capped, an exhausted budget exits with curl's code and leaves no
+# cache entry behind, and a cache hit never fetches at all.
 #
 # curl, sleep and docker are stubbed on PATH, so none of it touches the network
 # or waits. Runs under `make check` (via `make scripts-test`) and the

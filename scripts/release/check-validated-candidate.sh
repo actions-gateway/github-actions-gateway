@@ -1,28 +1,13 @@
 #!/usr/bin/env bash
 # check-validated-candidate.sh — does a validated candidate cover this stable tag?
 #
-# The freeze rule has always had two halves and only ever machine-checked one.
-# check-candidate-covers-main.sh asks whether the released surface moved after the
-# newest prerelease tag; nothing asked whether that candidate was ever *validated*.
-# The validated one was named in prose — a line in the release notes, a plan doc —
-# so promoting the wrong candidate could not fail anything.
-#
-# Newest-RC is the reading that suggests itself and it is unsafe: `v1.5.0-rc.2` was
-# tagged, published, and never validated (a stale-commit push burned the number,
-# docs/postmortems/2026-08-15-rc2-tagged-a-stale-commit.md). A check keyed on the
-# newest prerelease accepts whatever is newest, validated or not, so it would have
-# accepted rc.2 for as long as rc.2 was the newest. What superseded it was a person
-# questioning the tag's commit directly, which is the control this replaces.
-#
 #   scripts/release/check-validated-candidate.sh <tag>
 #
-# The evidence is CI's: each run of validate-candidate.yml on main uploads
-# the candidate tag, the commit it names and each gate leg that passed, and
-# fetch-gate-evidence.sh downloads it. A candidate is validated once those runs,
-# together, have passed every leg in scripts/dogfood/lib/gate-legs.sh for one
-# commit. Only main's copy of the workflow can put an artifact on such a run,
-# where a ref (a `refs/validated/<rc-tag>` marker, say) is written by
-# anyone who can push, so the verdict is the gate's own.
+# A candidate is validated once validate-candidate.yml runs on main have,
+# together, passed every leg in scripts/dogfood/lib/gate-legs.sh for one commit;
+# fetch-gate-evidence.sh downloads that evidence. The reference is the newest
+# such candidate, never the newest prerelease tag. Why: docs/operations/release.md
+# § The gate records its verdict, and publish reads it.
 #
 # CHECK_VALIDATED_EVIDENCE_DIR reads evidence already downloaded, for tests and
 # for a maintainer re-checking; unset, it is fetched into a temporary directory.

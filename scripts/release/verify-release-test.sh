@@ -1,20 +1,12 @@
 #!/usr/bin/env bash
 #
 # Assert two properties of `make verify-release`.
-#
-# 1. The release signing-identity regexp (release_identity_regexp in
-#    scripts/lib/common.sh, consumed by verify-release.sh) is tags-only: it must
-#    ACCEPT a `refs/tags/vX.Y.Z` identity and REJECT a `refs/heads/...` branch
-#    identity. This is the regression guard against a pattern matching
-#    `refs/(tags|heads)/.*`, which verifies a release signature minted from a
-#    branch (a workflow_dispatch run on a scratch branch) as legitimate.
+# 1. release_identity_regexp (scripts/lib/common.sh) is tags-only: it ACCEPTS a
+#    `refs/tags/vX.Y.Z` identity and REJECTS a `refs/heads/...` one
+#    (docs/operations/release.md § Signing identity is tags-only).
 # 2. verify-release.sh itself runs, against a stub cosign: which artifacts it
 #    checks, that every check carries the identity and issuer constraints, and
-#    that one failed signature fails the run. Asserting the regexp alone
-#    leaves the script unexecuted, which is how a runtime path break in its cosign
-#    download reached a release cut (the download half is covered by
-#    download-cosign-test.sh).
-#
+#    that one failed signature fails the run.
 # Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
 set -euo pipefail
 shopt -s inherit_errexit

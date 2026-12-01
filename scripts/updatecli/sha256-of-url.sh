@@ -3,10 +3,9 @@
 # newline.
 #
 # Used by updatecli manifests as a shell source to keep a "<TOOL>_SHA256" pin in
-# lockstep with its version when the upstream publishes no checksum file, so the
-# bytes must be hashed directly (e.g. shellcheck). For upstreams that DO publish
-# a per-asset checksum, fetch that file instead (e.g. kind-linux-amd64-sha256.sh)
-# — it is cheaper and matches the value a human would copy by hand.
+# lockstep with its version when the upstream publishes no checksum file
+# (e.g. shellcheck). Where one is published, fetch that instead (e.g.
+# kind-linux-amd64-sha256.sh).
 #
 # Usage: sha256-of-url.sh <url>
 set -euo pipefail

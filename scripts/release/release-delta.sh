@@ -10,26 +10,17 @@
 # FROM defaults to the highest stable (non-RC) `v*` tag; TO defaults to
 # `origin/main`, falling back to HEAD when no such ref exists locally.
 #
-# Everything it prints is derived from disciplines the repo already enforces —
-# Conventional Commit subjects, and a delete-on-done item store whose every
-# mutation is a commit under docs/queue/ — so there is no recording step to
-# keep current:
+# It prints, derived from commit subjects and the item store's history:
 #
 #   - commits by Conventional Commit type, with breaking changes called out;
-#   - Queue rows closed in the window, read as the deletion of each row's file
-#     (the store erases delivered work by design, so this is the only view of
-#     it), with the verb the deleting commit recorded beside each id;
+#   - Queue rows closed in the window, read as the deletion of each row's file,
+#     with the verb the deleting commit recorded beside each id;
 #   - the API-surface diffstat, which is the semver signal;
 #   - the operator-visible docs/operations/ pages touched.
 #
-# This is the delta-out half of release decision support: it reports what exists
-# and answers "should a release be scoped at all?" Once a release IS scoped, the
-# scope-in view takes over — the release plan doc's scope ledger and the `-gate`
-# labels answer "is it done?" (maintaining-backlog.md § Cutting a release).
-#
 # It is a report, not a gate: exit status is 0 whether or not anything
-# accumulated. The triggers that turn it into a decision are in
-# docs/operations/release.md § When to cut.
+# accumulated. The triggers that turn it into a decision, and what takes over
+# once a release is scoped, are in docs/operations/release.md § When to cut.
 
 set -euo pipefail
 shopt -s inherit_errexit
@@ -143,32 +134,18 @@ breaking="$(
 
 # --- Queue rows closed -------------------------------------------------------
 
-# A delete-on-done store records a delivered row as the deletion of its file, so
-# one --diff-filter=D walk over the store IS the closure list. Two removals are
-# not deliveries and come off:
-#
-#   - a flake-watch retirement. Retiring a soaked row deletes it and writes a
-#     ledger line naming it in the same commit; the delivery was the earlier fix
-#     PR, which only parked the row, and crediting it here would bill this
-#     release for work an earlier one shipped.
-#   - a row resurrected by a bad merge resolution and re-dropped. That is one
-#     delivery and not two, which under the store is just "absent at TO".
-#
-# Parking needs no subtraction of its own, which the STATUS.md table did require:
-# a parked row is a `status:` edit, so its file survives and it never shows up as
-# a deletion at all.
+# One --diff-filter=D walk over the store is the closure list, less two removals
+# that are not deliveries: a flake-watch retirement, whose delivery was the
+# earlier fix PR that parked the row, and a row resurrected by a bad merge
+# resolution and re-dropped, which under the store is just "absent at TO". A
+# parked row is a `status:` edit, so its file survives and it is never a
+# deletion (this script's row in scripts/README.md; flake watch:
+# docs/operations/release.md § When to cut).
 
-# Matched as a ledger table row with the id in its FIRST CELL, because the id
-# extracted is the first one on the line: a row's first cell is what it retires,
-# and anything else naming an id is prose about a row rather than its retirement.
-# Measured over every ledger commit on main, a bare-id line filter yields 52
-# (commit, id) pairs against this anchor's 51. The one extra is 3e1770a327's
-# refuted row, whose first cell is `| none |` and whose narrative reads "Filed
-# as Q<n> ... then repurposed in place" -- a bare-id filter retires that id off a
-# sentence saying it was never a flake. That commit deletes no rows, so the
-# anchor is insurance rather than a bug fix today; the fixture below pins it,
-# since a line of that shape naming a row the same commit delivers would drop
-# a delivered row silently.
+# Matched as a ledger table row with the id in its FIRST CELL: a row's first cell
+# is what it retires, and anything else naming an id is prose about a row. A
+# bare-id filter retires an id off a sentence that merely names it, which would
+# drop a delivered row silently.
 retired_ids="$(git log --format='' --unified=0 -p "$range" -- "$FLAKE_LEDGER" |
 	awk '/^\+\|[[:space:]]*Q[0-9]+[[:space:]]*\|/ {
 		match($0, /Q[0-9]+/); print substr($0, RSTART, RLENGTH)

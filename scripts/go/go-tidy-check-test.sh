@@ -1,16 +1,13 @@
 #!/usr/bin/env bash
 #
 # Unit tests for scripts/go/go-tidy-check.sh and the go_retry_transient helper
-# it shares with vendor-check.sh. One property: a dropped
-# module-proxy stream during the tidy flow is retried, and never reads as
-# untidy module files.
-#
-# The tidy flow is run against a PATH shim that answers `go mod tidy` and
-# `go work sync` itself and forwards every other `go` subcommand to the real
-# toolchain. The shim fails its first N tidies with stderr copied from a real CI
-# sighting, so the network is never touched and no tracked file is rewritten.
-# The gate's own `git diff` still runs, so the module files in this checkout
-# must be clean. Runs under `make check` (via `make scripts-test`).
+# it shares with vendor-check.sh. One property: a dropped module-proxy stream
+# during the tidy flow is retried, and never reads as untidy module files.
+# The tidy flow runs against a PATH shim that answers `go mod tidy` and
+# `go work sync` itself, failing its first N tidies with stderr from a real CI
+# sighting, and forwards every other `go` subcommand to the real toolchain. The
+# gate's own `git diff` still runs, so the module files in this checkout must
+# be clean. Runs under `make check` (via `make scripts-test`).
 set -euo pipefail
 shopt -s inherit_errexit
 

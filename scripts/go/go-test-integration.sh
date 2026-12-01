@@ -13,33 +13,21 @@
 #   Extra args are appended to `go test`; the package pattern defaults to
 #   ./internal/controller/integration/... (cmd/oomreporter: .) when none is given.
 #   A `-run` filter that matches nothing FAILS the run: `go test -run` exits 0
-#   with "[no tests to run]", so a mistyped name otherwise reports a green suite
-#   — the knob's whole purpose inverted.
-#   WHEN A `-run` FILTER IS GIVEN the wrapper forces the `-v -count=1` that
-#   guard reads, so a caller cannot disable it by omitting them. Without one
-#   there is no filter to mismatch and neither is added, so a full-suite run is
-#   NEITHER verbose NOR uncached. Two consequences worth knowing before you read
-#   its log: `go test` prints no per-test lines, so a package reporting `ok`
-#   cannot tell you whether any particular test ran (grep for the name and you
-#   get nothing, from a run where it passed); and a cached package replays.
-#   For "did this test run", pass a `-run` filter, or `-v` explicitly.
+#   with "[no tests to run]", so a mistyped name otherwise reports a green suite.
+#   With a `-run` filter the wrapper forces the `-v -count=1` that guard reads.
+#   Without one neither is added, so a full-suite run is NEITHER verbose NOR
+#   uncached: `go test` prints no per-test lines, so `ok` cannot tell you
+#   whether a particular test ran, and a cached package replays. For "did this
+#   test run", pass a `-run` filter, or `-v` explicitly.
 #
 # Env:
 #   KUBEBUILDER_ASSETS       required by envtest; the callers set it.
 #   INTEGRATION_TIMEOUT      the per-binary budget (default below).
 #   INTEGRATION_BUDGET_WARN  warn at or above this percent of it (default 80).
 #
-# Why the wrapper exists: when a test binary exceeds -timeout, Go panics and
-# names whichever test held the wall at that instant. That test is a bystander —
-# a suite that merely got slower reads as one test failing, and the name moves
-# from run to run. One red GMC suite cost two wrong hypotheses that way,
-# first blaming the session's own concurrent runs and then a List the branch had
-# added, before origin/main alone measured the same breach with none of the
-# branch's code. So this prints the package total against the budget on
-# every run, and on a breach says outright that the named test is not the cause.
-#
-# The budget is single-sourced here because it had been written out at four call
-# sites — two module Makefiles and two CI steps — which is three places to miss.
+# The wrapper prints the package total against the budget on every run, and on
+# a breach says the test Go's timeout panic names is a bystander:
+# docs/development/testing.md § The envtest suite budget.
 set -euo pipefail
 shopt -s inherit_errexit
 

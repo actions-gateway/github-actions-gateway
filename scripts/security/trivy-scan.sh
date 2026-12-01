@@ -6,16 +6,14 @@
 #
 # Env:
 #   TRIVY_SEVERITY     Severities that fail the scan (default HIGH,CRITICAL).
-#                      --ignore-unfixed additionally drops CVEs with no
-#                      released fix (nothing actionable here); only fixable
-#                      findings fail.
-#   TRIVY_IMAGES       Space-separated image names — each is a named stage of
-#                      the root Dockerfile and a leg of the CI trivy matrix.
-#   TRIVY_REPORT_ONLY  Space-separated image names scanned report-only
-#                      (findings printed, never fail the scan): the worker
-#                      image is built FROM the upstream actions-runner and
-#                      carries upstream CVEs we cannot fix. Matches the worker
-#                      leg's exit-code 0 in security-scan.yml.
+#                      --ignore-unfixed drops CVEs with no released fix.
+#   TRIVY_IMAGES       Space-separated image names, each a named stage of the
+#                      root Dockerfile and a leg of the CI trivy matrix.
+#   TRIVY_REPORT_ONLY  Space-separated image names scanned report-only: built
+#                      FROM the upstream actions-runner, whose CVEs cannot be
+#                      fixed here. Matches those legs' exit-code 0 in
+#                      security-scan.yml (docs/design/05-security.md § CI scans
+#                      every image on every PR).
 set -euo pipefail
 shopt -s inherit_errexit
 

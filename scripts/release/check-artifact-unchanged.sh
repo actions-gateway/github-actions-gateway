@@ -1,40 +1,20 @@
 #!/usr/bin/env bash
 # check-artifact-unchanged.sh — does a window change what a release ships?
 #
-# Between a validated release candidate and the stable tag, only changes that
-# leave the shipped artifacts byte-identical may land: the candidate's dogfood
-# validation covers the tree it was cut from, and anything that moves an artifact
-# after it makes the verdict cover something other than what ships.
-#
 #   scripts/release/check-artifact-unchanged.sh [--lane <workflow.yml>] <validated-ref> [to-ref]
 #
 # Exit 0 when nothing on the released surface changed, 1 when something did (the
 # files are listed), 2 on a usage or git error.
 #
-# --lane scopes the answer to one path-skipped gate, for the pre-flight step that
-# relies on that gate's last full run. A released-surface change the lane's
-# `filters:` patterns do not match could not have run it, so it does not void that
-# run's verdict: the lane's own filter already says so. Without --lane every change
-# counts, which is what the freeze callers want. The patterns are read at both ends
-# of the window and unioned, so a filter narrowed inside it cannot hide a change.
+# --lane scopes the answer to one path-skipped gate: only changes that lane's
+# `filters:` patterns match count, read at both ends of the window and unioned,
+# so a filter narrowed inside it cannot hide a change. Without --lane every
+# change counts, which is what the freeze callers want.
 #
-# "Doc-only" is NOT the same question, which is why this reads the surface rather
-# than the diff's file extensions: `charts/actions-gateway/README.md` is a
-# markdown file that ships inside the chart tarball. A pure-docs pull request can
-# change a published chart's bytes.
-#
-# The surface is derived, never listed here. `semverfloor -ships` follows
-# publish.yml's image matrix through each Dockerfile's COPY --from= edges to the
-# go build behind it, plus the chart trees `helm package` packages, so adding an
-# image or a chart is picked up with nothing to maintain in this script. It is
-# handed the window too, because a path cannot say what changed inside the
-# Dockerfile: that counts only when a stage a published image is built from
-# differs between the two ends, so a base bump ships and a comment edit does not.
-#
-# Not `semver-floor.sh`: the floor reads a commit's *type* before its paths, so a
-# `build:` or `docs:` commit that edits a shipped file is withheld from it by
-# design. Measured 2026-08-15 — the floor reported "Nothing that ships has
-# changed" across a window that changed a chart README.
+# The surface is derived by `semverfloor -ships`, never listed here. Why the
+# rule is byte-identical artifacts and not "docs only" is in
+# docs/operations/release.md § 2. Tag and push; why this is not semver-floor.sh
+# is in this script's row in scripts/README.md.
 set -euo pipefail
 shopt -s inherit_errexit
 

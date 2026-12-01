@@ -4,40 +4,23 @@
 # *signed* checksums file, with no trailing newline.
 #
 # Used by updatecli (updatecli.d/cosign.yaml) as a shell source, once per
-# platform, so the four per-platform digests in
-# scripts/release/download-cosign.sh move with COSIGN_VERSION instead of by hand.
-# cosign is the one pinned tool nothing else bumps: Dependabot cannot see
-# a Makefile variable or a shell `case` block, and cosign-pin-check holds
-# the copies to each other rather than to upstream, so three sites agreeing on a
-# stale version still agree.
-#
-# The signature check is the point, not a formality. cosign verifies every
-# release this repo publishes, and its digests are pinned because GitHub release
-# assets stay mutable for an existing tag — so a resolver that hashes
-# whatever the CDN serves, or copies an unverified cosign_checksums.txt, pins
-# exactly the bytes the pin exists to distrust, and does it weekly and
-# unattended. sigstore signs cosign_checksums.txt keylessly, and neither that
-# signature nor its transparency-log entry is the release author's to rewrite.
-# So: verify first, read a digest out of it second, print nothing if it does not
-# verify.
-#
-# The verifier is the *currently pinned* cosign ($(COSIGN), from `make cosign`),
-# which download-cosign.sh already checked against the in-repo digest table. The
-# trust chain is therefore anchored in the pin being replaced, not in the release
-# being fetched.
+# platform. It verifies the checksums file's sigstore signature first, reads a
+# digest out of it second, and prints nothing if it does not verify. The
+# verifier is the currently pinned cosign ($(COSIGN), from `make cosign`). Why:
+# docs/development/dependency-updates.md § The manifests. The signed file is
+# trustworthy where the asset is not because sigstore signs cosign_checksums.txt
+# keylessly, and neither that signature nor its transparency-log entry is the
+# release author's to rewrite.
 #
 # sigstore signs its releases under a Google service-account identity rather than
-# a GitHub Actions workflow one (measured on v2.5.2, 2026-08-19, and on v3.1.4,
-# 2026-10-23). Both are pinned below, so a change of release identity fails this
-# closed and reaches a human instead of silently widening what counts as cosign.
+# a GitHub Actions workflow one (measured on v2.5.2 and v3.1.4). Identity and
+# issuer are pinned below, so a change of release identity fails this closed.
 #
 # The signature arrives as one Sigstore bundle, cosign_checksums.txt.sigstore.json.
-# v3 releases ship only that, and v2 releases only a detached -keyless.pem and
-# -keyless.sig pair, so a v2 tag 404s here and fails closed. cosign v2.5.2
-# verifies a v3 bundle with or without --new-bundle-format (measured on v3.1.4,
-# 2026-10-23), and the pinned v3.1.4 verifies it with the flag, which v3 accepts
-# as deprecated (measured 2026-10-27); the flag names the format rather than leaving it
-# to detection.
+# v3 releases ship only that, and v2 releases only a detached pair, so a v2 tag
+# 404s here and fails closed. The pinned v3.1.4 verifies it with
+# --new-bundle-format, which v3 accepts as deprecated; the flag names the format
+# rather than leaving it to detection.
 #
 # Usage: cosign-release-sha256.sh <version-tag> <os-arch>   # e.g. v3.1.4 darwin-arm64
 #

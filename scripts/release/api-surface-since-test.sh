@@ -1,13 +1,9 @@
 #!/usr/bin/env bash
 #
-# Unit tests for the Event-reason enumeration in scripts/release/api-surface-since.sh.
-#
-# An Event reason is an argument at the recording site rather than a declaration,
-# so the section reporting it is only worth reading if an empty one means "none
-# new" and nothing else. These fixtures pin the three ways that could stop being
-# true: a reason added with no other API surface in the window must still be
-# reported, a scan that could not run must say so rather than print an empty
-# section, and the section must be empty when the sets at the two ends agree.
+# Unit tests for the Event-reason enumeration in scripts/release/api-surface-since.sh:
+# a reason added with no other API surface in the window is still reported, a
+# scan that could not run says so rather than printing an empty section, and the
+# section is empty when the sets at the two ends agree.
 # Runs under `make check` (via `make scripts-test`).
 set -euo pipefail
 shopt -s inherit_errexit

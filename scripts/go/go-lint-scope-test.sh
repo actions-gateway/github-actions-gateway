@@ -3,14 +3,11 @@
 # Unit tests for the pure helpers in scripts/go/go-lint.sh: lint_scope
 # (workspace-wide full-sweep triggers, file→module ownership, transitive
 # dependent expansion), owning_module (longest-match rule), and lint_cache_dir
-# (per-worktree analysis cache scoping). These decide which modules
-# golangci-lint covers on a local run and where its cache lives, so they are
-# asserted here without invoking the linter. Runs under `make check` (via
-# `make scripts-test`) and the CI shellcheck job.
-#
+# (per-worktree analysis cache scoping), asserted without invoking the linter.
 # Fixture assertions come first, then a block run against the checkout's own
-# module graph — a scoping input that names the wrong module set looks correct
-# to every fixture.
+# module graph: a scoping input that names the wrong module set looks correct
+# to every fixture. Runs under `make check` (via `make scripts-test`) and the
+# CI shellcheck job.
 set -euo pipefail
 shopt -s inherit_errexit
 

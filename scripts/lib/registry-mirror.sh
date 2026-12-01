@@ -62,16 +62,13 @@ mirror_ref_host() {
 # mirror_rewrite REF — print REF with its registry host replaced by the
 # configured mirror, or REF unchanged when no mirror applies. Pure.
 #
-# A digest-bearing ref is returned UNCHANGED, and says so on stderr. `docker
+# A digest-bearing ref is returned UNCHANGED, with a warning on stderr. `docker
 # pull name:tag@digest` stores the image under `name@digest`, and a digest is
 # not a legal `docker tag` target, so a rewritten pull could not restore the
-# local reference the caller asked for — the rewrite would succeed and the next
-# `kind load` of the original ref would fail. Such a ref is not thereby off the
-# mirror: every digest-pinned ref in the measured job-time inventory (plan §2.2)
-# belongs to a client that carries its own mirror setting, dockerd's daemon.json
-# or buildkit's config, which redirects it without touching the name. The
-# warning is for the case that leaves — a digest-pinned ref pulled by a client
-# with no mirror setting, which under the Phase 4 policy fails at pull time.
+# local reference the caller asked for and the next `kind load` of it would
+# fail. Such a ref still rides the mirror when its client carries its own mirror
+# setting (dockerd's daemon.json, buildkit's config); the warning is for a
+# client with none, whose pull fails where only the mirror is reachable.
 mirror_rewrite() {
 	local ref="$1" host mirror rest
 	host="$(mirror_ref_host "${ref}")"

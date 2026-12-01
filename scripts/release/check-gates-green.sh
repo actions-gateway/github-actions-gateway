@@ -6,33 +6,15 @@
 # Exit 0 when every required gate ran in full and succeeded for the commit, 1 when
 # one failed, is missing, or path-skipped its heavy job, 2 on a usage or `gh` error.
 #
-# Ask by commit, never by branch. `gh run list --branch main` filters to runs whose
-# head *branch* is main, which excludes merge-queue runs — and the merge queue is
-# where a commit is validated before it lands. A push-lane run for the same commit
-# sits behind the previous push's per-ref concurrency group and can read `pending`
-# for a long time while the identical tree is already green from the queue. Reading
-# only the push lane says "not validated" about a commit that is (measured
-# 2026-08-15, twice in one release cut). So a gate passes when *some* lane
-# succeeded on this SHA, and the lane is reported so the reader can see which one
-# answered.
+# It asks by commit across every lane, never by branch, and reads job
+# conclusions, not the run's: a gate passes when some lane succeeded in full on
+# this SHA, and the lane is reported. A skip exits non-zero and names the
+# remedy, check-artifact-unchanged.sh. Why each: docs/operations/release.md
+# § 1. Pre-flight, and this script's row in scripts/README.md.
 #
-# A successful run is NOT a gate that ran. Every gate workflow here ends in a
-# lightweight `<name>-gate` job carrying `if: always()`, so when the heavy job is
-# path-skipped the run still completes `success` — a skipped job does not fail its
-# run. Measured 2026-08-15 on 050f1e80e: all nine required workflows reported
-# success and all nine had skipped their real job, so a run-level check called a
-# commit fully validated when nothing had run on it. This reads job conclusions
-# for that reason, and a skip is reported rather than swallowed.
-#
-# A skip is not automatically a failure — it is the normal shape of a docs-only
-# commit sitting on top of a validated one. It is not automatically fine either,
-# so it exits non-zero and names the remedy: prove the released surface is
-# unchanged since a commit that did run, with check-artifact-unchanged.sh.
-#
-# The gate list is derived from the repository's own branch ruleset, so a newly
-# required check is covered with nothing to maintain here. A context that does not
-# map to a workflow is reported as unmapped and counted against the run, never
-# dropped: silently under-covering is the failure this script exists to prevent.
+# The gate list is derived from the repository's own branch ruleset. A context
+# that does not map to a workflow is reported as unmapped and counted against
+# the run, never dropped.
 set -euo pipefail
 shopt -s inherit_errexit
 

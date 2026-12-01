@@ -3,21 +3,11 @@
 # verify-pages-live.sh — fail when the live site is still not serving the
 # version the run just deployed.
 #
-# Cutting v1.6.0, every signal GitHub produces said the release had published:
-# mike pushed the correct tree, `git archive` assembled a correct artifact (the
-# uploaded artifact was re-read afterwards and carried 1.6.0 with the stable
-# alias), and the Pages deployment reported success and went active. The site
-# served the PREVIOUS deployment for roughly 25 minutes regardless, until a
-# manual republish. Nothing in the run could observe that, because every check
-# it ran read the tree rather than the site.
-#
-# So this is the half no artifact assertion can cover: it asks the site. Polls
-# rather than sampling once, because normal propagation takes seconds and the
-# answer that matters is whether it ever arrives.
-#
-# Scoped to a release version. `dev` redeploys land under a version id that is
-# already in versions.json, so there is nothing here that could go red for them
-# — see the workflow's own condition.
+# This is the half no artifact assertion can cover: it asks the site, and polls
+# rather than sampling once, because normal propagation takes seconds. Scoped to
+# a release version; a `dev` redeploy has nothing here that could go red.
+# docs/development/website.md § What the publish job verifies, and why it takes
+# two checks.
 #
 # Usage:
 #   verify-pages-live.sh --version V [--alias A] [--base URL]

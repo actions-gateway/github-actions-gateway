@@ -1,27 +1,13 @@
 #!/usr/bin/env bash
 #
-# Assert what `make verify-published-docs` catches and what it deliberately does
-# not.
+# Assert what `make verify-published-docs` catches and what it does not, running
+# the real script end to end behind a stub `curl` that serves fixture pages.
 #
-# The gate reads a live site, so the suite runs the real script end to end behind
-# a stub `curl` that serves fixture pages — the same shape verify-release-test.sh
-# uses for cosign, and for the same reason: asserting the extraction alone leaves
-# the script's own paths unexecuted.
-#
-# The fixtures reproduce the incident the gate exists for. /1.4.0/ published
-# `--version 1.3.0` and the v1.3.0 CRD manifest URL, for three hours, alongside a
-# `stable` alias and root redirect that served the same page. That is the
-# positive control here: the live /1.4.0/ was repaired by hand, so it no longer
-# demonstrates the failure, while /1.1.0/ and /1.2.0/ still do.
-#
-# The negative controls matter as much. The announce bar names the NEWEST release
-# rather than the version being read (hooks/release_version.py), so a correct
-# 1.1.0 page announces v1.2.0 in its chrome; a gate that scanned the whole
-# document would fail every page it checked. So would `v2.0.0`, the announced
-# v1alpha1/v2alpha1 removal release, and the `Measured on kind` line that records
-# what an upgrade rehearsal actually installed.
-#
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# Positive control: a /1.4.0/ page publishing `--version 1.3.0` and the v1.3.0
+# CRD manifest URL, with a `stable` alias and root redirect serving the same.
+# Negative controls: the announce bar naming the NEWEST release in a correct
+# page's chrome (hooks/release_version.py), `v2.0.0` as the announced removal
+# release, and the `Measured on kind` line recording what a rehearsal installed.
 set -euo pipefail
 shopt -s inherit_errexit
 

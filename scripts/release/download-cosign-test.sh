@@ -1,18 +1,14 @@
 #!/usr/bin/env bash
 #
-# Execute scripts/release/download-cosign.sh end to end. `make
-# verify-release` builds on this script, and the helper it shells
-# out to is resolved at runtime, so when download-verified.sh moved into
-# scripts/fetch/ the download died at "No such file or directory" and the break
-# surfaced only at the v1.3.0-rc.4 cut. shellcheck cannot see a path assembled at
-# runtime; only running the script can.
+# Execute scripts/release/download-cosign.sh end to end: the helper it shells
+# out to is resolved at runtime, which only running the script can check
+# (docs/development/testing.md § A path assembled at runtime is only checked by
+# running the script).
 #
-# curl is stubbed with a fixture-serving shim, so these assertions need no
-# network. The download then necessarily ends at a digest mismatch — a pinned
-# cosign binary has no preimage to serve — and that is the signal: only
-# download-verified.sh reports a mismatch, so reaching it proves the helper
-# resolved, ran, and failed closed. uname is stubbed too, so the pin table is
-# asserted for every platform rather than only the one this test runs on.
+# curl is stubbed with a fixture-serving shim, so no network is needed. The
+# download then ends at a digest mismatch, which only download-verified.sh
+# reports, so reaching it proves the helper resolved, ran, and failed closed.
+# uname is stubbed too, so the pin table is asserted for every platform.
 #
 # Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
 set -euo pipefail

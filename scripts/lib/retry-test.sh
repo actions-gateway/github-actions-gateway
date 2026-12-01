@@ -5,13 +5,9 @@
 # pull-image-with-retry.sh, prepull-manifest-images.sh and validate-release.sh's
 # gh_retry share.
 #
-# Why it is tested: each property below is invisible when it breaks. Without
-# doubling the budget is spent early; without the cap a raised attempt count
-# sleeps for hours; without jitter concurrent callers that were denied in the
-# same second return in the same second, and the denial that caused the retry
-# is re-applied in full every round. A run that still eventually succeeds
-# shows none of it, so each property is asserted from the durations the
-# function passes to `sleep`, which is stubbed as a shell function so nothing waits.
+# A run that eventually succeeds shows none of doubling, the cap or jitter
+# breaking, so each is asserted from the durations the function passes to
+# `sleep`, which is stubbed as a shell function so nothing waits.
 set -euo pipefail
 shopt -s inherit_errexit
 

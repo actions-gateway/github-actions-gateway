@@ -3,18 +3,6 @@
 # operator-caveats-since.sh — enumerate the operator-facing caveats a release is
 # about to publish, so the release notes can carry them.
 #
-# `publish.yml` auto-generates a Release body from the commit log, which is a fine
-# default and a poor changelog: a commit subject does not say "this upgrade needs a
-# manual step first". Richer notes are opt-in — you create the Release before
-# pushing the tag and the pipeline leaves your body alone (release.md § 5) — but
-# nothing tells you there is anything to curate. This does.
-#
-# It needs no new bookkeeping. The doc-update matrix already REQUIRES an
-# operator-visible change (a new default, a new failure mode, a required step, a
-# removed values key) to land in docs/operations/, so the diff of those pages
-# since the last tag already IS the list. This surfaces it in a scannable shape
-# rather than as a release-sized raw diff.
-#
 # What it prints, per watched doc:
 #   - added section headings — a new section is almost always a new thing to know
 #   - added bold-lead bullets (`- **…**`), this repo's idiom for a caveat
@@ -22,7 +10,8 @@
 #
 # Reading it is judgement, not a gate: not every new section belongs in the notes,
 # and it cannot tell a clarification from a caveat. It only guarantees you have
-# SEEN them.
+# SEEN them. Where it sits in a release, and why it needs no bookkeeping:
+# docs/operations/release.md § 1. Pre-flight.
 #
 #   scripts/release/operator-caveats-since.sh            # since the latest tag
 #   scripts/release/operator-caveats-since.sh v1.2.0     # since an explicit ref

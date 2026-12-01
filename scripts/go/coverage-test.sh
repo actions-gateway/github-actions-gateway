@@ -3,12 +3,10 @@
 # Unit tests for the pure profile-splitting helpers in scripts/go/coverage.sh:
 # module_import_path (go.mod -> import path) and module_profile (merged
 # workspace profile -> one module's slice, with the excluded files dropped).
-#
-# These decide the number every module's ratchet floor is compared against, and
-# the split replaced a per-module `go test` that could not get the attribution
-# wrong by construction — so the boundary and exclusion rules are asserted here
-# rather than left to a full coverage run to notice. Runs under `make check`
-# (via `make scripts-test`) and the CI shellcheck job.
+# These decide the number every module's ratchet floor is compared against, so
+# the boundary and exclusion rules are asserted here rather than left to a full
+# coverage run to notice. Runs under `make check` (via `make scripts-test`) and
+# the CI shellcheck job.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -253,16 +251,12 @@ else
 fi
 
 # The forced `-count=1` pass over the packages `go test` cannot key a result for.
-# Two properties, and each needs its own assertion: that the list is the
-# read gate's rather than a copy, and that -count=1 actually reaches `go test`.
+# Two properties, each with its own assertion: that the list is the read gate's
+# rather than a copy, and that -count=1 actually reaches `go test`.
 #
-# Neither can be established by running cover-check twice and watching it pass.
-# A stale replay IS a pass, so the failing tree is the only one that separates
-# the two states, and reproducing it here means changing compiled output — a
-# comment-only edit and an unused package-level var both replay `(cached)`.
-# So this asserts the mechanism instead, and the end-to-end proof (plant
-# `_ "net/http/httptest"` in cmd/proxy's package main, require cover-check red)
-# is a measurement taken at review time, recorded in the PR body.
+# This asserts the mechanism, not the outcome: a stale replay IS a pass, so
+# running cover-check twice cannot separate the two states, and reproducing the
+# failing tree here means changing compiled output.
 
 # Drift: the list coverage.sh runs is the one check-test-cache-inputs.py owns,
 # with `./` prefixes and nothing else. A second spelling of it here would go

@@ -1,28 +1,11 @@
 #!/usr/bin/env bash
 #
-# go-tidy-check.sh - Fail if any module's go.mod/go.sum drifts from the tidy flow.
-#
-# `go mod tidy` is the canonical normaliser for a module's go.mod/go.sum: it adds
-# missing entries (including the `/go.mod` hash rows for every module in the build
-# graph) and drops unused ones. When the committed go.sum is not in that canonical
-# shape, the documented dependency-change flow (scripts/go/go-work-tidy.sh +
-# `go work sync`) re-adds those rows, producing a spurious diff that contributors
-# keep reverting. This gate closes that gap: it re-runs the tidy flow and
-# fails on any drift in the workspace module files, so the committed tree is
-# already in tidy-canonical form.
-#
-# Scope: go.mod / go.sum / go.work.sum only. The committed vendor/ tree is the
-# concern of the sibling vendor-check gate — it re-runs `go work vendor`
-# and verifies the vendored source against go.sum — so this gate deliberately
-# stops at `go work sync` and does not re-vendor. Together: this gate makes the
-# module files canonical; vendor-check makes vendor/ match them.
-#
-# Dependabot interaction: a bot go.mod/go.sum bump that does not re-run the
-# tidy flow can land non-canonical go.sum rows and fail here — which is the desired
-# signal. The remedy is the follow-up tidy sync (see
-# docs/development/go-workspaces.md § Changing dependencies), not an exemption.
-#
-# Single source of truth for `make tidy-check` and the CI tidy-check job.
+# go-tidy-check.sh - Fail if any module's go.mod/go.sum drifts from the tidy
+# flow: it re-runs scripts/go/go-work-tidy.sh + `go work sync` and fails on any
+# diff in go.mod / go.sum / go.work / go.work.sum. vendor/ is the sibling
+# vendor-check gate's. Single source of truth for `make tidy-check` and the CI
+# tidy-check job. Why: docs/development/go-workspaces.md § Module-file tidiness
+# is gated in CI; the remedy when a bump fails here: § Changing dependencies.
 #
 # Usage: scripts/go/go-tidy-check.sh
 #   GO_FETCH_ATTEMPTS and GO_FETCH_RETRY_DELAY bound the retry on a

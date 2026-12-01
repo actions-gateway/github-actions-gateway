@@ -1,26 +1,12 @@
 #!/usr/bin/env bash
 # check-release-digests.sh — do the notes' image digests match what was published?
 #
-#   scripts/release/check-release-digests.sh vX.Y.Z
+#   scripts/release/check-release-digests.sh vX.Y.Z [note.md]
 #
 # Exit 0 when every digest in the note matches the registry and is an index
 # carrying both architectures, 1 on a mismatch, 2 on a usage or registry error.
-#
-# The Container images section is the one part of a release note that cannot be
-# written before the tag, because the digests do not exist until the pipeline has
-# run — so it is transcribed by hand, after the release is already published, into
-# the document operators copy their `--set …image.digest=` pins from. A wrong
-# character there is a broken install command in the most-read prose the project
-# ships, and no gate saw it: check-release-links.sh resolves URLs, and the notes
-# are not built by the site.
-#
-# Two things are checked, because a digest can be wrong in two ways.
-#
-#   1. It must equal what the registry serves for that tag.
-#   2. It must be an INDEX digest, not a per-arch manifest. Provenance binds to
-#      the index while SBOM attestations bind per-arch, so the two are easy to
-#      confuse and a per-arch digest pasted here pins operators to one
-#      architecture while still verifying cleanly against its own attestation.
+# Why both are checked: docs/operations/release.md § 4. Record the published
+# digests.
 set -euo pipefail
 shopt -s inherit_errexit
 

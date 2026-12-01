@@ -1,32 +1,20 @@
 #!/usr/bin/env bash
 # prepull-manifest-images.sh — pre-pull the container images referenced by a
 # pinned Kubernetes manifest into the runner's local Docker daemon, caching the
-# result as a tarball so warm runs skip the registry entirely.
+# result as a tarball so warm runs skip the registry entirely. The shared
+# pre-pull half of the e2e image caching in docs/development/testing.md § The
+# e2e workflows: kindnet and Calico; the `kind load` half stays with each
+# consumer, where its placement differs.
 #
-# Several e2e images (Calico CNI, cert-manager, metrics-server) are otherwise
-# pulled by kubelet from quay.io / registry.k8s.io on the kind *nodes* during
-# install — a recurring flake source under registry rate limits and a latency
-# cost on the test critical path. The fix is uniform: pull the exact refs the
-# pinned manifest names into the runner's Docker daemon here (cached + retried),
-# then `kind load` whatever is present onto the nodes so the in-cluster pull is a
-# local hit. This script is the shared pre-pull half of that pattern; the
-# kind-load half stays with each consumer (its placement differs: cert-manager
-# rides the cluster build step, metrics-server has its own preload step, Calico
-# loads inside kind-with-registry.sh).
+# The image list is extracted from the manifest the consumer applies. On a
+# cache hit the tar is loaded and nothing is fetched; the list is persisted
+# beside it (images.txt), and so is the fetched manifest (manifest.yaml), so a
+# consumer can kind-load and apply from the cache without a second fetch.
 #
-# The image list is extracted from the same manifest the consumer applies, so the
-# pre-pulled set can never drift from what is referenced. On a cache hit the tar
-# is loaded directly and no manifest fetch happens; the extracted list is
-# persisted alongside the tar (images.txt) so a consumer that kind-loads the
-# images needs neither a re-fetch nor a re-extract.
-#
-# The fetched manifest is persisted too (manifest.yaml), so a consumer that
-# *applies* it can do so from the cache rather than fetching the same URL a
-# second time — unretried, on the e2e critical path. It is written on a
-# miss only, so a consumer reading it must key its actions/cache entry such that
-# every entry was written by a version of this script that persists it: an entry
-# predating it still hits, loads the tar and returns, so the consumer fails on a
-# missing path rather than silently refetching.
+# manifest.yaml is written on a miss only, so a consumer reading it must key its
+# actions/cache entry such that every entry was written by a version of this
+# script that persists it: an older entry still hits, loads the tar and returns,
+# and the consumer then fails on a missing path.
 #
 # Usage:
 #   scripts/fetch/prepull-manifest-images.sh <name> <manifest-url> <cache-dir>

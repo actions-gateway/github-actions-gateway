@@ -1,19 +1,12 @@
 #!/usr/bin/env bash
 # check-validated-candidate-test.sh — asserts every direction of the publish-time
-# validated-candidate gate.
+# validated-candidate gate, including a release line whose NEWEST candidate
+# carries no validation while an older one does.
 #
-# A rule that runs only in prose is a control that has never been tested
-# against a case it should catch — so the case behind this gate
-# is pinned here directly: a release line whose NEWEST candidate carries no
-# validation, and an older one that does. A check keyed on `git tag --list` picks
-# the newest and passes; this one has to name the older, validated candidate.
-#
-# The decision layer is what this script owns — which candidate CI's evidence
-# validates, does the evidence agree with its tag, is it on this history, what does
-# the delegate's verdict mean — and it runs against a repository this script
-# builds and evidence files it writes, with the surface check stubbed. Fetching the
-# evidence is fetch-gate-evidence-test.sh's. Deriving the released surface for real runs `go list -deps` over
-# every module the Dockerfile builds; check-artifact-unchanged-test.sh owns that.
+# The decision layer runs against a repository this script builds and evidence
+# files it writes, with the surface check stubbed. Fetching the evidence is
+# fetch-gate-evidence-test.sh's, and deriving the released surface for real is
+# check-artifact-unchanged-test.sh's.
 set -euo pipefail
 shopt -s inherit_errexit
 

@@ -1,19 +1,8 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/updatecli/latest-cluster-autoscaler-patch.sh.
-#
-# This script decides, unattended and weekly, which cluster-autoscaler the
-# live-autoscaler drift gate installs. Two of its properties are load-bearing and
-# neither is visible in review:
-#
-#   * It must never cross the pinned minor. cluster-autoscaler ships per
-#     Kubernetes minor, and the harness runs kind's default node image, so a
-#     bump into the next minor installs an autoscaler built against a Kubernetes
-#     the cluster is not running — the exact skew the gate is meant to surface,
-#     manufactured by the bumper itself.
-#   * It must never go backwards. A downgrade would quietly retreat the harness
-#     onto a cluster-autoscaler whose vocabulary was already vetted, which reads
-#     as green while testing less than before.
+# Unit tests for scripts/updatecli/latest-cluster-autoscaler-patch.sh. Two
+# properties: it never crosses the pinned minor, and it never goes backwards
+# (docs/development/dependency-updates.md § The manifests).
 #
 # `curl` is stubbed on PATH to serve a fixture tag list, so the whole resolution
 # path — fetch, parse, filter, order — runs here with no network. jq is real

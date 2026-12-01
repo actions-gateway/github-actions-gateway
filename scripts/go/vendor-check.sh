@@ -1,24 +1,12 @@
 #!/usr/bin/env bash
 #
-# vendor-check.sh - Fail if the committed vendor trees drift from go.sum.
-#
-# `go build -mod=vendor` only checks vendor/modules.txt consistency — it never
-# verifies that the vendored *source* matches the hashes in go.sum. So a
-# malicious or accidental edit under vendor/ (or tools/vendor/, devtools/vendor/) compiles into
-# the signed release images undetected. This gate closes that gap: it
-# re-runs the workspace-vendor flow — which re-fetches every module verified
-# against go.sum — and fails on any diff against the committed trees. Sibling of
-# the license-notices drift gate (THIRD-PARTY-NOTICES), go-tidy-check.sh, and the
-# Dependabot Go sync.
-#
-# Dependabot interaction: a bot go.mod/go.sum bump cannot run
-# `go work vendor`, so it lands a desynced vendor tree and this gate fails on
-# that PR — which is the desired signal. The remedy is a follow-up vendor sync
-# (see docs/development/go-workspaces.md § Changing dependencies), not an
-# exemption: the gate asserts the COMMITTED tree is self-consistent.
-#
+# vendor-check.sh - Fail if the committed vendor trees (vendor/, tools/vendor/,
+# devtools/vendor/) drift from go.sum: it re-runs the workspace-vendor flow,
+# which re-fetches every module verified against go.sum, and fails on any diff.
+# Why, and the remedy when a Dependabot bump fails here:
+# docs/operations/release.md § Build inputs and the signer binary are
+# integrity-checked; docs/development/go-workspaces.md § Changing dependencies.
 # Single source of truth for `make vendor-check` and the CI vendor-check job.
-#
 # Usage: scripts/go/vendor-check.sh
 set -euo pipefail
 shopt -s inherit_errexit

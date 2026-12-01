@@ -2,15 +2,12 @@
 #
 # Unit tests for scripts/release/release-delta.sh — the unreleased-delta report.
 #
-# The report's load-bearing claim is that it needs no bookkeeping: everything it
-# prints is derived from commit subjects and from the item store's history.
-# These fixtures pin the derivations that are not obvious — a PARKED row is a
-# `status:` edit and so is never a deletion at all, a flake-watch retirement is
-# delivered work from an EARLIER release and must not be credited here, a row
-# resurrected by a bad merge resolution is counted once, a closure beyond HEAD
-# prints its verb as `-` rather than guessing, and an empty API path list must
-# print "(none)" rather than widening the diff to the whole repo. Runs under
-# `make check` (via `make scripts-test`).
+# These fixtures pin the derivations that are not obvious: a PARKED row is a
+# `status:` edit and so is never a deletion, a flake-watch retirement is not
+# credited here, a row resurrected by a bad merge resolution is counted once, a
+# closure beyond HEAD prints its verb as `-` rather than guessing, and an empty
+# API path list prints "(none)" rather than widening the diff to the whole repo.
+# Runs under `make check` (via `make scripts-test`).
 set -euo pipefail
 shopt -s inherit_errexit
 

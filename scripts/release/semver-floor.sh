@@ -3,26 +3,15 @@
 # semver-floor.sh — report the minimum semver bump the merged work already
 # requires, and check that the release surface it reads is still derivable.
 #
-# "What is the smallest version this can be released as?" had no answer here
-# short of hand-classifying every commit since the tag, which nobody does until
-# release day — by which point the answer is fixed rather than decided.
-#
-# Counting `feat` subjects is not that answer. In the v1.3.0..v1.4.0 window 17
-# commits are `feat` and 11 of them are dev tooling, CI, and docs that ship in
-# no image and no chart. So the classification is by the paths a commit
-# touched, checked against the surface publish.yml actually packages — derived
-# from that workflow's image matrix, the Dockerfile stages behind it, and
-# `go list -deps` over the resulting builds, so there is no scope list to rot.
-#
-# The classifying is done by devtools/release/semverfloor; this script is the
-# entry point, so the gate map stays in scripts/. What it derives and what it
-# cannot see is in that program's package comment.
+# Commits are classified by the paths they touched, checked against the surface
+# publish.yml packages, and not by counting `feat` subjects. The classifying is
+# done by devtools/release/semverfloor; this script is the entry point, so the
+# gate map stays in scripts/. What it derives and what it cannot see is in that
+# program's package comment and docs/operations/release.md § When to cut.
 #
 # --notes is the same classification read for the release notes: the commits a
 # release publishes, the residue that reaches no released artifact, and the
-# commits of other types (a base-image bump) that ship with no semver weight. The
-# notes are not enumerated by a scope allow-list, which would admit commits by
-# their scope string and silently drop every scope nobody had listed.
+# commits of other types (a base-image bump) that ship with no semver weight.
 #
 # Usage:
 #   scripts/release/semver-floor.sh [FROM] [TO]

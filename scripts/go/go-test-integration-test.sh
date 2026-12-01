@@ -1,23 +1,13 @@
 #!/usr/bin/env bash
 #
 # Assertions for the envtest suite wrapper: the -timeout budget and the
-# zero-match guard on the `-run` filter.
-#
-# The budget has two halves and both have to be pinned, because each fails
-# silently in the shape of the other: a run that finishes inside its budget must
-# report the total and say nothing alarming, and a run that exceeds it must say
-# the SUITE ran out of time — naming the panic's test as a bystander, since that
-# misattribution is the whole reason the wrapper exists (it has cost two wrong
-# hypotheses). A banner that stopped firing and one that fires on every
-# green run are equally wrong, so every case asserts presence and absence.
-#
-# The guard is the same shape: it must fail a `-run` that selected nothing, and
-# stay silent on an unfiltered run, which prints no `=== RUN` either.
-#
+# zero-match guard on the `-run` filter. Every case asserts presence and
+# absence: a run inside its budget reports the total and nothing alarming, a run
+# that exceeds it says the SUITE ran out of time and names the panic's test as
+# a bystander, and the guard fails a `-run` that selected nothing while staying
+# silent on an unfiltered run.
 # `go test` is a PATH shim recording argv and replaying canned output at a
-# canned status: the wrapper's inputs are that output and that status, so no
-# envtest binary, apiserver, or module compile is involved.
-# Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
+# canned status, so no envtest binary, apiserver, or module compile is involved.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -81,14 +71,12 @@ chmod +x "$WORK/bin/go"
 
 # run_gate STUB_OUT STUB_RC [ENV=VAL ...] -- [script args] — run the wrapper
 # against the shim. GAG_HEAVY_BUILD_LOCK_HELD skips the machine-wide build
-# semaphore, which would otherwise re-exec the script behind a lock this suite
-# has no reason to contend for.
+# semaphore, which would otherwise re-exec the script behind a lock.
 #
-# GITHUB_ACTIONS is cleared rather than left alone: half these cases are about
-# what a LOCAL run prints, and this suite's own home is a CI job that exports it,
-# so inheriting it makes those cases assert the opposite of what they read. A
-# case that wants the CI behaviour sets it in its own env args, which land after
-# this one and win.
+# GITHUB_ACTIONS is cleared rather than inherited: half these cases are about
+# what a LOCAL run prints, and this suite runs in a CI job that exports it. A
+# case that wants the CI behaviour sets it in its own env args, which land
+# after this one and win.
 rc=0
 argv=""
 run_gate() {

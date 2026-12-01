@@ -1,24 +1,10 @@
 #!/usr/bin/env bash
 #
-# gen-third-party-notices.sh - assemble THIRD-PARTY-NOTICES from the vendor/ tree.
-#
-# Description:
-#   The compiled Go binaries statically link the third-party modules committed
-#   under the repo-root vendor/ tree. Their licenses (MIT/BSD/Apache/ISC/...)
-#   require reproducing the copyright/notice text in any distribution — and a
-#   container image IS a distribution (Apache-2.0 §4(d), the MIT/BSD
-#   reproduce-the-notice clauses). This script concatenates every vendored
-#   module's license/notice files into a single THIRD-PARTY-NOTICES file at the
-#   repo root, each block headed by the module import path and version.
-#
-#   The file is generate-and-committed so reviewers see the content in the diff
-#   and CI catches staleness; `--check` regenerates into a temp file and fails
-#   if it differs from the committed copy (the drift gate). This mirrors the
-#   repo's tidy/generate-and-verify pattern.
-#
-#   Source of truth is the committed, version-pinned vendor/ tree ONLY — the
-#   script never hits the network or the module cache, so it is fully offline
-#   and reproducible.
+# gen-third-party-notices.sh - assemble THIRD-PARTY-NOTICES at the repo root from
+# the committed vendor/ tree: every vendored module's license/notice files, each
+# block headed by the module import path and version. Offline; it never reads
+# the network or the module cache. Why the file exists and what it covers:
+# docs/development/building.md § License attribution (`/licenses/`).
 #
 # Usage:
 #   ./gen-third-party-notices.sh           # (re)generate THIRD-PARTY-NOTICES

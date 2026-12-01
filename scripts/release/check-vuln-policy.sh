@@ -6,15 +6,14 @@
 # The policy (docs/operations/release.md § The vulnerability policy): no release
 # ships a fixable HIGH or CRITICAL finding in a component this project chooses,
 # and findings inherited from the upstream actions-runner base are accepted only
-# while that base is the newest stable runner release. Three checks, all against
+# while that base is the newest stable runner release. Four checks, all against
 # the commit about to be tagged (default origin/main):
 #
 #   1. No open `security-scan` issue. The scheduled scan opens one when an advisory
 #      published since the last merge reddens main.
 #   2. A security-scan.yml run on this exact commit succeeded within the last N
 #      hours (default 24), with govulncheck and every trivy leg having run rather
-#      than path-skipped. A merge-time verdict ages: check-gates-green.sh accepts
-#      a scan that ran when the commit merged, which can predate an advisory.
+#      than path-skipped.
 #   3. The Dockerfile's actions-runner base is the newest stable release, which is
 #      the condition that makes the report-only legs' findings inherited rather
 #      than ours (check-runner-window.sh --warn-days 0).

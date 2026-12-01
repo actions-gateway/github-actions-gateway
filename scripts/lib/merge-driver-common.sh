@@ -1,15 +1,10 @@
 #!/usr/bin/env bash
 #
 # merge-driver-common.sh — the shell every merge driver in this repo shares.
-#
-# It is sourced, never executed, and every driver reaches it the same way:
-# merge_driver_exec handles --help and --install, then builds and execs
-# devtools/git/mergedriver, which is where the merge happens.
-#
-# The entry point stays shell because `git config merge.<name>.driver` stores a
-# path git runs directly: it has to work in a clone where nothing has been built
-# yet. --install sits ahead of the build for the same reason — installing is
-# metadata and must not need a toolchain.
+# Sourced, never executed: merge_driver_exec handles --help and --install, then
+# builds and execs devtools/git/mergedriver, which is where the merge happens.
+# The entry point is shell, and --install sits ahead of the build, because git
+# runs the configured driver path directly, in a clone where nothing is built.
 #
 # Callers set, before merge_driver_exec:
 #   DRIVER_SUBCOMMAND  the mergedriver subcommand
@@ -27,27 +22,13 @@ merge_driver_note() {
 	printf '%s: %s\n' "$DRIVER_LOG" "$1" >&2
 }
 
-# _merge_driver_build BIN ERRFILE — build the driver binary, replacing BIN
-# rather than rewriting it, and keeping the build's output in ERRFILE so a
-# failure names a cause instead of vanishing.
-#
-# BIN is one path shared by every invocation for the same sources, and
-# invocations overlap: `make scripts-test` runs the merge-driver suites
-# concurrently, so the first merges after a source change can all build at once.
-# The contended moment is where go places the binary.
-#
-# How it places decides whether that is safe. Same filesystem it renames, which
-# is atomic. Cross filesystem it unlinks and streams a copy, so a concurrent
-# exec of BIN fails either way: ETXTBSY for the length of the stream, when BIN
-# is an incomplete file held open for writing, and ENOENT in the gap between
-# the unlink and the create. Measured 2026-09-10 on go1.26.8/linux-amd64 in a
-# container, replicating that shape against a concurrent execve: 4,106 of 4,109
-# execs failed, almost all ETXTBSY, and reproduced independently at 99.8% with
-# a larger ENOENT share: the split moves with timing, the total does not.
-#
-# Building to a sibling of BIN and renaming takes the atomic path whichever
-# route go took into the temp, and every build emits the same bytes so the
-# winner does not matter.
+# _merge_driver_build BIN ERRFILE — build the driver binary to a sibling of BIN
+# and rename it in, keeping the build's output in ERRFILE so a failure names a
+# cause. BIN is shared by concurrent invocations, and go's cross-filesystem
+# placement would let one exec an incomplete file; the rename is atomic
+# whichever route go took, and every build emits the same bytes so the winner
+# does not matter (docs/development/testing.md § The fast gates fan out past the
+# heavy-build semaphore).
 #
 # devtools/ is outside the Go workspace, hence GOWORK=off; see
 # docs/development/go-workspaces.md.
@@ -85,11 +66,7 @@ _merge_driver_source_key() {
 # git records a conflict rather than reading the driver as crashed.
 #
 # ERRFILE is the build's own output, relayed line by line under this driver's
-# prefix. Without it the reason is `the driver could not be built` and nothing
-# else, which is a symptom no one can act on: three CI sightings of the build race were
-# spent establishing that a build had failed, and none could say why. The race
-# above is not that failure — it kills an exec, not a build — so this relay is
-# what identifies the cause when a build next fails.
+# prefix, so a failed build names its cause.
 _merge_driver_unbuilt_fallback() {
 	local base="$1" ours="$2" theirs="$3" marker="$4" path="$5" errfile="$6" rc=0 line
 	if [[ -s "$errfile" ]]; then

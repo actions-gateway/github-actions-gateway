@@ -1,45 +1,20 @@
 #!/usr/bin/env bash
 #
 # Fail if committed controller-gen output is stale relative to the Go types it is
-# generated from.
-#
-# Each module's `make generate` regenerates its CRD/RBAC/webhook YAML and its
-# zz_generated.deepcopy.go from the kubebuilder markers, but nothing ran that on a
-# contributor's behalf — the committed output was only ever as fresh as the last
-# person who remembered. When a quotaRetryDelay doc comment changed, the CRD
-# never caught up, so every later contributor got that hunk as unrelated diff
-# noise the moment they regenerated.
-#
-# This regenerates every registered module's output into a scratch tree and diffs
-# it against the committed copies. It NEVER writes into the working tree, so it
-# detects drift in the committed output (and any uncommitted hand-edit), not
-# merely whether a regen-in-place produced a git diff.
+# generated from. Every registered module's output is regenerated into a scratch
+# tree, NEVER the working tree, and diffed against the committed copies.
 #
 # Three assertions, cheapest first, each over both halves of codegen:
-#
-#   1. Registry completeness. Every first-party module whose Makefile defines a
-#      `manifests:` target is registered in MODULES, and every one defining a
-#      `deepcopy:` target is registered in DEEPCOPY_MODULES. A new module
-#      generating either fails this gate until someone registers it, so the hole
-#      cannot reopen.
+#   1. Registry completeness. Every module whose Makefile defines a `manifests:`
+#      or `deepcopy:` target is registered in MODULES or DEEPCOPY_MODULES.
 #   2. Registry fidelity. Each registration's generator list and explicit output
-#      rules match that module's own recipe, so this gate regenerates exactly what
-#      `make manifests` / `make deepcopy` would rather than a stale approximation.
-#   3. Drift. Every regenerated file matches its committed counterpart; every
-#      committed file under a generated output dir is either produced by that
-#      module's controller-gen run or listed in EXEMPT with a reason; and every
-#      committed zz_generated.deepcopy.go is still produced, with the same bytes.
+#      rules match that module's own recipe.
+#   3. Drift. Regenerated output matches the committed files, and every
+#      committed file under a generated output dir is produced or in EXEMPT.
+# Why each, and why the DeepCopy half is guarded:
+# docs/development/testing.md § The codegen drift gate.
 #
-# The DeepCopy half is guarded too, against the reasoning that a type needing
-# new DeepCopy code fails to compile without it. That is false for an ADDED type:
-# ClusterCapacity shipped with no DeepCopy methods at all and an
-# ActionsGatewaySpec.DeepCopyInto that never copied the field, so
-# ActionsGateway.DeepCopy() returned an object aliasing the caller's pointer into
-# the shared informer cache. Nothing failed to compile, and nothing failed CI.
-#
-# Costs about four seconds (six controller-gen runs over already-parsed packages,
-# plus one ~60 MB copy of the working tree) and the one-time .build/controller-gen
-# build. Backs `make codegen-check` (part of `make check`) and the `lint` job in
+# Backs `make codegen-check` (part of `make check`) and the `lint` job in
 # .github/workflows/unit-test.yml.
 #
 #   scripts/go/check-codegen-drift.sh              # run the three assertions
@@ -146,17 +121,10 @@ deepcopy_generator() {
 # turned into a space, so a token can be matched as " token " regardless of how
 # the Makefile wraps and indents it.
 #
-# Comments go by the shell's rule, because the shell is what runs a recipe line:
-# an unquoted '#' at the start of a word begins a comment, and a '#' that is
-# quoted, escaped, or mid-word is ordinary text. Everything from that '#' to the
-# end of the physical line is dropped — including a trailing backslash, which
-# continues nothing once it is inside a comment. A line that is nothing but a
-# comment contributes nothing to the fold.
-#
-# Without this, a commented-out call folded in as live text: its '#' and its
-# generators read as generators this gate does not regenerate, so the module was
-# reported unfaithful for running a generator named '#', and a commented-out
-# output: rule satisfied the dir match that the live rule should have.
+# Comments go by the shell's rule: an unquoted '#' at the start of a word begins
+# a comment, and everything from it to the end of the physical line is dropped,
+# including a trailing backslash. Without the strip a commented-out call folds
+# in as live text (docs/development/testing.md § The codegen drift gate).
 module_recipe() {
 	local module="$1" target="$2"
 	awk -v target="$target" '
@@ -367,15 +335,9 @@ is_skipped() {
 
 # copy_tree — populate $TREE_TMP with the working tree, minus what is_skipped names.
 #
-# The DeepCopy half cannot borrow the manifests half's trick of redirecting
-# controller-gen's output away from the tree: the `object` generator's output rule
-# joins every package's file onto one path, so api/v2alpha1 and api/v2beta1 would
-# both land on <dir>/zz_generated.deepcopy.go and the second would win. Copying
-# the tree and regenerating in the copy is what keeps the working tree untouched.
-#
-# It has to be the whole tree, not one module per copy: cmd/agc and cmd/gmc reach
-# their first-party dependencies through relative `replace … => ../../api`
-# directives, which only resolve when the siblings sit where the go.mod says.
+# The DeepCopy half regenerates in a copy rather than redirecting controller-gen's
+# output, and the copy has to be the whole tree, not one module:
+# docs/development/testing.md § The codegen drift gate.
 copy_tree() {
 	local entry base
 	TREE_TMP="$GEN_TMP/tree"

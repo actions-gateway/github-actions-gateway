@@ -1,18 +1,13 @@
 #!/usr/bin/env bash
 #
-# Assertions for the out-of-module test read gate.
+# Assertions for the out-of-module test read gate, in both directions: a
+# detector that stops matching lets a cached test read outside its module, and
+# one that matches too much fails every test carrying a `..` string.
 #
-# Both directions matter and both fail silently. A detector that stops matching
-# lets the original bug back in — a unit test asserting against a repo file its
-# module cannot see, replaying a cached pass after that file changes. One that
-# matches too much fails every test carrying a `..` string, including path
-# literals that are fixture data rather than file reads.
-#
-# The cases run against throwaway fixture repos rather than this tree, because
-# the gate enumerates its input with `git ls-files`: a fixture is the only way
-# to assert the red direction without breaking the real repo. One case does run
-# against this tree, to catch an allowlist that has drifted into a blanket
-# exemption. Runs under `make check` (via `make scripts-test`) and CI shellcheck.
+# The cases run against throwaway fixture repos, because the gate enumerates its
+# input with `git ls-files`. One case runs against this tree, to catch an
+# allowlist that has drifted into a blanket exemption. Runs under `make check`
+# (via `make scripts-test`) and CI shellcheck.
 set -euo pipefail
 shopt -s inherit_errexit
 

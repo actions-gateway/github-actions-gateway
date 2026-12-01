@@ -11,16 +11,12 @@
 # release cut from HEAD would publish. Pass an explicit ref (e.g. v1.1.0) to
 # review a different window.
 #
-# This is the input-gathering half of the pre-release API review documented in
-# docs/development/api-review.md — it reports WHAT changed and leaves the
-# judgement to the reviewer. It is deliberately not a pass/fail gate: every
-# question the review asks ("does this enum carry two axes", "whose fact is
-# this") needs a human, and a gate that answered them mechanically would be
-# wrong in both directions.
+# It reports WHAT changed and leaves the judgement to the reviewer; it is not a
+# pass/fail gate. The review it feeds is docs/development/api-review.md § The
+# pre-release review.
 #
-# The Event reasons are enumerated by devtools/docs/eventreasons, which needs Go
-# and adds a build plus two `git archive` extractions to a run that has AGC or
-# GMC source in its window. A window with none skips all of it.
+# Needs Go when the window touches cmd/agc, cmd/gmc or api: the Event reasons
+# are enumerated by devtools/docs/eventreasons. A window with none skips it.
 #
 # Exit status is 0 whether or not surface changed; `--quiet` suppresses the
 # per-section output and exits 1 when nothing changed, for scripted callers that
@@ -112,14 +108,9 @@ changed="$(git diff --name-only "$ref"..HEAD -- "${existing_paths[@]}")"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT INT TERM
 
-# An Event reason is an argument at the recording site rather than a declaration,
-# so no pattern over the source enumerates it: two recorders here are named Event
-# and two recordEvent, with the reason at a different index in each. The v1.4.0
-# notes were enumerated by a pattern that read the wrong declaration, published
-# the action string `ProvisionWorker` as a reason, and missed four real ones.
-# devtools/docs/eventreasons reads the index off the callee's own declaration and
-# fails rather than shortening its list, which is what makes a set diff of its
-# output mean anything.
+# Event reasons come from devtools/docs/eventreasons and not from a pattern over
+# the source: a reason is an argument at the recording site, at a different
+# index in each recorder.
 #
 # reason_error carries why a scan did not produce a set, so the section can say
 # that instead of printing an empty one — an unreadable ref would otherwise
@@ -217,21 +208,10 @@ literals_at() {
 }
 
 # new_literals WHAT REGEX PATHS… — the literals new at HEAD, or a refusal when
-# the enumeration came back empty at REF.
-#
-# The refusal is the whole point of this helper, and it is what these two
-# surfaces had no way to say before. Measured 2026-08-29 drafting the 1.7.0
-# notes: a hand-rolled CLI-flag query matched the wrong declaration shape and
-# returned zero on BOTH sides of the window. Two empty sets diff to an empty
-# set, which is indistinguishable from a real "nothing changed", and the reading
-# survives into the notes as a published claim; a corrected query then found 33
-# flags at each end.
-#
-# A released tag has metrics and it has flags, so an empty set at REF is this
-# query matching nothing — never the surface being empty. Saying so is the same
-# discipline the Event-reason scanner already applies, and the reason it is
-# worth having: an unenumerable surface has to block the claim rather than
-# report a silent none.
+# the enumeration came back empty at REF. A released tag has metrics and flags,
+# so an empty set at REF is this query matching nothing, and two empty sets
+# would diff to a silent "nothing changed" (docs/operations/release.md § The
+# section skeleton, "Diff every surface an operator can see").
 new_literals() {
 	local what="$1" regex="$2"
 	shift 2

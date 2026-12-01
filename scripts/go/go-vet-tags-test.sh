@@ -1,26 +1,13 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/go/go-vet-tags.sh. Three properties, each
-# asserted against a scratch fixture rather than the tracked tree so a case can
-# actually be broken:
-#
-#   1. The tag-coverage guard fails on a build tag BUILD_TAGS does not list, and
-#      names the file. Otherwise a newly-introduced tag would reopen exactly the
-#      hole this gate closes.
-#   2. `go vet -tags` catches a compile break in a tagged file that an untagged
-#      vet, which is what `make lint` and `make test` see, reports clean. That is
-#      the motivating failure (an unused import in an `integration`-tagged test
-#      passed `make check` and failed CI's integration leg) in permanent form.
-#   3. The lint-sync guard fails when .golangci.yml's run.build-tags and
-#      BUILD_TAGS disagree in either direction, and when the key is absent
-#      altogether. That last case is the one worth the fixtures: a gate
-#      comparing two lists is vacuously green the moment both read as empty,
-#      which is the shape that let the lists drift unwatched.
-#
-# The gate is only worth having if it fails when it should, so these are the
-# standing form of the invert-the-fix verification
-# (docs/development/testing.md § Diagnosing failures). Runs under `make check`
-# (via `make scripts-test`) and the CI shellcheck job.
+# Unit tests for scripts/go/go-vet-tags.sh, each against a scratch fixture
+# rather than the tracked tree so a case can actually be broken: the
+# tag-coverage guard fails on a build tag BUILD_TAGS does not list and names the
+# file; `go vet -tags` catches a compile break in a tagged file that an untagged
+# vet reports clean; and the lint-sync guard fails when .golangci.yml's
+# run.build-tags and BUILD_TAGS disagree in either direction or the key is
+# absent, since a gate comparing two lists is vacuously green once both read as
+# empty. Runs under `make check` (via `make scripts-test`).
 set -euo pipefail
 shopt -s inherit_errexit
 

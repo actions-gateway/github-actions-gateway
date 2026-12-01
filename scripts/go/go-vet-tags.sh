@@ -1,35 +1,20 @@
 #!/usr/bin/env bash
 #
-# Typecheck and vet the build-tagged Go files that no other fast gate compiles.
-# `make lint` (golangci-lint) and `make test` both build the workspace
-# with the DEFAULT tag set, so every `//go:build integration|e2e|load` file is
-# invisible to them: a refactor can leave an unused import or a stale call
-# signature in an envtest suite, `make check` passes green, and the break only
-# surfaces on CI's integration/e2e leg, a path-gated tier that may not even run
-# on the PR that introduced it. `go vet` typechecks the packages it analyses, so
-# a tagged-tree compile break fails this gate.
-#
-# Three assertions, cheapest first:
+# Typecheck and vet the build-tagged Go files that no other fast gate compiles:
+# `make lint` and `make test` build with the DEFAULT tag set, so every
+# `//go:build integration|e2e|load` file is invisible to them
+# (docs/development/testing.md § The build-tag gate). Three assertions:
 #
 #   1. Lint sync. .golangci.yml's run.build-tags names the same tags as
-#      BUILD_TAGS. golangci-lint reads its own list, so a tag added here and
-#      not there leaves every linter blind to the tagged tree — assertion 2
-#      cannot see that, because it reads the Go tree rather than the lint
-#      config.
+#      BUILD_TAGS; golangci-lint reads its own list.
 #   2. Tag coverage. Every first-party .go file is compiled by SOME tag in
-#      BUILD_TAGS. Asserted from `go list`'s IgnoredGoFiles, so introducing a
-#      new build tag fails this gate until it is added to BUILD_TAGS below,
-#      rather than silently carving another hole of the same shape.
-#   3. Vet. One workspace-wide `go vet -tags "$BUILD_TAGS"` over every go.work
-#      module.
+#      BUILD_TAGS, asserted from `go list`'s IgnoredGoFiles.
+#   3. Vet. One workspace-wide `go vet -tags "$BUILD_TAGS"`.
 #
-# Needs no envtest assets, no cluster, and no test execution: this compiles and
-# analyses, it does not run anything. `make test-integration` still owns actually
-# running the tagged suites. Backs `make build-tags-check` (part of `make check`)
-# and the `lint` job in .github/workflows/unit-test.yml.
-#
-# Applies the local throttle (GOMAXPROCS cap and a low-priority QoS prefix) on a
-# GUI dev shell; a no-op on CI/headless, see scripts/agent/local-throttle.sh.
+# Needs no envtest assets, no cluster, and no test execution. Backs
+# `make build-tags-check` (part of `make check`) and the `lint` job in
+# .github/workflows/unit-test.yml. Applies the local throttle on a GUI dev
+# shell; a no-op on CI/headless, see scripts/agent/local-throttle.sh.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -39,22 +24,13 @@ cd "$REPO_ROOT"
 source "$REPO_ROOT/scripts/lib/common.sh"
 
 # Every custom build tag first-party Go files constrain on, comma-separated for
-# `go`'s -tags flag. Enabling them all at once is sound here because every tagged
-# file ADDS to a build rather than replacing part of one: no file is constrained
-# on the negation of another's tag, so no combination conflicts. Most select
-# whole package trees of their own (envtest suites, e2e suites, the load
-# harness); `autoscaler` and `karpenter` instead add live tests (plus their
-# shared plumbing, constrained on either tag) to a package the default build
-# already compiles, which is fine for the same reason — they only have to not
-# collide with the identifiers already there. Keep it that way. If a tag ever
-# needs a `!tag` counterpart file, this one-shot strategy stops working and the
-# gate has to vet each tag separately.
-#
-# Assertion 2 keeps this list honest in the add direction: a new tag makes the
-# gate fail with instructions. Assertion 1 then propagates it to .golangci.yml,
-# which reads its own copy. GOOS/GOARCH/go1.x constraints do NOT belong here,
-# because they are environment-controlled, and forcing e.g. `linux` on a darwin
-# host would build files for the wrong platform.
+# `go`'s -tags flag. Enabling them all at once is sound only while every tagged
+# file ADDS to a build: if a tag ever needs a `!tag` counterpart file, the gate
+# has to vet each tag separately (docs/development/testing.md § The build-tag
+# gate). Assertion 2 fails on a tag missing here and assertion 1 propagates it
+# to .golangci.yml. GOOS/GOARCH/go1.x constraints do NOT belong here: they are
+# environment-controlled, and forcing e.g. `linux` on a darwin host would build
+# files for the wrong platform.
 BUILD_TAGS="integration,e2e,load,autoscaler,karpenter,rwxstorage"
 
 # Files a GOOS constraint leaves out on one platform or the other, which no tag can force on.

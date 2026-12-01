@@ -5,27 +5,16 @@
 # On the containerd image store, `docker pull` skips fetching a layer whose
 # unpacked snapshot already exists. Another image sharing the uncompressed layer
 # under a different compressed blob is enough, so a pull made after loading that
-# image leaves the pulled manifest's blobs absent from the content store, and
-# `docker save --platform` refuses it:
+# image leaves the pulled manifest's blobs absent from the content store and
+# `docker save --platform` refuses it ("does not provide the specified
+# platform"). A plain `docker save` exits 0 with an archive holding no layers,
+# and `docker load` of that archive also exits 0 and leaves the same image
+# behind. moby/moby#52193, measured 2026-11-01 on Docker 29.4.1 and 29.6.2.
 #
-#   no suitable export target found: image with reference ... was found but
-#   does not provide the specified platform (linux/amd64)
-#
-# A plain `docker save` of the same image exits 0 having written an archive with
-# no layers, and `docker load` of that archive also exits 0 and leaves the same
-# image behind. Upstream: moby/moby#52193.
-#
-# Measured 2026-11-01 on Docker 29.4.1 and 29.6.2 (containerd store): after
-# `docker load` of the cert-manager v1.20.2 images, from a tar saved by either
-# image store, a pull of metrics-server v0.8.1 fetches 4 of its 13 layers and the
-# save fails as above. A BuildKit export of `FROM <image>` on the
-# daemon's own builder fetches the missing blobs into the content store it
-# shares with the daemon, after which the original image exports unchanged.
+# A BuildKit export of `FROM <image>` on the daemon's own builder fetches the
+# missing blobs into the content store it shares with the daemon.
 # `--output type=cacheonly` fetches nothing, so the export is written and
-# discarded.
-#
-# An image whose platform already exports is left untouched, so this is cheap
-# to call on every cold pull.
+# discarded. An image whose platform already exports is left untouched.
 #
 # Usage:
 #   scripts/fetch/backfill-image-content.sh <platform> <image-ref>...

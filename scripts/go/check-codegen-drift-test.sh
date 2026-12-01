@@ -9,18 +9,9 @@
 # failure, and copy_tree (which top-level entries the DeepCopy half's copy leaves
 # out).
 #
-# The gate reads `manifests:` and `deepcopy:` recipes straight out of Makefiles,
-# and make recipes
-# are tab-sensitive — a class of bug that is invisible to review and obvious to a
-# fixture. The gate's first draft nearly shipped a parser that folded
-# continuation lines without converting their tabs, which hides every generator
-# that begins a wrapped line; see the tab-wrapped-generator cases below. Both
-# real recipes happen to put every generator on the first line today, so that bug
-# would have lain dormant until the first rewrap.
-#
-# The gate is only worth having if it fails when it should, so these assertions
-# are the permanent form of the invert-the-fix verification
-# (docs/development/testing.md § Diagnosing failures). None of them need
+# The recipes are read straight out of Makefiles, and make recipes are
+# tab-sensitive; the cases each regression is named for are in
+# docs/development/testing.md § The codegen drift gate. None of them need
 # controller-gen: they stop at the parse, the registry assertions and the copy.
 # Runs under `make check` (via `make scripts-test`) and the CI shellcheck job.
 #

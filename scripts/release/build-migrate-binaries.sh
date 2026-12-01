@@ -2,18 +2,12 @@
 #
 # Cross-compile the gag-migrate CLI (cmd/gmc/migrate) for the release platform
 # matrix and emit a SHA256SUMS manifest alongside the binaries. The publish
-# workflow keyless-signs the manifest (cosign sign-blob) and uploads the binaries
-# + manifest + signature as GitHub Release assets — the same no-secret Fulcio/Rekor
-# path the charts and the v2 CRD manifest use (docs/operations/release.md).
+# workflow signs the manifest and uploads all of it as GitHub Release assets
+# (docs/operations/release.md § What a release produces).
 #
-# Usage:
-#   scripts/release/build-migrate-binaries.sh <output-dir> [version]
-#
-# <output-dir>  directory to write the binaries and SHA256SUMS into (created).
-# [version]     version string stamped into the binary name (default: "dev").
-#
-# The build is reproducible-friendly: CGO is disabled, symbol tables are stripped
-# (-s -w), and the module build metadata is trimmed (-trimpath).
+# Usage: scripts/release/build-migrate-binaries.sh <output-dir> [version]
+#   <output-dir>  directory to write the binaries and SHA256SUMS into (created).
+#   [version]     version string stamped into the binary name (default: "dev").
 set -euo pipefail
 shopt -s inherit_errexit
 

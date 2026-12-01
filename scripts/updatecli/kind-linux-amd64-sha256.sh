@@ -1,14 +1,11 @@
 #!/usr/bin/env bash
 # Print the upstream SHA-256 of the kind linux/amd64 release binary for a given
-# kind version tag, with no trailing newline.
+# kind version tag, with no trailing newline, read from the release's published
+# kind-linux-amd64.sha256sum asset.
 #
-# Used by updatecli (updatecli.d/kind.yaml) as a shell source so KIND_BINARY_SHA256
-# in scripts/ci/pins.env stays in lockstep with KIND_VERSION:
-# updatecli resolves the latest kind tag, then calls this with that tag to fetch
-# the matching checksum from the release's published kind-linux-amd64.sha256sum
-# asset — the same file a human would copy by hand. This version+checksum pair is
-# exactly what Dependabot cannot track, because the pins are env-file lines rather
-# than a package-manifest entry.
+# Used by updatecli (updatecli.d/kind.yaml) as a shell source so
+# KIND_BINARY_SHA256 in scripts/ci/pins.env moves with KIND_VERSION
+# (docs/development/dependency-updates.md § Why updatecli, and not just Dependabot).
 #
 # Usage: kind-linux-amd64-sha256.sh <kind-version-tag>   # e.g. v0.32.0
 set -euo pipefail

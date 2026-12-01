@@ -1,23 +1,13 @@
 #!/usr/bin/env bash
 #
-# go-work-tidy.sh - Tidy every Go module in the repo sequentially.
-#
-# Description:
-#   Runs 'go mod tidy' on each go.work member in go.work order, then on every
-#   module go.work does NOT list (devtools/, tools/, and whichever comes next)
-#   with GOWORK=off, discovered via nonworkspace_modules() rather than named
-#   here.
-#
-#   Deriving the whole list from go.work once disarmed tidy-check:
-#   the gate diffs '**/go.mod' across the repo, so it covered devtools/ and
-#   tools/ already — but nothing in the flow ever rewrote them, and a real
-#   defect committed in both passed the gate. A non-workspace module resolves
-#   nothing through the workspace, so it tidies against its own module graph.
+# go-work-tidy.sh - Tidy every Go module in the repo sequentially: `go mod tidy`
+# on each go.work member in go.work order, then on every module go.work does
+# NOT list, with GOWORK=off, discovered via nonworkspace_modules(). A
+# non-workspace module tidies against its own module graph.
 #
 # Usage:
-#   ./go-work-tidy.sh           # Completely silent on success
-#   ./go-work-tidy.sh -d        # Show debug/progress logs
-#   ./go-work-tidy.sh --debug   # Show debug/progress logs
+#   ./go-work-tidy.sh               # Completely silent on success
+#   ./go-work-tidy.sh -d | --debug  # Show debug/progress logs
 
 # Strict Mode Setup
 set -euo pipefail

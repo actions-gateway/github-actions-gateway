@@ -1,13 +1,8 @@
 #!/usr/bin/env bash
-# retry.sh — run an arbitrary command with bounded retries and linear backoff.
-#
-# Several release steps push to GHCR (cosign sign/attest, helm push) and
-# occasionally hit a transient registry error — an HTTP/2 stream INTERNAL_ERROR,
-# a 5xx, or a rate-limit — that would otherwise fail the whole publish and need a
-# manual job re-run. These operations are idempotent, so wrap them in a retry
-# loop and a transient failure is absorbed in-step. Sibling of
-# pull-image-with-retry.sh (which is docker-pull-specific); this one retries any
-# command passed as arguments.
+# retry.sh — run an arbitrary command with bounded retries and linear backoff,
+# for idempotent release steps that push to GHCR (cosign sign/attest, helm push)
+# and can hit a transient registry error. Sibling of pull-image-with-retry.sh,
+# which is docker-pull-specific.
 #
 # Usage:
 #   scripts/fetch/retry.sh <command> [args...]

@@ -1,21 +1,12 @@
 #!/usr/bin/env bash
 # Print the latest STABLE envtest Kubernetes version as "1.<minor>.x", with no
-# trailing newline.
+# trailing newline. Pre-releases (-alpha/-beta) are excluded; the ".x" patch
+# wildcard lets setup-envtest resolve the newest patch.
 #
-# Used by updatecli (updatecli.d/envtest.yaml) as a shell source so the envtest
-# version the integration-test tier runs against — ENVTEST_K8S_VERSION in the two
-# controller Makefiles and integration-test.yml — stays current. The version is
-# resolved from controller-tools' envtest-releases.yaml index (the same index
-# setup-envtest reads), so the chosen version provably has published binaries:
-# auto-bumping to a Kubernetes minor with no envtest release would break the tier.
-# Pre-releases (-alpha/-beta) are excluded; the ".x" patch wildcard lets
-# setup-envtest resolve the newest patch.
-#
-# This is the envtest twin of KIND_NODE_IMAGE, which is bumped by hand because the
-# kind node image is published in release notes, not a clean datasource. envtest
-# *does* have a clean datasource, so it is auto-bumped — but, like a kind bump, the
-# PR is not auto-merged: changing the tested Kubernetes version is reviewed (and
-# kept compatible with the e2e node image) before merge.
+# Used by updatecli (updatecli.d/envtest.yaml) as a shell source for
+# ENVTEST_K8S_VERSION. The version is resolved from controller-tools'
+# envtest-releases.yaml index, so it has published binaries
+# (docs/development/dependency-updates.md § The manifests).
 #
 # Usage: latest-envtest-version.sh
 set -euo pipefail

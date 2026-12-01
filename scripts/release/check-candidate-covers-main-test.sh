@@ -1,27 +1,14 @@
 #!/usr/bin/env bash
 # check-candidate-covers-main-test.sh — asserts every direction of the freeze watch.
 #
-# A rule evaluated only by hand after the fact is a control never tested
-# against a case it should catch. So the incident behind this watch is pinned
-# here as a case: a candidate outstanding, a dependency bump landing on top of
-# it, and the watch having to say so.
-#
-# Two fixtures, because the subject has two halves and they are testable at
-# different prices.
-#
-#   * The decision layer — is a candidate outstanding, which prerelease is the
-#     reference, what does the delegate's verdict mean — runs against a repository
-#     this script builds, with the surface check stubbed. That is the half this
-#     script owns, and it runs at any checkout depth.
-#   * The released surface itself belongs to check-artifact-unchanged-test.sh.
-#     Deriving it for real runs `go list -deps` over every module the Dockerfile
-#     builds, which a synthetic fixture cannot pose without shipping a Go module
-#     per image.
+# The decision layer (is a candidate outstanding, which prerelease is the
+# reference, what the delegate's verdict means) runs against a repository this
+# script builds, at any checkout depth, with the surface check stubbed: deriving
+# the surface for real needs a Go module per image, and is
+# check-artifact-unchanged-test.sh's.
 #
 # The incident case at the end uses real history and real surface derivation, so
-# it says it was skipped rather than passing for the wrong reason when the clone
-# has no tags — CI checks out at depth 1, which is how a control quietly stops
-# running.
+# it reports a skip when the clone has no tags (CI checks out at depth 1).
 set -euo pipefail
 shopt -s inherit_errexit
 
