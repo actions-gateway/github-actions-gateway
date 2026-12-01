@@ -229,7 +229,8 @@ const sectionMark = "§"
 //
 // A code span carries its content as a source segment rather than as child
 // nodes, so the forbidden form written as an example is not a Link and is not
-// reported; the tests assert it.
+// reported. That is what lets documentation-standards.md state the rule using
+// the form it forbids, and the tests assert it.
 func (c *checker) checkSectionRefs(file string, doc *markdown.Document) {
 	_ = ast.Walk(doc.Root, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		if !entering {

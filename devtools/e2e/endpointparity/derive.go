@@ -12,10 +12,11 @@ package main
 //	opaque     a value the caller was handed — a param, a field, a method result
 //
 // Opaque parts fold to a hole rather than failing the fold, because a hole is
-// still a probeable path. A site whose URL folds to holes ALONE composes no
-// path: the URL came from config or from a server response. Those are reported
-// rather than dropped (docs/development/kind-iteration.md § A new GitHub REST
-// call has to reach the fake too).
+// still a probeable path: the AGC's own path segments are what parity is about,
+// and the owner/repo/run-id in them are not. A site whose URL folds to holes
+// ALONE composes no path: the URL came from config or from a server response.
+// Those are reported rather than dropped (docs/development/kind-iteration.md §
+// A new GitHub REST call has to reach the fake too).
 //
 // Resolution runs into callees only, never up into callers. A parameter
 // resolved one hop up would pull every caller's literal into the site, which is
