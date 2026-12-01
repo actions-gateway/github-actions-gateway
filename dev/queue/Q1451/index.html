@@ -23,7 +23,7 @@
     
     
       
-        <title>Docs and comments contradict the code in fourteen places - GitHub Actions Gateway</title>
+        <title>Docs and comments contradict the code in twelve places - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#docs-and-comments-contradict-the-code-in-fourteen-places" class="md-skip">
+        <a href="#docs-and-comments-contradict-the-code-in-twelve-places" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Docs and comments contradict the code in fourteen places
+              Docs and comments contradict the code in twelve places
             
           </span>
         </div>
@@ -2733,34 +2733,30 @@
   
 
 
-<h1 id="docs-and-comments-contradict-the-code-in-fourteen-places">Docs and comments contradict the code in fourteen places<a class="headerlink" href="#docs-and-comments-contradict-the-code-in-fourteen-places" title="Permanent link">&para;</a></h1>
+<h1 id="docs-and-comments-contradict-the-code-in-twelve-places">Docs and comments contradict the code in twelve places<a class="headerlink" href="#docs-and-comments-contradict-the-code-in-twelve-places" title="Permanent link">&para;</a></h1>
 <p>Reviewers of the Q1433 comment sweeps reported these in passing, and each was re-read at <code>baec6a373</code> on 2026-11-30: the two sides are quoted from the tree at that commit, and wherever one side is code, the code is the side to keep.
-Line numbers are from that commit and move with any edit above them, so search by the quoted text.
+Line numbers were repointed at <code>732948c27</code> on 2026-12-01 and move with any edit above them, so search by the quoted text.
 None is a behaviour defect.
 Items under <code>docs/operations/</code> and <code>docs/design/</code> are published pages and route to the maintainer.</p>
 <p>Usage text and comments that disagree with their own script:</p>
 <ul>
-<li><code>scripts/release/check-release-notes.sh:30</code> and <code>docs/operations/release.md:917</code> say the gate "reports collapsed height for the fold decision"; the script's header (<code>:12-13</code>) says it deliberately does not, and the code prints source bytes and the first-fold offset.</li>
-<li><code>scripts/README.md:295</code> says a row resurrected by a bad merge is "present at TO" and <code>scripts/release/release-delta.sh:139-140</code> says "absent at TO"; the code handles both cases, so each place states half and the fix states both cases in both.</li>
-<li><code>docs/development/go-workspaces.md:135</code> and <code>scripts/lib/common.sh:199-200</code> say a non-workspace module carries no coverage baseline row; <code>docs/development/testing.md:636-638</code>, <code>coverage-baseline.txt</code> and <code>scripts/go/coverage.sh</code> say and do the opposite.</li>
-<li><code>cmd/gmc/test/utils/cni_enforcer.go:54</code> names kindnetd's "50Mi limit" and <code>docs/development/kind-iteration.md:35</code> says the memory limit is unchanged; <code>scripts/e2e/kind-with-registry.sh:167</code> sets it to 256Mi.</li>
+<li><code>scripts/release/check-release-notes.sh:30</code> and <code>docs/operations/release.md:989</code> say the gate "reports collapsed height for the fold decision"; the script's header (<code>:12-13</code>) says it deliberately does not, and the code prints source bytes and the first-fold offset.</li>
+<li><code>scripts/README.md:298</code> says a row resurrected by a bad merge is "present at TO" and <code>scripts/release/release-delta.sh:139-140</code> says "absent at TO"; the code handles both cases, so each place states half and the fix states both cases in both.</li>
+<li><code>docs/development/go-workspaces.md:135</code> and <code>scripts/lib/common.sh:199-200</code> say a non-workspace module carries no coverage baseline row; <code>docs/development/testing.md:641-643</code>, <code>coverage-baseline.txt</code> and <code>scripts/go/coverage.sh</code> say and do the opposite.</li>
+<li><code>cmd/gmc/test/utils/cni_enforcer.go:51</code> names kindnetd's "50Mi limit"; <code>scripts/e2e/kind-with-registry.sh:161</code> sets it to 256Mi, as <code>docs/development/kind-iteration.md:37</code> says.</li>
 <li><code>cmd/agc/internal/provisioner/deletion_inventory_test.go:296</code> cites <code>04-operational-flows.md §4.2</code> for deletion marks, which are under §4.3.</li>
-<li><code>cmd/agc/internal/provisioner/nodeshutdown.go:11-12</code> says its three shapes are read from Kubernetes v1.35.2; the same file at <code>:58</code> and <code>docs/design/04-operational-flows.md:469</code> say v1.35.0; both sides are prose, so the fix is to re-read the upstream source and cite one version.</li>
-<li><code>charts/actions-gateway/files/agc-tenant-role-rules.yaml:36-37</code> names the capacity gate's "AutoscalerVerdict mode", which <code>api/v2/runnerset_types.go</code> no longer defines (the modes are <code>Off</code> and <code>Observe</code>).
-  The Event reads the comment explains are still live: under <code>Observe</code> with <code>nodeAutoscaling: Present</code>, the default, the controller calls <code>evalAutoscalerVerdictGate</code>, so the fix renames the mode and keeps the sentence.
-  Whether <code>:32</code>'s "agent-pool" failures are still emitted was not settled.</li>
+<li><code>cmd/agc/internal/provisioner/nodeshutdown.go:11-12</code> says its three shapes are read from Kubernetes v1.35.2; the same file at <code>:52</code> and <code>docs/design/04-operational-flows.md:485</code> say v1.35.0; both sides are prose, so the fix is to re-read the upstream source and cite one version.</li>
 </ul>
 <p><code>docs/development/testing.md</code> against the tree:</p>
 <ul>
-<li>§ The build-tag gate (<code>:1185</code>, <code>:1189</code>) lists five build tags; <code>scripts/go/go-vet-tags.sh:34</code> vets six, <code>rwxstorage</code> being the missing one, and the section numbers the two assertions in the opposite order to the script.</li>
-<li><code>:3591</code> and <code>:4301</code> say the Calico lane runs per pull request; <code>.github/workflows/e2e-calico.yml:121</code> runs its heavy job on <code>merge_group</code>, <code>push</code> and <code>workflow_dispatch</code>, as the same page says at <code>:4057</code>.</li>
-<li><code>:3614</code>, and <code>docs/design/07-test-plan.md:282</code>, say <code>E2E_GMC_HPADrivesScaleUp</code> patches <code>HPA.spec.minReplicas</code>; <code>cmd/gmc/test/e2e/hpa_pdb_test.go:54-73</code> patches the <code>EgressProxy</code>.</li>
-<li><code>:3816</code> says the chart ships its CRDs under <code>templates/crds/</code>, and <code>:3824</code> describes the helm upgrade gate through a <code>RunnerGroup</code> schema change; <code>scripts/e2e/chart-upgrade-check.sh:12-15</code> says the chart owns no tenant CRD, and no <code>RunnerGroup</code> kind exists.</li>
+<li>§ The build-tag gate (<code>:1237</code>, <code>:1241</code>) lists five build tags; <code>scripts/go/go-vet-tags.sh:34</code> vets six, <code>rwxstorage</code> being the missing one, and the section numbers the two assertions in the opposite order to the script.</li>
+<li><code>:3657</code> and <code>:4487</code> say the Calico lane runs per pull request; <code>.github/workflows/e2e-calico.yml:121</code> runs its heavy job on <code>merge_group</code>, <code>push</code> and <code>workflow_dispatch</code>, as the same page says at <code>:4243</code>.</li>
+<li><code>:3685</code>, and <code>docs/design/07-test-plan.md:282</code>, say <code>E2E_GMC_HPADrivesScaleUp</code> patches <code>HPA.spec.minReplicas</code>; <code>cmd/gmc/test/e2e/hpa_pdb_test.go:54-73</code> patches the <code>EgressProxy</code>.</li>
+<li><code>:3960</code> says the chart ships its CRDs under <code>templates/crds/</code>, and <code>:3968</code> describes the helm upgrade gate through a <code>RunnerGroup</code> schema change; <code>scripts/e2e/chart-upgrade-check.sh:12-15</code> says the chart owns no tenant CRD, and no <code>RunnerGroup</code> kind exists.</li>
 </ul>
 <p>Other pages:</p>
 <ul>
-<li><code>docs/development/kubernetes-conventions.md:211-212</code> and <code>docs/design/04-operational-flows.md:1124</code> say <code>eviction-handled-at</code> is written under an optimistic lock; <code>cmd/agc/internal/provisioner/eviction_scaleset.go:376-380</code> writes it with a plain merge patch and names the recovery-claim ledger as the lock.</li>
-<li><code>docs/development/website.md:161</code> says a symlinked alias would 404 on GitHub Pages; <code>.github/workflows/pages.yml:322-325</code> says it would not, because the upload action dereferences symlinks.</li>
+<li><code>docs/development/kubernetes-conventions.md:212-213</code> and <code>docs/design/04-operational-flows.md:1158</code> say <code>eviction-handled-at</code> is written under an optimistic lock; <code>cmd/agc/internal/provisioner/eviction_scaleset.go:375-379</code> writes it with a plain merge patch and names the recovery-claim ledger as the lock.</li>
 <li><a href="../Q1234/">Q1234</a> quotes line 181 of <code>check-candidate-covers-main-test.sh</code> as it stood before its own diagnostic shipped, a past-state paragraph the present-tense rule drops.</li>
 </ul>
 <p>Seen beside these and not counted: <code>docs/design/01</code> and <code>02</code> still use <code>RunnerGroup</code> as a kind throughout, which is a larger rewrite than this row.</p>

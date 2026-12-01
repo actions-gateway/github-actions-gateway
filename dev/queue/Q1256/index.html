@@ -2742,7 +2742,7 @@ The aim is a leg run before a stable tag, not on every PR, and GKE first, with o
 GKE ships its own metrics-server, and an upstream one beside it shared the <code>k8s-app=metrics-server</code> label when the suite ran on dogfood by accident on 2026-10-24.</p>
 <p><strong>Porting is work, not a flag.</strong> A <code>git grep -n</code> over <code>cmd/gmc/test/e2e/*.go</code> on 2026-11-01, with each hit read, found these kind-specific sites:</p>
 <ul>
-<li><code>cmd/gmc/test/e2e/node_pressure_test.go:98:exec.Command("docker", "exec"</code> and a <code>docker inspect</code> beside it run against the node container, which has no GKE equivalent.</li>
+<li><code>cmd/gmc/test/e2e/node_pressure_test.go:88:exec.Command("docker", "exec"</code> and a <code>docker inspect</code> beside it run against the node container, which has no GKE equivalent.</li>
 <li><code>cmd/gmc/test/e2e/e2e_suite_test.go:91:"127.0.0.1:5000/gmc:e2e"</code> and the five lines after it default every image ref to the local registry (each is overridable by env).</li>
 <li><code>cmd/gmc/test/e2e/e2e_suite_test.go:465:--kubelet-insecure-tls</code> patches the upstream metrics-server the suite installs, which on GKE would sit beside the provider's own.</li>
 <li><code>cmd/gmc/test/e2e/provisioning_test.go:121:NotTo(ContainSubstring("control-plane")</code> asserts a proxy pod's node name, which is kind's node naming; on GKE the assertion passes without testing anything.</li>

@@ -2796,11 +2796,11 @@ Measured 2026-09-04 with the same query over <code>.github/workflows/*.yml</code
 </thead>
 <tbody>
 <tr>
-<td><code>.github/workflows/e2e-reusable.yml:632:if [[ "$bake_rc" -ne 0 ]]</code></td>
+<td><code>.github/workflows/e2e-reusable.yml:629:if [[ "$bake_rc" -ne 0 ]]</code></td>
 <td><code>[[ "$bake_rc" -ne 0 ]]</code></td>
 </tr>
 <tr>
-<td><code>.github/workflows/e2e-reusable.yml:763:if [[ $gh_rc -ne 0 ]]</code></td>
+<td><code>.github/workflows/e2e-reusable.yml:760:if [[ $gh_rc -ne 0 ]]</code></td>
 <td><code>[[ $gh_rc -ne 0 ]]</code></td>
 </tr>
 <tr>
@@ -2812,7 +2812,7 @@ Measured 2026-09-04 with the same query over <code>.github/workflows/*.yml</code
 <td><code>[ "${rc}" -ge 2 ]</code></td>
 </tr>
 <tr>
-<td><code>.github/workflows/release-freeze-watch.yml:74</code></td>
+<td><code>.github/workflows/release-freeze-watch.yml:57</code></td>
 <td><code>[ "${rc}" -ge 2 ]</code></td>
 </tr>
 </tbody>
@@ -2822,7 +2822,7 @@ Measured 2026-09-04 with the same query over <code>.github/workflows/*.yml</code
 The two <code>e2e-reusable.yml</code> line numbers had drifted by about 112 lines and are re-pointed above.
 They were filed as bare <code>path:N</code> citations, which <code>queue.py lint</code> can only check against truncation, so nothing reported them for three weeks -- the three that carry no fragment and did not drift look identical to the two that did.
 Each now carries the line's own text.</p>
-<p><strong><code>.github/workflows/release-freeze-watch.yml:74</code> is correct as written; do not guard it.</strong> Its own comment at lines 69 to 73 says a signal death belongs inside that bucket: exit 2 is "could not measure", and "anything above it is the delegate crashing (126 not executable, 137 killed) rather than exiting", which fails the job loudly instead of reaching a report step that would read any non-zero as a spent candidate.
+<p><strong><code>.github/workflows/release-freeze-watch.yml:57</code> is correct as written; do not guard it.</strong> Its own comment at lines 52 to 56 says a signal death belongs inside that bucket: exit 2 is "could not measure", and "anything above it is the delegate crashing (126 not executable, 137 killed) rather than exiting", which fails the job loudly instead of reaching a report step that would read any non-zero as a spent candidate.
 A <code>die_if_killed</code>-shaped guard here would abort on precisely the case the classifier is written to catch, turning a working path into a broken one.
 Read 2026-09-04 from the workflow; Q1006's suite asserts both directions against real deaths, a 126 by removing the delegate's executable bit and a 137 by <code>kill -KILL $$</code>.</p>
 <p>That inversion is the argument for judging each site rather than sweeping them.
@@ -2867,7 +2867,7 @@ Both now say so at the capture, since an unguarded site is otherwise indistingui
 <p><strong>Event:</strong> delegated to <a href="../Q1023/">Q1023</a>, whose trigger covers the class: any <code>scripts/</code> suite reporting a <code>128+n</code> status as a wrong verdict again, in the <code>expected rc=N, got rc=143</code> shape.
 This row holds the roll-out and Q1023 holds the signal.</p>
 <p><strong>The workflow <code>run:</code> sites are still unswept</strong>, so the class this row opened is not closed.
-Four of the five in the table above remain a judgement each, and <code>.github/workflows/release-freeze-watch.yml:74</code> is settled the other way: <code>die_if_killed</code> cannot be reached from a <code>run:</code> block without sourcing <code>scripts/lib/common.sh</code> there, so closing them needs a decision about that first.</p>
+Four of the five in the table above remain a judgement each, and <code>.github/workflows/release-freeze-watch.yml:57</code> is settled the other way: <code>die_if_killed</code> cannot be reached from a <code>run:</code> block without sourcing <code>scripts/lib/common.sh</code> there, so closing them needs a decision about that first.</p>
 
 
 

@@ -2742,7 +2742,7 @@ A grant nothing uses is standing authority over every Secret in a tenant namespa
 Measure it first: remove the verbs and run the AGC integration and e2e suites, because a missing verb fails only at the call.
 The GMC envtest suite grants an impersonated AGC this same rules file and asserts its Secret <code>list</code> (<code>cmd/gmc/internal/controller/integration/v2_agc_rbac_scope_test.go:58:assert.NoError(t, agc.List(ctx, &amp;corev1.SecretList{}, client.InNamespace(nsA)),</code>), so that assertion changes with the grant.
 The AGC's own envtest suite does not run under the Role, which leaves the e2e lane as the tier that shows a missing verb at a real call.
-Two more places grant both verbs and drop them together: the marker at <code>cmd/agc/internal/controller/doc.go:3:resources=secrets,verbs=get;list;create;update;patch;delete</code> and the generated <code>cmd/agc/config/rbac/role.yaml</code>.</p>
+Two more places grant both verbs and drop them together: the marker at <code>cmd/agc/internal/controller/doc.go:7:resources=secrets,verbs=get;list;create;update;patch;delete</code> and the generated <code>cmd/agc/config/rbac/role.yaml</code>.</p>
 <p>The audit guidance names the same removed paths and moves with it: <a href="../../operations/security-operations/">security-operations.md</a>, the <em>AGC full-body Secret list</em> and <em>AGC Secret access outside its label scope</em> rows, which still expect <code>actions-gateway/runner-group=*</code> and agent-pool Secrets, and section 3 of <a href="../../operations/examples/apiserver-audit-policy.yaml"><code>apiserver-audit-policy.yaml</code></a>.</p>
 
 
