@@ -38,7 +38,7 @@ const RunnerContainerName = "runner"
 // sidecar here silences all three reap-blocking-sidecar outlets (the admission
 // warning, the RunnerSet PossibleReapBlockingSidecar condition, and the metric) for
 // that sidecar only. The acknowledgment pattern it follows:
-// docs/design/appendix-b-worker-isolation.md.
+// docs/design/appendix-b-worker-isolation.md §B.5.
 const SelfExitingSidecarsAnnotation = "actions-gateway.com/self-exiting-sidecars"
 
 // ReapBlocking returns the sorted names of the regular sidecar containers in a worker

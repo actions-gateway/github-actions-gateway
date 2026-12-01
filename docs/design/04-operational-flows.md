@@ -128,12 +128,6 @@ sequenceDiagram
    The rate rung reserves nothing either but *takes* its token, which is what lets it bind on a simultaneously-delivered burst where an observation could not: every listener would read the same free token and claim anyway.
    It comes last, behind the ceiling, so no rung refuses a job the bucket has already charged, and so the reason reported is the one that will not clear on its own.
 
-   **Why the rate rung is last.** A rung that refused a job the bucket had already charged would have to hand the token back on the refusal path, and the ladder has no such path.
-   Run the other way round, a set sitting at its ceiling under continued delivery spends a token per refusal and pins the bucket at zero.
-   `maxPerSecond` then stops being the ramp rate and becomes a function of delivery churn, and a freed ceiling slot cannot be filled until a refill wins against that churn.
-   Every refusal past the burst also reports `reason="scaleup"` for a set whose real limit is `maxWorkers`, which sends an operator to raise `maxPerSecond` and feed the churn faster.
-   The order puts the reasons in priority as well: a ceiling refusal needs someone to act, and a rate refusal clears itself.
-
    **What each reason asks of an operator.** Every reason means the job was deliberately left queued at GitHub, and each calls for a different action:
 
    | `reason` | Action |
@@ -145,6 +139,12 @@ sequenceDiagram
 
    `scaleup` is the one that clears on its own, because the bucket refills at `maxPerSecond`, so a steady stream of it is the rate limit working rather than a stall.
    The other three clear only when something changes.
+
+   **Why the rate rung is last.** A rung that refused a job the bucket had already charged would have to hand the token back on the refusal path, and the ladder has no such path.
+   Run the other way round, a set sitting at its ceiling under continued delivery spends a token per refusal and pins the bucket at zero.
+   `maxPerSecond` then stops being the ramp rate and becomes a function of delivery churn, and a freed ceiling slot cannot be filled until a refill wins against that churn.
+   Every refusal past the burst also reports `reason="scaleup"` for a set whose real limit is `maxWorkers`, which sends an operator to raise `maxPerSecond` and feed the churn faster.
+   The order puts the reasons in priority as well: a ceiling refusal needs someone to act, and a rate refusal clears itself.
 
    **What that order costs.** A job reserves its ceiling slot before the rate rung refuses it, so inside that window a concurrent delivery can read an inflated count and be told `ceiling` while the set is really ramp-limited.
    The mislabel is transient and corrects itself within the same call, spends no token and no throughput, and cannot over-admit: the gate refuses at `reserved >= limit`, so the reserve-then-release churn inflates the count only within the ceiling.

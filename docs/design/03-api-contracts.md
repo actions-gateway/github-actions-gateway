@@ -914,7 +914,7 @@ That protocol leaves the public REST API after two bootstrap hops:
 1. **Registration token.** `POST {api}/orgs|repos/…/actions/runners/registration-token`, with a GitHub App installation token, returns a short-lived registration token.
 2. **Admin connection.** `POST {api}/actions/runner-registration`, with the nonstandard header `Authorization: RemoteAuth <registration token>`, returns the Actions Service tenant URL, discovered at runtime, and an admin JWT.
 
-Everything after that targets `{actionsServiceURL}/_apis/runtime/…` with `Authorization: Bearer <admin JWT>` and `api-version=6.0-preview`.
+Everything after that targets the Actions Service with `api-version=6.0-preview`: most calls carry the admin JWT, and the message queue takes its own token (below).
 Five credentials are in play:
 
 | Credential | Minted by | Authorizes |

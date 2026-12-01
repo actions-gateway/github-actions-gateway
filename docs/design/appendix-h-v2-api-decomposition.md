@@ -498,13 +498,13 @@ The set serves every job targeting the labels that did register, and the ones th
 It is compared on every reconcile rather than once at listener start, because an operator appending a label diverges afterwards: the scale set is reused by name, so the listener does not restart and nothing registers again.
 A GHES appliance below 3.21 also drops every label past the first at creation.
 Reporting is the whole remedy, since GitHub accepts a labels `PATCH` and discards it.
+Like the v1 rollup it is advisory — it does **not** gate `Ready`, since the gateway's own AGC control plane can be healthy while one tenant's set is impaired.
+The GMC watches bound `RunnerSet`s (predicated on a change to a set's impaired signature, dropping high-frequency `activeSessions`/ `pendingJobs` churn) so a child's health change refreshes the parent promptly.
 
-`WorkersNotStarting` (a bound worker pod the kubelet cannot start) is excluded too, although `WorkersUnschedulable`, which reports a stuck pod the same way, rolls up.
+`WorkersNotStarting` (a bound worker pod the kubelet cannot start) is excluded too, although `WorkersUnschedulable`, which reports a stuck pod without deciding either, rolls up.
 Under its `PodsNotStarting` reason, `WorkerCapacityDeclined` states the identical fact and is not impairing, so rolling up the ungated twin while the gated one stays out would make a set degraded at the gateway precisely because its operator did not opt into `spec.capacityGate`, and undegraded the moment they did.
 Do not lean on `WorkerQuotaExceeded` staying out as a precedent here: read the impairing list and its organizing principle is closer to fault versus saturation than to advisory versus deciding, which would put an image that will not pull on the same side as `RunnerVersionTooOld`.
 The twin is the argument that settles it.
-Like the v1 rollup it is advisory — it does **not** gate `Ready`, since the gateway's own AGC control plane can be healthy while one tenant's set is impaired.
-The GMC watches bound `RunnerSet`s (predicated on a change to a set's impaired signature, dropping high-frequency `activeSessions`/ `pendingJobs` churn) so a child's health change refreshes the parent promptly.
 
 **Observed runner version on the `RunnerSet` (Q792).** Q715 judges the worker image *reference* against GitHub's enforced minimum, so a digest-only or custom tag reports `WorkerImageVersionUnknown`: the reference declares no version and the AGC asks GitHub nothing.
 The injected wrapper has always read the real version from the runner's own dependency manifest, and only logged it.
@@ -729,7 +729,7 @@ Revoking a grant deletes it.
 That is one mechanism doing two jobs rather than a second mechanism invented for the purpose.
 
 The GMC's egress rules toward a remote proxy also skip any reference the provider has not consented to.
-That filter is defence in depth, since the provider's ingress policy is what admits the traffic: an egress rule for an unconsented reference would open nothing, but would misreport intent in a policy an operator reads.
+That filter is defense in depth, since the provider's ingress policy is what admits the traffic: an egress rule for an unconsented reference would open nothing, but would misreport intent in a policy an operator reads.
 
 A gateway's `defaultProxyRef` is resolved by the GMC, which can read the remote `EgressProxy`, but the AGC pod it provisions still takes its proxy CA from the projection (Q1209).
 A pod can mount neither a Secret nor a ConfigMap from another namespace, and the proxy's TLS Secret exists only in the provider's.

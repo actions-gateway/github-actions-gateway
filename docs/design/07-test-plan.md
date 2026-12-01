@@ -305,7 +305,7 @@ The real broker has no such state — work stays in the pool until a session pol
 With it on, `GET /message` no longer drops a delivered job; it leases it, holding it out of circulation until one of two things happens.
 `acquirejob` claims it, and it is never delivered again, even if the runner then abandons it at the worker ceiling: that is GitHub keeping an acquired job, whose unrenewed lock is cancelled rather than handed to a sibling, which is the assumption the gate is designed around.
 Or the lease expires unclaimed and the job returns to the owner's pool for redelivery: that is GitHub returning a delivered but unacquired job, one the gate skipped for lack of capacity, so a skipped job is not lost.
-`GET /control/jobstats?requestId=<runner_request_id>` reports a job's deliveries, leases and acquisitions.
+`GET /control/jobstats?requestId=<runner_request_id>` reports how many times a job was delivered and whether it is leased and acquired.
 It is off by default, leaving the immediate-dequeue model the other specs rely on unchanged, and owner-scoped like the single-use simulation so it does not disturb specs running in parallel.
 
 **The run-conclusion gate on re-runs.** The fake models this GitHub behaviour as well (Q517): a run marked not-yet-concluded (`POST /control/runstate?run=<id>&concluded=false`) refuses `rerun-failed-jobs` with the measured `403 This workflow is already running` answer real GitHub gives until it concludes the run — the refusal the AGC's Q503 retry loop keys on and the gap that let a fire-once-and-give-up recovery pass every fake-backed tier while failing live.

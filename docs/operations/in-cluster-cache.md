@@ -90,7 +90,7 @@ Run a workflow that saves and then restores a cache on the tenant's runners, and
 - **Network.** Worker pods may reach the server on port 3000, and no other pod may, nor the API server's service proxy.
   The server's own egress is open, because it checks every token against GitHub's signing keys and forwards non-cache calls to GitHub.
 - **Security.** Token validation is on and the management API is off.
-  The server takes each job's cache scope from the job's signed `ACTIONS_RUNTIME_TOKEN`, which is the whole defence against an untrusted pull request writing a scope it was not granted, so never set `SKIP_TOKEN_VALIDATION`.
+  The server takes each job's cache scope from the job's signed `ACTIONS_RUNTIME_TOKEN`, which is the whole defense against an untrusted pull request writing a scope it was not granted, so never set `SKIP_TOKEN_VALIDATION`.
   The management API, `/management-api` in the server's v10, stays off because `MANAGEMENT_API_KEY` is unset.
   The pod runs as a non-root user with a read-only root filesystem and no capabilities.
 

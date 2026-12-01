@@ -772,7 +772,7 @@ Exit 2 is different and is never a finding about the release: the check itself c
 Using the derivation rather than a path list of its own means an added image or chart is covered with nothing to update.
 Two differences from the floor follow from the question:
 
-- **A `_test.go` file does not count.** The toolchain never compiles one into a released binary, so a test-only change leaves every artifact byte for byte the same, and counting it would cost a candidate nothing required.
+- **A `_test.go` file does not count.** The toolchain never compiles one into a released binary, so a test-only change leaves every artifact byte for byte the same, and counting it would cost a release candidate that nothing required.
 - **The `Dockerfile` counts when a published stage differs between the window's two ends**, so an edit reverted inside the window is correctly no change.
 
 **`publish.yml` asks the same question at the tag, and it asks the other half too.** The pre-flight above takes the validated commit as an argument, so it is only as good as whichever candidate you name; the `validated-candidate` job derives that commit from the CI gate's evidence, so it also refuses a release line where *no* candidate was ever validated ([the verdict](#the-gate-records-its-verdict-and-publish-reads-it)).
@@ -1653,7 +1653,7 @@ The first two controls protect *who* runs the pipeline and *how* signatures are 
 - **Release images build every layer from source, with no build cache.** A `cache-from: type=gha` would let layers of a signed, released image be served from the GitHub Actions BuildKit cache that pull-request builds populate, rather than from the tagged source.
   A poisoned cache entry, which any pull-request build can write, would then be baked into the release and keyless-signed as the publish identity.
   `no-cache: true` in `publish.yml` closes that surface.
-  It costs a few minutes per image, because the release build then compiles the Dockerfile's whole `deps` stage, which exists to make the e2e build's cache reusable; that is the price of e2e exercising the same Dockerfile the release builds from.
+  Measured on the smaller images (proxy, worker, wrapper), it costs a couple of minutes each, well inside the job's 30-minute timeout, because the release build then compiles the Dockerfile's whole `deps` stage, which exists to make the e2e build's cache reusable; that is the price of e2e exercising the same Dockerfile the release builds from.
 - **Vendored dependencies are gated against `go.sum`.** Images build with `go build -mod=vendor`, but `-mod=vendor` only checks `vendor/modules.txt` consistency — it never verifies that the vendored *source* matches the hashes in `go.sum`.
   A malicious or accidental edit under `vendor/` (or `tools/vendor/`) would otherwise compile straight into the signed release images.
   The `vendor-check` job (in `unit-test.yml`, single source of truth `make vendor-check` → `scripts/go/vendor-check.sh`) re-runs the workspace-vendor flow — which re-fetches every module verified against `go.sum` — and fails on any diff against the committed trees.

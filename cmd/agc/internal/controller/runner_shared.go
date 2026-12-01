@@ -193,7 +193,7 @@ func reconcileRateLimiter() workqueue.TypedRateLimiter[reconcile.Request] {
 // worker pods (those carrying labelKey: LabelRunnerGroup on v1, LabelRunnerSet on v2)
 // and to the events that carry new status for the owning CR: Create, Delete,
 // phase-changing Updates, and four Update edges that change no phase: a newly added
-// DisruptionTarget, a container restart, a job start stamped after a failure, and a
+// preemption DisruptionTarget, a container restart, a job start stamped after a failure, and a
 // memory-limit reason. Generic events and every other Update are dropped. Why each
 // edge: docs/design/04-operational-flows.md, "Why re-running a preempted job is
 // not a double report".

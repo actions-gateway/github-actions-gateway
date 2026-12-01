@@ -173,7 +173,8 @@ spec:
         # Page: worker pods bound to a node and the kubelet cannot start them
         #
         # Never counts a pod WorkersUnschedulable counts; why the two are
-        # separate and why `for` is 10m: docs/operations/observability-alerting.md.
+        # separate and why `for` is 10m: docs/operations/observability-alerting.md,
+        # "Recommended Alert Rules".
         - alert: ActionsGatewayWorkersNotStarting
           expr: |
             actions_gateway_runnerset_workers_not_starting == 1
