@@ -2,7 +2,7 @@
 
 Q1433 had two halves.
 The mechanical one, dropping finished backlog IDs and other provenance from comments, ran as a series of per-area sweeps from 2026-11-28.
-This plan scopes the other one: comment blocks longer than [code-comments.md](../development/code-comments.md#length) allows, whose content has to land somewhere before the comment shrinks, plus the two gating questions the row leaves open.
+This plan scopes the other one: comment blocks longer than [code-comments.md](../../development/code-comments.md#length) allows, whose content has to land somewhere before the comment shrinks, plus the two gating questions the row leaves open.
 
 It measures the standing tree, cuts the work into pull requests (PRs) one worker can finish, and puts two decisions to the maintainer with the numbers beside them.
 Nothing in source changes in the PR that adds this page.
@@ -76,7 +76,7 @@ Counted per file rather than per block, 301 of 353 shell headers exceed ten line
 Go doc comments have no number to exceed.
 Of 4,185, 441 run to ten lines or more and 138 to eighteen or more; the longest is 140 lines, the package comment of `test/fakegithub/main.go`.
 
-As a cross-check on the instrument, Go non-test blocks of ten lines or more come to 530 here against the 550 that [code-comments.md](../development/code-comments.md#where-this-repos-comments-stand) measured on 2026-11-27 at `036f6ccc9`.
+As a cross-check on the instrument, Go non-test blocks of ten lines or more come to 530 here against the 550 that [code-comments.md](../../development/code-comments.md#where-this-repos-comments-stand) measured on 2026-11-27 at `036f6ccc9`.
 The difference is unreconciled: this count leaves out directive lines, and that page does not say how it delimited a block.
 
 **Where the long blocks are.** This plan scopes the burn-down to blocks of ten lines or more outside the exempt kinds, 1,447 blocks holding 28,574 lines, and the slices below are cut from this table.
@@ -191,7 +191,7 @@ And `docs/design/` received 6 of the 414 unique lines counted across the sample 
 
 ## The slices
 
-Route is read from [`.claude/merge-posture.md`](../../.claude/merge-posture.md) on 2026-11-29: `docs/design/**`, `docs/operations/**`, `.github/workflows/**`, `.github/actions/**`, `scripts/agent/**`, `devtools/agent/**`, `charts/**`, `cmd/*/config/**`, the `api/` CRD trees, `hooks/**`, `mk/gate-lists.mk`, `mkdocs.yml` and `docs/assets/**` route to the maintainer; `docs/development/`, `docs/plan/`, `docs/queue/` and the rest of the tree route to an agent.
+Route is read from [`.claude/merge-posture.md`](../../../.claude/merge-posture.md) on 2026-11-29: `docs/design/**`, `docs/operations/**`, `.github/workflows/**`, `.github/actions/**`, `scripts/agent/**`, `devtools/agent/**`, `charts/**`, `cmd/*/config/**`, the `api/` CRD trees, `hooks/**`, `mk/gate-lists.mk`, `mkdocs.yml` and `docs/assets/**` route to the maintainer; `docs/development/`, `docs/plan/`, `docs/queue/` and the rest of the tree route to an agent.
 The `session-review-mode` skill's `scripts/merge-posture.py --route` is the authority per PR (it is not in this repo, and `.claude/merge-posture.md` names it by the skill's path); this column is the prediction.
 
 **The rule that makes Phase A parallel.** An A2 slice edits no doc page except its own ledger section on this one.
@@ -243,7 +243,7 @@ It does its own moves, since nothing runs beside it.
 | C-go | The Go in-body cap, if built | `code-comments.md` § What enforces this | Maintainer (`mk/gate-lists.mk`) | Any time, but not beside C-header: both edit the same section |
 | Z | Re-run the census, refresh `code-comments.md`'s table and figures, close the row | `code-comments.md` | Agent | Last |
 
-**A1-agent cannot shrink two of its three starting-set headers here.** `scripts/agent/pr-mergeability-watch.py` and `scripts/agent/pr-requeue-eligible.py` are unmodified copies of files in the skills repo, held byte for byte by `make vendored-skills-check` ([skills.md](../development/skills.md#vendored-from-the-skills-repo)).
+**A1-agent cannot shrink two of its three starting-set headers here.** `scripts/agent/pr-mergeability-watch.py` and `scripts/agent/pr-requeue-eligible.py` are unmodified copies of files in the skills repo, held byte for byte by `make vendored-skills-check` ([skills.md](../../development/skills.md#vendored-from-the-skills-repo)).
 Their headers shrink upstream and arrive by re-vendor, or stay long and are named as kept; `local-throttle.sh` and the rest of the slice are unaffected.
 The same holds for the rows above that send the pair's rationale to `parallel-dispatch.md`: copying it there is an edit this repo can make, and removing it from the header is not.
 The starting-set figures for the pair are also stale, since a re-vendor on 2026-11-30 replaced both files: counted as the table counts them, their module docstrings span 103 and 73 lines at `f54191f0c`, against 78 and 73 when it was measured, so only `pr-mergeability-watch.py`'s grew.
@@ -278,7 +278,7 @@ What a slice left long on purpose, each for a reason the next phase has to know:
   The two watch scripts are unmodified copies, so they shrink upstream and arrive by re-vendor; `queue.py` already carries a declared local edit in `scripts/ci/vendored-skills.tsv`, so a local shrink under a new declared digest is open to it too.
 - **`cmd/agc/main.go`**, six blocks holding 106 lines, one of them a 25-line in-body block.
   A2-3 left the file alone because an open draft PR, #2084, rewrites it.
-- **CRD type comments under `api/v2/`.** The exemption on [code-comments.md](../development/code-comments.md) names field godoc, and the type-level comments render into [`docs/reference/api.md`](../reference/api.md) the same way, so A2-ship kept them: 10 of the 15 long blocks left under `api/` sit in `api/v2/*_types.go`, the longest the 70-line one above `PodScheduling`.
+- **CRD type comments under `api/v2/`.** The exemption on [code-comments.md](../../development/code-comments.md) names field godoc, and the type-level comments render into [`docs/reference/api.md`](../../reference/api.md) the same way, so A2-ship kept them: 10 of the 15 long blocks left under `api/` sit in `api/v2/*_types.go`, the longest the 70-line one above `PodScheduling`.
 - **Blocks the ledger holds.** A block whose rationale is [logged](#phase-b-ledger) stays long until Phase B moves it.
 
 Three things the slices met that this plan did not predict:
