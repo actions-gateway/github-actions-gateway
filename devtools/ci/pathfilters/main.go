@@ -4,8 +4,8 @@
 // `on.push.paths` and `on.pull_request.paths` lists.
 //
 // A `filters:` value is a YAML string whose contents are themselves YAML, so
-// it is parsed twice, with a YAML parser both times: `|`, `|-`, flow style and
-// an anchor all read the same.
+// it is parsed twice, by a YAML parser both times and never by indentation:
+// `|-`, flow style and an anchor are all valid spellings of the block.
 //
 // Usage:
 //

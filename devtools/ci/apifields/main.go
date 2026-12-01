@@ -29,7 +29,7 @@
 //	        method call
 //
 // Uses in `zz_generated.*` and `conversion.go` do not count, and test files are
-// not loaded: all three touch every field by construction.
+// not loaded: each would satisfy the gate for a field no controller looks at.
 //
 // A field with no qualifying use is a finding unless the baseline file lists
 // it, in the form the finding prints; a baseline entry whose field now has a

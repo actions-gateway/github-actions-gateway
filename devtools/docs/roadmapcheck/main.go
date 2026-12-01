@@ -530,8 +530,8 @@ type statusRow struct {
 }
 
 // storeRows reads the backlog store into the two sets the roadmap rules
-// distinguish: live items, and parked ones. Labels are rendered into one
-// backticked cell, the form gateVersions and adopterFacingLabelRE match.
+// distinguish: live items, and parked ones. Labels are rendered as a table
+// cell of backticked words, the form gateVersions and adopterFacingLabelRE match.
 //
 // labelled reports whether any item carried labels at all, which is what
 // separates "nothing is gated" from "the field moved and rules 7-8 now check
