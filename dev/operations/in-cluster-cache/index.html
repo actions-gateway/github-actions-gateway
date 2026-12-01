@@ -3055,6 +3055,8 @@ The worker's default <code>NO_PROXY</code> exempts <code>svc.cluster.local</code
 <li><strong>Network.</strong> Worker pods may reach the server on port 3000, and no other pod may, nor the API server's service proxy.
   The server's own egress is open, because it checks every token against GitHub's signing keys and forwards non-cache calls to GitHub.</li>
 <li><strong>Security.</strong> Token validation is on and the management API is off.
+  The server takes each job's cache scope from the job's signed <code>ACTIONS_RUNTIME_TOKEN</code>, which is the whole defense against an untrusted pull request writing a scope it was not granted, so never set <code>SKIP_TOKEN_VALIDATION</code>.
+  The management API, <code>/management-api</code> in the server's v10, stays off because <code>MANAGEMENT_API_KEY</code> is unset.
   The pod runs as a non-root user with a read-only root filesystem and no capabilities.</li>
 </ul>
 <h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h2>

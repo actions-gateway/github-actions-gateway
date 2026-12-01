@@ -1153,6 +1153,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#what-the-agcs-namespaced-grants-are-for" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the AGC's namespaced grants are for
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-agcs-cluster-scoped-read-surface" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3362,6 +3373,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#what-the-agcs-namespaced-grants-are-for" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the AGC's namespaced grants are for
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-agcs-cluster-scoped-read-surface" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4205,6 +4227,56 @@ The budget is no bound against such a writer, because it is stored in the same C
 Where every principal with ConfigMap update or pod patch in the namespace can also read the App key Secret or create a pod under the AGC ServiceAccount, the writer could mint the token itself and nothing is crossed.</p>
 <p><strong>Accepted residual.</strong> A principal holding ConfigMap update or pod patch in a tenant namespace and not the App key can re-run or force-cancel any run that tenant's installation reaches.
 Grant those verbs as you would the App key.</p>
+<h3 id="what-the-agcs-namespaced-grants-are-for">What the AGC's namespaced grants are for<a class="headerlink" href="#what-the-agcs-namespaced-grants-are-for" title="Permanent link">&para;</a></h3>
+<p>Every grant in <code>agc-tenant-role</code> is confined to the tenant namespace by its <code>RoleBinding</code>, and several are narrower than the reconciler's work would suggest.
+The reason for each narrow one:</p>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Verbs</th>
+<th>Why it is that narrow</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>serviceaccounts</code></td>
+<td><code>get</code></td>
+<td>The worker-image registry read presents the worker ServiceAccount's <code>imagePullSecrets</code> when the pod template names none (<a href="#the-registry-read-behind-runnerversiontooold">below</a>).</td>
+</tr>
+<tr>
+<td><code>configmaps</code></td>
+<td><code>get</code>, <code>create</code>, <code>update</code></td>
+<td>The per-<code>RunnerSet</code> guard ConfigMap that persists a scale-set listener's concluded-job state across a hard kill. Reads are uncached, with no informer, so there is no <code>list</code> or <code>watch</code>; the ConfigMap is owner-referenced to its <code>RunnerSet</code>, so deletion is the garbage collector's.</td>
+</tr>
+<tr>
+<td><code>pods</code></td>
+<td><code>get</code>, <code>list</code>, <code>watch</code>, <code>create</code>, <code>patch</code>, <code>delete</code>; <code>pods/status</code> <code>get</code></td>
+<td><code>patch</code> writes metadata-only annotation stamps: the reaper's deletion-reason mark, the scale-set eviction-recovery claim, and the job-completed-at reap deadline. Never a spec or status write.</td>
+</tr>
+<tr>
+<td><code>events</code>, core group</td>
+<td><code>get</code>, <code>list</code>, <code>create</code>, <code>patch</code></td>
+<td><code>create</code> and <code>patch</code> are needed in both groups, because the recorder writes <code>events.k8s.io/v1</code> Events, which a core-only grant leaves silently 403'd. <code>get</code> and <code>list</code> serve the capacity gate's elastic-cluster path, which reads a stuck worker pod's own Events to learn whether the cluster autoscaler declined to add a node for it; without them that path fails open, never gating, rather than erroring. They are core-only because the two groups serve one underlying store. <code>watch</code> is withheld, because the reads are field-selected to one pod at a time, uncached, with no Event informer.</td>
+</tr>
+<tr>
+<td><code>events</code> (<code>events.k8s.io</code>)</td>
+<td><code>create</code>, <code>patch</code></td>
+<td>As above.</td>
+</tr>
+<tr>
+<td><code>resourcequotas</code></td>
+<td><code>get</code>, <code>list</code>, <code>watch</code></td>
+<td>Read to compute the <code>WorkerQuotaPressure</code> and <code>WorkerQuotaExceeded</code> conditions, against the worker pool's footprint. The quota is platform-owned, and the AGC never creates or mutates it.</td>
+</tr>
+<tr>
+<td><code>pods</code> (<code>metrics.k8s.io</code>)</td>
+<td><code>get</code>, <code>list</code></td>
+<td>The worker usage sampler lists <code>PodMetrics</code> for per-<code>RunnerSet</code> CPU and memory peaks for right-sizing. <code>PodMetrics</code> are namespaced, so the binding scopes this to the tenant namespace, and the sampler degrades gracefully when metrics-server is absent.</td>
+</tr>
+</tbody>
+</table>
+<p>The two cluster-scoped kinds are the next section's.</p>
 <h3 id="the-agcs-cluster-scoped-read-surface">The AGC's cluster-scoped read surface<a class="headerlink" href="#the-agcs-cluster-scoped-read-surface" title="Permanent link">&para;</a></h3>
 <p>The AGC's cache and RBAC are namespace-scoped by design: the GMC binds the <code>agc-tenant-role</code> <code>ClusterRole</code> with a per-tenant <strong><code>RoleBinding</code></strong>, so every grant in it is confined to the tenant namespace.
 Two kinds the AGC genuinely depends on are cluster-scoped, and a <code>RoleBinding</code> cannot authorize those — they are bound separately, and cluster-wide, by the per-gateway <code>agc-clusterrunnertemplate-reader</code> <code>ClusterRoleBinding</code>:</p>
@@ -4225,7 +4297,7 @@ Two kinds the AGC genuinely depends on are cluster-scoped, and a <code>RoleBindi
 <tr>
 <td><code>runtimeclasses</code> (<code>node.k8s.io</code>)</td>
 <td><code>get</code>/<code>list</code>/<code>watch</code></td>
-<td>A worker pod's <code>ResourceQuota</code> charge includes its <code>RuntimeClass</code> <code>overhead.podFixed</code> (<code>250m</code>/<code>160Mi</code> on the reference Kata shape), and that value exists only on the cluster-scoped object — not on the pod template (Q450).</td>
+<td>A worker pod's <code>ResourceQuota</code> charge includes its <code>RuntimeClass</code> <code>overhead.podFixed</code> (<code>250m</code>/<code>160Mi</code> on the reference Kata shape), and that value exists only on the cluster-scoped object — not on the pod template (Q450). Without it the quota conditions, the pre-claim gate, and the scale-set capacity integer all under-count a Kata worker.</td>
 </tr>
 </tbody>
 </table>
@@ -4359,6 +4431,8 @@ Q1350 bounds FQDN mode to the storage clusters that host GitHub's accounts rathe
 Today the opt-ins that exist shrink the residual without closing it: an FQDN-mode proxy admits names rather than Azure's address space, which still leaves every storage account reachable through the wildcard, and an <a href="../network-architecture/#worker-egress-to-allowlisted-non-github-destinations-opt-in-q242-g1">in-cluster mirror</a> covers what jobs fetch.</p>
 <h3 id="the-registry-read-behind-runnerversiontooold">The registry read behind <code>RunnerVersionTooOld</code><a class="headerlink" href="#the-registry-read-behind-runnerversiontooold" title="Permanent link">&para;</a></h3>
 <p>The AGC reads the worker image out of its registry to learn the runner version it ships (Q988): a manifest GET, an index GET for a multi-arch reference, and a streamed blob GET per layer scanned, topmost first, until <code>bin/Runner.Listener.deps.json</code> turns up.
+It reads that file, the one the wrapper reads, because it is the only version record the image carries: the config blob's <code>org.opencontainers.image.version</code> label is the Ubuntu base's (<code>24.04</code> on <code>ghcr.io/actions/actions-runner:2.335.1</code>, measured 2026-09-07), and the image history names no tarball, since the runner arrives by <code>COPY</code> from a build stage.
+The client speaks the OCI distribution API with the Go standard library alone, the token exchange for a challenging registry included, which keeps a vendored registry library out of the tree.
 It is the attestable counterpart of the wrapper's self-report (<code>observedRunnerVersion</code>, Q792), and the trust argument is the one the tag already rests on: both are tenant-authored, and the registry copy is the stronger, because it is immutable once addressed by digest and nothing running inside the container can rewrite it.
 That is what lets the reading move the condition where the self-report deliberately does not.</p>
 <p>Three properties bound what the read can cost or leak:</p>
@@ -4952,6 +5026,7 @@ A stray <code>kubectl apply</code> of an older namespace manifest — or one tha
 But a <em>deliberate</em> relaxation — for example rolling back a <code>baseline → restricted</code> hardening attempt that turned out to break the tenant's pods at admission — needs only a two-field edit on the namespace (set the annotation, set the label), not a recreate.
 Requiring the explicit annotation keeps the relaxation auditable while keeping the safe direction (hardening) cheap and the unsafe direction (relaxing) intentional.</p>
 <p>The check is a ValidatingAdmissionPolicy because the label and the annotation it reads both live on the namespace being admitted, so <code>object</code> and <code>oldObject</code> hold everything it needs.
+A policy runs in the API server, so there is no webhook pod whose availability the check depends on.
 It ships in the Helm chart (<code>charts/actions-gateway/templates/namespace-security-profile-guard.yaml</code>, gated on <code>admissionPolicy.enabled</code>).
 (<code>gitHubAppRef.name</code> is deliberately left mutable: changing it is the supported credential-rotation mechanism — see §3.2.)</p>
 <p>This is a guard against <em>accidental/silent</em> downgrade, not an absolute boundary: anyone who can write the namespace's labels and annotations is trusted to relax the profile on purpose, and one with direct namespace <code>patch</code> rights could edit the PSA labels regardless.

@@ -3578,6 +3578,8 @@ Q360 ships two opt-ins that hand that judgement to a Vertical Pod Autoscaler ins
 <p>Upstream's fourth value, <code>Auto</code>, is deliberately <strong>not</strong> exposed.
 It is an alias whose actuation mechanism is version-dependent (today it evicts like <code>Recreate</code>; in-place pod resize is still alpha), so a gateway pinned to <code>Auto</code> would silently change its restart behavior on a VPA upgrade.
 Naming <code>Recreate</code> makes the eviction explicit.</p>
+<p>The GMC addresses the <code>autoscaling.k8s.io</code> kinds as unstructured objects, as it does the CNI-native FQDN policies and the tenant ServiceMonitors, so it takes no compile-time dependency on the autoscaler's API module.
+Those CRDs are an optional add-on, so every path that touches them first checks they are installed, and treats any residual <code>NoMatch</code> as not installed (<a href="#e112-when-the-vpa-crds-are-absent">E.11.2</a>).</p>
 <h3 id="e111-precedence-against-agcresources">E.11.1. Precedence against <code>agcResources</code><a class="headerlink" href="#e111-precedence-against-agcresources" title="Permanent link">&para;</a></h3>
 <p>Both <code>agcResources</code> and the autoscaler influence the AGC container's resources, so the division is fixed and explicit rather than last-writer-wins.
 <strong>They compose; they do not compete.</strong></p>

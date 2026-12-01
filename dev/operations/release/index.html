@@ -2678,6 +2678,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#the-gates-ci-identity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The gate's CI identity
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-gate-records-its-verdict-and-publish-reads-it" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2743,6 +2754,17 @@
     <span class="md-ellipsis">
       
         Confirming the cluster is actually at rest
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#stopping-the-dogfood-cluster-and-deleting-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stopping the dogfood cluster, and deleting it
       
     </span>
   </a>
@@ -3335,6 +3357,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#the-gates-ci-identity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The gate's CI identity
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-gate-records-its-verdict-and-publish-reads-it" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3400,6 +3433,17 @@
     <span class="md-ellipsis">
       
         Confirming the cluster is actually at rest
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#stopping-the-dogfood-cluster-and-deleting-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stopping the dogfood cluster, and deleting it
       
     </span>
   </a>
@@ -4007,9 +4051,13 @@ Run it before every stable (<code>vX.Y.Z</code>) cut, patch releases included; s
 A patch line cuts and validates its own candidate like any other release: <code>publish.yml</code> refuses a stable tag whose line has no candidate validated in CI, and there is no patch exemption (<a href="#the-gate-records-its-verdict-and-publish-reads-it">the verdict</a>).</p>
 <p>The dogfood scripts pin GAG to any published ref via <code>GAG_IMAGE_TAG</code>, which resolves both as an image tag (<code>ghcr.io/actions-gateway/{gmc,agc,proxy,wrapper}:&lt;ref&gt;</code>) and as a git ref (for the matching CRDs) — an RC tag satisfies both by construction.</p>
 <p><strong>Pushing a candidate tag also starts the gate in CI.</strong> <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/validate-candidate.yml"><code>validate-candidate.yml</code></a> dispatches the gate on <code>main</code> for the tag, and the run waits for approval in the <code>dogfood-validation</code> environment: open the run, choose <strong>Review deployments</strong>, tick the environment, and approve.
-It runs the same script from a GitHub-hosted runner with no stored credential; how that identity is set up and bounded is in the <a href="../../plan/archive/q880-ci-release-validation/">Q880 plan</a>.</p>
-<p>The tag also starts <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/publish.yml"><code>publish.yml</code></a> from the same push, so the gate's first step waits for that run (up to 45 minutes) and fails if it concluded anything but <code>success</code> or never finished, before taking any cloud access (Q1162).
-A gate that fails there says the publish needs attention, not the candidate: fix or re-run <code>publish.yml</code> for the tag, then re-run the gate.</p>
+It runs the same script from a GitHub-hosted runner with no stored credential, under the identity <a href="#the-gates-ci-identity">below</a>.</p>
+<p>The tag also starts <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/publish.yml"><code>publish.yml</code></a> from the same push, and nothing else orders the gate's deploy after the images it pulls: a deploy that wins that race fails <code>kubectl rollout status</code>, which says nothing about the candidate.
+So the gate's first step waits for that run's image jobs (up to 45 minutes), and fails on a red or cancelled one, or on a wait that runs out, before taking any cloud access (Q1162).
+It does not wait for <code>chart-publish</code>, because the deploy reads only the images.
+In CI, the legs that read what <code>chart-publish</code> produces, the Release assets the CRD smoke and the storage sweep download and the OCI chart the storage sweep pulls, first wait for the whole run to succeed, so a red <code>chart-publish</code> stops the gate there.
+Both waits find the run by the tag's name and commit and the push event, so neither a manual dispatch nor a sibling tag on the same commit can stand in for it.
+A gate that fails at either wait says the publish needs attention, not the candidate: fix or re-run <code>publish.yml</code> for the tag, then re-run the gate.</p>
 <p><strong>Only the CI run produces a verdict <code>publish.yml</code> accepts.</strong> Run the gate locally to diagnose or to iterate on the gate itself; a local run records nothing a stable tag can use.
 A local gate and a CI one read the same lease, so whichever starts second refuses rather than resizing the cluster under the first (<a href="#a-killed-gate-is-reclaimed-by-the-next-one">why</a>).</p>
 <p><strong>One command runs the whole gate</strong>, with nothing to type at it after the first confirmation.
@@ -4026,6 +4074,24 @@ Past that the gate fails with exit 124, names the run, and tears the cluster bac
 <strong>The run itself keeps going on GitHub</strong> — the deadline releases the nodes the <em>gate</em> is holding, not the ones the run is queued for, so cancel the run by hand if it is genuinely wedged.
 A healthy leg finishes in 25–33 minutes; raise the variable rather than removing the bound if yours is legitimately slower.</p>
 <p>The gate also checks every local tool it needs up front — including the pinned <code>cosign</code> the final CRD-smoke leg verifies with (<code>make cosign</code> downloads it to <code>.build/cosign</code>; <code>COSIGN=&lt;path&gt;</code> overrides) — so a missing binary fails the run before it spends anything, not 25 minutes in.</p>
+<h5 id="the-gates-ci-identity">The gate's CI identity<a class="headerlink" href="#the-gates-ci-identity" title="Permanent link">&para;</a></h5>
+<p><strong>The CI gate holds no stored credential.</strong> The job proves who it is with its own GitHub OIDC token, which Workload Identity Federation exchanges for a short-lived token of one service account.
+A service-account key would contradict the no-PEM workload identity this project ships, so none exists.
+<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/dogfood/ci-identity-setup.sh"><code>scripts/dogfood/ci-identity-setup.sh</code></a> creates the pool, the provider, the service account and the GitHub environment, and is idempotent.</p>
+<p><strong>The trust boundary is enforced on the GCP side, where no repository setting can loosen it:</strong></p>
+<ul>
+<li>The provider accepts a token only when it carries this repository's and its owner's numeric IDs, which survive a rename, the <code>dogfood-validation</code> environment claim, and a <code>job_workflow_ref</code> naming <code>validate-candidate.yml</code> on <code>main</code>.
+  No other workflow, and no other branch or tag, can exchange a token.</li>
+<li>Only that environment's principals may impersonate the service account.</li>
+</ul>
+<p>That is why <code>validate-candidate.yml</code> has two jobs.
+A tag push runs the tag's own copy of the workflow, and a tag can be cut from any commit, so the <code>dispatch</code> job holds no cloud access at all: it dispatches <code>validate</code> on <code>main</code> with the tag as input.
+The gate then runs <code>main</code>'s scripts against the tag's signed artifacts, as the local gate always has.</p>
+<p><strong>The GitHub environment is a second layer.</strong> It admits only <code>main</code> and <code>v*-rc.*</code> tags, and its jobs wait for a named reviewer.
+That reviewer is the same account <code>gh</code> authenticates as, so approving is a click, not a second person.
+The setup script creates the environment before any GCP write, because a workflow naming a missing environment creates it with no protection rules at all.</p>
+<p>The service account's roles are what the gate's <code>gcloud</code> and <code>kubectl</code> calls need: it resizes node pools, updates the cluster, writes the GMC's Helm release and the CRDs, and reads the project's CPU quota and managed instance groups.
+The runner is GitHub-hosted, never dogfood, because the gate scales the dogfood cluster from zero and redeploys the gateway its own runners depend on.</p>
 <h5 id="the-gate-records-its-verdict-and-publish-reads-it">The gate records its verdict, and publish reads it<a class="headerlink" href="#the-gate-records-its-verdict-and-publish-reads-it" title="Permanent link">&para;</a></h5>
 <p>Each CI gate run uploads an artifact, <code>gate-evidence-&lt;attempt&gt;</code>, naming the candidate tag, the commit it points at, and every leg that passed.
 It is uploaded on a failed run too, with the legs that passed before the failure.
@@ -4131,6 +4197,20 @@ That third status is the point: an unreadable project is not an idle one, and on
 The field is output-only and deprecated in the GKE API, and proto3 JSON omits an integer holding its default, so at zero the key is absent from the describe output rather than present and zero. gcloud prints empty for any absent key and exits 0 (measured on 577.0.0), which is also what it prints when the projection never resolved at all.
 At rest and answered-nothing are then the same reading, and the safe-looking one wins: on 2026-08-09, just after a DNS outage, a teardown was nearly reported at rest on it (Q779).
 The instance list has no such hole, because every instance carries a name: an empty list means no instances, and the check reads the probe's own exit status rather than inferring it from the emptiness.</p>
+<h5 id="stopping-the-dogfood-cluster-and-deleting-it">Stopping the dogfood cluster, and deleting it<a class="headerlink" href="#stopping-the-dogfood-cluster-and-deleting-it" title="Permanent link">&para;</a></h5>
+<p><strong><code>scripts/dogfood/stop.sh</code> takes the cluster to 0 nodes and keeps everything inside it</strong>, and <code>start.sh</code> brings it back in about five minutes.
+It routes CI off GAG first, then waits for in-flight workers to drain, and only then scales the system pool to 0.
+The order matters because the system pool carries the tenant AGCs, and an AGC is the only thing that reaps its worker pods: scaling it away with a job in flight strands that job's workers on billable nodes (<a href="../troubleshooting/#workers-left-behind-by-an-agc-that-was-down">troubleshooting.md</a>).
+A drain that does not finish inside <code>DRAIN_TIMEOUT</code> fails the stop rather than scaling down, since leaving the small system pool up costs far less than stranding worker nodes, and it keeps the AGC alive to finish reaping.
+On a timeout it reports why each pod is stuck and whether the drain was moving, because the two take opposite remedies: a converging drain needs a larger <code>DRAIN_TIMEOUT</code>, while a stalled one needs its stuck pods deleted.</p>
+<p>The drain is cluster-wide on purpose.
+The resize evicts every tenant's AGC, so a drain scoped to one namespace would scale down under another tenant's live workers.
+<code>e2e-stop.sh</code> scopes its drain because it deletes one gateway and touches no other tenant.</p>
+<p><strong><code>scripts/dogfood/delete.sh</code> deletes the cluster itself, and that is not a cost saving.</strong> A zonal Standard cluster is free, one per billing account, so a stopped cluster already bills nothing.
+Delete it when the environment is done with for the foreseeable future, when the cluster has drifted (hand-made pools, hand-patched objects) and recreating is the cheapest way back onto the scripted shape, or when the free zonal-cluster slot is wanted for something else.
+Recreating is a full bootstrap, <code>setup.sh</code> and then <code>e2e-setup.sh</code> for the e2e tenant, about 20 minutes, not a resume.</p>
+<p>What survives a delete is what a recreate needs: the GCP project, its billing link, enabled APIs and quota, the GitHub App and its installation, and the App private key in the local Keychain.
+Everything inside the cluster is gone: the GAG control-plane install, every tenant namespace and CR, the cert-manager CA and every certificate minted from it, the per-tenant metrics PKI, the in-cluster GitHub App secret, and every node pool, including any created by hand.</p>
 <h5 id="run-it-detached-the-sentinel-reports-it-back">Run it detached; the sentinel reports it back<a class="headerlink" href="#run-it-detached-the-sentinel-reports-it-back" title="Permanent link">&para;</a></h5>
 <p><strong>This is the default path.</strong> Nobody should spend an hour watching a terminal for a gate built to be walked away from.
 Launch it through <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/agent/record-launch.sh"><code>record-launch.sh</code></a> from a checkout of any post-Q74 ref, with <code>PROJECT</code>/<code>CLUSTER</code>/<code>ZONE</code>/<code>REPO</code> exported (App IDs auto-resolved; the one-time <code>scripts/dogfood/e2e-setup.sh</code> must have run once).
@@ -4380,7 +4460,14 @@ From a detached checkout of the RC tag (<code>git switch --detach vX.Y.Z-rc.N</c
 </tbody>
 </table>
 <p><strong>These are readings, not gates</strong>, recorded under <code>Q539</code> (the last two under <code>Q540</code>) with the soak readings in step 6 and rendered by the same script.
-   A <code>finding</code> on either network reading is a security property failing on the candidate's cluster: read it before promoting, even though the gate passed.
+   A <code>finding</code> on either network reading is a security property failing on the candidate's cluster: read it before promoting, even though the gate passed.</p>
+<p>The readings are taken at once, since the two worker probes each wait out a timeout that is the expected answer.
+   The three on the seed peer run one after another, because <code>p2p-path</code> counts the seed's log lines and the battery's fetches and the <code>CONNECT</code>s add to them.
+   At most three probe pods run together, which with the AGC and two workers fills the e2e tenant's <code>ResourceQuota</code> of six pods.</p>
+<p><strong>The mirror census is a reading too, and never gates.</strong> It resolves every address that reached a registry mirror to a pod or a node, and checks each carries the <code>actions-gateway/component: workload</code> label that the shared topology's ingress rule requires.
+   A client without it predicts breakage for an adopter running the <em>shared</em> topology, not for dogfood, which runs the isolated one, so the gate reports it loudly and continues.
+   The plain Kata leg and this one each take a census, under separate readings, so the second cannot hide the first.
+   It runs in the gate rather than as a step in the e2e workflow because it reads the mirror pods' proxy logs and resolves addresses against the dogfood cluster's own pods and nodes, while the e2e job's <code>kubectl</code> addresses the kind cluster that <code>make e2e</code> stands up.
 10. <strong>Tear down.</strong> <code>scripts/dogfood/e2e-stop.sh</code>, then <code>scripts/dogfood/stop.sh</code> (dogfood scales to 0 at rest).
     <strong>Teardown hands the worker and e2e pools to the cluster autoscaler rather than forcing them to zero</strong>, so the gate can report success with a node still billing for several more minutes.
     Confirm at rest by asking the cluster (<code>scripts/dogfood/ops.sh at-rest</code>), never by reading the gate's own teardown line.</p>
@@ -4399,6 +4486,13 @@ Check rather than classify:</p>
 <p>Exit 1 means the stable tag would ship something no candidate validated.
 Revert it, or cut and validate a new candidate.
 Exit 2 is different and is never a finding about the release: the check itself could not run, so nothing has been measured and the window is still an open question.</p>
+<p><strong>The check reads the shipped surface from <code>semverfloor -ships</code>, the derivation the <a href="#when-to-cut">semver floor</a> uses, but it asks a different question.</strong> The floor reads a commit's type first, so it withholds a <code>build:</code> or <code>docs:</code> commit that edits a shipped file, which is right for choosing a version and wrong for asking whether an artifact moved: the chart README carries no semver weight and still ships.
+Using the derivation rather than a path list of its own means an added image or chart is covered with nothing to update.
+Two differences from the floor follow from the question:</p>
+<ul>
+<li><strong>A <code>_test.go</code> file does not count.</strong> The toolchain never compiles one into a released binary, so a test-only change leaves every artifact byte for byte the same, and counting it would cost a release candidate that nothing required.</li>
+<li><strong>The <code>Dockerfile</code> counts when a published stage differs between the window's two ends</strong>, so an edit reverted inside the window is correctly no change.</li>
+</ul>
 <p><strong><code>publish.yml</code> asks the same question at the tag, and it asks the other half too.</strong> The pre-flight above takes the validated commit as an argument, so it is only as good as whichever candidate you name; the <code>validated-candidate</code> job derives that commit from the CI gate's evidence, so it also refuses a release line where <em>no</em> candidate was ever validated (<a href="#the-gate-records-its-verdict-and-publish-reads-it">the verdict</a>).
 Both halves fail before an image is pushed.
 Running the pre-flight is still worth it, because failing here costs a command and failing there costs a burned tag.</p>
@@ -4406,6 +4500,14 @@ Running the pre-flight is still worth it, because failing here costs a command a
 It closes that issue when a newer candidate covers <code>main</code> again, so an open one means a freeze is broken right now and the check above is about to exit 1.
 Until Q1001 nothing said so: <code>v1.6.0-rc.1</code> was tagged, three Dependabot pull requests merged on top of it, and the first anybody heard was this pre-flight the next morning.
 The watch never blocks a merge, because the merge is not the problem: those bumps were good changes and the answer was a new candidate.</p>
+<p><strong>It runs after the merge rather than as a pull-request check, for two reasons.</strong> Across the 21 candidate windows from <code>v1.0.0-rc.1</code> to <code>v1.6.0</code>, 497 pull requests merged inside one and 112 touched the released surface, against 16 candidates actually invalidated.
+A pull-request check would therefore speak about seven times for each thing worth saying, and 96 of those 112 would report a candidate already dead, to authors who cannot act on it: the one correct response, a new candidate, is the release engineer's either way.
+Windows cover 39% of the repository's tagged lifetime, so this would not be an occasional interruption.
+And creating a tag fires no <code>pull_request</code> event, so a check on that trigger is blind to a candidate cut after the branch last moved: of the 29 firing pull requests since <code>v1.3.0-rc.1</code>, 2 had heads predating the tag they went on to invalidate.
+After the merge, both halves of the question are facts.</p>
+<p>The watch is author-blind: it reads what landed, so a Dependabot merge counts like anyone's.
+It takes the newest prerelease tag as the outstanding candidate rather than the commit a candidate was validated at, so nothing has to be declared; <code>v1.6.0-rc.1</code> was never validated at all, and a check keyed on a recorded validation would have had nothing to key on.
+The check it runs is <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/release/check-candidate-covers-main.sh"><code>scripts/release/check-candidate-covers-main.sh</code></a>.</p>
 <p><strong>Land <a href="#7-bump-the-pinned-release-in-the-docs">step 7</a>'s pin bump on <code>main</code> before you tag a stable release</strong>, and confirm the gate names the version you are about to cut:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a>make<span class="w"> </span>release-pins-check
 </code></pre></div>
@@ -4880,9 +4982,26 @@ The remaining items below are one-time setup or guardrails, not per-release step
 <li><strong>Prerelease annotation — derived, not hand-flipped (Q293).</strong> <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/charts/actions-gateway/Chart.yaml"><code>Chart.yaml</code></a> carries <code>artifacthub.io/prerelease</code>, but its committed value is a <strong>dev placeholder</strong>: <code>publish.yml</code> overrides it with <code>yq</code> before <code>helm package</code>, setting <code>"true"</code> for a <code>0.x</code> or <code>-rc</code>/<code>-alpha</code>/<code>-beta</code> tag and <code>"false"</code> for a stable <code>≥1.0.0</code> tag (same test that sets the Release's <code>--prerelease</code> flag).
   There is <strong>no flip PR</strong> to land before or after a cut.
   The v2 CRD chart and the oom-reporter chart are stamped the same way.</li>
-<li><strong>Artifact Hub listing.</strong> Discoverability metadata (description, keywords, prerelease flag) ships in the chart's own annotations.
-  Ownership verification uses <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/artifacthub-repo.yml"><code>artifacthub-repo.yml</code></a> at the repo root — register the OCI repository in the Artifact Hub control panel, copy the assigned <code>repositoryID</code> into that file, and push it to the registry as the repository-metadata OCI artifact (the file's header documents the exact steps).
-  This is a one-time control-panel action, not part of <code>publish.yml</code>.</li>
+<li>
+<p><strong>Artifact Hub listing.</strong> Discoverability metadata (description, keywords, prerelease flag) ships in the chart's own annotations.
+  Ownership verification uses <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/artifacthub-repo.yml"><code>artifacthub-repo.yml</code></a> at the repo root, which Artifact Hub reads from the registry and matches against the <code>repositoryID</code> it assigned at registration.
+  Until that field is filled, ownership is unverified, but the chart still indexes from its <code>Chart.yaml</code> annotations.
+  This is a one-time control-panel action, not part of <code>publish.yml</code>:</p>
+</li>
+<li>
+<p>In the Artifact Hub control panel, add a repository of kind "Helm charts" with URL <code>oci://ghcr.io/actions-gateway/charts/actions-gateway</code>.</p>
+</li>
+<li>Copy the <code>repositoryID</code> it assigns into <code>artifacthub-repo.yml</code> and commit it.</li>
+<li>
+<p>Push the file to the registry as the repository-metadata OCI artifact:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-52-1" name="__codelineno-52-1" href="#__codelineno-52-1"></a>oras<span class="w"> </span>push<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-52-2" name="__codelineno-52-2" href="#__codelineno-52-2"></a><span class="w">  </span>ghcr.io/actions-gateway/charts/actions-gateway:artifacthub.io<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-52-3" name="__codelineno-52-3" href="#__codelineno-52-3"></a><span class="w">  </span>artifacthub-repo.yml:application/vnd.cncf.artifacthub.repository-metadata.layer.v1.yaml
+</code></pre></div>
+</li>
+<li>
+<p>Trigger a refresh in the control panel; the listing then verifies as owned.</p>
+</li>
 <li><strong>Empty <code>values.yaml</code> digests.</strong> <strong>Do not</strong> commit real <code>sha256:…</code> digests into <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/charts/actions-gateway/values.yaml"><code>values.yaml</code></a>.
   The empty <code>digest</code> fields are the <em>secure default</em>: an unconfigured install fails closed (the GMC rejects floating AGC/proxy tags at startup) until the operator pins a real digest at install time.
   Baking a digest into the shipped chart would defeat that fail-closed posture and immediately go stale.
@@ -4892,7 +5011,7 @@ The remaining items below are one-time setup or guardrails, not per-release step
 <p>The adopter-facing pages transcribe the chart version, the image tag, and the release-notes URL by hand.
 Nothing in the pipeline rewrites them, so after the tag they still advertise the <em>previous</em> release — and a reader following one installs a release behind, digests and all.
 A gate runs the bump instead of remembering it:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-52-1" name="__codelineno-52-1" href="#__codelineno-52-1"></a>make<span class="w"> </span>release-pins-check
+<div class="highlight"><pre><span></span><code><a id="__codelineno-53-1" name="__codelineno-53-1" href="#__codelineno-53-1"></a>make<span class="w"> </span>release-pins-check
 </code></pre></div>
 <p>It resolves the newest stable <code>vX.Y.Z</code> tag and fails with the file and line of every pin that still names an older one, across the five pages that tell a reader which version to install — <code>README.md</code>, <code>docs/index.md</code>, and <code>docs/operations/</code>'s <code>install.md</code>, <code>upgrade.md</code>, and <code>gitops.md</code>.
 Bump each site it reports (charts drop the leading <code>v</code>; <code>gitops.md</code> carries the Argo <code>targetRevision</code> and both Flux forms) and re-run until it is green.</p>
@@ -4901,7 +5020,7 @@ A page that yields <em>no</em> pin at all is a failure rather than a pass, so a 
 <p>Landing the bump is a normal PR; the gate is part of <code>make check</code> and of the <code>doc-links</code> CI workflow, so a stale pin reddens every subsequent PR until it is fixed.
 This step exists because <code>v1.3.0</code> shipped without it: <code>README.md</code>, <code>docs/index.md</code>, and <code>install.md</code> were fixed by hand while <code>upgrade.md</code> and <code>gitops.md</code> kept pointing at <code>1.2.0</code>, and <code>install.md</code>'s own patch-line hint still read <code>1.2.z</code> (Q638).</p>
 <p>The release plan's own row in <a href="../../plan/"><code>docs/plan/README.md</code></a> is the other hand-written claim the tag falsifies, and it is gated the same way:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-53-1" name="__codelineno-53-1" href="#__codelineno-53-1"></a>make<span class="w"> </span>plan-index-check
+<div class="highlight"><pre><span></span><code><a id="__codelineno-54-1" name="__codelineno-54-1" href="#__codelineno-54-1"></a>make<span class="w"> </span>plan-index-check
 </code></pre></div>
 <p>Once <code>vX.Y.0</code> is published, that gate rejects an open marker (❌, 🔲, 🚧) on the <code>release-X.Y.md</code> row.
 Mark it ✅, or ⚠️ if a Queue row genuinely remains, and say what shipped.
@@ -4927,13 +5046,13 @@ Three of the four releases cut since <code>1.0.0</code> published the previous v
 Measured on the live site 2026-08-10: <code>/1.1.0/</code> and <code>/1.2.0/</code> both advertise <code>--version 1.0.0</code>, and <code>/1.4.0/</code> advertised <code>1.3.0</code> together with the <code>v1.3.0</code> CRD manifest URL, as did <code>stable</code> and the root redirect, for the three hours until it was reported.
 <code>v1.3.0</code> is correct only because Q638's hand-fix happened to land before that tag.</p>
 <p>A tag's tree cannot be changed, so the release's own docs are republished from a branch that is the tag plus the bump:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-54-1" name="__codelineno-54-1" href="#__codelineno-54-1"></a>git<span class="w"> </span>switch<span class="w"> </span>-c<span class="w"> </span>release-X.Y<span class="w"> </span>vX.Y.Z
-<a id="__codelineno-54-2" name="__codelineno-54-2" href="#__codelineno-54-2"></a>git<span class="w"> </span>cherry-pick<span class="w"> </span>&lt;the<span class="w"> </span>pin-bump<span class="w"> </span>commit<span class="w"> </span>from<span class="w"> </span>main&gt;
-<a id="__codelineno-54-3" name="__codelineno-54-3" href="#__codelineno-54-3"></a>./scripts/docs/check-release-pins.sh<span class="w">    </span><span class="c1"># must be green on this branch</span>
-<a id="__codelineno-54-4" name="__codelineno-54-4" href="#__codelineno-54-4"></a>git<span class="w"> </span>push<span class="w"> </span>-u<span class="w"> </span>origin<span class="w"> </span>release-X.Y
+<div class="highlight"><pre><span></span><code><a id="__codelineno-55-1" name="__codelineno-55-1" href="#__codelineno-55-1"></a>git<span class="w"> </span>switch<span class="w"> </span>-c<span class="w"> </span>release-X.Y<span class="w"> </span>vX.Y.Z
+<a id="__codelineno-55-2" name="__codelineno-55-2" href="#__codelineno-55-2"></a>git<span class="w"> </span>cherry-pick<span class="w"> </span>&lt;the<span class="w"> </span>pin-bump<span class="w"> </span>commit<span class="w"> </span>from<span class="w"> </span>main&gt;
+<a id="__codelineno-55-3" name="__codelineno-55-3" href="#__codelineno-55-3"></a>./scripts/docs/check-release-pins.sh<span class="w">    </span><span class="c1"># must be green on this branch</span>
+<a id="__codelineno-55-4" name="__codelineno-55-4" href="#__codelineno-55-4"></a>git<span class="w"> </span>push<span class="w"> </span>-u<span class="w"> </span>origin<span class="w"> </span>release-X.Y
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-55-1" name="__codelineno-55-1" href="#__codelineno-55-1"></a>gh<span class="w"> </span>workflow<span class="w"> </span>run<span class="w"> </span>pages<span class="w"> </span>--ref<span class="w"> </span>main<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-55-2" name="__codelineno-55-2" href="#__codelineno-55-2"></a><span class="w">  </span>-f<span class="w"> </span><span class="nv">version</span><span class="o">=</span>X.Y.Z<span class="w"> </span>-f<span class="w"> </span><span class="nv">alias</span><span class="o">=</span>stable<span class="w"> </span>-f<span class="w"> </span><span class="nv">set_default</span><span class="o">=</span><span class="nb">true</span><span class="w"> </span>-f<span class="w"> </span><span class="nv">docs_ref</span><span class="o">=</span>release-X.Y
+<div class="highlight"><pre><span></span><code><a id="__codelineno-56-1" name="__codelineno-56-1" href="#__codelineno-56-1"></a>gh<span class="w"> </span>workflow<span class="w"> </span>run<span class="w"> </span>pages<span class="w"> </span>--ref<span class="w"> </span>main<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-56-2" name="__codelineno-56-2" href="#__codelineno-56-2"></a><span class="w">  </span>-f<span class="w"> </span><span class="nv">version</span><span class="o">=</span>X.Y.Z<span class="w"> </span>-f<span class="w"> </span><span class="nv">alias</span><span class="o">=</span>stable<span class="w"> </span>-f<span class="w"> </span><span class="nv">set_default</span><span class="o">=</span><span class="nb">true</span><span class="w"> </span>-f<span class="w"> </span><span class="nv">docs_ref</span><span class="o">=</span>release-X.Y
 </code></pre></div>
 <p><code>release-X.Y</code> is the tag plus the pin bump and nothing else — verify with <code>git diff --stat vX.Y.Z..release-X.Y</code> before pushing, because anything else on it publishes as documentation of a release that never shipped it.
 Keep the branch: it is the backport line <a href="#patch-releases-and-backports">patch releases</a> already want, and <code>GAG_DOCS_SOURCE_REF</code> points the published version's source links at it.
@@ -4941,7 +5060,7 @@ A release that bumped early still wants that branch for the backport line, cut f
 <p>For a backport patch to an older line, drop <code>-f alias=stable -f set_default=true</code>.
 Those belong to the highest release, and a dispatch applies them verbatim rather than checking (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/pages.yml">pages.yml</a>).</p>
 <p>Then confirm the published pages, not the branch:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-56-1" name="__codelineno-56-1" href="#__codelineno-56-1"></a>make<span class="w"> </span>verify-published-docs<span class="w"> </span><span class="nv">VERSION</span><span class="o">=</span>vX.Y.Z
+<div class="highlight"><pre><span></span><code><a id="__codelineno-57-1" name="__codelineno-57-1" href="#__codelineno-57-1"></a>make<span class="w"> </span>verify-published-docs<span class="w"> </span><span class="nv">VERSION</span><span class="o">=</span>vX.Y.Z
 </code></pre></div>
 <p>It reads the four site pages that pin a version (the landing page, and <code>operations/</code>'s <code>install</code>, <code>upgrade</code> and <code>gitops</code>), plus the <code>stable</code> alias and the root redirect, and fails with the page and the version each one actually advertises.
 Add <code>ARGS=--no-stable</code> for a backport to an older line, whose dispatch above drops the alias.
@@ -4950,11 +5069,11 @@ This is the same comparison <a href="https://github.com/actions-gateway/github-a
 <code>/1.1.0/</code> and <code>/1.2.0/</code> still advertise <code>--version 1.0.0</code> today and both read as clean that way.</p>
 <h3 id="8-hand-off-to-operators">8. Hand off to operators<a class="headerlink" href="#8-hand-off-to-operators" title="Permanent link">&para;</a></h3>
 <p>Operators install/upgrade straight from the <strong>published OCI chart</strong> with the digests pinned via <code>--set</code>, exactly as <a href="../install/#pin-images-by-digest">install.md § Pin images by digest</a> and <a href="../upgrade/">upgrade.md</a> document (<code>X.Y.Z</code> is the release tag without the <code>v</code>):</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-57-1" name="__codelineno-57-1" href="#__codelineno-57-1"></a>helm<span class="w"> </span>install<span class="w"> </span>gag<span class="w"> </span>oci://ghcr.io/actions-gateway/charts/actions-gateway<span class="w"> </span>--version<span class="w"> </span>X.Y.Z<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-57-2" name="__codelineno-57-2" href="#__codelineno-57-2"></a><span class="w">  </span>--set<span class="w"> </span>gmc.image.digest<span class="o">=</span>sha256:&lt;gmc&gt;<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-57-3" name="__codelineno-57-3" href="#__codelineno-57-3"></a><span class="w">  </span>--set<span class="w"> </span>agc.image.digest<span class="o">=</span>sha256:&lt;agc&gt;<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-57-4" name="__codelineno-57-4" href="#__codelineno-57-4"></a><span class="w">  </span>--set<span class="w"> </span>proxy.image.digest<span class="o">=</span>sha256:&lt;proxy&gt;<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-57-5" name="__codelineno-57-5" href="#__codelineno-57-5"></a><span class="w">  </span>--set<span class="w"> </span>wrapper.image.digest<span class="o">=</span>sha256:&lt;wrapper&gt;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-58-1" name="__codelineno-58-1" href="#__codelineno-58-1"></a>helm<span class="w"> </span>install<span class="w"> </span>gag<span class="w"> </span>oci://ghcr.io/actions-gateway/charts/actions-gateway<span class="w"> </span>--version<span class="w"> </span>X.Y.Z<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-58-2" name="__codelineno-58-2" href="#__codelineno-58-2"></a><span class="w">  </span>--set<span class="w"> </span>gmc.image.digest<span class="o">=</span>sha256:&lt;gmc&gt;<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-58-3" name="__codelineno-58-3" href="#__codelineno-58-3"></a><span class="w">  </span>--set<span class="w"> </span>agc.image.digest<span class="o">=</span>sha256:&lt;agc&gt;<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-58-4" name="__codelineno-58-4" href="#__codelineno-58-4"></a><span class="w">  </span>--set<span class="w"> </span>proxy.image.digest<span class="o">=</span>sha256:&lt;proxy&gt;<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-58-5" name="__codelineno-58-5" href="#__codelineno-58-5"></a><span class="w">  </span>--set<span class="w"> </span>wrapper.image.digest<span class="o">=</span>sha256:&lt;wrapper&gt;
 </code></pre></div>
 <h2 id="checks-that-stay-human-and-why">Checks that stay human, and why<a class="headerlink" href="#checks-that-stay-human-and-why" title="Permanent link">&para;</a></h2>
 <p>Most of this runbook is judgement, and a gate that guessed at judgement would fail good releases until someone switched it off.
@@ -5047,12 +5166,12 @@ Some of their findings have a fix only in a dependency that no Docker release sh
 Each of those is excused CVE by CVE in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/security/trivyignore-docker-tools.yaml"><code>trivyignore-docker-tools.yaml</code></a>, with the release it waits on and an expiry date at most 60 days out, after which the leg goes red again.
 On 2026-11-17 that file held two entries: one for buildx v0.39.0, the newest buildx release, and one for compose v5.7.1.</p>
 <p><code>scripts/release/check-vuln-policy.sh</code> enforces the rest at every tag, release candidates included, because a candidate is what a stable tag promotes:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-58-1" name="__codelineno-58-1" href="#__codelineno-58-1"></a>scripts/release/check-vuln-policy.sh<span class="w"> </span>origin/main
+<div class="highlight"><pre><span></span><code><a id="__codelineno-59-1" name="__codelineno-59-1" href="#__codelineno-59-1"></a>scripts/release/check-vuln-policy.sh<span class="w"> </span>origin/main
 </code></pre></div>
 <p>It fails on an open <code>security-scan</code> issue, on a commit with no successful, complete <code>security-scan.yml</code> run in the last 24 hours, on a runner base older than the newest stable release, and on an excused entry with no statement or an expiry more than 60 days out.
 <strong>The 24 hours is the point.</strong> <code>check-gates-green.sh</code> accepts the scan that ran when the commit merged, and an advisory published since then ships unless something asks again.
 When the scan is stale, re-ask it on <code>main</code>'s head and re-run the check once it completes:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-59-1" name="__codelineno-59-1" href="#__codelineno-59-1"></a>gh<span class="w"> </span>workflow<span class="w"> </span>run<span class="w"> </span>security-scan.yml<span class="w"> </span>--ref<span class="w"> </span>main
+<div class="highlight"><pre><span></span><code><a id="__codelineno-60-1" name="__codelineno-60-1" href="#__codelineno-60-1"></a>gh<span class="w"> </span>workflow<span class="w"> </span>run<span class="w"> </span>security-scan.yml<span class="w"> </span>--ref<span class="w"> </span>main
 </code></pre></div>
 <p>The check also prints the excused CVEs and each report-only leg's inherited total from the run it used, for the notes' <a href="#the-section-skeleton">Security section</a>.</p>
 <h2 id="the-worker-images-wrapper-worker-build-runner-and-cache-runner">The worker images: <code>wrapper</code>, <code>worker</code>, <code>build-runner</code> and <code>cache-runner</code><a class="headerlink" href="#the-worker-images-wrapper-worker-build-runner-and-cache-runner" title="Permanent link">&para;</a></h2>
@@ -5121,14 +5240,15 @@ A SHA is immutable.
 The comment is not decoration: it is what Dependabot reads to know which release a SHA is, so a pin without one is a pin nothing will bump.</p>
 <p><code>make uses-pinned-check</code> enforces both halves, and the CI <code>uses-pinned</code> job (<code>unit-test.yml</code>) runs it on any workflow change.
 Exempt shapes, because neither is a mutable third-party reference: a local <code>./…</code> action or reusable workflow, which is in-tree code the same PR reviews, and a <code>docker://</code> image, which must carry an <code>@sha256:</code> digest instead.
-An unparseable workflow fails the gate rather than being skipped.</p>
+An unparseable workflow fails the gate rather than being skipped, and so does a run that finds no <code>uses:</code> reference at all.
+The gate reads each file with a YAML parser rather than a pattern, because <code>uses:</code> can appear inside a comment or a <code>run:</code> script, where it is not a mapping key and pins nothing.</p>
 <p>The runtime tool downloads in the publish path are pinned the same way: <code>cosign</code> via <code>sigstore/cosign-installer</code> with an explicit <code>cosign-release</code> read from <code>COSIGN_VERSION</code> in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/ci/pins.env"><code>scripts/ci/pins.env</code></a> (held in step with the Makefile's copy by <code>make cosign-pin-check</code>, so a local <code>make verify-release</code> uses the same version that signed), and <code>syft</code> by <code>SYFT_VERSION</code> plus the <code>SYFT_SHA256</code> of its release tarball, also in <code>pins.env</code>, downloaded through <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/fetch/download-verified.sh"><code>scripts/fetch/download-verified.sh</code></a>.
 That download used to go through <code>anchore/sbom-action/download-syft</code>, which fetches anchore's <code>install.sh</code> and runs it with no retry, so one transient CDN denial failed the step outright (Q806).
 The helper retries and refuses to write bytes that miss the pinned digest, so absorbing the flake tightened the pin rather than loosening it: the release now names the exact syft bytes instead of trusting an installer to resolve them.</p>
 <p><strong>Bumping a pinned action.</strong> Dependabot's <code>github-actions</code> ecosystem (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/dependabot.yml"><code>.github/dependabot.yml</code></a>) opens weekly PRs that bump both the SHA <em>and</em> the <code># vX.Y.Z</code> comment, so the pins don't rot — review and merge those like any dependency PR.
 To pin or bump by hand, resolve the tag to its commit SHA and keep the comment in sync:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-60-1" name="__codelineno-60-1" href="#__codelineno-60-1"></a>gh<span class="w"> </span>api<span class="w"> </span>repos/&lt;owner&gt;/&lt;action&gt;/commits/&lt;tag&gt;<span class="w"> </span>--jq<span class="w"> </span><span class="s1">'.sha'</span>
-<a id="__codelineno-60-2" name="__codelineno-60-2" href="#__codelineno-60-2"></a><span class="c1"># -&gt; uses: &lt;owner&gt;/&lt;action&gt;@&lt;sha&gt; # &lt;tag&gt;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-61-1" name="__codelineno-61-1" href="#__codelineno-61-1"></a>gh<span class="w"> </span>api<span class="w"> </span>repos/&lt;owner&gt;/&lt;action&gt;/commits/&lt;tag&gt;<span class="w"> </span>--jq<span class="w"> </span><span class="s1">'.sha'</span>
+<a id="__codelineno-61-2" name="__codelineno-61-2" href="#__codelineno-61-2"></a><span class="c1"># -&gt; uses: &lt;owner&gt;/&lt;action&gt;@&lt;sha&gt; # &lt;tag&gt;</span>
 </code></pre></div>
 <p><code>SYFT_VERSION</code>/<code>SYFT_SHA256</code> are <strong>not</strong> Dependabot-managed (a tool download, not an action ref).
 <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/syft.yaml"><code>updatecli.d/syft.yaml</code></a> bumps the pair weekly in <code>scripts/ci/pins.env</code>, which <code>publish.yml</code> and <code>security-scan.yml</code> both read, so the released images and the PR-time scan are described by the same syft.</p>
@@ -5149,6 +5269,10 @@ Two layers enforce that a signature can only ever be a tag signature:</p>
 <h3 id="build-inputs-and-the-signer-binary-are-integrity-checked">Build inputs and the signer binary are integrity-checked<a class="headerlink" href="#build-inputs-and-the-signer-binary-are-integrity-checked" title="Permanent link">&para;</a></h3>
 <p>The first two controls protect <em>who</em> runs the pipeline and <em>how</em> signatures are trusted; this one protects <em>what goes into</em> the signed artifacts and <em>the tool that verifies them</em>.</p>
 <ul>
+<li><strong>Release images build every layer from source, with no build cache.</strong> A <code>cache-from: type=gha</code> would let layers of a signed, released image be served from the GitHub Actions BuildKit cache that pull-request builds populate, rather than from the tagged source.
+  A poisoned cache entry, which any pull-request build can write, would then be baked into the release and keyless-signed as the publish identity.
+  <code>no-cache: true</code> in <code>publish.yml</code> closes that surface.
+  Measured on the smaller images (proxy, worker, wrapper), it costs a couple of minutes each, well inside the job's 30-minute timeout, because the release build then compiles the Dockerfile's whole <code>deps</code> stage, which exists to make the e2e build's cache reusable; that is the price of e2e exercising the same Dockerfile the release builds from.</li>
 <li><strong>Vendored dependencies are gated against <code>go.sum</code>.</strong> Images build with <code>go build -mod=vendor</code>, but <code>-mod=vendor</code> only checks <code>vendor/modules.txt</code> consistency — it never verifies that the vendored <em>source</em> matches the hashes in <code>go.sum</code>.
   A malicious or accidental edit under <code>vendor/</code> (or <code>tools/vendor/</code>) would otherwise compile straight into the signed release images.
   The <code>vendor-check</code> job (in <code>unit-test.yml</code>, single source of truth <code>make vendor-check</code> → <code>scripts/go/vendor-check.sh</code>) re-runs the workspace-vendor flow — which re-fetches every module verified against <code>go.sum</code> — and fails on any diff against the committed trees.

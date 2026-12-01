@@ -3604,6 +3604,35 @@ All three were classic-only, which the <code>v2.0.0</code> removal of classic ac
    The rate rung reserves nothing either but <em>takes</em> its token, which is what lets it bind on a simultaneously-delivered burst where an observation could not: every listener would read the same free token and claim anyway.
    It comes last, behind the ceiling, so no rung refuses a job the bucket has already charged, and so the reason reported is the one that will not clear on its own.</li>
 </ol>
+<p><strong>What each reason asks of an operator.</strong> Every reason means the job was deliberately left queued at GitHub, and each calls for a different action:</p>
+<table>
+<thead>
+<tr>
+<th><code>reason</code></th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ceiling</code></td>
+<td>Raise <code>maxWorkers</code> or <code>priorityTiers</code>, or accept the throttling</td>
+</tr>
+<tr>
+<td><code>quota</code></td>
+<td>Raise the namespace <code>ResourceQuota</code>; the owner's <code>WorkerQuotaExceeded</code> condition names the binding resource</td>
+</tr>
+<tr>
+<td><code>capacity</code></td>
+<td>The cluster cannot place this owner's worker shape at all, and its <code>WorkerCapacityDeclined</code> condition says which signal said so: restore the capacity or relax the shape</td>
+</tr>
+<tr>
+<td><code>scaleup</code></td>
+<td>The owner's <code>spec.scaleUp</code> token bucket is empty: raise <code>maxPerSecond</code> or <code>burst</code>, or accept the ramp</td>
+</tr>
+</tbody>
+</table>
+<p><code>scaleup</code> is the one that clears on its own, because the bucket refills at <code>maxPerSecond</code>, so a steady stream of it is the rate limit working rather than a stall.
+   The other three clear only when something changes.</p>
 <p><strong>Why the rate rung is last.</strong> A rung that refused a job the bucket had already charged would have to hand the token back on the refusal path, and the ladder has no such path.
    Run the other way round, a set sitting at its ceiling under continued delivery spends a token per refusal and pins the bucket at zero.
    <code>maxPerSecond</code> then stops being the ramp rate and becomes a function of delivery churn, and a freed ceiling slot cannot be filled until a refill wins against that churn.
@@ -3646,7 +3675,11 @@ All three were classic-only, which the <code>v2.0.0</code> removal of classic ac
 <p><strong>A third signal, selected by nothing (Q714).</strong> Both signals above ask whether a pod can be <em>placed</em>.
    A worker pod that WAS placed and then could not be started, with the kubelet in <code>ImagePullBackOff</code> (a <code>workerImage</code> that does not pull), answers neither, so it tripped no rung at all and every job delivered in its <code>pendingPodDeadline</code> window was claimed.
    The gate now reads that too, as <code>PodsNotStarting</code>, and reads it on <strong>every</strong> cluster rather than under one value of <code>nodeAutoscaling</code>: §D.8's question is whether another actor is waiting on the pod to make capacity appear, and a bound pod is not a request for anything.
-   The kubelet's backoff is the verdict, so the signal needs no scheduling grace of its own, which is also why the matcher takes <code>ImagePullBackOff</code> and refuses the pre-backoff <code>ErrImagePull</code>.</p>
+   The kubelet's backoff is the verdict, so the signal needs no scheduling grace of its own, which is also why the matcher takes <code>ImagePullBackOff</code> and refuses the pre-backoff <code>ErrImagePull</code>.
+   The worker-pod watch drops updates that change no phase, and entering <code>ImagePullBackOff</code> changes none, so a gated set re-reads every 10 seconds a bound worker that is still <code>Pending</code> with no verdict either way; without it, the gate would learn of an unpullable image only at the <code>pendingPodDeadline</code> reap.
+   That is a third of the 30-second re-read the elastic-cluster path uses, because it re-reads a pod list the reconcile already holds, where that path spends uncached Event reads per stuck pod.
+   The kubelet reaches its verdict about 2 seconds after the pod is created (measured on kind), so this interval is what bounds how long intake continues past it.
+   Recovery needs no re-check: a pod that starts changes phase and a reaped one is deleted, and the watch delivers both.</p>
 <p><strong>The capacity rung self-resolves through a probe, and that is what keeps it safe.</strong> It reads the <code>WorkerCapacityDeclined</code> condition, which is derived from the <em>existence</em> of a stuck worker pod — and because the reaper deletes exactly that pod at <code>pendingPodDeadline</code>, the condition does not clear on the reap: it <strong>latches</strong> as <code>AwaitingProbe</code> and admits exactly one probe job (Q512).
    The probe's pod is the fresh evidence, in whichever direction it lands: one of its containers runs and the gate clears completely, or it sticks and the live verdict returns.
    Running rather than merely being scheduled is the release condition (Q714), because a probe binds within a second and only reveals that it cannot start seconds later, so releasing on the binding would restore the full advertisement inside that gap.
@@ -3963,6 +3996,10 @@ Four of them re-run at once; the fifth, an abandoned never-started worker, re-ru
 </tr>
 </tbody>
 </table>
+<p>The node-shutdown row shares its <code>TerminationByKubelet</code> reason with two other kubelet kills, and the order the arms are evaluated in separates them.
+The kubelet stamps that reason on a node-pressure eviction and on a kubelet critical-pod preemption as well as on a graceful shutdown.
+The eviction arm runs first, so a node-pressure eviction is labelled as one, and a critical-pod preemption is a node-side kill of a running job like the shutdown it is recovered with.
+The row also requires <code>PodFailed</code>, because the kubelet leaves an already-<code>Succeeded</code> pod's phase alone.</p>
 <p>The drain row closed later than preemption, and the reason is worth being precise about.
 Preemption could close first because <code>PreemptionByScheduler</code> has exactly one writer — never a human, never a failing job — so it needs no further measurement to be safe.
 The drain row keys on <code>deletionTimestamp</code> instead, which a human cancelling a run might plausibly also have produced; that had to be measured before it could be trusted.
@@ -4640,6 +4677,9 @@ Q423 measured all of this rather than assuming it: the worker carried every mark
 <p><strong>What it costs us</strong> is an asymmetry in the <em>evidence</em>: a kubelet-evicted pod persists in <code>PodFailed</code> until the reaper takes it, while a preempted pod is deleted, so nothing survives for a later reader to key on.
 The tombstone that closes it is ours to write rather than upstream's, and Q844 wrote it where per-job state already crosses a process boundary, the per-<code>RunnerSet</code> guard ConfigMap (Q606), rather than as a new dependency.
 The listener records the run behind every worker it builds and drops the record when the job concludes; the owning reconciler reads that set once per process, ahead of the reaper, and re-runs any run whose worker is no longer there.
+The read is sound only there: before the reaper, before the listener starts, and once per process, because the live pod watch covers every record this process makes, so re-examining one can only misfire.
+The process takes its claim on the first reconcile that reads the set at all, empty or not; keyed on the first non-empty read, the scan could run after this process had added records of its own, and would judge workers the watch is already covering.
+A record a previous process made may already have been recovered, so the scan also consults the recovery-claim ledger.
 A job's worker is the pod whose runner started it (<code>actions-gateway.com/started-job-id</code>), not the pod created for it, because GitHub gives a scale-set job to whichever runner asks first (Q1152).
 A job no runner has started yet is judged by the pod created for it.
 While that pod is listed the job is queued, and it is not re-run if that pod's runner has started nothing, or another worker that has not exited has started nothing either.
@@ -4684,6 +4724,15 @@ Reported as <code>cause="vanished"</code> and an <code>OrphanedWorkerRecovered</
 </ul>
 <p>What keeps the windows reachable in normal operation is the worker-pod watch predicate: it admits the update where a pod <em>newly becomes</em> a preemption victim (a preemption changes no phase), and the drain shape arrives on the phase-change edge itself.
 The classic tier has no such window: its provisioning goroutine is already watching the pod and reads both markers off the resolving event, including the informer's delete event.</p>
+<p>That predicate admits a worker pod's create, its delete, and every update that changes its phase, and drops every other update, which is mostly status heartbeats.
+It also admits four updates that change no phase, each because no later event would carry what it says:</p>
+<ul>
+<li><strong>A pod newly marked as a preemption victim.</strong> The scheduler stamps <code>DisruptionTarget</code> and deletes the victim, which can stay <code>Pending</code> through its grace period, so the delete would otherwise be the first event, and by then the pod is out of the cache along with its workflow-run identity.
+  The condition is only ever added, so this fires at most once per pod.</li>
+<li><strong>A container restart.</strong> The kubelet drops a restarted sidecar's crash from the status it writes as the pod finishes, so no later phase change carries it.</li>
+<li><strong>A job start stamped after a failure.</strong> A kill waiting for its job's start changes only an annotation when the start arrives; a start on a running worker is not one.</li>
+<li><strong>A memory-limit reason.</strong> A reporter's condition follows the worker's failure; the handler records it and queues no reconcile, and starts a recovery only for a kill that was waiting for that reason.</li>
+</ul>
 <p>To keep the per-<code>run_id</code> counter map from growing unbounded over the AGC's uptime, a background sweeper reclaims a run's counter once it has gone a fixed TTL (24 hours — well beyond any run's realistic lifetime) without a further eviction, bounding the map to runs evicted within that trailing window.
 An evicted worker pod only ever exists for a live run, so a counter idle for the TTL belongs to a run that can no longer be evicted; reclaiming it therefore never refills a live run's budget, and the hard cap above still holds (Q141).</p>
 <hr />
@@ -4718,6 +4767,7 @@ A pod removed before any container started now resolves with <code>DeletedBefore
 Measured live (the Q645/Q676 probe runs, 2026-08-04, <a href="../../plan/q645-abandoned-completion/">q645-abandoned-completion.md</a>): completing the winner's own sole delivery concludes the whole run immediately as <strong><code>success</code></strong>, a false green, for <code>abandoned</code> and <code>canceled</code> alike, while <code>failed</code> is refused with a 401.
 Told nothing, GitHub concludes the run <em>and</em> job as <strong><code>cancelled</code></strong> at its ~15-minute unstarted-job timeout — honest but slow.
 The provisioner therefore issues a standalone REST <code>force-cancel</code> of the run (identity from the acquire payload's <code>github</code> context) before reporting <code>abandoned</code>: measured live (2026-08-05, <a href="../../plan/q645-abandoned-completion/#q683--the-fast-ending-measurement-2026-08-05">the Q683 measurement</a>), the call is accepted in the told-nothing state with no prior plain cancel, run <em>and</em> job conclude <strong><code>cancelled</code></strong> about one second later with no orphaned <code>in_progress</code> record, the cancelled conclusion unpins the consumed runner record for the recycle, and — unlike the false green, which <code>rerun-failed-jobs</code> refuses with a 403 — the cancelled run accepts a re-run.
+It goes straight to <code>force-cancel</code> because a plain cancel is sluggish against an orphaned acquire.
 The unstarted-job timeout remains the backstop when the call cannot act (<code>actions_gateway_abandoned_run_force_cancels_total</code> counts outcomes).
 This is unlike the Q260 fan-out's sibling completions, which conclude nothing because the winner's own delivery stays open.</p>
 <p><strong>The cancelled run is then re-run automatically, but only once capacity returns (Q691).</strong> A cancelled conclusion accepts <code>rerun-failed-jobs</code>, so the recovery the false green made impossible is available; what makes it safe is <em>when</em> it fires.
@@ -4820,6 +4870,8 @@ The same start replaces the pod's <code>run-id</code> and <code>repository</code
 A worker disrupted before its runner started anything still carries the identity of the job it was created for, so eviction recovery re-runs nothing for it while another worker has started that job (Q1169).
 Where its container never ran, the same holds while another worker that can still be given a job has started nothing, since that worker may take it.
 Where no such idle worker exists, a worker whose container never ran and whose job another worker started still leaves the set one runner short, so recovery names the job left without one and force-cancels its run, as for a reaped worker (Q1195, Q1235).
+The idle check comes first because the disrupted worker was placed, so an idle worker beside it is not waiting on capacity and can take a job.
+If the AGC cannot list the set's workers, it recovers the disrupted worker's own run: the check only ever withholds an action, so a check that could not be made withholds nothing.
 A <code>Running</code> worker with no start recorded counts as idle here, so this walk is never deferred for a re-check.
 That job never started, so it takes the abandoned arm's action rather than <code>rerun-failed-jobs</code>: it counts as <code>cause="abandoned"</code>, waits for capacity, and spends one slot of its run's re-run budget, keyed by the lost worker.
 A container that ran is not judged that way, because the <code>started-job-id</code> stamp lands asynchronously and is never written on a terminal pod, so a runner that took its own job and was disrupted before the stamp also reads as having started nothing.

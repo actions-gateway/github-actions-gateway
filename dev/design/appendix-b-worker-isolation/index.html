@@ -3066,6 +3066,7 @@ Operators declare long-running build sidecars that way.</p>
 <p>Because nothing in a pod spec declares that a container "runs forever" (<code>dockerd</code> never exits; <code>busybox true</code> exits at once), the detection is necessarily a <strong>heuristic</strong> — "a regular, non-runner container may block reaping."
 That is why every outlet is a <strong>non-blocking warning</strong>, never a rejection: an admission <code>Warning:</code>, the advisory <code>PossibleReapBlockingSidecar</code> condition on the <code>RunnerSet</code>, and the <code>actions_gateway_reap_blocking_sidecar_templates</code> gauge.
 A per-template <code>actions-gateway.com/self-exiting-sidecars</code> name-list annotation acknowledges sidecars the operator asserts exit cleanly, silencing all three for the named containers only (a name-list, not a boolean, so a newly added footgun still warns).
+It mirrors the acknowledgment pattern of <code>allow-profile-downgrade</code> and <code>privileged-profile</code>: the operator consciously asserts that this sidecar exits, or converts it to a native sidecar, rather than disabling the check wholesale.
 The operator-facing how-to lives in <a href="../../operations/in-runner-image-builds/#sidecar-containers-must-be-native-sidecars-q249">in-runner image builds § Sidecar containers must be native sidecars</a>.</p>
 <hr />
 <p>← <a href="../appendix-a-capacity-slos/">Appendix A</a> | <a href="../">Back to index</a> | Next: <a href="../appendix-c-ai-implementation/">Appendix C — AI-Assisted Implementation →</a></p>

@@ -1065,6 +1065,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="3.3. Re-implemented Broker API Endpoints">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-scale-set-protocols-credentials" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The scale-set protocol's credentials
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1075,6 +1092,23 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="3.4. Broker Payload Blueprints (Go Structs)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-worker-wrappers-hand-off-to-runnerworker" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The worker wrapper's hand-off to Runner.Worker
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -2887,6 +2921,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="3.3. Re-implemented Broker API Endpoints">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-scale-set-protocols-credentials" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The scale-set protocol's credentials
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2897,6 +2948,23 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="3.4. Broker Payload Blueprints (Go Structs)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-worker-wrappers-hand-off-to-runnerworker" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The worker wrapper's hand-off to Runner.Worker
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -3748,6 +3816,8 @@ The schemas below describe the 1.x <code>v1alpha1</code> API as it was served be
 <a id="__codelineno-0-791" name="__codelineno-0-791" href="#__codelineno-0-791"></a><span class="w">    </span><span class="nx">ObservedGeneration</span><span class="w"> </span><span class="kt">int64</span><span class="w"> </span><span class="s">`json:"observedGeneration,omitempty"`</span>
 <a id="__codelineno-0-792" name="__codelineno-0-792" href="#__codelineno-0-792"></a><span class="p">}</span>
 </code></pre></div>
+<p><strong>Why <code>maxWorkerLifetime</code> defaults to 12 hours, and not lower.</strong> The default strictly tightens a bound GitHub already imposes, since GitHub terminates a self-hosted job at 5 days regardless.
+Going lower was considered and rejected: between 8 and 12 hours the affected job population is effectively identical, since both are far past the 6-hour default job timeout, so the extra aggression buys little while making a legitimate long job likelier to die on a default nobody chose.</p>
 <hr />
 <h2 id="32-github-app-credentials-secret-schema">3.2. GitHub App Credentials Secret Schema<a class="headerlink" href="#32-github-app-credentials-secret-schema" title="Permanent link">&para;</a></h2>
 <p>The Secret referenced by <code>gitHubAppRef</code> must be of <code>type: Opaque</code> and contain the following keys:</p>
@@ -3870,9 +3940,61 @@ After 50 consecutive empty-body (202) responses within 30 minutes, apply the sam
 <strong>Special case:</strong> a session-expired error should trigger session recreation before resuming the poll loop.</p>
 <p><strong>Session reuse after <code>acquirejob</code>.</strong> Confirmed in Milestone 1 (Investigation C): a goroutine may call <code>GET /message</code> again on the same <code>sessionId</code> immediately after a successful <code>acquirejob</code> — the session remains live and returns <code>202</code> without error.
 The AGC does not need a delete→create cycle between jobs.</p>
+<p><strong>A fanned-out job concludes only when every acquired delivery is resolved with a consistent, real terminal result</strong>, the invariant observed live in re-route #4.
+An acquired sibling delivery that is never resolved keeps the job open, and at the unstarted-job timeout GitHub cancels it.
+A <code>skipped</code> resolution acknowledges the assignment but contributes no conclusion, so a job any delivery resolved as skipped never goes green: it stays <code>in_progress</code> indefinitely, which is what the live run with fan-out completion turned on showed.
+The test broker in <code>broker/brokertest</code> models exactly this.</p>
 <p><strong>One active session per registered runner agent.</strong> <code>POST /sessions</code> returns <code>409 Conflict</code> if the supplied <code>agentId</code> already has an active session (confirmed in Milestone 1, Investigation D).
 The AGC must assign a distinct pre-registered agent to each concurrent listener goroutine.
 Agent provisioning (runner registration) is a RunnerGroup setup concern, not a per-session concern — see <a href="../02-architecture/#22-tier-2--actions-gateway-controller-agc">§2.2</a> for the agent pool model.</p>
+<h3 id="the-scale-set-protocols-credentials">The scale-set protocol's credentials<a class="headerlink" href="#the-scale-set-protocols-credentials" title="Permanent link">&para;</a></h3>
+<p>The scale-set tier speaks GitHub's runner-scale-set message-queue protocol, the one modern Actions Runner Controller (ARC) uses, through GAG's own client in <code>scaleset/</code>.
+That protocol leaves the public REST API after two bootstrap hops:</p>
+<ol>
+<li><strong>Registration token.</strong> <code>POST {api}/orgs|repos/…/actions/runners/registration-token</code>, with a GitHub App installation token, returns a short-lived registration token.</li>
+<li><strong>Admin connection.</strong> <code>POST {api}/actions/runner-registration</code>, with the nonstandard header <code>Authorization: RemoteAuth &lt;registration token&gt;</code>, returns the Actions Service tenant URL, discovered at runtime, and an admin JWT.</li>
+</ol>
+<p>Everything after that targets the Actions Service with <code>api-version=6.0-preview</code>: most calls carry the admin JWT, and the message queue takes its own token (below).
+Five credentials are in play:</p>
+<table>
+<thead>
+<tr>
+<th>Credential</th>
+<th>Minted by</th>
+<th>Authorizes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>App installation token</td>
+<td>The GitHub App</td>
+<td>The registration-token call, and deleting a runner record through the REST runners API</td>
+</tr>
+<tr>
+<td>Registration token</td>
+<td>The registration-token call</td>
+<td>The <code>RemoteAuth</code> runner-registration hop</td>
+</tr>
+<tr>
+<td>Admin JWT</td>
+<td>The runner-registration hop</td>
+<td>Scale-set create, read, update and delete, sessions, and <code>generatejitconfig</code>. Its stated TTL is about an hour, but it was observed live to expire within about 17 minutes, so the client refreshes it about 60 seconds before expiry</td>
+</tr>
+<tr>
+<td>Queue access token</td>
+<td>Session create or refresh</td>
+<td>The queue long-poll <strong>and</strong> <code>acquirejobs</code>, which the admin JWT does not; refreshed with a session <code>PATCH</code> on a 401 from the queue</td>
+</tr>
+<tr>
+<td>JIT config</td>
+<td><code>generatejitconfig</code>, once per job</td>
+<td>The worker pod's own runner session</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The runner records <code>generatejitconfig</code> pre-registers are ordinary runner records.</strong> They are visible and deletable through the REST runners API, the endpoint operators use to prune offline runners, with the installation token rather than the admin JWT.
+The AGC relies on that to delete a record a reaped, never-started worker left behind: the record holds the deterministic <code>&lt;scaleSet&gt;-&lt;jobID&gt;</code> name offline, so every re-provision of the same job would otherwise answer 409 at <code>generatejitconfig</code>, stranding the job until the AGC restarted.
+A record still running a job cannot be deleted (422), and the AGC keeps it.</p>
 <hr />
 <h2 id="34-broker-payload-blueprints-go-structs">3.4. Broker Payload Blueprints (Go Structs)<a class="headerlink" href="#34-broker-payload-blueprints-go-structs" title="Permanent link">&para;</a></h2>
 <p>The AGC uses the following request and response shapes.
@@ -3957,6 +4079,26 @@ The <code>GetMessage</code> response body contains the <code>run_service_url</co
 <a id="__codelineno-2-78" name="__codelineno-2-78" href="#__codelineno-2-78"></a><span class="w">    </span><span class="nx">LockedUntil</span><span class="w"> </span><span class="nx">time</span><span class="p">.</span><span class="nx">Time</span><span class="w"> </span><span class="s">`json:"lockedUntil"`</span><span class="w"> </span><span class="c1">// typically ~10 minutes from now</span>
 <a id="__codelineno-2-79" name="__codelineno-2-79" href="#__codelineno-2-79"></a><span class="p">}</span>
 </code></pre></div>
+<h3 id="the-worker-wrappers-hand-off-to-runnerworker">The worker wrapper's hand-off to <code>Runner.Worker</code><a class="headerlink" href="#the-worker-wrappers-hand-off-to-runnerworker" title="Permanent link">&para;</a></h3>
+<p>On the classic tier the AGC has already acquired the job, so the worker pod hands its payload straight to <code>Runner.Worker</code>.
+Its entrypoint wrapper, <code>cmd/worker</code>, bridges the Kubernetes Secret the provisioner stages into the anonymous-pipe interface <code>Runner.Worker</code> expects.
+On the scale-set tier there is no payload, and the same wrapper runs the full runner with <code>run.sh --jitconfig</code> instead.
+The classic hand-off:</p>
+<ol>
+<li>Read the job payload from the mounted Secret directory (<code>PAYLOAD_SECRET_PATH</code>, default <code>/run/secrets/job-payload</code>).</li>
+<li>Write the runner configuration files (<code>.runner</code>, <code>.credentials</code>, <code>.credentials_rsaparams</code>) from the Secret's <code>jitconfig</code> key into the runner's home directory (<code>RUNNER_HOME_DIR</code>, default <code>/home/runner</code>), where <code>Runner.Worker</code> reads them at startup.</li>
+<li>Create two OS anonymous pipes, not FIFOs, passed as inherited file descriptors: fd 3 carries wrapper to worker, and fd 4 worker to wrapper.</li>
+<li>Start <code>Runner.Worker spawnclient 3 4</code>.
+   In actions/runner v2.327.1 (<code>src/Runner.Worker/Program.cs</code>) it requires exactly those three arguments, the pipe-in read descriptor then the pipe-out write descriptor.</li>
+<li>Write the job payload to pipe-in as a <code>NewJobRequest</code> message, concurrently, since the write blocks until <code>Runner.Worker</code> reads it, and drain pipe-out so the worker never blocks on its writes.</li>
+<li>Relay <code>Runner.Worker</code>'s stdout and stderr, relay termination signals the other way, and translate its exit code, which is 100 on success.</li>
+</ol>
+<p>The message is <code>ProcessChannel</code>'s wire format (<code>src/Runner.Common/ProcessChannel.cs</code> and <code>StreamString.cs</code> in the runner source):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>[4 bytes LE] MessageType (1 = NewJobRequest)
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>[4 bytes LE] byte length of the body, encoded as UTF-16LE
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>[N bytes]    the job payload JSON, encoded as UTF-16LE
+</code></pre></div>
+<p>On Linux, .NET's <code>AnonymousPipeClientStream</code> opens each pipe by the integer descriptor number it is passed as a string, and Go's <code>ExtraFiles</code> maps index 0 to fd 3 and index 1 to fd 4 in the child, which is why those numbers are fixed.</p>
 <hr />
 <h2 id="35-github-api-rate-limit-budget">3.5. GitHub API Rate Limit Budget<a class="headerlink" href="#35-github-api-rate-limit-budget" title="Permanent link">&para;</a></h2>
 <p>Each GitHub App installation receives <strong>15,000 requests per hour</strong> against the broker and run service endpoints combined.
@@ -3977,11 +4119,12 @@ The AGC's per-session and per-job request mix produces a predictable steady-stat
 <li><code>PATCH</code> session refresh, every 5 minutes while the set advertises no capacity, so ~12 requests/hour.
   It exists because such a set is delivered nothing and a 202 carries no statistics, so <code>actions_gateway_scaleset_jobs_available</code> would otherwise hold the reading it took at session open.
   Only a set advertising zero pays: one with a free slot reads the same statistics off the work GitHub delivers it.
-  The interval is paced off the last reading rather than a clock of its own, so a set the once-a-minute assignment check (Q553) is already refreshing adds nothing on top.</li>
+  The interval is paced off the last reading rather than a clock of its own, so a set the once-a-minute assignment check (Q553) is already refreshing adds nothing on top.
+  Five minutes rather than one: a minute would cost 60 requests an hour, comparable to the ~72 an idle session spends long-polling, to resolve a queue backing up, which is a minutes-scale state that no alert samples faster than every five minutes.</li>
 </ul>
 <p><strong>Steady-state ceiling.</strong> A reasonable safe target is <strong>≤ 250 concurrent sessions per installation</strong>, leaving headroom for bursts:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>  250 sessions × 72 message-polls/hr   = 18,000  -- already exceeds 15K alone
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>  250 withholding × 12 refreshes/hr    =  3,000  -- only while every set advertises zero
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>  250 sessions × 72 message-polls/hr   = 18,000  -- already exceeds 15K alone
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>  250 withholding × 12 refreshes/hr    =  3,000  -- only while every set advertises zero
 </code></pre></div>
 <p>In practice the empty-message poll budget dominates everything else.
 Tenants who need to operate at higher session counts MUST shard across multiple GitHub App installations (one installation per <code>ActionsGateway</code> CR, multiple CRs in separate namespaces).

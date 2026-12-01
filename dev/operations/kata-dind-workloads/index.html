@@ -3466,6 +3466,10 @@ It is a platform-owned, cluster-scoped <code>ClusterRunnerTemplate</code>: the c
 <p>The complete form (the raw block volume for <code>/var/lib/docker</code>, the six-step entrypoint, the validated capability set, the dockerd startup probe, and measured resource sizing) is the shipped library entry <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/templates/kata-dind/template.yaml"><code>deploy/templates/kata-dind/template.yaml</code></a>.
 GAG's own e2e tenant consumes that same base and patches only its cluster specifics (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/dogfood-e2e/README.md"><code>deploy/dogfood-e2e/overlays/kata/</code></a>), so what you apply is what CI runs jobs on.
 The single-pod (non-GAG) reference the spike validated is <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/kata-ci/runner-pod.yaml"><code>deploy/kata-ci/runner-pod.yaml</code></a>.</p>
+<p><strong>Size the template by its limits, because under Kata the limits are the guest's whole world.</strong> The guest's vCPUs come from the CPU limits and its RAM, page cache included, from the memory limits, with no burst into the node's spare capacity.
+The template splits CPU evenly between the runner and the <code>dind</code> sidecar and gives the sidecar the larger memory share, because a job's nested kind cluster lives inside that sidecar; a 3/5 split carried over from the DinD template starved it.
+Add the RuntimeClass overhead (250m and 160Mi) when sizing nodes: the guest total, 4+4 CPU and 12Gi of memory plus overhead, fits one worker per 8-vCPU node.
+Re-measure for your own workload (<a href="../worker-rightsizing/">worker-rightsizing.md</a>).</p>
 <p>The AGC honours a template-set <code>runtimeClassName</code> and applies no override that strips it.
 If <code>dockerd</code> still fails inside the guest, add one Linux capability at a time to the container's <code>securityContext.capabilities.add</code> and re-test — <strong>never</strong> reach for <code>privileged: true</code>.
 Record the final minimal capability set for your runbook.</p>
@@ -3659,6 +3663,19 @@ An attacker times one fetch, so arms whose ranges touch leak nothing however wid
 It reports and never fails the run.
 Its first live run, from inside a Kata guest on the dogfood cluster in the <code>v1.8.0-rc.1</code> window, returned <code>SEPARATED</code>: every hit at 46 ms or less and every miss at 147 ms or more, over 4 references.
 That is one window, and its arms did not touch, so one timed fetch tells a warm repository from a cold one there.</p>
+<p><strong><code>SEPARATED</code> is the trustworthy verdict, and <code>OVERLAPPING</code> is the weaker one, not the safe one.</strong> The probe cannot verify that its references were cold: it picks ones the suite does not pull, but nothing in the job can ask the mirror what it already holds.
+A reference the cache already had reports a "miss" that is really a hit, which narrows the apparent gap, so contamination can hide a channel and never invent one.
+A gap that survives it is real.
+An <code>OVERLAPPING</code> run says only that the arms did not separate in that window, and contamination is the leading explanation for exactly that result, which is also the likelier outcome.
+Do not read it as "no channel", and do not take the shared topology on it.</p>
+<p>Three properties of the probe decide whether a reading counts:</p>
+<ul>
+<li><strong>Only the first reading against a given mirror pod counts.</strong> The probe warms its own references, and the cache is an <code>emptyDir</code> on a long-lived Deployment, so a second run against a surviving pod has a fully contaminated miss arm and reports a clean-looking <code>OVERLAPPING</code> without refusing.</li>
+<li><strong>It rests on one unmeasured assumption: resolving a digest does not warm the blob.</strong> The probe fetches every manifest before any timing, so if the mirror prefetched layers on manifest resolution, every run would report <code>OVERLAPPING</code>.
+  The 2026-08-28 reading is consistent with the assumption (manifests overlapped, because a pull-through cache revalidates them upstream, while blobs did not), but it has not been measured directly.
+  A miss arm indistinguishable from its hit arm on every reference is that failure, not a refuted channel, and the probe prints every sample so it is visible.</li>
+<li><strong>The fetches are interleaved</strong>, rather than run as a pass of misses then a pass of hits, so drift in the network over the run does not land entirely on the difference; and a hit is never timed immediately after its own miss, the most favourable moment a hit ever has.</li>
+</ul>
 <p>With the catalog closed this timing is the whole of what a shared set exposes, and it is real: a tenant can learn whether another tenant pulled a given image.
 Tenants who must not learn what each other build should take isolation without waiting for it.</p>
 <h3 id="wiring-the-jobs-image-clients">Wiring the job's image clients<a class="headerlink" href="#wiring-the-jobs-image-clients" title="Permanent link">&para;</a></h3>
@@ -3697,6 +3714,9 @@ Tenants who must not learn what each other build should take isolation without w
 </table>
 <p><code>dockerd</code>'s <code>registry-mirrors</code> setting mirrors Docker Hub and only Docker Hub, which is why the other upstreams need the rewrite rather than another entry in <code>daemon.json</code>.
 The rewrite re-tags each image to the ref the caller asked for, so everything downstream of the pull is untouched.</p>
+<p>Docker Hub is in the map as well, even though the inner <code>dockerd</code> would serve every Hub pull without it.
+The reason is buildkit, which reads neither <code>daemon.json</code> nor a rewritten <code>docker</code> ref, and a <code>Dockerfile</code>'s base images are often Hub's (GAG's own <code>golang</code> and <code>docker:29-cli</code> stages are), so one map covering all five upstreams is what keeps the generated <code>buildkitd.toml</code> complete.
+Rewriting a Hub ref is therefore redundant rather than wrong, and the rewrite resolves Hub's implicit forms, a bare <code>alpine</code> and an implicit <code>library/</code> namespace, so the redundancy stays correct.</p>
 <p>Image identity survives the redirection.
 Schema-2 and OCI digests are content addresses over bytes that carry no registry hostname, so a digest-pinned pull re-verifies client-side and a cosign signature still checks out.
 The mirror is trusted for tag-to-digest resolution, exactly as the upstream registry already was.</p>
