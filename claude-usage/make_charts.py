@@ -1399,8 +1399,8 @@ def chart_lines_vs_words():
     the other.
 
     Log y, absolute counts, as `chart_tokens_vs_lines`: on a log axis the
-    vertical gap *is* the ratio. Indexing both series to a common baseline
-    reads as magnitude and is not.
+    vertical gap *is* the ratio. Why not indexed: README.md, "Why the headline
+    is words, not lines".
     """
     git, dates, xs, ys, cum_on, lines, words, ys_line = _per_line_series()
     if not dates or "words" not in git[dates[0]]:

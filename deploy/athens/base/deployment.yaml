@@ -33,14 +33,9 @@ spec:
               value: sync
             - name: ATHENS_LOG_LEVEL
               value: info
-            # Fetch upstream modules through proxy.golang.org, not direct-from-VCS.
-            # Athens' built-in default (GoBinaryEnvVars = ["GOPROXY=direct"]) makes
-            # its bundled, older Go rebuild each zip, and that Go computes a
-            # different hash than the notarized one for a module declaring a newer
-            # go directive, so Athens' own checksum check rejects the rebuild. A
-            # container-level GOPROXY env var does NOT work: Athens overrides it
-            # for the subprocess via this config. Athens splits this var on ";",
-            # so the ",direct" fallback stays inside the GOPROXY value.
+            # Fetch through proxy.golang.org, not direct-from-VCS; a container-level
+            # GOPROXY does not work. Why: ../README.md § How Athens fetches and
+            # serves modules.
             - name: ATHENS_GO_BINARY_ENV_VARS
               value: GOPROXY=https://proxy.golang.org,direct
             # Athens verifies fetched modules against sum.golang.org — it has free

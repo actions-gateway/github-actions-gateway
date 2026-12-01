@@ -3,17 +3,10 @@
 policy rule and param kind in this repo's own API group, must name an API version
 that one of this repo's CustomResourceDefinitions serves.
 
-A rule whose apiVersions name only versions nobody serves matches no request,
-and an unmatched rule is not a rejection: `failurePolicy: Fail` never fires,
-because the webhook is never called. Admission validation for that kind stops
-without an error anywhere. The apiserver's default `matchPolicy: Equivalent`
-routes a request at any served version to a version the rule names; it has
-nothing to route to once the named version is gone.
-
-Each rule's version comes from a `+kubebuilder:webhook:...versions=` marker that
-nothing else ties to the CRD's served set: deleting an API package forces the
-handler's Go type to change, and nothing forces the marker to. So this gate
-reads both generated outputs and holds them to each other:
+An unmatched rule silently disables admission for its kind, and nothing else
+ties a `+kubebuilder:webhook` marker to the served set: kubernetes-conventions.md
+§ "An admission rule must name a version a CRD serves". So this gate reads both
+generated outputs and holds them to each other:
 
   cmd/gmc/config/webhook/manifests.yaml   the controller-gen webhook rules
                                           (the chart's webhook.yaml is generated

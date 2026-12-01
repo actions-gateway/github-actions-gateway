@@ -15,18 +15,11 @@
 // A TOC whose entries already name a level-3 heading indexes level 3, and one
 // that names only level-2 headings indexes level 2. Nothing is registered
 // anywhere, so a page gaining a TOC needs no edit here. Level 4 and deeper are
-// never indexable: those are the procedure steps under a migration note.
+// never indexable.
 //
-// So the gate holds each page to the depth it currently demonstrates: drift
-// within a depth is caught, and a page that indexed level 3 and has since lost
-// every level-3 entry is not, because it looks the same as one that indexes
-// level 2 by convention.
-//
-// Out of scope, deliberately: an entry's link text. The TOCs write some heading
-// titles with their code spans and some without, so holding the text to the
-// heading would be a rewrite of the pages, and the text is not what makes a
-// section reachable. A heading renamed within one slug therefore leaves the
-// entry's text stale, which no gate here reports.
+// Not checked: a page that has lost every level-3 entry, and an entry's link
+// text. Why: docs/development/documentation-standards.md § Conventions, "Table
+// of contents".
 //
 // Slugs come from devtools/docs/markdown, the same source doc-links resolves
 // anchors against.

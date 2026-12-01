@@ -87,10 +87,8 @@ fi
 # nothing when there is none. `--base` wins; otherwise the origin/main
 # merge-base. A base equal to HEAD is still a base: the comparison runs against
 # the worktree, so it is what holds an uncommitted edit to the ratchet.
-# Fails open with no merge-base, because a gate that went red whenever its
-# inputs were missing would be turned off; EM_DASH_REQUIRE_BASE=1 makes the skip
-# an error. Deliberately not keyed on `CI` (documentation-standards.md
-# § "Enforcing the em-dash rule").
+# Fails open with no merge-base unless EM_DASH_REQUIRE_BASE=1, and is not keyed
+# on `CI`. Why both: documentation-standards.md § "Enforcing the em-dash rule".
 resolve_base() {
     local base
     if [[ -n "$BASE_REV" ]]; then

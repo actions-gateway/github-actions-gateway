@@ -3,9 +3,7 @@
 # labelled actions-gateway/component=workload, so that policy does not select
 # them and they keep free egress to proxy.golang.org and sum.golang.org.
 #
-# Plain HTTP is intentional: Athens serves public module zips, and integrity is
-# the Go toolchain's go.sum check on every download. Revisit if Athens is
-# shared across tenants or made to serve private modules.
+# Plain HTTP is intentional: ../README.md § How Athens fetches and serves modules.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

@@ -28,6 +28,16 @@ Every instance refuses `GET /v2/_catalog` with 403, which is what stops one tena
 **Image identity is unaffected.** Schema-2/OCI digests are content addresses over bytes that carry no registry hostname, so a digest-pinned pull re-verifies client-side and a cosign signature still checks out.
 The mirror is trusted for tag-to-digest resolution, exactly as the upstream registry already was.
 
+### Pod spec choices that look optional and are not
+
+- **No Service here is named `registry-*`.** Kubernetes injects `<SVCNAME>_SERVICE_HOST` and `_PORT` into every pod in the namespace, and Distribution reads `REGISTRY_`-prefixed env vars as configuration, so a name that maps onto a real config key (`REGISTRY_HTTP_HOST`, `REGISTRY_HTTP_SECRET`) would be applied silently (measured on 3.1.1).
+  The `mirror-` prefix keeps clear of it.
+- **The image ships the upstream *development* config** at `/etc/distribution/config.yml`: `log.level: debug`, a debug listener on `:5001` serving pprof and `/metrics`, and `storage.delete.enabled: true`.
+  Env overrides replace all three.
+  Proxy mode answers `DELETE` with 405 even with delete enabled (measured on 3.1.1); the override removes the dependence on that internal behaviour.
+- **`fsGroup` is load-bearing.** The image's `/var/lib/registry` is root-owned, and without it a non-root registry answers every pull with 500 `mkdir /var/lib/registry/docker: permission denied`.
+- **No toleration for `dedicated=e2e`**, so the mirrors land on the system node pool and stay reachable while the e2e pool is scaled to zero.
+
 ## Storage options
 
 The one thing that varies is where each cache lives, a cost against first-pull latency.
@@ -63,6 +73,13 @@ The contract stays the instances': workers never reach Dragonfly, whose proxy fo
 Each registry container trusts the seed peer's interception CA alone (`SSL_CERT_FILE` and `SSL_CERT_DIR`), and the seed peer verifies upstreams against the public roots, so tag lookups are still checked end to end.
 Whoever holds that CA's key can serve the mirrors any content for a tag.
 It is stored in `gag-dragonfly`, and anything with cluster-wide Secret read can read it.
+
+The [`dragonfly-backend`](components/dragonfly-backend/kustomization.yaml) component carries the wiring, as a component so it composes with either storage variant.
+Each registry container sends all its upstream traffic through the seed peer as an HTTPS proxy, token requests included.
+`SSL_CERT_DIR` is what makes the interception CA the only one trusted: with `SSL_CERT_FILE` alone, Go still reads the image's `/etc/ssl/certs`.
+`REGISTRY_PROXY_REMOTEURL` stays the real upstream, because Distribution discards a bearer challenge whose realm is not on the remote's own registrable domain (measured on Distribution 3.1.1).
+The component needs `deploy/dragonfly-core` applied and its `dragonfly-proxy-ca` ConfigMap in this namespace, or the mirror pods do not start.
+Distribution exits if its startup ping of the remote fails, so a mirror pod restarts until the seed peer is ready.
 
 `E2E_MIRROR_BACKEND=dragonfly scripts/dogfood/e2e-start.sh` applies [`deploy/dragonfly-core`](../dragonfly-core/kustomization.yaml), mints the CA on first use, waits for the seed peer, then applies this overlay; it cannot be combined with the persistent one.
 The grading and its measurements are in [q539-dragonfly-mirror-backend.md](../../docs/plan/q539-dragonfly-mirror-backend.md).

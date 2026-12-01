@@ -470,11 +470,9 @@ func (r *EgressProxyReconciler) recordEvent(ep *gmcv2.EgressProxy, eventtype, re
 // is assigned selectively because the pool's autoscaler owns it: see
 // assignHPATargetDeploymentSpec and its externally-scaled variant.
 //
-// spec.selector is immutable, so a pool whose selector still carries v1's
-// `app: actions-gateway-proxy` is deleted and recreated, as applyRoleBinding does
-// for an immutable roleRef. The delete is explicitly Background: Orphan would
-// strand a ReplicaSet whose pods hold the hostname anti-affinity slots the
-// replacement needs. The pool is briefly unavailable while the old pods terminate.
+// A pool whose immutable selector still carries v1's `app: actions-gateway-proxy`
+// is deleted with Background propagation and recreated. Why: kubernetes-conventions.md
+// § "A selector a coexisting controller also matches is a cross-wire".
 func (r *EgressProxyReconciler) applyDeployment(ctx context.Context, ep *gmcv2.EgressProxy, desired *appsv1.Deployment) error {
 	obj := &appsv1.Deployment{}
 	err := applyManagedChild(ctx, r.Client, r.Scheme, ep, obj, desired, func() error {

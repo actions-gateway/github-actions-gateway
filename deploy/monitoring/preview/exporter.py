@@ -271,13 +271,10 @@ def render():
         L.append(f'actions_gateway_scale_set_name_collision{{namespace="{ns}",name="{name}"}} 0')
         L.append(f'actions_gateway_egress_unattributed{{namespace="{ns}",name="{name}"}} 0')
 
-    # Admission decisions, for the security dashboard. A webhook denial is an
-    # HTTP 200 whose body carries the 403, so the request series carry
-    # code="200" and the denials come from the apiserver's rejection counter.
-    # The ValidatingAdmissionPolicy series stand in for the apiserver's own
-    # counter (lowercase enforcement_action, error_type never empty), under the
-    # names the chart's default namePrefix produces. Rates sit just above the
-    # 0.01/s floor: below it a counter is flat across the render window.
+    # Admission decisions, for the security dashboard: webhook requests carry
+    # code="200" and denials come from the apiserver's rejection counter. Why
+    # each series has this shape: README.md, "The admission series for the
+    # security dashboard".
     for path, name, rate, denied in WEBHOOKS:
         L.append(f'controller_runtime_webhook_requests_total{{webhook="{path}",code="200"}} {counter_total(rate, elapsed)}')
         L.append(f'apiserver_admission_webhook_rejection_count{{name="{name}",type="validating",operation="CREATE",error_type="no_error",rejection_code="403"}} {counter_total(denied, elapsed)}')

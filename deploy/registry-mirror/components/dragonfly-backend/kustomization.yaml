@@ -4,18 +4,9 @@ kind: Component
 # either storage variant. ../../overlays/dragonfly renders it over the ephemeral
 # base.
 #
-# Each registry container sends its upstream traffic, token requests included,
-# through the Dragonfly seed peer as an HTTPS proxy, and trusts the CA that peer
-# intercepts TLS with. SSL_CERT_DIR is what makes it that CA alone: with
-# SSL_CERT_FILE only, Go still reads the image's /etc/ssl/certs.
-# REGISTRY_PROXY_REMOTEURL stays the real upstream: Distribution discards a
-# bearer challenge whose realm is not on the remote's own registrable domain
-# (measured on Distribution 3.1.1).
-#
-# Needs ../../../dragonfly-core applied and its dragonfly-proxy-ca ConfigMap in
-# this namespace, or the mirror pods do not start. Distribution exits if its
-# startup ping of the remote fails, so a mirror pod restarts until the seed peer
-# is ready.
+# Routes each registry container through the seed peer as an HTTPS proxy and
+# trusts its CA alone; needs ../../../dragonfly-core applied first. Why each
+# setting: ../../README.md#dragonfly-back-end
 patches:
   - target:
       kind: Deployment

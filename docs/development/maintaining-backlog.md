@@ -929,6 +929,13 @@ A deferred item may be marked ✅, because a fixed flake's item stays while it i
 So adding or dropping a gate label is an edit to the ledger too, and a rung gets a ledger before its first label.
 A closed row has no item file, so its ✅ ledger row is skipped rather than failed.
 
+**The ladder's punted table is held to the store as well.** The release ladder's punted table and its revived paragraph are claims about `status:` in the item store, which `make plan-index-check` does not read: that gate binds a Status cell to a row existing.
+`make release-ladder-check` fails an item the punted table names that is not `status: deferred`, an item the revived paragraph names that is, and a prose count that disagrees with what the sections hold (the punted count, the revived count, and their sum against the stated original total).
+The revived half needs the gate because re-parking an item is a one-word edit in its own file, nowhere near the ladder page.
+The revived paragraph may name nobody, and only when it says so with a spelled count, "None of the original N are back", which is what makes the emptiness legal.
+Every count, and the marker that finds the paragraph, reads `is|are`, since a section down to one item takes the singular.
+The verb is required rather than wildcarded, so a rewrite that drops it is refused instead of taking the count out of the gate's reach.
+
 **The cut condition is one grep:** no `-gate` item for this release remains open (`grep -l '1.3-gate' docs/queue/Q*.md`), plus the release-candidate dogfood validation, which is deliberately not a Queue row because it can only run against a published RC.
 
 **That validation still gets a ledger row** — Q-ID `—`, since it has none:

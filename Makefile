@@ -1400,11 +1400,8 @@ $(GINKGO): $(REPO_ROOT)/cmd/gmc/go.mod $(REPO_ROOT)/cmd/gmc/go.sum
 	mkdir -p $(REPO_ROOT)/.build
 	cd $(REPO_ROOT)/cmd/gmc && go build -o $@ github.com/onsi/ginkgo/v2/ginkgo
 
-# cosign's dependency tree is too large to vendor, so it is downloaded at a
-# pinned version. The pin is a make variable with no file to depend on, so
-# COSIGN_PIN carries the resolved version in its name: the rule fires on a
-# change, a COSIGN_VERSION= override included, and only then. A failed download
-# leaves the sentinel newer than the binary, so the next invocation retries.
+# cosign is downloaded, not vendored. COSIGN_PIN names the version so the download
+# reruns only when it changes: dependency-updates.md § "The cosign and syft pins".
 COSIGN_PIN := $(REPO_ROOT)/.build/cosign-$(COSIGN_VERSION).pin
 
 $(COSIGN): $(COSIGN_PIN)

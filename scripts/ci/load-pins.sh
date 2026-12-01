@@ -5,10 +5,9 @@
 # $GITHUB_OUTPUT). Run it as a step with `id: pins`; when to read which form:
 # docs/development/dependency-updates.md § "Why CI's tool pins live in `pins.env`".
 #
-# $GITHUB_ENV can set anything a later step inherits (PATH, LD_PRELOAD,
-# BASH_ENV), so each line is held to a key ending in _VERSION, _SHA256 or
-# _IMAGE and a value with no whitespace or shell syntax. A malformed line, a
-# duplicate key or an empty file fails the job.
+# Each key must end in _VERSION, _SHA256 or _IMAGE and each value hold no
+# whitespace or shell syntax (why: the same section); a malformed line,
+# duplicate key or empty file fails the job.
 #
 # Usage: load-pins.sh [path/to/pins.env]
 set -euo pipefail

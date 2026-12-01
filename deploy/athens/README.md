@@ -29,3 +29,13 @@ kubectl delete pvc athens-storage -n gag-dogfood
 
 The `standard-rwo` StorageClass uses the GKE default `Delete` reclaim policy, so removing the PVC deletes the backing PD.
 Re-render the persistent overlay to recreate a fresh (empty) cache next time.
+
+## How Athens fetches and serves modules
+
+Athens fetches upstream modules through `proxy.golang.org`, not direct from version control, via `ATHENS_GO_BINARY_ENV_VARS=GOPROXY=https://proxy.golang.org,direct`.
+Athens' built-in default (`GoBinaryEnvVars = ["GOPROXY=direct"]`) makes its bundled, older Go rebuild each zip, and for a module declaring a newer `go` directive that Go computes a different hash than the notarized one, so Athens' own checksum check rejects the rebuild.
+A container-level `GOPROXY` env var does not work, because Athens overrides it for the subprocess with this setting.
+Athens splits the setting on `;`, so the `,direct` fallback stays inside the `GOPROXY` value.
+
+Workers reach Athens over plain HTTP on port 3000, and that is intentional: Athens serves public module zips, and integrity is the Go toolchain's `go.sum` check on every download.
+Revisit it if Athens is shared across tenants or made to serve private modules.

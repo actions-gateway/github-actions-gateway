@@ -7,9 +7,7 @@
 # non-GET. It must never be on a worker's path: ./networkpolicy.yaml admits
 # only the mirror pods to 4001.
 #
-# THE CA MUST BE PKCS#8. dfdaemon rejects a PKCS#1 RSA key ("Could not parse key
-# pair") and then keeps running on a self-generated CA the mirrors do not
-# trust, so every upstream fetch fails TLS. ./ca-chart mints an ed25519 key.
+# THE CA MUST BE PKCS#8 (./README.md says what breaks otherwise).
 #
 # UPSTREAM TLS IS VERIFIED ONLY BECAUSE registryMirror.cert IS SET, and a
 # bundle it cannot load fails OPEN (./README.md). The P2P path fetches without

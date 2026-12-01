@@ -79,23 +79,8 @@ shopt -s inherit_errexit
 #                        declared; recorded even where one is not, so a floor
 #                        added later does not land on a probe that never worked.
 #
-# Where each declared floor comes from:
-#   - bash: `wait -n -p`, which run-parallel.sh's fan-out cap reaps with,
-#     arrived in 5.1; inherit_errexit, which every script depends on, in 4.4
-#   - go: the go directive in go.work — below it the modules need a toolchain
-#     download to build at all
-#   - shellcheck, yamllint, kubeconform, polaris: a linter older than CI's finds
-#     less, so local goes green and CI goes red
-#   - kind: node-image and config compatibility with what e2e actually runs
-#   - helm: `helm template` checks the charts' kubeVersion against the version
-#     Helm was built for, so 3.x below 3.20 refuses a 1.35 floor. v4.0.x refuses
-#     too and passes this probe: it builds against client-go 0.34
-# kubectl carries no floor on purpose: the charts' `kubeVersion: ">=1.35.0-0"`
-# constrains the CLUSTER, and kubectl's own skew policy is relative to whatever
-# server it talks to, so neither yields a client floor this project depends on.
-# make carries none either: GNU make installs as `gmake`, so a 4.x floor probed
-# through `make --version` stays red after this row's own install instruction
-# is followed (docs/development/testing.md § "The probe is not the gate").
+# Where each declared floor comes from, and why kubectl and make carry none:
+# docs/development/bash-style.md § "Where each declared floor comes from".
 tools_registry() {
   cat <<'EOF'
 bash|required|bash|bash|https://www.gnu.org/software/bash/||5.1|

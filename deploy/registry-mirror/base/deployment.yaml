@@ -2,17 +2,10 @@
 # cache mode. Proxy mode takes exactly one `proxy.remoteurl`, so the upstream set
 # is the instance set.
 #
-# NAMING: a Service here must never be named `registry-*`. Kubernetes injects
-# <SVCNAME>_SERVICE_HOST/_PORT into every pod in the namespace, and Distribution
-# reads REGISTRY_-prefixed env vars as configuration: a name that maps onto a
-# real config key (REGISTRY_HTTP_HOST, REGISTRY_HTTP_SECRET) would be applied
-# silently (measured on 3.1.1). The `mirror-` prefix keeps clear of it.
-#
-# THE IMAGE SHIPS THE UPSTREAM *DEVELOPMENT* CONFIG at /etc/distribution/config.yml:
-# `log.level: debug`, a debug listener on :5001 serving pprof and /metrics, and
-# `storage.delete.enabled: true`. The env overrides below replace all three.
-# Proxy mode answers DELETE with 405 even with delete enabled (measured on
-# 3.1.1); the override removes the dependence on that internal behaviour.
+# NAMING: a Service here must never be named `registry-*`, and the env overrides
+# below replace the image's development config (debug log, :5001 listener,
+# delete enabled). Why both, and why `fsGroup` and the absent e2e toleration:
+# ../README.md#pod-spec-choices-that-look-optional-and-are-not
 #
 # THE CATALOG IS CLOSED BY A FRONTING PROXY, since no registry setting closes
 # it: each pod's `catalog-deny` container on 5000 refuses /v2/_catalog and
@@ -23,12 +16,8 @@
 # One consequence: the registry's access log records 127.0.0.1 as the remote
 # address of every request.
 #
-# `fsGroup` is load-bearing: the image's /var/lib/registry is root-owned, and
-# without it a non-root registry answers every pull with 500
-# `mkdir /var/lib/registry/docker: permission denied`.
-#
-# No toleration for dedicated=e2e, so these land on the system node pool and stay
-# reachable while the e2e pool is scaled to zero.
+# `fsGroup` is load-bearing, and there is deliberately no toleration for
+# dedicated=e2e.
 ---
 # docker.io — the v2 API host is registry-1.docker.io, not docker.io
 apiVersion: apps/v1

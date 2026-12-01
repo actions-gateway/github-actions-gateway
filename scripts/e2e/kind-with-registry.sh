@@ -156,14 +156,8 @@ install_calico() {
 # unchanged. Why: docs/development/kind-iteration.md § "CNI selection: kindnet
 # (default) vs Calico".
 #
-# Memory: 50Mi is not enough for the informer caches this suite's namespace and
-# NetworkPolicy churn builds. Measured on a failed cross-tenant probe run, both worker
-# kindnetd containers sat at 47-49Mi of the 50Mi ceiling with memory.events
-# max=3733 and max=609, and crash-looped (3 and 4 restarts, `BackOff restarting
-# failed container kindnet-cni`). That is not a slow enforcer but an absent one,
-# and kindnetd runs kube-network-policies with FailOpen — its nftables rules
-# carry `queue flags bypass`, so with no process bound to the nfqueue every
-# packet is accepted and NetworkPolicy is not enforced at all on that node.
+# Memory: raised from 50Mi, at which kindnetd crash-loops under this suite, and
+# while it is down NetworkPolicy goes unenforced on its node. Same section.
 KINDNET_MEMORY_LIMIT=${KINDNET_MEMORY_LIMIT:-256Mi}
 
 tune_kindnet_limits() {

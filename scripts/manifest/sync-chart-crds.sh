@@ -66,20 +66,9 @@ add_crd() { # add_crd SRC DST BLOCK
 	CRD_BLOCKS+=("$3")
 }
 
-# PriorityClassAllowlist — two deviations from the layout of every other
-# CRD here, each forced:
-#
-#  1. It is an actions-gateway.com kind that ships in the MAIN chart, not the
-#     opt-in actions-gateway-crds-v2 chart. It is the paramKind of the
-#     priorityclass-allowlist-guard policy, which admissionPolicy.enabled defaults
-#     ON, so a main-chart install that could not create this CRD would render a
-#     policy whose params can never resolve — and parameterNotFoundAction: Deny
-#     turns that into a cluster-wide denial of every
-#     runnersets/runnertemplates write. The 1 MiB release-Secret
-#     budget that forced the v2 split is not at risk: this CRD is a list of
-#     strings (~4 KB), not an embedded PodTemplateSpec (~600 KB).
-#  2. It ships in the chart-root crds/ dir, not templates/crds/, because the same
-#     release also renders a PriorityClassAllowlist CR. See the block above.
+# PriorityClassAllowlist ships in the MAIN chart's chart-root crds/ dir, unlike
+# every other CRD here. Why both: docs/development/code-generation.md
+# § "Sync the Helm chart CRDs (after any CRD change)".
 add_crd "api/config/crd/actions-gateway.com_priorityclassallowlists.yaml" \
 	"charts/actions-gateway/crds/priorityclassallowlist-crd.yaml" \
 	"$PRIORITYCLASSALLOWLIST_BLOCK"

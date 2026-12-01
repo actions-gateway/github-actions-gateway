@@ -1,12 +1,9 @@
 # Keep the cosign pin current across all three files that carry it: the
 # Makefile's COSIGN_VERSION, COSIGN_VERSION in scripts/ci/pins.env, and the four
-# per-platform SHA-256 digests in scripts/release/download-cosign.sh. Nothing
-# else bumps it: check-cosign-pin.sh holds the three copies to *each other*,
-# not to upstream. The version sits inside each digest's case key
-# ("<version> <os>-<arch>"), so each of the four targets rewrites the version
-# and its digest in one substitution. The digests come from the release's *signed* checksums file,
-# verified with the pinned cosign before any value is read:
-# docs/development/dependency-updates.md
+# per-platform SHA-256 digests in scripts/release/download-cosign.sh, each
+# target rewriting a version and its digest in one substitution
+# (docs/development/dependency-updates.md § "The cosign and syft pins"). The
+# digests come from the release's *signed* checksums file: same page § The manifests.
 name: 'Bump cosign version + its four per-platform release digests'
 
 scms:

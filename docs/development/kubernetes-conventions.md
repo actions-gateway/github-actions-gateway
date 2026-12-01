@@ -107,6 +107,7 @@ Three things to carry forward when adding a label to a v2 object:
 - **`Deployment.spec.selector` is immutable**, so narrowing one is a delete-and-recreate of a live workload, not a patch.
   Prefer the fix that lands on the *newer* side: v2's pools are alpha and a migration creates them after the upgrade, whereas every install has a running v1 pool.
   `EgressProxyReconciler.applyDeployment` carries the recreate for pools that predate the narrowing, mirroring `applyRoleBinding`'s immutable-`roleRef` path.
+  Its delete is explicitly `Background`, because `Orphan` would strand a `ReplicaSet` whose pods hold the hostname anti-affinity slots the replacement needs; the pool is briefly unavailable while the old pods terminate.
 - **Generic identity belongs in the recommended labels**, which nothing selects on.
   `app.kubernetes.io/name=actions-gateway-proxy` is on both pools' pods and is the version-agnostic way to list every proxy pod; a functional selector must key on the owning object's identity label instead.
 
@@ -288,6 +289,16 @@ Upstream: [kubernetes/kubernetes#130887](https://github.com/kubernetes/kubernete
 - Do **not** try to fix it by retaining the binding across uninstall (`helm.sh/resource-policy: keep`).
   `scripts/manifest/manifest-validate.sh` forbids that on a VAPB, because a retained binding keeps enforcing after the release is gone and makes `admissionPolicy.enabled=false` a silent no-op.
 - A chart that renders both a CRD and a CR of it must ship that CRD in the chart-root `crds/` dir: Helm resolves REST mappings for the whole manifest before applying any of it, so a CR whose CRD is a template in the same release fails the install with `no matches for kind`.
+
+## An admission rule must name a version a CRD serves
+
+A webhook or policy rule whose `apiVersions` name only versions nobody serves matches no request, and an unmatched rule is not a rejection.
+`failurePolicy: Fail` never fires, because the webhook is never called, so admission validation for that kind stops without an error anywhere.
+The apiserver's default `matchPolicy: Equivalent` does not rescue it: it routes a request at any served version to a version the rule names, and has nothing to route to once the named version is gone.
+
+Nothing in the code keeps the two in step.
+A webhook rule's version comes from a `+kubebuilder:webhook:...versions=` marker that nothing ties to the CRD's served set: deleting an API package forces the handler's Go type to change, and nothing forces the marker to.
+So [`check-webhook-versions.py`](../../scripts/manifest/check-webhook-versions.py) reads both generated outputs, the controller-gen webhook rules and the CRDs, and holds them to each other.
 
 ## Status conditions & alertable condition metrics
 

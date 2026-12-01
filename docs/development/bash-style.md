@@ -77,6 +77,20 @@ The registry gained a seventh field for that minimum; leave it empty for a tool 
 Without that the tool meant to diagnose an old bash would die of the old bash first, reporting `invalid shell option name` like everything else.
 Both directions are asserted by [`check-tools-test.sh`](../../scripts/ci/check-tools-test.sh), which stubs a `bash` on `PATH` to fake the version and, where the host has a real pre-4.4 bash to measure with, runs the checker under it.
 
+### Where each declared floor comes from
+
+bash is not the only registry row with a minimum, and each one names something the project depends on:
+
+- **go**: the `go` directive in `go.work`, because below it the modules need a toolchain download to build at all.
+- **shellcheck, yamllint, kubeconform, polaris**: whatever CI runs, because a linter older than CI's finds less, so local goes green and CI goes red.
+- **kind**: node-image and config compatibility with what e2e actually runs.
+- **helm**: 3.20, because `helm template` checks the charts' `kubeVersion` against the Kubernetes version Helm was built for, so a 3.x below 3.20 refuses the 1.35 floor.
+  Helm v4.0.x refuses it too and still passes this probe: it builds against client-go 0.34.
+
+Two tools carry no floor on purpose.
+**kubectl**: the charts' `kubeVersion: ">=1.35.0-0"` constrains the *cluster*, and kubectl's own skew policy is relative to whatever server it talks to, so neither yields a client floor this project depends on.
+**make**: GNU make installs as `gmake`, so a 4.x floor probed through `make --version` would stay red after the row's own install instruction is followed ([testing.md § The probe is not the gate](testing.md#the-probe-is-not-the-gate)).
+
 ### The Claude Code hooks swallow the shopt's own failure
 
 `inherit_errexit` arrived in bash 4.4, and stock macOS still ships 3.2 at `/bin/bash`.
