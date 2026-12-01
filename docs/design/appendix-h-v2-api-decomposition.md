@@ -492,14 +492,25 @@ Because v2 `RunnerSet`s are not *owned* by the gateway (they only reference it v
 A set is *impaired* (not serving jobs) on either of two axes: its `Ready` is `False` for a non-transient reason — a reference did not resolve or a provisioning step failed, anything but the benign startup `NoActiveSessions`, which is how v2 surfaces the reference/provisioning failures that had no standalone condition — **or** any of its abnormal-is-True impairing conditions is `True` (`v2alpha1.ImpairingConditionTypes()`: `Degraded`, `CredentialUnavailable`, `RunnerVersionTooOld`, `WorkersUnschedulable`).
 The second axis is load-bearing because the shared listener pushes `Degraded`/`RunnerVersionTooOld` onto the `RunnerSet` independently of `Ready` (Q330): a classic set whose sessions are all rejected as unauthorized converges to `Ready=NoActiveSessions` while `Degraded=True` sits on its own condition, so an `Ready`-only rollup would silently miss it.
 The advisory conditions (`RateLimited`, the `WorkerQuota` ladder, `EgressUnattributed`, `PossibleReapBlockingSidecar`, `JobProvisionStalled`, `RunnerLabelsIncomplete`) are excluded so the rollup does not flap on normal load.
+`JobProvisionStalled` would also overstate the outage: it names the jobs that cannot provision right now, and every other job the set is assigned still provisions, so it cannot mean the set serves no jobs.
 `RunnerLabelsIncomplete` (Q726) is excluded for a different reason from the rest: it does not flap at all, it simply is not an outage.
 The set serves every job targeting the labels that did register, and the ones that did not are a configuration mismatch for the tenant to fix.
+It is compared on every reconcile rather than once at listener start, because an operator appending a label diverges afterwards: the scale set is reused by name, so the listener does not restart and nothing registers again.
+A GHES appliance below 3.21 also drops every label past the first at creation.
+Reporting is the whole remedy, since GitHub accepts a labels `PATCH` and discards it.
+
+`WorkersNotStarting` (a bound worker pod the kubelet cannot start) is excluded too, although `WorkersUnschedulable`, which reports a stuck pod the same way, rolls up.
+Under its `PodsNotStarting` reason, `WorkerCapacityDeclined` states the identical fact and is not impairing, so rolling up the ungated twin while the gated one stays out would make a set degraded at the gateway precisely because its operator did not opt into `spec.capacityGate`, and undegraded the moment they did.
+Do not lean on `WorkerQuotaExceeded` staying out as a precedent here: read the impairing list and its organizing principle is closer to fault versus saturation than to advisory versus deciding, which would put an image that will not pull on the same side as `RunnerVersionTooOld`.
+The twin is the argument that settles it.
 Like the v1 rollup it is advisory — it does **not** gate `Ready`, since the gateway's own AGC control plane can be healthy while one tenant's set is impaired.
 The GMC watches bound `RunnerSet`s (predicated on a change to a set's impaired signature, dropping high-frequency `activeSessions`/ `pendingJobs` churn) so a child's health change refreshes the parent promptly.
 
 **Observed runner version on the `RunnerSet` (Q792).** Q715 judges the worker image *reference* against GitHub's enforced minimum, so a digest-only or custom tag reports `WorkerImageVersionUnknown`: the reference declares no version and the AGC asks GitHub nothing.
 The injected wrapper has always read the real version from the runner's own dependency manifest, and only logged it.
 It now hands that back on the pod's termination message, and the reconciler publishes the last one it saw as `status.observedRunnerVersion`.
+The AGC pins the runner container's `terminationMessagePath` and `terminationMessagePolicy: File` rather than rely on the kubelet's defaults, filling each only where the template leaves it empty, so a tenant's own path and policy win.
+Under `FallbackToLogsOnError` the message can be a log tail, which parses as an absent report.
 
 The harvest hangs off the reap walk, which already lists exactly the set's worker pods and already switches on terminal phases, so it costs no extra `List`.
 It fires for every terminal pod the walk sees, reaped that pass or not, so the observation does not depend on reap timing.
@@ -618,6 +629,8 @@ Under `Absent` it gates on the scheduler's verdict alone, so a wrong value there
 The default therefore has to be the one that fails toward today's behavior, per the secure/conservative-default stance.
 
 **How the elastic-cluster signal is read.** Both open-source autoscaler projects emit their verdicts from shared core code every cloud provider vendors — cluster-autoscaler `NotTriggerScaleUp`/`TriggeredScaleUp`, Karpenter `FailedScheduling`/`Nominated` — so ~46 provider implementations collapse to two event vocabularies and no provider abstraction is warranted.
+The sources are cluster-autoscaler's `processors/status/eventing_scale_up_processor.go` and Karpenter's `pkg/controllers/provisioning/scheduling/events.go`.
+The managed offerings are not a third: GKE's autoscaler is derived from cluster-autoscaler, EKS runs upstream cluster-autoscaler or Karpenter, AKS runs cluster-autoscaler or Node Auto Provisioning (which is Karpenter), and OpenShift's MachineAutoscaler wraps cluster-autoscaler.
 Three properties make the read safe rather than merely correct:
 
 * **The reporter, not the reason, discriminates `FailedScheduling`.** It is kube-scheduler's own reason as well as Karpenter's, so it counts as a declination only when it came from a reporter that is not the pod's own `spec.schedulerName` (nor `default-scheduler`).
@@ -626,6 +639,8 @@ Three properties make the read safe rather than merely correct:
   Recency is asymmetric, because one loop can emit both verdicts for one pod: a scale-up supersedes a declination immediately, while a declination supersedes a scale-up only from more than a second later — inside that window the pair is one loop's own output, and resolves open.
   Measured, not assumed: cluster-autoscaler v1.36.1 emitted `TriggeredScaleUp` and then `NotTriggerScaleUp` for the same pod 4ms apart ([plan §9c](../plan/capacity-aware-intake.md#9c-the-live-autoscaler-harness-and-what-it-measured-q474)).
   The window is what makes that read a property of the autoscaler's behavior rather than of its recorder's resolution, which is the difference between the two generations in the field.
+  One second exceeds the spread of one loop's events and stays well below the gap between loops (cluster-autoscaler's default `--scan-interval` is 10s, and Karpenter's provisioning batch is bounded at 10s), so a declination from a later loop still gates.
+  It is also the resolution of the legacy Event recorder both projects record through (cluster-autoscaler v1.36.1 and Karpenter v1.14.0 set `lastTimestamp` and leave `eventTime` null), which already collapses such a pair into a tie that resolves open; the window keeps a move to a microsecond-resolution recorder from gating a set the cluster is growing for.
 * **Reads are uncached and doubly scoped** — field-selected to one pod, and only for pods the `WorkersUnschedulable` evaluation already found stuck past the scheduling grace, bounded per reconcile.
   There is no Event informer: Events are the highest-churn object in a cluster, and caching them would tax every AGC to serve a mode most sets never enable.
   A healthy set costs zero reads.
@@ -712,6 +727,9 @@ So the CA ConfigMap this section already mandates carries the decision as well a
 The AGC reads it from its own namespace, resolves nothing across a boundary, and fails closed when it is absent.
 Revoking a grant deletes it.
 That is one mechanism doing two jobs rather than a second mechanism invented for the purpose.
+
+The GMC's egress rules toward a remote proxy also skip any reference the provider has not consented to.
+That filter is defence in depth, since the provider's ingress policy is what admits the traffic: an egress rule for an unconsented reference would open nothing, but would misreport intent in a policy an operator reads.
 
 A gateway's `defaultProxyRef` is resolved by the GMC, which can read the remote `EgressProxy`, but the AGC pod it provisions still takes its proxy CA from the projection (Q1209).
 A pod can mount neither a Secret nor a ConfigMap from another namespace, and the proxy's TLS Secret exists only in the provider's.

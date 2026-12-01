@@ -187,10 +187,8 @@ func (p *Provisioner) buildPod(target Target, spec *ResolvedSpec, podName, secre
 		Value: payloadMountPath,
 	})
 
-	// Pin the path the wrapper hands its report back on rather than rely on the kubelet
-	// default. Both fields are gap-filled, so a tenant's own path and policy win; under
-	// FallbackToLogsOnError the message can be a log tail, which parses as an absent
-	// report.
+	// Pin the wrapper's report path; gap-filled so a tenant's own wins. Why:
+	// docs/design/appendix-h-v2-api-decomposition.md, "Observed runner version".
 	if c.TerminationMessagePath == "" {
 		c.TerminationMessagePath = corev1.TerminationMessagePathDefault
 	}

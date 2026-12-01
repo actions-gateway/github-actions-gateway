@@ -617,9 +617,8 @@ const (
 // cannot wedge the queue cursor, and the queue never re-offers it — so the listener
 // keeps re-offering it itself, and reports the stall here meanwhile.
 //
-// Advisory (abnormal-is-True) and not in ImpairingConditionTypes: every other job the
-// set is assigned still provisions, so rolling it up as "this RunnerSet cannot serve
-// jobs" would overstate it. The stalled job ids are named in the message, and the
+// Advisory (abnormal-is-True) and not in ImpairingConditionTypes (why: appendix H
+// §H.7). The stalled job ids are named in the message, and the
 // actions_gateway_scaleset_jobs_deferred gauge carries the same signal for alerting.
 const (
 	// ConditionJobProvisionStalled is True while one or more assigned jobs cannot be

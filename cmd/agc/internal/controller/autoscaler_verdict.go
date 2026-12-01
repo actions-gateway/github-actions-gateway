@@ -12,13 +12,8 @@ import (
 // docs/design/appendix-h-v2-api-decomposition.md §H.7, "How the elastic-cluster
 // signal is read".
 //
-// Two event vocabularies are recognized, each emitted from shared core code that
-// every cloud provider vendors: cluster-autoscaler's
-// processors/status/eventing_scale_up_processor.go and Karpenter's
-// pkg/controllers/provisioning/scheduling/events.go. The managed offerings are not a
-// third: GKE's autoscaler is CA-derived, EKS runs upstream CA or Karpenter, AKS runs
-// CA or Node Auto Provisioning (which is Karpenter), and OpenShift's
-// MachineAutoscaler wraps CA.
+// Two event vocabularies are recognized, cluster-autoscaler's and Karpenter's; why
+// those two cover the managed offerings too is in the same section.
 
 // Event reasons the two autoscaler projects emit on a pending pod. Each project has
 // one declination reason and one acting reason; nothing else is recognized.
@@ -48,14 +43,7 @@ const defaultSchedulerName = "default-scheduler"
 // autoscaler loop's own output and resolves to not-declined: cluster-autoscaler emits
 // both verdicts for one pod milliseconds apart, declination last (measured on v1.36.1).
 //
-// One second exceeds the spread of one loop's events and stays well below the gap
-// between loops (cluster-autoscaler's default --scan-interval is 10s and Karpenter's
-// provisioning batch is bounded at 10s), so a declination from a later loop still
-// gates. It is also the quantum of the legacy Event recorder both projects record
-// through (CA v1.36.1 and Karpenter v1.14.0 set LastTimestamp and leave EventTime
-// null), which collapses such a pair into a tie that already resolves open; the
-// window keeps a move to a microsecond-resolution recorder from gating a set the
-// cluster is growing for. Design: docs/design/appendix-h-v2-api-decomposition.md §H.7.
+// Why one second: docs/design/appendix-h-v2-api-decomposition.md §H.7.
 const autoscalerConcurrencyWindow = time.Second
 
 // autoscalerEventClass is what one Event says about whether a node is coming.
