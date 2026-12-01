@@ -12,9 +12,9 @@ Nothing in source changes in the PR that adds this page.
 | Phase | Scope | Status |
 |---|---|---|
 | Scoping | This page: population, starting set, content sample, slices, decisions | ✅ Measured 2026-11-29 at `06e3e18da` |
-| A1 | The starting set: script headers over 70 lines under `scripts/` | ✅ Nine non-agent headers merged 2026-11-30 at `f54191f0c` ([result](#what-a1-landed)); the three `scripts/agent/` ones are A1-agent's, ❌ open |
-| A2 | Area sweeps: shrink every long block to its contract and a pointer, log the rationale that has no other copy | ❌ Open |
-| B | Move the logged rationale into its receiving pages, then shrink those blocks | ❌ Open, waits on A2 |
+| A1 | The starting set: script headers over 70 lines under `scripts/` | ✅ Nine non-agent headers merged 2026-11-30 at `f54191f0c` ([result](#what-a1-landed)); the three `scripts/agent/` ones went to A1-agent, ✅ merged 2026-12-01 at `2d460c801` with the vendored pair [kept long](#what-phase-a-landed) |
+| A2 | Area sweeps: shrink every long block to its contract and a pointer, log the rationale that has no other copy | ✅ All fifteen slices merged 2026-12-01, the last at `baec6a373` ([result](#what-phase-a-landed)) |
+| B | Move the logged rationale into its receiving pages, then shrink those blocks | ❌ Open, unblocked by A2 |
 | C | The two gate decisions, built or declined | ❌ Open, waits on A1 for the header decision |
 | Z | Re-measure, correct `code-comments.md`'s figures, close the row | ❌ Open |
 
@@ -204,12 +204,13 @@ No slice edits [§ Status](#status) or this plan's row in `docs/plan/README.md`:
 Twelve shell scripts print some or all of their header: `scripts/ci/check-tools.sh`, `scripts/docs/alloc-queue-id.sh`, `scripts/docs/find-duplicate-rows.sh`, `scripts/dogfood/ci-identity-setup.sh`, `scripts/dogfood/soak-readings.sh`, `scripts/e2e/e2e-github-cleanup.sh`, and in `scripts/release/` `api-surface-since.sh`, `check-runner-window.sh`, `check-vuln-policy.sh`, `operator-caveats-since.sh`, `release-delta.sh` and `semver-floor.sh`.
 Four Python scripts pass their whole module docstring to `argparse` as the help description: `scripts/docs/check-design-scope.py`, `check-row-commits.py`, `check-tier-claims.py` and `scripts/manifest/check-dashboard-render.py`.
 Found with `git grep -n -E '(sed|awk|grep|head|tail).*("\$0"|\$0\b|BASH_SOURCE)' -- 'scripts/*.sh'` and `git grep -n __doc__ -- 'scripts/*.py'`, so a script that prints its header some other way is missed; treat the list as a floor.
-`soak-readings.sh` prints a fixed range, `sed -n '2,28p'`, which a shortened header silently breaks.
+`soak-readings.sh` printed a fixed range, `sed -n '2,28p'`, which a shortened header silently breaks; A2-7 moved its usage into a `usage()` heredoc.
 A slice shrinking one of these headers keeps the usage it prints, or moves that usage into a `usage()` heredoc in the same PR, and compares `--help` output before and after.
 Those sixteen fall in A2-6, A2-7, A2-8, A2-9 and A2-10.
 
 The two patterns missed a third route, which A1 found: a merge driver hands its own path to `scripts/lib/merge-driver-common.sh` as `DRIVER_SELF`, and `--help` prints that file's header through the `awk` at line 131 of the library.
 Four scripts do so, read 2026-11-30 at `f54191f0c` with `git grep -l merge-driver-common.sh -- scripts`: `scripts/ci/git-merge-gate-lists.sh` and `scripts/docs/git-merge-roadmap.sh`, both in A1's nine and already shrunk with their usage kept, and `scripts/docs/git-merge-plan-index.sh` and `scripts/docs/git-merge-script-index.sh`, which fall in A2-6.
+A2-6 found a fourth route the patterns miss because it spans lines: `scripts/docs/reconcile-queue-rows.sh` runs `awk` over `"${BASH_SOURCE[0]}"` with the path on its own line.
 
 **A1 runs first and alone**, because it is the worked example the A2 slices copy, and because the header decision waits on its rewritten headers.
 It does its own moves, since nothing runs beside it.
@@ -258,6 +259,42 @@ The count is a floor: the sample is 36 of 1,447 blocks, and a ledger line logged
 
 **A block feeding two pages is shrunk once.** Its ledger line names both pages, the first B PR to merge moves its part and leaves the block, and the second moves the rest and shrinks it.
 Two B PRs therefore never shrink the same block in parallel.
+
+### What Phase A landed
+
+Sixteen PRs merged on 2026-12-01 UTC, from `d53efa274` to `baec6a373`: A1-agent and the fifteen A2 slices.
+Re-run at `baec6a373` with [the script](#reproducing-the-figures), which reproduces the scoping figures exactly at `06e3e18da`:
+
+| Blocks of ten lines or more, outside the exempt kinds | At `06e3e18da` | At `baec6a373` |
+|---|---|---|
+| Blocks | 1,447 | 735 |
+| Lines they hold | 28,574 | 12,968 |
+| Shell headers over ten lines | 300 of 369 | 179 of 371 |
+| Longest shell header | 121, `scripts/agent/local-throttle.sh` | 67, `scripts/e2e/mirror-timing.sh` |
+
+What a slice left long on purpose, each for a reason the next phase has to know:
+
+- **Vendored files.** `scripts/agent/pr-mergeability-watch.py` (104-line header), `scripts/agent/pr-requeue-eligible.py` (74) and `scripts/docs/queue.py` (ten in-body blocks of ten lines or more) are held byte for byte by `make vendored-skills-check`.
+  The two watch scripts are unmodified copies, so they shrink upstream and arrive by re-vendor; `queue.py` already carries a declared local edit in `scripts/ci/vendored-skills.tsv`, so a local shrink under a new declared digest is open to it too.
+- **`cmd/agc/main.go`**, six blocks holding 106 lines, one of them a 25-line in-body block.
+  A2-3 left the file alone because an open draft PR, #2084, rewrites it.
+- **CRD type comments under `api/v2/`.** The exemption on [code-comments.md](../development/code-comments.md) names field godoc, and the type-level comments render into [`docs/reference/api.md`](../reference/api.md) the same way, so A2-ship kept them: 10 of the 15 long blocks left under `api/` sit in `api/v2/*_types.go`, the longest the 70-line one above `PodScheduling`.
+- **Blocks the ledger holds.** A block whose rationale is [logged](#phase-b-ledger) stays long until Phase B moves it.
+
+Three things the slices met that this plan did not predict:
+
+- **A sweep repoints citations, so it does edit doc pages.** Shortening a comment moves every line below it, and backlog rows, this page and `docs/plan/security-audit-2026-11.md` cite source by `path:line`.
+  The rule above says a slice edits no doc page but its ledger section; in practice each slice also repointed the citations into its own files.
+- **A page cited from two slices conflicts in the merge queue.** The security audit cites every area, so the slices left it at base and one PR, #2523, repoints it after the last merge.
+  Backlog rows were not pulled out the same way.
+  Five were edited by more than one slice (Q1055 by four; Q448, Q1019, Q1440 and Q1449 by two), and so were `docs/plan/security.md` (three) and `docs/development/testing.md` (two).
+  Three of the rows (Q1055, Q448, Q1019) conflicted in the queue: four textual conflicts across two PRs by the orchestrator's count during the run, each costing a rebase and a queue round.
+  Phase B PRs that shrink blocks take the audit's route for any page or row more than one of them cites.
+- **Most first reviews found a deleted reason.** About twelve of the fifteen first reviews (recalled from the run, not recounted) found either rationale whose only copy the diff removed or a rewritten comment that had become false, and each was put back before merge.
+  A review that traced every non-test file losing ten or more comment lines caught them; a sampled one did not.
+
+Left for slice Z to settle against [Done for the row](#done-for-the-row), counted at `baec6a373`: 12 in-body blocks of ten lines or more (the ten in `queue.py`, the one in `cmd/agc/main.go`, and one in `api/v2/conditions_impairing_test.go`), 68 doc comments of eighteen lines or more, and 238 headers over ten lines across all languages.
+Whether each of the last two groups was named as kept by its slice's PR has not been checked.
 
 ### Phase B ledger
 
