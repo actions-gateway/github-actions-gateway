@@ -17,7 +17,8 @@ import (
 )
 
 // The out-of-memory reporter's answer in a failed job's record and Event, and the
-// limits on repeating it (docs/design/04-operational-flows.md §4.2).
+// limits on repeating it (docs/design/04-operational-flows.md, "The limit a pod
+// condition names").
 
 // oomWorker is a Failed worker whose runner's status shows it killed for memory.
 func oomWorker() *corev1.Pod {

@@ -116,15 +116,12 @@ func IsCeilingReached(err error) bool {
 // CheckScaleSetCapacity reports whether target can run another worker pod right now,
 // returning a *CeilingReachedError when it cannot and nil when it can.
 //
-// It exists so the scale-set listener can ask before it mints a JIT config, because
-// minting one REGISTERS a runner at GitHub: a ceiling-blocked attempt that mints first
-// leaves behind a registration the next attempt has to deregister, which is how a
-// saturated set on the rc.3 dogfood gate issued 704 deregister calls for one job.
-// The authoritative check is still the one ProvisionScaleSetWorker makes with the pod
-// about to be created; this one only keeps the doomed attempts from costing a
-// registration. An error other than *CeilingReachedError means the check itself could
-// not be made, and the caller is expected to provision anyway and let the authoritative
-// check decide.
+// The scale-set listener asks before it mints a JIT config, because minting one
+// REGISTERS a runner at GitHub, which a ceiling-blocked attempt would leave for the next
+// attempt to deregister (docs/design/02-architecture.md, section 2.2). The authoritative
+// check is still the one ProvisionScaleSetWorker makes with the pod about to be created.
+// An error other than *CeilingReachedError means the check itself could not be made, and
+// the caller is expected to provision anyway and let the authoritative check decide.
 func (p *Provisioner) CheckScaleSetCapacity(ctx context.Context, target Target) error {
 	key := target.Key()
 	spec, err := target.Resolve(ctx)

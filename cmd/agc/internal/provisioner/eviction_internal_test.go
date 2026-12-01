@@ -22,16 +22,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/metrics"
 )
 
-// TestHandleEviction_ConcurrentSameRunRespectsBudget is the budget regression
-// test. handleEviction read-modify-writes a per-run eviction counter; without
-// per-run serialization two concurrent evictions of the same run_id can both
-// read the same count, both pass the budget check, and both fire a rerun —
-// exceeding maxRetries.
-//
-// It spawns many concurrent evictions of one run_id against a counting fake for
-// the rerun API and asserts the invariant: the rerun API is called at most
-// maxRetries times. Run under -race (make test-race) — this is the data-race
-// class -race exists to catch.
+// TestHandleEviction_ConcurrentSameRunRespectsBudget spawns many concurrent evictions
+// of one run_id against a counting fake for the rerun API and asserts the rerun API is
+// called at most maxRetries times: without per-run serialization two evictions can both
+// read the same count and both pass the budget check. Run under -race (make test-race).
 //
 // It drives the classic tier, whose budget is this in-process map. The scale-set tier's
 // is the owner's failure ledger, and its concurrency is pinned in rerun_ledger_internal_test.go.
@@ -277,11 +271,10 @@ func TestHandleEviction_RetriesUntilTheRunConcludes(t *testing.T) {
 // and every wait before that fires immediately, so the loop makes exactly that many
 // attempts on a loaded host and an idle one alike. A real window asserts only that N
 // loopback round trips plus goroutine scheduling fit inside it, which is a property of
-// the host: a 50ms one failed at load average 82 and passed twice on the same tree.
+// the host.
 //
 // Exactly one of the two channels is ever ready at a pass, so the loop's select has no
-// race to lose: while attempts remain the wait fires and the window is open, and on the
-// last attempt the window is closed and the wait never fires.
+// race to lose.
 type handlerPacedWindow struct {
 	windowC chan time.Time
 	calls   *atomic.Int64

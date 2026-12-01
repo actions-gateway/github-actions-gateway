@@ -8,38 +8,21 @@ import (
 
 // Drained-worker recovery: the discriminator that lets a worker taken away by a
 // `kubectl drain` or a bare `kubectl delete pod` reach the same automatic re-run an
-// eviction or a preemption does.
+// eviction or a preemption does. It is metadata.deletionTimestamp being set at the
+// moment the terminal phase publishes; neither phase nor reason can carry it. The
+// design boundary is the table in docs/design/04-operational-flows.md, "Which
+// disruptions are recovered".
 //
-// The shape such a worker publishes — PodFailed with an empty reason — is identical to a
-// genuinely failing job AND to a run a human cancelled at GitHub, so neither phase nor
-// reason can carry recovery. What separates them, measured at live GitHub on both halves,
-// is metadata.deletionTimestamp at the moment the terminal phase publishes: set
-// on a drained/deleted worker, absent on a cancel (nothing in the gateway deletes a
-// cancelled run's pod) and on a real failure (nothing issued a delete). The design
-// boundary is the table in docs/design/04-operational-flows.md §4.2.
-//
-// The cancel exclusion holds only while nothing deletes the pod. An operator who
-// hand-deletes a cancelled run's worker to reclaim its slot supplies the mark
-// themselves, so this predicate is true for it. The re-run is withheld later:
-// attemptRerun reads the run's conclusion first and stands down on `cancelled`,
-// because a cancelled conclusion accepts rerun-failed-jobs (measured 2026-08-05)
-// where a false green refuses it.
-//
-// The one deleter that must NOT trigger recovery is the AGC itself: the reaper deletes
-// pods it gave up on (a stuck-Pending worker, an orphaned Running one), and the
-// provisioner reclaims the worker of a job the listener abandoned (job_abandoned)
-// — re-running either would turn cleanup into a re-run trigger. Every AGC-issued
+// The one deleter that must NOT trigger recovery is the AGC itself. Every AGC-issued
 // delete of a worker that has not already reached its terminal phase is therefore
 // preceded by an AnnotationDeletionReason stamp, and both tiers' detection treats a
 // stamped pod's deletion as the AGC's own.
 //
-// A deletion path added later owes that exclusion, and owes the specs too. What a
-// worker pod publishes at its terminal phase is exactly what those specs assert, so a
-// new deleter can invalidate one without failing it: a spec such as
-// E2E_GitHub_CancelledRunLeavesNoDeletionMark skips without live-GitHub credentials,
-// so no gate goes red. deletion_inventory_test.go is the tripwire — it fails on any added,
-// moved or renamed client delete in this module and prints the full spec roster,
-// marking the ones no gate can run.
+// A deletion path added later owes that exclusion, and owes the specs too: a spec such
+// as E2E_GitHub_CancelledRunLeavesNoDeletionMark skips without live-GitHub credentials,
+// so a new deleter can invalidate it with no gate going red. deletion_inventory_test.go
+// is the tripwire: it fails on any added, moved or renamed client delete in this module
+// and prints the full spec roster, marking the ones no gate can run.
 
 // AnnotationDeletionReason is stamped on a worker pod, with the deletion reason as its
 // value, immediately before the AGC deletes that pod itself. Its presence is how both
@@ -59,27 +42,19 @@ func deletedByAGC(pod *corev1.Pod) bool {
 }
 
 // externallyDeletedBeforeTerminal reports whether pod was externally deleted before it
-// reached its terminal phase — the predicate both tiers' detection shares: the waiter's
-// terminalPhase capture on classic, the recovery scan's arm on scale-set.
+// reached its terminal phase: the predicate both tiers' detection shares.
 //
-// The mark alone is not enough, for two reasons the two checks below fix at once. A
-// deletionTimestamp is also what a later cleanup of an already-failed pod carries — a
-// disrupting delete precedes the container's exit, a cleanup follows it — so the
-// delete is ordered against the termination record. And a real kubelet publishes a
-// transient Failed-with-mark even for a deleted worker whose container never started
-// (a drain catching a still-Pending pod — the shape the fake-GitHub drain spec pins):
-// such a pod's only termination record is the kubelet's synthetic one, with no exit
-// time (podEverStarted has the shape), and a job that never ran produced no reportable
-// failure for rerun-failed-jobs to act on.
+// The mark alone is not enough, so the delete is ordered against the container's
+// termination record. That excludes a later cleanup of an already-failed pod, and a
+// deleted worker whose container never started (podEverStarted has the shape).
 //
-// The ordering uses the deletion REQUEST time, not deletionTimestamp itself. The
-// apiserver stamps deletionTimestamp as request time PLUS the grace period, so on a
-// drained running worker the mark sits a whole grace period (30s by default) in the
-// future of the exit a SIGTERM-honouring runner records seconds after the request.
-// Comparing the raw mark reads every such worker as "deleted after terminal" and
-// recovers only one that ignored SIGTERM to its SIGKILL.
-// E2E_AGC_ScaleSetRecovery catches that on a real kubelet; envtest never sees the
-// offset because its unscheduled pods delete with grace collapsed to zero.
+// The ordering uses the deletion REQUEST time, not deletionTimestamp itself, which the
+// apiserver stamps as request time PLUS the grace period: comparing the raw mark
+// recovers only a worker that ignored SIGTERM to its SIGKILL. E2E_AGC_ScaleSetRecovery
+// catches that on a real kubelet; envtest never sees the offset because its unscheduled
+// pods delete with grace collapsed to zero. Design:
+// docs/design/04-operational-flows.md, "Detecting a disruption is not the same as
+// claiming it".
 func externallyDeletedBeforeTerminal(pod *corev1.Pod) bool {
 	if pod.DeletionTimestamp.IsZero() || deletedByAGC(pod) {
 		return false

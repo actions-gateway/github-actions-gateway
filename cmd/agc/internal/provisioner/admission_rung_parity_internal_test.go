@@ -20,19 +20,11 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
-// The two-tier rung parity, as a gate rather than as the prose obligation in
-// admission.go. Every rung is stated twice — once per delivered job in Admit, once
-// per long-poll in AdvertiseCapacity — and a rung added to one but not the other
-// ships to one acquisition tier.
-//
-// The obligation decays if nothing re-walks it. Two tests hold it here:
-//
-//	the case table below binds each rung in BOTH tiers and asserts what it produces
-//	CoversEveryAdmitReason walks the AdmitReason* declarations and requires a case
-//
-// The second is what makes a new rung fail: adding a constant with no case is
-// red before any of the wiring exists, so the obligation is met at the point the
-// reason is coined rather than at review.
+// The two-tier rung parity as a gate: every rung is stated once per delivered job in
+// Admit and once per long-poll in AdvertiseCapacity, and a rung added to one but not the
+// other ships to one acquisition tier. The case table below binds each rung in both
+// tiers; CoversEveryAdmitReason walks the AdmitReason* declarations and requires a case
+// for each, so a new reason with no case is red before any of the wiring exists.
 
 // parityTarget binds any single rung on either tier. The package's other two
 // Target stubs are each one-sided — rungTarget answers the classic rungs and

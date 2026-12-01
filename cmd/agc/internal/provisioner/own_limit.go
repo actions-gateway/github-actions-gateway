@@ -8,28 +8,16 @@ import (
 	corev1 "k8s.io/api/core/v1"
 )
 
-// Own-limit evictions: the PodFailed/Evicted shape the eviction arm keys on is
-// written by the kubelet for two different causes, and only one of them is a
-// disruption. Node pressure evicts whichever pod the kubelet ranks worst, so a fresh
-// pod on a fresh node clears it. A pod that outgrows its OWN local-storage limit — the
-// pod's total ephemeral-storage limit, one container's limit, or an emptyDir sizeLimit —
-// is evicted by the same code path for a cause the tenant's job and template own, and a
-// re-run gets the same limit and fails the same way, so it is withheld as own_limit before
-// a budget slot is spent. An OOMKilled runner shares the label where a re-run gets the same
-// limit, but not the evidence: its termination reason does not say which limit ran out (oom_class.go).
-//
-// Two independent kubelet signals separate them, measured on kind v1.35.5
-// (docs/design/04-operational-flows.md §4.2 has the capture):
-//
-//   - Node pressure stamps a DisruptionTarget=True/TerminationByKubelet condition; the
-//     three limit paths stamp none.
-//   - The limit paths write one of three fixed message formats; node pressure writes
-//     "The node was low on resource: …".
-//
-// Both must agree before a re-run is withheld. An Evicted pod that matches neither — a
-// kubelet whose messages changed, or one too old to stamp the condition — keeps the
-// eviction arm's re-run, so an unrecognised shape costs at most the futile re-runs it
-// cost before this check existed, never a disruption's recovery.
+// Own-limit evictions: the kubelet writes the PodFailed/Evicted shape the eviction arm
+// keys on for node pressure, which a fresh pod on a fresh node clears, and for a pod
+// that outgrows its OWN local-storage limit, which a re-run repeats. The second is
+// withheld as own_limit before a budget slot is spent, and only where two kubelet
+// signals agree: one of the three fixed limit messages, and no
+// DisruptionTarget=True/TerminationByKubelet condition. An Evicted pod that matches
+// neither keeps the eviction arm's re-run. Measured on kind v1.35.5; the capture is in
+// docs/design/04-operational-flows.md, "An eviction for the pod's own limit is not a
+// disruption". An OOMKilled runner shares the label but not the evidence
+// (oom_class.go).
 
 // ownLimitMessageFragments are the fixed parts of the kubelet's three limit-eviction
 // messages (pkg/kubelet/eviction/helpers.go at v1.35.5: podEphemeralStorageMessageFmt,

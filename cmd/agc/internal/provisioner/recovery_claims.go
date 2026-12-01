@@ -16,23 +16,13 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// The durable recovery claim on the scale-set tier.
-//
-// # Why the claim left the pod
-//
-// Every recovery arm reads its evidence off a pod, and two of the causes DELETE their
-// victim. The evidence — the cause and the run identity — is in hand by the time
-// recovery acts on it, read from the informer; the at-most-once claim was not, because
-// it was written back onto that same pod. So a pod removed in between took the lock
-// with it and its run was reported unrecoverable (measured at about two seconds on a
-// drain). The evidence stays the pod's; the claim lives here instead, where the
-// deletion does not reach it.
-//
-// The alternatives, and why a separate object rather than a field in the listener's
-// guard ConfigMap: docs/design/04-operational-flows.md §4.2, "Detecting a
-// disruption is not the same as claiming it". The short form is that guards.json is
-// re-serialised whole from the listener's memory on every save, so nothing another
-// writer puts inside it survives.
+// The durable recovery claim on the scale-set tier. Every recovery arm reads its
+// evidence off a pod, and two of the causes DELETE their victim, so an at-most-once
+// claim written back onto that pod can be lost with it. The claim lives in a
+// per-RunnerSet ConfigMap instead, where the deletion does not reach it. Why a separate
+// object rather than a field in the listener's guard ConfigMap:
+// docs/design/04-operational-flows.md, "Detecting a disruption is not the same as
+// claiming it".
 
 // recoveryClaimDataKey is the one data key in a recovery-claim ConfigMap: the
 // JSON-encoded recoveryClaimLedger.

@@ -462,13 +462,10 @@ func (w *InformerPodWaiter) observeWorkerPod(pod *corev1.Pod, claimOnly bool) {
 // auditWorkerBind announces a worker pod's address the first time an event
 // carries one, at most once per pod.
 //
-// A pod already running when this process started is announced again rather than
-// claimed silently, which is the opposite of how observeWorkerPod retires an
-// initial-list pod. The asymmetry is deliberate and the two failure modes are not
-// symmetric: a duplicate histogram observation corrupts the series, while a
-// duplicate bind record is one extra line an auditor joins to the same job, and a
-// MISSING bind leaves every connection from that address unattributable for the
-// rest of the pod's life. An AGC restart mid-job is exactly when that would bite.
+// A pod already running when this process started is announced again, the opposite of
+// how observeWorkerPod retires an initial-list pod: a duplicate bind record is one extra
+// line an auditor joins to the same job, while a MISSING bind leaves every connection
+// from that address unattributable for the rest of the pod's life.
 func (w *InformerPodWaiter) auditWorkerBind(pod *corev1.Pod) {
 	// Tested before the claim, so a Pending pod does not burn its pod's one bind
 	// on an event that carries no address to announce.
@@ -508,24 +505,18 @@ func (w *InformerPodWaiter) onPodEvent(obj any, isInInitialList bool) {
 }
 
 // onPodDelete resolves waiters when a pod is deleted before reaching a terminal
-// phase, matching the legacy poll's "deleted externally → treat as completion".
+// phase, treating the deletion as completion.
 //
-// This is the path a preemption most often takes, and the only one that can observe it:
-// the scheduler removes its victim by deleting it, and a victim held Pending (or killed
-// before the informer sees its terminal phase) publishes no terminal phase at all. The
-// delivered object is the pod's last-known state — including the DisruptionTarget
-// condition the scheduler stamped before the delete — so the marker is read off it here
-// rather than from a re-Get that would race the object's removal.
+// This is the path a preemption most often takes: the scheduler removes its victim by
+// deleting it, and a victim held Pending publishes no terminal phase at all. The
+// delivered object is the pod's last-known state, including the DisruptionTarget
+// condition, so the marker is read off it here rather than from a re-Get that would
+// race the object's removal.
 //
-// ExternallyDeleted is deliberately NOT set here. The design gates drained-worker
-// recovery on the deletion mark being present when a terminal phase publishes; a pod
-// that vanished without one never ran its job to a reportable end, and this is also the
-// path the reaper's pending-deadline deletions resolve through.
-//
-// DeletedBeforeStart separates the two shapes this one path carries. A worker deleted
-// mid-run reported whatever it had done; one deleted before any container started ran
-// nothing at all, and the Succeeded phase alone made those indistinguishable to the
-// caller.
+// ExternallyDeleted is deliberately NOT set here: drained-worker recovery is gated on
+// the deletion mark being present when a terminal phase publishes, and this is also the
+// path the reaper's pending-deadline deletions resolve through. DeletedBeforeStart
+// separates a worker deleted mid-run from one deleted before any container started.
 func (w *InformerPodWaiter) onPodDelete(obj any) {
 	pod := podFromDeleteObj(obj)
 	if pod == nil {

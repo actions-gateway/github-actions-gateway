@@ -10,67 +10,29 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// Orphaned-worker recovery on the scale-set tier.
+// Orphaned-worker recovery on the scale-set tier: the re-run for a worker that a
+// preemption or an external deletion removed while the AGC was down, so that no arm of
+// disruptionAwaitingRecovery ever listed its pod.
 //
-// # The gap this closes
+// The record that replaces the pod is the listener's in-flight set in the per-RunnerSet
+// guard ConfigMap (scalesetlistener.GuardState.InFlight), which the reconciler reads
+// and never writes: an entry that outlives its worker is a run whose worker went away
+// unwatched. Its worker is the pod whose runner started the job
+// (AnnotationStartedJobID), which need not be the pod created for it.
 //
-// Every arm of disruptionAwaitingRecovery reads its discriminator off a pod that still
-// exists, and two of the causes it recognises DELETE their victim: kube-scheduler
-// preemption stamps its condition and removes the pod within the termination grace
-// period, and an external graceful deletion publishes the terminal phase as the
-// container exits, shortly before the object goes away. An AGC that is down across that
-// window never lists the pod at all, so it issues no re-run and the displaced run needs
-// a manual one.
+// The reading is sound only where the call sits in Reconcile: BEFORE the reaper, BEFORE
+// the listener starts, and ONCE per process, because the live pod watch covers an entry
+// this process made, so re-examining one can only misfire. The claim is taken on the
+// first reconcile that reads the set at all, empty or not: keyed on the first non-empty
+// read it would date the verdict after this process's own entries and adjudicate them.
+// An entry a previous process made can already have been recovered, so the scan also
+// consults the recovery-claim ledger.
 //
-// What is lost is the discriminator, not the run: GitHub still holds the run, concluded
-// failure by the SIGTERM relay, and rerun-failed-jobs still accepts it. Nor does
-// the listener's assignment replay cover it — replay recovers a job still ASSIGNED at
-// GitHub, and the relay's conclusion is what stops it being one.
-//
-// # What replaces the pod as the record
-//
-// The listener persists the run identity of every job whose worker it built, in the
-// per-RunnerSet guard ConfigMap it already writes ahead of each message delete
-// (scalesetlistener.GuardState.InFlight). An entry is added on a successful
-// provision and dropped when the job concludes, so an entry that outlives its worker
-// is a run whose worker went away with nobody watching. Its worker is the pod whose
-// runner started the job (AnnotationStartedJobID), which need not be the pod created for
-// it: GitHub gives a scale-set job to whichever runner asks first.
-//
-// # Why the verdict is taken once per process, before the reaper
-//
-// The owning reconciler reads the ConfigMap; it never writes it, so the listener's poll
-// goroutine stays the single writer. Three orderings make the reading sound, and all
-// three are properties of where the call sits in Reconcile:
-//
-//   - BEFORE the reaper, so a genuinely failed job's pod — which sits in PodFailed until
-//     completedPodTTL elapses — is still there to vote "not a disruption".
-//   - BEFORE the listener starts, so the entry is still in the ConfigMap. The preempted
-//     job's own JobCompleted replays seconds later and retires it.
-//   - ONCE per process, because the failure being closed is exclusively "the AGC was
-//     absent". An entry this process created is covered by the live pod-watch recovery,
-//     so re-examining one can only produce a false positive. The claim is taken on the
-//     first reconcile that reads the set at all, empty or not — keying it on the
-//     first non-empty reading dated the verdict to whenever the listener first wrote
-//     something, which is after this process started and so adjudicated its own entries.
-//
-// That last bound is about entries THIS process made. An entry a PREVIOUS process made
-// can also have been recovered already, because a disruption it claimed is re-run
-// immediately while the job's conclusion — the only thing that retires the entry —
-// arrives from GitHub seconds later and can miss the process entirely. So the scan also
-// consults the recovery-claim ledger, which is the record that survives both the pod
-// and the process.
-//
-// # What it deliberately does not do
-//
-// It does not name the cause. Which of preemption, drain, node loss, or a hand-run
-// delete took the worker is precisely what the missing pod no longer says, so the
-// recovery reports cause="vanished" rather than guessing.
-//
-// It does not force-cancel first. Whether a container ever ran is a fact about the pod
-// (abandoned-run recovery reads it off podEverStarted), so a worker deleted before it started takes this
-// path too and its re-run is refused by GitHub for having no failed job — the existing
-// error path logs and drops that, leaving the run unrecovered rather than wrongly recovered.
+// It reports cause="vanished" rather than guessing, and does not force-cancel first: a
+// worker deleted before it started has its re-run refused by GitHub and dropped.
+// Design: docs/design/04-operational-flows.md, "Why preemption deletes rather than
+// evicts, and what that costs us" and "Why re-running a preempted job is not a double
+// report".
 
 // OrphanedWorker is one job a previous AGC process provisioned a worker for and never
 // saw conclude — the identity half of a scalesetlistener.InFlightJob, taken as a

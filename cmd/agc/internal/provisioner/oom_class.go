@@ -15,29 +15,15 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
-// Classified platform retry on the scale-set tier, and its first class: a runner
-// killed for memory on a set whose sizing profile derives limits from history. A class
-// is a failure shape GAG recognises from objects it owns and re-runs on the disruption
-// arms' path, with their recovery claim, futility checks and ledger budget, once the
-// shape's cause has cleared. This one clears by a value GAG computes: the next attempt's
-// memory limit, raised from the killed pod's own limit rather than from the set's
-// history, because the sampler records an out-of-memory job's peak at or below the limit
-// it ran under, so the history may never move. A kill is withheld before any slot is
-// spent where the next attempt could not get a higher limit, with no profile, at the
-// profile's ceiling or at what the template's pod-level resources leave the runner, and
-// where it already got one raise. A re-run that holds a slot waits
-// in the ledger until the run concludes (pending_rerun.go). The operator-facing account
-// is docs/design/04-operational-flows.md §4.2.
-//
-// The kill's status does not say whether the runner reached its own limit: a kill at
-// kubepods.slice's limit left the same status (kubelet v1.35.8-gke.1796000, kernel
-// 6.8.0-1064-gke, 2026-11-25). Only a reporter's reason separates the two, and only where
-// the gateway acts on one (oom_reason_wait.go); otherwise every arm acts on the limit the
-// next attempt would get, and no text it writes names the cause (oomKillFacts).
-//
-// Only a kill of the runner container is recognised. It is the one that ends the job
-// on the pod's terminal transition; a sidecar killed for memory leaves the runner to
-// report the job's own result, which would have to be read on its completion instead.
+// Classified platform retry on the scale-set tier, and its first class: a runner killed
+// for memory on a set whose sizing profile derives limits from history. A class is a
+// failure shape GAG recognises from objects it owns and re-runs on the disruption arms'
+// path once the shape's cause has cleared. This one clears by raising the next
+// attempt's memory limit from the killed pod's own limit. Only a kill of the runner
+// container is recognised, and its status does not say whether the runner reached its
+// own limit, so no text an arm writes names the cause (oomKillFacts). Design:
+// docs/design/04-operational-flows.md, "Out of memory under right-sizing: the first
+// retry class".
 
 // Reason labels on EvictionRerunWithheld that only a class produces.
 const (

@@ -15,7 +15,8 @@ import (
 
 // Two jobs of one run may share a display name and a completion carries no attempt, so
 // only the run's job list tells a job's re-run from the other one (
-// docs/design/04-operational-flows.md §4.2).
+// docs/design/04-operational-flows.md, "Flaky jobs: pairing a failure with its later
+// attempt").
 
 const (
 	// runJobsBudget bounds one runJobs.

@@ -272,6 +272,13 @@ One heading per slice keeps parallel PRs out of each other's hunks.
 
 #### A2-1
 
+- `cmd/agc/internal/provisioner/provisioner.go:187`, 5 lines, `docs/design/03-api-contracts.md`
+- `cmd/agc/internal/provisioner/nodeshutdown.go:27`, 6 lines, `docs/design/04-operational-flows.md`
+- `cmd/agc/internal/provisioner/pod.go:190`, 4 lines, `docs/design/appendix-h-v2-api-decomposition.md`
+- `cmd/agc/internal/provisioner/eviction_scaleset.go:239`, 4 lines, `docs/design/04-operational-flows.md`
+- `cmd/agc/internal/provisioner/orphaned_scaleset.go:13`, 5 lines, `docs/design/04-operational-flows.md`
+- `cmd/agc/internal/provisioner/abandoned.go:23`, 1 line, `docs/design/04-operational-flows.md`
+
 #### A2-2
 
 #### A2-3
