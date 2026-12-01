@@ -369,7 +369,8 @@ func (s *Server) ExpireUnstartedDeliveries(planID string) {
 // re-route #4. An acquired-but-unresolved sibling keeps the job open, and at the
 // unstarted timeout (expire=true) cancels it. A "skipped" resolution acks the
 // assignment but contributes no conclusion, so a skipped-contaminated job never
-// goes green.
+// goes green — matching the live flag-ON result (indefinite in_progress rather
+// than completed).
 func (s *Server) reconcileLocked(job *fanoutJob, expire bool) {
 	switch job.state {
 	case "completed", "failed", "cancelled":

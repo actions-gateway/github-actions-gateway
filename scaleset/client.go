@@ -566,9 +566,11 @@ func (c *Client) GenerateJITConfig(ctx context.Context, scaleSetID int, name, wo
 // the REST runners API, returning (true, nil) when a record was found and removed and
 // (false, nil) when none matched. A reaped never-started worker leaves such a record
 // offline but holding the deterministic {scaleSet}-{jobID} name, so every
-// re-provision of the same job 409s at generatejitconfig until it is deleted. A
-// record still running a job cannot be deleted (422) and surfaces as
-// *RunnerBusyError so the caller keeps it.
+// re-provision of the same job 409s at generatejitconfig and the job is stranded
+// until the AGC restarts. A record still running a job cannot be deleted (422) and
+// surfaces as *RunnerBusyError so the caller keeps it. The records generatejitconfig
+// pre-registers are visible and deletable through this REST API — the same endpoint
+// operators use to prune offline runners.
 //
 // Unlike the Actions Service calls this authorizes with the GitHub App installation
 // token (as the registration-token bootstrap hop does), not the admin JWT.

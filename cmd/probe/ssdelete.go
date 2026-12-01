@@ -2,8 +2,9 @@
 // queued on it and the runner records minted under it?
 //
 // Set PROBE_SSDELETE_TEST=true to run this scenario instead of the classic broker
-// probe. Whether deleting a scale set when its listener stops is safe turns on
-// three things:
+// probe. A renamed or deleted RunnerSet leaves its scale set registered, and the next
+// tenant admitted onto that name adopts it by exact name. Whether deleting the scale
+// set when its listener stops is safe turns on three things:
 //
 //  1. Does the Actions Service accept the delete while a job is queued or
 //     assigned on the scale set, and while a runner record minted under it exists?

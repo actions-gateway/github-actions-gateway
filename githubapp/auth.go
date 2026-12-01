@@ -187,8 +187,8 @@ func NewInstallationTokenProviderWithSigner(appID, installationID int64, signer 
 // ResolveAPIBaseURL returns the GitHub REST API base URL every caller in this
 // process must address: GITHUB_API_BASE_URL, or https://api.github.com when it is
 // unset — validated under the same HTTPS rule the token exchange uses. A call
-// that builds its own URL instead addresses api.github.com on a GHES deployment,
-// and fails only as a 401 from a host the operator never configured.
+// that builds its own URL can address api.github.com on a GHES deployment,
+// and then fails only as a 401 from a host the operator never configured.
 //
 // allowInsecure is the explicit dev/test opt-in for a plaintext base URL; callers
 // must gate it on a signal production never carries (the AGC uses STUB_AUTH_URL).

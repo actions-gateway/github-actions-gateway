@@ -637,7 +637,7 @@ With the plan's fixture, the reaper on `main` issued four REST deletes and remov
 It now deregisters only a name `scalesetlistener.MintedBy` accepts for the listener's own scale-set name, the test the start-up sweep applies, so the same fixture issues one delete (`TestRunnerSetReaper_LeavesRunnerRecordsItDidNotMint`).
 Whether GitHub deletes an idle online runner was not measured, and the fix does not depend on it.
 
-**Evidence.** `cmd/agc/internal/controller/runner_shared.go:356`, `cmd/agc/internal/controller/runner_shared.go:324`, `cmd/agc/internal/controller/runner_shared.go:484`, `cmd/agc/internal/controller/runnerset_gateway_teardown.go:62`, `scaleset/client.go:729`, `cmd/agc/internal/scalesetlistener/listener.go:1053`, `docs/design/05-security.md:737`, `cmd/agc/internal/provisioner/target.go:51`, `docs/operations/observability-metrics.md:229`.
+**Evidence.** `cmd/agc/internal/controller/runner_shared.go:356`, `cmd/agc/internal/controller/runner_shared.go:324`, `cmd/agc/internal/controller/runner_shared.go:484`, `cmd/agc/internal/controller/runnerset_gateway_teardown.go:62`, `scaleset/client.go:731`, `cmd/agc/internal/scalesetlistener/listener.go:1053`, `docs/design/05-security.md:737`, `cmd/agc/internal/provisioner/target.go:51`, `docs/operations/observability-metrics.md:229`.
 
 ### Editing runnerLabels[0] releases the scale-set name claim while the AGC keeps its live session on the old name
 
@@ -728,7 +728,7 @@ With the stub's filter widened, the lookup on `main` returned `ci-linux` for `ci
 Admission keeps comparing first labels exactly, pinned by a `CollidesWith` case, since the AGC can no longer adopt one as the other.
 Whether github.com's filter is exact, and whether it refuses `CI` beside `ci`, was not measured, and the fix holds either way.
 
-**Evidence.** `scaleset/client.go:728`, `scaleset/client.go:464`, `cmd/agc/internal/scalesetlistener/listener.go:935`, `docs/design/05-security.md:711`, `scaleset/scalesetstub/stub.go:1199`.
+**Evidence.** `scaleset/client.go:730`, `scaleset/client.go:464`, `cmd/agc/internal/scalesetlistener/listener.go:935`, `docs/design/05-security.md:711`, `scaleset/scalesetstub/stub.go:1199`.
 
 ## Release and CI leads
 

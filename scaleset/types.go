@@ -7,7 +7,7 @@
 // github.com/actions/scaleset package but is a clean reimplementation, not a
 // vendored dependency: GAG owns the auto-assign semantics upstream neither
 // documents nor answers for (actions/scaleset#107). Its wire flows were
-// validated live by cmd/probe's Investigation E (measured 2026-07-04), and
+// validated live by cmd/probe's Investigations E and E2 (measured 2026-07-04), and
 // cmd/probe drives this package to re-check them, reporting the raw wire through
 // ResponseObserver and comparing un-modelled routes through RawServiceCall.
 //
