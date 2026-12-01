@@ -184,7 +184,8 @@ func consumerNamespacesFor(ctx context.Context, c client.Client, ep *gmcv2.Egres
 // policies must reach: the gateway's own defaultProxyRef plus the proxyRef of
 // every RunnerSet bound to it, keeping only references the provider has
 // consented to. The consent filter is defence in depth: the provider's ingress
-// policy is what admits the traffic.
+// policy is what admits the traffic. An egress rule for an unconsented reference
+// would open nothing, but would misreport intent in a policy an operator reads.
 //
 // A read failure is returned rather than swallowed: returning nothing would strip
 // working egress rules from a live policy.

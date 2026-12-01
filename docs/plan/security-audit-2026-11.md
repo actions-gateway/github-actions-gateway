@@ -403,7 +403,7 @@ Which provider's data is present at a given moment depends on reconcile order, w
 Independently, have applyProxyShare and applyProjectedSecret refuse to overwrite an object whose proxy-namespace/proxy-name labels name a different pool, and have resolveSharedProxy reject a projection whose proxy-namespace/proxy-name data keys do not match the reference.
 Add a table case to egressproxy_sharing_test.go asserting distinct names for ("a-b","c") versus ("a","b-c"), and update the name documented at docs/operations/security-operations.md:922.
 
-**Evidence.** `cmd/agc/internal/controller/runnerset_target.go:93`, `cmd/gmc/internal/controller/egressproxy_attribution.go:730`, `cmd/gmc/internal/controller/egressproxy_sharing.go:64`, `cmd/gmc/internal/controller/egressproxy_sharing.go:286`, `cmd/gmc/internal/controller/egressproxy_sharing_test.go:77`, `api/v2/egressproxy_types.go:308`.
+**Evidence.** `cmd/agc/internal/controller/runnerset_target.go:93`, `cmd/gmc/internal/controller/egressproxy_attribution.go:730`, `cmd/gmc/internal/controller/egressproxy_sharing.go:64`, `cmd/gmc/internal/controller/egressproxy_sharing.go:287`, `cmd/gmc/internal/controller/egressproxy_sharing_test.go:77`, `api/v2/egressproxy_types.go:308`.
 
 ### ActionsGateway defaultProxyRef status tells a tenant whether a named EgressProxy exists in another namespace
 
@@ -484,7 +484,7 @@ The first is the most consequential lead in the audit and was reported independe
 `gmc/egressproxy-share/unvalidated-ca-projection`: needs validation.
 Starts at `cmd/gmc/internal/controller/egressproxy_controller.go:303`.
 
-ensureProxyCert (egressproxy_controller.go:301-306) accepts an existing proxy TLS Secret on first-block parse and expiry alone, and reconcileProxyShares (egressproxy_sharing.go:242-247) distributes its tls.crt verbatim across the namespace boundary as trust material.
+ensureProxyCert (egressproxy_controller.go:301-306) accepts an existing proxy TLS Secret on first-block parse and expiry alone, and reconcileProxyShares (egressproxy_sharing.go:243-248) distributes its tls.crt verbatim across the namespace boundary as trust material.
 The consumers (trustpool.go:46, cmd/worker/main.go:813) install every certificate in those bytes as a general-purpose root rather than pinning one non-CA leaf to the proxy Service name.
 
 **Blocked on:**
@@ -542,7 +542,7 @@ Envtest on Kubernetes 1.35 returns `Invalid` for an Update that blanks an immuta
 A withdrawal now acts only on a ConfigMap at the projection's own name and leaves a Secret it cannot blank, so the planted pair no longer stalls the victim's pool (`TestV2_EgressProxy_Attribution_ForeignUnblankableSecretDoesNotStallThePool`, `TestEgressProxyReconcile_ForeignProjectionsDoNotStallThePool`).
 The revocation half has no stall left to retain access through, so it was not tested separately.
 
-**Evidence.** `cmd/gmc/internal/controller/egressproxy_attribution.go:787`, `cmd/gmc/internal/controller/egressproxy_attribution.go:842`, `cmd/gmc/internal/controller/egressproxy_controller.go:171`, `cmd/gmc/cmd/wiring.go:207`, `cmd/gmc/internal/controller/egressproxy_controller.go:20`, `cmd/gmc/internal/controller/tenant_secret_access.go:225`, `cmd/gmc/internal/controller/egressproxy_sharing.go:203`, `docs/design/05-security.md:191`.
+**Evidence.** `cmd/gmc/internal/controller/egressproxy_attribution.go:787`, `cmd/gmc/internal/controller/egressproxy_attribution.go:842`, `cmd/gmc/internal/controller/egressproxy_controller.go:171`, `cmd/gmc/cmd/wiring.go:207`, `cmd/gmc/internal/controller/egressproxy_controller.go:20`, `cmd/gmc/internal/controller/tenant_secret_access.go:225`, `cmd/gmc/internal/controller/egressproxy_sharing.go:204`, `docs/design/05-security.md:191`.
 
 ### Bring-your-own-autoscaled EgressProxy lets the live Deployment replica count drive an unbounded repeated-addition loop on the GMC's single EgressProxy worker
 
