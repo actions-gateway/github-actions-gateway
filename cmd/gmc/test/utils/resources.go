@@ -70,8 +70,9 @@ var webhookTransportErrorRe = regexp.MustCompile(
 // turns that one stall into a hard failure.
 //
 // A webhook DENIAL, or any non-transport error, is returned on the first attempt.
-// A persistent outage surfaces the last transport error once the bounded budget
-// elapses.
+// kubectl apply is idempotent, so re-applying objects an earlier attempt created
+// is safe. A persistent outage surfaces the last transport error once the bounded
+// budget elapses.
 func ApplyManifestWithWebhookRetry(yaml string) error {
 	const (
 		budget = 90 * time.Second

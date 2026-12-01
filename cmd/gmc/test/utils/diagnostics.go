@@ -72,11 +72,15 @@ func DumpAGCSessionDiagnostics(tenantNS, agcDeployment, infraNS, fakegithubDeplo
 // delete their namespace in teardown, so a timeout would otherwise leave nothing
 // behind.
 //
-// Per namespace: the namespace object, the workload inventory, the ActionsGateway
-// status, the NetworkPolicies, pod descriptions, each pod's log tail and its
-// previous container's, and the event stream. Then the shared manager's ingress
-// NetworkPolicies, whose regression presents as nothing provisioning anywhere,
-// and the manager's log tail.
+// Per namespace: the namespace object (the pod-security and selector labels
+// specs assert on), the workload inventory, the ActionsGateway status (conditions
+// and observedGeneration separate "GMC never reconciled" from "reconciled and
+// failed"), the NetworkPolicies (the rule set attributes a blocked connection to
+// policy and not to a dead endpoint), pod descriptions, each pod's log tail and
+// its previous container's, and the event stream. Then the shared manager's
+// ingress NetworkPolicies, whose regression presents as nothing provisioning
+// anywhere, and the manager's log tail, the only record of a reconcile that
+// never ran.
 //
 // Nothing here reads a Secret: credentials reach a tenant pod as Secret volume
 // mounts, which describe renders by name, and the ActionsGateway spec carries a

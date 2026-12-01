@@ -270,8 +270,11 @@ spec:
 // hostNetwork because the address must exist in the node's network namespace,
 // where a pod's link-local traffic lands. A DaemonSet because link-local is
 // node-scoped: a probe pod reaches only its own node's copy. The listener is
-// fakegithub because that image is already side-loaded onto the kind nodes; the
-// assertions read curl's exit code, so what it answers does not matter.
+// fakegithub because that image is already side-loaded onto the kind nodes and
+// the curl image cannot serve: its busybox has no httpd (Alpine ships it in
+// busybox-extras). The assertions read curl's exit code, so what it answers does
+// not matter. `ip` is the one applet still needed, alone in the init container
+// so its failure is attributable to that container.
 func deployMetadataStandin() {
 	const dsName = "metadata-standin"
 

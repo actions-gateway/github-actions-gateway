@@ -40,7 +40,8 @@ import (
 // kubelet: the deletion mark must land before the container's recorded exit, and
 // the claim must land inside the real teardown window between terminal publish
 // and the kubelet removing the object, which envtest can only simulate with a
-// finalizer. Design: docs/design/04-operational-flows.md § On the scale-set tier.
+// finalizer. Design: docs/design/04-operational-flows.md § Worker Pod Eviction
+// and Auto-Retry, "On the scale-set tier".
 //
 // # Why the listener failing to start is load-bearing
 //
