@@ -1,34 +1,15 @@
 """MkDocs hook that derives the release the docs-site announce bar advertises.
 
-The announce bar in `overrides/main.html` once hard-coded "vX.Y.Z is here",
-which made bumping it a manual release step that every stable tag missed:
-`v1.0.0` shipped saying "Alpha, pre-1.0", and `v1.1.0` and `v1.2.0` both said
-"v1.0.0 is here". A stable tag deploys that tag's docs wholesale, so a stale
-banner is published permanently under that version and no later fix to `main`
-reaches it.
+Exposes `config.extra.release.version` to `overrides/main.html`, resolved as:
 
-This hook resolves the version instead, and exposes it to the template as
-`config.extra.release.version`:
+1. `$GAG_DOCS_RELEASE`, when set.
+2. Otherwise the highest stable `vX.Y.Z` git tag: a SemVer core of `0.x`, or any `-`
+   suffix (`-rc`/`-alpha`/`-beta`), is a prerelease.
+3. Otherwise the empty string, which renders a version-free banner.
 
-1. `$GAG_DOCS_RELEASE`, when set. An escape hatch for builds with no git history
-   (a source tarball) and for exercising the template by hand.
-2. Otherwise the highest stable `vX.Y.Z` git tag. "Stable" matches the test
-   `publish.yml` and `pages.yml` already share: a SemVer core of `0.x`, or any
-   `-` suffix (`-rc`/`-alpha`/`-beta`), is a prerelease.
-3. Otherwise the empty string, which renders a version-free banner rather than a
-   wrong one.
-
-Resolving the NEWEST release, rather than the version being built, is
-deliberate: the announce bar is site chrome, and a visitor reading an older
-version's docs wants to know what the current release is. `pages.yml` pins
-`overrides/` to the current checkout for the same reason.
-
-Wired in `mkdocs.yml` under `hooks:`. Run it directly to see what the banner will
-name without building the site:
-
-    python3 hooks/release_version.py
-
-See docs/development/website.md, "The announce bar".
+It names the newest release, not the version being built. To see what the banner
+will name without building the site, run `python3 hooks/release_version.py`. See
+docs/development/website.md § The announce bar.
 """
 
 from __future__ import annotations

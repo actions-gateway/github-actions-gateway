@@ -1,38 +1,16 @@
 """MkDocs hook that points links this build cannot serve at the GitHub repository.
 
-The `docs/` tree doubles as in-repo documentation browsed on github.com, where a
-relative link like `../cmd/agc/main.go` resolves to the source file. MkDocs has
-no such file to serve, so it leaves the link untouched and the published page
-404s. Publishing the repo-internal docs on the `dev` version made that
-load-bearing — the backlog alone carries dozens of source links — but the same links
-already shipped dead from `design/` and `operations/`.
-
-This hook rewrites every relative target the build does not publish into an
-absolute URL under `repo_url`, so one markdown link works in both places:
+Rewrites every relative target the build does not publish (one escaping `docs_dir`,
+or a page this build's scope drops) into an absolute URL under `repo_url`:
 
     ../cmd/agc/main.go     ->  {repo_url}/blob/{ref}/cmd/agc/main.go
     ../cmd/agc/main.go:91  ->  {repo_url}/blob/{ref}/cmd/agc/main.go#L91
     ../cmd/gmc/internal/   ->  {repo_url}/tree/{ref}/cmd/gmc/internal
 
-Two kinds of target qualify. Anything escaping `docs_dir` is never a page. So is
-a page this build's own scope drops: publication is per version, so a
-`design/` page linking `../plan/milestone-4.md` resolves on `dev` and 404s on
-every release. MkDocs reports the latter below warning level whatever
-`validation` says, so no gate can catch it — hence deciding it here, per build,
-from the file set.
-
-`{ref}` is `$GAG_DOCS_SOURCE_REF`, defaulting to `main`; `.github/workflows/
-pages.yml` sets it to the tag when deploying a release, so each version links to
-the source it documents.
-
-Both link syntaxes are covered — inline `](target)` and the reference-style
-`[label]: target` definition Python-Markdown resolves into one.
-
-A target that does not exist in the working tree is left alone: a typo should
-keep failing MkDocs' link check rather than become a plausible-looking 404.
-
-Wired in `mkdocs.yml` under `hooks:`. See docs/development/website.md,
-"Links into the source tree".
+`{ref}` is `$GAG_DOCS_SOURCE_REF`, defaulting to `main`. Inline and reference-style
+links are both covered, and a target missing from the working tree is left alone so
+MkDocs' link check still fails on it. See docs/development/website.md § Links into
+the source tree.
 """
 
 from __future__ import annotations

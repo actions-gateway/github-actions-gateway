@@ -263,35 +263,16 @@ const (
 	ForkPullRequestsAccept = "Accept"
 )
 
-// Capacity-gate modes selectable via CapacityGate.Mode. The enum
-// answers ONE question — how hard should this set try not to claim work it cannot
-// run — and deliberately says nothing about which signal answers it.
+// Capacity-gate modes selectable via CapacityGate.Mode. The enum says how hard this
+// set tries not to claim work it cannot run, never which signal answers that: the
+// signal is a property of the cluster and comes from
+// ActionsGateway.spec.clusterCapacity.nodeAutoscaling
+// (docs/design/appendix-h-v2-api-decomposition.md §H.7).
 //
-// That split is deliberate. "Can this pod be placed" has different
-// sound answers depending on whether a cluster autoscaler is waiting on the
-// unplaceable pod to make capacity appear
-// (docs/design/appendix-d-alternatives-considered.md §D.8), and the first shape of
-// this enum encoded that asymmetry as two modes — SchedulerVerdict and
-// AutoscalerVerdict. But which of those is sound is a property of the CLUSTER,
-// identical for every set in it and known to whoever owns the nodes, so it now lives
-// on ActionsGateway.spec.clusterCapacity.nodeAutoscaling and the AGC picks the signal
-// from it. A tenant declares intent here; the platform declares the cluster there.
-//
-// EVERY VALUE EXCEPT Off REFUSES JOBS. They differ in how the AGC learns the cluster
-// cannot place the pod, never in whether it acts on the answer: there is no
-// report-only mode here, and Off is the single value that does nothing. That is why
-// the values are named for the method rather than as on/off — Observe reads
-// evidence a stuck pod has already produced, where the reserved values below solicit
-// an answer instead, and a bare "On" would stop distinguishing them the moment the
-// axis grew. Do not read Observe as the audit/dry-run tier some enforcement APIs
-// spell that way; it gates.
-//
-// Reserved but NOT YET IMPLEMENTED, and therefore not accepted by the enum:
-// Probe/Provision (ask before claiming via a ProvisioningRequest capacity check),
-// which extend this same axis by soliciting an answer rather than observing
-// one. They are rejected at admission rather than accepted as no-ops: an operator who
-// selects a gate expects gating, and silently doing nothing is the failure mode this
-// rung exists to remove.
+// Every value except Off refuses jobs. Observe gates on evidence a stuck pod has
+// already produced; it is not an audit or dry-run tier. Probe and Provision (ask
+// before claiming, via a ProvisioningRequest capacity check) are reserved and not in
+// the enum, so admission rejects them instead of accepting a mode that gates nothing.
 const (
 	// CapacityGateModeOff is the default: no capacity rung, today's behavior.
 	CapacityGateModeOff = "Off"

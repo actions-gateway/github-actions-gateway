@@ -1,40 +1,19 @@
 """MkDocs hook that renders each roadmap bullet's release commitment as a chip.
 
-The commitment lives in the backlog store as an `X.Y-gate` label, meaning "this
-row blocks that tag"; `docs/roadmap.md` is where an adopter reads it. Saying
-so in the page's prose — "Gating the 1.5 release", typed by hand — would be a
-second copy of a fact the backlog already holds, and goes stale the moment a
-punt drops the label.
+The commitment is an `X.Y-gate` label in the backlog store. Each forward-looking
+bullet in `docs/roadmap.md` carries a `<!-- q:QN -->` annotation naming its rows, and
+this hook looks the gates up and injects a pill beside the title, so the page never
+states a release itself.
 
-This derives it instead. Every forward-looking bullet already carries the
-`<!-- q:QN -->` annotation binding it to its backlog rows, so the gates are a
-lookup away:
+A bullet naming several rows shows each distinct gate, lowest first. One whose rows
+carry no gate renders unchanged, which is not itself a placement finding. A Q-ID
+that is not in the store gets no chip (a dangling ID is `roadmapcheck` rule 2's
+finding), and an annotation inside a code fence is not read as one, the same reading
+`roadmapcheck` takes.
 
-    - **[Bind each runner set …](…)** <!-- q:QN -->
-
-renders with a `1.5` pill beside the title, and loses the pill the day the label
-comes off. Nothing on the page names a release, so nothing on the page can
-disagree with the backlog about one.
-
-A bullet naming several rows shows each distinct gate, lowest first. A bullet
-whose rows carry no gate renders unchanged: no chip is the honest rendering of
-no commitment. Every "Exploring / longer-term" entry is ungated, and so is a
-near-term item whose revive trigger fired before a release was decided for it,
-so an absent chip is not itself a placement finding.
-
-Two things it deliberately does not do. It never invents a chip for a Q-ID that
-is not in the store: a dangling ID means the work shipped, which is
-`roadmapcheck` rule 2's finding and not something to paper over here. And an
-annotation inside a code fence is prose about the format, not an annotation —
-the same reading `roadmapcheck` takes, so the gate and the renderer agree about
-what counts.
-
-Wired in `mkdocs.yml` under `hooks:`. Run it directly to see the gates it
-resolves without building the site:
-
-    python3 hooks/release_gates.py
-
-See docs/development/website.md, "The release chip".
+Wired in `mkdocs.yml` under `hooks:`. To see the gates it resolves without building
+the site, run `python3 hooks/release_gates.py`. See docs/development/website.md
+§ The release chip.
 """
 
 from __future__ import annotations

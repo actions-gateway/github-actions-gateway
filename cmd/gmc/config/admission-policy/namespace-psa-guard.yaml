@@ -1,30 +1,19 @@
 # ValidatingAdmissionPolicy that constrains the GMC ServiceAccount's cluster-wide
-# `namespaces: patch/update` grant.
-#
-# The GMC needs cluster-wide namespace patch to stamp Pod Security Admission (PSA)
-# labels on tenant namespaces, but RBAC cannot express "only namespaces carrying
-# label X" — so a compromised GMC pod could otherwise relabel kube-system PSA to
-# `privileged`. This policy is the gate RBAC cannot be.
-#
-# It is kept OUT of the prefixed `config/default` kustomize tree (applied separately
-# by `make deploy`, like config/agc-tenant-role/) so its cluster-scoped names stay
-# stable and the binding->policy reference is not rewritten by namePrefix.
+# `namespaces: patch/update` grant, which RBAC cannot confine to labelled namespaces.
+# Rationale: docs/design/05-security.md §5.3.
 #
 # Three constraints, all scoped to the GMC ServiceAccount only:
-#   1. Marker scope  — the namespace must already carry
-#                       actions-gateway.com/tenant=managed (read from oldObject,
-#                       which a compromised GMC cannot forge, and which is applied by
-#                       a trusted admin at namespace creation — never by the GMC).
-#                       kube-system and all non-tenant namespaces lack it.
-#   2. Field guard   — the GMC may only change pod-security.kubernetes.io/* labels;
-#                       all other labels and all annotations are immutable to it.
-#   3. Value pin     — those labels carry the profile the namespace's own
-#                       security-profile label selects, at version latest, and
-#                       privileged only with privileged-profile=allowed.
+#   1. Marker scope: the namespace already carries actions-gateway.com/tenant=managed,
+#      read from oldObject, which the requester cannot forge.
+#   2. Field guard: only pod-security.kubernetes.io/* labels may change.
+#   3. Value pin: those labels carry the profile the namespace's own security-profile
+#      label selects, at version latest, and privileged only with
+#      privileged-profile=allowed. Privileged is not banned outright, because it is
+#      a supported tenant opt-in.
 #
-# A blanket "GMC may never write PSA=privileged" is deliberately NOT enforced:
-# securityProfile=privileged is a supported tenant opt-in (DinD / kernel modules),
-# so the GMC legitimately stamps `privileged` on eligible tenants' namespaces.
+# Kept OUT of the prefixed `config/default` kustomize tree (applied separately by
+# `make deploy`, like config/agc-tenant-role/) so its cluster-scoped names stay
+# stable and the binding->policy reference is not rewritten by namePrefix.
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:

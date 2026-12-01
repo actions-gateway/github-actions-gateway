@@ -1,23 +1,10 @@
 """MkDocs hook that renders the ordered backlog into the `/dev/queue/` page.
 
-`docs/STATUS.md` published its Queue table at `/dev/STATUS/`; the item store has
-no such page, because the order lives in each item's `rank` and exists only once
-something reads all of them.
-
-So the page is rendered at build time rather than committed. It is appended to
-`docs/queue/README.md`, which MkDocs already serves as `/dev/queue/index.html`,
-which means there is no generated file in the tree: nothing to gitignore, and no
-gate needed to keep a stale committed copy from reappearing. On github.com the
-same README renders as the conventions page alone, which is the right reading
-there, since a table of 177 rows is not what a reader browsing the source wants.
-
-The table comes from `queue.py render`, the command a human runs, rather than
-from a second renderer here. A page that formats items itself would be free to
-disagree with the CLI about order, truncation or status, and nothing would
-notice: the two are read by different people at different times.
-
-Relative links in that output are already written for a page living in
-`docs/queue/`, which is exactly where this one lives.
+The table is appended at build time to `docs/queue/README.md`, which MkDocs already
+serves as `/dev/queue/index.html`, so no generated file exists in the tree. It comes
+from `queue.py render`, the command a human runs, so the page and the CLI cannot
+disagree. Relative links in that output are already written for a page in
+`docs/queue/`. See docs/development/website.md § The backlog renders at build time.
 """
 
 from __future__ import annotations

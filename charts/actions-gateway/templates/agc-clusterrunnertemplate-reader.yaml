@@ -7,14 +7,12 @@ that pairing is gated: TestClusterReaderFragmentMatchesRBACMarkers reads this
 fragment back and fails on any rule the markers do not declare with the same
 verbs, or on any write verb at all (Q454).
 */ -}}
-# agc-clusterrunnertemplate-reader — read-only access to the cluster-scoped kinds
-# the AGC depends on and a namespaced RoleBinding cannot grant: ClusterRunnerTemplate
-# and RuntimeClass, whose pod overhead is part of a worker's
-# ResourceQuota charge. The GMC binds this ClusterRole to each gateway's AGC
-# ServiceAccount via a per-gateway ClusterRoleBinding (M3b, §H.16 #1).
+# agc-clusterrunnertemplate-reader — read-only access to the cluster-scoped kinds the
+# AGC depends on and a namespaced RoleBinding cannot grant: ClusterRunnerTemplate and
+# RuntimeClass (its pod overhead is part of a worker's ResourceQuota charge). The GMC
+# binds it to each gateway's AGC ServiceAccount via a per-gateway ClusterRoleBinding.
 #
-# The name is now narrower than the contents, and is kept anyway: it is intentionally
-# UNPREFIXED and must stay
+# The name is narrower than the contents and must stay the unprefixed
 # `agc-clusterrunnertemplate-reader`: the GMC manager-role grants `bind` only on
 # this exact resourceName (not create/escalate), so renaming it breaks the
 # per-gateway ClusterRoleBinding the v2 ActionsGateway reconciler creates.

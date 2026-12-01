@@ -1,25 +1,13 @@
 {{- if .Values.admissionPolicy.enabled }}
-# ValidatingAdmissionPolicy that confines the GMC ServiceAccount's cluster-wide
-# write grants for tenant provisioning resources (Deployments, Services,
-# ServiceAccounts, ConfigMaps, NetworkPolicies, the CNI-native policy kinds,
-# RoleBindings, Roles, HPAs, VPAs, PodDisruptionBudgets, ServiceMonitors, and
-# Secret create/update) to namespaces marked
-# actions-gateway.com/tenant=managed — the gate RBAC cannot express.
-# It also restricts the GMC's ClusterRoleBinding writes to the
-# agc-clusterrunnertemplate-reader role, so its reader `bind` grants cannot be
-# turned into cluster-wide Secret reads.
-# Inside a tenant namespace it refuses a ServiceAccount token Secret, which the
-# token controller would fill with a long-lived token the GMC could read.
-# Outside a tenant namespace it admits three writes: the GMC deleting its own
-# gmc-tenant-secret-reader RoleBinding, so an ex-tenant namespace stops granting
-# the GMC Secret reads; any ConfigMap write in the release namespace,
-# where the GMC's IP-range store lives; and the GMC deleting a ConfigMap
-# labelled as one of its two projections into a consumer namespace, a proxy share
-# or a failure-attribution port, so either is withdrawn from a namespace that has
-# since lost its marker.
-# Not gated: reads (admission never runs on get/list/watch), Events, and the
-# GMC's own API kinds, from which nothing is provisioned outside a tenant
-# namespace (see docs/design/05-security.md §5.1).
+# ValidatingAdmissionPolicy that confines the GMC ServiceAccount's cluster-wide write
+# grants for tenant provisioning resources to namespaces marked
+# actions-gateway.com/tenant=managed, the gate RBAC cannot express. It also restricts
+# the GMC's ClusterRoleBinding writes to the agc-clusterrunnertemplate-reader role, and
+# refuses a ServiceAccount token Secret inside a tenant namespace. Outside one it admits
+# three writes: the GMC deleting its own gmc-tenant-secret-reader RoleBinding, any
+# ConfigMap write in the release namespace, and the GMC deleting a ConfigMap labelled as
+# a proxy-share or failure-attribution projection. Not gated: reads, Events, and the
+# GMC's own API kinds. See docs/design/05-security.md §5.1.
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:

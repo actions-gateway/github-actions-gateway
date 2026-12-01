@@ -1,21 +1,12 @@
 """MkDocs hook that keeps hand-written page links working in the offline export.
 
-A link written as raw HTML (`<a href="../operations/foo/">`) never passes
-through MkDocs' link resolution, so it keeps the directory form the live site
-serves. `make docs-export` builds with `use_directory_urls: false`, where that
-directory does not exist and the link opens a folder listing or nothing.
-
-When directory URLs are off, this hook rewrites each relative directory link
-that names a published page to that page's `.html` file:
+When directory URLs are off (`make docs-export`), each relative directory link in raw
+HTML that names a published page is rewritten to that page's `.html` file:
 
     ../operations/foo/#bar  ->  operations/foo.html#bar   (from why-gag.html)
 
-With directory URLs on it returns the page unchanged, so the live site is
-untouched. A directory link naming no page is left alone for the export's own
-link check to report.
-
-Wired in `mkdocs.yml` under `hooks:`. See docs/development/website.md,
-"Offline export".
+A directory link naming no page is left for the export's own link check to report.
+See docs/development/website.md § Offline export.
 """
 
 from __future__ import annotations

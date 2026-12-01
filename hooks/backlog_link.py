@@ -1,14 +1,10 @@
 """MkDocs hook that tells the theme whether this build carries the backlog page.
 
-The backlog store publishes on the `dev` version only, so a link to it
-from shared site chrome has to vanish on every other version or it ships a 404.
-Rather than a second flag that can drift out of step with `exclude_docs`, this
-derives the answer from the build itself: the link renders exactly when the page
-is in the file set.
-
-Exposed to the templates as `config.extra.backlog_page`, read by the version
-banner in `overrides/main.html`. See docs/development/website.md § Publication
-scope.
+The backlog store publishes on the `dev` version only, so a link to it from shared
+site chrome must vanish on every other version. The answer is derived from the
+build's own file set and exposed as `config.extra.backlog_page`, read by the version
+banner in `overrides/main.html`. See docs/development/website.md § The version
+banner.
 """
 
 from __future__ import annotations

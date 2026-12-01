@@ -1,15 +1,11 @@
 package v2
 
 // Domain-prefixed identifiers for v2. All v2 label, annotation, and finalizer keys
-// live on the actions-gateway.com domain — the group the project owns — from birth,
-// rather than the v1alpha1 actions-gateway.github.com domain
-// (docs/design/appendix-h-v2-api-decomposition.md §H.12, §H.15). The grandfathered
-// boolean-looking "true" values are also aligned to self-documenting enum keywords
-// here (tenant: managed, allow-profile-downgrade: allowed), matching the existing
-// privileged-profile: allowed precedent. During v1/v2 coexistence the consumers
-// (VAPs, the downgrade webhook) dual-read both domains and both values; the dual-read
-// window closes at v1alpha1 removal (§H.12). The migration tool (M5) relabels live
-// objects in one pass.
+// live on the actions-gateway.com domain, not v1alpha1's actions-gateway.github.com,
+// and the boolean-looking "true" values are enum keywords here (tenant: managed,
+// allow-profile-downgrade: allowed). Until v1alpha1 is removed, consumers (the VAPs,
+// the downgrade webhook) read both domains and both values:
+// docs/design/appendix-h-v2-api-decomposition.md §H.12.
 const (
 	// TenantNamespaceMarkerLabel marks a namespace as a managed GAG tenant. The GMC
 	// confinement ValidatingAdmissionPolicies key on this marker (not on resource

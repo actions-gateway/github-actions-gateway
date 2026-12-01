@@ -1,14 +1,5 @@
 """MkDocs hook that renders `\\|` inside a table cell's code span as `|`, the way GitHub does.
 
-A pipe inside a table cell is written `\\|`. GitHub unescapes it everywhere in
-the row, code spans included, so `` `agc\\|proxy` `` shows `agc|proxy`.
-Python-Markdown unescapes it only outside a code span, so the same source
-publishes `agc\\|proxy`, and a PromQL query pasted from the site matches a
-literal pipe. Writing a bare `|` instead renders here and splits the
-cell on GitHub, so the source keeps GitHub's form and this hook unescapes it.
-
-Two halves:
-
 - `on_page_markdown` rewrites `\\|` to `|` inside every code span on a table row
   outside a fenced block. `\\\\|` becomes `\\|`, as on GitHub.
 - `on_page_content` warns on any `\\|` still inside a `<code>` in a table cell,
@@ -17,7 +8,8 @@ Two halves:
   read as one.
 
 Wired last in `mkdocs.yml` under `hooks:`, so it also sees the backlog table
-`hooks/queue_page.py` appends. See docs/development/website.md.
+`hooks/queue_page.py` appends. See docs/development/website.md § A pipe inside a
+table cell's code.
 """
 
 from __future__ import annotations

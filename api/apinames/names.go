@@ -1,42 +1,12 @@
 // Package apinames centralises how the GMC and AGC derive Kubernetes object
 // names, label values, and GitHub runner names from tenant-controlled input.
 //
-// It lives in the neutral api module for the same reason [apilabels] does: both
-// controllers derive names from the same CRs, and a divergence between their two
-// ideas of a name is not cosmetic. Before this package there were four near-copies
-// of the logic across three packages, two of them held in sync by a comment.
-//
-// # The failure mode this package exists to prevent
-//
-// A derived name is valid at the layer that creates it and fatal at the layer that
-// consumes it. A Kubernetes object name may be 253 characters, but a *label value*
-// and a *Service name* may be only 63, and every name here must also start and end
-// with an alphanumeric character. Two shipped bugs came from that gap:
-//
-//   - The worker pod name was assembled and then cut at 63. The cut landed on
-//     one of the job UUID's hyphens for five owner-name lengths, so the apiserver
-//     rejected every worker pod for those tenants and no job ever ran.
-//   - The v1 `<gateway>-<label>` RunnerGroup name was never bounded at all. Past 63
-//     characters the CR is still created — it is a legal object name — but the AGC
-//     then stamps it as a label value on every worker pod, and those creates fail.
-//
-// Both present identically to an operator: no worker pod, and GitHub reporting that
-// the runner "lost communication". Both are deterministic per tenant-name length,
-// not intermittent.
-//
-// # The rules
-//
-//  1. [Segment] sanitises one piece of arbitrary input into a valid label segment.
-//  2. [Join] composes segments under a total budget. It splits the budget BEFORE
-//     joining, so no cut can ever land on a separator, and returns the plain
-//     concatenation untouched whenever it already fits — an existing name is never
-//     churned by adopting this package.
-//  3. [Truncate] shortens one segment by replacing the discarded tail with a hash of
-//     the whole segment. Trimming alone is not enough: it shortens the
-//     entropy-bearing suffix, and two objects colliding on a name is a worse failure
-//     than one the apiserver rejects.
-//
-// [apilabels]: https://pkg.go.dev/github.com/actions-gateway/github-actions-gateway/api/apilabels
+// A derived name must fit its tightest consumer: a label value or Service name
+// stops at 63 characters and must start and end with an alphanumeric. [Segment]
+// sanitises one piece of input, [Join] splits the budget before joining so no cut
+// lands on a separator, and [Truncate] replaces a discarded tail with a hash of the
+// whole segment so shortened names stay distinct. The failures these rules prevent:
+// docs/development/kubernetes-conventions.md § Derive every name through api/apinames.
 package apinames
 
 import (
@@ -144,23 +114,14 @@ func Truncate(s string, max, hashLen int) string {
 }
 
 // Join composes parts into one "-"-separated name of at most max characters, each
-// part truncated by [Truncate] to its share of the budget.
-//
-// Splitting the budget across the parts BEFORE joining them is the whole point: a
-// cut taken after joining can land on a separator, which is how a worker pod name
-// came to end in a hyphen and be rejected by the apiserver for every job.
-// Here every part is truncated within itself, so a separator is never reachable.
-//
-// The budget is shared out by [Shares], which leaves every part that already fits
-// untouched — so a name under the limit is returned as the plain concatenation of
-// its parts, byte for byte, and only a name that would have overrun changes shape.
-// Empty parts are dropped rather than emitting a doubled separator.
+// part truncated by [Truncate] to its share of the budget. The budget is split
+// before joining, so a cut never lands on a separator. [Shares] does the split and
+// leaves every part that already fits untouched, so a name under the limit is the
+// plain concatenation of its parts, byte for byte. Empty parts are dropped.
 //
 // max must leave room for at least one character per part plus the separators
 // between them (max >= 2*len(parts)-1 once empty parts are dropped); below that the
 // result cannot honour the budget, since [Truncate] never returns an empty segment.
-// Every caller budgets against [MaxLabelValue] or the v2 52-char cap, both of which
-// are far above that floor for the two- and three-part names derived here.
 func Join(max int, parts ...string) string {
 	kept := make([]string, 0, len(parts))
 	for _, p := range parts {
@@ -186,10 +147,6 @@ func Join(max int, parts ...string) string {
 // Every part that fits within an equal share keeps its full length and releases the
 // surplus, smallest first; whatever is left is divided evenly among the parts that
 // do not fit, with the remainder going to the LAST of them.
-//
-// The result is that a short part is never padded at a long one's expense, a long
-// part is never starved by its neighbour, and — because a part that already fits is
-// returned at its natural length — the common case is no truncation at all.
 //
 // Exported so a caller composing names by hand can budget the same way [Join] does.
 func Shares(lens []int, avail int) []int {

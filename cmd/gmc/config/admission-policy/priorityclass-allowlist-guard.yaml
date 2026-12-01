@@ -1,44 +1,21 @@
-# ValidatingAdmissionPolicy backstop for the platform PriorityClass allowlist
-# (Appendix G §G.7).
+# ValidatingAdmissionPolicy backstop for the platform PriorityClass allowlist, whose
+# primary enforcement is the GMC validating webhooks. It rejects any runnersets
+# write whose priorityTiers[].priorityClassName, or runnertemplates write whose
+# podTemplate.spec.priorityClassName, is not in the paramKind PriorityClassAllowlist
+# below, and re-validates on every write to an existing object. ClusterRunnerTemplate
+# is exempt, matching its webhook exemptions. Rationale: docs/design/05-security.md
+# § A ValidatingAdmissionPolicy closes the webhook residual.
 #
-# The allowlist's primary enforcement is the GMC validating webhooks on the
-# tenant-facing CRs (ActionsGateway, RunnerTemplate, RunnerSet). A tenant naming
-# system-cluster-critical in a RunnerSet's priorityTiers or a RunnerTemplate's
-# podTemplate.spec would have the AGC stamp it onto worker pods, preempting other
-# tenants cluster-wide.
+# The has() guards below make the shared variables total across both resources
+# (runnersets have no podTemplate; runnertemplates have no priorityTiers).
 #
-# This policy is defense-in-depth if the GMC webhook is ever bypassed or disabled.
-# It rejects any runnersets write whose priorityTiers[].priorityClassName,
-# or runnertemplates write whose podTemplate.spec.priorityClassName, is not in the
-# allowlist supplied via the paramKind PriorityClassAllowlist below. Unlike a
-# webhook, a VAP also re-validates on EVERY write to an existing object, narrowing
-# the stored-object residual (objects admitted before the gate shipped). The has()
-# guards below make the shared variables total across both resources (runnersets
-# have no podTemplate; runnertemplates have no priorityTiers). ClusterRunnerTemplate
-# is deliberately exempt, matching its webhook exemptions: it is cluster-scoped and
-# platform-authored, and its writers can create PriorityClasses anyway.
-#
-# The param PriorityClassAllowlist is the policy's single allowlist source — the
-# apiserver cannot read the GMC's --allowed-priority-classes flag. Keep it a
-# superset of the flag (the Helm chart renders both from the same values), or
-# a webhook-admitted write naming a flag-only class will be denied here.
-# parameterNotFoundAction: Deny fails closed if the object is missing — and
-# because the apiserver resolves binding params BEFORE any per-object filtering,
-# a missing param denies EVERY matched write (runnersets and runnertemplates
-# alike), not just class-naming ones. The object ships with this
-# policy (below) and with the chart, so that state is an explicit deletion;
-# recreate it to recover. Fail-open (Allow) is not an option: deleting one object
-# would silently disable the guard.
-#
-# Why a CRD paramKind and not a ConfigMap: a CORE-type paramKind is
-# permanently broken for the rest of a kube-apiserver process the moment the set of
-# bindings naming it goes empty for one refresh tick, which `helm uninstall` does.
-# The apiserver allocates a fresh dynamic informer per context for a CRD
-# paramKind, so this kind survives the same transition; the contrast is measured by
-# scripts/e2e/vap-param-informer-check.sh.
-#
-# The empty-list object shipped below is the secure default: no named class is
-# permitted until the platform admin lists it.
+# The param is the policy's single allowlist source, and the empty list shipped below
+# is the secure default. Keep it a superset of the GMC's --allowed-priority-classes
+# flag (the Helm chart renders both from the same values), or a webhook-admitted
+# write naming a flag-only class is denied here. parameterNotFoundAction: Deny fails
+# closed: a missing param denies EVERY matched write, so recreate the object to
+# recover. The paramKind must stay a CRD, never a core type:
+# docs/development/kubernetes-conventions.md § ValidatingAdmissionPolicy `paramKind`.
 #
 # This is the canonical, fixed-name copy (gmc-system) the GMC integration suite
 # loads to exercise the real deployed CEL; the Helm chart renders the
@@ -61,16 +38,12 @@ spec:
         operations: ["CREATE", "UPDATE"]
         resources: ["runnersets", "runnertemplates"]
   matchConditions:
-    # Deletion-only updates are exempt: once the apiserver has set
-    # deletionTimestamp (set only on delete, immutable, never client-settable),
-    # an update whose spec is identical to the stored spec — finalizer removal
-    # above all — cannot change which classes the object names, so re-validating
-    # it widens nothing. Denying it wedges teardown after the allowlist is
-    # narrowed: the AGC's finalizer-removal write is refused forever and the
-    # tenant namespace hangs in Terminating. A spec CHANGE on a deleting
-    # object stays validated, so even a deleting object can never acquire a new
-    # class name. The GMC webhooks carry the same exemption
-    # (validation.DeletionOnlyUpdate), so the two admission layers agree.
+    # Deletion-only updates are exempt: an update on an object with deletionTimestamp
+    # set whose spec is unchanged (finalizer removal) names no new class, and denying
+    # it wedges teardown after the allowlist is narrowed. A spec change on a deleting
+    # object stays validated. The GMC webhooks carry the same exemption
+    # (validation.DeletionOnlyUpdate); see docs/design/05-security.md § Deletion-only
+    # updates are exempt from re-validation.
     - name: exclude-deletion-only-updates
       expression: >-
         oldObject == null || !has(object.metadata.deletionTimestamp)

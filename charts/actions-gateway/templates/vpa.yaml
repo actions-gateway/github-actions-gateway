@@ -1,21 +1,12 @@
 {{- if .Values.vpa.enabled }}
-# VerticalPodAutoscaler for the GMC controller-manager. Opt-in (off by
-# default): the autoscaling.k8s.io CRDs only exist once the Kubernetes
-# vertical-pod-autoscaler is installed, so enabling this without it breaks
-# `helm install` — the same prerequisite contract as metrics.serviceMonitor.
-#
-# It composes with `resources` above rather than replacing it: controlledValues is
-# pinned to RequestsOnly, so the autoscaler moves the manager container's *requests*
-# and the limits from `resources.limits` stay exactly as rendered — the memory limit
-# remains the hard OOM ceiling an operator chose. maxAllowed defaults to those same
-# limits, which is a correctness requirement and not a preference: a container whose
-# request exceeds its own limit is rejected by the apiserver.
-#
-# The GMC is a leader-elected multi-replica Deployment, so an updateMode that evicts
-# is survivable — a standby takes leadership. updateMode still defaults to Off
-# (recommendation only) so enabling the autoscaler is observable before it is
-# disruptive. See docs/operations/install.md and
-# docs/design/appendix-e-capacity-planning.md §E.9.
+# VerticalPodAutoscaler for the GMC controller-manager. Opt-in: the autoscaling.k8s.io
+# CRDs exist only once the Kubernetes vertical-pod-autoscaler is installed, so
+# enabling this without it breaks `helm install`. controlledValues is pinned to
+# RequestsOnly, so `resources.limits` stay as rendered, and maxAllowed defaults to
+# those limits because the apiserver rejects a container whose request exceeds its
+# limit. An evicting updateMode is survivable (a standby takes leadership), and Off
+# stays the default. See docs/operations/install.md and
+# docs/design/appendix-e-capacity-planning.md §E.11.
 apiVersion: autoscaling.k8s.io/v1
 kind: VerticalPodAutoscaler
 metadata:

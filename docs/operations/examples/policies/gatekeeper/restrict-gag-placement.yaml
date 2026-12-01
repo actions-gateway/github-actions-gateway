@@ -1,6 +1,7 @@
 # Gatekeeper — govern WHERE github-actions-gateway (GAG) pods schedule.
 #
-# The Kyverno sibling of this file carries the full rationale; the short version:
+# ../../../admission-policies.md § Governing where GAG pods schedule carries the full
+# rationale; the short version:
 #
 #   * GAG deliberately lets the CR author place its pods — EgressProxy.spec.scheduling,
 #     ActionsGateway.spec.scheduling, and RunnerTemplate.spec.podTemplate all pass

@@ -1,14 +1,10 @@
 #!/usr/bin/env python3
 """Hand-author an asciinema v2 cast for the GAG local-kind demo.
 
-Every command and every line of output below is transcribed from a REAL run
-captured under tmp/q193-demo/cap/ (kind cluster + real GitHub).
-Timing is authored here for pacing; content is not invented.
-
-Design: a *value-first* recording, not a tutorial. As few words as possible —
-two short captions — and the payoff (a worker pod appears for one job, runs, and
-is deleted) is on screen within a few seconds. Short inline annotations on the
-`kubectl -w` rows do the narrating; each key frame dwells long enough to read.
+Every command and every line of output below is transcribed from a real run (kind
+cluster + real GitHub); timing is authored here for pacing, content is not invented.
+The recording is value-first, not a tutorial: two short captions, and the payoff (a
+worker pod appears for one job, runs, and is deleted) is on screen within seconds.
 The full install/onboard steps live as text on the demo page.
 """
 import json
