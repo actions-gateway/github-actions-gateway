@@ -4582,7 +4582,9 @@ CI persists kubeconform's downloaded JSON schemas in an `actions/cache` keyed on
   `deploy/dragonfly-core` (the mirrors' peer-to-peer back end, whose `ca-chart` is linted and rendered like the CRD chart) and `deploy/dragonfly-node` (its node client) are the same class, and so is `deploy/gha-cache`, the per-tenant cache server.
 - **`deploy/dogfood-metrics`** is the dogfood Google Managed Prometheus scrape, applied with `kubectl apply -k`; kubeconform covers its Role and RoleBinding and skips the `PodMonitoring`, a GMP kind.
 
-Since none of those trees is rendered here, each `kubectl apply -k` tree has a render gate of its own, below.
+This workflow renders none of them with kustomize.
+Three have a render gate of their own, below: `deploy/templates`, `deploy/registry-mirror` and `deploy/gha-cache`.
+`deploy/dogfood-metrics`, `deploy/dragonfly-core` and `deploy/dragonfly-node` have none; only the `dragonfly-core` `ca-chart` is rendered, with `helm template`.
 
 ### The runner template-library gate
 
