@@ -14,8 +14,8 @@ Nothing in source changes in the PR that adds this page.
 | Scoping | This page: population, starting set, content sample, slices, decisions | ✅ Measured 2026-11-29 at `06e3e18da` |
 | A1 | The starting set: script headers over 70 lines under `scripts/` | ✅ Nine non-agent headers merged 2026-11-30 at `f54191f0c` ([result](#what-a1-landed)); the three `scripts/agent/` ones went to A1-agent, ✅ merged 2026-12-01 at `2d460c801` with the vendored pair [kept long](#what-phase-a-landed) |
 | A2 | Area sweeps: shrink every long block to its contract and a pointer, log the rationale that has no other copy | ✅ All fifteen slices merged 2026-12-01, the last at `baec6a373` ([result](#what-phase-a-landed)) |
-| B | Move the logged rationale into its receiving pages, then shrink those blocks | ❌ Open, unblocked by A2 |
-| C | The two gate decisions, built or declined | ❌ Open, waits on A1 for the header decision |
+| B | Move the logged rationale into its receiving pages, then shrink those blocks | ✅ All four slices merged 2026-12-01, the last at `732948c27` ([result](#phase-b-ledger)) |
+| C | The two gate decisions, built or declined | 🔄 Both decided 2026-12-01: build. The header gate merged at `01ec6fb66`, capping an added shell or Python script's header at 30 lines (`make comment-header-check`); the Go in-body cap at three lines is open as #2533 |
 | Z | Re-measure, correct `code-comments.md`'s figures, close the row | ❌ Open |
 
 ## The instrument
@@ -298,189 +298,28 @@ Whether each of the last two groups was named as kept by its slice's PR has not 
 
 ### Phase B ledger
 
-Each Phase A slice appends, under its own heading, one line per block whose unique rationale it left in place: `path:line`, how many lines, and the receiving page.
-One heading per slice keeps parallel PRs out of each other's hunks.
+The ledger is empty.
+Phase A logged 129 blocks here, one line per block whose only copy of some rationale was the comment, under one heading per slice.
+Four PRs moved every line to its receiving page on 2026-12-01 and shrank the blocks:
 
-#### A1
+| Slice | PR | Ledger lines | Merged at |
+|---|---|---|---|
+| B-test | #2529 | 35 | `44e6c0d99` |
+| B-dev | #2528 | 31 | `8f6465aeb` |
+| B-pub | #2530 | 56 | `077191d6e` |
+| B-maint | #2532 | 7 | `732948c27` |
 
-- `scripts/e2e/mirror-timing.sh:10`, 45 lines, `docs/operations/kata-dind-workloads.md`
+No B-backlog PR ran: the one line logged for `maintaining-backlog.md` moved with B-dev.
+The lines themselves are in this page's history before the PR that cleared them.
 
-#### A1-agent
+Not every line moved as logged.
+A slice that re-read a line against the code and found it false corrected it on the way: `docs/development/website.md` said a symlinked `stable/` alias would 404 and now says it would not, and `docs/development/kind-iteration.md` said kindnetd's memory limit was unchanged and now gives the 256Mi the script sets.
+Two lines turned out to have a copy already and became pointers, to `docs/design/04-operational-flows.md` §4.2 and `docs/operations/kata-dind-workloads.md`.
 
-#### A2-1
-
-- `cmd/agc/internal/provisioner/provisioner.go:187`, 5 lines, `docs/design/03-api-contracts.md`
-- `cmd/agc/internal/provisioner/nodeshutdown.go:27`, 6 lines, `docs/design/04-operational-flows.md`
-- `cmd/agc/internal/provisioner/pod.go:190`, 4 lines, `docs/design/appendix-h-v2-api-decomposition.md`
-- `cmd/agc/internal/provisioner/eviction_scaleset.go:239`, 4 lines, `docs/design/04-operational-flows.md`
-- `cmd/agc/internal/provisioner/orphaned_scaleset.go:13`, 5 lines, `docs/design/04-operational-flows.md`
-- `cmd/agc/internal/provisioner/abandoned.go:23`, 1 line, `docs/design/04-operational-flows.md`
-
-#### A2-2
-
-- `cmd/agc/internal/controller/autoscaler_verdict.go:9`, 13 lines, `docs/design/appendix-h-v2-api-decomposition.md`
-- `cmd/agc/internal/controller/autoscaler_verdict.go:46`, 13 lines, `docs/design/appendix-h-v2-api-decomposition.md`
-- `cmd/agc/internal/controller/doc.go:1`, 39 lines, `docs/design/05-security.md`
-- `cmd/agc/internal/controller/runner_shared.go:95`, 11 lines, `docs/design/02-architecture.md`
-- `cmd/agc/internal/controller/runner_shared.go:194`, 17 lines, `docs/design/04-operational-flows.md`
-- `cmd/agc/internal/controller/runnerset_capacity.go:250`, 10 lines, `docs/design/04-operational-flows.md`
-- `cmd/agc/internal/controller/runnerset_scaleset.go:616`, 13 lines, `docs/design/appendix-h-v2-api-decomposition.md`
-
-#### A2-3
-
-- `cmd/agc/internal/runnercore/hooks.go:68`, 14 lines, `docs/design/04-operational-flows.md`
-- `cmd/agc/internal/runnerimage/reference.go:5`, 10 lines, `docs/design/05-security.md`
-- `cmd/agc/internal/scalesetlistener/listener.go:75`, 7 lines, `docs/design/02-architecture.md`
-- `cmd/agc/internal/scalesetlistener/listener.go:157`, 3 lines, `docs/design/03-api-contracts.md`
-- `cmd/agc/internal/scalesetlistener/listener.go:994`, 3 lines, `docs/design/02-architecture.md`
-- `cmd/agc/internal/scalesetlistener/listener.go:1960`, 7 lines, `docs/design/02-architecture.md`
-- `cmd/agc/internal/token/manager.go:31`, 6 lines, `docs/design/02-architecture.md`
-
-#### A2-4
-
-- `cmd/gmc/test/e2e/worker_scaleset_recovery_test.go:18`, 27 lines, `docs/development/testing.md`
-- `cmd/gmc/test/e2e/worker_drain_test.go:21`, 14 lines, `docs/development/testing.md`
-- `cmd/gmc/test/e2e/worker_preemption_test.go:21`, 13 lines, `docs/development/testing.md`
-- `cmd/gmc/test/e2e/provisioning_test.go:234`, 15 lines, `docs/development/testing.md`
-- `cmd/gmc/test/e2e/github_e2e_test.go:785`, 11 lines, `docs/development/testing.md`
-- `cmd/gmc/test/e2e/node_pressure_test.go:20`, 10 lines, `docs/development/testing.md`
-- `cmd/gmc/test/utils/cni_enforcer.go:17`, 8 lines, `docs/development/testing.md`
-- `cmd/gmc/test/e2e/github_e2e_test.go:633`, 5 lines, `docs/development/testing.md`
-- `cmd/gmc/test/e2e/mirror_np_test.go:50`, 5 lines, `docs/development/testing.md`
-- `cmd/gmc/test/e2e/e2e_suite_test.go:480`, 5 lines, `docs/development/testing.md`
-- `cmd/gmc/test/e2e/hpa_pdb_test.go:117`, 5 lines, `docs/development/testing.md`
-
-#### A2-5
-
-- `cmd/gmc/internal/controller/agc_vpa.go:21`, 5 lines, `docs/design/appendix-e-capacity-planning.md`
-- `cmd/gmc/internal/controller/egressproxy_controller.go:473`, 5 lines, `docs/development/kubernetes-conventions.md`
-- `cmd/gmc/internal/controller/egressproxy_sharing.go:186`, 3 lines, `docs/design/appendix-h-v2-api-decomposition.md`
-- `cmd/gmc/internal/controller/shared_networkpolicy.go:23`, 4 lines, `docs/design/network-architecture.md`
-
-#### A2-6
-
-- `scripts/docs/check-design-scope.py:6`, 3 lines, `docs/development/testing.md`
-- `scripts/docs/check-doc-toc.sh:6`, 9 lines, `docs/development/testing.md`
-- `scripts/docs/check-em-dash.sh:90`, 2 lines, `docs/development/documentation-standards.md`
-- `scripts/docs/check-make-targets.py:4`, 16 lines, `docs/development/testing.md`
-- `scripts/docs/check-page-density.sh:15`, 6 lines, `docs/development/documentation-standards.md`
-- `scripts/docs/check-release-ladder.sh:8`, 13 lines, `docs/development/maintaining-backlog.md`
-
-#### A2-7
-
-- `scripts/dogfood/ci-identity-setup.sh:11`, 16 lines, `docs/operations/release.md` (the trust boundary of the CI gate's identity; its only other copy is an archived plan)
-- `scripts/dogfood/delete.sh:7`, 15 lines, `docs/operations/release.md` (when to delete the dogfood cluster and what survives; no dogfood runbook exists outside `docs/plan/`)
-- `scripts/dogfood/stop.sh:6`, 18 lines, `docs/operations/release.md` (same gap as `delete.sh`)
-- `scripts/dogfood/wait-for-publish.sh:7`, 19 lines, `docs/operations/release.md`
-- `scripts/dogfood/validate-release.sh:490`, 9 lines, `docs/operations/release.md`
-- `scripts/dogfood/validate-release.sh:732`, 9 lines, `docs/operations/release.md`
-- `scripts/dogfood/e2e-start.sh:100`, 28 lines, `docs/operations/p2p-image-distribution.md`
-- `scripts/dogfood/setup.sh:136`, 7 lines, `docs/operations/reference-architectures.md`
-- `scripts/dogfood/setup.sh:168`, 9 lines, `docs/operations/reference-architectures.md`
-- `scripts/dogfood/e2e-mirror-clients.sh:132`, 7 lines, `docs/development/testing.md`
-- `scripts/dogfood/e2e-mirror-clients.sh:270`, 4 lines, `docs/development/testing.md`
-- `scripts/dogfood/setup-test.sh:609`, 10 lines, `docs/development/testing.md`
-
-#### A2-8
-
-- `scripts/ci/check-template-library.sh:8`, 31 lines, `docs/development/testing.md`
-- `scripts/ci/check-tool-pins.sh:9`, 18 lines, `docs/development/testing.md`
-- `scripts/ci/check-tools.sh:82`, 17 lines, `docs/development/bash-style.md`
-- `scripts/ci/check-publish-digest.sh:8`, 13 lines, `docs/development/testing.md`
-- `scripts/ci/check-uses-pinned.sh:9`, 6 lines, `docs/operations/release.md`
-- `scripts/ci/workflow-acting-steps-test.sh:718`, 5 lines, `docs/development/testing.md`
-- `scripts/ci/load-pins.sh:8`, 4 lines, `docs/development/dependency-updates.md`
-- `scripts/ci/check-cosign-pin.sh:16`, 3 lines, `docs/development/dependency-updates.md`
-
-#### A2-9
-
-- `scripts/e2e/kind-load-image.sh:4`, 24 lines, `docs/development/kind-iteration.md`
-- `scripts/e2e/kind-with-registry.sh:159`, 8 lines, `docs/development/kind-iteration.md`
-- `scripts/manifest/check-dashboard-tables.py:19`, 5 lines, `docs/development/testing.md`
-- `scripts/manifest/check-gha-cache-render.sh:11`, 5 lines, `docs/development/testing.md`
-- `scripts/manifest/check-registry-mirror-catalog-deny.py:25`, 26 lines, `docs/development/testing.md`
-- `scripts/manifest/check-registry-mirror-render.sh:10`, 8 lines, and `:39`, 6 lines, `docs/development/testing.md`
-- `scripts/manifest/check-registry-mirror-wiring.py:15`, 27 lines, `docs/development/testing.md`
-- `scripts/manifest/check-webhook-selectors.py:5`, 7 lines, `docs/development/testing.md`
-- `scripts/manifest/check-webhook-versions.py:6`, 6 lines, `docs/development/kubernetes-conventions.md`
-- `scripts/manifest/manifest-validate.sh:57`, 31 lines, `docs/development/testing.md`
-- `scripts/manifest/sync-chart-crds.sh:69`, 14 lines, `docs/development/code-generation.md`
-
-#### A2-10
-
-- `scripts/release/check-candidate-covers-main.sh:13`, 12 lines, `docs/operations/release.md`
-- `scripts/fetch/backfill-image-content.sh:5`, 13 lines, `docs/development/testing.md`
-- `scripts/lib/registry-mirror.sh:23`, 9 lines, `docs/operations/kata-dind-workloads.md`
-- `scripts/updatecli/cosign-release-sha256.sh:10`, 14 lines, `docs/development/dependency-updates.md`
-
-#### A2-11
-
-- `devtools/docs/roadmapcheck/main.go:1`, 98 lines, `docs/development/testing.md`
-- `devtools/docs/emdash/main.go:1`, 44 lines, `docs/development/documentation-standards.md`
-- `devtools/docs/doctoc/main.go:1`, 41 lines, `docs/development/documentation-standards.md`
-- `devtools/monitoring/promqlcheck/main.go:1`, 31 lines, `docs/development/testing.md`
-- `devtools/release/semverfloor/main.go:63`, 26 lines, `docs/operations/release.md`
-- `devtools/e2e/endpointparity/derive.go:3`, 22 lines, `docs/development/kind-iteration.md`
-
-#### A2-12
-
-- `cmd/worker/worker_test.go:30`, 8 lines, `docs/development/testing.md`
-- `cmd/probe/labelpatch.go:13`, 23 lines, `docs/development/testing.md`
-- `test/fakegithub/main.go:58`, 25 lines, `docs/design/07-test-plan.md`
-- `cmd/worker/main.go:5`, 33 lines, `docs/design/03-api-contracts.md`
-- `scaleset/types.go:14`, 24 lines, `docs/design/03-api-contracts.md`
-- `scaleset/client.go:567`, 7 lines, `docs/design/03-api-contracts.md`
-- `broker/brokertest/server.go:367`, 7 lines, `docs/design/03-api-contracts.md`
-
-#### A2-13
-
-A `README.md` beside a manifest is named where its readers are that manifest's operators; none of those is on the published site.
-
-- `.golangci.yml:64`, 6 lines, `docs/development/testing.md` (why `noctx` is not paired with `forbidigo`)
-- `.golangci.yml:173`, 2 lines, `docs/development/testing.md` (the accepted `kubectl exec … sh -c` form of G204)
-- `artifacthub-repo.yml:10`, 9 lines, `docs/operations/release.md` (the listing steps, which that page defers to this header for)
-- `Makefile:1403`, 5 lines, `docs/development/dependency-updates.md` (why cosign's rule depends on a version-named sentinel)
-- `claude-usage/compute_metrics.py:442`, 5 lines, `claude-usage/README.md` (a removal closes a row only once the other backlog home drops it)
-- `claude-usage/compute_metrics.py:811`, 4 lines, `claude-usage/README.md` (the generated-YAML markers are held in two copies that scan different lengths; its `summary.json` section names only the vendor and symlink exclusions as shared)
-- `claude-usage/compute_metrics.py:1165`, 2 lines, `claude-usage/README.md` (the gaps between prompts show no valley, so no idle threshold is natural)
-- `claude-usage/make_charts.py:1401`, 3 lines, `claude-usage/README.md` (why the lines and words series are not indexed to a baseline)
-- `deploy/athens/base/deployment.yaml:36`, 8 lines, `deploy/athens/README.md`
-- `deploy/athens/base/networkpolicy.yaml:6`, 3 lines, `deploy/athens/README.md`
-- `deploy/dogfood-e2e/base/resources.yaml:51`, 6 lines, `docs/operations/release.md` (why the e2e tenant opts in to `Observe`)
-- `deploy/dogfood-e2e/base/resources.yaml:63`, 11 lines, `deploy/dogfood-e2e/README.md` (it holds the lower bound, not why CPU only or why 1500m)
-- `deploy/dragonfly-core/seed-client.yaml:10`, 3 lines, `deploy/dragonfly-core/README.md` (the PKCS#8 requirement)
-- `deploy/gha-cache/base/deployment.yaml:1`, 17 lines, `docs/operations/in-cluster-cache.md` (left as written; its own pointer is to a plan page)
-- `deploy/monitoring/preview/exporter.py:274`, 7 lines, `deploy/monitoring/preview/README.md`
-- `deploy/monitoring/prometheusrule.yaml:173`, 15 lines, `docs/operations/observability-alerting.md` (left as written)
-- `deploy/registry-mirror/base/deployment.yaml:5`, 11 lines, `deploy/registry-mirror/README.md` (Service naming, the image's development config)
-- `deploy/registry-mirror/base/deployment.yaml:26`, 6 lines, `deploy/registry-mirror/README.md` (`fsGroup`, node placement)
-- `deploy/registry-mirror/base/networkpolicy.yaml:47`, 4 lines, `deploy/registry-mirror/README.md` (why mirror egress is unrestricted)
-- `deploy/registry-mirror/components/dragonfly-backend/kustomization.yaml:7`, 12 lines, `deploy/registry-mirror/README.md`
-- `deploy/templates/kata-dind/template.yaml:198`, 8 lines, `docs/operations/kata-dind-workloads.md` (the sidecar's CPU and memory split)
-- `updatecli.d/cosign.yaml:3`, 5 lines, `docs/development/dependency-updates.md` (copies held to each other, and the one-substitution targets)
-- `updatecli.d/syft.yaml:3`, 3 lines, `docs/development/dependency-updates.md` (why the pin is not `sbom-action`'s input)
-
-#### A2-wf
-
-- `.github/workflows/doc-links.yml:53`, 16 lines, `docs/development/testing.md`
-- `.github/workflows/e2e-reusable.yml:200`, 15 lines, `docs/development/testing.md`
-- `.github/workflows/pages.yml:318`, 12 lines, `docs/development/website.md`, whose § Versioned deploy (mike) says a symlinked alias would 404 where this block measures that it would not
-- `.github/workflows/publish.yml:247`, 16 lines, `docs/operations/release.md`
-- `.github/workflows/release-freeze-watch.yml:3`, 23 lines, `docs/operations/release.md`
-- `.github/workflows/rung-order.yml:1`, 9 lines, `docs/development/testing.md`
-- `.github/workflows/unit-test.yml:579`, 23 lines, `docs/development/testing.md`
-- `.github/workflows/validate-candidate.yml:1`, 15 lines, `docs/operations/release.md`
-
-#### A2-ship
-
-- `api/apiconditions/conditions.go:611`, 4 lines, `docs/design/appendix-h-v2-api-decomposition.md`
-- `api/apisidecar/sidecar.go:27`, 3 lines, `docs/design/appendix-b-worker-isolation.md`
-- `api/v2/conditions_impairing_test.go:43`, 13 lines, `docs/design/appendix-h-v2-api-decomposition.md`
-- `charts/actions-gateway/files/agc-tenant-role-rules.yaml:31`, 11 lines, `docs/design/05-security.md`; re-read its terms against the code before moving it, because "agent-pool" occurs nowhere else under `cmd/`, `api/` or `charts/`
-- `charts/actions-gateway/files/gmc-tenant-secret-reader-rules.yaml:1`, 2 lines, `docs/design/05-security.md`
-- `cmd/gmc/config/admission-policy/namespace-psa-guard.yaml:32`, 3 lines, `docs/development/kubernetes-conventions.md`
-- `cmd/gmc/config/admission-policy/namespace-security-profile-guard.yaml:1`, 2 lines, `docs/design/05-security.md`
-- `mk/gate-lists.mk:10`, 2 lines, `docs/development/testing.md`
+The slices left this page, `docs/plan/security-audit-2026-11.md`, `docs/plan/security.md` and the backlog rows at base, and one PR repointed their `path:line` citations after the last merge, as [Phase A's conflicts](#what-phase-a-landed) recommended.
+It mapped each cited line through `git diff -U0 468c8592d 732948c27` and compared the line's text on both sides: 117 citations moved across the audit page, `security.md` and twelve backlog rows.
+Four of them landed inside a rewritten comment and were re-read by hand, and thirteen bare line numbers the mapping's pattern does not match (nine in Q1451, four on the audit page) were mapped the same way.
+Archived plans and the other pages under `docs/plan/` were not repointed.
 
 ## The two decisions
 
@@ -521,11 +360,11 @@ The nine rewritten headers, counted 2026-11-30 at `f54191f0c` as the run of `#` 
 | `scripts/e2e/mirror-timing.sh` | 67 |
 
 One of nine is at ten lines or fewer.
-`mirror-timing.sh` holds 45 lines of rationale [ledgered](#a1) for Phase B and is 22 without them.
+`mirror-timing.sh` holds 45 lines of rationale [ledgered](#phase-b-ledger) for Phase B and is 22 without them.
 The PR that landed them, #2500, gives the reason each of the other seven stays over ten: usage, environment variables and exit contract, and for `validate-release.sh` a block on what the script does to the production cluster.
 So the condition the recommendation set for gating at ten, headers that short with no invocation detail lost, did not hold.
 The recommendation's two remaining branches are a higher number read off this table, or moving usage into a `usage()` heredoc and keeping ten; declining the gate stays open to the maintainer as before.
-A1 also corrects [the starting set](#the-starting-set)'s reading of `validate-release.sh`: that table counts 25 header lines as rationale with no other copy, and A1's claim-by-claim read against `docs/operations/release.md` found one sentence, which stayed in the header, so [the ledger](#a1) holds nothing for `release.md`.
+A1 also corrects [the starting set](#the-starting-set)'s reading of `validate-release.sh`: that table counts 25 header lines as rationale with no other copy, and A1's claim-by-claim read against `docs/operations/release.md` found one sentence, which stayed in the header, so [the ledger](#phase-b-ledger) held nothing for `release.md`.
 The two merge drivers' `--help` kept every flag and argument and no longer prints the operational consequences (the silent fallback before setup, that the driver does not run in the merge queue), which are on the page the help now names.
 
 ### Should the Go two-line cap on added in-body comments be built as a `devtools/` tool?
