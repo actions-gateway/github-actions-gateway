@@ -405,7 +405,7 @@ The ten-line header target was not carried over.
 [A1](#what-a1-landed) rewrote nine headers to contract and usage and one came out at ten lines or fewer, and the header gate was then set at 30, so the 207 headers of 11 to 30 lines stand as review's to hold.
 
 Totals at close, against the scoping figures: 697 blocks of ten lines or more outside the exempt kinds holding 11,794 lines, from 1,447 holding 28,574; 177 of 375 shell headers over ten lines, from 300 of 369.
-The mechanical half finished too: `scripts/ci/check-comment-provenance.sh --all --report` finds nothing in 68,063 comment lines, where the row counted 4,913 dead backlog IDs on 2026-11-27.
+The mechanical half finished too: `scripts/ci/check-comment-provenance.sh --all --report` finds nothing in 68,063 comment lines, where the row counted 4,913 comment lines carrying a backlog ID outside `TODO(QNNN):` on 2026-11-27.
 
 One defect in the instrument is known and not fixed here: the script does not see a comment block inside a function literal assigned at package level, so its in-body counts are floors.
 Q1455 carries that too.
