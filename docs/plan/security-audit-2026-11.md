@@ -790,7 +790,7 @@ Extend the stub-cosign section of the same test to assert the --certificate-iden
 **Owner check.** Owner-observed, read-only: (1) list the repository rulesets and report whether any targets refs/tags/v* with a creation restriction and who is on its bypass list; (2) report whether the GHCR packages gmc, agc, proxy, worker, wrapper, build-runner, cache-runner and charts/* have tag immutability or restrict Actions write access to specific workflows or refs; (3) confirm whether every published Release is immutable, so a released tag cannot be deleted and re-pushed.
 If (1) restricts tag creation to maintainers, the finding reduces to a hardening note; if not and (2) permits a tag move, exact-tag binding in release_identity_regexp, validate-release.sh and the operator docs is the fix.
 
-**Evidence.** `scripts/lib/common.sh:357`, `scripts/release/verify-release.sh:118`, `scripts/release/verify-release-test.sh:57`, `scripts/dogfood/validate-release.sh:1541`, `.github/workflows/publish.yml:237`, `.github/workflows/publish.yml:207`, `docs/operations/release.md:1485`, `docs/design/05-security.md:289`, `docs/operations/release.md:820`, `docs/operations/release.md:718`, `docs/operations/security-operations.md:1411`, `docs/operations/gitops.md:120`, `docs/operations/install.md:218`.
+**Evidence.** `scripts/lib/common.sh:357`, `scripts/release/verify-release.sh:118`, `scripts/release/verify-release-test.sh:57`, `scripts/dogfood/validate-release.sh:1643`, `.github/workflows/publish.yml:237`, `.github/workflows/publish.yml:207`, `docs/operations/release.md:1485`, `docs/design/05-security.md:289`, `docs/operations/release.md:820`, `docs/operations/release.md:718`, `docs/operations/security-operations.md:1411`, `docs/operations/gitops.md:120`, `docs/operations/install.md:218`.
 
 ### Historical publish.yml copies at 28 v* tags have no validated-candidate gate and accept a free-form version name, under a signing identity verify-release accepts for any version
 
@@ -904,7 +904,7 @@ Owner checks the repository's existing Actions run history and the dogfood AGC's
 **Outcome.** Closed by Q1330, which refuses fork jobs by default on every `RunnerSet` unless it sets `spec.forkPullRequests: Accept`; it binds the dogfood sets once the dogfood cluster runs a release carrying it.
 GitHub's fork approval policy read `first_time_contributors` on 2026-11-11, the same value Q1052 recorded, so until that deploy that setting is what holds the lead, as [05-security.md](../design/05-security.md#who-can-start-a-release-is-held-by-a-headcount-not-a-control) records.
 
-**Evidence.** `scripts/dogfood/start.sh:3`, `.github/workflows/unit-test.yml:262`, `.github/actionlint.yaml:15`, `docs/plan/archive/q468-jobcompleted-retention.md:66`, `docs/queue/Q1052.md:54`, `docs/operations/personas.md:93`, `deploy/dogfood-e2e/README.md:37`, `scripts/dogfood/e2e-start.sh:9`, `docs/development/testing.md:2238`.
+**Evidence.** `scripts/dogfood/start.sh:3`, `.github/workflows/unit-test.yml:262`, `.github/actionlint.yaml:15`, `docs/plan/archive/q468-jobcompleted-retention.md:66`, `docs/queue/Q1052.md:54`, `docs/operations/personas.md:93`, `deploy/dogfood-e2e/README.md:37`, `scripts/dogfood/e2e-start.sh:7`, `docs/development/testing.md:2238`.
 
 ### go-throttle hook returns `allow` for single `go build`/`go test` commands whose flags or GOFLAGS run a caller-named program or write to a caller-named path
 
