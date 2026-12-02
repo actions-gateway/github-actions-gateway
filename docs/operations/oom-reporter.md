@@ -30,6 +30,7 @@ Only the kernel log places memory above the pods.
 The counters see only that it ran out above them, and read `AbovePodsLimit`; the kernel's line for the same kill names the cgroup whose limit ran out, `SliceLimit`, or no cgroup where the node's memory ran out, `NodeLimit`.
 Without the kernel log, both read `AbovePodsLimit`.
 A slice's limit has been killed at on kind; a kill of the node's memory has not been reproduced anywhere, so `NodeLimit` rests on the kernel's source rather than on a kill seen.
+A kill made by hand with SysRq `f` (`echo f > /proc/sysrq-trigger`) prints the same line, so it reads `NodeLimit` too, though memory did not run out.
 
 A kill that ended no container, such as a build's child process, gets the Event `OOMProcessKilled` alone.
 
@@ -98,7 +99,7 @@ The controller reads each line beside the counters, for a container its status s
 | `Unknown`, or the agent missed the kill | None | As with the option off |
 
 A `Log` reason replaces nothing but `Unknown`, and the counters' later answer replaces it.
-The gateway acts on none of the four: under `oomKillReasons: Act` they end no wait and change no action, and the failed job's record says the kernel's log alone named the limit.
+The gateway acts on none of them: under `oomKillReasons: Act` they end no wait and change no action, and the failed job's record says the kernel's log alone named the limit.
 
 Turning it on grants more than the counters need:
 

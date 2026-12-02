@@ -83,9 +83,9 @@ A node-wide kill prints every process on the node first (read, `dump_tasks`), so
 | `Unknown`, or nothing | A reason | `LogContainerLimit`, `LogPodLimit`, `LogPodsLimit`, `LogSliceLimit`, `LogNodeLimit` or `LogAbovePodsLimit` |
 | `Unknown`, or nothing | No line | As with the option off |
 
-The log adds words and never takes an answer away.
+The log adds words, or narrows `AbovePodsLimit` to the rung it places, and never takes an answer away.
 `Unknown` in the second row would: PR 7 raises and re-runs on it, so a line a job forged about its own pod would give it back the raise D3 withholds.
-The third row is where the option adds an answer, and it has names of its own so that a reader can tell.
+The fourth row is where the option adds an answer, and it has names of its own so that a reader can tell.
 **The AGC never acts on a `Log` reason.** To PR 7 it is no condition at all, and it does not end [the wait](#timing), since a forged line can be there before the counters' answer.
 A counters' reason replaces a `Log` one for the same container ID, and a `Log` one replaces nothing but `Unknown`.
 PR 6's record can say it, with six more sets of words.
@@ -107,7 +107,7 @@ The container must be the one the line's `task_memcg` is in, `OOMKilled` with ex
 It has no service-account token: the pod mounts none by default, and the agent's is projected into the agent's container alone.
 It hands the agent numbers over a socket the two share, a pod UID, a container ID, the level of the cgroup that ran out, a time, and never text.
 The agent makes the socket writable by its group alone, which the reader is in, since a uid 0 with no `CAP_DAC_OVERRIDE` is held to the socket's mode (measured on the kind lane: `connect: permission denied` without it).
-The report marks them as the log's, so a taken-over reader can make a `Log` reason, or a sentence beside a counters' reason, for its own node's pods, and take neither away.
+The report marks them as the log's, so a taken-over reader can make a `Log` reason, a sentence beside a counters' reason, or `SliceLimit` or `NodeLimit` out of the counters' `AbovePodsLimit`, for its own node's pods, and take none away; the AGC handles those three alike.
 It reads at start, when a counter rises, and every few seconds, which is what finds a kill no counter showed.
 
 `/dev/kmsg` would be the better stream: it numbers its records, so a lost one shows, and escapes a newline inside one, where `syslog(2)` gives neither (read, `msg_add_ext_text` and `record_print_text`).
@@ -210,6 +210,7 @@ Twelve constraints keep the inference from claiming too much:
 - **`AbovePodsLimit` is not called "node memory".** A limit on a slice above the pods' root would read the same.
   Only the kernel's line tells them apart: it names the slice in `oom_memcg` for a slice's limit, `SliceLimit`, and prints `global_oom` and no `oom_memcg` where no cgroup's limit ran out, with `constraint=CONSTRAINT_NONE` where no cpuset or memory policy narrowed the memory nodes, `NodeLimit` (read, `dump_oom_victim`, `mem_cgroup_print_oom_context` and `constrained_alloc`, Linux v6.8 and v6.12).
   The slice's line is recorded on kind; no `global_oom` line has been recorded anywhere, so the reader's tests use one built from that source.
+  A kill made by hand with SysRq `f` prints the same line and reads `NodeLimit` though memory did not run out (read, `moom_callback`, not run), and a privileged job can make one.
   The condition does not name the slice: the reader hands on numbers and no text, and a `privileged-dind` job can name a slice with `--cgroup-parent`.
   The counters cannot stand in for it: the root has no `memory.events` (read, `CFTYPE_NOT_ON_ROOT`; measured on Docker Desktop's 6.12.76), and a node's kill raises `oom` in no cgroup (read: only `mem_cgroup_oom` and `memory_max_write` raise it, both at a cgroup's limit), so it reads as no slice's limit rising, a negative the agent sees only where it can read every cgroup above the pods.
   On kind it cannot: the node is a container whose cgroup namespace hides the cgroups above it, and the root it sees has a `memory.events` of its own (measured), so a limit there would read as the node's.
@@ -430,7 +431,7 @@ A field a later API server adds to a pod's status is the controller's to change 
 | A person with `pods/status` from a role the platform added. On GKE `roles/container.developer` is one: it includes `container.pods.updateStatus` ([Google's role reference](https://docs.cloud.google.com/iam/docs/roles-permissions/container), 2026-11-24), and no Kubernetes role shows it | Yes | Yes | No |
 | A job that has escaped onto its node: the kubelet's credentials create Events and patch its own pods' status (read, `NodeRules` and `noderestriction`) | Yes, on any pod | Yes, for that node's pods | Yes, its node's |
 | A taken-over agent | Through a report, for its node's pods | The same | Its node's |
-| A taken-over log reader, with the option on | A sentence, or a `Log` reason's, for its node's pods | A `Log` reason for its node's pods, over `Unknown` or nothing | What the agent takes from its socket |
+| A taken-over log reader, with the option on | A sentence, or a `Log` reason's, for its node's pods | A `Log` reason for its node's pods, over `Unknown` or nothing, or `SliceLimit` or `NodeLimit` over `AbovePodsLimit`, which the AGC handles alike | What the agent takes from its socket |
 | A taken-over controller | Yes, with its own reasons | Yes, for any pod in its namespaces, and only its domain | Yes |
 
 So the AGC acts on the condition and never on the Event, repeats it only as [attributed words](#reading-it), and R9 holds where no tenant has `pods/status`, which the operator's page has to name, with the GKE permission.
