@@ -2988,10 +2988,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#worker-pod-reaped-with-an-idle-runner-workerpodrunneridle" class="md-nav__link">
+  <a href="#worker-pod-reaped-with-an-idle-runner-workerpodidlerunner" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Worker Pod Reaped With an Idle Runner (WorkerPodRunnerIdle)
+        Worker Pod Reaped With an Idle Runner (WorkerPodIdleRunner)
       
     </span>
   </a>
@@ -4547,10 +4547,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#worker-pod-reaped-with-an-idle-runner-workerpodrunneridle" class="md-nav__link">
+  <a href="#worker-pod-reaped-with-an-idle-runner-workerpodidlerunner" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Worker Pod Reaped With an Idle Runner (WorkerPodRunnerIdle)
+        Worker Pod Reaped With an Idle Runner (WorkerPodIdleRunner)
       
     </span>
   </a>
@@ -5455,7 +5455,7 @@ The recommended <code>app.kubernetes.io/name</code> label is <code>actions-gatew
 <li><a href="#worker-pod-reaped-while-pending-after-its-job-completed-workerpodcompletedpending">Worker Pod Reaped While Pending After Its Job Completed (WorkerPodCompletedPending)</a></li>
 <li><a href="#worker-replaced-before-it-started-workerreplacedbeforestart">Worker Replaced Before It Started (WorkerReplacedBeforeStart)</a></li>
 <li><a href="#worker-pod-reaped-while-running-workerpodorphanedrunning">Worker Pod Reaped While Running (WorkerPodOrphanedRunning)</a></li>
-<li><a href="#worker-pod-reaped-with-an-idle-runner-workerpodrunneridle">Worker Pod Reaped With an Idle Runner (WorkerPodRunnerIdle)</a></li>
+<li><a href="#worker-pod-reaped-with-an-idle-runner-workerpodidlerunner">Worker Pod Reaped With an Idle Runner (WorkerPodIdleRunner)</a></li>
 <li><a href="#workers-left-behind-by-an-agc-that-was-down">Workers Left Behind by an AGC That Was Down</a></li>
 <li><a href="#worker-killed-by-the-lifetime-cap-workerpodlifetimeexceeded">Worker Killed by the Lifetime Cap (WorkerPodLifetimeExceeded)</a></li>
 <li><a href="#worker-pods-reaped-on-gateway-teardown-workerpodsreapedongatewayteardown">Worker Pods Reaped on Gateway Teardown (WorkerPodsReapedOnGatewayTeardown)</a></li>
@@ -6856,8 +6856,8 @@ Treat a <em>sustained</em> rate as the signal:</p>
 </ul>
 <p>The five-minute grace is a fixed constant, not a CRD field: it measures runner shutdown (a runner that actually ran its job reports completion and exits within seconds), and the job is already over at GitHub, so the only thing the reap costs is the terminal pod's <code>completedPodTTL</code> inspection window.</p>
 <hr />
-<h2 id="worker-pod-reaped-with-an-idle-runner-workerpodrunneridle">Worker Pod Reaped With an Idle Runner (WorkerPodRunnerIdle)<a class="headerlink" href="#worker-pod-reaped-with-an-idle-runner-workerpodrunneridle" title="Permanent link">&para;</a></h2>
-<p><strong>Symptoms.</strong> A <code>Warning</code> Event with reason <code>WorkerPodRunnerIdle</code> appears on the <code>RunnerSet</code> and <code>actions_gateway_worker_pods_reaped_total{reason="idle_runner"}</code> increments.
+<h2 id="worker-pod-reaped-with-an-idle-runner-workerpodidlerunner">Worker Pod Reaped With an Idle Runner (WorkerPodIdleRunner)<a class="headerlink" href="#worker-pod-reaped-with-an-idle-runner-workerpodidlerunner" title="Permanent link">&para;</a></h2>
+<p><strong>Symptoms.</strong> A <code>Warning</code> Event with reason <code>WorkerPodIdleRunner</code> appears on the <code>RunnerSet</code> and <code>actions_gateway_worker_pods_reaped_total{reason="idle_runner"}</code> increments.
 Before the reap, the pod looked like the shape in the section above, a <code>Running</code> worker whose logs end at <code>Listening for Jobs</code>, but with no <code>actions-gateway.com/job-completed-at</code> stamp to put it on the clock.</p>
 <p><strong>What happened.</strong> The worker's runner container had been up ten minutes, the AGC had recorded no job start for it (<code>actions-gateway.com/started-job-id</code>), and GitHub reported the runner idle, so the AGC deleted its runner record and then the pod.
 No completion ever names such a worker, so on AGC <code>v2.0.1</code> and earlier it held its node until the 12-hour <code>maxWorkerLifetime</code> (Q1360).
@@ -6870,7 +6870,7 @@ Two orderings produce it, both after GitHub re-issues a job no runner took withi
 That is the state an AGC outage across a job's start leaves: the runner is mid-job and the AGC never saw it begin.</p>
 <p><strong>Diagnostics.</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-77-1" name="__codelineno-77-1" href="#__codelineno-77-1"></a><span class="c1"># The reap event names the deleted pod</span>
-<a id="__codelineno-77-2" name="__codelineno-77-2" href="#__codelineno-77-2"></a>kubectl<span class="w"> </span>get<span class="w"> </span>events<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>--field-selector<span class="w"> </span><span class="nv">reason</span><span class="o">=</span>WorkerPodRunnerIdle
+<a id="__codelineno-77-2" name="__codelineno-77-2" href="#__codelineno-77-2"></a>kubectl<span class="w"> </span>get<span class="w"> </span>events<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>--field-selector<span class="w"> </span><span class="nv">reason</span><span class="o">=</span>WorkerPodIdleRunner
 </code></pre></div>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-78-1" name="__codelineno-78-1" href="#__codelineno-78-1"></a><span class="c1"># Running workers with no recorded start, and which ones GitHub reported busy</span>
 <a id="__codelineno-78-2" name="__codelineno-78-2" href="#__codelineno-78-2"></a>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>-l<span class="w"> </span>actions-gateway.com/runner-set<span class="o">=</span>&lt;set&gt;<span class="w"> </span><span class="se">\</span>
@@ -6897,7 +6897,7 @@ Workers that already reached a terminal phase, workers stuck <code>Pending</code
 A still-<code>Running</code> worker whose job ended during the outage is reclaimed if GitHub redelivers that job's completion to the restarted AGC, which stamps the pod and reaps it five minutes later.
 GitHub holds that completion for a long time: a live probe found one still redelivered to a brand-new session <strong>13 hours</strong> after the previous session went away (observed 2026-07-29 — GitHub does not publish a retention window, so treat this as "long enough in practice", not a guarantee).
 Since no worker outlives the 12 h <code>maxWorkerLifetime</code> below anyway, redelivery covers essentially the whole span in which a stranded <code>Running</code> worker can still exist.
-Without a redelivered completion, a ScaleSet worker whose runner never started a job is still reaped once GitHub reports that runner idle, ten minutes after it came up (<a href="#worker-pod-reaped-with-an-idle-runner-workerpodrunneridle">WorkerPodRunnerIdle</a>).</p>
+Without a redelivered completion, a ScaleSet worker whose runner never started a job is still reaped once GitHub reports that runner idle, ten minutes after it came up (<a href="#worker-pod-reaped-with-an-idle-runner-workerpodidlerunner">WorkerPodIdleRunner</a>).</p>
 <p><strong>The unconditional backstop is <code>maxWorkerLifetime</code> (default 12h).</strong> Every worker pod is created with that value as its <code>activeDeadlineSeconds</code>, so the <strong>kubelet</strong> — not the AGC — kills a worker that outlives it.
 That is what bounds this failure even when the AGC never comes back at all: the incident above ran 16 hours precisely because nothing was running to notice.
 A pod killed this way goes <code>Failed</code>/<code>DeadlineExceeded</code>, is reaped under <code>reason="lifetime_exceeded"</code>, and emits a <code>WorkerPodLifetimeExceeded</code> Warning Event.
