@@ -11,6 +11,7 @@ import (
 	gmcv2 "github.com/actions-gateway/github-actions-gateway/api/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	admissionregistrationv1 "k8s.io/api/admissionregistration/v1"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	networkingv1 "k8s.io/api/networking/v1"
@@ -34,6 +35,7 @@ func actionsGatewayV2TestScheme(t *testing.T) *runtime.Scheme {
 	require.NoError(t, appsv1.AddToScheme(s))
 	require.NoError(t, rbacv1.AddToScheme(s))
 	require.NoError(t, networkingv1.AddToScheme(s))
+	require.NoError(t, admissionregistrationv1.AddToScheme(s))
 	require.NoError(t, gmcv2.AddToScheme(s))
 	return s
 }
@@ -1023,17 +1025,18 @@ func TestBuildAGCDeploymentV2_AuditLogging(t *testing.T) {
 		agcEnv(buildAGCDeploymentV2(on, "agc:test", nil, gmcv2.SecurityProfileBaseline, nil))["AGC_AUDIT_LOGGING"])
 }
 
-func TestBuildAGCDeploymentV2_OOMKillReasons(t *testing.T) {
-	for _, set := range []string{"", "Record"} {
+func TestBuildAGCDeploymentV2_OOMRetryPolicy(t *testing.T) {
+	for _, inEffect := range []string{"", "AssumeContainerLimit"} {
 		ag := v2Gateway("gw", "team-a", "github-app", "")
-		ag.Spec.OOMKillReasons = set
+		ag.Spec.OOMRetryPolicy = "UseReportedLimit"
+		ag.Status.OOMRetryPolicy = inEffect
 		assert.NotContains(t, agcEnv(buildAGCDeploymentV2(ag, "agc:test", nil, gmcv2.SecurityProfileBaseline, nil)),
-			"AGC_OOM_KILL_REASONS", "oomKillReasons %q must inject nothing", set)
+			"AGC_OOM_RETRY_POLICY", "a policy in effect of %q must inject nothing, whatever the spec says", inEffect)
 	}
 	act := v2Gateway("gw", "team-a", "github-app", "")
-	act.Spec.OOMKillReasons = "Act"
-	assert.Equal(t, "Act",
-		agcEnv(buildAGCDeploymentV2(act, "agc:test", nil, gmcv2.SecurityProfileBaseline, nil))["AGC_OOM_KILL_REASONS"])
+	act.Status.OOMRetryPolicy = "UseReportedLimit"
+	assert.Equal(t, "UseReportedLimit",
+		agcEnv(buildAGCDeploymentV2(act, "agc:test", nil, gmcv2.SecurityProfileBaseline, nil))["AGC_OOM_RETRY_POLICY"])
 }
 
 // TestEgressAuditAttribution covers all five states of the egress-attribution pair the

@@ -99,18 +99,18 @@ func TestWorkerPodHandler_AReasonThatComesWithTheFailureTakesNothingFromIt(t *te
 	assert.Eventually(t, func() bool { return reruns.Load() == 1 }, 5*time.Second, 20*time.Millisecond)
 }
 
-// TestWorkerPodHandler_AReasonEndsTheWaitOfAKill: under Act the condition is what starts
-// the recovery of a kill waiting for it, still with no reconcile; under Record it is not.
+// TestWorkerPodHandler_AReasonEndsTheWaitOfAKill: under UseReportedLimit the condition is what starts
+// the recovery of a kill waiting for it, still with no reconcile; under AssumeContainerLimit it is not.
 func TestWorkerPodHandler_AReasonEndsTheWaitOfAKill(t *testing.T) {
-	for mode, recovers := range map[provisioner.OOMKillReasonsMode]bool{
-		provisioner.OOMKillReasonsAct: true, provisioner.OOMKillReasonsRecord: false,
+	for mode, recovers := range map[provisioner.OOMRetryPolicyMode]bool{
+		provisioner.OOMRetryPolicyUseReportedLimit: true, provisioner.OOMRetryPolicyAssumeContainerLimit: false,
 	} {
 		t.Run(string(mode), func(t *testing.T) {
 			ctx := context.Background()
 			pod := killedWorkerPod("team-a", "set", time.Now())
 			pod.Annotations[provisioner.AnnotationStartedJobID] = "job-1"
 			r, q, _ := podWatchFixture(t, pod)
-			r.Provisioner.OOMKillReasons = mode
+			r.Provisioner.OOMRetryPolicy = mode
 
 			r.workerPodHandler().Update(ctx, event.UpdateEvent{ObjectOld: pod, ObjectNew: told(pod, "AbovePods")}, q)
 			assert.Zero(t, q.Len(), "no reconcile")

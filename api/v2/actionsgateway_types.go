@@ -199,23 +199,31 @@ type ActionsGatewaySpec struct {
 	// +kubebuilder:default=Off
 	AuditLogging string `json:"auditLogging,omitempty"`
 
-	// OOMKillReasons selects what this tenant's AGC does with the reason an
-	// out-of-memory reporter gives for a runner killed for memory. The reporter
-	// writes it on the worker pod as a condition of type
-	// oom.actions-gateway.com/<container>, whose reason names the limit that ran
-	// out. The reporter is its own chart, which the gateway's does not install.
+	// OOMRetryPolicy selects how this tenant's AGC retries a runner killed for
+	// memory. An out-of-memory reporter writes the limit that ran out on the
+	// worker pod, as the reason of a condition of type
+	// oom.actions-gateway.com/<container>. The reporter is its own chart, which
+	// the gateway's does not install. Under either value the AGC copies that
+	// reason, where there is one, into the failed job's record and its
+	// PlatformFaultOnFailedJob Event.
 	//
-	// Record, the default, copies the reason into the failed job's record and its
-	// PlatformFaultOnFailedJob Event, and changes nothing the AGC does with the
-	// kill.
+	// Auto, the default, is UseReportedLimit where the reporter guards this
+	// namespace's conditions, and AssumeContainerLimit everywhere else. The
+	// guard is a ValidatingAdmissionPolicyBinding labelled
+	// oom.actions-gateway.com/condition-guard=true that denies, and whose
+	// namespaceSelector selects this namespace, so no one but the reporter can
+	// write the condition the AGC trusts. The value Auto resolved to is
+	// status.oomRetryPolicy, and installing, upgrading or removing the reporter
+	// re-resolves it.
 	//
-	// Act also uses the reason to skip automatic retries that a higher runner
-	// limit cannot fix. Without it, a runner killed because its pod's limit, the
-	// limit the node's pods share, or the node itself ran out can still be retried
-	// with a higher limit on the runner's container, which leaves the limit that
-	// ran out as it was. After a runner's pod ends, the AGC waits up to 30 seconds
-	// for the runner's condition to name a limit, and then handles the kill by
-	// that limit:
+	// AssumeContainerLimit handles every kill as though the
+	// runner's own limit ran out, and retries it with a higher limit on the
+	// runner's container. That cannot help where the pod's limit, the limit the
+	// node's pods share, or the node itself ran out, which it leaves as it was.
+	//
+	// UseReportedLimit handles each kill by the limit the condition names. After
+	// a runner's pod ends, the AGC waits up to 30 seconds for the runner's
+	// condition to name a limit, and then:
 	//
 	// PodLimit, PodsLimit or AbovePods: the pod's own limit ran out, or memory
 	// above the pod did. No limit is raised and no automatic re-run is requested.
@@ -223,25 +231,28 @@ type ActionsGatewaySpec struct {
 	// actions_gateway_eviction_rerun_withheld_total counts the kill with
 	// reason="above_container".
 	//
-	// ContainerLimit: handled as with no reason, except that its Event names the
-	// limit.
+	// ContainerLimit: handled as under AssumeContainerLimit, except that its
+	// Event names the limit.
 	//
 	// Unknown, a reason read from the kernel log alone, or no limit named within
-	// 30 seconds: handled as under Record.
+	// 30 seconds: handled as under AssumeContainerLimit.
 	//
-	// Neither value needs the reporter. Without one, Record has no reason to
-	// copy, and Act handles each kill as Record does, up to 30 seconds later.
+	// No value needs the reporter. Without one, there is no reason to copy, and
+	// UseReportedLimit handles each kill as AssumeContainerLimit does, up to 30
+	// seconds later.
 	//
-	// Set Act only where the reporter is installed and trusted. Whoever can write
-	// a pod's status can write the condition, and under Act a forged reason above
-	// the container withholds a re-run the job would otherwise get.
+	// Set UseReportedLimit by hand only where the reporter is installed and every
+	// writer of pod status in this namespace is trusted. Without the guard,
+	// whoever can write a pod's status can write the condition, and under
+	// UseReportedLimit a forged reason above the container withholds a re-run the
+	// job would otherwise get.
 	//
-	// Switching it between Record and Act is a rolling restart of the AGC.
+	// A change in the value in effect is a rolling restart of the AGC.
 	//
 	// +optional
-	// +kubebuilder:validation:Enum=Record;Act
-	// +kubebuilder:default=Record
-	OOMKillReasons string `json:"oomKillReasons,omitempty"`
+	// +kubebuilder:validation:Enum=Auto;AssumeContainerLimit;UseReportedLimit
+	// +kubebuilder:default=Auto
+	OOMRetryPolicy string `json:"oomRetryPolicy,omitempty"`
 
 	// Tracing configures opt-in OpenTelemetry distributed tracing for this tenant's
 	// AGC. Tracing stays off unless tracing.endpoint is set.
@@ -685,6 +696,13 @@ type ActionsGatewayStatus struct {
 	// +optional
 	// +kubebuilder:validation:Enum=Proxied;Direct
 	ProxyMode string `json:"proxyMode,omitempty"`
+
+	// OOMRetryPolicy is the spec.oomRetryPolicy value in effect: the spec's own,
+	// or what Auto resolved to by whether the oom-reporter guards this namespace.
+	//
+	// +optional
+	// +kubebuilder:validation:Enum=AssumeContainerLimit;UseReportedLimit
+	OOMRetryPolicy string `json:"oomRetryPolicy,omitempty"`
 
 	// ObservedGeneration is the .metadata.generation the most recent reconcile acted on.
 	//

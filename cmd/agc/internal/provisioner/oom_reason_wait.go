@@ -11,28 +11,28 @@ import (
 // operator-facing account is docs/design/04-operational-flows.md, "Acting on the limit
 // a pod condition names".
 
-// OOMKillReasonsMode is what the out-of-memory class does with the reason a reporter
+// OOMRetryPolicyMode is what the out-of-memory class does with the reason a reporter
 // writes on a killed worker's pod.
-type OOMKillReasonsMode string
+type OOMRetryPolicyMode string
 
 const (
-	// OOMKillReasonsRecord repeats the reason in the failed job's record and changes no
-	// action. The default, and what an unset, empty or unrecognised AGC_OOM_KILL_REASONS
+	// OOMRetryPolicyAssumeContainerLimit repeats the reason in the failed job's record and changes no
+	// action. The default, and what an unset, empty or unrecognised AGC_OOM_RETRY_POLICY
 	// resolves to.
-	OOMKillReasonsRecord OOMKillReasonsMode = "Record"
-	// OOMKillReasonsAct also waits for the runner's reason, and withholds the raise and
+	OOMRetryPolicyAssumeContainerLimit OOMRetryPolicyMode = "AssumeContainerLimit"
+	// OOMRetryPolicyUseReportedLimit also waits for the runner's reason, and withholds the raise and
 	// the re-run where the limit that ran out was above the runner's own.
-	OOMKillReasonsAct OOMKillReasonsMode = "Act"
+	OOMRetryPolicyUseReportedLimit OOMRetryPolicyMode = "UseReportedLimit"
 )
 
-// ParseOOMKillReasonsMode maps the AGC_OOM_KILL_REASONS value onto a mode. Anything it
-// does not recognise resolves to OOMKillReasonsRecord, so a GMC newer than the AGC image
+// ParseOOMRetryPolicyMode maps the AGC_OOM_RETRY_POLICY value onto a mode. Anything it
+// does not recognise resolves to OOMRetryPolicyAssumeContainerLimit, so a GMC newer than the AGC image
 // can only leave the actions as they were.
-func ParseOOMKillReasonsMode(s string) OOMKillReasonsMode {
-	if strings.EqualFold(strings.TrimSpace(s), string(OOMKillReasonsAct)) {
-		return OOMKillReasonsAct
+func ParseOOMRetryPolicyMode(s string) OOMRetryPolicyMode {
+	if strings.EqualFold(strings.TrimSpace(s), string(OOMRetryPolicyUseReportedLimit)) {
+		return OOMRetryPolicyUseReportedLimit
 	}
-	return OOMKillReasonsRecord
+	return OOMRetryPolicyAssumeContainerLimit
 }
 
 // oomReasonWait is how long after its pod ends a kill waits for its runner's reason: a
@@ -62,7 +62,7 @@ func runnerOOMReason(pod *corev1.Pod) string {
 // oomReasonToActOn is the reason the class acts on for pod's kill, "" where it acts as it
 // does with none.
 func (p *Provisioner) oomReasonToActOn(pod *corev1.Pod) string {
-	if p.OOMKillReasons != OOMKillReasonsAct {
+	if p.OOMRetryPolicy != OOMRetryPolicyUseReportedLimit {
 		return ""
 	}
 	return runnerOOMReason(pod)
@@ -72,7 +72,7 @@ func (p *Provisioner) oomReasonToActOn(pod *corev1.Pod) string {
 // is still waiting at now.
 func (p *Provisioner) awaitingOOMReason(pod *corev1.Pod, now time.Time) (deadline time.Time, waiting bool) {
 	// The pod's own test first: the reaper calls this on every terminal pod.
-	if !oomKilledAwaitingRecovery(pod) || p.OOMKillReasons != OOMKillReasonsAct || runnerOOMReason(pod) != "" {
+	if !oomKilledAwaitingRecovery(pod) || p.OOMRetryPolicy != OOMRetryPolicyUseReportedLimit || runnerOOMReason(pod) != "" {
 		return time.Time{}, false
 	}
 	if _, disrupted := disruptionAwaitingRecovery(pod); disrupted {
@@ -85,7 +85,7 @@ func (p *Provisioner) awaitingOOMReason(pod *corev1.Pod, now time.Time) (deadlin
 // OOMReasonEndsWait reports whether pod, an unclaimed kill, has the reason its wait is
 // for, the edge that starts its recovery.
 func (p *Provisioner) OOMReasonEndsWait(pod *corev1.Pod) bool {
-	return p.OOMKillReasons == OOMKillReasonsAct && oomKilledAwaitingRecovery(pod) && runnerOOMReason(pod) != ""
+	return p.OOMRetryPolicy == OOMRetryPolicyUseReportedLimit && oomKilledAwaitingRecovery(pod) && runnerOOMReason(pod) != ""
 }
 
 // aboveContainerAdvice is what a withheld re-run's Event tells the operator to do where

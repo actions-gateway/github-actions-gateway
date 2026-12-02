@@ -731,7 +731,7 @@ A raised run also counts toward the breaker, which can then withhold kills that 
 | The same job killed again after its limit was raised | Withheld: one raise per job, so growth is bounded by the ceiling | `same_class_again` |
 | More than 10 distinct runs held a slot in 10 minutes | Withheld for 30 minutes, with one **Warning** `AutoRetryPaused` Event when it opens | `breaker_open` |
 | The runner had no memory limit | Not this class: there is no limit to raise. No re-run, and no Event of its own; the job's failure still raises `PlatformFaultOnFailedJob` | none: not recognised |
-| Under `oomKillReasons: Act`, the runner's condition says `PodLimit`, `PodsLimit` or `AbovePods` | Withheld ahead of every row above, a runner with no limit included: raising the runner's limit does not reach the one that ran out | `above_container` |
+| Under `oomRetryPolicy: UseReportedLimit`, the runner's condition says `PodLimit`, `PodsLimit` or `AbovePods` | Withheld ahead of every row above, a runner with no limit included: raising the runner's limit does not reach the one that ran out | `above_container` |
 
 Every withhold spends no slot and emits the **Normal** `EvictionRerunWithheld` Event saying what to do.
 
@@ -947,11 +947,15 @@ Whoever can write `pods/status` can write such a condition, so in the record it 
 
 #### Acting on the limit a pod condition names (Q1406)
 
-`ActionsGateway.spec.oomKillReasons` decides whether the class acts on the reason too.
-`Record`, the default, leaves it to the record.
-`Act` is what an operator sets once the reporter is installed, and the GMC threads it to the AGC as `AGC_OOM_KILL_REASONS`, set only off the default, so a gateway left at `Record` keeps its pod template.
+`ActionsGateway.spec.oomRetryPolicy` decides whether the class acts on the reason too.
+`AssumeContainerLimit` leaves it to the record, and `UseReportedLimit` acts on it.
+`Auto`, the default, is `UseReportedLimit` where the reporter guards the gateway's namespace and `AssumeContainerLimit` elsewhere.
+The guard is the reporter chart's ValidatingAdmissionPolicyBinding labelled `oom.actions-gateway.com/condition-guard=true`: it denies any write of an `oom.actions-gateway.com/` condition but its controller's, and its `namespaceSelector` is the chart's own `namespaces`, so the namespaces whose conditions can be trusted and the namespaces the reporter covers are one fact, read from the object that enforces it.
+The GMC resolves `Auto` when it reconciles the gateway, re-resolves it on any change to such a binding, records the result as `status.oomRetryPolicy`, and threads it to the AGC as `AGC_OOM_RETRY_POLICY`, set only when it is `UseReportedLimit`, so a gateway that resolves to `AssumeContainerLimit` keeps its pod template.
+A binding counts only if it denies, its policy exists, and its selector matches the namespace's labels; the GMC reads bindings, policies and namespaces and writes none.
+A gateway the reporter does not cover never waits for a reason, and a covered kill on a node with no agent gets `NoAgent` at once rather than waiting out the 30 seconds.
 
-Under `Act`, a runner's kill waits until its condition names a limit (`ContainerLimit`, `PodLimit`, `PodsLimit` or `AbovePods`) or 30 seconds have passed since the pod ended, whichever comes first.
+Under `UseReportedLimit`, a runner's kill waits until its condition names a limit (`ContainerLimit`, `PodLimit`, `PodsLimit` or `AbovePods`) or 30 seconds have passed since the pod ended, whichever comes first.
 The wait runs from the pod's end, beside the start wait where both apply, so an AGC restart does not extend it.
 The reaper keeps the pod for it whether or not the class would retry the kill, the condition's update starts the recovery, and a pod deleted while it waits is recovered at once with no reason.
 The 30 seconds is a guess at several times the reporter's delay, 10 of which are its hold of an answer that rests on a container's end time ([the design](../plan/q1403-oom-kill-reporter.md#timing)).
@@ -965,7 +969,8 @@ The 30 seconds is a guess at several times the reporter's delay, 10 of which are
 
 A reason from the kernel log alone ends no wait and changes no action, since a job can write such a line before the counters answer.
 `Unknown` ends no wait either, since a later report of the reporter's can replace it with a limit.
-Because whoever can write `pods/status` can write the condition, `Act` lets them withhold a re-run the job would otherwise get, and nothing more: no reason gets a kill a raise or a re-run it would not get without one.
+Where no guard covers the namespace, whoever can write `pods/status` can write the condition, so `UseReportedLimit` set by hand lets them withhold a re-run the job would otherwise get, and nothing more: no reason gets a kill a raise or a re-run it would not get without one.
+`Auto` never gives them that, since it acts on a reason only where the guard denies their write.
 Re-running a kill made above the pods is not built (Q1408).
 
 #### Why preemption *deletes* rather than *evicts*, and what that costs us

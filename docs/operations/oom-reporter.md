@@ -43,14 +43,17 @@ A pod that is deleted takes its condition with it, and an Event expires after an
 ## What the gateway does with it
 
 A failed job's `PlatformFaultOnFailedJob` Event and its record repeat a worker's reason, whatever the gateway is set to.
-Acting on it is a setting on the `ActionsGateway`, off by default:
+Whether the AGC also retries a kill by the limit the reason names is `ActionsGateway.spec.oomRetryPolicy`, and its default, `Auto`, turns that on wherever this chart guards the tenant's namespace and leaves it off everywhere else.
+The chart's guard is an admission policy that lets no one but its controller write the condition, in the namespaces the chart writes to, so a reason the AGC acts on is one the reporter wrote.
+Installing, upgrading or removing the chart re-resolves `Auto`, and the gateway's `status.oomRetryPolicy` says what it resolved to:
 
 ```bash
-kubectl patch actionsgateway <name> -n <namespace> \
-  --type merge -p '{"spec":{"oomKillReasons":"Act"}}'
+kubectl get actionsgateway <name> -n <namespace> -o jsonpath='{.status.oomRetryPolicy}'
 ```
 
-Under `Act`, a runner killed for memory waits up to 30 seconds after its pod ends for the runner's condition to name a limit, and then:
+`UseReportedLimit` is that behavior set by hand, and `AssumeContainerLimit` turns it off whatever is installed.
+
+Under `UseReportedLimit`, a runner killed for memory waits up to 30 seconds after its pod ends for the runner's condition to name a limit, and then:
 
 | Reason | What the AGC does |
 |---|---|
@@ -60,10 +63,10 @@ Under `Act`, a runner killed for memory waits up to 30 seconds after its pod end
 | `Unknown`, or no limit named in 30 seconds | What it does with no reporter, once the 30 seconds are up |
 
 The two withholds count in `actions_gateway_eviction_rerun_withheld_total{cause="oom", reason="above_container"}`.
-Changing the setting restarts the AGC.
+A change in the value in effect restarts the AGC.
 
-Set `Act` only where this chart is installed and you trust who can write pod status in the tenant's namespace.
-Anyone who can write a pod's status can write the condition, and under `Act` a false `PodsLimit` withholds a re-run the job would have had; it cannot get a job a raise it would not have had.
+Set `UseReportedLimit` by hand only where the reporter is installed and you trust who can write pod status in the tenant's namespace.
+Without the guard, anyone who can write a pod's status can write the condition, and under `UseReportedLimit` a false `PodsLimit` withholds a re-run the job would have had; it cannot get a job a raise it would not have had.
 
 ## Installing it
 
@@ -89,7 +92,7 @@ The controller reads each line beside the counters, for a container its status s
 | `Unknown`, or the agent missed the kill | None | As with the option off |
 
 A `Log` reason replaces nothing but `Unknown`, and the counters' later answer replaces it.
-The gateway acts on none of the four: under `oomKillReasons: Act` they end no wait and change no action, and the failed job's record says the kernel's log alone named the limit.
+The gateway acts on none of the four: under `oomRetryPolicy: UseReportedLimit` they end no wait and change no action, and the failed job's record says the kernel's log alone named the limit.
 
 Turning it on grants more than the counters need:
 
