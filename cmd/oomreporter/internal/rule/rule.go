@@ -17,10 +17,13 @@ const (
 	PodLimit Reason = "PodLimit"
 	// PodsLimit is the limit all pods on the node share, or one QoS class's.
 	PodsLimit Reason = "PodsLimit"
-	// AbovePods is something above the pods, which may be the node's memory.
-	AbovePods Reason = "AbovePods"
-	// NodeLimit is the node's whole memory, which only the kernel's log tells from AbovePods.
+	// SliceLimit is the limit of a cgroup above the pods' root.
+	SliceLimit Reason = "SliceLimit"
+	// NodeLimit is the node's whole memory.
 	NodeLimit Reason = "NodeLimit"
+	// AbovePods is memory above the pods that is not placed: a slice's or the node's, which only
+	// the kernel's log tells apart, or a set of the node's memory nodes.
+	AbovePods Reason = "AbovePods"
 	// Unknown claims nothing.
 	Unknown Reason = "Unknown"
 )
@@ -30,14 +33,15 @@ const (
 	LogContainerLimit Reason = "LogContainerLimit"
 	LogPodLimit       Reason = "LogPodLimit"
 	LogPodsLimit      Reason = "LogPodsLimit"
-	LogAbovePods      Reason = "LogAbovePods"
+	LogSliceLimit     Reason = "LogSliceLimit"
 	LogNodeLimit      Reason = "LogNodeLimit"
+	LogAbovePods      Reason = "LogAbovePods"
 )
 
 // Log is the kernel's log's reason for r, Unknown for one that names no limit.
 func (r Reason) Log() Reason {
 	switch r {
-	case ContainerLimit, PodLimit, PodsLimit, AbovePods, NodeLimit:
+	case ContainerLimit, PodLimit, PodsLimit, SliceLimit, NodeLimit, AbovePods:
 		return "Log" + r
 	}
 	return Unknown
@@ -64,10 +68,12 @@ func OfLevel(l cgroup.Level, podLimit bool) Reason {
 		return ContainerLimit
 	case cgroup.QoSLevel, cgroup.RootLevel:
 		return PodsLimit
-	case cgroup.Above:
-		return AbovePods
+	case cgroup.Slice:
+		return SliceLimit
 	case cgroup.Node:
 		return NodeLimit
+	case cgroup.MemoryNodes:
+		return AbovePods
 	}
 	return Unknown
 }

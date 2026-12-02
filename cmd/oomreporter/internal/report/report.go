@@ -127,7 +127,7 @@ func (l Line) check() error {
 		return errors.New("no pod's UID")
 	case !containerID.MatchString(l.Container):
 		return errors.New("no container's ID")
-	case l.Level < cgroup.InPod || l.Level > cgroup.Node:
+	case l.Level < cgroup.InPod || l.Level > cgroup.MemoryNodes:
 		return fmt.Errorf("no level %d", l.Level)
 	}
 	return nil

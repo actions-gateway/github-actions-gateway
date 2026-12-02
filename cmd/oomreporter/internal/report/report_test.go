@@ -57,7 +57,7 @@ func line(pod, container int) Line {
 }
 
 func TestDecode_ReturnsTheLinesEncoded(t *testing.T) {
-	want := []Line{line(1, 1), {Pod: uid(2), Container: id(2), Level: cgroup.Above, At: 5}}
+	want := []Line{line(1, 1), {Pod: uid(2), Container: id(2), Level: cgroup.Slice, At: 5}}
 	data, err := Encode(nil, want)
 	require.NoError(t, err)
 	_, got, err := Decode(data)
@@ -67,10 +67,10 @@ func TestDecode_ReturnsTheLinesEncoded(t *testing.T) {
 
 func TestDecode_RefusesALineNoReaderSends(t *testing.T) {
 	for name, l := range map[string]Line{
-		"a UID with no dashes": {Pod: strings.Repeat("a", 32), Container: id(1), Level: cgroup.InPod},
-		"no container":         {Pod: uid(1), Level: cgroup.InPod},
-		"no level":             {Pod: uid(1), Container: id(1)},
-		"a level past Node":    {Pod: uid(1), Container: id(1), Level: cgroup.Node + 1},
+		"a UID with no dashes":  {Pod: strings.Repeat("a", 32), Container: id(1), Level: cgroup.InPod},
+		"no container":          {Pod: uid(1), Level: cgroup.InPod},
+		"no level":              {Pod: uid(1), Container: id(1)},
+		"a level past the last": {Pod: uid(1), Container: id(1), Level: cgroup.MemoryNodes + 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			data, err := Encode(nil, []Line{l})

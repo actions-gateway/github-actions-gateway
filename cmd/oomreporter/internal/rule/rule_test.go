@@ -640,8 +640,9 @@ func TestOfLevel_NamesTheLimitTheKernelsLineDoes(t *testing.T) {
 		{cgroup.PodLevel, true, PodLimit},
 		{cgroup.QoSLevel, false, PodsLimit},
 		{cgroup.RootLevel, true, PodsLimit},
-		{cgroup.Above, false, AbovePods},
+		{cgroup.Slice, false, SliceLimit},
 		{cgroup.Node, false, NodeLimit},
+		{cgroup.MemoryNodes, false, AbovePods},
 		{0, false, Unknown},
 	} {
 		assert.Equal(t, tc.want, OfLevel(tc.level, tc.podLimit), "level %d, pod limit %t", tc.level, tc.podLimit)
@@ -651,7 +652,7 @@ func TestOfLevel_NamesTheLimitTheKernelsLineDoes(t *testing.T) {
 func TestLog_NamesTheLogsReasonAndBack(t *testing.T) {
 	for counters, log := range map[Reason]Reason{
 		ContainerLimit: LogContainerLimit, PodLimit: LogPodLimit, PodsLimit: LogPodsLimit, AbovePods: LogAbovePods,
-		NodeLimit: LogNodeLimit,
+		SliceLimit: LogSliceLimit, NodeLimit: LogNodeLimit,
 	} {
 		assert.Equal(t, log, counters.Log())
 		assert.Equal(t, counters, log.Counters())

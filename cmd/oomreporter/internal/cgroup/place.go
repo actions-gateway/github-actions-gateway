@@ -15,10 +15,13 @@ const (
 	PodLevel
 	QoSLevel
 	RootLevel
-	// Above is a cgroup outside the pods' root, or a cgroup's memory nodes.
-	Above
+	// Slice is a cgroup outside the pods' root.
+	Slice
 	// Node is the node's whole memory, which no cgroup's limit is.
 	Node
+	// MemoryNodes is the memory of a set of the node's memory nodes, which a cpuset or a memory
+	// policy names and which may not be above the pods at all.
+	MemoryNodes
 )
 
 // Place is where a cgroup is.
@@ -51,7 +54,7 @@ func Locate(root, p string) (Place, bool) {
 		}
 	}
 	if at < 0 {
-		return Place{Level: Above}, true
+		return Place{Level: Slice}, true
 	}
 	parts = parts[at:]
 	if len(parts) == 0 {

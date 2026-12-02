@@ -83,10 +83,10 @@ func TestReader_SendsNumbersForEachLevel(t *testing.T) {
 		"the pod's":               {pod, "", cgroup.PodLevel},
 		"the QoS slice's":         {qos, "", cgroup.QoSLevel},
 		"the pods' root's":        {nodePods, "", cgroup.RootLevel},
-		"one above":               {strings.TrimSuffix(nodePods, "/kubelet-kubepods.slice"), "", cgroup.Above},
+		"one above":               {strings.TrimSuffix(nodePods, "/kubelet-kubepods.slice"), "", cgroup.Slice},
 		"the node's":              {"", "", cgroup.Node},
-		"a cpuset's memory nodes": {"", "CONSTRAINT_CPUSET", cgroup.Above},
-		"a memory policy's nodes": {"", "CONSTRAINT_MEMORY_POLICY", cgroup.Above},
+		"a cpuset's memory nodes": {"", "CONSTRAINT_CPUSET", cgroup.MemoryNodes},
+		"a memory policy's nodes": {"", "CONSTRAINT_MEMORY_POLICY", cgroup.MemoryNodes},
 	} {
 		t.Run(name, func(t *testing.T) {
 			log := kill("30.250000", "7", tc.limit, runnerCgroup, runnerCgroup)

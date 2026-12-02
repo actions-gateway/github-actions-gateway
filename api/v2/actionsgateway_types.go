@@ -217,9 +217,10 @@ type ActionsGatewaySpec struct {
 	// for the runner's condition to name a limit, and then handles the kill by
 	// that limit:
 	//
-	// PodLimit, PodsLimit, AbovePods or NodeLimit: the pod's own limit ran out,
-	// or memory above the pod did, NodeLimit where it was the node's memory as a
-	// whole. No limit is raised and no automatic re-run is requested.
+	// PodLimit, PodsLimit, SliceLimit, NodeLimit or AbovePods: the pod's own
+	// limit ran out, or memory above the pod did: the pods' shared limit, a
+	// cgroup's limit above the pods, the node's memory as a whole, or memory
+	// above the pods the reporter could not place. No limit is raised and no automatic re-run is requested.
 	// An EvictionRerunWithheld Event says which limit ran out, and
 	// actions_gateway_eviction_rerun_withheld_total counts the kill with
 	// reason="above_container".

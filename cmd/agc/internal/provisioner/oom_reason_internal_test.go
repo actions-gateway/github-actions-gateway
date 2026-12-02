@@ -89,12 +89,14 @@ func TestOOMReason_IsSaidBesideTheKill(t *testing.T) {
 		"ContainerLimit": "the container's own memory limit ran out, or those of the pod's containers together",
 		"PodLimit":       "the memory limit in the pod's spec.resources ran out",
 		"PodsLimit":      "the memory limit that the node's pods share ran out, or that of those of one QoS class",
-		"AbovePods":      "memory ran out above the pods, at a cgroup's limit or in the node's memory as a whole",
+		"AbovePods":      "memory ran out above the pods, at a cgroup's limit, the node's, or some of its memory nodes'",
+		"SliceLimit":     "the memory limit of a cgroup above the pods ran out",
 		"NodeLimit":      "the node's memory as a whole ran out",
 		"Unknown":        "which limit ran out is not known",
 		"LogPodLimit":    "by the kernel's log alone, the memory limit in the pod's spec.resources ran out",
-		"LogAbovePods":   "by the kernel's log alone, memory ran out above the pods, at a cgroup's limit or in the node's memory as a whole",
+		"LogAbovePods":   "by the kernel's log alone, memory ran out above the pods, at a cgroup's limit, the node's, or some of its memory nodes'",
 		"LogNodeLimit":   "by the kernel's log alone, the node's memory as a whole ran out",
+		"LogSliceLimit":  "by the kernel's log alone, the memory limit of a cgroup above the pods ran out",
 	} {
 		t.Run(reason, func(t *testing.T) {
 			pod := oomWorker()
@@ -121,7 +123,7 @@ func TestOOMReason_IsSaidInTheLog(t *testing.T) {
 		p.reportFailedJob(target, "900", job, "", s, []string{"pod Failed", s.Containers[0].oomFault()}, slog.New(slog.NewJSONHandler(&log, nil)))
 		var line struct{ Faults []string }
 		require.NoError(t, json.Unmarshal(log.Bytes(), &line))
-		assert.Equal(t, []string{"pod Failed", "container runner OOMKilled (a pod condition says memory ran out above the pods, at a cgroup's limit or in the node's memory as a whole)"}, line.Faults)
+		assert.Equal(t, []string{"pod Failed", "container runner OOMKilled (a pod condition says memory ran out above the pods, at a cgroup's limit, the node's, or some of its memory nodes')"}, line.Faults)
 	}
 	assert.NotContains(t, target.messages[1], "a pod condition says", "the second Event is too long for them")
 }

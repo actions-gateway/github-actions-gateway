@@ -85,7 +85,7 @@ func TestE2E_SaysWhichLimitRanOut(t *testing.T) {
 		}, func(t *testing.T) {
 			require.Less(t, readBytes(t, nodePods+"/memory.max"), int64(1536)<<20, "the worker's pods share less than the hog takes")
 		}},
-		{"above", rule.AbovePods, cgroup.Above, func(p *corev1.Pod) {
+		{"above", rule.SliceLimit, cgroup.Slice, func(p *corev1.Pod) {
 			p.Spec.Containers[0].Args = []string{"2048"}
 		}, limitAbovePods},
 	} {

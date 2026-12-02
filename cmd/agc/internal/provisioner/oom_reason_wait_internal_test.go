@@ -110,6 +110,7 @@ func TestOOMReasonWait_ByReason(t *testing.T) {
 		{"above the pods", "AbovePods", nil, true, oomReasonWords["AbovePods"]},
 		{"above the pods, on a set whose profile derives no limit", "AbovePods",
 			func(p *corev1.Pod) { delete(p.Annotations, AnnotationSizingProfile) }, true, oomReasonWords["AbovePods"]},
+		{"a slice's limit", "SliceLimit", nil, true, oomReasonWords["SliceLimit"]},
 		{"the node's memory", "NodeLimit", nil, true, oomReasonWords["NodeLimit"]},
 		{"above the pods, on a runner with no limit", "PodsLimit",
 			func(p *corev1.Pod) { p.Spec.Containers[0].Resources.Limits = nil }, true, oomReasonWords["PodsLimit"]},
