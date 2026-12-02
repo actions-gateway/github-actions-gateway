@@ -39,6 +39,8 @@ func TestJudge_TheLogAnswersWhereTheCountersDoNot(t *testing.T) {
 		"the pod's cgroup, its limit":  {withPodLimit(pod(dead("runner", 1, killedAt))), nil, []report.Line{line(1, cgroup.PodLevel, killedAt)}, rule.LogPodLimit},
 		"the QoS class's":              {pod(dead("runner", 1, killedAt)), nil, []report.Line{line(1, cgroup.QoSLevel, killedAt)}, rule.LogPodsLimit},
 		"above the pods":               {pod(dead("runner", 1, killedAt)), nil, []report.Line{line(1, cgroup.Above, killedAt.Add(time.Second))}, rule.LogAbovePods},
+		"the node's memory":            {pod(dead("runner", 1, killedAt)), nil, []report.Line{line(1, cgroup.Node, killedAt)}, rule.LogNodeLimit},
+		"the node's, beside a slice's": {pod(dead("runner", 1, killedAt)), []report.Kill{late}, []report.Line{line(1, cgroup.Node, killedAt), line(1, cgroup.Above, killedAt)}, rule.Unknown},
 		"two lines that agree":         {pod(dead("runner", 1, killedAt)), nil, []report.Line{line(1, cgroup.Above, killedAt), line(1, cgroup.Above, killedAt)}, rule.LogAbovePods},
 		"no line: as with it off":      {pod(dead("runner", 1, killedAt)), []report.Kill{late}, nil, rule.Unknown},
 		"lines that disagree say none": {pod(dead("runner", 1, killedAt)), []report.Kill{late}, []report.Line{line(1, cgroup.InPod, killedAt), line(1, cgroup.Above, killedAt)}, rule.Unknown},
@@ -81,6 +83,27 @@ func TestJudge_TheCountersStandAndTheLogAddsWords(t *testing.T) {
 	require.Len(t, verdicts, 1)
 	assert.Equal(t, rule.ContainerLimit, verdicts[0].reason)
 	assert.Empty(t, verdicts[0].logSays, "the same limit adds nothing")
+}
+
+// The counters cannot tell the node's memory from a slice's limit above the pods, and the
+// line can, so it narrows AbovePods and nothing else.
+func TestJudge_TheLogNamesTheNodeAboveThePods(t *testing.T) {
+	p := pod(dead("runner", 1, killedAt))
+	node := []report.Line{line(1, cgroup.Node, killedAt)}
+	verdicts, _ := judge(p, []report.Kill{above(killedAt, 1)}, node)
+	require.Len(t, verdicts, 1)
+	assert.Equal(t, rule.NodeLimit, verdicts[0].reason)
+	assert.Empty(t, verdicts[0].logSays)
+	assert.False(t, verdicts[0].weak, "the counters' reason, narrowed")
+
+	verdicts, _ = judge(p, []report.Kill{above(killedAt, 1)}, []report.Line{line(1, cgroup.Above, killedAt)})
+	require.Len(t, verdicts, 1)
+	assert.Equal(t, rule.AbovePods, verdicts[0].reason, "a slice's limit stays above the pods")
+
+	verdicts, _ = judge(p, []report.Kill{own(killedAt, 1)}, node)
+	require.Len(t, verdicts, 1)
+	assert.Equal(t, rule.ContainerLimit, verdicts[0].reason)
+	assert.Equal(t, rule.NodeLimit, verdicts[0].logSays)
 }
 
 func TestCondition_ALogsReasonReplacesNothingButUnknown(t *testing.T) {

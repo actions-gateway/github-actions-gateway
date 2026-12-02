@@ -26,13 +26,15 @@ var oomReasonWords = map[string]string{
 	"ContainerLimit": "the container's own memory limit ran out, or those of the pod's containers together",
 	"PodLimit":       "the memory limit in the pod's spec.resources ran out",
 	"PodsLimit":      "the memory limit that the node's pods share ran out, or that of those of one QoS class",
-	"AbovePods":      "memory ran out above the pods, which on an ordinary node is the node's",
+	"AbovePods":      "memory ran out above the pods, at a cgroup's limit or in the node's memory as a whole",
+	"NodeLimit":      "the node's memory as a whole ran out",
 	oomReasonUnknown: "which limit ran out is not known",
 	// The kernel log's, which the reporter writes only where the counters name no limit.
 	"LogContainerLimit": "by the kernel's log alone, the container's own memory limit ran out, or those of the pod's containers together",
 	"LogPodLimit":       "by the kernel's log alone, the memory limit in the pod's spec.resources ran out",
 	"LogPodsLimit":      "by the kernel's log alone, the memory limit that the node's pods share ran out, or that of those of one QoS class",
-	"LogAbovePods":      "by the kernel's log alone, memory ran out above the pods, which on an ordinary node is the node's",
+	"LogAbovePods":      "by the kernel's log alone, memory ran out above the pods, at a cgroup's limit or in the node's memory as a whole",
+	"LogNodeLimit":      "by the kernel's log alone, the node's memory as a whole ran out",
 }
 
 // maxEventNote is the longest note, in characters, the API server takes in an Event.

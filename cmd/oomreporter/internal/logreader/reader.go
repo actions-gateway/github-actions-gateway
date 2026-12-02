@@ -75,6 +75,9 @@ func (r *Reader) line(k kernlog.Kill, wall time.Time, boot time.Duration) (repor
 		return report.Line{}, false
 	}
 	level := cgroup.Above
+	if k.Constraint == kernlog.Global {
+		level = cgroup.Node
+	}
 	if k.Limit != "" {
 		limit, _ := cgroup.Locate(r.Root, k.Limit)
 		level = limit.Level

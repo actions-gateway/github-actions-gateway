@@ -15,8 +15,10 @@ const (
 	PodLevel
 	QoSLevel
 	RootLevel
-	// Above is any cgroup outside the pods' root, the node's memory among them.
+	// Above is a cgroup outside the pods' root, or a cgroup's memory nodes.
 	Above
+	// Node is the node's whole memory, which no cgroup's limit is.
+	Node
 )
 
 // Place is where a cgroup is.

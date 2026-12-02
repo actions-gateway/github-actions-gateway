@@ -76,18 +76,24 @@ func (f *fake) reader(logs *bytes.Buffer) *Reader {
 func TestReader_SendsNumbersForEachLevel(t *testing.T) {
 	runnerCgroup := container(pod, runner)
 	for name, tc := range map[string]struct {
-		limit string
-		want  cgroup.Level
+		limit, constraint string
+		want              cgroup.Level
 	}{
-		"the container's":  {runnerCgroup, cgroup.InPod},
-		"the pod's":        {pod, cgroup.PodLevel},
-		"the QoS slice's":  {qos, cgroup.QoSLevel},
-		"the pods' root's": {nodePods, cgroup.RootLevel},
-		"one above":        {strings.TrimSuffix(nodePods, "/kubelet-kubepods.slice"), cgroup.Above},
-		"the node's":       {"", cgroup.Above},
+		"the container's":         {runnerCgroup, "", cgroup.InPod},
+		"the pod's":               {pod, "", cgroup.PodLevel},
+		"the QoS slice's":         {qos, "", cgroup.QoSLevel},
+		"the pods' root's":        {nodePods, "", cgroup.RootLevel},
+		"one above":               {strings.TrimSuffix(nodePods, "/kubelet-kubepods.slice"), "", cgroup.Above},
+		"the node's":              {"", "", cgroup.Node},
+		"a cpuset's memory nodes": {"", "CONSTRAINT_CPUSET", cgroup.Above},
+		"a memory policy's nodes": {"", "CONSTRAINT_MEMORY_POLICY", cgroup.Above},
 	} {
 		t.Run(name, func(t *testing.T) {
-			f := &fake{log: kill("30.250000", "7", tc.limit, runnerCgroup, runnerCgroup)}
+			log := kill("30.250000", "7", tc.limit, runnerCgroup, runnerCgroup)
+			if tc.constraint != "" {
+				log = strings.Replace(log, "CONSTRAINT_NONE", tc.constraint, 1)
+			}
+			f := &fake{log: log}
 			require.NoError(t, f.reader(&bytes.Buffer{}).Once())
 			assert.Equal(t, []report.Line{{
 				Pod: uid, Container: runner, Level: tc.want, At: boot.Add(30*time.Second + 250*time.Millisecond).UnixMilli(),

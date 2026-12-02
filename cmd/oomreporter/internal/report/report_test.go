@@ -70,7 +70,7 @@ func TestDecode_RefusesALineNoReaderSends(t *testing.T) {
 		"a UID with no dashes": {Pod: strings.Repeat("a", 32), Container: id(1), Level: cgroup.InPod},
 		"no container":         {Pod: uid(1), Level: cgroup.InPod},
 		"no level":             {Pod: uid(1), Container: id(1)},
-		"a level past Above":   {Pod: uid(1), Container: id(1), Level: cgroup.Above + 1},
+		"a level past Node":    {Pod: uid(1), Container: id(1), Level: cgroup.Node + 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			data, err := Encode(nil, []Line{l})

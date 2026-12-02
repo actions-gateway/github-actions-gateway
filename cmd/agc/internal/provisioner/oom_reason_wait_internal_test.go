@@ -74,6 +74,7 @@ func TestOOMReasonWait_EndsOnlyOnANamedLimit(t *testing.T) {
 	for _, tc := range []struct{ name, container, reason string }{
 		{"unknown", runnerContainer, "Unknown"},
 		{"a reason from the kernel log alone", runnerContainer, "LogPodsLimit"},
+		{"the node's memory by the kernel log alone", runnerContainer, "LogNodeLimit"},
 		{"a reason it does not know", runnerContainer, "SomebodySaysPodsLimit"},
 		{"another container's reason", "dind", "PodsLimit"},
 	} {
@@ -109,6 +110,7 @@ func TestOOMReasonWait_ByReason(t *testing.T) {
 		{"above the pods", "AbovePods", nil, true, oomReasonWords["AbovePods"]},
 		{"above the pods, on a set whose profile derives no limit", "AbovePods",
 			func(p *corev1.Pod) { delete(p.Annotations, AnnotationSizingProfile) }, true, oomReasonWords["AbovePods"]},
+		{"the node's memory", "NodeLimit", nil, true, oomReasonWords["NodeLimit"]},
 		{"above the pods, on a runner with no limit", "PodsLimit",
 			func(p *corev1.Pod) { p.Spec.Containers[0].Resources.Limits = nil }, true, oomReasonWords["PodsLimit"]},
 	} {

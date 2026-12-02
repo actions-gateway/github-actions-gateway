@@ -32,7 +32,7 @@ const (
 )
 
 // A node-wide kill's line, which no recording here has: dump_oom_victim and
-// mem_cgroup_print_oom_context in Linux v6.12 print global_oom for the limit.
+// mem_cgroup_print_oom_context in Linux v6.8 and v6.12 print global_oom for the limit.
 const global = "oom-kill:constraint=CONSTRAINT_NONE,nodemask=(null),cpuset=" + kindScope + ",mems_allowed=0," +
 	"global_oom,task_memcg=" + kindVictim + ",task=probe,pid=7,uid=65534"
 
@@ -83,6 +83,19 @@ func TestRead_ReadsTheFields(t *testing.T) {
 		At: 19161*time.Second + 756446*time.Microsecond, Stamped: true, Constraint: "CONSTRAINT_MEMCG",
 		Limit: kindVictim, Victim: kindVictim, Task: "probe", PID: 138360, UID: 65534,
 	}, k)
+}
+
+// A node-wide kill still names the container killed whole: mem_cgroup_get_oom_group looks up
+// from the victim to the root where no cgroup's limit ran out (Linux v6.12).
+func TestRead_ReadsTheNodesKill(t *testing.T) {
+	kills, refused := Read(at("7.000000", global) + "\n" +
+		at("7.000000", groupHead+kindVictim+groupTail) + "\n")
+	require.Empty(t, refused)
+	require.Len(t, kills, 1)
+	assert.Equal(t, Kill{
+		At: 7 * time.Second, Stamped: true, Constraint: Global,
+		Victim: kindVictim, Task: "probe", PID: 7, UID: 65534, Group: kindVictim,
+	}, kills[0])
 }
 
 // Each line here is the kernel's text with one thing changed, and each is refused for that alone.

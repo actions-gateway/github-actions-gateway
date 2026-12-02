@@ -500,7 +500,10 @@ func TestPolicy_TheControllersEventsCarryItsOwnReasons(t *testing.T) {
 	})
 	const want = "Events of its own reasons alone"
 	var made string
-	for _, reason := range []string{"OOMContainerLimit", "OOMPodLimit", "OOMPodsLimit", "OOMAbovePods", "OOMUnknown", "OOMProcessKilled"} {
+	for _, reason := range []string{
+		"OOMContainerLimit", "OOMPodLimit", "OOMPodsLimit", "OOMAbovePods", "OOMNodeLimit", "OOMUnknown", "OOMProcessKilled",
+		"OOMLogContainerLimit", "OOMLogPodLimit", "OOMLogPodsLimit", "OOMLogAbovePods", "OOMLogNodeLimit",
+	} {
 		var err error
 		made, err = create(controller, reason)
 		require.NoError(t, err)

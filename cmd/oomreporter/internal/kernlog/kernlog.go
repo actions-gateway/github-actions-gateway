@@ -18,9 +18,9 @@ type Kill struct {
 	// At is the line's stamp, since the kernel's boot; Stamped is whether it has one.
 	At      time.Duration
 	Stamped bool
-	// Constraint is the kernel's, such as CONSTRAINT_MEMCG.
+	// Constraint is the kernel's, such as CONSTRAINT_MEMCG or Global.
 	Constraint string
-	// Limit is the path of the cgroup whose limit ran out, "" where it was the node's.
+	// Limit is the path of the cgroup whose limit ran out, "" where none's did.
 	Limit string
 	// Victim is the path of the killed process's cgroup.
 	Victim string
@@ -41,6 +41,10 @@ var (
 	ErrOutside    = errors.New("the victim is not inside the cgroup whose limit it names")
 )
 
+// Global is the constraint of a kill where the node's memory ran out, and not a cgroup's, a
+// cpuset's or a memory policy's set of its memory nodes (constrained_alloc, Linux v6.12).
+const Global = "CONSTRAINT_NONE"
+
 const (
 	killTag     = "oom-kill:"
 	groupHead   = "Tasks in "
@@ -57,7 +61,7 @@ const (
 var keys = []string{",nodemask=", ",cpuset=", ",mems_allowed=", ",task_memcg=", ",task=", ",pid=", ",uid="}
 
 var constraints = map[string]bool{
-	"CONSTRAINT_NONE": true, "CONSTRAINT_CPUSET": true, "CONSTRAINT_MEMORY_POLICY": true, "CONSTRAINT_MEMCG": true,
+	Global: true, "CONSTRAINT_CPUSET": true, "CONSTRAINT_MEMORY_POLICY": true, "CONSTRAINT_MEMCG": true,
 }
 
 var (

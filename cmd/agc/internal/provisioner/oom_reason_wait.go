@@ -45,7 +45,7 @@ const oomReasonWait = 30 * time.Second
 // alone can be a line a job wrote before the counters answered, and a reporter can replace
 // an Unknown with one of these.
 var oomLimitReasons = map[string]bool{
-	"ContainerLimit": true, "PodLimit": true, "PodsLimit": true, "AbovePods": true,
+	"ContainerLimit": true, "PodLimit": true, "PodsLimit": true, "AbovePods": true, "NodeLimit": true,
 }
 
 // runnerOOMReason returns the limit a reporter named for pod's runner, "" where it named
@@ -94,7 +94,7 @@ func aboveContainerAdvice(reason string) (advice string, ok bool) {
 	switch reason {
 	case "PodLimit":
 		return "No limit was raised and no automatic re-run was requested, because the pod's own limit ran out, which a higher runner limit does not change. Raise the pod-level memory limit in the RunnerTemplate or reduce what the job uses; then re-run it by hand", true
-	case "PodsLimit", "AbovePods":
+	case "PodsLimit", "AbovePods", "NodeLimit":
 		return "No limit was raised and no automatic re-run was requested, because memory ran out above the pod, which a higher limit does not change and which may be another pod's doing or the job's own. Look at the node's other pods and their use beside their requests; a re-run by hand may pass on another node", true
 	}
 	return "", false
