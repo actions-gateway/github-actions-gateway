@@ -64,7 +64,7 @@ func TestV2_RunnerSet_ScaleSet_AKillWaitsForItsReason(t *testing.T) {
 
 	require.NoError(t, k8sClient.Get(ctx, client.ObjectKeyFromObject(&pod), &pod))
 	pod.Status.Conditions = append(pod.Status.Conditions, corev1.PodCondition{Type: "oom.actions-gateway.com/runner",
-		Status: corev1.ConditionTrue, Reason: "NodePodsLimit", LastTransitionTime: metav1.Now()})
+		Status: corev1.ConditionTrue, Reason: "PodsLimit", LastTransitionTime: metav1.Now()})
 	require.NoError(t, k8sClient.Status().Update(ctx, &pod))
 	assert.Eventually(t, claimed, 10*time.Second, 100*time.Millisecond, "the reason ends the wait")
 	assert.Never(t, func() bool { return f.reruns.Load() > 0 }, 2*time.Second, 100*time.Millisecond,

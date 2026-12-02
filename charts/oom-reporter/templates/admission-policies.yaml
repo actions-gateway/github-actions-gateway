@@ -85,7 +85,7 @@ spec:
     - name: only-the-controller
       expression: {{ printf "request.userInfo.username == '%s'" $controller | quote }}
   validations:
-    - expression: "object.?reason.orValue('') in ['OOMContainerLimit', 'OOMPodLimit', 'OOMNodePodsLimit', 'OOMAbovePods', 'OOMUnknown', 'OOMLogContainerLimit', 'OOMLogPodLimit', 'OOMLogNodePodsLimit', 'OOMLogAbovePods', 'OOMProcessKilled']"
+    - expression: "object.?reason.orValue('') in ['OOMContainerLimit', 'OOMPodLimit', 'OOMPodsLimit', 'OOMAbovePods', 'OOMUnknown', 'OOMLogContainerLimit', 'OOMLogPodLimit', 'OOMLogPodsLimit', 'OOMLogAbovePods', 'OOMProcessKilled']"
       message: "the oom-reporter controller writes Events of its own reasons alone"
       reason: Forbidden
 ---
