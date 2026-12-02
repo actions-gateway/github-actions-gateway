@@ -18,7 +18,7 @@ A condition of type `oom.actions-gateway.com/<container>`, and an Event with the
 | `PodsLimit` | The limit all of the node's pods share, or those of the pod's QoS class |
 | `SliceLimit` | The limit of a cgroup above the node's pods, such as a systemd slice |
 | `NodeLimit` | The node's memory as a whole |
-| `AbovePods` | Memory above the node's pods that could not be placed. Without `kernelLog.enabled`, every kill above the pods reads so |
+| `AbovePodsLimit` | Memory above the node's pods that could not be placed. Without `kernelLog.enabled`, every kill above the pods reads so |
 | `Unknown` | Not known from the counters. The condition's status is `Unknown` |
 
 The reason names the limit, and not whose memory it was: a job and its neighbours can each fill the limit all pods share, or the node.
@@ -113,7 +113,7 @@ Delete the `oom-report-` ConfigMaps before it, and the controller makes them aga
 | `agent.tolerations` | every taint | As above. |
 | `agent.priorityClassName` | `""` | |
 | `agent.resources` | 50m and 64Mi, limit 128Mi | |
-| `kernelLog.enabled` | `false` | Adds a container to each agent's pod that reads the kernel's out-of-memory lines by `syslog(2)`, as the node's uid 0 in the agent's group with `CAP_SYSLOG` alone, no token and no `hostPath`. The agent keeps what it hands over in its report, and the controller writes a line's limit as a `Log` reason where the counters name none, and `SliceLimit` or `NodeLimit` where the counters read `AbovePods` and the line places the kill; the gateway acts on no `Log` reason. Taken over, it reads the node's whole kernel log. |
+| `kernelLog.enabled` | `false` | Adds a container to each agent's pod that reads the kernel's out-of-memory lines by `syslog(2)`, as the node's uid 0 in the agent's group with `CAP_SYSLOG` alone, no token and no `hostPath`. The agent keeps what it hands over in its report, and the controller writes a line's limit as a `Log` reason where the counters name none, and `SliceLimit` or `NodeLimit` where the counters read `AbovePodsLimit` and the line places the kill; the gateway acts on no `Log` reason. Taken over, it reads the node's whole kernel log. |
 | `kernelLog.resources` | 10m and 32Mi, limit 64Mi | |
 | `controller.placement` | `NodeLabel` | `NodeLabel` requires `controller.nodeLabel`. `Taints` requires nothing, and refuses `controller.tolerations`. |
 | `controller.nodeLabel.{key,value}` | `node-restriction.kubernetes.io/oom-reporter`, `controller` | The label. Its key has to be in the `node-restriction.kubernetes.io` namespace. |

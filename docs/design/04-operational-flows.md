@@ -731,7 +731,7 @@ A raised run also counts toward the breaker, which can then withhold kills that 
 | The same job killed again after its limit was raised | Withheld: one raise per job, so growth is bounded by the ceiling | `same_class_again` |
 | More than 10 distinct runs held a slot in 10 minutes | Withheld for 30 minutes, with one **Warning** `AutoRetryPaused` Event when it opens | `breaker_open` |
 | The runner had no memory limit | Not this class: there is no limit to raise. No re-run, and no Event of its own; the job's failure still raises `PlatformFaultOnFailedJob` | none: not recognised |
-| Under `oomKillReasons: Act`, the runner's condition says `PodLimit`, `PodsLimit`, `SliceLimit`, `NodeLimit` or `AbovePods` | Withheld ahead of every row above, a runner with no limit included: raising the runner's limit does not reach the one that ran out | `above_container` |
+| Under `oomKillReasons: Act`, the runner's condition says `PodLimit`, `PodsLimit`, `SliceLimit`, `NodeLimit` or `AbovePodsLimit` | Withheld ahead of every row above, a runner with no limit included: raising the runner's limit does not reach the one that ran out | `above_container` |
 
 Every withhold spends no slot and emits the **Normal** `EvictionRerunWithheld` Event saying what to do.
 
@@ -939,7 +939,7 @@ Whoever can write `pods/status` can write such a condition, so in the record it 
 - It adds words to a fault that is there: the container its type names, `OOMKilled` in the pod's status, and for any container but the runner with exit code 137.
   Whoever can write `pods/status` can write that too, as they could before this.
   It raises no Event of its own.
-- The words are the AGC's, one set for each of `ContainerLimit`, `PodLimit`, `PodsLimit`, `SliceLimit`, `NodeLimit`, `AbovePods`, `Unknown`, and the kernel log's `LogContainerLimit`, `LogPodLimit`, `LogPodsLimit`, `LogSliceLimit`, `LogNodeLimit` and `LogAbovePods`, and say that a pod condition reported it.
+- The words are the AGC's, one set for each of `ContainerLimit`, `PodLimit`, `PodsLimit`, `SliceLimit`, `NodeLimit`, `AbovePodsLimit`, `Unknown`, and the kernel log's `LogContainerLimit`, `LogPodLimit`, `LogPodsLimit`, `LogSliceLimit`, `LogNodeLimit` and `LogAbovePodsLimit`, and say that a pod condition reported it.
   Any other reason is ignored, as is the condition's message.
 - A container that restarted is recorded as without one, since its condition may be an earlier kill's.
 - The first reason read for a container's ID stands, except that a kernel log's reason replaces `Unknown`, and a counters' limit replaces either.
@@ -951,7 +951,7 @@ Whoever can write `pods/status` can write such a condition, so in the record it 
 `Record`, the default, leaves it to the record.
 `Act` is what an operator sets once the reporter is installed, and the GMC threads it to the AGC as `AGC_OOM_KILL_REASONS`, set only off the default, so a gateway left at `Record` keeps its pod template.
 
-Under `Act`, a runner's kill waits until its condition names a limit (`ContainerLimit`, `PodLimit`, `PodsLimit`, `SliceLimit`, `NodeLimit` or `AbovePods`) or 30 seconds have passed since the pod ended, whichever comes first.
+Under `Act`, a runner's kill waits until its condition names a limit (`ContainerLimit`, `PodLimit`, `PodsLimit`, `SliceLimit`, `NodeLimit` or `AbovePodsLimit`) or 30 seconds have passed since the pod ended, whichever comes first.
 The wait runs from the pod's end, beside the start wait where both apply, so an AGC restart does not extend it.
 The reaper keeps the pod for it whether or not the class would retry the kill, the condition's update starts the recovery, and a pod deleted while it waits is recovered at once with no reason.
 The 30 seconds is a guess at several times the reporter's delay, 10 of which are its hold of an answer that rests on a container's end time ([the design](../plan/q1403-oom-kill-reporter.md#timing)).
@@ -960,7 +960,7 @@ The 30 seconds is a guess at several times the reporter's delay, 10 of which are
 |---|---|
 | `ContainerLimit` | As with no reason, and its Events say the container's limit ran out |
 | `PodLimit` | No raise and no re-run, withheld as `above_container`; the Event names the template's pod-level limit |
-| `PodsLimit`, `SliceLimit`, `NodeLimit`, `AbovePods` | No raise and no re-run, withheld as `above_container`, and not counted by the breaker; the job is re-run by hand |
+| `PodsLimit`, `SliceLimit`, `NodeLimit`, `AbovePodsLimit` | No raise and no re-run, withheld as `above_container`, and not counted by the breaker; the job is re-run by hand |
 | `Unknown`, a reason read from the kernel log alone, any other, or none in time | As with no reason, with Q1400's text |
 
 A reason from the kernel log alone ends no wait and changes no action, since a job can write such a line before the counters answer.
