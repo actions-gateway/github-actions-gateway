@@ -15,10 +15,10 @@ type agcConfig struct {
 	// worker-address audit record the GMC threads from
 	// ActionsGateway.spec.auditLogging. Off with the variable absent.
 	AuditLogging string
-	// OOMConditionPolicy (AGC_OOM_CONDITION_POLICY, Record|Act) is what the AGC does with an
-	// out-of-memory reporter's reason, threaded from ActionsGateway.spec.oomConditionPolicy.
-	// Record with the variable absent.
-	OOMConditionPolicy string
+	// OOMRetryPolicy (AGC_OOM_RETRY_POLICY, AssumeContainerLimit|UseReportedLimit) is how
+	// the AGC retries a runner killed for memory, threaded from
+	// ActionsGateway.spec.oomRetryPolicy. AssumeContainerLimit with the variable absent.
+	OOMRetryPolicy string
 	// PodNamespace (POD_NAMESPACE) scopes the controller cache to the AGC's own
 	// tenant namespace.
 	PodNamespace string
@@ -60,7 +60,7 @@ func loadConfig(getenv func(string) string) agcConfig {
 	return agcConfig{
 		LogLevel:                  getenv("LOG_LEVEL"),
 		AuditLogging:              getenv("AGC_AUDIT_LOGGING"),
-		OOMConditionPolicy:        getenv("AGC_OOM_CONDITION_POLICY"),
+		OOMRetryPolicy:            getenv("AGC_OOM_RETRY_POLICY"),
 		PodNamespace:              getenv("POD_NAMESPACE"),
 		GatewayName:               getenv("GATEWAY_NAME"),
 		WorkerServiceAccount:      getenv("WORKER_SERVICE_ACCOUNT"),

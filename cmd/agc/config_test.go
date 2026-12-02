@@ -34,7 +34,7 @@ func TestLoadConfig(t *testing.T) {
 		"WORKER_USAGE_SAMPLE_INTERVAL": "30s",
 		"STUB_AUTH_URL":                "http://stub/auth",
 		"STUB_BROKER_URL":              "http://stub/broker",
-		"AGC_OOM_CONDITION_POLICY":     "Act",
+		"AGC_OOM_RETRY_POLICY":         "UseReportedLimit",
 	}
 	cfg := loadConfig(fakeGetenv(env))
 
@@ -54,7 +54,7 @@ func TestLoadConfig(t *testing.T) {
 		"WorkerUsageSampleInterval": {cfg.WorkerUsageSampleInterval, "30s"},
 		"StubAuthURL":               {cfg.StubAuthURL, "http://stub/auth"},
 		"StubBrokerURL":             {cfg.StubBrokerURL, "http://stub/broker"},
-		"OOMConditionPolicy":        {cfg.OOMConditionPolicy, "Act"},
+		"OOMRetryPolicy":            {cfg.OOMRetryPolicy, "UseReportedLimit"},
 	}
 	for field, c := range checks {
 		if c.got != c.want {

@@ -1184,15 +1184,15 @@ What the pool keeps, for how long, and who can read it are in the [security desi
 ### Acting on which memory limit killed a runner
 
 Where the [oom-reporter](oom-reporter.md) is installed, a failed job's Event already says which memory limit killed its runner.
-`oomConditionPolicy: Act` has the AGC act on it too: after a kill at the pod's limit or above the pod it raises no limit and re-runs nothing, where today it raises the runner's.
-It is **off by default** (`Record`), and changing it restarts the AGC:
+`oomRetryPolicy: UseReportedLimit` has the AGC act on it too: after a kill at the pod's limit or above the pod it raises no limit and re-runs nothing, where today it raises the runner's.
+It is **off by default** (`AssumeContainerLimit`), and changing it restarts the AGC:
 
 ```sh
 kubectl patch actionsgateway -n <tenant-namespace> <gateway> \
-  --type merge -p '{"spec":{"oomConditionPolicy":"Act"}}'
+  --type merge -p '{"spec":{"oomRetryPolicy":"UseReportedLimit"}}'
 ```
 
-Anyone who can write a pod's status in the namespace can write the reporter's condition, so under `Act` they can withhold a re-run; [what it does](oom-reporter.md#what-the-gateway-does-with-it) has the table.
+Anyone who can write a pod's status in the namespace can write the reporter's condition, so under `UseReportedLimit` they can withhold a re-run; [what it does](oom-reporter.md#what-the-gateway-does-with-it) has the table.
 
 ### Workload-identity credentials (external signer)
 

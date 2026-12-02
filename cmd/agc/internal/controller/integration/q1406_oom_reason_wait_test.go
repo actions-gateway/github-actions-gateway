@@ -15,14 +15,14 @@ import (
 )
 
 // TestV2_RunnerSet_ScaleSet_AKillWaitsForItsReason takes the wait through the real
-// wiring: under Act a killed worker is not claimed until the reporter's condition comes,
+// wiring: under UseReportedLimit a killed worker is not claimed until the reporter's condition comes,
 // and that status update alone starts its recovery, well inside the 30 s the wait allows.
 func TestV2_RunnerSet_ScaleSet_AKillWaitsForItsReason(t *testing.T) {
 	f := newOrphanFixture(t, "v2-rs-ss-q1406", "ss-q1406", "linux-q1406")
 	stop := startRunnerSetReconcilerWithScaleSet(t, f.srv, func(p *provisioner.Provisioner) {
 		p.GitHubAPIURL = f.gitHub.URL
 		p.HTTPClient = f.gitHub.Client()
-		p.OOMConditionPolicy = provisioner.OOMConditionPolicyAct
+		p.OOMRetryPolicy = provisioner.OOMRetryPolicyUseReportedLimit
 	})
 	t.Cleanup(stop)
 	require.Eventually(t, func() bool {

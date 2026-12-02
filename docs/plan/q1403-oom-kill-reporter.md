@@ -479,7 +479,7 @@ That changes no action, and needs no setting within these limits, each with a te
 The record's JSON holds the type and reason of every condition its snapshot saw, as written (read, `snapshotOf`), in a log line and the ledger; of them only `DisruptionTarget`'s reason reaches an Event (read, `faultsBy`).
 Two losses stay: an AGC restart drops a snapshot whose job has not concluded, and a condition that comes after the completion is not recorded.
 
-For acting on it, a setting, off by default, says that a reporter is installed: `ActionsGateway.spec.oomConditionPolicy: Act`, beside the default `Record`.
+For acting on it, a setting, off by default, says that a reporter is installed: `ActionsGateway.spec.oomRetryPolicy: UseReportedLimit`, beside the default `AssumeContainerLimit`.
 It bounds the wait below and is required for any change of action, so a cluster that happens to carry one changes what a record says and nothing the AGC does.
 
 ### Timing

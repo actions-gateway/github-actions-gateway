@@ -47,10 +47,10 @@ Acting on it is a setting on the `ActionsGateway`, off by default:
 
 ```bash
 kubectl patch actionsgateway <name> -n <namespace> \
-  --type merge -p '{"spec":{"oomConditionPolicy":"Act"}}'
+  --type merge -p '{"spec":{"oomRetryPolicy":"UseReportedLimit"}}'
 ```
 
-Under `Act`, a runner killed for memory waits up to 30 seconds after its pod ends for the runner's condition to name a limit, and then:
+Under `UseReportedLimit`, a runner killed for memory waits up to 30 seconds after its pod ends for the runner's condition to name a limit, and then:
 
 | Reason | What the AGC does |
 |---|---|
@@ -62,8 +62,8 @@ Under `Act`, a runner killed for memory waits up to 30 seconds after its pod end
 The two withholds count in `actions_gateway_eviction_rerun_withheld_total{cause="oom", reason="above_container"}`.
 Changing the setting restarts the AGC.
 
-Set `Act` only where this chart is installed and you trust who can write pod status in the tenant's namespace.
-Anyone who can write a pod's status can write the condition, and under `Act` a false `PodsLimit` withholds a re-run the job would have had; it cannot get a job a raise it would not have had.
+Set `UseReportedLimit` only where this chart is installed and you trust who can write pod status in the tenant's namespace.
+Anyone who can write a pod's status can write the condition, and under `UseReportedLimit` a false `PodsLimit` withholds a re-run the job would have had; it cannot get a job a raise it would not have had.
 
 ## Installing it
 
@@ -89,7 +89,7 @@ The controller reads each line beside the counters, for a container its status s
 | `Unknown`, or the agent missed the kill | None | As with the option off |
 
 A `Log` reason replaces nothing but `Unknown`, and the counters' later answer replaces it.
-The gateway acts on none of the four: under `oomConditionPolicy: Act` they end no wait and change no action, and the failed job's record says the kernel's log alone named the limit.
+The gateway acts on none of the four: under `oomRetryPolicy: UseReportedLimit` they end no wait and change no action, and the failed job's record says the kernel's log alone named the limit.
 
 Turning it on grants more than the counters need:
 

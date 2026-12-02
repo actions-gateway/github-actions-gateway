@@ -611,7 +611,7 @@ func setupProvisioner(mgr ctrl.Manager, cfg agcConfig, m *runnercore.Metrics,
 	// the quota. Operator runbook: the quota-backpressure section in
 	// docs/operations/troubleshooting.md.
 	prov.DisableQuotaAdmission = cfg.QuotaAdmission == "false"
-	prov.OOMConditionPolicy = provisioner.ParseOOMConditionPolicyMode(cfg.OOMConditionPolicy)
+	prov.OOMRetryPolicy = provisioner.ParseOOMRetryPolicyMode(cfg.OOMRetryPolicy)
 	if cfg.WorkerImage != "" {
 		prov.DefaultWorkerImage = cfg.WorkerImage
 	}

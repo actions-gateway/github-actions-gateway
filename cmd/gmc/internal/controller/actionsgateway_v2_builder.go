@@ -547,9 +547,9 @@ func buildAGCDeploymentV2(ag *gmcv2.ActionsGateway, agcImage string, proxy *gmcv
 		env = append(env, corev1.EnvVar{Name: "AGC_AUDIT_LOGGING", Value: ag.Spec.AuditLogging})
 	}
 	// Injected only off its default, as AGC_AUDIT_LOGGING is; the AGC reads an absent one
-	// as Record.
-	if ag.Spec.OOMConditionPolicy != "" && ag.Spec.OOMConditionPolicy != "Record" {
-		env = append(env, corev1.EnvVar{Name: "AGC_OOM_CONDITION_POLICY", Value: ag.Spec.OOMConditionPolicy})
+	// as AssumeContainerLimit.
+	if ag.Spec.OOMRetryPolicy != "" && ag.Spec.OOMRetryPolicy != "AssumeContainerLimit" {
+		env = append(env, corev1.EnvVar{Name: "AGC_OOM_RETRY_POLICY", Value: ag.Spec.OOMRetryPolicy})
 	}
 
 	// GHES private-CA trust: names the ConfigMap applyCABundleV2 mounts,
