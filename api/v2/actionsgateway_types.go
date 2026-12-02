@@ -207,7 +207,16 @@ type ActionsGatewaySpec struct {
 	// reason, where there is one, into the failed job's record and its
 	// PlatformFaultOnFailedJob Event.
 	//
-	// AssumeContainerLimit, the default, handles every kill as though the
+	// Auto, the default, is UseReportedLimit where the reporter guards this
+	// namespace's conditions, and AssumeContainerLimit everywhere else. The
+	// guard is a ValidatingAdmissionPolicyBinding labelled
+	// oom.actions-gateway.com/condition-guard=true that denies, and whose
+	// namespaceSelector selects this namespace, so no one but the reporter can
+	// write the condition the AGC trusts. The value Auto resolved to is
+	// status.oomRetryPolicy, and installing, upgrading or removing the reporter
+	// re-resolves it.
+	//
+	// AssumeContainerLimit handles every kill as though the
 	// runner's own limit ran out, and retries it with a higher limit on the
 	// runner's container. That cannot help where the pod's limit, the limit the
 	// node's pods share, or the node itself ran out, which it leaves as it was.
@@ -228,20 +237,21 @@ type ActionsGatewaySpec struct {
 	// Unknown, a reason read from the kernel log alone, or no limit named within
 	// 30 seconds: handled as under AssumeContainerLimit.
 	//
-	// Neither value needs the reporter. Without one, there is no reason to copy,
-	// and UseReportedLimit handles each kill as AssumeContainerLimit does, up to
-	// 30 seconds later.
+	// No value needs the reporter. Without one, there is no reason to copy, and
+	// UseReportedLimit handles each kill as AssumeContainerLimit does, up to 30
+	// seconds later.
 	//
-	// Set UseReportedLimit only where the reporter is installed and trusted.
-	// Whoever can write a pod's status can write the condition, and under
+	// Set UseReportedLimit by hand only where the reporter is installed and every
+	// writer of pod status in this namespace is trusted. Without the guard,
+	// whoever can write a pod's status can write the condition, and under
 	// UseReportedLimit a forged reason above the container withholds a re-run the
 	// job would otherwise get.
 	//
-	// Switching it between the two values is a rolling restart of the AGC.
+	// A change in the value in effect is a rolling restart of the AGC.
 	//
 	// +optional
-	// +kubebuilder:validation:Enum=AssumeContainerLimit;UseReportedLimit
-	// +kubebuilder:default=AssumeContainerLimit
+	// +kubebuilder:validation:Enum=Auto;AssumeContainerLimit;UseReportedLimit
+	// +kubebuilder:default=Auto
 	OOMRetryPolicy string `json:"oomRetryPolicy,omitempty"`
 
 	// Tracing configures opt-in OpenTelemetry distributed tracing for this tenant's
@@ -686,6 +696,13 @@ type ActionsGatewayStatus struct {
 	// +optional
 	// +kubebuilder:validation:Enum=Proxied;Direct
 	ProxyMode string `json:"proxyMode,omitempty"`
+
+	// OOMRetryPolicy is the spec.oomRetryPolicy value in effect: the spec's own,
+	// or what Auto resolved to by whether the oom-reporter guards this namespace.
+	//
+	// +optional
+	// +kubebuilder:validation:Enum=AssumeContainerLimit;UseReportedLimit
+	OOMRetryPolicy string `json:"oomRetryPolicy,omitempty"`
 
 	// ObservedGeneration is the .metadata.generation the most recent reconcile acted on.
 	//

@@ -1184,15 +1184,15 @@ What the pool keeps, for how long, and who can read it are in the [security desi
 ### Acting on which memory limit killed a runner
 
 Where the [oom-reporter](oom-reporter.md) is installed, a failed job's Event already says which memory limit killed its runner.
-`oomRetryPolicy: UseReportedLimit` has the AGC act on it too: after a kill at the pod's limit or above the pod it raises no limit and re-runs nothing, where today it raises the runner's.
-It is **off by default** (`AssumeContainerLimit`), and changing it restarts the AGC:
+Where the chart also guards the tenant's namespace, the AGC acts on it too, with nothing to set: after a kill at the pod's limit or above the pod it raises no limit and re-runs nothing, where otherwise it raises the runner's.
+That is `oomRetryPolicy: Auto`, the default, and `status.oomRetryPolicy` says whether it resolved to `UseReportedLimit` or `AssumeContainerLimit`:
 
 ```sh
-kubectl patch actionsgateway -n <tenant-namespace> <gateway> \
-  --type merge -p '{"spec":{"oomRetryPolicy":"UseReportedLimit"}}'
+kubectl get actionsgateway -n <tenant-namespace> <gateway> -o jsonpath='{.status.oomRetryPolicy}'
 ```
 
-Anyone who can write a pod's status in the namespace can write the reporter's condition, so under `UseReportedLimit` they can withhold a re-run; [what it does](oom-reporter.md#what-the-gateway-does-with-it) has the table.
+Set `AssumeContainerLimit` to keep the AGC from acting on it whatever is installed; a change in the value in effect restarts the AGC.
+[What it does](oom-reporter.md#what-the-gateway-does-with-it) has the table, and why setting `UseReportedLimit` by hand without the guard lets anyone who can write a pod's status withhold a re-run.
 
 ### Workload-identity credentials (external signer)
 

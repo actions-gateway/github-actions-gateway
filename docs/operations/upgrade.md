@@ -64,7 +64,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Non-breaking: an out-of-memory retry waits for its job's start](#non-breaking-an-out-of-memory-retry-waits-for-its-jobs-start)
   - [Non-breaking: an out-of-memory retry's Events no longer name the limit as the cause](#non-breaking-an-out-of-memory-retrys-events-no-longer-name-the-limit-as-the-cause)
   - [Non-breaking: the text of `PlatformFaultOnFailedJob`](#non-breaking-the-text-of-platformfaultonfailedjob)
-  - [Non-breaking: `ActionsGateway.spec.oomRetryPolicy`, off by default](#non-breaking-actionsgatewayspecoomretrypolicy-off-by-default)
+  - [Non-breaking: `ActionsGateway.spec.oomRetryPolicy`, on only under the oom-reporter's guard](#non-breaking-actionsgatewayspecoomretrypolicy-on-only-under-the-oom-reporters-guard)
   - [A disrupted job is not re-run while its set's workers cannot pull their image](#a-disrupted-job-is-not-re-run-while-its-sets-workers-cannot-pull-their-image)
   - [A worker evicted for its own storage limit is no longer re-run](#a-worker-evicted-for-its-own-storage-limit-is-no-longer-re-run)
   - [Non-breaking: the scale-set re-run budget survives an AGC restart, and one run attempt is re-run once](#non-breaking-the-scale-set-re-run-budget-survives-an-agc-restart-and-one-run-attempt-is-re-run-once)
@@ -1372,14 +1372,17 @@ Where a pod condition names the limit that ran out, the fault of that container 
 
 **Rolling back** returns the old text, and an older AGC keeps the `oomReason` of a record it rewrites.
 
-### Non-breaking: `ActionsGateway.spec.oomRetryPolicy`, off by default
+### Non-breaking: `ActionsGateway.spec.oomRetryPolicy`, on only under the oom-reporter's guard
 
-**Who is affected:** nobody until it is set.
-The field defaults to `AssumeContainerLimit`, which copies a reporter's reason into the failed job's record and changes nothing the AGC does with the kill, and the GMC adds nothing to the AGC's pod template for it, so the upgrade rolls no AGC on its account.
+**Who is affected:** nobody until the [oom-reporter](oom-reporter.md) chart of this release, or a later one, is installed.
+The field defaults to `Auto`, which acts on a reporter's reason only where that chart's guard covers the gateway's namespace, and no earlier chart has the guard.
+Elsewhere it resolves to `AssumeContainerLimit`, which copies a reporter's reason into the failed job's record and changes nothing the AGC does with the kill, and the GMC adds nothing to the AGC's pod template for it, so the upgrade rolls no AGC on its account.
+Installing the chart later re-resolves `Auto` to `UseReportedLimit` in the namespaces it covers, which restarts those gateways' AGCs; set `AssumeContainerLimit` first on any gateway that should not follow.
 
-**What changed.** `UseReportedLimit` has the AGC act on the [oom-reporter](oom-reporter.md)'s condition: a runner's kill waits up to 30 seconds for it, and one at the pod's limit or above the pod raises no limit and re-runs nothing ([what it does](oom-reporter.md#what-the-gateway-does-with-it), Q1406).
+**What changed.** `UseReportedLimit` has the AGC act on the reporter's condition: a runner's kill waits up to 30 seconds for it, and one at the pod's limit or above the pod raises no limit and re-runs nothing ([what it does](oom-reporter.md#what-the-gateway-does-with-it), Q1406).
+`status.oomRetryPolicy` says which one a gateway's `Auto` resolved to.
 
-**What you will see**, under `UseReportedLimit` only: a Normal `EvictionRerunWithheld` Event and `actions_gateway_eviction_rerun_withheld_total{cause="oom", reason="above_container"}` where a raise and a re-run used to be, and Event text that names the limit for a kill at the container's own.
+**What you will see**, where the value in effect is `UseReportedLimit` only: a Normal `EvictionRerunWithheld` Event and `actions_gateway_eviction_rerun_withheld_total{cause="oom", reason="above_container"}` where a raise and a re-run used to be, and Event text that names the limit for a kill at the container's own.
 
 **Rolling back** either the GMC or the AGC leaves the AGC acting as under `AssumeContainerLimit`: an older GMC sets no `AGC_OOM_RETRY_POLICY`, and an older AGC reads none.
 
