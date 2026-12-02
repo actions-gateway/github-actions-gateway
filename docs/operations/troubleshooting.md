@@ -54,7 +54,7 @@ The recommended `app.kubernetes.io/name` label is `actions-gateway-controller` o
 - [Worker Pod Reaped While Pending After Its Job Completed (WorkerPodCompletedPending)](#worker-pod-reaped-while-pending-after-its-job-completed-workerpodcompletedpending)
 - [Worker Replaced Before It Started (WorkerReplacedBeforeStart)](#worker-replaced-before-it-started-workerreplacedbeforestart)
 - [Worker Pod Reaped While Running (WorkerPodOrphanedRunning)](#worker-pod-reaped-while-running-workerpodorphanedrunning)
-- [Worker Pod Reaped With an Idle Runner (WorkerPodRunnerIdle)](#worker-pod-reaped-with-an-idle-runner-workerpodrunneridle)
+- [Worker Pod Reaped With an Idle Runner (WorkerPodIdleRunner)](#worker-pod-reaped-with-an-idle-runner-workerpodidlerunner)
 - [Workers Left Behind by an AGC That Was Down](#workers-left-behind-by-an-agc-that-was-down)
 - [Worker Killed by the Lifetime Cap (WorkerPodLifetimeExceeded)](#worker-killed-by-the-lifetime-cap-workerpodlifetimeexceeded)
 - [Worker Pods Reaped on Gateway Teardown (WorkerPodsReapedOnGatewayTeardown)](#worker-pods-reaped-on-gateway-teardown-workerpodsreapedongatewayteardown)
@@ -1782,9 +1782,9 @@ The five-minute grace is a fixed constant, not a CRD field: it measures runner s
 
 ---
 
-## Worker Pod Reaped With an Idle Runner (WorkerPodRunnerIdle)
+## Worker Pod Reaped With an Idle Runner (WorkerPodIdleRunner)
 
-**Symptoms.** A `Warning` Event with reason `WorkerPodRunnerIdle` appears on the `RunnerSet` and `actions_gateway_worker_pods_reaped_total{reason="idle_runner"}` increments.
+**Symptoms.** A `Warning` Event with reason `WorkerPodIdleRunner` appears on the `RunnerSet` and `actions_gateway_worker_pods_reaped_total{reason="idle_runner"}` increments.
 Before the reap, the pod looked like the shape in the section above, a `Running` worker whose logs end at `Listening for Jobs`, but with no `actions-gateway.com/job-completed-at` stamp to put it on the clock.
 
 **What happened.** The worker's runner container had been up ten minutes, the AGC had recorded no job start for it (`actions-gateway.com/started-job-id`), and GitHub reported the runner idle, so the AGC deleted its runner record and then the pod.
@@ -1801,7 +1801,7 @@ That is the state an AGC outage across a job's start leaves: the runner is mid-j
 
 ```sh
 # The reap event names the deleted pod
-kubectl get events -n <namespace> --field-selector reason=WorkerPodRunnerIdle
+kubectl get events -n <namespace> --field-selector reason=WorkerPodIdleRunner
 ```
 
 ```sh
@@ -1839,7 +1839,7 @@ Workers that already reached a terminal phase, workers stuck `Pending`, and work
 A still-`Running` worker whose job ended during the outage is reclaimed if GitHub redelivers that job's completion to the restarted AGC, which stamps the pod and reaps it five minutes later.
 GitHub holds that completion for a long time: a live probe found one still redelivered to a brand-new session **13 hours** after the previous session went away (observed 2026-07-29 — GitHub does not publish a retention window, so treat this as "long enough in practice", not a guarantee).
 Since no worker outlives the 12 h `maxWorkerLifetime` below anyway, redelivery covers essentially the whole span in which a stranded `Running` worker can still exist.
-Without a redelivered completion, a ScaleSet worker whose runner never started a job is still reaped once GitHub reports that runner idle, ten minutes after it came up ([WorkerPodRunnerIdle](#worker-pod-reaped-with-an-idle-runner-workerpodrunneridle)).
+Without a redelivered completion, a ScaleSet worker whose runner never started a job is still reaped once GitHub reports that runner idle, ten minutes after it came up ([WorkerPodIdleRunner](#worker-pod-reaped-with-an-idle-runner-workerpodidlerunner)).
 
 **The unconditional backstop is `maxWorkerLifetime` (default 12h).** Every worker pod is created with that value as its `activeDeadlineSeconds`, so the **kubelet** — not the AGC — kills a worker that outlives it.
 That is what bounds this failure even when the AGC never comes back at all: the incident above ran 16 hours precisely because nothing was running to notice.

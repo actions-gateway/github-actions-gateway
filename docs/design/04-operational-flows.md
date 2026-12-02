@@ -1236,7 +1236,7 @@ The replay property covers the process-crash case (a re-created session polls fr
 **An unstamped worker whose runner started nothing has a deadline of its own** (Q1360).
 From the pod alone, an unstamped `Running` worker is indistinguishable from one executing a live job, because an AGC that was down across the job's start never recorded it.
 GitHub can tell them apart, so the reaper asks: once the runner container has been up ten minutes (`idleRunnerGrace`) with no `actions-gateway.com/started-job-id`, it deletes the runner's record at GitHub, and GitHub refuses that delete for a runner running a job.
-A deleted record means the runner can take no job, so the pod is reaped under `reason="idle_runner"` with a `WorkerPodRunnerIdle` Warning Event.
+A deleted record means the runner can take no job, so the pod is reaped under `reason="idle_runner"` with a `WorkerPodIdleRunner` Warning Event.
 A refusal keeps the pod and stamps it `actions-gateway.com/runner-busy-at`, which ends the check for that pod, since an ephemeral runner takes one job and exits with it.
 The refusal is GitHub's own test at the moment of the delete, so no read of the record can go stale between the check and the reap.
 A name GitHub's exact-name filter does not resolve is looked up in the full runner listing before it counts as deleted, because the filter can miss a record that exists (Q550).
