@@ -642,7 +642,7 @@ func TestOfLevel_NamesTheLimitTheKernelsLineDoes(t *testing.T) {
 		{cgroup.RootLevel, true, PodsLimit},
 		{cgroup.Slice, false, SliceLimit},
 		{cgroup.Node, false, NodeLimit},
-		{cgroup.MemoryNodes, false, AbovePodsLimit},
+		{cgroup.Unplaced, false, AbovePodsLimit},
 		{0, false, Unknown},
 	} {
 		assert.Equal(t, tc.want, OfLevel(tc.level, tc.podLimit), "level %d, pod limit %t", tc.level, tc.podLimit)

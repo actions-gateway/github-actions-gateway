@@ -19,9 +19,9 @@ const (
 	Slice
 	// Node is the node's whole memory, which no cgroup's limit is.
 	Node
-	// MemoryNodes is the memory of a set of the node's memory nodes, which a cpuset or a memory
-	// policy names and which may not be above the pods at all.
-	MemoryNodes
+	// Unplaced is memory the kernel's line does not place: a cpuset's or a memory policy's
+	// memory nodes, which may not be above the pods at all, or the node's with no header read.
+	Unplaced
 )
 
 // Place is where a cgroup is.

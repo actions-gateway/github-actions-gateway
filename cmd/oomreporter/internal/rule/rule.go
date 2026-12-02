@@ -72,7 +72,7 @@ func OfLevel(l cgroup.Level, podLimit bool) Reason {
 		return SliceLimit
 	case cgroup.Node:
 		return NodeLimit
-	case cgroup.MemoryNodes:
+	case cgroup.Unplaced:
 		return AbovePodsLimit
 	}
 	return Unknown

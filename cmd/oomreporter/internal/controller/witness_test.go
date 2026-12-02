@@ -39,7 +39,7 @@ func TestJudge_TheLogAnswersWhereTheCountersDoNot(t *testing.T) {
 		"the pod's cgroup, its limit":  {withPodLimit(pod(dead("runner", 1, killedAt))), nil, []report.Line{line(1, cgroup.PodLevel, killedAt)}, rule.LogPodLimit},
 		"the QoS class's":              {pod(dead("runner", 1, killedAt)), nil, []report.Line{line(1, cgroup.QoSLevel, killedAt)}, rule.LogPodsLimit},
 		"above the pods":               {pod(dead("runner", 1, killedAt)), nil, []report.Line{line(1, cgroup.Slice, killedAt.Add(time.Second))}, rule.LogSliceLimit},
-		"a set of memory nodes":        {pod(dead("runner", 1, killedAt)), nil, []report.Line{line(1, cgroup.MemoryNodes, killedAt)}, rule.LogAbovePodsLimit},
+		"a set of memory nodes":        {pod(dead("runner", 1, killedAt)), nil, []report.Line{line(1, cgroup.Unplaced, killedAt)}, rule.LogAbovePodsLimit},
 		"the node's memory":            {pod(dead("runner", 1, killedAt)), nil, []report.Line{line(1, cgroup.Node, killedAt)}, rule.LogNodeLimit},
 		"the node's, beside a slice's": {pod(dead("runner", 1, killedAt)), []report.Kill{late}, []report.Line{line(1, cgroup.Node, killedAt), line(1, cgroup.Slice, killedAt)}, rule.Unknown},
 		"two lines that agree":         {pod(dead("runner", 1, killedAt)), nil, []report.Line{line(1, cgroup.Slice, killedAt), line(1, cgroup.Slice, killedAt)}, rule.LogSliceLimit},
@@ -91,7 +91,7 @@ func TestJudge_TheCountersStandAndTheLogAddsWords(t *testing.T) {
 func TestJudge_TheLogPlacesAKillAboveThePods(t *testing.T) {
 	p := pod(dead("runner", 1, killedAt))
 	for level, want := range map[cgroup.Level]rule.Reason{
-		cgroup.Slice: rule.SliceLimit, cgroup.Node: rule.NodeLimit, cgroup.MemoryNodes: rule.AbovePodsLimit,
+		cgroup.Slice: rule.SliceLimit, cgroup.Node: rule.NodeLimit, cgroup.Unplaced: rule.AbovePodsLimit,
 	} {
 		verdicts, _ := judge(p, []report.Kill{above(killedAt, 1)}, []report.Line{line(1, level, killedAt)})
 		require.Len(t, verdicts, 1)
