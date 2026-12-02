@@ -208,7 +208,7 @@ func TestOOMReasonWait_AGoneKillWaitsForNothing(t *testing.T) {
 func TestParseOOMRetryPolicyMode(t *testing.T) {
 	for in, want := range map[string]OOMRetryPolicyMode{
 		"": OOMRetryPolicyAssumeContainerLimit, "AssumeContainerLimit": OOMRetryPolicyAssumeContainerLimit, "UseReportedLimit": OOMRetryPolicyUseReportedLimit,
-		" act ": OOMRetryPolicyUseReportedLimit, "Acting": OOMRetryPolicyAssumeContainerLimit,
+		" usereportedlimit ": OOMRetryPolicyUseReportedLimit, "UseReportedLimits": OOMRetryPolicyAssumeContainerLimit,
 	} {
 		assert.Equal(t, want, ParseOOMRetryPolicyMode(in), "%q", in)
 	}
