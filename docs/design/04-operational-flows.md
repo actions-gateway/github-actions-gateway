@@ -939,10 +939,10 @@ Whoever can write `pods/status` can write such a condition, so in the record it 
 - It adds words to a fault that is there: the container its type names, `OOMKilled` in the pod's status, and for any container but the runner with exit code 137.
   Whoever can write `pods/status` can write that too, as they could before this.
   It raises no Event of its own.
-- The words are the AGC's, one set for each of `ContainerLimit`, `PodLimit`, `PodsLimit`, `SliceLimit`, `NodeLimit`, `AbovePodsLimit`, `Unknown`, and the kernel log's `LogContainerLimit`, `LogPodLimit`, `LogPodsLimit`, `LogSliceLimit`, `LogNodeLimit` and `LogAbovePodsLimit`, and say that a pod condition reported it.
+- The words are the AGC's, one set for each of `ContainerLimit`, `PodLimit`, `PodsLimit`, `SliceLimit`, `NodeLimit`, `AbovePodsLimit`, `Unknown`, `NoAgent`, and the kernel log's `LogContainerLimit`, `LogPodLimit`, `LogPodsLimit`, `LogSliceLimit`, `LogNodeLimit` and `LogAbovePodsLimit`, and say that a pod condition reported it.
   Any other reason is ignored, as is the condition's message.
 - A container that restarted is recorded as without one, since its condition may be an earlier kill's.
-- The first reason read for a container's ID stands, except that a kernel log's reason replaces `Unknown`, a counters' limit replaces either, and `SliceLimit` or `NodeLimit` replaces `AbovePodsLimit`, which the reporter can write first, before the kernel's line places the kill.
+- The first reason read for a container's ID stands, except that a kernel log's reason replaces `Unknown` or `NoAgent`, a counters' limit replaces any of the three, and `SliceLimit` or `NodeLimit` replaces `AbovePodsLimit`, which the reporter can write first, before the kernel's line places the kill.
 - A condition that comes after the completion is not recorded, nor one whose update reaches the AGC in one event with the pod's deletion, and an AGC restart drops the snapshots that wait.
 
 #### Acting on the limit a pod condition names (Q1406)
@@ -961,10 +961,12 @@ The 30 seconds is a guess at several times the reporter's delay, 10 of which are
 | `ContainerLimit` | As with no reason, and its Events say the container's limit ran out |
 | `PodLimit` | No raise and no re-run, withheld as `above_container`; the Event names the template's pod-level limit |
 | `PodsLimit`, `SliceLimit`, `NodeLimit`, `AbovePodsLimit` | No raise and no re-run, withheld as `above_container`, and not counted by the breaker; the job is re-run by hand |
+| `NoAgent` | As with no reason, at once |
 | `Unknown`, a reason read from the kernel log alone, any other, or none in time | As with no reason, with Q1400's text |
 
 A reason from the kernel log alone ends no wait and changes no action, since a job can write such a line before the counters answer.
 `Unknown` ends no wait either, since a later report of the reporter's can replace it with a limit.
+`NoAgent` ends it, since no agent runs on the node to send one.
 Because whoever can write `pods/status` can write the condition, `Act` lets them withhold a re-run the job would otherwise get, and nothing more: no reason gets a kill a raise or a re-run it would not get without one.
 Re-running a kill made above the pods is not built (Q1408).
 

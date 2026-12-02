@@ -20,6 +20,7 @@ A condition of type `oom.actions-gateway.com/<container>`, and an Event with the
 | `NodeLimit` | The node's memory as a whole |
 | `AbovePodsLimit` | Memory above the node's pods that could not be placed. Without `kernelLog.enabled`, every kill above the pods reads so |
 | `Unknown` | Not known from the counters. The condition's status is `Unknown` |
+| `NoAgent` | Not known: no agent runs on the pod's node. The condition's status is `Unknown` |
 
 The reason names the limit, and not whose memory it was: a job and its neighbours can each fill the limit all pods share, or the node.
 
@@ -39,6 +40,10 @@ Three ValidatingAdmissionPolicies hold each to less than its RBAC grants, and no
 An agent writes only the report of the node its token names, and that holds no label, no annotation and no other data.
 The controller makes nothing but reports, changes nothing of a pod but conditions of its own domain, and its Events carry only its own reasons.
 The policies on the controller are evaluated for every write of a pod's status and every Event in the cluster, by one comparison of the writer's name that refuses nobody else.
+
+A fourth policy holds everyone else: in the namespaces you list, or every namespace under `allNamespaces`, a write of a pod's status by anyone but the controller is refused if it adds, changes or removes a condition of the controller's domain.
+It is evaluated only for a pod that has such a condition, or a write that would give it one; the kubelet's own writes keep them, and pass.
+Its binding carries the label `oom.actions-gateway.com/condition-guard: "true"`, by which a gateway can tell the conditions are the controller's alone.
 
 ## Install
 

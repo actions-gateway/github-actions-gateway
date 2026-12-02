@@ -23,6 +23,7 @@ A condition of type `oom.actions-gateway.com/<container>`, and an Event whose re
 | `NodeLimit` | The node's memory as a whole |
 | `AbovePodsLimit` | Memory above the node's pods that could not be placed: a slice's limit or the node's memory, or that of some of the node's memory nodes, which a cpuset or a memory policy names |
 | `Unknown` | Not known from the counters. The condition's status is `Unknown` |
+| `NoAgent` | Not known: no agent runs on the pod's node, so nothing measured the kill. The condition's status is `Unknown`, and an agent that starts later can replace it with what it reads |
 
 With [the kernel log](#the-kernel-log-as-an-option) on, the same limits can also read `LogContainerLimit`, `LogPodLimit`, `LogPodsLimit`, `LogSliceLimit`, `LogNodeLimit` and `LogAbovePodsLimit`.
 
@@ -68,18 +69,20 @@ Under `Act`, a runner killed for memory waits up to 30 seconds after its pod end
 | `PodLimit` | Raises nothing and re-runs nothing. A Normal `EvictionRerunWithheld` Event says the pod's limit ran out, and to raise it in the RunnerTemplate |
 | `PodsLimit`, `SliceLimit`, `NodeLimit`, `AbovePodsLimit` | Raises nothing and re-runs nothing, and the kill does not count toward the retry pause. The Event says memory ran out above the pod; re-run the job by hand |
 | `Unknown`, or no limit named in 30 seconds | What it does with no reporter, once the 30 seconds are up |
+| `NoAgent` | What it does with no reporter, at once rather than after the 30 seconds |
 
 The two withholds count in `actions_gateway_eviction_rerun_withheld_total{cause="oom", reason="above_container"}`.
 Changing the setting restarts the AGC.
 
-Set `Act` only where this chart is installed and you trust who can write pod status in the tenant's namespace.
-Anyone who can write a pod's status can write the condition, and under `Act` a false `PodsLimit` withholds a re-run the job would have had; it cannot get a job a raise it would not have had.
+Set `Act` only where this chart is installed with the tenant's namespace among those it is given.
+There, an admission policy of the chart refuses anyone but its controller who adds, changes or removes one of its conditions.
+Elsewhere anyone who can write a pod's status can write the condition, and under `Act` a false `PodsLimit` withholds a re-run the job would have had; it cannot get a job a raise it would not have had.
 
 ## Installing it
 
 The [chart's README](https://github.com/actions-gateway/github-actions-gateway/blob/main/charts/oom-reporter/README.md) has the install command, the values, and what an install that fails partway leaves.
 It runs an agent on every node, which reads the node's cgroup counters through a read-only `hostPath`, and one controller, which writes the conditions and Events.
-Three admission policies hold each to less than its grants, and no value turns them off.
+Three admission policies hold each to less than its grants, a fourth refuses anyone else a write of the controller's conditions, and no value turns them off.
 
 It is off unless installed.
 It adds a `hostPath` pod on every node, a namespace at the Pod Security level `privileged`, and write access to the status of pods in the namespaces it is given.
