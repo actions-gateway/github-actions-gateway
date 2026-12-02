@@ -19,16 +19,17 @@ A condition of type `oom.actions-gateway.com/<container>`, and an Event whose re
 | `ContainerLimit` | The container's own memory limit, or those of the pod's containers together |
 | `PodLimit` | The pod's own limit (`spec.resources`) |
 | `PodsLimit` | The limit all of the node's pods share, or that of the pod's QoS class |
-| `AbovePods` | Memory above the node's pods: a limit on a cgroup above them, or the node's memory as a whole |
-| `NodeLimit` | The node's memory as a whole, where the kernel log says so |
+| `SliceLimit` | The limit of a cgroup above the node's pods, such as a systemd slice |
+| `NodeLimit` | The node's memory as a whole |
+| `AbovePods` | Memory above the node's pods that could not be placed: a slice's limit or the node's memory, or that of some of the node's memory nodes, which a cpuset or a memory policy names |
 | `Unknown` | Not known from the counters. The condition's status is `Unknown` |
 
-With [the kernel log](#the-kernel-log-as-an-option) on, the same five limits can also read `LogContainerLimit`, `LogPodLimit`, `LogPodsLimit`, `LogAbovePods` and `LogNodeLimit`.
+With [the kernel log](#the-kernel-log-as-an-option) on, the same limits can also read `LogContainerLimit`, `LogPodLimit`, `LogPodsLimit`, `LogSliceLimit`, `LogNodeLimit` and `LogAbovePods`.
 
-Only the kernel log tells the node's memory from a limit above the pods.
-The counters see only that memory ran out above them, and read `AbovePods` for both; the kernel's line for the same kill names no cgroup's limit where the node's memory ran out, and then the reason is `NodeLimit`.
-Without the kernel log, a kill of the node's memory reads `AbovePods`.
-No such kill has been reproduced, so `NodeLimit` rests on the kernel's source rather than on a kill seen.
+Only the kernel log places memory above the pods.
+The counters see only that it ran out above them, and read `AbovePods`; the kernel's line for the same kill names the cgroup whose limit ran out, `SliceLimit`, or no cgroup where the node's memory ran out, `NodeLimit`.
+Without the kernel log, both read `AbovePods`.
+A slice's limit has been killed at on kind; a kill of the node's memory has not been reproduced anywhere, so `NodeLimit` rests on the kernel's source rather than on a kill seen.
 
 A kill that ended no container, such as a build's child process, gets the Event `OOMProcessKilled` alone.
 
@@ -63,7 +64,7 @@ Under `Act`, a runner killed for memory waits up to 30 seconds after its pod end
 |---|---|
 | `ContainerLimit` | What it does with no reporter: [raises the limit and re-runs](worker-rightsizing.md#when-a-job-runs-out-of-memory), or withholds; its Events now say the container's limit ran out |
 | `PodLimit` | Raises nothing and re-runs nothing. A Normal `EvictionRerunWithheld` Event says the pod's limit ran out, and to raise it in the RunnerTemplate |
-| `PodsLimit`, `AbovePods`, `NodeLimit` | Raises nothing and re-runs nothing, and the kill does not count toward the retry pause. The Event says memory ran out above the pod; re-run the job by hand |
+| `PodsLimit`, `SliceLimit`, `NodeLimit`, `AbovePods` | Raises nothing and re-runs nothing, and the kill does not count toward the retry pause. The Event says memory ran out above the pod; re-run the job by hand |
 | `Unknown`, or no limit named in 30 seconds | What it does with no reporter, once the 30 seconds are up |
 
 The two withholds count in `actions_gateway_eviction_rerun_withheld_total{cause="oom", reason="above_container"}`.
@@ -91,7 +92,7 @@ The controller reads each line beside the counters, for a container its status s
 | Counters | Kernel's line | Reason written |
 |---|---|---|
 | A limit | The same, or none | The counters' |
-| `AbovePods` | The node's memory | `NodeLimit`: both say memory ran out above the pods, and the line says it was the node's |
+| `AbovePods` | A slice's limit, or the node's memory | `SliceLimit` or `NodeLimit`: both say memory ran out above the pods, and the line says where |
 | A limit | Another | The counters', and the condition and Event add what the line names |
 | `Unknown`, or the agent missed the kill | A limit | `Log` and the line's limit, such as `LogContainerLimit`, with status `True` and an Event of the same name |
 | `Unknown`, or the agent missed the kill | None | As with the option off |
@@ -144,7 +145,7 @@ The replay assumes every container's `cgroup.stat` shows nothing below it, and t
 
 | Workload | What it says |
 |---|---|
-| A `privileged-dind` job's own containers | Nothing when one of those is killed at its own limit, since it is outside every pod. When they fill the node, the runner's kill reads `AbovePods`, `NodeLimit` with the kernel log on, or `PodsLimit` under a `--cgroup-parent` |
+| A `privileged-dind` job's own containers | Nothing when one of those is killed at its own limit, since it is outside every pod. When they fill the node, the runner's kill reads `AbovePods`, `SliceLimit` or `NodeLimit` with the kernel log on, or `PodsLimit` under a `--cgroup-parent` |
 | Kata | Nothing for a kill inside the guest. The virtual machine killed by the host reads as any other pod's kill |
 | A cgroup v1 node | Unsupported |
 | GKE Autopilot | Expected not to admit the agent's `hostPath` |
