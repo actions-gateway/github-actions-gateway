@@ -942,7 +942,7 @@ Whoever can write `pods/status` can write such a condition, so in the record it 
 - The words are the AGC's, one set for each of `ContainerLimit`, `PodLimit`, `PodsLimit`, `SliceLimit`, `NodeLimit`, `AbovePodsLimit`, `Unknown`, and the kernel log's `LogContainerLimit`, `LogPodLimit`, `LogPodsLimit`, `LogSliceLimit`, `LogNodeLimit` and `LogAbovePodsLimit`, and say that a pod condition reported it.
   Any other reason is ignored, as is the condition's message.
 - A container that restarted is recorded as without one, since its condition may be an earlier kill's.
-- The first reason read for a container's ID stands, except that a kernel log's reason replaces `Unknown`, and a counters' limit replaces either.
+- The first reason read for a container's ID stands, except that a kernel log's reason replaces `Unknown`, a counters' limit replaces either, and `SliceLimit` or `NodeLimit` replaces `AbovePodsLimit`, which the reporter can write first, before the kernel's line places the kill.
 - A condition that comes after the completion is not recorded, nor one whose update reaches the AGC in one event with the pod's deletion, and an AGC restart drops the snapshots that wait.
 
 #### Acting on the limit a pod condition names (Q1406)

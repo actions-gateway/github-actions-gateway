@@ -100,6 +100,7 @@ The controller reads each line beside the counters, for a container its status s
 | `Unknown`, or the agent missed the kill | None | As with the option off |
 
 A `Log` reason replaces nothing but `Unknown`, and the counters' later answer replaces it.
+The line can reach the controller in a later report than the counters' answer, so a condition can read `AbovePodsLimit` for a few seconds before it reads `SliceLimit` or `NodeLimit`.
 The gateway acts on none of them: under `oomKillReasons: Act` they end no wait and change no action, and the failed job's record says the kernel's log alone named the limit.
 
 Turning it on grants more than the counters need:
