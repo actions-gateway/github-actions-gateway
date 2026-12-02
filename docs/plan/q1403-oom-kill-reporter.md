@@ -133,7 +133,8 @@ Two ways are left:
   - where a key appears twice; one with both `global_oom` and `oom_memcg` is refused by the form, since the kernel prints one of the two after `mems_allowed`, except a node-wide line where `oom_memcg=` sits in a cgroup's name, which is still the kernel's line about its own victim;
   - where `constraint=CONSTRAINT_MEMCG` and an `oom_memcg` do not come together (read, `constrained_alloc`);
   - that does not end in `,task=…,pid=…,uid=…`, or prints a path as `(name too long)` or without a leading `/`;
-  - whose victim is not inside the cgroup whose limit it names, which is where the kernel takes a victim from.
+  - whose victim is not inside the cgroup whose limit it names, which is where the kernel takes a victim from;
+  - whose header, the `<4>` line `dump_header` prints before it, says `order=-1`: a kill SysRq `f` asked for, which says nothing about memory.
 
   A refused line is no line, so the counters stand, and each refusal has a fixture.
   What is left is a false line about the job's own pod, or from such a privileged job about any pod.
@@ -210,7 +211,8 @@ Twelve constraints keep the inference from claiming too much:
 - **`AbovePodsLimit` is not called "node memory".** A limit on a slice above the pods' root would read the same.
   Only the kernel's line tells them apart: it names the slice in `oom_memcg` for a slice's limit, `SliceLimit`, and prints `global_oom` and no `oom_memcg` where no cgroup's limit ran out, with `constraint=CONSTRAINT_NONE` where no cpuset or memory policy narrowed the memory nodes, `NodeLimit` (read, `dump_oom_victim`, `mem_cgroup_print_oom_context` and `constrained_alloc`, Linux v6.8 and v6.12).
   The slice's line is recorded on kind; no `global_oom` line has been recorded anywhere, so the reader's tests use one built from that source.
-  A kill made by hand with SysRq `f` prints the same line and reads `NodeLimit` though memory did not run out (read, `moom_callback`, not run), and a privileged job can make one.
+  A kill made by hand with SysRq `f` prints the same line though memory did not run out, and a privileged job can make one; its header, `dump_header`'s `… invoked oom-killer: …, order=-1, …`, tells it apart, since SysRq asks at order -1 and the kernel at 0 or more (read, `moom_callback` and `is_sysrq_oom`, not run).
+  The header and the kill's line print together under `oom_lock` (read), and all 18 kills in kind's 6.12.76 log had their own (measured), so the reader takes the last header before a line as that kill's: `order=-1` refuses the line, and a node-wide line with no header reads `AbovePodsLimit`.
   The condition does not name the slice: the reader hands on numbers and no text, and a `privileged-dind` job can name a slice with `--cgroup-parent`.
   The counters cannot stand in for it: the root has no `memory.events` (read, `CFTYPE_NOT_ON_ROOT`; measured on Docker Desktop's 6.12.76), and a node's kill raises `oom` in no cgroup (read: only `mem_cgroup_oom` and `memory_max_write` raise it, both at a cgroup's limit), so it reads as no slice's limit rising, a negative the agent sees only where it can read every cgroup above the pods.
   On kind it cannot: the node is a container whose cgroup namespace hides the cgroups above it, and the root it sees has a `memory.events` of its own (measured), so a limit there would read as the node's.
