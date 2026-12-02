@@ -203,6 +203,10 @@ func TestOOMReason_TheFirstForAContainerStands(t *testing.T) {
 		{"the counters' over the log's", []string{"LogPodsLimit", "ContainerLimit"}, "ContainerLimit"},
 		{"not the log's over the counters'", []string{"PodLimit", "LogAbovePodsLimit"}, "PodLimit"},
 		{"the node's, the counters' over the log's", []string{"LogNodeLimit", "NodeLimit"}, "NodeLimit"},
+		{"a placed rung over AbovePodsLimit", []string{"AbovePodsLimit", "SliceLimit"}, "SliceLimit"},
+		{"the node over AbovePodsLimit", []string{"AbovePodsLimit", "NodeLimit"}, "NodeLimit"},
+		{"not AbovePodsLimit over a placed rung", []string{"NodeLimit", "AbovePodsLimit"}, "NodeLimit"},
+		{"not a placed rung over another limit", []string{"PodsLimit", "SliceLimit"}, "PodsLimit"},
 		{"not Unknown over the log's", []string{"LogAbovePodsLimit", "Unknown"}, "LogAbovePodsLimit"},
 		{"not another log's over the log's", []string{"LogAbovePodsLimit", "LogPodLimit"}, "LogAbovePodsLimit"},
 	} {

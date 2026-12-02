@@ -118,10 +118,12 @@ func (s *workerSnapshot) oomReasonOf(c containerSnapshot) string {
 }
 
 // firstOOMReason is the one of two reasons for one container that stands: the first, except
-// that the kernel log's replaces Unknown and the counters' limit replaces either.
+// that the kernel log's replaces Unknown, the counters' limit replaces either, and a rung the
+// kernel's line places replaces the AbovePodsLimit the reporter writes before it.
 func firstOOMReason(first, then string) string {
+	placed := first == "AbovePodsLimit" && (then == "SliceLimit" || then == "NodeLimit")
 	switch {
-	case first == "", oomLimitReasons[then] && !oomLimitReasons[first], first == oomReasonUnknown && then != "":
+	case first == "", oomLimitReasons[then] && !oomLimitReasons[first], first == oomReasonUnknown && then != "", placed:
 		return then
 	}
 	return first

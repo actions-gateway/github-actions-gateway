@@ -100,7 +100,7 @@ func TestE2E_SaysWhichLimitRanOut(t *testing.T) {
 				t.Cleanup(func() {
 					_ = kube.CoreV1().Pods(e2eNamespace).Delete(context.WithoutCancel(t.Context()), p.Name, metav1.DeleteOptions{GracePeriodSeconds: new(int64(0))})
 				})
-				got, err := waitForCondition(t, kube, p)
+				got, err := waitForCondition(t, kube, p, tc.reason)
 				if errors.Is(err, errNotOOMKilled) && kill < kills {
 					t.Logf("kill %d of %d is not counted: %v", kill, kills, err)
 					continue
@@ -140,7 +140,9 @@ func memory(q string) corev1.ResourceList {
 
 // waitForCondition returns the hog's condition once the controller has written it, or
 // errNotOOMKilled once the hog has ended another way.
-func waitForCondition(t *testing.T, kube kubernetes.Interface, p *corev1.Pod) (corev1.PodCondition, error) {
+// The counters' AbovePodsLimit can come first where want is a rung the kernel's line places, in a
+// report before the one holding the line, so it is waited past for those.
+func waitForCondition(t *testing.T, kube kubernetes.Interface, p *corev1.Pod, want rule.Reason) (corev1.PodCondition, error) {
 	t.Helper()
 	var got corev1.PodCondition
 	var now *corev1.Pod
@@ -158,7 +160,8 @@ func waitForCondition(t *testing.T, kube kubernetes.Interface, p *corev1.Pod) (c
 		for _, c := range now.Status.Conditions {
 			if c.Type == controller.Domain+"/hog" {
 				got = c
-				return true, nil
+				placed := want == rule.SliceLimit || want == rule.NodeLimit
+				return !placed || rule.Reason(c.Reason) != rule.AbovePodsLimit, nil
 			}
 		}
 		return false, nil
