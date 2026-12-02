@@ -154,7 +154,7 @@ func TestRunnerSetReaper_ReapsIdleRunnerGitHubReportsIdle(t *testing.T) {
 	assert.LessOrEqual(t, next, idleRunnerGrace-time.Minute,
 		"the fresh pod's idle deadline must schedule the next pass")
 	assert.InDelta(t, 2, testutil.ToFloat64(metrics.WorkerPodsReaped.WithLabelValues(ns, "set", "set", reapReasonIdleRunner)), 0)
-	assert.Contains(t, <-recorder.Events, "WorkerPodRunnerIdle")
+	assert.Contains(t, <-recorder.Events, "WorkerPodIdleRunner")
 
 	// A second pass must not ask GitHub about the busy pods again: an ephemeral runner
 	// running a job ends with that job, and re-asking every reconcile would spend the

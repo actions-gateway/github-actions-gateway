@@ -862,7 +862,7 @@ func (r *RunnerSetReconciler) reapWorkerPods(ctx context.Context, log *slog.Logg
 			emitIdleRunner: func(podName string, grace time.Duration) {
 				// Operator-visible: a worker no completion stamp reached, typically one an
 				// AGC restart built for a job another runner had already taken.
-				r.recordEvent(rs, corev1.EventTypeWarning, "WorkerPodRunnerIdle", "ReapWorkerPods",
+				r.recordEvent(rs, corev1.EventTypeWarning, "WorkerPodIdleRunner", "ReapWorkerPods",
 					"worker pod %s was Running for more than %s with no job started, GitHub "+
 						"reported its runner idle, and it has been deleted", podName, grace)
 			},
