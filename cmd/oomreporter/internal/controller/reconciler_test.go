@@ -23,6 +23,7 @@ import (
 
 	"github.com/actions-gateway/github-actions-gateway/oomreporter/internal/cgroup"
 	"github.com/actions-gateway/github-actions-gateway/oomreporter/internal/report"
+	"github.com/actions-gateway/github-actions-gateway/oomreporter/internal/rule"
 )
 
 const ownNamespace = "oom-reporter"
@@ -55,7 +56,7 @@ func newWorld(t *testing.T, objects ...client.Object) *world {
 		},
 	}
 	c := fake.NewClientBuilder().WithObjects(objects...).WithStatusSubresource(&corev1.Pod{}).
-		WithIndex(&corev1.Pod{}, uidIndex, byUID).WithInterceptorFuncs(w.funcs).Build()
+		WithIndex(&corev1.Pod{}, uidIndex, byUID).WithIndex(&corev1.Pod{}, nodeIndex, byNode).WithInterceptorFuncs(w.funcs).Build()
 	w.Reconciler = &Reconciler{Client: c, Namespace: ownNamespace, Agents: agentLabels, Now: func() time.Time { return w.now }}
 	return w
 }
@@ -815,4 +816,50 @@ func TestReconcile_ALateKillSaysThatNoLimitInsideRanOut(t *testing.T) {
 	require.Len(t, c, 1)
 	assert.Equal(t, corev1.ConditionUnknown, c[0].Status)
 	assert.Contains(t, c[0].Message, "Which limit ran out is not known. No limit of the pod's, or of a container's, ran out with it. It ended at")
+}
+
+func TestReconcile_SaysANodeHasNoAgent(t *testing.T) {
+	w := newWorld(t, pod(dead("runner", 1, killedAt)))
+	w.reconcile(t, "node-a")
+	got := w.podNow(t)
+	require.Len(t, got.Status.Conditions, 1)
+	c := got.Status.Conditions[0]
+	assert.Equal(t, corev1.PodConditionType(Domain+"/runner"), c.Type)
+	assert.Equal(t, corev1.ConditionUnknown, c.Status)
+	assert.Equal(t, string(rule.NoAgent), c.Reason)
+	events := w.eventsNow(t)
+	require.Len(t, events, 1)
+	assert.Equal(t, eventPrefix+string(rule.NoAgent), events[0].Reason)
+	assert.Empty(t, w.reports(t), "no report for a node with no agent")
+
+	w.writes = nil
+	w.reconcile(t, "node-a")
+	assert.Empty(t, w.writes, "said once")
+}
+
+func TestReconcile_SaysNoAgentOnlyWhereNothingElseCan(t *testing.T) {
+	said := pod(dead("runner", 1, killedAt))
+	said.Status.Conditions = []corev1.PodCondition{{
+		Type: Domain + "/runner", Status: corev1.ConditionTrue, Reason: string(rule.ContainerLimit),
+		Message: "It ended, container ID " + id(1) + ".",
+	}}
+	for name, objects := range map[string][]client.Object{
+		"a node with an agent":     {agentOn("node-a"), pod(dead("runner", 1, killedAt))},
+		"a node whose agent left":  {reportOf(t, "node-a"), pod(dead("runner", 1, killedAt))},
+		"a container already said": {said},
+		"a pod still running":      {pod(alive("runner", 1))},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t, objects...)
+			w.reconcile(t, "node-a")
+			for _, c := range w.podNow(t).Status.Conditions {
+				assert.NotEqual(t, string(rule.NoAgent), c.Reason)
+			}
+		})
+	}
+
+	w := newWorld(t, pod(dead("runner", 1, killedAt)))
+	w.Namespaces = map[string]bool{"team-b": true}
+	w.reconcile(t, "node-a")
+	assert.Empty(t, w.writes, "a namespace it does not write to")
 }

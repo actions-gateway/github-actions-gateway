@@ -51,8 +51,17 @@ var oomLimitReasons = map[string]bool{
 // runnerOOMReason returns the limit a reporter named for pod's runner, "" where it named
 // none.
 func runnerOOMReason(pod *corev1.Pod) string {
+	if reason := runnerOOMAnswer(pod); oomLimitReasons[reason] {
+		return reason
+	}
+	return ""
+}
+
+// runnerOOMAnswer returns what ends the wait for pod's runner: a limit, or NoAgent, which says
+// no limit will be named.
+func runnerOOMAnswer(pod *corev1.Pod) string {
 	for _, c := range pod.Status.Conditions {
-		if container, reason, ok := oomReason(c); ok && container == runnerContainer && oomLimitReasons[reason] {
+		if container, reason, ok := oomReason(c); ok && container == runnerContainer && (oomLimitReasons[reason] || reason == oomReasonNoAgent) {
 			return reason
 		}
 	}
@@ -72,7 +81,7 @@ func (p *Provisioner) oomReasonToActOn(pod *corev1.Pod) string {
 // is still waiting at now.
 func (p *Provisioner) awaitingOOMReason(pod *corev1.Pod, now time.Time) (deadline time.Time, waiting bool) {
 	// The pod's own test first: the reaper calls this on every terminal pod.
-	if !oomKilledAwaitingRecovery(pod) || p.OOMKillReasons != OOMKillReasonsAct || runnerOOMReason(pod) != "" {
+	if !oomKilledAwaitingRecovery(pod) || p.OOMKillReasons != OOMKillReasonsAct || runnerOOMAnswer(pod) != "" {
 		return time.Time{}, false
 	}
 	if _, disrupted := disruptionAwaitingRecovery(pod); disrupted {
@@ -85,7 +94,7 @@ func (p *Provisioner) awaitingOOMReason(pod *corev1.Pod, now time.Time) (deadlin
 // OOMReasonEndsWait reports whether pod, an unclaimed kill, has the reason its wait is
 // for, the edge that starts its recovery.
 func (p *Provisioner) OOMReasonEndsWait(pod *corev1.Pod) bool {
-	return p.OOMKillReasons == OOMKillReasonsAct && oomKilledAwaitingRecovery(pod) && runnerOOMReason(pod) != ""
+	return p.OOMKillReasons == OOMKillReasonsAct && oomKilledAwaitingRecovery(pod) && runnerOOMAnswer(pod) != ""
 }
 
 // aboveContainerAdvice is what a withheld re-run's Event tells the operator to do where

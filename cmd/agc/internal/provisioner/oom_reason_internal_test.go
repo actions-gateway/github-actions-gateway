@@ -36,7 +36,7 @@ func oomContainer(name, id string) corev1.ContainerStatus {
 // saying is pod with the reporter's condition for container, in place of one it had.
 func saying(pod *corev1.Pod, container, reason string) *corev1.Pod {
 	status := corev1.ConditionTrue
-	if reason == "Unknown" {
+	if reason == "Unknown" || reason == "NoAgent" {
 		status = corev1.ConditionUnknown
 	}
 	return withCondition(pod, "oom.actions-gateway.com/"+container, reason, status)
@@ -93,6 +93,7 @@ func TestOOMReason_IsSaidBesideTheKill(t *testing.T) {
 		"SliceLimit":        "the memory limit of a cgroup above the pods ran out",
 		"NodeLimit":         "the node's memory as a whole ran out",
 		"Unknown":           "which limit ran out is not known",
+		"NoAgent":           "which limit ran out is not known, since no reporter's agent runs on its node",
 		"LogPodLimit":       "by the kernel's log alone, the memory limit in the pod's spec.resources ran out",
 		"LogAbovePodsLimit": "by the kernel's log alone, memory ran out above the pods, at a cgroup's limit, the node's, or some of its memory nodes'",
 		"LogNodeLimit":      "by the kernel's log alone, the node's memory as a whole ran out",
@@ -200,6 +201,8 @@ func TestOOMReason_TheFirstForAContainerStands(t *testing.T) {
 		{"Unknown twice", []string{"Unknown", "Unknown"}, "Unknown"},
 		{"Unknown, then no condition", []string{"Unknown", ""}, "Unknown"},
 		{"the log's over Unknown", []string{"Unknown", "LogPodsLimit"}, "LogPodsLimit"},
+		{"the log's over NoAgent", []string{"NoAgent", "LogPodsLimit"}, "LogPodsLimit"},
+		{"a limit over NoAgent", []string{"NoAgent", "PodsLimit"}, "PodsLimit"},
 		{"the counters' over the log's", []string{"LogPodsLimit", "ContainerLimit"}, "ContainerLimit"},
 		{"not the log's over the counters'", []string{"PodLimit", "LogAbovePodsLimit"}, "PodLimit"},
 		{"the node's, the counters' over the log's", []string{"LogNodeLimit", "NodeLimit"}, "NodeLimit"},

@@ -122,6 +122,8 @@ func TestCondition_ALogsReasonReplacesNothingButUnknown(t *testing.T) {
 		changed bool
 	}{
 		"a log's over Unknown":             {was("Unknown", corev1.ConditionUnknown), verdict{ended: e, reason: rule.LogContainerLimit, weak: true}, true},
+		"a log's over NoAgent":             {was("NoAgent", corev1.ConditionUnknown), verdict{ended: e, reason: rule.LogContainerLimit, weak: true}, true},
+		"the counters' over NoAgent":       {was("NoAgent", corev1.ConditionUnknown), verdict{ended: e, reason: rule.ContainerLimit}, true},
 		"not a log's over the counters'":   {was("PodLimit", corev1.ConditionTrue), verdict{ended: e, reason: rule.LogContainerLimit, weak: true}, false},
 		"the counters' over a log's":       {was("LogPodLimit", corev1.ConditionTrue), verdict{ended: e, reason: rule.ContainerLimit}, true},
 		"not Unknown over a log's":         {was("LogPodLimit", corev1.ConditionTrue), verdict{ended: e, reason: rule.Unknown}, false},

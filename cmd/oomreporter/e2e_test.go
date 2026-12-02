@@ -111,9 +111,39 @@ func TestE2E_SaysWhichLimitRanOut(t *testing.T) {
 				waitForEvent(t, kube, p, "OOM"+string(tc.reason))
 				line := waitForLine(t, kube, p)
 				require.Equal(t, tc.level, line.Level, "the level the kernel's line names")
+				kubeletKeeps(t, kube, p, got)
 				return
 			}
 		})
+	}
+}
+
+// kubeletKeeps ends p by its deadline, so the kubelet writes its status after the controller's
+// condition, and requires that write to go through the condition guard with the condition kept.
+func kubeletKeeps(t *testing.T, kube kubernetes.Interface, p *corev1.Pod, ours corev1.PodCondition) {
+	t.Helper()
+	forged := fmt.Sprintf(`{"status":{"conditions":[{"type":%q,"status":"False","reason":"Forged"}]}}`, ours.Type)
+	_, err := kube.CoreV1().Pods(p.Namespace).Patch(t.Context(), p.Name, types.StrategicMergePatchType, []byte(forged), metav1.PatchOptions{DryRun: []string{metav1.DryRunAll}}, "status")
+	require.ErrorContains(t, err, "only the oom-reporter controller writes", "the guard is in force")
+	_, err = kube.CoreV1().Pods(p.Namespace).Patch(t.Context(), p.Name, types.StrategicMergePatchType, []byte(`{"spec":{"activeDeadlineSeconds":1}}`), metav1.PatchOptions{})
+	require.NoError(t, err)
+	var now *corev1.Pod
+	err = wait.PollUntilContextTimeout(t.Context(), time.Second, time.Minute, true, func(ctx context.Context) (bool, error) {
+		now, err = kube.CoreV1().Pods(p.Namespace).Get(ctx, p.Name, metav1.GetOptions{})
+		return err == nil && now.Status.Phase == corev1.PodFailed, err
+	})
+	require.NoError(t, err, "the kubelet's status of %s", p.Name)
+	assert.Equal(t, "DeadlineExceeded", now.Status.Reason)
+	var kept []corev1.PodCondition
+	for _, c := range now.Status.Conditions {
+		if c.Type == ours.Type {
+			kept = append(kept, c)
+		}
+	}
+	assert.Len(t, kept, 1)
+	if len(kept) == 1 {
+		assert.Equal(t, ours.Reason, kept[0].Reason)
+		assert.Equal(t, ours.Message, kept[0].Message)
 	}
 }
 

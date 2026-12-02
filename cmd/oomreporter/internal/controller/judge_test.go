@@ -330,7 +330,7 @@ func TestJudge_SaysWhetherALimitInsideRanOutWithALateKill(t *testing.T) {
 func TestWords_EveryReasonHasItsOwn(t *testing.T) {
 	seen := map[string]bool{}
 	for _, r := range []rule.Reason{
-		rule.ContainerLimit, rule.PodLimit, rule.PodsLimit, rule.SliceLimit, rule.NodeLimit, rule.AbovePodsLimit, rule.Unknown,
+		rule.ContainerLimit, rule.PodLimit, rule.PodsLimit, rule.SliceLimit, rule.NodeLimit, rule.AbovePodsLimit, rule.Unknown, rule.NoAgent,
 		rule.LogContainerLimit, rule.LogPodLimit, rule.LogPodsLimit, rule.LogSliceLimit, rule.LogNodeLimit, rule.LogAbovePodsLimit,
 	} {
 		assert.NotEmpty(t, words[r])

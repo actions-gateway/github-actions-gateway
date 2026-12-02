@@ -113,9 +113,11 @@ func without(by map[string]map[string]any, in string) map[string]map[string]any 
 
 func TestChart_AllNamespacesAreAClusterRoleInPlaceOfEach(t *testing.T) {
 	const controller, pods = "Deployment " + reporter + " " + controllerAccount, reporter + "." + release + "-pods"
+	const guard = "ValidatingAdmissionPolicyBinding  " + reporter + "." + release + "-condition-guard"
 	each := rendered(t, values)
 	all := rendered(t, strings.Replace(values, "namespaces: ["+tenant+"]", "allNamespaces: true", 1))
-	assert.Equal(t, without(without(each, pods), "Deployment"), without(without(all, pods), "Deployment"))
+	assert.Equal(t, without(without(without(each, pods), "Deployment"), guard), without(without(without(all, pods), "Deployment"), guard))
+	assert.Equal(t, map[string]any{"policyName": reporter + "." + release + "-condition-guard", "validationActions": []any{"Deny"}}, all[guard]["spec"])
 
 	assert.Equal(t, each["Role "+tenant+" "+pods]["rules"], all["ClusterRole  "+pods]["rules"])
 	binding := all["ClusterRoleBinding  "+pods]

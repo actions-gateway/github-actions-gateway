@@ -93,5 +93,7 @@ func TestPolicies_AreOfTheNamesTheCodeHas(t *testing.T) {
 	data, err := os.ReadFile(policies)
 	require.NoError(t, err)
 	assert.Equal(t, 2, strings.Count(string(data), "'"+report.Name("")+"'"))
-	assert.Equal(t, 1, strings.Count(string(data), "'"+Domain+"/'"))
+	// The pod-conditions policy's variable, and the condition guard's two match conditions and
+	// variable: a match condition cannot read a variable.
+	assert.Equal(t, 4, strings.Count(string(data), "'"+Domain+"/'"))
 }

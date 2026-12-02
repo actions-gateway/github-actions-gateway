@@ -28,6 +28,7 @@ var words = withLog(map[rule.Reason]string{
 	rule.NodeLimit:      "No limit of the pod's or the pods' ran out: the node's memory as a whole did.",
 	rule.AbovePodsLimit: "No limit of the pod's or the pods' ran out: memory above them did, a cgroup's, the node's, or some of its memory nodes'.",
 	rule.Unknown:        "Which limit ran out is not known.",
+	rule.NoAgent:        "Which limit ran out is not known: no oom-reporter agent runs on the pod's node.",
 })
 
 // withLog adds the words of the kernel's log's reasons to those of the counters'.
@@ -65,7 +66,7 @@ func (v verdict) condition(pod *corev1.Pod, now time.Time) (c corev1.PodConditio
 		Status: corev1.ConditionTrue, Reason: string(v.reason),
 		Message: fmt.Sprintf("%s It ended at %s, %s.", v.text(), v.ended.at.UTC().Format(time.RFC3339), v.ended.ref()),
 	}
-	if v.reason == rule.Unknown {
+	if v.reason == rule.Unknown || v.reason == rule.NoAgent {
 		c.Status = corev1.ConditionUnknown
 	}
 	c.LastTransitionTime.Time = now

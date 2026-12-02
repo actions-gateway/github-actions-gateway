@@ -320,3 +320,35 @@ spec:
     namespaceSelector:
       matchLabels:
         kubernetes.io/metadata.name: oom-system
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: oom-system.oom-reporter-condition-guard
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["UPDATE"]
+        resources: ["pods/status"]
+  matchConditions:
+    - name: not-the-controller
+      expression: "request.userInfo.username != 'system:serviceaccount:oom-system:oom-reporter-controller'"
+    - name: has-ours
+      expression: "object.?status.?conditions.orValue([]).exists(c, c.type.startsWith('oom.actions-gateway.com/')) || oldObject.?status.?conditions.orValue([]).exists(c, c.type.startsWith('oom.actions-gateway.com/'))"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: oom-system.oom-reporter-condition-guard
+spec:
+  policyName: oom-system.oom-reporter-condition-guard
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values: [team-a]

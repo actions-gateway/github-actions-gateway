@@ -67,6 +67,22 @@ func TestOOMReasonWait_WaitsForTheRunnersReason(t *testing.T) {
 	f.requireWithheldAbove(t, oomReasonWords["PodsLimit"])
 }
 
+// TestOOMReasonWait_NoAgentEndsTheWaitAndActsOnNothing: a node with no reporter's agent will
+// never name a limit, so the kill is handled at once as with no reason.
+func TestOOMReasonWait_NoAgentEndsTheWaitAndActsOnNothing(t *testing.T) {
+	f := newReasonFixture(t, nil)
+	f.scan(t)
+	f.watch(t)
+	f.requireNothing(t)
+
+	f.say(t, runnerContainer, "NoAgent")
+	assert.True(t, f.p.OOMReasonEndsWait(f.live(t)))
+	assert.Empty(t, runnerOOMReason(f.live(t)), "no limit to act on")
+	f.watch(t)
+	assert.True(t, f.raised(t), "retried as with no reason, before the wait is over")
+	assert.NotContains(t, f.target.events, "EvictionRerunWithheld")
+}
+
 // TestOOMReasonWait_EndsOnlyOnANamedLimit: Unknown, a reason the kernel log alone gave, one
 // the AGC does not know, or one about another container leaves the wait running, and the
 // kill is then handled as with no reason.

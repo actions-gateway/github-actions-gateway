@@ -336,6 +336,18 @@ func TestPolicy_TheControllerChangesNothingOfAPodButItsConditions(t *testing.T) 
 		return err
 	}
 	merge := func(body string) error { return patch(controller, types.StrategicMergePatchType, body) }
+	// The administrator's rewrites below would drop the controller's conditions, which only it may.
+	drop := func() {
+		t.Helper()
+		got, err := c.admin.CoreV1().Pods(tenant).Get(ctx, p.Name, metav1.GetOptions{})
+		require.NoError(t, err)
+		rest := slices.DeleteFunc(got.Status.Conditions, func(c corev1.PodCondition) bool {
+			return strings.HasPrefix(string(c.Type), "oom.actions-gateway.com/")
+		})
+		body, err := json.Marshal([]map[string]any{{"op": "replace", "path": "/status/conditions", "value": rest}})
+		require.NoError(t, err)
+		require.NoError(t, patch(controller, types.JSONPatchType, string(body)))
+	}
 	condition := func(of, status string) string {
 		return fmt.Sprintf(`{"status":{"conditions":[{"type":%q,"status":%q,"reason":"R"}]}}`, of, status)
 	}
@@ -383,6 +395,7 @@ func TestPolicy_TheControllerChangesNothingOfAPodButItsConditions(t *testing.T) 
 	}
 	// One beside it, and the same again.
 	assert.Contains(t, refusal(patch(controller, types.JSONPatchType, `[{"op":"add","path":"/status/conditions/-","value":{"type":"Ready","status":"False","reason":"Is"}}]`)), conditions)
+	drop()
 	// The API server takes two of one type, and neither may become the other.
 	for _, was := range [][2]corev1.ConditionStatus{{corev1.ConditionFalse, corev1.ConditionTrue}, {corev1.ConditionFalse, corev1.ConditionFalse}} {
 		doubled := []corev1.PodCondition{{Type: corev1.PodReady, Status: was[0]}, {Type: corev1.PodReady, Status: was[1]}}
@@ -444,6 +457,7 @@ func TestPolicy_TheControllerChangesNothingOfAPodButItsConditions(t *testing.T) 
 		{[]corev1.PodConditionType{corev1.PodInitialized, corev1.PodReady, corev1.PodReady}, ""},
 		{[]corev1.PodConditionType{corev1.PodReady, corev1.PodInitialized, corev1.PodReady}, conditions},
 	} {
+		drop()
 		got, err := c.admin.CoreV1().Pods(tenant).Get(ctx, p.Name, metav1.GetOptions{})
 		require.NoError(t, err)
 		got.Status.Conditions = nil
@@ -459,6 +473,7 @@ func TestPolicy_TheControllerChangesNothingOfAPodButItsConditions(t *testing.T) 
 		}
 		assert.Contains(t, refusal(err), tc.want, "%v", err)
 	}
+	drop()
 	before, err := c.admin.CoreV1().Pods(tenant).Get(ctx, p.Name, metav1.GetOptions{})
 	require.NoError(t, err)
 	before.Status.Conditions = []corev1.PodCondition{{Type: corev1.PodReady, Status: corev1.ConditionFalse}}
@@ -472,6 +487,38 @@ func TestPolicy_TheControllerChangesNothingOfAPodButItsConditions(t *testing.T) 
 	assert.True(t, apierrors.IsForbidden(err))
 	_, err = controller.CoreV1().Pods("default").List(ctx, metav1.ListOptions{})
 	assert.True(t, apierrors.IsForbidden(err))
+}
+
+func TestPolicy_OnlyTheControllerWritesItsConditions(t *testing.T) {
+	ctx, c := t.Context(), shared
+	_, controller := c.as(t, controllerAccount, "")
+	p := c.worker(t, "only-the-controller")
+	patch := func(kube kubernetes.Interface, body string, dryRun []string) error {
+		_, err := kube.CoreV1().Pods(tenant).Patch(ctx, p.Name, types.StrategicMergePatchType, []byte(body), metav1.PatchOptions{DryRun: dryRun}, "status")
+		return err
+	}
+	ours := `{"status":{"conditions":[{"type":"oom.actions-gateway.com/runner","status":"True","reason":%q}]}}`
+	enforced(t, func() error { return patch(c.admin, fmt.Sprintf(ours, "Forged"), dry) })
+
+	require.NoError(t, patch(controller, fmt.Sprintf(ours, "ContainerLimit"), nil))
+	const want = "only the oom-reporter controller writes a pod condition of oom.actions-gateway.com"
+	for name, body := range map[string]string{
+		"its reason":            fmt.Sprintf(ours, "AbovePodsLimit"),
+		"its status":            `{"status":{"conditions":[{"type":"oom.actions-gateway.com/runner","status":"False"}]}}`,
+		"another of the domain": `{"status":{"conditions":[{"type":"oom.actions-gateway.com/dind","status":"True","reason":"PodLimit"}]}}`,
+		"taking it off":         `{"status":{"conditions":[{"$patch":"delete","type":"oom.actions-gateway.com/runner"}]}}`,
+	} {
+		assert.Contains(t, refusal(patch(c.admin, body, nil)), want, name)
+	}
+	// What a kubelet writes beside it is let through, and keeps it.
+	require.NoError(t, patch(c.admin, `{"status":{"phase":"Failed","conditions":[{"type":"Ready","status":"False","reason":"PodFailed"}]}}`, nil))
+	got, err := c.admin.CoreV1().Pods(tenant).Get(ctx, p.Name, metav1.GetOptions{})
+	require.NoError(t, err)
+	assert.Equal(t, corev1.PodFailed, got.Status.Phase)
+	assert.True(t, slices.ContainsFunc(got.Status.Conditions, func(c corev1.PodCondition) bool {
+		return c.Type == "oom.actions-gateway.com/runner" && c.Reason == "ContainerLimit"
+	}))
+	require.NoError(t, patch(controller, fmt.Sprintf(ours, "PodLimit"), nil), "the controller changes its own")
 }
 
 func TestPolicy_TheControllersEventsCarryItsOwnReasons(t *testing.T) {

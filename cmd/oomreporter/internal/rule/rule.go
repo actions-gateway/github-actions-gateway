@@ -26,6 +26,8 @@ const (
 	AbovePodsLimit Reason = "AbovePodsLimit"
 	// Unknown claims nothing.
 	Unknown Reason = "Unknown"
+	// NoAgent claims nothing either: no agent ran on the pod's node to say.
+	NoAgent Reason = "NoAgent"
 )
 
 // The kernel's log's reasons, where its line names the limit and the counters name none.
