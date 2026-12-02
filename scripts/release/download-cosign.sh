@@ -37,10 +37,10 @@ fi
 expected_sha256() {
 	local key="$1"
 	case "$key" in
-		"v3.1.4 darwin-amd64") echo "9d1e4abe2b6be279ed0d2ff706fde1ccd738747c834e3e6d44039c238867334f" ;;
-		"v3.1.4 darwin-arm64") echo "9f9b8cd557cf2e5b3df3373a00baa005a86b02391e3e06dd0ce37b3a1533d3a4" ;;
-		"v3.1.4 linux-amd64") echo "424e2c97d0b45fd7a6b608a87f090f35633f4c23ece5f092d48bba11aaf4bbfa" ;;
-		"v3.1.4 linux-arm64") echo "ade83b7aac62e131cacfe96d958948b2150cc9efec46a570a2649b8e27dedad2" ;;
+		"v3.1.6 darwin-amd64") echo "a91eebd5824c1d40a2f3fb730a65f470ec0acf99e5c63dc7b79c322eeb9b5549" ;;
+		"v3.1.6 darwin-arm64") echo "0ce6045c42e9f21427b3a8b70d54b130ca35cdd88a38358cc303fc6fec7366ba" ;;
+		"v3.1.6 linux-amd64") echo "318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6" ;;
+		"v3.1.6 linux-arm64") echo "bbb2ebc765f483cf9fac42da8763dddc2b55b350ee12ea0c44a520a6d6d52334" ;;
 		*) return 1 ;;
 	esac
 }

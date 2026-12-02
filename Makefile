@@ -27,7 +27,7 @@ COSIGN_COMPAT  := $(REPO_ROOT)/.build/cosign-compat
 # verifier the publish run signed with. A bump also needs the new platform
 # digests in scripts/release/download-cosign.sh; bump deliberately (see
 # docs/operations/release.md).
-COSIGN_VERSION ?= v3.1.4
+COSIGN_VERSION ?= v3.1.6
 
 KIND_CLUSTER  ?= actions-gateway-e2e
 # KIND_CONFIG defaults to the 2-worker config so all test suites work out of the box.
