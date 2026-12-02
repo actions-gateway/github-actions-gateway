@@ -15,8 +15,8 @@ const (
 	ContainerLimit Reason = "ContainerLimit"
 	// PodLimit is the pod's spec.resources memory limit.
 	PodLimit Reason = "PodLimit"
-	// PodsLimit is the limit all pods on the node share, or one QoS class's.
-	PodsLimit Reason = "PodsLimit"
+	// NodePodsLimit is the limit all pods on the node share, or one QoS class's.
+	NodePodsLimit Reason = "NodePodsLimit"
 	// AbovePods is something above the pods: on an ordinary node, the node's memory.
 	AbovePods Reason = "AbovePods"
 	// Unknown claims nothing.
@@ -27,14 +27,14 @@ const (
 const (
 	LogContainerLimit Reason = "LogContainerLimit"
 	LogPodLimit       Reason = "LogPodLimit"
-	LogPodsLimit      Reason = "LogPodsLimit"
+	LogNodePodsLimit  Reason = "LogNodePodsLimit"
 	LogAbovePods      Reason = "LogAbovePods"
 )
 
 // Log is the kernel's log's reason for r, Unknown for one that names no limit.
 func (r Reason) Log() Reason {
 	switch r {
-	case ContainerLimit, PodLimit, PodsLimit, AbovePods:
+	case ContainerLimit, PodLimit, NodePodsLimit, AbovePods:
 		return "Log" + r
 	}
 	return Unknown
@@ -60,7 +60,7 @@ func OfLevel(l cgroup.Level, podLimit bool) Reason {
 		}
 		return ContainerLimit
 	case cgroup.QoSLevel, cgroup.RootLevel:
-		return PodsLimit
+		return NodePodsLimit
 	case cgroup.Above:
 		return AbovePods
 	}
@@ -96,7 +96,7 @@ func Decide(r cgroup.Rise, podLimit bool) Reason {
 	case !r.Confirmed:
 		return Unknown
 	case inside+r.Pod == 0 && r.Pods > 0 && r.Pods >= r.GroupKills+r.Peers && !r.RecentOwn:
-		return PodsLimit
+		return NodePodsLimit
 	case inside+r.Pod+r.Pods == 0 && !r.Recent:
 		return AbovePods
 	}

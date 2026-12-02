@@ -21,7 +21,7 @@ import (
 // R8 is the runner at its own limit. The kernel's lines were read in batches, so they say which
 // limits were met and not when.
 func TestDecide_NamesNoOtherLimitThanTheKernelOnGKE(t *testing.T) {
-	const u, p, c = Unknown, PodsLimit, ContainerLimit
+	const u, p, c = Unknown, NodePodsLimit, ContainerLimit
 	for run, want := range map[string]struct{ kernel, inotify, poll []Reason }{
 		// The collector's containers kill one process each, and are not told apart from a
 		// neighbour's kill.

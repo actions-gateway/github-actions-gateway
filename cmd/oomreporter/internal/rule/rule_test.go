@@ -160,8 +160,8 @@ func TestDecide_OneKillWhereverTheSamplesFall(t *testing.T) {
 		"the container's, in a limited pod": {death(pod, runner, containerOOM(pod, runner)), true, ContainerLimit, false},
 		"a one-container pod's cap":         {death(pod, runner, podOOM(pod)), false, ContainerLimit, false},
 		"the pod's limit":                   {death(pod, runner, podOOM(pod)), true, PodLimit, false},
-		"the limit all pods share":          {death(pod, runner, podsOOM), true, PodsLimit, false},
-		"the QoS class's":                   {death(pod, runner, qosOOM), true, PodsLimit, false},
+		"the limit all pods share":          {death(pod, runner, podsOOM), true, NodePodsLimit, false},
+		"the QoS class's":                   {death(pod, runner, qosOOM), true, NodePodsLimit, false},
 		"the node's memory":                 {death(pod, runner), true, AbovePods, false},
 		"a limit met again as it dies":      {death(pod, runner, podOOM(pod), podOOM(pod)), true, PodLimit, false},
 		"the container's, and it goes":      {append(death(pod, runner, containerOOM(pod, runner)), goes(pod, runner)), false, ContainerLimit, true},
@@ -217,7 +217,7 @@ func TestDecide_TwoLimitsAtOnceIsNeverTheWrongOne(t *testing.T) {
 	}{
 		"two containers, two limits": {
 			then(death(pod, runner, podOOM(pod)), death(pod, sidecar, podsOOM)), time.Millisecond, 0,
-			map[string]Reason{runner: PodLimit, sidecar: PodsLimit}},
+			map[string]Reason{runner: PodLimit, sidecar: NodePodsLimit}},
 		"one at the pod's, one at the node's": {
 			then(death(pod, runner, podOOM(pod)), death(pod, sidecar)), time.Millisecond, 0,
 			map[string]Reason{runner: PodLimit, sidecar: AbovePods}},
@@ -229,7 +229,7 @@ func TestDecide_TwoLimitsAtOnceIsNeverTheWrongOne(t *testing.T) {
 			map[string]Reason{runner: AbovePods}},
 		"both at the shared limit, the reports overlapping": {
 			[]event{podsOOM, podsOOM, killed(peer, runner), whole(peer, runner), killed(pod, runner), whole(pod, runner)},
-			100 * time.Millisecond, 0, map[string]Reason{runner: PodsLimit}},
+			100 * time.Millisecond, 0, map[string]Reason{runner: NodePodsLimit}},
 		"a nested kill just before this at the node's": {
 			then(nested, death(pod, runner)), 100 * time.Millisecond, 0,
 			map[string]Reason{runner: AbovePods}},
@@ -250,7 +250,7 @@ func TestDecide_TwoLimitsAtOnceIsNeverTheWrongOne(t *testing.T) {
 			map[string]Reason{runner: ContainerLimit}},
 		"its own waiting, another's kill at the shared limit, and a neighbour's allocation there": {
 			then([]event{containerOOM(pod, runner)}, death(pod, sidecar, podsOOM), wait, death(pod, runner, podsOOM)), 50 * time.Millisecond, 0,
-			map[string]Reason{runner: ContainerLimit, sidecar: PodsLimit}},
+			map[string]Reason{runner: ContainerLimit, sidecar: NodePodsLimit}},
 		"its own waiting, another's kill at the pod's, and one more there": {
 			then([]event{containerOOM(pod, runner)}, death(pod, sidecar, podOOM(pod)), wait, death(pod, runner, podOOM(pod))), 50 * time.Millisecond, 0,
 			map[string]Reason{runner: ContainerLimit, sidecar: PodLimit}},
@@ -292,7 +292,7 @@ func TestDecide_TwoLimitsAtOnceIsNeverTheWrongOne(t *testing.T) {
 			map[string]Reason{runner: PodLimit, sidecar: AbovePods}},
 		"a nested kill, then this at the shared limit": {
 			then(nested, death(pod, runner, podsOOM)), 100 * time.Millisecond, 0,
-			map[string]Reason{runner: PodsLimit}},
+			map[string]Reason{runner: NodePodsLimit}},
 		"a nested kill well before this at the node's": {
 			then(nested, wait, death(pod, runner)), 3 * time.Second, 0b110,
 			map[string]Reason{runner: AbovePods}},
@@ -322,7 +322,7 @@ func TestDecide_TwoLimitsAtOnceIsNeverTheWrongOne(t *testing.T) {
 }
 
 func TestDecide_ANestedKillHidesNoLimitAboveIt(t *testing.T) {
-	for want, limit := range map[Reason]event{PodLimit: podOOM(pod), PodsLimit: podsOOM} {
+	for want, limit := range map[Reason]event{PodLimit: podOOM(pod), NodePodsLimit: podsOOM} {
 		events := then([]event{nestedOOM(pod), nestedKill(pod)}, death(pod, runner, limit))
 		r := observe(events, every(100*time.Millisecond), 1<<len(events)-1, 0)[pod]
 		require.Len(t, r, 1)
@@ -342,14 +342,14 @@ func TestDecide_CannotTellAnotherLimitsAllocation(t *testing.T) {
 		mask   uint
 		want   Reason
 	}{
-		"a neighbour's before its kill":      {[]event{podsOOM, killed(pod, runner), whole(pod, runner), killed(peer, runner), whole(peer, runner)}, 0, 0b11111, PodsLimit},
-		"a neighbour's two for its one kill": {then(death(peer, runner, podsOOM, podsOOM), death(pod, runner)), 0, 0b111111, PodsLimit},
-		"of a neighbour gone unread":         {then(death(peer, runner, podsOOM), gone, death(pod, runner)), 0, 0b110001, PodsLimit},
+		"a neighbour's before its kill":      {[]event{podsOOM, killed(pod, runner), whole(pod, runner), killed(peer, runner), whole(peer, runner)}, 0, 0b11111, NodePodsLimit},
+		"a neighbour's two for its one kill": {then(death(peer, runner, podsOOM, podsOOM), death(pod, runner)), 0, 0b111111, NodePodsLimit},
+		"of a neighbour gone unread":         {then(death(peer, runner, podsOOM), gone, death(pod, runner)), 0, 0b110001, NodePodsLimit},
 		"its own, waiting":                   {then([]event{containerOOM(pod, runner)}, death(pod, runner)), 0, 0b111, ContainerLimit},
 		"of a cgroup in the pod never sampled, and it goes": {
 			then(unseen, death(pod, runner), []event{goes(pod, runner)}), 0, 0b0001, ContainerLimit},
 		"the shared limit's, a minute after its own": {
-			then([]event{containerOOM(pod, runner)}, wait, wait, wait, death(pod, runner, podsOOM)), 30 * time.Second, 0b1001111, PodsLimit},
+			then([]event{containerOOM(pod, runner)}, wait, wait, wait, death(pod, runner, podsOOM)), 30 * time.Second, 0b1001111, NodePodsLimit},
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := observe(tc.events, every(cmp.Or(tc.gap, 100*time.Millisecond)), tc.mask, 0)[pod]
@@ -365,7 +365,7 @@ func TestDecide_TwoReadsThatAgreeAreBothAnswered(t *testing.T) {
 	out := observe(both, every(time.Millisecond), 0, 0)
 	for _, uid := range []string{pod, peer} {
 		require.Len(t, out[uid], 1)
-		assert.Equal(t, PodsLimit, Decide(out[uid][0], false), uid)
+		assert.Equal(t, NodePodsLimit, Decide(out[uid][0], false), uid)
 	}
 }
 
@@ -410,7 +410,7 @@ func TestDecide_AgreesWithTheKernelOnTheRecordedKills(t *testing.T) {
 		"podown", "pod"+uid(1), "podlim", "pod"+uid(2), "podtop", "pod"+uid(3),
 		"containerd-own", "containerd-"+id(1), "containerd-lim", "containerd-"+id(2), "containerd-top", "containerd-"+id(3)),
 		func(line string) bool { return strings.Contains(line, uid(2)) })
-	assert.Equal(t, []Reason{ContainerLimit, PodLimit, PodsLimit}, want)
+	assert.Equal(t, []Reason{ContainerLimit, PodLimit, NodePodsLimit}, want)
 	assert.Equal(t, want, got)
 }
 
@@ -439,8 +439,8 @@ func TestDecide_AgreesWithTheKernelOnTheKindKills(t *testing.T) {
 			},
 		},
 		"worker2": {
-			kernel: []Reason{PodsLimit, PodsLimit, nestedLimit, PodsLimit},
-			got:    []Reason{PodsLimit, PodsLimit, PodsLimit},
+			kernel: []Reason{NodePodsLimit, NodePodsLimit, nestedLimit, NodePodsLimit},
+			got:    []Reason{NodePodsLimit, NodePodsLimit, NodePodsLimit},
 		},
 	} {
 		t.Run(worker, func(t *testing.T) {
@@ -602,7 +602,7 @@ func kernelsReason(line string, podLimit bool) Reason {
 	case strings.Contains(base, "-pod"):
 		return PodLimit
 	case strings.HasSuffix(base, "kubepods.slice"):
-		return PodsLimit
+		return NodePodsLimit
 	case base == "kubelet.slice":
 		return AbovePods
 	}
@@ -638,8 +638,8 @@ func TestOfLevel_NamesTheLimitTheKernelsLineDoes(t *testing.T) {
 		{cgroup.InPod, true, ContainerLimit},
 		{cgroup.PodLevel, false, ContainerLimit},
 		{cgroup.PodLevel, true, PodLimit},
-		{cgroup.QoSLevel, false, PodsLimit},
-		{cgroup.RootLevel, true, PodsLimit},
+		{cgroup.QoSLevel, false, NodePodsLimit},
+		{cgroup.RootLevel, true, NodePodsLimit},
 		{cgroup.Above, false, AbovePods},
 		{0, false, Unknown},
 	} {
@@ -649,7 +649,7 @@ func TestOfLevel_NamesTheLimitTheKernelsLineDoes(t *testing.T) {
 
 func TestLog_NamesTheLogsReasonAndBack(t *testing.T) {
 	for counters, log := range map[Reason]Reason{
-		ContainerLimit: LogContainerLimit, PodLimit: LogPodLimit, PodsLimit: LogPodsLimit, AbovePods: LogAbovePods,
+		ContainerLimit: LogContainerLimit, PodLimit: LogPodLimit, NodePodsLimit: LogNodePodsLimit, AbovePods: LogAbovePods,
 	} {
 		assert.Equal(t, log, counters.Log())
 		assert.Equal(t, counters, log.Counters())

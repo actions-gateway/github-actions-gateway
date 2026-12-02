@@ -567,7 +567,7 @@ func TestObserve_WaitsForThePodToCountAKillAboveItThatAContainerOfItHas(t *testi
 }
 
 // A kill of none of its processes follows an allocation that met no limit of it.
-func TestObserve_WaitsForAnAllocationMetAfterOneAtThePodsLimit(t *testing.T) {
+func TestObserve_WaitsForAnAllocationMetAfterOneAtTheNodePodsLimit(t *testing.T) {
 	of := func(root, peer uint64, e Events) Sample {
 		return Sample{Root: Events{OOM: root}, Pods: map[string]Pod{
 			burstableUID:  {Subtree: e, Containers: map[string]Events{runnerID: e}},

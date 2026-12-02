@@ -217,7 +217,7 @@ type ActionsGatewaySpec struct {
 	// for the runner's condition to name a limit, and then handles the kill by
 	// that limit:
 	//
-	// PodLimit, PodsLimit or AbovePods: the pod's own limit ran out, or memory
+	// PodLimit, NodePodsLimit or AbovePods: the pod's own limit ran out, or memory
 	// above the pod did. No limit is raised and no automatic re-run is requested.
 	// An EvictionRerunWithheld Event says which limit ran out, and
 	// actions_gateway_eviction_rerun_withheld_total counts the kill with

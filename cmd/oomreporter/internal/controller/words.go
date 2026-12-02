@@ -23,14 +23,14 @@ const reasonProcess = eventPrefix + "ProcessKilled"
 var words = withLog(map[rule.Reason]string{
 	rule.ContainerLimit: "The container's own memory limit ran out, or those of the pod's containers together.",
 	rule.PodLimit:       "The memory limit in the pod's spec.resources ran out.",
-	rule.PodsLimit:      "The memory limit that all pods of the node share ran out, or that of those of this pod's QoS class.",
+	rule.NodePodsLimit:  "The memory limit that all pods of the node share ran out, or that of those of this pod's QoS class.",
 	rule.AbovePods:      "No limit of the pod's or the pods' ran out: memory ran out above them, which on an ordinary node is the node's.",
 	rule.Unknown:        "Which limit ran out is not known.",
 })
 
 // withLog adds the words of the kernel's log's reasons to those of the counters'.
 func withLog(words map[rule.Reason]string) map[rule.Reason]string {
-	for _, r := range []rule.Reason{rule.ContainerLimit, rule.PodLimit, rule.PodsLimit, rule.AbovePods} {
+	for _, r := range []rule.Reason{rule.ContainerLimit, rule.PodLimit, rule.NodePodsLimit, rule.AbovePods} {
 		words[r.Log()] = wordsLog + words[r]
 	}
 	return words

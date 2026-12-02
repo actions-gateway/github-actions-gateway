@@ -37,7 +37,7 @@ func TestJudge_TheLogAnswersWhereTheCountersDoNot(t *testing.T) {
 		"one the agent was late for":   {pod(dead("runner", 1, killedAt)), []report.Kill{late}, []report.Line{line(1, cgroup.InPod, killedAt)}, rule.LogContainerLimit},
 		"the pod's cgroup, no limit":   {pod(dead("runner", 1, killedAt)), nil, []report.Line{line(1, cgroup.PodLevel, killedAt)}, rule.LogContainerLimit},
 		"the pod's cgroup, its limit":  {withPodLimit(pod(dead("runner", 1, killedAt))), nil, []report.Line{line(1, cgroup.PodLevel, killedAt)}, rule.LogPodLimit},
-		"the QoS class's":              {pod(dead("runner", 1, killedAt)), nil, []report.Line{line(1, cgroup.QoSLevel, killedAt)}, rule.LogPodsLimit},
+		"the QoS class's":              {pod(dead("runner", 1, killedAt)), nil, []report.Line{line(1, cgroup.QoSLevel, killedAt)}, rule.LogNodePodsLimit},
 		"above the pods":               {pod(dead("runner", 1, killedAt)), nil, []report.Line{line(1, cgroup.Above, killedAt.Add(time.Second))}, rule.LogAbovePods},
 		"two lines that agree":         {pod(dead("runner", 1, killedAt)), nil, []report.Line{line(1, cgroup.Above, killedAt), line(1, cgroup.Above, killedAt)}, rule.LogAbovePods},
 		"no line: as with it off":      {pod(dead("runner", 1, killedAt)), []report.Kill{late}, nil, rule.Unknown},
@@ -117,8 +117,8 @@ func TestCondition_ALogsReasonReplacesNothingButUnknown(t *testing.T) {
 }
 
 func TestCondition_ALogsReasonIsTrueAndSaysItIsTheLogs(t *testing.T) {
-	c, _ := verdict{ended: ended{name: "runner", id: id(1), at: killedAt}, reason: rule.LogPodsLimit, weak: true}.condition(pod(), killedAt)
+	c, _ := verdict{ended: ended{name: "runner", id: id(1), at: killedAt}, reason: rule.LogNodePodsLimit, weak: true}.condition(pod(), killedAt)
 	assert.Equal(t, corev1.ConditionTrue, c.Status)
-	assert.Equal(t, "LogPodsLimit", c.Reason)
-	assert.True(t, strings.HasPrefix(c.Message, wordsLog+words[rule.PodsLimit]), c.Message)
+	assert.Equal(t, "LogNodePodsLimit", c.Reason)
+	assert.True(t, strings.HasPrefix(c.Message, wordsLog+words[rule.NodePodsLimit]), c.Message)
 }

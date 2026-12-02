@@ -61,10 +61,10 @@ func TestOOMReasonWait_WaitsForTheRunnersReason(t *testing.T) {
 	f.watch(t)
 	f.requireNothing(t)
 
-	f.say(t, runnerContainer, "PodsLimit")
+	f.say(t, runnerContainer, "NodePodsLimit")
 	assert.True(t, f.p.OOMReasonEndsWait(f.live(t)))
 	f.watch(t)
-	f.requireWithheldAbove(t, oomReasonWords["PodsLimit"])
+	f.requireWithheldAbove(t, oomReasonWords["NodePodsLimit"])
 }
 
 // TestOOMReasonWait_EndsOnlyOnANamedLimit: Unknown, a reason the kernel log alone gave, one
@@ -73,9 +73,9 @@ func TestOOMReasonWait_WaitsForTheRunnersReason(t *testing.T) {
 func TestOOMReasonWait_EndsOnlyOnANamedLimit(t *testing.T) {
 	for _, tc := range []struct{ name, container, reason string }{
 		{"unknown", runnerContainer, "Unknown"},
-		{"a reason from the kernel log alone", runnerContainer, "LogPodsLimit"},
-		{"a reason it does not know", runnerContainer, "SomebodySaysPodsLimit"},
-		{"another container's reason", "dind", "PodsLimit"},
+		{"a reason from the kernel log alone", runnerContainer, "LogNodePodsLimit"},
+		{"a reason it does not know", runnerContainer, "SomebodySaysNodePodsLimit"},
+		{"another container's reason", "dind", "NodePodsLimit"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newReasonFixture(t, nil)
@@ -105,12 +105,12 @@ func TestOOMReasonWait_ByReason(t *testing.T) {
 	}{
 		{"its own limit is retried, and says so", "ContainerLimit", nil, false, oomReasonWords["ContainerLimit"]},
 		{"the pod's limit", "PodLimit", nil, true, oomReasonWords["PodLimit"]},
-		{"the pods' limit", "PodsLimit", nil, true, oomReasonWords["PodsLimit"]},
+		{"the pods' limit", "NodePodsLimit", nil, true, oomReasonWords["NodePodsLimit"]},
 		{"above the pods", "AbovePods", nil, true, oomReasonWords["AbovePods"]},
 		{"above the pods, on a set whose profile derives no limit", "AbovePods",
 			func(p *corev1.Pod) { delete(p.Annotations, AnnotationSizingProfile) }, true, oomReasonWords["AbovePods"]},
-		{"above the pods, on a runner with no limit", "PodsLimit",
-			func(p *corev1.Pod) { p.Spec.Containers[0].Resources.Limits = nil }, true, oomReasonWords["PodsLimit"]},
+		{"above the pods, on a runner with no limit", "NodePodsLimit",
+			func(p *corev1.Pod) { p.Spec.Containers[0].Resources.Limits = nil }, true, oomReasonWords["NodePodsLimit"]},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newReasonFixture(t, func(p *corev1.Pod) {
@@ -142,7 +142,7 @@ func TestOOMReasonWait_ByReason(t *testing.T) {
 // reason.
 func TestOOMReasonWait_RecordChangesNothing(t *testing.T) {
 	for _, mode := range []OOMKillReasonsMode{"", OOMKillReasonsRecord} {
-		f := newReasonFixture(t, func(p *corev1.Pod) { *p = *saying(p, runnerContainer, "PodsLimit") })
+		f := newReasonFixture(t, func(p *corev1.Pod) { *p = *saying(p, runnerContainer, "NodePodsLimit") })
 		f.p.OOMKillReasons = mode
 		assert.False(t, f.p.OOMReasonEndsWait(f.live(t)))
 		_, waiting := f.p.awaitingOOMReason(f.live(t), f.clock.now())
