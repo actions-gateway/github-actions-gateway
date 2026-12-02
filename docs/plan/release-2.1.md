@@ -59,6 +59,19 @@ What the `v2.1.0` tag waits for, per the [scope-ledger convention](../developmen
 Q1406 and Q1407 ride; the `rides` cells on Q1315 and Q1316 mark punted rows.** `v2.1.0` follows `v2.0.0`, so nothing here waits on anything but its own row and the 2.0 tag.
 The ledger takes a row for each item that merges onto the released surface before the tag.
 
+## Pre-flight
+
+Every verdict below was measured at `d491aef68`, `main`'s tip after #2538 merged, on 2026-12-01, for `v2.1.0-rc.1`.
+
+| Check | Verdict |
+|---|---|
+| Version | `scripts/release/semver-floor.sh v2.0.1`: floor `MINOR`, set by 28 commits touching the released surface, the 12 `feat` among them the reporter, `oomKillReasons` and the recovery checks. |
+| `main` green | `scripts/release/check-gates-green.sh`: 0 gates not green, 9 path-skipped in the merge queue. `60cb70c4c` ran every gate in full but security-scan's `report` job, which runs only on a schedule, and `check-artifact-unchanged.sh 60cb70c4c origin/main` found none of the 14 files changed since on the released surface. |
+| Vulnerability policy | `scripts/release/check-vuln-policy.sh origin/main` passes, on scheduled scan run 46776278115 of 2026-12-02 00:08 UTC; two CVEs in `build-runner`'s Docker binaries are excused until 2026-12-17. |
+| Local gate | `make check` exit 0 on a branch at `d491aef68`, with no failure line in its output. |
+| Gating rows | Q1436 alone carries `2.1-gate`, and it is read on this candidate's dogfood validation. |
+| Notes | [Drafted](../releases/v2.1.0.md) and interrogated: Q1119's shipped change is a refactor and left the fixes, and the CRD step was corrected to the release asset the upgrade page applies. |
+
 ## Why the rows added since gate
 
 One heading per row or set, in ID order.
