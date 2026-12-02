@@ -23,6 +23,7 @@ import (
 
 	"github.com/actions-gateway/github-actions-gateway/oomreporter/internal/cgroup"
 	"github.com/actions-gateway/github-actions-gateway/oomreporter/internal/report"
+	"github.com/actions-gateway/github-actions-gateway/oomreporter/internal/rule"
 )
 
 const ownNamespace = "oom-reporter"
@@ -55,7 +56,7 @@ func newWorld(t *testing.T, objects ...client.Object) *world {
 		},
 	}
 	c := fake.NewClientBuilder().WithObjects(objects...).WithStatusSubresource(&corev1.Pod{}).
-		WithIndex(&corev1.Pod{}, uidIndex, byUID).WithInterceptorFuncs(w.funcs).Build()
+		WithIndex(&corev1.Pod{}, uidIndex, byUID).WithIndex(&corev1.Pod{}, nodeIndex, byNode).WithInterceptorFuncs(w.funcs).Build()
 	w.Reconciler = &Reconciler{Client: c, Namespace: ownNamespace, Agents: agentLabels, Now: func() time.Time { return w.now }}
 	return w
 }
@@ -179,7 +180,7 @@ func TestReconcile_AConditionThatDiffersIsWrittenAgain(t *testing.T) {
 		sameTransiton bool
 	}{
 		"for another kill of one reason": {own(killedAt, 2), "ContainerLimit", corev1.ConditionTrue, true},
-		"of another reason":              {above(killedAt, 1), "AbovePods", corev1.ConditionTrue, true},
+		"of another reason":              {above(killedAt, 1), "AbovePodsLimit", corev1.ConditionTrue, true},
 		"that claims nothing":            {above(killedAt, 2), "Unknown", corev1.ConditionUnknown, false},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -199,7 +200,7 @@ func TestReconcile_AConditionThatDiffersIsWrittenAgain(t *testing.T) {
 func TestReconcile_AConditionOfOursThatAnotherChangedIsWrittenAgain(t *testing.T) {
 	for name, change := range map[string]func(c *corev1.PodCondition){
 		"its status":  func(c *corev1.PodCondition) { c.Status = corev1.ConditionFalse },
-		"its reason":  func(c *corev1.PodCondition) { c.Reason = "AbovePods" },
+		"its reason":  func(c *corev1.PodCondition) { c.Reason = "AbovePodsLimit" },
 		"its message": func(c *corev1.PodCondition) { c.Message = "the node's" },
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -415,7 +416,7 @@ func TestWriteEvent_OneForEachReason(t *testing.T) {
 	for _, e := range w.eventsNow(t) {
 		reasons = append(reasons, e.Reason)
 	}
-	assert.ElementsMatch(t, []string{"OOMAbovePods", "OOMContainerLimit"}, reasons)
+	assert.ElementsMatch(t, []string{"OOMAbovePodsLimit", "OOMContainerLimit"}, reasons)
 }
 
 func TestWriteEvent_OneForEachEndOfAContainer(t *testing.T) {
@@ -481,11 +482,11 @@ func TestReconcile_WaitsForTheNextReportWhereOnlyTheTimeTells(t *testing.T) {
 	}{
 		"at once":                              {0, []report.Kill{first}, hold, nil},
 		"until then":                           {hold - time.Millisecond, []report.Kill{first}, time.Millisecond, nil},
-		"from then on":                         {hold, []report.Kill{first}, 0, []string{"AbovePods"}},
+		"from then on":                         {hold, []report.Kill{first}, 0, []string{"AbovePodsLimit"}},
 		"what its counts show does not":        {0, []report.Kill{next}, 0, []string{"ContainerLimit"}},
 		"nor what those of it and others show": {0, []report.Kill{first, next}, 0, []string{"ContainerLimit"}},
 		"by a clock a little behind":           {-hold, []report.Kill{first}, holdMost, nil},
-		"not by one far behind":                {-hold - time.Millisecond, []report.Kill{first}, 0, []string{"AbovePods"}},
+		"not by one far behind":                {-hold - time.Millisecond, []report.Kill{first}, 0, []string{"AbovePodsLimit"}},
 		"another's says nothing of it":         {hold, []report.Kill{dind}, 0, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -618,7 +619,7 @@ func TestEventName_IsAName(t *testing.T) {
 	assert.NotContains(t, name, ".-")
 	assert.NotEqual(t, name, eventName(p, "spec.containers{dind}", id(1), "OOMUnknown"))
 	assert.NotEqual(t, name, eventName(p, "spec.containers{runner}", id(2), "OOMUnknown"))
-	assert.NotEqual(t, name, eventName(p, "spec.containers{runner}", id(1), "OOMAbovePods"))
+	assert.NotEqual(t, name, eventName(p, "spec.containers{runner}", id(1), "OOMAbovePodsLimit"))
 	p.UID = "another"
 	assert.NotEqual(t, name, eventName(p, "spec.containers{runner}", id(1), "OOMUnknown"))
 }
@@ -815,4 +816,50 @@ func TestReconcile_ALateKillSaysThatNoLimitInsideRanOut(t *testing.T) {
 	require.Len(t, c, 1)
 	assert.Equal(t, corev1.ConditionUnknown, c[0].Status)
 	assert.Contains(t, c[0].Message, "Which limit ran out is not known. No limit of the pod's, or of a container's, ran out with it. It ended at")
+}
+
+func TestReconcile_SaysANodeHasNoAgent(t *testing.T) {
+	w := newWorld(t, pod(dead("runner", 1, killedAt)))
+	w.reconcile(t, "node-a")
+	got := w.podNow(t)
+	require.Len(t, got.Status.Conditions, 1)
+	c := got.Status.Conditions[0]
+	assert.Equal(t, corev1.PodConditionType(Domain+"/runner"), c.Type)
+	assert.Equal(t, corev1.ConditionUnknown, c.Status)
+	assert.Equal(t, string(rule.NoAgent), c.Reason)
+	events := w.eventsNow(t)
+	require.Len(t, events, 1)
+	assert.Equal(t, eventPrefix+string(rule.NoAgent), events[0].Reason)
+	assert.Empty(t, w.reports(t), "no report for a node with no agent")
+
+	w.writes = nil
+	w.reconcile(t, "node-a")
+	assert.Empty(t, w.writes, "said once")
+}
+
+func TestReconcile_SaysNoAgentOnlyWhereNothingElseCan(t *testing.T) {
+	said := pod(dead("runner", 1, killedAt))
+	said.Status.Conditions = []corev1.PodCondition{{
+		Type: Domain + "/runner", Status: corev1.ConditionTrue, Reason: string(rule.ContainerLimit),
+		Message: "It ended, container ID " + id(1) + ".",
+	}}
+	for name, objects := range map[string][]client.Object{
+		"a node with an agent":     {agentOn("node-a"), pod(dead("runner", 1, killedAt))},
+		"a node whose agent left":  {reportOf(t, "node-a"), pod(dead("runner", 1, killedAt))},
+		"a container already said": {said},
+		"a pod still running":      {pod(alive("runner", 1))},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t, objects...)
+			w.reconcile(t, "node-a")
+			for _, c := range w.podNow(t).Status.Conditions {
+				assert.NotEqual(t, string(rule.NoAgent), c.Reason)
+			}
+		})
+	}
+
+	w := newWorld(t, pod(dead("runner", 1, killedAt)))
+	w.Namespaces = map[string]bool{"team-b": true}
+	w.reconcile(t, "node-a")
+	assert.Empty(t, w.writes, "a namespace it does not write to")
 }

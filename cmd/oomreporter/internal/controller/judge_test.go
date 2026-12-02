@@ -108,9 +108,9 @@ func TestJudge_NamesTheContainer(t *testing.T) {
 			pod(dead("runner", 1, killedAt), dead("dind", 2, killedAt)), []report.Kill{own(killedAt, 2)}, []string{"dind ContainerLimit"}},
 		"and both where both did": {
 			pod(dead("runner", 1, killedAt), dead("dind", 2, killedAt)), []report.Kill{own(killedAt, 1, 2)}, []string{"runner ContainerLimit", "dind ContainerLimit"}},
-		"that ended then":           {pod(dead("runner", 1, killedAt), alive("dind", 2)), []report.Kill{above(killedAt, 1)}, []string{"runner AbovePods"}},
-		"that ended a while before": {pod(dead("runner", 1, killedAt.Add(-endedWithin-time.Second))), []report.Kill{above(killedAt, 1)}, []string{"runner AbovePods"}},
-		"that ended a while after":  {pod(dead("runner", 1, killedAt.Add(endedWithin))), []report.Kill{above(killedAt, 1)}, []string{"runner AbovePods"}},
+		"that ended then":           {pod(dead("runner", 1, killedAt), alive("dind", 2)), []report.Kill{above(killedAt, 1)}, []string{"runner AbovePodsLimit"}},
+		"that ended a while before": {pod(dead("runner", 1, killedAt.Add(-endedWithin-time.Second))), []report.Kill{above(killedAt, 1)}, []string{"runner AbovePodsLimit"}},
+		"that ended a while after":  {pod(dead("runner", 1, killedAt.Add(endedWithin))), []report.Kill{above(killedAt, 1)}, []string{"runner AbovePodsLimit"}},
 		"not one that ended long before": {
 			pod(dead("runner", 1, killedAt.Add(-endedWithin-2*time.Second))), []report.Kill{above(killedAt, 1)}, nil},
 		"not one that ended long after": {pod(dead("runner", 1, killedAt.Add(endedWithin+time.Second))), []report.Kill{above(killedAt, 1)}, nil},
@@ -139,7 +139,7 @@ func TestJudge_NamesTheContainer(t *testing.T) {
 				s := dead("dind", 2, killedAt)
 				s.State.Terminated.Reason = "Error"
 				return s
-			}()), []report.Kill{own(killedAt, 2), above(killedAt, 1)}, []string{"runner AbovePods"}},
+			}()), []report.Kill{own(killedAt, 2), above(killedAt, 1)}, []string{"runner AbovePodsLimit"}},
 		"not one that ended as another thing": {
 			pod(func() corev1.ContainerStatus {
 				s := dead("runner", 1, killedAt)
@@ -148,7 +148,7 @@ func TestJudge_NamesTheContainer(t *testing.T) {
 			}()), []report.Kill{own(killedAt, 1), above(killedAt, 1)}, nil},
 		"one of two that ended, by a file": {
 			pod(dead("runner", 1, killedAt), dead("dind", 2, killedAt)), []report.Kill{own(killedAt, 1), above(killedAt, 1)},
-			[]string{"runner ContainerLimit", "dind AbovePods"}},
+			[]string{"runner ContainerLimit", "dind AbovePodsLimit"}},
 		"of two that ended, for neither": {
 			pod(dead("runner", 1, killedAt), dead("dind", 2, killedAt)), []report.Kill{above(killedAt, 1)}, []string{"runner Unknown", "dind Unknown"}},
 		"of two killed, for neither": {
@@ -159,7 +159,7 @@ func TestJudge_NamesTheContainer(t *testing.T) {
 			pod(dead("runner", 1, killedAt)), []report.Kill{above(killedAt, 1), kill(killedAt, cgroup.Rise{Confirmed: true, GroupKills: 1, Pod: 1})},
 			[]string{"runner Unknown"}},
 		"of two kills that may be its, with one limit": {
-			pod(dead("runner", 1, killedAt)), []report.Kill{above(killedAt, 1), above(killedAt.Add(time.Second), 1)}, []string{"runner AbovePods"}},
+			pod(dead("runner", 1, killedAt)), []report.Kill{above(killedAt, 1), above(killedAt.Add(time.Second), 1)}, []string{"runner AbovePodsLimit"}},
 		"that was made again, for the one before": {
 			pod(func() corev1.ContainerStatus {
 				s := alive("dind", 3)
@@ -171,7 +171,7 @@ func TestJudge_NamesTheContainer(t *testing.T) {
 				s := dead("dind", 3, later)
 				s.LastTerminationState.Terminated = over(2, killedAt)
 				return s
-			}()), []report.Kill{own(killedAt, 2), above(later, 1)}, []string{"dind AbovePods"}},
+			}()), []report.Kill{own(killedAt, 2), above(later, 1)}, []string{"dind AbovePodsLimit"}},
 		"of its file, told by its going":               {pod(dead("runner", 1, killedAt), alive("dind", 2)), []report.Kill{inferred(3)}, []string{"runner ContainerLimit"}},
 		"not where another's cgroup is the pod's":      {pod(dead("runner", 1, killedAt), alive("dind", 2)), []report.Kill{inferred(4)}, []string{"runner Unknown"}},
 		"whose one process was killed, and that ended": {pod(dead("runner", 1, killedAt)), []report.Kill{kill(killedAt, cgroup.Rise{Confirmed: true, Singles: 1, Containers: []string{id(1)}})}, []string{"runner Unknown"}},
@@ -330,8 +330,8 @@ func TestJudge_SaysWhetherALimitInsideRanOutWithALateKill(t *testing.T) {
 func TestWords_EveryReasonHasItsOwn(t *testing.T) {
 	seen := map[string]bool{}
 	for _, r := range []rule.Reason{
-		rule.ContainerLimit, rule.PodLimit, rule.PodsLimit, rule.AbovePods, rule.Unknown,
-		rule.LogContainerLimit, rule.LogPodLimit, rule.LogPodsLimit, rule.LogAbovePods,
+		rule.ContainerLimit, rule.PodLimit, rule.PodsLimit, rule.SliceLimit, rule.NodeLimit, rule.AbovePodsLimit, rule.Unknown, rule.NoAgent,
+		rule.LogContainerLimit, rule.LogPodLimit, rule.LogPodsLimit, rule.LogSliceLimit, rule.LogNodeLimit, rule.LogAbovePodsLimit,
 	} {
 		assert.NotEmpty(t, words[r])
 		assert.False(t, seen[words[r]])

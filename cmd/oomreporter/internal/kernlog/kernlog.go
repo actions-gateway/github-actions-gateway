@@ -18,9 +18,9 @@ type Kill struct {
 	// At is the line's stamp, since the kernel's boot; Stamped is whether it has one.
 	At      time.Duration
 	Stamped bool
-	// Constraint is the kernel's, such as CONSTRAINT_MEMCG.
+	// Constraint is the kernel's, such as CONSTRAINT_MEMCG or Global.
 	Constraint string
-	// Limit is the path of the cgroup whose limit ran out, "" where it was the node's.
+	// Limit is the path of the cgroup whose limit ran out, "" where none's did.
 	Limit string
 	// Victim is the path of the killed process's cgroup.
 	Victim string
@@ -29,6 +29,8 @@ type Kill struct {
 	UID    int64
 	// Group is the path of the cgroup killed whole with it, "" where none was named.
 	Group string
+	// Headed is whether the kill's header was read, which says the kill was not made by hand.
+	Headed bool
 }
 
 // Each refusal of a line.
@@ -39,13 +41,19 @@ var (
 	ErrForm       = errors.New("not a kill's line in full")
 	ErrPath       = errors.New("a path without a leading /")
 	ErrOutside    = errors.New("the victim is not inside the cgroup whose limit it names")
+	ErrManual     = errors.New("a kill made by hand, with SysRq f, and not for want of memory")
 )
+
+// Global is the constraint of a kill where the node's memory ran out, and not a cgroup's, a
+// cpuset's or a memory policy's set of its memory nodes (constrained_alloc, Linux v6.12).
+const Global = "CONSTRAINT_NONE"
 
 const (
 	killTag     = "oom-kill:"
 	groupHead   = "Tasks in "
 	groupTail   = " are going to be killed due to memory.oom.group set"
 	kernelInfo  = 6
+	kernelWarn  = 4
 	constraintK = "constraint="
 	globalOOM   = ",global_oom"
 	oomMemcg    = ",oom_memcg="
@@ -57,10 +65,13 @@ const (
 var keys = []string{",nodemask=", ",cpuset=", ",mems_allowed=", ",task_memcg=", ",task=", ",pid=", ",uid="}
 
 var constraints = map[string]bool{
-	"CONSTRAINT_NONE": true, "CONSTRAINT_CPUSET": true, "CONSTRAINT_MEMORY_POLICY": true, "CONSTRAINT_MEMCG": true,
+	Global: true, "CONSTRAINT_CPUSET": true, "CONSTRAINT_MEMORY_POLICY": true, "CONSTRAINT_MEMCG": true,
 }
 
 var (
+	// header is dump_header's line, which the kill's own follows under oom_lock: the comm of
+	// the task that allocated, at most 15 bytes, then the order, -1 where SysRq asked for it.
+	header   = regexp.MustCompile(`^.{0,15} invoked oom-killer: gfp_mask=0x[0-9a-f]+\(.*\), order=(-?\d+), oom_score_adj=-?\d+$`)
 	prefix   = regexp.MustCompile(`^<(\d+)>(?:\[ *(\d+)\.(\d{6})\])?(\[ *[TC]\d+\])?`)
 	nodeList = regexp.MustCompile(`^(?:\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*)?$`)
 	digits   = regexp.MustCompile(`^\d+$`)
@@ -70,16 +81,22 @@ var (
 // Read returns the kills in buf, a whole READ_ALL, in its order, and why each line that
 // starts as a kill's was refused.
 func Read(buf string) (kills []Kill, refused []error) {
-	open := -1
+	open, order := -1, ""
 	for line := range strings.SplitSeq(buf, "\n") {
 		priority, at, stamped, text, ok := split(line)
 		if !ok {
 			continue
 		}
 		switch {
+		case priority == kernelWarn && header.MatchString(text):
+			order = header.FindStringSubmatch(text)[1]
 		case strings.HasPrefix(text, killTag):
 			open = -1
 			k, err := parseKill(priority, text)
+			if err == nil && order == "-1" {
+				err = ErrManual
+			}
+			k.Headed, order = order != "", ""
 			if err != nil {
 				refused = append(refused, err)
 				continue

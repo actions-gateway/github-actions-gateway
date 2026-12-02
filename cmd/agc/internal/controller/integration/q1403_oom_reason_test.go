@@ -49,7 +49,7 @@ func TestV2_RunnerSet_ScaleSet_AReasonOutlivesItsWorker(t *testing.T) {
 			ExitCode: 137, Reason: "OOMKilled", FinishedAt: metav1.Now()}}}}
 	require.NoError(t, k8sClient.Status().Update(ctx, &pod))
 	pod.Status.Conditions = append(pod.Status.Conditions, corev1.PodCondition{Type: "oom.actions-gateway.com/runner",
-		Status: corev1.ConditionTrue, Reason: "AbovePods", LastTransitionTime: metav1.Now()})
+		Status: corev1.ConditionTrue, Reason: "AbovePodsLimit", LastTransitionTime: metav1.Now()})
 	require.NoError(t, k8sClient.Status().Update(ctx, &pod))
 	require.NoError(t, client.IgnoreNotFound(k8sClient.Delete(ctx, &pod, client.GracePeriodSeconds(0))))
 
@@ -89,6 +89,6 @@ func TestV2_RunnerSet_ScaleSet_AReasonOutlivesItsWorker(t *testing.T) {
 		}
 		return ""
 	}
-	assert.Eventually(t, func() bool { return reason() == "AbovePods" }, 20*time.Second, 50*time.Millisecond,
+	assert.Eventually(t, func() bool { return reason() == "AbovePodsLimit" }, 20*time.Second, 50*time.Millisecond,
 		"the record holds the limit the condition named")
 }

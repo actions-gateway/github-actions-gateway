@@ -36,7 +36,7 @@ func oomContainer(name, id string) corev1.ContainerStatus {
 // saying is pod with the reporter's condition for container, in place of one it had.
 func saying(pod *corev1.Pod, container, reason string) *corev1.Pod {
 	status := corev1.ConditionTrue
-	if reason == "Unknown" {
+	if reason == "Unknown" || reason == "NoAgent" {
 		status = corev1.ConditionUnknown
 	}
 	return withCondition(pod, "oom.actions-gateway.com/"+container, reason, status)
@@ -86,13 +86,18 @@ const killedWithNoReason = `Job "build" of run 900 failed on worker worker-runne
 // gone before the job is red.
 func TestOOMReason_IsSaidBesideTheKill(t *testing.T) {
 	for reason, words := range map[string]string{
-		"ContainerLimit": "the container's own memory limit ran out, or those of the pod's containers together",
-		"PodLimit":       "the memory limit in the pod's spec.resources ran out",
-		"PodsLimit":      "the memory limit that the node's pods share ran out, or that of those of one QoS class",
-		"AbovePods":      "memory ran out above the pods, which on an ordinary node is the node's",
-		"Unknown":        "which limit ran out is not known",
-		"LogPodLimit":    "by the kernel's log alone, the memory limit in the pod's spec.resources ran out",
-		"LogAbovePods":   "by the kernel's log alone, memory ran out above the pods, which on an ordinary node is the node's",
+		"ContainerLimit":    "the container's own memory limit ran out, or those of the pod's containers together",
+		"PodLimit":          "the memory limit in the pod's spec.resources ran out",
+		"PodsLimit":         "the memory limit that the node's pods share ran out, or that of those of one QoS class",
+		"AbovePodsLimit":    "memory ran out above the pods, at a cgroup's limit, the node's, or some of its memory nodes'",
+		"SliceLimit":        "the memory limit of a cgroup above the pods ran out",
+		"NodeLimit":         "the node's memory as a whole ran out",
+		"Unknown":           "which limit ran out is not known",
+		"NoAgent":           "which limit ran out is not known, since no reporter's agent runs on its node",
+		"LogPodLimit":       "by the kernel's log alone, the memory limit in the pod's spec.resources ran out",
+		"LogAbovePodsLimit": "by the kernel's log alone, memory ran out above the pods, at a cgroup's limit, the node's, or some of its memory nodes'",
+		"LogNodeLimit":      "by the kernel's log alone, the node's memory as a whole ran out",
+		"LogSliceLimit":     "by the kernel's log alone, the memory limit of a cgroup above the pods ran out",
 	} {
 		t.Run(reason, func(t *testing.T) {
 			pod := oomWorker()
@@ -112,14 +117,14 @@ func TestOOMReason_IsSaidBesideTheKill(t *testing.T) {
 // TestOOMReason_IsSaidInTheLog: the log's faults have the words, and keep them where the
 // Event's length gives them up.
 func TestOOMReason_IsSaidInTheLog(t *testing.T) {
-	s := &workerSnapshot{Pod: "worker-runner-1", Containers: []containerSnapshot{{Name: runnerContainer, OOMReason: "AbovePods"}}}
+	s := &workerSnapshot{Pod: "worker-runner-1", Containers: []containerSnapshot{{Name: runnerContainer, OOMReason: "AbovePodsLimit"}}}
 	_, p, target := flakyFixture(t)
 	for _, job := range []string{"build", strings.Repeat("j", 1000)} {
 		var log bytes.Buffer
 		p.reportFailedJob(target, "900", job, "", s, []string{"pod Failed", s.Containers[0].oomFault()}, slog.New(slog.NewJSONHandler(&log, nil)))
 		var line struct{ Faults []string }
 		require.NoError(t, json.Unmarshal(log.Bytes(), &line))
-		assert.Equal(t, []string{"pod Failed", "container runner OOMKilled (a pod condition says memory ran out above the pods, which on an ordinary node is the node's)"}, line.Faults)
+		assert.Equal(t, []string{"pod Failed", "container runner OOMKilled (a pod condition says memory ran out above the pods, at a cgroup's limit, the node's, or some of its memory nodes')"}, line.Faults)
 	}
 	assert.NotContains(t, target.messages[1], "a pod condition says", "the second Event is too long for them")
 }
@@ -189,17 +194,24 @@ func TestOOMReason_TheFirstForAContainerStands(t *testing.T) {
 		said []string
 		want string
 	}{
-		{"one reason then another", []string{"AbovePods", "ContainerLimit"}, "AbovePods"},
+		{"one reason then another", []string{"AbovePodsLimit", "ContainerLimit"}, "AbovePodsLimit"},
 		{"a reason then Unknown", []string{"PodLimit", "Unknown"}, "PodLimit"},
 		{"Unknown then a reason", []string{"Unknown", "PodsLimit"}, "PodsLimit"},
-		{"Unknown, a reason, another", []string{"Unknown", "PodsLimit", "AbovePods"}, "PodsLimit"},
+		{"Unknown, a reason, another", []string{"Unknown", "PodsLimit", "AbovePodsLimit"}, "PodsLimit"},
 		{"Unknown twice", []string{"Unknown", "Unknown"}, "Unknown"},
 		{"Unknown, then no condition", []string{"Unknown", ""}, "Unknown"},
 		{"the log's over Unknown", []string{"Unknown", "LogPodsLimit"}, "LogPodsLimit"},
+		{"the log's over NoAgent", []string{"NoAgent", "LogPodsLimit"}, "LogPodsLimit"},
+		{"a limit over NoAgent", []string{"NoAgent", "PodsLimit"}, "PodsLimit"},
 		{"the counters' over the log's", []string{"LogPodsLimit", "ContainerLimit"}, "ContainerLimit"},
-		{"not the log's over the counters'", []string{"PodLimit", "LogAbovePods"}, "PodLimit"},
-		{"not Unknown over the log's", []string{"LogAbovePods", "Unknown"}, "LogAbovePods"},
-		{"not another log's over the log's", []string{"LogAbovePods", "LogPodLimit"}, "LogAbovePods"},
+		{"not the log's over the counters'", []string{"PodLimit", "LogAbovePodsLimit"}, "PodLimit"},
+		{"the node's, the counters' over the log's", []string{"LogNodeLimit", "NodeLimit"}, "NodeLimit"},
+		{"a placed rung over AbovePodsLimit", []string{"AbovePodsLimit", "SliceLimit"}, "SliceLimit"},
+		{"the node over AbovePodsLimit", []string{"AbovePodsLimit", "NodeLimit"}, "NodeLimit"},
+		{"not AbovePodsLimit over a placed rung", []string{"NodeLimit", "AbovePodsLimit"}, "NodeLimit"},
+		{"not a placed rung over another limit", []string{"PodsLimit", "SliceLimit"}, "PodsLimit"},
+		{"not Unknown over the log's", []string{"LogAbovePodsLimit", "Unknown"}, "LogAbovePodsLimit"},
+		{"not another log's over the log's", []string{"LogAbovePodsLimit", "LogPodLimit"}, "LogAbovePodsLimit"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			pod := oomWorker()
@@ -230,12 +242,12 @@ func TestOOMReason_TheFirstForAContainerStands(t *testing.T) {
 func TestOOMReason_IsOfOneContainerID(t *testing.T) {
 	pod, other := oomWorker(), oomWorker()
 	other.Status.ContainerStatuses[0].State.Terminated.ContainerID = "containerd://other"
-	_, reasons := failedWith(t, pod, saying(other, runnerContainer, "AbovePods"), saying(pod, runnerContainer, "PodLimit"))
+	_, reasons := failedWith(t, pod, saying(other, runnerContainer, "AbovePodsLimit"), saying(pod, runnerContainer, "PodLimit"))
 	assert.Equal(t, map[string]string{runnerContainer: "PodLimit"}, reasons, "another ID's reason is not added, and is not the first")
 
 	other = oomWorker()
 	other.Name = "worker-of-the-same-runner-name"
-	_, reasons = failedWith(t, pod, saying(other, runnerContainer, "AbovePods"))
+	_, reasons = failedWith(t, pod, saying(other, runnerContainer, "AbovePodsLimit"))
 	assert.Empty(t, reasons, "nor another pod's")
 
 	pod.Status.ContainerStatuses[0].State.Terminated.ContainerID = ""
@@ -274,7 +286,7 @@ func TestOOMReason_IsCarriedOverAWorkersReads(t *testing.T) {
 		change func(*corev1.Pod)
 		want   map[string]string
 	}{
-		{"another reason by its end", func(pod *corev1.Pod) { *pod = *saying(pod, "dind", "AbovePods") }, map[string]string{"dind": "PodLimit"}},
+		{"another reason by its end", func(pod *corev1.Pod) { *pod = *saying(pod, "dind", "AbovePodsLimit") }, map[string]string{"dind": "PodLimit"}},
 		{"its status dropped by then", func(pod *corev1.Pod) {
 			dind(pod).State, pod.Status.Conditions = corev1.ContainerState{}, nil
 		}, map[string]string{"dind": "PodLimit"}},

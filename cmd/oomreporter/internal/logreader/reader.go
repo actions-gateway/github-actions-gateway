@@ -74,7 +74,10 @@ func (r *Reader) line(k kernlog.Kill, wall time.Time, boot time.Duration) (repor
 	if !k.Stamped || !group.Exact {
 		return report.Line{}, false
 	}
-	level := cgroup.Above
+	level := cgroup.Unplaced
+	if k.Constraint == kernlog.Global && k.Headed {
+		level = cgroup.Node
+	}
 	if k.Limit != "" {
 		limit, _ := cgroup.Locate(r.Root, k.Limit)
 		level = limit.Level

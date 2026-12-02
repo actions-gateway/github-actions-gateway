@@ -65,7 +65,7 @@ The log is not more complete, it is complete about different things:
 | The pod's cgroup went before it was read | Nothing | Named, as the first row |
 | A `memory_localevents` node | Nothing | Named, by the log alone |
 | A `singleProcessOOMKill` node | `Unknown` | Still `Unknown`: the line names a process, and not whether its container ended by it |
-| `AbovePods` | One reason for the node's memory and for a slice above the pods | The same reason, and the message says which: a slice, all of the node's memory, or one set of its memory nodes, which the line's `constraint` tells apart (read, `constrained_alloc`) |
+| `AbovePodsLimit` | One reason for the node's memory and for a slice above the pods | `SliceLimit` for a slice's limit, a `CONSTRAINT_MEMCG` line whose `oom_memcg` is above the pods' root; `NodeLimit` for all of the node's memory, a line with `global_oom` and `constraint=CONSTRAINT_NONE`; `AbovePodsLimit` for one set of the node's memory nodes, a cpuset's or a memory policy's, which may not be above the pods at all (read, `constrained_alloc`) |
 | More than ten kills on the node in five seconds | Unaffected | The rest have no line. The limit is one for the whole node, so a job that loops can drop a neighbour's, and a line is dropped too where two kills contend for it (read, `oom_kill_process` and `___ratelimit`) |
 | Another CPU prints between the pieces of a line | Unaffected | That line is refused, as a split one: a piece joins its line only where the last record is the same caller's (read, `vprintk_store`). How often is not measured |
 | A kill in a Kata guest | Nothing | Nothing: it is the guest's log |
@@ -79,16 +79,17 @@ A node-wide kill prints every process on the node first (read, `dump_tasks`), so
 |---|---|---|
 | A reason | The same, or no line | The counters' |
 | A reason | Another | The counters'; the message and the Event say what the line names |
-| `Unknown`, or nothing | A reason | `LogContainerLimit`, `LogPodLimit`, `LogPodsLimit` or `LogAbovePods` |
+| `AbovePodsLimit` | A slice's limit, or the node's memory | `SliceLimit` or `NodeLimit`: the line narrows it, and both say memory ran out above the pods |
+| `Unknown`, or nothing | A reason | `LogContainerLimit`, `LogPodLimit`, `LogPodsLimit`, `LogSliceLimit`, `LogNodeLimit` or `LogAbovePodsLimit` |
 | `Unknown`, or nothing | No line | As with the option off |
 
-The log adds words and never takes an answer away.
+The log adds words, or narrows `AbovePodsLimit` to the rung it places, and never takes an answer away.
 `Unknown` in the second row would: PR 7 raises and re-runs on it, so a line a job forged about its own pod would give it back the raise D3 withholds.
-The third row is where the option adds an answer, and it has names of its own so that a reader can tell.
+The fourth row is where the option adds an answer, and it has names of its own so that a reader can tell.
 **The AGC never acts on a `Log` reason.** To PR 7 it is no condition at all, and it does not end [the wait](#timing), since a forged line can be there before the counters' answer.
 A counters' reason replaces a `Log` one for the same container ID, and a `Log` one replaces nothing but `Unknown`.
-PR 6's record can say it, with four more sets of words.
-A reader that does not know the names takes them as `Unknown`, as it does any other, and PR 7's wait ends only on the four counters' names that name a limit.
+PR 6's record can say it, with six more sets of words.
+A reader that does not know the names takes them as `Unknown`, as it does any other, and PR 7's wait ends only on the six counters' names that name a limit, `SliceLimit` and `NodeLimit` among them, which PR 7 handles as `AbovePodsLimit`.
 
 **Both witnesses go through [the rule](#the-rule).** The kernel names a cgroup, and the limit it stands for is a question for the pod's spec: for every one-container worker it is expected to name the pod's slice (read, `ResourceConfigForPod`), which is `ContainerLimit` there and `PodLimit` only where the spec sets one.
 So the reader sends the cgroup's level (in the pod, the pod's own, the QoS slice or the pods' root, above them), and the controller applies the same rows to it.
@@ -106,7 +107,7 @@ The container must be the one the line's `task_memcg` is in, `OOMKilled` with ex
 It has no service-account token: the pod mounts none by default, and the agent's is projected into the agent's container alone.
 It hands the agent numbers over a socket the two share, a pod UID, a container ID, the level of the cgroup that ran out, a time, and never text.
 The agent makes the socket writable by its group alone, which the reader is in, since a uid 0 with no `CAP_DAC_OVERRIDE` is held to the socket's mode (measured on the kind lane: `connect: permission denied` without it).
-The report marks them as the log's, so a taken-over reader can make a `Log` reason, or a sentence beside a counters' reason, for its own node's pods, and take neither away.
+The report marks them as the log's, so a taken-over reader can make a `Log` reason, a sentence beside a counters' reason, or `SliceLimit` or `NodeLimit` out of the counters' `AbovePodsLimit`, for its own node's pods, and take none away; the AGC handles those three alike.
 It reads at start, when a counter rises, and every few seconds, which is what finds a kill no counter showed.
 
 `/dev/kmsg` would be the better stream: it numbers its records, so a lost one shows, and escapes a newline inside one, where `syslog(2)` gives neither (read, `msg_add_ext_text` and `record_print_text`).
@@ -132,7 +133,8 @@ Two ways are left:
   - where a key appears twice; one with both `global_oom` and `oom_memcg` is refused by the form, since the kernel prints one of the two after `mems_allowed`, except a node-wide line where `oom_memcg=` sits in a cgroup's name, which is still the kernel's line about its own victim;
   - where `constraint=CONSTRAINT_MEMCG` and an `oom_memcg` do not come together (read, `constrained_alloc`);
   - that does not end in `,task=…,pid=…,uid=…`, or prints a path as `(name too long)` or without a leading `/`;
-  - whose victim is not inside the cgroup whose limit it names, which is where the kernel takes a victim from.
+  - whose victim is not inside the cgroup whose limit it names, which is where the kernel takes a victim from;
+  - whose header, the `<4>` line `dump_header` prints before it, says `order=-1`: a kill SysRq `f` asked for, which says nothing about memory.
 
   A refused line is no line, so the counters stand, and each refusal has a fixture.
   What is left is a false line about the job's own pod, or from such a privileged job about any pod.
@@ -170,7 +172,7 @@ The agent therefore sends numbers, and the controller, which has the spec, appli
 | The pod's `.local` `oom`, and `spec.resources` sets no memory limit | `ContainerLimit` | The containers' limits together, which for one container is its own |
 | The pod's `.local` `oom`, and `spec.resources` sets one | `PodLimit` | The pod-level limit |
 | Neither; `.local` `oom` of its QoS slice or the pods' root | `PodsLimit` | The limit all pods share: the node's capacity less its reservations, a little above allocatable (read, `getNodeAllocatableInternalAbsolute`) |
-| None of these, and no `oom` inside the pod that the kill could be for | `AbovePods` | Something above the pods; on an ordinary node, the node's memory |
+| None of these, and no `oom` inside the pod that the kill could be for | `AbovePodsLimit` | Something above the pods: a slice's limit, or the node's memory, which the kernel's line alone tells apart (`SliceLimit`, `NodeLimit`) |
 | More than one, or a first read later than the kill | `Unknown` | Nothing is claimed |
 
 Readings behind it (kind's measured for this design, the others reported):
@@ -183,7 +185,7 @@ Readings behind it (kind's measured for this design, the others reported):
 | The pod's | 0 | 1 | 0, 0 | The pod |
 | `kubepods`' | 0 | 0 | 0, 1 | `kubepods` |
 | `kubepods`', on kind | 0 | 0 | 0, and 2 or 3 for each of three kills | `kubepods` |
-| A slice above `kubepods`, on kind | 0 | 0 | 0, 0 | That slice |
+| A slice above `kubepods`, on kind | 0 | 0 | 0, 0, and the slice's own 1 | That slice |
 
 The last is one reading, of a limit put on the slice above the pods' root for a few seconds.
 Nothing has filled a node: Q1316's R2 lost it, and [its second run](q1316-dogfood-reproduction.md#the-second-run) drops that fill and reads a kill at `kubepods`' limit.
@@ -204,9 +206,19 @@ A nested group that does ask for it, such as a nested kind node inside a job, ca
 
 Twelve constraints keep the inference from claiming too much:
 
-- **A rise in the pod's host-side count is required.** `AbovePods` is reached by elimination, so without this a kill the node never made would read as the node's.
+- **A rise in the pod's host-side count is required.** `AbovePodsLimit` is reached by elimination, so without this a kill the node never made would read as the node's.
   Under Kata the kill happens in the guest (recall), where every host counter stays still; that kill gets no condition.
-- **`AbovePods` is not called "node memory".** A limit on a slice above the pods' root would read the same.
+- **`AbovePodsLimit` is not called "node memory".** A limit on a slice above the pods' root would read the same.
+  Only the kernel's line tells them apart: it names the slice in `oom_memcg` for a slice's limit, `SliceLimit`, and prints `global_oom` and no `oom_memcg` where no cgroup's limit ran out, with `constraint=CONSTRAINT_NONE` where no cpuset or memory policy narrowed the memory nodes, `NodeLimit` (read, `dump_oom_victim`, `mem_cgroup_print_oom_context` and `constrained_alloc`, Linux v6.8 and v6.12).
+  The slice's line is recorded on kind; no `global_oom` line has been recorded anywhere, so the reader's tests use one built from that source.
+  A kill made by hand with SysRq `f` prints the same line though memory did not run out, and a privileged job can make one; its header, `dump_header`'s `… invoked oom-killer: …, order=-1, …`, tells it apart, since SysRq asks at order -1 and the kernel at 0 or more (read, `moom_callback` and `is_sysrq_oom`, not run).
+  The header and the kill's line print in one rate-limited block under `oom_lock`, so no other OOM report comes between them, though another CPU's messages can (read); all 18 kills in a kind node's 6.12.76 `dmesg` had their own header, 90 to 100 lines before the kill's line (measured on a live node; the committed captures keep only kill lines).
+  So the reader takes the last header before a line as that kill's: `order=-1` refuses the line, and a node-wide line with no header reads `AbovePodsLimit`.
+  A `<4>` record of job-chosen text with a newline in it could sit between a header and its kill (reasoned; no such message found), and at worst makes a SysRq kill read `NodeLimit` or refuses a real line, neither of which changes what the AGC does.
+  The condition does not name the slice: the reader hands on numbers and no text, and a `privileged-dind` job can name a slice with `--cgroup-parent`.
+  The counters cannot stand in for it: the root has no `memory.events` (read, `CFTYPE_NOT_ON_ROOT`; measured on Docker Desktop's 6.12.76), and a node's kill raises `oom` in no cgroup (read: only `mem_cgroup_oom` and `memory_max_write` raise it, both at a cgroup's limit), so it reads as no slice's limit rising, a negative the agent sees only where it can read every cgroup above the pods.
+  On kind it cannot: the node is a container whose cgroup namespace hides the cgroups above it, and the root it sees has a `memory.events` of its own (measured), so a limit there would read as the node's.
+  A slice's limit is a positive rise instead: kind's lane left `kubelet.slice`'s `.local` at `oom 1` after its kill there (measured), and the agent does not read above the pods' root, so the counters write `AbovePodsLimit` and only the line says `SliceLimit` ([Q1461](../queue/Q1461.md)).
   The kubelet's own `SystemOOM` Event on the Node corroborates it: that Event is raised only where the parsed line gave the limit's cgroup as `/`, which is the parser's value for a line with no `oom_memcg` (read, `oom_watcher_linux.go` and cAdvisor's `oomparser.go`).
 - **A zero is conclusive without a baseline; a one is not.** The counters are cumulative from the pod's start, so a pod `oom` of 0 says no limit of it or inside it ever ran out, whenever the agent started, and not which one above it did.
   A 1 may be an earlier nested kill, so only a rise across the kill counts.
@@ -215,7 +227,7 @@ Twelve constraints keep the inference from claiming too much:
   What stands above the pod is taken from the first of the two samples, since more by the second is a neighbour's.
 - **A pod's counts are taken from before an allocation that may still kill.** The kernel prints its report between the allocation and the kill, so a sample can fall between them, and counts that started there would miss the limit.
   So the agent keeps the earlier sample until the kill shows, or for 5 seconds (a guess, for reading 3 to set).
-  A kill with no limit beside it, within a minute of one given up on, is `Unknown` and not `AbovePods`.
+  A kill with no limit beside it, within a minute of one given up on, is `Unknown` and not `AbovePodsLimit`.
   So is one at the pod's limit or the pods', within a minute of an allocation left out that may have met the pod's own limit or a container's: that container's kill may be this one.
   The allocation behind a kill already answered is left out too, so a pod's second kill within a minute, at its own or the pods' limit, is `Unknown`.
   A worker's runner does not restart, so this costs a sidecar's kill and other pods'.
@@ -276,7 +288,7 @@ Each shape below needs a second limit to run out at the same moment, or a spare 
 | Killed at its own limit more than a minute after the allocation, with one at its pod's or the pods' limit beside it | `PodLimit` or `PodsLimit` | **No raise, no re-run** | Raise and re-run |
 | Killed above the pod, its file gone, just after a limit ran out in a cgroup of the pod, its own or one another tenant's job put there, that came and went between two samples | `ContainerLimit` | **Raise and re-run, as today** | No raise |
 | Killed in a way the agent did not see, and within 6 seconds the kubelet removes the pod's cgroups, the agent restarts, and a job with the host's view of the tree has a kill in a copy of them | Whichever limit it filled | Follows that | Nothing to go on (reasoned, not run) |
-| Killed at its own limit within 6 seconds of another container's kill above the pod, whose end the status no longer names, and reported more than 10 seconds after its own end, or never | `AbovePods` | **No raise, no re-run** | Raise and re-run |
+| Killed at its own limit within 6 seconds of another container's kill above the pod, whose end the status no longer names, and reported more than 10 seconds after its own end, or never | `AbovePodsLimit` | **No raise, no re-run** | Raise and re-run |
 | Killed at its own limit, its `oom` raised between the read of the container's file and the read of the pod's in one sample, its file then gone, with one at the pods' limit beside it | `PodsLimit` | **No raise, no re-run** | Raise and re-run |
 
 So of the shapes known, four can withhold a raise and a re-run that were right.
@@ -423,7 +435,7 @@ A field a later API server adds to a pod's status is the controller's to change 
 | A person with `pods/status` from a role the platform added. On GKE `roles/container.developer` is one: it includes `container.pods.updateStatus` ([Google's role reference](https://docs.cloud.google.com/iam/docs/roles-permissions/container), 2026-11-24), and no Kubernetes role shows it | Yes | Yes | No |
 | A job that has escaped onto its node: the kubelet's credentials create Events and patch its own pods' status (read, `NodeRules` and `noderestriction`) | Yes, on any pod | Yes, for that node's pods | Yes, its node's |
 | A taken-over agent | Through a report, for its node's pods | The same | Its node's |
-| A taken-over log reader, with the option on | A sentence, or a `Log` reason's, for its node's pods | A `Log` reason for its node's pods, over `Unknown` or nothing | What the agent takes from its socket |
+| A taken-over log reader, with the option on | A sentence, or a `Log` reason's, for its node's pods | A `Log` reason for its node's pods, over `Unknown` or nothing, or `SliceLimit` or `NodeLimit` over `AbovePodsLimit`, which the AGC handles alike | What the agent takes from its socket |
 | A taken-over controller | Yes, with its own reasons | Yes, for any pod in its namespaces, and only its domain | Yes |
 
 So the AGC acts on the condition and never on the Event, repeats it only as [attributed words](#reading-it), and R9 holds where no tenant has `pods/status`, which the operator's page has to name, with the GKE permission.
@@ -500,7 +512,7 @@ The agent's part was under 0.1 s on kind, from the first rise it read to its ans
 |---|---|---|
 | `ContainerLimit` | Raise and re-run, or a withhold, naming no cause | The same actions, and the text says the limit ran out |
 | `PodLimit` | The same; a raise is held to the pod's limit, and withheld as `own_limit` where that is no raise (Q1402) | No raise, no re-run; the Event says the pod's limit |
-| `PodsLimit`, `AbovePods` | Raise and re-run, or `own_limit`; the kill can open the set's breaker | No raise, not counted by the breaker, and D3 |
+| `PodsLimit`, `SliceLimit`, `NodeLimit`, `AbovePodsLimit` | Raise and re-run, or `own_limit`; the kill can open the set's breaker | No raise, not counted by the breaker, and D3 |
 | `Unknown`, a `Log` reason, or none in time | Today's | Today's, with Q1400's text |
 | Any, on a runner with no limit | A log line, no Event | An Event that names the reason |
 
@@ -509,7 +521,7 @@ That is why the raise goes at once, and the re-run is a separate question.
 
 ### D3: the re-run
 
-For `PodsLimit` and `AbovePods`, three options:
+For `PodsLimit`, `SliceLimit`, `NodeLimit` and `AbovePodsLimit`, three options:
 
 | Option | What it leaves |
 |---|---|
@@ -531,11 +543,11 @@ The plan carries what is known so that a later one starts from it.
 | A neighbour over its request fills the pods' limit; this pod is within its request | `PodsLimit` | No |
 | This pod, over its own request, fills it | `PodsLimit` | Yes, or its sizing profile's |
 | Another pod of the same tenant, over its request, fills it | `PodsLimit` | Yes |
-| The job's own Docker containers, outside its pod's cgroup, fill the node (Q1396, measured on `kindest/node:v1.35.5`) | `AbovePods`: by default they do not count against the pods' limit | Yes |
+| The job's own Docker containers, outside its pod's cgroup, fill the node (Q1396, measured on `kindest/node:v1.35.5`) | `AbovePodsLimit`, or `SliceLimit` or `NodeLimit` by the kernel's line: by default they do not count against the pods' limit | Yes |
 | The same, started with `--cgroup-parent` under the pods' root | `PodsLimit`, with every pod within its request (reasoned, not run) | Yes |
-| A system daemon, or the node sized too small | `AbovePods` | No, and nothing tells it from a job's containers |
+| A system daemon, or the node sized too small | `AbovePodsLimit`, or `SliceLimit` or `NodeLimit` by the kernel's line | No, and nothing tells it from a job's containers |
 
-So `AbovePods` could never qualify, and `PodsLimit` would need at least:
+So `SliceLimit`, `NodeLimit` and `AbovePodsLimit` could never qualify, and `PodsLimit` would need at least:
 
 - **No tenant pod on the node that fails Pod Security `baseline`**, unless its runtime class is on an operator's list of sandboxes.
   A `hostPath` on the cgroup tree or `hostPID` gives the same reach with no privileged container, and a runtime class's name proves nothing (reasoned).
@@ -557,9 +569,9 @@ That run settles whether the counters hold on GKE, which is what 2.1 needs of it
 | Workload | What it would say | Standing |
 |---|---|---|
 | `baseline` or `restricted` runner, `Burstable` or `Guaranteed` | Any reason | Rule unmeasured on GKE |
-| `privileged-dind`, job's own containers | Nothing when one of those is killed at its own limit: it is outside every pod (Q1396). When they fill the node, the runner's kill reads `AbovePods`, or `PodsLimit` under a `--cgroup-parent` | Location measured on kind |
+| `privileged-dind`, job's own containers | Nothing when one of those is killed at its own limit: it is outside every pod (Q1396). When they fill the node, the runner's kill reads `AbovePodsLimit`, `SliceLimit` or `NodeLimit` with the kernel log, or `PodsLimit` under a `--cgroup-parent` | Location measured on kind |
 | `privileged-dind`, the sidecar killed | Its own condition; the runner's is untouched | To be read |
-| A GPU runner with no memory limit (`BestEffort`) | `PodsLimit` or `AbovePods`; the first thing to say anything about it. Never `ContainerLimit`, since it has none | By the rule |
+| A GPU runner with no memory limit (`BestEffort`) | `PodsLimit`, `SliceLimit`, `NodeLimit` or `AbovePodsLimit`; the first thing to say anything about it. Never `ContainerLimit`, since it has none | By the rule |
 | A pod-level limit | `PodLimit` | Read on kind |
 | Kata | Nothing for a kill in the guest; the virtual machine itself killed by the host reads as any other | Recall; Q1316's R7 |
 | gVisor | `ContainerLimit` or above, by pod; which container is expected to be unclear, since the sandbox is one process tree | Recall; not planned |
