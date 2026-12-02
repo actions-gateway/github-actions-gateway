@@ -70,6 +70,8 @@ Every verdict below was measured at `d491aef68`, `main`'s tip after #2538 merged
 | Vulnerability policy | `scripts/release/check-vuln-policy.sh origin/main` passes, on scheduled scan run 46776278115 of 2026-12-02 00:08 UTC; two CVEs in `build-runner`'s Docker binaries are excused until 2026-12-17. |
 | Local gate | `make check` exit 0 on a branch at `d491aef68`, with no failure line in its output. |
 | Gating rows | Q1436 alone carries `2.1-gate`, and it is read on this candidate's dogfood validation. |
+| API surface | `scripts/release/api-surface-since.sh v2.0.1` plus a review by hand against [api-review.md](../development/api-review.md), since the script does not scan `cmd/oomreporter` or list metric label values (Q1458). `oomKillReasons` passes. Two names were renamed before the cut, `WorkerPodRunnerIdle` to `WorkerPodIdleRunner` (#2539) and `PodsLimit` to `NodePodsLimit` (#2540), and the reporter's pages stopped asserting a node-wide kill nobody has reproduced (#2540). Deferred: a test tying the reporter's reasons to the AGC's copy (Q1457) and the reporter's flag names (Q1459). |
+| Chart READMEs | `make chart-values-docs-check` passes, and every documented default was read against `values.yaml` by hand; the oom-reporter README's node-wide claim is #2540's hedge. |
 | Notes | [Drafted](../releases/v2.1.0.md) and interrogated: Q1119's shipped change is a refactor and left the fixes, and the CRD step was corrected to the release asset the upgrade page applies. |
 
 ## Why the rows added since gate
