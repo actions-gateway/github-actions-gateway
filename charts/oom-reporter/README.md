@@ -1,7 +1,8 @@
 # oom-reporter
 
 Says on a pod which memory limit ran out when one of its containers was killed for memory.
-`OOMKilled` alone does not: the kubelet shows it for the container's own limit, the pod's, the one all pods on the node share, and the node itself.
+`OOMKilled` alone does not: the kubelet shows it for the container's own limit, the pod's, and the one all pods on the node share.
+A kill for the node's own memory is expected to read the same, though none has been reproduced.
 
 It stands alone.
 It needs nothing of the actions-gateway charts, and they neither contain it nor need it.
@@ -15,7 +16,8 @@ A condition of type `oom.actions-gateway.com/<container>`, and an Event with the
 | `ContainerLimit` | The container's own memory limit, or those of the pod's containers together |
 | `PodLimit` | The pod's own limit (`spec.resources`) |
 | `PodsLimit` | The limit all of the node's pods share, or those of the pod's QoS class |
-| `AbovePods` | Memory above the node's pods: on an ordinary node, the node's |
+| `AbovePods` | Memory above the node's pods: a limit on a cgroup above them, or the node's memory as a whole |
+| `NodeLimit` | The node's memory as a whole, which only `kernelLog.enabled` can tell from `AbovePods` |
 | `Unknown` | Not known from the counters. The condition's status is `Unknown` |
 
 The reason names the limit, and not whose memory it was: a job and its neighbours can each fill the limit all pods share, or the node.
@@ -110,7 +112,7 @@ Delete the `oom-report-` ConfigMaps before it, and the controller makes them aga
 | `agent.tolerations` | every taint | As above. |
 | `agent.priorityClassName` | `""` | |
 | `agent.resources` | 50m and 64Mi, limit 128Mi | |
-| `kernelLog.enabled` | `false` | Adds a container to each agent's pod that reads the kernel's out-of-memory lines by `syslog(2)`, as the node's uid 0 in the agent's group with `CAP_SYSLOG` alone, no token and no `hostPath`. The agent keeps what it hands over in its report, and the controller writes a line's limit as a `Log` reason where the counters name none; the gateway acts on no `Log` reason. Taken over, it reads the node's whole kernel log. |
+| `kernelLog.enabled` | `false` | Adds a container to each agent's pod that reads the kernel's out-of-memory lines by `syslog(2)`, as the node's uid 0 in the agent's group with `CAP_SYSLOG` alone, no token and no `hostPath`. The agent keeps what it hands over in its report, and the controller writes a line's limit as a `Log` reason where the counters name none, and `NodeLimit` where the counters read `AbovePods` and the line names the node's memory; the gateway acts on no `Log` reason. Taken over, it reads the node's whole kernel log. |
 | `kernelLog.resources` | 10m and 32Mi, limit 64Mi | |
 | `controller.placement` | `NodeLabel` | `NodeLabel` requires `controller.nodeLabel`. `Taints` requires nothing, and refuses `controller.tolerations`. |
 | `controller.nodeLabel.{key,value}` | `node-restriction.kubernetes.io/oom-reporter`, `controller` | The label. Its key has to be in the `node-restriction.kubernetes.io` namespace. |
