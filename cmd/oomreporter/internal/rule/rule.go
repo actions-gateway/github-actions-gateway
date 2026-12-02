@@ -21,9 +21,9 @@ const (
 	SliceLimit Reason = "SliceLimit"
 	// NodeLimit is the node's whole memory.
 	NodeLimit Reason = "NodeLimit"
-	// AbovePods is memory above the pods that is not placed: a slice's or the node's, which only
+	// AbovePodsLimit is memory above the pods that is not placed: a slice's or the node's, which only
 	// the kernel's log tells apart, or a set of the node's memory nodes.
-	AbovePods Reason = "AbovePods"
+	AbovePodsLimit Reason = "AbovePodsLimit"
 	// Unknown claims nothing.
 	Unknown Reason = "Unknown"
 )
@@ -35,13 +35,13 @@ const (
 	LogPodsLimit      Reason = "LogPodsLimit"
 	LogSliceLimit     Reason = "LogSliceLimit"
 	LogNodeLimit      Reason = "LogNodeLimit"
-	LogAbovePods      Reason = "LogAbovePods"
+	LogAbovePodsLimit Reason = "LogAbovePodsLimit"
 )
 
 // Log is the kernel's log's reason for r, Unknown for one that names no limit.
 func (r Reason) Log() Reason {
 	switch r {
-	case ContainerLimit, PodLimit, PodsLimit, SliceLimit, NodeLimit, AbovePods:
+	case ContainerLimit, PodLimit, PodsLimit, SliceLimit, NodeLimit, AbovePodsLimit:
 		return "Log" + r
 	}
 	return Unknown
@@ -73,7 +73,7 @@ func OfLevel(l cgroup.Level, podLimit bool) Reason {
 	case cgroup.Node:
 		return NodeLimit
 	case cgroup.MemoryNodes:
-		return AbovePods
+		return AbovePodsLimit
 	}
 	return Unknown
 }
@@ -109,7 +109,7 @@ func Decide(r cgroup.Rise, podLimit bool) Reason {
 	case inside+r.Pod == 0 && r.Pods > 0 && r.Pods >= r.GroupKills+r.Peers && !r.RecentOwn:
 		return PodsLimit
 	case inside+r.Pod+r.Pods == 0 && !r.Recent:
-		return AbovePods
+		return AbovePodsLimit
 	}
 	return Unknown
 }

@@ -179,7 +179,7 @@ func TestReconcile_AConditionThatDiffersIsWrittenAgain(t *testing.T) {
 		sameTransiton bool
 	}{
 		"for another kill of one reason": {own(killedAt, 2), "ContainerLimit", corev1.ConditionTrue, true},
-		"of another reason":              {above(killedAt, 1), "AbovePods", corev1.ConditionTrue, true},
+		"of another reason":              {above(killedAt, 1), "AbovePodsLimit", corev1.ConditionTrue, true},
 		"that claims nothing":            {above(killedAt, 2), "Unknown", corev1.ConditionUnknown, false},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -199,7 +199,7 @@ func TestReconcile_AConditionThatDiffersIsWrittenAgain(t *testing.T) {
 func TestReconcile_AConditionOfOursThatAnotherChangedIsWrittenAgain(t *testing.T) {
 	for name, change := range map[string]func(c *corev1.PodCondition){
 		"its status":  func(c *corev1.PodCondition) { c.Status = corev1.ConditionFalse },
-		"its reason":  func(c *corev1.PodCondition) { c.Reason = "AbovePods" },
+		"its reason":  func(c *corev1.PodCondition) { c.Reason = "AbovePodsLimit" },
 		"its message": func(c *corev1.PodCondition) { c.Message = "the node's" },
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -415,7 +415,7 @@ func TestWriteEvent_OneForEachReason(t *testing.T) {
 	for _, e := range w.eventsNow(t) {
 		reasons = append(reasons, e.Reason)
 	}
-	assert.ElementsMatch(t, []string{"OOMAbovePods", "OOMContainerLimit"}, reasons)
+	assert.ElementsMatch(t, []string{"OOMAbovePodsLimit", "OOMContainerLimit"}, reasons)
 }
 
 func TestWriteEvent_OneForEachEndOfAContainer(t *testing.T) {
@@ -481,11 +481,11 @@ func TestReconcile_WaitsForTheNextReportWhereOnlyTheTimeTells(t *testing.T) {
 	}{
 		"at once":                              {0, []report.Kill{first}, hold, nil},
 		"until then":                           {hold - time.Millisecond, []report.Kill{first}, time.Millisecond, nil},
-		"from then on":                         {hold, []report.Kill{first}, 0, []string{"AbovePods"}},
+		"from then on":                         {hold, []report.Kill{first}, 0, []string{"AbovePodsLimit"}},
 		"what its counts show does not":        {0, []report.Kill{next}, 0, []string{"ContainerLimit"}},
 		"nor what those of it and others show": {0, []report.Kill{first, next}, 0, []string{"ContainerLimit"}},
 		"by a clock a little behind":           {-hold, []report.Kill{first}, holdMost, nil},
-		"not by one far behind":                {-hold - time.Millisecond, []report.Kill{first}, 0, []string{"AbovePods"}},
+		"not by one far behind":                {-hold - time.Millisecond, []report.Kill{first}, 0, []string{"AbovePodsLimit"}},
 		"another's says nothing of it":         {hold, []report.Kill{dind}, 0, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -618,7 +618,7 @@ func TestEventName_IsAName(t *testing.T) {
 	assert.NotContains(t, name, ".-")
 	assert.NotEqual(t, name, eventName(p, "spec.containers{dind}", id(1), "OOMUnknown"))
 	assert.NotEqual(t, name, eventName(p, "spec.containers{runner}", id(2), "OOMUnknown"))
-	assert.NotEqual(t, name, eventName(p, "spec.containers{runner}", id(1), "OOMAbovePods"))
+	assert.NotEqual(t, name, eventName(p, "spec.containers{runner}", id(1), "OOMAbovePodsLimit"))
 	p.UID = "another"
 	assert.NotEqual(t, name, eventName(p, "spec.containers{runner}", id(1), "OOMUnknown"))
 }

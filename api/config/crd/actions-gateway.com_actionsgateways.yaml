@@ -700,7 +700,7 @@ spec:
                   for the runner's condition to name a limit, and then handles the kill by
                   that limit:
 
-                  PodLimit, PodsLimit, SliceLimit, NodeLimit or AbovePods: the pod's own
+                  PodLimit, PodsLimit, SliceLimit, NodeLimit or AbovePodsLimit: the pod's own
                   limit ran out, or memory above the pod did: the pods' shared limit, a
                   cgroup's limit above the pods, the node's memory as a whole, or memory
                   above the pods the reporter could not place. No limit is raised and no automatic re-run is requested.

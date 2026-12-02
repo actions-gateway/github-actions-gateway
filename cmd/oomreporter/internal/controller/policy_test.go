@@ -76,7 +76,7 @@ func TestPolicies_LeaveRoomForTheLongestConditionAndReport(t *testing.T) {
 	e := ended{name: strings.Repeat("a", 63), id: "containerd://" + strings.Repeat("a", 64), at: killedAt}
 	// Only the counters' answer is told what else the log names, and none of it is one they were
 	// late for.
-	for _, v := range []verdict{{ended: e, none: true}, {ended: e, logSays: rule.AbovePods}} {
+	for _, v := range []verdict{{ended: e, none: true}, {ended: e, logSays: rule.AbovePodsLimit}} {
 		for v.reason = range words {
 			if v.logSays != "" && (v.reason == rule.Unknown || v.reason.Counters() != v.reason) {
 				continue

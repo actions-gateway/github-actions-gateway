@@ -66,7 +66,7 @@ func TestWorkerPodHandler_AReasonReachesTheRecordAlone(t *testing.T) {
 	r, q, reruns := podWatchFixture(t, pod)
 	r.Provisioner.SnapshotScaleSetWorker(ctx, nil, pod, false)
 
-	e := event.UpdateEvent{ObjectOld: pod, ObjectNew: told(pod, "AbovePods")}
+	e := event.UpdateEvent{ObjectOld: pod, ObjectNew: told(pod, "AbovePodsLimit")}
 	require.True(t, runnerSetWorkerPodPredicate().Update(e))
 	r.workerPodHandler().Update(ctx, e, q)
 	assert.Zero(t, q.Len(), "no reconcile")
@@ -94,7 +94,7 @@ func TestWorkerPodHandler_AReasonThatComesWithTheFailureTakesNothingFromIt(t *te
 	running := pod.DeepCopy()
 	running.Status.Phase = corev1.PodRunning
 
-	r.workerPodHandler().Update(ctx, event.UpdateEvent{ObjectOld: running, ObjectNew: told(pod, "AbovePods")}, q)
+	r.workerPodHandler().Update(ctx, event.UpdateEvent{ObjectOld: running, ObjectNew: told(pod, "AbovePodsLimit")}, q)
 	assert.Equal(t, 1, q.Len())
 	assert.Eventually(t, func() bool { return reruns.Load() == 1 }, 5*time.Second, 20*time.Millisecond)
 }
@@ -112,7 +112,7 @@ func TestWorkerPodHandler_AReasonEndsTheWaitOfAKill(t *testing.T) {
 			r, q, _ := podWatchFixture(t, pod)
 			r.Provisioner.OOMKillReasons = mode
 
-			r.workerPodHandler().Update(ctx, event.UpdateEvent{ObjectOld: pod, ObjectNew: told(pod, "AbovePods")}, q)
+			r.workerPodHandler().Update(ctx, event.UpdateEvent{ObjectOld: pod, ObjectNew: told(pod, "AbovePodsLimit")}, q)
 			assert.Zero(t, q.Len(), "no reconcile")
 			claimed := func() bool {
 				var got corev1.Pod

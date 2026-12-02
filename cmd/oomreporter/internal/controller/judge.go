@@ -156,7 +156,7 @@ func judge(pod *corev1.Pod, kills []report.Kill, lines []report.Line) (verdicts 
 		switch {
 		case seen && (!ok || v.reason == rule.Unknown):
 			v = verdict{ended: e, reason: log.Log(), at: e.at, weak: true}
-		case seen && v.reason == rule.AbovePods && (log == rule.SliceLimit || log == rule.NodeLimit):
+		case seen && v.reason == rule.AbovePodsLimit && (log == rule.SliceLimit || log == rule.NodeLimit):
 			// The counters see only that it was above the pods; the line says where.
 			v.reason = log
 		case seen && log != v.reason:
