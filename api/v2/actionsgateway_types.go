@@ -199,7 +199,7 @@ type ActionsGatewaySpec struct {
 	// +kubebuilder:default=Off
 	AuditLogging string `json:"auditLogging,omitempty"`
 
-	// OOMKillReasons selects what this tenant's AGC does with the reason an
+	// OOMConditionPolicy selects what this tenant's AGC does with the reason an
 	// out-of-memory reporter gives for a runner killed for memory. The reporter
 	// writes it on the worker pod as a condition of type
 	// oom.actions-gateway.com/<container>, whose reason names the limit that ran
@@ -241,7 +241,7 @@ type ActionsGatewaySpec struct {
 	// +optional
 	// +kubebuilder:validation:Enum=Record;Act
 	// +kubebuilder:default=Record
-	OOMKillReasons string `json:"oomKillReasons,omitempty"`
+	OOMConditionPolicy string `json:"oomConditionPolicy,omitempty"`
 
 	// Tracing configures opt-in OpenTelemetry distributed tracing for this tenant's
 	// AGC. Tracing stays off unless tracing.endpoint is set.

@@ -731,7 +731,7 @@ A raised run also counts toward the breaker, which can then withhold kills that 
 | The same job killed again after its limit was raised | Withheld: one raise per job, so growth is bounded by the ceiling | `same_class_again` |
 | More than 10 distinct runs held a slot in 10 minutes | Withheld for 30 minutes, with one **Warning** `AutoRetryPaused` Event when it opens | `breaker_open` |
 | The runner had no memory limit | Not this class: there is no limit to raise. No re-run, and no Event of its own; the job's failure still raises `PlatformFaultOnFailedJob` | none: not recognised |
-| Under `oomKillReasons: Act`, the runner's condition says `PodLimit`, `PodsLimit` or `AbovePods` | Withheld ahead of every row above, a runner with no limit included: raising the runner's limit does not reach the one that ran out | `above_container` |
+| Under `oomConditionPolicy: Act`, the runner's condition says `PodLimit`, `PodsLimit` or `AbovePods` | Withheld ahead of every row above, a runner with no limit included: raising the runner's limit does not reach the one that ran out | `above_container` |
 
 Every withhold spends no slot and emits the **Normal** `EvictionRerunWithheld` Event saying what to do.
 
@@ -947,9 +947,9 @@ Whoever can write `pods/status` can write such a condition, so in the record it 
 
 #### Acting on the limit a pod condition names (Q1406)
 
-`ActionsGateway.spec.oomKillReasons` decides whether the class acts on the reason too.
+`ActionsGateway.spec.oomConditionPolicy` decides whether the class acts on the reason too.
 `Record`, the default, leaves it to the record.
-`Act` is what an operator sets once the reporter is installed, and the GMC threads it to the AGC as `AGC_OOM_KILL_REASONS`, set only off the default, so a gateway left at `Record` keeps its pod template.
+`Act` is what an operator sets once the reporter is installed, and the GMC threads it to the AGC as `AGC_OOM_CONDITION_POLICY`, set only off the default, so a gateway left at `Record` keeps its pod template.
 
 Under `Act`, a runner's kill waits until its condition names a limit (`ContainerLimit`, `PodLimit`, `PodsLimit` or `AbovePods`) or 30 seconds have passed since the pod ended, whichever comes first.
 The wait runs from the pod's end, beside the start wait where both apply, so an AGC restart does not extend it.

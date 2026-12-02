@@ -22,7 +22,7 @@ func TestV2_RunnerSet_ScaleSet_AKillWaitsForItsReason(t *testing.T) {
 	stop := startRunnerSetReconcilerWithScaleSet(t, f.srv, func(p *provisioner.Provisioner) {
 		p.GitHubAPIURL = f.gitHub.URL
 		p.HTTPClient = f.gitHub.Client()
-		p.OOMKillReasons = provisioner.OOMKillReasonsAct
+		p.OOMConditionPolicy = provisioner.OOMConditionPolicyAct
 	})
 	t.Cleanup(stop)
 	require.Eventually(t, func() bool {

@@ -548,8 +548,8 @@ func buildAGCDeploymentV2(ag *gmcv2.ActionsGateway, agcImage string, proxy *gmcv
 	}
 	// Injected only off its default, as AGC_AUDIT_LOGGING is; the AGC reads an absent one
 	// as Record.
-	if ag.Spec.OOMKillReasons != "" && ag.Spec.OOMKillReasons != "Record" {
-		env = append(env, corev1.EnvVar{Name: "AGC_OOM_KILL_REASONS", Value: ag.Spec.OOMKillReasons})
+	if ag.Spec.OOMConditionPolicy != "" && ag.Spec.OOMConditionPolicy != "Record" {
+		env = append(env, corev1.EnvVar{Name: "AGC_OOM_CONDITION_POLICY", Value: ag.Spec.OOMConditionPolicy})
 	}
 
 	// GHES private-CA trust: names the ConfigMap applyCABundleV2 mounts,

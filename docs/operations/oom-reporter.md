@@ -47,7 +47,7 @@ Acting on it is a setting on the `ActionsGateway`, off by default:
 
 ```bash
 kubectl patch actionsgateway <name> -n <namespace> \
-  --type merge -p '{"spec":{"oomKillReasons":"Act"}}'
+  --type merge -p '{"spec":{"oomConditionPolicy":"Act"}}'
 ```
 
 Under `Act`, a runner killed for memory waits up to 30 seconds after its pod ends for the runner's condition to name a limit, and then:
@@ -89,7 +89,7 @@ The controller reads each line beside the counters, for a container its status s
 | `Unknown`, or the agent missed the kill | None | As with the option off |
 
 A `Log` reason replaces nothing but `Unknown`, and the counters' later answer replaces it.
-The gateway acts on none of the four: under `oomKillReasons: Act` they end no wait and change no action, and the failed job's record says the kernel's log alone named the limit.
+The gateway acts on none of the four: under `oomConditionPolicy: Act` they end no wait and change no action, and the failed job's record says the kernel's log alone named the limit.
 
 Turning it on grants more than the counters need:
 

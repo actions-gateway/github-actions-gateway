@@ -22,7 +22,7 @@ func newReasonFixture(t *testing.T, change func(*corev1.Pod)) *waitFixture {
 			change(pod)
 		}
 	})
-	f.p.OOMKillReasons = OOMKillReasonsAct
+	f.p.OOMConditionPolicy = OOMConditionPolicyAct
 	return f
 }
 
@@ -141,9 +141,9 @@ func TestOOMReasonWait_ByReason(t *testing.T) {
 // TestOOMReasonWait_RecordChangesNothing: the default waits for nothing and acts on no
 // reason.
 func TestOOMReasonWait_RecordChangesNothing(t *testing.T) {
-	for _, mode := range []OOMKillReasonsMode{"", OOMKillReasonsRecord} {
+	for _, mode := range []OOMConditionPolicyMode{"", OOMConditionPolicyRecord} {
 		f := newReasonFixture(t, func(p *corev1.Pod) { *p = *saying(p, runnerContainer, "PodsLimit") })
-		f.p.OOMKillReasons = mode
+		f.p.OOMConditionPolicy = mode
 		assert.False(t, f.p.OOMReasonEndsWait(f.live(t)))
 		_, waiting := f.p.awaitingOOMReason(f.live(t), f.clock.now())
 		assert.False(t, waiting)
@@ -167,7 +167,7 @@ func TestOOMReasonWait_HoldsAKillItMayNotRetry(t *testing.T) {
 
 	_, _, hold = f.p.HoldUnclaimedOOM(f.target, f.live(t), end.Add(oomReasonWait))
 	assert.False(t, hold, "the wait is over")
-	f.p.OOMKillReasons = OOMKillReasonsRecord
+	f.p.OOMConditionPolicy = OOMConditionPolicyRecord
 	_, _, hold = f.p.HoldUnclaimedOOM(f.target, f.live(t), end)
 	assert.False(t, hold, "the default holds no such kill")
 }
@@ -205,11 +205,11 @@ func TestOOMReasonWait_AGoneKillWaitsForNothing(t *testing.T) {
 	}
 }
 
-func TestParseOOMKillReasonsMode(t *testing.T) {
-	for in, want := range map[string]OOMKillReasonsMode{
-		"": OOMKillReasonsRecord, "Record": OOMKillReasonsRecord, "Act": OOMKillReasonsAct,
-		" act ": OOMKillReasonsAct, "Acting": OOMKillReasonsRecord,
+func TestParseOOMConditionPolicyMode(t *testing.T) {
+	for in, want := range map[string]OOMConditionPolicyMode{
+		"": OOMConditionPolicyRecord, "Record": OOMConditionPolicyRecord, "Act": OOMConditionPolicyAct,
+		" act ": OOMConditionPolicyAct, "Acting": OOMConditionPolicyRecord,
 	} {
-		assert.Equal(t, want, ParseOOMKillReasonsMode(in), "%q", in)
+		assert.Equal(t, want, ParseOOMConditionPolicyMode(in), "%q", in)
 	}
 }

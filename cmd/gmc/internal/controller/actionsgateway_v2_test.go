@@ -1023,17 +1023,17 @@ func TestBuildAGCDeploymentV2_AuditLogging(t *testing.T) {
 		agcEnv(buildAGCDeploymentV2(on, "agc:test", nil, gmcv2.SecurityProfileBaseline, nil))["AGC_AUDIT_LOGGING"])
 }
 
-func TestBuildAGCDeploymentV2_OOMKillReasons(t *testing.T) {
+func TestBuildAGCDeploymentV2_OOMConditionPolicy(t *testing.T) {
 	for _, set := range []string{"", "Record"} {
 		ag := v2Gateway("gw", "team-a", "github-app", "")
-		ag.Spec.OOMKillReasons = set
+		ag.Spec.OOMConditionPolicy = set
 		assert.NotContains(t, agcEnv(buildAGCDeploymentV2(ag, "agc:test", nil, gmcv2.SecurityProfileBaseline, nil)),
-			"AGC_OOM_KILL_REASONS", "oomKillReasons %q must inject nothing", set)
+			"AGC_OOM_CONDITION_POLICY", "oomConditionPolicy %q must inject nothing", set)
 	}
 	act := v2Gateway("gw", "team-a", "github-app", "")
-	act.Spec.OOMKillReasons = "Act"
+	act.Spec.OOMConditionPolicy = "Act"
 	assert.Equal(t, "Act",
-		agcEnv(buildAGCDeploymentV2(act, "agc:test", nil, gmcv2.SecurityProfileBaseline, nil))["AGC_OOM_KILL_REASONS"])
+		agcEnv(buildAGCDeploymentV2(act, "agc:test", nil, gmcv2.SecurityProfileBaseline, nil))["AGC_OOM_CONDITION_POLICY"])
 }
 
 // TestEgressAuditAttribution covers all five states of the egress-attribution pair the
