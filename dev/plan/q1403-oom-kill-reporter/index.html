@@ -3860,8 +3860,20 @@ That changes no action, and needs no setting within these limits, each with a te
 </ul>
 <p>The record's JSON holds the type and reason of every condition its snapshot saw, as written (read, <code>snapshotOf</code>), in a log line and the ledger; of them only <code>DisruptionTarget</code>'s reason reaches an Event (read, <code>faultsBy</code>).
 Two losses stay: an AGC restart drops a snapshot whose job has not concluded, and a condition that comes after the completion is not recorded.</p>
-<p>For acting on it, a setting, off by default, says that a reporter is installed: <code>ActionsGateway.spec.oomKillReasons: Act</code>, beside the default <code>Record</code>.
-It bounds the wait below and is required for any change of action, so a cluster that happens to carry one changes what a record says and nothing the AGC does.</p>
+<p>For acting on it, <code>ActionsGateway.spec.oomRetryPolicy</code> says whether to: <code>UseReportedLimit</code> or <code>AssumeContainerLimit</code> by hand, or the default <code>Auto</code>, which the GMC resolves.
+It bounds the wait below and is required for any change of action, so a cluster that carries a reporter without its guard changes what a record says and nothing the AGC does.</p>
+<p><strong>How <code>Auto</code> resolves.</strong> Acting by default needs two things the AGC cannot see from its namespace: that the condition cannot be forged, and that a reporter covers the gateway's namespace at all, so an uncovered one never waits.
+Both come from one object.
+The chart ships a ValidatingAdmissionPolicy that refuses a change to an <code>oom.actions-gateway.com/</code> condition by anyone but its controller, and renders its binding, labelled <code>oom.actions-gateway.com/condition-guard=true</code>, over the chart's own namespaces: by <code>kubernetes.io/metadata.name</code> for a <code>namespaces</code> list, and with no selector under <code>allNamespaces</code>.
+The GMC, which can read cluster-scoped objects, resolves <code>Auto</code> to <code>UseReportedLimit</code> where such a binding denies, has its policy, and selects the gateway's namespace, and to <code>AssumeContainerLimit</code> elsewhere, records it as <code>status.oomRetryPolicy</code>, and re-resolves it on any change to such a binding.
+Only a cluster administrator can make or change a binding, so a tenant cannot claim a guard it does not have.</p>
+<p>A covered namespace still has nodes without an agent, which no report will name.
+There the controller, which already knows which nodes have one, writes the container's condition at once as <code>Unknown</code> with the reason <code>NoAgent</code>, and the AGC takes that as no answer rather than waiting out the 30 seconds.
+What still waits is a reporter that covers the pod and is slow or down.</p>
+<p>Two alternatives were weighed and set aside.
+The coverage as an annotation on the guard is a second fact stamped beside the one the binding already enforces.
+The reporter annotating each covered Namespace needs cluster-wide <code>patch</code> on Namespaces, which reaches their Pod Security labels unless fenced by another policy, leaves annotations behind on uninstall, and still needs the guard.
+A condition written on every covered pod at its start answers sooner still, but writes once per pod, every pod in the cluster under <code>allNamespaces</code>; and any answer written after the kill, an acknowledgement included, waits on the reporter's own latency as the 30 seconds already does.</p>
 <h3 id="timing">Timing<a class="headerlink" href="#timing" title="Permanent link">&para;</a></h3>
 <p>The class decides when the pod is <code>Failed</code> and the job's start is recorded.
 With the setting on, it would also wait until a condition naming a limit from the counters is there (any of the five but <code>Unknown</code>, which a later report can replace) or 30 seconds have passed since the pod ended, whichever is first, then do what it does today.</p>

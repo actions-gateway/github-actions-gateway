@@ -2293,10 +2293,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#non-breaking-actionsgatewayspecoomkillreasons-off-by-default" class="md-nav__link">
+  <a href="#non-breaking-actionsgatewayspecoomretrypolicy-on-only-under-the-oom-reporters-guard" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Non-breaking: ActionsGateway.spec.oomKillReasons, off by default
+        Non-breaking: ActionsGateway.spec.oomRetryPolicy, on only under the oom-reporter's guard
       
     </span>
   </a>
@@ -4768,10 +4768,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#non-breaking-actionsgatewayspecoomkillreasons-off-by-default" class="md-nav__link">
+  <a href="#non-breaking-actionsgatewayspecoomretrypolicy-on-only-under-the-oom-reporters-guard" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Non-breaking: ActionsGateway.spec.oomKillReasons, off by default
+        Non-breaking: ActionsGateway.spec.oomRetryPolicy, on only under the oom-reporter's guard
       
     </span>
   </a>
@@ -5633,7 +5633,7 @@ For <strong>initial installation</strong> of the GMC, see <a href="../install/">
 <li><a href="#non-breaking-an-out-of-memory-retry-waits-for-its-jobs-start">Non-breaking: an out-of-memory retry waits for its job's start</a></li>
 <li><a href="#non-breaking-an-out-of-memory-retrys-events-no-longer-name-the-limit-as-the-cause">Non-breaking: an out-of-memory retry's Events no longer name the limit as the cause</a></li>
 <li><a href="#non-breaking-the-text-of-platformfaultonfailedjob">Non-breaking: the text of <code>PlatformFaultOnFailedJob</code></a></li>
-<li><a href="#non-breaking-actionsgatewayspecoomkillreasons-off-by-default">Non-breaking: <code>ActionsGateway.spec.oomKillReasons</code>, off by default</a></li>
+<li><a href="#non-breaking-actionsgatewayspecoomretrypolicy-on-only-under-the-oom-reporters-guard">Non-breaking: <code>ActionsGateway.spec.oomRetryPolicy</code>, on only under the oom-reporter's guard</a></li>
 <li><a href="#a-disrupted-job-is-not-re-run-while-its-sets-workers-cannot-pull-their-image">A disrupted job is not re-run while its set's workers cannot pull their image</a></li>
 <li><a href="#a-worker-evicted-for-its-own-storage-limit-is-no-longer-re-run">A worker evicted for its own storage limit is no longer re-run</a></li>
 <li><a href="#non-breaking-the-scale-set-re-run-budget-survives-an-agc-restart-and-one-run-attempt-is-re-run-once">Non-breaking: the scale-set re-run budget survives an AGC restart, and one run attempt is re-run once</a></li>
@@ -6661,12 +6661,15 @@ All but <code>AutoRetryPaused</code>, which is about a set, also name the worker
 The Event's reason, when it is raised and the AGC's log message are unchanged.
 Where a pod condition names the limit that ran out, the fault of that container goes on <code>(a pod condition says …)</code>, in the Event and in the log line's <code>faults</code>, and the record's <code>context</code> holds it as <code>oomReason</code> (<a href="../worker-rightsizing/#which-limit-ran-out">which limit ran out</a>, Q1403).</p>
 <p><strong>Rolling back</strong> returns the old text, and an older AGC keeps the <code>oomReason</code> of a record it rewrites.</p>
-<h3 id="non-breaking-actionsgatewayspecoomkillreasons-off-by-default">Non-breaking: <code>ActionsGateway.spec.oomKillReasons</code>, off by default<a class="headerlink" href="#non-breaking-actionsgatewayspecoomkillreasons-off-by-default" title="Permanent link">&para;</a></h3>
-<p><strong>Who is affected:</strong> nobody until it is set.
-The field defaults to <code>Record</code>, which copies a reporter's reason into the failed job's record and changes nothing the AGC does with the kill, and the GMC adds nothing to the AGC's pod template for it, so the upgrade rolls no AGC on its account.</p>
-<p><strong>What changed.</strong> <code>Act</code> has the AGC act on the <a href="../oom-reporter/">oom-reporter</a>'s condition: a runner's kill waits up to 30 seconds for it, and one at the pod's limit or above the pod raises no limit and re-runs nothing (<a href="../oom-reporter/#what-the-gateway-does-with-it">what it does</a>, Q1406).</p>
-<p><strong>What you will see</strong>, under <code>Act</code> only: a Normal <code>EvictionRerunWithheld</code> Event and <code>actions_gateway_eviction_rerun_withheld_total{cause="oom", reason="above_container"}</code> where a raise and a re-run used to be, and Event text that names the limit for a kill at the container's own.</p>
-<p><strong>Rolling back</strong> either the GMC or the AGC leaves the AGC acting as under <code>Record</code>: an older GMC sets no <code>AGC_OOM_KILL_REASONS</code>, and an older AGC reads none.</p>
+<h3 id="non-breaking-actionsgatewayspecoomretrypolicy-on-only-under-the-oom-reporters-guard">Non-breaking: <code>ActionsGateway.spec.oomRetryPolicy</code>, on only under the oom-reporter's guard<a class="headerlink" href="#non-breaking-actionsgatewayspecoomretrypolicy-on-only-under-the-oom-reporters-guard" title="Permanent link">&para;</a></h3>
+<p><strong>Who is affected:</strong> nobody until the <a href="../oom-reporter/">oom-reporter</a> chart of this release, or a later one, is installed.
+The field defaults to <code>Auto</code>, which acts on a reporter's reason only where that chart's guard covers the gateway's namespace, and no earlier chart has the guard.
+Elsewhere it resolves to <code>AssumeContainerLimit</code>, which copies a reporter's reason into the failed job's record and changes nothing the AGC does with the kill, and the GMC adds nothing to the AGC's pod template for it, so the upgrade rolls no AGC on its account.
+Installing the chart later re-resolves <code>Auto</code> to <code>UseReportedLimit</code> in the namespaces it covers, which restarts those gateways' AGCs; set <code>AssumeContainerLimit</code> first on any gateway that should not follow.</p>
+<p><strong>What changed.</strong> <code>UseReportedLimit</code> has the AGC act on the reporter's condition: a runner's kill waits up to 30 seconds for it, and one at the pod's limit or above the pod raises no limit and re-runs nothing (<a href="../oom-reporter/#what-the-gateway-does-with-it">what it does</a>, Q1406).
+<code>status.oomRetryPolicy</code> says which one a gateway's <code>Auto</code> resolved to.</p>
+<p><strong>What you will see</strong>, where the value in effect is <code>UseReportedLimit</code> only: a Normal <code>EvictionRerunWithheld</code> Event and <code>actions_gateway_eviction_rerun_withheld_total{cause="oom", reason="above_container"}</code> where a raise and a re-run used to be, and Event text that names the limit for a kill at the container's own.</p>
+<p><strong>Rolling back</strong> either the GMC or the AGC leaves the AGC acting as under <code>AssumeContainerLimit</code>: an older GMC sets no <code>AGC_OOM_RETRY_POLICY</code>, and an older AGC reads none.</p>
 <h3 id="a-disrupted-job-is-not-re-run-while-its-sets-workers-cannot-pull-their-image">A disrupted job is not re-run while its set's workers cannot pull their image<a class="headerlink" href="#a-disrupted-job-is-not-re-run-while-its-sets-workers-cannot-pull-their-image" title="Permanent link">&para;</a></h3>
 <p><strong>Who is affected:</strong> a tenant whose scale-set workers are stuck in <code>ImagePullBackOff</code> when another of the set's jobs loses its worker.</p>
 <p><strong>What changed.</strong> The re-run of a disrupted job used to fire anyway, and its worker would fail to start too, spending a slot of <code>maxEvictionRetries</code>.

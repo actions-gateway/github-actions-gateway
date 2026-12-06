@@ -3038,7 +3038,7 @@ Beside any other disruption, a job that failed on its own is re-run with the dis
 <td>Q1406</td>
 <td>Act on the limit a killed runner's condition names</td>
 <td>rides</td>
-<td>✅ landed, opt-in: under <code>oomKillReasons: Act</code> a kill waits up to 30 s for its reason, and one above the runner's limit is withheld as <code>above_container</code>; unit- and envtest-tested, with no e2e and not run on a cluster</td>
+<td>✅ landed, opt-in: under <code>oomRetryPolicy: UseReportedLimit</code> a kill waits up to 30 s for its reason, and one above the runner's limit is withheld as <code>above_container</code>; unit- and envtest-tested, with no e2e and not run on a cluster</td>
 </tr>
 <tr>
 <td>Q1407</td>
@@ -3054,7 +3054,7 @@ Beside any other disruption, a job that failed on its own is re-run with the dis
 </tr>
 <tr>
 <td><a href="../../queue/Q1436/">Q1436</a></td>
-<td>Run the out-of-memory <code>Act</code> setting and the kernel-log option on dogfood</td>
+<td>Run the out-of-memory <code>UseReportedLimit</code> setting and the kernel-log option on dogfood</td>
 <td><code>2.1-gate</code></td>
 <td>🔲 open</td>
 </tr>
@@ -3098,7 +3098,7 @@ The boundary this release must not cross was stated as holding with one limit, a
 The behaviour is older than <code>v2.0.0</code> and this release does not change it; what gated is the statement, in the release whose headline is telling platform failures from a job's own.</p>
 <h3 id="q1436">Q1436<a class="headerlink" href="#q1436" title="Permanent link">&para;</a></h3>
 <p>Gated 2026-11-28.
-Q1406 and Q1407 landed with neither path run on a real node: the <code>Act</code> setting has no e2e, and the kernel-log option's read has run on kind alone.
+Q1406 and Q1407 landed with neither path run on a real node: the <code>UseReportedLimit</code> setting has no e2e, and the kernel-log option's read has run on kind alone.
 Both are opt-in, and each changes or reports what the gateway does after an out-of-memory kill, in the release whose headline is telling platform failures from a job's own.</p>
 <h2 id="explicitly-out-of-scope">Explicitly out of scope<a class="headerlink" href="#explicitly-out-of-scope" title="Permanent link">&para;</a></h2>
 <table>

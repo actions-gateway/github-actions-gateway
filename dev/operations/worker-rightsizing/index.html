@@ -3325,7 +3325,7 @@ The raised limit stays with that job of that run for up to 7 days, so a manual r
 </tr>
 <tr>
 <td><code>above_container</code></td>
-<td>Under <a href="../oom-reporter/#what-the-gateway-does-with-it"><code>oomKillReasons: Act</code></a>, the pod's condition says the pod's limit ran out (<code>PodLimit</code>), or memory above the pod (<code>PodsLimit</code>, <code>SliceLimit</code>, <code>NodeLimit</code>, <code>AbovePodsLimit</code>). Decided before any other row, so a runner with no limit or a <code>Static</code> set gets it too</td>
+<td>Under <a href="../oom-reporter/#what-the-gateway-does-with-it"><code>oomRetryPolicy: UseReportedLimit</code></a>, the pod's condition says the pod's limit ran out (<code>PodLimit</code>), or memory above the pod (<code>PodsLimit</code>, <code>SliceLimit</code>, <code>NodeLimit</code>, <code>AbovePodsLimit</code>). Decided before any other row, so a runner with no limit or a <code>Static</code> set gets it too</td>
 <td>Raise the template's pod-level memory limit where the Event names it; otherwise look at the node's other pods, and re-run by hand</td>
 </tr>
 </tbody>
@@ -3339,7 +3339,7 @@ The re-run's worker pods carry <code>actions-gateway.com/rerun-cause: oom</code>
 <h4 id="which-limit-ran-out">Which limit ran out<a class="headerlink" href="#which-limit-ran-out" title="Permanent link">&para;</a></h4>
 <p><code>OOMKilled</code> says the runner was killed for memory, and a runner is expected to read that way too when its node ran out, or the pod reached a limit of its own (Q1400).
 With no <a href="../oom-reporter/">oom-reporter</a> the AGC cannot tell them apart, so its Events name no cause and give you the node, the memory request and the limit.
-Under <code>oomKillReasons: Act</code> its Events say what the pod's condition names, and a limit above the runner's gets no raise (<code>above_container</code>, above).</p>
+Under <code>oomRetryPolicy: UseReportedLimit</code> its Events say what the pod's condition names, and a limit above the runner's gets no raise (<code>above_container</code>, above).</p>
 <ul>
 <li><strong>A <code>PlatformFaultOnFailedJob</code> Event that says <code>(a pod condition says …)</code></strong> names the limit, as the pod's condition did (<a href="../troubleshooting/#flaky-jobs-and-platform-faults-on-failed-jobs">what that rests on</a>).</li>
 <li><strong>The runner's own limit is likely</strong> where the template sets no pod-level <code>spec.resources</code>, and either the request equals the limit, as <code>Binpack</code> sets them, or the pod's <code>status.qosClass</code> is <code>Guaranteed</code>.

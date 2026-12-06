@@ -23,7 +23,7 @@
     
     
       
-        <title>Run the OOM Act setting and the kernel-log option on dogfood - GitHub Actions Gateway</title>
+        <title>Run oomRetryPolicy: UseReportedLimit and the kernel-log read on dogfood - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#run-the-oom-act-setting-and-the-kernel-log-option-on-dogfood" class="md-skip">
+        <a href="#run-oomretrypolicy-usereportedlimit-and-the-kernel-log-read-on-dogfood" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Run the OOM Act setting and the kernel-log option on dogfood
+              Run oomRetryPolicy: UseReportedLimit and the kernel-log read on dogfood
             
           </span>
         </div>
@@ -2733,11 +2733,11 @@
   
 
 
-<h1 id="run-the-oom-act-setting-and-the-kernel-log-option-on-dogfood">Run the OOM Act setting and the kernel-log option on dogfood<a class="headerlink" href="#run-the-oom-act-setting-and-the-kernel-log-option-on-dogfood" title="Permanent link">&para;</a></h1>
+<h1 id="run-oomretrypolicy-usereportedlimit-and-the-kernel-log-read-on-dogfood">Run oomRetryPolicy: UseReportedLimit and the kernel-log read on dogfood<a class="headerlink" href="#run-oomretrypolicy-usereportedlimit-and-the-kernel-log-read-on-dogfood" title="Permanent link">&para;</a></h1>
 <p>Two opt-in paths in 2.1 have never run on a real node, and the tag waits for one reading of each on the release candidate's dogfood validation.</p>
-<p><strong><code>oomKillReasons: Act</code>, with the reporter installed.</strong> It has unit and envtest coverage and no e2e, and its ledger row says it was not run on a cluster.
+<p><strong><code>oomRetryPolicy: UseReportedLimit</code>, with the reporter installed.</strong> It has unit and envtest coverage and no e2e, and its ledger row says it was not run on a cluster.
 Kill a runner at its own limit and one above its container, at the pod's limit or the pods' shared one.
-Record that the first is handled as it is under <code>Record</code> with an Event naming the limit, that the second gets no raise and no re-run with an <code>EvictionRerunWithheld</code> Event, and that <code>actions_gateway_eviction_rerun_withheld_total{reason="above_container"}</code> rises once.
+Record that the first is handled as it is under <code>AssumeContainerLimit</code> with an Event naming the limit, that the second gets no raise and no re-run with an <code>EvictionRerunWithheld</code> Event, and that <code>actions_gateway_eviction_rerun_withheld_total{reason="above_container"}</code> rises once.
 Record how long each condition takes to arrive after the pod ends, against the 30 seconds the wait allows, which the design calls a guess.</p>
 <p><strong>The reporter's <code>kernelLog.enabled</code>, on GKE.</strong> Its <code>syslog(2)</code> read has run on kind alone, as reading 10 of the design; kind's kernel was 6.12.76, and the design's GKE readings were taken on 6.8.0-1064-gke.
 Record whether the read is refused there, what <code>dmesg_restrict</code> and <code>kptr_restrict</code> are, and for a kill made while the agent is absent, whether the condition comes to read a <code>Log</code> reason.

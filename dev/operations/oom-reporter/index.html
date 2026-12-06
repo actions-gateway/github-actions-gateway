@@ -3006,11 +3006,13 @@ A kill made by hand with SysRq <code>f</code> (<code>echo f &gt; /proc/sysrq-tri
 <p>A pod that is deleted takes its condition with it, and an Event expires after an hour by default.</p>
 <h2 id="what-the-gateway-does-with-it">What the gateway does with it<a class="headerlink" href="#what-the-gateway-does-with-it" title="Permanent link">&para;</a></h2>
 <p>A failed job's <code>PlatformFaultOnFailedJob</code> Event and its record repeat a worker's reason, whatever the gateway is set to.
-Acting on it is a setting on the <code>ActionsGateway</code>, off by default:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>kubectl<span class="w"> </span>patch<span class="w"> </span>actionsgateway<span class="w"> </span>&lt;name&gt;<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span>--type<span class="w"> </span>merge<span class="w"> </span>-p<span class="w"> </span><span class="s1">'{"spec":{"oomKillReasons":"Act"}}'</span>
+Whether the AGC also retries a kill by the limit the reason names is <code>ActionsGateway.spec.oomRetryPolicy</code>, and its default, <code>Auto</code>, turns that on wherever this chart guards the tenant's namespace and leaves it off everywhere else.
+The chart's guard is an admission policy that lets no one but its controller write the condition, in the namespaces the chart writes to, so a reason the AGC acts on is one the reporter wrote.
+Installing, upgrading or removing the chart re-resolves <code>Auto</code>, and the gateway's <code>status.oomRetryPolicy</code> says what it resolved to:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>actionsgateway<span class="w"> </span>&lt;name&gt;<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">'{.status.oomRetryPolicy}'</span>
 </code></pre></div>
-<p>Under <code>Act</code>, a runner killed for memory waits up to 30 seconds after its pod ends for the runner's condition to name a limit, and then:</p>
+<p><code>UseReportedLimit</code> is that behavior set by hand, and <code>AssumeContainerLimit</code> turns it off whatever is installed.</p>
+<p>Under <code>UseReportedLimit</code>, a runner killed for memory waits up to 30 seconds after its pod ends for the runner's condition to name a limit, and then:</p>
 <table>
 <thead>
 <tr>
@@ -3042,10 +3044,11 @@ Acting on it is a setting on the <code>ActionsGateway</code>, off by default:</p
 </tbody>
 </table>
 <p>The two withholds count in <code>actions_gateway_eviction_rerun_withheld_total{cause="oom", reason="above_container"}</code>.
-Changing the setting restarts the AGC.</p>
-<p>Set <code>Act</code> only where this chart is installed with the tenant's namespace among those it is given.
+A change in the value in effect restarts the AGC.</p>
+<p><code>Auto</code> resolves to <code>UseReportedLimit</code> only where this chart is installed with the tenant's namespace among those it is given.
 There, an admission policy of the chart refuses anyone but its controller who adds, changes or removes one of its conditions.
-Elsewhere anyone who can write a pod's status can write the condition, and under <code>Act</code> a false <code>PodsLimit</code> withholds a re-run the job would have had; it cannot get a job a raise it would not have had.</p>
+Set <code>UseReportedLimit</code> by hand only where you trust who can write pod status in the tenant's namespace.
+Without the guard, anyone who can write a pod's status can write the condition, and under <code>UseReportedLimit</code> a false <code>PodsLimit</code> withholds a re-run the job would have had; it cannot get a job a raise it would not have had.</p>
 <h2 id="installing-it">Installing it<a class="headerlink" href="#installing-it" title="Permanent link">&para;</a></h2>
 <p>The <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/charts/oom-reporter/README.md">chart's README</a> has the install command, the values, and what an install that fails partway leaves.
 It runs an agent on every node, which reads the node's cgroup counters through a read-only <code>hostPath</code>, and one controller, which writes the conditions and Events.
@@ -3095,7 +3098,7 @@ The controller reads each line beside the counters, for a container its status s
 </table>
 <p>A <code>Log</code> reason replaces nothing but <code>Unknown</code>, and the counters' later answer replaces it.
 The line can reach the controller in a later report than the counters' answer, so a condition can read <code>AbovePodsLimit</code> for a few seconds before it reads <code>SliceLimit</code> or <code>NodeLimit</code>.
-The gateway acts on none of them: under <code>oomKillReasons: Act</code> they end no wait and change no action, and the failed job's record says the kernel's log alone named the limit.</p>
+The gateway acts on none of them: under <code>oomRetryPolicy: UseReportedLimit</code> they end no wait and change no action, and the failed job's record says the kernel's log alone named the limit.</p>
 <p>Turning it on grants more than the counters need:</p>
 <table>
 <thead>

@@ -4335,7 +4335,7 @@ A raised run also counts toward the breaker, which can then withhold kills that 
 <td>none: not recognised</td>
 </tr>
 <tr>
-<td>Under <code>oomKillReasons: Act</code>, the runner's condition says <code>PodLimit</code>, <code>PodsLimit</code>, <code>SliceLimit</code>, <code>NodeLimit</code> or <code>AbovePodsLimit</code></td>
+<td>Under <code>oomRetryPolicy: UseReportedLimit</code>, the runner's condition says <code>PodLimit</code>, <code>PodsLimit</code>, <code>SliceLimit</code>, <code>NodeLimit</code> or <code>AbovePodsLimit</code></td>
 <td>Withheld ahead of every row above, a runner with no limit included: raising the runner's limit does not reach the one that ran out</td>
 <td><code>above_container</code></td>
 </tr>
@@ -4621,10 +4621,14 @@ Whoever can write <code>pods/status</code> can write such a condition, so in the
 <li>A condition that comes after the completion is not recorded, nor one whose update reaches the AGC in one event with the pod's deletion, and an AGC restart drops the snapshots that wait.</li>
 </ul>
 <h4 id="acting-on-the-limit-a-pod-condition-names-q1406">Acting on the limit a pod condition names (Q1406)<a class="headerlink" href="#acting-on-the-limit-a-pod-condition-names-q1406" title="Permanent link">&para;</a></h4>
-<p><code>ActionsGateway.spec.oomKillReasons</code> decides whether the class acts on the reason too.
-<code>Record</code>, the default, leaves it to the record.
-<code>Act</code> is what an operator sets once the reporter is installed, and the GMC threads it to the AGC as <code>AGC_OOM_KILL_REASONS</code>, set only off the default, so a gateway left at <code>Record</code> keeps its pod template.</p>
-<p>Under <code>Act</code>, a runner's kill waits until its condition names a limit (<code>ContainerLimit</code>, <code>PodLimit</code>, <code>PodsLimit</code>, <code>SliceLimit</code>, <code>NodeLimit</code> or <code>AbovePodsLimit</code>) or 30 seconds have passed since the pod ended, whichever comes first.
+<p><code>ActionsGateway.spec.oomRetryPolicy</code> decides whether the class acts on the reason too.
+<code>AssumeContainerLimit</code> leaves it to the record, and <code>UseReportedLimit</code> acts on it.
+<code>Auto</code>, the default, is <code>UseReportedLimit</code> where the reporter guards the gateway's namespace and <code>AssumeContainerLimit</code> elsewhere.
+The guard is the reporter chart's ValidatingAdmissionPolicyBinding labelled <code>oom.actions-gateway.com/condition-guard=true</code>: it denies any write of an <code>oom.actions-gateway.com/</code> condition but its controller's, and its <code>namespaceSelector</code> is the chart's own <code>namespaces</code>, so the namespaces whose conditions can be trusted and the namespaces the reporter covers are one fact, read from the object that enforces it.
+The GMC resolves <code>Auto</code> when it reconciles the gateway, re-resolves it on any change to such a binding, records the result as <code>status.oomRetryPolicy</code>, and threads it to the AGC as <code>AGC_OOM_RETRY_POLICY</code>, set only when it is <code>UseReportedLimit</code>, so a gateway that resolves to <code>AssumeContainerLimit</code> keeps its pod template.
+A binding counts only if it denies, its policy exists, and its selector matches the namespace's labels; the GMC reads bindings, policies and namespaces and writes none.
+A gateway the reporter does not cover never waits for a reason, and a covered kill on a node with no agent gets <code>NoAgent</code> at once rather than waiting out the 30 seconds.</p>
+<p>Under <code>UseReportedLimit</code>, a runner's kill waits until its condition names a limit (<code>ContainerLimit</code>, <code>PodLimit</code>, <code>PodsLimit</code>, <code>SliceLimit</code>, <code>NodeLimit</code> or <code>AbovePodsLimit</code>) or 30 seconds have passed since the pod ended, whichever comes first.
 The wait runs from the pod's end, beside the start wait where both apply, so an AGC restart does not extend it.
 The reaper keeps the pod for it whether or not the class would retry the kill, the condition's update starts the recovery, and a pod deleted while it waits is recovered at once with no reason.
 The 30 seconds is a guess at several times the reporter's delay, 10 of which are its hold of an answer that rests on a container's end time (<a href="../../plan/q1403-oom-kill-reporter/#timing">the design</a>).</p>
@@ -4661,7 +4665,8 @@ The 30 seconds is a guess at several times the reporter's delay, 10 of which are
 <p>A reason from the kernel log alone ends no wait and changes no action, since a job can write such a line before the counters answer.
 <code>Unknown</code> ends no wait either, since a later report of the reporter's can replace it with a limit.
 <code>NoAgent</code> ends it, since no agent runs on the node to send one.
-Because whoever can write <code>pods/status</code> can write the condition, <code>Act</code> lets them withhold a re-run the job would otherwise get, and nothing more: no reason gets a kill a raise or a re-run it would not get without one.
+Where no guard covers the namespace, whoever can write <code>pods/status</code> can write the condition, so <code>UseReportedLimit</code> set by hand lets them withhold a re-run the job would otherwise get, and nothing more: no reason gets a kill a raise or a re-run it would not get without one.
+<code>Auto</code> never gives them that, since it acts on a reason only where the guard denies their write.
 Re-running a kill made above the pods is not built (Q1408).</p>
 <h4 id="why-preemption-deletes-rather-than-evicts-and-what-that-costs-us">Why preemption <em>deletes</em> rather than <em>evicts</em>, and what that costs us<a class="headerlink" href="#why-preemption-deletes-rather-than-evicts-and-what-that-costs-us" title="Permanent link">&para;</a></h4>
 <p>A recurring question, because the answer decides three things we measured and could not change: why the worker's disruption-safety annotations did not deflect the preemption, why adding a <code>PodDisruptionBudget</code> would not either, and why scale-set preemption recovery cannot be made restart-safe.</p>
