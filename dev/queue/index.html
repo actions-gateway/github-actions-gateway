@@ -4957,6 +4957,30 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>S</td>
 <td><a href="../development/testing/#the-release-pin-gate">testing.md § The release-pin gate</a> says the pin-bearing pages' noise floor is "two …</td>
 </tr>
+<tr>
+<td><a href="Q1461/">Q1461</a></td>
+<td><a href="../plan/q1403-oom-kill-reporter/#the-rule">Name SliceLimit from the counters, by a slice's own oom above the pods</a></td>
+<td><code>feature</code></td>
+<td>🔲</td>
+<td>M</td>
+<td>The counters write <code>AbovePodsLimit</code> for every kill above the pods, and only the kernel log (<code>kernelLog.enabled</code>, off by default) narrows it …</td>
+</tr>
+<tr>
+<td><a href="Q1462/">Q1462</a></td>
+<td><a href="../plan/q1403-oom-kill-reporter/#the-rule">Let an old oom-reporter controller skip a line of a level it lacks</a></td>
+<td><code>bug</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>The controller refuses a node's whole report when any line carries a <code>cgroup.Level</code> above the last one it knows: <code>report.Decode</code> returns on …</td>
+</tr>
+<tr>
+<td><a href="Q1463/">Q1463</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/oomreporter/e2e_test.go">oomreporter e2e: a kernel log's reason read before the counters' answer</a></td>
+<td><code>flake</code> <code>tests</code></td>
+<td>💤</td>
+<td>S</td>
+<td><strong>Event:</strong> <code>TestE2E_SaysWhichLimitRanOut</code> fails on <code>main</code>, or in a merge-group run, with a subtest's <code>actual</code> a <code>Log</code> reason …</td>
+</tr>
 </tbody>
 </table>
 

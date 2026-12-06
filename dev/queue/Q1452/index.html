@@ -2745,6 +2745,8 @@ The queue evicted the pull request with <code>failed_checks</code>.</p>
 <li>Every other package in the run passed, the seven <code>oomreporter/internal/</code> packages among them.</li>
 <li>Of the 40 most recent <code>unit-test.yml</code> runs read on 2026-12-01, this is the only failure.</li>
 </ul>
+<p>Sighted again 2026-12-05 in <a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/47559101811">run 47559101811</a>, job <code>unit-test</code>, a merge-group run for #2540, which does not change <code>agent_test.go</code> or the agent: <code>agent_test.go:112: no report</code> after 22.26 seconds, the same wait as the first.
+Those two are the only failures of this test among the 40 most recent failed <code>unit-test.yml</code> runs read on 2026-12-05.</p>
 <p>The timing says which wait expired.
 <code>Writer.Run</code> (<code>cmd/oomreporter/internal/agent/writer.go</code>) spaces writes by a gap that starts at one second and doubles to eight; the 10-millisecond poll does not set it.
 The fake server fails the first write, so the first <code>reported</code> returns at once and the second after the two-second retry.

@@ -3325,7 +3325,7 @@ The raised limit stays with that job of that run for up to 7 days, so a manual r
 </tr>
 <tr>
 <td><code>above_container</code></td>
-<td>Under <a href="../oom-reporter/#what-the-gateway-does-with-it"><code>oomKillReasons: Act</code></a>, the pod's condition says the pod's limit ran out (<code>PodLimit</code>), or memory above the pod (<code>PodsLimit</code>, <code>AbovePods</code>). Decided before any other row, so a runner with no limit or a <code>Static</code> set gets it too</td>
+<td>Under <a href="../oom-reporter/#what-the-gateway-does-with-it"><code>oomKillReasons: Act</code></a>, the pod's condition says the pod's limit ran out (<code>PodLimit</code>), or memory above the pod (<code>PodsLimit</code>, <code>SliceLimit</code>, <code>NodeLimit</code>, <code>AbovePodsLimit</code>). Decided before any other row, so a runner with no limit or a <code>Static</code> set gets it too</td>
 <td>Raise the template's pod-level memory limit where the Event names it; otherwise look at the node's other pods, and re-run by hand</td>
 </tr>
 </tbody>
