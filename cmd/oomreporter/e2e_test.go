@@ -170,8 +170,8 @@ func memory(q string) corev1.ResourceList {
 
 // waitForCondition returns the hog's condition once the controller has written it, or
 // errNotOOMKilled once the hog has ended another way.
-// The counters' AbovePodsLimit can come first where want is a rung the kernel's line places, in a
-// report before the one holding the line, so it is waited past for those.
+// An answer a later report replaces can come first, so it is waited past: a kernel log's reason,
+// where want is the counters', and the counters' AbovePodsLimit, where want is a rung the line places.
 func waitForCondition(t *testing.T, kube kubernetes.Interface, p *corev1.Pod, want rule.Reason) (corev1.PodCondition, error) {
 	t.Helper()
 	var got corev1.PodCondition
@@ -190,8 +190,12 @@ func waitForCondition(t *testing.T, kube kubernetes.Interface, p *corev1.Pod, wa
 		for _, c := range now.Status.Conditions {
 			if c.Type == controller.Domain+"/hog" {
 				got = c
+				reason := rule.Reason(c.Reason)
+				if reason.Counters() != reason && want.Counters() == want {
+					return false, nil
+				}
 				placed := want == rule.SliceLimit || want == rule.NodeLimit
-				return !placed || rule.Reason(c.Reason) != rule.AbovePodsLimit, nil
+				return !placed || reason != rule.AbovePodsLimit, nil
 			}
 		}
 		return false, nil
@@ -199,7 +203,7 @@ func waitForCondition(t *testing.T, kube kubernetes.Interface, p *corev1.Pod, wa
 	if errors.Is(err, errNotOOMKilled) {
 		return got, err
 	}
-	require.NoError(t, err, "no condition on %s; its containers: %s", p.Name, states(now))
+	require.NoError(t, err, "no condition on %s past %q; its containers: %s", p.Name, got.Reason, states(now))
 	return got, nil
 }
 
