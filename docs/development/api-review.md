@@ -256,8 +256,8 @@ Write it from the code that consumes the field, not from the design that propose
   "Nothing changes" is an answer worth writing down.
 - **Read every behavioural claim against the code before review.** An Event's reason, a metric's label and a log message are three different names, and an operator searching for the wrong one finds nothing.
 
-`oomKillReasons` (Q1406) needed all four after two clean reviews.
-Its description said a withheld re-run's Event carried `above_container`, which is only the metric's `reason` label, and it said neither why to set `Act` nor what either value does without the oom-reporter.
+`oomRetryPolicy` (Q1406) needed all four after two clean reviews.
+Its description said a withheld re-run's Event carried `above_container`, which is only the metric's `reason` label, and it said neither why to set `UseReportedLimit` nor what either value does without the oom-reporter.
 
 ### If the chart renders an instance of the CRD, omit the new field when empty
 

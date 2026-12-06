@@ -46,10 +46,10 @@ What the `v2.1.0` tag waits for, per the [scope-ledger convention](../developmen
 | Q1395 | Keep a nested container's out-of-memory kill from reading as a platform fault on the sidecar | `2.1-gate` | ✅ landed: a sidecar's `OOMKilled` is a fault only with exit code 137; the status it is keyed on was read under Kata on 2026-11-25, `OOMKilled`, 143, after each of two nested kills, and the rule is unit-tested and not run on a cluster |
 | Q1400 | Keep a runner killed for its node's memory from being read as killed at its own limit | `2.1-gate` | ✅ landed as text: the Events name the worker, its node, its memory request and its limit, and no cause; nothing the AGC reads separates the two ([what each fact says](../design/04-operational-flows.md#out-of-memory-under-right-sizing-the-first-retry-class-scale-set-q1183)) |
 | Q1403 | Say which memory limit killed a container, with a node reporter | `2.1-gate` | ✅ landed: [a node reporter](q1403-oom-kill-reporter.md) writes the limit as a condition and an Event, and the failed job's record names it; CI's kind lane holds one kill at each of four limits to both, and the operator's page states what GKE has not shown; not whose memory it was |
-| Q1406 | Act on the limit a killed runner's condition names | rides | ✅ landed, opt-in: under `oomKillReasons: Act` a kill waits up to 30 s for its reason, and one above the runner's limit is withheld as `above_container`; unit- and envtest-tested, with no e2e and not run on a cluster |
+| Q1406 | Act on the limit a killed runner's condition names | rides | ✅ landed, opt-in: under `oomRetryPolicy: UseReportedLimit` a kill waits up to 30 s for its reason, and one above the runner's limit is withheld as `above_container`; unit- and envtest-tested, with no e2e and not run on a cluster |
 | Q1407 | Read the kernel log beside the counters, as a reporter option | rides | ✅ landed, off by default: a uid-0 `SYSLOG` container hands the agent each kill's line as numbers, and the controller writes the line's limit as a `Log` reason where the counters name none, which the gateway does not act on; CI's kind lane holds four kills' lines, a forged line's refusal and a missed kill's `LogContainerLimit`; not run on GKE |
 | Q1434 | Say that a disruption re-run takes the run's own failures with it | `2.1-gate` | ✅ landed: the runbook's boundary, the README and the comparison page name the limit; re-running the disrupted job alone is [Q1429](../queue/Q1429.md), not gated |
-| [Q1436](../queue/Q1436.md) | Run the out-of-memory `Act` setting and the kernel-log option on dogfood | `2.1-gate` | 🔲 open |
+| [Q1436](../queue/Q1436.md) | Run the out-of-memory `UseReportedLimit` setting and the kernel-log option on dogfood | `2.1-gate` | 🔲 open |
 | - | RC validated on dogfood | gates | 🔲 no candidate cut |
 
 **Scoped 2026-11-09.
@@ -104,7 +104,7 @@ The behaviour is older than `v2.0.0` and this release does not change it; what g
 ### Q1436
 
 Gated 2026-11-28.
-Q1406 and Q1407 landed with neither path run on a real node: the `Act` setting has no e2e, and the kernel-log option's read has run on kind alone.
+Q1406 and Q1407 landed with neither path run on a real node: the `UseReportedLimit` setting has no e2e, and the kernel-log option's read has run on kind alone.
 Both are opt-in, and each changes or reports what the gateway does after an out-of-memory kill, in the release whose headline is telling platform failures from a job's own.
 
 ## Explicitly out of scope

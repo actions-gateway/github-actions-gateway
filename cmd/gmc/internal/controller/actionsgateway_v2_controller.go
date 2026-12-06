@@ -64,6 +64,7 @@ import (
 	"time"
 
 	gmcv2 "github.com/actions-gateway/github-actions-gateway/api/v2"
+	admissionregistrationv1 "k8s.io/api/admissionregistration/v1"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	networkingv1 "k8s.io/api/networking/v1"
@@ -456,6 +457,13 @@ func (r *ActionsGatewayV2Reconciler) reconcileResources(ctx context.Context, ag 
 	if err := r.applyNetworkPolicy(ctx, ag, agcNP); err != nil {
 		return fmt.Errorf("AGC NetworkPolicy: %w", err)
 	}
+
+	step("OOM retry policy")
+	oomPolicy, err := resolveOOMRetryPolicy(ctx, r, ag)
+	if err != nil {
+		return fmt.Errorf("resolving oomRetryPolicy: %w", err)
+	}
+	ag.Status.OOMRetryPolicy = oomPolicy
 
 	step("AGC Deployment")
 	dep := buildAGCDeploymentV2(ag, r.AGCImage, proxy, securityProfile, r.AGCExtraEnv)
@@ -1400,6 +1408,11 @@ func (r *ActionsGatewayV2Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Watches(
 			&gmcv2.EgressProxy{},
 			handler.EnqueueRequestsFromMapFunc(r.proxyToActionsGateways),
+		).
+		// Installing, upgrading or removing the oom-reporter re-resolves an Auto oomRetryPolicy.
+		Watches(
+			&admissionregistrationv1.ValidatingAdmissionPolicyBinding{},
+			handler.EnqueueRequestsFromMapFunc(r.guardToActionsGateways),
 		).
 		// Watch bound RunnerSets so a child's health change refreshes the parent's
 		// RunnerSetsDegraded rollup. The predicate drops the high-frequency
