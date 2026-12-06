@@ -59,14 +59,14 @@ const (
 //
 // reason is set only when ok=false and names the rung that refused (an
 // AdmitReason* constant); it is the `reason` label on
-// actions_gateway_jobs_admission_rejected_total.
+// actions_gateway_scaleset_capacity_withheld.
 //
 // The gate is provisioner.Provisioner.Admit. See
 // docs/design/04-operational-flows.md § 4.2, step 2a.
 type AdmitFunc func(ctx context.Context) (release func(AdmitOutcome), ok bool, reason string)
 
 // AdmitReason* are the AdmitFunc rejection reasons, used verbatim as the `reason`
-// label of actions_gateway_jobs_admission_rejected_total. Each leaves the job queued
+// label of actions_gateway_scaleset_capacity_withheld. Each leaves the job queued
 // at GitHub; what each asks of an operator: docs/design/04-operational-flows.md
 // § 4.2, step 2a.
 const (

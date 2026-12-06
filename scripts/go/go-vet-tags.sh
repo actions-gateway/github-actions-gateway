@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
 # Typecheck and vet the build-tagged Go files that no other fast gate compiles:
-# `make lint` and `make test` build with the DEFAULT tag set, so every
-# `//go:build integration|e2e|load` file is invisible to them
+# `make lint` and `make test` build with the DEFAULT tag set, so every file
+# behind a custom `//go:build` tag is invisible to them
 # (docs/development/testing.md § The build-tag gate). Three assertions:
 #
 #   1. Lint sync. .golangci.yml's run.build-tags names the same tags as

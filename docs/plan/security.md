@@ -325,9 +325,9 @@ Status legend: ✅ done, ⚠️ partial (residual accepted), ❌ open, ⓘ infor
 ### M-4. `rerun-failed-jobs` URL built from job payload values without validation
 
 - **Status (2026-05-23): Done.** Closed by W6.
-  `rerunFailedJobs` at [provisioner.go:244-270](../../cmd/agc/internal/provisioner/provisioner.go) rejects any `owner`/`repo` not matching `repoSegmentRE` (line 526: `^[A-Za-z0-9][A-Za-z0-9._-]*$`) before building the URL, and wraps each segment in `neturl.PathEscape`.
+  `rerunFailedJobs` in [eviction.go](../../cmd/agc/internal/provisioner/eviction.go) rejects any `owner`/`repo` not matching `repoSegmentRE` ([naming.go](../../cmd/agc/internal/provisioner/naming.go): `^[A-Za-z0-9][A-Za-z0-9._-]*$`) before building the URL, and wraps each segment in `neturl.PathEscape`.
   A unit test feeds adversarial `system.github.repository` values and asserts the call is rejected pre-HTTP.
-- **Location:** [cmd/agc/internal/provisioner/provisioner.go:224-269](../../cmd/agc/internal/provisioner/provisioner.go)
+- **Location:** [cmd/agc/internal/provisioner/eviction.go](../../cmd/agc/internal/provisioner/eviction.go), `rerunFailedJobs`
 - **Category:** OWASP A03:2025 — Injection (URL/path injection)
 - **Why Medium:** The `owner`/`repo` inputs come from the AcquireJob response over a TLS-authenticated channel to GitHub.
   An attacker would need to MitM that channel or compromise the broker.

@@ -27,7 +27,7 @@ usage() {
 		usage: $(basename "$0") [note.md ...]
 
 		  Defaults to docs/releases/v*.md. Fails on the release-body rules that
-		  are mechanical; reports collapsed height for the fold decision.
+		  are mechanical; reports where the Releases index cut falls, never failing on it.
 	EOF
 	exit 2
 }

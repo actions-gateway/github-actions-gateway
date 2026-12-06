@@ -518,7 +518,7 @@ oomreporter-imports-check: ## Fail if cmd/oomreporter imports another module of 
 # with every first-party tag enabled (no envtest assets, no cluster, no test
 # execution) and fails if a NEW tag appears that its list does not cover.
 .PHONY: build-tags-check
-build-tags-check: ## Fail if a build-tagged (integration/e2e/load) Go file does not compile or vet clean
+build-tags-check: ## Fail if a build-tagged Go file (every tag in BUILD_TAGS) does not compile or vet clean
 	scripts/go/go-vet-tags.sh
 
 # Fail on a served API field with no consumer: a spec field no controller reads,

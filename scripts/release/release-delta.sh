@@ -136,9 +136,9 @@ breaking="$(
 
 # One --diff-filter=D walk over the store is the closure list, less two removals
 # that are not deliveries: a flake-watch retirement, whose delivery was the
-# earlier fix PR that parked the row, and a row resurrected by a bad merge
-# resolution and re-dropped, which under the store is just "absent at TO". A
-# parked row is a `status:` edit, so its file survives and it is never a
+# earlier fix PR that parked the row, and a row a bad merge resolution
+# resurrected: present at TO, it is no closure at all; re-dropped, it counts
+# once, at its first deletion. A parked row is a `status:` edit, so its file survives and it is never a
 # deletion (this script's row in scripts/README.md; flake watch:
 # docs/operations/release.md § When to cut).
 

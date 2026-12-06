@@ -209,8 +209,8 @@ Two further controller-set annotations are stamped *after* pod creation, on the 
   It is the reap deadline for a pod whose own job is over, in either non-terminal phase: five minutes for one still `Running` (Q420), thirty seconds for one still `Pending` (Q575), which can no longer start because the same completion reclaimed the JIT-config Secret it mounts.
   Set once — a completion replayed to a re-created session must not push the deadline back — and never set on the classic path, whose `provision()` goroutine owns its pod through to a terminal phase.
 - `actions-gateway.com/eviction-handled-at` (`provisioner.AnnotationEvictionHandledAt`) — RFC 3339 UTC time at which the owning reconciler adjudicated this pod's eviction, whether it went on to trigger a re-run, found no run identity, or found the budget exhausted (Q417).
-  It is a **claim**, not a log line: it is written under an optimistic lock *before* the GitHub call, which is what makes automatic recovery at-most-once per evicted pod across reconciles, restarts, and replicas.
-  If you add another post-creation side effect keyed off a worker pod, follow the same pattern — claim first with `client.MergeFromWithOptimisticLock`, then act.
+  It is a **record**, not the claim: it is a plain merge patch, written after the reconciler enters the pod in its `RunnerSet`'s recovery-claim ledger, a ConfigMap written under an optimistic lock *before* the GitHub call, which is what makes automatic recovery at-most-once per evicted pod across reconciles, restarts, and replicas.
+  If you add another post-creation side effect keyed off a worker pod, follow the same pattern — claim first, under an optimistic lock, somewhere that outlives the pod, then act.
 
 One further controller-set annotation is stamped *after* pod creation, on **both** tiers:
 

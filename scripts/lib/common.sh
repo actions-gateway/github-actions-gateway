@@ -191,15 +191,9 @@ nonworkspace_modules() {
 # Why these stay out of go.work: docs/development/go-workspaces.md § First-party
 # Go tooling stays outside the workspace.
 #
-# go-test.sh, go-lint.sh and go-vulncheck.sh each run a separate GOWORK=off pass
-# over these, because one workspace-wide invocation cannot reach a module
-# go.work does not list.
-#
-# coverage.sh is a partial exception: its ratchet derives one profile from the
-# workspace build list and filters it per module, so these modules carry no
-# baseline row and no floor. It does still run their tests, unmeasured — `make
-# check` calls cover-check in place of `make test`, so skipping them there would
-# leave the fast gate never executing them at all.
+# go-test.sh, go-lint.sh, go-vulncheck.sh and coverage.sh each run a separate
+# GOWORK=off pass over these, because one workspace-wide invocation cannot reach
+# a module go.work does not list; coverage.sh gives each a baseline row and floor.
 firstparty_nonworkspace_modules() {
 	local dir
 	while IFS= read -r dir; do

@@ -279,14 +279,14 @@ Cluster setup is a one-time `BeforeSuite` cost, not counted against individual t
 Tests are excluded from both `go test ./...` and the integration test run.
 Specs that need the 2-worker cluster shape to be meaningful (`E2E_GMC_ProxyPodScheduledOnWorker`, `E2E_GMC_PDBPreventsEvictionBelowMinAvailable`, `E2E_GMC_GMCRestartPreservesState`) carry the Ginkgo `Label("multi-node")`.
 CI runs the full suite on the default 2-worker cluster, so these run in CI; `make e2e SUITE=single-node` maps to `--label-filter '!multi-node'` to skip them for a faster local inner loop on a 1-worker cluster.
-The HPA scale-up spec (`E2E_GMC_HPADrivesScaleUp`) is deterministic and CI-safe — it patches `HPA.spec.minReplicas` to drive the HPA→Deployment path rather than burning CPU to trigger autoscaling.
+The HPA scale-up spec (`E2E_GMC_HPADrivesScaleUp`) is deterministic and CI-safe — it raises the `EgressProxy`'s `spec.minReplicas`, which the GMC carries into the HPA it owns, to drive the HPA→Deployment path rather than burning CPU to trigger autoscaling.
 See [docs/development/testing.md](../development/testing.md) for run commands.
 
 **Cluster shape.** A multi-node kind cluster (1 control-plane + 2 workers) is required for pod anti-affinity and PDB tests to be meaningful. kindnet is the default CNI; it accepts `NetworkPolicy` objects but its bundled `kube-network-policies` enforcer does **not** drop egress traffic for the negative cases, so the runtime egress-negative specs (`E2E_GMC_TenantProvisioning_WorkloadEgressBlockedToNonProxyPod`, `E2E_GMC_TenantProvisioning_WorkerCannotReachK8sAPI`, and the direct-egress lockdown's `E2E_V2_DirectEgress_NonGitHubBlocked`) self-skip on kindnet.
 
 The `make e2e-cluster KIND_CNI=calico` profile (see [kind-iteration.md](../development/kind-iteration.md#cni-selection-kindnet-default-vs-calico)) installs Calico instead; on that cluster the negatives assert real packet drops, each paired with an unlabelled control pod that proves the destination is reachable so a drop is attributable to NetworkPolicy enforcement.
 
-The per-PR e2e leg runs on kindnet (the enforcement specs self-skip there); a separate **Calico CI lane runs the full suite on the egress-enforcing profile, triggered per-PR (and on push to main) whenever the diff touches NetworkPolicy/proxy code** (plus manual dispatch), so those specs are a standing enforcement-regression gate (Q119) — both legs share one reusable workflow parameterized by CNI, and the Calico images are pre-pulled + cached to keep quay.io off the critical path.
+The default e2e leg runs on kindnet (the enforcement specs self-skip there); a separate **Calico CI lane runs the full suite on the egress-enforcing profile, at merge-queue time (and on push to main) whenever the diff touches NetworkPolicy/proxy code** (plus manual dispatch), so those specs are a standing enforcement-regression gate (Q119) — both legs share one reusable workflow parameterized by CNI, and the Calico images are pre-pulled + cached to keep quay.io off the critical path.
 See [testing.md § The e2e workflows](../development/testing.md#the-e2e-workflows-kindnet-and-calico).
 
 **The fake.** The fake-GitHub tier replaces real GitHub with `test/fakegithub/`, a standalone HTTP server deployed into the cluster as a `Deployment` + `Service`.

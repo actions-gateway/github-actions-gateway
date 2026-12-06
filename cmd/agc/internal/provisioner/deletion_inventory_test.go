@@ -293,7 +293,7 @@ func block(title string, items []string) string {
 func specRoster() string {
 	var b strings.Builder
 	b.WriteString("\nRead every spec that pins the deletion boundary\n")
-	b.WriteString("(docs/design/04-operational-flows.md §4.2). A delete path changes what a worker\n")
+	b.WriteString("(docs/design/04-operational-flows.md §4.3). A delete path changes what a worker\n")
 	b.WriteString("pod publishes at its terminal phase, which is exactly what these assert:\n\n")
 	for _, s := range boundarySpecs {
 		gate := "      "

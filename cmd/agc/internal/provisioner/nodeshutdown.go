@@ -49,7 +49,7 @@ func LostToNodeShutdown(pod *corev1.Pod) bool {
 // own arm.
 //
 // The kubelet's shutdown manager kills every pod it has admitted, Pending ones included,
-// and fails each one that has not succeeded (kubernetes v1.35.0,
+// and fails each one that has not succeeded (kubernetes v1.35.2,
 // pkg/kubelet/nodeshutdown/nodeshutdown_manager.go killPods over GetActivePods), so a
 // worker still pulling its image when a Spot node is reclaimed takes this shape. Its job
 // never ran, so the run is still in progress at GitHub and refuses a re-run until its
