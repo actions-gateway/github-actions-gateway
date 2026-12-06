@@ -22,7 +22,7 @@ func newReasonFixture(t *testing.T, change func(*corev1.Pod)) *waitFixture {
 			change(pod)
 		}
 	})
-	f.p.OOMKillReasons = OOMKillReasonsAct
+	f.p.OOMRetryPolicy = OOMRetryPolicyUseReportedLimit
 	return f
 }
 
@@ -160,9 +160,9 @@ func TestOOMReasonWait_ByReason(t *testing.T) {
 // TestOOMReasonWait_RecordChangesNothing: the default waits for nothing and acts on no
 // reason.
 func TestOOMReasonWait_RecordChangesNothing(t *testing.T) {
-	for _, mode := range []OOMKillReasonsMode{"", OOMKillReasonsRecord} {
+	for _, mode := range []OOMRetryPolicyMode{"", OOMRetryPolicyAssumeContainerLimit} {
 		f := newReasonFixture(t, func(p *corev1.Pod) { *p = *saying(p, runnerContainer, "PodsLimit") })
-		f.p.OOMKillReasons = mode
+		f.p.OOMRetryPolicy = mode
 		assert.False(t, f.p.OOMReasonEndsWait(f.live(t)))
 		_, waiting := f.p.awaitingOOMReason(f.live(t), f.clock.now())
 		assert.False(t, waiting)
@@ -186,7 +186,7 @@ func TestOOMReasonWait_HoldsAKillItMayNotRetry(t *testing.T) {
 
 	_, _, hold = f.p.HoldUnclaimedOOM(f.target, f.live(t), end.Add(oomReasonWait))
 	assert.False(t, hold, "the wait is over")
-	f.p.OOMKillReasons = OOMKillReasonsRecord
+	f.p.OOMRetryPolicy = OOMRetryPolicyAssumeContainerLimit
 	_, _, hold = f.p.HoldUnclaimedOOM(f.target, f.live(t), end)
 	assert.False(t, hold, "the default holds no such kill")
 }
@@ -224,11 +224,11 @@ func TestOOMReasonWait_AGoneKillWaitsForNothing(t *testing.T) {
 	}
 }
 
-func TestParseOOMKillReasonsMode(t *testing.T) {
-	for in, want := range map[string]OOMKillReasonsMode{
-		"": OOMKillReasonsRecord, "Record": OOMKillReasonsRecord, "Act": OOMKillReasonsAct,
-		" act ": OOMKillReasonsAct, "Acting": OOMKillReasonsRecord,
+func TestParseOOMRetryPolicyMode(t *testing.T) {
+	for in, want := range map[string]OOMRetryPolicyMode{
+		"": OOMRetryPolicyAssumeContainerLimit, "AssumeContainerLimit": OOMRetryPolicyAssumeContainerLimit, "UseReportedLimit": OOMRetryPolicyUseReportedLimit,
+		" usereportedlimit ": OOMRetryPolicyUseReportedLimit, "UseReportedLimits": OOMRetryPolicyAssumeContainerLimit,
 	} {
-		assert.Equal(t, want, ParseOOMKillReasonsMode(in), "%q", in)
+		assert.Equal(t, want, ParseOOMRetryPolicyMode(in), "%q", in)
 	}
 }

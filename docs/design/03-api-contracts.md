@@ -243,17 +243,22 @@ type ActionsGatewaySpec struct {
     // +kubebuilder:validation:Enum=info;debug
     LogLevel string `json:"logLevel,omitempty"`
 
-    // OOMKillReasons selects what this tenant's AGC does with the reason an
-    // out-of-memory reporter writes on a killed worker's pod. Record (the
-    // default) repeats it in the failed job's record and changes no action. Act
-    // also waits up to 30 seconds after the pod ends for the runner's reason,
+    // OOMRetryPolicy selects how this tenant's AGC retries a runner killed for
+    // memory. Every value repeats the reason an out-of-memory reporter writes on
+    // the worker's pod in the failed job's record. Auto (the default)
+    // is UseReportedLimit where the reporter chart's guard binding selects this
+    // namespace and AssumeContainerLimit elsewhere, and status.oomRetryPolicy
+    // records which. AssumeContainerLimit handles every kill as the runner's own
+    // limit, which it raises. UseReportedLimit
+    // waits up to 30 seconds after the pod ends for the runner's reason,
     // and withholds the raise and the re-run where it names the pod's limit or
-    // one above the pod (04 §4.2, Q1406). The GMC threads Act alone, as
-    // AGC_OOM_KILL_REASONS, so a gateway left at Record keeps its pod template.
+    // one above the pod (04 §4.2, Q1406). The GMC threads UseReportedLimit alone, as
+    // AGC_OOM_RETRY_POLICY, so a gateway that resolves to AssumeContainerLimit
+    // keeps its pod template.
     // +optional
-    // +kubebuilder:default=Record
-    // +kubebuilder:validation:Enum=Record;Act
-    OOMKillReasons string `json:"oomKillReasons,omitempty"`
+    // +kubebuilder:default=Auto
+    // +kubebuilder:validation:Enum=Auto;AssumeContainerLimit;UseReportedLimit
+    OOMRetryPolicy string `json:"oomRetryPolicy,omitempty"`
 
     // Tracing configures opt-in OpenTelemetry distributed tracing for this
     // tenant's AGC. The GMC translates these fields into the standard
