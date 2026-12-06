@@ -20,19 +20,27 @@ const oomConditionPrefix = "oom.actions-gateway.com/"
 // oomReasonUnknown is the reason that claims nothing, and any other replaces it.
 const oomReasonUnknown = "Unknown"
 
+// oomReasonNoAgent claims nothing either: no reporter's agent ran on the pod's node.
+const oomReasonNoAgent = "NoAgent"
+
 // oomReasonWords is what a reporter's reason is repeated as. A reason that is not here is
 // no answer.
 var oomReasonWords = map[string]string{
 	"ContainerLimit": "the container's own memory limit ran out, or those of the pod's containers together",
 	"PodLimit":       "the memory limit in the pod's spec.resources ran out",
 	"PodsLimit":      "the memory limit that the node's pods share ran out, or that of those of one QoS class",
-	"AbovePods":      "memory ran out above the pods, which on an ordinary node is the node's",
+	"SliceLimit":     "the memory limit of a cgroup above the pods ran out",
+	"NodeLimit":      "the node's memory as a whole ran out",
+	"AbovePodsLimit": "memory ran out above the pods, at a cgroup's limit, the node's, or some of its memory nodes'",
 	oomReasonUnknown: "which limit ran out is not known",
+	oomReasonNoAgent: "which limit ran out is not known, since no reporter's agent runs on its node",
 	// The kernel log's, which the reporter writes only where the counters name no limit.
 	"LogContainerLimit": "by the kernel's log alone, the container's own memory limit ran out, or those of the pod's containers together",
 	"LogPodLimit":       "by the kernel's log alone, the memory limit in the pod's spec.resources ran out",
 	"LogPodsLimit":      "by the kernel's log alone, the memory limit that the node's pods share ran out, or that of those of one QoS class",
-	"LogAbovePods":      "by the kernel's log alone, memory ran out above the pods, which on an ordinary node is the node's",
+	"LogSliceLimit":     "by the kernel's log alone, the memory limit of a cgroup above the pods ran out",
+	"LogNodeLimit":      "by the kernel's log alone, the node's memory as a whole ran out",
+	"LogAbovePodsLimit": "by the kernel's log alone, memory ran out above the pods, at a cgroup's limit, the node's, or some of its memory nodes'",
 }
 
 // maxEventNote is the longest note, in characters, the API server takes in an Event.
@@ -46,7 +54,7 @@ func oomReason(c corev1.PodCondition) (container, reason string, ok bool) {
 		return "", "", false
 	}
 	want := corev1.ConditionTrue
-	if c.Reason == oomReasonUnknown {
+	if c.Reason == oomReasonUnknown || c.Reason == oomReasonNoAgent {
 		want = corev1.ConditionUnknown
 	}
 	_, known := oomReasonWords[c.Reason]
@@ -114,10 +122,12 @@ func (s *workerSnapshot) oomReasonOf(c containerSnapshot) string {
 }
 
 // firstOOMReason is the one of two reasons for one container that stands: the first, except
-// that the kernel log's replaces Unknown and the counters' limit replaces either.
+// that the kernel log's replaces Unknown or NoAgent, the counters' limit replaces either, and a rung the
+// kernel's line places replaces the AbovePodsLimit the reporter writes before it.
 func firstOOMReason(first, then string) string {
+	placed := first == "AbovePodsLimit" && (then == "SliceLimit" || then == "NodeLimit")
 	switch {
-	case first == "", oomLimitReasons[then] && !oomLimitReasons[first], first == oomReasonUnknown && then != "":
+	case first == "", oomLimitReasons[then] && !oomLimitReasons[first], (first == oomReasonUnknown || first == oomReasonNoAgent) && then != "", placed:
 		return then
 	}
 	return first

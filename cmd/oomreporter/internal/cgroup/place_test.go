@@ -26,7 +26,7 @@ func TestLocate(t *testing.T) {
 		"kind's pod":                    {kindRoot, kindPod, Place{Level: PodLevel, Pod: burstableUID}, true},
 		"kind's QoS slice":              {kindRoot, kind + "/kubelet-kubepods-burstable.slice", Place{Level: QoSLevel}, true},
 		"kind's pods' root":             {kindRoot, kind, Place{Level: RootLevel}, true},
-		"above kind's pods":             {kindRoot, "/docker/c4418cb3a46760163d03c4e46b92727c5dd6c8a99d2a85d45fe7130503ad4142/kubelet.slice", Place{Level: Above}, true},
+		"above kind's pods":             {kindRoot, "/docker/c4418cb3a46760163d03c4e46b92727c5dd6c8a99d2a85d45fe7130503ad4142/kubelet.slice", Place{Level: Slice}, true},
 		"a Guaranteed pod on GKE":       {"kubepods.slice", gkePod + scope, Place{InPod, guaranteedUID, runnerID, true}, true},
 		"cgroupfs":                      {"kubepods", fsPod + "/" + runnerID, Place{InPod, burstableUID, runnerID, true}, true},
 		"cgroupfs with a systemd name":  {"kubepods", fsPod + scope, Place{Level: InPod, Pod: burstableUID}, true},

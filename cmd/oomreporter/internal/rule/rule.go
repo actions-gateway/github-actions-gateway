@@ -17,10 +17,17 @@ const (
 	PodLimit Reason = "PodLimit"
 	// PodsLimit is the limit all pods on the node share, or one QoS class's.
 	PodsLimit Reason = "PodsLimit"
-	// AbovePods is something above the pods: on an ordinary node, the node's memory.
-	AbovePods Reason = "AbovePods"
+	// SliceLimit is the limit of a cgroup above the pods' root.
+	SliceLimit Reason = "SliceLimit"
+	// NodeLimit is the node's whole memory.
+	NodeLimit Reason = "NodeLimit"
+	// AbovePodsLimit is memory above the pods that is not placed: a slice's or the node's, which only
+	// the kernel's log tells apart, or a set of the node's memory nodes.
+	AbovePodsLimit Reason = "AbovePodsLimit"
 	// Unknown claims nothing.
 	Unknown Reason = "Unknown"
+	// NoAgent claims nothing either: no agent ran on the pod's node to say.
+	NoAgent Reason = "NoAgent"
 )
 
 // The kernel's log's reasons, where its line names the limit and the counters name none.
@@ -28,13 +35,15 @@ const (
 	LogContainerLimit Reason = "LogContainerLimit"
 	LogPodLimit       Reason = "LogPodLimit"
 	LogPodsLimit      Reason = "LogPodsLimit"
-	LogAbovePods      Reason = "LogAbovePods"
+	LogSliceLimit     Reason = "LogSliceLimit"
+	LogNodeLimit      Reason = "LogNodeLimit"
+	LogAbovePodsLimit Reason = "LogAbovePodsLimit"
 )
 
 // Log is the kernel's log's reason for r, Unknown for one that names no limit.
 func (r Reason) Log() Reason {
 	switch r {
-	case ContainerLimit, PodLimit, PodsLimit, AbovePods:
+	case ContainerLimit, PodLimit, PodsLimit, SliceLimit, NodeLimit, AbovePodsLimit:
 		return "Log" + r
 	}
 	return Unknown
@@ -61,8 +70,12 @@ func OfLevel(l cgroup.Level, podLimit bool) Reason {
 		return ContainerLimit
 	case cgroup.QoSLevel, cgroup.RootLevel:
 		return PodsLimit
-	case cgroup.Above:
-		return AbovePods
+	case cgroup.Slice:
+		return SliceLimit
+	case cgroup.Node:
+		return NodeLimit
+	case cgroup.Unplaced:
+		return AbovePodsLimit
 	}
 	return Unknown
 }
@@ -98,7 +111,7 @@ func Decide(r cgroup.Rise, podLimit bool) Reason {
 	case inside+r.Pod == 0 && r.Pods > 0 && r.Pods >= r.GroupKills+r.Peers && !r.RecentOwn:
 		return PodsLimit
 	case inside+r.Pod+r.Pods == 0 && !r.Recent:
-		return AbovePods
+		return AbovePodsLimit
 	}
 	return Unknown
 }

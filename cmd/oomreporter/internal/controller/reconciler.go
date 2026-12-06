@@ -23,6 +23,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	"github.com/actions-gateway/github-actions-gateway/oomreporter/internal/report"
+	"github.com/actions-gateway/github-actions-gateway/oomreporter/internal/rule"
 )
 
 const (
@@ -43,7 +44,8 @@ const (
 	// said of them. An error alone waits longer each time.
 	retryEvery = 5 * time.Second
 
-	uidIndex = "metadata.uid"
+	uidIndex  = "metadata.uid"
+	nodeIndex = "spec.nodeName"
 )
 
 // writes is how many of a thing there were since since.
@@ -74,6 +76,9 @@ func (r *Reconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) err
 	if err := mgr.GetFieldIndexer().IndexField(ctx, &corev1.Pod{}, uidIndex, byUID); err != nil {
 		return err
 	}
+	if err := mgr.GetFieldIndexer().IndexField(ctx, &corev1.Pod{}, nodeIndex, byNode); err != nil {
+		return err
+	}
 	return ctrl.NewControllerManagedBy(mgr).Named("report").
 		Watches(&corev1.ConfigMap{}, handler.EnqueueRequestsFromMapFunc(r.ofReport)).
 		Watches(&corev1.Pod{}, handler.EnqueueRequestsFromMapFunc(r.ofPod)).
@@ -81,6 +86,13 @@ func (r *Reconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) err
 }
 
 func byUID(o client.Object) []string { return []string{string(o.GetUID())} }
+
+func byNode(o client.Object) []string {
+	if pod, ok := o.(*corev1.Pod); ok && pod.Spec.NodeName != "" {
+		return []string{pod.Spec.NodeName}
+	}
+	return nil
+}
 
 func (r *Reconciler) ofReport(_ context.Context, o client.Object) []reconcile.Request {
 	node, ok := report.Node(o.GetName())
@@ -131,7 +143,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req reconcile.Request) (reco
 	if apierrors.IsNotFound(err) {
 		delete(r.idle, node)
 		if !agent {
-			return reconcile.Result{}, nil
+			return reconcile.Result{}, r.noAgent(ctx, node)
 		}
 		cm.Namespace, cm.Name = r.Namespace, report.Name(node)
 		// The cache may not have shown the one made a moment ago.
@@ -254,6 +266,36 @@ func (r *Reconciler) apply(ctx context.Context, node string, kills []report.Kill
 		errs = append(errs, err, r.writeEvents(ctx, pod, verdicts, processes))
 	}
 	return wait, errors.Join(errs...)
+}
+
+// noAgent says of each container of node's pods killed for memory that no agent is there to say
+// which limit ran out. It is weak, so it replaces nothing already said of the container; a node
+// whose agent left keeps its report for idleFor, and is not one of these.
+func (r *Reconciler) noAgent(ctx context.Context, node string) error {
+	var pods corev1.PodList
+	if err := r.List(ctx, &pods, client.MatchingFields{nodeIndex: node}); err != nil {
+		return err
+	}
+	var errs []error
+	for i := range pods.Items {
+		pod := &pods.Items[i]
+		if r.Namespaces != nil && !r.Namespaces[pod.Namespace] {
+			continue
+		}
+		all, _ := containers(pod)
+		var verdicts []verdict
+		for _, e := range all {
+			if e.oom {
+				verdicts = append(verdicts, verdict{ended: e, reason: rule.NoAgent, at: e.at, weak: true})
+			}
+		}
+		if len(verdicts) == 0 {
+			continue
+		}
+		_, err := r.writeConditions(ctx, pod, verdicts)
+		errs = append(errs, err, r.writeEvents(ctx, pod, verdicts, nil))
+	}
+	return errors.Join(errs...)
 }
 
 // pod returns the pod of that UID, nil where there is none in the namespaces r writes to.

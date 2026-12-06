@@ -85,7 +85,7 @@ spec:
     - name: only-the-controller
       expression: {{ printf "request.userInfo.username == '%s'" $controller | quote }}
   validations:
-    - expression: "object.?reason.orValue('') in ['OOMContainerLimit', 'OOMPodLimit', 'OOMPodsLimit', 'OOMAbovePods', 'OOMUnknown', 'OOMLogContainerLimit', 'OOMLogPodLimit', 'OOMLogPodsLimit', 'OOMLogAbovePods', 'OOMProcessKilled']"
+    - expression: "object.?reason.orValue('') in ['OOMContainerLimit', 'OOMPodLimit', 'OOMPodsLimit', 'OOMSliceLimit', 'OOMNodeLimit', 'OOMAbovePodsLimit', 'OOMUnknown', 'OOMNoAgent', 'OOMLogContainerLimit', 'OOMLogPodLimit', 'OOMLogPodsLimit', 'OOMLogSliceLimit', 'OOMLogNodeLimit', 'OOMLogAbovePodsLimit', 'OOMProcessKilled']"
       message: "the oom-reporter controller writes Events of its own reasons alone"
       reason: Forbidden
 ---
@@ -161,3 +161,59 @@ spec:
     namespaceSelector:
       matchLabels:
         kubernetes.io/metadata.name: {{ .Release.Namespace }}
+---
+# Only the controller writes a condition of its domain. Anyone else who can write a
+# pod's status could forge one, and the gateway acts on them where it trusts them;
+# the gateway reads this binding's label to tell that it is here.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ include "oom-reporter.sharedName" . }}-condition-guard
+  labels:
+    {{- include "oom-reporter.labels" . | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["UPDATE"]
+        resources: ["pods/status"]
+  matchConditions:
+    # Evaluated for every write of a pod's status in the namespaces bound, so kept
+    # to what cannot fail.
+    - name: not-the-controller
+      expression: {{ printf "request.userInfo.username != '%s'" $controller | quote }}
+    - name: has-ours
+      expression: "object.?status.?conditions.orValue([]).exists(c, c.type.startsWith('oom.actions-gateway.com/')) || oldObject.?status.?conditions.orValue([]).exists(c, c.type.startsWith('oom.actions-gateway.com/'))"
+  variables:
+    - name: ours
+      expression: "'oom.actions-gateway.com/'"
+    - name: old
+      expression: "oldObject.?status.?conditions.orValue([]).filter(c, c.type.startsWith(variables.ours))"
+    - name: new
+      expression: "object.?status.?conditions.orValue([]).filter(c, c.type.startsWith(variables.ours))"
+  validations:
+    - expression: "variables.old == variables.new"
+      message: "only the oom-reporter controller writes a pod condition of oom.actions-gateway.com"
+      reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ include "oom-reporter.sharedName" . }}-condition-guard
+  labels:
+    {{- include "oom-reporter.labels" . | nindent 4 }}
+    oom.actions-gateway.com/condition-guard: "true"
+spec:
+  policyName: {{ include "oom-reporter.sharedName" . }}-condition-guard
+  validationActions: [Deny]
+  {{- if not .Values.allNamespaces }}
+  matchResources:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values:
+            {{- toYaml .Values.namespaces | nindent 12 }}
+  {{- end }}

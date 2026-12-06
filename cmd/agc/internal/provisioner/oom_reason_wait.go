@@ -45,14 +45,23 @@ const oomReasonWait = 30 * time.Second
 // alone can be a line a job wrote before the counters answered, and a reporter can replace
 // an Unknown with one of these.
 var oomLimitReasons = map[string]bool{
-	"ContainerLimit": true, "PodLimit": true, "PodsLimit": true, "AbovePods": true,
+	"ContainerLimit": true, "PodLimit": true, "PodsLimit": true, "SliceLimit": true, "NodeLimit": true, "AbovePodsLimit": true,
 }
 
 // runnerOOMReason returns the limit a reporter named for pod's runner, "" where it named
 // none.
 func runnerOOMReason(pod *corev1.Pod) string {
+	if reason := runnerOOMAnswer(pod); oomLimitReasons[reason] {
+		return reason
+	}
+	return ""
+}
+
+// runnerOOMAnswer returns what ends the wait for pod's runner: a limit, or NoAgent, which says
+// no limit will be named.
+func runnerOOMAnswer(pod *corev1.Pod) string {
 	for _, c := range pod.Status.Conditions {
-		if container, reason, ok := oomReason(c); ok && container == runnerContainer && oomLimitReasons[reason] {
+		if container, reason, ok := oomReason(c); ok && container == runnerContainer && (oomLimitReasons[reason] || reason == oomReasonNoAgent) {
 			return reason
 		}
 	}
@@ -72,7 +81,7 @@ func (p *Provisioner) oomReasonToActOn(pod *corev1.Pod) string {
 // is still waiting at now.
 func (p *Provisioner) awaitingOOMReason(pod *corev1.Pod, now time.Time) (deadline time.Time, waiting bool) {
 	// The pod's own test first: the reaper calls this on every terminal pod.
-	if !oomKilledAwaitingRecovery(pod) || p.OOMKillReasons != OOMKillReasonsAct || runnerOOMReason(pod) != "" {
+	if !oomKilledAwaitingRecovery(pod) || p.OOMKillReasons != OOMKillReasonsAct || runnerOOMAnswer(pod) != "" {
 		return time.Time{}, false
 	}
 	if _, disrupted := disruptionAwaitingRecovery(pod); disrupted {
@@ -85,7 +94,7 @@ func (p *Provisioner) awaitingOOMReason(pod *corev1.Pod, now time.Time) (deadlin
 // OOMReasonEndsWait reports whether pod, an unclaimed kill, has the reason its wait is
 // for, the edge that starts its recovery.
 func (p *Provisioner) OOMReasonEndsWait(pod *corev1.Pod) bool {
-	return p.OOMKillReasons == OOMKillReasonsAct && oomKilledAwaitingRecovery(pod) && runnerOOMReason(pod) != ""
+	return p.OOMKillReasons == OOMKillReasonsAct && oomKilledAwaitingRecovery(pod) && runnerOOMAnswer(pod) != ""
 }
 
 // aboveContainerAdvice is what a withheld re-run's Event tells the operator to do where
@@ -94,7 +103,7 @@ func aboveContainerAdvice(reason string) (advice string, ok bool) {
 	switch reason {
 	case "PodLimit":
 		return "No limit was raised and no automatic re-run was requested, because the pod's own limit ran out, which a higher runner limit does not change. Raise the pod-level memory limit in the RunnerTemplate or reduce what the job uses; then re-run it by hand", true
-	case "PodsLimit", "AbovePods":
+	case "PodsLimit", "SliceLimit", "NodeLimit", "AbovePodsLimit":
 		return "No limit was raised and no automatic re-run was requested, because memory ran out above the pod, which a higher limit does not change and which may be another pod's doing or the job's own. Look at the node's other pods and their use beside their requests; a re-run by hand may pass on another node", true
 	}
 	return "", false

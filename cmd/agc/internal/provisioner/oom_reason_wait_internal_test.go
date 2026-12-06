@@ -67,6 +67,22 @@ func TestOOMReasonWait_WaitsForTheRunnersReason(t *testing.T) {
 	f.requireWithheldAbove(t, oomReasonWords["PodsLimit"])
 }
 
+// TestOOMReasonWait_NoAgentEndsTheWaitAndActsOnNothing: a node with no reporter's agent will
+// never name a limit, so the kill is handled at once as with no reason.
+func TestOOMReasonWait_NoAgentEndsTheWaitAndActsOnNothing(t *testing.T) {
+	f := newReasonFixture(t, nil)
+	f.scan(t)
+	f.watch(t)
+	f.requireNothing(t)
+
+	f.say(t, runnerContainer, "NoAgent")
+	assert.True(t, f.p.OOMReasonEndsWait(f.live(t)))
+	assert.Empty(t, runnerOOMReason(f.live(t)), "no limit to act on")
+	f.watch(t)
+	assert.True(t, f.raised(t), "retried as with no reason, before the wait is over")
+	assert.NotContains(t, f.target.events, "EvictionRerunWithheld")
+}
+
 // TestOOMReasonWait_EndsOnlyOnANamedLimit: Unknown, a reason the kernel log alone gave, one
 // the AGC does not know, or one about another container leaves the wait running, and the
 // kill is then handled as with no reason.
@@ -74,6 +90,7 @@ func TestOOMReasonWait_EndsOnlyOnANamedLimit(t *testing.T) {
 	for _, tc := range []struct{ name, container, reason string }{
 		{"unknown", runnerContainer, "Unknown"},
 		{"a reason from the kernel log alone", runnerContainer, "LogPodsLimit"},
+		{"the node's memory by the kernel log alone", runnerContainer, "LogNodeLimit"},
 		{"a reason it does not know", runnerContainer, "SomebodySaysPodsLimit"},
 		{"another container's reason", "dind", "PodsLimit"},
 	} {
@@ -106,9 +123,11 @@ func TestOOMReasonWait_ByReason(t *testing.T) {
 		{"its own limit is retried, and says so", "ContainerLimit", nil, false, oomReasonWords["ContainerLimit"]},
 		{"the pod's limit", "PodLimit", nil, true, oomReasonWords["PodLimit"]},
 		{"the pods' limit", "PodsLimit", nil, true, oomReasonWords["PodsLimit"]},
-		{"above the pods", "AbovePods", nil, true, oomReasonWords["AbovePods"]},
-		{"above the pods, on a set whose profile derives no limit", "AbovePods",
-			func(p *corev1.Pod) { delete(p.Annotations, AnnotationSizingProfile) }, true, oomReasonWords["AbovePods"]},
+		{"above the pods", "AbovePodsLimit", nil, true, oomReasonWords["AbovePodsLimit"]},
+		{"above the pods, on a set whose profile derives no limit", "AbovePodsLimit",
+			func(p *corev1.Pod) { delete(p.Annotations, AnnotationSizingProfile) }, true, oomReasonWords["AbovePodsLimit"]},
+		{"a slice's limit", "SliceLimit", nil, true, oomReasonWords["SliceLimit"]},
+		{"the node's memory", "NodeLimit", nil, true, oomReasonWords["NodeLimit"]},
 		{"above the pods, on a runner with no limit", "PodsLimit",
 			func(p *corev1.Pod) { p.Spec.Containers[0].Resources.Limits = nil }, true, oomReasonWords["PodsLimit"]},
 	} {
