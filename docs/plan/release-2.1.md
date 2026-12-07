@@ -53,7 +53,7 @@ What the `v2.1.0` tag waits for, per the [scope-ledger convention](../developmen
 | [Q1394](../queue/Q1394.md) | Re-run one job whose runner was killed, on dogfood | `2.1-gate` | 🔲 open |
 | Q1462 | Let an old oom-reporter controller skip a line of a level it lacks | `2.1-gate` | ✅ landed: the controller skips and logs a kernel-log line of a level past the last it knows, and reads the report's kills and other lines; unit-tested, and the rollout order it guards against is not measured |
 | Q1465 | Say that a disruption before a worker's start can re-run another run | `2.1-gate` | ✅ landed: the runbook's boundary names the limit, read from source on 2026-12-07 and not run; the fix is [Q1398](../queue/Q1398.md), not gated |
-| - | RC validated on dogfood | gates | 🔲 no candidate cut |
+| - | RC validated on dogfood | gates | ✅ `v2.1.0-rc.1` at `c2bb2ac10`, 2026-12-07: run 47847776549 passed all six legs; Q1436's and Q1394's readings are not among them and are still open |
 
 **Scoped 2026-11-09.
 Q1406 and Q1407 ride; the `rides` cells on Q1315 and Q1316 mark punted rows.** `v2.1.0` follows `v2.0.0`, so nothing here waits on anything but its own row and the 2.0 tag.
