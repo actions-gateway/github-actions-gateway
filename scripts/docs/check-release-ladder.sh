@@ -5,7 +5,7 @@
 # `X.Y-gate` labels. The page is
 # docs/plan/release-ladder.md  no-plan-refs: it is this gate's subject, so naming it is the point
 #
-# Why each check, all six: docs/development/maintaining-backlog.md
+# Why each check, all seven: docs/development/maintaining-backlog.md
 # § "Cutting a release: the scope ledger". Three bind the page to the item store:
 #   1. Every item the punted table names is `status: deferred`.
 #   2. Every item the revived paragraph names is NOT deferred.
@@ -27,6 +27,10 @@
 #   6. A ledger row links its Q-ID while the item is live and writes it bare once
 #      it is closed. A closed item's row does not read as open (🔲 ❌ 🚧), and a
 #      live one's does not read ✅ unless the item is deferred.
+#
+# One binds a recorded `## Pre-flight` in a rung plan not yet archived:
+#   7. Its table has a `Gate premises` row. Whether the premise still holds is
+#      a reading only a person or session can take; this asks that it was taken.
 #
 # Usage:
 #   check-release-ladder.sh [--page PATH] [--store PATH]
@@ -333,6 +337,21 @@ ledger_rows() {
 	' "$1"
 }
 
+# Exit 0 when a plan's `## Pre-flight` table has a row whose Check cell is `Gate premises`.
+preflight_premises_row() {
+	awk '
+		/^## Pre-flight/ { in_section = 1; next }
+		in_section && /^## / { exit }
+		in_section && /^\|/ {
+			split($0, cell, "|")
+			c = cell[2]
+			gsub(/^[ \t*]+|[ \t*]+$/, "", c)
+			if (c == "Gate premises") { found = 1; exit }
+		}
+		END { exit !found }
+	' "$1"
+}
+
 # The plan file a rung links to, resolved against the ladder page's directory.
 rung_plan_path() {
 	local link="${rung_plan[$1]-}"
@@ -394,6 +413,15 @@ for version in "${!rung_plan[@]}"; do
        add the label, or mark the ledger row 'rides' if the tag does not wait for it (Q1087)"
 		fi
 	done <<<"$rows"
+
+	# An archived plan's release is tagged, so its pre-flight is history.
+	[[ "$plan" != */archive/* ]] || continue
+	grep -q '^## Pre-flight' "$plan" || continue
+	# 7. A recorded pre-flight says it re-read each gate row's premise.
+	if ! preflight_premises_row "$plan"; then
+		fail "$plan records a pre-flight with no 'Gate premises' row
+       re-read each open gate row's stated reason against the released-surface commits, and record it"
+	fi
 done
 
 # 4. A gate-labelled row is named as gating by its release's ledger.

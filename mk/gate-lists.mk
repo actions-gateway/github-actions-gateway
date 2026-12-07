@@ -105,7 +105,7 @@ QUEUE_GATES := queue-lint queue-rules-check queue-claims-check row-commits-check
 #   row-commits-check    a row deleted by a branch with no commit recording the closure
 #   dashboard-tables-check the dashboard doc's panel tables drifted from the shipped dashboard JSON
 #   conflict-markers-check a marker survived an Edit-based conflict resolution
-#   release-ladder-check an edit to release-ladder.md's punted table or its stated counts, or a scope ledger's Gates? cell
+#   release-ladder-check an edit to release-ladder.md's punted table or its stated counts, a scope ledger's Gates? cell, or a pre-flight table
 #   roadmap-check        a roadmap or features.md bullet over its word cap, or naming an item that moved
 #   comparison-stamps-check an ARC-column verdict in why-gag.md left without a version and date
 #   promql-check         an alert renamed in observability-alerting.md or the runbook but not in the rule

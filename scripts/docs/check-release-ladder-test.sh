@@ -189,8 +189,9 @@ write_ladder() {
 	printf '%s\n' "$out"
 }
 
-# write_plan NAME RUNG LEDGER_ROWS — a plan with a scope ledger; an empty
-# LEDGER_ROWS of "-" writes a plan with no ledger at all.
+# write_plan NAME RUNG LEDGER_ROWS [PREFLIGHT_ROWS] — a plan with a scope
+# ledger; a LEDGER_ROWS of "-" writes a plan with no ledger at all, and
+# PREFLIGHT_ROWS adds a `## Pre-flight` table.
 write_plan() {
 	local out="$FIXTURE_DIR/plan.$1.$2.md"
 	{
@@ -198,6 +199,10 @@ write_plan() {
 		if [[ "$3" != "-" ]]; then
 			printf '## Scope ledger\n\n| Q-ID | Item | Gates? | Status |\n|---|---|---|---|\n%s\n' "$3"
 			printf '| — | RC validated on dogfood | gates | 🔲 |\n\n'
+		fi
+		if [[ -n "${4-}" ]]; then
+			printf '## Pre-flight\n\nMeasured for `v2.0.0-rc.1`.\n\n'
+			printf '| Check | Verdict |\n|---|---|\n%s\n\n' "$4"
 		fi
 		printf '## Definition of done\n\n1. Done.\n'
 	} > "$out"
@@ -235,6 +240,25 @@ write_plan bound ga "$LEDGER_GA"
 page="$(write_ladder bound)"
 store="$(write_labelled_store bound Q1:bug,2.0-gate Q3:debt Q4:milestone,1.9-gate)"
 expect gate-bound 0 'labels and ledgers that agree pass, and a closed ledger row is skipped' \
+	"$page" "$store"
+
+PREMISES='| Gate premises | Q1'"'"'s reason still holds against the 3 released-surface commits since `v1.9.0`. |'
+VERSION_ONLY='| Version | `semver-floor.sh`: floor `MINOR`. |'
+
+write_plan preflight 19 "$LEDGER_19"
+write_plan preflight ga "$LEDGER_GA" "$VERSION_ONLY
+$PREMISES"
+page="$(write_ladder preflight)"
+store="$(write_labelled_store preflight Q1:bug,2.0-gate Q3:debt Q4:milestone,1.9-gate)"
+expect preflight-recorded 0 'a pre-flight with a Gate premises row passes' \
+	"$page" "$store"
+
+# The case behind this check: gating rows counted by label, their reasons never re-read.
+write_plan no-premises 19 "$LEDGER_19"
+write_plan no-premises ga "$LEDGER_GA" "$VERSION_ONLY"
+page="$(write_ladder no-premises)"
+store="$(write_labelled_store no-premises Q1:bug,2.0-gate Q3:debt Q4:milestone,1.9-gate)"
+expect preflight-no-premises 1 'a pre-flight with no Gate premises row fails' \
 	"$page" "$store"
 
 # The row's first inversion: a label no plan names as gating.

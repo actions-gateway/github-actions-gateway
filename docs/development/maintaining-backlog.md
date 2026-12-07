@@ -948,6 +948,12 @@ A ledger row makes "no RC has ever passed this" answerable at a glance.
 
 It is the one row that does not flip to ✅ and vanish: rewrite it as each RC reports, and it is the last thing to go green before the tag.
 
+**A recorded pre-flight carries a `Gate premises` line.** Counting `X.Y-gate` labels confirms which rows gate and reads none of their reasons, and a reason can go false after scoping while its label stays.
+In `v2.1.0`, #2542 made `oomRetryPolicy` default to `Auto`, which turns the out-of-memory `UseReportedLimit` path on wherever the oom-reporter runs, while Q1436 and the `v2.1.0` plan still gated that path as opt-in, "so a miss withholds no fix".
+That premise survived the plan's recorded `rc.1` pre-flight: its API-surface line described the `Auto` default, and its gating-rows line counted Q1436 by label.
+So each candidate's pre-flight re-reads every open gate row's premise against the released-surface commits since the last tag, the step in [release.md § 1](../operations/release.md#1-pre-flight), and `make release-ladder-check` refuses a pre-flight table in an unarchived rung plan with no `Gate premises` row.
+The gate can ask only that the reading was recorded; whether a sentence is still true is the reader's.
+
 **Punt vs delay — the two ways scope changes:**
 
 - **Punt** (the item leaves the release): remove its `-gate` label and move it to the plan doc's *Explicitly out of scope* table with the reason.

@@ -70,6 +70,17 @@ Naming `docs/queue/Q*.md` also makes a wrong path fail loudly instead of quietly
 Zero is the reassuring answer here, so the check confirmed a clean release from a file that no longer existed.
 Confirm it can still find one before trusting a clean result: point the same pattern at a gate label some open row carries today and require a match.
 
+**Then read every open gate row's reason, not just its label.** A label says the tag waits for a row; the row and the plan say why, and a change merged after scoping can make that false while the label stays.
+This check counted Q1436's label and passed while its "opt-in" premise had gone false ([the case](../../../docs/development/maintaining-backlog.md#cutting-a-release-the-scope-ledger)).
+List the released-surface commits since the last stable tag, or since the previous candidate on a later one, and read each open row's stated premise against them:
+
+```bash
+scripts/release/semver-floor.sh <last-stable-or-previous-rc-tag>
+```
+
+Correct a false premise in the row and the plan before the cut, and record a `Gate premises` line in the plan's pre-flight table naming the window and the rows read ([release.md § 1](../../../docs/operations/release.md#1-pre-flight)).
+`make release-ladder-check` refuses a pre-flight table without that line; whether each premise still holds is your reading, not the gate's.
+
 ## 2. Re-run any pre-flight verdict whose scope has moved
 
 The runbook records each pre-flight verdict in the release plan doc, and **a verdict covers the commit it was measured at**.
