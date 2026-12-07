@@ -42,8 +42,6 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 | [Q1404](../queue/Q1404.md) | Recover two fail-fast matrices that each lost a leg behind a gate | rides | 🔲 open |
 | [Q1388](../queue/Q1388.md) | An out-of-memory raise no node can hold spends the run's whole budget | rides | 🔲 open; operators have a workaround in `maxRequests.memory` |
 | [Q1408](../queue/Q1408.md) | Re-run a job killed at the limit all pods share, with no tenant cause | rides | 🔲 blocked on `v2.1.0` and a dogfood reproduction of its own |
-| Q1457 | Fail a reason the oom-reporter writes that the AGC does not know | rides | 🔲 filed by #2541, not yet on `main` |
-| Q1459 | Name the oom-reporter's socket, interval and namespace flags alike | rides | 🔲 filed by #2541, not yet on `main`; it keeps the old spellings as hidden aliases for one release |
 | - | RC validated on dogfood | gates | 🔲 no candidate cut |
 
 ## Why the gating rows gate
@@ -91,4 +89,5 @@ Of them, Q1378 and Q1437 are the likeliest to ride: one misreports an isolation 
 
 ## Decisions still open
 
-- **Whether Q1459's flag renames ship here.** Each release that ships the reporter without them is one more release whose spellings the aliases have to cover.
+- **Q1457 and Q1459, which #2541 files, join the ledger as riders once it merges.** The open part is whether Q1459's flag renames ship here.
+  Each release that ships the reporter without them is one more release whose spellings the aliases have to cover.
