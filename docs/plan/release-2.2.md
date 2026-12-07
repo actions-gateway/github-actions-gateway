@@ -1,6 +1,6 @@
 # Release 2.2 Milestone Definition
 
-> **Status: scoped 2026-12-06; the [scope ledger](#scope-ledger) says what has landed and what still gates the tag.** The maintainer made recovery an operator can scope, switch off and follow the `v2.2.0` headline on 2026-12-06, over the November security audit's tail.
+> **Status: scoped 2026-12-06; the [scope ledger](#scope-ledger) says what has landed and what still gates the tag.** The maintainer made recovery an operator can scope, switch off and follow the `v2.2.0` headline on 2026-12-06, and gated four rows of the November security audit's tail beside it the same day.
 > Nothing here is a commitment to a date.
 
 ## Why this release exists
@@ -12,7 +12,7 @@ The audit behind Q1434 also found that `maxEvictionRetries: 0`, which the API re
 The headline is **recovery an operator can scope, switch off, and follow**: re-run the disrupted job and nothing else, act on the job the runner actually held, honour the off switch, and say which run needs a person when recovery gives up.
 That turns most of `v2.1.0`'s stated limits into closed ones, and adds no retry class.
 
-The November security audit's open tail was the other candidate, and [why it is not the headline](#not-the-headline-the-security-audits-tail) is below.
+The November security audit's open tail was the other candidate; four of its rows gate beside the headline, and [why those four and not the rest](#the-security-audits-tail-four-rows-gate) is below.
 
 ## What this release must NOT do
 
@@ -42,6 +42,10 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 | [Q1404](../queue/Q1404.md) | Recover two fail-fast matrices that each lost a leg behind a gate | rides | 🔲 open |
 | [Q1388](../queue/Q1388.md) | An out-of-memory raise no node can hold spends the run's whole budget | rides | 🔲 open; operators have a workaround in `maxRequests.memory` |
 | [Q1408](../queue/Q1408.md) | Re-run a job killed at the limit all pods share, with no tenant cause | rides | 🔲 blocked on `v2.1.0` and a dogfood reproduction of its own |
+| [Q1378](../queue/Q1378.md) | Direct-egress gateway's workload policy opens GitHub to proxied workers | `2.2-gate` | 🔲 open |
+| [Q1437](../queue/Q1437.md) | Unmeasured: deleting an EgressProxy may leave its projections behind | `2.2-gate` | 🔲 open; an envtest reading first, and an empty list closes it |
+| [Q1373](../queue/Q1373.md) | GMC may run a Deployment as any ServiceAccount in a tenant namespace | `2.2-gate` | 🔲 open |
+| [Q1334](../queue/Q1334.md) | Warn at admission when a gateway's GitHub host is not allowlisted | `2.2-gate` | 🔲 open |
 | - | RC validated on dogfood | gates | 🔲 no candidate cut |
 
 ## Why the gating rows gate
@@ -65,6 +69,11 @@ Each leaves a run cancelled or re-run against the boundary, on an event the rele
 Q1427's fix is only checkable through the alert it calms, and the alert may already miss a set's first exhausted budget.
 Measuring it is cheap, and its answer decides whether the alerts the headline relies on can be trusted.
 
+### Q1378, Q1437, Q1373 and Q1334
+
+Gated 2026-12-06, the audit rows that can be built without a design choice and leave no rename behind.
+Q1378 misreports an isolation property, the security form of what the headline closes for recovery; Q1437 may close on one envtest reading; Q1373 is a route the Q1343 fix did not reach; and Q1334 is a warning rather than a stricter rule, so it ships in a minor.
+
 ## Explicitly out of scope
 
 | Q-ID | Item | Why it is out |
@@ -73,9 +82,10 @@ Measuring it is cheap, and its answer decides whether the alerts the headline re
 | [Q1391](../queue/Q1391.md) | A removed pull request's merge-group run is still re-run | Closing it needs a wider GitHub App permission than onboarding grants, and the row's open question is whether the saving is worth that; it costs one slot per disrupted job. |
 | [Q1315](../queue/Q1315.md), [Q1316](../queue/Q1316.md) | The two retry classes `v2.1.0` punted | Unchanged from [`v2.1.0`'s reasons](release-2.1.md#explicitly-out-of-scope): no discriminator separates either from a tenant's own failure. |
 
-## Not the headline: the security audit's tail
+## The security audit's tail: four rows gate
 
-The [November audit](security-audit-2026-11.md)'s open rows were weighed as the headline, and none of them gates this release; each keeps its place in the queue and rides if it lands first:
+The [November audit](security-audit-2026-11.md)'s open rows were weighed as the headline.
+Q1378, Q1437, Q1373 and Q1334 gate [for the reasons above](#q1378-q1437-q1373-and-q1334); the rest keep their place in the queue and ride if they land first:
 
 - [Q1378](../queue/Q1378.md): a direct-egress gateway's workload policy opens GitHub to a proxied gateway's workers in the same namespace, while their status reads `Proxied`.
 - [Q1379](../queue/Q1379.md): a tenant can pre-claim scale-set names in an org it cannot reach; the fix is a design choice between two directions.
@@ -84,8 +94,8 @@ The [November audit](security-audit-2026-11.md)'s open rows were weighed as the 
 - [Q1373](../queue/Q1373.md) and [Q1437](../queue/Q1437.md): a GMC Deployment's ServiceAccount, and projections an EgressProxy delete may leave behind (the second is unmeasured, and an envtest reading may close it).
 - [Q1334](../queue/Q1334.md), [Q1350](../queue/Q1350.md), [Q1396](../queue/Q1396.md): an admission warning for an unlisted GHES host, narrower FQDN blob egress, and the `privileged-dind` memory limit that does not bound a job's containers.
 
-Every confirmed finding is low severity, and Q1379 and Q1344 cannot be built until their design choice is made, so as a headline it would have gated on decisions rather than work.
-Of them, Q1378 and Q1437 are the likeliest to ride: one misreports an isolation property, and the other may close with one test.
+Every confirmed finding is low severity.
+Q1379 and Q1344 cannot be built until their design choice is made, Q1384's fix renames objects operators may see, and Q1350 and Q1396 start with a measurement, so none of them gates.
 
 ## Decisions still open
 
