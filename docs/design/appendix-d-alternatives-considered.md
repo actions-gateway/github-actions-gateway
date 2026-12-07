@@ -75,25 +75,25 @@ It is the most relevant comparison for this design.
 * The same protocol dependency, since `v2.0.0`.
   Both acquire jobs through the official `actions/scaleset` client library ([ARC 0.15.1 `go.mod`](https://github.com/actions/actions-runner-controller/blob/gha-runner-scale-set-0.15.1/go.mod), read 2026-11-26).
   Until `v2.0.0` this design also carried a classic tier that re-implemented part of the broker API ([§3.3](03-api-contracts.md#33-re-implemented-broker-api-endpoints)); that tier was [removed at `v2.0.0`](03-api-contracts.md#31-kubernetes-crd-schemas), so the maintenance risk it carried is no longer a difference between the two.
-* Scale-set mode runs ephemeral runner pods on demand and none at rest ([comparison table](../why-gag.md#gag-vs-arc-scale-set-mode), ARC 0.15.0 read 2026-10-04).
+* Scale-set mode runs ephemeral runner pods on demand and none at rest ([comparison table](../why-gag.md#gag-vs-arc-scale-set-mode), ARC 0.15.1 read 2026-12-06).
 * **`containerMode: kubernetes`** runs a job's `container:` and `services:` steps as separate unprivileged pods sharing a `ReadWriteMany` volume (ARC `gha-runner-scale-set` 0.14.2, measured 2026-08-06, [D.15](#d15-pod-per-step-container-execution-arcs-containermode-kubernetes)).
   GAG has no equivalent and will not adopt this mechanism: it requires a namespace-wide pod-`create` grant in a namespace that holds other runner sets' registration credentials (same reading).
   The supported GAG answer is Docker-in-Docker under Kata, and the reasoning, the alternatives, and the population that answer does not serve are in [D.15](#d15-pod-per-step-container-execution-arcs-containermode-kubernetes).
 
 **Disadvantages**
 
-* **Listener packaging.** In `RunnerScaleSet` mode, ARC uses one listener per scale set, not one per slot ([comparison table](../why-gag.md#gag-vs-arc-scale-set-mode), ARC 0.15.0 read 2026-10-04), so its steady-state long-poll connection count is similar to this design's adaptive listener model.
+* **Listener packaging.** In `RunnerScaleSet` mode, ARC uses one listener per scale set, not one per slot ([comparison table](../why-gag.md#gag-vs-arc-scale-set-mode), ARC 0.15.1 read 2026-12-06), so its steady-state long-poll connection count is similar to this design's adaptive listener model.
   The difference is packaging: ARC deploys each listener as its own always-on pod holding a pod IP (same read), while the Actions Gateway Controller (AGC) runs every listener as a goroutine in one shared pod, at a measured ~7.7 KiB of AGC state per scale set ([Appendix A](appendix-a-capacity-slos.md)).
   At a tenant operating 10 RunnerScaleSets, that is 10 always-on listener pods and 10 pod IPs for ARC versus 1 AGC pod and 1 pod IP here (same reading).
   (No per-listener memory ratio is published: there is no measured ARC-side figure to compare against, and [Appendix A](appendix-a-capacity-slos.md) records why the earlier ~4,000× claim was retired.)
 * **Multi-tenant isolation.** ARC offers no self-service multi-tenancy model: network policies and resource quotas per tenant take cluster-admin work (unverified).
   This design's `ActionsGateway` CR lets a team provision an isolated gateway instance within their existing namespace without cluster-admin.
-* **Egress IP isolation.** ARC points at a proxy you already run and provisions no per-tenant egress addresses ([comparison table](../why-gag.md#gag-vs-arc-scale-set-mode), ARC 0.15.0 read 2026-10-04).
+* **Egress IP isolation.** ARC points at a proxy you already run and provisions no per-tenant egress addresses ([comparison table](../why-gag.md#gag-vs-arc-scale-set-mode), ARC 0.15.1 read 2026-12-06).
   This design's per-tenant `EgressProxyPool` (Tier 3) provides this natively.
-* **GPU idle cost is not a difference in scale-set mode.** Both delete the runner pod when its job completes and run no worker at rest ([comparison row](../why-gag.md#gag-vs-arc-scale-set-mode), ARC 0.15.0 read 2026-10-04).
+* **GPU idle cost is not a difference in scale-set mode.** Both delete the runner pod when its job completes and run no worker at rest ([comparison row](../why-gag.md#gag-vs-arc-scale-set-mode), ARC 0.15.1 read 2026-12-06).
   Where the two part is what happens when the cluster takes a running GPU worker away: this design re-runs the job, and ARC gives it up (same table and read).
 * **No shared ceiling across runner sets, and no reserved floor within one.** ARC does express scheduling *ordering* natively: `AutoscalingRunnerSetSpec.Template` is a full `corev1.PodTemplateSpec`, the `gha-runner-scale-set` chart copies every `template.spec` key it does not reserve for itself (`containers`, `initContainers`, `volumes`, `serviceAccountName`), and the `EphemeralRunner` controller assigns that `PodSpec` to the runner pod wholesale (`newPod.Spec = runner.Spec.Spec`), so a `priorityClassName` set on a scale set reaches its runner pods and preempts lower-priority ones (measured against ARC `master`, 2026-08-12).
-  What ARC cannot express is a *bounded* reservation, in either direction ([comparison table](../why-gag.md#gag-vs-arc-scale-set-mode), ARC 0.15.0 read 2026-10-04).
+  What ARC cannot express is a *bounded* reservation, in either direction ([comparison table](../why-gag.md#gag-vs-arc-scale-set-mode), ARC 0.15.1 read 2026-12-06).
   The floor: priority is a property of the scale set's one pod template, so every runner in the set carries the same class (same read).
   "The first 5 GPU runners preempt, the rest schedule opportunistically" requires the class to vary by pod index within a single set, and a set whose whole template preempts starves the sets beneath it rather than reserving a slice of the pool (inferred from the same read).
   The ceiling: `maxRunners` is a per-`AutoscalingRunnerSet` property with no mechanism to express a shared budget across multiple sets (same read).
@@ -326,6 +326,7 @@ The three most prominent (measured 2026-08-06):
 * **[RunsOn](https://runs-on.com)** installs into the adopter's own AWS account and runs ephemeral EC2 instances.
   Code and secrets stay in the customer's account.
 * **[github-aws-runners/terraform-aws-github-runner](https://github.com/github-aws-runners/terraform-aws-github-runner)** (formerly philips-labs) is the established open-source Terraform and Lambda pattern for ephemeral EC2 runners.
+  Its v8.0.0 (2026-10-22) adds an experimental scale-set controller on ECS Fargate, so it now acquires through the same runner-scale-set protocol as ARC and this design, still on AWS only ([release notes](https://github.com/github-aws-runners/terraform-aws-github-runner/releases/tag/v8.0.0), read 2026-12-06).
 * **[Actuated](https://actuated.com)** is a hybrid: a vendor-hosted scheduler drives Firecracker micro-VMs on hardware the customer owns, which is a genuine answer for bare metal but places a vendor in the control path.
 
 **Where they overlap.** All three satisfy "we must self-host", often with less operational surface than a Kubernetes control plane.
@@ -334,7 +335,7 @@ For an adopter whose only requirement is that jobs not run on a vendor's shared 
 **The differentiator.** A VM per job gives isolation without a namespace argument, but the unit of allocation is an instance rather than a pod, so bin-packing several tenants onto one large machine is not the model.
 There is no `ResourceQuota` to arbitrate, no per-tenant capacity floor, and no shared-cluster utilization argument to make.
 The two AWS-based options are also cloud-locked, which rules them out for on-premises and reserved-hardware adopters.
-Disruption recovery is not the differentiator here: RunsOn retries a job interrupted mid-run once on an on-demand instance by default (its site, read 2026-11-07), a comparable outcome to this design's auto re-run on a pool, so the comparison is about who owns the pool and not about who re-runs the job.
+Disruption recovery is not the differentiator here: RunsOn retries a job interrupted mid-run once on an on-demand instance by default (its site, read 2026-12-06), a comparable outcome to this design's auto re-run on a pool, so the comparison is about who owns the pool and not about who re-runs the job.
 
 **Verdict:** the right choice when the constraint is "not on a vendor's infrastructure" and the compute is elastic cloud capacity.
 This design targets the case where the compute is a fixed, expensive pool that several teams must share.
