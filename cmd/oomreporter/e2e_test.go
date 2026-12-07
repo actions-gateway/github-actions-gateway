@@ -299,7 +299,7 @@ func reportLines(ctx context.Context, t *testing.T, kube kubernetes.Interface) [
 	t.Helper()
 	cm, err := kube.CoreV1().ConfigMaps(e2eReporter).Get(ctx, report.Name(e2eWorker), metav1.GetOptions{})
 	require.NoError(t, err)
-	_, lines, err := report.Decode(cm.Data[report.Key])
+	_, lines, _, err := report.Decode(cm.Data[report.Key])
 	require.NoError(t, err)
 	return lines
 }

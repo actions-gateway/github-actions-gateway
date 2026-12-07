@@ -105,7 +105,7 @@ func TestAgent_ReportsAKillAgainUntilTheReportIsThere(t *testing.T) {
 			assert.Equal(t, "/api/v1/namespaces/oom/configmaps/oom-report-node-a", req.path)
 			assert.Equal(t, "oom-report-node-a", req.body.Name)
 			assert.Empty(t, req.body.ResourceVersion, "it may not read the one there")
-			kills, _, err := report.Decode(req.body.Data[report.Key])
+			kills, _, _, err := report.Decode(req.body.Data[report.Key])
 			require.NoError(t, err)
 			return kills
 		case <-time.After(20 * time.Second):
@@ -149,7 +149,7 @@ func TestAgent_ReportsTheLinesTheLogReaderSends(t *testing.T) {
 	for {
 		select {
 		case req := <-got:
-			_, lines, err := report.Decode(req.body.Data[report.Key])
+			_, lines, _, err := report.Decode(req.body.Data[report.Key])
 			require.NoError(t, err)
 			if len(lines) == 0 {
 				continue

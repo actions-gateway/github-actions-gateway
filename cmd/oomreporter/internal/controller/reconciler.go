@@ -156,10 +156,13 @@ func (r *Reconciler) Reconcile(ctx context.Context, req reconcile.Request) (reco
 	if err != nil {
 		return reconcile.Result{}, err
 	}
-	kills, lines, err := report.Decode(cm.Data[report.Key])
+	kills, lines, skipped, err := report.Decode(cm.Data[report.Key])
 	if err != nil {
 		log.FromContext(ctx).Info("skipped a report", "node", node, "reason", err.Error())
 		return reconcile.Result{RequeueAfter: left}, nil
+	}
+	if skipped > 0 {
+		log.FromContext(ctx).Info("skipped lines of a level this controller does not know", "node", node, "lines", skipped)
 	}
 	wait, err := r.apply(ctx, node, kills, lines)
 	if err != nil && wait > 0 {

@@ -86,49 +86,67 @@ func Encode(kills []Kill, lines []Line) (string, error) {
 	return string(data), err
 }
 
-// Decode returns the kills and lines of a report, which is the word of the node that wrote it.
-// An empty one, as the controller makes it, has none.
-func Decode(data string) ([]Kill, []Line, error) {
+// Decode returns the kills and lines of a report, which is the word of the node that wrote it,
+// and how many lines it skipped for a level past the last this package knows: a newer agent's,
+// which the rest of the report still stands without. An empty one, as the controller makes it,
+// has none.
+func Decode(data string) (kills []Kill, lines []Line, skipped int, err error) {
 	if data == "" {
-		return nil, nil, nil
+		return nil, nil, 0, nil
 	}
 	if len(data) > MaxSize {
-		return nil, nil, fmt.Errorf("%d bytes, over %d", len(data), MaxSize)
+		return nil, nil, 0, fmt.Errorf("%d bytes, over %d", len(data), MaxSize)
 	}
 	var w wire
 	if err := json.Unmarshal([]byte(data), &w); err != nil {
-		return nil, nil, errors.New("not a report")
+		return nil, nil, 0, errors.New("not a report")
 	}
 	if w.Version != version {
-		return nil, nil, fmt.Errorf("version %d, not %d", w.Version, version)
+		return nil, nil, 0, fmt.Errorf("version %d, not %d", w.Version, version)
 	}
 	if len(w.Kills) > MaxKills {
-		return nil, nil, fmt.Errorf("%d kills, over %d", len(w.Kills), MaxKills)
+		return nil, nil, 0, fmt.Errorf("%d kills, over %d", len(w.Kills), MaxKills)
 	}
 	for i, k := range w.Kills {
 		if err := k.check(); err != nil {
-			return nil, nil, fmt.Errorf("kill %d: %w", i, err)
+			return nil, nil, 0, fmt.Errorf("kill %d: %w", i, err)
 		}
 	}
 	if len(w.Lines) > MaxLines {
-		return nil, nil, fmt.Errorf("%d lines, over %d", len(w.Lines), MaxLines)
+		return nil, nil, 0, fmt.Errorf("%d lines, over %d", len(w.Lines), MaxLines)
 	}
 	for i, l := range w.Lines {
-		if err := l.check(); err != nil {
-			return nil, nil, fmt.Errorf("line %d: %w", i, err)
+		if err := l.checkIDs(); err != nil {
+			return nil, nil, 0, fmt.Errorf("line %d: %w", i, err)
 		}
+		if l.Level > cgroup.Unplaced {
+			skipped++
+			continue
+		}
+		if err := l.check(); err != nil {
+			return nil, nil, 0, fmt.Errorf("line %d: %w", i, err)
+		}
+		lines = append(lines, l)
 	}
-	return w.Kills, w.Lines, nil
+	return w.Kills, lines, skipped, nil
 }
 
 func (l Line) check() error {
+	if err := l.checkIDs(); err != nil {
+		return err
+	}
+	if l.Level < cgroup.InPod || l.Level > cgroup.Unplaced {
+		return fmt.Errorf("no level %d", l.Level)
+	}
+	return nil
+}
+
+func (l Line) checkIDs() error {
 	switch {
 	case !dashedUID.MatchString(l.Pod):
 		return errors.New("no pod's UID")
 	case !containerID.MatchString(l.Container):
 		return errors.New("no container's ID")
-	case l.Level < cgroup.InPod || l.Level > cgroup.Unplaced:
-		return fmt.Errorf("no level %d", l.Level)
 	}
 	return nil
 }
