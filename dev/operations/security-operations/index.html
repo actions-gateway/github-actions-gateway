@@ -5996,12 +5996,15 @@ Each one is:</p>
 <p>Before deploying — or as a forensic step when investigating a suspected image swap (the "Verify the image" step in the <a href="#suspected-compromised-agc-tenant-scoped">compromised-AGC</a> and <a href="#suspected-compromised-gmc-cluster-scoped-tier-0">compromised-GMC</a> playbooks) — confirm the image was signed by <em>this project's</em> publish workflow:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-38-1" name="__codelineno-38-1" href="#__codelineno-38-1"></a><span class="c1"># Pin the identity to the publish workflow on a release tag, and the issuer to</span>
 <a id="__codelineno-38-2" name="__codelineno-38-2" href="#__codelineno-38-2"></a><span class="c1"># GitHub's OIDC provider. A signature from any other identity (or none) fails.</span>
-<a id="__codelineno-38-3" name="__codelineno-38-3" href="#__codelineno-38-3"></a>cosign<span class="w"> </span>verify<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-38-3" name="__codelineno-38-3" href="#__codelineno-38-3"></a>cosign<span class="w"> </span>verify<span class="w"> </span>--new-bundle-format<span class="o">=</span><span class="nb">false</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-38-4" name="__codelineno-38-4" href="#__codelineno-38-4"></a><span class="w">  </span>--certificate-identity-regexp<span class="w"> </span><span class="s1">'^https://github.com/actions-gateway/github-actions-gateway/\.github/workflows/publish\.yml@refs/tags/v.*$'</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-38-5" name="__codelineno-38-5" href="#__codelineno-38-5"></a><span class="w">  </span>--certificate-oidc-issuer<span class="w"> </span><span class="s1">'https://token.actions.githubusercontent.com'</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-38-6" name="__codelineno-38-6" href="#__codelineno-38-6"></a><span class="w">  </span>ghcr.io/actions-gateway/gmc:&lt;tag-or-digest&gt;
 </code></pre></div>
 <ul>
+<li><strong>Keep <code>--new-bundle-format=false</code> on cosign v3.</strong> The images are signed in the v2 format, so the flag tells cosign which signature to read.
+  Without it, cosign v3.1.6 fails every image with <code>no matching signatures exist</code>, and v3.1.4 passes by checking the build-provenance attestation instead of the signature.
+  Cosign v2 accepts the flag too (measured on v2.5.2), so one command works on both.</li>
 <li><strong>A <code>cosign verify</code> failure is a stop-ship / incident signal.</strong> It means the image was not signed by the publish workflow — a locally built, tampered, or third-party image.
   Do not deploy it; if it is already running, treat it as a suspected supply-chain compromise (isolate per the playbooks above).</li>
 <li>Always verify by <strong>digest</strong> (<code>@sha256:…</code>) for the running workload — a tag is mutable; the digest is the bytes.

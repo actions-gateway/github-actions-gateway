@@ -5294,7 +5294,9 @@ Two layers enforce that a signature can only ever be a tag signature:</p>
   The <code>$(COSIGN)</code> make rule keys on the pinned version, so a bump re-downloads instead of serving whatever <code>.build/cosign</code> already holds (Q857).</li>
 <li><strong>The signer writes the v2 signature format.</strong> From cosign v3, every <code>cosign sign</code>, <code>attest</code> and <code>sign-blob</code> in <code>publish.yml</code> passes <code>--new-bundle-format=false --use-signing-config=false</code>, and <code>make cosign-pin-check</code> refuses a v3 pin with a call missing either (Q1218).
   The default in cosign v3.1.4 stores image signatures as OCI referrers, which cosign v2.5.2 reports as <code>no signatures found</code>, so dropping the flags breaks every operator verifying with cosign v2.
-  The flags are deprecated in v3, so a cosign release that removes them fails the publish job at its first signing step; moving to the new format then needs a stated verifier floor in the operator docs.</li>
+  The flags are deprecated in v3, so a cosign release that removes them fails the publish job at its first signing step; moving to the new format then needs a stated verifier floor in the operator docs.
+  The verify side passes <code>--new-bundle-format=false</code> too, on every <code>cosign verify</code> and <code>verify-attestation</code> in <code>make verify-release</code> (Q1467).
+  Without it cosign v3 reads the build-provenance referrer on the image index as the signature: v3.1.4 passed every image on it without checking the cosign signature, and v3.1.6 rejects it as not a signature and fails every image.</li>
 </ul>
 
 

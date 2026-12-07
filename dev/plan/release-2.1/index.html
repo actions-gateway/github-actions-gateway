@@ -3132,10 +3132,10 @@ Beside any other disruption, a job that failed on its own is re-run with the dis
 <td>✅ landed: the runbook's boundary names the limit, read from source on 2026-12-07 and not run; the fix is <a href="../../queue/Q1398/">Q1398</a>, not gated</td>
 </tr>
 <tr>
-<td><a href="../../queue/Q1467/">Q1467</a></td>
+<td>Q1467</td>
 <td>verify-release fails every image under cosign v3.1.6's bundle default</td>
 <td><code>2.1-gate</code></td>
-<td>🔲 open</td>
+<td>✅ landed (#2555): <code>make verify-release</code> reads the images' v2 signatures with <code>--new-bundle-format=false</code>, and <code>v2.1.0-rc.1</code> verifies all 29 checks on cosign v3.1.6 and on v2.5.2, measured 2026-12-07; under v3.1.4 it had been verifying the build-provenance attestation instead</td>
 </tr>
 <tr>
 <td>-</td>
