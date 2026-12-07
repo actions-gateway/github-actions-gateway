@@ -3082,6 +3082,12 @@ It is covered in [Worker Pod Reaped While Pending](#worker-pod-reaped-while-pend
 - The run identity is missing (`eviction_recovery_identity_unknown_total`): [Evicted Scale-Set Jobs Are Not Re-Run Automatically](#evicted-scale-set-jobs-are-not-re-run-automatically).
 - A scale-set worker died before GitHub delivered its job — nothing to re-run: ["Runner Lost Communication" and No Worker Pod Was Ever Created](#runner-lost-communication-and-no-worker-pod-was-ever-created).
 - GitHub refuses past the re-run window (`EvictionRerunFailed`): [Evicted Worker Pods Exhausting Retry Budget](#evicted-worker-pods-exhausting-retry-budget).
+- **Known limit: a scale-set worker disrupted after its runner took a job, but before GitHub's message naming that job reached the AGC, is recovered as the job it was created for** (Q1398).
+  GitHub gives a job to whichever runner asks first, so that can be another job, from another run.
+  Where another worker started the created-for job, nothing is re-run and only the AGC log says so; otherwise the created-for job's run is re-run and spends its slot.
+  Either way the job the runner held is not re-run: re-run it by hand.
+  A runner killed for memory on a set with no `Binpack` or `Throughput` profile, or with no memory limit, is not re-run anyway, but for the next hour the AGC treats the created-for job as recovered: a restarted AGC's `vanished` scan skips it, and a failure of it is logged with `cause=oom`.
+  See [Evicted Scale-Set Jobs Are Not Re-Run Automatically](#evicted-scale-set-jobs-are-not-re-run-automatically).
 
 **Fires and deliberately stands down**, and not a fault: the run had already concluded `cancelled`, so re-running it would undo a human's or a concurrency group's cancel.
 That is checked on every cause, and GAG's own force-cancel of an abandoned run is told apart and still re-run, as is an attempt GitHub concluded `cancelled` only because it carries an earlier attempt's cancelled jobs (Q1401).
@@ -3524,7 +3530,7 @@ Read the result as follows.
 | `RUN`/`REPO` empty | The assignment carried no run identity. This is the `EvictionRecoveryIdentityUnknown` case |
 | `RUN`/`REPO` present, `HANDLED` empty | The reconciler has not adjudicated it yet, or the scan is failing — check the AGC log for `scale-set eviction recovery scan failed` |
 | `HANDLED` set but no re-run | The claim succeeded and the rerun call failed. Look for `eviction auto-retry failed` in the AGC log, or an exhausted budget |
-| `HANDLED` set, no re-run, and the pod has no `started-job-id` | Deliberate. Another worker has started the job this pod was created for, or the pod's container never ran and an idle worker can still take that job, so that run lost nothing. The AGC logs `not re-running that job's run` (Q1169). Where the container never ran, another worker started its job and no worker is idle, the AGC force-cancels the job left without a runner instead and logs `recovering the job left without a runner instead` (Q1235) |
+| `HANDLED` set, no re-run, and the pod has no `started-job-id` | Deliberate. Another worker has started the job this pod was created for, or the pod's container never ran and an idle worker can still take that job, so that run lost nothing. The AGC logs `not re-running that job's run` (Q1169). A container that ran may have taken another job before its start was recorded, and that job is lost: re-run it by hand ([known limit](#which-disruptions-auto-re-run-a-job-and-which-never-do), Q1398). Where the container never ran, another worker started its job and no worker is idle, the AGC force-cancels the job left without a runner instead and logs `recovering the job left without a runner instead` (Q1235) |
 
 ```sh
 # The AGC's own account of what it did with the eviction.
