@@ -4052,9 +4052,9 @@ Status legend: ✅ done, ⚠️ partial (residual accepted), ❌ open, ⓘ infor
 <h3 id="m-4-rerun-failed-jobs-url-built-from-job-payload-values-without-validation">M-4. <code>rerun-failed-jobs</code> URL built from job payload values without validation<a class="headerlink" href="#m-4-rerun-failed-jobs-url-built-from-job-payload-values-without-validation" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Status (2026-05-23): Done.</strong> Closed by W6.
-  <code>rerunFailedJobs</code> at <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/provisioner/provisioner.go">provisioner.go:244-270</a> rejects any <code>owner</code>/<code>repo</code> not matching <code>repoSegmentRE</code> (line 526: <code>^[A-Za-z0-9][A-Za-z0-9._-]*$</code>) before building the URL, and wraps each segment in <code>neturl.PathEscape</code>.
+  <code>rerunFailedJobs</code> in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/provisioner/eviction.go">eviction.go</a> rejects any <code>owner</code>/<code>repo</code> not matching <code>repoSegmentRE</code> (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/provisioner/naming.go">naming.go</a>: <code>^[A-Za-z0-9][A-Za-z0-9._-]*$</code>) before building the URL, and wraps each segment in <code>neturl.PathEscape</code>.
   A unit test feeds adversarial <code>system.github.repository</code> values and asserts the call is rejected pre-HTTP.</li>
-<li><strong>Location:</strong> <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/provisioner/provisioner.go">cmd/agc/internal/provisioner/provisioner.go:224-269</a></li>
+<li><strong>Location:</strong> <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/provisioner/eviction.go">cmd/agc/internal/provisioner/eviction.go</a>, <code>rerunFailedJobs</code></li>
 <li><strong>Category:</strong> OWASP A03:2025 — Injection (URL/path injection)</li>
 <li><strong>Why Medium:</strong> The <code>owner</code>/<code>repo</code> inputs come from the AcquireJob response over a TLS-authenticated channel to GitHub.
   An attacker would need to MitM that channel or compromise the broker.

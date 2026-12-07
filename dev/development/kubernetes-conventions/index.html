@@ -3197,8 +3197,8 @@ Adding a key is fine; changing or removing either of those two breaks recovery.<
   It is the reap deadline for a pod whose own job is over, in either non-terminal phase: five minutes for one still <code>Running</code> (Q420), thirty seconds for one still <code>Pending</code> (Q575), which can no longer start because the same completion reclaimed the JIT-config Secret it mounts.
   Set once — a completion replayed to a re-created session must not push the deadline back — and never set on the classic path, whose <code>provision()</code> goroutine owns its pod through to a terminal phase.</li>
 <li><code>actions-gateway.com/eviction-handled-at</code> (<code>provisioner.AnnotationEvictionHandledAt</code>) — RFC 3339 UTC time at which the owning reconciler adjudicated this pod's eviction, whether it went on to trigger a re-run, found no run identity, or found the budget exhausted (Q417).
-  It is a <strong>claim</strong>, not a log line: it is written under an optimistic lock <em>before</em> the GitHub call, which is what makes automatic recovery at-most-once per evicted pod across reconciles, restarts, and replicas.
-  If you add another post-creation side effect keyed off a worker pod, follow the same pattern — claim first with <code>client.MergeFromWithOptimisticLock</code>, then act.</li>
+  It is a <strong>record</strong>, not the claim: it is a plain merge patch, written after the reconciler enters the pod in its <code>RunnerSet</code>'s recovery-claim ledger, a ConfigMap written under an optimistic lock <em>before</em> the GitHub call, which is what makes automatic recovery at-most-once per evicted pod across reconciles, restarts, and replicas.
+  If you add another post-creation side effect keyed off a worker pod, follow the same pattern — claim first, under an optimistic lock, somewhere that outlives the pod, then act.</li>
 </ul>
 <p>One further controller-set annotation is stamped <em>after</em> pod creation, on <strong>both</strong> tiers:</p>
 <ul>

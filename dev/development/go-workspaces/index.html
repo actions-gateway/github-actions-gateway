@@ -3075,8 +3075,7 @@ What still needs doing:</p>
 Adding a dependency here is therefore not a notices change.
 Scope rule and the source-tree/SBOM distinctions: <a href="../building/#what-it-covers--and-why-build-time-tooling-does-not">building.md</a>.</p>
 <p>Each gate needs its own <code>GOWORK=off</code> pass rather than a widened module list: they run a single workspace-wide invocation (<code>go test</code> over every module pattern, <code>gofmt -l</code> over every module dir), and that invocation resolves against <code>go.work</code>, which by construction does not list this module.</p>
-<p><strong><code>coverage.sh</code> is a partial exception.</strong> Its ratchet builds one profile from the workspace build list and filters it per module, so a non-workspace module carries no baseline row and no floor — widening that means merging a second profile, which has not been worth it for a module of this size.
-It does still <em>run</em> those tests, unmeasured, because <code>make check</code> calls <code>cover-check</code> in place of <code>make test</code>: without that pass the fast gate would never execute them, and they would only run under <code>make test</code>/<code>make test-race</code>.</p>
+<p><code>coverage.sh</code> is no exception: it gives each non-workspace module a <code>GOWORK=off</code> run and a profile of its own, then measures and ratchets it against a baseline row like a workspace module (<a href="../testing/#coverage-measurement-and-the-ratchet">testing.md</a>).</p>
 <p><code>scripts/go/check-go-version.sh</code> needs no change: it already asserts a single <code>go</code> directive across every <code>go.mod</code>, so a new module inherits the check.</p>
 <h2 id="changing-dependencies">Changing dependencies<a class="headerlink" href="#changing-dependencies" title="Permanent link">&para;</a></h2>
 <p>When you change any module's <code>go.mod</code> (add, upgrade, or remove a dep):</p>
