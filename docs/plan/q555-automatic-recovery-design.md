@@ -997,7 +997,21 @@ The two were joined on the runner the AGC logs at start or completion against th
   So the ID to call with is the latest attempt's, and only a re-executed job gets a new `JobAssigned`.
 - **A skipped matrix job shows its name unexpanded** (`Named ${{ matrix.leg }} / ${{ matrix.n }}`), so a name read from a skipped job is not comparable.
 
-Not covered: nesting past two levels; an upload without `overwrite: true` on a re-run (the fixture sets it); state outside GitHub; a killed job carried into a later attempt, since the one killed job read here was itself re-run; and a single-job re-run of a job whose runner was lost, since each re-run here was of a job that ended on its own ([Q1394](../queue/Q1394.md)).
+Not covered: nesting past two levels; an upload without `overwrite: true` on a re-run (the fixture sets it); state outside GitHub; a killed job carried into a later attempt, since the one killed job read here was itself re-run; and a single-job re-run of a job whose runner was lost, since each re-run here was of a job that ended on its own.
+The last two are read [below](#readings-for-a-killed-job-2026-12-07).
+
+### Readings for a killed job, 2026-12-07
+
+Q1394, on GKE dogfood against `v2.1.0-rc.1` (`c2bb2ac10`), the `ci` set under `Throughput`.
+Run 47925784604 had two jobs killed at their own 8268Mi limit, `killed-a` and `killed-b`, beside `sibling-red`, which exits 1.
+
+- **GitHub accepts `POST …/jobs/{id}/rerun` for a killed job.** The run concluded `failure` at 21:56; the AGC re-ran `killed-b` alone at 21:56:39 (scope `Job`), and attempt 2 ran it at the raised 12416Mi limit to `success`.
+  Once attempt 2 concluded, the AGC re-ran `killed-a` alone at 22:00:41, and attempt 3 passed it.
+- **The run stayed `failure`**, and `sibling-red` kept attempt 1's `started_at` (21:44:51) and runner in both later lists.
+- **A killed job a later attempt did not re-run keeps its runner's name.** Attempt 2 lists `killed-a` as `failure` under a new ID with `runner_name` `gag-ci-scaleset-85a486ab-…` and attempt 1's `started_at`, which is what the AGC's second turn matched it by.
+- `eviction_retries_total{cause="oom"}` rose by two and `eviction_rerun_failures_total` never appeared.
+
+A first run, 47915008302, read nothing on this: a later push to its branch started a newer run of the same workflow, and the AGC withheld its re-run as `superseded`, as designed (Q1381).
 
 ### Readings for a cancelled sibling, 2026-11-24
 
