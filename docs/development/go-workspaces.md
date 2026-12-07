@@ -132,8 +132,7 @@ Scope rule and the source-tree/SBOM distinctions: [building.md](building.md#what
 
 Each gate needs its own `GOWORK=off` pass rather than a widened module list: they run a single workspace-wide invocation (`go test` over every module pattern, `gofmt -l` over every module dir), and that invocation resolves against `go.work`, which by construction does not list this module.
 
-**`coverage.sh` is a partial exception.** Its ratchet builds one profile from the workspace build list and filters it per module, so a non-workspace module carries no baseline row and no floor — widening that means merging a second profile, which has not been worth it for a module of this size.
-It does still *run* those tests, unmeasured, because `make check` calls `cover-check` in place of `make test`: without that pass the fast gate would never execute them, and they would only run under `make test`/`make test-race`.
+`coverage.sh` is no exception: it gives each non-workspace module a `GOWORK=off` run and a profile of its own, then measures and ratchets it against a baseline row like a workspace module ([testing.md](testing.md#coverage-measurement-and-the-ratchet)).
 
 `scripts/go/check-go-version.sh` needs no change: it already asserts a single `go` directive across every `go.mod`, so a new module inherits the check.
 

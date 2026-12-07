@@ -99,9 +99,9 @@ That is the list — this page names the target rather than transcribing it, bec
 
 The shape is two phases.
 First a concurrent fan-out of the cheap gates — the backlog store and roadmap/plan-index coherence lints, the single-Go-version and license-header and conflict-marker checks, the v2 API and CI path-filter reconciliations, `shellcheck` and `actionlint`, the chart and codegen and API-reference drift gates, the Markdown link check, and the `scripts-test` and `claude-usage-test` suites — none of which takes a [heavy-build slot](#resource-auto-throttle-on-gui-dev-machines).
-Then three sequential heavy phases: [`build-tags-check`](#the-build-tag-gate), `lint` (gofmt across all modules plus `golangci-lint`), and [`cover-check`](#coverage-measurement-and-the-ratchet), which supersets `make test` — the same unit-test packages, run once per module with `-cover`, plus the per-module coverage floor.
-Each of the three takes a machine-wide slot, so they cannot usefully overlap.
-`build-tags-check` runs first so that a compile break fails without waiting out `lint` and the suite.
+Then four sequential heavy phases: [`build-tags-check`](#the-build-tag-gate), [`api-fields-check`](#the-served-api-field-gate), `lint` (gofmt across all modules plus `golangci-lint`), and [`cover-check`](#coverage-measurement-and-the-ratchet), which supersets `make test` — the same unit-test packages, run once per module with `-cover`, plus the per-module coverage floor.
+Each of the four takes a machine-wide slot, so they cannot usefully overlap.
+`build-tags-check` runs first so that a compile break fails without waiting out `lint` and the suite, and its vet leaves the build cache warm for `api-fields-check`.
 The gates with behaviour worth knowing have their own `### The … gate` section below.
 
 Two subset targets cut the wait when a change touches only one kind of file, and both are strict subsets of `make check` rather than a second opinion: `make queue-gates` for a backlog-only edit, and `make docs-gates` for prose.
@@ -1234,24 +1234,24 @@ For a file merged by key, [reconcile the record set too](maintaining-backlog.md#
 
 ### The build-tag gate
 
-`make build-tags-check` ([`scripts/go/go-vet-tags.sh`](../../scripts/go/go-vet-tags.sh)) compiles and vets the Go files that no other fast gate builds: everything behind `//go:build integration`, `e2e`, `load`, `autoscaler`, or `karpenter`.
+`make build-tags-check` ([`scripts/go/go-vet-tags.sh`](../../scripts/go/go-vet-tags.sh)) compiles and vets the Go files that no other fast gate builds: everything behind `//go:build integration`, `e2e`, `load`, `autoscaler`, `karpenter`, or `rwxstorage`.
 `make lint` and `make test` (and so `make check` and CI's `unit-test` job) build the workspace with the **default** tag set, which excludes those files entirely.
 So a refactor could leave an unused import or a stale call signature in an envtest suite, `make check` would pass green, and the break would surface only on CI's path-gated integration/e2e leg, which may not even run on the PR that introduced it (Q404).
 
-It runs one workspace-wide `go vet -tags integration,e2e,load,autoscaler,karpenter` over every `go.work` module.
+It runs one workspace-wide `go vet -tags integration,e2e,load,autoscaler,karpenter,rwxstorage` over every `go.work` module.
 `go vet` typechecks what it analyses, so a compile break fails the gate, and it needs no envtest assets, no cluster, and runs no tests.
 Actually *running* the tagged suites remains the job of [`make test-integration`](#integration-tests), the [e2e tiers](#end-to-end-tests), and [`make scaleset-mem-profile`](#load-tests).
 
 Enabling every tag at once is sound because each one only ever *adds* files to a build: no first-party file is constrained on the negation of another's tag, so no combination conflicts.
-Most select whole package trees of their own, and `autoscaler` and `karpenter` instead add live tests to a package the default build already compiles, which is fine for the same reason, since they only have to not collide with the identifiers already there.
+Most select whole package trees of their own, and `autoscaler`, `karpenter` and `rwxstorage` instead add live tests to a package the default build already compiles, which is fine for the same reason, since they only have to not collide with the identifiers already there.
 If that ever changes, say a tag gaining a `!tag` counterpart file, the one-shot invocation stops working and the gate has to vet each tag separately.
 
 **Adding a build tag means editing this gate and `.golangci.yml`.** `BUILD_TAGS` in the script is the gate's list, and two assertions keep it honest before the vet runs.
 
-1. **Tag coverage.** The gate asserts (from `go list`'s `IgnoredGoFiles`) that the tag set leaves **no** first-party `.go` file uncompiled.
+1. **Lint sync.** `.golangci.yml`'s `run.build-tags` must name the same tags, in either order.
+   Assertion 2 cannot see a tag that reached `BUILD_TAGS` and not the lint config, because golangci-lint reads its own copy: the Go tree is covered, while every linter stays blind to the files behind the tag (Q532).
+2. **Tag coverage.** The gate asserts (from `go list`'s `IgnoredGoFiles`) that the tag set leaves **no** first-party `.go` file uncompiled.
    Introduce a tag `BUILD_TAGS` does not list and the gate fails with instructions, rather than silently carving another hole in the same shape as Q404.
-2. **Lint sync.** `.golangci.yml`'s `run.build-tags` must name the same tags, in either order.
-   Assertion 1 cannot see a tag that reached `BUILD_TAGS` and not the lint config, because golangci-lint reads its own copy: the Go tree is covered, while every linter stays blind to the files behind the tag (Q532).
 
 Each property is asserted by `scripts/go/go-vet-tags-test.sh` under `make scripts-test`: the coverage guard failing on an unlisted tag, a tagged-file break that an untagged vet reports clean, and the lint-sync guard failing in both drift directions as well as on a `run.build-tags` that is missing or empty.
 That last case is what the fixtures exist for, since a gate comparing two lists passes vacuously the moment both read as empty.
@@ -2935,8 +2935,8 @@ Where it is, park nothing and block the loop inside the work instead.
 Synchronizing on the right signal is not enough when the controller produces that signal from state it holds **in memory**, downstream of something durable it has already written.
 
 Q549 is the worked case.
-`RecoverEvictedScaleSetWorkers` claims a disrupted scale-set worker by stamping `actions-gateway.com/eviction-handled-at` on the pod, and only then hands off to `handleEviction`, which waits out `evictionRetryDelay` on a goroutine before calling GitHub.
-The claim is durable and at-most-once — every later scan skips an annotated pod, deliberately, because the deletion arm's evidence *is* the pod and the deletion removes it.
+At the time, `RecoverEvictedScaleSetWorkers` claimed a disrupted scale-set worker by stamping `actions-gateway.com/eviction-handled-at` on the pod under an optimistic lock, and only then handed off to `handleEviction`, which waits out `evictionRetryDelay` on a goroutine before calling GitHub.
+The claim was durable and at-most-once, and it still is now that it lives off the pod, in the `RunnerSet`'s recovery-claim ledger (Q1108).
 The re-run is neither durable nor replayable.
 On run 30658951388 the GMC rolled the tenant's AGC Deployment mid-window: the outgoing pod won the claim at 20:00:19Z, the incoming pod's only claim attempt lost the optimistic lock a second later and skipped, and the e2e re-run wait spent its 90 s on an outcome already decided.
 What rules out the alternative reading — a re-run attempted and refused — is the absence of any `EvictionRerunFailed` event, which `rerunUntilAccepted` records on every terminal failure.
@@ -3654,7 +3654,7 @@ The `e2e-reusable.yml` diagnostic step reads the same two selectors for the case
 Both read kindnet only until #1417, which is the lane where the enforcement specs *skip*, so a failure on the Calico lane captured no enforcer state at all.
 The figure is re-derived rather than inherited: it read five while only four files called it, and Q1039's mirror-ingress container is the fifth, so it is accurate now by addition rather than by anyone having corrected it.
 That PR was filed against a suspected run of enforcement-negative failures which [turned out to be a different spec entirely](maintaining-backlog.md#repurposing-an-id-is-a-closure-with-every-step-skipped); the instrument it added stands on its own.
-CI runs this profile per-PR whenever a change touches NetworkPolicy/proxy code — see [the Calico e2e lane](#the-calico-e2e-lane) below.
+CI runs this profile at merge-queue time whenever a change touches NetworkPolicy/proxy code — see [the Calico e2e lane](#the-calico-e2e-lane) below.
 
 **An observed allow is only evidence while the kindnet enforcer is alive.** `utils.CNIEnforcerGeneration()` fingerprints the enforcer pods (name, restart count, current container start time), and a spec that observes cross-tenant traffic being allowed compares it across its own probe window.
 On the kindnet lane, kindnetd runs kube-network-policies with `FailOpen`, which puts `queue flags bypass` on its nftables rules: with no process bound to the nfqueue, every packet is accepted and NetworkPolicy is not enforced at all.
@@ -3682,7 +3682,7 @@ CI runs the **full** suite — `make e2e` with no `SUITE`, so no `--label-filter
 For a faster local inner loop on a 1-worker cluster, `make e2e SUITE=single-node` maps to `--label-filter '!multi-node'` and skips the multi-node specs; unset `SUITE` runs everything (matching CI).
 To narrow further, `RUN='<regex>'` adds a `--focus` over the spec text within whatever `SUITE` selected; see [Narrowing a run with `RUN=`](#narrowing-a-run-with-run).
 Both filters are covered by `--fail-on-empty`, so a `SUITE` or `RUN` that selects no spec fails the run instead of reporting a green e2e.
-The HPA scale-up spec (`E2E_GMC_HPADrivesScaleUp`) is unlabelled and CI-safe: it patches `HPA.spec.minReplicas` to drive the HPA→Deployment control path deterministically rather than burning CPU to trigger autoscaling, so it runs everywhere.
+The HPA scale-up spec (`E2E_GMC_HPADrivesScaleUp`) is unlabelled and CI-safe: it raises the `EgressProxy`'s `spec.minReplicas`, which the GMC carries into the HPA it owns, to drive the HPA→Deployment control path deterministically rather than burning CPU to trigger autoscaling, so it runs everywhere.
 
 **Do not add `--metric-resolution` to metrics-server to settle the HPA specs sooner.** The suite patches metrics-server only with `--kubelet-insecure-tls`, because a kind kubelet's TLS certificate is self-signed.
 10s is the minimum resolution metrics-server accepts, but the value must also exceed the kubelet's housekeeping interval (10s by default), or metrics-server discards every cAdvisor sample as a duplicate timestamp and serves no usage at all, and both specs that gate on `ScalingActive=True` then time out.
@@ -3957,18 +3957,13 @@ Mechanism and measurements: [`q444-vap-param-resolution.md`](../plan/archive/q44
 The other half of the same gap.
 `make deploy` runs `helm upgrade --install`, but only ever against a cluster with no prior release, so the `--install` half was the only half any tier exercised — day-2 upgrade over a **live** release was untested.
 
-What rests on it: the chart ships its CRDs under `templates/crds/` rather than the chart-root `crds/` directory **because Helm installs `crds/` once and never upgrades it**.
-Move them, and every existing installation silently stops receiving CRD field changes — a failure with no error message and no symptom until a tenant sets a field the apiserver then prunes.
-
 [`scripts/e2e/chart-upgrade-check.sh`](../../scripts/e2e/chart-upgrade-check.sh) closes it.
-Against a cluster that already has the release installed, it captures the release's own values and upgrades to a copy of the chart that differs in exactly two deliberate ways, then upgrades back:
+Against a cluster that already has the release installed, it captures the release's own values and upgrades to a copy of the chart that differs in one deliberate way, a pod-template annotation on the GMC Deployment, then upgrades back.
+The annotation's arrival proves an ordinary template change reaches an existing release, and the manager rollout it forces comes back healthy.
+It also asserts that the validating webhook still denies an `ActionsGateway` in a reserved namespace at every step, and that upgrading back to the real chart **removes** the annotation, so the cluster is left as it was found.
 
-| Injected change | What its arrival proves |
-|---|---|
-| A new optional property on the RunnerGroup v1alpha1 spec schema | `helm upgrade` delivers CRD field changes to an existing install. Asserted end-to-end — a RunnerGroup carrying the field is pruned before the upgrade and round-trips after — so it fails closed if the CRDs ever move to `crds/`, and also if the CRD object updates but the served schema does not. |
-| A pod-template annotation on the GMC Deployment | An ordinary template change reaches an existing release, and the manager rollout it forces comes back healthy. |
-
-It also asserts a pre-existing RunnerGroup survives with its **UID** intact (an upgrade that recreated CRs would destroy tenant state), that the validating webhook still denies an `ActionsGateway` in a reserved namespace at every step, and that upgrading back to the real chart **removes** both markers — so the cluster is left as it was found.
+The gate injects no CRD change, because this chart owns no tenant CRD for `helm upgrade` to deliver.
+The v2 kinds ship in the `actions-gateway-crds-v2` chart and are applied with `kubectl apply --server-side`, and the `PriorityClassAllowlist` CRD sits in the chart-root `crds/` directory, which Helm installs once and never upgrades, so [upgrade.md](../operations/upgrade.md) has operators apply it by hand.
 
 ```bash
 make chart-upgrade-check KIND_CLUSTER=actions-gateway-e2e
@@ -3978,7 +3973,7 @@ Like the reinstall gate above, this one is wired into CI: `e2e-reusable.yml` run
 It runs only on the kindnet leg — `helm upgrade` semantics are CNI-independent, so `e2e-calico.yml` passes `chart_upgrade_check: false` and the calico leg pays nothing for it.
 The step is `if: success()`: on a suite failure the diagnostic dump matters more, and mutating the release first would destroy it.
 
-The script fails loudly rather than silently injecting nothing if the controller-gen CRD layout or the Deployment's anchor annotation ever moves — the error names the awk anchors to re-point.
+The script fails loudly rather than silently injecting nothing if the Deployment's anchor annotation ever moves — the error names the awk anchor to re-point.
 
 ### The released-chart upgrade gate (Q507)
 
@@ -4467,7 +4462,7 @@ The check passes if either adoption or a successful fetch's save supplies the ow
 
 #### The Calico e2e lane
 
-- **[`e2e-calico.yml`](../../.github/workflows/e2e-calico.yml)** — `kind_cni: calico` (Q119). kindnet accepts `NetworkPolicy` but its bundled enforcer does not drop egress, so the NetworkPolicy-enforcement specs self-skip on the per-PR kindnet leg; on Calico they assert real packet drops.
+- **[`e2e-calico.yml`](../../.github/workflows/e2e-calico.yml)** — `kind_cni: calico` (Q119). kindnet accepts `NetworkPolicy` but its bundled enforcer does not drop egress, so the NetworkPolicy-enforcement specs self-skip on the kindnet leg; on Calico they assert real packet drops.
   The full suite runs on both CNIs — these specs simply activate under Calico: the two `TenantProvisioning` egress negatives (`WorkloadEgressBlockedToNonProxyPod`, `WorkerCannotReachK8sAPI`), `ProxyConnectWorks` (which runs on both but is only truly enforced here), the two `ManagerMetricsNP` specs (Q83), and the two `V2_DirectEgress` negatives (`NonGitHubBlocked`, `MetadataServerBlocked`).
   `egressEnforcingCNI()`'s call sites are the authoritative list; grep them rather than trusting this sentence.
   No per-lane spec selection is needed — the suite's runtime `egressEnforcingCNI()` self-skip does the routing.
@@ -4484,7 +4479,7 @@ The check passes if either adoption or a successful fetch's save supplies the ow
 
   **Calico image caching.** The Calico manifest pulls `calico/node`, `calico/cni`, and `calico/kube-controllers` from quay.io/docker.io on every node during install — and those pulls happen *before* the local registry is wired into the nodes, so they cannot be mirrored the way the curl image is.
   Instead the lane pre-pulls the exact image refs the pinned manifest references into the runner's Docker daemon (cached via `actions/cache`, keyed on `CALICO_VERSION`, retried), and `scripts/e2e/kind-with-registry.sh` `kind load`s whatever is present onto the nodes so the rollout never touches quay.io.
-  This keeps the per-PR Calico cost bounded and quay.io off the critical path.
+  This keeps each Calico run's cost bounded and quay.io off the critical path.
   Calico still gets a 60-minute timeout vs. the kindnet leg's 45 for rollout headroom.
   `CALICO_VERSION` is pinned in both the root `Makefile` and `scripts/ci/pins.env`; updatecli bumps them together.
 

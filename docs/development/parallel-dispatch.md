@@ -331,13 +331,13 @@ Q624 and Q665/Q668 ran as separate streams on that reasoning and conflicted twic
 ### Run the local gate in the background, not on the critical path
 
 `make check` is the biggest single block of a worker's wall clock, and under a batch most of it is *waiting*.
-Its three heavy phases (`build-tags-check`, `lint`, `cover-check`) each take one of **2** machine-wide slots ([resource auto-throttle](testing.md#resource-auto-throttle-on-gui-dev-machines)), so whenever a 6-worker batch is in those phases, four of the six are queued.
+Its four heavy phases (`build-tags-check`, `api-fields-check`, `lint`, `cover-check`) each take one of **2** machine-wide slots ([resource auto-throttle](testing.md#resource-auto-throttle-on-gui-dev-machines)), so whenever a 6-worker batch is in those phases, four of the six are queued.
 
 **How much that costs is a property of the machine, and the two we have measured differ by an order of magnitude.** A cold gate is dominated by `cover-check`: ~19 of ~21 min on the small dev machine the original baseline was taken on, but **102 s end-to-end** on the M5 Max replacement (18 physical cores, 128 GB) with a fully cold build cache and no slot contention ([measurements](../plan/archive/local-gate-throughput.md)).
 Take your own number before reasoning about the wall clock; the rule is right either way, but on a wide machine its payoff is seconds rather than the better part of an hour.
 
 The confirming run `session-worker` §3 requires is cheap here for a specific reason: the gates that validate the doc and backlog work done while the first run was going — `queue-lint`, `queue-rules-check`, `doc-links`, `plan-index-check`, `no-plan-refs-check`, `shellcheck` — are the *fast* gates, which take **no** heavy-build slot and run concurrently.
-Only the three heavy phases re-queue, and they are cache-warm.
+Only the four heavy phases re-queue, and they are cache-warm.
 A *code* change during that window is what voids the head start, and here that means anything the gate compiles or lints: a `scripts/*.sh` or `Makefile` edit counts, not only Go.
 
 A queued run reports itself now, so a background gate's log distinguishes "queued" from "hung": a heartbeat every 30 s (`==> waiting for a heavy-build slot (2 in use, queued 90s)...`) and a `==> heavy-build slot acquired after Ns queued` line on admission.

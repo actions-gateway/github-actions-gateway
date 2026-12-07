@@ -48,7 +48,7 @@ func CNIEnforcerGeneration() string {
 // DumpCNIEnforcerState writes the NetworkPolicy enforcer's state to the Ginkgo
 // output: which pods are running where, why the last container died
 // (`lastState.terminated`, since a restart count shows a crash-loop but not its
-// cause), and memory pressure, the leading suspect for kindnetd at its 50Mi
+// cause), and memory pressure, the leading suspect for a kindnetd near its memory
 // limit. Best-effort, like the rest of this file: call it only from a failure
 // path.
 func DumpCNIEnforcerState() {
