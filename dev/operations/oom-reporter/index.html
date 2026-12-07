@@ -3055,6 +3055,7 @@ It runs an agent on every node, which reads the node's cgroup counters through a
 Three admission policies hold each to less than its grants, a fourth refuses anyone else a write of the controller's conditions, and no value turns them off.</p>
 <p>It is off unless installed.
 It adds a <code>hostPath</code> pod on every node, a namespace at the Pod Security level <code>privileged</code>, and write access to the status of pods in the namespaces it is given.</p>
+<p>During an upgrade that adds a level for the kernel log's lines, an older controller still running skips each line of the new level and logs <code>skipped lines of a level this controller does not know</code>; the report's kills and other lines still count.</p>
 <h2 id="the-kernel-log-as-an-option">The kernel log, as an option<a class="headerlink" href="#the-kernel-log-as-an-option" title="Permanent link">&para;</a></h2>
 <p><code>kernelLog.enabled</code>, off by default, adds a second container to each agent's pod.
 It reads the kernel's own line for each out-of-memory kill, which names the limit outright, and hands the agent four numbers for it: the pod, the container killed, where the limit was, and when.

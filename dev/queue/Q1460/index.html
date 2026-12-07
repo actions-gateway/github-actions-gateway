@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1462/">
+        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1460/">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>Let an old oom-reporter controller skip a line of a level it lacks - GitHub Actions Gateway</title>
+        <title>Rename the reaper's WorkerPod* Events so each says the pod was reaped - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#let-an-old-oom-reporter-controller-skip-a-line-of-a-level-it-lacks" class="md-skip">
+        <a href="#rename-the-reapers-workerpod-events-so-each-says-the-pod-was-reaped" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Let an old oom-reporter controller skip a line of a level it lacks
+              Rename the reaper's WorkerPod* Events so each says the pod was reaped
             
           </span>
         </div>
@@ -2733,16 +2733,15 @@
   
 
 
-<h1 id="let-an-old-oom-reporter-controller-skip-a-line-of-a-level-it-lacks">Let an old oom-reporter controller skip a line of a level it lacks<a class="headerlink" href="#let-an-old-oom-reporter-controller-skip-a-line-of-a-level-it-lacks" title="Permanent link">&para;</a></h1>
-<p>The controller refuses a node's whole report when any line carries a <code>cgroup.Level</code> above the last one it knows: <code>report.Decode</code> returns on the first <code>Line.check</code> error, and <code>check</code> bounds the level at <code>cgroup.Unplaced</code> (read at <code>5cdc713d3</code>, where it was named <code>MemoryNodes</code>).
-So a release that adds a level breaks every report from an upgraded agent while the old controller is still running, which a rolling chart upgrade allows for as long as the two roll, and the counters' kills in that report are lost with the line.</p>
-<p>Nothing published has this yet: the levels <code>Slice</code>, <code>Node</code> and <code>Unplaced</code> arrive with v2.1.0, alongside the controller that knows them.
-It bites the first release after v2.1.0 that adds a level, and a fix shipped then is too late: the controller that has to skip the line is the one already running, so v2.1.0 is the only release that can carry it for that upgrade.
-The rollout order the row rests on is not measured; if the chart always rolls the controller before the agents, the gate can drop.
-Skipping an unknown level's line, and logging it, keeps the counters' answer and loses only the log's, which <code>Unknown</code> already allows for.
-The report's <code>version</code> is the other lever, but a bump refuses the whole report too.</p>
-<p>Found by the independent review of #2540.
-The near-duplicate search flags Q1410, which asks whether the reporter moves to a repository of its own; this row is about the report's wire format, wherever it lives.</p>
+<h1 id="rename-the-reapers-workerpod-events-so-each-says-the-pod-was-reaped">Rename the reaper's WorkerPod* Events so each says the pod was reaped<a class="headerlink" href="#rename-the-reapers-workerpod-events-so-each-says-the-pod-was-reaped" title="Permanent link">&para;</a></h1>
+<p><strong>Decision:</strong> a major release that may break Event reasons (v3) is being planned.</p>
+<p>None of the AGC's six reaper Event reasons says the worker pod was deleted, so a reader of a RunnerSet's Events cannot tell a reap from a status report: <code>WorkerPodStuckPending</code> reads as "this pod is stuck", not "this pod was deleted because it was stuck".
+The six are <code>WorkerPodStuckPending</code>, <code>WorkerPodOrphanedRunning</code>, <code>WorkerPodLifetimeExceeded</code>, <code>WorkerPodCompletedPending</code>, <code>WorkerPodIdleRunner</code> and <code>WorkerPodsReapedOnGatewayTeardown</code>, each recorded on the RunnerSet rather than on the pod, which is why each carries the <code>WorkerPod</code> subject.
+Their metric twins do not have the problem, because <code>actions_gateway_worker_pods_reaped_total{reason=...}</code> says "reaped" in its name.</p>
+<p>One shape that fixes it: a single <code>WorkerPodReaped</code> reason whose message names the cause, matching the metric's one-name-many-labels form; or keep one reason per cause and put the verb in each (<code>WorkerPodReapedStuckPending</code>).
+Pick between them when the row is taken up, against how operators filter: one reason is one <code>--field-selector reason=</code> for every reap, and per-cause reasons keep alert rules on a single cause cheap.</p>
+<p>Deferred because renaming is breaking: five of the six shipped in v2.0.1 (checked against the tag), and anything filtering on them, from alert rules to the operator docs' anchors, breaks on a rename.
+<code>WorkerPodIdleRunner</code> is new in v2.1.0 and matches its metric label <code>idle_runner</code>; it stays in the <code>WorkerPod</code> family rather than being shortened alone, so this row moves all six together.</p>
 
 
 

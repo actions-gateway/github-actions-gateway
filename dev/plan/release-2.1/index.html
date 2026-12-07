@@ -2755,6 +2755,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#pre-flight" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pre-flight
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#why-the-rows-added-since-gate" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3071,7 +3082,7 @@ Beside any other disruption, a job that failed on its own is re-run with the dis
 <td>Q1406</td>
 <td>Act on the limit a killed runner's condition names</td>
 <td>rides</td>
-<td>✅ landed, opt-in: under <code>oomRetryPolicy: UseReportedLimit</code> a kill waits up to 30 s for its reason, and one above the runner's limit is withheld as <code>above_container</code>; unit- and envtest-tested, with no e2e and not run on a cluster</td>
+<td>✅ landed, on under the reporter's guard: <code>oomRetryPolicy</code> defaults to <code>Auto</code>, which the GMC resolves to <code>UseReportedLimit</code> where the reporter chart's condition guard covers the namespace (#2542); under it a kill waits up to 30 s for its reason, and one above the runner's limit is withheld as <code>above_container</code>; unit- and envtest-tested, with no e2e and not run on a cluster</td>
 </tr>
 <tr>
 <td>Q1407</td>
@@ -3098,10 +3109,10 @@ Beside any other disruption, a job that failed on its own is re-run with the dis
 <td>🔲 open</td>
 </tr>
 <tr>
-<td><a href="../../queue/Q1462/">Q1462</a></td>
+<td>Q1462</td>
 <td>Let an old oom-reporter controller skip a line of a level it lacks</td>
 <td><code>2.1-gate</code></td>
-<td>🔲 open</td>
+<td>✅ landed: the controller skips and logs a kernel-log line of a level past the last it knows, and reads the report's kills and other lines; unit-tested, and the rollout order it guards against is not measured</td>
 </tr>
 <tr>
 <td><a href="../../queue/Q1465/">Q1465</a></td>
@@ -3120,6 +3131,54 @@ Beside any other disruption, a job that failed on its own is re-run with the dis
 <p><strong>Scoped 2026-11-09.
 Q1406 and Q1407 ride; the <code>rides</code> cells on Q1315 and Q1316 mark punted rows.</strong> <code>v2.1.0</code> follows <code>v2.0.0</code>, so nothing here waits on anything but its own row and the 2.0 tag.
 The ledger takes a row for each item that merges onto the released surface before the tag.</p>
+<h2 id="pre-flight">Pre-flight<a class="headerlink" href="#pre-flight" title="Permanent link">&para;</a></h2>
+<p>Every verdict below was measured at <code>d491aef68</code>, <code>main</code>'s tip after #2538 merged, on 2026-12-01, for <code>v2.1.0-rc.1</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Version</td>
+<td><code>scripts/release/semver-floor.sh v2.0.1</code>: floor <code>MINOR</code>, set by 28 commits touching the released surface, the 12 <code>feat</code> among them the reporter, <code>oomRetryPolicy</code> and the recovery checks.</td>
+</tr>
+<tr>
+<td><code>main</code> green</td>
+<td><code>scripts/release/check-gates-green.sh</code>: 0 gates not green, 9 path-skipped in the merge queue. <code>60cb70c4c</code> ran every gate in full but security-scan's <code>report</code> job, which runs only on a schedule, and <code>check-artifact-unchanged.sh 60cb70c4c origin/main</code> found none of the 14 files changed since on the released surface.</td>
+</tr>
+<tr>
+<td>Vulnerability policy</td>
+<td><code>scripts/release/check-vuln-policy.sh origin/main</code> passes, on scheduled scan run 46776278115 of 2026-12-02 00:08 UTC; two CVEs in <code>build-runner</code>'s Docker binaries are excused until 2026-12-17.</td>
+</tr>
+<tr>
+<td>Local gate</td>
+<td><code>make check</code> exit 0 on a branch at <code>d491aef68</code>, with no failure line in its output.</td>
+</tr>
+<tr>
+<td>Gating rows</td>
+<td>At <code>7509d2c42</code> on 2026-12-07, Q1436, Q1394, Q1462 and Q1465 carry <code>2.1-gate</code>, the last three added by #2545. Q1436 and Q1394 are read on the candidate's dogfood validation, and Q1462 (#2552) and Q1465 (#2551) land before the cut.</td>
+</tr>
+<tr>
+<td>Gate premises</td>
+<td><code>scripts/release/semver-floor.sh v2.0.1</code> at <code>7509d2c42</code> on 2026-12-07: 31 commits ship and two dependency bumps ship with no semver weight. Each open row's reason, and this plan's, read against that list. Q1436 holds as #2545 and #2550 restate it: #2542 resolves <code>Auto</code> to <code>UseReportedLimit</code> under the reporter's guard, no e2e under <code>test/</code> or <code>cmd/*/test</code> sets <code>oomRetryPolicy</code>, and the kernel-log read has run on kind alone. Q1394 holds: <code>job_rerun.go</code> still re-runs a killed job alone, and no commit in the window read that call on GitHub. Q1462 holds: <code>v2.0.1</code> ships no <code>cmd/oomreporter</code>, so the levels arrive with this release, and #2552's session confirmed the whole-report refusal at <code>e5ca76e03</code>. Q1465 holds as read from source: #2551's session read Q1398's three claims at <code>e5ca76e03</code> and ran none; <code>JobStarted</code> is handled, which narrows the window to before that message arrives and leaves the limit. No reason changed a row's weight.</td>
+</tr>
+<tr>
+<td>API surface</td>
+<td><code>scripts/release/api-surface-since.sh v2.0.1</code> plus a review by hand against <a href="../../development/api-review/">api-review.md</a>, since the script does not scan <code>cmd/oomreporter</code> or list metric label values (Q1458). Two names are renamed before the cut: <code>WorkerPodRunnerIdle</code> to <code>WorkerPodIdleRunner</code> (#2539), and the field <code>oomKillReasons: Record | Act</code> to <code>oomRetryPolicy: Auto | AssumeContainerLimit | UseReportedLimit</code> (#2542), named for the retry it governs, with an <code>Auto</code> default the GMC resolves by the reporter chart's condition guard. <code>PodsLimit</code> keeps its name, and a rename to <code>NodePodsLimit</code> was withdrawn because it named the wrong rung. #2540 instead adds <code>SliceLimit</code> and <code>NodeLimit</code>, renames <code>AbovePods</code> to <code>AbovePodsLimit</code> so every limit ends in <code>Limit</code>, and stops the reporter's pages asserting a node-wide kill nobody has reproduced. Deferred: a test tying the reporter's reasons to the AGC's copy (Q1457) and the reporter's flag names (Q1459).</td>
+</tr>
+<tr>
+<td>Chart READMEs</td>
+<td><code>make chart-values-docs-check</code> passes, and every documented default was read against <code>values.yaml</code> by hand; the oom-reporter README's node-wide claim is #2540's hedge.</td>
+</tr>
+<tr>
+<td>Notes</td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/docs/releases/v2.1.0.md">Drafted</a> and interrogated: Q1119's shipped change is a refactor and left the fixes, and the CRD step was corrected to the release asset the upgrade page applies.</td>
+</tr>
+</tbody>
+</table>
 <h2 id="why-the-rows-added-since-gate">Why the rows added since gate<a class="headerlink" href="#why-the-rows-added-since-gate" title="Permanent link">&para;</a></h2>
 <p>One heading per row or set, in ID order.</p>
 <h3 id="q1374-to-q1376">Q1374 to Q1376<a class="headerlink" href="#q1374-to-q1376" title="Permanent link">&para;</a></h3>
