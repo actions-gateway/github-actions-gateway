@@ -8096,6 +8096,11 @@ It is covered in <a href="#worker-pod-reaped-while-pending-workerpodstuckpending
 <li>A scale-set worker died before GitHub delivered its job — nothing to re-run: <a href="#runner-lost-communication-and-no-worker-pod-was-ever-created">"Runner Lost Communication" and No Worker Pod Was Ever Created</a>.</li>
 <li>GitHub refuses past the re-run window (<code>EvictionRerunFailed</code>): <a href="#evicted-worker-pods-exhausting-retry-budget">Evicted Worker Pods Exhausting Retry Budget</a>.</li>
 </ul>
+<p><strong>Fires on the job the worker was created for</strong>, a known limit until Q1398: a scale-set worker disrupted after its runner took a job, but before GitHub's message naming that job reached the AGC.
+GitHub gives a job to whichever runner asks first, so the runner may have held another job, from another run.
+Where another worker started the created-for job, nothing is re-run and only the AGC log says so; otherwise the created-for job's run is re-run and spends its slot.
+Either way the job the runner held is not re-run, so re-run it by hand; <a href="#evicted-scale-set-jobs-are-not-re-run-automatically">Evicted Scale-Set Jobs Are Not Re-Run Automatically</a> shows how to spot the pod.
+A runner killed for memory on a set with no <code>Binpack</code> or <code>Throughput</code> profile, or with no memory limit, is not re-run anyway, but for the next hour the AGC treats the created-for job as recovered: a restarted AGC's <code>vanished</code> scan skips it, and a failure of it is logged with <code>cause=oom</code>.</p>
 <p><strong>Fires and deliberately stands down</strong>, and not a fault: the run had already concluded <code>cancelled</code>, so re-running it would undo a human's or a concurrency group's cancel.
 That is checked on every cause, and GAG's own force-cancel of an abandoned run is told apart and still re-run, as is an attempt GitHub concluded <code>cancelled</code> only because it carries an earlier attempt's cancelled jobs (Q1401).
 No call is made, <code>eviction_rerun_withheld_total{reason="run_cancelled"}</code> increments, and a Normal <code>EvictionRerunWithheld</code> Event names the run (Q811, Q1181).
@@ -8545,7 +8550,7 @@ Either one missing makes recovery inert for that pod.</p>
 </tr>
 <tr>
 <td><code>HANDLED</code> set, no re-run, and the pod has no <code>started-job-id</code></td>
-<td>Deliberate. Another worker has started the job this pod was created for, or the pod's container never ran and an idle worker can still take that job, so that run lost nothing. The AGC logs <code>not re-running that job's run</code> (Q1169). Where the container never ran, another worker started its job and no worker is idle, the AGC force-cancels the job left without a runner instead and logs <code>recovering the job left without a runner instead</code> (Q1235)</td>
+<td>Deliberate. Another worker has started the job this pod was created for, or the pod's container never ran and an idle worker can still take that job, so that run lost nothing. The AGC logs <code>not re-running that job's run</code> (Q1169). A container that ran may have taken another job before its start was recorded, and that job is lost: re-run it by hand (<a href="#which-disruptions-auto-re-run-a-job-and-which-never-do">known limit</a>, Q1398). Where the container never ran, another worker started its job and no worker is idle, the AGC force-cancels the job left without a runner instead and logs <code>recovering the job left without a runner instead</code> (Q1235)</td>
 </tr>
 </tbody>
 </table>
