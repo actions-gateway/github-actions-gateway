@@ -783,8 +783,8 @@ type RunnerGroupStatus struct {
     //                         scaleset_capacity_withheld{reason="quota"} — so the
     //                         next job is left queued at GitHub rather than assigned
     //                         and then rejected at pod creation. Distinct from Q59's
-    //                         configured-ceiling backpressure (reason="ceiling"),
-    //                         which is normal load-shedding to a sibling.
+    //                         configured-ceiling backpressure, which is normal
+    //                         load-shedding to a sibling.
     //   WorkersUnschedulable — abnormal-is-true, impairing (Q157); true when worker
     //                         pods sit Pending past the scheduling grace (half
     //                         pendingPodDeadline) because the scheduler cannot place

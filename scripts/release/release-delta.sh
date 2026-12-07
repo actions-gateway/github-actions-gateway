@@ -138,8 +138,8 @@ breaking="$(
 # that are not deliveries: a flake-watch retirement, whose delivery was the
 # earlier fix PR that parked the row, and a row a bad merge resolution
 # resurrected: present at TO, it is no closure at all; re-dropped, it counts
-# once, at its first deletion. A parked row is a `status:` edit, so its file survives and it is never a
-# deletion (this script's row in scripts/README.md; flake watch:
+# once, at its first deletion. A parked row is a `status:` edit, so its file
+# survives and it is never a deletion (this script's row in scripts/README.md; flake watch:
 # docs/operations/release.md § When to cut).
 
 # Matched as a ledger table row with the id in its FIRST CELL: a row's first cell
