@@ -43,8 +43,8 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 | [Q1404](../queue/Q1404.md) | Recover two fail-fast matrices that each lost a leg behind a gate | proposed ride | 🔲 open |
 | [Q1388](../queue/Q1388.md) | An out-of-memory raise no node can hold spends the run's whole budget | proposed ride | 🔲 open; operators have a workaround in `maxRequests.memory` |
 | [Q1408](../queue/Q1408.md) | Re-run a job killed at the limit all pods share, with no tenant cause | proposed ride | 🔲 blocked on `v2.1.0` and a dogfood reproduction of its own |
-| [Q1457](../queue/Q1457.md) | Fail a reason the oom-reporter writes that the AGC does not know | proposed ride | 🔲 open |
-| [Q1459](../queue/Q1459.md) | Name the oom-reporter's socket, interval and namespace flags alike | proposed ride | 🔲 open; it keeps the old spellings as hidden aliases for one release |
+| Q1457 | Fail a reason the oom-reporter writes that the AGC does not know | proposed ride | 🔲 filed by #2541, not yet on `main` |
+| Q1459 | Name the oom-reporter's socket, interval and namespace flags alike | proposed ride | 🔲 filed by #2541, not yet on `main`; it keeps the old spellings as hidden aliases for one release |
 | - | RC validated on dogfood | gates | 🔲 no candidate cut |
 
 ## Why the proposed gates gate
