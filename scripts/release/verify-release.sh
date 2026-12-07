@@ -111,9 +111,12 @@ fail_verification() {
 # issuer constraints and print OK/FAIL/TIMEOUT; returns non-zero unless cosign
 # verified it, and ends the run on a timeout.
 check() {
-	local sub="$1" status=0
+	local sub="$1" status=0 format=()
 	shift
-	bounded /dev/null /dev/null "$COSIGN" "$sub" --certificate-identity-regexp "$id_re" \
+	# Images are signed in the v2 format. Without the flag, cosign v3 verifies the
+	# provenance referrer instead, which v3.1.6 rejects as not a signature.
+	if [[ "$sub" != verify-blob ]]; then format=(--new-bundle-format=false); fi
+	bounded /dev/null /dev/null "$COSIGN" "$sub" "${format[@]}" --certificate-identity-regexp "$id_re" \
 		--certificate-oidc-issuer "$issuer" "$@" || status=$?
 	case "$status" in
 		0) echo OK ;;

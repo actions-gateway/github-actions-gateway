@@ -1679,3 +1679,5 @@ The first two controls protect *who* runs the pipeline and *how* signatures are 
 - **The signer writes the v2 signature format.** From cosign v3, every `cosign sign`, `attest` and `sign-blob` in `publish.yml` passes `--new-bundle-format=false --use-signing-config=false`, and `make cosign-pin-check` refuses a v3 pin with a call missing either (Q1218).
   The default in cosign v3.1.4 stores image signatures as OCI referrers, which cosign v2.5.2 reports as `no signatures found`, so dropping the flags breaks every operator verifying with cosign v2.
   The flags are deprecated in v3, so a cosign release that removes them fails the publish job at its first signing step; moving to the new format then needs a stated verifier floor in the operator docs.
+  The verify side passes `--new-bundle-format=false` too, on every `cosign verify` and `verify-attestation` in `make verify-release` (Q1467).
+  Without it cosign v3 reads the build-provenance referrer on the image index as the signature: v3.1.4 passed every image on it without checking the cosign signature, and v3.1.6 rejects it as not a signature and fails every image.
