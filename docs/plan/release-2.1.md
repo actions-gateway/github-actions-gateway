@@ -52,7 +52,7 @@ What the `v2.1.0` tag waits for, per the [scope-ledger convention](../developmen
 | [Q1436](../queue/Q1436.md) | Run the out-of-memory `UseReportedLimit` setting and the kernel-log option on dogfood | `2.1-gate` | 🔲 open |
 | [Q1394](../queue/Q1394.md) | Re-run one job whose runner was killed, on dogfood | `2.1-gate` | 🔲 open |
 | Q1462 | Let an old oom-reporter controller skip a line of a level it lacks | `2.1-gate` | ✅ landed: the controller skips and logs a kernel-log line of a level past the last it knows, and reads the report's kills and other lines; unit-tested, and the rollout order it guards against is not measured |
-| [Q1465](../queue/Q1465.md) | Say that a disruption before a worker's start can re-run another run | `2.1-gate` | 🔲 open |
+| Q1465 | Say that a disruption before a worker's start can re-run another run | `2.1-gate` | ✅ landed: the runbook's boundary names the limit, read from source on 2026-12-07 and not run; the fix is [Q1398](../queue/Q1398.md), not gated |
 | - | RC validated on dogfood | gates | 🔲 no candidate cut |
 
 **Scoped 2026-11-09.
