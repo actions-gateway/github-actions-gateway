@@ -53,6 +53,7 @@ What the `v2.1.0` tag waits for, per the [scope-ledger convention](../developmen
 | [Q1394](../queue/Q1394.md) | Re-run one job whose runner was killed, on dogfood | `2.1-gate` | 🔲 open |
 | Q1462 | Let an old oom-reporter controller skip a line of a level it lacks | `2.1-gate` | ✅ landed: the controller skips and logs a kernel-log line of a level past the last it knows, and reads the report's kills and other lines; unit-tested, and the rollout order it guards against is not measured |
 | Q1465 | Say that a disruption before a worker's start can re-run another run | `2.1-gate` | ✅ landed: the runbook's boundary names the limit, read from source on 2026-12-07 and not run; the fix is [Q1398](../queue/Q1398.md), not gated |
+| [Q1467](../queue/Q1467.md) | verify-release fails every image under cosign v3.1.6's bundle default | `2.1-gate` | 🔲 open |
 | - | RC validated on dogfood | gates | ✅ `v2.1.0-rc.1` at `c2bb2ac10`, 2026-12-07: run 47847776549 passed all six legs; Q1436's and Q1394's readings are not among them and are still open |
 
 **Scoped 2026-11-09.
@@ -143,6 +144,11 @@ A skip for an unknown level is only useful in that controller, so it lands here 
 
 Gated 2026-12-06, for Q1434's reason: a disruption in a worker's first seconds can re-run another job's run ([Q1398](../queue/Q1398.md)), and the boundary the operator reads does not say so.
 The fix stays Q1398's and does not gate.
+
+### Q1467
+
+Gated 2026-12-07.
+The notes tell an operator to run `make verify-release`, and on the pinned cosign v3.1.6 it fails every image of every release, so the release's own verification step is red until the verifier names the format the images are signed in.
 
 ## Explicitly out of scope
 
