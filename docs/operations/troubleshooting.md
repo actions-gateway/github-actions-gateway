@@ -3082,12 +3082,12 @@ It is covered in [Worker Pod Reaped While Pending](#worker-pod-reaped-while-pend
 - The run identity is missing (`eviction_recovery_identity_unknown_total`): [Evicted Scale-Set Jobs Are Not Re-Run Automatically](#evicted-scale-set-jobs-are-not-re-run-automatically).
 - A scale-set worker died before GitHub delivered its job — nothing to re-run: ["Runner Lost Communication" and No Worker Pod Was Ever Created](#runner-lost-communication-and-no-worker-pod-was-ever-created).
 - GitHub refuses past the re-run window (`EvictionRerunFailed`): [Evicted Worker Pods Exhausting Retry Budget](#evicted-worker-pods-exhausting-retry-budget).
-- **Known limit: a scale-set worker disrupted after its runner took a job, but before GitHub's message naming that job reached the AGC, is recovered as the job it was created for** (Q1398).
-  GitHub gives a job to whichever runner asks first, so that can be another job, from another run.
-  Where another worker started the created-for job, nothing is re-run and only the AGC log says so; otherwise the created-for job's run is re-run and spends its slot.
-  Either way the job the runner held is not re-run: re-run it by hand.
-  A runner killed for memory on a set with no `Binpack` or `Throughput` profile, or with no memory limit, is not re-run anyway, but for the next hour the AGC treats the created-for job as recovered: a restarted AGC's `vanished` scan skips it, and a failure of it is logged with `cause=oom`.
-  See [Evicted Scale-Set Jobs Are Not Re-Run Automatically](#evicted-scale-set-jobs-are-not-re-run-automatically).
+
+**Fires on the job the worker was created for**, a known limit until Q1398: a scale-set worker disrupted after its runner took a job, but before GitHub's message naming that job reached the AGC.
+GitHub gives a job to whichever runner asks first, so the runner may have held another job, from another run.
+Where another worker started the created-for job, nothing is re-run and only the AGC log says so; otherwise the created-for job's run is re-run and spends its slot.
+Either way the job the runner held is not re-run, so re-run it by hand; [Evicted Scale-Set Jobs Are Not Re-Run Automatically](#evicted-scale-set-jobs-are-not-re-run-automatically) shows how to spot the pod.
+A runner killed for memory on a set with no `Binpack` or `Throughput` profile, or with no memory limit, is not re-run anyway, but for the next hour the AGC treats the created-for job as recovered: a restarted AGC's `vanished` scan skips it, and a failure of it is logged with `cause=oom`.
 
 **Fires and deliberately stands down**, and not a fault: the run had already concluded `cancelled`, so re-running it would undo a human's or a concurrency group's cancel.
 That is checked on every cause, and GAG's own force-cancel of an abandoned run is told apart and still re-run, as is an attempt GitHub concluded `cancelled` only because it carries an earlier attempt's cancelled jobs (Q1401).
