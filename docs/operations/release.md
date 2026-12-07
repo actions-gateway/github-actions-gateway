@@ -207,7 +207,7 @@ In 1.5 the answers arrived after `rc.1` had been cut, published and validated, a
 
   A reason that no longer holds is corrected in the row and the plan before the cut, and may change the row's weight.
   Record a `Gate premises` line in the plan's pre-flight table, naming the window and each row read; `make release-ladder-check` refuses a pre-flight table without one.
-  This step exists because #2542 made `oomRetryPolicy` default to `Auto`, putting the out-of-memory `UseReportedLimit` path on wherever the reporter runs, and `v2.1.0-rc.1` was cut from it while Q1436 and the plan still gated it as opt-in, "so a miss withholds no fix".
+  [Why a label count is not enough](../development/maintaining-backlog.md#cutting-a-release-the-scope-ledger) has the case that added this step.
 - **Review the API surface this tag publishes for the first time.** A field, enum value, or default costs a rename to change before it ships and a conversion shim plus a deprecation window afterwards, so the tag is the moment the cheap window closes.
   Nothing lints this — it is judgement, not a gate that can pass or fail mechanically.
 

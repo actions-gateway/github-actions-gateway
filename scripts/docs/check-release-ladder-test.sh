@@ -189,20 +189,20 @@ write_ladder() {
 	printf '%s\n' "$out"
 }
 
-# write_plan NAME RUNG LEDGER_ROWS [RC_STATUS [PREFLIGHT_ROWS]] — a plan with a
-# scope ledger; a LEDGER_ROWS of "-" writes a plan with no ledger at all, and
-# PREFLIGHT_ROWS adds a `## Pre-flight` table taken for `v2.0.0-rc.2`.
+# write_plan NAME RUNG LEDGER_ROWS [PREFLIGHT_ROWS] — a plan with a scope
+# ledger; a LEDGER_ROWS of "-" writes a plan with no ledger at all, and
+# PREFLIGHT_ROWS adds a `## Pre-flight` table.
 write_plan() {
 	local out="$FIXTURE_DIR/plan.$1.$2.md"
 	{
 		printf '# Plan\n\n## Status\n\n| Phase | Status |\n|---|---|\n| 1 | [Q9](../queue/Q9.md) open |\n\n'
 		if [[ "$3" != "-" ]]; then
 			printf '## Scope ledger\n\n| Q-ID | Item | Gates? | Status |\n|---|---|---|---|\n%s\n' "$3"
-			printf '| — | RC validated on dogfood | gates | %s |\n\n' "${4:-🔲}"
+			printf '| — | RC validated on dogfood | gates | 🔲 |\n\n'
 		fi
-		if [[ -n "${5-}" ]]; then
-			printf '## Pre-flight\n\nMeasured for `v2.0.0-rc.2`; `v2.0.0-rc.1` was superseded.\n\n'
-			printf '| Check | Verdict |\n|---|---|\n%s\n\n' "$5"
+		if [[ -n "${4-}" ]]; then
+			printf '## Pre-flight\n\nMeasured for `v2.0.0-rc.1`.\n\n'
+			printf '| Check | Verdict |\n|---|---|\n%s\n\n' "$4"
 		fi
 		printf '## Definition of done\n\n1. Done.\n'
 	} > "$out"
@@ -242,39 +242,23 @@ store="$(write_labelled_store bound Q1:bug,2.0-gate Q3:debt Q4:milestone,1.9-gat
 expect gate-bound 0 'labels and ledgers that agree pass, and a closed ledger row is skipped' \
 	"$page" "$store"
 
-PREMISES='| Gate premises | Q1'"'"'s reason still holds against the 3 released-surface commits since `v2.0.0-rc.1`. |'
+PREMISES='| Gate premises | Q1'"'"'s reason still holds against the 3 released-surface commits since `v1.9.0`. |'
 VERSION_ONLY='| Version | `semver-floor.sh`: floor `MINOR`. |'
 
 write_plan preflight 19 "$LEDGER_19"
-write_plan preflight ga "$LEDGER_GA" '🔲 rc.2 validating' "$VERSION_ONLY
+write_plan preflight ga "$LEDGER_GA" "$VERSION_ONLY
 $PREMISES"
 page="$(write_ladder preflight)"
 store="$(write_labelled_store preflight Q1:bug,2.0-gate Q3:debt Q4:milestone,1.9-gate)"
-expect preflight-recorded 0 'a pre-flight with a premise row and an RC row naming its candidate passes' \
+expect preflight-recorded 0 'a pre-flight with a Gate premises row passes' \
 	"$page" "$store"
 
 # The case behind this check: gating rows counted by label, their reasons never re-read.
 write_plan no-premises 19 "$LEDGER_19"
-write_plan no-premises ga "$LEDGER_GA" '🔲 rc.2 validating' "$VERSION_ONLY"
+write_plan no-premises ga "$LEDGER_GA" "$VERSION_ONLY"
 page="$(write_ladder no-premises)"
 store="$(write_labelled_store no-premises Q1:bug,2.0-gate Q3:debt Q4:milestone,1.9-gate)"
 expect preflight-no-premises 1 'a pre-flight with no Gate premises row fails' \
-	"$page" "$store"
-
-# An RC row still reading as before any cut, with a candidate tagged.
-write_plan rc-uncut 19 "$LEDGER_19"
-write_plan rc-uncut ga "$LEDGER_GA" '🔲 no candidate cut' "$PREMISES"
-page="$(write_ladder rc-uncut)"
-store="$(write_labelled_store rc-uncut Q1:bug,2.0-gate Q3:debt Q4:milestone,1.9-gate)"
-expect preflight-rc-uncut 1 'an RC row naming no candidate under a pre-flight for rc.2 fails' \
-	"$page" "$store"
-
-# Naming an older candidate is the same staleness one cut later; rc.2 must not match rc.20.
-write_plan rc-stale 19 "$LEDGER_19"
-write_plan rc-stale ga "$LEDGER_GA" '❌ rc.1 failed; rc.20 is a typo' "$PREMISES"
-page="$(write_ladder rc-stale)"
-store="$(write_labelled_store rc-stale Q1:bug,2.0-gate Q3:debt Q4:milestone,1.9-gate)"
-expect preflight-rc-stale 1 'an RC row naming an older candidate than the pre-flight fails' \
 	"$page" "$store"
 
 # The row's first inversion: a label no plan names as gating.

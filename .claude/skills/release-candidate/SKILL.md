@@ -71,7 +71,7 @@ Zero is the reassuring answer here, so the check confirmed a clean release from 
 Confirm it can still find one before trusting a clean result: point the same pattern at a gate label some open row carries today and require a match.
 
 **Then read every open gate row's reason, not just its label.** A label says the tag waits for a row; the row and the plan say why, and a change merged after scoping can make that false while the label stays.
-`v2.1.0-rc.1` was cut from #2542, which made `oomRetryPolicy` default to `Auto`, while Q1436 and the plan still gated it as opt-in, "so a miss withholds no fix", and this check counted the label and passed.
+This check counted Q1436's label and passed while its "opt-in" premise had gone false ([the case](../../../docs/development/maintaining-backlog.md#cutting-a-release-the-scope-ledger)).
 List the released-surface commits since the last stable tag, or since the previous candidate on a later one, and read each open row's stated premise against them:
 
 ```bash
@@ -114,9 +114,6 @@ git push origin vX.Y.Z-rc.N
 
 **The comparison is not ceremony.** Creating and pushing a tag are two moments, and a leftover tag from an earlier attempt makes `git tag -a` fail so an `&&` chain skips the push, while a bare `git push` sends the stale one.
 `v1.5.0-rc.2` published from a commit three merges behind exactly this way ([postmortem](../../../docs/postmortems/2026-08-15-rc2-tagged-a-stale-commit.md)).
-
-Once it is pushed, rewrite the plan's `RC validated on dogfood` ledger row to name the candidate.
-`make release-ladder-check` requires it to name the newest `rc.N` the pre-flight names; the row read "no candidate cut" on `main` with `v2.1.0-rc.1` tagged.
 
 A published Release is immutable: **the tag is locked to its commit and cannot be moved or deleted**.
 A mis-tag is not repairable: it costs the candidate number.
