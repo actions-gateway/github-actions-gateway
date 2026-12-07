@@ -2801,7 +2801,7 @@ Pick the number deliberately rather than treating it as a constant: it is a deci
 <h2 id="conventions">Conventions<a class="headerlink" href="#conventions" title="Permanent link">&para;</a></h2>
 <p><strong>Status:</strong> <code>ready</code> · <code>blocked</code> · <code>deferred</code><br />
 <strong>Size:</strong> S = one session · M = 2-3 sessions · L = multi-session, needs a phased plan doc in <a href="../plan/"><code>docs/plan/</code></a><br />
-<strong>Labels:</strong> <code>milestone</code> <code>security</code> <code>tests</code> <code>speed</code> <code>docs</code> <code>ci</code> <code>dogfood</code> <code>debt</code> <code>feature</code> <code>bug</code> <code>flake</code> <code>retro</code> <code>open-question</code> (the row ends in a choice, and names the route that settles it) <code>1.10-gate</code> (blocks the <a href="../plan/archive/release-1.10/">Release 1.10</a> tag, the storage advance) <code>2.0-gate</code> (blocks the <a href="../plan/v2-ga/">v2 GA</a> tag) <code>2.1-gate</code> (blocks the <a href="../plan/release-2.1/">Release 2.1</a> tag, the automatic-recovery headline)<br />
+<strong>Labels:</strong> <code>milestone</code> <code>security</code> <code>tests</code> <code>speed</code> <code>docs</code> <code>ci</code> <code>dogfood</code> <code>debt</code> <code>feature</code> <code>bug</code> <code>flake</code> <code>retro</code> <code>open-question</code> (the row ends in a choice, and names the route that settles it) <code>1.10-gate</code> (blocks the <a href="../plan/archive/release-1.10/">Release 1.10</a> tag, the storage advance) <code>2.0-gate</code> (blocks the <a href="../plan/v2-ga/">v2 GA</a> tag) <code>2.1-gate</code> (blocks the <a href="../plan/release-2.1/">Release 2.1</a> tag, the automatic-recovery headline) <code>2.2-gate</code> (blocks the <a href="../plan/release-2.2/">Release 2.2</a> tag, recovery an operator can scope, switch off and follow)<br />
 <strong>New IDs:</strong> <code>make queue-id TITLE="…"</code>: it searches for near-duplicates, then claims (<a href="../development/queue-id-allocation/">why there is no counter</a>)<br />
 <strong>Ranks:</strong> <code>make queue-rank ARGS="--after &lt;rank&gt; --before &lt;rank&gt;"</code> (also <code>--head</code> / <code>--tail</code>): it warns when the key it mints is one the store already holds (<a href="../development/maintaining-backlog/#mint-the-rank-dont-write-one">why a tie is legal</a>)</p>
 <p>The trailing hard breaks above are load-bearing: <code>check-queue-rules.sh</code> anchors the vocabulary to a line starting <code>**Labels:**</code>, and without them <code>mdreflow</code> folds all four into one paragraph.
@@ -3160,7 +3160,7 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <tr>
 <td><a href="Q1378/">Q1378</a></td>
 <td><a href="../plan/security-audit-2026-11/#a-direct-egress-gateways-workload-networkpolicy-permits-direct-github-egress-for-proxied-workers-in-the-same-namespace-while-their-status-reports-proxied-and-attributed">Direct-egress gateway's workload policy opens GitHub to proxied workers</a></td>
-<td><code>security</code> <code>bug</code></td>
+<td><code>security</code> <code>bug</code> <code>2.2-gate</code></td>
 <td>🔲</td>
 <td>M</td>
 <td>**In a namespace holding a direct-egress gateway and a proxied one, the proxied gateway's workers can reach GitHub directly, while their …</td>
@@ -3248,7 +3248,7 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <tr>
 <td><a href="Q1230/">Q1230</a></td>
 <td><a href="../design/04-operational-flows/#which-disruptions-are-recovered-and-which-are-not">Never-started preemption and eviction victims re-run instead of cancel</a></td>
-<td><code>bug</code></td>
+<td><code>bug</code> <code>2.2-gate</code></td>
 <td>🔲</td>
 <td>S</td>
 <td>The abandoned handling these victims would be routed to force-cancels the run, and that ends every unfinished job of it: measured on …</td>
@@ -3304,7 +3304,7 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <tr>
 <td><a href="Q1428/">Q1428</a></td>
 <td><a href="../operations/troubleshooting/#worker-pod-reaped-while-pending-workerpodstuckpending"><code>maxEvictionRetries: 0</code> does not stop the abandoned force-cancel</a></td>
-<td><code>bug</code></td>
+<td><code>bug</code> <code>2.2-gate</code></td>
 <td>🔲</td>
 <td>S</td>
 <td>With automatic re-runs turned off, a worker removed before it ran still has its run force-cancelled, and the run is then never re-run.</td>
@@ -3312,7 +3312,7 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <tr>
 <td><a href="Q1427/">Q1427</a></td>
 <td><a href="../operations/troubleshooting/#evicted-worker-pods-exhausting-retry-budget"><code>maxEvictionRetries: 0</code> reports every disruption as budget exhausted</a></td>
-<td><code>bug</code></td>
+<td><code>bug</code> <code>2.2-gate</code></td>
 <td>🔲</td>
 <td>S</td>
 <td>A <code>RunnerSet</code> with automatic re-runs turned off still reports each disrupted worker as an exhausted retry budget.</td>
@@ -3320,7 +3320,7 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <tr>
 <td><a href="Q1429/">Q1429</a></td>
 <td><a href="../design/04-operational-flows/#the-re-run-takes-only-the-killed-jobs-q1319">A disruption re-run takes the run's genuine failures with it</a></td>
-<td><code>feature</code></td>
+<td><code>feature</code> <code>2.2-gate</code></td>
 <td>🔲</td>
 <td>M</td>
 <td>A job that failed on its own is re-run automatically when another job of its run is disrupted.</td>
@@ -3328,7 +3328,7 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <tr>
 <td><a href="Q1430/">Q1430</a></td>
 <td><a href="../operations/troubleshooting/#worker-pod-reaped-while-pending-workerpodstuckpending">An abandoned run's re-run wait is lost on an AGC restart</a></td>
-<td><code>bug</code></td>
+<td><code>bug</code> <code>2.2-gate</code></td>
 <td>🔲</td>
 <td>S</td>
 <td>A run the gateway force-cancelled, because its worker never started, stays cancelled with no re-run and no signal when the AGC restarts …</td>
@@ -3368,7 +3368,7 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <tr>
 <td><a href="Q1398/">Q1398</a></td>
 <td><a href="../design/04-operational-flows/#out-of-memory-under-right-sizing-the-first-retry-class-scale-set-q1183">A disruption before its worker's start re-runs the wrong job's run</a></td>
-<td><code>bug</code></td>
+<td><code>bug</code> <code>2.2-gate</code></td>
 <td>🔲</td>
 <td>S</td>
 <td>Until GitHub's <code>JobStarted</code> is handled, a scale-set worker's pod names the job it was created for, and 2 of 16 and 4 of 19 workers on …</td>
@@ -3384,7 +3384,7 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <tr>
 <td><a href="Q1255/">Q1255</a></td>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/monitoring/prometheusrule.yaml">Make increase()-based alerts see a lazily created counter's first count</a></td>
-<td><code>debt</code> <code>bug</code></td>
+<td><code>debt</code> <code>bug</code> <code>2.2-gate</code></td>
 <td>🔲</td>
 <td>S</td>
 <td>Several alerts in <code>deploy/monitoring/prometheusrule.yaml</code> fire on <code>increase(&lt;counter&gt;[window]) &gt; 0</code>, among them …</td>
@@ -3488,7 +3488,7 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <tr>
 <td><a href="Q1437/">Q1437</a></td>
 <td>Unmeasured: deleting an EgressProxy may leave its projections behind</td>
-<td><code>bug</code> <code>security</code> <code>tests</code></td>
+<td><code>bug</code> <code>security</code> <code>tests</code> <code>2.2-gate</code></td>
 <td>🔲</td>
 <td>S</td>
 <td>Read from source on 2026-11-29 at <code>06e3e18da</code>, and not exercised: deleting an EgressProxy looks to leave its share ConfigMaps and …</td>
@@ -3496,7 +3496,7 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <tr>
 <td><a href="Q1373/">Q1373</a></td>
 <td>GMC may run a Deployment as any ServiceAccount in a tenant namespace</td>
-<td><code>security</code></td>
+<td><code>security</code> <code>2.2-gate</code></td>
 <td>🔲</td>
 <td>S</td>
 <td>**A GMC compromised while a namespace is marked can create a Deployment there that runs as any ServiceAccount in it, a tenant's own …</td>
@@ -4704,7 +4704,7 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <tr>
 <td><a href="Q1334/">Q1334</a></td>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/internal/webhook/v2/actionsgateway_webhook.go">Warn at admission when a gateway's GitHub host is not allowlisted</a></td>
-<td><code>feature</code></td>
+<td><code>feature</code> <code>2.2-gate</code></td>
 <td>🔲</td>
 <td>S</td>
 <td>**An FQDN-mode EgressProxy leaves a referrer's GitHub Enterprise Server (GHES) host out of its policy until the platform allowlists it, and …</td>

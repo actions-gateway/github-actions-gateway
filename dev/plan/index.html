@@ -2864,6 +2864,11 @@ A plan with only deferred residuals is ✅, not ⚠️ — see <a href="../devel
 <td>❌ Scoped 2026-11-09; the <a href="release-2.1/#scope-ledger">scope ledger</a> says what still gates the tag</td>
 </tr>
 <tr>
+<td><a href="release-2.2/">release-2.2.md</a></td>
+<td>The <code>v2.2.0</code> release: recovery an operator can scope, switch off and follow, closing the limits <code>v2.1.0</code> states on its boundary, with no new retry class, plus four rows of the November security audit's tail</td>
+<td>❌ Scoped 2026-12-06; the <a href="release-2.2/#scope-ledger">scope ledger</a> says what still gates the tag</td>
+</tr>
+<tr>
 <td><a href="v2beta1-retirement/">v2beta1-retirement.md</a></td>
 <td>Whether <code>v2.0.0</code> retires <code>v2beta1</code> or keeps serving it, which decides whether GA <code>v2</code> defines the deprecated FQDN aliases: the doc conflict, what upstream requires, and the two paths costed against each other</td>
 <td>ⓘ Decision record, kept because the path it chose is only two thirds executed: the notice shipped in 1.8 and the reject and pre-upgrade check in 1.9, and Release C is <code>v2.0.0</code>. Decided 2026-09-08 (Q1082): <code>v2beta1</code> is not served past <code>v2.0.0</code>, because a major release may break. Q452 flips to <em><code>v2</code> omits the aliases</em>, and the aliases move off their own clock onto <code>v2.0.0</code>, walking the published <code>v3.0.0</code> floor back across the operator docs, the enum godoc and the admission warning. Rule #4b still forces an overlap release, so the notice, the admission reject and the pre-upgrade check are Q1085. Sibling Q1083 proposed a wall-clock floor beside the release count and was declined 2026-09-09; the policy stays release-count only</td>

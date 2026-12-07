@@ -2881,9 +2881,23 @@ Anything that waits on demand, on an unbuilt prerequisite, or on hardware sits u
 Some of it is committed to a named release, and a pill beside the title says which; the pill is read from the backlog rather than typed here, so it cannot outlive the commitment.
 No pill means no release is decided for that item yet.</p>
 <ul>
-<li><strong><a href="../design/appendix-g-future-enhancements/#g17-opt-in-auto-retry-for-flaky-jobs-beyond-disruptions">Flaky-job detection, and acting on which memory limit killed a runner</a></strong> <!-- q:Q1408 --> A job the cluster disrupts already <a href="../operations/troubleshooting/#which-disruptions-auto-re-run-a-job-and-which-never-do">re-runs itself</a>; a flaky failure does not.
+<li>
+<p><strong><a href="../design/appendix-g-future-enhancements/#g17-opt-in-auto-retry-for-flaky-jobs-beyond-disruptions">Flaky-job detection, and acting on which memory limit killed a runner</a></strong> <!-- q:Q1408 --> A job the cluster disrupts already <a href="../operations/troubleshooting/#which-disruptions-auto-re-run-a-job-and-which-never-do">re-runs itself</a>; a flaky failure does not.
   Detection counts flaky jobs per runner set, and a <a href="../operations/oom-reporter/">node reporter</a> names which memory limit killed a runner.
-  Next, a job killed at the limit all pods share, through no fault of its tenant, is re-run.</li>
+  Next, a job killed at the limit all pods share, through no fault of its tenant, is re-run.</p>
+</li>
+<li>
+<p><strong><a href="../design/04-operational-flows/#the-re-run-takes-only-the-killed-jobs-q1319">Re-run only the job a disruption hit</a></strong> <span class="gag-release-chip" title="Blocks the 2.2 release">2.2</span> <!-- q:Q1429 --> An evicted or preempted worker's re-run also repeats every other failed job of its run, a genuine failure included.
+  Next, it re-runs the disrupted job alone, as the out-of-memory retry already does.</p>
+</li>
+<li>
+<p><strong><a href="../plan/security-audit-2026-11/">Close four findings from the November security audit</a></strong> <span class="gag-release-chip" title="Blocks the 2.2 release">2.2</span> <!-- q:Q1378,Q1437,Q1373 --> A proxied gateway's workers can reach GitHub directly when a direct-egress gateway shares their namespace, while their status reads <code>Proxied</code>.
+  Two more close, or rule out, routes a compromised controller or a deleted proxy could leave open.</p>
+</li>
+<li>
+<p><strong><a href="../design/network-architecture/">Warn when a gateway's GitHub host is not allowlisted</a></strong> <span class="gag-release-chip" title="Blocks the 2.2 release">2.2</span> <!-- q:Q1334 --> A gateway bound to an FQDN-mode proxy whose GitHub Enterprise Server host is not on the platform allowlist applies clean today.
+  An admission warning will say so at <code>kubectl apply</code>.</p>
+</li>
 </ul>
 <h2 id="exploring--longer-term">Exploring / longer-term<a class="headerlink" href="#exploring--longer-term" title="Permanent link">&para;</a></h2>
 <p>Directions we expect to pursue as demand and validated evidence accumulate.
