@@ -1,0 +1,71 @@
+# Probe fixture for Q1436 and Q1394, push-only from a throwaway claude/ branch.
+#
+# [q1394-probe] queues two jobs killed at their runner's own memory limit beside one
+# that fails on its own: the out-of-memory class re-runs each killed job alone.
+# [q1436-hold] queues one job that holds memory below its limit, for a filler pod
+# placed on its node to fill the pods' shared limit.
+#
+# ALLOC_MIB sits between the ci set's derived runner limit and the raised one
+# (7744Mi and 11616Mi, read 2026-12-07, Throughput at x1.5).
+name: q1436-q1394-probe
+on:
+  push:
+    branches: ["claude/**"]
+    paths: [".github/workflows/q1436-q1394-probe.yml"]
+
+permissions: {}
+
+jobs:
+  killed-a:
+    if: contains(github.event.head_commit.message, '[q1394-probe]')
+    runs-on: gag-ci-scaleset
+    timeout-minutes: 20
+    env:
+      ALLOC_MIB: "9216"
+    steps:
+      - name: Read the node
+        run: |
+          echo "attempt ${GITHUB_RUN_ATTEMPT} runner ${RUNNER_NAME} kernel $(uname -r)"
+          echo "memory.max: $(cat /sys/fs/cgroup/memory.max)"
+          echo "dmesg_restrict: $(cat /proc/sys/kernel/dmesg_restrict)"
+          echo "kptr_restrict: $(cat /proc/sys/kernel/kptr_restrict)"
+      - name: Allocate past the limit
+        run: head -c "${ALLOC_MIB}M" /dev/zero | tail > /dev/null
+      - run: echo "allocated ${ALLOC_MIB}Mi and survived"
+  killed-b:
+    if: contains(github.event.head_commit.message, '[q1394-probe]')
+    runs-on: gag-ci-scaleset
+    timeout-minutes: 20
+    env:
+      ALLOC_MIB: "9216"
+    steps:
+      - name: Read the node
+        run: |
+          echo "attempt ${GITHUB_RUN_ATTEMPT} runner ${RUNNER_NAME} kernel $(uname -r)"
+          echo "memory.max: $(cat /sys/fs/cgroup/memory.max)"
+      - name: Allocate past the limit
+        run: head -c "${ALLOC_MIB}M" /dev/zero | tail > /dev/null
+      - run: echo "allocated ${ALLOC_MIB}Mi and survived"
+  sibling-red:
+    if: contains(github.event.head_commit.message, '[q1394-probe]')
+    runs-on: gag-ci-scaleset
+    timeout-minutes: 5
+    steps:
+      - run: |
+          echo "attempt ${GITHUB_RUN_ATTEMPT} runner ${RUNNER_NAME}"
+          exit 1
+
+  hold:
+    if: contains(github.event.head_commit.message, '[q1436-hold]')
+    runs-on: gag-ci-scaleset
+    timeout-minutes: 30
+    steps:
+      - name: Read the node
+        run: |
+          echo "attempt ${GITHUB_RUN_ATTEMPT} runner ${RUNNER_NAME} kernel $(uname -r)"
+          echo "memory.max: $(cat /sys/fs/cgroup/memory.max)"
+          echo "dmesg_restrict: $(cat /proc/sys/kernel/dmesg_restrict)"
+          echo "kptr_restrict: $(cat /proc/sys/kernel/kptr_restrict)"
+      # tail holds input with no newline until EOF, and the sleep holds off EOF.
+      - name: Hold 5 GiB
+        run: '{ head -c 5120M /dev/zero; sleep 1500; } | tail > /dev/null'
