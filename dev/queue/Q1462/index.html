@@ -2737,7 +2737,8 @@
 <p>The controller refuses a node's whole report when any line carries a <code>cgroup.Level</code> above the last one it knows: <code>report.Decode</code> returns on the first <code>Line.check</code> error, and <code>check</code> bounds the level at <code>cgroup.Unplaced</code> (read at <code>5cdc713d3</code>, where it was named <code>MemoryNodes</code>).
 So a release that adds a level breaks every report from an upgraded agent while the old controller is still running, which a rolling chart upgrade allows for as long as the two roll, and the counters' kills in that report are lost with the line.</p>
 <p>Nothing published has this yet: the levels <code>Slice</code>, <code>Node</code> and <code>Unplaced</code> arrive with v2.1.0, alongside the controller that knows them.
-It bites the first release after v2.1.0 that adds a level.
+It bites the first release after v2.1.0 that adds a level, and a fix shipped then is too late: the controller that has to skip the line is the one already running, so v2.1.0 is the only release that can carry it for that upgrade.
+The rollout order the row rests on is not measured; if the chart always rolls the controller before the agents, the gate can drop.
 Skipping an unknown level's line, and logging it, keeps the counters' answer and loses only the log's, which <code>Unknown</code> already allows for.
 The report's <code>version</code> is the other lever, but a bump refuses the whole report too.</p>
 <p>Found by the independent review of #2540.

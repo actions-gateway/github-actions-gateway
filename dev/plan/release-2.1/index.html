@@ -2800,6 +2800,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#q1394" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Q1394
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#q1395" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2859,6 +2870,28 @@
     <span class="md-ellipsis">
       
         Q1436
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#q1462" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Q1462
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#q1465" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Q1465
       
     </span>
   </a>
@@ -3059,6 +3092,24 @@ Beside any other disruption, a job that failed on its own is re-run with the dis
 <td>🔲 open</td>
 </tr>
 <tr>
+<td><a href="../../queue/Q1394/">Q1394</a></td>
+<td>Re-run one job whose runner was killed, on dogfood</td>
+<td><code>2.1-gate</code></td>
+<td>🔲 open</td>
+</tr>
+<tr>
+<td><a href="../../queue/Q1462/">Q1462</a></td>
+<td>Let an old oom-reporter controller skip a line of a level it lacks</td>
+<td><code>2.1-gate</code></td>
+<td>🔲 open</td>
+</tr>
+<tr>
+<td><a href="../../queue/Q1465/">Q1465</a></td>
+<td>Say that a disruption before a worker's start can re-run another run</td>
+<td><code>2.1-gate</code></td>
+<td>🔲 open</td>
+</tr>
+<tr>
 <td>-</td>
 <td>RC validated on dogfood</td>
 <td>gates</td>
@@ -3080,6 +3131,10 @@ Its re-runs landed in merge-queue runs nothing reads, and each spent a <code>max
 The case it leaves is <a href="../../queue/Q1391/">Q1391</a>.</p>
 <h3 id="q1389">Q1389<a class="headerlink" href="#q1389" title="Permanent link">&para;</a></h3>
 <p>The out-of-memory class <code>v2.0.0</code> shipped could act on the wrong job where a worker died before its pod named the job it ran, reproduced in a unit-test probe and fixed on 2026-11-24.</p>
+<h3 id="q1394">Q1394<a class="headerlink" href="#q1394" title="Permanent link">&para;</a></h3>
+<p>Gated 2026-12-06.
+Job-granular re-run (Q1319) rests on GitHub accepting the single-job call for a job whose runner was killed, and no reading has made that call; a refusal would spend the retry's slot and land nothing.
+It is read on the candidate's dogfood validation, beside Q1436.</p>
 <h3 id="q1395">Q1395<a class="headerlink" href="#q1395" title="Permanent link">&para;</a></h3>
 <p>Settled 2026-11-24.
 Detection could name a platform fault that did not happen, in the release whose headline is telling platform failures from a job's own.</p>
@@ -3099,7 +3154,15 @@ The behaviour is older than <code>v2.0.0</code> and this release does not change
 <h3 id="q1436">Q1436<a class="headerlink" href="#q1436" title="Permanent link">&para;</a></h3>
 <p>Gated 2026-11-28.
 Q1406 and Q1407 landed with neither path run on a real node: the <code>UseReportedLimit</code> setting has no e2e, and the kernel-log option's read has run on kind alone.
-Both are opt-in, and each changes or reports what the gateway does after an out-of-memory kill, in the release whose headline is telling platform failures from a job's own.</p>
+Each changes or reports what the gateway does after an out-of-memory kill, in the release whose headline is telling platform failures from a job's own.
+Since #2542 the first is no longer opt-in: <code>oomRetryPolicy</code> defaults to <code>Auto</code>, which resolves to <code>UseReportedLimit</code> wherever the reporter covers the namespace, so a refuted reading would ship a default.</p>
+<h3 id="q1462">Q1462<a class="headerlink" href="#q1462" title="Permanent link">&para;</a></h3>
+<p>Gated 2026-12-06.
+The reporter's report format arrives with this release, and the controller it ships is the one that will read a later release's agents while the two roll.
+A skip for an unknown level is only useful in that controller, so it lands here or the first upgrade that adds a level loses kills.</p>
+<h3 id="q1465">Q1465<a class="headerlink" href="#q1465" title="Permanent link">&para;</a></h3>
+<p>Gated 2026-12-06, for Q1434's reason: a disruption in a worker's first seconds can re-run another job's run (<a href="../../queue/Q1398/">Q1398</a>), and the boundary the operator reads does not say so.
+The fix stays Q1398's and does not gate.</p>
 <h2 id="explicitly-out-of-scope">Explicitly out of scope<a class="headerlink" href="#explicitly-out-of-scope" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

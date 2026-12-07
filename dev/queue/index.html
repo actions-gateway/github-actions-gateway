@@ -3264,7 +3264,7 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <tr>
 <td><a href="Q1394/">Q1394</a></td>
 <td><a href="../plan/q555-automatic-recovery-design/#m6-readings-from-the-job-granular-probe-2026-11-24">Re-run one job whose runner was killed, on dogfood</a></td>
-<td><code>tests</code> <code>dogfood</code></td>
+<td><code>tests</code> <code>dogfood</code> <code>2.1-gate</code></td>
 <td>🔲</td>
 <td>S</td>
 <td>The out-of-memory retry re-runs the killed job alone where another job of its run also failed (<code>POST …/jobs/{id}/rerun</code>, Q1319).</td>
@@ -3283,7 +3283,15 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td><code>tests</code> <code>dogfood</code> <code>retro</code> <code>2.1-gate</code></td>
 <td>🔲</td>
 <td>M</td>
-<td>Two opt-in paths in 2.1 have never run on a real node, and the tag waits for one reading of each on the release candidate's dogfood …</td>
+<td>Two paths in 2.1 have never run on a real node, and the tag waits for one reading of each on the release candidate's dogfood validation.</td>
+</tr>
+<tr>
+<td><a href="Q1465/">Q1465</a></td>
+<td><a href="../operations/troubleshooting/#which-disruptions-auto-re-run-a-job-and-which-never-do">Say that a disruption before a worker's start can re-run another run</a></td>
+<td><code>docs</code> <code>2.1-gate</code></td>
+<td>🔲</td>
+<td>S</td>
+<td><a href="Q1398/">Q1398</a> describes a recovery that acts on the wrong job: a disruption in a scale-set worker's first seconds re-runs the run of …</td>
 </tr>
 <tr>
 <td><a href="Q1404/">Q1404</a></td>
@@ -4968,7 +4976,7 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <tr>
 <td><a href="Q1462/">Q1462</a></td>
 <td><a href="../plan/q1403-oom-kill-reporter/#the-rule">Let an old oom-reporter controller skip a line of a level it lacks</a></td>
-<td><code>bug</code></td>
+<td><code>bug</code> <code>2.1-gate</code></td>
 <td>🔲</td>
 <td>S</td>
 <td>The controller refuses a node's whole report when any line carries a <code>cgroup.Level</code> above the last one it knows: <code>report.Decode</code> returns on …</td>
