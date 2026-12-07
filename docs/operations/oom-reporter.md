@@ -91,6 +91,8 @@ Three admission policies hold each to less than its grants, a fourth refuses any
 It is off unless installed.
 It adds a `hostPath` pod on every node, a namespace at the Pod Security level `privileged`, and write access to the status of pods in the namespaces it is given.
 
+During an upgrade that adds a level for the kernel log's lines, an older controller still running skips each line of the new level and logs `skipped lines of a level this controller does not know`; the report's kills and other lines still count.
+
 ## The kernel log, as an option
 
 `kernelLog.enabled`, off by default, adds a second container to each agent's pod.

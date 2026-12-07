@@ -153,6 +153,21 @@ func TestReconcile_SaysOnThePodWhichLimitRanOut(t *testing.T) {
 	assert.Empty(t, w.writes)
 }
 
+// A newer agent's report, with a line of a level this controller does not know, still says what
+// its kills say while the two roll.
+func TestReconcile_ALineOfANewerLevelHoldsUpNoKill(t *testing.T) {
+	cm := reportOf(t, "node-a", own(killedAt, 1))
+	data, err := report.Encode([]report.Kill{own(killedAt, 1)}, []report.Line{line(1, cgroup.Unplaced+1, killedAt)})
+	require.NoError(t, err)
+	cm.Data[report.Key] = data
+	w := newWorld(t, agentOn("node-a"), cm, pod(dead("runner", 1, killedAt)))
+	w.reconcile(t, "node-a")
+
+	got := w.podNow(t)
+	require.Len(t, got.Status.Conditions, 1)
+	assert.Equal(t, "ContainerLimit", got.Status.Conditions[0].Reason)
+}
+
 func TestReconcile_WaitsForThePodsStatus(t *testing.T) {
 	p := pod(alive("runner", 1))
 	w := newWorld(t, agentOn("node-a"), reportOf(t, "node-a", own(killedAt, 1)), p)

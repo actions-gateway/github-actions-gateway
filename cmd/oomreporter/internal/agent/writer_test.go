@@ -33,7 +33,7 @@ func puts(t *testing.T, failing int, d time.Duration, steps func(w *Writer)) (go
 	t.Helper()
 	began := time.Now()
 	w := NewWriter(func(_ context.Context, data string) error {
-		k, _, err := report.Decode(data)
+		k, _, _, err := report.Decode(data)
 		require.NoError(t, err)
 		got = append(got, put{time.Since(began), len(k)})
 		if len(got) <= failing {
@@ -124,7 +124,7 @@ func TestWriter_WritesTheNewestKillsAndLinesTogether(t *testing.T) {
 		w.Write(kills(3))
 		<-done
 		require.Len(t, reports, 2)
-		k, l, err := report.Decode(reports[1])
+		k, l, _, err := report.Decode(reports[1])
 		require.NoError(t, err)
 		assert.Len(t, k, 3)
 		assert.Equal(t, []report.Line{line}, l)

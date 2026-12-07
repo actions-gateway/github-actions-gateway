@@ -39,14 +39,14 @@ func TestDecode_ReturnsWhatWasEncoded(t *testing.T) {
 	}
 	data, err := Encode(want, nil)
 	require.NoError(t, err)
-	got, _, err := Decode(data)
+	got, _, _, err := Decode(data)
 	require.NoError(t, err)
 	assert.Equal(t, want, got)
 	assert.Equal(t, int64(1_800_000_000_123), got[0].Time().UnixMilli())
 }
 
 func TestDecode_AnEmptyReportHasNone(t *testing.T) {
-	got, lines, err := Decode("")
+	got, lines, _, err := Decode("")
 	require.NoError(t, err)
 	assert.Empty(t, got)
 	assert.Empty(t, lines)
@@ -60,22 +60,21 @@ func TestDecode_ReturnsTheLinesEncoded(t *testing.T) {
 	want := []Line{line(1, 1), {Pod: uid(2), Container: id(2), Level: cgroup.Slice, At: 5}}
 	data, err := Encode(nil, want)
 	require.NoError(t, err)
-	_, got, err := Decode(data)
+	_, got, _, err := Decode(data)
 	require.NoError(t, err)
 	assert.Equal(t, want, got)
 }
 
 func TestDecode_RefusesALineNoReaderSends(t *testing.T) {
 	for name, l := range map[string]Line{
-		"a UID with no dashes":  {Pod: strings.Repeat("a", 32), Container: id(1), Level: cgroup.InPod},
-		"no container":          {Pod: uid(1), Level: cgroup.InPod},
-		"no level":              {Pod: uid(1), Container: id(1)},
-		"a level past the last": {Pod: uid(1), Container: id(1), Level: cgroup.Unplaced + 1},
+		"a UID with no dashes": {Pod: strings.Repeat("a", 32), Container: id(1), Level: cgroup.InPod},
+		"no container":         {Pod: uid(1), Level: cgroup.InPod},
+		"no level":             {Pod: uid(1), Container: id(1)},
 	} {
 		t.Run(name, func(t *testing.T) {
 			data, err := Encode(nil, []Line{l})
 			require.NoError(t, err)
-			_, _, err = Decode(data)
+			_, _, _, err = Decode(data)
 			assert.Error(t, err)
 			_, err = l.MarshalBinary()
 			assert.Error(t, err)
@@ -83,8 +82,29 @@ func TestDecode_RefusesALineNoReaderSends(t *testing.T) {
 	}
 	data, err := Encode(nil, make([]Line, MaxLines+1))
 	require.NoError(t, err)
-	_, _, err = Decode(data)
+	_, _, _, err = Decode(data)
 	assert.ErrorContains(t, err, "lines, over")
+}
+
+// A controller older than a level reads the rest of a report whose lines have it.
+func TestDecode_SkipsALineOfALevelPastTheLast(t *testing.T) {
+	newer := Line{Pod: uid(2), Container: id(2), Level: cgroup.Unplaced + 1, At: 5}
+	_, err := newer.MarshalBinary()
+	require.Error(t, err, "no reader of this version sends it")
+	kills := []Kill{whole(1, 1, id(1))}
+	data, err := Encode(kills, []Line{line(1, 1), newer, line(3, 3)})
+	require.NoError(t, err)
+	gotKills, got, skipped, err := Decode(data)
+	require.NoError(t, err)
+	assert.Equal(t, kills, gotKills)
+	assert.Equal(t, []Line{line(1, 1), line(3, 3)}, got)
+	assert.Equal(t, 1, skipped)
+
+	newer.Container = ""
+	data, err = Encode(kills, []Line{newer})
+	require.NoError(t, err)
+	_, _, _, err = Decode(data)
+	assert.ErrorContains(t, err, "no container's ID", "a newer level does not excuse a line with no IDs")
 }
 
 // A controller older than lines reads the kills of a report that has them.
@@ -129,7 +149,7 @@ func TestLines_KeepsTheNewestOnce(t *testing.T) {
 func TestDecode_RefusesWhatNoAgentWrites(t *testing.T) {
 	rise := `"rise":{"groupKills":1}`
 	kill := func(fields string) string { return `{"version":1,"kills":[{` + fields + `}]}` }
-	_, _, err := Decode(kill(`"pod":"` + uid(1) + `",` + rise))
+	_, _, _, err := Decode(kill(`"pod":"` + uid(1) + `",` + rise))
 	require.NoError(t, err)
 	for name, tc := range map[string]struct{ data, want string }{
 		"no JSON":                     {"version 1", "not a report"},
@@ -147,7 +167,7 @@ func TestDecode_RefusesWhatNoAgentWrites(t *testing.T) {
 			kill(`"pod":"` + uid(1) + `","rise":{"containers":[` + strings.Repeat(`"`+id(1)+`",`, maxContainers) + `"` + id(1) + `"]}`), "17 containers"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, _, err := Decode(tc.data)
+			_, _, _, err := Decode(tc.data)
 			assert.ErrorContains(t, err, tc.want)
 		})
 	}
@@ -168,7 +188,7 @@ func TestLog_AFullLogIsAReport(t *testing.T) {
 	assert.False(t, kills[0].Rise.Read)
 	data, err := Encode(kills, nil)
 	require.NoError(t, err)
-	got, _, err := Decode(data)
+	got, _, _, err := Decode(data)
 	require.NoError(t, err)
 	assert.Len(t, got, MaxKills)
 }
