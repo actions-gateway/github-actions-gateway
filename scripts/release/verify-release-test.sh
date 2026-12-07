@@ -209,6 +209,22 @@ if grep -q '^verify-attestation .*--type spdxjson ' "$COSIGN_LOG" &&
 else
 	fail 'every attestation check requires the spdxjson predicate' "calls:"$'\n'"$(< "$COSIGN_LOG")"
 fi
+
+# A registry check without --new-bundle-format=false makes cosign v3 pick the
+# provenance referrer over the v2-format signature publish.yml writes, and
+# v3.1.6 then fails every image with `no matching signatures exist`.
+v2_format=0 registry_checks=0
+while IFS= read -r call; do
+	[[ "$call" == verify-blob\ * ]] && continue
+	registry_checks=$((registry_checks + 1))
+	[[ " $call " == *' --new-bundle-format=false '* ]] && v2_format=$((v2_format + 1))
+done < "$COSIGN_LOG"
+if ((registry_checks > 0 && v2_format == registry_checks)); then
+	pass "every registry check reads the v2 signature format ($registry_checks calls)"
+else
+	fail 'every registry check reads the v2 signature format' \
+		"$v2_format of $registry_checks call(s) pass --new-bundle-format=false; calls:"$'\n'"$(< "$COSIGN_LOG")"
+fi
 if grep -q -- '--bundle [^ ]*/SHA256SUMS.cosign.bundle [^ ]*/SHA256SUMS$' "$COSIGN_LOG"; then
 	pass 'a blob check pairs each bundle with its own subject'
 else

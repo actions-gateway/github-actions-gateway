@@ -1705,12 +1705,15 @@ Before deploying — or as a forensic step when investigating a suspected image 
 ```bash
 # Pin the identity to the publish workflow on a release tag, and the issuer to
 # GitHub's OIDC provider. A signature from any other identity (or none) fails.
-cosign verify \
+cosign verify --new-bundle-format=false \
   --certificate-identity-regexp '^https://github.com/actions-gateway/github-actions-gateway/\.github/workflows/publish\.yml@refs/tags/v.*$' \
   --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
   ghcr.io/actions-gateway/gmc:<tag-or-digest>
 ```
 
+- **Keep `--new-bundle-format=false` on cosign v3.** The images are signed in the v2 format, so the flag tells cosign which signature to read.
+  Without it, cosign v3.1.6 fails every image with `no matching signatures exist`, and v3.1.4 passes by checking the build-provenance attestation instead of the signature.
+  Cosign v2 accepts the flag too (measured on v2.5.2), so one command works on both.
 - **A `cosign verify` failure is a stop-ship / incident signal.** It means the image was not signed by the publish workflow — a locally built, tampered, or third-party image.
   Do not deploy it; if it is already running, treat it as a suspected supply-chain compromise (isolate per the playbooks above).
 - Always verify by **digest** (`@sha256:…`) for the running workload — a tag is mutable; the digest is the bytes.
