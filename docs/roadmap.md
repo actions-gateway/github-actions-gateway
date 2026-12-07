@@ -28,6 +28,9 @@ No pill means no release is decided for that item yet.
   Detection counts flaky jobs per runner set, and a [node reporter](operations/oom-reporter.md) names which memory limit killed a runner.
   Next, a job killed at the limit all pods share, through no fault of its tenant, is re-run.
 
+- **[Re-run only the job a disruption hit](design/04-operational-flows.md#the-re-run-takes-only-the-killed-jobs-q1319)** <!-- q:Q1429 --> An evicted or preempted worker's re-run also repeats every other failed job of its run, a genuine failure included.
+  Next, it re-runs the disrupted job alone, as the out-of-memory retry already does.
+
 
 ## Exploring / longer-term
 
