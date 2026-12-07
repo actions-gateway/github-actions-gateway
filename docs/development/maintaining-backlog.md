@@ -946,7 +946,12 @@ Not a Queue row, for the reason above; but left in prose it becomes the one cut 
 1.3 published three RCs and none produced a verdict — rc.1 aborted on routing, rc.2 returned two defects instead of a result, rc.3 aborted on a broken wait — and each was diagnosed alone, because nothing displayed the run of misses.
 A ledger row makes "no RC has ever passed this" answerable at a glance.
 
-It is the one row that does not flip to ✅ and vanish: rewrite it as each RC reports, and it is the last thing to go green before the tag.
+It is the one row that does not flip to ✅ and vanish: rewrite it as each RC is cut and as it reports, and it is the last thing to go green before the tag.
+Once the plan records a `## Pre-flight`, `make release-ladder-check` requires this row to name the newest `rc.N` that section names: `v2.1.0-rc.1` was tagged while the row still read "no candidate cut".
+
+**A recorded pre-flight carries a `Gate premises` line.** Counting `X.Y-gate` labels confirms which rows gate and reads none of their reasons, and a reason can go false after scoping while its label stays: #2542 made a path Q1436 gated as opt-in a default, and the `v2.1.0` plan still said "a miss withholds no fix" through `rc.1`'s pre-flight.
+So each candidate's pre-flight re-reads every open gate row's premise against the released-surface commits since the last tag, the step in [release.md § 1](../operations/release.md#1-pre-flight), and `make release-ladder-check` refuses a pre-flight table in an unarchived rung plan with no `Gate premises` row.
+The gate can ask only that the reading was recorded; whether a sentence is still true is the reader's.
 
 **Punt vs delay — the two ways scope changes:**
 

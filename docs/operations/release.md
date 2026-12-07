@@ -134,6 +134,7 @@ Both reviews were correct when written.
 Neither knew its scope had moved.
 
 **Which of these bind when the tag is a release candidate.** The first three bind at every tag: an RC cut from a red `main` validates nothing, one carrying a fixable vulnerability is a candidate nobody may promote, and the version you pick fixes the stable tag's.
+The fourth, re-reading the gate rows' premises, binds at every candidate, since each one can carry a change that falsifies a reason.
 **The rest run at the first RC.** A prerelease deploys no docs, so the stable tag is their deadline, not their best time: anything decided after the validated candidate is published costs a new RC and another hour-long dogfood run.
 The API surface review, the chart READMEs, and the notes' interrogation come before the cut, because their findings change artifacts.
 The docs-only rest fill the approval wait and ~80-minute validation: the marketing reconciliation's first two questions, the operator caveats, the roadmap and `features.md` reconciliation, the announce-bar highlight, and the other three [prose passes](#the-prose-passes).
@@ -197,6 +198,16 @@ In 1.5 the answers arrived after `rc.1` had been cut, published and validated, a
   It binds at every tag, like the gate check above, and a `FAIL` blocks the tag.
 - Choose the version `vX.Y.Z` (semver).
   The tag **must** match `v*` or `publish.yml` will refuse to publish.
+- **Re-read every open gate row's premise against what has landed since.** A gate row says why the tag waits for it, and a later change can make that reason false while the label stays put, so counting labels confirms the scope and checks none of its reasoning.
+  At each candidate, list the released-surface commits since the last stable tag (since the previous candidate, on a later one) and read each open row's stated reason, and the plan's own reason for gating it, against that list:
+
+  ```bash
+  scripts/release/semver-floor.sh <last-stable-or-previous-rc-tag>
+  ```
+
+  A reason that no longer holds is corrected in the row and the plan before the cut, and may change the row's weight.
+  Record a `Gate premises` line in the plan's pre-flight table, naming the window and each row read; `make release-ladder-check` refuses a pre-flight table without one.
+  This step exists because #2542 made `oomRetryPolicy` default to `Auto`, putting the out-of-memory `UseReportedLimit` path on wherever the reporter runs, and `v2.1.0-rc.1` was cut from it while Q1436 and the plan still gated it as opt-in, "so a miss withholds no fix".
 - **Review the API surface this tag publishes for the first time.** A field, enum value, or default costs a rename to change before it ships and a conversion shim plus a deprecation window afterwards, so the tag is the moment the cheap window closes.
   Nothing lints this — it is judgement, not a gate that can pass or fail mechanically.
 
