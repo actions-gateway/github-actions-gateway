@@ -2909,6 +2909,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#q1467" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Q1467
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3121,10 +3132,16 @@ Beside any other disruption, a job that failed on its own is re-run with the dis
 <td>✅ landed: the runbook's boundary names the limit, read from source on 2026-12-07 and not run; the fix is <a href="../../queue/Q1398/">Q1398</a>, not gated</td>
 </tr>
 <tr>
+<td><a href="../../queue/Q1467/">Q1467</a></td>
+<td>verify-release fails every image under cosign v3.1.6's bundle default</td>
+<td><code>2.1-gate</code></td>
+<td>🔲 open</td>
+</tr>
+<tr>
 <td>-</td>
 <td>RC validated on dogfood</td>
 <td>gates</td>
-<td>🔲 no candidate cut</td>
+<td>✅ <code>v2.1.0-rc.1</code> at <code>c2bb2ac10</code>, 2026-12-07: run 47847776549 passed all six legs; Q1436's and Q1394's readings are not among them and are still open</td>
 </tr>
 </tbody>
 </table>
@@ -3222,6 +3239,9 @@ A skip for an unknown level is only useful in that controller, so it lands here 
 <h3 id="q1465">Q1465<a class="headerlink" href="#q1465" title="Permanent link">&para;</a></h3>
 <p>Gated 2026-12-06, for Q1434's reason: a disruption in a worker's first seconds can re-run another job's run (<a href="../../queue/Q1398/">Q1398</a>), and the boundary the operator reads does not say so.
 The fix stays Q1398's and does not gate.</p>
+<h3 id="q1467">Q1467<a class="headerlink" href="#q1467" title="Permanent link">&para;</a></h3>
+<p>Gated 2026-12-07.
+The notes tell an operator to run <code>make verify-release</code>, and on the pinned cosign v3.1.6 it fails every image of every release, so the release's own verification step is red until the verifier names the format the images are signed in.</p>
 <h2 id="explicitly-out-of-scope">Explicitly out of scope<a class="headerlink" href="#explicitly-out-of-scope" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
