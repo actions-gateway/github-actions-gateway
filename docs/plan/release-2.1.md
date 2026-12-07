@@ -50,6 +50,9 @@ What the `v2.1.0` tag waits for, per the [scope-ledger convention](../developmen
 | Q1407 | Read the kernel log beside the counters, as a reporter option | rides | ✅ landed, off by default: a uid-0 `SYSLOG` container hands the agent each kill's line as numbers, and the controller writes the line's limit as a `Log` reason where the counters name none, which the gateway does not act on; CI's kind lane holds four kills' lines, a forged line's refusal and a missed kill's `LogContainerLimit`; not run on GKE |
 | Q1434 | Say that a disruption re-run takes the run's own failures with it | `2.1-gate` | ✅ landed: the runbook's boundary, the README and the comparison page name the limit; re-running the disrupted job alone is [Q1429](../queue/Q1429.md), not gated |
 | [Q1436](../queue/Q1436.md) | Run the out-of-memory `UseReportedLimit` setting and the kernel-log option on dogfood | `2.1-gate` | 🔲 open |
+| [Q1394](../queue/Q1394.md) | Re-run one job whose runner was killed, on dogfood | `2.1-gate` | 🔲 open |
+| [Q1462](../queue/Q1462.md) | Let an old oom-reporter controller skip a line of a level it lacks | `2.1-gate` | 🔲 open |
+| [Q1465](../queue/Q1465.md) | Say that a disruption before a worker's start can re-run another run | `2.1-gate` | 🔲 open |
 | - | RC validated on dogfood | gates | 🔲 no candidate cut |
 
 **Scoped 2026-11-09.
@@ -74,6 +77,12 @@ The case it leaves is [Q1391](../queue/Q1391.md).
 ### Q1389
 
 The out-of-memory class `v2.0.0` shipped could act on the wrong job where a worker died before its pod named the job it ran, reproduced in a unit-test probe and fixed on 2026-11-24.
+
+### Q1394
+
+Gated 2026-12-06.
+Job-granular re-run (Q1319) rests on GitHub accepting the single-job call for a job whose runner was killed, and no reading has made that call; a refusal would spend the retry's slot and land nothing.
+It is read on the candidate's dogfood validation, beside Q1436.
 
 ### Q1395
 
@@ -105,7 +114,19 @@ The behaviour is older than `v2.0.0` and this release does not change it; what g
 
 Gated 2026-11-28.
 Q1406 and Q1407 landed with neither path run on a real node: the `UseReportedLimit` setting has no e2e, and the kernel-log option's read has run on kind alone.
-Both are opt-in, and each changes or reports what the gateway does after an out-of-memory kill, in the release whose headline is telling platform failures from a job's own.
+Each changes or reports what the gateway does after an out-of-memory kill, in the release whose headline is telling platform failures from a job's own.
+Since #2542 the first is no longer opt-in: `oomRetryPolicy` defaults to `Auto`, which resolves to `UseReportedLimit` wherever the reporter covers the namespace, so a refuted reading would ship a default.
+
+### Q1462
+
+Gated 2026-12-06.
+The reporter's report format arrives with this release, and the controller it ships is the one that will read a later release's agents while the two roll.
+A skip for an unknown level is only useful in that controller, so it lands here or the first upgrade that adds a level loses kills.
+
+### Q1465
+
+Gated 2026-12-06, for Q1434's reason: a disruption in a worker's first seconds can re-run another job's run ([Q1398](../queue/Q1398.md)), and the boundary the operator reads does not say so.
+The fix stays Q1398's and does not gate.
 
 ## Explicitly out of scope
 
