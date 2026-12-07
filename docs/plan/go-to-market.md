@@ -15,7 +15,7 @@ The *outward-facing* positioning it drives lives in [`index.md`](../index.md), [
 |---|---|
 | ICP + messaging priority defined | ✅ this doc |
 | Demand evidence gathered (real ARC issues) | ✅ this doc, §3 |
-| Competitive claims verified against a named version | ✅ [competitive-analysis-2026-08](competitive-analysis-2026-08.md), measured 2026-08-06 vs ARC 0.14.2 |
+| Competitive claims verified against a named version | ✅ [competitive-analysis-2026-08](competitive-analysis-2026-08.md), measured 2026-08-06 vs ARC 0.14.2, re-checked 2026-12-06 vs 0.15.1 |
 | Public site launched | ⏳ gated, see [website.md](website.md) (Q129) |
 | ARC → GAG migration guide | ✅ [migration-from-arc](../operations/migration-from-arc.md) (Q199) |
 | Comparison page tuned for search (§5.2) | ✅ [alternatives.md](../alternatives.md) |

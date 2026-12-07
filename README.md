@@ -29,7 +29,7 @@ Each team self-serves a fully isolated gateway from a single `ActionsGateway` cu
 | **0** | Idle GPU pods between jobs. Workers exist only while a job runs |
 | **20** | Alert rules shipped as code, with a tenant dashboard and a platform dashboard beside them |
 
-ARC-side claims were re-read on 2026-10-04, against the `gha-runner-scale-set` chart at ARC 0.15.0, commit [`1945b42`](https://github.com/actions/actions-runner-controller/tree/1945b42820760eb50893c8da77fdfc42cf8dad45).
+ARC-side claims were re-read on 2026-12-06, against the `gha-runner-scale-set` chart at ARC 0.15.1, commit [`23159a8`](https://github.com/actions/actions-runner-controller/tree/23159a8e2d70ca4cece740fe43a8d9eb0c2818de).
 [Capability by capability](docs/why-gag.md) names the chart version, stamps every competitor cell with the version and date it was read at, and fails our own build if one of them is missing.
 
 ## Is this for you?

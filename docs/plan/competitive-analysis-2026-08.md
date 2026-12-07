@@ -1,6 +1,6 @@
 # Competitive analysis, August 2026
 
-> **Status: research complete 2026-08-06, corrections shipped, several findings still unactioned.** This is the evidence behind the marketing changes made on that date.
+> **Status: research complete 2026-08-06, corrections shipped; re-checked 2026-12-06 against ARC 0.15.1 with no verdict flipped ([what moved](#re-check-2026-12-06-arc-0151)).** This is the evidence behind the marketing changes made on that date.
 > The decisions live in [release-1.4](archive/release-1.4.md), [release-1.5](archive/release-1.5.md), and [Appendix D.9–D.14](../design/appendix-d-alternatives-considered.md); this records what was measured, what it means, and what has not been done yet.
 
 ## Method, so it can be re-checked
@@ -18,7 +18,7 @@ Rated by what a competitor would have to change, not by how good the feature is.
 
 | Differentiator | Rating | Why |
 |---|---|---|
-| Automatic re-run after disruption | **Durable** | The re-run API is outside the runner-scale-set protocol, so ARC would need a second client and `actions: write` scope, which is a security decision rather than a feature. Disruption attribution took GAG several live measurement rounds; ARC is still fighting *stuck* runners (#4155, #4307, #4588 all open). A retry budget also needs a CRD surface `AutoscalingRunnerSet` does not have |
+| Automatic re-run after disruption | **Durable** | The re-run API is outside the runner-scale-set protocol, so ARC would need a second client and `actions: write` scope, which is a security decision rather than a feature. Disruption attribution took GAG several live measurement rounds; ARC is still fighting *stuck* runners (#4155 and #4307 open on 2026-12-06; #4588 closed by the stale bot without a fix, with the fix open as #4749). A retry budget also needs a CRD surface `AutoscalingRunnerSet` does not have |
 | Tenant self-service via namespace CRs | **Durable** | Requires a tenancy model, not a field |
 | Secure defaults (PSA, default-deny NetworkPolicy) | **Durable** | Same reason |
 | Per-tenant provisioned egress | **Durable as packaging** | The capability is assemblable; provisioning and reconciling it per tenant is the product |
@@ -36,10 +36,13 @@ This corrected an earlier conclusion in this same research, and it is the single
    It has the client and lacks the permissions: `rulesForListenerRole()` grants two rules, both `patch`, zero read verbs.
    Adding `get`/`list`/`watch` on `resourcequotas` and `pods` is a small change, not a redesign.
    (This said three rules until 2026-08-12, when re-reading it at `9bb16ae` found two.
-   Whether the function changed or the original count was wrong is not established, and does not move the load-bearing half, which is the zero read verbs.)
+   Whether the function changed or the original count was wrong is not established, and does not move the load-bearing half, which is the zero read verbs.
+   ARC 0.15.0 added a third rule, `get` on `ephemeralrunners` (#4646), which still reads no quota and no pod.)
 2. **`actions/scaleset` already exposes `Listener.SetMaxRunners(count)`**, documented as safe to call during `Run`.
    Nothing in ARC calls it.
-3. **Open PR `actions/scaleset#113`** removes `acquireAvailableJobs` from the library and hands acquisition to the consumer, making selective acquisition a first-class extension point in GitHub's own client.
+3. **`actions/scaleset#113` merged on 2026-09-15** and shipped in the library's v0.5.0: it removed `acquireAvailableJobs` from the library and handed acquisition to the consumer.
+   ARC 0.15.1 (2026-10-23) adopted it, so ARC's own `Scaler.Scale` now calls `AcquireJobs` with every available job ID.
+   The seat is now a function in ARC's own tree; gating it needs the read verbs from point 1 and a check before that call.
 
 **What is not commoditising is the signal**: computing live quota headroom and putting *that* number in the capacity header.
 Claim the measurement, never the seat.
@@ -181,6 +184,40 @@ Three things these passes did not settle, kept as claims rather than promoted to
   The chart-level half of that row (`DisableUpdate: true`) is a positive reading and is solid;
 - the three "[where ARC is ahead](../why-gag.md#where-arc-is-ahead)" bullets, which still carry the 2026-08-06 blanket date and no version.
   They concede rather than assert a gap, so they are not gated, but they age the same way.
+
+## Re-check, 2026-12-06 (ARC 0.15.1)
+
+ARC shipped one release since the table's 0.15.0 stamps: 0.15.1 on 2026-10-23, eight commits.
+`master` was four commits past it on 2026-12-06 ([ARC commit eca1a62](https://github.com/actions/actions-runner-controller/tree/eca1a62a7fbe50bb1b21ba55fe923bde653c6f9e)), none touching a file a cell cites.
+Every anchor in the per-cell table above was re-read at 0.15.1 ([ARC commit 23159a8](https://github.com/actions/actions-runner-controller/tree/23159a8e2d70ca4cece740fe43a8d9eb0c2818de)) and `master`, and **no verdict changed**, so the 26 cells in `why-gag.md` were re-stamped rather than rewritten.
+
+What did move, and why none of it flips a cell:
+
+| Change | Effect on the comparison |
+|---|---|
+| Listener owns acquisition (scaleset v0.5.0, #113) | "Stop claiming" still holds: `Scale` acquires every available job and consults no cluster state. The seat is closer than in August, as [above](#the-pre-claim-seat-is-not-structural-and-the-docs-must-stop-implying-it-is) |
+| Rate-limited scale-set calls requeue on `Retry-After` (#4726); controller reconcile backoff capped at 30 s | GitHub API and reconcile metering, not worker start rate, so the anti-stampede cell holds |
+| Succeeded runners that never ran a job are removed from the service (#4709) | Cleanup, not job recovery. The auto-re-run cell holds, and open PR #4749 says it outright: on a pod lost mid-job, "the job is already lost" |
+| `AutoscalingRunnerSetStatus` is a phase and `observedGeneration` | Already true at 0.15.0; the right-sizing cell's wording covers it |
+| scaleset v0.5.0 adds pluggable JWT signing for KMS/HSM | The library now has the hook ARC would need to keep the App key out of the cluster. ARC does not use it: its only vault type is still Azure Key Vault. **This is the cell most likely to flip next** |
+
+The positive controls reproduced: `rulesForListenerRole` has no quota or pod read, and the quota path still requeues after `30 * time.Second` and recreates past `10 * time.Minute`.
+The auto-re-run negative is still a keyword reading, now `rerun`, `re-run` and `/actions/runs` across `controllers/`, `cmd/`, `github/` and `apis/`, with only legacy-mode and test hits.
+Of the 25 most-reacted open ARC issues, still none concerns quota safety or capacity gating.
+
+Outside ARC, read the same day:
+
+- **terraform-aws-github-runner** v8.0.0 (2026-10-22) ships an experimental scale-set controller on ECS Fargate, a third consumer of the protocol after ARC and GAG, AWS only.
+  Recorded in [D.11](../design/appendix-d-alternatives-considered.md#d11-self-hosted-github-actions-without-kubernetes).
+- **ForgeMT** v4.16.7 to v4.18.1: Karpenter and storage-class fixes on EKS.
+  No new cloud, no tenancy change, no disruption retry.
+  216 stars.
+- **RunsOn, Actuated, managed services**: every claim on [alternatives](../alternatives.md) held.
+  None of Blacksmith, Namespace, Ubicloud, Depot or WarpBuild describes running on a customer-operated Kubernetes cluster.
+- **GitHub**: no Actions changelog entry since 2026-10-01 touches self-hosted runners, runner groups or GHES ARC support.
+- **Kueue** v0.21.0 (2026-11-30): no GitHub Actions integration found.
+
+Not read in this pass: Namespace's own docs and pricing, `docs.blacksmith.sh`, the RunsOn changelog, GitLab Runner's Kubernetes executor, and ForgeMT's docs, so the IAM-boundary description still rests on its 2026-08-12 reading.
 
 ## Raw research artifacts
 

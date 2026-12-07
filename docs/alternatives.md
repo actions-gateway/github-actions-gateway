@@ -43,8 +43,8 @@ Every competitor-side fact here carries the date it was read, because they move.
 
 | Option | Runs on | Choose it when |
 |---|---|---|
-| A managed runner service: Blacksmith, Namespace, Ubicloud, Depot, WarpBuild | the vendor's infrastructure, or your cloud account under the vendor's control plane (Depot: AWS; WarpBuild: AWS, GCP and Azure, with static IPs) | per-build speed and price per minute are what you are buying. GAG has measured neither and claims neither. None of the five sites read describes running on a cluster you operate, or a platform/tenant boundary (read 2026-11-07; [D.14](design/appendix-d-alternatives-considered.md#d14-managed-runner-services-an-explicit-non-competitor)) |
-| A VM per job: [RunsOn](https://runs-on.com), [terraform-aws-github-runner](https://github.com/github-aws-runners/terraform-aws-github-runner) | AWS only | your compute is elastic cloud capacity and you want no cluster. A VM per job isolates without any namespace argument. RunsOn retries a spot-interrupted job once on on-demand (its site, 2026-11-07), so the difference from GAG is who owns the pool, not who re-runs the job ([D.11](design/appendix-d-alternatives-considered.md#d11-self-hosted-github-actions-without-kubernetes)) |
+| A managed runner service: Blacksmith, Namespace, Ubicloud, Depot, WarpBuild | the vendor's infrastructure, or your cloud account under the vendor's control plane (Depot: AWS; WarpBuild: AWS, GCP and Azure, with static IPs) | per-build speed and price per minute are what you are buying. GAG has measured neither and claims neither. None of the five sites read describes running on a cluster you operate, or a platform/tenant boundary (read 2026-12-06; [D.14](design/appendix-d-alternatives-considered.md#d14-managed-runner-services-an-explicit-non-competitor)) |
+| A VM per job: [RunsOn](https://runs-on.com), [terraform-aws-github-runner](https://github.com/github-aws-runners/terraform-aws-github-runner) | AWS only | your compute is elastic cloud capacity and you want no cluster. A VM per job isolates without any namespace argument. RunsOn retries a spot-interrupted job once on on-demand (its site, 2026-12-06), so the difference from GAG is who owns the pool, not who re-runs the job ([D.11](design/appendix-d-alternatives-considered.md#d11-self-hosted-github-actions-without-kubernetes)) |
 | A VM per job: [Actuated](https://actuated.com) | your hardware, vendor-hosted control plane | you want the same isolation on machines you own |
 | [ForgeMT](https://github.com/cisco-open/forge) | AWS only | you want a multi-tenant platform and your tenant boundary can be cloud identity ([below](#on-your-own-hardware)) |
 | A cluster per team | managed Kubernetes, each cluster in its own cloud project | managed Kubernetes is cheap and your CI fits one cloud. A project boundary isolates harder than any shared cluster, and costs an API call |
@@ -86,14 +86,14 @@ Each role and what it cannot do: [Personas](operations/personas.md).
 - **Reference architectures** prove it has been validated, and tell you how to do it.
 - **Runbooks, dashboards, and alerts** tell you how to operate it.
 
-Each ARC cell names the day it was read; the first two against ARC 0.14.2 and `master`, the last two against 0.15.1 and the repository's issue, pull-request and code search.
+Each ARC cell names the day it was read, against ARC 0.15.1 and the repository's issue, pull-request and code search.
 
 | | GAG | ARC |
 |---|---|---|
-| Sandboxed workers | [500-line guide](operations/kata-dind-workloads.md), validated end to end on GAG's own cluster before every release, validated on named kernels, no privileged container | same `runtimeClassName` field; no doc covers it, absent from chart values, two closed issues ever (2026-08-06) |
-| Observability | [20 alert rules](operations/observability-alerting.md), [two dashboards for two audiences](operations/observability-dashboards.md), [per-tenant metrics](operations/observability-metrics.md), [redaction before any log line](operations/observability-logging.md) | one per-scale-set sample dashboard, no alert rules, metrics opt-in; [dashboard request open since 2025-01-13](https://github.com/actions/actions-runner-controller/issues/3753) (2026-08-06) |
-| Peer-to-peer image distribution | [a Dragonfly node-client recipe](operations/p2p-image-distribution.md#gags-dragonfly-node-client-recipe) you apply, validated on GKE with Kata, its node effects and proxy exposure measured, in the release gate's Dragonfly leg since 2026-10-23 (no candidate has run that leg yet) | `imagePullPolicy` and a copy-to-your-registry step in the docs; zero issues, pull requests or code mentioning Spegel or Dragonfly (2026-11-07) |
-| In-cluster `actions/cache` server | [one per tenant](operations/in-cluster-cache.md), in its namespace, enforcing GitHub's ref scope from each job's token | nothing on the scale-set docs page; [dependency caching](https://github.com/actions/actions-runner-controller/issues/2726) has been an open ask since 2023-07-07 (2026-11-07) |
+| Sandboxed workers | [500-line guide](operations/kata-dind-workloads.md), validated end to end on GAG's own cluster before every release, validated on named kernels, no privileged container | same `runtimeClassName` field; no doc covers it, absent from chart values; five issues mention Kata only in passing (2026-12-06) |
+| Observability | [20 alert rules](operations/observability-alerting.md), [two dashboards for two audiences](operations/observability-dashboards.md), [per-tenant metrics](operations/observability-metrics.md), [redaction before any log line](operations/observability-logging.md) | one per-scale-set sample dashboard, no alert rules, metrics opt-in; [dashboard request open since 2025-01-13](https://github.com/actions/actions-runner-controller/issues/3753) (2026-12-06) |
+| Peer-to-peer image distribution | [a Dragonfly node-client recipe](operations/p2p-image-distribution.md#gags-dragonfly-node-client-recipe) you apply, validated on GKE with Kata, its node effects and proxy exposure measured, in the release gate's Dragonfly leg since 2026-10-23 (no candidate has run that leg yet) | `imagePullPolicy` and a copy-to-your-registry step in the docs; zero issues, pull requests or code mentioning Spegel or Dragonfly (2026-12-06) |
+| In-cluster `actions/cache` server | [one per tenant](operations/in-cluster-cache.md), in its namespace, enforcing GitHub's ref scope from each job's token | nothing on the scale-set docs page; [dependency caching](https://github.com/actions/actions-runner-controller/issues/2726) has been an open ask since 2023-07-07 (2026-12-06) |
 
 ## What you trade
 
@@ -102,7 +102,7 @@ Six things GAG does not have today, who does, and where GAG stands on each.
 
 | What you give up | Who has it | Where GAG stands |
 |---|---|---|
-| A large install base | ARC 6,632 stars, ForgeMT 214, GAG 7 (2026-11-07) | an evidence trail, described below |
+| A large install base | ARC 6,703 stars, ForgeMT 216, GAG 7 (2026-12-06) | an evidence trail, described below |
 | Commercial support | ARC, and every managed service | none planned, by design |
 | `container:`/`services:` without privilege | ARC, via `containerMode: kubernetes` | Docker-in-Docker inside a Kata micro-VM, which runs them with no privileged container and needs nested virtualization. ARC's mechanism was [declined 2026-08-25](design/appendix-d-alternatives-considered.md#d15-pod-per-step-container-execution-arcs-containermode-kubernetes) |
 | GHES tested on a real appliance | ARC | GHES gateways are served and [flagged untested](features.md); testing needs an operator with an appliance |
