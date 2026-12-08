@@ -3093,13 +3093,13 @@ Beside any other disruption, a job that failed on its own is re-run with the dis
 <td>Q1406</td>
 <td>Act on the limit a killed runner's condition names</td>
 <td>rides</td>
-<td>✅ landed, on under the reporter's guard: <code>oomRetryPolicy</code> defaults to <code>Auto</code>, which the GMC resolves to <code>UseReportedLimit</code> where the reporter chart's condition guard covers the namespace (#2542); under it a kill waits up to 30 s for its reason, and one above the runner's limit is withheld as <code>above_container</code>; unit- and envtest-tested, with no e2e and not run on a cluster</td>
+<td>✅ landed, on under the reporter's guard: <code>oomRetryPolicy</code> defaults to <code>Auto</code>, which the GMC resolves to <code>UseReportedLimit</code> where the reporter chart's condition guard covers the namespace (#2542); under it a kill waits up to 30 s for its reason, and one above the runner's limit is withheld as <code>above_container</code>; unit- and envtest-tested, with no e2e, and run on GKE dogfood on 2026-12-07 (Q1436)</td>
 </tr>
 <tr>
 <td>Q1407</td>
 <td>Read the kernel log beside the counters, as a reporter option</td>
 <td>rides</td>
-<td>✅ landed, off by default: a uid-0 <code>SYSLOG</code> container hands the agent each kill's line as numbers, and the controller writes the line's limit as a <code>Log</code> reason where the counters name none, which the gateway does not act on; CI's kind lane holds four kills' lines, a forged line's refusal and a missed kill's <code>LogContainerLimit</code>; not run on GKE</td>
+<td>✅ landed, off by default: a uid-0 <code>SYSLOG</code> container hands the agent each kill's line as numbers, and the controller writes the line's limit as a <code>Log</code> reason where the counters name none, which the gateway does not act on; CI's kind lane holds four kills' lines, a forged line's refusal and a missed kill's <code>LogContainerLimit</code>; run on GKE dogfood on 2026-12-07, unrefused (Q1436)</td>
 </tr>
 <tr>
 <td>Q1434</td>
@@ -3108,16 +3108,16 @@ Beside any other disruption, a job that failed on its own is re-run with the dis
 <td>✅ landed: the runbook's boundary, the README and the comparison page name the limit; re-running the disrupted job alone is <a href="../../queue/Q1429/">Q1429</a>, not gated</td>
 </tr>
 <tr>
-<td><a href="../../queue/Q1436/">Q1436</a></td>
+<td>Q1436</td>
 <td>Run the out-of-memory <code>UseReportedLimit</code> setting and the kernel-log option on dogfood</td>
 <td><code>2.1-gate</code></td>
-<td>🔲 open</td>
+<td>✅ read on <code>v2.1.0-rc.1</code>, 2026-12-07: <code>Auto</code> resolved to <code>UseReportedLimit</code> under the chart; kills at a runner's own limit were raised and re-run with Events naming the limit, and one at the pods' limit was withheld as <code>above_container</code>, the counter rising once; conditions came 0 to 6 s after the kill against the 30 s wait. The kernel log was read on every GKE node, and a kill with no agent read <code>LogContainerLimit</code></td>
 </tr>
 <tr>
-<td><a href="../../queue/Q1394/">Q1394</a></td>
+<td>Q1394</td>
 <td>Re-run one job whose runner was killed, on dogfood</td>
 <td><code>2.1-gate</code></td>
-<td>🔲 open</td>
+<td>✅ read on <code>v2.1.0-rc.1</code>, 2026-12-07: GitHub accepted the single-job call for each of two killed jobs in turn, the failed sibling kept its first attempt and the run stayed <code>failure</code>; a killed job a later attempt did not re-run kept its runner's name</td>
 </tr>
 <tr>
 <td>Q1462</td>
@@ -3141,7 +3141,7 @@ Beside any other disruption, a job that failed on its own is re-run with the dis
 <td>-</td>
 <td>RC validated on dogfood</td>
 <td>gates</td>
-<td>✅ <code>v2.1.0-rc.1</code> at <code>c2bb2ac10</code>, 2026-12-07: run 47847776549 passed all six legs; Q1436's and Q1394's readings are not among them and are still open</td>
+<td>✅ <code>v2.1.0-rc.1</code> at <code>c2bb2ac10</code>, 2026-12-07: run 47847776549 passed all six legs; Q1436's and Q1394's readings, not among them, were taken on the same candidate the same day</td>
 </tr>
 </tbody>
 </table>
@@ -3176,7 +3176,7 @@ The ledger takes a row for each item that merges onto the released surface befor
 </tr>
 <tr>
 <td>Gating rows</td>
-<td>Q1436 and Q1394 carry <code>2.1-gate</code>, both read on this candidate's dogfood validation. Q1462 (#2552) and Q1465 (#2551) landed.</td>
+<td>Q1436 and Q1394 were read on this candidate on 2026-12-07 and confirmed what each asserted. Q1462 (#2552), Q1465 (#2551) and Q1467 (#2555) landed.</td>
 </tr>
 <tr>
 <td>Gate premises</td>

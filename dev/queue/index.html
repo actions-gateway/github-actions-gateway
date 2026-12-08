@@ -3262,28 +3262,12 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>The timeout this row rests on did not appear on a scale set: measured on dogfood on 2026-11-27 with <code>pendingPodDeadline: 60m</code>, GitHub …</td>
 </tr>
 <tr>
-<td><a href="Q1394/">Q1394</a></td>
-<td><a href="../plan/q555-automatic-recovery-design/#m6-readings-from-the-job-granular-probe-2026-11-24">Re-run one job whose runner was killed, on dogfood</a></td>
-<td><code>tests</code> <code>dogfood</code> <code>2.1-gate</code></td>
-<td>🔲</td>
-<td>S</td>
-<td>The out-of-memory retry re-runs the killed job alone where another job of its run also failed (<code>POST …/jobs/{id}/rerun</code>, Q1319).</td>
-</tr>
-<tr>
 <td><a href="Q1399/">Q1399</a></td>
 <td><a href="../plan/q555-automatic-recovery-design/#readings-for-a-cancelled-sibling-2026-11-24">Tell a kill's fail-fast siblings from a timed-out job</a></td>
 <td><code>feature</code></td>
 <td>🔲</td>
 <td>S</td>
 <td>The jobs list spells <code>cancelled</code> a leg its fail-fast matrix cancelled, a job past its <code>timeout-minutes</code> and a job a concurrency group …</td>
-</tr>
-<tr>
-<td><a href="Q1436/">Q1436</a></td>
-<td><a href="../plan/q1403-oom-kill-reporter/#what-to-measure-first">Run oomRetryPolicy: UseReportedLimit and the kernel-log read on dogfood</a></td>
-<td><code>tests</code> <code>dogfood</code> <code>retro</code> <code>2.1-gate</code></td>
-<td>🔲</td>
-<td>M</td>
-<td>Two paths in 2.1 have never run on a real node, and the tag waits for one reading of each on the release candidate's dogfood validation.</td>
 </tr>
 <tr>
 <td><a href="Q1404/">Q1404</a></td>

@@ -4267,6 +4267,15 @@ None is granted on a cloud node.
   <code>dmesg_restrict</code> was 1 and <code>kptr_restrict</code> 0: with <code>dmesg_restrict</code> at 0 the kernel lets an unprivileged reader do this (read, <code>check_syslog_permissions</code>), so the two refusals that had <code>SYSLOG</code> in the spec cannot be counted on there; without it the runtime's default seccomp profile still refuses (reported, containerd v2.2.0).
   Not read: the lines the parser must refuse.</li>
 </ul>
+<p>What the dogfood run read, Q1436 on 2026-12-07, against <code>v2.1.0-rc.1</code> with the chart installed and the kernel log on (GKE dogfood, Container-Optimized OS, kernel 6.12.105+, kubelet v1.35.8-gke.1796003):</p>
+<ul>
+<li><strong>3.</strong> The condition came 0 to 6 s after the container's <code>finishedAt</code> on five kills, both in whole seconds, against the 30 s the AGC waits.
+  The AGC acted 6 to 7 s after the container's end on four, and 30 s after on the fifth, whose <code>JobStarted</code> reached it 0.8 s before; the class waits for a job's start before acting (Q1389).</li>
+<li><strong>8, in part.</strong> Four runners killed at their own limit read <code>ContainerLimit</code>, and one killed when a filler pod on its node passed the pods' limit read <code>PodsLimit</code>; the filler lived.
+  Each kill's kernel line was in the agent's report: at the pod's cgroup for the own-limit kills, the cap the kubelet sets on a one-container pod, which <code>OfLevel</code> reads as <code>ContainerLimit</code>, and at the pods' root for the other.</li>
+<li><strong>10.</strong> No reader was refused on any of the five nodes; <code>dmesg_restrict</code> was 1 and <code>kptr_restrict</code> 1.
+  A hog killed at its own limit on a node whose agent was moved away got no condition while the node kept its report, and read <code>LogContainerLimit</code> 2 s after the agent came back, 25 s after the kill.</li>
+</ul>
 <p>Not run: two containers killed at once, several threads or pods at the pods' limit together, and a cluster whose containers have no <code>memory.oom.group</code>.</p>
 <p>What GKE read, as reading 8 (Q1316's R3, R3t and R8; kernel 6.8.0-1064-gke):</p>
 <ul>

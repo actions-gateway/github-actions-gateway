@@ -3205,6 +3205,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#readings-for-a-killed-job-2026-12-07" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Readings for a killed job, 2026-12-07
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#readings-for-a-cancelled-sibling-2026-11-24" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4512,7 +4523,19 @@ The two were joined on the runner the AGC logs at start or completion against th
   So the ID to call with is the latest attempt's, and only a re-executed job gets a new <code>JobAssigned</code>.</li>
 <li><strong>A skipped matrix job shows its name unexpanded</strong> (<code>Named ${{ matrix.leg }} / ${{ matrix.n }}</code>), so a name read from a skipped job is not comparable.</li>
 </ul>
-<p>Not covered: nesting past two levels; an upload without <code>overwrite: true</code> on a re-run (the fixture sets it); state outside GitHub; a killed job carried into a later attempt, since the one killed job read here was itself re-run; and a single-job re-run of a job whose runner was lost, since each re-run here was of a job that ended on its own (<a href="../../queue/Q1394/">Q1394</a>).</p>
+<p>Not covered: nesting past two levels; an upload without <code>overwrite: true</code> on a re-run (the fixture sets it); state outside GitHub; a killed job carried into a later attempt, since the one killed job read here was itself re-run; and a single-job re-run of a job whose runner was lost, since each re-run here was of a job that ended on its own.
+The last two are read <a href="#readings-for-a-killed-job-2026-12-07">below</a>.</p>
+<h3 id="readings-for-a-killed-job-2026-12-07">Readings for a killed job, 2026-12-07<a class="headerlink" href="#readings-for-a-killed-job-2026-12-07" title="Permanent link">&para;</a></h3>
+<p>Q1394, on GKE dogfood against <code>v2.1.0-rc.1</code> (<code>c2bb2ac10</code>), the <code>ci</code> set under <code>Throughput</code>.
+Run 47925784604 had two jobs killed at their own 8268Mi limit, <code>killed-a</code> and <code>killed-b</code>, beside <code>sibling-red</code>, which exits 1.</p>
+<ul>
+<li><strong>GitHub accepts <code>POST …/jobs/{id}/rerun</code> for a killed job.</strong> The run concluded <code>failure</code> at 21:56; the AGC re-ran <code>killed-b</code> alone at 21:56:39 (scope <code>Job</code>), and attempt 2 ran it at the raised 12416Mi limit to <code>success</code>.
+  Once attempt 2 concluded, the AGC re-ran <code>killed-a</code> alone at 22:00:41, and attempt 3 passed it.</li>
+<li><strong>The run stayed <code>failure</code></strong>, and <code>sibling-red</code> kept attempt 1's <code>started_at</code> (21:44:51) and runner in both later lists.</li>
+<li><strong>A killed job a later attempt did not re-run keeps its runner's name.</strong> Attempt 2 lists <code>killed-a</code> as <code>failure</code> under a new ID with <code>runner_name</code> <code>gag-ci-scaleset-85a486ab-…</code> and attempt 1's <code>started_at</code>, which is what the AGC's second turn matched it by.</li>
+<li><code>eviction_retries_total{cause="oom"}</code> rose by two and <code>eviction_rerun_failures_total</code> never appeared.</li>
+</ul>
+<p>A first run, 47915008302, read nothing on this: a later push to its branch started a newer run of the same workflow, and the AGC withheld its re-run as <code>superseded</code>, as designed (Q1381).</p>
 <h3 id="readings-for-a-cancelled-sibling-2026-11-24">Readings for a cancelled sibling, 2026-11-24<a class="headerlink" href="#readings-for-a-cancelled-sibling-2026-11-24" title="Permanent link">&para;</a></h3>
 <p>Which fact tells a job a fail-fast matrix cancelled from one that timed out, and how common each is.
 Read from the API: the newest 50 failed runs of each of 12 public repositories (600 runs, 594 read, the first 100 jobs of the 23 that have more), and the newest 1,000 of this repository's 1,546 failed runs, 2026-07-24 to 2026-11-24.
