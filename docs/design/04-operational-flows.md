@@ -959,6 +959,7 @@ Under `UseReportedLimit`, a runner's kill waits until its condition names a limi
 The wait runs from the pod's end, beside the start wait where both apply, so an AGC restart does not extend it.
 The reaper keeps the pod for it whether or not the class would retry the kill, the condition's update starts the recovery, and a pod deleted while it waits is recovered at once with no reason.
 The 30 seconds is a guess at several times the reporter's delay, 10 of which are its hold of an answer that rests on a container's end time ([the design](../plan/q1403-oom-kill-reporter.md#timing)).
+On GKE dogfood the condition came 0 to 6 seconds after the container's end on each of five kills ([the reading](../plan/q1403-oom-kill-reporter.md#what-to-measure-first)).
 
 | Reason | What the class does |
 |---|---|

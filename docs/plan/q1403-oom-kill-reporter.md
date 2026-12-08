@@ -665,6 +665,15 @@ What the kind run read, beside what the sections above cite:
   `dmesg_restrict` was 1 and `kptr_restrict` 0: with `dmesg_restrict` at 0 the kernel lets an unprivileged reader do this (read, `check_syslog_permissions`), so the two refusals that had `SYSLOG` in the spec cannot be counted on there; without it the runtime's default seccomp profile still refuses (reported, containerd v2.2.0).
   Not read: the lines the parser must refuse.
 
+What the dogfood run read, Q1436 on 2026-12-07, against `v2.1.0-rc.1` with the chart installed and the kernel log on (GKE dogfood, Container-Optimized OS, kernel 6.12.105+, kubelet v1.35.8-gke.1796003):
+
+- **3.** The condition came 0 to 6 s after the container's `finishedAt` on five kills, both in whole seconds, against the 30 s the AGC waits.
+  The AGC acted 6 to 7 s after the container's end on four, and 30 s after on the fifth, whose `JobStarted` reached it 0.8 s before; the class waits for a job's start before acting (Q1389).
+- **8, in part.** Four runners killed at their own limit read `ContainerLimit`, and one killed when a filler pod on its node passed the pods' limit read `PodsLimit`; the filler lived.
+  Each kill's kernel line was in the agent's report: at the pod's cgroup for the own-limit kills, the cap the kubelet sets on a one-container pod, which `OfLevel` reads as `ContainerLimit`, and at the pods' root for the other.
+- **10.** No reader was refused on any of the five nodes; `dmesg_restrict` was 1 and `kptr_restrict` 1.
+  A hog killed at its own limit on a node whose agent was moved away got no condition while the node kept its report, and read `LogContainerLimit` 2 s after the agent came back, 25 s after the kill.
+
 Not run: two containers killed at once, several threads or pods at the pods' limit together, and a cluster whose containers have no `memory.oom.group`.
 
 What GKE read, as reading 8 (Q1316's R3, R3t and R8; kernel 6.8.0-1064-gke):

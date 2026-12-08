@@ -122,6 +122,7 @@ Turning it on grants more than the counters need:
 | Is refused by | A policy that refuses added capabilities, a security module that refuses `syslog(2)`, and `hostUsers: false` |
 
 Where a security module or `hostUsers: false` refuses the read, the container logs `cannot read the kernel's log` once and stays running with nothing to read, so the pod stays ready and the option reports nothing.
+GKE's Container-Optimized OS (kernel 6.12.105+) does not refuse it: on dogfood, every node's reader read each kill's line, and a kill made while its node had no agent read `LogContainerLimit` 2 seconds after the agent came back.
 
 A container's process can make the kernel print a cgroup name of its choosing in that line, so the reader takes a line only in the form the kernel prints and refuses the rest, logging each refusal by its reason.
 Read them:
@@ -143,13 +144,18 @@ Each answer comes from a rule over the cgroup counters, and the rule's tests hol
 | A local container | 6.12.76 | A container's, a pod's, the pods' |
 | kind, two workers | 6.12.76 | A container's, a pod's, the pods', above the pods |
 | GKE, four filled nodes and one runner at its own limit | 6.8.0-1064-gke | The pods', a container's |
+| GKE with the reporter installed, Container-Optimized OS | 6.12.105+ | A container's, the pods' |
 
 On GKE, a kill at the pods' limit also took processes of other pods than the job's: the node's metrics collector, in every run.
 Those containers kill one process and not their whole group, so the counters cannot tell such a kill from a neighbour's: of the collector's eight kills, as a watch of the files read them, six were answered `Unknown`, one `PodsLimit`, and one not at all.
 The job's runner was answered with the right limit in all five runs.
 
-What GKE has not shown is a node filling up (`NodeLimit`), a pod-level limit, or the cap of a pod with one container.
-The agent itself did not run on GKE: the counters were recorded there, and the rule replayed them.
+In the first GKE row the agent did not run: the counters were recorded there, and the rule replayed them.
+In the second, the chart ran with the kernel log on, beside a gateway.
+Four runners killed at their own limit read `ContainerLimit`, and one killed when a neighbour filled the pods' limit read `PodsLimit`, each within 6 seconds of the container's end, and each kill's kernel line named the same limit.
+The kernel placed the own-limit kills at the pod's cgroup: on a pod with one container and no pod-level limit, the kubelet caps the pod at the container's limit, and that cap is reached first.
+
+What GKE has not shown is a node filling up (`NodeLimit`) or a pod-level limit.
 On kind, the repository's CI installs this chart and kills a container at each of the four limits, on every merge that changes the reporter, and requires the right condition and Event for each.
 The replay assumes every container's `cgroup.stat` shows nothing below it, and takes `memory.oom.group` from whether a container's counters show a group kill, since the recording did not read it.
 
