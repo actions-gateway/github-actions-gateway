@@ -19,9 +19,8 @@
 set -euo pipefail
 shopt -s inherit_errexit
 
-# Operator-facing docs whose diff is worth reading before a tag. upgrade.md is the
-# primary one (it is where upgrade-time edits are required to land);
-# troubleshooting.md carries new failure modes an operator can hit.
+# Every operator page, upgrade.md and troubleshooting.md first, since a caveat lands
+# on whichever page owns its feature. release.md is the maintainers' runbook.
 CAVEAT_PATHS=(
 	"docs/operations/upgrade.md"
 	"docs/operations/troubleshooting.md"
@@ -59,8 +58,10 @@ git rev-parse --verify --quiet "$ref^{commit}" >/dev/null || {
 # Only diff paths present at both ends, so a page added after REF does not abort
 # the run.
 existing_paths=()
-for path in "${CAVEAT_PATHS[@]}"; do
-	[[ -e "$path" ]] && existing_paths+=("$path")
+for path in "${CAVEAT_PATHS[@]}" docs/operations/*.md; do
+	[[ -e "$path" && "$path" != docs/operations/release.md ]] || continue
+	[[ " ${existing_paths[*]} " == *" $path "* ]] && continue
+	existing_paths+=("$path")
 done
 
 if ((${#existing_paths[@]} == 0)); then
