@@ -91,6 +91,18 @@ Re-read on 2026-12-07 at `ae80191f9`, `main` after #2559, for `v2.1.0` from `v2.
 | Vulnerability policy | `scripts/release/check-vuln-policy.sh origin/main` passes on dispatched scan run 47961068888 of 2026-12-08 01:15 UTC: the same two excused CVEs until 2026-12-17, and 79, 77 and 77 inherited findings, unchanged from the candidate's scan. |
 | Validation | The notes name `v2.1.0-rc.1` at `c2bb2ac10`, run 47847776549, and the Q1436 and Q1394 readings. |
 
+### At the tag
+
+`v2.1.0` was tagged on 2026-12-08 at `693ef8ae5`, `main` after #2560, and published by run 47981647729.
+
+| Check | Verdict |
+|---|---|
+| Freeze | `scripts/release/check-artifact-unchanged.sh c2bb2ac10 origin/main`: 21 files changed since the candidate, none on the released surface. |
+| Vulnerability policy | `scripts/release/check-vuln-policy.sh origin/main` passes on dispatched scan run 47980500532 of 2026-12-08 03:39 UTC, with the same excused CVEs and inherited totals as the re-read above. |
+| Publish | The Release is not a draft or a prerelease, holds 9 assets, and is the one `/releases/latest` names. |
+| Signatures | `make verify-release VERSION=v2.1.0` verifies every image, all three charts and both blob bundles. |
+| Provenance | The `gmc` image's attestation names `publish.yml@refs/tags/v2.1.0` and source digest `693ef8ae5`. |
+
 ## Why the rows added since gate
 
 One heading per row or set, in ID order.
