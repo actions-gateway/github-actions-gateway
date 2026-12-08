@@ -128,8 +128,8 @@
         <aside class="md-banner">
           <div class="md-banner__inner md-grid md-typeset">
             
-            <strong>v2.0.1 is here.</strong>
-      <a href="https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.0.1">Read the release notes.</a>
+            <strong>v2.1.0 is here.</strong>
+      A new oom-reporter chart names the memory limit that killed a runner, and an out-of-memory retry re-runs the killed job alone.
           </div>
           
         </aside>
@@ -2777,6 +2777,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#at-the-tag" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        At the tag
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3254,6 +3265,38 @@ The ledger takes a row for each item that merges onto the released surface befor
 <tr>
 <td>Validation</td>
 <td>The notes name <code>v2.1.0-rc.1</code> at <code>c2bb2ac10</code>, run 47847776549, and the Q1436 and Q1394 readings.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="at-the-tag">At the tag<a class="headerlink" href="#at-the-tag" title="Permanent link">&para;</a></h3>
+<p><code>v2.1.0</code> was tagged on 2026-12-08 at <code>693ef8ae5</code>, <code>main</code> after #2560, and published by run 47981647729.</p>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Freeze</td>
+<td><code>scripts/release/check-artifact-unchanged.sh c2bb2ac10 origin/main</code>: 21 files changed since the candidate, none on the released surface.</td>
+</tr>
+<tr>
+<td>Vulnerability policy</td>
+<td><code>scripts/release/check-vuln-policy.sh origin/main</code> passes on dispatched scan run 47980500532 of 2026-12-08 03:39 UTC, with the same excused CVEs and inherited totals as the re-read above.</td>
+</tr>
+<tr>
+<td>Publish</td>
+<td>The Release is not a draft or a prerelease, holds 9 assets, and is the one <code>/releases/latest</code> names.</td>
+</tr>
+<tr>
+<td>Signatures</td>
+<td><code>make verify-release VERSION=v2.1.0</code> verifies every image, all three charts and both blob bundles.</td>
+</tr>
+<tr>
+<td>Provenance</td>
+<td>The <code>gmc</code> image's attestation names <code>publish.yml@refs/tags/v2.1.0</code> and source digest <code>693ef8ae5</code>.</td>
 </tr>
 </tbody>
 </table>
