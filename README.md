@@ -217,12 +217,12 @@ GAG ships as the **`actions-gateway` Helm chart**, which installs the Gateway Ma
 The GMC then provisions per-tenant gateways at runtime from each `ActionsGateway` CR.
 
 The chart is published to the GHCR OCI registry and signed with cosign.
-The current release is **`2.0.1`** (GA; charts carry no leading `v`, images are tagged `v2.0.1`).
+The current release is **`2.1.0`** (GA; charts carry no leading `v`, images are tagged `v2.1.0`).
 Install it straight from the registry:
 
 ```sh
 helm install gag oci://ghcr.io/actions-gateway/charts/actions-gateway \
-  --version 2.0.1 \
+  --version 2.1.0 \
   --namespace gmc-system --create-namespace \
   --set gmc.image.digest=sha256:<gmc> \
   --set agc.image.digest=sha256:<agc> \
@@ -230,7 +230,7 @@ helm install gag oci://ghcr.io/actions-gateway/charts/actions-gateway \
   --set wrapper.image.digest=sha256:<wrapper>
 ```
 
-Copy the four image digests from the [release notes](https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.0.1) and verify the signatures before installing.
+Copy the four image digests from the [release notes](https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.1.0) and verify the signatures before installing.
 The [Installation guide](docs/operations/install.md) covers prerequisites, image-digest pinning, the cert-manager toggle, healthy-install verification, and uninstall; the [chart README](charts/actions-gateway/README.md) is the full values reference.
 
 > [!IMPORTANT]
@@ -331,7 +331,7 @@ cmd/gmc/         Gateway Manager Controller binary (kubebuilder-generated)
 cmd/proxy/       Egress proxy binary
 cmd/worker/      Worker pod entrypoint
 cmd/probe/       Diagnostic probe for live investigations
-cmd/oomreporter/ Out-of-memory kill reporter (being built, no image yet)
+cmd/oomreporter/ Out-of-memory kill reporter (its own image and chart)
 docs/            Documentation hub — see docs/README.md
 docs/design/     Full system design documentation
 docs/development/ Developer workflow guides

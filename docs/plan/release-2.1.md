@@ -76,6 +76,21 @@ Every verdict below was measured at `8df621557`, `main`'s tip after #2551 merged
 | Chart READMEs | `make chart-values-docs-check` passes, and every documented default was read against `values.yaml` by hand; the oom-reporter README's node-wide claim is #2540's hedge. |
 | Notes | [Drafted](../releases/v2.1.0.md) and interrogated: Q1119's shipped change is a refactor and left the fixes, and the CRD step was corrected to the release asset the upgrade page applies. |
 
+### Re-read for the stable tag
+
+Re-read on 2026-12-07 at `ae80191f9`, `main` after #2559, for `v2.1.0` from `v2.1.0-rc.1`.
+
+| Check | Verdict |
+|---|---|
+| Freeze | `scripts/release/check-artifact-unchanged.sh c2bb2ac10 origin/main`: 13 files changed since the candidate, none on the released surface. |
+| API surface | `scripts/release/api-surface-since.sh 8df621557`: nothing changed. |
+| Operator caveats | `scripts/release/operator-caveats-since.sh 8df621557` watches `upgrade.md` and `troubleshooting.md` and finds neither changed. Read by hand, the other operator pages changed are `oom-reporter.md` (#2558, the GKE readings, in the notes' **The oom-reporter on GKE**) and `security-operations.md` (#2555), whose `--new-bundle-format=false` on a hand-run cosign v3 verify is now in the notes' **Verifying this release**. |
+| Marketing | Nothing shipped since the candidate belongs on a curated surface. `features.md` called the gateway's handling of the reporter opt-in, which #2542 made the default where the chart guards the namespace, and did not say the out-of-memory retry re-runs the killed job alone; the README called the reporter imageless. All three corrected before the tag. `scripts/docs/check-comparison-stamps.sh --report`: 26 stamped verdicts, none unverified. |
+| Roadmap | `make roadmap-check` passes; the roadmap's Q1408 and Q1429 entries describe what 2.1 shipped as shipped and what remains as next. |
+| Announce bar | The highlight names `v2.1.0`: the reporter and the killed job re-run alone. |
+| Vulnerability policy | `scripts/release/check-vuln-policy.sh origin/main` passes on dispatched scan run 47961068888 of 2026-12-08 01:15 UTC: the same two excused CVEs until 2026-12-17, and 79, 77 and 77 inherited findings, unchanged from the candidate's scan. |
+| Validation | The notes name `v2.1.0-rc.1` at `c2bb2ac10`, run 47847776549, and the Q1436 and Q1394 readings. |
+
 ## Why the rows added since gate
 
 One heading per row or set, in ID order.
