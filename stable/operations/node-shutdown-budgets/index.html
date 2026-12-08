@@ -10,10 +10,10 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/2.0.1/operations/node-shutdown-budgets/">
+        <link rel="canonical" href="https://actions-gateway.com/2.1.0/operations/node-shutdown-budgets/">
       
       
-        <link rel="prev" href="../worker-rightsizing/">
+        <link rel="prev" href="../oom-reporter/">
       
       
         <link rel="next" href="../runbook/">
@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -63,15 +63,15 @@
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/IBMPlexSans-Bold.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/MonaspaceNeon-Medium.woff2">
   
-  <meta property="og:image" content="https://actions-gateway.com/2.0.1assets/social-preview.png">
+  <meta property="og:image" content="https://actions-gateway.com/2.1.0assets/social-preview.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://actions-gateway.com/2.0.1assets/social-preview.png">
+  <meta name="twitter:image" content="https://actions-gateway.com/2.1.0assets/social-preview.png">
   
-  <link rel="apple-touch-icon" href="https://actions-gateway.com/2.0.1assets/apple-touch-icon.png">
-  <link rel="alternate icon" href="https://actions-gateway.com/2.0.1assets/favicon.ico">
-  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/2.0.1assets/icon-512.png">
+  <link rel="apple-touch-icon" href="https://actions-gateway.com/2.1.0assets/apple-touch-icon.png">
+  <link rel="alternate icon" href="https://actions-gateway.com/2.1.0assets/favicon.ico">
+  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/2.1.0assets/icon-512.png">
   
   <script type="application/ld+json">
   {
@@ -79,14 +79,14 @@
     "@type": "SoftwareSourceCode",
     "name": "GitHub Actions Gateway",
     "description": "An Actions Runner Controller (ARC) alternative for self-hosted GitHub Actions runners on multi-tenant Kubernetes \u2014 oversubscribe a shared quota, recover evicted jobs automatically, and isolate every tenant\u0027s GitHub egress.",
-    "url": "https://actions-gateway.com/2.0.1",
+    "url": "https://actions-gateway.com/2.1.0",
     "codeRepository": "https://github.com/actions-gateway/github-actions-gateway",
     "programmingLanguage": "Go",
     "license": "https://www.apache.org/licenses/LICENSE-2.0",
     "author": {
       "@type": "Organization",
       "name": "GitHub Actions Gateway",
-      "url": "https://actions-gateway.com/2.0.1"
+      "url": "https://actions-gateway.com/2.1.0"
     }
   }
   </script>
@@ -95,8 +95,8 @@
     "@context": "https://schema.org",
     "@type": "Organization",
     "name": "GitHub Actions Gateway",
-    "url": "https://actions-gateway.com/2.0.1",
-    "logo": "https://actions-gateway.com/2.0.1assets/icon-512.png",
+    "url": "https://actions-gateway.com/2.1.0",
+    "logo": "https://actions-gateway.com/2.1.0assets/icon-512.png",
     "sameAs": ["https://github.com/actions-gateway/github-actions-gateway"]
   }
   </script>
@@ -132,8 +132,8 @@
         <aside class="md-banner">
           <div class="md-banner__inner md-grid md-typeset">
             
-            <strong>v2.0.1 is here.</strong>
-      A gateway created with the GMC finalizer can no longer take another tenant's scale-set name, and an IPv6 cluster's AGC reaches the API server directly.
+            <strong>v2.1.0 is here.</strong>
+      A new oom-reporter chart names the memory limit that killed a runner, and an out-of-memory retry re-runs the killed job alone.
           </div>
           
         </aside>
@@ -145,7 +145,7 @@
           <aside class="md-banner md-banner--warning">
             <div class="md-banner__inner md-grid md-typeset">
               You're not viewing the latest release.
-  <a href="https://actions-gateway.com/2.0.1"><strong>Go to the current docs.</strong></a>
+  <a href="https://actions-gateway.com/2.1.0"><strong>Go to the current docs.</strong></a>
 
             </div>
             <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
@@ -335,6 +335,25 @@
     
   
   Alternatives
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../worker-isolation/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Worker isolation
 
       </a>
     </li>
@@ -617,6 +636,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../worker-isolation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Worker isolation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../features/" class="md-nav__link">
         
   
@@ -780,7 +826,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -802,14 +848,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_8" id="__nav_8_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_8">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1407,6 +1453,8 @@
       
         
       
+        
+      
     
     
     
@@ -1423,7 +1471,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" checked>
         
           
           <div class="md-nav__link md-nav__container">
@@ -1445,14 +1493,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="">
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_9">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_10">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2005,10 +2053,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9_20" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_20" >
         
           
-          <label class="md-nav__link" for="__nav_9_20" id="__nav_9_20_label" tabindex="">
+          <label class="md-nav__link" for="__nav_10_20" id="__nav_10_20_label" tabindex="">
             
   
   
@@ -2026,8 +2074,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_20_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9_20">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_20_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10_20">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2256,6 +2304,34 @@
     
   
     Worker right-sizing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../oom-reporter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Which memory limit killed a container
   
 
     
@@ -2786,7 +2862,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -2808,14 +2884,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_11" id="__nav_11_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_10">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -3450,7 +3526,7 @@ It rescues the single-replica / <code>internalTrafficPolicy: Local</code> case, 
 <p>The proxy holds its CONNECT listener open after SIGTERM and watches its own <strong>new-connection arrivals</strong>, exiting once none has arrived for a short quiescence interval.
 Arrivals stopping is the property a <code>preStop</code> sleep is approximating, and the server can observe it directly — a local signal where no cluster-wide one exists.
 Because the wait is spent <em>inside</em> the drain budget rather than ahead of it, worst case is <code>max(linger, drain)</code> rather than their sum, which is what keeps a truncated window spending its seconds on draining rather than idling.
-See <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/development/kubernetes-conventions.md#graceful-shutdown-sigterm">kubernetes-conventions</a> for the pattern and the reasoning.</p>
+See <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/development/kubernetes-conventions.md#graceful-shutdown-sigterm">kubernetes-conventions</a> for the pattern and the reasoning.</p>
 <hr />
 <h2 id="checklist-for-sizing-a-budget">Checklist for sizing a budget<a class="headerlink" href="#checklist-for-sizing-a-budget" title="Permanent link">&para;</a></h2>
 <ul>
@@ -3517,7 +3593,7 @@ Defaults change — re-check before relying on a number for capacity planning.</
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../worker-rightsizing/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Worker right-sizing">
+          <a href="../oom-reporter/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Which memory limit killed a container">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
@@ -3527,7 +3603,7 @@ Defaults change — re-check before relying on a number for capacity planning.</
                 Previous
               </span>
               <div class="md-ellipsis">
-                Worker right-sizing
+                Which memory limit killed a container
               </div>
             </div>
           </a>

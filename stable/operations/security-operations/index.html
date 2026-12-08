@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/2.0.1/operations/security-operations/">
+        <link rel="canonical" href="https://actions-gateway.com/2.1.0/operations/security-operations/">
       
       
         <link rel="prev" href="../troubleshooting/">
@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -63,15 +63,15 @@
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/IBMPlexSans-Bold.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/MonaspaceNeon-Medium.woff2">
   
-  <meta property="og:image" content="https://actions-gateway.com/2.0.1assets/social-preview.png">
+  <meta property="og:image" content="https://actions-gateway.com/2.1.0assets/social-preview.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://actions-gateway.com/2.0.1assets/social-preview.png">
+  <meta name="twitter:image" content="https://actions-gateway.com/2.1.0assets/social-preview.png">
   
-  <link rel="apple-touch-icon" href="https://actions-gateway.com/2.0.1assets/apple-touch-icon.png">
-  <link rel="alternate icon" href="https://actions-gateway.com/2.0.1assets/favicon.ico">
-  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/2.0.1assets/icon-512.png">
+  <link rel="apple-touch-icon" href="https://actions-gateway.com/2.1.0assets/apple-touch-icon.png">
+  <link rel="alternate icon" href="https://actions-gateway.com/2.1.0assets/favicon.ico">
+  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/2.1.0assets/icon-512.png">
   
   <script type="application/ld+json">
   {
@@ -79,14 +79,14 @@
     "@type": "SoftwareSourceCode",
     "name": "GitHub Actions Gateway",
     "description": "An Actions Runner Controller (ARC) alternative for self-hosted GitHub Actions runners on multi-tenant Kubernetes \u2014 oversubscribe a shared quota, recover evicted jobs automatically, and isolate every tenant\u0027s GitHub egress.",
-    "url": "https://actions-gateway.com/2.0.1",
+    "url": "https://actions-gateway.com/2.1.0",
     "codeRepository": "https://github.com/actions-gateway/github-actions-gateway",
     "programmingLanguage": "Go",
     "license": "https://www.apache.org/licenses/LICENSE-2.0",
     "author": {
       "@type": "Organization",
       "name": "GitHub Actions Gateway",
-      "url": "https://actions-gateway.com/2.0.1"
+      "url": "https://actions-gateway.com/2.1.0"
     }
   }
   </script>
@@ -95,8 +95,8 @@
     "@context": "https://schema.org",
     "@type": "Organization",
     "name": "GitHub Actions Gateway",
-    "url": "https://actions-gateway.com/2.0.1",
-    "logo": "https://actions-gateway.com/2.0.1assets/icon-512.png",
+    "url": "https://actions-gateway.com/2.1.0",
+    "logo": "https://actions-gateway.com/2.1.0assets/icon-512.png",
     "sameAs": ["https://github.com/actions-gateway/github-actions-gateway"]
   }
   </script>
@@ -132,8 +132,8 @@
         <aside class="md-banner">
           <div class="md-banner__inner md-grid md-typeset">
             
-            <strong>v2.0.1 is here.</strong>
-      A gateway created with the GMC finalizer can no longer take another tenant's scale-set name, and an IPv6 cluster's AGC reaches the API server directly.
+            <strong>v2.1.0 is here.</strong>
+      A new oom-reporter chart names the memory limit that killed a runner, and an out-of-memory retry re-runs the killed job alone.
           </div>
           
         </aside>
@@ -145,7 +145,7 @@
           <aside class="md-banner md-banner--warning">
             <div class="md-banner__inner md-grid md-typeset">
               You're not viewing the latest release.
-  <a href="https://actions-gateway.com/2.0.1"><strong>Go to the current docs.</strong></a>
+  <a href="https://actions-gateway.com/2.1.0"><strong>Go to the current docs.</strong></a>
 
             </div>
             <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
@@ -335,6 +335,25 @@
     
   
   Alternatives
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../worker-isolation/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Worker isolation
 
       </a>
     </li>
@@ -617,6 +636,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../worker-isolation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Worker isolation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../features/" class="md-nav__link">
         
   
@@ -780,7 +826,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -802,14 +848,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_8" id="__nav_8_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_8">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1407,6 +1453,8 @@
       
         
       
+        
+      
     
     
     
@@ -1423,7 +1471,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" checked>
         
           
           <div class="md-nav__link md-nav__container">
@@ -1445,14 +1493,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="">
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_9">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_10">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2005,10 +2053,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9_20" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_20" >
         
           
-          <label class="md-nav__link" for="__nav_9_20" id="__nav_9_20_label" tabindex="">
+          <label class="md-nav__link" for="__nav_10_20" id="__nav_10_20_label" tabindex="">
             
   
   
@@ -2026,8 +2074,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_20_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9_20">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_20_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10_20">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2256,6 +2304,34 @@
     
   
     Worker right-sizing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../oom-reporter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Which memory limit killed a container
   
 
     
@@ -2760,6 +2836,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Retire a scale set when its runner set is renamed or deleted
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#fork-pull-requests-choose-their-own-runner-label" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2803,6 +2890,17 @@
     <span class="md-ellipsis">
       
         Expressing GitHub egress by FQDN: the egressPolicyMode opt-in
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-default-deny-egress-does-not-stop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What default-deny egress does not stop
       
     </span>
   </a>
@@ -3314,7 +3412,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -3336,14 +3434,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_11" id="__nav_11_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_10">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -3701,6 +3799,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Retire a scale set when its runner set is renamed or deleted
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#fork-pull-requests-choose-their-own-runner-label" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3744,6 +3853,17 @@
     <span class="md-ellipsis">
       
         Expressing GitHub egress by FQDN: the egressPolicyMode opt-in
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-default-deny-egress-does-not-stop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What default-deny egress does not stop
       
     </span>
   </a>
@@ -4185,10 +4305,12 @@ Each row of <a href="../../design/05-security/#51-gmc-level-threats-cluster-scop
 <li><a href="#fallback-for-a-shared-pool-anti-affinity-and-priority">Fallback for a shared pool: anti-affinity and priority</a></li>
 <li><a href="#check-the-separation-on-a-live-cluster">Check the separation on a live cluster</a></li>
 <li><a href="#job-intake-bind-every-tenant-to-a-github-runner-group">Job intake: bind every tenant to a GitHub runner group</a></li>
+<li><a href="#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted">Retire a scale set when its runner set is renamed or deleted</a></li>
 <li><a href="#fork-pull-requests-choose-their-own-runner-label">Fork pull requests choose their own runner label</a></li>
 <li><a href="#tenant-egress-posture--deliberate-widening">Tenant egress posture &amp; deliberate widening</a></li>
 <li><a href="#managing-egress-at-scale">Managing egress at scale</a></li>
 <li><a href="#expressing-github-egress-by-fqdn-the-egresspolicymode-opt-in">Expressing GitHub egress by FQDN: the <code>egressPolicyMode</code> opt-in</a></li>
+<li><a href="#what-default-deny-egress-does-not-stop">What default-deny egress does not stop</a></li>
 <li><a href="#pinning-a-tenants-proxy-pool-to-its-egress-ip-specscheduling">Pinning a tenant's proxy pool to its egress IP: spec.scheduling</a></li>
 <li><a href="#worker-egress-destinations-the-egress-allowlist">Worker egress destinations: the egress allowlist</a></li>
 <li><a href="#prefer-an-in-cluster-caching-mirror-first">Prefer an in-cluster caching mirror first</a></li>
@@ -4230,7 +4352,7 @@ Each row of <a href="../../design/05-security/#51-gmc-level-threats-cluster-scop
 </thead>
 <tbody>
 <tr>
-<td><strong>Eviction-Retry API Misuse</strong> (<a href="../../design/05-security/#52-agc--proxy-level-threats-namespace-scoped">§5.2</a>) — compromised AGC looping <code>rerun-failed-jobs</code></td>
+<td><strong>Eviction-Retry API Misuse</strong> (<a href="../../design/05-security/#52-agc--proxy-level-threats-namespace-scoped">§5.2</a>) — compromised AGC looping <code>rerun-failed-jobs</code> or the single-job re-run</td>
 <td><code>eviction_retries_total{cause="eviction"}</code> rate climbs without matching node pressure; <code>eviction_retries_exhausted_total</code> increments. <strong>Scope the query to <code>cause="eviction"</code></strong> — the same counter records legitimate <code>preemption</code> recoveries, which are the expected steady state under a preempting <code>priorityTiers</code> floor and would otherwise read as abuse (Q497)</td>
 <td>Metric</td>
 <td>Ticket → Page on sustained climb</td>
@@ -4273,7 +4395,7 @@ Each row of <a href="../../design/05-security/#51-gmc-level-threats-cluster-scop
 </tr>
 <tr>
 <td><strong>AGC overpermissioned Secret access</strong> (<a href="../../design/05-security/#52-agc--proxy-level-threats-namespace-scoped">§5.2</a>, H-2 residual) — compromised AGC binary issuing a full-body Secret <code>list</code></td>
-<td>AGC ServiceAccount <code>list secrets</code> in audit log (legit code path is metadata-only — see <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/plan/security.md">security.md H-2</a>)</td>
+<td>AGC ServiceAccount <code>list secrets</code> in audit log (legit code path is metadata-only — see <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/security.md">security.md H-2</a>)</td>
 <td>Audit log</td>
 <td>Page</td>
 </tr>
@@ -4296,7 +4418,7 @@ The <a href="../observability-dashboards/#security-dashboard">security dashboard
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="nt">rules</span><span class="p">:</span>
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">      </span><span class="c1"># Page: eviction-retry loop — sustained re-queue rate without a</span>
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">      </span><span class="c1"># matching node-pressure event suggests rerun-failed-jobs abuse</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">      </span><span class="c1"># matching node-pressure event suggests re-run abuse</span>
 <a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">      </span><span class="c1"># (compromised AGC) rather than genuine eviction churn.</span>
 <a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">      </span><span class="c1">#</span>
 <a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">      </span><span class="c1"># Scoped to cause="eviction" deliberately (Q497). The same counter also</span>
@@ -4459,7 +4581,7 @@ If your scrape config does not add it, drop the interpolation.</p>
 <hr />
 <h2 id="audit-log-abuse-detections">Audit-log abuse detections<a class="headerlink" href="#audit-log-abuse-detections" title="Permanent link">&para;</a></h2>
 <p>The most dangerous abuse signals — a compromised AGC or GMC issuing RBAC calls that are <em>permitted</em> but <em>anomalous</em> — are invisible to Prometheus.
-The legitimate code paths avoid them (the AGC enumerates its Secrets metadata-only per <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/plan/security.md">H-2</a>, and reads a tenant's Secret body only to present a pull secret to the registry read behind <code>RunnerVersionTooOld</code>; the GMC reads Secret bodies only during a reconcile via a cache-bypassing <code>Get</code>, and lists and watches Secret metadata only in tenant namespaces), so any of the calls below originating from a controller ServiceAccount indicates the binary is doing something its source does not.</p>
+The legitimate code paths avoid them (the AGC enumerates its Secrets metadata-only per <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/security.md">H-2</a>, and reads a tenant's Secret body only to present a pull secret to the registry read behind <code>RunnerVersionTooOld</code>; the GMC reads Secret bodies only during a reconcile via a cache-bypassing <code>Get</code>, and lists and watches Secret metadata only in tenant namespaces), so any of the calls below originating from a controller ServiceAccount indicates the binary is doing something its source does not.</p>
 <p>Detecting these requires an <strong>API-server audit policy</strong> that logs the relevant verbs at <code>Metadata</code> level or higher, shipped to a security information and event management (SIEM) system or log-based alerting backend.
 A ready-to-adapt sample policy ships at <a href="../examples/apiserver-audit-policy.yaml"><code>examples/apiserver-audit-policy.yaml</code></a>; <a href="#api-server-audit-policy-sample">§ API server audit policy (sample)</a> below covers installing it and reading the events.
 The table specifies <em>what to alert on</em> once that policy is in place.</p>
@@ -4476,7 +4598,7 @@ The table specifies <em>what to alert on</em> once that policy is in place.</p>
 <tr>
 <td><strong>AGC full-body Secret list</strong></td>
 <td><code>verb=list resource=secrets</code> by the AGC ServiceAccount (<code>system:serviceaccount:&lt;tenant-ns&gt;:&lt;gateway&gt;-agc</code>) returning object bodies</td>
-<td>Legit AGC code lists Secret <em>metadata</em> only (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/plan/security.md">H-2 residual</a>). A body <code>list</code> means out-of-band enumeration of user-managed Secrets.</td>
+<td>Legit AGC code lists Secret <em>metadata</em> only (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/security.md">H-2 residual</a>). A body <code>list</code> means out-of-band enumeration of user-managed Secrets.</td>
 <td>Treat the AGC as compromised: cordon the tenant namespace, rotate the GitHub App key (runbook.md § GitHub App Key Compromise), inspect the AGC image.</td>
 </tr>
 <tr>
@@ -4664,7 +4786,8 @@ The abuse-specific first moves:</p>
    Existing tenant gateways keep running (the GMC is not in the data path — see <a href="../runbook/#gmc-total-failure">runbook.md § GMC Total Failure</a>); only provisioning and reconcile pause.</li>
 <li><strong>Rotate everything.</strong> A compromised GMC can read every tenant's GitHub App Secret.
    Rotate <strong>all</strong> tenant GitHub App keys.</li>
-<li><strong>Scope.</strong> Audit GMC ServiceAccount <code>get secrets</code> and <code>create</code>/<code>patch</code> calls; reconcile provisioned resources against live <code>ActionsGateway</code> CRs to find anything created off-CR.</li>
+<li><strong>Scope.</strong> Audit GMC ServiceAccount <code>get secrets</code> and <code>create</code>/<code>patch</code> calls; reconcile provisioned resources against live <code>ActionsGateway</code> CRs to find anything created off-CR.
+   In each tenant namespace, delete any Deployment the GMC created that runs as a ServiceAccount it did not provision, since its pods hold that ServiceAccount's tokens; on a release before the guard refused them, look for GMC-created Secrets of type <code>kubernetes.io/service-account-token</code> too, and delete them to revoke their tokens.</li>
 <li><strong>Verify the image.</strong> Confirm the GMC image digest against the deployed manifest before scaling back up.</li>
 </ol>
 <h3 id="proxy-saturation--slowloris">Proxy saturation / slowloris<a class="headerlink" href="#proxy-saturation--slowloris" title="Permanent link">&para;</a></h3>
@@ -4682,13 +4805,13 @@ The abuse-specific first moves:</p>
 Two scanners catch posture regressions <em>before</em> they reach a cluster — one in CI on every chart change, one a pre-production manual step against the live cluster.</p>
 <p>If your cluster runs a policy engine (Kyverno / OPA Gatekeeper), see <a href="../admission-policies/">admission-policies.md</a> for whether GAG pods comply with common admission policies and for sample policies that <em>enforce</em> GAG's posture at admission time.</p>
 <h3 id="manifest-posture--polaris-automated-in-ci">Manifest posture — polaris (automated, in CI)<a class="headerlink" href="#manifest-posture--polaris-automated-in-ci" title="Permanent link">&para;</a></h3>
-<p><a href="https://polaris.docs.fairwinds.com/">polaris</a> audits the Kubernetes security/best-practice posture of the <strong>shipped install artifact</strong>: the CI <code>polaris</code> job (in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/.github/workflows/security-scan.yml"><code>.github/workflows/security-scan.yml</code></a>) renders the <a href="https://github.com/actions-gateway/github-actions-gateway/tree/v2.0.1/charts/actions-gateway">Helm chart</a> and checks the rendered manifests.
-It runs on every PR that touches the chart or the <code>Makefile</code>, and on every push to <code>main</code>.</p>
+<p><a href="https://polaris.docs.fairwinds.com/">polaris</a> audits the Kubernetes security/best-practice posture of the <strong>shipped install artifact</strong>: the CI <code>polaris</code> job (in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/.github/workflows/security-scan.yml"><code>.github/workflows/security-scan.yml</code></a>) renders the <a href="https://github.com/actions-gateway/github-actions-gateway/tree/v2.1.0/charts/actions-gateway">Helm chart</a>, and the <a href="https://github.com/actions-gateway/github-actions-gateway/tree/v2.1.0/charts/oom-reporter">oom-reporter chart</a> beside it, and checks the rendered manifests.
+It runs on every PR that touches a chart or the <code>Makefile</code>, and on every push to <code>main</code>.</p>
 <ul>
 <li><strong>What it gates.</strong> The scan fails the PR on any <code>danger</code> finding — a privileged container, a host namespace, dangerous capabilities, a missing <code>securityContext</code>, a floating <code>:latest</code> image tag, and similar real regressions.
   A change that weakens the chart's hardened defaults cannot merge.</li>
 <li><strong>What it reports but does not block.</strong> <code>warning</code>-level findings are printed for visibility.
-  The handful that are false positives against a Helm-packaged operator chart (the controller's required ServiceAccount-token automount, the cross-document NetworkPolicy match polaris can't resolve statically, the <code>IfNotPresent</code> pull policy that is correct for a digest-pinned image, and Helm's <code>app.kubernetes.io/instance</code> labelling) are tuned to <code>ignore</code> in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/charts/actions-gateway/polaris.yaml"><code>charts/actions-gateway/polaris.yaml</code></a>, each with a justifying comment.
+  The handful that are false positives against a Helm-packaged operator chart (the controller's required ServiceAccount-token automount, the cross-document NetworkPolicy match polaris can't resolve statically, the <code>IfNotPresent</code> pull policy that is correct for a digest-pinned image, and Helm's <code>app.kubernetes.io/instance</code> labelling) are tuned to <code>ignore</code> in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/charts/actions-gateway/polaris.yaml"><code>charts/actions-gateway/polaris.yaml</code></a>, each with a justifying comment.
   <strong>Never relax a <code>danger</code> check to silence a finding — fix the chart instead</strong> (secure-by-default).</li>
 <li><strong>Run it yourself.</strong> <code>make polaris-scan</code> (needs <code>helm</code> and <code>polaris</code> on <code>PATH</code>) runs the exact CI gate locally.
   It renders with a placeholder image digest so the audit reflects the production, digest-pinned posture — a digest is also required for the chart to render at all (an empty digest on any of the four images — <code>gmc</code>/<code>agc</code>/<code>proxy</code>/<code>wrapper</code> — fails the render; <code>make manifest-validate</code> asserts each rejection), so the placeholder cannot mask a fail-open default.</li>
@@ -4727,7 +4850,7 @@ Those are the province of the <a href="https://www.cisecurity.org/benchmark/kube
   If your node-local-dns cache listens on a non-default address <em>outside</em> <code>169.254.0.0/16</code>, set the <code>EgressProxy</code>'s <code>spec.managedNetworkPolicy: false</code> and supply your own DNS egress rule, or add an additive NetworkPolicy — see <a href="#tenant-egress-posture--deliberate-widening">Tenant egress posture &amp; deliberate widening</a>.</li>
 <li><strong>Findings that don't apply</strong> (managed control plane hides the file, a check for a component you don't run) — record the justification alongside the cluster's onboarding ticket.</li>
 </ul>
-<p>The goal is <strong>zero critical (<code>[FAIL]</code>) findings that this stack depends on</strong> before the first production tenant (per <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/plan/milestone-5.md#3-posture-audit-kube-bench--polaris">milestone-5.md § 3</a>).</p>
+<p>The goal is <strong>zero critical (<code>[FAIL]</code>) findings that this stack depends on</strong> before the first production tenant (per <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/milestone-5.md#3-posture-audit-kube-bench--polaris">milestone-5.md § 3</a>).</p>
 <h2 id="keep-gags-control-plane-off-worker-nodes">Keep GAG's control plane off worker nodes<a class="headerlink" href="#keep-gags-control-plane-off-worker-nodes" title="Permanent link">&para;</a></h2>
 <p>A worker runs code from a workflow, so plan for one escaping its container onto the node.
 On that node it can read the credentials of every other pod there.
@@ -4834,7 +4957,7 @@ The cache and registry mirrors you install from <code>deploy/</code> have no ant
 <p>A tenant can set <code>spec.scheduling</code> on its own <code>ActionsGateway</code> and <code>EgressProxy</code> (<a href="#pinning-a-tenants-proxy-pool-to-its-egress-ip-specscheduling">why it is tenant-settable</a>), so a tenant can move its own AGC onto the worker pool or off the system pool.
 If tenants author those objects, enforce the placement at admission rather than trusting it.
 The <a href="../admission-policies/#governing-where-gag-pods-schedule">placement policy samples</a> pin <em>every</em> pod in a tenant namespace to one pool, which puts the tenant's AGC and proxy on the same nodes as its workers.
-Do not use them as written with separate pools; splitting them into per-component pins is <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/queue/Q1345.md">Q1345</a>.</p>
+Do not use them as written with separate pools; splitting them into per-component pins is <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/queue/Q1345.md">Q1345</a>.</p>
 <p>This matters most for the <code>privileged-dind</code> template, where an escape lands directly on the host (<a href="../runner-template-library/">choosing a template</a>).
 Kata narrows the risk without removing it, because a guest-to-host escape lands on the same node.</p>
 <h3 id="the-exception-node-layer-image-clients">The exception: node-layer image clients<a class="headerlink" href="#the-exception-node-layer-image-clients" title="Permanent link">&para;</a></h3>
@@ -4906,6 +5029,28 @@ The pod isolation described above is untouched; what is unbounded is the intake.
 That is deliberate: the fallback would widen the boundary at the moment the name was mistyped.</p>
 <p>Onboarding walkthrough and failure modes: <a href="../tenant-onboarding/#bind-a-runner-set-to-a-github-runner-group">tenant onboarding</a>.
 Threat-model rationale: <a href="../../design/05-security/">design 5.2</a>.</p>
+<h3 id="retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted">Retire a scale set when its runner set is renamed or deleted<a class="headerlink" href="#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted" title="Permanent link">&para;</a></h3>
+<p>Changing a set's first <code>runnerLabel</code>, or deleting the <code>RunnerSet</code>, leaves its scale set registered at GitHub: GAG never deletes one.
+Admission releases the name as soon as the change is stored, so another tenant whose gateway binds the same org, enterprise, or repo can claim that label, and its AGC adopts the old scale set by name instead of creating one.
+The adopting tenant then receives:</p>
+<ul>
+<li><strong>jobs still queued on the old scale set</strong>, from workflows that name the old label;</li>
+<li><strong>the old scale set's runner group</strong>, when the adopting set declares no <code>runnerGroup</code>, so the repositories that group admits keep routing jobs into the new tenant's namespace.</li>
+</ul>
+<p>Retiring the old scale set is the operator step that prevents this.
+Do it before anyone else can claim the name, for every rename and every deleted set:</p>
+<ol>
+<li><strong>Move every workflow off the old label</strong>, and let the old label's queued and running jobs finish.
+   Do not skip this: deleting a scale set leaves its queued jobs queued, and the next scale set created under the same name receives them, whichever tenant creates it (<a href="../../design/05-security/#cross-tenant-job-acquisition-via-a-shared-scale-set-name">design 5.2</a>).</li>
+<li><strong>Delete the old scale set at GitHub.</strong> The scale-set API is not reachable with <code>gh</code>; the probe's cleanup mode lists and deletes scale sets with the gateway's GitHub App credentials, from a checkout of this repository.
+   <code>PROBE_SCALESET_NAME</code> selects one scale set by its exact name, and <code>PROBE_SCALESET_DRY_RUN=true</code> reports what would be deleted without deleting it:</li>
+</ol>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="nv">GITHUB_APP_ID</span><span class="o">=</span>…<span class="w"> </span><span class="nv">GITHUB_APP_INSTALLATION_ID</span><span class="o">=</span>…<span class="w"> </span><span class="nv">GITHUB_APP_PRIVATE_KEY</span><span class="o">=</span>/path/to/key.pem<span class="w"> </span><span class="nv">GITHUB_ORG_URL</span><span class="o">=</span>https://github.com/&lt;org&gt;<span class="w"> </span><span class="nv">PROBE_SCALESET_TEST</span><span class="o">=</span><span class="nb">true</span><span class="w"> </span><span class="nv">PROBE_SCALESET_CLEANUP</span><span class="o">=</span><span class="nb">true</span><span class="w"> </span><span class="nv">PROBE_SCALESET_NAME</span><span class="o">=</span>&lt;old-first-label&gt;<span class="w"> </span><span class="nv">PROBE_SCALESET_DRY_RUN</span><span class="o">=</span><span class="nb">true</span><span class="w"> </span>go<span class="w"> </span>run<span class="w"> </span>-C<span class="w"> </span>cmd/probe<span class="w"> </span>.
+</code></pre></div>
+<p>Check that the <code>WOULD DELETE</code> line names only the old label, then run it again without <code>PROBE_SCALESET_DRY_RUN</code> to delete it.
+   Leave <code>PROBE_SCALESET_PRUNE_PREFIX</code> unset: a prefix also matches every longer label that starts with it, another tenant's included.</p>
+<p><strong>Bind every set to a runner group as well.</strong> A set that declares <code>runnerGroup</code>, or inherits <code>defaultRunnerGroup</code>, moves an adopted scale set into its own group, so a name another tenant gave up cannot bring that tenant's group with it.
+The queued jobs are not covered by this; only draining them in step 1 does.</p>
 <h3 id="fork-pull-requests-choose-their-own-runner-label">Fork pull requests choose their own runner label<a class="headerlink" href="#fork-pull-requests-choose-their-own-runner-label" title="Permanent link">&para;</a></h3>
 <p>A <code>pull_request</code> run executes the pull request's merge commit (<code>refs/pull/N/merge</code>), whose workflow file carries the fork's edits, so a fork can rewrite <code>runs-on</code> to name any label your runner group admits for that repository.
 Routing fork jobs to an untrusted runner set by label is therefore a convention, not a control.
@@ -4955,30 +5100,30 @@ See <a href="../service-mesh-coexistence/">Running GAG Alongside a Service Mesh<
 <li><code>actions-gateway/component: workload</code> — every worker (and the AGC) in the tenant</li>
 <li><code>actions-gateway.com/runner-set: &lt;name&gt;</code> — workers of one specific <code>RunnerSet</code></li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="c1"># Applied by a platform admin (requires NetworkPolicy write in the tenant</span>
-<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="c1"># namespace) — grants ONE runner type extra egress. CIDR + port + protocol.</span>
-<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">networking.k8s.io/v1</span>
-<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">NetworkPolicy</span>
-<a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a><span class="nt">metadata</span><span class="p">:</span>
-<a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">gpu-builders-extra-egress</span>
-<a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">team-a</span>
-<a id="__codelineno-12-8" name="__codelineno-12-8" href="#__codelineno-12-8"></a><span class="nt">spec</span><span class="p">:</span>
-<a id="__codelineno-12-9" name="__codelineno-12-9" href="#__codelineno-12-9"></a><span class="w">  </span><span class="nt">podSelector</span><span class="p">:</span>
-<a id="__codelineno-12-10" name="__codelineno-12-10" href="#__codelineno-12-10"></a><span class="w">    </span><span class="nt">matchLabels</span><span class="p">:</span>
-<a id="__codelineno-12-11" name="__codelineno-12-11" href="#__codelineno-12-11"></a><span class="w">      </span><span class="nt">actions-gateway/component</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">workload</span>
-<a id="__codelineno-12-12" name="__codelineno-12-12" href="#__codelineno-12-12"></a><span class="w">      </span><span class="nt">actions-gateway.com/runner-set</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">gpu-builders</span><span class="w">   </span><span class="c1"># omit this line for tenant-wide</span>
-<a id="__codelineno-12-13" name="__codelineno-12-13" href="#__codelineno-12-13"></a><span class="w">  </span><span class="nt">policyTypes</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">Egress</span><span class="p p-Indicator">]</span>
-<a id="__codelineno-12-14" name="__codelineno-12-14" href="#__codelineno-12-14"></a><span class="w">  </span><span class="nt">egress</span><span class="p">:</span>
-<a id="__codelineno-12-15" name="__codelineno-12-15" href="#__codelineno-12-15"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">to</span><span class="p">:</span>
-<a id="__codelineno-12-16" name="__codelineno-12-16" href="#__codelineno-12-16"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">ipBlock</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">cidr</span><span class="p">:</span><span class="w"> </span><span class="nv">10.50.0.0/24</span><span class="p p-Indicator">}</span><span class="w">            </span><span class="c1"># internal registry / artifact store</span>
-<a id="__codelineno-12-17" name="__codelineno-12-17" href="#__codelineno-12-17"></a><span class="w">      </span><span class="nt">ports</span><span class="p">:</span>
-<a id="__codelineno-12-18" name="__codelineno-12-18" href="#__codelineno-12-18"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">protocol</span><span class="p">:</span><span class="w"> </span><span class="nv">TCP</span><span class="p p-Indicator">,</span><span class="nt"> port</span><span class="p">:</span><span class="w"> </span><span class="nv">443</span><span class="p p-Indicator">}</span>
-<a id="__codelineno-12-19" name="__codelineno-12-19" href="#__codelineno-12-19"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">protocol</span><span class="p">:</span><span class="w"> </span><span class="nv">TCP</span><span class="p p-Indicator">,</span><span class="nt"> port</span><span class="p">:</span><span class="w"> </span><span class="nv">5432</span><span class="p p-Indicator">}</span><span class="w">              </span><span class="c1"># e.g. Postgres</span>
-<a id="__codelineno-12-20" name="__codelineno-12-20" href="#__codelineno-12-20"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">to</span><span class="p">:</span>
-<a id="__codelineno-12-21" name="__codelineno-12-21" href="#__codelineno-12-21"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">ipBlock</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">cidr</span><span class="p">:</span><span class="w"> </span><span class="nv">10.50.0.53/32</span><span class="p p-Indicator">}</span><span class="w">           </span><span class="c1"># custom DNS resolver</span>
-<a id="__codelineno-12-22" name="__codelineno-12-22" href="#__codelineno-12-22"></a><span class="w">      </span><span class="nt">ports</span><span class="p">:</span>
-<a id="__codelineno-12-23" name="__codelineno-12-23" href="#__codelineno-12-23"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">protocol</span><span class="p">:</span><span class="w"> </span><span class="nv">UDP</span><span class="p p-Indicator">,</span><span class="nt"> port</span><span class="p">:</span><span class="w"> </span><span class="nv">53</span><span class="p p-Indicator">}</span>
-<a id="__codelineno-12-24" name="__codelineno-12-24" href="#__codelineno-12-24"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">protocol</span><span class="p">:</span><span class="w"> </span><span class="nv">TCP</span><span class="p p-Indicator">,</span><span class="nt"> port</span><span class="p">:</span><span class="w"> </span><span class="nv">53</span><span class="p p-Indicator">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="c1"># Applied by a platform admin (requires NetworkPolicy write in the tenant</span>
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="c1"># namespace) — grants ONE runner type extra egress. CIDR + port + protocol.</span>
+<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">networking.k8s.io/v1</span>
+<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">NetworkPolicy</span>
+<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a><span class="nt">metadata</span><span class="p">:</span>
+<a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">gpu-builders-extra-egress</span>
+<a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">team-a</span>
+<a id="__codelineno-13-8" name="__codelineno-13-8" href="#__codelineno-13-8"></a><span class="nt">spec</span><span class="p">:</span>
+<a id="__codelineno-13-9" name="__codelineno-13-9" href="#__codelineno-13-9"></a><span class="w">  </span><span class="nt">podSelector</span><span class="p">:</span>
+<a id="__codelineno-13-10" name="__codelineno-13-10" href="#__codelineno-13-10"></a><span class="w">    </span><span class="nt">matchLabels</span><span class="p">:</span>
+<a id="__codelineno-13-11" name="__codelineno-13-11" href="#__codelineno-13-11"></a><span class="w">      </span><span class="nt">actions-gateway/component</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">workload</span>
+<a id="__codelineno-13-12" name="__codelineno-13-12" href="#__codelineno-13-12"></a><span class="w">      </span><span class="nt">actions-gateway.com/runner-set</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">gpu-builders</span><span class="w">   </span><span class="c1"># omit this line for tenant-wide</span>
+<a id="__codelineno-13-13" name="__codelineno-13-13" href="#__codelineno-13-13"></a><span class="w">  </span><span class="nt">policyTypes</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">Egress</span><span class="p p-Indicator">]</span>
+<a id="__codelineno-13-14" name="__codelineno-13-14" href="#__codelineno-13-14"></a><span class="w">  </span><span class="nt">egress</span><span class="p">:</span>
+<a id="__codelineno-13-15" name="__codelineno-13-15" href="#__codelineno-13-15"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">to</span><span class="p">:</span>
+<a id="__codelineno-13-16" name="__codelineno-13-16" href="#__codelineno-13-16"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">ipBlock</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">cidr</span><span class="p">:</span><span class="w"> </span><span class="nv">10.50.0.0/24</span><span class="p p-Indicator">}</span><span class="w">            </span><span class="c1"># internal registry / artifact store</span>
+<a id="__codelineno-13-17" name="__codelineno-13-17" href="#__codelineno-13-17"></a><span class="w">      </span><span class="nt">ports</span><span class="p">:</span>
+<a id="__codelineno-13-18" name="__codelineno-13-18" href="#__codelineno-13-18"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">protocol</span><span class="p">:</span><span class="w"> </span><span class="nv">TCP</span><span class="p p-Indicator">,</span><span class="nt"> port</span><span class="p">:</span><span class="w"> </span><span class="nv">443</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-13-19" name="__codelineno-13-19" href="#__codelineno-13-19"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">protocol</span><span class="p">:</span><span class="w"> </span><span class="nv">TCP</span><span class="p p-Indicator">,</span><span class="nt"> port</span><span class="p">:</span><span class="w"> </span><span class="nv">5432</span><span class="p p-Indicator">}</span><span class="w">              </span><span class="c1"># e.g. Postgres</span>
+<a id="__codelineno-13-20" name="__codelineno-13-20" href="#__codelineno-13-20"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">to</span><span class="p">:</span>
+<a id="__codelineno-13-21" name="__codelineno-13-21" href="#__codelineno-13-21"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">ipBlock</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">cidr</span><span class="p">:</span><span class="w"> </span><span class="nv">10.50.0.53/32</span><span class="p p-Indicator">}</span><span class="w">           </span><span class="c1"># custom DNS resolver</span>
+<a id="__codelineno-13-22" name="__codelineno-13-22" href="#__codelineno-13-22"></a><span class="w">      </span><span class="nt">ports</span><span class="p">:</span>
+<a id="__codelineno-13-23" name="__codelineno-13-23" href="#__codelineno-13-23"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">protocol</span><span class="p">:</span><span class="w"> </span><span class="nv">UDP</span><span class="p p-Indicator">,</span><span class="nt"> port</span><span class="p">:</span><span class="w"> </span><span class="nv">53</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-13-24" name="__codelineno-13-24" href="#__codelineno-13-24"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">protocol</span><span class="p">:</span><span class="w"> </span><span class="nv">TCP</span><span class="p p-Indicator">,</span><span class="nt"> port</span><span class="p">:</span><span class="w"> </span><span class="nv">53</span><span class="p p-Indicator">}</span>
 </code></pre></div>
 <p><strong>This is a deliberate, documented trade-off, not a routine knob.</strong> Egress to the listed destinations leaves with the worker's own pod IP and therefore <strong>bypasses the per-tenant proxy egress-IP attribution</strong> for those flows.
 Untrusted job code (e.g. fork-PR workflows) can use any hole you open, so:</p>
@@ -5027,16 +5172,16 @@ If your cluster enforces DNS-based egress, you can instead have the GMC express 
   The tenant does <strong>not</strong> name Cilium/Calico/GKE.</li>
 <li><strong>The operator picks the mechanism</strong>, once per cluster, via the GMC <code>--fqdn-policy-backend</code> flag (chart: <code>fqdnPolicyBackend</code>).</li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions-gateway.com/v2</span>
-<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">EgressProxy</span>
-<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="nt">metadata</span><span class="p">:</span>
-<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">shared</span>
-<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">team-a</span>
-<a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a><span class="nt">spec</span><span class="p">:</span>
-<a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a><span class="w">  </span><span class="nt">egressPolicyMode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">FQDN</span><span class="w">   </span><span class="c1"># intent only; default is CIDR</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions-gateway.com/v2</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">EgressProxy</span>
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="nt">metadata</span><span class="p">:</span>
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">shared</span>
+<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">team-a</span>
+<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a><span class="nt">spec</span><span class="p">:</span>
+<a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a><span class="w">  </span><span class="nt">egressPolicyMode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">FQDN</span><span class="w">   </span><span class="c1"># intent only; default is CIDR</span>
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="c1"># values.yaml — the platform operator picks how FQDN intent is enforced, cluster-wide.</span>
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="nt">fqdnPolicyBackend</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cilium</span><span class="w">   </span><span class="c1"># none (default) | cilium | calico | gke</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="c1"># values.yaml — the platform operator picks how FQDN intent is enforced, cluster-wide.</span>
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="nt">fqdnPolicyBackend</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cilium</span><span class="w">   </span><span class="c1"># none (default) | cilium | calico | gke</span>
 </code></pre></div>
 <p><strong>Operator backend selector (<code>--fqdn-policy-backend</code>):</strong></p>
 <table>
@@ -5092,7 +5237,7 @@ Reasoning and the pre-upgrade check: <a href="../v1alpha1-deprecation/#the-ciliu
 <p><strong>Managed "Cilium" platforms usually do NOT accept the <code>cilium</code> backend.</strong> The CRD test is literal: <code>kubectl get crd ciliumnetworkpolicies.cilium.io</code> must succeed.
 <strong>GKE Dataplane V2's managed Cilium does not install it</strong> (dropped since GKE 1.21.5-gke.1300) — use <code>--fqdn-policy-backend=gke</code> there, not <code>cilium</code>.
 If a selected backend's CRD is absent, the GMC's apply fails loudly and the <code>EgressProxy</code> goes <code>Degraded</code>; GitHub egress stays <strong>denied</strong> (the base NetworkPolicy default-denies it), never silently opened.
-The still-deferred cluster-scoped backends (AKS <code>CiliumClusterwideNetworkPolicy</code>, EKS <code>ClusterNetworkPolicy</code>) and OpenShift OVN <code>EgressFirewall</code> are tracked in the <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/plan/q245-fqdn-intent-backend-split.md">Q245 plan</a>.</p>
+The still-deferred cluster-scoped backends (AKS <code>CiliumClusterwideNetworkPolicy</code>, EKS <code>ClusterNetworkPolicy</code>) and OpenShift OVN <code>EgressFirewall</code> are tracked in the <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/q245-fqdn-intent-backend-split.md">Q245 plan</a>.</p>
 <p><strong>The <code>gke</code> backend is additive-allow, so the base NetworkPolicy is load-bearing.</strong> Unlike Cilium/Calico policies (which are self-default-denying), a GKE <code>FQDNNetworkPolicy</code> only <em>adds</em> an allow — it is a union with any NetworkPolicy on the same pod, not a default-deny.
 GAG's fail-closed guarantee therefore depends on the base standard NetworkPolicy (always emitted, GitHub-CIDR rule dropped in FQDN mode) staying present: the FQDN object widens the union to permit GitHub, and if it is absent or unenforced, GitHub egress stays denied by the base NP.
 <strong><code>gke</code>-backend enforcement is not yet live-validated on a real GKE cluster</strong> (see the Q245 plan's live-validation follow-up); also note GKE's ~50-IP-per-FQDN resolution ceiling can intermittently drop egress for a wide wildcard like <code>*.blob.core.windows.net</code> under load — reserve FQDN egress for what an in-cluster caching mirror can't proxy.</p>
@@ -5104,29 +5249,70 @@ Confirm your CNI actually enforces DNS-based egress before relying on it (see th
 <p>FQDN mode is currently a v2 <code>EgressProxy</code> feature (the shared-egress surface).
 Direct-egress (proxy-less) gateways stay on the CIDR path; if you need FQDN egress there, use the <code>managedNetworkPolicy: false</code> hand-off above.</p>
 </blockquote>
+<h3 id="what-default-deny-egress-does-not-stop">What default-deny egress does not stop<a class="headerlink" href="#what-default-deny-egress-does-not-stop" title="Permanent link">&para;</a></h3>
+<p>Default-deny keeps a worker off the public internet and the cloud metadata server.
+It does not stop a job sending data to places GitHub itself has to reach, or to any destination you allowlist that other people can also write to.
+Each limit below says what closes it, or how far it can be narrowed.</p>
+<p><strong>GitHub is an exfiltration channel.</strong> A runner has to reach GitHub, so data a job can read can leave in its workflow log, in a pull request comment, or in a push to any repository its token can write.
+The prt-scan campaign (March to April 2026) worked this way: a fork's pull request ran under <code>pull_request_target</code> with the base repository's secrets, and printed them to workflow logs and posted them as pull request comments (<a href="https://www.wiz.io/blog/six-accounts-one-actor-inside-the-prt-scan-supply-chain-campaign">Wiz's write-up</a>).
+No network rule closes this, because the destination is the one the runner exists to reach.
+What bounds it is what the job can read:</p>
+<ul>
+<li>Never let a <code>pull_request_target</code> workflow check out and run the pull request's code: that trigger runs with the base repository's secrets, and no cluster setting refuses it, <code>spec.forkPullRequests</code> included (<a href="#fork-pull-requests-choose-their-own-runner-label">fork pull requests</a>).</li>
+<li>Grant <code>GITHUB_TOKEN</code> the least <code>permissions:</code> each workflow needs, so a leaked token cannot push.</li>
+<li>The Kata tight-egress posture lists the same limit (<a href="../kata-dind-workloads/#what-this-posture-does-not-cover">what it does not cover</a>).</li>
+</ul>
+<p><strong>GitHub's published ranges include Azure addresses anyone can rent.</strong> In the default CIDR mode, the ranges GitHub publishes for Actions cover most of Azure's public address space in 14 regions, so a worker can reach an endpoint an attacker rents there.
+The <a href="#expressing-github-egress-by-fqdn-the-egresspolicymode-opt-in">FQDN opt-in</a> narrows the allowlist to GitHub's hostnames, but one of them is <code>*.blob.core.windows.net</code>, because Actions keeps its results, caches and artifacts in Azure Blob Storage.
+That wildcard matches every storage account, and anyone can create one.
+Neither mode can drop these destinations without breaking the runner.
+Use FQDN mode where your CNI can enforce it, since it admits storage accounts by name rather than every address in GitHub's Azure ranges.
+The measured bound, what is and is not probed, and the planned narrowing to GitHub's own storage accounts (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/queue/Q1350.md">Q1350</a>) are in <a href="../../design/05-security/#worker-exfiltration-to-azure-hosted-endpoints-inside-githubs-published-ranges">the threat model</a>.</p>
+<p><strong>A public registry on the allowlist is open in both directions.</strong> A job that pulls from a public registry such as Docker Hub needs a platform admin to <a href="#how-the-allowlist-works">allowlist</a> it, and that is not recommended.
+Every account on a public registry shares one hostname, and a network rule that cannot see inside TLS cannot tell one account's repository from another's.
+Allowlisting <code>docker.io</code> admits an attacker's own repository there, to pull a payload from or push stolen data to.
+The tighter answer is the pull-through mirror: one instance per upstream, pinned to that upstream in its pod spec, refusing uploads (<a href="#prefer-an-in-cluster-caching-mirror-first">Prefer an in-cluster caching mirror first</a>).
+It ships as manifests you apply in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/deploy/registry-mirror/README.md"><code>deploy/registry-mirror/</code></a>, not as the default; the <a href="../kata-dind-workloads/#untrusted-pull-requests--the-tight-egress-posture">tight-egress posture</a> is the measured recipe.</p>
+<p><strong>Publishing an image from CI needs registry egress, which the mirror cannot give.</strong> A mirror refuses uploads, so a push needs the registry on the allowlist, and the paragraph above applies: allowlisting <code>ghcr.io</code> admits every account's packages, not just yours.
+GAG does not ship a publishing recipe.
+These steps keep that egress off the jobs most likely to misuse it:</p>
+<ol>
+<li><strong>Publish from a namespace of its own.</strong> Put the publishing <code>RunnerSet</code> under its own <code>ActionsGateway</code> and <code>EgressProxy</code> in a dedicated namespace, and request the registry in that <code>EgressProxy</code>'s <code>destinationFQDNs</code> only, which requires <code>egressPolicyMode: FQDN</code> on it.
+   Leave that pool's <code>spec.sharing.allowedNamespaces</code> empty: each namespace it lists can reach the pool too.
+   A second <code>RunnerSet</code> with its own <code>proxyRef</code> in a shared namespace is not enough: the managed policies let every worker in a namespace reach every proxy pool in it, so a pull request job there could send its traffic through the publishing pool.
+   The platform allowlist (<code>--allowed-egress-fqdns</code>) is cluster-wide, and <code>EgressProxy</code> is tenant-authorable, so once the registry is allowlisted any tenant can request it; restrict who may write <code>EgressProxy</code> objects if that matters to you.</li>
+<li><strong>Run only trusted triggers there.</strong> Bind the set to a <a href="#job-intake-bind-every-tenant-to-a-github-runner-group">runner group</a> that admits only the repositories that publish, and leave <code>spec.forkPullRequests</code> at its refusing default.
+   A same-repository pull request can still name the set's label in <code>runs-on</code>, so GitHub's selected-workflows restriction on the runner group (documented for Enterprise Cloud and Server only) is what limits it to the publishing workflow on the default branch or a tag.</li>
+<li><strong>Split the build from the push.</strong> The build job runs the repository's own scripts and dependencies on a set with no registry egress, pulling base images through the mirror, and uploads the image as an artifact.
+   A second job on the publishing set downloads it and runs only a pinned push step, so no build dependency ever runs where the registry is reachable.</li>
+<li><strong>Use short-lived credentials scoped to one repository.</strong> For GHCR, <code>GITHUB_TOKEN</code> with <code>permissions: packages: write</code> in the push job alone; a package that already exists must grant the repository write access in its Actions access settings.
+   For a cloud registry, OpenID Connect (OIDC) federation to a role that can push to one repository; the cloud's token-exchange endpoint then needs allowlisting on the publishing pool too.</li>
+<li><strong>Optionally, hold the credential in a push proxy.</strong> An in-cluster proxy that holds the registry credential and forwards only to your repository path keeps both the credential and the other accounts' repositories out of the job's reach.
+   GAG does not ship one.</li>
+</ol>
 <h3 id="pinning-a-tenants-proxy-pool-to-its-egress-ip-specscheduling">Pinning a tenant's proxy pool to its egress IP: <code>spec.scheduling</code><a class="headerlink" href="#pinning-a-tenants-proxy-pool-to-its-egress-ip-specscheduling" title="Permanent link">&para;</a></h3>
 <p>A per-tenant egress IP is realized <em>below</em> Kubernetes: a node pool whose egress path (a per-range cloud NAT gateway, a dedicated subnet, a SNAT-ing gateway node) owns that IP.
 So the pod's <strong>node</strong> decides which IP its traffic leaves by, and pinning the tenant's proxy pool to the tenant's node pool is what binds the two.
 This is the egress pool of the <a href="#recommended-separate-pools-for-the-control-plane-egress-and-workers">recommended topology</a>.</p>
 <p><code>EgressProxy.spec.scheduling</code> carries the standard <code>nodeSelector</code>, <code>tolerations</code>, <code>affinity</code>, <code>topologySpreadConstraints</code>, and <code>priorityClassName</code>; <code>ActionsGateway.spec.scheduling</code> does the same for the AGC control-plane pod.
 (Worker pods have always had the full surface via <code>RunnerTemplate.spec.podTemplate</code>.)</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions-gateway.com/v2</span>
-<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">EgressProxy</span>
-<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="nt">metadata</span><span class="p">:</span>
-<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">shared</span>
-<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tenant-a</span>
-<a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a><span class="nt">spec</span><span class="p">:</span>
-<a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a><span class="w">  </span><span class="nt">minReplicas</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
-<a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a><span class="w">  </span><span class="nt">scheduling</span><span class="p">:</span>
-<a id="__codelineno-15-9" name="__codelineno-15-9" href="#__codelineno-15-9"></a><span class="w">    </span><span class="c1"># Pin to tenant-a's node pool -&gt; tenant-a's Cloud NAT -&gt; tenant-a's egress IP.</span>
-<a id="__codelineno-15-10" name="__codelineno-15-10" href="#__codelineno-15-10"></a><span class="w">    </span><span class="nt">nodeSelector</span><span class="p">:</span>
-<a id="__codelineno-15-11" name="__codelineno-15-11" href="#__codelineno-15-11"></a><span class="w">      </span><span class="nt">cloud.google.com/gke-nodepool</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">pool-tenant-a</span>
-<a id="__codelineno-15-12" name="__codelineno-15-12" href="#__codelineno-15-12"></a><span class="w">    </span><span class="c1"># Tolerate the taint that keeps other workloads off that pool.</span>
-<a id="__codelineno-15-13" name="__codelineno-15-13" href="#__codelineno-15-13"></a><span class="w">    </span><span class="nt">tolerations</span><span class="p">:</span>
-<a id="__codelineno-15-14" name="__codelineno-15-14" href="#__codelineno-15-14"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">key</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dedicated</span>
-<a id="__codelineno-15-15" name="__codelineno-15-15" href="#__codelineno-15-15"></a><span class="w">        </span><span class="nt">operator</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Equal</span>
-<a id="__codelineno-15-16" name="__codelineno-15-16" href="#__codelineno-15-16"></a><span class="w">        </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tenant-a</span>
-<a id="__codelineno-15-17" name="__codelineno-15-17" href="#__codelineno-15-17"></a><span class="w">        </span><span class="nt">effect</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">NoSchedule</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions-gateway.com/v2</span>
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">EgressProxy</span>
+<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="nt">metadata</span><span class="p">:</span>
+<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">shared</span>
+<a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tenant-a</span>
+<a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a><span class="nt">spec</span><span class="p">:</span>
+<a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a><span class="w">  </span><span class="nt">minReplicas</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
+<a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a><span class="w">  </span><span class="nt">scheduling</span><span class="p">:</span>
+<a id="__codelineno-16-9" name="__codelineno-16-9" href="#__codelineno-16-9"></a><span class="w">    </span><span class="c1"># Pin to tenant-a's node pool -&gt; tenant-a's Cloud NAT -&gt; tenant-a's egress IP.</span>
+<a id="__codelineno-16-10" name="__codelineno-16-10" href="#__codelineno-16-10"></a><span class="w">    </span><span class="nt">nodeSelector</span><span class="p">:</span>
+<a id="__codelineno-16-11" name="__codelineno-16-11" href="#__codelineno-16-11"></a><span class="w">      </span><span class="nt">cloud.google.com/gke-nodepool</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">pool-tenant-a</span>
+<a id="__codelineno-16-12" name="__codelineno-16-12" href="#__codelineno-16-12"></a><span class="w">    </span><span class="c1"># Tolerate the taint that keeps other workloads off that pool.</span>
+<a id="__codelineno-16-13" name="__codelineno-16-13" href="#__codelineno-16-13"></a><span class="w">    </span><span class="nt">tolerations</span><span class="p">:</span>
+<a id="__codelineno-16-14" name="__codelineno-16-14" href="#__codelineno-16-14"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">key</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dedicated</span>
+<a id="__codelineno-16-15" name="__codelineno-16-15" href="#__codelineno-16-15"></a><span class="w">        </span><span class="nt">operator</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Equal</span>
+<a id="__codelineno-16-16" name="__codelineno-16-16" href="#__codelineno-16-16"></a><span class="w">        </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tenant-a</span>
+<a id="__codelineno-16-17" name="__codelineno-16-17" href="#__codelineno-16-17"></a><span class="w">        </span><span class="nt">effect</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">NoSchedule</span>
 </code></pre></div>
 <p><strong>Anti-affinity precedence.</strong> The GMC stamps a <strong>required</strong> cross-node <code>podAntiAffinity</code> on every proxy pool, so replicas land on distinct nodes and one node failure cannot take the pool down.
 Composition with <code>spec.scheduling.affinity</code>:</p>
@@ -5154,22 +5340,22 @@ Composition with <code>spec.scheduling.affinity</code>:</p>
 </table>
 <p>That last row is the escape hatch a <strong>single-node tenant pool</strong> needs: the required built-in term would otherwise strand every replica after the first in <code>Pending</code>.
 Either opt out of spreading explicitly —</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="nt">spec</span><span class="p">:</span>
-<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="w">  </span><span class="nt">scheduling</span><span class="p">:</span>
-<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="w">    </span><span class="nt">affinity</span><span class="p">:</span>
-<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a><span class="w">      </span><span class="nt">podAntiAffinity</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{}</span><span class="w">   </span><span class="c1"># explicit empty: no spreading at all</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="nt">spec</span><span class="p">:</span>
+<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="w">  </span><span class="nt">scheduling</span><span class="p">:</span>
+<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a><span class="w">    </span><span class="nt">affinity</span><span class="p">:</span>
+<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a><span class="w">      </span><span class="nt">podAntiAffinity</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{}</span><span class="w">   </span><span class="c1"># explicit empty: no spreading at all</span>
 </code></pre></div>
 <p>— or set <code>minReplicas: 1</code>.
 A soft spread (<code>preferredDuringScheduling…</code>) is the middle ground: it prefers distinct nodes but still schedules on a one-node pool.</p>
 <p><strong>Spreading across zones: <code>topologySpreadConstraints</code>.</strong> For zonal (or any failure-domain) spread, use <code>spec.scheduling.topologySpreadConstraints</code> — the modern successor to the cross-node <code>podAntiAffinity</code>, able to express "spread across zones, tolerate a skew of 1" that anti-affinity cannot:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="nt">spec</span><span class="p">:</span>
-<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="w">  </span><span class="nt">scheduling</span><span class="p">:</span>
-<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a><span class="w">    </span><span class="nt">topologySpreadConstraints</span><span class="p">:</span>
-<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">maxSkew</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
-<a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a><span class="w">        </span><span class="nt">topologyKey</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">topology.kubernetes.io/zone</span>
-<a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a><span class="w">        </span><span class="nt">whenUnsatisfiable</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ScheduleAnyway</span>
-<a id="__codelineno-17-7" name="__codelineno-17-7" href="#__codelineno-17-7"></a><span class="w">        </span><span class="nt">labelSelector</span><span class="p">:</span>
-<a id="__codelineno-17-8" name="__codelineno-17-8" href="#__codelineno-17-8"></a><span class="w">          </span><span class="nt">matchLabels</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> app</span><span class="p">:</span><span class="w"> </span><span class="nv">proxy</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="nt">spec</span><span class="p">:</span>
+<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a><span class="w">  </span><span class="nt">scheduling</span><span class="p">:</span>
+<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a><span class="w">    </span><span class="nt">topologySpreadConstraints</span><span class="p">:</span>
+<a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">maxSkew</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+<a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a><span class="w">        </span><span class="nt">topologyKey</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">topology.kubernetes.io/zone</span>
+<a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a><span class="w">        </span><span class="nt">whenUnsatisfiable</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ScheduleAnyway</span>
+<a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a><span class="w">        </span><span class="nt">labelSelector</span><span class="p">:</span>
+<a id="__codelineno-18-8" name="__codelineno-18-8" href="#__codelineno-18-8"></a><span class="w">          </span><span class="nt">matchLabels</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> app</span><span class="p">:</span><span class="w"> </span><span class="nv">proxy</span><span class="w"> </span><span class="p p-Indicator">}</span>
 </code></pre></div>
 <p>Unlike <code>affinity</code>, this field <strong>composes</strong> with the built-in cross-node anti-affinity — it never replaces it.
 <code>podAntiAffinity: {}</code> stays the single opt-out for the built-in cross-node spread; <code>topologySpreadConstraints</code> adds a second axis on top.
@@ -5187,7 +5373,7 @@ It is a cluster-wide, cross-tenant preemption lever, not a choice about the tena
 <code>spec.scheduling.priorityClassName</code> raises these infra pods above best-effort workloads under node pressure.
 Because a <code>PriorityClass</code> is a cluster-wide preemption lever — and <code>system-*</code> classes are nameable from <em>any</em> namespace, not just <code>kube-system</code> — this field is gated against a <strong>separate, infra-only</strong> allowlist (<code>--allowed-infra-priority-classes</code>) that must stay <strong>disjoint</strong> from the worker allowlist.
 See <a href="#priority-classes-the-allowed-priority-classes-allowlist">Priority classes: the two allowlists</a>.</p>
-<p>The full per-tenant egress-IP reference architecture — cloud-by-cloud primitives, cost model, and the live-validated GKE recipe — is in the <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/plan/q243-egress-ip-reference-arch.md">Q243 plan</a>.</p>
+<p>The full per-tenant egress-IP reference architecture — cloud-by-cloud primitives, cost model, and the live-validated GKE recipe — is in the <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/q243-egress-ip-reference-arch.md">Q243 plan</a>.</p>
 <hr />
 <h2 id="worker-egress-destinations-the-egress-allowlist">Worker egress destinations: the egress allowlist<a class="headerlink" href="#worker-egress-destinations-the-egress-allowlist" title="Permanent link">&para;</a></h2>
 <p>By default a worker can reach <strong>only GitHub</strong> through its per-tenant egress proxy — the proxy pool's NetworkPolicy permits the GitHub endpoints and nothing else.
@@ -5205,11 +5391,11 @@ The egress allowlist (Q242 G.1) lets a <strong>platform admin</strong> open a sm
 <li><strong>Better behavior</strong> — caching cuts repeat fetches, survives upstream outages, and gives a single audit point.</li>
 </ul>
 <p>Per-ecosystem mirrors: <strong>Athens</strong> (Go module proxy), <strong>Verdaccio</strong> (npm), a registry <strong>pull-through cache</strong> (container images).
-Two of those are built here as reference manifests: <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/deploy/athens/README.md"><code>deploy/athens/</code></a> for Go modules, and <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/deploy/registry-mirror/README.md"><code>deploy/registry-mirror/</code></a> for container images.
+Two of those are built here as reference manifests: <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/deploy/athens/README.md"><code>deploy/athens/</code></a> for Go modules, and <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/deploy/registry-mirror/README.md"><code>deploy/registry-mirror/</code></a> for container images.
 The registry mirror is one <a href="https://github.com/distribution/distribution">CNCF Distribution</a> instance per upstream, shipped with the NetworkPolicies that make it a worker's only registry path.
 Both are dogfood-shaped; each README names the handful of cluster-specific values to retarget.
 With more than one tenant the registry mirror needs a topology decision as well as retargeting, one shared set or one per tenant: <a href="../kata-dind-workloads/#choosing-a-mirror-topology">Choosing a mirror topology</a>.
-Its opt-in Dragonfly back end shares layers peer to peer at a cost in trust: the mirrors stop verifying upstreams themselves and rely on the seed peer, and on the secrecy of its interception CA's key (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/deploy/registry-mirror/README.md#dragonfly-back-end">Dragonfly back end</a>).
+Its opt-in Dragonfly back end shares layers peer to peer at a cost in trust: the mirrors stop verifying upstreams themselves and rely on the seed peer, and on the secrecy of its interception CA's key (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/deploy/registry-mirror/README.md#dragonfly-back-end">Dragonfly back end</a>).
 Reserve the destination allowlist for what a mirror genuinely cannot proxy: a <em>specific</em> live cloud-provider API (<code>kms.&lt;region&gt;.amazonaws.com</code>, a Private-Google-Access CIDR like <code>199.36.153.8/30</code>), internal services reachable only by IP, and one-off stable endpoints.
 <strong>Never</strong> a wildcard like <code>*.googleapis.com</code> (it covers <code>storage.googleapis.com/&lt;any-bucket&gt;</code> and reopens broad exfil), and <strong>not</strong> the metadata/IMDS endpoint.</p>
 <p>The registry mirror is also the load-bearing half of the <strong>untrusted-pull-request posture</strong>: with every registry pull riding it, a tenant's allow-all egress policy can be deleted outright and a Kata worker's reachable set becomes cluster DNS, GitHub, and the mirror Services.
@@ -5228,22 +5414,22 @@ The <code>EgressProxy</code> is a tenant-authorable CR, so a tenant may <em>requ
 </ul>
 <p><strong>Both empty (the default) forbids every non-GitHub destination</strong> — the secure default.
 GitHub is always allowed implicitly; the lists only add.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="c1"># values.yaml — platform admin opens proxy.golang.org/sum.golang.org for Go builds.</span>
-<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a><span class="nt">allowedEgressFQDNs</span><span class="p">:</span>
-<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">golang.org</span><span class="w">          </span><span class="c1"># covers proxy.golang.org, sum.golang.org (subdomain match)</span>
-<a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a><span class="nt">allowedEgressCIDRs</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[]</span><span class="w">  </span><span class="c1"># none permitted</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="c1"># values.yaml — platform admin opens proxy.golang.org/sum.golang.org for Go builds.</span>
+<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a><span class="nt">allowedEgressFQDNs</span><span class="p">:</span>
+<a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">golang.org</span><span class="w">          </span><span class="c1"># covers proxy.golang.org, sum.golang.org (subdomain match)</span>
+<a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a><span class="nt">allowedEgressCIDRs</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[]</span><span class="w">  </span><span class="c1"># none permitted</span>
 </code></pre></div>
 <p>A tenant then requests the destination on their <code>EgressProxy</code>.
 FQDN destinations require an FQDN <code>egressPolicyMode</code> (the CRD rejects <code>destinationFQDNs</code> in CIDR mode, since the pod-egress layer expresses them as <code>toFQDNs</code> rules); CIDR destinations work in any mode:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions-gateway.com/v2</span>
-<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">EgressProxy</span>
-<a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a><span class="nt">metadata</span><span class="p">:</span>
-<a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">shared</span>
-<a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">team-a</span>
-<a id="__codelineno-19-6" name="__codelineno-19-6" href="#__codelineno-19-6"></a><span class="nt">spec</span><span class="p">:</span>
-<a id="__codelineno-19-7" name="__codelineno-19-7" href="#__codelineno-19-7"></a><span class="w">  </span><span class="nt">egressPolicyMode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">FQDN</span><span class="w">   </span><span class="c1"># requires an operator --fqdn-policy-backend</span>
-<a id="__codelineno-19-8" name="__codelineno-19-8" href="#__codelineno-19-8"></a><span class="w">  </span><span class="nt">destinationFQDNs</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">proxy.golang.org</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">sum.golang.org</span><span class="p p-Indicator">]</span><span class="w">   </span><span class="c1"># rejected unless covered by --allowed-egress-fqdns</span>
-<a id="__codelineno-19-9" name="__codelineno-19-9" href="#__codelineno-19-9"></a><span class="w">  </span><span class="nt">destinationCIDRs</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[]</span><span class="w">                                   </span><span class="c1"># rejected unless contained in --allowed-egress-cidrs</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions-gateway.com/v2</span>
+<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">EgressProxy</span>
+<a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a><span class="nt">metadata</span><span class="p">:</span>
+<a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">shared</span>
+<a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">team-a</span>
+<a id="__codelineno-20-6" name="__codelineno-20-6" href="#__codelineno-20-6"></a><span class="nt">spec</span><span class="p">:</span>
+<a id="__codelineno-20-7" name="__codelineno-20-7" href="#__codelineno-20-7"></a><span class="w">  </span><span class="nt">egressPolicyMode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">FQDN</span><span class="w">   </span><span class="c1"># requires an operator --fqdn-policy-backend</span>
+<a id="__codelineno-20-8" name="__codelineno-20-8" href="#__codelineno-20-8"></a><span class="w">  </span><span class="nt">destinationFQDNs</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">proxy.golang.org</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">sum.golang.org</span><span class="p p-Indicator">]</span><span class="w">   </span><span class="c1"># rejected unless covered by --allowed-egress-fqdns</span>
+<a id="__codelineno-20-9" name="__codelineno-20-9" href="#__codelineno-20-9"></a><span class="w">  </span><span class="nt">destinationCIDRs</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[]</span><span class="w">                                   </span><span class="c1"># rejected unless contained in --allowed-egress-cidrs</span>
 </code></pre></div>
 <p>The GMC then (1) adds the destinations to the proxy pool's egress policy — FQDNs to the CNI-native <code>toFQDNs</code>/<code>domains</code> set, CIDRs as <code>ipBlock</code> peers on the standard NetworkPolicy — and (2) injects them into the proxy's CONNECT allowlist so the proxy permits exactly the GitHub set plus these destinations (an <code>EgressProxy</code> with no extra destinations stays transport-only, unchanged).
 A denied CONNECT increments <code>actions_gateway_proxy_connect_denied_total</code>.</p>
@@ -5268,27 +5454,27 @@ One proxy pool can serve several namespaces (a platform-operated central pool, o
 <h3 id="consent-lives-on-the-provider">Consent lives on the provider<a class="headerlink" href="#consent-lives-on-the-provider" title="Permanent link">&para;</a></h3>
 <p>Naming a proxy from the consumer side authorizes nothing.
 The proxy owner lists the namespaces permitted to use it:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions-gateway.com/v2</span>
-<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">EgressProxy</span>
-<a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a><span class="nt">metadata</span><span class="p">:</span>
-<a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">shared-pool</span>
-<a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">platform-egress</span>
-<a id="__codelineno-20-6" name="__codelineno-20-6" href="#__codelineno-20-6"></a><span class="nt">spec</span><span class="p">:</span>
-<a id="__codelineno-20-7" name="__codelineno-20-7" href="#__codelineno-20-7"></a><span class="w">  </span><span class="nt">sharing</span><span class="p">:</span>
-<a id="__codelineno-20-8" name="__codelineno-20-8" href="#__codelineno-20-8"></a><span class="w">    </span><span class="nt">allowedNamespaces</span><span class="p">:</span>
-<a id="__codelineno-20-9" name="__codelineno-20-9" href="#__codelineno-20-9"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">team-a</span>
-<a id="__codelineno-20-10" name="__codelineno-20-10" href="#__codelineno-20-10"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">team-b</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions-gateway.com/v2</span>
+<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">EgressProxy</span>
+<a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a><span class="nt">metadata</span><span class="p">:</span>
+<a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">shared-pool</span>
+<a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">platform-egress</span>
+<a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a><span class="nt">spec</span><span class="p">:</span>
+<a id="__codelineno-21-7" name="__codelineno-21-7" href="#__codelineno-21-7"></a><span class="w">  </span><span class="nt">sharing</span><span class="p">:</span>
+<a id="__codelineno-21-8" name="__codelineno-21-8" href="#__codelineno-21-8"></a><span class="w">    </span><span class="nt">allowedNamespaces</span><span class="p">:</span>
+<a id="__codelineno-21-9" name="__codelineno-21-9" href="#__codelineno-21-9"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">team-a</span>
+<a id="__codelineno-21-10" name="__codelineno-21-10" href="#__codelineno-21-10"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">team-b</span>
 </code></pre></div>
 <p>A consumer then names the proxy and its namespace:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions-gateway.com/v2</span>
-<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ActionsGateway</span>
-<a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a><span class="nt">metadata</span><span class="p">:</span>
-<a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">gateway</span>
-<a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">team-a</span>
-<a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a><span class="nt">spec</span><span class="p">:</span>
-<a id="__codelineno-21-7" name="__codelineno-21-7" href="#__codelineno-21-7"></a><span class="w">  </span><span class="nt">defaultProxyRef</span><span class="p">:</span>
-<a id="__codelineno-21-8" name="__codelineno-21-8" href="#__codelineno-21-8"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">shared-pool</span>
-<a id="__codelineno-21-9" name="__codelineno-21-9" href="#__codelineno-21-9"></a><span class="w">    </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">platform-egress</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions-gateway.com/v2</span>
+<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ActionsGateway</span>
+<a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a><span class="nt">metadata</span><span class="p">:</span>
+<a id="__codelineno-22-4" name="__codelineno-22-4" href="#__codelineno-22-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">gateway</span>
+<a id="__codelineno-22-5" name="__codelineno-22-5" href="#__codelineno-22-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">team-a</span>
+<a id="__codelineno-22-6" name="__codelineno-22-6" href="#__codelineno-22-6"></a><span class="nt">spec</span><span class="p">:</span>
+<a id="__codelineno-22-7" name="__codelineno-22-7" href="#__codelineno-22-7"></a><span class="w">  </span><span class="nt">defaultProxyRef</span><span class="p">:</span>
+<a id="__codelineno-22-8" name="__codelineno-22-8" href="#__codelineno-22-8"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">shared-pool</span>
+<a id="__codelineno-22-9" name="__codelineno-22-9" href="#__codelineno-22-9"></a><span class="w">    </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">platform-egress</span>
 </code></pre></div>
 <p>The same <code>namespace</code> field is available on <code>RunnerSet.spec.proxyRef</code>.
 Omitting it means the referrer's own namespace, which is what every pre-existing manifest does, so nothing changes for them.</p>
@@ -5299,21 +5485,28 @@ The same limit reaches the <a href="#per-connection-egress-audit">per-connection
 <p><strong>Only the public certificate crosses the boundary.</strong> The GMC copies the proxy's certificate into each granted namespace as a ConfigMap named <code>proxy-share-&lt;provider-namespace&gt;-&lt;proxy-name&gt;</code>.
 The private key stays in the provider namespace.
 That ConfigMap is GMC-owned: do not edit or delete it, and do not create one by hand expecting it to grant access, since the GMC reconciles it back.</p>
+<p><strong>Two pools can derive one name.</strong> The name joins the namespace and the proxy name with <code>-</code>, so <code>team-a-b</code>/<code>c</code> and <code>team-a</code>/<code>b-c</code> both project <code>proxy-share-team-a-b-c</code>, and a consumer granted by both can hold only one of them.
+The pool that wrote it first keeps it; the other skips that consumer and records a <code>ProjectionNameCollision</code> Warning Event on its <code>EgressProxy</code>, and the consumer's reference to it fails closed with <code>ProxyShareNotGranted</code>: a <code>RunnerSet</code>'s message names the pool that holds the name, and a gateway's <code>defaultProxyRef</code> keeps reporting that the certificate "has not yet been projected here".
+Each controller that reads a projection checks the <code>proxy-namespace</code> and <code>proxy-name</code> keys inside it, so neither consumer is ever wired to the wrong pool.
+The GMC defers only to a pool that could have written the projection, one that derives the same name and grants this namespace; it restores a projection whose labels a tenant changed to name any other pool, so the labels neither stop the restore nor reveal which pools exist elsewhere.
+Rename one of the two proxies to clear it.</p>
 <h3 id="verifying-a-grant-took-effect">Verifying a grant took effect<a class="headerlink" href="#verifying-a-grant-took-effect" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>configmap<span class="w"> </span>-n<span class="w"> </span>team-a<span class="w"> </span>-l<span class="w"> </span>actions-gateway/proxy-share<span class="o">=</span><span class="nb">true</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>configmap<span class="w"> </span>-n<span class="w"> </span>team-a<span class="w"> </span>-l<span class="w"> </span>actions-gateway/proxy-share<span class="o">=</span><span class="nb">true</span>
 </code></pre></div>
 <p>One entry per proxy <code>team-a</code> is entitled to.
 If it is missing, the grant has not been accepted; check the consumer's condition:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>actionsgateway<span class="w"> </span>-n<span class="w"> </span>team-a<span class="w"> </span>gateway<span class="w"> </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">'{.status.conditions}'</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>actionsgateway<span class="w"> </span>-n<span class="w"> </span>team-a<span class="w"> </span>gateway<span class="w"> </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">'{.status.conditions}'</span>
 </code></pre></div>
-<p><code>Degraded</code> with reason <code>ProxyShareNotGranted</code> means the proxy exists but does not list this namespace.
-Reason <code>ProxyNotFound</code> means the name or namespace is wrong.
-Both fail closed: no worker pods run and no traffic is permitted while either is set.</p>
+<p><code>Degraded</code> with reason <code>ProxyShareNotGranted</code> means either the name or namespace is wrong or the proxy does not list this namespace.
+The consumer cannot tell which, by design: a tenant can name any namespace, and a different answer for a missing proxy would tell it which names exist there.
+Ask the provider, or read the GMC log, which records <code>cross-namespace defaultProxyRef not granted</code> with <code>proxyMissing</code> set for a proxy that does not exist.
+<code>ProxyNotFound</code> is reported only for a proxy in the gateway's own namespace.
+Either reason fails closed: no worker pods run and no traffic is permitted while it is set.</p>
 <p>A gateway's AGC mounts the proxy certificate from that ConfigMap, so the GMC creates the AGC only once the ConfigMap exists.
 For the few seconds after you create a gateway naming a granted proxy, it reports <code>ProxyShareNotGranted</code> with a message saying the certificate "has not yet been projected here", and it re-checks every 10 seconds.
 That message persisting means the ConfigMap is not being written: check the provider's <code>EgressProxy</code> status and the GMC logs.</p>
 <p>Confirm the provider side admits the consumer:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>networkpolicy<span class="w"> </span>-n<span class="w"> </span>platform-egress<span class="w"> </span>shared-pool-proxy<span class="w"> </span>-o<span class="w"> </span>yaml
+<div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>networkpolicy<span class="w"> </span>-n<span class="w"> </span>platform-egress<span class="w"> </span>shared-pool-proxy<span class="w"> </span>-o<span class="w"> </span>yaml
 </code></pre></div>
 <p>The ingress rules should carry one peer per granted namespace, each with <strong>both</strong> a <code>namespaceSelector</code> and a <code>podSelector</code> inside the same list entry.
 Two separate entries would mean "any pod in that namespace, or any workload pod anywhere".
@@ -5335,10 +5528,10 @@ By default that rule has <strong>no destination restriction</strong> (any-dest):
 That breadth is a documented residual (<a href="../../design/05-security/#52-agc--proxy-level-threats-namespace-scoped">§5.2</a>): a compromised AGC could in principle reach an arbitrary external HTTPS endpoint on 443, not just the apiserver.</p>
 <p><strong>If your platform exposes the apiserver on a <em>stable</em> CIDR</strong>, you can close that residual by scoping the rule to it.
 Set the chart value <code>apiServerCIDRs</code> (passed to the GMC as <code>--apiserver-cidrs</code>) to the apiserver CIDR set:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a><span class="c1"># values.yaml — opt-in tightening of the AGC apiserver-egress rule.</span>
-<a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a><span class="nt">apiServerCIDRs</span><span class="p">:</span>
-<a id="__codelineno-25-3" name="__codelineno-25-3" href="#__codelineno-25-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"10.0.0.1/32"</span><span class="w">        </span><span class="c1"># the apiserver's post-DNAT endpoint (single IP)</span>
-<a id="__codelineno-25-4" name="__codelineno-25-4" href="#__codelineno-25-4"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"172.16.0.0/12"</span><span class="w">      </span><span class="c1"># or a CIDR covering the control-plane node pool</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="c1"># values.yaml — opt-in tightening of the AGC apiserver-egress rule.</span>
+<a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a><span class="nt">apiServerCIDRs</span><span class="p">:</span>
+<a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"10.0.0.1/32"</span><span class="w">        </span><span class="c1"># the apiserver's post-DNAT endpoint (single IP)</span>
+<a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"172.16.0.0/12"</span><span class="w">      </span><span class="c1"># or a CIDR covering the control-plane node pool</span>
 </code></pre></div>
 <p>When set, the GMC scopes every tenant's AGC NetworkPolicy 443/6443 rule to these CIDRs via <code>ipBlock</code> peers (ports unchanged); when <strong>empty (the default)</strong> the rule stays any-destination — no behavior change.
 This is an <strong>opt-in tightening, never a loosening</strong>, applied cluster-wide (the apiserver is the same endpoint for every tenant).
@@ -5347,9 +5540,9 @@ The GMC <strong>validates each entry as a CIDR at startup and refuses to start o
 <p>The value must cover the destination the AGC's apiserver traffic carries <strong>after</strong> kube-proxy DNAT — <strong>not</strong> the <code>kubernetes</code> Service ClusterIP (that virtual IP is DNAT'd away <em>before</em> NetworkPolicy is evaluated, so an <code>ipBlock</code> naming the ClusterIP matches nothing and severs apiserver access).
 The post-DNAT destinations are exactly the <strong>endpoints</strong> of the <code>kubernetes</code> Service in the <code>default</code> namespace.
 On every platform, confirm them before you scope:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>endpoints<span class="w"> </span>kubernetes<span class="w"> </span>-n<span class="w"> </span>default<span class="w"> </span>-o<span class="w"> </span>wide
-<a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a><span class="c1"># NAME         ENDPOINTS                          AGE</span>
-<a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a><span class="c1"># kubernetes   10.0.12.34:443,10.0.34.56:443      90d</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>endpoints<span class="w"> </span>kubernetes<span class="w"> </span>-n<span class="w"> </span>default<span class="w"> </span>-o<span class="w"> </span>wide
+<a id="__codelineno-27-2" name="__codelineno-27-2" href="#__codelineno-27-2"></a><span class="c1"># NAME         ENDPOINTS                          AGE</span>
+<a id="__codelineno-27-3" name="__codelineno-27-3" href="#__codelineno-27-3"></a><span class="c1"># kubernetes   10.0.12.34:443,10.0.34.56:443      90d</span>
 </code></pre></div>
 <p>Those <code>ENDPOINTS</code> IP:port pairs are the literal targets the policy evaluator matches against.
 Your <code>apiServerCIDRs</code> must contain a CIDR covering <strong>all</strong> of them, and <strong>stay</strong> covering them as the platform rotates.
@@ -5428,9 +5621,9 @@ Both the JWT (signed with the tenant's private key) and the returned token are c
 <p>The endpoint host is taken from the <strong><code>GITHUB_API_BASE_URL</code></strong> environment variable, defaulting to <code>https://api.github.com</code> when unset.
 On a GMC-provisioned AGC you do not set it: the GMC derives it from the gateway's <code>spec.githubURL</code> and injects it on the AGC <code>Deployment</code> — <code>https://api.github.com</code> for a <code>github.com</code>, <code>www.github.com</code> or <code>api.github.com</code> gateway, in any case and with or without a trailing dot, and <code>https://&lt;host&gt;/api/v3</code> for GitHub Enterprise Server.
 The token provider <strong>rejects a non-HTTPS <code>GITHUB_API_BASE_URL</code> at startup</strong> — the AGC (and the <code>probe</code>) will refuse to start with a clear error rather than leak credentials on the first token mint:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a>githubapp: refusing non-HTTPS GITHUB_API_BASE_URL "http://…":
-<a id="__codelineno-27-2" name="__codelineno-27-2" href="#__codelineno-27-2"></a>GitHub App token exchange must use HTTPS to protect credentials in transit;
-<a id="__codelineno-27-3" name="__codelineno-27-3" href="#__codelineno-27-3"></a>plaintext is permitted only under an explicit dev/test opt-in
+<div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a>githubapp: refusing non-HTTPS GITHUB_API_BASE_URL "http://…":
+<a id="__codelineno-28-2" name="__codelineno-28-2" href="#__codelineno-28-2"></a>GitHub App token exchange must use HTTPS to protect credentials in transit;
+<a id="__codelineno-28-3" name="__codelineno-28-3" href="#__codelineno-28-3"></a>plaintext is permitted only under an explicit dev/test opt-in
 </code></pre></div>
 <p>This is <strong>secure-by-default</strong>: HTTPS is required with no configuration, an HTTPS value (including a GitHub Enterprise Server base such as <code>https://ghe.example.com/api/v3</code>) and the unset default both work, and the error names the offending URL but never any token or JWT material.</p>
 <p><strong>Operator action:</strong> on a GMC-provisioned gateway there is nothing to set — <code>spec.githubURL</code> is validated <code>https://</code> at admission, so the derived base is always HTTPS.
@@ -5474,21 +5667,21 @@ Leave it unset (the default) unless you mean to grant it.</p>
 <li><strong>The platform pre-creates the <code>PriorityClass</code> objects.</strong> The GMC never creates cluster-scoped objects (same platform-ownership model as the <code>ResourceQuota</code>, Q130).
    Create allowlisted classes with <strong><code>preemptionPolicy: Never</code></strong> unless cross-tenant preemption is genuinely intended for that tier — <code>PriorityClass</code> is global, so a <code>PreemptLowerPriority</code> class lets <em>any</em> tenant that uses it evict <em>any</em> lower-priority pod cluster-wide, across tenant boundaries.</li>
 </ol>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">scheduling.k8s.io/v1</span>
-<a id="__codelineno-28-2" name="__codelineno-28-2" href="#__codelineno-28-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">PriorityClass</span>
-<a id="__codelineno-28-3" name="__codelineno-28-3" href="#__codelineno-28-3"></a><span class="nt">metadata</span><span class="p">:</span>
-<a id="__codelineno-28-4" name="__codelineno-28-4" href="#__codelineno-28-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">runner-standard</span>
-<a id="__codelineno-28-5" name="__codelineno-28-5" href="#__codelineno-28-5"></a><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">100000</span>
-<a id="__codelineno-28-6" name="__codelineno-28-6" href="#__codelineno-28-6"></a><span class="nt">preemptionPolicy</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Never</span><span class="w">   </span><span class="c1"># orders ahead in scheduling without evicting others</span>
-<a id="__codelineno-28-7" name="__codelineno-28-7" href="#__codelineno-28-7"></a><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="s">"Standard</span><span class="nv"> </span><span class="s">self-hosted</span><span class="nv"> </span><span class="s">runner</span><span class="nv"> </span><span class="s">worker</span><span class="nv"> </span><span class="s">pods."</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">scheduling.k8s.io/v1</span>
+<a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">PriorityClass</span>
+<a id="__codelineno-29-3" name="__codelineno-29-3" href="#__codelineno-29-3"></a><span class="nt">metadata</span><span class="p">:</span>
+<a id="__codelineno-29-4" name="__codelineno-29-4" href="#__codelineno-29-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">runner-standard</span>
+<a id="__codelineno-29-5" name="__codelineno-29-5" href="#__codelineno-29-5"></a><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">100000</span>
+<a id="__codelineno-29-6" name="__codelineno-29-6" href="#__codelineno-29-6"></a><span class="nt">preemptionPolicy</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Never</span><span class="w">   </span><span class="c1"># orders ahead in scheduling without evicting others</span>
+<a id="__codelineno-29-7" name="__codelineno-29-7" href="#__codelineno-29-7"></a><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="s">"Standard</span><span class="nv"> </span><span class="s">self-hosted</span><span class="nv"> </span><span class="s">runner</span><span class="nv"> </span><span class="s">worker</span><span class="nv"> </span><span class="s">pods."</span>
 </code></pre></div>
 <ol>
 <li><strong>The platform allowlists the names on the GMC.</strong> Set the <code>--allowed-priority-classes</code> flag (comma-separated) on the GMC controller.
    The validating webhook rejects — naming both the offending class and the permitted set — any <code>RunnerTemplate</code> whose <code>podTemplate.spec.priorityClassName</code> is off the list, and any <code>RunnerSet</code> whose <code>priorityTiers[].priorityClassName</code> is off the list.</li>
 </ol>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a><span class="c1"># GMC Deployment / Helm values — args on the controller-manager container</span>
-<a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a><span class="nt">args</span><span class="p">:</span>
-<a id="__codelineno-29-3" name="__codelineno-29-3" href="#__codelineno-29-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">--allowed-priority-classes=runner-standard,runner-opportunistic</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a><span class="c1"># GMC Deployment / Helm values — args on the controller-manager container</span>
+<a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a><span class="nt">args</span><span class="p">:</span>
+<a id="__codelineno-30-3" name="__codelineno-30-3" href="#__codelineno-30-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">--allowed-priority-classes=runner-standard,runner-opportunistic</span>
 </code></pre></div>
 <p><strong>An empty/unset allowlist forbids every named PriorityClass</strong> (secure default): out of the box no tenant can set one.
    An <em>unset</em> <code>podTemplate.spec.priorityClassName</code> is always admitted — the default forbids named classes, not ordinary unprioritized worker pods.
@@ -5506,19 +5699,19 @@ The two allowlists exist precisely so an infra class is unreachable from any wor
 <p><strong>The GMC enforces disjointness at startup.</strong> If a class appears in both <code>--allowed-priority-classes</code> and <code>--allowed-infra-priority-classes</code>, the GMC <strong>refuses to boot</strong> — converting a silent priority inversion into a loud configuration error.
 Keep the two sets separate; a good convention is an <code>infra-</code> name prefix.
 The flags are not the only route to an overlap once the watched CR is in play; see <a href="#disjointness-is-enforced-on-every-edit-not-only-at-startup">Disjointness is enforced on every edit</a>.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a><span class="c1"># GMC Deployment / Helm values — args on the controller-manager container</span>
-<a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a><span class="nt">args</span><span class="p">:</span>
-<a id="__codelineno-30-3" name="__codelineno-30-3" href="#__codelineno-30-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">--allowed-priority-classes=runner-standard,runner-opportunistic</span>
-<a id="__codelineno-30-4" name="__codelineno-30-4" href="#__codelineno-30-4"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">--allowed-infra-priority-classes=gag-infra-critical</span><span class="w">   </span><span class="c1"># DISJOINT from the above</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a><span class="c1"># GMC Deployment / Helm values — args on the controller-manager container</span>
+<a id="__codelineno-31-2" name="__codelineno-31-2" href="#__codelineno-31-2"></a><span class="nt">args</span><span class="p">:</span>
+<a id="__codelineno-31-3" name="__codelineno-31-3" href="#__codelineno-31-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">--allowed-priority-classes=runner-standard,runner-opportunistic</span>
+<a id="__codelineno-31-4" name="__codelineno-31-4" href="#__codelineno-31-4"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">--allowed-infra-priority-classes=gag-infra-critical</span><span class="w">   </span><span class="c1"># DISJOINT from the above</span>
 </code></pre></div>
 <p>Create the infra class with a value <strong>above</strong> the worker classes so the scheduler keeps infra pods when a node is contended; the GMC refuses to start when one is not (<a href="#the-controllers-outrank-every-worker-class">below</a>):</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">scheduling.k8s.io/v1</span>
-<a id="__codelineno-31-2" name="__codelineno-31-2" href="#__codelineno-31-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">PriorityClass</span>
-<a id="__codelineno-31-3" name="__codelineno-31-3" href="#__codelineno-31-3"></a><span class="nt">metadata</span><span class="p">:</span>
-<a id="__codelineno-31-4" name="__codelineno-31-4" href="#__codelineno-31-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">gag-infra-critical</span>
-<a id="__codelineno-31-5" name="__codelineno-31-5" href="#__codelineno-31-5"></a><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1000000000</span><span class="w">            </span><span class="c1"># well above the runner-* classes</span>
-<a id="__codelineno-31-6" name="__codelineno-31-6" href="#__codelineno-31-6"></a><span class="nt">preemptionPolicy</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Never</span><span class="w">      </span><span class="c1"># order ahead without evicting others, unless you mean to</span>
-<a id="__codelineno-31-7" name="__codelineno-31-7" href="#__codelineno-31-7"></a><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="s">"GAG</span><span class="nv"> </span><span class="s">per-tenant</span><span class="nv"> </span><span class="s">egress</span><span class="nv"> </span><span class="s">proxy</span><span class="nv"> </span><span class="s">and</span><span class="nv"> </span><span class="s">AGC</span><span class="nv"> </span><span class="s">control-plane</span><span class="nv"> </span><span class="s">pods."</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">scheduling.k8s.io/v1</span>
+<a id="__codelineno-32-2" name="__codelineno-32-2" href="#__codelineno-32-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">PriorityClass</span>
+<a id="__codelineno-32-3" name="__codelineno-32-3" href="#__codelineno-32-3"></a><span class="nt">metadata</span><span class="p">:</span>
+<a id="__codelineno-32-4" name="__codelineno-32-4" href="#__codelineno-32-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">gag-infra-critical</span>
+<a id="__codelineno-32-5" name="__codelineno-32-5" href="#__codelineno-32-5"></a><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1000000000</span><span class="w">            </span><span class="c1"># well above the runner-* classes</span>
+<a id="__codelineno-32-6" name="__codelineno-32-6" href="#__codelineno-32-6"></a><span class="nt">preemptionPolicy</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Never</span><span class="w">      </span><span class="c1"># order ahead without evicting others, unless you mean to</span>
+<a id="__codelineno-32-7" name="__codelineno-32-7" href="#__codelineno-32-7"></a><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="s">"GAG</span><span class="nv"> </span><span class="s">per-tenant</span><span class="nv"> </span><span class="s">egress</span><span class="nv"> </span><span class="s">proxy</span><span class="nv"> </span><span class="s">and</span><span class="nv"> </span><span class="s">AGC</span><span class="nv"> </span><span class="s">control-plane</span><span class="nv"> </span><span class="s">pods."</span>
 </code></pre></div>
 <h3 id="the-controllers-outrank-every-worker-class">The controllers outrank every worker class<a class="headerlink" href="#the-controllers-outrank-every-worker-class" title="Permanent link">&para;</a></h3>
 <p>A pod can preempt any pod of lower priority on a node, whatever namespace it is in.
@@ -5568,18 +5761,18 @@ GAG holds the order in two ways:</p>
 <p>Two of the tenant-reachable routes shipped before their gate did: <code>podTemplate.spec.priorityClassName</code> was accepted unvalidated on <code>RunnerTemplate</code>, and <code>priorityTiers[].priorityClassName</code> was accepted unvalidated on <code>RunnerSet</code>.
 Both are now rejected unless allowlisted, so <strong>an existing CR that names an off-allowlist class will fail its next <code>create</code>/<code>update</code></strong> (admission webhooks do not re-validate already-stored objects, so nothing breaks until the CR is edited).</p>
 <p>Before upgrading, find the affected objects and either add their class to <code>--allowed-priority-classes</code> or remove the field:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a><span class="c1"># RunnerTemplates</span>
-<a id="__codelineno-32-2" name="__codelineno-32-2" href="#__codelineno-32-2"></a>kubectl<span class="w"> </span>--context<span class="w"> </span><span class="s2">"</span><span class="nv">$CTX</span><span class="s2">"</span><span class="w"> </span>get<span class="w"> </span>runnertemplates<span class="w"> </span>-A<span class="w"> </span>-o<span class="w"> </span>json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">'</span>
-<a id="__codelineno-32-3" name="__codelineno-32-3" href="#__codelineno-32-3"></a><span class="s1">  .items[]</span>
-<a id="__codelineno-32-4" name="__codelineno-32-4" href="#__codelineno-32-4"></a><span class="s1">  | select(.spec.podTemplate.spec.priorityClassName != null)</span>
-<a id="__codelineno-32-5" name="__codelineno-32-5" href="#__codelineno-32-5"></a><span class="s1">  | "\(.metadata.namespace)/\(.metadata.name) -&gt; \(.spec.podTemplate.spec.priorityClassName)"'</span>
-<a id="__codelineno-32-6" name="__codelineno-32-6" href="#__codelineno-32-6"></a>
-<a id="__codelineno-32-7" name="__codelineno-32-7" href="#__codelineno-32-7"></a><span class="c1"># RunnerSets (each priorityTiers[] entry names a class)</span>
-<a id="__codelineno-32-8" name="__codelineno-32-8" href="#__codelineno-32-8"></a>kubectl<span class="w"> </span>--context<span class="w"> </span><span class="s2">"</span><span class="nv">$CTX</span><span class="s2">"</span><span class="w"> </span>get<span class="w"> </span>runnersets.actions-gateway.com<span class="w"> </span>-A<span class="w"> </span>-o<span class="w"> </span>json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">'</span>
-<a id="__codelineno-32-9" name="__codelineno-32-9" href="#__codelineno-32-9"></a><span class="s1">  .items[]</span>
-<a id="__codelineno-32-10" name="__codelineno-32-10" href="#__codelineno-32-10"></a><span class="s1">  | .metadata.namespace as $ns | .metadata.name as $name</span>
-<a id="__codelineno-32-11" name="__codelineno-32-11" href="#__codelineno-32-11"></a><span class="s1">  | (.spec.priorityTiers // [])[]</span>
-<a id="__codelineno-32-12" name="__codelineno-32-12" href="#__codelineno-32-12"></a><span class="s1">  | "\($ns)/\($name) -&gt; \(.priorityClassName)"'</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a><span class="c1"># RunnerTemplates</span>
+<a id="__codelineno-33-2" name="__codelineno-33-2" href="#__codelineno-33-2"></a>kubectl<span class="w"> </span>--context<span class="w"> </span><span class="s2">"</span><span class="nv">$CTX</span><span class="s2">"</span><span class="w"> </span>get<span class="w"> </span>runnertemplates<span class="w"> </span>-A<span class="w"> </span>-o<span class="w"> </span>json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">'</span>
+<a id="__codelineno-33-3" name="__codelineno-33-3" href="#__codelineno-33-3"></a><span class="s1">  .items[]</span>
+<a id="__codelineno-33-4" name="__codelineno-33-4" href="#__codelineno-33-4"></a><span class="s1">  | select(.spec.podTemplate.spec.priorityClassName != null)</span>
+<a id="__codelineno-33-5" name="__codelineno-33-5" href="#__codelineno-33-5"></a><span class="s1">  | "\(.metadata.namespace)/\(.metadata.name) -&gt; \(.spec.podTemplate.spec.priorityClassName)"'</span>
+<a id="__codelineno-33-6" name="__codelineno-33-6" href="#__codelineno-33-6"></a>
+<a id="__codelineno-33-7" name="__codelineno-33-7" href="#__codelineno-33-7"></a><span class="c1"># RunnerSets (each priorityTiers[] entry names a class)</span>
+<a id="__codelineno-33-8" name="__codelineno-33-8" href="#__codelineno-33-8"></a>kubectl<span class="w"> </span>--context<span class="w"> </span><span class="s2">"</span><span class="nv">$CTX</span><span class="s2">"</span><span class="w"> </span>get<span class="w"> </span>runnersets.actions-gateway.com<span class="w"> </span>-A<span class="w"> </span>-o<span class="w"> </span>json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">'</span>
+<a id="__codelineno-33-9" name="__codelineno-33-9" href="#__codelineno-33-9"></a><span class="s1">  .items[]</span>
+<a id="__codelineno-33-10" name="__codelineno-33-10" href="#__codelineno-33-10"></a><span class="s1">  | .metadata.namespace as $ns | .metadata.name as $name</span>
+<a id="__codelineno-33-11" name="__codelineno-33-11" href="#__codelineno-33-11"></a><span class="s1">  | (.spec.priorityTiers // [])[]</span>
+<a id="__codelineno-33-12" name="__codelineno-33-12" href="#__codelineno-33-12"></a><span class="s1">  | "\($ns)/\($name) -&gt; \(.priorityClassName)"'</span>
 </code></pre></div>
 <p>Any class these print that is <strong>not</strong> in your <code>--allowed-priority-classes</code> was an open cross-tenant preemption lever; treat a <code>system-cluster-critical</code> or <code>system-node-critical</code> result as an incident, not a config change.</p>
 <h3 id="self-service-additions-via-the-priorityclassallowlist-cr-q188-q298">Self-service additions via the <code>PriorityClassAllowlist</code> CR (Q188, Q298)<a class="headerlink" href="#self-service-additions-via-the-priorityclassallowlist-cr-q188-q298" title="Permanent link">&para;</a></h3>
@@ -5617,18 +5810,18 @@ A ConfigMap could not remain the policy's <code>paramKind</code> — a kube-apis
 Migration steps: <a href="../upgrade/#priorityclass-allowlist-configmap-to-cr">upgrade.md</a>.</p>
 </div>
 <p><strong>Add a class without a restart.</strong> Edit the object in place:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a>kubectl<span class="w"> </span>edit<span class="w"> </span>priorityclassallowlist<span class="w"> </span>gmc-priorityclass-allowlist
+<div class="highlight"><pre><span></span><code><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a>kubectl<span class="w"> </span>edit<span class="w"> </span>priorityclassallowlist<span class="w"> </span>gmc-priorityclass-allowlist
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions-gateway.com/v2</span>
-<a id="__codelineno-34-2" name="__codelineno-34-2" href="#__codelineno-34-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">PriorityClassAllowlist</span>
-<a id="__codelineno-34-3" name="__codelineno-34-3" href="#__codelineno-34-3"></a><span class="nt">metadata</span><span class="p">:</span>
-<a id="__codelineno-34-4" name="__codelineno-34-4" href="#__codelineno-34-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">gmc-priorityclass-allowlist</span>
-<a id="__codelineno-34-5" name="__codelineno-34-5" href="#__codelineno-34-5"></a><span class="nt">spec</span><span class="p">:</span>
-<a id="__codelineno-34-6" name="__codelineno-34-6" href="#__codelineno-34-6"></a><span class="w">  </span><span class="nt">allowedPriorityClasses</span><span class="p">:</span>
-<a id="__codelineno-34-7" name="__codelineno-34-7" href="#__codelineno-34-7"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">runner-bursty</span>
-<a id="__codelineno-34-8" name="__codelineno-34-8" href="#__codelineno-34-8"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">runner-batch</span>
-<a id="__codelineno-34-9" name="__codelineno-34-9" href="#__codelineno-34-9"></a><span class="w">  </span><span class="nt">allowedInfraPriorityClasses</span><span class="p">:</span><span class="w">      </span><span class="c1"># DISJOINT from the list above</span>
-<a id="__codelineno-34-10" name="__codelineno-34-10" href="#__codelineno-34-10"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">gag-infra-high</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions-gateway.com/v2</span>
+<a id="__codelineno-35-2" name="__codelineno-35-2" href="#__codelineno-35-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">PriorityClassAllowlist</span>
+<a id="__codelineno-35-3" name="__codelineno-35-3" href="#__codelineno-35-3"></a><span class="nt">metadata</span><span class="p">:</span>
+<a id="__codelineno-35-4" name="__codelineno-35-4" href="#__codelineno-35-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">gmc-priorityclass-allowlist</span>
+<a id="__codelineno-35-5" name="__codelineno-35-5" href="#__codelineno-35-5"></a><span class="nt">spec</span><span class="p">:</span>
+<a id="__codelineno-35-6" name="__codelineno-35-6" href="#__codelineno-35-6"></a><span class="w">  </span><span class="nt">allowedPriorityClasses</span><span class="p">:</span>
+<a id="__codelineno-35-7" name="__codelineno-35-7" href="#__codelineno-35-7"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">runner-bursty</span>
+<a id="__codelineno-35-8" name="__codelineno-35-8" href="#__codelineno-35-8"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">runner-batch</span>
+<a id="__codelineno-35-9" name="__codelineno-35-9" href="#__codelineno-35-9"></a><span class="w">  </span><span class="nt">allowedInfraPriorityClasses</span><span class="p">:</span><span class="w">      </span><span class="c1"># DISJOINT from the list above</span>
+<a id="__codelineno-35-10" name="__codelineno-35-10" href="#__codelineno-35-10"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">gag-infra-high</span>
 </code></pre></div>
 <p>The <strong>effective allowlist for each webhook is the union</strong> of its static flag and the matching list here: the CR can only <em>widen</em> an allowlist, never remove a flag-pinned class.
 You still pre-create each <code>PriorityClass</code> object first (step 1 of the previous section) — the allowlist only governs which <em>names</em> a tenant may reference.</p>
@@ -5740,8 +5933,8 @@ The GMC surfaces this as provisioning errors on affected gateways; recreate the 
 Deleting it does not affect running workloads.</p>
 <h4 id="param-resolution-used-to-break-cluster-wide-q444-fixed-in-q492">Param resolution used to break cluster-wide (Q444, fixed in Q492)<a class="headerlink" href="#param-resolution-used-to-break-cluster-wide-q444-fixed-in-q492" title="Permanent link">&para;</a></h4>
 <p>Releases before the <code>PriorityClassAllowlist</code> migration used a <strong>ConfigMap</strong> as the policy's <code>paramKind</code>, and were exposed to a kube-apiserver defect that denied every matched write cluster-wide:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a>denied request: failed to configure binding: no params found for policy binding
-<a id="__codelineno-35-2" name="__codelineno-35-2" href="#__codelineno-35-2"></a>with `Deny` parameterNotFoundAction
+<div class="highlight"><pre><span></span><code><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a>denied request: failed to configure binding: no params found for policy binding
+<a id="__codelineno-36-2" name="__codelineno-36-2" href="#__codelineno-36-2"></a>with `Deny` parameterNotFoundAction
 </code></pre></div>
 <p>…while the ConfigMap plainly existed at the referenced name and namespace.
 Because <code>parameterNotFoundAction: Deny</code> resolves parameters <strong>before</strong> any per-object matching, that denied <em>every</em> matched write — <code>runnergroups</code>, <code>runnersets</code>, <code>runnertemplates</code>, class-naming or not.
@@ -5752,7 +5945,7 @@ Observed on Kubernetes 1.35.5 and 1.36.1.</p>
 <p><strong>What fixes it.</strong> For a <em>CRD</em> <code>paramKind</code> the apiserver allocates a fresh dynamic informer per context, so the same transition is survivable.
 Moving the parameter to the cluster-scoped <code>PriorityClassAllowlist</code> CR (Q492) therefore removes the exposure at its root rather than mitigating it.
 The contrast is measured directly — the same empty-binding-set transition, one GVK apart — by <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/e2e/vap-param-informer-check.sh"><code>scripts/e2e/vap-param-informer-check.sh</code></a>, and the uninstall/reinstall cycle is now a CI gate (<code>scripts/e2e/chart-reinstall-check.sh</code>).
-Mechanism and measurements: <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/plan/archive/q444-vap-param-resolution.md"><code>q444-vap-param-resolution.md</code></a>.</p>
+Mechanism and measurements: <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/archive/q444-vap-param-resolution.md"><code>q444-vap-param-resolution.md</code></a>.</p>
 <p><strong>If you are still on an affected release</strong>, upgrade in place — <code>helm upgrade</code> never removes the binding and is safe — and see <a href="../upgrade/#priorityclass-allowlist-configmap-to-cr">upgrade.md</a>.
 If you are already in the broken state, restart kube-apiserver where you can; otherwise set <code>admissionPolicy.enabled=false</code> to restore writes (you lose the backstop until the apiserver recycles), then upgrade.</p>
 <p><strong>The benign window is not this defect.</strong> A reinstall removes the parameter object and recreates it, and for a second or two in between the guard correctly fails closed with the same message.
@@ -5772,19 +5965,19 @@ Each of the four production images therefore ships its license attribution under
 <li><strong>Inspect it on a running pod.</strong> The files are plain text at <code>/licenses/</code>.
   The worker image ships a shell + coreutils + tar, so <code>exec</code>-cat and <code>kubectl cp</code> work on a worker pod:</li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>&lt;tenant-ns&gt;<span class="w"> </span>&lt;worker-pod&gt;<span class="w"> </span>--<span class="w"> </span>cat<span class="w"> </span>/licenses/LICENSE
-<a id="__codelineno-36-2" name="__codelineno-36-2" href="#__codelineno-36-2"></a>kubectl<span class="w"> </span>cp<span class="w"> </span>&lt;tenant-ns&gt;/&lt;worker-pod&gt;:/licenses/THIRD-PARTY-NOTICES<span class="w"> </span>./THIRD-PARTY-NOTICES
-<a id="__codelineno-36-3" name="__codelineno-36-3" href="#__codelineno-36-3"></a><span class="c1"># The agc/gmc/proxy images are distroless (no shell, cat, or tar), so neither</span>
-<a id="__codelineno-36-4" name="__codelineno-36-4" href="#__codelineno-36-4"></a><span class="c1"># exec-cat nor kubectl cp works on them — read their /licenses from the repo</span>
-<a id="__codelineno-36-5" name="__codelineno-36-5" href="#__codelineno-36-5"></a><span class="c1"># root (THIRD-PARTY-NOTICES) or from the image with an OCI tool (crane/skopeo).</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-37-1" name="__codelineno-37-1" href="#__codelineno-37-1"></a>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>&lt;tenant-ns&gt;<span class="w"> </span>&lt;worker-pod&gt;<span class="w"> </span>--<span class="w"> </span>cat<span class="w"> </span>/licenses/LICENSE
+<a id="__codelineno-37-2" name="__codelineno-37-2" href="#__codelineno-37-2"></a>kubectl<span class="w"> </span>cp<span class="w"> </span>&lt;tenant-ns&gt;/&lt;worker-pod&gt;:/licenses/THIRD-PARTY-NOTICES<span class="w"> </span>./THIRD-PARTY-NOTICES
+<a id="__codelineno-37-3" name="__codelineno-37-3" href="#__codelineno-37-3"></a><span class="c1"># The agc/gmc/proxy images are distroless (no shell, cat, or tar), so neither</span>
+<a id="__codelineno-37-4" name="__codelineno-37-4" href="#__codelineno-37-4"></a><span class="c1"># exec-cat nor kubectl cp works on them — read their /licenses from the repo</span>
+<a id="__codelineno-37-5" name="__codelineno-37-5" href="#__codelineno-37-5"></a><span class="c1"># root (THIRD-PARTY-NOTICES) or from the image with an OCI tool (crane/skopeo).</span>
 </code></pre></div>
 <ul>
-<li><strong>How it is kept current.</strong> <code>THIRD-PARTY-NOTICES</code> lives at the repo root and is <strong>generated and committed</strong> by <code>make third-party-notices</code> (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/scripts/release/gen-third-party-notices.sh"><code>scripts/release/gen-third-party-notices.sh</code></a>), which concatenates the <code>LICENSE</code>/<code>NOTICE</code>/<code>COPYING</code> files of every module under the committed, version-pinned <code>vendor/</code> tree — offline, no network or module cache.
+<li><strong>How it is kept current.</strong> <code>THIRD-PARTY-NOTICES</code> lives at the repo root and is <strong>generated and committed</strong> by <code>make third-party-notices</code> (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/scripts/release/gen-third-party-notices.sh"><code>scripts/release/gen-third-party-notices.sh</code></a>), which concatenates the <code>LICENSE</code>/<code>NOTICE</code>/<code>COPYING</code> files of every module under the committed, version-pinned <code>vendor/</code> tree — offline, no network or module cache.
   The CI <code>license-notices</code> workflow runs <code>make third-party-notices-check</code> on every change to <code>vendor/**</code> (or the generator) and fails the PR if the committed file is stale, so a dependency add/remove/bump cannot ship without refreshed attribution.</li>
 </ul>
 <hr />
 <h2 id="image-provenance-signature--sbom-verification">Image provenance: signature &amp; SBOM verification<a class="headerlink" href="#image-provenance-signature--sbom-verification" title="Permanent link">&para;</a></h2>
-<p>The seven first-party images (<code>gmc</code>, <code>agc</code>, <code>proxy</code>, <code>worker</code>, <code>wrapper</code>, <code>build-runner</code>, <code>cache-runner</code>) are published to GHCR by the <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/.github/workflows/publish.yml"><code>publish.yml</code></a> workflow on every <code>v*</code> release tag (the maintainer-facing cut-a-release procedure is in <a href="../release/">release.md</a>).
+<p>The eight first-party images (<code>gmc</code>, <code>agc</code>, <code>proxy</code>, <code>worker</code>, <code>wrapper</code>, <code>build-runner</code>, <code>cache-runner</code>, <code>oomreporter</code>) are published to GHCR by the <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/.github/workflows/publish.yml"><code>publish.yml</code></a> workflow on every <code>v*</code> release tag (the maintainer-facing cut-a-release procedure is in <a href="../release/">release.md</a>).
 Each one is:</p>
 <ul>
 <li><strong>Multi-arch</strong> (<code>linux/amd64</code> + <code>linux/arm64</code>): the published ref is an OCI image <strong>index</strong>; the digest you pin at install time is the index digest, and the kubelet resolves the node's per-arch manifest from it at pull time.</li>
@@ -5800,14 +5993,17 @@ Each one is:</p>
 </ul>
 <h3 id="verify-a-signature">Verify a signature<a class="headerlink" href="#verify-a-signature" title="Permanent link">&para;</a></h3>
 <p>Before deploying — or as a forensic step when investigating a suspected image swap (the "Verify the image" step in the <a href="#suspected-compromised-agc-tenant-scoped">compromised-AGC</a> and <a href="#suspected-compromised-gmc-cluster-scoped-tier-0">compromised-GMC</a> playbooks) — confirm the image was signed by <em>this project's</em> publish workflow:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-37-1" name="__codelineno-37-1" href="#__codelineno-37-1"></a><span class="c1"># Pin the identity to the publish workflow on a release tag, and the issuer to</span>
-<a id="__codelineno-37-2" name="__codelineno-37-2" href="#__codelineno-37-2"></a><span class="c1"># GitHub's OIDC provider. A signature from any other identity (or none) fails.</span>
-<a id="__codelineno-37-3" name="__codelineno-37-3" href="#__codelineno-37-3"></a>cosign<span class="w"> </span>verify<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-37-4" name="__codelineno-37-4" href="#__codelineno-37-4"></a><span class="w">  </span>--certificate-identity-regexp<span class="w"> </span><span class="s1">'^https://github.com/actions-gateway/github-actions-gateway/\.github/workflows/publish\.yml@refs/tags/v.*$'</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-37-5" name="__codelineno-37-5" href="#__codelineno-37-5"></a><span class="w">  </span>--certificate-oidc-issuer<span class="w"> </span><span class="s1">'https://token.actions.githubusercontent.com'</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-37-6" name="__codelineno-37-6" href="#__codelineno-37-6"></a><span class="w">  </span>ghcr.io/actions-gateway/gmc:&lt;tag-or-digest&gt;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-38-1" name="__codelineno-38-1" href="#__codelineno-38-1"></a><span class="c1"># Pin the identity to the publish workflow on a release tag, and the issuer to</span>
+<a id="__codelineno-38-2" name="__codelineno-38-2" href="#__codelineno-38-2"></a><span class="c1"># GitHub's OIDC provider. A signature from any other identity (or none) fails.</span>
+<a id="__codelineno-38-3" name="__codelineno-38-3" href="#__codelineno-38-3"></a>cosign<span class="w"> </span>verify<span class="w"> </span>--new-bundle-format<span class="o">=</span><span class="nb">false</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-38-4" name="__codelineno-38-4" href="#__codelineno-38-4"></a><span class="w">  </span>--certificate-identity-regexp<span class="w"> </span><span class="s1">'^https://github.com/actions-gateway/github-actions-gateway/\.github/workflows/publish\.yml@refs/tags/v.*$'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-38-5" name="__codelineno-38-5" href="#__codelineno-38-5"></a><span class="w">  </span>--certificate-oidc-issuer<span class="w"> </span><span class="s1">'https://token.actions.githubusercontent.com'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-38-6" name="__codelineno-38-6" href="#__codelineno-38-6"></a><span class="w">  </span>ghcr.io/actions-gateway/gmc:&lt;tag-or-digest&gt;
 </code></pre></div>
 <ul>
+<li><strong>Keep <code>--new-bundle-format=false</code> on cosign v3.</strong> The images are signed in the v2 format, so the flag tells cosign which signature to read.
+  Without it, cosign v3.1.6 fails every image with <code>no matching signatures exist</code>, and v3.1.4 passes by checking the build-provenance attestation instead of the signature.
+  Cosign v2 accepts the flag too (measured on v2.5.2), so one command works on both.</li>
 <li><strong>A <code>cosign verify</code> failure is a stop-ship / incident signal.</strong> It means the image was not signed by the publish workflow — a locally built, tampered, or third-party image.
   Do not deploy it; if it is already running, treat it as a suspected supply-chain compromise (isolate per the playbooks above).</li>
 <li>Always verify by <strong>digest</strong> (<code>@sha256:…</code>) for the running workload — a tag is mutable; the digest is the bytes.
@@ -5818,11 +6014,11 @@ Each one is:</p>
 <p>The build-provenance attestation answers <em>how and where</em> the image was built — the complement to the signature's <em>who signed it</em>.
 It is bound to the <strong>index</strong> digest (unlike the per-arch SBOM attestations), so a tag or index-digest reference verifies directly.
 The one-command check uses the GitHub CLI:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-38-1" name="__codelineno-38-1" href="#__codelineno-38-1"></a><span class="c1"># Confirms the signed SLSA provenance was minted by this project's publish</span>
-<a id="__codelineno-38-2" name="__codelineno-38-2" href="#__codelineno-38-2"></a><span class="c1"># workflow. Resolve the tag to the index digest first for a workload check.</span>
-<a id="__codelineno-38-3" name="__codelineno-38-3" href="#__codelineno-38-3"></a>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>oci://ghcr.io/actions-gateway/gmc:&lt;tag-or-digest&gt;<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-38-4" name="__codelineno-38-4" href="#__codelineno-38-4"></a><span class="w">  </span>--repo<span class="w"> </span>actions-gateway/github-actions-gateway<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-38-5" name="__codelineno-38-5" href="#__codelineno-38-5"></a><span class="w">  </span>--signer-workflow<span class="w"> </span>actions-gateway/github-actions-gateway/.github/workflows/publish.yml
+<div class="highlight"><pre><span></span><code><a id="__codelineno-39-1" name="__codelineno-39-1" href="#__codelineno-39-1"></a><span class="c1"># Confirms the signed SLSA provenance was minted by this project's publish</span>
+<a id="__codelineno-39-2" name="__codelineno-39-2" href="#__codelineno-39-2"></a><span class="c1"># workflow. Resolve the tag to the index digest first for a workload check.</span>
+<a id="__codelineno-39-3" name="__codelineno-39-3" href="#__codelineno-39-3"></a>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>oci://ghcr.io/actions-gateway/gmc:&lt;tag-or-digest&gt;<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-39-4" name="__codelineno-39-4" href="#__codelineno-39-4"></a><span class="w">  </span>--repo<span class="w"> </span>actions-gateway/github-actions-gateway<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-39-5" name="__codelineno-39-5" href="#__codelineno-39-5"></a><span class="w">  </span>--signer-workflow<span class="w"> </span>actions-gateway/github-actions-gateway/.github/workflows/publish.yml
 </code></pre></div>
 <blockquote>
 <p><strong>Scripting this check?</strong> <code>gh attestation verify</code> prints its summary only to a terminal.
@@ -5830,11 +6026,11 @@ Redirected or captured it emits nothing while still exiting 0, so a passing veri
 In a pipeline, add <code>--format json</code> and assert on the result — <code>.[0].verificationResult.signature.certificate.buildSignerURI</code> must name this repo's <code>publish.yml</code> at a <code>refs/tags/v*</code> ref.</p>
 </blockquote>
 <p><code>cosign</code> verifies the same attestation against the keyless identity, matching the signature/SBOM commands above (the predicate type is the SLSA provenance v1 in-toto type):</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-39-1" name="__codelineno-39-1" href="#__codelineno-39-1"></a>cosign<span class="w"> </span>verify-attestation<span class="w"> </span>--type<span class="w"> </span>slsaprovenance1<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-39-2" name="__codelineno-39-2" href="#__codelineno-39-2"></a><span class="w">  </span>--certificate-identity-regexp<span class="w"> </span><span class="s1">'^https://github.com/actions-gateway/github-actions-gateway/\.github/workflows/publish\.yml@refs/tags/v.*$'</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-39-3" name="__codelineno-39-3" href="#__codelineno-39-3"></a><span class="w">  </span>--certificate-oidc-issuer<span class="w"> </span><span class="s1">'https://token.actions.githubusercontent.com'</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-39-4" name="__codelineno-39-4" href="#__codelineno-39-4"></a><span class="w">  </span>ghcr.io/actions-gateway/gmc:&lt;tag-or-digest&gt;<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-39-5" name="__codelineno-39-5" href="#__codelineno-39-5"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">'.payload | @base64d | fromjson | .predicate.buildDefinition.externalParameters'</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-40-1" name="__codelineno-40-1" href="#__codelineno-40-1"></a>cosign<span class="w"> </span>verify-attestation<span class="w"> </span>--type<span class="w"> </span>slsaprovenance1<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-40-2" name="__codelineno-40-2" href="#__codelineno-40-2"></a><span class="w">  </span>--certificate-identity-regexp<span class="w"> </span><span class="s1">'^https://github.com/actions-gateway/github-actions-gateway/\.github/workflows/publish\.yml@refs/tags/v.*$'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-40-3" name="__codelineno-40-3" href="#__codelineno-40-3"></a><span class="w">  </span>--certificate-oidc-issuer<span class="w"> </span><span class="s1">'https://token.actions.githubusercontent.com'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-40-4" name="__codelineno-40-4" href="#__codelineno-40-4"></a><span class="w">  </span>ghcr.io/actions-gateway/gmc:&lt;tag-or-digest&gt;<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-40-5" name="__codelineno-40-5" href="#__codelineno-40-5"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">'.payload | @base64d | fromjson | .predicate.buildDefinition.externalParameters'</span>
 </code></pre></div>
 <ul>
 <li><strong>A provenance verification failure is a stop-ship / incident signal</strong>, exactly like a <code>cosign verify</code> failure: the image was not built-and-attested by the publish workflow.
@@ -5844,21 +6040,21 @@ In a pipeline, add <code>--format json</code> and assert on the result — <code
 <h3 id="retrieve-and-inspect-the-sbom">Retrieve and inspect the SBOM<a class="headerlink" href="#retrieve-and-inspect-the-sbom" title="Permanent link">&para;</a></h3>
 <p>The SBOMs ride with the image as signed attestations — <strong>one per architecture, attached to that architecture's manifest digest</strong> (not to the index, so the SBOM you audit is exactly what your nodes run) — and are also uploaded as build artifacts on each publish run.
 To pull and inspect one from the registry, resolve the per-arch digest from the index first:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-40-1" name="__codelineno-40-1" href="#__codelineno-40-1"></a><span class="c1"># Resolve the manifest digest for the architecture you are auditing.</span>
-<a id="__codelineno-40-2" name="__codelineno-40-2" href="#__codelineno-40-2"></a><span class="nv">digest</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>docker<span class="w"> </span>buildx<span class="w"> </span>imagetools<span class="w"> </span>inspect<span class="w"> </span>ghcr.io/actions-gateway/gmc:&lt;tag-or-digest&gt;<span class="w"> </span>--raw<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-40-3" name="__codelineno-40-3" href="#__codelineno-40-3"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">'.manifests[] | select(.platform.os == "linux" and .platform.architecture == "amd64") | .digest'</span><span class="k">)</span><span class="s2">"</span>
-<a id="__codelineno-40-4" name="__codelineno-40-4" href="#__codelineno-40-4"></a>
-<a id="__codelineno-40-5" name="__codelineno-40-5" href="#__codelineno-40-5"></a><span class="c1"># Download that arch's SPDX-JSON SBOM attestation, verifying its keyless signature first.</span>
-<a id="__codelineno-40-6" name="__codelineno-40-6" href="#__codelineno-40-6"></a>cosign<span class="w"> </span>verify-attestation<span class="w"> </span>--type<span class="w"> </span>spdxjson<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-40-7" name="__codelineno-40-7" href="#__codelineno-40-7"></a><span class="w">  </span>--certificate-identity-regexp<span class="w"> </span><span class="s1">'^https://github.com/actions-gateway/github-actions-gateway/\.github/workflows/publish\.yml@refs/tags/v.*$'</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-40-8" name="__codelineno-40-8" href="#__codelineno-40-8"></a><span class="w">  </span>--certificate-oidc-issuer<span class="w"> </span><span class="s1">'https://token.actions.githubusercontent.com'</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-40-9" name="__codelineno-40-9" href="#__codelineno-40-9"></a><span class="w">  </span><span class="s2">"ghcr.io/actions-gateway/gmc@</span><span class="si">${</span><span class="nv">digest</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-40-10" name="__codelineno-40-10" href="#__codelineno-40-10"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">'.payload | @base64d | fromjson | .predicate'</span><span class="w"> </span>&gt;<span class="w"> </span>gmc.spdx.json
-<a id="__codelineno-40-11" name="__codelineno-40-11" href="#__codelineno-40-11"></a>
-<a id="__codelineno-40-12" name="__codelineno-40-12" href="#__codelineno-40-12"></a><span class="c1"># Then audit packages, e.g. grep for a CVE-affected library, or feed to a scanner:</span>
-<a id="__codelineno-40-13" name="__codelineno-40-13" href="#__codelineno-40-13"></a>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">'.packages[].name'</span><span class="w"> </span>gmc.spdx.json<span class="w"> </span><span class="p">|</span><span class="w"> </span>sort<span class="w"> </span>-u
+<div class="highlight"><pre><span></span><code><a id="__codelineno-41-1" name="__codelineno-41-1" href="#__codelineno-41-1"></a><span class="c1"># Resolve the manifest digest for the architecture you are auditing.</span>
+<a id="__codelineno-41-2" name="__codelineno-41-2" href="#__codelineno-41-2"></a><span class="nv">digest</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>docker<span class="w"> </span>buildx<span class="w"> </span>imagetools<span class="w"> </span>inspect<span class="w"> </span>ghcr.io/actions-gateway/gmc:&lt;tag-or-digest&gt;<span class="w"> </span>--raw<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-41-3" name="__codelineno-41-3" href="#__codelineno-41-3"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">'.manifests[] | select(.platform.os == "linux" and .platform.architecture == "amd64") | .digest'</span><span class="k">)</span><span class="s2">"</span>
+<a id="__codelineno-41-4" name="__codelineno-41-4" href="#__codelineno-41-4"></a>
+<a id="__codelineno-41-5" name="__codelineno-41-5" href="#__codelineno-41-5"></a><span class="c1"># Download that arch's SPDX-JSON SBOM attestation, verifying its keyless signature first.</span>
+<a id="__codelineno-41-6" name="__codelineno-41-6" href="#__codelineno-41-6"></a>cosign<span class="w"> </span>verify-attestation<span class="w"> </span>--type<span class="w"> </span>spdxjson<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-41-7" name="__codelineno-41-7" href="#__codelineno-41-7"></a><span class="w">  </span>--certificate-identity-regexp<span class="w"> </span><span class="s1">'^https://github.com/actions-gateway/github-actions-gateway/\.github/workflows/publish\.yml@refs/tags/v.*$'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-41-8" name="__codelineno-41-8" href="#__codelineno-41-8"></a><span class="w">  </span>--certificate-oidc-issuer<span class="w"> </span><span class="s1">'https://token.actions.githubusercontent.com'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-41-9" name="__codelineno-41-9" href="#__codelineno-41-9"></a><span class="w">  </span><span class="s2">"ghcr.io/actions-gateway/gmc@</span><span class="si">${</span><span class="nv">digest</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-41-10" name="__codelineno-41-10" href="#__codelineno-41-10"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">'.payload | @base64d | fromjson | .predicate'</span><span class="w"> </span>&gt;<span class="w"> </span>gmc.spdx.json
+<a id="__codelineno-41-11" name="__codelineno-41-11" href="#__codelineno-41-11"></a>
+<a id="__codelineno-41-12" name="__codelineno-41-12" href="#__codelineno-41-12"></a><span class="c1"># Then audit packages, e.g. grep for a CVE-affected library, or feed to a scanner:</span>
+<a id="__codelineno-41-13" name="__codelineno-41-13" href="#__codelineno-41-13"></a>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">'.packages[].name'</span><span class="w"> </span>gmc.spdx.json<span class="w"> </span><span class="p">|</span><span class="w"> </span>sort<span class="w"> </span>-u
 </code></pre></div>
-<p>PR CI (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/.github/workflows/security-scan.yml"><code>security-scan.yml</code></a>) builds each image and generates the same SBOM as a build artifact, so SBOM generation is exercised on every code PR — but <strong>signing and attestation run only on publish</strong> (they need a registry push and the publish workflow's OIDC identity).
+<p>PR CI (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/.github/workflows/security-scan.yml"><code>security-scan.yml</code></a>) builds each image and generates the same SBOM as a build artifact, so SBOM generation is exercised on every code PR — but <strong>signing and attestation run only on publish</strong> (they need a registry push and the publish workflow's OIDC identity).
 A green PR therefore proves the image builds and the SBOM generates; it does not exercise the cosign sign/attest path.</p>
 <hr />
 <h2 id="reference-links">Reference Links<a class="headerlink" href="#reference-links" title="Permanent link">&para;</a></h2>
@@ -5867,7 +6063,7 @@ A green PR therefore proves the image builds and the SBOM generates; it does not
 <li><a href="../observability/">observability.md</a> — full metrics reference and SLO alerting</li>
 <li><a href="../runbook/">runbook.md</a> — incident response and day-2 operations</li>
 <li><a href="../troubleshooting/">troubleshooting.md</a> — symptom → diagnosis → remediation</li>
-<li><a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/plan/security.md">Security review findings (plan/security.md)</a> — per-finding status, including H-2 and the audit-policy follow-on</li>
+<li><a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/security.md">Security review findings (plan/security.md)</a> — per-finding status, including H-2 and the audit-policy follow-on</li>
 </ul>
 
 

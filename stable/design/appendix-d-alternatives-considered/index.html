@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/2.0.1/design/appendix-d-alternatives-considered/">
+        <link rel="canonical" href="https://actions-gateway.com/2.1.0/design/appendix-d-alternatives-considered/">
       
       
         <link rel="prev" href="../appendix-c-ai-implementation/">
@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -63,15 +63,15 @@
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/IBMPlexSans-Bold.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/MonaspaceNeon-Medium.woff2">
   
-  <meta property="og:image" content="https://actions-gateway.com/2.0.1assets/social-preview.png">
+  <meta property="og:image" content="https://actions-gateway.com/2.1.0assets/social-preview.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://actions-gateway.com/2.0.1assets/social-preview.png">
+  <meta name="twitter:image" content="https://actions-gateway.com/2.1.0assets/social-preview.png">
   
-  <link rel="apple-touch-icon" href="https://actions-gateway.com/2.0.1assets/apple-touch-icon.png">
-  <link rel="alternate icon" href="https://actions-gateway.com/2.0.1assets/favicon.ico">
-  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/2.0.1assets/icon-512.png">
+  <link rel="apple-touch-icon" href="https://actions-gateway.com/2.1.0assets/apple-touch-icon.png">
+  <link rel="alternate icon" href="https://actions-gateway.com/2.1.0assets/favicon.ico">
+  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/2.1.0assets/icon-512.png">
   
   <script type="application/ld+json">
   {
@@ -79,14 +79,14 @@
     "@type": "SoftwareSourceCode",
     "name": "GitHub Actions Gateway",
     "description": "An Actions Runner Controller (ARC) alternative for self-hosted GitHub Actions runners on multi-tenant Kubernetes \u2014 oversubscribe a shared quota, recover evicted jobs automatically, and isolate every tenant\u0027s GitHub egress.",
-    "url": "https://actions-gateway.com/2.0.1",
+    "url": "https://actions-gateway.com/2.1.0",
     "codeRepository": "https://github.com/actions-gateway/github-actions-gateway",
     "programmingLanguage": "Go",
     "license": "https://www.apache.org/licenses/LICENSE-2.0",
     "author": {
       "@type": "Organization",
       "name": "GitHub Actions Gateway",
-      "url": "https://actions-gateway.com/2.0.1"
+      "url": "https://actions-gateway.com/2.1.0"
     }
   }
   </script>
@@ -95,8 +95,8 @@
     "@context": "https://schema.org",
     "@type": "Organization",
     "name": "GitHub Actions Gateway",
-    "url": "https://actions-gateway.com/2.0.1",
-    "logo": "https://actions-gateway.com/2.0.1assets/icon-512.png",
+    "url": "https://actions-gateway.com/2.1.0",
+    "logo": "https://actions-gateway.com/2.1.0assets/icon-512.png",
     "sameAs": ["https://github.com/actions-gateway/github-actions-gateway"]
   }
   </script>
@@ -132,8 +132,8 @@
         <aside class="md-banner">
           <div class="md-banner__inner md-grid md-typeset">
             
-            <strong>v2.0.1 is here.</strong>
-      A gateway created with the GMC finalizer can no longer take another tenant's scale-set name, and an IPv6 cluster's AGC reaches the API server directly.
+            <strong>v2.1.0 is here.</strong>
+      A new oom-reporter chart names the memory limit that killed a runner, and an out-of-memory retry re-runs the killed job alone.
           </div>
           
         </aside>
@@ -145,7 +145,7 @@
           <aside class="md-banner md-banner--warning">
             <div class="md-banner__inner md-grid md-typeset">
               You're not viewing the latest release.
-  <a href="https://actions-gateway.com/2.0.1"><strong>Go to the current docs.</strong></a>
+  <a href="https://actions-gateway.com/2.1.0"><strong>Go to the current docs.</strong></a>
 
             </div>
             <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
@@ -335,6 +335,25 @@
     
   
   Alternatives
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../worker-isolation/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Worker isolation
 
       </a>
     </li>
@@ -617,6 +636,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../worker-isolation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Worker isolation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../features/" class="md-nav__link">
         
   
@@ -785,7 +831,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" checked>
         
           
           <div class="md-nav__link md-nav__container">
@@ -807,14 +853,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_8" id="__nav_8_label" tabindex="">
+              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_8">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_9">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1622,6 +1668,8 @@
       
         
       
+        
+      
     
     
     
@@ -1635,7 +1683,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -1657,14 +1705,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2214,10 +2262,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9_20" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_20" >
         
           
-          <label class="md-nav__link" for="__nav_9_20" id="__nav_9_20_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_10_20" id="__nav_10_20_label" tabindex="0">
             
   
   
@@ -2235,8 +2283,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_20_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9_20">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_20_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10_20">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2465,6 +2513,34 @@
     
   
     Worker right-sizing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/oom-reporter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Which memory limit killed a container
   
 
     
@@ -2765,7 +2841,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -2787,14 +2863,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_11" id="__nav_11_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_10">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -3060,22 +3136,23 @@ Each alternative is a legitimate solution for some deployment contexts; the goal
 <p>The requirements driving this evaluation were: goroutine-level session multiplexing to eliminate idle pod overhead, per-tenant egress IP isolation, zero-idle compute between jobs (scale-to-zero), and self-service tenant onboarding without cluster-admin involvement per team.</p>
 <hr />
 <h2 id="d1-github-hosted-runners">D.1. GitHub-Hosted Runners<a class="headerlink" href="#d1-github-hosted-runners" title="Permanent link">&para;</a></h2>
-<p>GitHub provides managed compute for running workflow jobs, with no cluster infrastructure required.</p>
+<p>GitHub's documentation carries no version, so claims from it are dated by when they were read.</p>
 <p><strong>Advantages</strong></p>
 <ul>
-<li>Zero operational overhead — no runner infrastructure to deploy, upgrade, or monitor.</li>
-<li>Automatically scaled by GitHub; no capacity planning required.</li>
-<li>Free for public repositories; included minutes for most GitHub plans.</li>
-<li>Broad OS and architecture matrix available (Linux, macOS, Windows; x64, ARM).</li>
+<li>No cluster of your own is needed: GitHub hosts each runner and takes care of machine maintenance and upgrades (<a href="https://docs.github.com/en/actions/concepts/runners/github-hosted-runners">GitHub-hosted runners</a>, read 2026-11-26).</li>
+<li>Standard runners are free in public repositories, and plans include a compute allowance expressed as money rather than minutes (<a href="https://docs.github.com/en/billing/concepts/product-billing/github-actions">Actions billing</a>, read 2026-11-26).</li>
+<li>Ubuntu Linux, Windows, and macOS are offered, with arm64 rates listed for Linux and Windows (same two pages, read 2026-11-26).</li>
 </ul>
 <p><strong>Disadvantages</strong></p>
 <ul>
-<li>No access to private network resources (internal APIs, private registries, on-premises databases) without additional tunneling infrastructure, which reintroduces operational complexity.
-  Larger runners narrow this: GitHub's docs list static IP ranges for firewall allow-lists and Azure private networking on Linux and Windows larger runners, and GPU-powered runners (read 2026-11-07), so the gaps below are about hardware you own rather than about reachability.</li>
-<li>The hardware is GitHub's, so GPUs already bought, reserved capacity, and on-premises or air-gapped networks are out of reach whatever the plan.</li>
-<li>Cannot use custom base images or pre-warmed dependency caches without workarounds (artifact caching, container layer caching), which add latency and complexity.</li>
-<li>Per-minute billing at scale makes GitHub-hosted runners substantially more expensive than self-managed compute for teams with high job volume or long-running build pipelines.</li>
-<li>No platform/tenant boundary: a runner group is a routing rule, not a cap one team sets and another cannot raise.</li>
+<li>Reaching a private network takes setup: larger runners offer static IP ranges and Azure private networking, on Linux and Windows only (<a href="https://docs.github.com/en/actions/concepts/runners/larger-runners">larger runners</a>, read 2026-11-26).
+  Those narrow the gap, and larger runners can be GPU-powered (same read), so the gaps here are about hardware you own rather than about reachability.</li>
+<li>The hardware is GitHub's (first page above, read 2026-11-26), so GPUs already bought, reserved capacity, and on-premises or air-gapped machines do not run these jobs.</li>
+<li>Custom images work only with larger runners (<a href="https://docs.github.com/en/actions/concepts/runners/github-hosted-runners">GitHub-hosted runners</a>, read 2026-11-26).</li>
+<li>Larger runners are billed per minute, in public repositories too (<a href="https://docs.github.com/en/actions/concepts/runners/larger-runners">larger runners</a>, read 2026-11-26).
+  Whether that costs more than self-managed compute at a given job volume is unverified here.</li>
+<li>A runner group restricts which organizations and repositories can use runners and can set concurrency limits (<a href="https://docs.github.com/en/actions/concepts/runners/runner-groups">runner groups</a>, read 2026-11-26).
+  Whether those limits can serve as a cap a platform team sets and a tenant cannot raise is unverified.</li>
 </ul>
 <p><strong>Verdict:</strong> Appropriate for teams whose jobs can leave the clusters they operate and who do not need a boundary between a platform team and its tenants.
 Does not satisfy the owned-hardware, multi-tenant cluster requirements driving this design.</p>
@@ -3084,101 +3161,80 @@ Does not satisfy the owned-hardware, multi-tenant cluster requirements driving t
 <p>The baseline approach: register runner processes directly with GitHub, either as static pods in Kubernetes or on dedicated VMs, with no automation layer managing lifecycle.</p>
 <p><strong>Advantages</strong></p>
 <ul>
-<li>Minimal setup — the <code>actions/runner</code> binary is well-documented and requires no Kubernetes-specific tooling.</li>
-<li>No operator or CRD complexity; the runner process handles its own registration and job polling.</li>
-<li>Straightforward to debug: one process, one log stream, one GitHub registration entry.</li>
+<li>No operator or Custom Resource Definition (CRD) to run: the runner application connects to GitHub for job assignments by itself (<a href="https://docs.github.com/en/actions/reference/runners/self-hosted-runners">self-hosted runners reference</a>, read 2026-11-26, when the latest runner was v2.338.2).</li>
+<li>The runner updates its own software by default (same read).</li>
 </ul>
 <p><strong>Disadvantages</strong></p>
 <ul>
-<li>The 1:1 pod-to-connection model is the core problem this design solves.
-  Every runner slot requires a running pod holding memory, a cluster IP, and a long-poll connection — regardless of whether any jobs are queued.</li>
-<li>No lifecycle automation: scaling up or down requires manual intervention or custom scripts.
-  Idle capacity is permanent unless explicitly removed.</li>
-<li>No multi-tenancy.
-  Runners registered at the organization or repository level are shared across all teams, with no resource isolation between tenants.</li>
-<li>No egress IP isolation.
-  All runner traffic exits from shared node IPs.</li>
-<li>GPU nodes must be allocated to runner pods continuously, even between jobs.
-  A team running ten GPU runner slots holds ten GPU allocations idle, paying for capacity that is delivering no value during quiet periods.</li>
-<li>Runner registration tokens expire; re-registration is a manual or scripted process with no automated recovery.</li>
+<li>A static runner has to be running before it can receive a job, so each slot holds its pod or VM whether or not jobs are queued (inferred from the model above, unmeasured).
+  That one-process-per-slot shape is the core problem this design solves.</li>
+<li>Adding and removing capacity is yours to script, and idle capacity stays until you remove it (inferred from the baseline having no controller, unverified).</li>
+<li>A registration token expires after one hour (<a href="https://docs.github.com/en/rest/actions/self-hosted-runners">REST API</a>, read 2026-11-26), so a later registration needs a fresh one.</li>
+<li>GitHub removes a runner that has not connected for more than 14 days, or 1 day for an ephemeral one (<a href="https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/remove-runners">removing runners</a>, read 2026-11-26).</li>
+<li>Runner groups restrict which repositories can use a runner (<a href="https://docs.github.com/en/actions/concepts/runners/runner-groups">runner groups</a>, read 2026-11-26).
+  Compute isolation between teams is whatever the host provides (unverified).</li>
+<li>Nothing in this baseline assigns an egress identity, so runners share whatever source IPs their hosts use (inferred, unverified).</li>
+<li>A static runner on a GPU node keeps its GPU allocated between jobs (inferred, unmeasured).</li>
 </ul>
-<p><strong>Verdict:</strong> Viable for small teams with a handful of runners.
-Fails at scale due to idle resource accumulation, and provides no multi-tenancy or egress isolation primitives.</p>
+<p><strong>Verdict:</strong> Can serve a small team with a handful of runners.
+It does not meet the scale-to-zero requirement, and it brings no tenant provisioning or egress isolation of its own (inferred, as above).</p>
 <hr />
 <h2 id="d3-actions-runner-controller-arc">D.3. Actions Runner Controller (ARC)<a class="headerlink" href="#d3-actions-runner-controller-arc" title="Permanent link">&para;</a></h2>
-<p><a href="https://github.com/actions/actions-runner-controller">ARC</a> is the official GitHub-maintained Kubernetes operator for self-hosted runners.
-It is the most mature and widely-deployed alternative and the most relevant comparison for this design.</p>
+<p><a href="https://github.com/actions/actions-runner-controller">ARC</a> is a Kubernetes operator for self-hosted runners that GitHub documents and supports (<a href="https://docs.github.com/en/actions/concepts/runners/support-for-arc">support for ARC</a>, read 2026-11-26).
+It is the most relevant comparison for this design.</p>
 <p><strong>Advantages</strong></p>
 <ul>
-<li>Official GitHub support: ARC is maintained by GitHub, has a large community, and is well-documented.
-  API compatibility with the GitHub broker protocol is kept current by the maintainers.</li>
+<li>GitHub Support covers the latest Autoscaling Runner Sets version of ARC, on GitHub Enterprise Server (GHES) 3.9 and later (<a href="https://docs.github.com/en/actions/concepts/runners/support-for-arc">support for ARC</a>, read 2026-11-26).
+  Orchestration, networking and policy application are among the things it leaves out of scope (same read).</li>
 <li>The same protocol dependency, since <code>v2.0.0</code>.
-  Both acquire jobs through the official <code>actions/scaleset</code> client library.
+  Both acquire jobs through the official <code>actions/scaleset</code> client library (<a href="https://github.com/actions/actions-runner-controller/blob/gha-runner-scale-set-0.15.1/go.mod">ARC 0.15.1 <code>go.mod</code></a>, read 2026-11-26).
   Until <code>v2.0.0</code> this design also carried a classic tier that re-implemented part of the broker API (<a href="../03-api-contracts/#33-re-implemented-broker-api-endpoints">§3.3</a>); that tier was <a href="../03-api-contracts/#31-kubernetes-crd-schemas">removed at <code>v2.0.0</code></a>, so the maintenance risk it carried is no longer a difference between the two.</li>
-<li><code>RunnerScaleSet</code> mode (introduced in ARC v0.5+) supports ephemeral runners that are provisioned on-demand and terminated after each job, eliminating the idle-pod problem for teams that adopt this mode.</li>
-<li>Integrates with Kubernetes-native autoscaling.
-  The <code>RunnerScaleSet</code> controller publishes a custom metric that KEDA or the built-in autoscaler can act on.</li>
-<li>Broad adoption means community-tested Helm charts, pre-built container images, and an established set of known operational issues.</li>
-<li><strong><code>containerMode: kubernetes</code></strong> runs a job's <code>container:</code> and <code>services:</code> steps as separate unprivileged pods sharing a <code>ReadWriteMany</code> volume.
-  GAG has no equivalent and will not adopt this mechanism: it requires a namespace-wide pod-<code>create</code> grant in a namespace that holds other runner sets' registration credentials.
+<li>Scale-set mode runs ephemeral runner pods on demand and none at rest (<a href="../../why-gag/#gag-vs-arc-scale-set-mode">comparison table</a>, ARC 0.15.1 read 2026-12-06).</li>
+<li><strong><code>containerMode: kubernetes</code></strong> runs a job's <code>container:</code> and <code>services:</code> steps as separate unprivileged pods sharing a <code>ReadWriteMany</code> volume (ARC <code>gha-runner-scale-set</code> 0.14.2, measured 2026-08-06, <a href="#d15-pod-per-step-container-execution-arcs-containermode-kubernetes">D.15</a>).
+  GAG has no equivalent and will not adopt this mechanism: it requires a namespace-wide pod-<code>create</code> grant in a namespace that holds other runner sets' registration credentials (same reading).
   The supported GAG answer is Docker-in-Docker under Kata, and the reasoning, the alternatives, and the population that answer does not serve are in <a href="#d15-pod-per-step-container-execution-arcs-containermode-kubernetes">D.15</a>.</li>
 </ul>
 <p><strong>Disadvantages</strong></p>
 <ul>
-<li><strong>Listener packaging.</strong> In <code>RunnerScaleSet</code> mode, ARC uses one listener per scale set (not one per slot) — a Go binary (<code>cmd/ghalistener</code>, built on the same official <code>github.com/actions/scaleset</code> client library this design tracks) — so its steady-state long-poll connection count is similar to this design's adaptive listener model.
-  The difference is packaging: ARC deploys each listener as its own always-on pod with its own cluster IP, while the Actions Gateway Controller (AGC) runs every listener as a goroutine in one shared pod, at a measured ~7.7 KiB of AGC state per scale set (<a href="../appendix-a-capacity-slos/">Appendix A</a>).
-  At a tenant operating 10 RunnerScaleSets, that is 10 always-on listener pods and 10 cluster IPs for ARC versus 1 AGC pod and 1 cluster IP here.
-  (No per-listener memory ratio is published: the <code>gha-runner-scale-set</code> chart ships no default listener resource requests, so there is no measured ARC-side figure to compare against — see <a href="../appendix-a-capacity-slos/">Appendix A</a> for why the earlier ~4,000× claim was retired.)</li>
-<li><strong>Multi-tenant isolation.</strong> ARC does not provide a self-service multi-tenancy model.
-  Each team typically requires a separate <code>RunnerDeployment</code> or <code>RunnerScaleSet</code> with its own RBAC, and cluster-admin involvement is required to set up network policies and resource quotas per tenant.
-  There is no equivalent of the <code>ActionsGateway</code> CR that lets a team provision an isolated gateway instance within their existing namespace without cluster-admin.</li>
-<li><strong>Egress IP isolation.</strong> ARC provides no per-tenant egress IP control.
-  All runner traffic exits from shared node IPs unless the operator independently layers a proxy or NAT gateway, which is not part of ARC's feature set.
+<li><strong>Listener packaging.</strong> In <code>RunnerScaleSet</code> mode, ARC uses one listener per scale set, not one per slot (<a href="../../why-gag/#gag-vs-arc-scale-set-mode">comparison table</a>, ARC 0.15.1 read 2026-12-06), so its steady-state long-poll connection count is similar to this design's adaptive listener model.
+  The difference is packaging: ARC deploys each listener as its own always-on pod holding a pod IP (same read), while the Actions Gateway Controller (AGC) runs every listener as a goroutine in one shared pod, at a measured ~7.7 KiB of AGC state per scale set (<a href="../appendix-a-capacity-slos/">Appendix A</a>).
+  At a tenant operating 10 RunnerScaleSets, that is 10 always-on listener pods and 10 pod IPs for ARC versus 1 AGC pod and 1 pod IP here (same reading).
+  (No per-listener memory ratio is published: there is no measured ARC-side figure to compare against, and <a href="../appendix-a-capacity-slos/">Appendix A</a> records why the earlier ~4,000× claim was retired.)</li>
+<li><strong>Multi-tenant isolation.</strong> ARC offers no self-service multi-tenancy model: network policies and resource quotas per tenant take cluster-admin work (unverified).
+  This design's <code>ActionsGateway</code> CR lets a team provision an isolated gateway instance within their existing namespace without cluster-admin.</li>
+<li><strong>Egress IP isolation.</strong> ARC points at a proxy you already run and provisions no per-tenant egress addresses (<a href="../../why-gag/#gag-vs-arc-scale-set-mode">comparison table</a>, ARC 0.15.1 read 2026-12-06).
   This design's per-tenant <code>EgressProxyPool</code> (Tier 3) provides this natively.</li>
-<li><strong>GPU idle cost is not a difference in scale-set mode.</strong> Both delete the runner pod when its job completes and run no worker at rest (<a href="../../why-gag/#gag-vs-arc-scale-set-mode">comparison row</a>, ARC 0.15.0 read 2026-10-04).
-  Where the two part is what happens when the cluster takes a running GPU worker away: this design re-runs the job, and ARC gives it up.</li>
-<li><strong>AGC node placement.</strong> ARC's controller runs on whatever nodes are available and does not distinguish between CPU-only and GPU node pools.
-  The AGC in this design is explicitly designed to run on CPU-only nodes, keeping GPU capacity entirely free for worker pods.
-  This distinction requires intentional <code>nodeSelector</code> or <code>taints/tolerations</code> configuration in ARC but is enforced structurally in this design.</li>
+<li><strong>GPU idle cost is not a difference in scale-set mode.</strong> Both delete the runner pod when its job completes and run no worker at rest (<a href="../../why-gag/#gag-vs-arc-scale-set-mode">comparison row</a>, ARC 0.15.1 read 2026-12-06).
+  Where the two part is what happens when the cluster takes a running GPU worker away: this design re-runs the job, and ARC gives it up (same table and read).</li>
 <li><strong>No shared ceiling across runner sets, and no reserved floor within one.</strong> ARC does express scheduling <em>ordering</em> natively: <code>AutoscalingRunnerSetSpec.Template</code> is a full <code>corev1.PodTemplateSpec</code>, the <code>gha-runner-scale-set</code> chart copies every <code>template.spec</code> key it does not reserve for itself (<code>containers</code>, <code>initContainers</code>, <code>volumes</code>, <code>serviceAccountName</code>), and the <code>EphemeralRunner</code> controller assigns that <code>PodSpec</code> to the runner pod wholesale (<code>newPod.Spec = runner.Spec.Spec</code>), so a <code>priorityClassName</code> set on a scale set reaches its runner pods and preempts lower-priority ones (measured against ARC <code>master</code>, 2026-08-12).
-  What ARC cannot express is a <em>bounded</em> reservation, in either direction.
-  The floor: priority is a property of the scale set's one pod template, so every runner in the set carries the same class.
-  "The first 5 GPU runners preempt, the rest schedule opportunistically" requires the class to vary by pod index within a single set, and a set whose whole template preempts starves the sets beneath it rather than reserving a slice of the pool.
-  The ceiling: <code>maxRunners</code> is a per-<code>AutoscalingRunnerSet</code> property with no mechanism to express a shared budget across multiple sets.
-  A team with three sets each capped at 50 can theoretically schedule 150 concurrent runners, exceeding the namespace's actual resource capacity, and there is no native way to say "all sets combined may use at most 100 concurrent jobs" without external tooling or manual coordination of per-set caps.
+  What ARC cannot express is a <em>bounded</em> reservation, in either direction (<a href="../../why-gag/#gag-vs-arc-scale-set-mode">comparison table</a>, ARC 0.15.1 read 2026-12-06).
+  The floor: priority is a property of the scale set's one pod template, so every runner in the set carries the same class (same read).
+  "The first 5 GPU runners preempt, the rest schedule opportunistically" requires the class to vary by pod index within a single set, and a set whose whole template preempts starves the sets beneath it rather than reserving a slice of the pool (inferred from the same read).
+  The ceiling: <code>maxRunners</code> is a per-<code>AutoscalingRunnerSet</code> property with no mechanism to express a shared budget across multiple sets (same read).
+  A team with three sets each capped at 50 can theoretically schedule 150 concurrent runners, exceeding the namespace's actual resource capacity, so "all sets combined may use at most 100 concurrent jobs" takes a <code>ResourceQuota</code>, external tooling, or hand-coordinated caps (inferred from the same read).
   This design bounds all worker pods from all <code>RunnerGroup</code>s against the same Kubernetes <code>ResourceQuota</code> for the shared ceiling, and adds a <code>priorityTiers</code> field on each <code>RunnerGroup</code> for the floor: the first N pods of a high-priority group are assigned a preempting <code>PriorityClass</code> that displaces lower-priority pods when the namespace is contended, while additional pods above the preemption threshold schedule opportunistically.
   Both are expressed declaratively in the <code>ActionsGateway</code> CR and enforced by the Kubernetes scheduler, with no external tooling or manual cap coordination.</li>
-<li><strong>The protocol dependency is shared and undocumented upstream.</strong> Both ride the Public-Preview runner-scale-set protocol through the same client library, so a breaking change there reaches both.
-  This design records each GitHub-facing protocol, its source of truth and a stability tier in the <a href="../github-protocol-dependencies/">protocol dependency register</a>; a search of ARC's repository for "stability tier" and "protocol dependency" found no equivalent (0 code hits and one unrelated closed issue, 2026-11-07).</li>
+<li><strong>The protocol dependency is shared.</strong> Both reach the runner-scale-set protocol through the same client library (<a href="https://github.com/actions/actions-runner-controller/blob/gha-runner-scale-set-0.15.1/go.mod">ARC 0.15.1 <code>go.mod</code></a>, read 2026-11-26), so a breaking change there reaches both.
+  This design records each GitHub-facing protocol, its source of truth and a stability tier in the <a href="../github-protocol-dependencies/">protocol dependency register</a>; a search of ARC's repository for "stability tier" and "protocol dependency" found no equivalent (0 code hits and one unrelated closed issue, 2026-11-26).</li>
 </ul>
-<p><strong>Verdict:</strong> ARC is the right choice where its GitHub Support entitlement, <code>containerMode: kubernetes</code>, GHES tested on a real appliance, or install base decides the evaluation.
-Those four are real, this design has none of them, and a capability list does not offset them.
-This design is the right choice for a cluster several teams share: a platform-owned quota the tenant controller has no verb to write, intake that reads that quota before claiming, a <code>priorityTiers</code> floor under the shared ceiling, re-run of a job the cluster disrupts, isolation reconciled per tenant, per-tenant egress identity, and self-service from namespaced objects, none of which ARC provides natively.
+<p><strong>Verdict:</strong> ARC is the right choice where its GitHub Support entitlement or <code>containerMode: kubernetes</code> (both dated above), GHES tested on a real appliance, or install base (both unverified) decides the evaluation.
+This design has none of those four, and a capability list does not offset them.
+This design is the right choice for a cluster several teams share: a platform-owned quota the tenant controller has no verb to write, intake that reads that quota before claiming, a <code>priorityTiers</code> floor under the shared ceiling, re-run of a job the cluster disrupts, isolation reconciled per tenant, per-tenant egress identity, and self-service from namespaced objects, which ARC does not provide natively (per the reads dated above; the self-service point is unverified).
 A single team on its own cluster gets the same behaviour, and the cost of running this design for one team against ARC is unmeasured.</p>
 <hr />
 <h2 id="d4-arc-with-keda-autoscaling">D.4. ARC with KEDA Autoscaling<a class="headerlink" href="#d4-arc-with-keda-autoscaling" title="Permanent link">&para;</a></h2>
-<p>A common production pattern layers <a href="https://keda.sh/">KEDA</a> on top of ARC, using a <code>ScaledObject</code> targeting ARC's queue-depth metric to drive runner replica count.
-This addresses ARC's baseline idle-runner problem more aggressively than ARC's built-in autoscaler alone.</p>
-<p><strong>Advantages</strong></p>
+<p>This section weighs layering <a href="https://keda.sh/">KEDA</a>, an event-driven autoscaler, on top of ARC with a <code>ScaledObject</code> driving the runner count.
+That layering does not fit scale-set mode:</p>
 <ul>
-<li>Eliminates idle runners during sustained quiet periods: KEDA can scale the <code>RunnerScaleSet</code> to zero replicas when the queue is empty and scale up in response to queued jobs.</li>
-<li>Uses standard, widely-adopted tooling.
-  KEDA is a CNCF project with broad ecosystem support.</li>
-<li>Requires no changes to ARC's runner binary or broker integration.</li>
+<li>ARC's listener already sets the runner count itself, by patching the <code>EphemeralRunnerSet</code> (<a href="https://docs.github.com/en/actions/concepts/runners/actions-runner-controller">ARC concepts</a>, read 2026-11-26).</li>
+<li>A <code>ScaledObject</code> can target a custom resource only if it defines a <code>/scale</code> subresource (<a href="https://keda.sh/docs/latest/reference/scaledobject-spec/">KEDA 2.21 <code>ScaledObject</code> spec</a>, read 2026-11-26).</li>
+<li>The <code>AutoscalingRunnerSet</code> CRD declares a <code>status</code> subresource and no <code>scale</code> one (<a href="https://github.com/actions/actions-runner-controller/blob/gha-runner-scale-set-0.15.1/charts/gha-runner-scale-set-controller/crds/actions.github.com_autoscalingrunnersets.yaml">ARC 0.15.1 CRD</a>, read 2026-11-26).</li>
+<li>KEDA's <code>github-runner</code> scaler reads queued jobs from the GitHub API, and its page does not mention ARC (<a href="https://keda.sh/docs/latest/scalers/github-runner/">KEDA 2.21 scaler</a>, read 2026-11-26).
+  Autoscaling runners with it and without ARC is a different setup, which this appendix has not evaluated.</li>
+<li>Whether KEDA is useful with ARC's legacy mode is unverified.
+  GitHub leaves that mode to community support (<a href="https://docs.github.com/en/actions/concepts/runners/support-for-arc">support for ARC</a>, read 2026-11-26).</li>
 </ul>
-<p><strong>Disadvantages</strong></p>
-<ul>
-<li><strong>Scale-up latency.</strong> KEDA reacts to metric changes on a configurable polling interval (default 30 seconds).
-  During a burst, new runner pods must be scheduled, image-pulled, and registered with GitHub before they can accept work.
-  This design's goroutine model maintains a standing pool of pre-registered virtual sessions at negligible cost, so job acquisition latency is bounded by pod scheduling and image pull time rather than runner registration time.</li>
-<li><strong>Adds operational dependency.</strong> KEDA introduces another component to install, upgrade, and monitor.
-  Failure modes compound: a KEDA controller outage or metric source failure stalls autoscaling.</li>
-<li><strong>Does not solve multiplexing or egress isolation.</strong> KEDA addresses scale-to-zero but leaves the per-pod session overhead and shared-egress-IP problems untouched.</li>
-<li><strong>GPU idle gap.</strong> Even with KEDA scaling ARC to zero, the scale-down reaction time means GPU allocations are held for up to a full KEDA polling interval after the last job completes.
-  This design's immediate compute release on pod completion eliminates that gap.</li>
-</ul>
-<p><strong>Verdict:</strong> A meaningful improvement over plain ARC for teams where idle runner cost is the primary concern.
-Does not close the gap on session multiplexing, egress isolation, or multi-tenant self-service provisioning.</p>
+<p><strong>Verdict:</strong> Not a separate alternative to scale-set ARC, so D.3's comparison applies.</p>
 <hr />
 <p>Sections D.1–D.4 cover ways of running the runners themselves.
 The two sections below cover <em>adjacent</em> Kubernetes tooling that is frequently raised alongside this design — a job-queue / quota manager and an infrastructure cost optimizer.
@@ -3198,7 +3254,7 @@ A worker pod only exists <em>after</em> the Actions Gateway Controller (AGC) has
 Kueue has no visibility into the broker and cannot defer a job that is not yet a Kubernetes workload; if it defers the <em>pod</em> after the claim, the work is queued while the lock the design must renew counts down — the exact failure the broker-layer admission gate exists to prevent.
 So Kueue <strong>augments</strong> rather than <strong>replaces</strong> the design's gate: in a cluster that already runs Kueue, this design's worker pods can still participate in a <code>ClusterQueue</code> for cluster-wide quota and preemption at the pod layer, while the broker-layer decision of <em>whether to claim the job at all</em> stays upstream of anything Kueue can act on.
 Kueue also needs those cluster-scoped permissions to install, which is in tension with this design's self-service-without-cluster-admin requirement, so making it a hard dependency would regress that goal.</p>
-<p>The full argument — why admission is gated before <code>acquirejob</code> rather than delegated to an in-cluster queue, and why a durable internal queue was also rejected — is developed in the pre-acquisition admission-control plan (Q59; see <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/plan/archive/acquire-admission-control.md#relationship-to-kueue-why-an-off-the-shelf-k8s-queue-isnt-the-admission-layer">Relationship to Kueue</a>) and is not duplicated here.</p>
+<p>The full argument — why admission is gated before <code>acquirejob</code> rather than delegated to an in-cluster queue, and why a durable internal queue was also rejected — is developed in the pre-acquisition admission-control plan (Q59; see <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/archive/acquire-admission-control.md#relationship-to-kueue-why-an-off-the-shelf-k8s-queue-isnt-the-admission-layer">Relationship to Kueue</a>) and is not duplicated here.</p>
 <p><strong>Verdict:</strong> Kueue is a strong fit for cluster-wide batch quota and priority arbitration at the pod layer, and composes with this design rather than competing with it.
 It is not a substitute for runner-control-plane admission, because the decision that matters for GitHub Actions jobs — whether to claim a job from the broker — happens before any Kubernetes workload exists for Kueue to manage.</p>
 <hr />
@@ -3299,7 +3355,7 @@ Rate-bounding, not elimination, is the achievable property.</p>
 <p><strong>Predicting placement in-process is not a fourth option.</strong> Reimplementing the scheduler's filter plugins (taints, affinity, topology spread, DRA, extended resources) is a large surface that will drift from the scheduler.
 <code>WorkersUnschedulable</code> deliberately reads the scheduler's verdict rather than guessing, and any capacity rung should delegate for the same reason.</p>
 <p><strong>Verdict:</strong> the quota rung is unconditionally safe and is implemented; the scheduler-verdict rung is safe exactly where nothing will act on the pod, so it belongs behind an explicit, off-by-default operator choice; the autoscaler's own declination and a solicited <code>ProvisioningRequest</code> answer are both safe and differ only in cost.
-The sequencing of those rungs is planned in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/plan/capacity-aware-intake.md">capacity-aware-intake.md</a>.</p>
+The sequencing of those rungs is planned in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/capacity-aware-intake.md">capacity-aware-intake.md</a>.</p>
 <hr />
 <p>Sections D.1–D.8 cover the alternatives that were weighed while designing this system.
 The sections below cover <em>other runner control planes and CI systems</em> an adopter may already be running or actively evaluating.
@@ -3351,7 +3407,8 @@ The three most prominent (measured 2026-08-06):</p>
 <ul>
 <li><strong><a href="https://runs-on.com">RunsOn</a></strong> installs into the adopter's own AWS account and runs ephemeral EC2 instances.
   Code and secrets stay in the customer's account.</li>
-<li><strong><a href="https://github.com/github-aws-runners/terraform-aws-github-runner">github-aws-runners/terraform-aws-github-runner</a></strong> (formerly philips-labs) is the established open-source Terraform and Lambda pattern for ephemeral EC2 runners.</li>
+<li><strong><a href="https://github.com/github-aws-runners/terraform-aws-github-runner">github-aws-runners/terraform-aws-github-runner</a></strong> (formerly philips-labs) is the established open-source Terraform and Lambda pattern for ephemeral EC2 runners.
+  Its v8.0.0 (2026-10-22) adds an experimental scale-set controller on ECS Fargate, so it now acquires through the same runner-scale-set protocol as ARC and this design, still on AWS only (<a href="https://github.com/github-aws-runners/terraform-aws-github-runner/releases/tag/v8.0.0">release notes</a>, read 2026-12-06).</li>
 <li><strong><a href="https://actuated.com">Actuated</a></strong> is a hybrid: a vendor-hosted scheduler drives Firecracker micro-VMs on hardware the customer owns, which is a genuine answer for bare metal but places a vendor in the control path.</li>
 </ul>
 <p><strong>Where they overlap.</strong> All three satisfy "we must self-host", often with less operational surface than a Kubernetes control plane.
@@ -3359,7 +3416,7 @@ For an adopter whose only requirement is that jobs not run on a vendor's shared 
 <p><strong>The differentiator.</strong> A VM per job gives isolation without a namespace argument, but the unit of allocation is an instance rather than a pod, so bin-packing several tenants onto one large machine is not the model.
 There is no <code>ResourceQuota</code> to arbitrate, no per-tenant capacity floor, and no shared-cluster utilization argument to make.
 The two AWS-based options are also cloud-locked, which rules them out for on-premises and reserved-hardware adopters.
-Disruption recovery is not the differentiator here: RunsOn retries a job interrupted mid-run once on an on-demand instance by default (its site, read 2026-11-07), a comparable outcome to this design's auto re-run on a pool, so the comparison is about who owns the pool and not about who re-runs the job.</p>
+Disruption recovery is not the differentiator here: RunsOn retries a job interrupted mid-run once on an on-demand instance by default (its site, read 2026-12-06), a comparable outcome to this design's auto re-run on a pool, so the comparison is about who owns the pool and not about who re-runs the job.</p>
 <p><strong>Verdict:</strong> the right choice when the constraint is "not on a vendor's infrastructure" and the compute is elastic cloud capacity.
 This design targets the case where the compute is a fixed, expensive pool that several teams must share.</p>
 <h2 id="d12-gitlab-runners-kubernetes-executor">D.12. GitLab Runner's Kubernetes Executor<a class="headerlink" href="#d12-gitlab-runners-kubernetes-executor" title="Permanent link">&para;</a></h2>
@@ -3401,12 +3458,12 @@ If yes, every vendor read is unavailable regardless of its merits, and the quest
 <p><strong>Verdict:</strong> a different axis, overlapping where a vendor runs in the adopter's cloud.
 Comparisons that place them on one speed-and-price axis mislead in both directions.</p>
 <h2 id="d15-pod-per-step-container-execution-arcs-containermode-kubernetes">D.15. Pod-per-Step Container Execution (ARC's <code>containerMode: kubernetes</code>)<a class="headerlink" href="#d15-pod-per-step-container-execution-arcs-containermode-kubernetes" title="Permanent link">&para;</a></h2>
-<p>The one ARC capability with no GAG equivalent, declined on 2026-08-25 under <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/plan/q727-container-steps.md">Q727</a> rather than left as unbuilt work.
-This section records why the mechanism cannot be adopted; the costing of the alternatives is in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/plan/q727-container-steps.md">q727-container-steps.md</a>.</p>
+<p>The one ARC capability with no GAG equivalent, declined on 2026-08-25 under <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/q727-container-steps.md">Q727</a> rather than left as unbuilt work.
+This section records why the mechanism cannot be adopted; the costing of the alternatives is in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/q727-container-steps.md">q727-container-steps.md</a>.</p>
 <p><strong>How ARC does it.</strong> The runner pod is issued a Kubernetes service-account token carrying pod <code>create</code>, <code>exec</code>, and <code>log</code> rights in its own namespace, and <code>ACTIONS_RUNNER_CONTAINER_HOOKS</code> points the runner at <a href="https://github.com/actions/runner-container-hooks"><code>runner-container-hooks</code></a>.
 The runner invokes that hook at job boundaries and at each container step; the hook creates one pod per job container, service container, and container action, all sharing a <code>ReadWriteMany</code> volume mounted at the workspace path.
 No pod needs <code>privileged: true</code>, which is the property that makes it worth wanting.
-The capability is measured against ARC <code>gha-runner-scale-set</code> 0.14.2 on 2026-08-06 (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/plan/arc-parity.md">arc-parity.md</a>); the hook's verb set is read from the upstream repository and has not been exercised against a running ARC here.</p>
+The capability is measured against ARC <code>gha-runner-scale-set</code> 0.14.2 on 2026-08-06 (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/arc-parity.md">arc-parity.md</a>); the hook's verb set is read from the upstream repository and has not been exercised against a running ARC here.</p>
 <p><strong>The grant is namespace-wide, and Kubernetes offers no narrower one.</strong> RBAC cannot scope <code>create</code> below a namespace: <code>resourceNames</code> does not restrict it, because the authorizer has no object name to match against at admission time.
 So "pod-<code>create</code> in the runner's own namespace" necessarily means "pod-<code>create</code> over everything in that namespace".
 ARC did not choose a loose grant; it is the only shape the primitive offers, which is why this section treats the property as structural rather than as a defect in ARC's implementation.</p>
@@ -3417,14 +3474,14 @@ No configuration closes that, short of a namespace per runner shape, which remov
 <p><strong>ARC's own mitigation does not transfer.</strong> Under <code>containerMode: kubernetes</code> the job's steps run in the step pods the hook creates rather than in the runner pod, so the token does not sit beside ordinary <code>run:</code> execution.
 That is a real property of the mode and worth stating plainly.
 GAG has no job-container split to inherit it from: one worker pod per job <em>is</em> where the steps run, so a token placed there would sit with the job's own code.
-Building the split is the deferred design (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/queue/Q998.md">Q998</a>), not something adopting the hooks would come with.</p>
+Building the split is the deferred design (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/queue/Q998.md">Q998</a>), not something adopting the hooks would come with.</p>
 <p><strong>GAG's layout makes the same grant sharper.</strong> GAG stages one Secret per job in the tenant's namespace, holding that job's <code>jitconfig</code>, its runner registration credential, and its acquired payload, which carries the job-scoped auth token.
 It also institutionalizes many shapes per namespace: one <code>RunnerTemplate</code> is referenced by many <code>RunnerSet</code>s, all in the tenant namespace.
 The condition ARC's model needs is therefore false by construction here, and the blast radius is every concurrent job of the same tenant rather than the tenant boundary namespace separation already defends.</p>
-<p><strong>Which is why the invariant holds.</strong> GAG sets <code>automountServiceAccountToken: false</code> on every worker pod and enforces it in two places: <code>RunnerTemplate</code> admission rejects <code>automountServiceAccountToken</code> and <code>serviceAccountName</code> as reserved fields, and the provisioner overwrites both after the tenant <code>PodTemplate</code> merges (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/cmd/agc/internal/provisioner/pod.go"><code>pod.go</code></a>, <em>Overwrite reserved fields (controller-enforced invariants)</em>).
+<p><strong>Which is why the invariant holds.</strong> GAG sets <code>automountServiceAccountToken: false</code> on every worker pod and enforces it in two places: <code>RunnerTemplate</code> admission rejects <code>automountServiceAccountToken</code> and <code>serviceAccountName</code> as reserved fields, and the provisioner overwrites both after the tenant <code>PodTemplate</code> merges (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/cmd/agc/internal/provisioner/pod.go"><code>pod.go</code></a>, <em>Overwrite reserved fields (controller-enforced invariants)</em>).
 Both layers are pinned by tests, and <a href="../05-security/">§5</a> rates the control Critical: worker pods hold "no API server entry at all".
 Adopting ARC's mechanism means reversing that Critical control for every worker pod in the system, not relaxing it for the jobs that ask.</p>
-<p><strong>Translating the job's containers at provisioning time is not a substitute.</strong> GitHub sends <code>jobContainer</code> and <code>jobServiceContainers</code> as top-level fields of the <code>AcquireJob</code> response, visible in the committed capture at <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/testdata/job_payload.json"><code>testdata/job_payload.json</code></a> and null there only because the probe workflow declares neither, so on the classic acquisition path the AGC does hold the job's container definitions before it builds the pod, and could fold them into the pod spec as a container and sidecars.
+<p><strong>Translating the job's containers at provisioning time is not a substitute.</strong> GitHub sends <code>jobContainer</code> and <code>jobServiceContainers</code> as top-level fields of the <code>AcquireJob</code> response, visible in the committed capture at <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/testdata/job_payload.json"><code>testdata/job_payload.json</code></a> and null there only because the probe workflow declares neither, so on the classic acquisition path the AGC does hold the job's container definitions before it builds the pod, and could fold them into the pod spec as a container and sidecars.
 That path is not the one this gap is about.
 On the scale-set path, which is the ARC-migration path because an ARC scale set becomes a <code>RunnerSet</code>, <code>ProvisionScaleSetWorker</code> stages only the JIT config: there is no acquired payload, because the runner pulls its own job after the pod is running.
 The pod is therefore built before its job is known, and no provisioning-time rewrite can reach it.</p>

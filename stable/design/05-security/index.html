@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/2.0.1/design/05-security/">
+        <link rel="canonical" href="https://actions-gateway.com/2.1.0/design/05-security/">
       
       
         <link rel="prev" href="../04-operational-flows/">
@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -63,15 +63,15 @@
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/IBMPlexSans-Bold.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/MonaspaceNeon-Medium.woff2">
   
-  <meta property="og:image" content="https://actions-gateway.com/2.0.1assets/social-preview.png">
+  <meta property="og:image" content="https://actions-gateway.com/2.1.0assets/social-preview.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://actions-gateway.com/2.0.1assets/social-preview.png">
+  <meta name="twitter:image" content="https://actions-gateway.com/2.1.0assets/social-preview.png">
   
-  <link rel="apple-touch-icon" href="https://actions-gateway.com/2.0.1assets/apple-touch-icon.png">
-  <link rel="alternate icon" href="https://actions-gateway.com/2.0.1assets/favicon.ico">
-  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/2.0.1assets/icon-512.png">
+  <link rel="apple-touch-icon" href="https://actions-gateway.com/2.1.0assets/apple-touch-icon.png">
+  <link rel="alternate icon" href="https://actions-gateway.com/2.1.0assets/favicon.ico">
+  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/2.1.0assets/icon-512.png">
   
   <script type="application/ld+json">
   {
@@ -79,14 +79,14 @@
     "@type": "SoftwareSourceCode",
     "name": "GitHub Actions Gateway",
     "description": "An Actions Runner Controller (ARC) alternative for self-hosted GitHub Actions runners on multi-tenant Kubernetes \u2014 oversubscribe a shared quota, recover evicted jobs automatically, and isolate every tenant\u0027s GitHub egress.",
-    "url": "https://actions-gateway.com/2.0.1",
+    "url": "https://actions-gateway.com/2.1.0",
     "codeRepository": "https://github.com/actions-gateway/github-actions-gateway",
     "programmingLanguage": "Go",
     "license": "https://www.apache.org/licenses/LICENSE-2.0",
     "author": {
       "@type": "Organization",
       "name": "GitHub Actions Gateway",
-      "url": "https://actions-gateway.com/2.0.1"
+      "url": "https://actions-gateway.com/2.1.0"
     }
   }
   </script>
@@ -95,8 +95,8 @@
     "@context": "https://schema.org",
     "@type": "Organization",
     "name": "GitHub Actions Gateway",
-    "url": "https://actions-gateway.com/2.0.1",
-    "logo": "https://actions-gateway.com/2.0.1assets/icon-512.png",
+    "url": "https://actions-gateway.com/2.1.0",
+    "logo": "https://actions-gateway.com/2.1.0assets/icon-512.png",
     "sameAs": ["https://github.com/actions-gateway/github-actions-gateway"]
   }
   </script>
@@ -132,8 +132,8 @@
         <aside class="md-banner">
           <div class="md-banner__inner md-grid md-typeset">
             
-            <strong>v2.0.1 is here.</strong>
-      A gateway created with the GMC finalizer can no longer take another tenant's scale-set name, and an IPv6 cluster's AGC reaches the API server directly.
+            <strong>v2.1.0 is here.</strong>
+      A new oom-reporter chart names the memory limit that killed a runner, and an out-of-memory retry re-runs the killed job alone.
           </div>
           
         </aside>
@@ -145,7 +145,7 @@
           <aside class="md-banner md-banner--warning">
             <div class="md-banner__inner md-grid md-typeset">
               You're not viewing the latest release.
-  <a href="https://actions-gateway.com/2.0.1"><strong>Go to the current docs.</strong></a>
+  <a href="https://actions-gateway.com/2.1.0"><strong>Go to the current docs.</strong></a>
 
             </div>
             <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
@@ -335,6 +335,25 @@
     
   
   Alternatives
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../worker-isolation/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Worker isolation
 
       </a>
     </li>
@@ -617,6 +636,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../worker-isolation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Worker isolation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../features/" class="md-nav__link">
         
   
@@ -785,7 +831,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" checked>
         
           
           <div class="md-nav__link md-nav__container">
@@ -807,14 +853,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_8" id="__nav_8_label" tabindex="">
+              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_8">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_9">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1099,6 +1145,17 @@
     <span class="md-ellipsis">
       
         Recovery state in the tenant namespace is trusted on read
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-the-agcs-namespaced-grants-are-for" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the AGC's namespaced grants are for
       
     </span>
   </a>
@@ -1966,6 +2023,8 @@
       
         
       
+        
+      
     
     
     
@@ -1979,7 +2038,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -2001,14 +2060,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2558,10 +2617,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9_20" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_20" >
         
           
-          <label class="md-nav__link" for="__nav_9_20" id="__nav_9_20_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_10_20" id="__nav_10_20_label" tabindex="0">
             
   
   
@@ -2579,8 +2638,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_20_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9_20">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_20_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10_20">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2809,6 +2868,34 @@
     
   
     Worker right-sizing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/oom-reporter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Which memory limit killed a container
   
 
     
@@ -3109,7 +3196,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -3131,14 +3218,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_11" id="__nav_11_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_10">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -3278,6 +3365,17 @@
     <span class="md-ellipsis">
       
         Recovery state in the tenant namespace is trusted on read
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-the-agcs-namespaced-grants-are-for" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the AGC's namespaced grants are for
       
     </span>
   </a>
@@ -3832,7 +3930,7 @@ So the GMC runs one metadata-only Secret informer per tenant namespace instead o
 <li>Enumerate every <code>ActionsGateway</code> CR in the cluster, learning each tenant's <code>gitHubAppRef</code> name and namespace.</li>
 <li><code>list</code>/<code>watch</code> and <code>get</code> the full <code>.data</code> of any Secret <strong>in a marked tenant namespace</strong>, including that tenant's GitHub App private key.</li>
 <li><code>list</code> the Pods <strong>in a marked tenant namespace</strong>, environment values included.</li>
-<li>Create/update/delete workloads, Secrets, ConfigMaps, network policies and ServiceMonitors <strong>only in marked tenant namespaces</strong> (the <code>gmc-tenant-resource-guard</code> VAP denies writes elsewhere).</li>
+<li>Create/update/delete workloads, Secrets, ConfigMaps, network policies and ServiceMonitors <strong>only in marked tenant namespaces</strong> (the <code>gmc-tenant-resource-guard</code> VAP denies writes elsewhere), and never a ServiceAccount token Secret.</li>
 <li><code>get</code> and <code>list</code> any ConfigMap <strong>in any namespace</strong>.
   Admission never runs on a read, and the grant is cluster-wide because the GMC finds its share projections by label across namespaces.</li>
 <li>Write any ConfigMap in its own install namespace, including the IP-range store, and delete a ConfigMap labelled as a proxy-share or failure-attribution projection in any namespace.</li>
@@ -3846,7 +3944,12 @@ So the GMC runs one metadata-only Secret informer per tenant namespace instead o
 <li>Secret <code>create</code>/<code>update</code> stay cluster-wide.
   Admission rejects an out-of-tenant write before the API server responds, so neither verb returns another namespace's Secret body.</li>
 <li>Unmarking a namespace ends the GMC's reads there from then on and recalls nothing.
-  A GMC compromised while the namespace was marked has already read every Secret in it, and may hold a credential minted there that outlives the unmark; a ServiceAccount token Secret is the open case, tracked as <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/queue/Q1343.md">Q1343</a>.</li>
+  A GMC compromised while the namespace was marked has already read every Secret in it, and may hold a credential minted there that outlives the unmark.</li>
+<li><strong>The GMC cannot mint a ServiceAccount token Secret (Q1343).</strong> Kubernetes documents that its token controller fills a Secret of type <code>kubernetes.io/service-account-token</code>, annotated <code>kubernetes.io/service-account.name: &lt;sa&gt;</code>, with a non-expiring token for that ServiceAccount; this repo has not measured that on a cluster, since envtest runs no controller manager.
+  Inside a tenant namespace the GMC could otherwise write one and read the token back through its reader binding, for any ServiceAccount there, including a tenant's own ones that hold far more than <code>agc-tenant-role</code>, and the token would keep working after the unmark.
+  The guard refuses the GMC creating or updating a Secret of that type in any namespace, and the GMC writes only TLS and Opaque Secrets, so the rule costs nothing (<code>TestGMC_TenantResourceGuard_DeniesServiceAccountTokenSecrets</code>).
+  It does not stop the GMC reading a token Secret that someone else created in a tenant namespace, which its reader binding allows like any other Secret there.
+  Nor does it stop the GMC creating a Deployment there that runs as one of those ServiceAccounts and so receives its projected tokens, a route the guard does not yet check (Q1373).</li>
 </ul>
 <p><strong>Secret-read compensating controls</strong>, inside the tenant namespaces where reads are granted:</p>
 <ul>
@@ -3908,7 +4011,7 @@ The secure default <code>--fqdn-policy-backend=none</code> <strong>rejects</stro
 <p><strong>The <code>gke</code> backend is additive-allow, so the base default-deny NetworkPolicy is a required invariant.</strong> Unlike Cilium/Calico FQDN policies (self-default-denying), a GKE <code>FQDNNetworkPolicy</code> composes with a NetworkPolicy on the same pod as a <strong>union</strong> — it only <em>adds</em> an allow, it denies nothing on its own.
 GAG's fail-closed guarantee for <code>gke</code> therefore depends on the base standard NetworkPolicy (always emitted; GitHub-CIDR rule dropped, DNS-only allow kept) staying present alongside it: the <code>FQDNNetworkPolicy</code> only widens the union to permit GitHub, and if it is absent or unenforced GitHub egress stays denied by the base NP.
 A future refactor must not drop the base NP for the <code>gke</code> backend, or it opens egress.
-(<code>gke</code>-backend enforcement is not yet live-validated; see the <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/plan/q245-fqdn-intent-backend-split.md">Q245 plan</a>.)
+(<code>gke</code>-backend enforcement is not yet live-validated; see the <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/q245-fqdn-intent-backend-split.md">Q245 plan</a>.)
 See <a href="../network-architecture/#cni-native-fqdn-egress-mode-opt-in-q208-q245">network-architecture.md § CNI-native FQDN egress mode</a> and the operator runbook <a href="../../operations/security-operations/#expressing-github-egress-by-fqdn-the-egresspolicymode-opt-in">security-operations.md § Expressing GitHub egress by FQDN</a>.</p>
 <p><strong>Pod placement is CR-author-settable, so per-tenant egress-IP <em>attribution</em> is a property of the cluster's policy layer, not of GAG alone (Q282).</strong> A per-tenant egress IP is realized by pinning a tenant's pods to a node pool whose egress path (cloud NAT gateway, dedicated subnet) owns that IP — so the pod's <strong>node</strong> decides which IP its traffic leaves by.
 GAG passes placement through to the CR author in three places: <code>RunnerTemplate.spec.podTemplate</code> (a full <code>PodTemplateSpec</code>, always has), and — since Q282 — <code>EgressProxy.spec.scheduling</code> and <code>ActionsGateway.spec.scheduling</code>, each carrying <code>nodeSelector</code>/<code>tolerations</code>/<code>affinity</code>.
@@ -3930,7 +4033,7 @@ The check is at reconcile because the binding is assembled from two or three obj
 Public GitHub needs no entry: the built-in host list is matched without regard to case, and the <code>www.github.com</code> spelling is emitted without one.
 The destinations widen one source into two enforcement surfaces (CIDR <code>ipBlock</code> / FQDN <code>toFQDNs</code> on the pod-egress policy, and the proxy CONNECT allowlist as defense-in-depth with DNS-rebinding revalidation on the CIDR path); GitHub stays implicit.
 This is a <strong>deliberate, bounded relaxation</strong> of the GitHub-only posture, accepted with the trade-offs recorded — the residual is that a compromised worker can exfiltrate to an allowlisted destination, which the allowlist bounds but does not eliminate; the docs therefore steer operators to an <strong>in-cluster caching mirror</strong> first and reserve the allowlist for what a mirror can't proxy.
-See the threat row below, <a href="../network-architecture/#worker-egress-to-allowlisted-non-github-destinations-opt-in-q242-g1">network-architecture.md § Worker egress to allowlisted non-GitHub destinations</a>, the operator runbook <a href="../../operations/security-operations/#worker-egress-destinations-the-egress-allowlist">security-operations.md § Worker egress destinations</a>, and the design <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/plan/archive/q242-g1-proxy-destination-allowlist.md">Q242 plan</a>.</p>
+See the threat row below, <a href="../network-architecture/#worker-egress-to-allowlisted-non-github-destinations-opt-in-q242-g1">network-architecture.md § Worker egress to allowlisted non-GitHub destinations</a>, the operator runbook <a href="../../operations/security-operations/#worker-egress-destinations-the-egress-allowlist">security-operations.md § Worker egress destinations</a>, and the design <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/archive/q242-g1-proxy-destination-allowlist.md">Q242 plan</a>.</p>
 <p><strong>A <code>noProxyCIDRs</code> entry must never route GitHub around the proxy.</strong> The <code>EgressProxy</code>'s <code>noProxyCIDRs</code> entries are joined with commas into the AGC/worker <code>NO_PROXY</code> env var, so a tenant-authored entry like <code>github.com</code> (or an over-broad <code>.com</code>) would silently exclude GitHub from the proxy and defeat per-tenant egress-IP attribution.
 The GMC validating webhooks reject any entry that NO_PROXY-matches a protected GitHub host (shared guard: <code>gmc/internal/webhook/noproxy</code>), while still admitting the legitimate internal-destination entries (CIDRs, bare IPs, non-GitHub domain suffixes such as <code>svc.cluster.local</code>).
 The guard reads an entry the way the AGC's consumer does, Go's <code>net/http</code>: it splits on commas, treats <code>*</code> as every host, drops a <code>*.</code> or <code>.</code> prefix and a <code>:port</code> suffix before the domain-suffix comparison, compares a non-ASCII name in its IDNA form, and matches an address or CIDR against a GitHub host that is itself an IP literal.
@@ -3957,6 +4060,8 @@ Worker pods get a strictly smaller set (no API server entry at all — they hold
 Consent is <strong>provider-side</strong>: the proxy owner lists consumer namespaces in <code>spec.sharing.allowedNamespaces</code>, mirroring Gateway API's <code>ReferenceGrant</code>, where the grant lives in the target namespace.
 <strong>Absent or empty <code>sharing</code> denies</strong>, so a namespace never gains reach because a field was left unset, and every reference that predates the feature keeps resolving in its own namespace exactly as before.
 An unconsented reference fails closed with <code>ProxyShareNotGranted</code> and no wiring at all: no NetworkPolicy peer, no CA, no worker pod.
+A reference to a proxy that does not exist in the other namespace reports the same reason and message, so a tenant cannot learn from its own gateway's status which proxy names another namespace holds; the GMC log records which it was (Q1323, <code>TestV2_ProxySharing_MissingAndUngrantedCrossNamespaceRefsReadAlike</code>).
+A projection's name joins the provider namespace and proxy name with <code>-</code>, so (<code>a-b</code>, <code>c</code>) and (<code>a</code>, <code>b-c</code>) derive one name; the GMC refuses to overwrite a projection only when its labels name another pool that exists, derives the same name and grants that namespace, healing any other label so a tenant cannot learn from its own projection which pools another namespace holds, and every reader, the GMC's and the AGC's, accepts a projection only when its <code>proxy-namespace</code> and <code>proxy-name</code> keys name the pool it is resolving, so a collision fails one reference closed rather than wiring it to the other pool (Q1323).
 Three surfaces enforce it rather than one: the controller's consent check gates provisioning; the <strong>provider's</strong> ingress admits a granted namespace through a single peer carrying both a <code>NamespaceSelector</code> and a <code>PodSelector</code>, which AND (two separate peers would OR and admit every pod in that namespace <em>and</em> every workload pod cluster-wide); and the consumer's egress peer is emitted only for a consented reference.
 Traffic needs both halves, so neither side alone opens a path.
 What sharing <em>does</em> surrender is per-tenant egress <strong>attribution</strong>, since a shared proxy is a shared egress identity, which is why it suits cooperating tenants or a platform-operated central pool and not mutually-distrusting ones.
@@ -4006,7 +4111,7 @@ See <a href="../appendix-h-v2-api-decomposition/#h9-cross-namespace-proxy-sharin
 <tr>
 <td><strong>A Job Using Its Own Runner Credential</strong> (scale-set JIT config)</td>
 <td>Medium</td>
-<td>A worker's job can read the JIT config the per-job Secret mounts, and every other credential the pod holds; the full list is in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/plan/secure-multi-tenant-oss-ci.md#credentials-a-job-can-read">secure-multi-tenant-oss-ci.md § Credentials a job can read</a>. The JIT config is the only one the AGC issues. It belongs to one ephemeral runner in the <code>RunnerSet</code>'s own scale set, and the pod holds no registration token or App token, so it cannot register another runner. A class drawn per <code>RunnerSet</code> already bounds it, and GAG's <code>generatejitconfig</code> request carries no scope that could be narrowed for an untrusted class. Accepted. Whether the credential can open a second session or take a second job while its own runs is unmeasured (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/queue/Q1329.md">Q1329</a>).</td>
+<td>A worker's job can read the JIT config the per-job Secret mounts, and every other credential the pod holds; the full list is in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/secure-multi-tenant-oss-ci.md#credentials-a-job-can-read">secure-multi-tenant-oss-ci.md § Credentials a job can read</a>. The JIT config is the only one the AGC issues. It belongs to one ephemeral runner in the <code>RunnerSet</code>'s own scale set, and the pod holds no registration token or App token, so it cannot register another runner. A class drawn per <code>RunnerSet</code> already bounds it, and GAG's <code>generatejitconfig</code> request carries no scope that could be narrowed for an untrusted class. Accepted. Whether the credential can open a second session or take a second job while its own runs is unmeasured (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/queue/Q1329.md">Q1329</a>).</td>
 </tr>
 <tr>
 <td><strong>AGC Token Compromise</strong></td>
@@ -4031,7 +4136,17 @@ See <a href="../appendix-h-v2-api-decomposition/#h9-cross-namespace-proxy-sharin
 <tr>
 <td><strong>Eviction-Retry API Misuse</strong></td>
 <td>Medium</td>
-<td>The AGC calls <code>POST /repos/{owner}/{repo}/actions/runs/{run_id}/rerun-failed-jobs</code> using the tenant's installation access token when a worker pod is evicted, and <code>POST .../actions/runs/{run_id}/force-cancel</code> when a job is abandoned before its worker started. Both require the App's <strong><code>Actions: write</code></strong> permission, which the gateway holds only for this automatic recovery: everything else it does on the Actions permission is a read, and runner registration needs write on a separate permission (<code>Self-hosted runners</code> for an organization, <code>Administration</code> for a repository). An operator may withhold <code>Actions: write</code> and set <code>maxEvictionRetries: 0</code>, giving up automatic recovery (<a href="../../operations/tenant-onboarding/#0a-create-the-app-web-ui">tenant-onboarding § Running with <code>Actions: Read-only</code></a>). The blast radius is bounded: the installation token is scoped to the GitHub App's installation on a specific organization or repository, so the AGC cannot re-run jobs belonging to other tenants or organizations. The <code>run_id</code> originates with GitHub in both acquisition tiers — from the job payload delivered by the broker (classic), or from the <code>workflowRunId</code> on the scale-set assignment message, which the provisioner records on the worker pod at creation and reads back on eviction (scale-set, Q417). The AGC never fabricates a run ID, and an absent or malformed identity is refused rather than defaulted (no re-run is attempted, and <code>actions_gateway_eviction_recovery_identity_unknown_total</code> increments). It does not authenticate a stored one either: the identity is kept in worker pod annotations and the set's <code>scaleset-*</code> ConfigMaps in the tenant namespace and trusted on read, so whoever can patch pods or update ConfigMaps there can point a re-run or force-cancel at another run, an accepted residual <a href="#recovery-state-in-the-tenant-namespace-is-trusted-on-read">bounded below</a>. To prevent abuse of the retry path by the AGC itself (e.g. a compromised AGC looping re-runs), <code>maxEvictionRetries</code> caps the number of automatic retries per run — keyed by run ID alone, so the cap is shared across both tiers rather than doubled — and is enforced before the API call is made. The scale-set path additionally claims each evicted pod under an optimistic lock before calling GitHub, so a re-run is attempted at most once per evicted pod even across AGC replicas. Operators should monitor <code>actions_gateway_eviction_retries_exhausted_total</code> to detect abnormal eviction patterns.</td>
+<td>The AGC calls <code>POST /repos/{owner}/{repo}/actions/runs/{run_id}/rerun-failed-jobs</code>, or <code>POST /repos/{owner}/{repo}/actions/jobs/{job_id}/rerun</code> for one job killed for memory, using the tenant's installation access token when a worker pod is evicted or its runner is killed, and <code>POST .../actions/runs/{run_id}/force-cancel</code> when a job is abandoned before its worker started. Both require the App's <strong><code>Actions: write</code></strong> permission, which the gateway holds only for this automatic recovery: everything else it does on the Actions permission is a read, and runner registration needs write on a separate permission (<code>Self-hosted runners</code> for an organization, <code>Administration</code> for a repository). An operator may withhold <code>Actions: write</code> and set <code>maxEvictionRetries: 0</code>, giving up automatic recovery (<a href="../../operations/tenant-onboarding/#0a-create-the-app-web-ui">tenant-onboarding § Running with <code>Actions: Read-only</code></a>). The blast radius is bounded: the installation token is scoped to the GitHub App's installation on a specific organization or repository, so the AGC cannot re-run jobs belonging to other tenants or organizations. The <code>run_id</code> originates with GitHub in both acquisition tiers — from the job payload delivered by the broker (classic), or from the <code>workflowRunId</code> on the scale-set assignment message, which the provisioner records on the worker pod at creation and reads back on eviction (scale-set, Q417). A job ID is never stored: it is read from GitHub's own job list for the run, matched on the killed worker's runner name. The AGC never fabricates a run ID, and an absent or malformed identity is refused rather than defaulted (no re-run is attempted, and <code>actions_gateway_eviction_recovery_identity_unknown_total</code> increments). Out-of-memory recovery acts on the identity a worker's job start recorded, not the one its pod was created with, except on a pod that names no runner for a start to match (Q1389). It does not authenticate a stored one either: the identity is kept in worker pod annotations and the set's <code>scaleset-*</code> ConfigMaps in the tenant namespace and trusted on read, so whoever can patch pods or update ConfigMaps there can point a re-run or force-cancel at another run, an accepted residual <a href="#recovery-state-in-the-tenant-namespace-is-trusted-on-read">bounded below</a>. To prevent abuse of the retry path by the AGC itself (e.g. a compromised AGC looping re-runs), <code>maxEvictionRetries</code> caps the number of automatic retries per run — keyed by run ID alone, so the cap is shared across both tiers rather than doubled — and is enforced before the API call is made. The scale-set path additionally claims each evicted pod under an optimistic lock before calling GitHub, so a re-run is attempted at most once per evicted pod even across AGC replicas. Operators should monitor <code>actions_gateway_eviction_retries_exhausted_total</code> to detect abnormal eviction patterns.</td>
+</tr>
+<tr>
+<td><strong>A Forged Out-of-Memory Condition</strong> (Q1403)</td>
+<td>Low</td>
+<td>A failed job's record and Event repeat what a pod condition of type <code>oom.actions-gateway.com/&lt;container&gt;</code> says ran out, and anyone who can write <code>pods/status</code> in the namespace can write one: no Kubernetes <code>edit</code> or <code>admin</code> role, but GKE's <code>roles/container.developer</code> (its role reference, 2026-11-24), and a job that has escaped onto its node for that node's pods. A worker's own job cannot write one, having no service-account token, but an unsandboxed <code>privileged-dind</code> job can cause a false one on another tenant's pod. A taken-over reporter can cause them too, its agent for its node's pods and its controller for any (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/q1403-oom-kill-reporter.md#who-could-forge-the-answer-r9">who could forge the answer</a>). So the condition changes an action only where it cannot be forged by any of those but the reporter itself: <code>ActionsGateway.spec.oomRetryPolicy</code>'s default, <code>Auto</code>, acts on it only in a namespace the reporter chart's guard binding selects, whose policy denies a write of the condition by anyone but its controller, the kubelet and a cluster administrator included. Set by hand where no guard applies, <code>UseReportedLimit</code> lets a forged reason above the container withhold a raise and a re-run the job would have had, and get it none it would not (<a href="../04-operational-flows/#acting-on-the-limit-a-pod-condition-names-q1406">04 §4.2</a>). Reading the guard needs the GMC to get, list and watch ValidatingAdmissionPolicies and their bindings cluster-wide, which it does not write. In the record it qualifies only a kill the pod's status shows, which the same writer could write before, and is repeated in the AGC's words, attributed to a pod condition, with its message never copied (<a href="../04-operational-flows/#the-limit-a-pod-condition-names-q1403">04 §4.2</a>). The raw type and reason of every condition stay in the record's JSON, as before.</td>
+</tr>
+<tr>
+<td><strong>A Taken-Over Kernel Log Reader</strong> (Q1407)</td>
+<td>Low</td>
+<td>Only where the oom-reporter chart's <code>kernelLog.enabled</code> is set, which is off by default. The reader is a container in each node agent's pod: the node's uid 0 in the agent's group, every capability dropped but <code>CAP_SYSLOG</code>, no privilege escalation, a read-only root filesystem, <code>RuntimeDefault</code> seccomp, no service-account token (the pod automounts none, and the agent's is projected into the agent's container alone), no <code>hostPath</code> and no device. Taken over, it reads the node's whole kernel log, any tenant's process names and sizes in each kill's dump among it; it can clear that log for later <code>syslog(2)</code> readers, take lines from a <code>/proc/kmsg</code> reader, and, where <code>kptr_restrict</code> is 0 or 1, read the kernel's addresses from <code>/proc/kallsyms</code>, which eases writing a kernel exploit. As the host's uid 0, a runtime or kernel escape leaves it root on the node, where the agent is not. It hands the agent 57 bytes per kill over a socket in a shared memory-backed <code>emptyDir</code>: a pod UID, a container ID, a level and a time, never text, so a taken-over reader can put false lines in its own node's report and take nothing out of it. A job can name its own cgroups so that the kernel prints keys of its choosing in its kill's line; the reader takes only the full form the kernel prints and refuses the rest (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/q1403-oom-kill-reporter.md#the-kernel-log-as-an-option">the refusals</a>), which leaves a false line about the job's own pod. The controller writes a line's limit only where the counters name none, as a <code>Log</code> reason that replaces nothing but <code>Unknown</code> and that the AGC repeats in the failed job's record and never acts on, so a false line can change what a condition and an Event on its node's pods say, and no action.</td>
 </tr>
 <tr>
 <td><strong>DNS Exfiltration Side-Channel</strong> (Unattributed Egress)</td>
@@ -4086,7 +4201,7 @@ See <a href="../appendix-h-v2-api-decomposition/#h9-cross-namespace-proxy-sharin
 <tr>
 <td><strong>Cross-Tenant Job Acquisition via a Shared Scale-Set Name</strong></td>
 <td>High</td>
-<td>A <code>ScaleSet</code> set's first <code>runnerLabel</code> is its scale-set <em>name</em>, and the AGC adopts a scale set by that name against the Actions service its gateway's <code>githubURL</code> reaches, so the name is unique per GitHub org/enterprise/repo and <strong>not</strong> per namespace. Two <code>RunnerSet</code>s under one org sharing a first label are two AGCs driving one scale set, each acquiring the other tenant's jobs into its own namespace, quota, and egress IPs. The uniqueness guard was namespace-scoped and could not see it; it is now keyed on the gateway's GitHub binding and enforced cluster-wide, from <strong>both</strong> admission paths (the label is on the <code>RunnerSet</code>, the scope on its gateway, so either object can complete the pair, the same shape as the Q322 <code>noProxyCIDRs</code> guard). Unverifiable reads fail closed, scope comparison is lossy toward rejecting, and a cross-tenant conflict is withheld from the rejection message (logged for the admin) so it cannot be used to enumerate other tenants. <code>Classic</code> sets register no scale set and are unaffected. Admission only fires on a write, so the GMC's gateway reconciler re-checks the same inventory every reconcile and reports a pair that predates the guard on the advisory <code>ScaleSetNameCollision</code> condition, a Warning Event, and the <code>actions_gateway_scale_set_name_collision</code> gauge (Q849). A <code>RunnerSet</code> and its gateway created at the same moment can both be admitted: an accepted residual, since the webhook refuses the update the GMC passes a raced gateway through before provisioning it, whether or not it arrived carrying the finalizer, and the established one reports it (Q1325, Q1358). <strong>Closed (Q791 admission, Q849 reconcile).</strong> Full detail: <a href="#cross-tenant-job-acquisition-via-a-shared-scale-set-name">see below</a>.</td>
+<td>A <code>ScaleSet</code> set's first <code>runnerLabel</code> is its scale-set <em>name</em>, and the AGC adopts a scale set by that name against the Actions service its gateway's <code>githubURL</code> reaches, so the name is unique per GitHub org/enterprise/repo and <strong>not</strong> per namespace. Two <code>RunnerSet</code>s under one org sharing a first label are two AGCs driving one scale set, each acquiring the other tenant's jobs into its own namespace, quota, and egress IPs. The uniqueness guard was namespace-scoped and could not see it; it is now keyed on the gateway's GitHub binding and enforced cluster-wide, from <strong>both</strong> admission paths (the label is on the <code>RunnerSet</code>, the scope on its gateway, so either object can complete the pair, the same shape as the Q322 <code>noProxyCIDRs</code> guard). Unverifiable reads fail closed, scope comparison is lossy toward rejecting, and a cross-tenant conflict is withheld from the rejection message (logged for the admin) so it cannot be used to enumerate other tenants. <code>Classic</code> sets register no scale set and are unaffected. Admission only fires on a write, so the GMC's gateway reconciler re-checks the same inventory every reconcile and reports a pair that predates the guard on the advisory <code>ScaleSetNameCollision</code> condition, a Warning Event, and the <code>actions_gateway_scale_set_name_collision</code> gauge (Q849). A <code>RunnerSet</code> and its gateway created at the same moment can both be admitted: an accepted residual, since the webhook refuses the update the GMC passes a raced gateway through before provisioning it, whether or not it arrived carrying the finalizer, and the established one reports it (Q1325, Q1358). A renamed or deleted set's scale set stays registered at GitHub and is adopted by the next tenant to claim its name, with its queued jobs and, unless that set declares <code>runnerGroup</code>, its runner group: an open residual, pending the choice in Q1344, which the operator closes by retiring the scale set. <strong>Closed (Q791 admission, Q849 reconcile).</strong> Full detail: <a href="#cross-tenant-job-acquisition-via-a-shared-scale-set-name">see below</a>.</td>
 </tr>
 <tr>
 <td><strong>Cross-Tenant Deletion of a Runner Record by First-Label Overlap</strong></td>
@@ -4111,6 +4226,56 @@ The budget is no bound against such a writer, because it is stored in the same C
 Where every principal with ConfigMap update or pod patch in the namespace can also read the App key Secret or create a pod under the AGC ServiceAccount, the writer could mint the token itself and nothing is crossed.</p>
 <p><strong>Accepted residual.</strong> A principal holding ConfigMap update or pod patch in a tenant namespace and not the App key can re-run or force-cancel any run that tenant's installation reaches.
 Grant those verbs as you would the App key.</p>
+<h3 id="what-the-agcs-namespaced-grants-are-for">What the AGC's namespaced grants are for<a class="headerlink" href="#what-the-agcs-namespaced-grants-are-for" title="Permanent link">&para;</a></h3>
+<p>Every grant in <code>agc-tenant-role</code> is confined to the tenant namespace by its <code>RoleBinding</code>, and several are narrower than the reconciler's work would suggest.
+The reason for each narrow one:</p>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Verbs</th>
+<th>Why it is that narrow</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>serviceaccounts</code></td>
+<td><code>get</code></td>
+<td>The worker-image registry read presents the worker ServiceAccount's <code>imagePullSecrets</code> when the pod template names none (<a href="#the-registry-read-behind-runnerversiontooold">below</a>).</td>
+</tr>
+<tr>
+<td><code>configmaps</code></td>
+<td><code>get</code>, <code>create</code>, <code>update</code></td>
+<td>The per-<code>RunnerSet</code> guard ConfigMap that persists a scale-set listener's concluded-job state across a hard kill. Reads are uncached, with no informer, so there is no <code>list</code> or <code>watch</code>; the ConfigMap is owner-referenced to its <code>RunnerSet</code>, so deletion is the garbage collector's.</td>
+</tr>
+<tr>
+<td><code>pods</code></td>
+<td><code>get</code>, <code>list</code>, <code>watch</code>, <code>create</code>, <code>patch</code>, <code>delete</code>; <code>pods/status</code> <code>get</code></td>
+<td><code>patch</code> writes metadata-only annotation stamps: the reaper's deletion-reason mark, the scale-set eviction-recovery claim, and the job-completed-at reap deadline. Never a spec or status write.</td>
+</tr>
+<tr>
+<td><code>events</code>, core group</td>
+<td><code>get</code>, <code>list</code>, <code>create</code>, <code>patch</code></td>
+<td><code>create</code> and <code>patch</code> are needed in both groups, because the recorder writes <code>events.k8s.io/v1</code> Events, which a core-only grant leaves silently 403'd. <code>get</code> and <code>list</code> serve the capacity gate's elastic-cluster path, which reads a stuck worker pod's own Events to learn whether the cluster autoscaler declined to add a node for it; without them that path fails open, never gating, rather than erroring. They are core-only because the two groups serve one underlying store. <code>watch</code> is withheld, because the reads are field-selected to one pod at a time, uncached, with no Event informer.</td>
+</tr>
+<tr>
+<td><code>events</code> (<code>events.k8s.io</code>)</td>
+<td><code>create</code>, <code>patch</code></td>
+<td>As above.</td>
+</tr>
+<tr>
+<td><code>resourcequotas</code></td>
+<td><code>get</code>, <code>list</code>, <code>watch</code></td>
+<td>Read to compute the <code>WorkerQuotaPressure</code> and <code>WorkerQuotaExceeded</code> conditions, against the worker pool's footprint. The quota is platform-owned, and the AGC never creates or mutates it.</td>
+</tr>
+<tr>
+<td><code>pods</code> (<code>metrics.k8s.io</code>)</td>
+<td><code>get</code>, <code>list</code></td>
+<td>The worker usage sampler lists <code>PodMetrics</code> for per-<code>RunnerSet</code> CPU and memory peaks for right-sizing. <code>PodMetrics</code> are namespaced, so the binding scopes this to the tenant namespace, and the sampler degrades gracefully when metrics-server is absent.</td>
+</tr>
+</tbody>
+</table>
+<p>The two cluster-scoped kinds are the next section's.</p>
 <h3 id="the-agcs-cluster-scoped-read-surface">The AGC's cluster-scoped read surface<a class="headerlink" href="#the-agcs-cluster-scoped-read-surface" title="Permanent link">&para;</a></h3>
 <p>The AGC's cache and RBAC are namespace-scoped by design: the GMC binds the <code>agc-tenant-role</code> <code>ClusterRole</code> with a per-tenant <strong><code>RoleBinding</code></strong>, so every grant in it is confined to the tenant namespace.
 Two kinds the AGC genuinely depends on are cluster-scoped, and a <code>RoleBinding</code> cannot authorize those — they are bound separately, and cluster-wide, by the per-gateway <code>agc-clusterrunnertemplate-reader</code> <code>ClusterRoleBinding</code>:</p>
@@ -4131,7 +4296,7 @@ Two kinds the AGC genuinely depends on are cluster-scoped, and a <code>RoleBindi
 <tr>
 <td><code>runtimeclasses</code> (<code>node.k8s.io</code>)</td>
 <td><code>get</code>/<code>list</code>/<code>watch</code></td>
-<td>A worker pod's <code>ResourceQuota</code> charge includes its <code>RuntimeClass</code> <code>overhead.podFixed</code> (<code>250m</code>/<code>160Mi</code> on the reference Kata shape), and that value exists only on the cluster-scoped object — not on the pod template (Q450).</td>
+<td>A worker pod's <code>ResourceQuota</code> charge includes its <code>RuntimeClass</code> <code>overhead.podFixed</code> (<code>250m</code>/<code>160Mi</code> on the reference Kata shape), and that value exists only on the cluster-scoped object — not on the pod template (Q450). Without it the quota conditions, the pre-claim gate, and the scale-set capacity integer all under-count a Kata worker.</td>
 </tr>
 </tbody>
 </table>
@@ -4164,8 +4329,8 @@ Digest pinning eliminates the "update the tag, get a different binary" attack cl
 Operators are expected to restrict the set of permitted registries via cluster admission policy (e.g.
 Kyverno, OPA Gatekeeper) — the GMC does not enforce this itself because registry policy is a cluster-wide concern.</p>
 <h4 id="ci-scans-every-image-on-every-pr">CI scans every image on every PR<a class="headerlink" href="#ci-scans-every-image-on-every-pr" title="Permanent link">&para;</a></h4>
-<p>The gateway's own CI runs two supply-chain gates on every PR (<code>security-scan.yml</code>): <code>govulncheck</code> across all Go modules and <code>trivy</code> image scans of the seven published images, the <code>fakegithub</code> test fixture, and <code>docker-tools</code>, which holds only the Docker binaries <code>build-runner</code> adds — see <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/development/testing.md#security-scanning">testing.md § Security scanning</a>.
-The five images built from a minimal/distroless or scratch base, and <code>docker-tools</code>, block on fixable HIGH/CRITICAL findings; a <code>docker-tools</code> finding that no Docker release has fixed yet is excused per CVE, with an expiry date.
+<p>The gateway's own CI runs two supply-chain gates on every PR (<code>security-scan.yml</code>): <code>govulncheck</code> across all Go modules and <code>trivy</code> image scans of the eight published images, the <code>fakegithub</code> test fixture, and <code>docker-tools</code>, which holds only the Docker binaries <code>build-runner</code> adds — see <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/development/testing.md#security-scanning">testing.md § Security scanning</a>.
+The six images built from a minimal/distroless or scratch base, and <code>docker-tools</code>, block on fixable HIGH/CRITICAL findings; a <code>docker-tools</code> finding that no Docker release has fixed yet is excused per CVE, with an expiry date.
 The three built <code>FROM</code> the upstream actions-runner (the default worker image, <code>build-runner</code> and <code>cache-runner</code>) are scanned report-only, because their CVEs live in upstream components that cannot be fixed without forking the runner.
 That report-only posture assumes the base is kept current: the dependabot <code>docker</code> ecosystem bumps every base digest in the root <code>Dockerfile</code> weekly, and the release <a href="../../operations/release/#the-vulnerability-policy">vulnerability policy</a> refuses a tag whose runner base is not the newest stable release.
 Tenants supplying their own <code>WorkerImage</code> are still expected to scan it themselves.
@@ -4175,8 +4340,8 @@ Tenants supplying their own <code>WorkerImage</code> are still expected to scan 
 <p>Render-time enforcement is the primary layer because the GMC's own image has no runtime guard at all (nothing validates the image the GMC runs from), and because catching an unpinned AGC/proxy/wrapper ref at render surfaces it as one clear error rather than a later GMC crash-loop.
 The AGC/proxy/wrapper images are <em>additionally</em> re-checked by the GMC at startup — it rejects any injected reference not in <code>image@sha256:&lt;digest&gt;</code> form (the same <code>--allow-floating-image-tags</code> opt-out) — a second layer that also covers deployments that bypass the chart.</p>
 <h4 id="released-images-are-signed-sbomd-and-provenance-attested">Released images are signed, SBOM'd, and provenance-attested<a class="headerlink" href="#released-images-are-signed-sbomd-and-provenance-attested" title="Permanent link">&para;</a></h4>
-<p>All seven first-party images additionally carry <code>org.opencontainers.image.*</code> provenance labels (<code>source</code>/<code>revision</code>/<code>version</code>/<code>title</code>/<code>description</code>, with <code>revision</code>/<code>version</code> stamped from the build's git SHA via <code>docker-bake.hcl</code>) so SBOM scanners can trace an image back to its commit, and their Go binaries are compiled with <code>-trimpath -ldflags=-buildid=</code> for path-free, reproducible output (a reproducible-build input).</p>
-<p>On a <code>v*</code> release tag, <code>publish.yml</code> pushes those seven images to GHCR as <strong>multi-arch OCI indexes</strong> (<code>linux/amd64</code> + <code>linux/arm64</code>; the Go builder stages cross-compile on <code>$BUILDPLATFORM</code>, and the digest operators pin is the index digest) and <strong>signs each one keyless with <code>cosign</code></strong> (sigstore/Fulcio via GitHub Actions OIDC — no long-lived signing key, no stored secret), recursively over the index and every per-arch manifest, and attaches an SPDX-JSON SBOM <strong>per architecture</strong> as a cosign attestation on that architecture's manifest, so a downstream operator can <code>cosign verify</code> the publish-workflow identity before deploying and enforce it cluster-wide via an admission policy.</p>
+<p>All eight first-party images additionally carry <code>org.opencontainers.image.*</code> provenance labels (<code>source</code>/<code>revision</code>/<code>version</code>/<code>title</code>/<code>description</code>, with <code>revision</code>/<code>version</code> stamped from the build's git SHA via <code>docker-bake.hcl</code>) so SBOM scanners can trace an image back to its commit, and their Go binaries are compiled with <code>-trimpath -ldflags=-buildid=</code> for path-free, reproducible output (a reproducible-build input).</p>
+<p>On a <code>v*</code> release tag, <code>publish.yml</code> pushes those eight images to GHCR as <strong>multi-arch OCI indexes</strong> (<code>linux/amd64</code> + <code>linux/arm64</code>; the Go builder stages cross-compile on <code>$BUILDPLATFORM</code>, and the digest operators pin is the index digest) and <strong>signs each one keyless with <code>cosign</code></strong> (sigstore/Fulcio via GitHub Actions OIDC — no long-lived signing key, no stored secret), recursively over the index and every per-arch manifest, and attaches an SPDX-JSON SBOM <strong>per architecture</strong> as a cosign attestation on that architecture's manifest, so a downstream operator can <code>cosign verify</code> the publish-workflow identity before deploying and enforce it cluster-wide via an admission policy.</p>
 <p>Each image also carries a signed <strong>SLSA build-provenance attestation</strong> (<code>actions/attest-build-provenance</code>, Q103) on the index digest via the same keyless Fulcio/Rekor path — authenticated provenance recording the workflow, repo, commit, and trigger (<strong>SLSA Build L2</strong>; buildx's unsigned default provenance is disabled in favour of it, and full Build L3 would require an isolated reusable-workflow builder).
 The PR-time <code>security-scan.yml</code> already generates each SBOM as a build artifact so that path can't silently break.</p>
 <h4 id="the-publish-pipeline-itself-is-hardened">The publish pipeline itself is hardened<a class="headerlink" href="#the-publish-pipeline-itself-is-hardened" title="Permanent link">&para;</a></h4>
@@ -4184,7 +4349,7 @@ The PR-time <code>security-scan.yml</code> already generates each SBOM as a buil
 <p>The keyless signing identity is <strong>tags-only</strong>: <code>publish.yml</code> refuses to run from a non-tag ref and <code>make verify-release</code> anchors the cosign <code>--certificate-identity-regexp</code> to <code>…/publish.yml@refs/tags/v.*$</code>, so a signature minted from a branch (e.g. a <code>workflow_dispatch</code> from a scratch branch overwriting a released tag) is both prevented and rejected (Q124).
 See <a href="../../operations/security-operations/#image-provenance-signature--sbom-verification">security-operations.md § Image provenance</a> for the operator verification runbook and <a href="../../operations/release/#supply-chain-integrity-of-the-pipeline-itself">release.md § Supply-chain integrity of the pipeline</a> for the SHA-pin / signing-identity policy.</p>
 <h4 id="who-can-start-a-release-is-held-by-a-headcount-not-a-control">Who can start a release is held by a headcount, not a control<a class="headerlink" href="#who-can-start-a-release-is-held-by-a-headcount-not-a-control" title="Permanent link">&para;</a></h4>
-<p>Four release leads from the November 2026 audit (Q1326, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/plan/security-audit-2026-11.md#release-and-ci-leads">plan</a>) need a principal who can create a <code>v*</code> tag or dispatch <code>publish.yml</code> or <code>pages.yml</code> without being able to land the same change on <code>main</code>.
+<p>Four release leads from the November 2026 audit (Q1326, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/security-audit-2026-11.md#release-and-ci-leads">plan</a>) need a principal who can create a <code>v*</code> tag or dispatch <code>publish.yml</code> or <code>pages.yml</code> without being able to land the same change on <code>main</code>.
 They are the dispatch <code>tag</code> input left unbound to the dispatch ref, a signing identity that accepts any <code>v*</code> tag for any version, the ungated <code>publish.yml</code> copies at older tags, and <code>pages.yml</code> deploying dispatch-chosen content.
 <strong>Accepted residual, bounded by who holds write.</strong> Read on 2026-11-11 with <code>gh api</code>: the repository has one collaborator and the organisation one member, the same admin account, so for a person all four are same-principal.
 Nothing else holds them closed.
@@ -4203,9 +4368,9 @@ So a malicious release of a module in the tools graph can act with that token.
 It <strong>cannot dispatch <code>publish.yml</code></strong>, because neither job holds <code>actions: write</code>, which the dispatch endpoint requires.
 It <strong>can create a <code>v*</code> tag</strong> as far as the rulesets go, since none targets tags.
 Whether a tag pushed with that token starts <code>publish.yml</code> was not tested, because the test is the write.
-GitHub documents that a <code>GITHUB_TOKEN</code> event starts no workflow, but this repository measured <code>GITHUB_TOKEN</code> pushes creating <code>pull_request</code> runs that were then held for approval (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/development/go-workspaces.md#both-bot-pushes-leave-the-checks-withheld-pending-approval">go-workspaces.md</a>), so the documented rule is not relied on as the bound.
+GitHub documents that a <code>GITHUB_TOKEN</code> event starts no workflow, but this repository measured <code>GITHUB_TOKEN</code> pushes creating <code>pull_request</code> runs that were then held for approval (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/development/go-workspaces.md#both-bot-pushes-leave-the-checks-withheld-pending-approval">go-workspaces.md</a>), so the documented rule is not relied on as the bound.
 The precondition is a compromised tools module, and the <code>v*</code> tag ruleset above closes the tag path for this writer as well as for a person.
-Separating tool execution from the write into a second job is hardening tracked as <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/queue/Q1341.md">Q1341</a>.</p>
+Separating tool execution from the write into a second job is hardening tracked as <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/queue/Q1341.md">Q1341</a>.</p>
 <p><strong>A fork pull request can name a dogfood scale-set label in <code>runs-on</code>.</strong> The label is text in a workflow file the pull request edits, and the dogfood scale sets are repository-scoped on a public repository, so no runner group sits in front of them.
 Since Q1330 every <code>RunnerSet</code> refuses fork jobs unless it sets <code>spec.forkPullRequests: Accept</code> (<a href="#fork-pull-request-jobs-choose-their-own-runner-set">the control</a>), so the lead closes on the AGC side once the dogfood cluster runs a release carrying it, with no dogfood set accepting forks.
 Until that deploy, GitHub's fork approval setting holds it; it read <code>first_time_contributors</code> on 2026-11-11, so a fork author GitHub no longer counts as a first-time contributor runs with no maintainer approval, and <code>all_external_contributors</code> is a cheap tightening that still exempts organization and repository members.
@@ -4245,11 +4410,11 @@ The residual is honestly stated: a compromised worker (malicious dependency, job
 <p>The properties the cheap alternatives throw away are <strong>preserved</strong>: traffic still exits the per-tenant proxy IPs (attribution intact) and DNS still resolves through cluster DNS (the allowlist opens no new resolver).
 Enforcement is dual-surface from one source of truth — CIDR <code>ipBlock</code> / FQDN <code>toFQDNs</code> on the pod-egress policy (the hard gate; fail-closed if the CNI can't enforce an FQDN rule, same as Q208) <strong>and</strong> the proxy CONNECT allowlist as defense-in-depth (with resolve-and-dial-the-validated-IP closing the DNS-rebinding window on the CIDR path; denials counted on <code>actions_gateway_proxy_connect_denied_total</code>).</p>
 <p>The admin footgun (a too-broad suffix/CIDR — <code>*.googleapis.com</code>, a CDN, the IMDS endpoint) is bounded by guidance, not code: the docs <strong>lead with an in-cluster caching mirror</strong> as the recommended path and reserve the allowlist for what a mirror genuinely can't proxy.
-See <a href="../network-architecture/#worker-egress-to-allowlisted-non-github-destinations-opt-in-q242-g1">network-architecture.md § Worker egress to allowlisted non-GitHub destinations</a>, <a href="../../operations/security-operations/#worker-egress-destinations-the-egress-allowlist">security-operations.md § Worker egress destinations</a>, and the <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/plan/archive/q242-g1-proxy-destination-allowlist.md">Q242 plan</a> for the full trade-off record.</p>
+See <a href="../network-architecture/#worker-egress-to-allowlisted-non-github-destinations-opt-in-q242-g1">network-architecture.md § Worker egress to allowlisted non-GitHub destinations</a>, <a href="../../operations/security-operations/#worker-egress-destinations-the-egress-allowlist">security-operations.md § Worker egress destinations</a>, and the <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/archive/q242-g1-proxy-destination-allowlist.md">Q242 plan</a> for the full trade-off record.</p>
 <h3 id="worker-exfiltration-to-azure-hosted-endpoints-inside-githubs-published-ranges">Worker exfiltration to Azure-hosted endpoints inside GitHub's published ranges<a class="headerlink" href="#worker-exfiltration-to-azure-hosted-endpoints-inside-githubs-published-ranges" title="Permanent link">&para;</a></h3>
 <p>GitHub serves Actions from Azure, and the ranges it publishes for Actions are Azure's, not addresses only GitHub answers on.
 Direct mode and the CIDR-mode proxy admit them, and the FQDN backends admit every Azure storage account by name, so in every mode a compromised worker (malicious dependency, job RCE) can send data on 443 to an endpoint its attacker rents on Azure, and the GitHub-only description of the default posture holds for hostnames, not for addresses.</p>
-<p>The bound, read from GitHub's <code>/meta</code> and Microsoft's published service tags on 2026-11-12 (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/plan/q1253-azure-egress-residual.md#what-public-data-settles">Q1253 plan</a>), IPv4 only:</p>
+<p>The bound, read from GitHub's <code>/meta</code> and Microsoft's published service tags on 2026-11-12 (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/q1253-azure-egress-residual.md#what-public-data-settles">Q1253 plan</a>), IPv4 only:</p>
 <ul>
 <li>The <code>actions</code> key holds 28.6 million IPv4 addresses, 99.95% of them inside Azure's <code>AzureCloud</code> tag, and about 44% of that tag.</li>
 <li>In 14 regions, East US, East US 2, Central US, West US 2 and West Europe among them, at least 97% of the region's public address space is admitted in direct and CIDR mode, so anything rented there is reachable.</li>
@@ -4259,12 +4424,14 @@ Direct mode and the CIDR-mode proxy admit them, and the FQDN backends admit ever
 <p>Not measured: a request from a cluster worker to an endpoint outside GitHub's accounts.
 The plan carries the probe, which needs no Azure account, and run 41371432425 already showed GitHub's own accounts answering from a Kata worker.</p>
 <p>Blob storage and the <code>actions</code> ranges cannot simply be dropped, because the runner reaches GitHub's broker, results service and storage accounts through them.
-The FQDN backends can be narrowed from source to the <code>productionresultssa&lt;N&gt;</code> names <code>/meta</code> publishes under <code>domains.actions</code> (140 on 2026-11-12), at the cost of job failures whenever GitHub adds an account before the next refresh; that is <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/queue/Q1350.md">Q1350</a>, with a ConfigMap to add accounts ahead of GitHub's list and an opt-out back to the wildcard.
+The FQDN backends can be narrowed from source to the <code>productionresultssa&lt;N&gt;</code> names <code>/meta</code> publishes under <code>domains.actions</code> (140 on 2026-11-12), at the cost of job failures whenever GitHub adds an account before the next refresh; that is <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/queue/Q1350.md">Q1350</a>, with a ConfigMap to add accounts ahead of GitHub's list and an opt-out back to the wildcard.
 Direct mode and the CIDR-mode proxy cannot be narrowed by address without the same churn, since a storage cluster's addresses serve every account on it.
 Q1350 bounds FQDN mode to the storage clusters that host GitHub's accounts rather than closing it: a CNI FQDN policy admits the addresses those names resolve to, and the same clusters serve other customers' accounts.
 Today the opt-ins that exist shrink the residual without closing it: an FQDN-mode proxy admits names rather than Azure's address space, which still leaves every storage account reachable through the wildcard, and an <a href="../network-architecture/#worker-egress-to-allowlisted-non-github-destinations-opt-in-q242-g1">in-cluster mirror</a> covers what jobs fetch.</p>
 <h3 id="the-registry-read-behind-runnerversiontooold">The registry read behind <code>RunnerVersionTooOld</code><a class="headerlink" href="#the-registry-read-behind-runnerversiontooold" title="Permanent link">&para;</a></h3>
 <p>The AGC reads the worker image out of its registry to learn the runner version it ships (Q988): a manifest GET, an index GET for a multi-arch reference, and a streamed blob GET per layer scanned, topmost first, until <code>bin/Runner.Listener.deps.json</code> turns up.
+It reads that file, the one the wrapper reads, because it is the only version record the image carries: the config blob's <code>org.opencontainers.image.version</code> label is the Ubuntu base's (<code>24.04</code> on <code>ghcr.io/actions/actions-runner:2.335.1</code>, measured 2026-09-07), and the image history names no tarball, since the runner arrives by <code>COPY</code> from a build stage.
+The client speaks the OCI distribution API with the Go standard library alone, the token exchange for a challenging registry included, which keeps a vendored registry library out of the tree.
 It is the attestable counterpart of the wrapper's self-report (<code>observedRunnerVersion</code>, Q792), and the trust argument is the one the tag already rests on: both are tenant-authored, and the registry copy is the stronger, because it is immutable once addressed by digest and nothing running inside the container can rewrite it.
 That is what lets the reading move the condition where the self-report deliberately does not.</p>
 <p>Three properties bound what the read can cost or leak:</p>
@@ -4275,7 +4442,7 @@ That is what lets the reading move the condition where the self-report deliberat
   Reading the ServiceAccount takes a <code>get</code> on <code>serviceaccounts</code> in the tenant namespace (Q1066), with no <code>list</code>, <code>watch</code> or write: the AGC can read one named ServiceAccount's Secret references and can neither enumerate ServiceAccounts nor change which Secrets one carries, and every Secret it could reach that way it could already <code>get</code> by name.
   The password is never logged or reported; the username reaches the condition message and the warning log when a read fails, so an operator can tell which login was refused.
   A Bearer challenge's realm must be <code>https</code>, since the login rides on that exchange.
-  Node-identity registries are out of reach by construction (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/queue/Q1066.md">Q1066</a>).</li>
+  Node-identity registries are out of reach by construction (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/queue/Q1066.md">Q1066</a>).</li>
 <li><strong>A tenant-named destination, off the proxy (accepted residual, Q1327).</strong> The registry host is whatever the template's <code>workerImage</code> names, and the read follows redirects, as it must for registries that serve blobs from a CDN.
   A host matching the AGC's <code>NO_PROXY</code> set (<code>svc.cluster.local</code>, <code>kubernetes.default.svc</code>, the API server ClusterIP) is dialled directly, so a template author can aim GETs at in-cluster endpoints on 443 and 6443 and read the outcome back from the <code>RunnerVersionTooOld</code> message.
   The bound: GETs only, with no Kubernetes or GitHub credential attached; the pull secret travels only to the registry's own hostname, on any port, and its subdomains, and is dropped on a redirect anywhere else (<code>net/http</code>; the other-host and other-port cases measured on go1.27.3 and go1.27.4, the subdomain case on go1.27.4); and the message carries the HTTP status, a dial error, or a TLS name mismatch listing the certificate's names, never a response body (<code>TestInspectFollowsRedirectOffRegistry</code>, <code>TestInspectNamesTheCertificatesHostsOnAMismatch</code>).
@@ -4326,7 +4493,7 @@ Whichever is chosen, it is an explicit opt-in on a policy that is otherwise clos
 <h3 id="proxy-egress-audit-record">Proxy egress audit record<a class="headerlink" href="#proxy-egress-audit-record" title="Permanent link">&para;</a></h3>
 <p>The proxy's per-connection record (<code>EgressProxy.spec.auditLogging: Connections</code>, Q564 / <a href="../appendix-g-future-enhancements/#g3-proxy-side-audit-logging">appendix G.3</a>) is the one place the platform deliberately writes down where a tenant's workers went.
 That makes both halves of it a security decision: whether it runs at all, and what a line is allowed to carry.</p>
-<p><strong>It is not the per-tenant audit attribution claimed elsewhere in this design.</strong> That property is a source-IP one at GitHub's end: GitHub's own audit log groups by source IP, and a per-tenant egress IP is what keeps a tenant's activity separable there (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/plan/q243-egress-ip-reference-arch.md">q243 reference architecture</a>).
+<p><strong>It is not the per-tenant audit attribution claimed elsewhere in this design.</strong> That property is a source-IP one at GitHub's end: GitHub's own audit log groups by source IP, and a per-tenant egress IP is what keeps a tenant's activity separable there (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/q243-egress-ip-reference-arch.md">q243 reference architecture</a>).
 This record is a line on the pool's own stdout, keyed on <code>msg == "egress audit"</code>, and it is off unless enabled.
 The two are easy to conflate because a shared pool breaks both, for unrelated reasons: one because every consumer leaves from the same addresses, the other because a CONNECT carries no namespace.</p>
 <p><strong>It is off by default, and that is a requirement rather than a convenience.</strong> A record naming the destination a tenant reached and when is data the platform must choose to retain, for a period it has decided on and in a pipeline it has sized, so it is opted into per pool.
@@ -4397,11 +4564,11 @@ It has no Kubernetes client at all, and it is the one component untrusted worker
 A refusal and a failed dial already have their warn/error line and their counter (<code>actions_gateway_proxy_connect_denied_total</code>, <code>actions_gateway_proxy_dial_errors_total</code>); recording them here would double-count a connection that carried no egress.</p>
 <p>See <a href="../../operations/observability-logging/#proxy-egress-audit-record">observability-logging.md § Proxy egress audit record</a> for the shape, and <a href="../../operations/tenant-onboarding/#per-pool-egress-audit-record">tenant-onboarding.md § Per-pool egress audit record</a> for turning it on.</p>
 <h3 id="proxy-failure-attribution">Proxy failure attribution<a class="headerlink" href="#proxy-failure-attribution" title="Permanent link">&para;</a></h3>
-<p>Classified retry (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/plan/q555-flaky-job-retry.md#the-egress-proxy-as-a-failure-sensor">Q555 plan</a>) needs to know which job a proxy failure came from.
+<p>Classified retry (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/q555-flaky-job-retry.md#the-egress-proxy-as-a-failure-sensor">Q555 plan</a>) needs to know which job a proxy failure came from.
 An upstream dial failure is a retry class, and a policy denial makes a retry futile and is worth an Event naming the blocked host.
 That is new use of per-job egress data, so it is designed here before it is built (Q1184).
 The proxy's half is built (<code>cmd/proxy/attribution.go</code>), and so is the GMC's (<code>cmd/gmc/internal/controller/egressproxy_attribution.go</code>), which moves an opted-in namespace's workers onto their port.
-So is the AGC's reader (<code>cmd/agc/internal/proxyattribution</code>), which joins each record to its own worker pods (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/plan/archive/q1184-proxy-failure-attribution.md">plan</a>), and reports each attributed denial as an Event (Q1210, below); no retry decision uses the result.</p>
+So is the AGC's reader (<code>cmd/agc/internal/proxyattribution</code>), which joins each record to its own worker pods (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/archive/q1184-proxy-failure-attribution.md">plan</a>), and reports each attributed denial as an Event (Q1210, below); no retry decision uses the result.</p>
 <p><strong>It is off by default, behind two switches, for the audit record's reasons.</strong> One on the <code>EgressProxy</code> makes the pool able to keep failures and serve them.
 One on a consuming <code>ActionsGateway</code> opts that gateway's namespace in.
 Either alone attributes nothing.
@@ -4468,7 +4635,7 @@ NetworkPolicy matches the pod's port after Service translation, so each rule nam
 Its records land in that namespace's partition carrying its own pod address, and that namespace's AGC discards them, because the address is no pod of its own in the window it held it.
 So a forged record is never attributed, and what crosses is the dialing job's own failures, sent there by its own code.
 What it can still do is fill the other namespace's partition and push its records out, which degrades that tenant to unclassified failures.
-The kindnet CNI is one such: its enforcer does not drop the NetworkPolicy negatives, and the e2e specs that assert enforcement skip themselves on it (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/development/testing.md">testing.md</a>, <em>Egress-enforcing CNI profile</em>).
+The kindnet CNI is one such: its enforcer does not drop the NetworkPolicy negatives, and the e2e specs that assert enforcement skip themselves on it (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/development/testing.md">testing.md</a>, <em>Egress-enforcing CNI profile</em>).
 Cross-namespace sharing already rests on the same ingress policy, so a shared pool on a non-enforcing CNI has no tenant boundary to attribute across in the first place.
 Enforcement of per-port ingress has to be measured on the Calico lane before this ships.</p>
 <p>The same port would also tell the audit record which consumer a connection came from, closing the shared-pool gap above.
@@ -4534,8 +4701,8 @@ With a <em>core</em>-type <code>paramKind</code> (a ConfigMap, as shipped before
 <p>Because <code>parameterNotFoundAction: Deny</code> resolves params before per-object matching, that denied <em>every</em> matched write cluster-wide, recoverable only by a kube-apiserver restart — unavailable on a managed control plane.
 It could also fail <strong>open</strong>, silently enforcing a stale allowlist from the torn-down informer's frozen cache, which is the more dangerous half.
 The trigger is deleting the policy's <em>binding</em> (what <code>helm uninstall</code> does): the apiserver keys one shared param informer per <code>paramKind</code>, tears it down once no binding names that kind, and never restarts it.</p>
-<p>A CRD <code>paramKind</code> gets a fresh dynamic informer per context and survives the same transition — measured against a ConfigMap on one apiserver by <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/scripts/e2e/vap-param-informer-check.sh"><code>scripts/e2e/vap-param-informer-check.sh</code></a>, and guarded end to end by <code>scripts/e2e/chart-reinstall-check.sh</code> in CI.
-Mechanism: <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/plan/archive/q444-vap-param-resolution.md"><code>../plan/archive/q444-vap-param-resolution.md</code></a>.</p>
+<p>A CRD <code>paramKind</code> gets a fresh dynamic informer per context and survives the same transition — measured against a ConfigMap on one apiserver by <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/scripts/e2e/vap-param-informer-check.sh"><code>scripts/e2e/vap-param-informer-check.sh</code></a>, and guarded end to end by <code>scripts/e2e/chart-reinstall-check.sh</code> in CI.
+Mechanism: <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/archive/q444-vap-param-resolution.md"><code>../plan/archive/q444-vap-param-resolution.md</code></a>.</p>
 <h4 id="deletion-only-updates-are-exempt-from-re-validation-q518">Deletion-only updates are exempt from re-validation (Q518)<a class="headerlink" href="#deletion-only-updates-are-exempt-from-re-validation-q518" title="Permanent link">&para;</a></h4>
 <p>Stored-object re-validation has one legitimate write it must not deny: the teardown write.
 Once a class is removed from the allowlist while stored objects still name it, <em>every</em> later write to those objects is denied — including the AGC's finalizer-removal update — so a tenant deleted in that state wedged permanently: the finalizer could never clear and the namespace hung in <code>Terminating</code> (Q499).
@@ -4602,7 +4769,7 @@ Three properties make it a boundary rather than a hint:</p>
 <p><strong>What stays outside GAG's control, and must stay documented.</strong> GAG never creates a runner group and never edits which repositories one admits; both are the platform admin's, at GitHub.
 So the guarantee is exactly "the tenant's runners live in the group you named" and never "only your repositories can reach them" — a named group whose access policy is <em>All repositories</em> is the default group with extra steps.
 See <a href="../../operations/tenant-onboarding/#bind-a-runner-set-to-a-github-runner-group">tenant onboarding</a>.</p>
-<p>The field is tenant-authored, and the <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/development/api-review.md#ask-whose-fact-it-is">whose-fact</a> question resolves benignly: a tenant naming a group that is not theirs volunteers <em>its own</em> runners to that group's repositories.
+<p>The field is tenant-authored, and the <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/development/api-review.md#ask-whose-fact-it-is">whose-fact</a> question resolves benignly: a tenant naming a group that is not theirs volunteers <em>its own</em> runners to that group's repositories.
 It costs the tenant that lied and escalates nothing across tenants, which is why it is not gated by a platform allowlist the way <code>priorityClassName</code> is.
 <strong>Closed (Q712).</strong></p>
 <h3 id="fork-pull-request-jobs-choose-their-own-runner-set">Fork pull request jobs choose their own runner set<a class="headerlink" href="#fork-pull-request-jobs-choose-their-own-runner-set" title="Permanent link">&para;</a></h3>
@@ -4683,6 +4850,22 @@ Owner check, not run here: on two gateways bound to one org, create a second ten
 <p><strong>A renamed set leaves its old scale set (Q1325).</strong> Admission releases the old first label's claim as soon as an edit renaming it is stored.
 The AGC compares the name its listener registered with the spec on every reconcile and restarts the listener on a change, the way it does for the runner group (Q712), so the old scale set's session is deleted and the new name registered on the next reconcile.
 Before this the listener kept its session on the old name until the AGC restarted, while another tenant could claim that name (<code>TestV2_RunnerSet_ScaleSet_FirstLabelChangeMovesTheSession</code>).</p>
+<p><strong>Open residual: the next tenant to claim a released name adopts its scale set (Q1344).</strong> No AGC path deletes a scale set, so a rename, or a deleted <code>RunnerSet</code>, leaves the old one registered at GitHub after admission has released the name.
+A second tenant whose gateway binds the same scope can then claim the label, and its listener adopts the old scale set by exact name.
+The adoption path is read from source; what happens to the queued job is measured, below.
+Two things reach the second tenant that a scale set it created would not carry:</p>
+<ul>
+<li><strong>Jobs already queued on the old scale set</strong>, from workflows still naming the label, are offered to the second tenant's session.</li>
+<li><strong>The first tenant's runner group</strong>, when the second set declares none.
+  An undeclared group leaves an existing scale set where it is (<code>resolveRunnerGroup</code>), so the repositories that group admits keep routing jobs into the second tenant's namespace.
+  Moving an unpinned adoption into the default group instead would widen any scale set an operator had moved into a narrower group at GitHub, so it is left alone; declaring <code>runnerGroup</code> moves it (Q712).</li>
+</ul>
+<p>A job queued after the name changes hands is not part of this residual: it targets a label, so it reaches whichever scale set holds the name in a runner group that admits its repository, adopted or new.</p>
+<p>Deleting the old scale set does not protect the queued jobs, measured by <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/q1344-scaleset-delete.md">Investigation J</a> against github.com on 2026-11-22.
+GitHub accepts the delete with a job queued and with a runner record live, and removes the record with it, but the job stays queued, and a scale set re-created under the same name about 20 minutes later received it on both arms.
+So only draining protects the queued jobs; a delete after the drain stops the successor inheriting the runner group and retires the runner records.
+Whether the AGC should drain and delete on its own, holding the name at admission until it has, is open under Q1344.
+Until it does, the operator closes the residual by draining the old name and then deleting its scale set before another tenant can claim the name, and by binding every set to a runner group (<a href="../../operations/security-operations/#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted">security operations</a>).</p>
 <p><strong>The AGC adopts only a scale set whose name is its own (Q1325).</strong> The by-name lookup is the Actions service's filter, and whether that filter is exact and case-sensitive is unmeasured.
 The client compares the names itself: a looser match is ignored, a set differing only by case is refused rather than adopted or shadowed, and two sets of one name are refused, so the start fails visibly instead of driving another controller's scale set.
 Admission still compares first labels exactly, so <code>ci</code> and <code>CI</code> are two claims: the AGC cannot adopt one as the other, and which a case-insensitive <code>runs-on</code> reaches is the runner group's question, as for any overlapping label.
@@ -4740,7 +4923,7 @@ A record that fails the test is left alone and counted in the log line.</p>
 <p><strong>The format is measured on github.com, and the isolation depends on it.</strong> All 56 self-hosted job runner names in 149 recent CI runs of this repository, read 2026-11-06 from October and November 2026 across two scale sets, were <code>&lt;scale set&gt;-&lt;UUID&gt;</code>.
 A backend minting another format leaves a set's own records unswept, so they wait for the per-name reclaim or the <a href="../../operations/troubleshooting/#scale-set-job-stranded-by-a-stale-runner-record-runner-name-409">manual cleanup</a>.
 Another format can still cross sets, whenever a job ID completes the pattern after a label's text: with all-digit job IDs, a set labelled <code>ci-&lt;UUID&gt;</code> mints <code>ci-&lt;UUID&gt;-123</code>, which the <code>ci</code> sweep reads as a job UUID and an attempt.
-No backend with non-UUID job IDs has been measured, and <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/queue/Q1296.md">Q1296</a> holds the fix for when one is.</p>
+No backend with non-UUID job IDs has been measured, and <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/queue/Q1296.md">Q1296</a> holds the fix for when one is.</p>
 <p><code>TestListener_SweepLeavesAnExtendingSetsRecords</code> and <code>E2E_AGC_ScaleSetSweep</code> pin this, the second with a seeded stale record that proves the sweep ran.</p>
 <p><strong>The reaper applies the same test (Q1325).</strong> Reaping a scale-set worker pod deregisters the runner its <code>actions-gateway.com/runner-name</code> annotation names, and that annotation is a pod field anyone who can patch the pod can rewrite.
 The REST lookup behind the delete spans every runner in the org or repository, so before this a rewritten annotation sent a credentialed delete at another scale set's runner or a persistent one.
@@ -4803,10 +4986,10 @@ This is the same trust model as the <code>actions-gateway.com/tenant</code> mark
 The GMC never sets it itself.</p>
 <p>The granting value is the enum keyword <code>allowed</code>, <strong>not</strong> <code>true</code>, deliberately: a boolean-looking label value invites the YAML coercion footgun (<code>privileged-profile: true</code> parses as a boolean, which a string label value then rejects or mishandles — and YAML 1.1 coerces <code>yes</code>/<code>no</code>/<code>on</code>/<code>off</code> too), so a non-boolean keyword is both safer to author and self-documenting.
 The value is matched exactly.
-This is the project-wide convention for new operator-set labels and annotations — see <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/development/kubernetes-conventions.md#label--annotation-value-conventions">Kubernetes API conventions</a>.</p>
+This is the project-wide convention for new operator-set labels and annotations — see <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/development/kubernetes-conventions.md#label--annotation-value-conventions">Kubernetes API conventions</a>.</p>
 <p>The gate is <strong>fail-closed</strong>: an absent label, any value other than <code>allowed</code>, or a namespace the webhook cannot read all leave privileged <strong>ineligible</strong> and the request is rejected.
 Non-privileged profiles (<code>baseline</code>, <code>restricted</code>, and the empty default) never consult the label and are unaffected.</p>
-<p>The two privileged gates are independent and both must pass: the namespace must be labelled eligible (this check), <em>and</em> on an update the rank-downgrade guard still requires the <code>actions-gateway.github.com/allow-profile-downgrade</code> annotation (anything → <code>privileged</code> is a downgrade in rank).
+<p>The two privileged gates are independent and both must pass: the namespace must be labelled eligible (this check), <em>and</em> on an update the rank-downgrade guard still requires the <code>actions-gateway.com/allow-profile-downgrade: allowed</code> annotation (anything → <code>privileged</code> is a downgrade in rank).
 The label is the platform's eligibility decision; the annotation is the tenant's deliberate, auditable act of relaxing their own profile.</p>
 <p>This is a webhook check rather than a CRD CEL <code>XValidation</code> rule because the decision depends on a label of a <em>different</em> object (the namespace), which a spec-scoped CEL rule cannot read.
 The webhook reads the namespace's current label through the uncached API reader, so a tenant cannot smuggle eligibility in through the CR.
@@ -4827,20 +5010,25 @@ Two controls confine the grant:</p>
 <p>The policy does <strong>not</strong> ban writing <code>privileged</code> outright, because <code>securityProfile: privileged</code> is a supported per-tenant opt-in and the GMC legitimately stamps it on those tenants' namespaces.
 It admits <code>privileged</code> only where the namespace's own labels already select it and the platform has made it eligible, so the GMC's grant adds no route to it beyond the platform's.</p>
 <h3 id="no-silent-profile-downgrades">No silent profile downgrades<a class="headerlink" href="#no-silent-profile-downgrades" title="Permanent link">&para;</a></h3>
-<p>Separately from the GMC's stamping privilege, the GMC validating webhook (<code>ValidateUpdate</code>) prevents a tenant's profile from being <em>silently</em> weakened.
-The profiles are ranked <code>privileged(0) &lt; baseline(1) &lt; restricted(2)</code>; on update the webhook compares the old and new rank:</p>
+<p>Separately from the GMC's stamping privilege, the <code>namespace-security-profile-guard</code> ValidatingAdmissionPolicy prevents a tenant namespace's profile from being <em>silently</em> weakened.
+It acts on the namespace's <code>actions-gateway.com/security-profile</code> label, on namespaces labelled <code>actions-gateway.com/tenant: managed</code>, and it constrains whoever edits that label rather than only the GMC.
+The profiles are ranked <code>privileged(0) &lt; baseline(1) &lt; restricted(2)</code>; on update the policy compares the old and new rank:</p>
 <ul>
 <li>An <strong>upgrade</strong> (<code>baseline → restricted</code>) — hardening — is always allowed.
   So is a no-op change.</li>
-<li>A <strong>downgrade</strong> (<code>restricted → baseline</code>, or anything → <code>privileged</code>) is <strong>rejected</strong> unless the object carries the annotation <code>actions-gateway.github.com/allow-profile-downgrade: "true"</code>.</li>
+<li>A <strong>downgrade</strong> (<code>restricted → baseline</code>, or anything → <code>privileged</code>) is <strong>rejected</strong> unless the namespace carries the annotation <code>actions-gateway.com/allow-profile-downgrade: allowed</code>.
+  The value is matched exactly, so the v1 spelling <code>"true"</code> permits nothing.</li>
+<li>Setting the label when the namespace is <strong>created</strong> is not a downgrade and is not checked by this rule, because there is no old rank to compare against.</li>
 </ul>
 <p>This closes the accidental path without trapping operators.
-A stray <code>kubectl apply</code> of an older manifest — or one that <em>drops</em> the field and lets it re-default to <code>baseline</code> — does not carry the annotation, so it is refused rather than quietly relaxing isolation (an empty value is treated as its <code>baseline</code> default for the comparison, so dropping the field cannot sneak a downgrade through).
-But a <em>deliberate</em> relaxation — for example rolling back a <code>baseline → restricted</code> hardening attempt that turned out to break the tenant's pods at admission — needs only a two-field edit (set the annotation, set the profile), not a destructive recreate of the whole <code>ActionsGateway</code>.
+A stray <code>kubectl apply</code> of an older namespace manifest — or one that <em>drops</em> the label — does not carry the annotation, so it is refused rather than quietly relaxing isolation (an absent label ranks as its <code>baseline</code> default, so dropping it from <code>restricted</code> is a downgrade too).
+But a <em>deliberate</em> relaxation — for example rolling back a <code>baseline → restricted</code> hardening attempt that turned out to break the tenant's pods at admission — needs only a two-field edit on the namespace (set the annotation, set the label), not a recreate.
 Requiring the explicit annotation keeps the relaxation auditable while keeping the safe direction (hardening) cheap and the unsafe direction (relaxing) intentional.</p>
-<p>The check is a webhook rather than a CRD CEL <code>XValidation</code> rule because the decision depends on <code>metadata.annotations</code>, which a spec-scoped CEL rule cannot read.
+<p>The check is a ValidatingAdmissionPolicy because the label and the annotation it reads both live on the namespace being admitted, so <code>object</code> and <code>oldObject</code> hold everything it needs.
+A policy runs in the API server, so there is no webhook pod whose availability the check depends on.
+It ships in the Helm chart (<code>charts/actions-gateway/templates/namespace-security-profile-guard.yaml</code>, gated on <code>admissionPolicy.enabled</code>).
 (<code>gitHubAppRef.name</code> is deliberately left mutable: changing it is the supported credential-rotation mechanism — see §3.2.)</p>
-<p>This is a guard against <em>accidental/silent</em> downgrade, not an absolute boundary: an operator who holds the <code>allow-profile-downgrade</code> annotation write (i.e. edit access to the CR) is trusted to relax the profile on purpose, and one with direct namespace <code>patch</code> rights could edit the PSA labels regardless.
+<p>This is a guard against <em>accidental/silent</em> downgrade, not an absolute boundary: anyone who can write the namespace's labels and annotations is trusted to relax the profile on purpose, and one with direct namespace <code>patch</code> rights could edit the PSA labels regardless.
 A <em>compromised GMC</em> relabelling namespaces is a separate threat, constrained by the <code>namespace-psa-guard</code> ValidatingAdmissionPolicy above, not by this rule.</p>
 <h3 id="mixing-privileged-and-non-privileged-workloads">Mixing privileged and non-privileged workloads<a class="headerlink" href="#mixing-privileged-and-non-privileged-workloads" title="Permanent link">&para;</a></h3>
 <p>PSA enforcement is namespace-scoped: every pod in a namespace is evaluated against the same profile.

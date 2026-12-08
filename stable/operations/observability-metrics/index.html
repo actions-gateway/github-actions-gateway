@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/2.0.1/operations/observability-metrics/">
+        <link rel="canonical" href="https://actions-gateway.com/2.1.0/operations/observability-metrics/">
       
       
         <link rel="prev" href="../observability/">
@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -63,15 +63,15 @@
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/IBMPlexSans-Bold.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/MonaspaceNeon-Medium.woff2">
   
-  <meta property="og:image" content="https://actions-gateway.com/2.0.1assets/social-preview.png">
+  <meta property="og:image" content="https://actions-gateway.com/2.1.0assets/social-preview.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://actions-gateway.com/2.0.1assets/social-preview.png">
+  <meta name="twitter:image" content="https://actions-gateway.com/2.1.0assets/social-preview.png">
   
-  <link rel="apple-touch-icon" href="https://actions-gateway.com/2.0.1assets/apple-touch-icon.png">
-  <link rel="alternate icon" href="https://actions-gateway.com/2.0.1assets/favicon.ico">
-  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/2.0.1assets/icon-512.png">
+  <link rel="apple-touch-icon" href="https://actions-gateway.com/2.1.0assets/apple-touch-icon.png">
+  <link rel="alternate icon" href="https://actions-gateway.com/2.1.0assets/favicon.ico">
+  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/2.1.0assets/icon-512.png">
   
   <script type="application/ld+json">
   {
@@ -79,14 +79,14 @@
     "@type": "SoftwareSourceCode",
     "name": "GitHub Actions Gateway",
     "description": "An Actions Runner Controller (ARC) alternative for self-hosted GitHub Actions runners on multi-tenant Kubernetes \u2014 oversubscribe a shared quota, recover evicted jobs automatically, and isolate every tenant\u0027s GitHub egress.",
-    "url": "https://actions-gateway.com/2.0.1",
+    "url": "https://actions-gateway.com/2.1.0",
     "codeRepository": "https://github.com/actions-gateway/github-actions-gateway",
     "programmingLanguage": "Go",
     "license": "https://www.apache.org/licenses/LICENSE-2.0",
     "author": {
       "@type": "Organization",
       "name": "GitHub Actions Gateway",
-      "url": "https://actions-gateway.com/2.0.1"
+      "url": "https://actions-gateway.com/2.1.0"
     }
   }
   </script>
@@ -95,8 +95,8 @@
     "@context": "https://schema.org",
     "@type": "Organization",
     "name": "GitHub Actions Gateway",
-    "url": "https://actions-gateway.com/2.0.1",
-    "logo": "https://actions-gateway.com/2.0.1assets/icon-512.png",
+    "url": "https://actions-gateway.com/2.1.0",
+    "logo": "https://actions-gateway.com/2.1.0assets/icon-512.png",
     "sameAs": ["https://github.com/actions-gateway/github-actions-gateway"]
   }
   </script>
@@ -132,8 +132,8 @@
         <aside class="md-banner">
           <div class="md-banner__inner md-grid md-typeset">
             
-            <strong>v2.0.1 is here.</strong>
-      A gateway created with the GMC finalizer can no longer take another tenant's scale-set name, and an IPv6 cluster's AGC reaches the API server directly.
+            <strong>v2.1.0 is here.</strong>
+      A new oom-reporter chart names the memory limit that killed a runner, and an out-of-memory retry re-runs the killed job alone.
           </div>
           
         </aside>
@@ -145,7 +145,7 @@
           <aside class="md-banner md-banner--warning">
             <div class="md-banner__inner md-grid md-typeset">
               You're not viewing the latest release.
-  <a href="https://actions-gateway.com/2.0.1"><strong>Go to the current docs.</strong></a>
+  <a href="https://actions-gateway.com/2.1.0"><strong>Go to the current docs.</strong></a>
 
             </div>
             <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
@@ -335,6 +335,25 @@
     
   
   Alternatives
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../worker-isolation/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Worker isolation
 
       </a>
     </li>
@@ -617,6 +636,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../worker-isolation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Worker isolation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../features/" class="md-nav__link">
         
   
@@ -780,7 +826,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -802,14 +848,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_8" id="__nav_8_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_8">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1407,6 +1453,8 @@
       
         
       
+        
+      
     
     
     
@@ -1423,7 +1471,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" checked>
         
           
           <div class="md-nav__link md-nav__container">
@@ -1445,14 +1493,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="">
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_9">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_10">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2007,10 +2055,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9_20" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_20" checked>
         
           
-          <label class="md-nav__link" for="__nav_9_20" id="__nav_9_20_label" tabindex="">
+          <label class="md-nav__link" for="__nav_10_20" id="__nav_10_20_label" tabindex="">
             
   
   
@@ -2028,8 +2076,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_20_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_9_20">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_20_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_10_20">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2480,6 +2528,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../oom-reporter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Which memory limit killed a container
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../node-shutdown-budgets/" class="md-nav__link">
         
   
@@ -2760,7 +2836,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -2782,14 +2858,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_11" id="__nav_11_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_10">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -3101,13 +3177,13 @@ For SLO targets, see <a href="../../design/appendix-a-capacity-slos/">Appendix A
 <td><code>actions_gateway_eviction_rerun_withheld_total</code></td>
 <td>Counter</td>
 <td><code>namespace</code>, <code>runner_group</code>, <code>cause</code>, <code>reason</code></td>
-<td>Disruption recoveries that deliberately made <strong>no</strong> re-run call. <code>reason="own_limit"</code> with <code>cause="eviction"</code> (Q1177): the kubelet evicted the worker for exceeding its own <code>ephemeral-storage</code> limit, one container's limit, or an <code>emptyDir</code> <code>sizeLimit</code>, which a re-run with the same limit repeats; it is decided at detection, so <strong>no</strong> retry slot is spent and <code>eviction_retries_total</code> does not move, and the <code>EvictionRerunWithheld</code> Event quotes the kubelet's message. The fix is the limit, not the cluster. <code>reason="run_cancelled"</code> with <code>cause="deletion"</code> (Q811): the run concluded <code>cancelled</code>, and <code>rerun-failed-jobs</code> accepts a cancelled run (measured live 2026-08-05) where a <code>success</code> conclusion refuses it. Without the check, the <a href="../troubleshooting/#cancelling-a-run-does-not-stop-its-worker-pod">cancel runbook</a>'s own remedy for a worker that will not stop (delete its pod, which supplies the deletion mark the recovery keys on) re-queued the job the operator had just stopped. Each occurrence also emits a <strong>Normal</strong> <code>EvictionRerunWithheld</code> Event naming the run. On this shape the retry slot is usually spent, since it is reserved at detection, minutes before GitHub concludes the run, so read it alongside <code>eviction_retries_total</code>, whose increment it explains. <code>run_cancelled</code> is checked on every <code>cause</code>, and a cancel the failure ledger records as GAG's own force-cancel of an abandoned run is re-run rather than withheld (Q1181). With <code>cause="abandoned"</code> it is decided before the force-cancel: the run was already cancelled by someone else, so it is neither cancelled again nor re-run, and <code>abandoned_run_force_cancels_total</code> does not move (Q1232). "Someone else" includes GitHub's ~15-minute unstarted-job timeout, which lands first when <code>pendingPodDeadline</code> is set past it, so on such a set this series also counts jobs that need a manual re-run. Three more reasons are scale-set only and decided on the run read before the budget is reserved, so <strong>no</strong> slot is spent (Q1181): <code>reason="attempt_limit"</code>, the run is past GitHub's 50 re-runs; <code>reason="run_too_old"</code>, it was created more than 30 days ago, outside GitHub's re-run window; <code>reason="superseded"</code>, a <code>push</code> or <code>pull_request</code> run whose workflow has a newer run on the same branch, event and head repository from a different commit. <strong>Not</strong> a failure and <strong>not</strong> something to alert on: no manual re-run is wanted, except for the <code>cause="abandoned"</code> timeout case above. A climbing <code>own_limit</code> rate, by contrast, is tenants outgrowing their own limits. <code>cause="oom"</code> (scale-set only, Q1183) is a runner killed at its memory limit, re-run with a higher one under a right-sizing profile (<a href="../../design/04-operational-flows/#out-of-memory-under-right-sizing-the-first-retry-class-scale-set-q1183">how</a>), and is withheld before any slot is spent as <code>reason="own_limit"</code> where no sizing profile can raise the limit, <code>reason="same_class_again"</code> where the job was killed again after a retry raised it, and <code>reason="breaker_open"</code> while more than 10 runs re-run for memory within 10 minutes have paused the class for 30.</td>
+<td>Disruption recoveries that deliberately made <strong>no</strong> re-run call. <code>reason="own_limit"</code> with <code>cause="eviction"</code> (Q1177): the kubelet evicted the worker for exceeding its own <code>ephemeral-storage</code> limit, one container's limit, or an <code>emptyDir</code> <code>sizeLimit</code>, which a re-run with the same limit repeats; it is decided at detection, so <strong>no</strong> retry slot is spent and <code>eviction_retries_total</code> does not move, and the <code>EvictionRerunWithheld</code> Event quotes the kubelet's message. The fix is the limit, not the cluster. <code>reason="run_cancelled"</code> with <code>cause="deletion"</code> (Q811): the run concluded <code>cancelled</code>, and <code>rerun-failed-jobs</code> accepts a cancelled run (measured live 2026-08-05) where a <code>success</code> conclusion refuses it. Without the check, the <a href="../troubleshooting/#cancelling-a-run-does-not-stop-its-worker-pod">cancel runbook</a>'s own remedy for a worker that will not stop (delete its pod, which supplies the deletion mark the recovery keys on) re-queued the job the operator had just stopped. Each occurrence also emits a <strong>Normal</strong> <code>EvictionRerunWithheld</code> Event naming the run. On this shape the retry slot is usually spent, since it is reserved at detection, minutes before GitHub concludes the run, so read it alongside <code>eviction_retries_total</code>, whose increment it explains. <code>run_cancelled</code> is checked on every <code>cause</code>, and a cancel the failure ledger records as GAG's own force-cancel of an abandoned run is re-run rather than withheld (Q1181), as is an attempt that only carries an earlier one's cancelled jobs (Q1401). With <code>cause="abandoned"</code> it is decided before the force-cancel: the run was already cancelled by someone else, so it is neither cancelled again nor re-run, and <code>abandoned_run_force_cancels_total</code> does not move (Q1232). "Someone else" includes GitHub's ~15-minute unstarted-job timeout, which lands first when <code>pendingPodDeadline</code> is set past it, so on such a set this series also counts jobs that need a manual re-run. Three more reasons are scale-set only and decided on the run read before the budget is reserved, so <strong>no</strong> slot is spent (Q1181): <code>reason="attempt_limit"</code>, the run is past GitHub's 50 re-runs; <code>reason="run_too_old"</code>, it was created more than 30 days ago, outside GitHub's re-run window; <code>reason="superseded"</code>, a <code>push</code> or <code>pull_request</code> run whose workflow has a newer run on the same branch, event and head repository from a different commit, or a <code>merge_group</code> run whose workflow has a newer run for another group of the same pull request, so the queue no longer waits on it (Q1381; seen after detection, this one has already spent its slot). Three more join them (Q1320): <code>reason="already_rerun"</code>, the run is past the attempt the job failed in and that later attempt re-ran the job; <code>reason="run_succeeded"</code>, the run concluded <code>success</code>, which GitHub refuses to re-run (seen after detection, this one has already spent its slot); <code>reason="worker_unstartable"</code>, a worker of the set is placed and stuck in <code>ImagePullBackOff</code>, and no worker still present has started since the oldest such worker was placed. <strong>Not</strong> a failure and <strong>not</strong> something to alert on: no manual re-run is wanted, except for the <code>cause="abandoned"</code> timeout case above and for <code>worker_unstartable</code>, whose image or pull credentials need fixing before the re-run by hand (<a href="../troubleshooting/#the-reason-is-podsnotstarting-the-image-will-not-pull">runbook</a>). A climbing <code>own_limit</code> rate with <code>cause="eviction"</code>, by contrast, is tenants outgrowing their own limits; with <code>cause="oom"</code> it can also be nodes running out of memory (<a href="../worker-rightsizing/#which-limit-ran-out">how to tell</a>). <code>cause="oom"</code> (scale-set only, Q1183) is a runner killed for memory, re-run with a higher limit under a right-sizing profile (<a href="../../design/04-operational-flows/#out-of-memory-under-right-sizing-the-first-retry-class-scale-set-q1183">how</a>), and is withheld before any slot is spent as <code>reason="own_limit"</code> where the re-run may get the limit the killed runner had, whether or not it reached it (Q1400), <code>reason="same_class_again"</code> where the job was killed again after a retry raised it, <code>reason="breaker_open"</code> while more than 10 runs re-run for memory within 10 minutes have paused the class for 30, and <code>reason="above_container"</code> where, under <code>ActionsGateway.spec.oomRetryPolicy: UseReportedLimit</code>, the <a href="../oom-reporter/#what-the-gateway-does-with-it">oom-reporter</a>'s condition says a limit above the runner's ran out (Q1406). <code>reason="job_not_found"</code> (Q1319) is decided once the run has concluded, so its slot is spent: no failed job of the run ran on the killed worker's runner, so nothing is re-run. <code>reason="job_running"</code> with <code>cause="abandoned"</code> (scale-set only, Q1426): a worker that never started was reaped or deleted while another job of its run was running, on this set or any other runner, so the run is neither force-cancelled, which would end that job, nor re-run; no slot is spent and <code>abandoned_run_force_cancels_total</code> does not move. The job stays queued at GitHub, and needs the run cancelled and re-run by hand only if it is still queued once the run's other jobs finish (<a href="../troubleshooting/#worker-pod-reaped-while-pending-workerpodstuckpending">runbook</a>).</td>
 </tr>
 <tr>
 <td><code>actions_gateway_eviction_rerun_outcomes_total</code></td>
 <td>Counter</td>
 <td><code>namespace</code>, <code>runner_group</code>, <code>cause</code>, <code>event</code>, <code>result</code></td>
-<td>The result of the later attempt of each job GAG re-ran for a disruption, by the <code>cause</code> it re-ran for, the run's triggering <code>event</code> (<code>push</code>, <code>pull_request</code>, <code>pull_request_target</code>, <code>merge_group</code>, <code>schedule</code>, <code>workflow_dispatch</code>, <code>workflow_run</code>, <code>repository_dispatch</code>, <code>release</code>; anything else is <code>other</code>, and a completion that named none is <code>unknown</code>), and <code>result</code> (<code>succeeded</code>, <code>failed</code>). <code>result="failed"</code> over the total is a cause's failure rate: a re-run that fails again was not a recovery, and the shipped <code>ActionsGatewayRetryCauseMisclassified</code> alert fires when that share passes 50% over 7 days with at least 5 re-runs (Q1245). Counted when the job's next attempt completes, from the failure ledger (Q555); a pairing lost to a ledger write that failed, or to another replica's write this process has not read, is not counted.</td>
+<td>The result of the later attempt of each job GAG re-ran for a disruption, by the <code>cause</code> it re-ran for, the run's triggering <code>event</code> (<code>push</code>, <code>pull_request</code>, <code>pull_request_target</code>, <code>merge_group</code>, <code>schedule</code>, <code>workflow_dispatch</code>, <code>workflow_run</code>, <code>repository_dispatch</code>, <code>release</code>; anything else is <code>other</code>, and a completion that named none is <code>unknown</code>), and <code>result</code> (<code>succeeded</code>, <code>failed</code>). <code>result="failed"</code> over the total is a cause's failure rate: a re-run that fails again was not a recovery, and the shipped <code>ActionsGatewayRetryCauseMisclassified</code> alert fires when that share passes 50% over 7 days with at least 5 re-runs (Q1245). Counted when the job's next attempt completes, from the failure ledger (Q555); a pairing lost to a ledger write that failed, or to another replica's write this process has not read, is not counted, and neither is one <code>actions_gateway_scaleset_job_reruns_total</code> undercounts, such as a re-run of a name the run also skipped a job under.</td>
 </tr>
 <tr>
 <td><code>actions_gateway_auto_retry_paused</code></td>
@@ -3119,7 +3195,7 @@ For SLO targets, see <a href="../../design/appendix-a-capacity-slos/">Appendix A
 <td><code>actions_gateway_eviction_recovery_identity_unknown_total</code></td>
 <td>Counter</td>
 <td><code>namespace</code>, <code>runner_group</code>, <code>cause</code></td>
-<td>Disrupted <strong>scale-set</strong> worker pods that carried no workflow-run identity, so no automatic re-run could be attempted and the job stays failed until a human re-runs it (Q417). Each occurrence also emits an <code>EvictionRecoveryIdentityUnknown</code> Warning Event on the owning <code>RunnerSet</code>. This is the one failure mode that makes scale-set eviction recovery silently inert, which is why it is counted separately from an exhausted budget: an exhausted budget means a tenant is evicting more than <code>maxEvictionRetries</code> allows, while this means GitHub did not send the assignment fields (<code>ownerName</code>, <code>repositoryName</code>, <code>workflowRunId</code>) the mechanism reads. <strong>Expected to be zero</strong> — the assignment fields were confirmed present on live GitHub on 2026-07-26, so a sustained rate is a protocol-level regression, not a capacity problem — see the <a href="../troubleshooting/#evicted-scale-set-jobs-are-not-re-run-automatically">runbook</a>.</td>
+<td>Disrupted <strong>scale-set</strong> worker pods that carried no workflow-run identity, so no automatic re-run could be attempted and the job stays failed until a human re-runs it (Q417). Each occurrence also emits an <code>EvictionRecoveryIdentityUnknown</code> Warning Event on the owning <code>RunnerSet</code>. This is the one failure mode that makes scale-set eviction recovery silently inert, which is why it is counted separately from an exhausted budget: an exhausted budget means a tenant is evicting more than <code>maxEvictionRetries</code> allows, while this means GitHub did not send the assignment fields (<code>ownerName</code>, <code>repositoryName</code>, <code>workflowRunId</code>) the mechanism reads. With <code>cause="oom"</code> it also counts a runner killed for memory for which no job start arrived within 15 minutes, or whose pod was deleted first (<a href="../troubleshooting/#a-runner-killed-for-memory-whose-job-is-unknown">runbook</a>, Q1389). <strong>Expected to be zero</strong> for every other cause: the assignment fields were confirmed present on live GitHub on 2026-07-26, so a sustained rate is a protocol-level regression, not a capacity problem — see the <a href="../troubleshooting/#evicted-scale-set-jobs-are-not-re-run-automatically">runbook</a>.</td>
 </tr>
 <tr>
 <td><code>actions_gateway_eviction_recovery_evidence_lost_total</code></td>
@@ -3155,7 +3231,7 @@ For SLO targets, see <a href="../../design/appendix-a-capacity-slos/">Appendix A
 <td><code>actions_gateway_worker_pods_reaped_total</code></td>
 <td>Counter</td>
 <td><code>namespace</code>, <code>runner_group</code>, <code>runner_set</code>, <code>reason</code></td>
-<td>Worker pods the AGC deleted, by the lifecycle reaper's reasons. <code>runner_group</code> carries the owning CR's name, so <code>runner_group</code>-keyed queries work; <code>runner_set</code> carries the same set name (added in Q514), so the reap series join the <a href="#scale-set-acquisition-tier-q264"><code>runner_set</code>-labelled <code>scaleset_*</code> gauges</a> on <code>(namespace, runner_set)</code>. <code>reason="completed_ttl"</code> is routine cleanup after <code>completedPodTTL</code>; <code>reason="pending_deadline"</code> means a pod was stuck Pending past <code>pendingPodDeadline</code> and its job was cancelled — each such reap also emits a <code>WorkerPodStuckPending</code> Warning Event on the <code>RunnerSet</code>. <code>reason="completed_pending"</code> means a pod was still Pending thirty seconds after GitHub reported its job terminal — the job ended before the pod could start, so the pod had nothing to run and no longer has the JIT-config Secret it mounts — and emits a <code>WorkerPodCompletedPending</code> Warning Event; it is deliberately distinct from <code>pending_deadline</code>, which would send you after a scheduling problem that does not exist; see the <a href="../troubleshooting/#worker-pod-reaped-while-pending-after-its-job-completed-workerpodcompletedpending">runbook</a>. <code>reason="orphaned_running"</code> means a pod was still Running five minutes after GitHub reported its job terminal — a ScaleSet worker that registered but never received its job, or a pod held open by a container that outlived the runner — and emits a <code>WorkerPodOrphanedRunning</code> Warning Event; see the <a href="../troubleshooting/#worker-pod-reaped-while-running-workerpodorphanedrunning">runbook</a>. <code>reason="lifetime_exceeded"</code> means the kubelet killed the pod for outliving <code>maxWorkerLifetime</code> (default 12h, the pod's <code>activeDeadlineSeconds</code>) and emits a <code>WorkerPodLifetimeExceeded</code> Warning Event — the unconditional backstop for a worker orphaned while the AGC was down, and the one reap reason that fires with no AGC running; see the <a href="../troubleshooting/#worker-killed-by-the-lifetime-cap-workerpodlifetimeexceeded">runbook</a>. <code>reason="gateway_deleted"</code> means the pod's <code>ActionsGateway</code> is being deleted: the AGC is the pods' only reaper and is torn down with the gateway, so it stops acquiring and deletes them itself rather than strand them — any job they were running is lost, and a single <code>WorkerPodsReapedOnGatewayTeardown</code> Warning Event names the count; see the <a href="../troubleshooting/#worker-pods-reaped-on-gateway-teardown-workerpodsreapedongatewayteardown">runbook</a>.</td>
+<td>Worker pods the AGC deleted, by the lifecycle reaper's reasons. <code>runner_group</code> carries the owning CR's name, so <code>runner_group</code>-keyed queries work; <code>runner_set</code> carries the same set name (added in Q514), so the reap series join the <a href="#scale-set-acquisition-tier-q264"><code>runner_set</code>-labelled <code>scaleset_*</code> gauges</a> on <code>(namespace, runner_set)</code>. <code>reason="completed_ttl"</code> is routine cleanup after <code>completedPodTTL</code>; <code>reason="pending_deadline"</code> means a pod was stuck Pending past <code>pendingPodDeadline</code> and its job was cancelled — each such reap also emits a <code>WorkerPodStuckPending</code> Warning Event on the <code>RunnerSet</code>. <code>reason="completed_pending"</code> means a pod was still Pending thirty seconds after GitHub reported its job terminal — the job ended before the pod could start, so the pod had nothing to run and no longer has the JIT-config Secret it mounts — and emits a <code>WorkerPodCompletedPending</code> Warning Event, or <code>WorkerReplacedBeforeStart</code> when the pod never started and a newer worker holds GitHub's re-issue of its job (see the <a href="../troubleshooting/#worker-replaced-before-it-started-workerreplacedbeforestart">runbook</a>); it is deliberately distinct from <code>pending_deadline</code>, which would send you after a scheduling problem that does not exist; see the <a href="../troubleshooting/#worker-pod-reaped-while-pending-after-its-job-completed-workerpodcompletedpending">runbook</a>. <code>reason="orphaned_running"</code> means a pod was still Running five minutes after GitHub reported its job terminal — a ScaleSet worker that registered but never received its job, or a pod held open by a container that outlived the runner — and emits a <code>WorkerPodOrphanedRunning</code> Warning Event; see the <a href="../troubleshooting/#worker-pod-reaped-while-running-workerpodorphanedrunning">runbook</a>. <code>reason="idle_runner"</code> means a ScaleSet worker's runner had been up ten minutes with no job started and GitHub reported it idle, so no completion would ever reach it (typically a worker an AGC restart built for a job another runner took), and emits a <code>WorkerPodIdleRunner</code> Warning Event; see the <a href="../troubleshooting/#worker-pod-reaped-with-an-idle-runner-workerpodidlerunner">runbook</a>. <code>reason="lifetime_exceeded"</code> means the kubelet killed the pod for outliving <code>maxWorkerLifetime</code> (default 12h, the pod's <code>activeDeadlineSeconds</code>) and emits a <code>WorkerPodLifetimeExceeded</code> Warning Event — the unconditional backstop for a worker orphaned while the AGC was down, and the one reap reason that fires with no AGC running; see the <a href="../troubleshooting/#worker-killed-by-the-lifetime-cap-workerpodlifetimeexceeded">runbook</a>. <code>reason="gateway_deleted"</code> means the pod's <code>ActionsGateway</code> is being deleted: the AGC is the pods' only reaper and is torn down with the gateway, so it stops acquiring and deletes them itself rather than strand them — any job they were running is lost, and a single <code>WorkerPodsReapedOnGatewayTeardown</code> Warning Event names the count; see the <a href="../troubleshooting/#worker-pods-reaped-on-gateway-teardown-workerpodsreapedongatewayteardown">runbook</a>.</td>
 </tr>
 <tr>
 <td><code>actions_gateway_worker_scaleup_throttled_total</code></td>
@@ -3203,7 +3279,7 @@ For SLO targets, see <a href="../../design/appendix-a-capacity-slos/">Appendix A
 <td><code>actions_gateway_runnerset_egress_audit_unattributed</code></td>
 <td>Gauge</td>
 <td><code>namespace</code>, <code>runner_set</code>, <code>reason</code></td>
-<td><code>1</code> when <code>EgressAuditUnattributed=True</code> on a v2 <code>RunnerSet</code> (Q1069, §G.3): either half of the <a href="../observability-logging/#attributing-a-record-to-a-tenant-and-a-job">egress-attribution pair</a> is off <strong>for this set's workers</strong>. The worker half is the gateway's <code>spec.auditLogging</code>; the source half is the pool the set resolves, its own <code>spec.proxyRef</code> before the gateway's <code>defaultProxyRef</code>, which is why this and not the gateway's <code>actions_gateway_egress_audit_unattributed</code> is the series to key worker egress on. <code>reason</code> names the missing half: <code>WorkerAuditDisabled</code>, <code>ProxySourceAuditDisabled</code>, <code>EgressAuditDisabled</code> for neither, <code>WorkerAuditWithoutProxy</code> for a set with no pool under a gateway that logs <code>WorkerAddresses</code>, <code>DirectEgress</code> for a set with no pool under one that does not, and <code>EgressAuditJoined</code>, the one <code>0</code>. So <code>EgressAuditDisabled</code> and <code>DirectEgress</code> are the only reasons for a tenant that turned neither half on, and <code>reason!~"EgressAuditDisabled\|DirectEgress"</code> keeps every opted-in tenant, direct-egress sets included. One series per set; a reason change replaces it. <strong>Emitted only once the set's references have resolved</strong>, so an absent series is a set with no pool to judge, never a joined one. A shared pool's half is read from the projection the GMC writes into the consumer namespace, and reads <code>Off</code> until a GMC carrying Q1069 has re-projected it. <code>1</code> is the expected state where nobody opted in, and the <code>0</code> says the pair is configured, not that a pipeline runs the join.</td>
+<td><code>1</code> when <code>EgressAuditUnattributed=True</code> on a v2 <code>RunnerSet</code> (Q1069, §G.3): either half of the <a href="../observability-logging/#attributing-a-record-to-a-tenant-and-a-job">egress-attribution pair</a> is off <strong>for this set's workers</strong>. The worker half is the gateway's <code>spec.auditLogging</code>; the source half is the pool the set resolves, its own <code>spec.proxyRef</code> before the gateway's <code>defaultProxyRef</code>, which is why this and not the gateway's <code>actions_gateway_egress_audit_unattributed</code> is the series to key worker egress on. <code>reason</code> names the missing half: <code>WorkerAuditDisabled</code>, <code>ProxySourceAuditDisabled</code>, <code>EgressAuditDisabled</code> for neither, <code>WorkerAuditWithoutProxy</code> for a set with no pool under a gateway that logs <code>WorkerAddresses</code>, <code>DirectEgress</code> for a set with no pool under one that does not, and <code>EgressAuditJoined</code>, the one <code>0</code>. So <code>EgressAuditDisabled</code> and <code>DirectEgress</code> are the only reasons for a tenant that turned neither half on, and <code>reason!~"EgressAuditDisabled|DirectEgress"</code> keeps every opted-in tenant, direct-egress sets included. One series per set; a reason change replaces it. <strong>Emitted only once the set's references have resolved</strong>, so an absent series is a set with no pool to judge, never a joined one. A shared pool's half is read from the projection the GMC writes into the consumer namespace, and reads <code>Off</code> until a GMC carrying Q1069 has re-projected it. <code>1</code> is the expected state where nobody opted in, and the <code>0</code> says the pair is configured, not that a pipeline runs the join.</td>
 </tr>
 <tr>
 <td><code>actions_gateway_reap_blocking_sidecar_templates</code></td>
@@ -3371,19 +3447,19 @@ During the P4 dogfood validation (the Q224 fan-out acceptance gate) the counters
 <td><code>actions_gateway_scaleset_jobs_completed_total</code></td>
 <td>Counter</td>
 <td><code>namespace</code>, <code>runner_set</code>, <code>result</code></td>
-<td>Terminal <code>JobCompleted</code> messages the queue delivered, by GitHub-reported <code>result</code> (e.g. <code>succeeded</code>, <code>failed</code>, <code>canceled</code>).  Counted at most once per job even if a re-created session replays the message.</td>
+<td>Terminal <code>JobCompleted</code> messages the queue delivered, by GitHub-reported <code>result</code> (e.g. <code>succeeded</code>, <code>failed</code>, <code>canceled</code>). <code>canceled</code> is also a job that reached its job-level <code>timeout-minutes</code>. Counted at most once per job even if a re-created session replays the message.</td>
 </tr>
 <tr>
 <td><code>actions_gateway_scaleset_job_reruns_total</code></td>
 <td>Counter</td>
 <td><code>namespace</code>, <code>runner_set</code>, <code>trigger</code></td>
-<td>A later attempt of a failed job completed, by who re-ran it (Q555): <code>trigger="gag"</code> when the job was in GAG's own disruption re-run, <code>gag_collateral</code> when GAG's <code>rerun-failed-jobs</code> re-ran it beside a disrupted job, <code>other</code> for a human or another automation. <strong><code>trigger="other"</code> over <code>…_jobs_completed_total</code> is the manual re-run rate</strong>, the number automatic recovery exists to lower. A job is paired across attempts by run and display name, and its failure is held for 7 days in the set's failure ledger. Undercounts, by design: a re-run more than 7 days later, a failure recorded while the ledger could not be written, and a re-run that lands on another set all count nothing. The completion carries no attempt number, so a job that first fails in an attempt <em>after</em> one GAG re-ran reads as <code>gag_collateral</code> rather than <code>other</code>.</td>
+<td>A later attempt of a failed job completed, by who re-ran it (Q555): <code>trigger="gag"</code> when the job was in GAG's own disruption re-run, <code>gag_collateral</code> when GAG's re-run of another job took it along (<code>rerun-failed-jobs</code> takes every failed job, a single-job re-run the jobs that need it), <code>other</code> for a human or another automation. <strong><code>trigger="other"</code> over <code>…_jobs_completed_total</code> is the manual re-run rate</strong>, the number automatic recovery exists to lower. A job is paired across attempts by run and display name, and by the run's job list, read from GitHub at most once per run every 30 seconds, since two jobs may share a name, so the count follows the completion by that long; its failure is held for 7 days in the set's failure ledger. Undercounts, by design: a re-run more than 7 days later, a failure recorded while the ledger could not be written, a re-run that lands on another set, one that re-ran two jobs of the same name, one of a name the run also skipped a job under, one that follows a cancelled or uncounted re-run, one that completed in the 30 seconds before an AGC restart, and one whose run could not be read all count nothing. A job its <code>timeout-minutes</code> killed completes <code>canceled</code>, and is counted only when its re-run passes, so one that fails again is missing from the manual re-run rate; <a href="../troubleshooting/#timed-out-jobs">what else it needs</a>.</td>
 </tr>
 <tr>
 <td><code>actions_gateway_scaleset_flaky_jobs_total</code></td>
 <td>Counter</td>
 <td><code>namespace</code>, <code>runner_set</code>, <code>trigger</code></td>
-<td>A failed job later succeeded with no disruption attributed to its failure, by the same <code>trigger</code> (<code>gag_collateral</code> or <code>other</code>; a job GAG re-ran for its own disruption is a recovery, not a flake). A disrupted job whose re-run GAG withheld or could not budget is not counted either, since a recovery claim names its cause. Each one also emits a <strong>Normal</strong> <code>FlakyJobDetected</code> Event naming the run and job.</td>
+<td>A failed job, or one that <a href="../troubleshooting/#timed-out-jobs">timed out</a>, later succeeded with no disruption attributed to its failure, by the same <code>trigger</code> (<code>gag_collateral</code> or <code>other</code>; a job GAG re-ran for its own disruption is a recovery, not a flake). A disrupted job whose re-run GAG withheld or could not budget is not counted either, since a recovery claim names its cause. Each one also emits a <strong>Normal</strong> <code>FlakyJobDetected</code> Event naming the run and job.</td>
 </tr>
 <tr>
 <td><code>actions_gateway_scaleset_jobs_deferred</code></td>
@@ -3522,7 +3598,7 @@ Alert on <code>denied</code> alone and a default pool never fires it.</p>
 </tbody>
 </table>
 <h3 id="proxy-metrics">Proxy metrics<a class="headerlink" href="#proxy-metrics" title="Permanent link">&para;</a></h3>
-<p>The per-tenant egress proxy exposes its own metrics on <code>:8443</code> over <strong>mutual TLS</strong> — the same posture as the AGC (see <a href="../observability-metrics-access/#scraping-per-tenant-agc-and-proxy-metrics-mtls">Scraping per-tenant AGC and proxy metrics (mTLS)</a>), and restricted by the L-8 NetworkPolicy (see <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/plan/security.md">security.md L-8</a>).
+<p>The per-tenant egress proxy exposes its own metrics on <code>:8443</code> over <strong>mutual TLS</strong> — the same posture as the AGC (see <a href="../observability-metrics-access/#scraping-per-tenant-agc-and-proxy-metrics-mtls">Scraping per-tenant AGC and proxy metrics (mTLS)</a>), and restricted by the L-8 NetworkPolicy (see <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/security.md">security.md L-8</a>).
 The proxy's <code>:8081</code> port serves only the plaintext health probes (<code>/healthz</code>, <code>/readyz</code>), not metrics.
 Each proxy is a separate scrape target; these metrics carry no intrinsic <code>namespace</code> label.
 The GMC-generated per-tenant proxy <code>ServiceMonitor</code> stamps one via a relabeling (<code>namespace</code> ← the scrape target's namespace, which is the tenant's namespace), so the tenant Grafana dashboard's proxy panels filter by <code>$namespace</code> for per-tenant attribution.
@@ -3695,13 +3771,18 @@ Do not remove or overwrite them by hand.</p>
 <td>The job GitHub reported this pod's runner starting, which need not be the job the pod was created for. Keeps a completion that names no runner off a busy worker, lifts a deadline set while the runner was idle (Q1151), and is how start-up recovery finds a job's worker (Q1152)</td>
 </tr>
 <tr>
+<td><code>actions-gateway.com/runner-busy-at</code> (annotation)</td>
+<td><code>2026-07-26T12:10:00Z</code></td>
+<td>When GitHub reported this pod's runner running a job although the AGC had recorded no start for it, which an AGC outage across the start leaves. Exempts the pod from the idle-runner reap for good (Q1360)</td>
+</tr>
+<tr>
 <td><code>actions-gateway.com/eviction-handled-at</code> (annotation)</td>
 <td><code>2026-07-26T12:04:00Z</code></td>
 <td>When the AGC adjudicated this pod's eviction. Its presence is what makes automatic recovery at-most-once per evicted pod across reconciles, restarts, and replicas (Q417)</td>
 </tr>
 </tbody>
 </table>
-<p>All five are controller-set: never set them by hand.
+<p>All of them are controller-set: never set them by hand.
 Editing or removing <code>runner-name</code> in particular makes the pod's runner record uncollectable, which is what leaves stale registrations behind — see <a href="../troubleshooting/#scale-set-job-stranded-by-a-stale-runner-record-runner-name-409">Scale-Set Job Stranded by a Stale Runner Record</a>.</p>
 <p>Worker pods gain one more annotation at end of life: <code>actions-gateway.com/deletion-reason</code>, stamped with the reap reason (e.g.
 <code>completed_ttl</code>, <code>pending_deadline</code>) immediately before the AGC's reaper deletes the pod (Q502).

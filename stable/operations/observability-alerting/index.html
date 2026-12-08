@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/2.0.1/operations/observability-alerting/">
+        <link rel="canonical" href="https://actions-gateway.com/2.1.0/operations/observability-alerting/">
       
       
         <link rel="prev" href="../observability-metrics-access/">
@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -63,15 +63,15 @@
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/IBMPlexSans-Bold.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/MonaspaceNeon-Medium.woff2">
   
-  <meta property="og:image" content="https://actions-gateway.com/2.0.1assets/social-preview.png">
+  <meta property="og:image" content="https://actions-gateway.com/2.1.0assets/social-preview.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://actions-gateway.com/2.0.1assets/social-preview.png">
+  <meta name="twitter:image" content="https://actions-gateway.com/2.1.0assets/social-preview.png">
   
-  <link rel="apple-touch-icon" href="https://actions-gateway.com/2.0.1assets/apple-touch-icon.png">
-  <link rel="alternate icon" href="https://actions-gateway.com/2.0.1assets/favicon.ico">
-  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/2.0.1assets/icon-512.png">
+  <link rel="apple-touch-icon" href="https://actions-gateway.com/2.1.0assets/apple-touch-icon.png">
+  <link rel="alternate icon" href="https://actions-gateway.com/2.1.0assets/favicon.ico">
+  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/2.1.0assets/icon-512.png">
   
   <script type="application/ld+json">
   {
@@ -79,14 +79,14 @@
     "@type": "SoftwareSourceCode",
     "name": "GitHub Actions Gateway",
     "description": "An Actions Runner Controller (ARC) alternative for self-hosted GitHub Actions runners on multi-tenant Kubernetes \u2014 oversubscribe a shared quota, recover evicted jobs automatically, and isolate every tenant\u0027s GitHub egress.",
-    "url": "https://actions-gateway.com/2.0.1",
+    "url": "https://actions-gateway.com/2.1.0",
     "codeRepository": "https://github.com/actions-gateway/github-actions-gateway",
     "programmingLanguage": "Go",
     "license": "https://www.apache.org/licenses/LICENSE-2.0",
     "author": {
       "@type": "Organization",
       "name": "GitHub Actions Gateway",
-      "url": "https://actions-gateway.com/2.0.1"
+      "url": "https://actions-gateway.com/2.1.0"
     }
   }
   </script>
@@ -95,8 +95,8 @@
     "@context": "https://schema.org",
     "@type": "Organization",
     "name": "GitHub Actions Gateway",
-    "url": "https://actions-gateway.com/2.0.1",
-    "logo": "https://actions-gateway.com/2.0.1assets/icon-512.png",
+    "url": "https://actions-gateway.com/2.1.0",
+    "logo": "https://actions-gateway.com/2.1.0assets/icon-512.png",
     "sameAs": ["https://github.com/actions-gateway/github-actions-gateway"]
   }
   </script>
@@ -132,8 +132,8 @@
         <aside class="md-banner">
           <div class="md-banner__inner md-grid md-typeset">
             
-            <strong>v2.0.1 is here.</strong>
-      A gateway created with the GMC finalizer can no longer take another tenant's scale-set name, and an IPv6 cluster's AGC reaches the API server directly.
+            <strong>v2.1.0 is here.</strong>
+      A new oom-reporter chart names the memory limit that killed a runner, and an out-of-memory retry re-runs the killed job alone.
           </div>
           
         </aside>
@@ -145,7 +145,7 @@
           <aside class="md-banner md-banner--warning">
             <div class="md-banner__inner md-grid md-typeset">
               You're not viewing the latest release.
-  <a href="https://actions-gateway.com/2.0.1"><strong>Go to the current docs.</strong></a>
+  <a href="https://actions-gateway.com/2.1.0"><strong>Go to the current docs.</strong></a>
 
             </div>
             <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
@@ -335,6 +335,25 @@
     
   
   Alternatives
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../worker-isolation/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Worker isolation
 
       </a>
     </li>
@@ -617,6 +636,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../worker-isolation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Worker isolation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../features/" class="md-nav__link">
         
   
@@ -780,7 +826,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -802,14 +848,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_8" id="__nav_8_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_8">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1407,6 +1453,8 @@
       
         
       
+        
+      
     
     
     
@@ -1423,7 +1471,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" checked>
         
           
           <div class="md-nav__link md-nav__container">
@@ -1445,14 +1493,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="">
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_9">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_10">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2007,10 +2055,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9_20" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_20" checked>
         
           
-          <label class="md-nav__link" for="__nav_9_20" id="__nav_9_20_label" tabindex="">
+          <label class="md-nav__link" for="__nav_10_20" id="__nav_10_20_label" tabindex="">
             
   
   
@@ -2028,8 +2076,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_20_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_9_20">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_20_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_10_20">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2358,6 +2406,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../oom-reporter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Which memory limit killed a container
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../node-shutdown-budgets/" class="md-nav__link">
         
   
@@ -2638,7 +2714,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -2660,14 +2736,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_11" id="__nav_11_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_10">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2876,6 +2952,11 @@ For SLO targets, see <a href="../../design/appendix-a-capacity-slos/">Appendix A
 <td>ScaleSet worker still Running five minutes after GitHub reported its job terminal — it never received the job, or a sidecar outlived the runner; see the <a href="../troubleshooting/#worker-pod-reaped-while-running-workerpodorphanedrunning">runbook</a></td>
 </tr>
 <tr>
+<td>Workers whose runner never got a job</td>
+<td><code>worker_pods_reaped_total{reason="idle_runner"}</code></td>
+<td>ScaleSet worker Running ten minutes with no job started, and GitHub reported its runner idle: usually a worker built after an AGC restart for a job another runner took; see the <a href="../troubleshooting/#worker-pod-reaped-with-an-idle-runner-workerpodidlerunner">runbook</a></td>
+</tr>
+<tr>
 <td>Workers reaped by a gateway teardown</td>
 <td><code>worker_pods_reaped_total{reason="gateway_deleted"}</code></td>
 <td>Someone deleted an <code>ActionsGateway</code> while its tenant had jobs running; those jobs are lost. Expected during a deliberate tenant teardown, and worth investigating otherwise — drain before deleting a gateway; see the <a href="../troubleshooting/#worker-pods-reaped-on-gateway-teardown-workerpodsreapedongatewayteardown">runbook</a></td>
@@ -2910,8 +2991,8 @@ For SLO targets, see <a href="../../design/appendix-a-capacity-slos/">Appendix A
 <hr />
 <h2 id="recommended-alert-rules">Recommended Alert Rules<a class="headerlink" href="#recommended-alert-rules" title="Permanent link">&para;</a></h2>
 <blockquote>
-<p><strong>Apply as code.</strong> These rules — and the <a href="#slo-recording-rules">SLO recording rules</a> below — ship as a directly-appliable <code>PrometheusRule</code> at <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/deploy/monitoring/prometheusrule.yaml"><code>deploy/monitoring/prometheusrule.yaml</code></a>.
-<code>kubectl apply</code> it into a namespace your Prometheus selects rules from instead of copying the YAML below by hand (see <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/deploy/monitoring/README.md"><code>deploy/monitoring/README.md</code></a>).
+<p><strong>Apply as code.</strong> These rules — and the <a href="#slo-recording-rules">SLO recording rules</a> below — ship as a directly-appliable <code>PrometheusRule</code> at <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/deploy/monitoring/prometheusrule.yaml"><code>deploy/monitoring/prometheusrule.yaml</code></a>.
+<code>kubectl apply</code> it into a namespace your Prometheus selects rules from instead of copying the YAML below by hand (see <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/deploy/monitoring/README.md"><code>deploy/monitoring/README.md</code></a>).
 The blocks here are the same rules, reproduced for reference.</p>
 </blockquote>
 <p>The following Prometheus alerting rules map to the SLO targets in <a href="../../design/appendix-a-capacity-slos/">Appendix A</a>.
@@ -3255,6 +3336,11 @@ Adjust thresholds to match your environment.</p>
 <a id="__codelineno-0-337" name="__codelineno-0-337" href="#__codelineno-0-337"></a><span class="w">          </span><span class="nt">summary</span><span class="p">:</span><span class="w"> </span><span class="s">"Capacity</span><span class="nv"> </span><span class="s">gate</span><span class="nv"> </span><span class="s">withholding</span><span class="nv"> </span><span class="s">advertised</span><span class="nv"> </span><span class="s">capacity</span><span class="nv"> </span><span class="s">for</span><span class="nv"> </span><span class="s">{{</span><span class="nv"> </span><span class="s">$labels.runner_set</span><span class="nv"> </span><span class="s">}}</span><span class="nv"> </span><span class="s">in</span><span class="nv"> </span><span class="s">{{</span><span class="nv"> </span><span class="s">$labels.namespace</span><span class="nv"> </span><span class="s">}}"</span>
 <a id="__codelineno-0-338" name="__codelineno-0-338" href="#__codelineno-0-338"></a><span class="w">          </span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="s">"The</span><span class="nv"> </span><span class="s">opt-in</span><span class="nv"> </span><span class="s">capacity</span><span class="nv"> </span><span class="s">gate</span><span class="nv"> </span><span class="s">has</span><span class="nv"> </span><span class="s">held</span><span class="nv"> </span><span class="s">slots</span><span class="nv"> </span><span class="s">back</span><span class="nv"> </span><span class="s">from</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">set's</span><span class="nv"> </span><span class="s">advertised</span><span class="nv"> </span><span class="s">ceiling</span><span class="nv"> </span><span class="s">for</span><span class="nv"> </span><span class="s">30+</span><span class="nv"> </span><span class="s">minutes</span><span class="nv"> </span><span class="s">while</span><span class="nv"> </span><span class="s">GitHub</span><span class="nv"> </span><span class="s">was</span><span class="nv"> </span><span class="s">still</span><span class="nv"> </span><span class="s">assigning</span><span class="nv"> </span><span class="s">it</span><span class="nv"> </span><span class="s">work,</span><span class="nv"> </span><span class="s">so</span><span class="nv"> </span><span class="s">runs</span><span class="nv"> </span><span class="s">are</span><span class="nv"> </span><span class="s">waiting</span><span class="nv"> </span><span class="s">on</span><span class="nv"> </span><span class="s">capacity</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">set</span><span class="nv"> </span><span class="s">is</span><span class="nv"> </span><span class="s">declining</span><span class="nv"> </span><span class="s">to</span><span class="nv"> </span><span class="s">advertise.</span><span class="nv"> </span><span class="s">Read</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">reason</span><span class="nv"> </span><span class="s">label</span><span class="nv"> </span><span class="s">on</span><span class="nv"> </span><span class="s">actions_gateway_runnerset_worker_capacity_declined</span><span class="nv"> </span><span class="s">for</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">evidence,</span><span class="nv"> </span><span class="s">and</span><span class="nv"> </span><span class="s">actions_gateway_scaleset_advertised_capacity</span><span class="nv"> </span><span class="s">for</span><span class="nv"> </span><span class="s">what</span><span class="nv"> </span><span class="s">is</span><span class="nv"> </span><span class="s">left."</span>
 </code></pre></div>
+<p><strong><code>ActionsGatewayWorkersNotStarting</code> and <code>ActionsGatewayWorkersUnschedulable</code> never count the same pod.</strong> They read opposite halves of the pod's <code>PodScheduled</code> condition, so a pod counted as not starting was scheduled.
+They are separate alerts because the remedies do not overlap: an unschedulable worker sends you after a node, an affinity or a taint, and one that will not start sends you after an image.
+The not-starting expression has no v1 twin, because its condition exists only on a v2 <code>RunnerSet</code>.
+Its <code>for</code> is 10m to match its sibling rather than the kubelet, which reaches <code>ImagePullBackOff</code> in about two seconds.
+The signal is trustworthy long before that, but a shorter window would page on a registry blip that the next pull clears.</p>
 <hr />
 <h2 id="slo-recording-rules">SLO Recording Rules<a class="headerlink" href="#slo-recording-rules" title="Permanent link">&para;</a></h2>
 <p>These recording rules pre-compute the metrics needed for burn-rate alerting against the SLO targets in <a href="../../design/appendix-a-capacity-slos/">Appendix A</a>.

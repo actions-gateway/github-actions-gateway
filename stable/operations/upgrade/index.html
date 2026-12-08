@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/2.0.1/operations/upgrade/">
+        <link rel="canonical" href="https://actions-gateway.com/2.1.0/operations/upgrade/">
       
       
         <link rel="prev" href="../gitops/">
@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -63,15 +63,15 @@
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/IBMPlexSans-Bold.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/MonaspaceNeon-Medium.woff2">
   
-  <meta property="og:image" content="https://actions-gateway.com/2.0.1assets/social-preview.png">
+  <meta property="og:image" content="https://actions-gateway.com/2.1.0assets/social-preview.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://actions-gateway.com/2.0.1assets/social-preview.png">
+  <meta name="twitter:image" content="https://actions-gateway.com/2.1.0assets/social-preview.png">
   
-  <link rel="apple-touch-icon" href="https://actions-gateway.com/2.0.1assets/apple-touch-icon.png">
-  <link rel="alternate icon" href="https://actions-gateway.com/2.0.1assets/favicon.ico">
-  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/2.0.1assets/icon-512.png">
+  <link rel="apple-touch-icon" href="https://actions-gateway.com/2.1.0assets/apple-touch-icon.png">
+  <link rel="alternate icon" href="https://actions-gateway.com/2.1.0assets/favicon.ico">
+  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/2.1.0assets/icon-512.png">
   
   <script type="application/ld+json">
   {
@@ -79,14 +79,14 @@
     "@type": "SoftwareSourceCode",
     "name": "GitHub Actions Gateway",
     "description": "An Actions Runner Controller (ARC) alternative for self-hosted GitHub Actions runners on multi-tenant Kubernetes \u2014 oversubscribe a shared quota, recover evicted jobs automatically, and isolate every tenant\u0027s GitHub egress.",
-    "url": "https://actions-gateway.com/2.0.1",
+    "url": "https://actions-gateway.com/2.1.0",
     "codeRepository": "https://github.com/actions-gateway/github-actions-gateway",
     "programmingLanguage": "Go",
     "license": "https://www.apache.org/licenses/LICENSE-2.0",
     "author": {
       "@type": "Organization",
       "name": "GitHub Actions Gateway",
-      "url": "https://actions-gateway.com/2.0.1"
+      "url": "https://actions-gateway.com/2.1.0"
     }
   }
   </script>
@@ -95,8 +95,8 @@
     "@context": "https://schema.org",
     "@type": "Organization",
     "name": "GitHub Actions Gateway",
-    "url": "https://actions-gateway.com/2.0.1",
-    "logo": "https://actions-gateway.com/2.0.1assets/icon-512.png",
+    "url": "https://actions-gateway.com/2.1.0",
+    "logo": "https://actions-gateway.com/2.1.0assets/icon-512.png",
     "sameAs": ["https://github.com/actions-gateway/github-actions-gateway"]
   }
   </script>
@@ -132,8 +132,8 @@
         <aside class="md-banner">
           <div class="md-banner__inner md-grid md-typeset">
             
-            <strong>v2.0.1 is here.</strong>
-      A gateway created with the GMC finalizer can no longer take another tenant's scale-set name, and an IPv6 cluster's AGC reaches the API server directly.
+            <strong>v2.1.0 is here.</strong>
+      A new oom-reporter chart names the memory limit that killed a runner, and an out-of-memory retry re-runs the killed job alone.
           </div>
           
         </aside>
@@ -145,7 +145,7 @@
           <aside class="md-banner md-banner--warning">
             <div class="md-banner__inner md-grid md-typeset">
               You're not viewing the latest release.
-  <a href="https://actions-gateway.com/2.0.1"><strong>Go to the current docs.</strong></a>
+  <a href="https://actions-gateway.com/2.1.0"><strong>Go to the current docs.</strong></a>
 
             </div>
             <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
@@ -335,6 +335,25 @@
     
   
   Alternatives
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../worker-isolation/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Worker isolation
 
       </a>
     </li>
@@ -617,6 +636,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../worker-isolation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Worker isolation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../features/" class="md-nav__link">
         
   
@@ -780,7 +826,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -802,14 +848,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_8" id="__nav_8_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_8">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1407,6 +1453,8 @@
       
         
       
+        
+      
     
     
     
@@ -1423,7 +1471,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" checked>
         
           
           <div class="md-nav__link md-nav__container">
@@ -1445,14 +1493,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="">
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_9">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_10">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1736,6 +1784,17 @@
   
     <nav class="md-nav" aria-label="Migration Notes">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: a pool with failure attribution reissues its attribution certificates once
+      
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#action-required-before-v200-v2-is-the-storage-version-and-stored-objects-need-rewriting" class="md-nav__link">
@@ -2145,6 +2204,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#non-breaking-a-worker-that-never-started-no-longer-force-cancels-a-run-with-a-job-running" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: a worker that never started no longer force-cancels a run with a job running
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#non-breaking-a-worker-whose-node-shuts-down-before-it-starts-is-force-cancelled-then-re-run" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2160,6 +2230,83 @@
     <span class="md-ellipsis">
       
         Non-breaking: a worker on a dead node you taint out-of-service is re-run automatically
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-timed-out-job-whose-re-run-passes-counts-as-flaky" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A timed-out job whose re-run passes counts as flaky
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#non-breaking-an-out-of-memory-retry-re-runs-the-killed-job-not-every-failed-job-of-its-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: an out-of-memory retry re-runs the killed job, not every failed job of its run
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#non-breaking-an-out-of-memory-retry-waits-for-its-jobs-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: an out-of-memory retry waits for its job's start
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#non-breaking-an-out-of-memory-retrys-events-no-longer-name-the-limit-as-the-cause" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: an out-of-memory retry's Events no longer name the limit as the cause
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#non-breaking-the-text-of-platformfaultonfailedjob" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: the text of PlatformFaultOnFailedJob
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#non-breaking-actionsgatewayspecoomretrypolicy-on-only-under-the-oom-reporters-guard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: ActionsGateway.spec.oomRetryPolicy, on only under the oom-reporter's guard
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-disrupted-job-is-not-re-run-while-its-sets-workers-cannot-pull-their-image" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A disrupted job is not re-run while its set's workers cannot pull their image
       
     </span>
   </a>
@@ -3337,10 +3484,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9_20" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_20" >
         
           
-          <label class="md-nav__link" for="__nav_9_20" id="__nav_9_20_label" tabindex="">
+          <label class="md-nav__link" for="__nav_10_20" id="__nav_10_20_label" tabindex="">
             
   
   
@@ -3358,8 +3505,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_20_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9_20">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_20_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10_20">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -3588,6 +3735,34 @@
     
   
     Worker right-sizing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../oom-reporter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Which memory limit killed a container
   
 
     
@@ -3888,7 +4063,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -3910,14 +4085,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_11" id="__nav_11_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_10">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -4084,6 +4259,17 @@
   
     <nav class="md-nav" aria-label="Migration Notes">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: a pool with failure attribution reissues its attribution certificates once
+      
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#action-required-before-v200-v2-is-the-storage-version-and-stored-objects-need-rewriting" class="md-nav__link">
@@ -4493,6 +4679,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#non-breaking-a-worker-that-never-started-no-longer-force-cancels-a-run-with-a-job-running" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: a worker that never started no longer force-cancels a run with a job running
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#non-breaking-a-worker-whose-node-shuts-down-before-it-starts-is-force-cancelled-then-re-run" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4508,6 +4705,83 @@
     <span class="md-ellipsis">
       
         Non-breaking: a worker on a dead node you taint out-of-service is re-run automatically
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-timed-out-job-whose-re-run-passes-counts-as-flaky" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A timed-out job whose re-run passes counts as flaky
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#non-breaking-an-out-of-memory-retry-re-runs-the-killed-job-not-every-failed-job-of-its-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: an out-of-memory retry re-runs the killed job, not every failed job of its run
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#non-breaking-an-out-of-memory-retry-waits-for-its-jobs-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: an out-of-memory retry waits for its job's start
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#non-breaking-an-out-of-memory-retrys-events-no-longer-name-the-limit-as-the-cause" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: an out-of-memory retry's Events no longer name the limit as the cause
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#non-breaking-the-text-of-platformfaultonfailedjob" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: the text of PlatformFaultOnFailedJob
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#non-breaking-actionsgatewayspecoomretrypolicy-on-only-under-the-oom-reporters-guard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: ActionsGateway.spec.oomRetryPolicy, on only under the oom-reporter's guard
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-disrupted-job-is-not-re-run-while-its-sets-workers-cannot-pull-their-image" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A disrupted job is not re-run while its set's workers cannot pull their image
       
     </span>
   </a>
@@ -5312,6 +5586,7 @@ For <strong>initial installation</strong> of the GMC, see <a href="../install/">
 <li><a href="#before-upgrading-to-v200-no-v1alpha1-object-is-left">Before upgrading to v2.0.0: no v1alpha1 object is left</a></li>
 <li><a href="#before-upgrading-to-v200-every-tenant-namespace-carries-the-actions-gatewaycom-labels">Before upgrading to v2.0.0: every tenant namespace carries the actions-gateway.com labels</a></li>
 <li><a href="#migration-notes">Migration Notes</a></li>
+<li><a href="#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once">Non-breaking: a pool with failure attribution reissues its attribution certificates once</a></li>
 <li><a href="#action-required-before-v200-v2-is-the-storage-version-and-stored-objects-need-rewriting">Action required before v2.0.0: v2 is the storage version, and stored objects need rewriting</a></li>
 <li><a href="#action-required-before-v200-a-classic-runnerset-now-runs-on-the-scale-set-protocol">Action required before v2.0.0: a Classic RunnerSet now runs on the scale-set protocol</a></li>
 <li><a href="#action-required-at-v200-remove-the-crds-conversion-webhook-before-applying-them">Action required at v2.0.0: remove the CRDs' conversion webhook before applying them</a></li>
@@ -5349,8 +5624,16 @@ For <strong>initial installation</strong> of the GMC, see <a href="../install/">
 <li><a href="#non-breaking-a-direct-egress-v2-gateway-reports-egressrulesstale-and-pages-on-it">Non-breaking: a direct-egress v2 gateway reports <code>EgressRulesStale</code> and pages on it</a></li>
 <li><a href="#non-breaking-the-gmc-keeps-github-egress-across-a-restart">Non-breaking: the GMC keeps GitHub egress across a restart</a></li>
 <li><a href="#non-breaking-a-reaped-scale-set-worker-whose-job-ran-elsewhere-recovers-the-job-left-without-a-runner">Non-breaking: a reaped scale-set worker whose job ran elsewhere recovers the job left without a runner</a></li>
+<li><a href="#non-breaking-a-worker-that-never-started-no-longer-force-cancels-a-run-with-a-job-running">Non-breaking: a worker that never started no longer force-cancels a run with a job running</a></li>
 <li><a href="#non-breaking-a-worker-whose-node-shuts-down-before-it-starts-is-force-cancelled-then-re-run">Non-breaking: a worker whose node shuts down before it starts is force-cancelled, then re-run</a></li>
 <li><a href="#non-breaking-a-worker-on-a-dead-node-you-taint-out-of-service-is-re-run-automatically">Non-breaking: a worker on a dead node you taint out-of-service is re-run automatically</a></li>
+<li><a href="#a-timed-out-job-whose-re-run-passes-counts-as-flaky">A timed-out job whose re-run passes counts as flaky</a></li>
+<li><a href="#non-breaking-an-out-of-memory-retry-re-runs-the-killed-job-not-every-failed-job-of-its-run">Non-breaking: an out-of-memory retry re-runs the killed job, not every failed job of its run</a></li>
+<li><a href="#non-breaking-an-out-of-memory-retry-waits-for-its-jobs-start">Non-breaking: an out-of-memory retry waits for its job's start</a></li>
+<li><a href="#non-breaking-an-out-of-memory-retrys-events-no-longer-name-the-limit-as-the-cause">Non-breaking: an out-of-memory retry's Events no longer name the limit as the cause</a></li>
+<li><a href="#non-breaking-the-text-of-platformfaultonfailedjob">Non-breaking: the text of <code>PlatformFaultOnFailedJob</code></a></li>
+<li><a href="#non-breaking-actionsgatewayspecoomretrypolicy-on-only-under-the-oom-reporters-guard">Non-breaking: <code>ActionsGateway.spec.oomRetryPolicy</code>, on only under the oom-reporter's guard</a></li>
+<li><a href="#a-disrupted-job-is-not-re-run-while-its-sets-workers-cannot-pull-their-image">A disrupted job is not re-run while its set's workers cannot pull their image</a></li>
 <li><a href="#a-worker-evicted-for-its-own-storage-limit-is-no-longer-re-run">A worker evicted for its own storage limit is no longer re-run</a></li>
 <li><a href="#non-breaking-the-scale-set-re-run-budget-survives-an-agc-restart-and-one-run-attempt-is-re-run-once">Non-breaking: the scale-set re-run budget survives an AGC restart, and one run attempt is re-run once</a></li>
 <li><a href="#non-breaking-the-worker-image-registry-read-presents-the-worker-serviceaccounts-pull-secrets">Non-breaking: the worker-image registry read presents the worker ServiceAccount's pull secrets</a></li>
@@ -5561,6 +5844,11 @@ Label each one it prints, as an administrator:</p>
 <hr />
 <h2 id="migration-notes">Migration Notes<a class="headerlink" href="#migration-notes" title="Permanent link">&para;</a></h2>
 <p>Each note is written as of its release, so one older than <code>v2.0.0</code> can name a version or a kind that has since been removed.</p>
+<h3 id="non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once">Non-breaking: a pool with failure attribution reissues its attribution certificates once<a class="headerlink" href="#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once" title="Permanent link">&para;</a></h3>
+<p>The <code>&lt;proxy&gt;-attribution-clients</code> Secret now keeps each namespace's client certificate under <code>client.&lt;namespace&gt;.crt</code> and <code>client.&lt;namespace&gt;.key</code>, because a consumer namespace named <code>ca</code> used to overwrite the Secret's own <code>ca.crt</code> and reissue the bundle on every reconcile (Q1323).
+On the first reconcile after the upgrade, the GMC reads no namespaces from the old keys, reissues the bundle, and emits one <code>AttributionCertificateIssued</code> Event whose message ends <code>(namespaces changed)</code>.
+The pool rolls once to pick up the new CA, as it does whenever the attributed namespaces change, and consumers' projected Secrets follow it.
+Nothing needs doing.</p>
 <h3 id="action-required-before-v200-v2-is-the-storage-version-and-stored-objects-need-rewriting">Action required before <code>v2.0.0</code>: <code>v2</code> is the storage version, and stored objects need rewriting<a class="headerlink" href="#action-required-before-v200-v2-is-the-storage-version-and-stored-objects-need-rewriting" title="Permanent link">&para;</a></h3>
 <p><strong>Who is affected:</strong> every cluster with the v2 CRDs installed.</p>
 <p><strong>What changed.</strong> Every <code>actions-gateway.com</code> kind now stores <code>v2</code>, the six in both charts alike.
@@ -5755,7 +6043,7 @@ Rewriting its reference did not help within three minutes: measured the same way
 A ConfigMap left in place also matters if you recreate a set of the same name, because the AGC finds these ConfigMaps by name (read from the code, not measured).
 An object whose owner still exists needs nothing, except the agent Secrets of a set <a href="#action-required-before-v200-a-classic-runnerset-now-runs-on-the-scale-set-protocol">kept from <code>Classic</code></a>, which nothing cleans up.</p>
 <h3 id="action-required-if-you-alert-on-or-chart-the-classic-acquisition-series-they-are-no-longer-exported">Action required if you alert on or chart the classic acquisition series: they are no longer exported<a class="headerlink" href="#action-required-if-you-alert-on-or-chart-the-classic-acquisition-series-they-are-no-longer-exported" title="Permanent link">&para;</a></h3>
-<p><strong>Who is affected:</strong> anyone whose alerts, recording rules or dashboards read a series only the classic tier wrote, including copies of the reference <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/deploy/monitoring/prometheusrule.yaml"><code>PrometheusRule</code></a> and Grafana dashboards taken before <code>v2.0.0</code>.</p>
+<p><strong>Who is affected:</strong> anyone whose alerts, recording rules or dashboards read a series only the classic tier wrote, including copies of the reference <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/deploy/monitoring/prometheusrule.yaml"><code>PrometheusRule</code></a> and Grafana dashboards taken before <code>v2.0.0</code>.</p>
 <p><strong>What changed.</strong> With the classic tier gone (Q264), the AGC no longer exports <code>actions_gateway_active_sessions</code>, <code>jobs_acquired_total</code>, <code>job_acquisition_errors_total</code>, <code>jobs_admission_rejected_total</code>, <code>jobs_duplicate_delivery_total</code>, <code>abandoned_delivery_completions_total</code>, <code>fanout_loser_recycle_deferred_total</code>, <code>renew_job_errors_total</code>, <code>renew_job_teardowns_total</code>, <code>agent_recycles_total</code>, <code>agent_recycle_errors_total</code>, <code>broker_token_propagation_retries_total</code> or <code>broker_session_leaks_total</code>.
 A rule reading one of them never fires again, and a panel reading one shows <code>No data</code>, without any error to say why.</p>
 <p>The <code>RunnerGroup</code> removal (Q273) took four more the same way, each with a twin to read instead: <code>actions_gateway_worker_quota_exceeded</code>, <code>worker_quota_pressure</code> and <code>workers_unschedulable</code> have <code>actions_gateway_runnerset_worker_quota_exceeded</code>, <code>runnerset_worker_quota_pressure</code> and <code>runnerset_workers_unschedulable</code>, and <code>actions_gateway_runnergroups_degraded</code> has <code>actions_gateway_runnersets_degraded</code>.</p>
@@ -5852,7 +6140,7 @@ A change to the list that leaves it out of order is rejected, and so is a delete
 To keep today's behaviour, delete every tier whose threshold is not above all the thresholds before it, then set <code>maxWorkers</code> to the new last threshold, or unset it.</p>
 <h3 id="action-required-if-a-query-reads-tier-on-a-disruption-series-the-label-is-gone">Action required if a query reads <code>tier</code> on a disruption series: the label is gone<a class="headerlink" href="#action-required-if-a-query-reads-tier-on-a-disruption-series-the-label-is-gone" title="Permanent link">&para;</a></h3>
 <p><strong>Who is affected:</strong> anyone whose own alerts, recording rules or dashboards filter or group on <code>tier</code> on a disruption series, including copies of the tenant Grafana dashboard taken before <code>v2.0.0</code>.
-The reference <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/deploy/monitoring/prometheusrule.yaml"><code>PrometheusRule</code></a> never read it.</p>
+The reference <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/deploy/monitoring/prometheusrule.yaml"><code>PrometheusRule</code></a> never read it.</p>
 <p><strong>What changed.</strong> <a href="../observability-metrics/#breaking-observability-changes-q1291">Six series</a> no longer carry <code>tier</code>, whose values were <code>classic</code> and <code>scaleset</code>, because the classic tier is gone.
 A query filtering on either value, such as <code>{tier="scaleset"}</code>, returns nothing and raises no error, so a rule reading it never fires again and a panel reading it shows <code>No data</code>.
 <code>by (tier)</code> keeps working, with one group and an empty <code>tier</code> value.
@@ -6278,6 +6566,8 @@ Nothing to do.</p>
 The GMC now writes each successful fetch to a ConfigMap named <code>actions-gateway-gmc-ip-ranges</code> in its own namespace and seeds itself from it at startup (Q1227).
 A copy as old as the <code>EgressRulesStale</code> window (49 hours on the default refresh) is not used, and a seeded copy stops being used at that age even if no fetch has succeeded.
 The ConfigMap is created on the first successful fetch after the upgrade and is owned by the GMC's Deployment, so <code>helm uninstall</code> deletes it with the Deployment.
+A GMC that finds the ConfigMap without that owner adds it at startup, so the owner does not wait on a fetch that a rate-limited <code>/meta</code> can withhold (Q1386).
+The attempt is made once per start, and a failure is logged as <code>not adopting the persisted GitHub IP ranges</code>.
 An install that does not set the chart's <code>DEPLOYMENT_NAME</code> environment variable on the GMC writes it with no owner, and it is left behind on uninstall.
 Anything that recreates the Deployment rather than updating it (<code>helm upgrade --force-replace</code>, renaming the release, or <code>kubectl delete deployment</code>) deletes the ConfigMap too, so the next GMC start waits for its first fetch.</p>
 <p><strong>Rolling back</strong> returns a restart to waiting for the first fetch; the older GMC ignores the ConfigMap.</p>
@@ -6290,6 +6580,16 @@ The AGC now names that job from the listener's in-flight record, force-cancels i
 The evicted, preempted and drained shapes take the same path when no idle worker of the set could take a job instead (Q1235).
 It names none while a <code>Running</code> worker's job start may not be recorded yet, and walks again once the start lands, for up to ten minutes after the loss (Q1235).</p>
 <p><strong>Rolling back</strong> returns that job to waiting out the timeout.</p>
+<h3 id="non-breaking-a-worker-that-never-started-no-longer-force-cancels-a-run-with-a-job-running">Non-breaking: a worker that never started no longer force-cancels a run with a job running<a class="headerlink" href="#non-breaking-a-worker-that-never-started-no-longer-force-cancels-a-run-with-a-job-running" title="Permanent link">&para;</a></h3>
+<p><strong>Who is affected:</strong> <code>ScaleSet</code> sets that run one job of a multi-job workflow, such as a matrix leg, or a job beside others on another <code>RunnerSet</code> or on GitHub-hosted runners.
+Nothing to do at upgrade time.</p>
+<p><strong>What changed.</strong> A worker reaped at <code>pendingPodDeadline</code>, or deleted before its container ran, has its run force-cancelled and then re-run.
+A force-cancel ends every unfinished job of the run on any runner, and the re-run restarts each from the beginning (measured 2026-11-27 on a four-job run).
+The AGC now checks first for another job of the run that is running, on its own set's workers and in the run's jobs at GitHub, and where it finds one it makes neither call (Q1426).</p>
+<p><strong>What you will see.</strong> <code>actions_gateway_eviction_rerun_withheld_total{cause="abandoned", reason="job_running"}</code> increments, and a <strong>Normal</strong> <code>EvictionRerunWithheld</code> Event names the running job.
+<code>actions_gateway_abandoned_run_force_cancels_total</code> does not move, and the worker's job stays queued at GitHub, where it gets a new worker if GitHub offers it to the set again.
+If it is still queued once the run's other jobs finish, cancel the run and re-run its failed jobs.</p>
+<p><strong>Rolling back</strong> returns such a run to being cancelled whole and re-run.</p>
 <h3 id="non-breaking-a-worker-whose-node-shuts-down-before-it-starts-is-force-cancelled-then-re-run">Non-breaking: a worker whose node shuts down before it starts is force-cancelled, then re-run<a class="headerlink" href="#non-breaking-a-worker-whose-node-shuts-down-before-it-starts-is-force-cancelled-then-re-run" title="Permanent link">&para;</a></h3>
 <p><strong>Who is affected:</strong> clusters on Spot or preemptible capacity, or anywhere a node can go away while a worker is still <code>Pending</code>, pulling its image.
 Nothing to do.</p>
@@ -6308,6 +6608,75 @@ A worker the AGC had already deleted itself (a reaper delete, or a reclaimed <co
 A <code>NotReady</code> node with no taint is unchanged: its worker stays <code>Running</code> until you taint the node or delete its Node object, because a node that is only partitioned may still be running the job.
 The command is in <a href="../troubleshooting/#which-disruptions-auto-re-run-a-job-and-which-never-do">Which Disruptions Auto-Re-Run a Job</a>.</p>
 <p><strong>Rolling back</strong> returns the job on such a node to staying failed.</p>
+<h3 id="a-timed-out-job-whose-re-run-passes-counts-as-flaky">A timed-out job whose re-run passes counts as flaky<a class="headerlink" href="#a-timed-out-job-whose-re-run-passes-counts-as-flaky" title="Permanent link">&para;</a></h3>
+<p><strong>Who is affected:</strong> anyone who alerts on or charts flaky jobs or the manual re-run rate of a scale-set <code>RunnerSet</code>.</p>
+<p><strong>What changed.</strong> GitHub reports a job that its <code>timeout-minutes</code> killed as a cancel, so its re-run used to count nothing.
+When that re-run passes, the AGC now reads the cancelled job's annotations to tell a timeout from a cancel, and counts a timeout as it does a failure (Q1374).</p>
+<p><strong>What you will see.</strong> <code>actions_gateway_scaleset_job_reruns_total</code> and <code>actions_gateway_scaleset_flaky_jobs_total</code> can step up with no change in your jobs.
+In a private repository whose GitHub App lacks <code>Checks: Read</code>, a <strong>Normal</strong> <code>CancelledJobUnread</code> Event instead, and no change in the counts.</p>
+<p><strong>What to do.</strong> Nothing.
+To have timed-out jobs counted in a private repository, grant the App the optional <a href="../tenant-onboarding/#0a-create-the-app-web-ui"><code>Checks: Read</code></a>.</p>
+<h3 id="non-breaking-an-out-of-memory-retry-re-runs-the-killed-job-not-every-failed-job-of-its-run">Non-breaking: an out-of-memory retry re-runs the killed job, not every failed job of its run<a class="headerlink" href="#non-breaking-an-out-of-memory-retry-re-runs-the-killed-job-not-every-failed-job-of-its-run" title="Permanent link">&para;</a></h3>
+<p><strong>Who is affected:</strong> a tenant with a <code>Binpack</code> or <code>Throughput</code> <code>RunnerSet</code>, whose jobs killed at a memory limit the profile chose are re-run automatically.
+Nothing to do, unless a matrix of such jobs uses GitHub's default <code>fail-fast: true</code>, whose cancelled legs the old retry re-ran with the killed one.
+They now stay cancelled mainly in the four cases below (<a href="../../design/04-operational-flows/#the-jobs-a-killed-job-took-with-it-q1401">the rest</a>), and <code>fail-fast: false</code> on the matrix leaves none to cancel:</p>
+<ul>
+<li><strong>Beside a job that fails on its own.</strong> Re-run them by hand.</li>
+<li><strong>Behind a job that reports on the matrix</strong> (<code>if: always()</code>), with <code>maxEvictionRetries: 1</code>, since they take a second attempt and a second slot.
+  Raise it to 2, the default.</li>
+<li><strong>Behind such a job, where another killed job of the run went first</strong>, since each takes a slot of its own until the matrix's own killed leg is re-run.
+  Raise <code>maxEvictionRetries</code> where one run loses several jobs.</li>
+<li><strong>In a run with two such matrices and a job reporting on each</strong>, where each lost a leg (Q1404).
+  Re-run them by hand.</li>
+</ul>
+<p><strong>What changed.</strong> The retry called <code>rerun-failed-jobs</code>, so a sibling job that failed on its own was re-run with the killed one and could turn green.
+The AGC now finds the killed job by its runner's name and re-runs it alone; <a href="../worker-rightsizing/#when-a-job-runs-out-of-memory">when it still re-runs every failed job</a> is listed with the retry (Q1319).</p>
+<p><strong>What you will see.</strong> The sibling keeps its <code>failure</code>, and the run stays red.
+Where several jobs of one run were killed and another failed on its own, the killed ones are re-run one attempt at a time, a slot of <code>maxEvictionRetries</code> each.
+Where two sets each lost a job of one run, the sets go one after the other.
+Behind a job that reports on them, the first killed job is re-run with that job, and the rest together in the attempt after, with the legs a <code>fail-fast: true</code> matrix cancelled (Q1401).
+A run whose latest attempt GitHub concluded <code>cancelled</code> only because it carries an earlier attempt's cancelled jobs no longer ends a scale-set re-run with <code>reason="run_cancelled"</code>.
+<code>actions_gateway_eviction_rerun_withheld_total</code> can carry <code>reason="job_not_found"</code>.</p>
+<p><strong>Rolling back</strong> returns the retry to <code>rerun-failed-jobs</code>, for the re-runs still waiting too.</p>
+<h3 id="non-breaking-an-out-of-memory-retry-waits-for-its-jobs-start">Non-breaking: an out-of-memory retry waits for its job's start<a class="headerlink" href="#non-breaking-an-out-of-memory-retry-waits-for-its-jobs-start" title="Permanent link">&para;</a></h3>
+<p><strong>Who is affected:</strong> a tenant with a <code>Binpack</code> or <code>Throughput</code> <code>RunnerSet</code>.
+Nothing to do.</p>
+<p><strong>What changed.</strong> A runner killed for memory within seconds of taking a job could have the wrong job's limit raised and the wrong run's budget spent, because its pod still named the job it was created for.
+The AGC now <a href="../worker-rightsizing/#when-a-job-runs-out-of-memory">waits for the message naming the job</a> first, up to 15 minutes (Q1389).</p>
+<p><strong>What you will see.</strong> A worker killed that early stays <code>Failed</code> past <code>completedPodTTL</code> until the AGC has acted.
+Where the message never comes, <code>actions_gateway_eviction_recovery_identity_unknown_total{cause="oom"}</code> increments and nothing is re-run.</p>
+<p><strong>Rolling back</strong> acts at once again, on the job the pod names.</p>
+<h3 id="non-breaking-an-out-of-memory-retrys-events-no-longer-name-the-limit-as-the-cause">Non-breaking: an out-of-memory retry's Events no longer name the limit as the cause<a class="headerlink" href="#non-breaking-an-out-of-memory-retrys-events-no-longer-name-the-limit-as-the-cause" title="Permanent link">&para;</a></h3>
+<p><strong>Who is affected:</strong> anyone who alerts on or parses the text of the out-of-memory Events on a <code>RunnerSet</code>.
+Nothing to do otherwise: what is re-run, raised and withheld is unchanged, and so are the Events' reasons and the metrics' labels.</p>
+<p><strong>What changed.</strong> <code>MemoryLimitRaisedForRetry</code>, <code>AutoRetryPaused</code>, <code>EvictionRecoveryIdentityUnknown</code> and the <code>EvictionRerunWithheld</code> of most out-of-memory kills said the runner was killed at its memory limit.
+A node that ran out of memory is expected to leave the same status, so they now say it was killed for memory.
+All but <code>AutoRetryPaused</code>, which is about a set, also name the worker, its node, its memory request and its limit, and leave <a href="../worker-rightsizing/#which-limit-ran-out">which limit ran out</a> to you (Q1400).</p>
+<p><strong>What you will see.</strong> Longer Event text, which starts with the worker's name, except for <code>AutoRetryPaused</code>.</p>
+<p><strong>Rolling back</strong> returns the old text.</p>
+<h3 id="non-breaking-the-text-of-platformfaultonfailedjob">Non-breaking: the text of <code>PlatformFaultOnFailedJob</code><a class="headerlink" href="#non-breaking-the-text-of-platformfaultonfailedjob" title="Permanent link">&para;</a></h3>
+<p><strong>Who is affected:</strong> anyone who alerts on or parses the text of <code>PlatformFaultOnFailedJob</code>.</p>
+<p><strong>What changed.</strong> The text said the job failed <code>on worker &lt;pod&gt; with a platform fault: &lt;faults&gt;</code>, and now says <code>on worker &lt;pod&gt;, with: &lt;faults&gt;</code>, since a container killed at its own memory limit is not the platform's fault.
+The Event's reason, when it is raised and the AGC's log message are unchanged.
+Where a pod condition names the limit that ran out, the fault of that container goes on <code>(a pod condition says …)</code>, in the Event and in the log line's <code>faults</code>, and the record's <code>context</code> holds it as <code>oomReason</code> (<a href="../worker-rightsizing/#which-limit-ran-out">which limit ran out</a>, Q1403).</p>
+<p><strong>Rolling back</strong> returns the old text, and an older AGC keeps the <code>oomReason</code> of a record it rewrites.</p>
+<h3 id="non-breaking-actionsgatewayspecoomretrypolicy-on-only-under-the-oom-reporters-guard">Non-breaking: <code>ActionsGateway.spec.oomRetryPolicy</code>, on only under the oom-reporter's guard<a class="headerlink" href="#non-breaking-actionsgatewayspecoomretrypolicy-on-only-under-the-oom-reporters-guard" title="Permanent link">&para;</a></h3>
+<p><strong>Who is affected:</strong> nobody until the <a href="../oom-reporter/">oom-reporter</a> chart of this release, or a later one, is installed.
+The field defaults to <code>Auto</code>, which acts on a reporter's reason only where that chart's guard covers the gateway's namespace, and no earlier chart has the guard.
+Elsewhere it resolves to <code>AssumeContainerLimit</code>, which copies a reporter's reason into the failed job's record and changes nothing the AGC does with the kill, and the GMC adds nothing to the AGC's pod template for it, so the upgrade rolls no AGC on its account.
+Installing the chart later re-resolves <code>Auto</code> to <code>UseReportedLimit</code> in the namespaces it covers, which restarts those gateways' AGCs; set <code>AssumeContainerLimit</code> first on any gateway that should not follow.</p>
+<p><strong>What changed.</strong> <code>UseReportedLimit</code> has the AGC act on the reporter's condition: a runner's kill waits up to 30 seconds for it, and one at the pod's limit or above the pod raises no limit and re-runs nothing (<a href="../oom-reporter/#what-the-gateway-does-with-it">what it does</a>, Q1406).
+<code>status.oomRetryPolicy</code> says which one a gateway's <code>Auto</code> resolved to.</p>
+<p><strong>What you will see</strong>, where the value in effect is <code>UseReportedLimit</code> only: a Normal <code>EvictionRerunWithheld</code> Event and <code>actions_gateway_eviction_rerun_withheld_total{cause="oom", reason="above_container"}</code> where a raise and a re-run used to be, and Event text that names the limit for a kill at the container's own.</p>
+<p><strong>Rolling back</strong> either the GMC or the AGC leaves the AGC acting as under <code>AssumeContainerLimit</code>: an older GMC sets no <code>AGC_OOM_RETRY_POLICY</code>, and an older AGC reads none.</p>
+<h3 id="a-disrupted-job-is-not-re-run-while-its-sets-workers-cannot-pull-their-image">A disrupted job is not re-run while its set's workers cannot pull their image<a class="headerlink" href="#a-disrupted-job-is-not-re-run-while-its-sets-workers-cannot-pull-their-image" title="Permanent link">&para;</a></h3>
+<p><strong>Who is affected:</strong> a tenant whose scale-set workers are stuck in <code>ImagePullBackOff</code> when another of the set's jobs loses its worker.</p>
+<p><strong>What changed.</strong> The re-run of a disrupted job used to fire anyway, and its worker would fail to start too, spending a slot of <code>maxEvictionRetries</code>.
+While a worker of the set is placed and in <code>ImagePullBackOff</code>, and no worker still present has started since the oldest such worker was placed, the AGC now withholds the re-run (Q1320).
+A re-run of a job a later attempt already re-ran, of a run that concluded <code>success</code>, or of a merge-queue run whose pull request has a newer group (Q1381), is withheld too.</p>
+<p><strong>What you will see.</strong> <code>actions_gateway_eviction_rerun_withheld_total</code> increments with <code>reason="worker_unstartable"</code>, <code>"already_rerun"</code>, <code>"run_succeeded"</code> or <code>"superseded"</code>, and a <strong>Normal</strong> <code>EvictionRerunWithheld</code> Event names the run and the reason.</p>
+<p><strong>What to do.</strong> Nothing at upgrade time.
+On <code>worker_unstartable</code>, <a href="../troubleshooting/#the-reason-is-podsnotstarting-the-image-will-not-pull">fix the image or its pull credentials</a>, then re-run the job by hand; the withhold is final for that disruption.</p>
 <h3 id="a-worker-evicted-for-its-own-storage-limit-is-no-longer-re-run">A worker evicted for its own storage limit is no longer re-run<a class="headerlink" href="#a-worker-evicted-for-its-own-storage-limit-is-no-longer-re-run" title="Permanent link">&para;</a></h3>
 <p><strong>Who is affected:</strong> a tenant whose jobs outgrow the worker's own <code>ephemeral-storage</code> limit, one container's limit, or an <code>emptyDir</code> <code>sizeLimit</code>.</p>
 <p><strong>What changed.</strong> The kubelet marks a pod that exceeds its own storage limit <code>Failed</code> with <code>reason: Evicted</code>, the same phase and reason it writes for node pressure, and eviction recovery used to re-run both.
@@ -7262,16 +7631,16 @@ Schedule a GMC upgrade in the low-traffic window you would give an AGC upgrade, 
 <p><strong>Do not hand-edit a GMC-managed AGC <code>Deployment</code>.</strong> The reconciler watches the Deployments it owns and replaces the whole spec from its own render, so a <code>kubectl set image</code> — or any other direct edit — is reverted within seconds.
 <code>kubectl rollout restart</code> is the one exception, and its history is a trap of its own: see <a href="../troubleshooting/#kubectl-rollout-restart-of-a-managed-deployment-reports-success-but-nothing-restarts"><code>kubectl rollout restart</code> of a Managed Deployment Reports Success but Nothing Restarts</a>.</p>
 <h3 id="gmc-install-and-upgrade-via-helm-recommended">GMC install and upgrade via Helm (recommended)<a class="headerlink" href="#gmc-install-and-upgrade-via-helm-recommended" title="Permanent link">&para;</a></h3>
-<p>The shipped install artifact is the <strong><code>actions-gateway</code> Helm chart</strong>, published and cosign-signed to the GHCR OCI registry (<code>oci://ghcr.io/actions-gateway/charts/actions-gateway</code>); the <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/charts/actions-gateway/README.md"><code>charts/actions-gateway/</code></a> source path is the dev/CI copy of the same chart.
+<p>The shipped install artifact is the <strong><code>actions-gateway</code> Helm chart</strong>, published and cosign-signed to the GHCR OCI registry (<code>oci://ghcr.io/actions-gateway/charts/actions-gateway</code>); the <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/charts/actions-gateway/README.md"><code>charts/actions-gateway/</code></a> source path is the dev/CI copy of the same chart.
 The chart is the <strong>sole</strong> install/upgrade vehicle — there is no kustomize path.
 For dev/CI iteration <code>make deploy</code> wraps <code>helm install</code> of the local chart with floating image tags.</p>
 <blockquote>
-<p><strong>Current release — <code>v2.0.1</code></strong> (chart version = release tag without the leading <code>v</code>).
-Pin <code>--version 2.0.1</code>; copy the image digests from the <a href="https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.0.1">release notes</a> and verify the chart/image signatures before installing (see <a href="../release/#3-verify-the-publish">release.md § Verify the publish</a>).</p>
+<p><strong>Current release — <code>v2.1.0</code></strong> (chart version = release tag without the leading <code>v</code>).
+Pin <code>--version 2.1.0</code>; copy the image digests from the <a href="https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.1.0">release notes</a> and verify the chart/image signatures before installing (see <a href="../release/#3-verify-the-publish">release.md § Verify the publish</a>).</p>
 </blockquote>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-68-1" name="__codelineno-68-1" href="#__codelineno-68-1"></a><span class="c1"># First install (from the published, signed OCI chart)</span>
 <a id="__codelineno-68-2" name="__codelineno-68-2" href="#__codelineno-68-2"></a>helm<span class="w"> </span>install<span class="w"> </span>gag<span class="w"> </span>oci://ghcr.io/actions-gateway/charts/actions-gateway<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-68-3" name="__codelineno-68-3" href="#__codelineno-68-3"></a><span class="w">  </span>--version<span class="w"> </span><span class="m">2</span>.0.1<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-68-3" name="__codelineno-68-3" href="#__codelineno-68-3"></a><span class="w">  </span>--version<span class="w"> </span><span class="m">2</span>.1.0<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-68-4" name="__codelineno-68-4" href="#__codelineno-68-4"></a><span class="w">  </span>--namespace<span class="w"> </span>gmc-system<span class="w"> </span>--create-namespace<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-68-5" name="__codelineno-68-5" href="#__codelineno-68-5"></a><span class="w">  </span>--set<span class="w"> </span>gmc.image.digest<span class="o">=</span>sha256:&lt;gmc&gt;<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-68-6" name="__codelineno-68-6" href="#__codelineno-68-6"></a><span class="w">  </span>--set<span class="w"> </span>agc.image.digest<span class="o">=</span>sha256:&lt;agc&gt;<span class="w"> </span><span class="se">\</span>

@@ -1,19 +1,10 @@
 # Sample Kubernetes API server audit policy — Actions Gateway control-plane
 # Secret access and out-of-tenant write attempts.
 #
-# Purpose
-# -------
-# Surfaces the abuse signals in
-# docs/operations/security-operations.md § Audit-log abuse detections that
-# Prometheus cannot see: a *compromised* Gateway Manager Controller (GMC) or
-# Actions Gateway Controller (AGC) binary exercising its standing,
-# RBAC-permitted-but-anomalous access. The legitimate code paths avoid these
-# calls (the GMC reads each credential Secret only during reconcile via a
-# cache-bypassing Get and lists Secret metadata only in tenant namespaces,
-# where it holds a gmc-tenant-secret-reader RoleBinding; the AGC lists Secret
-# *metadata* only, per security
-# finding H-2), so any matching event from a control-plane ServiceAccount is a
-# compromise indicator, not normal operation.
+# Surfaces the abuse signals Prometheus cannot see: a compromised Gateway Manager
+# Controller (GMC) or Actions Gateway Controller (AGC) binary exercising its
+# standing, RBAC-permitted-but-anomalous access. What each rule detects, and why:
+# docs/operations/security-operations.md § Audit-log abuse detections.
 #
 # Scope discipline
 # ----------------
@@ -27,14 +18,8 @@
 # Audit rules are first-match-wins: if you merge these into an existing policy,
 # place them ABOVE any broad catch-all rule, or the catch-all will shadow them.
 #
-# Why Metadata, not RequestResponse
-# ---------------------------------
-# Secret get/list responses contain `.data` — the very GitHub App private keys
-# this control protects. Logging them at `RequestResponse` would copy that key
-# material into the audit backend, creating a second exfiltration surface.
-# `Metadata` captures requester, verb, resource, name, namespace, timestamp,
-# and response code — enough to detect an anomalous read without duplicating the
-# secret. Keep the Secret rules at `Metadata`.
+# Keep the Secret rules at `Metadata`: a `RequestResponse` log would copy Secret
+# `.data`, the GitHub App private keys this control protects, into the audit backend.
 #
 # Identity placeholders — substitute for your install
 # ---------------------------------------------------
@@ -75,7 +60,7 @@ rules:
   # 1. GMC Secret reads (cluster-wide). The GMC reads each gitHubAppRef Secret
   #    during reconcile via a cache-bypassing Get, and lists and watches Secret
   #    metadata in each tenant namespace. RBAC grants these reads only in tenant
-  #    namespaces (Q1188), so a 403, or a list/watch with no namespace, is the
+  #    namespaces, so a 403, or a list/watch with no namespace, is the
   #    binary trying a read its source never makes; a get rate far above the
   #    reconcile/requeue cadence is credential harvesting inside the tenants.
   #    Cluster-wide (no `namespaces:`) on purpose: the refused reads outside the

@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/2.0.1/design/appendix-h-v2-api-decomposition/">
+        <link rel="canonical" href="https://actions-gateway.com/2.1.0/design/appendix-h-v2-api-decomposition/">
       
       
         <link rel="prev" href="../appendix-g-future-enhancements/">
@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -63,15 +63,15 @@
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/IBMPlexSans-Bold.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/MonaspaceNeon-Medium.woff2">
   
-  <meta property="og:image" content="https://actions-gateway.com/2.0.1assets/social-preview.png">
+  <meta property="og:image" content="https://actions-gateway.com/2.1.0assets/social-preview.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://actions-gateway.com/2.0.1assets/social-preview.png">
+  <meta name="twitter:image" content="https://actions-gateway.com/2.1.0assets/social-preview.png">
   
-  <link rel="apple-touch-icon" href="https://actions-gateway.com/2.0.1assets/apple-touch-icon.png">
-  <link rel="alternate icon" href="https://actions-gateway.com/2.0.1assets/favicon.ico">
-  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/2.0.1assets/icon-512.png">
+  <link rel="apple-touch-icon" href="https://actions-gateway.com/2.1.0assets/apple-touch-icon.png">
+  <link rel="alternate icon" href="https://actions-gateway.com/2.1.0assets/favicon.ico">
+  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/2.1.0assets/icon-512.png">
   
   <script type="application/ld+json">
   {
@@ -79,14 +79,14 @@
     "@type": "SoftwareSourceCode",
     "name": "GitHub Actions Gateway",
     "description": "An Actions Runner Controller (ARC) alternative for self-hosted GitHub Actions runners on multi-tenant Kubernetes \u2014 oversubscribe a shared quota, recover evicted jobs automatically, and isolate every tenant\u0027s GitHub egress.",
-    "url": "https://actions-gateway.com/2.0.1",
+    "url": "https://actions-gateway.com/2.1.0",
     "codeRepository": "https://github.com/actions-gateway/github-actions-gateway",
     "programmingLanguage": "Go",
     "license": "https://www.apache.org/licenses/LICENSE-2.0",
     "author": {
       "@type": "Organization",
       "name": "GitHub Actions Gateway",
-      "url": "https://actions-gateway.com/2.0.1"
+      "url": "https://actions-gateway.com/2.1.0"
     }
   }
   </script>
@@ -95,8 +95,8 @@
     "@context": "https://schema.org",
     "@type": "Organization",
     "name": "GitHub Actions Gateway",
-    "url": "https://actions-gateway.com/2.0.1",
-    "logo": "https://actions-gateway.com/2.0.1assets/icon-512.png",
+    "url": "https://actions-gateway.com/2.1.0",
+    "logo": "https://actions-gateway.com/2.1.0assets/icon-512.png",
     "sameAs": ["https://github.com/actions-gateway/github-actions-gateway"]
   }
   </script>
@@ -132,8 +132,8 @@
         <aside class="md-banner">
           <div class="md-banner__inner md-grid md-typeset">
             
-            <strong>v2.0.1 is here.</strong>
-      A gateway created with the GMC finalizer can no longer take another tenant's scale-set name, and an IPv6 cluster's AGC reaches the API server directly.
+            <strong>v2.1.0 is here.</strong>
+      A new oom-reporter chart names the memory limit that killed a runner, and an out-of-memory retry re-runs the killed job alone.
           </div>
           
         </aside>
@@ -145,7 +145,7 @@
           <aside class="md-banner md-banner--warning">
             <div class="md-banner__inner md-grid md-typeset">
               You're not viewing the latest release.
-  <a href="https://actions-gateway.com/2.0.1"><strong>Go to the current docs.</strong></a>
+  <a href="https://actions-gateway.com/2.1.0"><strong>Go to the current docs.</strong></a>
 
             </div>
             <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
@@ -335,6 +335,25 @@
     
   
   Alternatives
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../worker-isolation/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Worker isolation
 
       </a>
     </li>
@@ -617,6 +636,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../worker-isolation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Worker isolation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../features/" class="md-nav__link">
         
   
@@ -785,7 +831,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" checked>
         
           
           <div class="md-nav__link md-nav__container">
@@ -807,14 +853,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_8" id="__nav_8_label" tabindex="">
+              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_8">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_9">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1896,6 +1942,8 @@
       
         
       
+        
+      
     
     
     
@@ -1909,7 +1957,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -1931,14 +1979,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2488,10 +2536,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9_20" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_20" >
         
           
-          <label class="md-nav__link" for="__nav_9_20" id="__nav_9_20_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_10_20" id="__nav_10_20_label" tabindex="0">
             
   
   
@@ -2509,8 +2557,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_20_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9_20">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_20_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10_20">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2739,6 +2787,34 @@
     
   
     Worker right-sizing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/oom-reporter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Which memory limit killed a container
   
 
     
@@ -3039,7 +3115,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -3061,14 +3137,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_11" id="__nav_11_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_10">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -3609,7 +3685,7 @@
 It was designed and shipped as <code>v2alpha1</code>, then graduated through <code>v2beta1</code> to <code>v2</code>; <code>v2.0.0</code> removed <code>v1alpha1</code>, <code>v2alpha1</code> and <code>v2beta1</code>.
 A version name in the sections below is the version current when the decision was made.
 <strong>All milestones M1–M5 landed</strong>: the five kinds, their GMC/AGC reconcilers, multiple gateways per namespace, the namespace-scoped security profile, and the one-shot v1→v2 migration tool (a deliberate tool-assisted fan-out, see <a href="#h11-migration-v2-tool-assisted">§H.11</a>) that 1.x carried.
-Milestone sequencing and the itemized task record are in the <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/plan/v2-api.md">v2 API plan</a>.</p>
+Milestone sequencing and the itemized task record are in the <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/v2-api.md">v2 API plan</a>.</p>
 </blockquote>
 <hr />
 <h2 id="h1-why-decompose">H.1. Why decompose<a class="headerlink" href="#h1-why-decompose" title="Permanent link">&para;</a></h2>
@@ -4026,7 +4102,7 @@ These CR names become both selector label values <em>and</em> <code>&lt;name&gt;
 <p><strong>Shipped, and the v1 gap this closed.</strong> The 52-char cap is enforced by CEL on every v2 CR name, so v2 derivations are bounded at the input.
 <code>v1alpha1</code> has no equivalent — an <code>ActionsGateway</code> name may be 253 characters — and its derived <code>&lt;gateway&gt;-&lt;runner-label&gt;</code> <code>RunnerGroup</code> name was never bounded at the output either.
 Past 63 characters that name is a legal object name and an <strong>illegal label value</strong>, so the <code>RunnerGroup</code> reconciled while every worker pod carrying it as <code>actions-gateway/runner-group</code> was rejected: the tenant ran no jobs and GitHub reported only that the runner had lost communication (Q473). v1 therefore applies the bound where the name is derived, through the shared <code>api/apinames</code> helpers that also own the worker-pod budget (Q467).
-The rule generalises: <strong>budget against the tightest consumer of a name (63), not the limit of the object being created (253)</strong> — see <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/development/kubernetes-conventions.md#derive-every-name-through-apiapinames-q467-q473">kubernetes-conventions.md</a>.</p>
+The rule generalises: <strong>budget against the tightest consumer of a name (63), not the limit of the object being created (253)</strong> — see <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/development/kubernetes-conventions.md#derive-every-name-through-apiapinames-q467-q473">kubernetes-conventions.md</a>.</p>
 <h3 id="field-naming-freezes-at-ga--do-the-pass-now">Field naming freezes at GA — do the pass now<a class="headerlink" href="#field-naming-freezes-at-ga--do-the-pass-now" title="Permanent link">&para;</a></h3>
 <p>JSON field names are part of the API contract and become permanent at <code>v2</code>.
 Do the naming pass during M1 while names are still cheap to change under <code>v2alpha1</code>:</p>
@@ -4116,13 +4192,23 @@ Because v2 <code>RunnerSet</code>s are not <em>owned</em> by the gateway (they o
 A set is <em>impaired</em> (not serving jobs) on either of two axes: its <code>Ready</code> is <code>False</code> for a non-transient reason — a reference did not resolve or a provisioning step failed, anything but the benign startup <code>NoActiveSessions</code>, which is how v2 surfaces the reference/provisioning failures that had no standalone condition — <strong>or</strong> any of its abnormal-is-True impairing conditions is <code>True</code> (<code>v2alpha1.ImpairingConditionTypes()</code>: <code>Degraded</code>, <code>CredentialUnavailable</code>, <code>RunnerVersionTooOld</code>, <code>WorkersUnschedulable</code>).
 The second axis is load-bearing because the shared listener pushes <code>Degraded</code>/<code>RunnerVersionTooOld</code> onto the <code>RunnerSet</code> independently of <code>Ready</code> (Q330): a classic set whose sessions are all rejected as unauthorized converges to <code>Ready=NoActiveSessions</code> while <code>Degraded=True</code> sits on its own condition, so an <code>Ready</code>-only rollup would silently miss it.
 The advisory conditions (<code>RateLimited</code>, the <code>WorkerQuota</code> ladder, <code>EgressUnattributed</code>, <code>PossibleReapBlockingSidecar</code>, <code>JobProvisionStalled</code>, <code>RunnerLabelsIncomplete</code>) are excluded so the rollup does not flap on normal load.
+<code>JobProvisionStalled</code> would also overstate the outage: it names the jobs that cannot provision right now, and every other job the set is assigned still provisions, so it cannot mean the set serves no jobs.
 <code>RunnerLabelsIncomplete</code> (Q726) is excluded for a different reason from the rest: it does not flap at all, it simply is not an outage.
 The set serves every job targeting the labels that did register, and the ones that did not are a configuration mismatch for the tenant to fix.
+It is compared on every reconcile rather than once at listener start, because an operator appending a label diverges afterwards: the scale set is reused by name, so the listener does not restart and nothing registers again.
+A GHES appliance below 3.21 also drops every label past the first at creation.
+Reporting is the whole remedy, since GitHub accepts a labels <code>PATCH</code> and discards it.
 Like the v1 rollup it is advisory — it does <strong>not</strong> gate <code>Ready</code>, since the gateway's own AGC control plane can be healthy while one tenant's set is impaired.
 The GMC watches bound <code>RunnerSet</code>s (predicated on a change to a set's impaired signature, dropping high-frequency <code>activeSessions</code>/ <code>pendingJobs</code> churn) so a child's health change refreshes the parent promptly.</p>
+<p><code>WorkersNotStarting</code> (a bound worker pod the kubelet cannot start) is excluded too, although <code>WorkersUnschedulable</code>, which reports a stuck pod without deciding either, rolls up.
+Under its <code>PodsNotStarting</code> reason, <code>WorkerCapacityDeclined</code> states the identical fact and is not impairing, so rolling up the ungated twin while the gated one stays out would make a set degraded at the gateway precisely because its operator did not opt into <code>spec.capacityGate</code>, and undegraded the moment they did.
+Do not lean on <code>WorkerQuotaExceeded</code> staying out as a precedent here: read the impairing list and its organizing principle is closer to fault versus saturation than to advisory versus deciding, which would put an image that will not pull on the same side as <code>RunnerVersionTooOld</code>.
+The twin is the argument that settles it.</p>
 <p><strong>Observed runner version on the <code>RunnerSet</code> (Q792).</strong> Q715 judges the worker image <em>reference</em> against GitHub's enforced minimum, so a digest-only or custom tag reports <code>WorkerImageVersionUnknown</code>: the reference declares no version and the AGC asks GitHub nothing.
 The injected wrapper has always read the real version from the runner's own dependency manifest, and only logged it.
-It now hands that back on the pod's termination message, and the reconciler publishes the last one it saw as <code>status.observedRunnerVersion</code>.</p>
+It now hands that back on the pod's termination message, and the reconciler publishes the last one it saw as <code>status.observedRunnerVersion</code>.
+The AGC pins the runner container's <code>terminationMessagePath</code> and <code>terminationMessagePolicy: File</code> rather than rely on the kubelet's defaults, filling each only where the template leaves it empty, so a tenant's own path and policy win.
+Under <code>FallbackToLogsOnError</code> the message can be a log tail, which parses as an absent report.</p>
 <p>The harvest hangs off the reap walk, which already lists exactly the set's worker pods and already switches on terminal phases, so it costs no extra <code>List</code>.
 It fires for every terminal pod the walk sees, reaped that pass or not, so the observation does not depend on reap timing.
 Newest wins, because a set whose <code>workerImage</code> changed has pods of both versions retained at once; and the field is sticky, because once every terminal pod has aged past <code>completedPodTTL</code> the walk sees no reports at all and clearing would flap the field on the reap cycle for an answer that is a property of the image rather than of which pods are retained.</p>
@@ -4167,7 +4253,7 @@ Instead the AGC marks each profile-derived pod (<code>actions-gateway.com/sizing
 Worker pods are already granted, listed, and watched, so this needs <strong>no new RBAC, no LimitRange informer, and no polling</strong> — and the existing worker-pod watch makes it event-driven for free: the pod event carrying the injected limit is itself what re-reconciles the set.
 The trade is that the signal is post-hoc — it arrives with the first pod the profile builds, since a pod is what it reads.
 While a profile is <code>Active</code>, <code>SizingDrift</code> reports <code>False/SizingProfileActive</code> (the template ask is not what pods run with).</p>
-<p><strong>Why <code>profile</code> bundles two mechanisms deliberately (Q481).</strong> The 1.3 <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/development/api-review.md">pre-release API review</a> asked of <code>sizing.profile</code> the question Q470 asked of <code>capacityGate.mode</code> — <em>does this enum answer exactly one question?</em> — and mechanically it does not.
+<p><strong>Why <code>profile</code> bundles two mechanisms deliberately (Q481).</strong> The 1.3 <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/development/api-review.md">pre-release API review</a> asked of <code>sizing.profile</code> the question Q470 asked of <code>capacityGate.mode</code> — <em>does this enum answer exactly one question?</em> — and mechanically it does not.
 Two axes run through it: where the request comes from (the template, the usage history, a declared node envelope) and what limits follow (the template's, <code>requests == limits</code>, or no CPU limit plus a memory headroom).
 The tell the review names is present twice over: <code>nodeShare</code> is only meaningful under <code>NodeShare</code>, <code>limitHeadroomPercent</code> only under <code>Throughput</code>.
 Two cells of the cross-product have no profile of their own and are plausible wants — a <strong>Guaranteed node share</strong> (the GPU case, where predictable packing is the whole point) and <strong>history-derived requests under hand-set limits</strong>.
@@ -4190,7 +4276,7 @@ In-place pod resize — the one extension the plan anticipates — changes <em>w
 If the intent framing ever fails, <code>v2.0.0</code> is already a scheduled break.</p>
 <p><strong>Fork pull request refusal: <code>spec.forkPullRequests</code> (Q1220, Q1330).</strong> A <code>RunnerSet</code> refuses a job from a fork pull request unless the field is <code>Accept</code>; <code>Refuse</code> is the default and what an empty value means, defaulted in the controller rather than the CRD so a stored object carries no value it did not ask for.
 It is an enum rather than a <code>bool</code> because it is a policy, and the values name the action, so a later value such as one that accepts only with GitHub's approval has room beside them.
-The tenant owns the answer: accepting exposes the tenant's own namespace, quota and egress identity, never another tenant's, so the <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/development/api-review.md#ask-whose-fact-it-is">whose-fact</a> question resolves as it does for <code>runnerGroup</code>.
+The tenant owns the answer: accepting exposes the tenant's own namespace, quota and egress identity, never another tenant's, so the <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/development/api-review.md#ask-whose-fact-it-is">whose-fact</a> question resolves as it does for <code>runnerGroup</code>.
 The default is a refusal because nothing at GitHub refuses a job for coming from a fork, so an opt-in would leave every adopter who never set the field exposed.
 It also fails safe on a stale CRD: a schema that prunes the field stores nothing, and nothing reads as <code>Refuse</code>, so unlike <code>runnerGroup</code> it needs no startup schema probe.
 What a refusal does, and why it ends the run: <a href="../05-security/#fork-pull-request-jobs-choose-their-own-runner-set">05-security.md</a>.</p>
@@ -4240,14 +4326,18 @@ Nor does it infer the fact from silence: an autoscaler is legitimately quiet dur
 Under <code>Absent</code> it gates on the scheduler's verdict alone, so a wrong value there refuses jobs a cluster was about to grow for.
 The default therefore has to be the one that fails toward today's behavior, per the secure/conservative-default stance.</p>
 <p><strong>How the elastic-cluster signal is read.</strong> Both open-source autoscaler projects emit their verdicts from shared core code every cloud provider vendors — cluster-autoscaler <code>NotTriggerScaleUp</code>/<code>TriggeredScaleUp</code>, Karpenter <code>FailedScheduling</code>/<code>Nominated</code> — so ~46 provider implementations collapse to two event vocabularies and no provider abstraction is warranted.
+The sources are cluster-autoscaler's <code>processors/status/eventing_scale_up_processor.go</code> and Karpenter's <code>pkg/controllers/provisioning/scheduling/events.go</code>.
+The managed offerings are not a third: GKE's autoscaler is derived from cluster-autoscaler, EKS runs upstream cluster-autoscaler or Karpenter, AKS runs cluster-autoscaler or Node Auto Provisioning (which is Karpenter), and OpenShift's MachineAutoscaler wraps cluster-autoscaler.
 Three properties make the read safe rather than merely correct:</p>
 <ul>
 <li><strong>The reporter, not the reason, discriminates <code>FailedScheduling</code>.</strong> It is kube-scheduler's own reason as well as Karpenter's, so it counts as a declination only when it came from a reporter that is not the pod's own <code>spec.schedulerName</code> (nor <code>default-scheduler</code>).
   An unattributable event does not clear that bar.</li>
 <li><strong>The verdict is the newest relevant event, not merely the existence of a declination.</strong> An autoscaler that declined on one loop and scaled up on the next is rescuing the tenant, and a stale declination must not gate against that.
   Recency is asymmetric, because one loop can emit both verdicts for one pod: a scale-up supersedes a declination immediately, while a declination supersedes a scale-up only from more than a second later — inside that window the pair is one loop's own output, and resolves open.
-  Measured, not assumed: cluster-autoscaler v1.36.1 emitted <code>TriggeredScaleUp</code> and then <code>NotTriggerScaleUp</code> for the same pod 4ms apart (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/plan/capacity-aware-intake.md#9c-the-live-autoscaler-harness-and-what-it-measured-q474">plan §9c</a>).
-  The window is what makes that read a property of the autoscaler's behavior rather than of its recorder's resolution, which is the difference between the two generations in the field.</li>
+  Measured, not assumed: cluster-autoscaler v1.36.1 emitted <code>TriggeredScaleUp</code> and then <code>NotTriggerScaleUp</code> for the same pod 4ms apart (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/capacity-aware-intake.md#9c-the-live-autoscaler-harness-and-what-it-measured-q474">plan §9c</a>).
+  The window is what makes that read a property of the autoscaler's behavior rather than of its recorder's resolution, which is the difference between the two generations in the field.
+  One second exceeds the spread of one loop's events and stays well below the gap between loops (cluster-autoscaler's default <code>--scan-interval</code> is 10s, and Karpenter's provisioning batch is bounded at 10s), so a declination from a later loop still gates.
+  It is also the resolution of the legacy Event recorder both projects record through (cluster-autoscaler v1.36.1 and Karpenter v1.14.0 set <code>lastTimestamp</code> and leave <code>eventTime</code> null), which already collapses such a pair into a tie that resolves open; the window keeps a move to a microsecond-resolution recorder from gating a set the cluster is growing for.</li>
 <li><strong>Reads are uncached and doubly scoped</strong> — field-selected to one pod, and only for pods the <code>WorkersUnschedulable</code> evaluation already found stuck past the scheduling grace, bounded per reconcile.
   There is no Event informer: Events are the highest-churn object in a cluster, and caching them would tax every AGC to serve a mode most sets never enable.
   A healthy set costs zero reads.</li>
@@ -4322,6 +4412,8 @@ A per-grant <code>Role</code> plus an uncached read preserves least privilege bu
 The AGC reads it from its own namespace, resolves nothing across a boundary, and fails closed when it is absent.
 Revoking a grant deletes it.
 That is one mechanism doing two jobs rather than a second mechanism invented for the purpose.</p>
+<p>The GMC's egress rules toward a remote proxy also skip any reference the provider has not consented to.
+That filter is defense in depth, since the provider's ingress policy is what admits the traffic: an egress rule for an unconsented reference would open nothing, but would misreport intent in a policy an operator reads.</p>
 <p>A gateway's <code>defaultProxyRef</code> is resolved by the GMC, which can read the remote <code>EgressProxy</code>, but the AGC pod it provisions still takes its proxy CA from the projection (Q1209).
 A pod can mount neither a Secret nor a ConfigMap from another namespace, and the proxy's TLS Secret exists only in the provider's.
 So the GMC dials the pool's Service in the provider namespace and does not create the AGC until the projection lands, reporting <code>ProxyShareNotGranted</code> meanwhile.</p>
@@ -4401,17 +4493,17 @@ The transport-error signatures are kept identical to the e2e helper's (Q392) so 
 </code></pre></div>
 <p>A conversion webhook can't create those sibling objects — which is exactly why the migration is a tool, not a webhook.</p>
 <p>The v1→v2 fan-out is one-time.
-Once on <code>v2alpha1</code>, the API graduated <strong>in place</strong> <code>v2alpha1 → v2beta1 → v2</code> through 1.x via a conversion webhook (a thing a conversion webhook <em>can</em> do, since the kinds no longer change shape) — see the <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/plan/v2-api.md#api-maturity--graduation-v2alpha1--v2beta1--v2">graduation path</a> in the implementation plan for the per-hop mechanics.
+Once on <code>v2alpha1</code>, the API graduated <strong>in place</strong> <code>v2alpha1 → v2beta1 → v2</code> through 1.x via a conversion webhook (a thing a conversion webhook <em>can</em> do, since the kinds no longer change shape) — see the <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/v2-api.md#api-maturity--graduation-v2alpha1--v2beta1--v2">graduation path</a> in the implementation plan for the per-hop mechanics.
 The superseded versions did not linger: <code>v2alpha1</code> and <code>v2beta1</code> were dropped at <strong><code>v2.0.0</code></strong>, with the conversion webhook, in the same release that removed <code>v1alpha1</code> and the classic acquisition machinery, announced one release ahead in <code>v1.3.0</code>.
-That coupling and the operator-facing contract are the <a href="../../operations/v1alpha1-deprecation/">deprecation and removal notice</a>; the release sequencing is <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/plan/v2-ga.md">v2-ga.md</a>.</p>
+That coupling and the operator-facing contract are the <a href="../../operations/v1alpha1-deprecation/">deprecation and removal notice</a>; the release sequencing is <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/v2-ga.md">v2-ga.md</a>.</p>
 <p><strong><code>gag-migrate storage-version</code> rewrites what is stored when the storage version advances (Q1086).</strong> 1.10 marks <code>v2</code> the storage version of all six <code>actions-gateway.com</code> kinds, which changes only what the apiserver writes next.
 The subcommand lists every object of each kind at <code>v2</code> and writes it back unchanged: the apiserver persists the bytes at the new storage version, so a write of an object stored at <code>v2beta1</code> changes its <code>resourceVersion</code>, while one already stored at <code>v2</code> is a no-op it skips.
 Once every object of a kind is rewritten it sets that CRD's <code>status.storedVersions</code> to <code>["v2"]</code>, which <code>v2.0.0</code> needs before its CRDs can stop serving the older versions.
 It is a read-write sweep rather than Kubernetes' <code>StorageVersionMigration</code> API, which is beta from 1.35 and so reaches only the newest clusters this release supports.
 It refuses to start while any <code>EgressProxy</code> names a <code>CiliumFQDN</code>/<code>CalicoFQDN</code> alias, because <code>v2</code> stores one only as <code>FQDN</code> plus a conversion annotation no served version reads once <code>v2.0.0</code> removes <code>v2beta1</code>.
-An operator runs it rather than the GMC: the GMC's role cannot write four of the six kinds or any CRD status, and granting that to a long-lived controller for a one-time job widens it for good (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/plan/archive/release-1.10.md#decided-an-operator-runs-the-sweep-as-gag-migrate-storage-version">release-1.10.md</a>).</p>
+An operator runs it rather than the GMC: the GMC's role cannot write four of the six kinds or any CRD status, and granting that to a long-lived controller for a one-time job widens it for good (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/archive/release-1.10.md#decided-an-operator-runs-the-sweep-as-gag-migrate-storage-version">release-1.10.md</a>).</p>
 <h2 id="h12-folding-in-the-grandfathered-label-value-alignment-q147">H.12. Folding in the grandfathered label-value alignment (Q147)<a class="headerlink" href="#h12-folding-in-the-grandfathered-label-value-alignment-q147" title="Permanent link">&para;</a></h2>
-<p>Two shipped keys still carry boolean-looking <code>"true"</code> values that predate the <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/development/kubernetes-conventions.md">no-boolean label convention</a> and are grandfathered only because changing them is breaking:</p>
+<p>Two shipped keys still carry boolean-looking <code>"true"</code> values that predate the <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/development/kubernetes-conventions.md">no-boolean label convention</a> and are grandfathered only because changing them is breaking:</p>
 <ul>
 <li><code>actions-gateway.github.com/tenant: "true"</code> — the managed-tenant marker, matched as <code>== 'true'</code> by the <code>namespace-psa-guard</code> and <code>tenant-resource-guard</code> <code>ValidatingAdmissionPolicy</code> objects, the onboarding scripts, and operator runbooks.</li>
 <li><code>actions-gateway.github.com/allow-profile-downgrade: "true"</code> — the downgrade opt-in annotation, matched by the GMC validating webhook.</li>
@@ -4446,7 +4538,7 @@ Non-exhaustive impact list, to be turned into plan-doc scope when scheduled:</p>
 <li><strong>API:</strong> new <code>v2alpha1</code> group <code>actions-gateway.com</code> with five CRD kinds (<code>ActionsGateway</code>, <code>RunnerSet</code>, <code>RunnerTemplate</code>, <code>ClusterRunnerTemplate</code>, <code>EgressProxy</code>) + generated CRDs/deepcopy/RBAC.</li>
 <li><strong>GMC:</strong> multi-gateway-per-namespace requires every derived resource to be keyed by gateway name (not the namespace-singleton assumption today); the <code>gmc-tenant-resource-guard</code> policy must still confine writes; new <code>EgressProxy</code> reconciler; cross-namespace CA distribution.</li>
 <li><strong>AGC:</strong> <code>RunnerSet</code> reconciler resolves <code>templateRef</code>/<code>proxyRef</code> at runtime with watches; reserved-field webhook moves to <code>RunnerTemplate</code>.</li>
-<li><strong>Docs:</strong> <a href="../03-api-contracts/#31-kubernetes-crd-schemas">§3.1 CRD schemas</a>, <a href="../appendix-e-capacity-planning/">Appendix E (RunnerGroup design)</a>, and the operator-facing docs per the <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/development/doc-update-matrix.md">doc-update matrix</a>.</li>
+<li><strong>Docs:</strong> <a href="../03-api-contracts/#31-kubernetes-crd-schemas">§3.1 CRD schemas</a>, <a href="../appendix-e-capacity-planning/">Appendix E (RunnerGroup design)</a>, and the operator-facing docs per the <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/development/doc-update-matrix.md">doc-update matrix</a>.</li>
 <li><strong>Migration tool</strong> + its tests.</li>
 <li><strong>Label keys + values (Q147 + group rename):</strong> both the domain <em>prefix</em> (<code>actions-gateway.github.com/*</code> → <code>actions-gateway.com/*</code>, plus finalizer names) and the grandfathered <code>tenant</code>/<code>allow-profile-downgrade</code> <code>"true"</code> <em>values</em> migrate during the cutover (<a href="#h12-folding-in-the-grandfathered-label-value-alignment-q147">§H.12</a>) — VAP CEL, onboarding scripts, runbooks, and the convention doc's "grandfathered" note all update, and one dual-read window covers both, riding the v1alpha1 serving window.</li>
 </ul>
@@ -4660,7 +4752,7 @@ A few small changes are only <em>possible</em> at a major break, or are awkward 
   <strong><code>workloadIdentity</code> (Q197) shipped as the second member</strong>: an external signer signs the App JWT so the App private key never enters the cluster (MVP = HashiCorp Vault transit + Vault Kubernetes auth, behind a <code>githubapp.Signer</code> interface so cloud KMS providers add without another breaking change).
   Adding it validated the shape against a real second consumer, the whole point of fixing the shape before the freeze.
   See <a href="../05-security/#57-workload-identity-the-no-pem-delegation-model">05-security.md §5.7</a> for the trust model.
-  Plan + schema sketch: <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.0.1/docs/plan/v2beta1.md">v2beta1.md</a>.</p>
+  Plan + schema sketch: <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/v2beta1.md">v2beta1.md</a>.</p>
 </li>
 </ul>
 <p><strong>Explicitly NOT now (shape for additive later, do not build):</strong></p>
