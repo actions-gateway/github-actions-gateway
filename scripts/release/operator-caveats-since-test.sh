@@ -28,6 +28,7 @@ for page in upgrade troubleshooting security-operations release; do
 	printf '# %s\n\nSeed text.\n' "$page" >"$WORK/docs/operations/$page.md"
 done
 git_q init -q
+git_q config maintenance.auto false
 git_q add -A
 git_q commit -q -m seed
 git_q tag v0.1.0
