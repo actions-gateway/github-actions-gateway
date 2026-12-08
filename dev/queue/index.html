@@ -4550,6 +4550,14 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>The script's header says a registry that is down fails "on a bounded schedule", "never hanging", and that holds only for a pull that returns.</td>
 </tr>
 <tr>
+<td><a href="Q1469/">Q1469</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/release/check-release-digests.sh">Bound release scripts' registry reads against a hung credential helper</a></td>
+<td><code>debt</code> <code>retro</code></td>
+<td>🔲</td>
+<td>S</td>
+<td><code>make verify-release</code> bounds each registry read at <code>COSIGN_TIMEOUT</code> (180s) and, on expiry, names a hung Docker credential helper and prints …</td>
+</tr>
+<tr>
 <td><a href="Q1288/">Q1288</a></td>
 <td>e2e suite drain leaves namespaces stuck on a reused kind cluster</td>
 <td><code>debt</code> <code>tests</code></td>
