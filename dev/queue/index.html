@@ -4982,6 +4982,14 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td><strong>Event:</strong> <code>TestE2E_SaysWhichLimitRanOut</code> fails on <code>main</code>, or in a merge-group run, with a subtest's <code>actual</code> a <code>Log</code> reason …</td>
 </tr>
 <tr>
+<td><a href="Q1468/">Q1468</a></td>
+<td>Count an out-of-memory kill whose reason wait expires</td>
+<td><code>feature</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>Under <code>oomRetryPolicy: UseReportedLimit</code>, a killed runner waits up to 30 seconds after its pod ends for the oom-reporter's condition to …</td>
+</tr>
+<tr>
 <td><a href="Q1460/">Q1460</a></td>
 <td>Rename the reaper's WorkerPod* Events so each says the pod was reaped</td>
 <td><code>debt</code></td>
