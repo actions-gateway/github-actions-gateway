@@ -129,7 +129,7 @@
           <div class="md-banner__inner md-grid md-typeset">
             
             <strong>v2.0.1 is here.</strong>
-      A gateway created with the GMC finalizer can no longer take another tenant's scale-set name, and an IPv6 cluster's AGC reaches the API server directly.
+      <a href="https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.0.1">Read the release notes.</a>
           </div>
           
         </aside>
@@ -2763,6 +2763,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Pre-flight">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#re-read-for-the-stable-tag" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Re-read for the stable tag
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3193,6 +3210,50 @@ The ledger takes a row for each item that merges onto the released surface befor
 <tr>
 <td>Notes</td>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/docs/releases/v2.1.0.md">Drafted</a> and interrogated: Q1119's shipped change is a refactor and left the fixes, and the CRD step was corrected to the release asset the upgrade page applies.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="re-read-for-the-stable-tag">Re-read for the stable tag<a class="headerlink" href="#re-read-for-the-stable-tag" title="Permanent link">&para;</a></h3>
+<p>Re-read on 2026-12-07 at <code>ae80191f9</code>, <code>main</code> after #2559, for <code>v2.1.0</code> from <code>v2.1.0-rc.1</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Freeze</td>
+<td><code>scripts/release/check-artifact-unchanged.sh c2bb2ac10 origin/main</code>: 13 files changed since the candidate, none on the released surface.</td>
+</tr>
+<tr>
+<td>API surface</td>
+<td><code>scripts/release/api-surface-since.sh 8df621557</code>: nothing changed.</td>
+</tr>
+<tr>
+<td>Operator caveats</td>
+<td><code>scripts/release/operator-caveats-since.sh 8df621557</code> watches <code>upgrade.md</code> and <code>troubleshooting.md</code> and finds neither changed. Read by hand, the other operator pages changed are <code>oom-reporter.md</code> (#2558, the GKE readings, in the notes' <strong>The oom-reporter on GKE</strong>) and <code>security-operations.md</code> (#2555), whose <code>--new-bundle-format=false</code> on a hand-run cosign v3 verify is now in the notes' <strong>Verifying this release</strong>.</td>
+</tr>
+<tr>
+<td>Marketing</td>
+<td>Nothing shipped since the candidate belongs on a curated surface. <code>features.md</code> called the gateway's handling of the reporter opt-in, which #2542 made the default where the chart guards the namespace, and did not say the out-of-memory retry re-runs the killed job alone; the README called the reporter imageless. All three corrected before the tag. <code>scripts/docs/check-comparison-stamps.sh --report</code>: 26 stamped verdicts, none unverified.</td>
+</tr>
+<tr>
+<td>Roadmap</td>
+<td><code>make roadmap-check</code> passes; the roadmap's Q1408 and Q1429 entries describe what 2.1 shipped as shipped and what remains as next.</td>
+</tr>
+<tr>
+<td>Announce bar</td>
+<td>The highlight names <code>v2.1.0</code>: the reporter and the killed job re-run alone.</td>
+</tr>
+<tr>
+<td>Vulnerability policy</td>
+<td><code>scripts/release/check-vuln-policy.sh origin/main</code> passes on dispatched scan run 47961068888 of 2026-12-08 01:15 UTC: the same two excused CVEs until 2026-12-17, and 79, 77 and 77 inherited findings, unchanged from the candidate's scan.</td>
+</tr>
+<tr>
+<td>Validation</td>
+<td>The notes name <code>v2.1.0-rc.1</code> at <code>c2bb2ac10</code>, run 47847776549, and the Q1436 and Q1394 readings.</td>
 </tr>
 </tbody>
 </table>
