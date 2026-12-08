@@ -88,6 +88,7 @@ Re-read on 2026-12-07 at `ae80191f9`, `main` after #2559, for `v2.1.0` from `v2.
 | Marketing | Nothing shipped since the candidate belongs on a curated surface. `features.md` called the gateway's handling of the reporter opt-in, which #2542 made the default where the chart guards the namespace, and did not say the out-of-memory retry re-runs the killed job alone; the README called the reporter imageless. All three corrected before the tag. `scripts/docs/check-comparison-stamps.sh --report`: 26 stamped verdicts, none unverified. |
 | Roadmap | `make roadmap-check` passes; the roadmap's Q1408 and Q1429 entries describe what 2.1 shipped as shipped and what remains as next. |
 | Announce bar | The highlight names `v2.1.0`: the reporter and the killed job re-run alone. |
+| Vulnerability policy | `scripts/release/check-vuln-policy.sh origin/main` passes on dispatched scan run 47961068888 of 2026-12-08 01:15 UTC: the same two excused CVEs until 2026-12-17, and 79, 77 and 77 inherited findings, unchanged from the candidate's scan. |
 | Validation | The notes name `v2.1.0-rc.1` at `c2bb2ac10`, run 47847776549, and the Q1436 and Q1394 readings. |
 
 ## Why the rows added since gate
