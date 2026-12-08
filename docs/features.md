@@ -16,7 +16,7 @@ Two badges appear below. <span class="gag-v2-badge">v2</span> marks a capability
 - **[Quota-aware intake](design/04-operational-flows.md#42-job-execution-flow-agc)**: a job the namespace `ResourceQuota` has no room for is never taken on, so it stays queued at GitHub until there is capacity.
 - **[Multi-label runner sets](operations/troubleshooting.md#jobs-targeting-one-of-a-runner-sets-labels-never-start-runnerlabelsincomplete)** <span class="gag-v2-badge">v2</span>: every `runnerLabel` is registered at GitHub, so a job asking for any of them matches and a `runs-on` array migrates unedited.
 - **[Auto re-run for disrupted jobs](operations/troubleshooting.md#which-disruptions-auto-re-run-a-job-and-which-never-do)**: a worker lost to preemption, Spot reclamation, a node drain or shutdown, most evictions, or a bare `kubectl delete pod` has its run re-run automatically, under a per-run budget.
-- **[Out-of-memory re-run under right-sizing](operations/worker-rightsizing.md#when-a-job-runs-out-of-memory)** <span class="gag-v2-badge">v2</span> <span class="gag-new-badge">new in 2.0</span>: a job killed for memory under a limit the `Binpack` or `Throughput` profile chose is re-run once with a higher one, on the same per-run budget.
+- **[Out-of-memory re-run under right-sizing](operations/worker-rightsizing.md#when-a-job-runs-out-of-memory)** <span class="gag-v2-badge">v2</span> <span class="gag-new-badge">new in 2.0</span>: a job killed for memory under a limit the `Binpack` or `Throughput` profile chose is re-run once with a higher one, on the same per-run budget, and from 2.1 the killed job is re-run alone.
 - **[Capacity gate for unplaceable workers](operations/troubleshooting.md#runnerset-reports-workercapacitydeclined-the-gateway-stopped-claiming-jobs)**: opt-in.
   Stop claiming jobs while the cluster cannot place the worker shape, instead of claiming and cancelling them.
   Off by default.
@@ -96,7 +96,7 @@ Two badges appear below. <span class="gag-v2-badge">v2</span> marks a capability
 - **[Egress attribution readiness](operations/observability-logging.md#attributing-a-record-to-a-tenant-and-a-job)** <span class="gag-v2-badge">v2</span>: an `EgressAuditUnattributed` condition and gauge, on each gateway and each `RunnerSet`, say whether both halves of that attribution are on, and name the half that is not.
   Advisory: it never gates `Ready`.
 - **[Which memory limit killed a container](operations/oom-reporter.md)**: a chart of its own.
-  A condition and an Event on the pod name the limit that ran out, and, opt-in, the AGC [raises no limit](operations/oom-reporter.md#what-the-gateway-does-with-it) after a kill above the runner's.
+  A condition and an Event on the pod name the limit that ran out, and where its chart guards the namespace, the AGC [raises no limit](operations/oom-reporter.md#what-the-gateway-does-with-it) after a kill above the runner's.
 - **[Logging and tracing](operations/observability-logging.md)**: structured logs and OpenTelemetry tracing across the four tiers.
   Name a collector and its private CA in `spec.tracing` and the AGC exports over TLS, through an egress rule worker pods never get.
 - **[Per-pool egress audit record](operations/observability-logging.md#proxy-egress-audit-record)** <span class="gag-v2-badge">v2</span>: one structured line per accepted CONNECT (namespace, destination, bytes each way, duration), off by default, since retaining where a tenant went is a decision.
