@@ -3054,8 +3054,8 @@ It is covered in [Worker Pod Reaped While Pending](#worker-pod-reaped-while-pend
 
 | Disruption | <span class="gag-nowrap">`cause` label</span> | Detected by |
 |---|---|---|
-| Kubelet eviction (node pressure) | <code class="gag-nowrap">eviction</code> | pod `Failed` with `reason: Evicted` (the kubelet also sets a `DisruptionTarget` condition, reason `TerminationByKubelet`, but the arm does not read it) |
-| Scheduler preemption (a preempting `priorityTiers` floor) | <code class="gag-nowrap">preemption</code> | `DisruptionTarget` condition, reason `PreemptionByScheduler` |
+| Kubelet eviction (node pressure) | <code class="gag-nowrap">eviction</code> | pod `Failed` with `reason: Evicted` (the kubelet also sets a `DisruptionTarget` condition, reason `TerminationByKubelet`, but the arm does not read it), on a worker one of whose containers started |
+| Scheduler preemption (a preempting `priorityTiers` floor) | <code class="gag-nowrap">preemption</code> | `DisruptionTarget` condition, reason `PreemptionByScheduler`, on a worker one of whose containers started |
 | Node shutdown under a running worker: a Spot or preemptible reclamation the kubelet shuts down gracefully, a Node object deleted under it, or a dead node you taint `node.kubernetes.io/out-of-service` | <code class="gag-nowrap">node_shutdown</code> | pod `Failed` with a `DisruptionTarget` condition, reason `TerminationByKubelet` (the kubelet's graceful shutdown), `DeletionByPodGC` (the node was gone first), or `DeletionByTaintManager` with the runner container still recorded `Running` (the out-of-service taint), on a worker one of whose containers started |
 | Node drain of a running worker | <code class="gag-nowrap">deletion</code> | terminal phase published while the pod carries a `deletionTimestamp` |
 | Bare `kubectl delete pod` of a running worker | <code class="gag-nowrap">deletion</code> | same mark as a drain — indistinguishable, by design |
@@ -3084,7 +3084,7 @@ It is covered in [Worker Pod Reaped While Pending](#worker-pod-reaped-while-pend
   Each is stamped `actions-gateway.com/deletion-reason` before deletion and excluded: the gateway just judged that job stuck, so a re-run would loop it.
   The stamp is the pod's, so it does not survive the pod: a reaped worker whose job completion a previous AGC process never read is picked up by the `vanished` row above instead, which needs the completion to have gone unread for `completedPodTTL` and then a kill inside that state.
 - **A worker whose container never ran** does not fire *this* recovery.
-  A drain catching a still-`Pending` pod, the `pendingPodDeadline` reap, or a node shutdown while the worker was still pulling its image leaves no reportable failure for `rerun-failed-jobs` to act on.
+  A drain catching a still-`Pending` pod, the `pendingPodDeadline` reap, or a node shutdown, a scheduler preemption or a kubelet eviction while the worker was still pulling its image leaves no reportable failure for `rerun-failed-jobs` to act on (Q1230 added the last two; whether the kubelet ever evicts a worker before its container starts is unmeasured).
   It is not lost, though: the run is force-cancelled and then re-run once capacity returns, which is the out-of-table `abandoned` cause named above.
   One case does take the `vanished` row instead: a never-started worker removed while the AGC was down, because whether a container ever ran is a fact about the pod.
   A run with no failed job gets no re-run: one that concluded `success` is withheld as `run_succeeded`, and any other refusal of GitHub's is logged and dropped, so the outcome is a manual re-run rather than a wrong one.

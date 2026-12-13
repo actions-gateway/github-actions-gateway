@@ -28,7 +28,7 @@ func limitEvicted(pod *corev1.Pod, message string) *corev1.Pod {
 	pod.Status.Phase = corev1.PodFailed
 	pod.Status.Reason = podReasonEvicted
 	pod.Status.Message = message
-	return pod
+	return ran(pod)
 }
 
 // pressureEvicted marks pod as the kubelet's node-pressure path does: the same

@@ -229,41 +229,21 @@ func (p *Provisioner) recoverDisruptedScaleSetWorker(ctx context.Context, target
 	// takes the force-cancel-then-defer path rather than handleEviction — which also
 	// owns its own identity read and its own identity-unknown reporting.
 	if d.abandoned {
-		detection := abandonedDetectionDeleted
-		if LostToNodeShutdownBeforeStart(pod) {
-			detection = abandonedDetectionNodeLost
-		}
-		return p.recoverAbandoned(ctx, target, pod, detection)
+		return p.recoverAbandoned(ctx, target, pod, abandonedDetectionOf(pod))
 	}
 
-	// A worker whose runner started no job carries the identity of the job it was
-	// created for, so its run is spared where another worker started that job or an
-	// idle one can still take it, and the job left without a runner is recovered in its
-	// place. The idle check comes first, and a failed List recovers the pod's own run.
-	// Why, and the cases: docs/design/04-operational-flows.md, "Orphaned Running Worker
-	// Pod".
+	// A worker whose runner started no job names the job it was created for, so its run is
+	// spared where another worker started that job; a failed List recovers its own run.
 	if pod.Annotations[AnnotationStartedJobID] == "" {
-		neverStarted := !podEverStarted(pod)
 		workers, err := p.liveScaleSetWorkers(ctx, target)
 		switch {
 		case err != nil:
 			podLog.Warn("could not list the set's workers to check whether another one holds this worker's job; recovering it by its own run identity",
 				"error", err)
-		case (neverStarted && workers.idleBesides(pod.Name)) ||
-			(!neverStarted && workers.startedElsewhere(key.Name, pod.Name)):
-			podLog.Info("scale-set worker was disrupted before its runner started a job, and the job it was created for is running or can still be taken by another worker; not re-running that job's run",
+		case workers.startedElsewhere(key.Name, pod.Name):
+			podLog.Info("scale-set worker was disrupted before its runner started a job, and the job it was created for is running on another worker; not re-running that job's run",
 				"cause", cause, "runID", pod.Annotations[AnnotationRunID])
 			return closedChan()
-		case workers.startedElsewhere(key.Name, pod.Name):
-			stranded, found := p.strandedScaleSetJob(ctx, target, workers, pod.Name, podLog)
-			if !found {
-				podLog.Info("scale-set worker was disrupted before it ran, and another worker's runner started the job it was created for, but the job left without a runner could not be named; not re-running",
-					"cause", cause, "runID", pod.Annotations[AnnotationRunID])
-				return closedChan()
-			}
-			podLog.Info("scale-set worker was disrupted before it ran, and another worker's runner started the job it was created for; recovering the job left without a runner instead",
-				"cause", cause, "jobID", stranded.JobID, "runID", stranded.RunID)
-			return p.forceCancelStranded(ctx, target, pod.Name, stranded, podLog)
 		}
 	}
 
@@ -311,9 +291,9 @@ func disruptionOf(pod *corev1.Pod) rerunDisruption {
 // Four causes qualify: the kubelet's node-pressure eviction (one evicted for its own
 // limit is still claimed here, then withheld by withholdOwnLimitRerun), kube-scheduler
 // preemption, a node shutdown, and an external graceful deletion whose victim reached
-// PodFailed before the object went away (deletion.go). A pod deleted without ever
-// publishing a terminal phase is NOT recovered here; abandonedAwaitingRecovery takes
-// that shape. The boundary, row by row: docs/design/04-operational-flows.md, "Which
+// PodFailed before the object went away (deletion.go). A worker none of whose containers
+// started is NOT recovered here, nor is a pod deleted without ever publishing a terminal
+// phase; abandonedAwaitingRecovery takes both shapes. The boundary, row by row: docs/design/04-operational-flows.md, "Which
 // disruptions are recovered".
 //
 // Three invariants a change here must keep:
@@ -334,9 +314,9 @@ func disruptionAwaitingRecovery(pod *corev1.Pod) (cause string, ok bool) {
 		return "", false
 	}
 	switch {
-	case pod.Status.Phase == corev1.PodFailed && pod.Status.Reason == podReasonEvicted:
+	case pod.Status.Phase == corev1.PodFailed && pod.Status.Reason == podReasonEvicted && podEverStarted(pod):
 		return recoveryCauseEviction, true
-	case PreemptedByScheduler(pod):
+	case PreemptedByScheduler(pod) && podEverStarted(pod):
 		return recoveryCausePreemption, true
 	case LostToNodeShutdown(pod):
 		return recoveryCauseNodeShutdown, true

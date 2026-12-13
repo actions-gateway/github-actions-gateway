@@ -40,8 +40,13 @@ func drained(pod *corev1.Pod) *corev1.Pod {
 
 // preempted marks a pod as kube-scheduler does when it selects it as a preemption
 // victim: the DisruptionTarget condition, plus the deletionTimestamp from the delete
-// that immediately follows.
+// that immediately follows. A pod with no container status is given a runner that ran.
 func preempted(pod *corev1.Pod) *corev1.Pod {
+	return preemptedBeforeStart(ran(pod))
+}
+
+// preemptedBeforeStart is preempted for a worker none of whose containers started.
+func preemptedBeforeStart(pod *corev1.Pod) *corev1.Pod {
 	now := metav1.Now()
 	pod.DeletionTimestamp = &now
 	pod.Finalizers = []string{"test.actions-gateway.com/hold"} // fake client rejects a delete-marked object without one
@@ -423,11 +428,21 @@ func TestDisruptionAwaitingRecovery(t *testing.T) {
 			// eviction arm, ordered first, keeps it attributed to node pressure.
 			name: "kubelet eviction carrying the kubelet DisruptionTarget",
 			pod: func() *corev1.Pod {
-				pod := shutDown(scaleSetWorkerPod("p", identityAnnotations()), corev1.PodReasonTerminationByKubelet)
+				pod := shutDown(ran(scaleSetWorkerPod("p", identityAnnotations())), corev1.PodReasonTerminationByKubelet)
 				pod.Status.Reason = podReasonEvicted
 				return pod
 			}(),
 			wantCause: recoveryCauseEviction, wantOK: true,
+		},
+		{
+			// A worker none of whose containers started lost no job to rerun-failed-jobs;
+			// abandonedAwaitingRecovery takes it.
+			name: "eviction before any container started",
+			pod:  evictedBeforeStart(scaleSetWorkerPod("p", identityAnnotations())),
+		},
+		{
+			name: "preemption before any container started",
+			pod:  preemptedBeforeStart(scaleSetWorkerPod("p", identityAnnotations())),
 		},
 		{
 			name: "already-claimed node shutdown",

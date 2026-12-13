@@ -33,6 +33,10 @@ const (
 	// abandonedDetectionNodeLost is a still-Pending worker failed by its node going away,
 	// caught in the scan by the node-loss DisruptionTarget it carries.
 	abandonedDetectionNodeLost = "node_lost"
+	// abandonedDetectionPreempted and abandonedDetectionEvicted are a worker kube-scheduler
+	// preempted, or the kubelet evicted, before any of its containers started.
+	abandonedDetectionPreempted = "preempted"
+	abandonedDetectionEvicted   = "evicted"
 )
 
 // RecoverAbandonedScaleSetWorker is the reaper's entry point: call it after deleting a
@@ -63,20 +67,15 @@ func (p *Provisioner) recoverAbandoned(ctx context.Context, target Target, pod *
 	key := target.Key()
 	log := p.logForKey(key).With("podName", pod.Name)
 
-	// The pod's run identity is that of the job it was created for, which another runner
-	// of the set may have taken. That run lost nothing, so cancelling it would end a live
-	// job. A worker lost with its node was placed, so the idle workers beside it
-	// are not waiting on its capacity and count as able to take a job, as they did when
-	// this shape took the disruption path.
-	//
-	// Where another runner did take it, the set is still one runner short, and the job
-	// left without one is the one recovered instead (strandedScaleSetJob).
+	// The pod names the job it was created for, which another runner may hold; then the job
+	// left without one is recovered instead. A placed worker's idle neighbours can take its
+	// job. Why: docs/design/04-operational-flows.md, "Orphaned Running Worker Pod".
 	owner, repo, runID, ok := runIdentityFromPod(pod)
 	job := pod.Annotations[annotationJobName]
 	if workers, err := p.liveScaleSetWorkers(ctx, target); err != nil {
 		log.Warn("could not list the set's workers to check whether another one holds this worker's job; recovering it by its own run identity",
 			"error", err)
-	} else if detection == abandonedDetectionNodeLost && workers.idleBesides(pod.Name) {
+	} else if placedBeforeLoss(detection) && workers.idleBesides(pod.Name) {
 		log.Info("scale-set worker was removed before it ran, but an idle worker of its set can still take a job; not force-cancelling",
 			"detection", detection, "runID", pod.Annotations[AnnotationRunID])
 		return closedChan()
@@ -124,7 +123,8 @@ func (p *Provisioner) recoverAbandoned(ctx context.Context, target Target, pod *
 // force-cancel path, which concludes the run before re-running it.
 //
 // A worker its node's shutdown failed while still Pending is taken too, without the
-// deletion mark, because nothing deletes it (LostToNodeShutdownBeforeStart).
+// deletion mark, because nothing deletes it (LostToNodeShutdownBeforeStart), and so is one
+// preempted or evicted before it started (disruptedBeforeStart).
 //
 // Otherwise three conditions narrow it:
 //
@@ -142,6 +142,9 @@ func abandonedAwaitingRecovery(pod *corev1.Pod) bool {
 	if LostToNodeShutdownBeforeStart(pod) {
 		return true
 	}
+	if _, ok := disruptedBeforeStart(pod); ok {
+		return true
+	}
 	if pod.DeletionTimestamp.IsZero() || deletedByAGC(pod) {
 		return false
 	}
@@ -149,6 +152,43 @@ func abandonedAwaitingRecovery(pod *corev1.Pod) bool {
 		return false
 	}
 	return !podEverStarted(pod)
+}
+
+// disruptedBeforeStart reports whether kube-scheduler preempted pod, or the kubelet
+// evicted it, before any of its containers started, with the detection label for it. Its
+// job never ran, so its run is still in progress and has to be concluded before a re-run.
+func disruptedBeforeStart(pod *corev1.Pod) (string, bool) {
+	if podEverStarted(pod) || deletedByAGC(pod) {
+		return "", false
+	}
+	switch {
+	case pod.Status.Phase == corev1.PodFailed && pod.Status.Reason == podReasonEvicted:
+		return abandonedDetectionEvicted, true
+	case PreemptedByScheduler(pod):
+		return abandonedDetectionPreempted, true
+	}
+	return "", false
+}
+
+// abandonedDetectionOf names the seam that caught pod, a worker abandonedAwaitingRecovery took.
+func abandonedDetectionOf(pod *corev1.Pod) string {
+	if LostToNodeShutdownBeforeStart(pod) {
+		return abandonedDetectionNodeLost
+	}
+	if detection, ok := disruptedBeforeStart(pod); ok {
+		return detection
+	}
+	return abandonedDetectionDeleted
+}
+
+// placedBeforeLoss reports whether detection names a worker that was bound to a node when
+// it was lost, rather than one that never got capacity.
+func placedBeforeLoss(detection string) bool {
+	switch detection {
+	case abandonedDetectionNodeLost, abandonedDetectionPreempted, abandonedDetectionEvicted:
+		return true
+	}
+	return false
 }
 
 // InFlightLister is implemented by a Target that can read the jobs its listener has

@@ -56,6 +56,9 @@ func evictionRecoveryMetrics() *runnercore.Metrics {
 		AutoRetryPaused: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "t_q1245_auto_retry_paused",
 		}, []string{"namespace", "runner_group", "cause"}),
+		AbandonedRunForceCancels: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "t_q1230_abandoned_run_force_cancels_total",
+		}, []string{"namespace", "runner_group", "outcome"}),
 	}
 }
 
@@ -76,10 +79,33 @@ func scaleSetWorkerPod(name string, annotations map[string]string) *corev1.Pod {
 	}
 }
 
-// evicted marks a pod as the kubelet does when it evicts it under node pressure.
+// evicted marks a pod as the kubelet does when it evicts it under node pressure. A pod
+// with no container status is given a runner that ran, since one that never started is
+// the abandoned arm's (evictedBeforeStart).
 func evicted(pod *corev1.Pod) *corev1.Pod {
 	pod.Status.Phase = corev1.PodFailed
 	pod.Status.Reason = podReasonEvicted
+	return ran(pod)
+}
+
+// evictedBeforeStart is evicted for a worker none of whose containers started.
+func evictedBeforeStart(pod *corev1.Pod) *corev1.Pod {
+	pod.Status.Phase = corev1.PodFailed
+	pod.Status.Reason = podReasonEvicted
+	return pod
+}
+
+// ran gives a pod with no container status a runner container that started.
+func ran(pod *corev1.Pod) *corev1.Pod {
+	if len(pod.Status.ContainerStatuses) == 0 {
+		pod.Status.ContainerStatuses = []corev1.ContainerStatus{{
+			Name:        "runner",
+			ContainerID: "containerd://runner",
+			State: corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{
+				ExitCode: 137, StartedAt: metav1.NewTime(time.Unix(1_700_000_000, 0)),
+			}},
+		}}
+	}
 	return pod
 }
 
