@@ -88,15 +88,21 @@ func newSecret(ns, name string) *corev1.Secret {
 	}
 }
 
+// newDeployment is a Deployment whose pods hold no ServiceAccount token, the
+// shape the guard admits for any name.
 func newDeployment(ns, name string) *appsv1.Deployment {
 	labels := map[string]string{"app": name}
+	no := false
 	return &appsv1.Deployment{
 		ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name},
 		Spec: appsv1.DeploymentSpec{
 			Selector: &metav1.LabelSelector{MatchLabels: labels},
 			Template: corev1.PodTemplateSpec{
 				ObjectMeta: metav1.ObjectMeta{Labels: labels},
-				Spec:       corev1.PodSpec{Containers: []corev1.Container{{Name: "c", Image: "busybox"}}},
+				Spec: corev1.PodSpec{
+					AutomountServiceAccountToken: &no,
+					Containers:                   []corev1.Container{{Name: "c", Image: "busybox"}},
+				},
 			},
 		},
 	}
@@ -519,5 +525,114 @@ func TestGMC_TenantResourceGuard_DeniesServiceAccountTokenSecrets(t *testing.T) 
 	t.Run("opaque Secret still allowed", func(t *testing.T) {
 		require.NoError(t, gmc.Create(ctx, newSecret(ns, "tenant-secret")),
 			"the rule must not refuse the Secret types the GMC does write")
+	})
+}
+
+// projectedTokenVolume mounts a token for the pod's ServiceAccount, which the
+// kubelet mints whatever automountServiceAccountToken says.
+func projectedTokenVolume() corev1.Volume {
+	return corev1.Volume{Name: "token", VolumeSource: corev1.VolumeSource{Projected: &corev1.ProjectedVolumeSource{
+		Sources: []corev1.VolumeProjection{{ServiceAccountToken: &corev1.ServiceAccountTokenProjection{Path: "token"}}},
+	}}}
+}
+
+// TestGMC_TenantResourceGuard_ConfinesDeploymentServiceAccounts verifies that in a
+// marked tenant namespace the GMC may write a Deployment whose pods run only as the
+// AGC ServiceAccount of the Deployment's own name, or hold no ServiceAccount token,
+// so it cannot run a pod as a tenant's ServiceAccount.
+func TestGMC_TenantResourceGuard_ConfinesDeploymentServiceAccounts(t *testing.T) {
+	installTenantResourceGuard(t)
+	installGMCShippedRBAC(t)
+
+	const ns = "resguard-deploy-sa"
+	createNamespaceWithLabels(t, ns, map[string]string{gmcv2.TenantNamespaceMarkerLabel: gmcv2.TenantNamespaceMarkerValue})
+	const saDenial = "may only write a Deployment whose pods run as"
+
+	gmc := newImpersonatedClient(t, gmcSANamespace, gmcSAName)
+	g := gomega.NewWithT(t)
+	g.Eventually(func() bool {
+		return apierrors.IsForbidden(gmc.Create(ctx, newSecret("default", "probe")))
+	}, 30*time.Second, 100*time.Millisecond).Should(gomega.BeTrue(), "the guard must be enforcing")
+
+	withSpec := func(name string, edit func(*corev1.PodSpec)) *appsv1.Deployment {
+		d := newDeployment(ns, name)
+		edit(&d.Spec.Template.Spec)
+		return d
+	}
+	requireSADenial := func(t *testing.T, err error) {
+		t.Helper()
+		require.True(t, apierrors.IsForbidden(err), "want Forbidden, got: %v", err)
+		require.ErrorContains(t, err, saDenial, "denied by the guard's ServiceAccount rule")
+	}
+	created := func(t *testing.T, d *appsv1.Deployment) {
+		t.Helper()
+		require.NoError(t, gmc.Create(ctx, d))
+		t.Cleanup(func() { _ = k8sClient.Delete(context.Background(), d) })
+	}
+
+	t.Run("AGC Deployment as its own ServiceAccount allowed", func(t *testing.T) {
+		created(t, withSpec("gw-agc", func(s *corev1.PodSpec) {
+			s.ServiceAccountName = "gw-agc"
+			s.AutomountServiceAccountToken = nil
+			s.Volumes = []corev1.Volume{projectedTokenVolume()}
+		}))
+	})
+
+	t.Run("tokenless Deployment as default allowed", func(t *testing.T) {
+		created(t, withSpec("pool-proxy", func(s *corev1.PodSpec) { s.ServiceAccountName = "default" }))
+	})
+
+	t.Run("tenant ServiceAccount denied", func(t *testing.T) {
+		requireSADenial(t, gmc.Create(ctx, withSpec("rogue", func(s *corev1.PodSpec) {
+			s.ServiceAccountName = "ci-deployer"
+			s.AutomountServiceAccountToken = nil
+		})))
+	})
+
+	t.Run("tenant ServiceAccount denied with automount off", func(t *testing.T) {
+		requireSADenial(t, gmc.Create(ctx, withSpec("rogue-quiet", func(s *corev1.PodSpec) { s.ServiceAccountName = "ci-deployer" })))
+	})
+
+	t.Run("tenant ServiceAccount through the deprecated field denied", func(t *testing.T) {
+		requireSADenial(t, gmc.Create(ctx, withSpec("rogue-deprecated", func(s *corev1.PodSpec) {
+			s.DeprecatedServiceAccount = "ci-deployer"
+			s.AutomountServiceAccountToken = nil
+		})))
+	})
+
+	t.Run("another AGC's ServiceAccount denied", func(t *testing.T) {
+		requireSADenial(t, gmc.Create(ctx, withSpec("gw-agc", func(s *corev1.PodSpec) { s.ServiceAccountName = "other-agc" })))
+	})
+
+	t.Run("ServiceAccount named like the Deployment without the AGC suffix denied", func(t *testing.T) {
+		requireSADenial(t, gmc.Create(ctx, withSpec("ci-deployer", func(s *corev1.PodSpec) { s.ServiceAccountName = "ci-deployer" })))
+	})
+
+	t.Run("default with the token automounted denied", func(t *testing.T) {
+		requireSADenial(t, gmc.Create(ctx, withSpec("pool-mounted", func(s *corev1.PodSpec) { s.AutomountServiceAccountToken = nil })))
+	})
+
+	t.Run("default with a projected token denied", func(t *testing.T) {
+		requireSADenial(t, gmc.Create(ctx, withSpec("pool-projected", func(s *corev1.PodSpec) {
+			s.Volumes = []corev1.Volume{projectedTokenVolume()}
+		})))
+	})
+
+	t.Run("update to a tenant ServiceAccount denied", func(t *testing.T) {
+		d := withSpec("pool-update", func(*corev1.PodSpec) {})
+		created(t, d)
+		d.Spec.Template.Spec.ServiceAccountName = "ci-deployer"
+		d.Spec.Template.Spec.AutomountServiceAccountToken = nil
+		requireSADenial(t, gmc.Update(ctx, d))
+	})
+
+	t.Run("the EgressProxy reconciler provisions its pool under the guard", func(t *testing.T) {
+		ep := &gmcv2.EgressProxy{ObjectMeta: metav1.ObjectMeta{Name: "guarded", Namespace: ns}}
+		require.NoError(t, k8sClient.Create(ctx, ep))
+		t.Cleanup(func() { _ = k8sClient.Delete(context.Background(), ep) })
+		startEgressProxyAsServiceAccount(t)
+		g.Eventually(func() error {
+			return k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: "guarded-proxy"}, &appsv1.Deployment{})
+		}, 30*time.Second, 250*time.Millisecond).Should(gomega.Succeed(), "the guard refused the proxy's own Deployment")
 	})
 }

@@ -98,6 +98,9 @@ func TestBuildEgressProxyDeployment(t *testing.T) {
 	require.NotNil(t, c.SecurityContext.ReadOnlyRootFilesystem)
 	assert.True(t, *c.SecurityContext.ReadOnlyRootFilesystem)
 	require.NotNil(t, dep.Spec.Template.Spec.SecurityContext)
+	assert.Empty(t, dep.Spec.Template.Spec.ServiceAccountName)
+	require.NotNil(t, dep.Spec.Template.Spec.AutomountServiceAccountToken)
+	assert.False(t, *dep.Spec.Template.Spec.AutomountServiceAccountToken, "the proxy pod must hold no ServiceAccount token")
 
 	// Proxy TLS cert + metrics-mTLS server bundle both mounted.
 	require.Len(t, dep.Spec.Template.Spec.Volumes, 2)
