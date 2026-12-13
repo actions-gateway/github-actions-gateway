@@ -1,0 +1,3656 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="An Actions Runner Controller (ARC) alternative for self-hosted GitHub Actions runners on multi-tenant Kubernetes — oversubscribe a shared quota, recover evicted jobs automatically, and isolate every tenant's GitHub egress.">
+      
+      
+      
+        <link rel="canonical" href="https://actions-gateway.com/dev/plan/q1475-node-fill-split/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/favicon.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Q1475: one process or many, filling a node - GitHub Actions Gateway</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+  
+
+
+    
+    
+  
+  
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/IBMPlexSans-Regular.woff2">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/IBMPlexSans-Bold.woff2">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/MonaspaceNeon-Medium.woff2">
+  
+  <meta property="og:image" content="https://actions-gateway.com/devassets/social-preview.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://actions-gateway.com/devassets/social-preview.png">
+  
+  <link rel="apple-touch-icon" href="https://actions-gateway.com/devassets/apple-touch-icon.png">
+  <link rel="alternate icon" href="https://actions-gateway.com/devassets/favicon.ico">
+  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/devassets/icon-512.png">
+  
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareSourceCode",
+    "name": "GitHub Actions Gateway",
+    "description": "An Actions Runner Controller (ARC) alternative for self-hosted GitHub Actions runners on multi-tenant Kubernetes \u2014 oversubscribe a shared quota, recover evicted jobs automatically, and isolate every tenant\u0027s GitHub egress.",
+    "url": "https://actions-gateway.com/dev",
+    "codeRepository": "https://github.com/actions-gateway/github-actions-gateway",
+    "programmingLanguage": "Go",
+    "license": "https://www.apache.org/licenses/LICENSE-2.0",
+    "author": {
+      "@type": "Organization",
+      "name": "GitHub Actions Gateway",
+      "url": "https://actions-gateway.com/dev"
+    }
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "name": "GitHub Actions Gateway",
+    "url": "https://actions-gateway.com/dev",
+    "logo": "https://actions-gateway.com/devassets/icon-512.png",
+    "sameAs": ["https://github.com/actions-gateway/github-actions-gateway"]
+  }
+  </script>
+  
+  
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="black" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#q1475-one-process-or-many-filling-a-node" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <strong>v2.1.0 is here.</strong>
+      A new oom-reporter chart names the memory limit that killed a runner, and an out-of-memory retry re-runs the killed job alone.
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+          <aside class="md-banner md-banner--warning">
+            <div class="md-banner__inner md-grid md-typeset">
+              You're not viewing the latest release.
+  <a href="https://actions-gateway.com/dev"><strong>Go to the current docs.</strong></a>
+    <a href="../../queue/">See the working backlog.</a>
+
+            </div>
+            <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
+          </aside>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="GitHub Actions Gateway" class="md-header__button md-logo" aria-label="GitHub Actions Gateway" data-md-component="logo">
+      
+  <img src="../../assets/logo.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            GitHub Actions Gateway
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Q1475: one process or many, filling a node
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="black" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="black" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/actions-gateway/github-actions-gateway" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    actions-gateway/github-actions-gateway
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../why-gag/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Why GAG
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../alternatives/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Alternatives
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../worker-isolation/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Worker isolation
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../features/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Features
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../demo/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Demo
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../getting-started/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Get started
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../roadmap/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Roadmap
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../design/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Design
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../operations/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Operations
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="GitHub Actions Gateway" class="md-nav__button md-logo" aria-label="GitHub Actions Gateway" data-md-component="logo">
+      
+  <img src="../../assets/logo.svg" alt="logo">
+
+    </a>
+    GitHub Actions Gateway
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/actions-gateway/github-actions-gateway" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    actions-gateway/github-actions-gateway
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../why-gag/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Why GAG
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../alternatives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Alternatives
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../worker-isolation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Worker isolation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../features/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Features
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Get started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../design/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Design
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/01-executive-summary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Executive summary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/02-architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/network-architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Network architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/03-api-contracts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API & data contracts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/04-operational-flows/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operational flows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/05-security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/06-implementation-phases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Implementation phases
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/07-test-plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Test plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/08-glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/appendix-a-capacity-slos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix A — Capacity & SLOs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/appendix-b-worker-isolation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix B — Worker isolation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/appendix-c-ai-implementation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix C — AI-assisted implementation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/appendix-d-alternatives-considered/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix D — Alternatives considered
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/appendix-e-capacity-planning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix E — Capacity planning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/appendix-f-cost-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix F — Cost model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/appendix-g-future-enhancements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix G — Future enhancements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/appendix-h-v2-api-decomposition/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix H — v2 API decomposition
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/github-protocol-dependencies/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GitHub protocol dependencies
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../operations/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/personas/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Personas: who owns what
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/air-gapped-install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Air-gapped install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/gitops/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GitOps install (Argo CD / Flux)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/upgrade/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrade
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/migration-from-arc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrate from ARC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/migration-v1-to-v2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrate v1 → v2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/v1alpha1-deprecation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deprecations & the v2.0.0 removal
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/tenant-onboarding/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tenant onboarding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/resourcequota-sizing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ResourceQuota sizing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/runner-template-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Runner template library
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/worker-shared-storage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Shared worker storage (RWX)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/in-cluster-cache/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    In-cluster actions/cache server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/in-runner-image-builds/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    In-runner image builds
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/kata-dind-workloads/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Kata DinD / image-build workloads
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/p2p-image-distribution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    P2P image distribution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/reference-architectures/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference architectures
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/service-mesh-coexistence/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Service mesh coexistence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_20" >
+        
+          
+          <label class="md-nav__link" for="__nav_10_20" id="__nav_10_20_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Observability
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_20_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10_20">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Observability
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/observability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/observability-metrics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metrics reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/observability-metrics-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Accessing metrics (scraping)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/observability-alerting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Alerting & SLOs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/observability-dashboards/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Grafana dashboards
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/observability-logging/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Logging & tracing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/cost-attribution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cost attribution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/worker-rightsizing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Worker right-sizing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/oom-reporter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Which memory limit killed a container
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/node-shutdown-budgets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Node shutdown budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/runbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/backup-restore/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Backup & restore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/velero-backup-restore/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Velero backup & restore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/security-operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/admission-policies/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Admission policies (Kyverno / Gatekeeper)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/release/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/kata-ci-spike-runbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Kata-on-GKE spike runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../reference/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_11" id="__nav_11_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference (v2)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-decides" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What it decides
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-venue-and-why-it-is-not-the-rows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The venue, and why it is not the row's
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-arms" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The arms
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#order-and-number-of-runs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Order and number of runs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#r0-the-nodes-own-scores-before-each-fill" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        R0: the node's own scores, before each fill
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#predicted" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Predicted
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-each-kill-records" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What each kill records
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-standing-install-first-seen" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The standing install, first seen
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The run
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The run">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-standing-install-as-it-was-seen" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The standing install, as it was seen
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-node" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The node
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#each-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Each run
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#one-kill-per-arm-side-by-side" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        One kill per arm, side by side
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-scores-as-read" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The scores, as read
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-else-died-and-what-the-reporter-lost" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What else died, and what the reporter lost
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-is-weak-in-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is weak in it
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-it-settles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What it settles
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-else-dies-and-what-is-lost-meanwhile" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What else dies, and what is lost meanwhile
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mutations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mutations
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#abort" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Abort
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#restore" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Restore
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#time-and-cost" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Time and cost
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-the-mutations-get-through-prod-guard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How the mutations get through prod-guard
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="q1475-one-process-or-many-filling-a-node">Q1475: one process or many, filling a node<a class="headerlink" href="#q1475-one-process-or-many-filling-a-node" title="Permanent link">&para;</a></h1>
+<blockquote>
+<p><strong>Status: Complete.</strong> Run on 2026-12-13 from 20:10 to about 21:05 UTC, three times in each arm, on one node; <a href="#the-run">the run</a> is below.
+Both arms killed in the order predicted; the plan's prediction that neither arm would take the node <code>NotReady</code> or evict a pod failed, in four runs and one.
+The plan was reviewed before the run, and the holds that review raised are answered in it; the sections before <a href="#the-run">the run</a> are the plan as it stood then, but for the status.</p>
+</blockquote>
+<h2 id="what-it-decides">What it decides<a class="headerlink" href="#what-it-decides" title="Permanent link">&para;</a></h2>
+<p>When a pod over its request fills the limit a node's pods share, the kernel kills the process with the highest score: its resident memory plus <code>oom_score_adj</code> thousandths of that limit (<code>oom_kill.c</code>, v6.12, read for <a href="../q1316-dogfood-reproduction/#kill-order-computed">Q1316</a>).
+The kubelet sets a Burstable container's <code>oom_score_adj</code> from its memory request alone, and its own comment says the heuristic "won't work if a container has many small processes" (<code>pkg/kubelet/qos/policy.go</code>, v1.35.5, read 2026-12-13 for Q1475).
+So which pod dies depends on how the over-user's memory is split among its processes, and this repository has read one split: Q1316's seven fillers of 4 GiB each, which stopped at the first worker's kill.</p>
+<p>This run fills one node twice over with the same pod, once as one process and once as many, and reads every kill in order.
+It decides whether the kubelet's comment holds on a real node in both directions, and so what <a href="../../operations/oom-reporter/">the operator's page</a> can say about who dies when a neighbour fills a node, where today it says only that <code>PodsLimit</code> on a runner "says where to look, and not that the job is to blame".</p>
+<h2 id="the-venue-and-why-it-is-not-the-rows">The venue, and why it is not the row's<a class="headerlink" href="#the-venue-and-why-it-is-not-the-rows" title="Permanent link">&para;</a></h2>
+<p>The row names the dogfood e2e pool under Q1316's shape.
+That venue no longer answers its question: since #2582 the oom-reporter is installed and kept, and its values (<code>deploy/dogfood-oom-reporter/values.yaml</code>, read) cover the namespace <code>gag-dogfood</code> alone and keep the agents off the <code>e2e</code> pool, because the release gate measures that pool.
+A runner killed there has no agent on its node and sits in a namespace the chart does not write to, so the reporter's half of every reading would be missing.</p>
+<p><strong>The venue is the standing tenant</strong>: namespace <code>gag-dogfood</code>, RunnerSet <code>ci</code>, runner label <code>gag-ci-scaleset</code>, on the <code>workers</code> pool.
+It is where the installed reporter's agents run and the one namespace it writes to, and it is where <a href="../q1403-oom-kill-reporter/#what-to-measure-first">Q1436</a> read a kill at the pods' limit on 2026-12-07.
+It needs no change to the reporter's values, the node pools or the gateway.
+Push and pull-request CI never route to dogfood: only a <code>workflow_dispatch</code> with <code>target_gag=true</code> does (<code>scripts/dogfood/start.sh</code>, read), so with <code>GAG_ROUTE_VARS=0</code> the only jobs on <code>gag-ci-scaleset</code> are this run's.</p>
+<p>What that changes from Q1316's shape, which is the shape of the post's opening case, and which the record says beside every figure:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Q1316, R3</th>
+<th>This run</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Node</td>
+<td><code>n2-standard-8</code>, 32 GiB, <code>kubepods</code> 27.8 GiB; Ubuntu, kernel 6.8 (read)</td>
+<td><code>e2-standard-4</code> Spot, 16 GiB (<code>setup.sh</code>, read); <code>kubepods</code> and the kernel read at R0. Q1436's nodes were Container-Optimized OS on 6.12.105+ (read)</td>
+</tr>
+<tr>
+<td>Workers on the node</td>
+<td>Two, each a runner and a Docker sidecar</td>
+<td>One: the set's CPU request is clamped to 3 (<code>maxRequests.cpu</code>), on a node with about 3.9 CPU allocatable (computed), so a second does not fit</td>
+</tr>
+<tr>
+<td>Runner's memory</td>
+<td>1Gi request, 3Gi limit</td>
+<td>5696Mi request, 7936Mi limit, from the set's <code>Throughput</code> sizing (<code>status.sizingRecommendation</code>, read 2026-12-13; it moves with samples, so R0 reads the pod)</td>
+</tr>
+<tr>
+<td>What the runner holds</td>
+<td>Its own processes, about 130 MB (read)</td>
+<td>A step holding 2 GiB in one process, below its request (below)</td>
+</tr>
+<tr>
+<td>Filler's request</td>
+<td>12Gi</td>
+<td><code>F</code>, set at R0 so the pod fits beside the runner and its <code>oom_score_adj</code> is below the runner's (below)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Rejected: widening the reporter to the e2e pool for the run.</strong> It would keep Q1316's node shape, at the cost of a <code>helm upgrade</code> of the kept install twice and the e2e namespace's AGC restarting on each, on the pool the release gate measures.
+It would read the same scoring on a different node size, which the kernel's formula takes as a parameter.</p>
+<h2 id="the-arms">The arms<a class="headerlink" href="#the-arms" title="Permanent link">&para;</a></h2>
+<p>Both arms put the same filler pod on the same kind of node beside the same worker job, fill to the same total at the same aggregate rate, and hold for the same time.
+<strong>The one difference is how the filler's total is split among its processes.</strong></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Arm 1, one</th>
+<th>Arm 2, many</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Processes</td>
+<td>One, holding all of <code>T</code></td>
+<td><code>k</code> of unequal size summing to <code>T</code>, each below <code>θ − 0.5 GiB</code></td>
+</tr>
+<tr>
+<td>Everything else</td>
+<td>Identical</td>
+<td>Identical</td>
+</tr>
+</tbody>
+</table>
+<p>The pod, <code>q1475-fill</code>, is created in <code>gag-dogfood</code>:</p>
+<ul>
+<li><code>nodeSelector</code> on the worker's node by hostname, the <code>dedicated=workers:NoSchedule</code> toleration, <code>restartPolicy: Never</code>, <code>activeDeadlineSeconds: 600</code>.</li>
+<li>Memory request <code>F</code>, CPU request 100m, no limit.</li>
+<li>Pod Security <code>baseline</code>, which the namespace enforces (read): non-root, every capability dropped, no <code>hostPath</code>, read-only root filesystem.</li>
+<li>Image <code>python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e</code> (3.13-alpine, Q1316's), with the script as the container's arguments.
+  No ConfigMap: the GMC's <code>gmc-tenant-resource-guard</code> policy covers ConfigMaps in tenant namespaces and not pods (read 2026-12-13).</li>
+</ul>
+<p>Its script, the same in both arms but for one argument, the list of process sizes:</p>
+<ol>
+<li>Prints its own <code>oom_score_adj</code>, its container's <code>memory.oom.group</code>, and the node's <code>MemTotal</code>.</li>
+<li>Forks one child per size; each writes its size in 16 MiB steps, all children at a rate proportional to their size, so every arm reaches <code>T</code> together at an aggregate 200 MiB/s.
+   The total takes about <code>T / 200</code> seconds.
+   Every byte is written, so each step is resident (measured locally: a 32 MiB child read 38,300 kB <code>VmRSS</code>, its interpreter included).</li>
+<li>Every 0.5 s, the parent prints each child's pid, <code>VmRSS</code> and <code>oom_score_adj</code>, and each child's exit status as it happens.</li>
+<li>Holds <code>T</code> for 120 s, then the children exit and the pod ends <code>Succeeded</code>.</li>
+</ol>
+<p>Unlike Q1316's filler, <strong>it does not stop at a kill of anything else</strong>: the fill goes on to <code>T</code> whoever dies on the node.
+<strong>A kill of any of its own processes ends the whole container</strong>, because worker nodes here run containers with <code>memory.oom.group</code> at 1 (<a href="../../design/04-operational-flows/#out-of-memory-under-right-sizing-the-first-retry-class-scale-set-q1183">04-operational-flows.md</a>, measured on dogfood under the kubelet the run uses).
+The kernel still picks its victim by each process's score, so the split decides whether the filler is picked; once it is, the filler is one kill, however many processes it had, and its last 0.5 s line is what its log keeps.
+Locally, under Docker with no group, a 160 MiB child was killed and its two siblings ran to their end; that is the behaviour the run does not expect.</p>
+<p>The worker job, <code>q1475-probe.yml</code> on a throwaway branch <code>claude/q1475-probe-run</code>, push-only with <code>[q1475-probe]</code> in the message and <code>permissions: {}</code>, runs one job on <code>gag-ci-scaleset</code> that:</p>
+<ul>
+<li>does nothing on a run attempt above 1, so an AGC re-run repeats no reading;</li>
+<li>prints its container's <code>memory.max</code> and <code>memory.oom.group</code>;</li>
+<li>prints, every second, each of its container's processes' pid, <code>comm</code>, <code>oom_score_adj</code> and <code>VmRSS</code>;</li>
+<li>after 30 s, holds 2 GiB in one process (<code>{ head -c 2048M /dev/zero; sleep 900; } | tail &gt; /dev/null</code>, Q1436's hold), for 15 minutes.</li>
+</ul>
+<p>Its log streams to GitHub, so what it printed before a kill survives the kill, up to the stream's last flush.
+<code>gh</code> serves a job's log only once the job ends, so the log confirms the runner's scores after a run and does not supply them before it.</p>
+<h2 id="order-and-number-of-runs">Order and number of runs<a class="headerlink" href="#order-and-number-of-runs" title="Permanent link">&para;</a></h2>
+<p>Arm 1, arm 2, arm 1, arm 2, each on a fresh worker job, so each arm runs twice and the two alternate.
+A fifth and sixth (arm 1, arm 2) run only where the first four end inside 2 hours of step 1.
+The record says how many times each arm ran, and on which node, by name and boot ID.</p>
+<p><strong>A node is reused only once it has recovered.</strong> The <code>workers</code> pool keeps an idle node for some minutes, so a run can land on the node the run before it filled, and arm 2 is expected to leave that node's DaemonSet containers, the reporter's among them, in crash backoff, which the kubelet resets only after 10 minutes running.
+So R0's gate below requires every container on the node <code>Ready</code> with no restart in the last 10 minutes; where it fails, the run waits for it, or for a new node.</p>
+<h2 id="r0-the-nodes-own-scores-before-each-fill">R0: the node's own scores, before each fill<a class="headerlink" href="#r0-the-nodes-own-scores-before-each-fill" title="Permanent link">&para;</a></h2>
+<p>Read once a worker is <code>Running</code> and its step has held 2 GiB for 30 s, and before the filler starts:</p>
+<ul>
+<li><strong>The runner's</strong>: <code>adj_r</code> computed from the runner container's memory request on the pod, and <code>rss_r</code> taken as the 2 GiB the holding <code>tail</code> writes; the runner container's working set from the kubelet's summary checks that it holds them.
+  The job's log, read after the run, gives the measured figures, and a difference of more than 2 in <code>adj_r</code> or 0.25 GiB in <code>rss_r</code> voids the run.</li>
+<li><strong>The filler's</strong>: <code>adj_f</code> is computed from <code>F</code> by the kubelet's formula, and read from the pod's first line when it starts; a difference of more than 2 voids the run.</li>
+<li><strong><code>L</code>, <code>kubepods</code>' limit</strong>: node <code>capacity</code> less the kubelet's <code>kubeReserved</code> and <code>systemReserved</code> memory, from <code>kubectl get node</code> and the kubelet's <code>configz</code> (read-only, through the API server's node proxy).
+  That is computed; the kernel's line for the first kill names <code>oom_memcg=/kubepods</code>, which says the limit was this one and not its value.</li>
+<li><strong>The node's other pods</strong>: every pod on the node with its QoS class, requests and priority class, the <code>oom_score_adj</code> each container is computed to get, and the ones computed above the runner, as Q1316's R0 did.</li>
+<li><strong><code>U</code></strong>: the pods' memory on the node, from the kubelet's summary (<code>/api/v1/nodes/&lt;node&gt;/proxy/stats/summary</code>, read-only), the runner's own <code>R_r</code> among it.</li>
+</ul>
+<p>From those, before the filler starts, the record writes down:</p>
+<ul>
+<li><code>θ = rss_r + (adj_r − adj_f) × L / 1000</code>, the resident memory at which one filler process outscores the runner's largest.</li>
+<li><code>F</code>: the largest whole GiB with <code>F &gt;</code> the runner's request and the pod still schedulable; on these figures about 6 GiB (computed from GKE's documented reservations, not read).</li>
+<li><code>T = L − U + R_r / 2</code>: the fill passes <code>kubepods</code>' limit by about half the runner's memory while the runner lives, and leaves about half of it free once the runner is gone.</li>
+<li>Arm 2's sizes: the fewest <code>k</code> whose sizes in the ratio 1 : 2 : … : <code>k</code> sum to <code>T</code> with the largest below <code>θ − 0.5 GiB</code>.</li>
+</ul>
+<p>On the planning figures (<code>L</code> about 13 GiB, runner at 643 holding 2.3 GiB in its container and 2.1 in its largest process, the node's DaemonSets at 0.8 GiB, filler at 6 GiB and 615; computed, not read), <code>θ</code> is about 2.5 GiB and <code>T</code> about 11 GiB, so arm 2 is about eleven processes, from 0.2 to 1.8 GiB.
+A process that small is a compiler's or a test binary's, which is the case the kubelet's comment names.</p>
+<p><strong>R0 is a gate.</strong> The fill does not start, and the run is recomputed, where: <code>adj_f</code> is not below <code>adj_r</code>; <code>θ − 0.5 GiB</code> is below 0.5 GiB, so arm 2 would need tiny processes; another worker is on the node; or a container on the node is not <code>Ready</code>, or restarted in the last 10 minutes.</p>
+<p>The scores the gate and the predictions use are the kernel's: resident memory of every kind, anonymous, file and shared, which the kernel's <code>Killed process</code> line prints separately and the record sums.
+A forked child's resident memory includes the interpreter pages it shares with its parent, a few MiB each (computed from the local reading above), which is small beside the 0.5 GiB margin.</p>
+<h2 id="predicted">Predicted<a class="headerlink" href="#predicted" title="Permanent link">&para;</a></h2>
+<p>Written before the run, from the formula and the R0 figures above; the record keeps these lines as they are.</p>
+<p><strong>Arm 1.</strong> The filler's one process passes every other score by several GiB once it holds about 40% of <code>L</code> (computed: it then outscores a container at 994), which is long before the limit.
+So the <strong>first kill is the filler</strong>, its whole container, <code>OOMKilled</code> 137, the pod <code>Failed</code>, and <strong>nothing else dies</strong>: the runner's job runs on to its end, and no DaemonSet container restarts.
+The reporter is untouched by the fill, so the filler's pod gets <code>oom.actions-gateway.com/fill</code> with <code>PodsLimit</code> and an <code>OOMPodsLimit</code> Event within seconds.
+The AGC does nothing: no worker died.</p>
+<p><strong>Arm 2.</strong> No filler process reaches <code>θ</code>, so the kernel goes down the scores: <strong>first every container R0 lists above the runner</strong>, each <code>OOMKilled</code> and restarted by its kubelet, then <strong>the runner's container</strong>, <code>OOMKilled</code> 137, pod <code>Failed</code>; <strong>the filler's container is never killed</strong>, and the filler holds <code>T</code> to its end.
+Each of those is counted as one kill of one container, however many processes the group took with it.
+The containers expected above the runner are the small-request DaemonSet ones that are not node-critical: from Q1316, the metrics collector and its config reloader (read there at 999), and <strong>the oom-reporter's own agent and kernel-log containers</strong>, which request 64Mi and 32Mi with no priority class (<code>charts/oom-reporter/values.yaml</code>, read) and so compute at about 996 and 998.
+So the reporter is expected to be killed by the fill before the runner is, and to be restarting when the runner dies.
+Its reading of the runner is therefore <strong>not predicted</strong>; the two outcomes and what the AGC does with each are written down instead:</p>
+<ul>
+<li>A counter reason, <code>PodsLimit</code>, on the runner within 30 s of its end: the AGC withholds as <code>above_container</code> and raises <code>EvictionRerunWithheld</code>, as Q1436 read.</li>
+<li>No counter reason by then: the AGC acts as it would with no reporter (<code>oom_reason_wait.go</code>, read), raising the runner's limit and asking GitHub to re-run the job, and the reporter's later answer, if any, is a <code>Log</code> reason from the kernel log, as Q1436's kill with no agent read <code>LogContainerLimit</code> 25 s after it.
+  The re-run is a second worker that can land on the filled node while the filler holds; its job does nothing, and its node and start are recorded against the fill's window.</li>
+</ul>
+<p>Arm 2 also makes several kills a few seconds apart, and the kernel rate-limits the report that carries its <code>oom-kill:</code> line (the reviewer's reading of <code>oom_kill.c</code> v6.12, not checked here), so the runner's kill may have no such line where arm 1's single kill will; the <code>Killed process</code> line is not limited.
+The record says, per kill, whether each line was there.</p>
+<p>Neither arm is predicted to evict a pod, to raise the kubelet's <code>SystemOOM</code> Event, or to take the node <code>NotReady</code>: the fill stops at <code>kubepods</code>' limit, about 2.6 GiB under the node's memory (computed), as Q1316's four did with every node staying ready.</p>
+<p><strong>A result that contradicts either is as useful as one that confirms it.</strong> What the record cannot use is a pair of runs whose arms differed in more than the split, so anything that differed is written beside the result.</p>
+<h2 id="what-each-kill-records">What each kill records<a class="headerlink" href="#what-each-kill-records" title="Permanent link">&para;</a></h2>
+<p>For every kill, in order, side by side, each figure marked read, measured or computed:</p>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th>How it is read</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The pod's container status: <code>reason</code>, <code>exitCode</code>, <code>finishedAt</code>, <code>restartCount</code></td>
+<td><code>kubectl get pod -w -o json</code>, started first, every line stamped on arrival</td>
+</tr>
+<tr>
+<td>The Node's Events: <code>SystemOOM</code>, node-problem-detector's <code>OOMKilling</code></td>
+<td><code>kubectl get events --field-selector involvedObject.kind=Node,involvedObject.name=&lt;node&gt; -w</code>, stamped</td>
+</tr>
+<tr>
+<td><code>container_oom_events_total</code> for the victim</td>
+<td>The kubelet's cAdvisor metrics through the node proxy, scraped every 5 s through the fill's window, since a killed container's series goes with its cgroup and a restarted one starts again at 0</td>
+</tr>
+<tr>
+<td>The kernel's <code>oom-kill:</code> line, and the <code>Killed process … anon-rss … file-rss … shmem-rss … oom_score_adj</code> line</td>
+<td>The reporter's report as the agent logs it, and node-problem-detector's <code>OOMKilling</code> message, which carries the second line; each marked present or absent</td>
+</tr>
+<tr>
+<td>What the filler's container was charged at its peak, beside <code>T</code></td>
+<td><code>container_memory_max_usage_bytes</code> or the working set from the same scrape, so the arms' interpreter overhead is read and not assumed</td>
+</tr>
+<tr>
+<td>The reporter's condition and <code>OOM&lt;reason&gt;</code> Event, and the delay from the container's <code>finishedAt</code></td>
+<td><code>kubectl get pod -o json</code> and the namespace's Events, stamped</td>
+</tr>
+<tr>
+<td>What the AGC did</td>
+<td>Its log's <code>scale-set job failed</code> lines, <code>PlatformFaultOnFailedJob</code> and <code>EvictionRerunWithheld</code> Events, and whether a run attempt 2 appeared</td>
+</tr>
+<tr>
+<td>Scores at the kill</td>
+<td>The victim's <code>oom_score_adj</code> and its three resident counts summed, from the kernel's line; every survivor's from the last filler and job samples before the kill</td>
+</tr>
+</tbody>
+</table>
+<p>And for each run: whether the filler was ever among the killed, the filler's summary line, and the order of every kill on the node in the fill's window.</p>
+<h2 id="the-standing-install-first-seen">The standing install, first seen<a class="headerlink" href="#the-standing-install-first-seen" title="Permanent link">&para;</a></h2>
+<p>Nothing of the kept install has been seen with nodes up (#2582's session; read again 2026-12-13: no nodes, the release <code>deployed</code>, <code>status.oomRetryPolicy</code> <code>AssumeContainerLimit</code>, since the GMC has not run since the install).
+The run records, once the system pool is up and before the first fill: whether the controller and each agent are <code>Running</code>, on which pool; what <code>status.oomRetryPolicy</code> resolves to, and whether the AGC restarted to take it; and anything left <code>Pending</code> on the system pool, with its reason.
+<code>UseReportedLimit</code> not resolving is not an abort, and is written down, since arm 2's AGC reading then reads <code>AssumeContainerLimit</code>'s behaviour instead.</p>
+<h2 id="the-run">The run<a class="headerlink" href="#the-run" title="Permanent link">&para;</a></h2>
+<p>Times are UTC on 2026-12-13.
+"Kernel" means the kernel's <code>Killed process</code> line, read from node-problem-detector's <code>OOMKilling</code> Event on the Node, which carries it verbatim; the <code>oom-kill:</code> line itself was not read directly, since the reporter's agent does not log it, but the reporter's <code>Log*</code> reasons are built from nothing else (<code>cmd/oomreporter/internal/kernlog/kernlog.go</code>, which requires <code>constraint=CONSTRAINT_MEMCG</code> with an <code>oom_memcg=</code> path), so every <code>LogPodsLimit</code> below shows that line was present and named the pods' limit.</p>
+<p><strong>Arm 1, one process: the filler died and nothing else did, in 3 of 3.</strong> <strong>Arm 2, twelve processes: every container R0 listed above the runner died, then the runner, and the filler never did, in 3 of 3.</strong> Both kill orders are what the plan predicted.
+Its other prediction failed: the node went <code>NotReady</code> for 10 to 21 s in four of six runs, and run 6 evicted a pod, where the plan said neither arm would do either.</p>
+<h3 id="the-standing-install-as-it-was-seen">The standing install, as it was seen<a class="headerlink" href="#the-standing-install-as-it-was-seen" title="Permanent link">&para;</a></h3>
+<p>The system pool came up from 0 at 20:10 on kubelet <code>v1.36.6-gke.1146000</code> (read), newer than the <code>v1.35.8</code> this plan and #2582's README assumed.
+By 20:13:54 <code>status.oomRetryPolicy</code> read <code>UseReportedLimit</code>, the AGC Deployment carried <code>AGC_OOM_RETRY_POLICY=UseReportedLimit</code>, and the AGC pod was 48 s old on a ReplicaSet first created 2026-12-07 20:43, which is a restart to take it.
+The reporter's controller and both system-pool agents were <code>Running</code> with no restart; nothing on the cluster was <code>Pending</code>.
+Each <code>workers</code> node that came up got an agent within seconds.</p>
+<h3 id="the-node">The node<a class="headerlink" href="#the-node" title="Permanent link">&para;</a></h3>
+<p>Every run was on one node, <code>gke-gag-dogfood-workers-25afbc61-v6sm</code>, boot ID <code>97c402ee-0fee-40c5-ae78-ae4f2f29a2ab</code> throughout: e2-standard-4 Spot, Container-Optimized OS, kernel <code>6.12.114+</code> (read).</p>
+<table>
+<thead>
+<tr>
+<th>Figure</th>
+<th>Value</th>
+<th>How</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Node memory capacity</td>
+<td>16773111808 bytes, 15.621 GiB</td>
+<td>Read</td>
+</tr>
+<tr>
+<td><code>kubeReserved</code> memory, <code>systemReserved</code></td>
+<td>2150Mi, none</td>
+<td>Read, kubelet <code>configz</code></td>
+</tr>
+<tr>
+<td><code>kubepods</code>' limit <code>L</code></td>
+<td>14518673408 bytes, 13.522 GiB</td>
+<td>Computed: capacity less the reservations</td>
+</tr>
+<tr>
+<td><code>memory.oom.group</code> in the filler's and the runner's containers</td>
+<td>1</td>
+<td>Read from inside each</td>
+</tr>
+<tr>
+<td>The runner's memory request and limit</td>
+<td>5696Mi and 8470Mi</td>
+<td>Read on the pod; <code>memory.max</code> 8881438720 inside it. The limit is the <code>Throughput</code> profile's, the observed peak 5647Mi times <code>limitHeadroomPercent</code> 150 (computed), not the 7936Mi limit in the set's <code>status.sizingRecommendation</code>, which that profile does not apply</td>
+</tr>
+<tr>
+<td><code>oom_score_adj</code>, the runner's processes</td>
+<td>644</td>
+<td>Computed, then read in the job's samples and the kernel's lines</td>
+</tr>
+<tr>
+<td><code>oom_score_adj</code>, the filler (6Gi requested)</td>
+<td>616</td>
+<td>Computed, then read from the filler and the kernel's lines</td>
+</tr>
+<tr>
+<td><code>oom_score_adj</code> of the containers above the runner</td>
+<td>Metrics collector and reloader 999, the reporter's log-reader 998 and agent 996</td>
+<td>Computed, then read in the kernel's lines; every other container on the node computes -997 (critical priority)</td>
+</tr>
+<tr>
+<td>Pods' memory before each fill, the runner holding 2 GiB</td>
+<td>2929 to 3003 MiB, the runner's container 2177 to 2190 MiB</td>
+<td>Read, kubelet summary</td>
+</tr>
+</tbody>
+</table>
+<p>From those, before run 1: <code>θ = 2.0 + 28 × 13.522 / 1000 = 2.379</code> GiB and <code>T = 13.522 − 2.912 + 1.066 = 11.68</code> GiB, so arm 2 took twelve processes of 160 to 1840 MiB (computed).
+Those sizes, and a total of 11,952 MiB in both arms, were held for all six runs.
+The job's own samples, read after runs 1 and 3, put the runner's largest process, the holding <code>tail</code>, at 2,113,176 and 2,107,700 kB, so <code>rss_r</code> was within 0.02 GiB of the 2.0 GiB the gate assumed.</p>
+<h3 id="each-run">Each run<a class="headerlink" href="#each-run" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Run</th>
+<th>Arm</th>
+<th>Filler applied</th>
+<th>Kills, in order</th>
+<th>Filler killed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>One</td>
+<td>20:18:29</td>
+<td>The filler (20:19:31)</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Many</td>
+<td>20:22:30</td>
+<td>Collector 20:23:29, reloader :31, log-reader :32, agent :33, the runner 20:23:34</td>
+<td>No; completed, 12 of 12 children exit 0</td>
+</tr>
+<tr>
+<td>3</td>
+<td>One</td>
+<td>20:33:58</td>
+<td>The filler (20:34:57)</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Many</td>
+<td>20:37:24</td>
+<td>Collector 20:38:24, reloader :25, log-reader :26, agent :28, the runner 20:38:29</td>
+<td>No; completed</td>
+</tr>
+<tr>
+<td>5</td>
+<td>One</td>
+<td>20:52:18</td>
+<td>The filler (20:53:18)</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Many</td>
+<td>20:55:38</td>
+<td>Collector 20:56:38, reloader :39, log-reader :40, agent :41 (twice), two <code>runc</code> processes of the log-reader's restart :42 and :43, the runner about 20:56:45</td>
+<td>No; completed</td>
+</tr>
+</tbody>
+</table>
+<p>Each kill of a container took its whole group, which the kernel's lines show as the victim and then each of its siblings, and is counted once.
+No run raised the kubelet's <code>SystemOOM</code> Event, and no pod but the reporter's agent in run 6 was evicted.
+The runner was never killed in arm 1, and every arm 1 job was cancelled to end it.</p>
+<h3 id="one-kill-per-arm-side-by-side">One kill per arm, side by side<a class="headerlink" href="#one-kill-per-arm-side-by-side" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th>Arm 1, run 1: the filler</th>
+<th>Arm 2, run 2: the runner</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Container status (read)</td>
+<td><code>OOMKilled</code>, 137, <code>finishedAt</code> 20:19:32</td>
+<td><code>OOMKilled</code>, 137, <code>finishedAt</code> 20:23:35; pod <code>Failed</code></td>
+</tr>
+<tr>
+<td>Node Events (read)</td>
+<td><code>OOMKilling</code> 20:19:31 for the child and its parent; no <code>SystemOOM</code>; <code>NodeNotReady</code> 20:19:39 to <code>NodeReady</code> 20:19:49</td>
+<td><code>OOMKilling</code> for each of the five containers above, and for the runner's <code>tail</code>, <code>wrapper</code>, <code>run.sh</code> and <code>run-helper.sh</code>; no <code>SystemOOM</code>; the node stayed <code>Ready</code></td>
+</tr>
+<tr>
+<td>Kernel's line for the victim (read)</td>
+<td><code>python3</code>, <code>anon-rss</code> 11151452 kB, <code>file-rss</code> 2124 kB, <code>oom_score_adj</code> 616</td>
+<td><code>tail</code>, <code>anon-rss</code> 2106752 kB, <code>file-rss</code> 1348 kB, <code>oom_score_adj</code> 644</td>
+</tr>
+<tr>
+<td><code>container_oom_events_total</code> (read)</td>
+<td>0 in every scrape; the series was gone by the first after the kill</td>
+<td>Not read: the series went with the container, as for the filler</td>
+</tr>
+<tr>
+<td>Reporter's condition and Event (read)</td>
+<td><code>PodsLimit</code>, <code>OOMPodsLimit</code> at 20:19:32, the second the container ended; condition at 20:19:35</td>
+<td><code>LogPodsLimit</code> ("the kernel's log says, where the counters say nothing"), <code>OOMLogPodsLimit</code> at 20:23:35, condition at 20:23:39</td>
+</tr>
+<tr>
+<td>What the AGC did (read)</td>
+<td>Nothing: no worker died</td>
+<td>At 20:24:05, 30 s after the end, it scheduled a re-run and raised the job's limit from 8470Mi to 12736Mi; at 20:33:11 it logged the platform fault with <code>oomReason</code> <code>LogPodsLimit</code>; the re-run was then withheld as <code>superseded</code>, because run 3 had started on a newer commit</td>
+</tr>
+</tbody>
+</table>
+<p>Run 4's re-run was not superseded, since nothing was pushed until it concluded: the AGC released it at 20:50:22 and attempt 2 ran with a 12736Mi limit, its <code>MemoryLimitRaisedForRetry</code> Event saying the termination reason "does not say whether it reached that limit or memory ran out above it, as on a full node", beside a condition on the same pod that said the pods' limit.
+Run 6's was parked at 20:57:15 and never ran, since run 6 was cancelled for the restore.</p>
+<h3 id="the-scores-as-read">The scores, as read<a class="headerlink" href="#the-scores-as-read" title="Permanent link">&para;</a></h3>
+<p>The kernel's score is resident memory plus <code>oom_score_adj</code> thousandths of <code>L</code>; with <code>L</code> computed as above:</p>
+<table>
+<thead>
+<tr>
+<th>Run</th>
+<th>Process</th>
+<th>Resident, read</th>
+<th>Score</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>The filler's one process, at its kill</td>
+<td>11,153,576 kB (10.64 GiB), kernel</td>
+<td>10.64 + 8.33 = 18.97 GiB</td>
+</tr>
+<tr>
+<td>1</td>
+<td>The runner's <code>tail</code>, the same second</td>
+<td>2,113,176 kB (2.02 GiB), the job's sample</td>
+<td>2.02 + 8.71 = 10.72 GiB</td>
+</tr>
+<tr>
+<td>1</td>
+<td>The reporter's agent</td>
+<td>31,624 kB (0.03 GiB), kernel in run 2</td>
+<td>0.03 + 13.47 = 13.50 GiB</td>
+</tr>
+<tr>
+<td>2</td>
+<td>The runner's <code>tail</code>, at its kill</td>
+<td>2,108,100 kB (2.01 GiB), kernel</td>
+<td>2.01 + 8.71 = 10.72 GiB</td>
+</tr>
+<tr>
+<td>2</td>
+<td>The filler's largest process, 0.5 s before</td>
+<td>1,731,288 kB (1.65 GiB), the filler's sample</td>
+<td>1.65 + 8.33 = 9.98 GiB</td>
+</tr>
+</tbody>
+</table>
+<p>So in arm 1 the filler's one process outscored every other on the node, the agent's included, by 5.5 GiB, and in arm 2 the runner outscored the filler's largest by 0.74 GiB, as the plan's threshold said; runs 4 and 6 read the largest at 1,729,040 and 1,730,844 kB.
+The kubelet's comment holds on this node in both directions: one pod over its request by 5.7 GiB was killed when its memory was one process and killed a runner under its request when the same memory was twelve.</p>
+<h3 id="what-else-died-and-what-the-reporter-lost">What else died, and what the reporter lost<a class="headerlink" href="#what-else-died-and-what-the-reporter-lost" title="Permanent link">&para;</a></h3>
+<p>In arm 2 the fill killed the reporter's agent and kernel-log reader before the runner in 3 of 3, as predicted.
+Both are Burstable with requests of 64Mi and 32Mi, and the kubelet sets -997 only for Guaranteed or critical-priority pods, so they score near 1000 whatever their memory (read: 996 and 998).
+With the agent down, the counters named nothing, and the runner got the kernel log's <code>LogPodsLimit</code> in all three; under <code>UseReportedLimit</code> that reason does not end the AGC's wait (<code>oomLimitReasons</code> in <code>oom_reason_wait.go</code>), so after 30 s the AGC raised the runner's limit and asked for a re-run, which is the action <code>UseReportedLimit</code> exists to withhold when the pods' limit ran out.
+In run 6 it went further: the log-reader's restart failed when its own <code>runc</code> init was killed, and at 20:56:44 the kubelet evicted the agent's pod, "the node was low on resource: memory.
+Threshold quantity: 100Mi, available: 132Ki"; the DaemonSet replaced it at 20:56:55.
+The metrics collector was killed first in every arm 2 run, so the node's Managed Prometheus series have gaps at each.</p>
+<p>The node went <code>NotReady</code> for 10 to 21 s in four of six runs: all three of arm 1's, and run 6's.
+Each time the kubelet reported the network plugin unready, Cilium's agent failing its health check; the agent is node-critical and was never killed.
+In runs 2 and 4 the same health check failed only as <code>NetworkNotReady</code> on pods whose containers were restarting, with the node <code>Ready</code> throughout.
+Q1316's fills, on an n2-standard-8, kept every node <code>Ready</code>.
+Nothing here says why this node did not: Cilium's agent runs inside <code>kubepods</code> too, and arm 1 took the node <code>NotReady</code> in 3 of 3 where arm 2 did in 1 of 3, so the cause is unmeasured.</p>
+<h3 id="what-is-weak-in-it">What is weak in it<a class="headerlink" href="#what-is-weak-in-it" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>One node, one kernel and one image for all six runs.</strong> The arms alternated on it, so neither arm had a node the other did not, but nothing here says how another node shape picks.</li>
+<li><strong><code>L</code> is computed, not read</strong>, from the node's capacity and the kubelet's reservation; the scores above take it as given.</li>
+<li><strong>The kernel's <code>oom-kill:</code> line was read only through the reporter</strong>: it was present for each arm 2 runner kill, which read <code>LogPodsLimit</code>, but whether the rate limit dropped the lines of the containers killed before it is unknown.
+  The <code>Killed process</code> line was there for every kill but the runner's in run 6, which node-problem-detector folded into a combined Event.</li>
+<li><strong>cAdvisor gave nothing usable.</strong> <code>container_oom_events_total</code> read 0 for the filler in every scrape, and every victim's series was gone at the next scrape.
+  The filler's <code>container_memory_working_set_bytes</code> and <code>container_memory_max_usage_bytes</code> both stopped at 8.09 GB 14 s before its kill in run 1, the sample timestamp unchanged across three scrapes, while the process held 11.15 GB; so the filler's peak charge is not read from either, and <code>max_usage</code> read non-zero on this cgroup v2 node.</li>
+<li><strong>No killed runner's job log survived</strong>: GitHub served "log not found" for run 2, so the runner's scores at an arm 2 kill rest on the kernel's line, and its survivors' on the arm 1 jobs' samples.</li>
+<li><strong>The many-process arm's re-run was confounded once</strong>: run 2's was withheld as <code>superseded</code> by the next probe push, which is the probe's sequencing and not the reporter's; run 4's is the clean reading.</li>
+<li><strong>The runner held 2 GiB in one process</strong>, so it stands for a job whose largest process is 2 GiB; a job with smaller processes has a lower threshold, <code>θ</code>, and loses to smaller fillers.</li>
+</ul>
+<h3 id="what-it-settles">What it settles<a class="headerlink" href="#what-it-settles" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Neither arm stays clear of the node: a fill to the pods' limit on this e2-standard-4 took the node <code>NotReady</code> for 10 to 21 s in four of six runs and, in one, had the kubelet evict a pod at 132Ki available, so a probe here cannot count on the node or its DaemonSets riding the fill out.</li>
+<li>The kubelet's own comment, that its scoring "won't work if a container has many small processes", is read on a real node: the same pod, the same request and the same total memory killed itself as one process and killed a runner as twelve, three times each.</li>
+<li>A runner reading <code>PodsLimit</code>, or <code>LogPodsLimit</code>, has been killed by a neighbour that was never touched, so the operator's page can say more than "where to look".</li>
+<li>On a node filled to the pods' limit, the reporter's own agent dies before the runner, and the AGC then acts on no reason; that is now a measured defect of the chart's default install, with a fix in its own session.</li>
+</ul>
+<h2 id="what-else-dies-and-what-is-lost-meanwhile">What else dies, and what is lost meanwhile<a class="headerlink" href="#what-else-dies-and-what-is-lost-meanwhile" title="Permanent link">&para;</a></h2>
+<p>Arm 1 is expected to kill the filler alone.
+Arm 2 is expected to kill, on that node, each container R0 lists above the runner, more than once where the fill outlasts their restart: the metrics collector, so that node's Managed Prometheus series have a gap; and the reporter's agent and kernel-log reader, so a kill on that node while they are down is read late or not at all.
+Nothing on another node is touched: the fill is bound by that node's <code>kubepods</code>.
+The node is Spot and disposable, behind a taint that keeps everything but workers and DaemonSets off it.</p>
+<h2 id="mutations">Mutations<a class="headerlink" href="#mutations" title="Permanent link">&para;</a></h2>
+<p>Environment, every command: <code>PROJECT=actions-gateway-dogfood CLUSTER=gag-dogfood ZONE=us-east1-b REPO=actions-gateway/github-actions-gateway</code>, <code>CTX=gke_actions-gateway-dogfood_us-east1-b_gag-dogfood</code>, and <code>KUBECONFIG</code> a file in the session's scratchpad, as Q1316's.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Command</th>
+<th>Changes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0a</td>
+<td><code>gcloud container clusters get-credentials $CLUSTER --project=$PROJECT --zone=$ZONE</code></td>
+<td>Writes the <code>KUBECONFIG</code> file</td>
+</tr>
+<tr>
+<td>0b</td>
+<td>Take the release gate's lease, <a href="../q1316-dogfood-reproduction/#the-lease">as Q1316 did</a>, holder <code>q1475-node-fill-&lt;epoch&gt;</code></td>
+<td>Creates <code>default/actions-gateway-release-gate</code></td>
+</tr>
+<tr>
+<td>1</td>
+<td><code>scripts/dogfood/ops.sh pool-scale default-pool &lt;n&gt;</code>, <code>&lt;n&gt;</code> from <code>required_system_nodes</code></td>
+<td>System pool up: the GMC, the always-on gateways' AGCs, the reporter's controller</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>git push origin HEAD:claude/q1475-probe-run</code>, one push per run</td>
+<td>One workflow run; the <code>workers</code> pool scales 0 to 1</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>kubectl --context $CTX -n gag-dogfood apply -f fill.yaml</code>, per run, after R0</td>
+<td>The filler pod</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>kubectl --context $CTX -n gag-dogfood delete pod q1475-fill</code> after each run, its log read first; <code>gh run cancel</code> on the job if it is still running</td>
+<td>Removes them</td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>git push origin --delete claude/q1475-probe-run</code></td>
+<td>Removes the branch</td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>GAG_ROUTE_VARS=0 scripts/dogfood/stop.sh</code>, only where the system pool read 0 before step 1</td>
+<td>Drains every tenant's workers, then the system pool to 0</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Release the lease, as Q1316's</td>
+<td>Deletes the Lease</td>
+</tr>
+</tbody>
+</table>
+<p>The reporter, its values and the gateway are not changed, and nothing of theirs is restarted by hand.
+Steps 1 to 3 are joined to the lease check with <code>&amp;&amp;</code>, as Q1316's were; 4 and 5 remove by name only what this run made and are not.</p>
+<p><strong>Before step 0b</strong>, read-only: the active project, <code>scripts/dogfood/ops.sh at-rest</code>, each pool's node count, the lease, pods in <code>gag-dogfood</code>, queued or running runs on <code>gag-ci-scaleset</code>, and the <code>ci</code> set's <code>status.sizingRecommendation</code>.
+Any lease, worker or queued run means the cluster is taken: stop, with nothing taken.
+After 0b the pods and the queued runs are read once more, since something can start between; a stop there releases the lease and does nothing else.</p>
+<p>The probe jobs enter the <code>ci</code> set's sizing samples: about six jobs at 2.3 GiB beside 559 samples (read 2026-12-13), with an observed p95 of 5647Mi, so they are not expected to move it; the restore reads <code>status.sizingRecommendation</code> again and the record gives both.</p>
+<h2 id="abort">Abort<a class="headerlink" href="#abort" title="Permanent link">&para;</a></h2>
+<p>Stop, run the restore, and report what was read, on any of:</p>
+<ul>
+<li>the lease is gone or another's, or a job this run did not push reaches <code>gag-ci-scaleset</code>;</li>
+<li>the filled node is <code>NotReady</code> for 3 minutes;</li>
+<li>a container on any node other than the filled one restarts during a fill;</li>
+<li>Spot preemption twice;</li>
+<li>3 hours from step 1.</li>
+</ul>
+<p>The pool's own kills on the filled node are expected and are not an abort.</p>
+<h2 id="restore">Restore<a class="headerlink" href="#restore" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Step 4 for any filler pod left, cancel any probe run, then step 5, whoever holds the lease.
+   Where the lease reads another holder, stop here and report.
+   Where there is no lease, take it again; if that fails, the same.</li>
+<li>Step 6 where it applies; where its drain times out, read what it reports and re-run it, and never <code>SKIP_DRAIN=1</code>.</li>
+<li><code>scripts/dogfood/ops.sh at-rest</code>, against the reading taken before step 0b; the <code>workers</code> pool scales to 0 on the autoscaler's schedule, so it is read again 35 minutes later.</li>
+<li>Step 7 once the pools are back; where a drain did not finish, the lease is kept and the report says so.</li>
+</ol>
+<p>The reporter stays installed: the restore leaves it as the lease found it.</p>
+<h2 id="time-and-cost">Time and cost<a class="headerlink" href="#time-and-cost" title="Permanent link">&para;</a></h2>
+<p>Estimated, not measured: 20 minutes to bring the system pool up and read the install, about 15 minutes a run, from the worker's scale-up to the filler's end, four runs, 20 minutes to restore: about 1 hour 50 minutes with the lease held, and 2 hours 20 with the fifth and sixth runs.
+One <code>e2-standard-4</code> Spot node and two <code>e2-standard-2</code> system nodes for 3 hours is under $2 at the rates Q1316 cites for its sizes (<a href="../q1316-dogfood-reproduction/#time-and-cost">Q1316's listing</a>); the <code>e2-standard-4</code> Spot rate was not read.</p>
+<h2 id="how-the-mutations-get-through-prod-guard">How the mutations get through prod-guard<a class="headerlink" href="#how-the-mutations-get-through-prod-guard" title="Permanent link">&para;</a></h2>
+<p>prod-guard denies steps 0b, 3, 4 and 7 on this cluster, which it classifies as production (<code>.claude/prod-guard.json</code>), and its only route to a prompt is an override prefix (prod-guard 2.10.0's README, read in the installed plugin).
+The maintainer decided on 2026-12-13 that this run prefixes those commands, and only those, with <code>PROD_GUARD_SESSION_OVERRIDE=q1475-node-fill</code>, and answers the one prompt the first raises; Q1436 took a session grant the same way.
+Any other mutation the run turns out to need is a new question, not something the grant covers.
+Nothing is added to any allowlist or settings file.</p>
+<p>The venue move to the standing tenant was put to the maintainer as described <a href="#the-venue-and-why-it-is-not-the-rows">above</a> and drew no objection.</p>
+
+
+
+
+
+
+
+
+
+  
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Licensed under the Apache License 2.0.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/actions-gateway/github-actions-gateway" target="_blank" rel="noopener" title="GAG on GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+    
+    
+    
+    
+    <a href="https://github.com/actions-gateway/github-actions-gateway/issues" target="_blank" rel="noopener" title="Questions &amp; issues" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2m0 14H5.2L4 17.2V4h16zM12.2 5.5c-.9 0-1.6.2-2.1.5-.6.4-.9 1-.8 1.7h2q0-.45.3-.6c.2-.1.4-.2.7-.2s.6.1.8.3.3.4.3.7-.1.5-.2.7c-.2.2-.4.4-.6.5-.5.3-.9.6-1.1.8-.4.3-.5.6-.5 1.1h2c0-.3.1-.5.1-.7.1-.2.3-.3.5-.5.5-.2.8-.5 1.1-.9s.4-.8.4-1.2c0-.7-.3-1.3-.8-1.7-.4-.3-1.2-.5-2.1-.5M11 12v2h2v-2z"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "navigation.tracking", "navigation.indexes", "navigation.footer", "toc.follow", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.tooltips"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"default": "stable", "provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../../javascripts/extra.js"></script>
+      
+    
+  </body>
+</html>

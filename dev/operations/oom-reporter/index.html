@@ -2943,7 +2943,8 @@ A kill for the node's own memory is expected to read the same, though none has b
 The oom-reporter says which one, as a condition on the pod and an Event beside it.
 It is a chart of its own, <code>oom-reporter</code>, and needs nothing of the gateway's.</p>
 <p>It names the limit, and not whose memory filled it.
-A job and its neighbours can each fill the limit the node's pods share, so <code>PodsLimit</code> on a runner says where to look, and not that the job is to blame.</p>
+A job and its neighbours can each fill the limit the node's pods share, so <code>PodsLimit</code> on a runner says where to look, and not that the job is to blame.
+Which of them dies is the kernel's pick, process by process: on a GKE node, a pod over its request that held its memory in one process was killed itself when it filled that limit, and the same pod with the same memory in twelve processes killed a runner under its request instead, three times each (<a href="../../plan/q1475-node-fill-split/#the-run">Q1475's run</a>).</p>
 <h2 id="what-a-pod-gets">What a pod gets<a class="headerlink" href="#what-a-pod-gets" title="Permanent link">&para;</a></h2>
 <p>A condition of type <code>oom.actions-gateway.com/&lt;container&gt;</code>, and an Event whose reason is <code>OOM&lt;reason&gt;</code>, with the same words:</p>
 <table>

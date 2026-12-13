@@ -3088,6 +3088,11 @@ Each has inline ✓ markers per item.</p>
 <td>✅ Complete (2026-11-25): run twice; the runner dies before the sidecar at <code>kubepods</code>' limit, so the class is not buildable as designed at the shipped requests, and <a href="../queue/Q1316/">Q1316</a> is deferred</td>
 </tr>
 <tr>
+<td><a href="q1475-node-fill-split/">q1475-node-fill-split.md</a></td>
+<td>Whether a pod that fills a node's shared memory limit dies itself or kills a runner, read with the pod's memory in one process and in many, on the standing tenant where the oom-reporter runs</td>
+<td>✅ Complete (2026-12-13): three runs an arm on one node; the pod's one process was killed itself, and its twelve killed the runner and the oom-reporter's agent first, as predicted; the node went <code>NotReady</code> in four runs and evicted a pod in one, which was not; <a href="../queue/Q1476/">Q1476</a> builds on it</td>
+</tr>
+<tr>
 <td><a href="q1403-oom-kill-reporter/">q1403-oom-kill-reporter.md</a></td>
 <td>A tool that says which limit ran out when a container is killed for memory: cgroup counters read by an unprivileged node agent, a controller that writes a pod condition and an Event, who could forge each, and what the AGC would do with the answer</td>
 <td>❌ Decided; PRs 1 to 7 and 9 are built (Q1403, Q1406, Q1407), and 8 is a row of its own (<a href="../queue/Q1408/">Q1408</a>)</td>

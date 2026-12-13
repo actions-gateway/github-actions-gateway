@@ -2759,12 +2759,14 @@ So the run's plan has to say why this fill reaches a kill where R2's did not, an
 The venue is a node that holds nothing else: the dogfood e2e pool's Spot node behind its taint, under <a href="../../plan/q1316-dogfood-reproduction/#abort">Q1316's lease, abort and restore</a>, or a throwaway cluster if the plan finds the shared one too much to stake.
 Abort is that plan's: the node <code>NotReady</code> for 5 minutes ends the reading, and the recorder acts on it then, which the first run's did not.
 Restore is the pool replacing the node, which the first run saw happen unasked, then that plan's steps.
-The chart is not on dogfood (read 2026-12-13), so the run installs and removes it, and installing it restarts the AGC.
+The chart is installed on dogfood and stays, with the kernel log on for the <code>gag-dogfood</code> tenant's nodes only (#2582); a run on the e2e pool needs its agents widened there, which is a change to the installed values and Karl's to approve.
 The same mutations need the same grants: prod-guard refuses a direct mutating <code>kubectl</code> there.</p>
 <p>Done when one kill is read, or the attempts allowed by the plan are spent and the page says a node-wide kill could not be reproduced and how it was tried.
 Either way <a href="../../operations/oom-reporter/#what-a-pod-gets">the operator's page</a> trades "expected" for what was seen.
 It is also evidence for a post about the reporter, which can name no node-wide kill of this repository's.</p>
-<p>Ranked after Q1475: that row's fill stays under <code>kubepods</code>' limit, where four fills kept their nodes, and its plan and its install of the chart are most of this one's.
+<p><a href="../../plan/q1475-node-fill-split/#the-run">Q1475's run</a> filled <code>kubepods</code>' limit six times on one e2-standard-4 node and no runner kill was node-wide: each read <code>LogPodsLimit</code>, which the reporter builds only from an <code>oom-kill:</code> line constrained to a memory cgroup.
+The constraint on the other kills, the 132Ki window's included, was not read.
+The node still went <code>NotReady</code> for 10 to 21 s in four runs, and in one the kubelet evicted the reporter's agent at 132Ki available; its plan's lease, gate and recorder are most of this one's.
 The duplicate search flagged nothing.
 Read by hand: Q1316 would be revived by this row's third reading and does not make the kill; Q1396 is where a job's containers are charged, and proposes no fill; Q1461 reads slices from the counters and leaves <code>NodeLimit</code> to the log.</p>
 
