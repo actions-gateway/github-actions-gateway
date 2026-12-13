@@ -211,7 +211,7 @@ func newActionsGatewayV2ConditionsCollector(reader client.Reader) *actionsGatewa
 		// duplicate series fails the whole scrape.
 		directEgressRulesStale: prometheus.NewDesc(
 			"actions_gateway_direct_egress_rules_stale",
-			"1 when the v2 ActionsGateway EgressRulesStale condition is True (the gateway egresses directly and the GitHub IP-range allowlist on its AGC and workload NetworkPolicies has not been refreshed within the staleness window, or the GMC holds no ranges at all), else 0. Always 0 on a proxied gateway, whose EgressProxy reports on actions_gateway_egress_rules_stale.",
+			"1 when the v2 ActionsGateway EgressRulesStale condition is True (the gateway egresses directly and the GitHub IP-range allowlist on its AGC and direct-egress NetworkPolicies has not been refreshed within the staleness window, or the GMC holds no ranges at all), else 0. Always 0 on a proxied gateway, whose EgressProxy reports on actions_gateway_egress_rules_stale.",
 			[]string{"namespace", "name"}, nil,
 		),
 	}

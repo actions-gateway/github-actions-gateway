@@ -741,7 +741,7 @@ In short:
 **Symptoms.** `kubectl get actionsgateway` shows an `EgressRulesStale=True` condition, or the `actions_gateway_egress_rules_stale` gauge (`EgressProxy`) or `actions_gateway_direct_egress_rules_stale` gauge (direct-egress `ActionsGateway`) is `1`.
 Optionally, jobs intermittently fail to reach newly-rotated GitHub endpoints.
 
-**Cause.** The GMC refreshes each managed proxy `NetworkPolicy`'s egress allowlist from `api.github.com/meta` on a ~24h cycle, and on a v2 `ActionsGateway` with no `defaultProxyRef` the GitHub allowlist on its AGC and workload `NetworkPolicies` too.
+**Cause.** The GMC refreshes each managed proxy `NetworkPolicy`'s egress allowlist from `api.github.com/meta` on a ~24h cycle, and on a v2 `ActionsGateway` with no `defaultProxyRef` the GitHub allowlist on its AGC and direct-egress `NetworkPolicies` too.
 If that refresh loop stalls (GitHub meta API unreachable, persistent fetch errors), the allowlist freezes.
 GitHub periodically rotates its published IP ranges, so a frozen allowlist eventually drops egress to the new ranges silently.
 The condition trips when the last successful refresh is older than the staleness window (just over two refresh cycles), so a single missed/slow refresh does not false-trip it.
@@ -1394,7 +1394,7 @@ The proxy `NetworkPolicy` exists but its `ipBlock` egress peers are empty.
 The cached ranges seed each proxy `NetworkPolicy`'s `ipBlock` allowlist; until the first fetch lands, the allowlist is empty.
 The reconciler retries the initial fetch on a capped exponential backoff (1s→30s), so a transient outage normally self-heals within seconds — but a sustained inability to reach `api.github.com` from the GMC pod (egress firewall, DNS, or a long GitHub outage) leaves the allowlist empty until connectivity returns.
 
-For **direct-egress** gateways (no `defaultProxyRef`) the same GitHub allowlist lives on the `<gateway>-workload` and `<gateway>-agc` policies instead of a proxy policy, so the empty-allowlist symptom applies to worker and AGC egress there.
+For **direct-egress** gateways (no `defaultProxyRef`) the same GitHub allowlist lives on the `<gateway>-workload-direct` and `<gateway>-agc` policies instead of a proxy policy, so the empty-allowlist symptom applies to direct-mode worker and AGC egress there.
 A gateway that has already been programmed **keeps** its allowlist across a GMC restart: the per-gateway reconcile preserves an existing direct-egress policy's rules while the cache is still warming, rather than rebuilding it from the empty cache (which would have blanked the allowlist for the seconds until the first fetch lands — a window that widened under node CPU pressure and caused release-asset downloads to time out right after a restart).
 Only a **first-ever** provision with a not-yet-populated cache shows the empty allowlist, and it self-heals on the first fetch.
 
@@ -1405,8 +1405,8 @@ Only a **first-ever** provision with a not-yet-populated cache shows the empty a
 kubectl get networkpolicy -n <namespace> <proxy>-proxy \
   -o jsonpath='{.spec.egress[*].to[*].ipBlock.cidr}'
 
-# Direct-egress gateway: check the workload (and AGC) policy instead.
-kubectl get networkpolicy -n <namespace> <gateway>-workload \
+# Direct-egress gateway: check the direct-egress (and AGC) policy instead.
+kubectl get networkpolicy -n <namespace> <gateway>-workload-direct \
   -o jsonpath='{.spec.egress[*].to[*].ipBlock.cidr}'
 
 # Look for retry warnings in the GMC log.
@@ -4381,13 +4381,15 @@ Direct egress is a supported mode and never makes the object `NotReady`; the con
 
 **What is still guaranteed.** Egress is still **restricted**: the GMC's default-deny egress NetworkPolicy permits only **DNS (cluster DNS) + the GitHub CIDR allowlist** for workers (plus the kube API server for the AGC), and the IP-range refresh keeps that allowlist current.
 A direct-egress worker cannot reach an arbitrary internet host.
+The allowlist reaches only workers whose `actions-gateway.com/egress-mode` label is not `Proxied`, so a `Proxied` worker gets none of it, even beside a direct-egress gateway in the same namespace or under one through its own `proxyRef`.
 What you lose is only the stable per-tenant *source IP* (needed for GitHub IP-allowlisting / EMU, incident attribution, and avoiding shared-NAT throttling).
 
 **If you wanted attribution.** Create an `EgressProxy` in the namespace and set `spec.defaultProxyRef` on the gateway (or `spec.proxyRef` on the specific `RunnerSet`).
 The object flips to `proxyMode: Proxied` and the condition clears (`EgressUnattributed=False`).
 See [tenant-onboarding — Proxy-less onboarding](tenant-onboarding.md#proxy-less-onboarding-direct-egress).
 
-**If GitHub egress fails in direct mode.** Confirm (1) the cluster CNI actually enforces egress NetworkPolicy (kindnet does not — see [tenant-onboarding Pre-Conditions](tenant-onboarding.md#pre-conditions)), and (2) the GMC's GitHub IP-range refresh has run — the direct-egress AGC + workload NetworkPolicies carry the GitHub CIDR allowlist only after the first fetch; `kubectl get networkpolicy <gateway>-workload -o yaml` should show `ipBlock` egress peers on port 443.
+**If GitHub egress fails in direct mode.** Confirm (1) the cluster CNI actually enforces egress NetworkPolicy (kindnet does not — see [tenant-onboarding Pre-Conditions](tenant-onboarding.md#pre-conditions)), and (2) the GMC's GitHub IP-range refresh has run — the gateway's AGC and direct-egress NetworkPolicies carry the GitHub CIDR allowlist only after the first fetch; `kubectl get networkpolicy <gateway>-workload-direct -o yaml` should show `ipBlock` egress peers on port 443.
+Then (3) confirm the worker pod is one that policy selects: `kubectl get pod <pod> -L actions-gateway.com/egress-mode` should read `Direct`; a worker reading `Proxied` has an `HTTPS_PROXY` and is meant to reach GitHub through its pool.
 
 **Resolution.** Create the GitHub App Secret (see ["GitHub App Secret Misconfiguration"](#github-app-secret-misconfiguration) for the required keys) and/or the `EgressProxy` named by `defaultProxyRef`, in the gateway's namespace.
 The gateway self-heals on the next watch event.
@@ -4438,7 +4440,7 @@ Install the autoscaler first, or set `vpa.enabled=false`.
 The `v2` API supports **multiple `ActionsGateway`s per namespace**.
 A few operator-visible facts and failure modes:
 
-- **Per-gateway resource names.** Every resource a gateway derives is prefixed with the gateway name: `<gateway>-agc` (AGC Deployment / ServiceAccount / RoleBinding / Service / AGC NetworkPolicy), `<gateway>-worker` (worker ServiceAccount), `<gateway>-workload` (workload NetworkPolicy), `<gateway>-agc-metrics-tls` / `-agc-metrics-client` (metrics Secrets).
+- **Per-gateway resource names.** Every resource a gateway derives is prefixed with the gateway name: `<gateway>-agc` (AGC Deployment / ServiceAccount / RoleBinding / Service / AGC NetworkPolicy), `<gateway>-worker` (worker ServiceAccount), `<gateway>-workload` (workload NetworkPolicy), `<gateway>-workload-direct` (GitHub egress for direct-mode workers, present only on a gateway with no `defaultProxyRef`), `<gateway>-agc-metrics-tls` / `-agc-metrics-client` (metrics Secrets).
   To list one gateway's resources: `kubectl get all,networkpolicy,secret -n <ns> -l actions-gateway.com/gateway=<gateway>`.
 - **52-character name cap.** An `ActionsGateway`, `RunnerSet`, `RunnerTemplate`, `ClusterRunnerTemplate`, or `EgressProxy` whose `metadata.name` exceeds **52 characters** is rejected at admission (`metadata.name must be at most 52 characters`).
   The cap reserves room for the derived suffixes above so a label value / Service name stays within RFC 1123's 63-character ceiling.

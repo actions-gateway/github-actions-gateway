@@ -29,9 +29,10 @@ var _ = Describe("E2E_V2_DirectEgress", Ordered, func() {
 		secretName = "github-app-secret" //nolint:gosec // G101: the NAME of a Kubernetes Secret object, not a credential value.
 		gwName     = "direct"
 		// Per-gateway derived names (§H.16 #1): "<gw>-agc" Deployment, "<gw>-workload"
-		// workload NetworkPolicy.
+		// workload NetworkPolicy, "<gw>-workload-direct" direct-mode worker GitHub allow.
 		agcDeploy  = gwName + "-agc"
 		workloadNP = gwName + "-workload"
+		directNP   = gwName + "-workload-direct"
 	)
 
 	BeforeAll(func() {
@@ -98,37 +99,45 @@ var _ = Describe("E2E_V2_DirectEgress", Ordered, func() {
 		Expect(envNames).NotTo(ContainSubstring("PROXY_TLS_SECRET_NAME"),
 			"AGC has PROXY_TLS_SECRET_NAME env — gateway was reconciled as proxied, not direct:\n%s", envNames)
 
-		By("waiting for the workload NetworkPolicy to gain GitHub ipBlock peers (direct-egress allowlist)")
-		// The GitHub CIDRs come from the shared IP-range cache; the workload NP is
-		// patched once the first fetch lands. Their presence is the runtime signal
-		// that the direct-egress reconcile authored the GitHub allowance the worker
-		// needs (and that the positive probe below depends on).
+		By("waiting for the direct-egress NetworkPolicy to gain GitHub ipBlock peers")
+		// The ranges arrive with the IP-range cache's first fetch, and the positive
+		// probe below depends on them.
+		var githubCIDRs string
 		Eventually(func(g Gomega) {
-			out, err := utils.Run(exec.Command("kubectl", "get", "networkpolicy", workloadNP,
+			out, err := utils.Run(exec.Command("kubectl", "get", "networkpolicy", directNP,
 				"-n", tenantNS, "-o", `jsonpath={.spec.egress[*].to[*].ipBlock.cidr}`))
 			g.Expect(err).NotTo(HaveOccurred())
-			g.Expect(out).NotTo(BeEmpty(), "direct-egress workload NetworkPolicy has no GitHub ipBlock peers yet")
+			g.Expect(out).NotTo(BeEmpty(), "direct-egress NetworkPolicy has no GitHub ipBlock peers yet")
+			githubCIDRs = out
 		}, 3*time.Minute, 5*time.Second).Should(Succeed())
+
+		By("verifying the namespace-wide workload NetworkPolicy carries none of the GitHub CIDRs")
+		// Its selector reaches every gateway's workers, proxied ones included. Its DNS
+		// rule's link-local ipBlock is expected, so the check is by value.
+		workloadCIDRs, err := utils.Run(exec.Command("kubectl", "get", "networkpolicy", workloadNP,
+			"-n", tenantNS, "-o", `jsonpath={.spec.egress[*].to[*].ipBlock.cidr}`))
+		Expect(err).NotTo(HaveOccurred())
+		for _, cidr := range strings.Fields(githubCIDRs) {
+			Expect(strings.Fields(workloadCIDRs)).NotTo(ContainElement(cidr),
+				"workload NetworkPolicy %s carries GitHub CIDR %s", workloadNP, cidr)
+		}
 	})
 
 	It("E2E_V2_DirectEgress_ReachesGitHub: a direct-egress workload pod reaches GitHub without a proxy", Label(realGitHubEgressLabel), func() {
-		By("waiting for the workload NetworkPolicy GitHub ipBlock peers to be present")
+		By("waiting for the direct-egress NetworkPolicy GitHub ipBlock peers to be present")
 		Eventually(func(g Gomega) {
-			out, err := utils.Run(exec.Command("kubectl", "get", "networkpolicy", workloadNP,
+			out, err := utils.Run(exec.Command("kubectl", "get", "networkpolicy", directNP,
 				"-n", tenantNS, "-o", `jsonpath={.spec.egress[*].to[*].ipBlock.cidr}`))
 			g.Expect(err).NotTo(HaveOccurred())
-			g.Expect(out).NotTo(BeEmpty(), "direct-egress workload NetworkPolicy has no GitHub ipBlock peers yet")
+			g.Expect(out).NotTo(BeEmpty(), "direct-egress NetworkPolicy has no GitHub ipBlock peers yet")
 		}, 3*time.Minute, 5*time.Second).Should(Succeed())
 
 		const curlPod = "direct-egress-github-curl"
 
 		By("deploying a workload-labelled curl pod that reaches api.github.com DIRECTLY (no proxy)")
-		// Carries the workload label the tenant workload NetworkPolicy selects, so the
-		// pod stands in for a proxy-less worker. No --proxy: egress is direct. A 200 or a
-		// rate-limit 403 both prove the request reached GitHub; an NP or DNS regression
-		// fails the connection (curl 6/7/28) and the pod ends Failed. --retry rides
-		// Calico's programming latency for the GitHub-CIDR allow rule, which can exhaust
-		// three 30s attempts, hence the 150s budget (ceiling 4m).
+		// Labelled as the AGC labels a direct-mode worker, with no --proxy. A 200 or a
+		// rate-limit 403 proves GitHub was reached; --retry's 150s rides Calico's latency
+		// programming the allow rule, which can exhaust three 30s attempts.
 		manifest := fmt.Sprintf(`apiVersion: v1
 kind: Pod
 metadata:
@@ -136,6 +145,8 @@ metadata:
   namespace: %s
   labels:
     actions-gateway/component: workload
+    actions-gateway.com/runner-set: direct-probe
+    actions-gateway.com/egress-mode: Direct
 spec:
   restartPolicy: Never
   containers:

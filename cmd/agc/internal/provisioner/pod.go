@@ -93,6 +93,15 @@ func (p *Provisioner) buildSecret(target Target, name, planID, version string, j
 	}
 }
 
+// egressMode is the LabelEgressMode value for a worker built from spec: Proxied
+// exactly when its runner gets an HTTPS_PROXY.
+func egressMode(spec *ResolvedSpec) string {
+	if spec.HTTPSProxy != "" {
+		return EgressModeProxied
+	}
+	return EgressModeDirect
+}
+
 // proxyCAVolumeSource selects where the worker reads the egress proxy's public
 // certificate from: the proxy's own TLS Secret when the proxy is colocated, or the
 // ConfigMap the GMC projects into this namespace when the proxy is shared from
@@ -295,12 +304,12 @@ func (p *Provisioner) buildPod(target Target, spec *ResolvedSpec, podName, secre
 	// Recommended app.kubernetes.io/* metadata for tooling interop. managed-by is
 	// the AGC (managerName); version is the resolved runner image's version.
 	labels := apilabels.Recommended(workerAppName, key.Name, workerComponent, imageVersion(workerImage), managerName)
-	// Functional labels (additive to, never overwritten by, the recommended set):
-	//   actions-gateway/component: workload — matches the workload NetworkPolicy
-	//     podSelector so worker egress is restricted to the per-tenant proxy only.
-	//   actions-gateway/plan-id — stable per-pod fragment for owner-scoped lookups.
+	// Functional labels, never overwritten by the recommended set: component and
+	// LabelEgressMode are what the workload and direct-egress NetworkPolicies select on;
+	// plan-id is a stable per-pod fragment for owner-scoped lookups.
 	labels["actions-gateway/component"] = "workload"
 	labels[labelPlanID] = safeName(podName)
+	labels[LabelEgressMode] = egressMode(spec)
 	// Owner-identity label(s): LabelRunnerGroup for v1, LabelRunnerSet for v2 —
 	// the key the owning controller's Pod watch and reaper filter on.
 	for k, v := range target.PodOwnerLabels() {

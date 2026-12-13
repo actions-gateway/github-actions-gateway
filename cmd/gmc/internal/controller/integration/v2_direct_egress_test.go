@@ -25,8 +25,8 @@ import (
 
 // These tests exercise the v2 direct-egress (optional-proxy) behavior (§H.10)
 // against the real apiserver: a v2 ActionsGateway with no defaultProxyRef provisions
-// the AGC control plane with direct egress — no proxy env on the AGC, and AGC +
-// workload NetworkPolicies carrying the GitHub-CIDR allowlist (DNS + GitHub + kube
+// the AGC control plane with direct egress — no proxy env on the AGC, and the AGC and
+// direct-egress NetworkPolicies carrying the GitHub-CIDR allowlist (DNS + GitHub + kube
 // API, never arbitrary internet) — reports proxyMode Direct + EgressUnattributed, and
 // the IPRangeReconciler keeps those direct NetworkPolicies current.
 
@@ -139,10 +139,14 @@ func TestV2_DirectEgress_ProvisionsRestrictedControlPlane(t *testing.T) {
 	}
 	assert.True(t, saw6443, "AGC NP keeps the mandatory kube-API egress in direct mode")
 
-	// Workload NetworkPolicy: direct egress allows the GitHub CIDR; default-deny ingress.
-	var workloadNP networkingv1.NetworkPolicy
+	// The GitHub CIDR is on the direct-egress NetworkPolicy, which selects only workers
+	// not labelled Proxied; the namespace-wide workload NetworkPolicy carries none and
+	// default-denies ingress. The apiserver admitting directNP validates its selector.
+	var workloadNP, directNP networkingv1.NetworkPolicy
 	require.NoError(t, k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: "gw-workload"}, &workloadNP))
-	assert.True(t, npHasGitHubCIDR(&workloadNP, "140.82.112.0/20"), "direct workload NP allows GitHub CIDR")
+	require.NoError(t, k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: "gw-workload-direct"}, &directNP))
+	assert.True(t, npHasGitHubCIDR(&directNP, "140.82.112.0/20"), "direct-egress NP allows GitHub CIDR")
+	assert.False(t, npHasGitHubCIDR(&workloadNP, "140.82.112.0/20"), "workload NP selects proxied workers too")
 	assert.Empty(t, workloadNP.Spec.Ingress, "workload NP default-denies ingress")
 
 	// Status: proxyMode Direct + EgressUnattributed=True; not Degraded; the allowlist
@@ -178,16 +182,16 @@ func TestV2_DirectEgress_IPRangeRefreshUpdatesDirectPolicies(t *testing.T) {
 	// race it and write the old range back.
 	ipRangeReconciler, _, reconciles := startActionsGatewayV2ReconcilerWithIPRange(t, fetcher, nil)
 
-	// Wait for the direct AGC + workload NetworkPolicies to carry the first CIDR.
+	// Wait for the AGC and direct-egress NetworkPolicies to carry the first CIDR.
 	require.Eventually(t, func() bool {
-		var agcNP, workloadNP networkingv1.NetworkPolicy
+		var agcNP, directNP networkingv1.NetworkPolicy
 		if k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: "gw-agc"}, &agcNP) != nil {
 			return false
 		}
-		if k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: "gw-workload"}, &workloadNP) != nil {
+		if k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: "gw-workload-direct"}, &directNP) != nil {
 			return false
 		}
-		return npHasGitHubCIDR(&agcNP, "140.82.112.0/20") && npHasGitHubCIDR(&workloadNP, "140.82.112.0/20")
+		return npHasGitHubCIDR(&agcNP, "140.82.112.0/20") && npHasGitHubCIDR(&directNP, "140.82.112.0/20")
 	}, 15*time.Second, 100*time.Millisecond, "direct NetworkPolicies should carry the initial CIDR")
 
 	// The AGC never goes Ready without a kubelet, so the gateway requeues every 15s.
@@ -206,15 +210,13 @@ func TestV2_DirectEgress_IPRangeRefreshUpdatesDirectPolicies(t *testing.T) {
 	fetcher.SetCIDRs([]net.IPNet{*cidr1, *cidr2})
 	ipRangeReconciler.ReconcileNow(ctx)
 
-	// The relocated refresh loop patches the direct AGC + workload NPs with the
-	// new range — the direct-egress allowlist stays current. The reconciler shares the
-	// cache, so the read is taken as ReconcileNow returns and with no gateway reconcile
-	// since the quiet window: only the refresh can have written the new range.
-	var agcNP, workloadNP networkingv1.NetworkPolicy
+	// The read is taken as ReconcileNow returns, with no gateway reconcile since the
+	// quiet window, so only the refresh can have written the new range.
+	var agcNP, directNP networkingv1.NetworkPolicy
 	require.NoError(t, k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: "gw-agc"}, &agcNP))
-	require.NoError(t, k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: "gw-workload"}, &workloadNP))
-	assert.True(t, npHasGitHubCIDR(&agcNP, "1.2.3.0/24") && npHasGitHubCIDR(&workloadNP, "1.2.3.0/24") &&
-		npHasGitHubCIDR(&agcNP, "140.82.112.0/20") && npHasGitHubCIDR(&workloadNP, "140.82.112.0/20"),
+	require.NoError(t, k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: "gw-workload-direct"}, &directNP))
+	assert.True(t, npHasGitHubCIDR(&agcNP, "1.2.3.0/24") && npHasGitHubCIDR(&directNP, "1.2.3.0/24") &&
+		npHasGitHubCIDR(&agcNP, "140.82.112.0/20") && npHasGitHubCIDR(&directNP, "140.82.112.0/20"),
 		"IP refresh must patch the direct-egress NetworkPolicies with the new CIDR")
 	assert.Equal(t, last, reconciles.startedIn(ns), "no gateway reconcile may run between the quiet window and the read")
 }

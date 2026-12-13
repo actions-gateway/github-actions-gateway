@@ -72,7 +72,7 @@ func TestDirectEgressRulesStale_NeverFilledFirstProvisionDenies(t *testing.T) {
 	assert.Equal(t, metav1.ConditionTrue, cond.Status)
 	assert.Equal(t, gmcv2.ReasonRefreshNeverSucceeded, cond.Reason)
 	assert.Contains(t, cond.Message, `"gw-agc" carries no GitHub rule, so GitHub egress from the AGC is denied`)
-	assert.Contains(t, cond.Message, `"gw-workload" carries no GitHub rule, so GitHub egress from workers is denied`)
+	assert.Contains(t, cond.Message, `"gw-workload-direct" carries no GitHub rule, so GitHub egress from direct-mode workers is denied`)
 }
 
 // Never filled, policies already programmed (a GMC restart with no persisted ranges):
@@ -84,9 +84,9 @@ func TestDirectEgressRulesStale_NeverFilledPreservedRulesServe(t *testing.T) {
 	r.IPCache = &IPRangeCache{}
 	reconcileV2Gateway(t, r, "team-a", "gw")
 
-	var wnp networkingv1.NetworkPolicy
-	require.NoError(t, c.Get(context.Background(), types.NamespacedName{Namespace: "team-a", Name: "gw-workload"}, &wnp))
-	require.True(t, hasGitHubCIDREgress(&wnp, "140.82.112.0/20"), "precondition: the programmed rule was preserved")
+	var dnp networkingv1.NetworkPolicy
+	require.NoError(t, c.Get(context.Background(), types.NamespacedName{Namespace: "team-a", Name: "gw-workload-direct"}, &dnp))
+	require.True(t, hasGitHubCIDREgress(&dnp, "140.82.112.0/20"), "precondition: the programmed rule was preserved")
 
 	cond := egressRulesStale(t, c, ag)
 	assert.Equal(t, metav1.ConditionTrue, cond.Status)
@@ -102,12 +102,12 @@ func TestDirectEgressRulesStale_NeverFilledRecreatedPolicyNamed(t *testing.T) {
 	reconcileV2Gateway(t, r, "team-a", "gw")
 	r.IPCache = &IPRangeCache{}
 	require.NoError(t, c.Delete(context.Background(), &networkingv1.NetworkPolicy{
-		ObjectMeta: metav1.ObjectMeta{Namespace: "team-a", Name: "gw-workload"}}))
+		ObjectMeta: metav1.ObjectMeta{Namespace: "team-a", Name: "gw-workload-direct"}}))
 	reconcileV2Gateway(t, r, "team-a", "gw")
 
 	cond := egressRulesStale(t, c, ag)
 	assert.Equal(t, metav1.ConditionTrue, cond.Status)
-	assert.Contains(t, cond.Message, `"gw-workload" carries no GitHub rule`)
+	assert.Contains(t, cond.Message, `"gw-workload-direct" carries no GitHub rule`)
 	assert.NotContains(t, cond.Message, `"gw-agc"`)
 }
 

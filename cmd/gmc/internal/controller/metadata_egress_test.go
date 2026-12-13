@@ -114,8 +114,8 @@ func TestBuildNetworkPolicy_DeniesCloudMetadataServer(t *testing.T) {
 	// mode adds GitHub ipBlocks and is the shape most likely to grow an over-broad
 	// peer.
 	for _, np := range []*networkingv1.NetworkPolicy{
-		buildWorkloadNetworkPolicyV2(v2AG, githubCIDRs, false, nil),
-		buildWorkloadNetworkPolicyV2(v2Direct, githubCIDRs, true, nil),
+		buildWorkloadNetworkPolicyV2(v2AG, nil),
+		buildWorkloadNetworkPolicyV2(v2Direct, nil),
 		buildAGCNetworkPolicyV2(v2AG, []string{"10.0.0.0/24"}, githubCIDRs, false, nil),
 		buildAGCNetworkPolicyV2(v2Direct, []string{"10.0.0.0/24"}, githubCIDRs, true, nil),
 	} {
@@ -138,6 +138,14 @@ func TestBuildNetworkPolicy_DeniesCloudMetadataServer(t *testing.T) {
 			"%s no longer admits UDP/53 to the link-local block — the NodeLocal DNSCache peer "+
 				"(Q136) is gone, so the metadata assertions above prove nothing", np.Name)
 	}
+
+	// The direct-egress policy has no DNS rule to discriminate with, so a GitHub
+	// address it must admit stands in for it.
+	directNP := buildDirectEgressNetworkPolicyV2(v2Direct, githubCIDRs)
+	assert.False(t, egressAdmits(directNP, cloudMetadataIP, corev1.ProtocolTCP, 80))
+	assert.False(t, egressAdmits(directNP, cloudMetadataIP, corev1.ProtocolTCP, 443))
+	assert.True(t, egressAdmits(directNP, net.ParseIP("140.82.112.1"), corev1.ProtocolTCP, 443),
+		"%s no longer admits GitHub on 443, so the metadata assertions above prove nothing", directNP.Name)
 }
 
 // TestBuildAGCNetworkPolicyV2_EgressPeerOpensOnlyItsBlock: a tenant-authored peer at the

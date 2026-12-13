@@ -498,12 +498,9 @@ func (r *IPRangeReconciler) reconcileAll(ctx context.Context, log *slog.Logger) 
 		}
 	}
 
-	// v2 direct egress (§H.10): a v2 ActionsGateway with no defaultProxyRef
-	// egresses directly, and its AGC + workload NetworkPolicies carry the GitHub-CIDR
-	// allowlist instead of a proxy rule. That allowlist is derived from this same
-	// cache, so — like the proxy NetworkPolicies above — it must be refreshed when
-	// GitHub rotates ranges. Proxied gateways have no GitHub rule on these policies,
-	// so they are skipped.
+	// A v2 gateway with no defaultProxyRef (§H.10) carries this cache's GitHub ranges on
+	// its AGC and direct-egress NetworkPolicies, so they are refreshed like the proxy
+	// policies above; a proxied gateway's carry none.
 	var v2agList gmcv2.ActionsGatewayList
 	if err := r.List(ctx, &v2agList); err != nil {
 		log.Error("failed to list v2 ActionsGateways", "error", err)
@@ -515,7 +512,7 @@ func (r *IPRangeReconciler) reconcileAll(ctx context.Context, log *slog.Logger) 
 			continue
 		}
 		if v2ag.Spec.DefaultProxyRef != nil {
-			continue // proxied: AGC/workload NetworkPolicies carry no GitHub rule
+			continue // proxied: its NetworkPolicies carry no GitHub rule
 		}
 		if err := r.patchDirectEgressNetworkPolicies(ctx, v2ag, cidrs); err != nil {
 			log.Error("failed to patch direct-egress NetworkPolicies", "namespace", v2ag.Namespace, "name", v2ag.Name, "error", err)
@@ -524,8 +521,8 @@ func (r *IPRangeReconciler) reconcileAll(ctx context.Context, log *slog.Logger) 
 	return nil
 }
 
-// patchDirectEgressNetworkPolicies refreshes a direct-egress v2 ActionsGateway's AGC
-// and workload NetworkPolicy egress rules from the current CIDR set, so the
+// patchDirectEgressNetworkPolicies refreshes a direct-egress v2 ActionsGateway's AGC,
+// workload and direct-egress NetworkPolicy egress rules from the current CIDR set, so the
 // direct-egress GitHub allowlist stays current as GitHub rotates ranges. The
 // direct-mode analogue of patchEgressProxyNetworkPolicy. A
 // NetworkPolicy that does not exist yet (or is being removed) is skipped; the per-CR
@@ -554,7 +551,8 @@ func (r *IPRangeReconciler) patchDirectEgressNetworkPolicies(ctx context.Context
 	if err != nil {
 		return err
 	}
-	workloadNP := buildWorkloadNetworkPolicyV2(ag, cidrs, true, remoteProxies)
+	workloadNP := buildWorkloadNetworkPolicyV2(ag, remoteProxies)
+	directNP := buildDirectEgressNetworkPolicyV2(ag, cidrs)
 	agcNP := buildAGCNetworkPolicyV2(ag, r.APIServerCIDRs, cidrs, true, remoteProxies)
 	attributes, _, err := attributionEgress(ctx, r.Client, ag.Namespace, remoteProxies, time.Now())
 	if err != nil {
@@ -562,6 +560,9 @@ func (r *IPRangeReconciler) patchDirectEgressNetworkPolicies(ctx context.Context
 	}
 	if attributes {
 		applyAttributionEgress(workloadNP, agcNP, remoteProxies)
+	}
+	if err := patch(directNPNameV2(ag), directNP); err != nil {
+		return err
 	}
 	if err := patch(workloadNPNameV2(ag), workloadNP); err != nil {
 		return err

@@ -65,6 +65,7 @@ const AGCResourceSuffix = "-agc"
 const (
 	agcWorkerSuffix         = "-worker"
 	agcWorkloadNPSuffix     = "-workload"
+	agcDirectNPSuffix       = "-workload-direct"
 	agcMetricsTLSSuffix     = "-agc-metrics-tls"
 	agcMetricsClientSuffix  = "-agc-metrics-client"
 	agcMetricsMonitorSuffix = "-agc-metrics"
@@ -85,6 +86,10 @@ func workerSANameV2(ag *gmcv2.ActionsGateway) string { return ag.Name + agcWorke
 // stays the shared component=workload (§H.16 #1 is a naming change, not a policy
 // rewrite), so co-located gateways' workload pods share the same egress lockdown.
 func workloadNPNameV2(ag *gmcv2.ActionsGateway) string { return ag.Name + agcWorkloadNPSuffix }
+
+// directNPNameV2 is the per-gateway NetworkPolicy that opens GitHub to direct-mode
+// workers, present only while the gateway egresses directly.
+func directNPNameV2(ag *gmcv2.ActionsGateway) string { return ag.Name + agcDirectNPSuffix }
 
 // metricsTLSSecretNameV2 / metricsClientSecretNameV2 are the per-gateway metrics
 // mTLS server/scraper Secrets, with per-gateway cert SANs for the "<ag>-agc"
@@ -255,11 +260,10 @@ func buildAGCServiceMonitorV2(ag *gmcv2.ActionsGateway) *unstructured.Unstructur
 // EgressProxy pool in the namespace (a RunnerSet may name its own proxyRef) and
 // does not reach a coexisting v1 pool's pods.
 //
-// With direct set (no defaultProxyRef, §H.10) the policy also permits the GitHub
-// CIDRs on 443. The proxy rule stays, so a RunnerSet that sets its own proxyRef
-// under a direct gateway still reaches its proxy. Empty githubCIDRs (the IP-range
-// cache before its first fetch) omits the GitHub rule, fail-closed.
-func buildWorkloadNetworkPolicyV2(ag *gmcv2.ActionsGateway, githubCIDRs []net.IPNet, direct bool, remoteProxies []remoteProxy) *networkingv1.NetworkPolicy {
+// It carries no GitHub rule even for a direct gateway: its selector reaches every
+// gateway's workload pods in the namespace, proxied ones included, and NetworkPolicy
+// is additive. buildDirectEgressNetworkPolicyV2 carries that rule instead.
+func buildWorkloadNetworkPolicyV2(ag *gmcv2.ActionsGateway, remoteProxies []remoteProxy) *networkingv1.NetworkPolicy {
 	egress := []networkingv1.NetworkPolicyEgressRule{
 		dnsEgressRule(),
 		{
@@ -270,11 +274,6 @@ func buildWorkloadNetworkPolicyV2(ag *gmcv2.ActionsGateway, githubCIDRs []net.IP
 		},
 	}
 	egress = append(egress, remoteProxyEgressRules(remoteProxies)...)
-	if direct {
-		if rule, ok := githubCIDREgressRule(githubCIDRs); ok {
-			egress = append(egress, rule)
-		}
-	}
 	return &networkingv1.NetworkPolicy{
 		ObjectMeta: metav1.ObjectMeta{Name: workloadNPNameV2(ag), Namespace: ag.Namespace, Labels: v2GatewayLabels(ag)},
 		Spec: networkingv1.NetworkPolicySpec{
@@ -282,6 +281,41 @@ func buildWorkloadNetworkPolicyV2(ag *gmcv2.ActionsGateway, githubCIDRs []net.IP
 			PolicyTypes: []networkingv1.PolicyType{networkingv1.PolicyTypeEgress, networkingv1.PolicyTypeIngress},
 			Egress:      egress,
 			// No Ingress rules: PolicyTypeIngress with an empty rule set is default-deny.
+		},
+	}
+}
+
+// directEgressWorkerSelector selects the namespace's worker pods that may reach GitHub
+// directly. NotIn rather than In admits a worker with no egress-mode label, which an AGC
+// older than this GMC starts, so a direct-mode job running across the upgrade keeps
+// GitHub; a labelled Proxied worker and the AGC pod (no runner-set label) are never
+// selected.
+func directEgressWorkerSelector() metav1.LabelSelector {
+	return metav1.LabelSelector{
+		MatchLabels: map[string]string{labelComponent: componentWorkload},
+		MatchExpressions: []metav1.LabelSelectorRequirement{
+			{Key: labelRunnerSetOwner, Operator: metav1.LabelSelectorOpExists},
+			{Key: labelEgressMode, Operator: metav1.LabelSelectorOpNotIn, Values: []string{gmcv2.ProxyModeProxied}},
+		},
+	}
+}
+
+// buildDirectEgressNetworkPolicyV2 permits the GitHub CIDRs on 443 to direct-mode
+// workers (§H.10), for a gateway with no defaultProxyRef. It is egress-only and
+// additive to the workload policy, which supplies DNS, the proxy peers and the
+// ingress default-deny. Empty githubCIDRs (the IP-range cache before its first fetch)
+// builds a policy with no rule, fail-closed.
+func buildDirectEgressNetworkPolicyV2(ag *gmcv2.ActionsGateway, githubCIDRs []net.IPNet) *networkingv1.NetworkPolicy {
+	var egress []networkingv1.NetworkPolicyEgressRule
+	if rule, ok := githubCIDREgressRule(githubCIDRs); ok {
+		egress = append(egress, rule)
+	}
+	return &networkingv1.NetworkPolicy{
+		ObjectMeta: metav1.ObjectMeta{Name: directNPNameV2(ag), Namespace: ag.Namespace, Labels: v2GatewayLabels(ag)},
+		Spec: networkingv1.NetworkPolicySpec{
+			PodSelector: directEgressWorkerSelector(),
+			PolicyTypes: []networkingv1.PolicyType{networkingv1.PolicyTypeEgress},
+			Egress:      egress,
 		},
 	}
 }

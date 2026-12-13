@@ -201,7 +201,7 @@ See [ActionsGateway Reports EgressRulesStale](troubleshooting.md#actionsgateway-
 
 ### ActionsGatewayDirectEgressRulesStale
 
-**Page.** A v2 `ActionsGateway` with no `defaultProxyRef` reaches GitHub through the allowlist on its own AGC and workload `NetworkPolicies`, and that allowlist has not refreshed within the staleness window.
+**Page.** A v2 `ActionsGateway` with no `defaultProxyRef` reaches GitHub through the allowlist on its own AGC and direct-egress `NetworkPolicies`, and that allowlist has not refreshed within the staleness window.
 With reason `RefreshNeverSucceeded`, or a message saying the GMC serves no ranges, read the message before acting: a policy that keeps the rules it was last programmed with still reaches GitHub, and one named as carrying no GitHub rule denies it now.
 See [ActionsGateway Reports EgressRulesStale](troubleshooting.md#actionsgateway-reports-egressrulesstale).
 

@@ -19,6 +19,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Before upgrading to v2.0.0: every tenant namespace carries the actions-gateway.com labels](#before-upgrading-to-v200-every-tenant-namespace-carries-the-actions-gatewaycom-labels)
 - [Migration Notes](#migration-notes)
   - [Action required if you alert on or count exhausted retries for a set at `maxEvictionRetries: 0`: those disruptions move to the withheld counter](#action-required-if-you-alert-on-or-count-exhausted-retries-for-a-set-at-maxevictionretries-0-those-disruptions-move-to-the-withheld-counter)
+  - [Non-breaking: a direct-egress gateway's GitHub rule moves to its own NetworkPolicy](#non-breaking-a-direct-egress-gateways-github-rule-moves-to-its-own-networkpolicy)
   - [Non-breaking: a pool with failure attribution reissues its attribution certificates once](#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once)
   - [Non-breaking: an abandoned run's capacity wait survives an AGC restart](#non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart)
   - [Action required before v2.0.0: v2 is the storage version, and stored objects need rewriting](#action-required-before-v200-v2-is-the-storage-version-and-stored-objects-need-rewriting)
@@ -306,6 +307,19 @@ A set whose non-zero budget is spent still increments the exhausted counter, and
 If you counted lost jobs on sets at 0 from the exhausted counter, read the withheld counter with that reason instead.
 
 **Rolling back** returns those disruptions to the exhausted counter and the alert.
+
+### Non-breaking: a direct-egress gateway's GitHub rule moves to its own NetworkPolicy
+
+A gateway with no `defaultProxyRef` now carries its workers' GitHub allowlist on a new `<gateway>-workload-direct` NetworkPolicy rather than on `<gateway>-workload`, because the workload policy selects every gateway's workers in the namespace and so opened GitHub to proxied ones too (Q1378).
+Each worker pod now carries `actions-gateway.com/egress-mode: Direct` or `Proxied`, and the new policy selects the workers not labelled `Proxied`.
+
+A job running across the upgrade keeps GitHub.
+The GMC writes the new policy before it removes the rule from the workload policy, and a worker started by the previous AGC carries no label, which the new policy still selects.
+For the same reason a proxied worker started by the previous AGC can still reach GitHub directly until it exits; workers the upgraded AGC starts cannot.
+If you pin `agc.image` to an earlier release than the chart's, that holds for every worker until you move the pin.
+
+Anything that reads `<gateway>-workload` for the GitHub `ipBlock` peers, a script or a policy audit, should read `<gateway>-workload-direct` instead.
+Nothing needs doing otherwise.
 
 ### Non-breaking: a pool with failure attribution reissues its attribution certificates once
 

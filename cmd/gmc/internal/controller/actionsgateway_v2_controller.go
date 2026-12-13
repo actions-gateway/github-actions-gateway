@@ -89,7 +89,7 @@ import (
 
 // ActionsGatewayV2Reconciler reconciles a v2 ActionsGateway into the per-tenant
 // AGC control plane: the AGC Deployment/ServiceAccount/RoleBinding/Service, the
-// AGC and workload NetworkPolicies, the metrics mTLS Secrets, and the AGC's
+// AGC, workload and direct-egress NetworkPolicies, the metrics mTLS Secrets, and the AGC's
 // egress wiring through the resolved EgressProxy. Every child carries a
 // controller owner reference (§H.8).
 //
@@ -418,10 +418,9 @@ func (r *ActionsGatewayV2Reconciler) reconcileResources(ctx context.Context, ag 
 		return fmt.Errorf("AGC ServiceMonitor: %w", err)
 	}
 
-	// Direct egress (proxy == nil) adds the GitHub-CIDR allowlist to the AGC and
-	// workload NetworkPolicies so the AGC and workers reach GitHub directly; the proxied
-	// path leaves them reaching GitHub through the proxy (§H.10). Restriction is
-	// preserved in both modes — egress is never opened beyond DNS + GitHub (+ kube API).
+	// Direct egress (proxy == nil) adds the GitHub-CIDR allowlist to the AGC policy and
+	// to a policy selecting only direct-mode workers; proxied, both reach GitHub through
+	// the proxy (§H.10). Either way egress stays DNS + GitHub (+ kube API).
 	step("NetworkPolicies")
 	direct := proxy == nil
 	githubCIDRs := r.githubCIDRs()
@@ -433,7 +432,8 @@ func (r *ActionsGatewayV2Reconciler) reconcileResources(ctx context.Context, ag 
 	if err != nil {
 		return fmt.Errorf("resolve cross-namespace proxy grants: %w", err)
 	}
-	workloadNP := buildWorkloadNetworkPolicyV2(ag, githubCIDRs, direct, remoteProxies)
+	workloadNP := buildWorkloadNetworkPolicyV2(ag, remoteProxies)
+	directNP := buildDirectEgressNetworkPolicyV2(ag, githubCIDRs)
 	agcNP := buildAGCNetworkPolicyV2(ag, r.APIServerCIDRs, githubCIDRs, direct, remoteProxies)
 	attributes, _, err := attributionEgress(ctx, r.Client, ag.Namespace, remoteProxies, r.nowFunc()())
 	if err != nil {
@@ -442,14 +442,18 @@ func (r *ActionsGatewayV2Reconciler) reconcileResources(ctx context.Context, ag 
 	if attributes {
 		applyAttributionEgress(workloadNP, agcNP, remoteProxies)
 	}
-	// The IP-range cache is empty until IPRangeReconciler's first /meta fetch, so
-	// rebuilding a programmed policy from it would default-deny GitHub egress for
-	// the AGC and every worker until the fetch lands. Keep the existing egress
-	// instead; a policy not yet created is still created without the GitHub rule.
-	// An empty snapshot always means "not fetched yet": a fetch always yields ranges.
+	// An empty cache means no /meta fetch yet; keep programmed egress rather than blank
+	// GitHub until it lands. The workload policy is kept too: one an earlier GMC wrote
+	// carries the GitHub rule, which bridges direct workers until directNP is filled.
 	if direct && len(githubCIDRs) == 0 {
 		r.preserveExistingEgress(ctx, ag.Namespace, workloadNP)
 		r.preserveExistingEgress(ctx, ag.Namespace, agcNP)
+		r.preserveExistingEgress(ctx, ag.Namespace, directNP)
+	}
+	// directNP goes first so that, on a GMC upgrade, the GitHub rule is in place before
+	// the workload policy built by an earlier GMC loses it.
+	if err := r.applyOrPruneDirectEgressPolicy(ctx, ag, direct, directNP); err != nil {
+		return fmt.Errorf("direct-egress NetworkPolicy: %w", err)
 	}
 	if err := r.applyNetworkPolicy(ctx, ag, workloadNP); err != nil {
 		return fmt.Errorf("workload NetworkPolicy: %w", err)
@@ -729,6 +733,23 @@ func (r *ActionsGatewayV2Reconciler) applyService(ctx context.Context, ag *gmcv2
 		obj.Spec.Ports = desired.Spec.Ports
 		return nil
 	})
+}
+
+// applyOrPruneDirectEgressPolicy applies desired for a direct gateway and deletes any
+// left from a direct spell otherwise, so a gateway given a defaultProxyRef stops
+// opening GitHub to its workers.
+func (r *ActionsGatewayV2Reconciler) applyOrPruneDirectEgressPolicy(ctx context.Context, ag *gmcv2.ActionsGateway, direct bool, desired *networkingv1.NetworkPolicy) error {
+	if direct {
+		return r.applyNetworkPolicy(ctx, ag, desired)
+	}
+	var existing networkingv1.NetworkPolicy
+	if err := r.Get(ctx, types.NamespacedName{Namespace: desired.Namespace, Name: desired.Name}, &existing); err != nil {
+		return client.IgnoreNotFound(err)
+	}
+	if existing.Labels[gatewayComponentLabel] != ag.Name {
+		return nil
+	}
+	return client.IgnoreNotFound(r.Delete(ctx, &existing))
 }
 
 func (r *ActionsGatewayV2Reconciler) applyNetworkPolicy(ctx context.Context, ag *gmcv2.ActionsGateway, desired *networkingv1.NetworkPolicy) error {
@@ -1333,6 +1354,7 @@ func (r *ActionsGatewayV2Reconciler) reconcileDelete(ctx context.Context, ag *gm
 	del(&appsv1.Deployment{}, "Deployment", ns, agcNameV2(ag))
 	del(&corev1.Service{}, "Service", ns, agcNameV2(ag))
 	del(&networkingv1.NetworkPolicy{}, "NetworkPolicy", ns, agcNameV2(ag))
+	del(&networkingv1.NetworkPolicy{}, "NetworkPolicy", ns, directNPNameV2(ag))
 	// The workload NetworkPolicy is the only egress restriction on a worker pod, so it
 	// outlives every pod of this gateway's RunnerSets. The drain gate above
 	// cannot vouch for that: the counts reach zero when the AGC issues its deletes,

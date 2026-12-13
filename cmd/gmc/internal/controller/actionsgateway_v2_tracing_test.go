@@ -76,14 +76,14 @@ func TestTracingEgressRule(t *testing.T) {
 func TestTracingPeer_OpensTheAGCPolicyOnly(t *testing.T) {
 	ag := v2Gateway("gw", "team-a", "github-app", "shared")
 	before := buildAGCNetworkPolicyV2(ag, nil, nil, false, nil).Spec.Egress
-	workloadBefore := buildWorkloadNetworkPolicyV2(ag, nil, false, nil).Spec.Egress
+	workloadBefore := buildWorkloadNetworkPolicyV2(ag, nil).Spec.Egress
 
 	ag.Spec.Tracing = gmcv2.TracingConfig{Endpoint: tracingTestEndpoint, NetworkPolicy: collectorPeer()}
 	want, ok := tracingEgressRule(ag)
 	require.True(t, ok)
 
 	assert.Equal(t, append(before, want), buildAGCNetworkPolicyV2(ag, nil, nil, false, nil).Spec.Egress)
-	assert.Equal(t, workloadBefore, buildWorkloadNetworkPolicyV2(ag, nil, false, nil).Spec.Egress)
+	assert.Equal(t, workloadBefore, buildWorkloadNetworkPolicyV2(ag, nil).Spec.Egress)
 }
 
 // A CIDR collector on 443 has the exact shape of the GitHub rule, so reading the policy

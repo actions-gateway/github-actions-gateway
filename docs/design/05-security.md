@@ -151,6 +151,13 @@ This is a deliberate, reviewed trade and it splits the two properties the proxy 
 * It drops egress **identity** (per-tenant IP attribution): direct egress leaves a workload with no stable per-tenant source IP, surfaced explicitly as `proxyMode: Direct` plus an advisory `EgressUnattributed` condition so the operator sees the property they opted out of.
 * It does **not** drop egress **restriction**: the GMC still provisions the mandatory, on-by-default default-deny egress NetworkPolicy, now allowing **DNS (cluster DNS only) + the GitHub CIDR allowlist** for workers, plus the **kube API server** for the AGC — there is no proxy-less mode in which a worker or AGC can reach arbitrary internet, and the GMC's `IPRangeReconciler` keeps the direct-egress GitHub allowlist current as GitHub rotates ranges.
 
+**The direct-egress allowlist reaches direct-mode workers only.** The workload policy selects every gateway's workers in the namespace, and NetworkPolicy is additive, so the GitHub rule lives on a separate `<gateway>-workload-direct` policy that selects workers whose `actions-gateway.com/egress-mode` label, stamped by the AGC from the proxy the `RunnerSet` resolved, is not `Proxied`.
+A worker reporting `proxyMode: Proxied` therefore has no policy granting it GitHub, whether its namespace also holds a direct-egress gateway or its `RunnerSet` names a `proxyRef` under one.
+The selector is `NotIn [Proxied]` rather than `In [Direct]` so a worker started before the upgrade, which carries no label, keeps GitHub mid-job.
+The residual: while an AGC older than the GMC runs, its proxied workers carry no label either and stay selected.
+The chart sets the AGC image beside the GMC's, so a chart upgrade rolls each AGC and the residual lasts until the old AGC's last worker exits; an operator who pins `agc.image` to an older release keeps it until they move the pin.
+The selector constrains the pods the AGC builds; a principal that can create pods in the namespace can set these labels, as it can set `actions-gateway/component: workload` on any pod.
+
 Restriction stays mandatory and default-on; only **identity is the opt-in** (attach an `EgressProxy`).
 Defaulting off the *restriction* would be a security regression and is out of scope.
 The port-53 confinement below (DNS to cluster DNS only) is unchanged in direct mode; what direct egress removes is only the per-tenant *attribution* of the GitHub-bound leg, which is exactly the `EgressUnattributed`-flagged property.
