@@ -16,6 +16,12 @@
 # Adjust thresholds to match your environment. All metric names are emitted by
 # the controllers (see the Full Metrics Reference in observability.md);
 # controller_runtime_reconcile_errors_total is emitted by controller-runtime.
+#
+# The controllers create a counter's label set on its first increment, so
+# that series is first scraped at 1 and increase() alone never sees the count.
+# Where one count decides a rule, `(X unless last_over_time(X[1h] offset W))
+# or increase(X[W])` reads a series new within the window as its whole value.
+# deploy/monitoring/tests/ holds the promtool cases (`make promql-rules-test`).
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -72,7 +78,13 @@ spec:
         # Ticket: eviction budget exhausted — manual re-run required
         - alert: ActionsGatewayEvictionRetriesExhausted
           expr: |
-            increase(actions_gateway_eviction_retries_exhausted_total[5m]) > 0
+            (
+              (
+                actions_gateway_eviction_retries_exhausted_total
+                  unless last_over_time(actions_gateway_eviction_retries_exhausted_total[1h] offset 5m)
+              )
+              or increase(actions_gateway_eviction_retries_exhausted_total[5m])
+            ) > 0
           labels:
             severity: warning
           annotations:
@@ -84,12 +96,30 @@ spec:
         - alert: ActionsGatewayRetryCauseMisclassified
           expr: |
             (
-              sum by (namespace, runner_group, cause) (increase(actions_gateway_eviction_rerun_outcomes_total{result="failed"}[7d]))
+              sum by (namespace, runner_group, cause) (
+                (
+                  actions_gateway_eviction_rerun_outcomes_total{result="failed"}
+                    unless last_over_time(actions_gateway_eviction_rerun_outcomes_total{result="failed"}[1h] offset 7d)
+                )
+                or increase(actions_gateway_eviction_rerun_outcomes_total{result="failed"}[7d])
+              )
                 /
-              sum by (namespace, runner_group, cause) (increase(actions_gateway_eviction_rerun_outcomes_total[7d]))
+              sum by (namespace, runner_group, cause) (
+                (
+                  actions_gateway_eviction_rerun_outcomes_total
+                    unless last_over_time(actions_gateway_eviction_rerun_outcomes_total[1h] offset 7d)
+                )
+                or increase(actions_gateway_eviction_rerun_outcomes_total[7d])
+              )
             ) > 0.5
               and
-            sum by (namespace, runner_group, cause) (increase(actions_gateway_eviction_rerun_outcomes_total[7d])) >= 5
+            sum by (namespace, runner_group, cause) (
+              (
+                actions_gateway_eviction_rerun_outcomes_total
+                  unless last_over_time(actions_gateway_eviction_rerun_outcomes_total[1h] offset 7d)
+              )
+              or increase(actions_gateway_eviction_rerun_outcomes_total[7d])
+            ) >= 5
           for: 1h
           labels:
             severity: warning
@@ -101,7 +131,13 @@ spec:
         # Ticket: quota retry budget exhausted — manual re-run required
         - alert: ActionsGatewayQuotaRetriesExhausted
           expr: |
-            increase(actions_gateway_quota_retries_exhausted_total[5m]) > 0
+            (
+              (
+                actions_gateway_quota_retries_exhausted_total
+                  unless last_over_time(actions_gateway_quota_retries_exhausted_total[1h] offset 5m)
+              )
+              or increase(actions_gateway_quota_retries_exhausted_total[5m])
+            ) > 0
           labels:
             severity: warning
           annotations:
@@ -243,13 +279,21 @@ spec:
           expr: |
             (
               sum by (namespace, runner_set) (
-                rate(actions_gateway_scaleset_jobs_assigned_total[15m])
+                (
+                  actions_gateway_scaleset_jobs_assigned_total
+                    unless last_over_time(actions_gateway_scaleset_jobs_assigned_total[1h] offset 15m)
+                )
+                or increase(actions_gateway_scaleset_jobs_assigned_total[15m])
               ) > 0
             )
             unless
             (
               sum by (namespace, runner_set) (
-                rate(actions_gateway_scaleset_jobs_provisioned_total[15m])
+                (
+                  actions_gateway_scaleset_jobs_provisioned_total
+                    unless last_over_time(actions_gateway_scaleset_jobs_provisioned_total[1h] offset 15m)
+                )
+                or increase(actions_gateway_scaleset_jobs_provisioned_total[15m])
               ) > 0
             )
           for: 10m
@@ -357,7 +401,13 @@ spec:
             actions_gateway_scaleset_capacity_withheld{reason="capacity"} > 0
             and on (namespace, runner_set)
             (
-              increase(actions_gateway_scaleset_jobs_assigned_total[1h]) > 0
+              (
+                (
+                  actions_gateway_scaleset_jobs_assigned_total
+                    unless last_over_time(actions_gateway_scaleset_jobs_assigned_total[1h] offset 1h)
+                )
+                or increase(actions_gateway_scaleset_jobs_assigned_total[1h])
+              ) > 0
             )
           for: 30m
           labels:
@@ -408,7 +458,11 @@ spec:
         - record: actions_gateway:token_refresh_errors:rate1h
           expr: |
             sum by (namespace) (
-              increase(actions_gateway_token_refresh_errors_total[1h])
+              (
+                actions_gateway_token_refresh_errors_total
+                  unless last_over_time(actions_gateway_token_refresh_errors_total[1h] offset 1h)
+              )
+              or increase(actions_gateway_token_refresh_errors_total[1h])
             )
 
         # Scale-set provision success rate — fraction of provision attempts that
