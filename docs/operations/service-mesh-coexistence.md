@@ -152,6 +152,13 @@ spec:
 
 (Also confirmed in passing: the tenant namespace must carry `actions-gateway.com/tenant=managed` for the GMC to reconcile it at all — this is normal [tenant onboarding](tenant-onboarding.md), not mesh-specific, but a fresh meshed namespace created by hand will otherwise be refused by the GMC's namespace-PSA admission policy.)
 
+### Set allowProjectedTokens for an in-mesh namespace
+
+A sidecar injector adds a projected ServiceAccount token to every pod it injects, and from `v2.2.0` the chart's `agc-workload-guard` policy refuses a worker pod that carries one, so an in-mesh namespace gets no worker pods.
+Set `admissionPolicy.agcWorkloadGuard.allowProjectedTokens=true` on the chart.
+It applies to every gateway in the cluster and reopens a route for a compromised GMC to the token of any tenant ServiceAccount whose name ends in `-worker`; the [upgrade note](upgrade.md#action-required-if-worker-pods-are-meshed-set-allowprojectedtokens) has the detail.
+A namespace taken out of the mesh needs no change to the policy.
+
 ---
 
 ## Problem 1: sidecars strand worker slots

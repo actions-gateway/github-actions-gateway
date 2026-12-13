@@ -20,6 +20,8 @@ The three independently versioned components — GMC, AGC, and worker image — 
 - [Migration Notes](#migration-notes)
   - [Non-breaking: `maxEvictionRetries: 0` no longer force-cancels the run of a worker that never started](#non-breaking-maxevictionretries-0-no-longer-force-cancels-the-run-of-a-worker-that-never-started)
   - [Action required if you alert on or count exhausted retries for a set at `maxEvictionRetries: 0`: those disruptions move to the withheld counter](#action-required-if-you-alert-on-or-count-exhausted-retries-for-a-set-at-maxevictionretries-0-those-disruptions-move-to-the-withheld-counter)
+  - [Action required if worker pods are meshed: set allowProjectedTokens](#action-required-if-worker-pods-are-meshed-set-allowprojectedtokens)
+  - [Action required if a ServiceAccount of your own ends in -agc: its pod and Secret writes are now confined](#action-required-if-a-serviceaccount-of-your-own-ends-in--agc-its-pod-and-secret-writes-are-now-confined)
   - [Non-breaking: egress proxy pods no longer hold a ServiceAccount token, so every pool rolls once](#non-breaking-egress-proxy-pods-no-longer-hold-a-serviceaccount-token-so-every-pool-rolls-once)
   - [Non-breaking: a pool with failure attribution reissues its attribution certificates once](#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once)
   - [Non-breaking: a direct-egress gateway's GitHub rule moves to its own NetworkPolicy](#non-breaking-a-direct-egress-gateways-github-rule-moves-to-its-own-networkpolicy)
@@ -324,6 +326,39 @@ A set whose non-zero budget is spent still increments the exhausted counter, and
 If you counted lost jobs on sets at 0 from the exhausted counter, read the withheld counter with that reason instead.
 
 **Rolling back** returns those disruptions to the exhausted counter and the alert.
+
+### Action required if worker pods are meshed: set allowProjectedTokens
+
+The chart's new `agc-workload-guard` policy, shipped under `admissionPolicy.enabled`, refuses a worker pod that carries a projected ServiceAccount token (Q1483).
+The AGC never adds one, but a mutating webhook can: a service-mesh sidecar injector (Istio, Linkerd) or a cloud workload-identity webhook adds a projected token to every pod it injects.
+In a tenant namespace where one does, the AGC's worker pods are refused after the upgrade and jobs stop being picked up; the AGC logs the refusal, which begins `a gateway AGC service account may not create a pod that projects a ServiceAccount token`.
+
+A namespace opted out of the mesh, as [Running GAG Alongside a Service Mesh](service-mesh-coexistence.md#the-one-label-answer) recommends, needs nothing.
+For a meshed tenant namespace, set the value before upgrading:
+
+```bash
+helm upgrade actions-gateway <chart> --reuse-values \
+  --set admissionPolicy.agcWorkloadGuard.allowProjectedTokens=true
+```
+
+The setting applies to every gateway in the cluster, and it reopens a route the policy otherwise closes: a compromised GMC can then reach the token of any tenant ServiceAccount whose name ends in `-worker`.
+Check for those with the command in [the next note](#action-required-if-a-serviceaccount-of-your-own-ends-in--agc-its-pod-and-secret-writes-are-now-confined).
+
+### Action required if a ServiceAccount of your own ends in `-agc`: its pod and Secret writes are now confined
+
+The chart's new `agc-workload-guard` policy, shipped under `admissionPolicy.enabled`, treats every ServiceAccount whose name ends in `-agc` as a gateway's AGC, in every namespace (Q1483).
+Such an account may create pods only as `<prefix>-worker` with `automountServiceAccountToken: false`, may not change a pod's spec, and may not write a `kubernetes.io/service-account-token` Secret.
+The AGCs the GMC provisions already work within those limits, so gateways need nothing.
+
+Before upgrading, list the ServiceAccounts the rule binds, and the `*-worker` ones whose pods an `*-agc` may create:
+
+```bash
+kubectl get serviceaccounts --all-namespaces --no-headers | awk '$2 ~ /-(agc|worker)$/'
+```
+
+A gateway's own is named `<ActionsGateway name>-agc`, in the gateway's namespace.
+Rename any other `*-agc` that creates pods or token Secrets; otherwise those writes are refused with a message beginning `a gateway AGC service account may`.
+A gateway's worker is named `<ActionsGateway name>-worker`; rename any other `*-worker` that holds permissions, since a pod an `*-agc` creates may run as it.
 
 ### Non-breaking: egress proxy pods no longer hold a ServiceAccount token, so every pool rolls once
 

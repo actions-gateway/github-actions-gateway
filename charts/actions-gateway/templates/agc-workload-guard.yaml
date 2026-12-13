@@ -1,0 +1,89 @@
+{{- if .Values.admissionPolicy.enabled }}
+# ValidatingAdmissionPolicy that bounds what a gateway's AGC ServiceAccount
+# (<gateway>-agc) can do with agc-tenant-role, so neither a compromised AGC nor a
+# compromised GMC running code as one can reach another ServiceAccount's token.
+# Threat model and residuals: docs/design/05-security.md §5.1.
+#
+# It refuses, for any ServiceAccount whose name ends in -agc:
+#   - creating a pod that runs as anything but the gateway's worker ServiceAccount
+#     (<gateway>-worker) with automountServiceAccountToken false, or that projects a
+#     ServiceAccount token, unless admissionPolicy.agcWorkloadGuard.allowProjectedTokens
+#     is set;
+#   - changing a pod's spec, which would let it swap the image of a pod already
+#     holding a tenant's token;
+#   - writing a kubernetes.io/service-account-token Secret.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ include "actions-gateway.namePrefix" . }}-agc-workload-guard
+  labels:
+    {{- include "actions-gateway.labels" . | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods", "secrets"]
+  matchConditions:
+    # Matched on the name alone, in every namespace: a namespace unmarked after the
+    # AGC started keeps the AGC running, so a namespace gate would release it.
+    - name: only-agc-service-accounts
+      expression: "request.userInfo.username.startsWith('system:serviceaccount:') && request.userInfo.username.endsWith('-agc')"
+  variables:
+    - name: agcName
+      expression: "request.userInfo.username.substring(request.userInfo.username.lastIndexOf(':') + 1)"
+    - name: workerServiceAccount
+      expression: "variables.agcName.substring(0, size(variables.agcName) - size('-agc')) + '-worker'"
+    - name: isPodCreate
+      expression: "request.resource.resource == 'pods' && request.operation == 'CREATE'"
+    - name: isPodUpdate
+      expression: "request.resource.resource == 'pods' && request.operation == 'UPDATE'"
+    - name: podServiceAccounts
+      expression: >-
+        [has(object.spec.serviceAccountName) ? object.spec.serviceAccountName : '',
+        has(object.spec.serviceAccount) ? object.spec.serviceAccount : '']
+    - name: runsAsWorker
+      expression: >-
+        variables.podServiceAccounts.exists(n, n == variables.workerServiceAccount) &&
+        variables.podServiceAccounts.all(n, n == '' || n == variables.workerServiceAccount) &&
+        has(object.spec.automountServiceAccountToken) &&
+        object.spec.automountServiceAccountToken == false
+    # A mesh sidecar injector adds a projected token to every worker pod, so meshed
+    # installs set the chart's allowProjectedTokens, which reopens a route: §5.1.
+    - name: allowProjectedTokens
+      expression: {{ .Values.admissionPolicy.agcWorkloadGuard.allowProjectedTokens | toString | quote }}
+    - name: projectsServiceAccountToken
+      expression: >-
+        has(object.spec.volumes) &&
+        object.spec.volumes.exists(v, has(v.projected) && has(v.projected.sources) &&
+        v.projected.sources.exists(s, has(s.serviceAccountToken)))
+    - name: isServiceAccountTokenSecretWrite
+      expression: >-
+        request.resource.resource == 'secrets' && has(object.type) &&
+        object.type == 'kubernetes.io/service-account-token'
+  validations:
+    - expression: "!variables.isPodCreate || variables.runsAsWorker"
+      messageExpression: "'a gateway AGC service account may only create pods that run as its worker ServiceAccount ' + variables.workerServiceAccount + ' with automountServiceAccountToken false; namespace ' + request.namespace"
+      reason: Forbidden
+    - expression: "!variables.isPodCreate || variables.allowProjectedTokens || !variables.projectsServiceAccountToken"
+      messageExpression: "'a gateway AGC service account may not create a pod that projects a ServiceAccount token unless admissionPolicy.agcWorkloadGuard.allowProjectedTokens is set; namespace ' + request.namespace"
+      reason: Forbidden
+    - expression: "!variables.isPodUpdate || object.spec == oldObject.spec"
+      messageExpression: "'a gateway AGC service account may not change the spec of pod ' + request.namespace + '/' + request.name"
+      reason: Forbidden
+    - expression: "!variables.isServiceAccountTokenSecretWrite"
+      messageExpression: "'a gateway AGC service account may not write a Secret of type kubernetes.io/service-account-token; namespace ' + request.namespace"
+      reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ include "actions-gateway.namePrefix" . }}-agc-workload-guard-binding
+  labels:
+    {{- include "actions-gateway.labels" . | nindent 4 }}
+spec:
+  policyName: {{ include "actions-gateway.namePrefix" . }}-agc-workload-guard
+  validationActions: [Deny]
+{{- end }}

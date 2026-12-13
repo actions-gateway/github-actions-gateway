@@ -79,7 +79,13 @@
     },
     "admissionPolicy": {
       "type": "object",
-      "properties": { "enabled": { "type": "boolean" } }
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "agcWorkloadGuard": {
+          "type": "object",
+          "properties": { "allowProjectedTokens": { "type": "boolean" } }
+        }
+      }
     },
     "certManager": {
       "type": "object",

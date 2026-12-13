@@ -278,7 +278,7 @@ def render():
     for path, name, rate, denied in WEBHOOKS:
         L.append(f'controller_runtime_webhook_requests_total{{webhook="{path}",code="200"}} {counter_total(rate, elapsed)}')
         L.append(f'apiserver_admission_webhook_rejection_count{{name="{name}",type="validating",operation="CREATE",error_type="no_error",rejection_code="403"}} {counter_total(denied, elapsed)}')
-    for policy in ("gmc-tenant-resource-guard", "gmc-priorityclass-allowlist-guard"):
+    for policy in ("gmc-tenant-resource-guard", "gmc-priorityclass-allowlist-guard", "gmc-agc-workload-guard"):
         L.append(f'apiserver_validating_admission_policy_check_total{{policy="{policy}",policy_binding="{policy}-binding",error_type="no_error",enforcement_action="deny"}} {counter_total(0.01, elapsed)}')
 
     # Build metadata, read by the tenant version panel and the platform

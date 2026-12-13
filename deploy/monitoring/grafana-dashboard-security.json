@@ -173,12 +173,12 @@
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "gridPos": { "h": 7, "w": 12, "x": 0, "y": 19 },
       "id": 11,
-      "description": "Verdicts the apiserver recorded for the four shipped ValidatingAdmissionPolicies (namespace-psa-guard, namespace-security-profile-guard, priorityclass-allowlist-guard, tenant-resource-guard), split by the enforcement action the binding took: deny is a rejected write, audit and warn are a failed validation the binding let through, and allow is an evaluation error (a policy that failed to compile or ran out of budget) admitted under failurePolicy Ignore. The apiserver never increments this counter for a validation that simply passed, so the series is the record of what the policies refused or could not evaluate, not a request count. Requires the apiserver scrape (kube-prometheus-stack scrapes it by default). The policy name is matched on its suffix because the chart prefixes it with the release's namePrefix.",
+      "description": "Verdicts the apiserver recorded for the five shipped ValidatingAdmissionPolicies (namespace-psa-guard, namespace-security-profile-guard, priorityclass-allowlist-guard, tenant-resource-guard, agc-workload-guard), split by the enforcement action the binding took: deny is a rejected write, audit and warn are a failed validation the binding let through, and allow is an evaluation error (a policy that failed to compile or ran out of budget) admitted under failurePolicy Ignore. The apiserver never increments this counter for a validation that simply passed, so the series is the record of what the policies refused or could not evaluate, not a request count. Requires the apiserver scrape (kube-prometheus-stack scrapes it by default). The policy name is matched on its suffix because the chart prefixes it with the release's namePrefix.",
       "fieldConfig": { "defaults": { "unit": "ops", "custom": { "fillOpacity": 10 } }, "overrides": [] },
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "${datasource}" },
-          "expr": "sum by (policy, enforcement_action) (rate(apiserver_validating_admission_policy_check_total{policy=~\".*-(namespace-psa-guard|namespace-security-profile-guard|priorityclass-allowlist-guard|tenant-resource-guard)\"}[5m]))",
+          "expr": "sum by (policy, enforcement_action) (rate(apiserver_validating_admission_policy_check_total{policy=~\".*-(namespace-psa-guard|namespace-security-profile-guard|priorityclass-allowlist-guard|tenant-resource-guard|agc-workload-guard)\"}[5m]))",
           "legendFormat": "{{policy}} {{enforcement_action}}",
           "refId": "A"
         }

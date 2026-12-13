@@ -246,15 +246,23 @@ certManager:
   # Validity (days) of the self-signed cert when certManager.enabled=false.
   selfSignedCertDurationDays: 3650
 
-# admissionPolicy ships three ValidatingAdmissionPolicies: namespace-psa-guard
+# admissionPolicy ships five ValidatingAdmissionPolicies: namespace-psa-guard
 # and tenant-resource-guard confine the GMC's cluster-wide write grants to marked
-# tenant namespaces, and priorityclass-allowlist-guard backstops the PriorityClass
+# tenant namespaces, namespace-security-profile-guard guards a tenant namespace's
+# security-profile label, priorityclass-allowlist-guard backstops the PriorityClass
 # allowlist on runnersets/runnertemplates writes that bypass the GMC webhooks
 # (design Appendix G §G.7) — its allowlist parameter is the PriorityClassAllowlist
-# CR rendered from allowedPriorityClasses above. ON by
+# CR rendered from allowedPriorityClasses above — and agc-workload-guard confines
+# what a gateway's AGC ServiceAccount can do with pods and Secrets. ON by
 # default (secure-by-default).
 admissionPolicy:
   enabled: true
+  agcWorkloadGuard:
+    # Admit a projected ServiceAccount token on a pod an AGC creates. Set it only
+    # where a service mesh injects a sidecar into worker pods. It lets a
+    # compromised GMC reach the token of any tenant ServiceAccount named *-worker:
+    # docs/operations/service-mesh-coexistence.md.
+    allowProjectedTokens: false
 
 # resources for the GMC controller-manager container. Defaults match the
 # kustbase; tune for large clusters.
