@@ -2849,10 +2849,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#decisions-still-open" class="md-nav__link">
+  <a href="#the-oom-reporter-riders" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Decisions still open
+        The oom-reporter riders
       
     </span>
   </a>
@@ -2982,6 +2982,24 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 <td>🔲 blocked on <code>v2.1.0</code> and a dogfood reproduction of its own</td>
 </tr>
 <tr>
+<td><a href="../../queue/Q1468/">Q1468</a></td>
+<td>Count an out-of-memory kill whose reason wait expires</td>
+<td>rides</td>
+<td>🔲 open</td>
+</tr>
+<tr>
+<td><a href="../../queue/Q1457/">Q1457</a></td>
+<td>Fail a reason the oom-reporter writes that the AGC does not know</td>
+<td>rides</td>
+<td>🔲 open</td>
+</tr>
+<tr>
+<td><a href="../../queue/Q1459/">Q1459</a></td>
+<td>Name the oom-reporter's socket, interval and namespace flags alike</td>
+<td>rides</td>
+<td>🔲 open</td>
+</tr>
+<tr>
 <td><a href="../../queue/Q1378/">Q1378</a></td>
 <td>Direct-egress gateway's workload policy opens GitHub to proxied workers</td>
 <td><code>2.2-gate</code></td>
@@ -3068,11 +3086,10 @@ Q1378, Q1437, Q1373 and Q1334 gate <a href="#q1378-q1437-q1373-and-q1334">for th
 </ul>
 <p>Every confirmed finding is low severity.
 Q1379 and Q1344 cannot be built until their design choice is made, Q1384's fix renames objects operators may see, and Q1350 and Q1396 start with a measurement, so none of them gates.</p>
-<h2 id="decisions-still-open">Decisions still open<a class="headerlink" href="#decisions-still-open" title="Permanent link">&para;</a></h2>
-<ul>
-<li><strong>Q1457 and Q1459, which #2541 files, join the ledger as riders once it merges.</strong> The open part is whether Q1459's flag renames ship here.
-  Each release that ships the reporter without them is one more release whose spellings the aliases have to cover.</li>
-</ul>
+<h2 id="the-oom-reporter-riders">The oom-reporter riders<a class="headerlink" href="#the-oom-reporter-riders" title="Permanent link">&para;</a></h2>
+<p>Q1457, Q1459 and Q1468 joined the ledger as riders on 2026-12-13.
+Q1459's flag renames ship here if they land: each release that ships the reporter without them is one more release whose spellings the aliases have to cover, and only the chart passes those flags.
+Q1468 is the "follow" half of the headline for the out-of-memory class: an expired reason wait reads today exactly like a gateway with no reporter.</p>
 
 
 
