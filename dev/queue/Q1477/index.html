@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1255/">
+        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1477/">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>Make increase()-based alerts see a lazily created counter's first count - GitHub Actions Gateway</title>
+        <title>Count a counter reset that lands between the alert window and an hour - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#make-increase-based-alerts-see-a-lazily-created-counters-first-count" class="md-skip">
+        <a href="#count-a-counter-reset-that-lands-between-the-alert-window-and-an-hour" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Make increase()-based alerts see a lazily created counter's first count
+              Count a counter reset that lands between the alert window and an hour
             
           </span>
         </div>
@@ -2733,12 +2733,13 @@
   
 
 
-<h1 id="make-increase-based-alerts-see-a-lazily-created-counters-first-count">Make increase()-based alerts see a lazily created counter's first count<a class="headerlink" href="#make-increase-based-alerts-see-a-lazily-created-counters-first-count" title="Permanent link">&para;</a></h1>
-<p>Several alerts in <code>deploy/monitoring/prometheusrule.yaml</code> fire on <code>increase(&lt;counter&gt;[window]) &gt; 0</code>, among them <code>ActionsGatewayEvictionRetriesExhausted</code>, and the counters behind them are created the first time the AGC increments a label set (<code>WithLabelValues</code> at the write site, <code>cmd/agc/internal/provisioner/eviction.go</code> for that one).
-Prometheus computes <code>increase()</code> from samples inside the window, so a series whose first scraped sample is already 1 has no earlier sample to rise from, and its first event may read as no increase at all: a set's first exhausted budget would not page.
-The retry-class misclassification alert Q1245 adds has the same shape with a five-re-run floor, where five failed re-runs spread over two series could read as about three and hold the alert silent at a 100% failure rate.
-This is the independent reviewer's reading of the Q1245 review, unmeasured: no <code>promtool</code> is installed here, so no rule test has shown the missed count, and the affected list above is from reading the rule file, not from a run.
-Measure first, with a <code>promtool test rules</code> case that scrapes a counter appearing at 1, then fix whichever alerts it confirms: initialise each label set at 0 when the AGC learns of it, or rewrite the expression to count a series' appearance.</p>
+<h1 id="count-a-counter-reset-that-lands-between-the-alert-window-and-an-hour">Count a counter reset that lands between the alert window and an hour<a class="headerlink" href="#count-a-counter-reset-that-lands-between-the-alert-window-and-an-hour" title="Permanent link">&para;</a></h1>
+<p>An AGC container restart in place keeps the series' labels and resets the counter, so its next increment arrives as 1 below an older value.
+Where the old samples sit more than the rule's window <code>W</code> but under an hour before that, the rules Q1255 rewrote still miss it: <code>increase(X[W])</code> holds only the new samples, and <code>X unless last_over_time(X[1h] offset W)</code> sees the old ones and drops the series.
+That was true before Q1255 too.
+The reviewer of #2572 measured on promtool 3.17.0 that adding <code>or (X &lt; last_over_time(X[1h] offset W))</code> makes <code>ActionsGatewayEvictionRetriesExhausted</code> fire on this case with the existing <code>deploy/monitoring/tests/</code> suite still green; the other five rules are unmeasured.
+The added branch does not lengthen firing: <code>last_over_time</code> takes the latest sample, so once post-reset samples enter the offset range it goes false, about <code>W</code> after the reset (promtool 3.17.0, input <code>3x30 _x20 1x90</code> at <code>W=5m</code>: fires at 53m, silent at 58m and 80m).
+Add a promtool case for the reset beside the fix, and measure how often an AGC container restarts in place on dogfood, since that says how often a first exhaustion goes unpaged today.</p>
 
 
 

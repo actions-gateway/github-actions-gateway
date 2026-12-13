@@ -3350,14 +3350,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>Under <code>Binpack</code> the out-of-memory class raises the memory request with the limit, and nothing asks whether any node can hold the raised …</td>
 </tr>
 <tr>
-<td><a href="Q1255/">Q1255</a></td>
-<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/monitoring/prometheusrule.yaml">Make increase()-based alerts see a lazily created counter's first count</a></td>
-<td><code>debt</code> <code>bug</code> <code>2.2-gate</code></td>
-<td>🔲</td>
-<td>S</td>
-<td>Several alerts in <code>deploy/monitoring/prometheusrule.yaml</code> fire on <code>increase(&lt;counter&gt;[window]) &gt; 0</code>, among them …</td>
-</tr>
-<tr>
 <td><a href="Q1243/">Q1243</a></td>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/agent/pr-mergeability-watch.py">Mergeability watch: test the eviction exit, settle timeout and re-arm</a></td>
 <td><code>debt</code> <code>retro</code></td>
@@ -5028,6 +5020,22 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>💤</td>
 <td>M</td>
 <td><strong>Decision:</strong> a major release that may break Event reasons (v3) is being planned.</td>
+</tr>
+<tr>
+<td><a href="Q1471/">Q1471</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/monitoring/grafana-dashboard-tenant.json">Count a lazily created counter's first increment in the dashboards</a></td>
+<td><code>debt</code> <code>bug</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>The shipped dashboards read counters through a bare <code>increase(X[w])</code>, and the AGC creates a counter's label set on its first increment, so …</td>
+</tr>
+<tr>
+<td><a href="Q1477/">Q1477</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/monitoring/prometheusrule.yaml">Count a counter reset that lands between the alert window and an hour</a></td>
+<td><code>debt</code> <code>bug</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>An AGC container restart in place keeps the series' labels and resets the counter, so its next increment arrives as 1 below an older value.</td>
 </tr>
 </tbody>
 </table>

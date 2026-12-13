@@ -2946,10 +2946,10 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 <td>🔲 open</td>
 </tr>
 <tr>
-<td><a href="../../queue/Q1255/">Q1255</a></td>
+<td>Q1255</td>
 <td>Make <code>increase()</code>-based alerts see a lazily created counter's first count</td>
 <td><code>2.2-gate</code></td>
-<td>🔲 open; measure with a <code>promtool</code> rule test first</td>
+<td>✅ landed: measured on promtool 3.17.0, six rules missed a new series' first count; promtool cases in <code>deploy/monitoring/tests/</code> now pin each one</td>
 </tr>
 <tr>
 <td><a href="../../queue/Q1431/">Q1431</a></td>

@@ -8836,6 +8836,12 @@ It runs four checks, because the artifacts can be wrong in four ways that all re
 The dashboards are appliable by the same argument as the rule file, since their README tells an operator to import them, and a panel whose query does not parse shows an error where a number should be.
 The mirror check is why this is a Go program rather than <code>promtool</code>, which validates expressions and nothing else, cannot read a PrometheusRule (it wants a top-level <code>groups:</code>, not <code>spec.groups</code>), and would need <code>yq</code> or <code>python3</code> with PyYAML on <code>PATH</code> to extract the spec first; reading the YAML in Go costs one dependency the module already had.
 Every set comparison is asserted in both directions: a rule shipped but undocumented and a rule documented but unshipped are both drift, and the second is a rule the docs describe that no operator ever receives.</p>
+<p>Parsing says nothing about when a rule fires, which is what <code>make promql-rules-test</code> asks.
+It runs <code>promtool test rules</code> over <a href="https://github.com/actions-gateway/github-actions-gateway/tree/main/deploy/monitoring/tests"><code>deploy/monitoring/tests/</code></a>, whose cases feed series to the shipped rules and assert which alerts fire and what the recording rules record: <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/manifest/check-promql-rules.sh"><code>check-promql-rules.sh</code></a> extracts the CR's <code>spec.groups</code> with <code>awk</code>, so promtool needs no <code>yq</code>.
+That makes it an <code>extended</code>-tier tool (<code>scripts/ci/check-tools.sh promtool</code>; <code>brew install prometheus</code> ships it), so the target is not in <code>make check</code>, and CI's <code>promql</code> job installs the pinned release and runs it.
+Run it whenever you change a rule's expression.
+These tests are promtool rather than Go beside <code>promqlcheck</code> because Prometheus's rule-test harness (<code>promql/promqltest</code>) needs the whole query engine and TSDB: vendoring it grew <code>devtools/vendor</code> from 16 MB to 40 MB and pulled in the AWS, Azure and GCP SDKs, measured against Prometheus v0.313.2.
+The first cases pin the counter-creation trap: the controllers create a counter's label set on its first increment, so a rule built on a bare <code>increase()</code> never sees that series' first count (promtool 3.17.0 showed six rules missing it).</p>
 
 
 
