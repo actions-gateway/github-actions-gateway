@@ -173,7 +173,31 @@ func TestAbandonedWait_SurvivesARestart(t *testing.T) {
 	assert.Equal(t, 1, reruns, "a wait is fired by one process")
 }
 
-// TestAbandonedWait_ExpiryAfterARestartIsAnEvent: a wait adopted by a restarted AGC and
+// TestAbandonedWait_AUsersCancelWhileParkedStands: a user who re-runs the run and cancels
+// that attempt while the wait is parked is not undone by the AGC that adopts it.
+func TestAbandonedWait_AUsersCancelWhileParkedStands(t *testing.T) {
+	ctx := context.Background()
+	f := newAbandonedWaitFixture(t)
+	f.abandon(f.newP())
+
+	f.api.mu.Lock()
+	f.api.attempt, f.api.cancelled = 2, true
+	f.api.mu.Unlock()
+
+	after := f.newP()
+	require.NoError(t, after.AdoptPendingReruns(ctx, f.target))
+	f.clock.advance(time.Minute)
+	f.placeWorker(t, "bound")
+	f.clock.advance(time.Minute)
+	sweepAndWait(t, after, ctx, 1)
+
+	_, reruns := f.api.counts()
+	assert.Zero(t, reruns, "the user's cancel of attempt 2 stands")
+	assert.Equal(t, 1.0, testutil.ToFloat64(after.Metrics.EvictionRerunWithheld.WithLabelValues(
+		"team-a", "gpu", recoveryCauseAbandoned, rerunWithheldReasonRunCancelled)))
+}
+
+// TestAbandonedWait_ExpiryAfterARestartIsAnEvent:a wait adopted by a restarted AGC and
 // never released by a placed worker ends with a Warning Event naming the run.
 func TestAbandonedWait_ExpiryAfterARestartIsAnEvent(t *testing.T) {
 	ctx := context.Background()
