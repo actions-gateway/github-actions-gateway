@@ -3800,9 +3800,9 @@ That is the only way to make the drain the cause of the pod's removal at this ti
 A worker running the real runner image against fakegithub exits on its own within seconds, because fakegithub's synthetic payload is not a job the runner can execute, so a drain aimed at it would land on a pod that had already failed and "no rerun fired" would be measuring the runner's exit.
 The cost is that the spec does not exercise the wrapper's SIGTERM relay, because there is no live container to signal; the wrapper's unit tests cover that half, and its end-to-end form needs a real GitHub job.
 
-**`E2E_AGC_WorkerPreemption` backs the oversubscription claim end to end**: a worker displaced by a higher `priorityTiers` tier gets its run re-run with no human in the loop.
-The scheduler deletes its victim rather than producing `PodFailed`/`Evicted`, so recovery is keyed on the `DisruptionTarget` condition ([design](../design/04-operational-flows.md#worker-pod-eviction-and-auto-retry)) and the spec asserts exactly one re-run.
-Its victim is held `Pending` and never starts, so the AGC force-cancels the run first and re-runs it only once the spec frees the slot and a worker of the set is placed again.
+**`E2E_AGC_WorkerPreemption` measures the scheduler's half of the oversubscription claim**: a worker displaced by a higher `priorityTiers` tier is deleted, never `PodFailed`/`Evicted`, and carries the `DisruptionTarget` condition recovery keys on ([design](../design/04-operational-flows.md#worker-pod-eviction-and-auto-retry)).
+Its victim is held `Pending` and never starts, so the spec asserts the run is force-cancelled and not re-run while the displacing pod holds the slot.
+The re-run once capacity returns is pinned by the provisioner's unit tests only; driving it here needs fakegithub to end a force-cancelled job's assignment ([Q1484](../queue/Q1484.md)).
 Its never-Evicted assertion stays: if it fails, the spec is no longer measuring the scheduler's path.
 The preemption is forced through a custom **extended resource**, one unit on one node, which both the worker and the displacing pod request.
 Node CPU and memory are the obvious contended resources and the wrong ones, because how much of a kind node is free depends on everything else the suite has running, so a preemption forced that way races the rest of the cluster.
