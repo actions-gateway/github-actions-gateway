@@ -539,7 +539,7 @@ func TestRecoverScaleSetWorkers_RerunsThePreemptedRun(t *testing.T) {
 
 	done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 
 	require.Equal(t, int64(1), rerunCount.Load(), "the preempted run must be re-run exactly once")
 	select {
@@ -577,7 +577,7 @@ func TestRecoverScaleSetWorkers_PreemptionIsAtMostOnce(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 		require.NoError(t, err)
-		<-done
+		releaseRecovery(t, ctx, p, done)
 	}
 
 	assert.Equal(t, int64(1), rerunCount.Load(),
@@ -599,7 +599,7 @@ func TestRecoverScaleSetWorkers_DeleteWithoutTerminalPhaseIsNotRecovered(t *test
 
 	done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 
 	assert.Equal(t, int64(0), rerunCount.Load(),
 		"a deletion with no terminal phase must not be re-run automatically")
@@ -616,7 +616,7 @@ func TestRecoverScaleSetWorkers_RerunsTheDrainedRun(t *testing.T) {
 
 	done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 
 	require.Equal(t, int64(1), rerunCount.Load(), "the drained run must be re-run exactly once")
 	select {
@@ -652,7 +652,7 @@ func TestRecoverScaleSetWorkers_ReaperDeletionIsNotRecovered(t *testing.T) {
 
 	done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 
 	assert.Equal(t, int64(0), rerunCount.Load(),
 		"the reaper's own deletions must never trigger a re-run")

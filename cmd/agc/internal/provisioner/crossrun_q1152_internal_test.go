@@ -64,7 +64,7 @@ func TestRecoverEvictedScaleSetWorkers_RerunsTheRunItsRunnerStarted(t *testing.T
 
 	done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 
 	require.Equal(t, int64(1), rerunCount.Load())
 	assert.Equal(t, []string{"/repos/myorg/repo-b/actions/runs/222/rerun-failed-jobs"}, reruns(paths),
@@ -84,7 +84,7 @@ func TestMarkScaleSetJobStarted_DropsAnotherJobsIdentityWhenTheStartCarriesNone(
 
 	done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 
 	assert.Equal(t, int64(0), rerunCount.Load(), "run 111 lost nothing on this worker and must not be re-run")
 	assert.Contains(t, target.events, "EvictionRecoveryIdentityUnknown")
@@ -103,7 +103,7 @@ func TestMarkScaleSetJobStarted_KeepsTheAssignedIdentityOnTheMintedWorker(t *tes
 
 	done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 
 	assert.Equal(t, []string{"/repos/myorg/repo-a/actions/runs/111/rerun-failed-jobs"}, reruns(paths))
 }
@@ -121,7 +121,7 @@ func TestRecoverOrphanedScaleSetWorkers_SparesAJobRunningOnAnotherWorker(t *test
 		{JobID: "job-b", Owner: "myorg", Repository: "repo-b", RunID: "222"},
 	})
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 
 	assert.Equal(t, int64(0), rerunCount.Load(), "job-b is running; re-running its run would be the retry loop")
 	assert.NotContains(t, target.events, "OrphanedWorkerRecovered")
@@ -140,7 +140,7 @@ func TestRecoverOrphanedScaleSetWorkers_RecoversAJobWhoseNamesakeRunsAnother(t *
 		{JobID: "job-a", Owner: "myorg", Repository: "repo-a", RunID: "111"},
 	})
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 
 	assert.Equal(t, []string{"/repos/myorg/repo-a/actions/runs/111/rerun-failed-jobs"}, reruns(paths),
 		"a live pod named for job-a is not job-a's worker once its runner started another job")
@@ -163,7 +163,7 @@ func TestRecoverOrphanedScaleSetWorkers_SparesAQueuedJobWhileAWorkerIsIdle(t *te
 		{JobID: "job-b", Owner: "myorg", Repository: "repo-b", RunID: "222"},
 	})
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 
 	assert.Equal(t, int64(0), rerunCount.Load(), "job-a is queued with an idle worker to take it")
 	assert.NotContains(t, target.events, "OrphanedWorkerRecovered")
@@ -184,7 +184,7 @@ func TestRecoverOrphanedScaleSetWorkers_RecoversAVanishedWorkerWhileAnotherIsIdl
 		{JobID: "job-c", Owner: "myorg", Repository: "repo-c", RunID: "333"},
 	})
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 
 	assert.Equal(t, []string{"/repos/myorg/repo-a/actions/runs/111/rerun-failed-jobs"}, reruns(paths))
 }
@@ -212,7 +212,7 @@ func TestRecoverOrphanedScaleSetWorkers_AnExitedWorkerTakesNoJob(t *testing.T) {
 				{JobID: "job-a", Owner: "myorg", Repository: "repo-a", RunID: "111"},
 			})
 			require.NoError(t, err)
-			<-done
+			releaseRecovery(t, ctx, p, done)
 
 			assert.Equal(t, []string{"/repos/myorg/repo-a/actions/runs/111/rerun-failed-jobs"}, reruns(paths))
 		})
@@ -234,7 +234,7 @@ func TestRecoverOrphanedScaleSetWorkers_ReadsTheClaimByTheJobItsWorkerServed(t *
 		{JobID: "job-c", Owner: "myorg", Repository: "repo-c", RunID: "333"},
 	})
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 
 	assert.Equal(t, []string{"/repos/myorg/repo-c/actions/runs/333/rerun-failed-jobs"}, reruns(paths),
 		"job-b was already recovered off another job's worker; job-c's was never recovered")

@@ -118,7 +118,7 @@ func TestRecoverEvictedScaleSetWorkers_NodePressureIsStillRerun(t *testing.T) {
 
 	done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 
 	assert.Equal(t, int64(1), rerunCount.Load())
 	assert.Zero(t, testutil.ToFloat64(

@@ -14,7 +14,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
-// Deferred retry-class re-runs. A class re-run takes its slot when the class fires and
+// Deferred re-runs. A disruption arm or retry class takes its slot when it fires and
 // then waits in the failure ledger's pending map until GitHub has concluded the run,
 // because either re-run call is refused until every job of the run has concluded. The
 // pending sweep polls each waiting run and releases it into handleScaleSetEviction,
@@ -26,7 +26,7 @@ import (
 const (
 	// pendingRerunMaxWait bounds how long a parked re-run waits for its run to conclude.
 	// GitHub lets a run go on far longer, but by then a person has seen the failure, and
-	// the cap bounds the polling at about 175 reads an entry.
+	// the cap bounds the polling at about 190 reads an entry.
 	pendingRerunMaxWait = 24 * time.Hour
 	// pendingRerunExpiryGrace keeps an entry in the ledger past pendingRerunMaxWait, so
 	// the sweep reports its expiry before a prune on another write drops it silently.
@@ -107,7 +107,8 @@ func (r *pendingRerun) addWorkers(workers []killedWorker) bool {
 // is read again: often while it is likely to conclude soon, rarely once it has not.
 func pendingRerunPollInterval(age time.Duration) time.Duration {
 	switch {
-	case age < 5*time.Minute:
+	// A runner GitHub lost is concluded about 10 minutes after it was killed.
+	case age < 15*time.Minute:
 		return 30 * time.Second
 	case age < time.Hour:
 		return 2 * time.Minute
@@ -431,8 +432,10 @@ func (p *Provisioner) sweepPendingRerun(ctx context.Context, target Target, key 
 	if !final {
 		d.onRefused = func() { refused = true }
 	}
-	// No retry delay: the run has concluded, which is the state a re-run needs.
-	recovered := p.handleEviction(ctx, target, owner, repo, e.RunID, log, p.ownerMaxEvictionRetries(ctx, target), 0,
+	// evictionRetryDelay counts from the disruption, so a run that concluded later than it
+	// is re-run at once.
+	delay := max(0, p.ownerEvictionRetryDelay(ctx, target)-age)
+	recovered := p.handleEviction(ctx, target, owner, repo, e.RunID, log, p.ownerMaxEvictionRetries(ctx, target), delay,
 		tier, e.Cause, d)
 	done := make(chan struct{})
 	go func() {
@@ -458,6 +461,15 @@ func (p *Provisioner) sweepPendingRerun(ctx context.Context, target Target, key 
 		p.pendingSets.settle(entry, runKey, p.finishPendingRerun(context.WithoutCancel(ctx), target, key, e, rest, started, log))
 	}()
 	return done, true
+}
+
+// ownerEvictionRetryDelay reads the owner's evictionRetryDelay from its live spec, zero
+// where the owner no longer resolves.
+func (p *Provisioner) ownerEvictionRetryDelay(ctx context.Context, target Target) time.Duration {
+	if spec, err := target.Resolve(ctx); err == nil {
+		return spec.EvictionRetryDelay
+	}
+	return 0
 }
 
 // workers is every worker r was parked for that it names. An entry an older AGC wrote

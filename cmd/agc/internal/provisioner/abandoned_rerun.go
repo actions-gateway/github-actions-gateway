@@ -278,12 +278,13 @@ func (p *Provisioner) sweepAbandonedReruns(ctx context.Context) []<-chan struct{
 		p.countAbandonedRerunWait(e.target, abandonedRerunOutcomeCapacityReturned)
 		log.Info("a worker pod was placed for this owner since the run was abandoned; re-running it",
 			"runID", key.runID, "tier", e.tier)
-		// The budget is the tier's per-run one, so an abandoned run that
-		// is re-run and abandoned again is capped exactly like a repeatedly evicted one.
-		// No retry delay: the force-cancel already concluded the run, which is the
-		// state rerun-failed-jobs was measured to accept.
+		// The tier's per-run budget caps a run abandoned again like a repeatedly evicted
+		// one. Parked like the other arms, so a job of the run that failed on its own is
+		// not re-run with this one (planJobRerun).
+		d := e.disruption
+		d.park = true
 		armed = append(armed, p.handleEviction(ctx, e.target, e.owner, e.repo, e.runID, log,
-			p.ownerMaxEvictionRetries(ctx, e.target), 0, e.tier, recoveryCauseAbandoned, e.disruption))
+			p.ownerMaxEvictionRetries(ctx, e.target), 0, e.tier, recoveryCauseAbandoned, d))
 	}
 	return armed
 }

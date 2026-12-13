@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -128,6 +129,23 @@ func podWatchFixture(t *testing.T, pod *corev1.Pod) (*RunnerSetReconciler, workq
 	return r, q, reruns
 }
 
+// parkedRerun reports whether pod's recovery has parked a re-run in its set's failure
+// ledger, where the pending sweep releases it once the run concludes.
+func parkedRerun(t *testing.T, r *RunnerSetReconciler, pod *corev1.Pod) func() bool {
+	return func() bool {
+		var cms corev1.ConfigMapList
+		require.NoError(t, r.List(context.Background(), &cms, client.InNamespace(pod.Namespace)))
+		for _, cm := range cms.Items {
+			for _, v := range cm.Data {
+				if strings.Contains(v, `"pending":{`) && strings.Contains(v, `"disruption":"`+pod.Name+`"`) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+}
+
 // TestWorkerPodHandler_RecoversDisruptedScaleSetWorkerOffTheEvent is the controller
 // half of event-driven recovery: the phase-change event for a drained scale-set worker
 // claims the pod and re-runs its run without Reconcile ever running, and still
@@ -141,15 +159,15 @@ func TestWorkerPodHandler_RecoversDisruptedScaleSetWorkerOffTheEvent(t *testing.
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	pod := drainedScaleSetWorkerPod("runner-set-abc", "team-a", "set")
-	r, q, reruns := podWatchFixture(t, pod)
+	r, q, _ := podWatchFixture(t, pod)
 
 	running := pod.DeepCopy()
 	running.Status.Phase = corev1.PodRunning
 	r.workerPodHandler().Update(ctx, event.UpdateEvent{ObjectOld: running, ObjectNew: pod}, q)
 
 	assert.Equal(t, 1, q.Len(), "the reconcile the event has always enqueued must still be enqueued")
-	require.Eventually(t, func() bool { return reruns.Load() == 1 }, 5*time.Second, 20*time.Millisecond,
-		"the drained worker's run must be re-run off the watch event, with no reconcile")
+	require.Eventually(t, parkedRerun(t, r, pod), 5*time.Second, 20*time.Millisecond,
+		"the drained worker's re-run must be parked off the watch event, with no reconcile")
 
 	var claimed corev1.Pod
 	require.NoError(t, r.Get(context.Background(), client.ObjectKeyFromObject(pod), &claimed))

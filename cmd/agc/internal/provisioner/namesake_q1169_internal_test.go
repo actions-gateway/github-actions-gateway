@@ -66,7 +66,7 @@ func TestRecoverEvictedScaleSetWorkers_SparesANeverStartedWorkersHeldJob(t *test
 
 			done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 			require.NoError(t, err)
-			<-done
+			releaseRecovery(t, ctx, p, done)
 
 			assert.Equal(t, int64(0), rerunCount.Load(), "run 111 lost nothing on this worker and must not be cancelled or re-run")
 		})
@@ -84,7 +84,7 @@ func TestRecoverEvictedScaleSetWorkers_RerunsWhenNothingHoldsTheJob(t *testing.T
 
 	done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 
 	assert.Equal(t, []string{"/repos/myorg/repo-a/actions/runs/111/rerun-failed-jobs"}, reruns(paths))
 }
@@ -99,7 +99,7 @@ func TestRecoverEvictedScaleSetWorkers_AStartedWorkerIgnoresIdleOnes(t *testing.
 
 	done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 
 	assert.Equal(t, []string{"/repos/myorg/repo-a/actions/runs/111/rerun-failed-jobs"}, reruns(paths))
 }
@@ -114,7 +114,7 @@ func TestRecoverDisruptedScaleSetWorker_APreemptedWorkerIsNotItsOwnIdleWorker(t 
 
 	done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 
 	assert.Equal(t, []string{"/repos/myorg/repo-a/actions/runs/111/force-cancel"}, reruns(paths),
 		"a victim that never started has its run cancelled, and re-run once capacity returns")
@@ -150,7 +150,7 @@ func TestRecoverEvictedScaleSetWorkers_AnUnstampedWorkerThatRanIgnoresIdleOnes(t
 
 	done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 
 	assert.Equal(t, []string{"/repos/myorg/repo-a/actions/runs/111/rerun-failed-jobs"}, reruns(paths))
 }
@@ -165,7 +165,7 @@ func TestRecoverEvictedScaleSetWorkers_PreemptionVictimsAreNotEachOthersIdleWork
 
 	done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 
 	assert.Equal(t, int64(2), rerunCount.Load(), "both victims' runs must be cancelled for the capacity-gated re-run")
 }
