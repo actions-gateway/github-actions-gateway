@@ -713,7 +713,9 @@ check_contains "covers the tenant's namespace, which turns its guard on" \
 	"  - gag-dogfood" "${reporter_values}"
 check_contains "keeps the controller placeable on nodes that come and go" \
 	"placement: Taints" "${reporter_values}"
-check_not_contains "keeps the agents off the e2e pool" "e2e" "${reporter_values}"
+# An allowlist, so the e2e pool is kept out by the line being there.
+check_contains "keeps the agents to the pools the tenant uses, off e2e" \
+	"values: [default-pool, workers, workers-od]" "${reporter_values}"
 
 # At rest a waiting install would time out on a controller no node can run,
 # and roll a first install back.

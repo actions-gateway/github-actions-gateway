@@ -90,7 +90,7 @@ gcloud logging read 'resource.type="k8s_container"
   --format='value(timestamp,jsonPayload.runID,jsonPayload.job,jsonPayload.faults)'
 ```
 
-Tell a real job from a probe by the run's workflow, which the second column names:
+Tell a real job from a probe by its run's workflow, looked up by the run ID in the second column:
 
 ```bash
 gh run view <run-id> --repo actions-gateway/github-actions-gateway \
