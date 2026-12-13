@@ -29,6 +29,10 @@ import (
 )
 
 // E3 verdicts. INCONCLUSIVE stands in for any answer whose precondition failed.
+// slotWithdrawalMargin caps E3's hold plus free bound below GitHub's own withdrawal of
+// an untaken scale-set assignment, measured at about 5m after the assignment.
+const slotWithdrawalMargin = 4 * time.Minute
+
 const (
 	slotVerdictControlOK        = "CONTROL-OK"
 	slotVerdictInconclusive     = "INCONCLUSIVE"

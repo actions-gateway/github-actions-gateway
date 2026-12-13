@@ -204,6 +204,11 @@ func parseScalesetConfig(getenv func(string) string) (scalesetConfig, error) {
 	if cfg.SlotFreeBound, err = parseDurationEnv(getenv, "PROBE_SCALESET_SLOT_FREE_BOUND", 2*time.Minute); err != nil {
 		return scalesetConfig{}, err
 	}
+	// GitHub withdraws an untaken assignment about 5m after assigning it, and a slot it
+	// frees must not land inside the bound.
+	if cfg.SlotHold+cfg.SlotFreeBound > slotWithdrawalMargin {
+		return scalesetConfig{}, fmt.Errorf("PROBE_SCALESET_SLOT_HOLD + PROBE_SCALESET_SLOT_FREE_BOUND must not exceed %s", slotWithdrawalMargin)
+	}
 	cfg.Cleanup = getenv("PROBE_SCALESET_CLEANUP") == "true"
 	cfg.PrunePrefix = getenv("PROBE_SCALESET_PRUNE_PREFIX")
 	cfg.DryRun = getenv("PROBE_SCALESET_DRY_RUN") == "true"

@@ -263,6 +263,7 @@ If it keeps counting it, each abandoned force-cancel uses up one slot of a capac
 | Third | The next assignment from a run other than the control's and the target's | `SLOT-FREED` if it arrives within two minutes of the cancel; `SLOT-HELD` if it arrives later, or not at all while a fixture run is still queued |
 
 The bound and the run match keep GitHub's own withdrawal from reading as the cancel's work: Q1246 saw it end an untaken assignment about five minutes in and re-offer the job under a new job ID in the same run.
+That withdrawal is timed from the assignment and the bound from the cancel, so the probe refuses a hold plus bound over four minutes.
 The fixture is [`scaleset-slot-probe.yml`](../../.github/workflows/scaleset-slot-probe.yml), dispatched three times before the probe starts.
 The probe force-cancels the third run once it is assigned, and leaves a held one for the operator to cancel.
 

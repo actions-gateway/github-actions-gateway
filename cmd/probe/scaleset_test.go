@@ -668,6 +668,10 @@ func TestParseScalesetConfig_Errors(t *testing.T) {
 		{"missing org url", func(m map[string]string) { delete(m, "GITHUB_ORG_URL") }, "GITHUB_ORG_URL"},
 		{"slot test without control file", func(m map[string]string) { m["PROBE_SCALESET_SLOT_TEST"] = "true" }, "PROBE_SCALESET_CONTROL_JITCONFIG"},
 		{"bad slot window", func(m map[string]string) { m["PROBE_SCALESET_SLOT_WINDOW"] = "soon" }, "PROBE_SCALESET_SLOT_WINDOW"},
+		{"slot hold and bound reach the withdrawal", func(m map[string]string) {
+			m["PROBE_SCALESET_SLOT_HOLD"] = "2m"
+			m["PROBE_SCALESET_SLOT_FREE_BOUND"] = "3m"
+		}, "must not exceed"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			env := map[string]string{}
