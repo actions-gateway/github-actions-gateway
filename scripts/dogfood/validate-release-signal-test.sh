@@ -154,18 +154,23 @@ def shell():
     as its foreground job, and resend SIGHUP to that job, as bash does. Closing
     the master HUPs only the session leader on macOS."""
     signal.signal(signal.SIGTTOU, signal.SIG_IGN)
+    setup_done, release = os.pipe()
     job = os.fork()
     if job == 0:
-        os.setpgid(0, 0)
         signal.signal(signal.SIGTTOU, signal.SIG_DFL)
         if ending == "tty-closed-file":
             to_log()
+        # setpgid on a child that has exec'd fails, so exec only after it.
+        os.close(release)
+        os.read(setup_done, 1)
         os.execvp("bash", ["bash", gate])
+    os.close(setup_done)
     os.setpgid(job, job)
     with open(os.path.join(work, "job-pid"), "w") as f:
         f.write(str(job))
     os.tcsetpgrp(0, job)
     signal.signal(signal.SIGHUP, lambda *_: os.killpg(job, signal.SIGHUP))
+    os.close(release)
     status = os.waitpid(job, 0)[1]
     with open(os.path.join(work, "job-status"), "w") as f:
         f.write(str(os.waitstatus_to_exitcode(status)))
@@ -201,7 +206,9 @@ deadline = time.time() + 120
 while time.time() < deadline:
     done, status = os.waitpid(pid, os.WNOHANG)
     if done:
-        if ending.startswith("tty"):
+        if ending.startswith("tty") and not exists("job-status"):
+            print("shell exited %d before job-status" % os.waitstatus_to_exitcode(status))
+        elif ending.startswith("tty"):
             with open(os.path.join(work, "job-status")) as f:
                 print(f.read())
         else:
