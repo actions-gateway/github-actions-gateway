@@ -28,11 +28,11 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/scaleset"
 )
 
-// E3 verdicts. INCONCLUSIVE stands in for any answer whose precondition failed.
 // slotWithdrawalMargin caps E3's hold plus free bound below GitHub's own withdrawal of
 // an untaken scale-set assignment, measured at about 5m after the assignment.
 const slotWithdrawalMargin = 4 * time.Minute
 
+// E3 verdicts. INCONCLUSIVE stands in for any answer whose precondition failed.
 const (
 	slotVerdictControlOK        = "CONTROL-OK"
 	slotVerdictInconclusive     = "INCONCLUSIVE"
