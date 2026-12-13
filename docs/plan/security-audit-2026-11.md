@@ -7,7 +7,7 @@ The first audit (2026-05) is [security.md](security.md) and the second (2026-06)
 > The fork pull request lead is closed by Q1330's default refusal once the dogfood cluster runs it.
 > Nothing reached high or critical.
 > Two rows gated `v2.0.0`, Q1321 and Q1322, and both have landed.
-> Of the rows filed from it, [Q1378](../queue/Q1378.md), [Q1379](../queue/Q1379.md), [Q1384](../queue/Q1384.md) and the follow-ups [Q1334](../queue/Q1334.md), [Q1341](../queue/Q1341.md), [Q1344](../queue/Q1344.md) and [Q1373](../queue/Q1373.md) are open, Q1343 having closed its token route; the Azure range lead closed with Q1253 as a [recorded residual](../design/05-security.md#worker-exfiltration-to-azure-hosted-endpoints-inside-githubs-published-ranges), and its narrowing is [Q1350](../queue/Q1350.md).
+> Of the rows filed from it, [Q1378](../queue/Q1378.md), [Q1379](../queue/Q1379.md), [Q1384](../queue/Q1384.md) and the follow-ups [Q1341](../queue/Q1341.md), [Q1344](../queue/Q1344.md) and [Q1373](../queue/Q1373.md) are open, Q1343 having closed its token route; the Azure range lead closed with Q1253 as a [recorded residual](../design/05-security.md#worker-exfiltration-to-azure-hosted-endpoints-inside-githubs-published-ranges), and its narrowing is [Q1350](../queue/Q1350.md).
 
 ## Method and limits
 
@@ -213,7 +213,7 @@ Each ConfigMap read then requeues every EgressProxy, so an added entry reaches t
 This changes what a stored GHES gateway on an FQDN-mode pool can reach on upgrade, and `docs/operations/upgrade.md` says how to find one and which allowlist entry restores it.
 The optional admission-time rejection is declined.
 The allowlist and the proxy binding both change after admission, so the reconciler has to enforce the rule whatever admission says, and a rejection would add a second stricter rule for no added protection.
-An admission warning gives the same early signal without refusing anything and can ship in a minor ([Q1334](../queue/Q1334.md)).
+An admission warning gives the same early signal without refusing anything and can ship in a minor (Q1334).
 Whether packets reach a covered host still depends on the CNI and DNS and was not observed: the envtest asserts the emitted policy and the proxy's environment, not traffic.
 
 ### noProxyCIDRs admission guard does not model comma-carrying, wildcard, port-qualified or IP-literal NO_PROXY forms
