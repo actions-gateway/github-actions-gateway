@@ -305,7 +305,8 @@ The force-cancel ends every unfinished job of the run on any runner, so at 0 it 
 At 0 the AGC now cancels nothing (Q1428).
 
 **What you will see.** `actions_gateway_eviction_rerun_withheld_total{cause="abandoned", reason="retries_disabled"}` increments, and a **Normal** `EvictionRerunWithheld` Event names the run.
-`actions_gateway_abandoned_run_force_cancels_total` does not move for these sets, and the abandoned job stays queued at GitHub; cancel the run yourself if it should not wait.
+`actions_gateway_abandoned_run_force_cancels_total` does not move for these sets.
+The abandoned job stays queued at GitHub and the run's other jobs carry on; if the job is still queued once they finish, cancel the run and re-run its failed jobs by hand.
 
 **Rolling back** returns these runs to being force-cancelled.
 
