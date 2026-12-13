@@ -3928,6 +3928,7 @@ Triage with <a href="#pod_creation_latency_seconds-p95--15s"><code>pod_creation_
 Triage with <a href="#pod_creation_latency_seconds-p95--15s"><code>pod_creation_latency_seconds p95 &gt; 15s</code></a>.</p>
 <h3 id="actionsgatewayevictionretriesexhausted">ActionsGatewayEvictionRetriesExhausted<a class="headerlink" href="#actionsgatewayevictionretriesexhausted" title="Permanent link">&para;</a></h3>
 <p><strong>Ticket.</strong> A job's eviction-retry budget is exhausted and the job requires a manual re-run.
+A set with <code>maxEvictionRetries: 0</code> does not fire it; its disruptions count as <code>eviction_rerun_withheld_total{reason="retries_disabled"}</code>.
 See <a href="../troubleshooting/#evicted-worker-pods-exhausting-retry-budget">Evicted Worker Pods Exhausting Retry Budget</a>.</p>
 <h3 id="actionsgatewayretrycausemisclassified">ActionsGatewayRetryCauseMisclassified<a class="headerlink" href="#actionsgatewayretrycausemisclassified" title="Permanent link">&para;</a></h3>
 <p><strong>Ticket.</strong> More than half of GAG's re-runs for one cause on a set failed again over 7 days, counting at least 5, so re-running is not clearing what the cause names (Q1245).

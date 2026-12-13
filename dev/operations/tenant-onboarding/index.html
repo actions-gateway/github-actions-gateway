@@ -3606,7 +3606,7 @@ Granting more than this set widens the blast radius of a key compromise for no f
 <li>The run of a job abandoned before its worker started is not force-cancelled, so it stays queued until GitHub cancels it at its roughly 15-minute unstarted-job timeout, and is never re-run (<code>actions_gateway_abandoned_run_force_cancels_total{outcome="error"}</code>).</li>
 </ul>
 <p>If you choose read-only, set <code>maxEvictionRetries: 0</code> on every <code>RunnerSet</code> so the gateway never attempts the re-run.
-Each lost worker then emits <code>EvictionRetriesExhausted</code> instead of a failed re-run, which is accurate: the job needs a manual re-run either way.
+Each lost worker then emits a Normal <code>EvictionRerunWithheld</code> Event and counts as <code>actions_gateway_eviction_rerun_withheld_total{reason="retries_disabled"}</code> instead of a failed re-run, and nothing pages: the job needs a manual re-run either way.
 The force-cancel call has no switch; it fails harmlessly and the timeout above applies.</p>
 </blockquote>
 <h3 id="0b-capture-the-appid">0b. Capture the <code>appId</code><a class="headerlink" href="#0b-capture-the-appid" title="Permanent link">&para;</a></h3>

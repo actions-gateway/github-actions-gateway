@@ -2742,7 +2742,7 @@ No request for one is on record, so this is filed from an audit and not from dem
 <p><strong>The choice</strong> is the channel, and each has a cost:</p>
 <ul>
 <li>A <code>RunnerSet</code> field listing repositories or workflows to leave alone keeps the decision with the operator, who does not know which jobs are unsafe.</li>
-<li>A second <code>RunnerSet</code> with <code>maxEvictionRetries: 0</code>, selected by a <code>runs-on</code> label, needs no new field and works today; it is undocumented as the answer, and Q1427 and Q1428 make 0 noisier and weaker than it reads.</li>
+<li>A second <code>RunnerSet</code> with <code>maxEvictionRetries: 0</code>, selected by a <code>runs-on</code> label, needs no new field and works today; it is undocumented as the answer, and Q1428 makes 0 weaker than it reads.</li>
 <li>A signal from the job itself, such as a label in <code>runs-on</code>, puts the decision with the author; what of a job's definition reaches the AGC in the assignment message is not measured.</li>
 </ul>
 <p>Documenting the second as the supported route is the cheap first step, once Q1427 and Q1428 land.</p>

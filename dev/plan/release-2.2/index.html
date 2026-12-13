@@ -2922,10 +2922,10 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 <td>🔲 open; first step is measuring how long after a kill a start arrives</td>
 </tr>
 <tr>
-<td><a href="../../queue/Q1427/">Q1427</a></td>
+<td>Q1427</td>
 <td><code>maxEvictionRetries: 0</code> reports every disruption as budget exhausted</td>
 <td><code>2.2-gate</code></td>
-<td>🔲 open</td>
+<td>✅ landed: a budget of 0 counts as <code>retries_disabled</code> on the withheld counter, and the exhausted counter keeps a spent budget</td>
 </tr>
 <tr>
 <td><a href="../../queue/Q1428/">Q1428</a></td>

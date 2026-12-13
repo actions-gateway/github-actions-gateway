@@ -1787,6 +1787,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#action-required-if-you-alert-on-or-count-exhausted-retries-for-a-set-at-maxevictionretries-0-those-disruptions-move-to-the-withheld-counter" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Action required if you alert on or count exhausted retries for a set at maxEvictionRetries: 0: those disruptions move to the withheld counter
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4262,6 +4273,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#action-required-if-you-alert-on-or-count-exhausted-retries-for-a-set-at-maxevictionretries-0-those-disruptions-move-to-the-withheld-counter" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Action required if you alert on or count exhausted retries for a set at maxEvictionRetries: 0: those disruptions move to the withheld counter
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5587,6 +5609,7 @@ For <strong>initial installation</strong> of the GMC, see <a href="../install/">
 <li><a href="#before-upgrading-to-v200-no-v1alpha1-object-is-left">Before upgrading to v2.0.0: no v1alpha1 object is left</a></li>
 <li><a href="#before-upgrading-to-v200-every-tenant-namespace-carries-the-actions-gatewaycom-labels">Before upgrading to v2.0.0: every tenant namespace carries the actions-gateway.com labels</a></li>
 <li><a href="#migration-notes">Migration Notes</a></li>
+<li><a href="#action-required-if-you-alert-on-or-count-exhausted-retries-for-a-set-at-maxevictionretries-0-those-disruptions-move-to-the-withheld-counter">Action required if you alert on or count exhausted retries for a set at <code>maxEvictionRetries: 0</code>: those disruptions move to the withheld counter</a></li>
 <li><a href="#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once">Non-breaking: a pool with failure attribution reissues its attribution certificates once</a></li>
 <li><a href="#action-required-before-v200-v2-is-the-storage-version-and-stored-objects-need-rewriting">Action required before v2.0.0: v2 is the storage version, and stored objects need rewriting</a></li>
 <li><a href="#action-required-before-v200-a-classic-runnerset-now-runs-on-the-scale-set-protocol">Action required before v2.0.0: a Classic RunnerSet now runs on the scale-set protocol</a></li>
@@ -5845,6 +5868,14 @@ Label each one it prints, as an administrator:</p>
 <hr />
 <h2 id="migration-notes">Migration Notes<a class="headerlink" href="#migration-notes" title="Permanent link">&para;</a></h2>
 <p>Each note is written as of its release, so one older than <code>v2.0.0</code> can name a version or a kind that has since been removed.</p>
+<h3 id="action-required-if-you-alert-on-or-count-exhausted-retries-for-a-set-at-maxevictionretries-0-those-disruptions-move-to-the-withheld-counter">Action required if you alert on or count exhausted retries for a set at <code>maxEvictionRetries: 0</code>: those disruptions move to the withheld counter<a class="headerlink" href="#action-required-if-you-alert-on-or-count-exhausted-retries-for-a-set-at-maxevictionretries-0-those-disruptions-move-to-the-withheld-counter" title="Permanent link">&para;</a></h3>
+<p><strong>Who is affected:</strong> <code>RunnerSet</code>s with <code>maxEvictionRetries: 0</code>, and any alert, dashboard or report that reads <code>actions_gateway_eviction_retries_exhausted_total</code> or <code>EvictionRetriesExhausted</code> Events for them.</p>
+<p><strong>What changed.</strong> At 0 every disruption counted as an exhausted budget: a Warning <code>EvictionRetriesExhausted</code> Event and an increment of <code>actions_gateway_eviction_retries_exhausted_total</code>, so the shipped <code>ActionsGatewayEvictionRetriesExhausted</code> alert fired on each one.
+A budget of 0 now turns re-runs off instead (Q1427): the disruption counts as <code>actions_gateway_eviction_rerun_withheld_total{reason="retries_disabled"}</code>, and a Normal <code>EvictionRerunWithheld</code> Event says no re-run was requested.
+A set whose non-zero budget is spent still increments the exhausted counter, and the alert still fires for it.</p>
+<p><strong>What you will see.</strong> The alert goes quiet for sets at 0, and <code>eviction_rerun_withheld_total</code> gains the <code>reason</code> value <code>retries_disabled</code>.
+If you counted lost jobs on sets at 0 from the exhausted counter, read the withheld counter with that reason instead.</p>
+<p><strong>Rolling back</strong> returns those disruptions to the exhausted counter and the alert.</p>
 <h3 id="non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once">Non-breaking: a pool with failure attribution reissues its attribution certificates once<a class="headerlink" href="#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once" title="Permanent link">&para;</a></h3>
 <p>The <code>&lt;proxy&gt;-attribution-clients</code> Secret now keeps each namespace's client certificate under <code>client.&lt;namespace&gt;.crt</code> and <code>client.&lt;namespace&gt;.key</code>, because a consumer namespace named <code>ca</code> used to overwrite the Secret's own <code>ca.crt</code> and reissue the bundle on every reconcile (Q1323).
 On the first reconcile after the upgrade, the GMC reads no namespaces from the old keys, reissues the bundle, and emits one <code>AttributionCertificateIssued</code> Event whose message ends <code>(namespaces changed)</code>.
