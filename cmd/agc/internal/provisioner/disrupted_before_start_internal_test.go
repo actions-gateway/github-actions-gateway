@@ -89,3 +89,29 @@ func TestDisruptedBeforeStart_ExcludesTheAGCsOwnDelete(t *testing.T) {
 	_, disrupted := disruptionAwaitingRecovery(pod)
 	assert.False(t, disrupted)
 }
+
+// TestRecoverEvictedScaleSetWorkers_ANeverStartedVictimAtZeroRetriesIsNotCancelled: with
+// re-runs off, nothing would re-run what a force-cancel ends, so the run is left alone.
+func TestRecoverEvictedScaleSetWorkers_ANeverStartedVictimAtZeroRetriesIsNotCancelled(t *testing.T) {
+	for name, lose := range map[string]func(*corev1.Pod) *corev1.Pod{
+		"preempted": preemptedBeforeStart,
+		"evicted":   evictedBeforeStart,
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			f := newAbandonedScaleSetFixture(t, http.StatusAccepted,
+				lose(scaleSetWorkerPod("runner-gpu-job1", identityAnnotations())))
+			f.target.spec.MaxEvictionRetries = 0
+
+			done, err := f.p.RecoverEvictedScaleSetWorkers(ctx, f.target)
+			require.NoError(t, err)
+			<-done
+
+			forceCancel, rerun := f.calls.snapshot()
+			assert.Empty(t, forceCancel, "at maxEvictionRetries 0 the run is not force-cancelled")
+			assert.Empty(t, rerun)
+			_, waiting := f.p.peekAbandonedRerun(abandonedRerunKey{owner: f.target.Key(), runID: "4242"})
+			assert.False(t, waiting)
+		})
+	}
+}
