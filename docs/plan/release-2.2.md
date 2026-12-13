@@ -43,7 +43,7 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 | [Q1404](../queue/Q1404.md) | Recover two fail-fast matrices that each lost a leg behind a gate | rides | 🔲 open |
 | [Q1388](../queue/Q1388.md) | An out-of-memory raise no node can hold spends the run's whole budget | rides | 🔲 open; operators have a workaround in `maxRequests.memory` |
 | [Q1408](../queue/Q1408.md) | Re-run a job killed at the limit all pods share, with no tenant cause | rides | 🔲 blocked on `v2.1.0` and a dogfood reproduction of its own |
-| [Q1468](../queue/Q1468.md) | Count an out-of-memory kill whose reason wait expires | rides | 🔲 open |
+| Q1468 | Count an out-of-memory kill whose reason wait expires | rides | ✅ landed: `actions_gateway_oom_reason_waits_total{outcome="expired"}`, and a log line naming the pod |
 | Q1457 | Fail a reason the oom-reporter writes that the AGC does not know | rides | ✅ landed: `make oomreporter-reasons-check` compares the two sets |
 | Q1459 | Name the oom-reporter's socket, interval and namespace flags alike | rides | ✅ landed: `-log-socket`, `-every` and `-report-namespace`, the old names kept as aliases until [Q1472](../queue/Q1472.md) |
 | [Q1378](../queue/Q1378.md) | Direct-egress gateway's workload policy opens GitHub to proxied workers | `2.2-gate` | 🔲 open |
