@@ -45,6 +45,8 @@ Adjust thresholds to match your environment.
 Several rules read a counter through `(X unless last_over_time(X[1h] offset W)) or increase(X[W])` rather than a bare `increase(X[W])`.
 The controllers create a counter's label set on its first increment, so Prometheus first scrapes that series at 1 and `increase()` sees no rise: without the longer form, a set's first exhausted retry budget would not page.
 Keep the longer form if you copy a rule, and keep its `[1h]`: it stops a series that missed scrapes for a few minutes from reading as new and paging again.
+A gap longer than that hour, such as a Prometheus outage, makes every such series read as new once, so expect one fire per non-zero series when scraping resumes.
+`ActionsGatewayRetryCauseMisclassified` looks back `7d` plus that hour, so it needs at least 7d1h of retention; with less, a series older than the retention reads as new and its whole count, including re-runs older than seven days, is weighed.
 
 ```yaml
 groups:
