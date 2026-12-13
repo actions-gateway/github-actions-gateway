@@ -19,6 +19,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Before upgrading to v2.0.0: every tenant namespace carries the actions-gateway.com labels](#before-upgrading-to-v200-every-tenant-namespace-carries-the-actions-gatewaycom-labels)
 - [Migration Notes](#migration-notes)
   - [Non-breaking: a pool with failure attribution reissues its attribution certificates once](#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once)
+  - [Non-breaking: an abandoned run's capacity wait survives an AGC restart](#non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart)
   - [Action required before v2.0.0: v2 is the storage version, and stored objects need rewriting](#action-required-before-v200-v2-is-the-storage-version-and-stored-objects-need-rewriting)
   - [Action required before v2.0.0: a Classic RunnerSet now runs on the scale-set protocol](#action-required-before-v200-a-classic-runnerset-now-runs-on-the-scale-set-protocol)
   - [Action required at v2.0.0: remove the CRDs' conversion webhook before applying them](#action-required-at-v200-remove-the-crds-conversion-webhook-before-applying-them)
@@ -297,6 +298,15 @@ The `<proxy>-attribution-clients` Secret now keeps each namespace's client certi
 On the first reconcile after the upgrade, the GMC reads no namespaces from the old keys, reissues the bundle, and emits one `AttributionCertificateIssued` Event whose message ends `(namespaces changed)`.
 The pool rolls once to pick up the new CA, as it does whenever the attributed namespaces change, and consumers' projected Secrets follow it.
 Nothing needs doing.
+
+### Non-breaking: an abandoned run's capacity wait survives an AGC restart
+
+A run the AGC force-cancelled because its worker was never placed waits up to 30 minutes for a worker of the set to be placed before it is re-run.
+That wait is now kept in the set's failure ledger, the `scaleset-failures-<set>` ConfigMap, under a new `abandoned` key, so an AGC restarted during the wait still re-runs the run (Q1430).
+A wait that ends with nothing placed now also emits an `AbandonedRunRerunExpired` Warning Event naming the run, beside `actions_gateway_abandoned_run_rerun_waits_total{outcome="expired"}`.
+Nothing needs doing.
+
+**Rolling back** to an AGC without the change keeps the `abandoned` key and ignores it, so a wait in progress is lost as before; the entries age out on their own.
 
 ### Action required before `v2.0.0`: `v2` is the storage version, and stored objects need rewriting
 
