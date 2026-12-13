@@ -46,7 +46,7 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 | [Q1468](../queue/Q1468.md) | Count an out-of-memory kill whose reason wait expires | rides | 🔲 open |
 | Q1457 | Fail a reason the oom-reporter writes that the AGC does not know | rides | ✅ landed: `make oomreporter-reasons-check` compares the two sets |
 | Q1459 | Name the oom-reporter's socket, interval and namespace flags alike | rides | ✅ landed: `-log-socket`, `-every` and `-report-namespace`, the old names kept as aliases until [Q1472](../queue/Q1472.md) |
-| [Q1378](../queue/Q1378.md) | Direct-egress gateway's workload policy opens GitHub to proxied workers | `2.2-gate` | 🔲 open |
+| Q1378 | Direct-egress gateway's workload policy opens GitHub to proxied workers | `2.2-gate` | ✅ landed: the GitHub rule moved to a policy selecting only workers not labelled `Proxied` |
 | Q1437 | Unmeasured: deleting an EgressProxy may leave its projections behind | `2.2-gate` | ✅ landed: the envtest found both projections and the client key left behind; a deleted pool now withdraws them, including one deleted while the GMC was down |
 | [Q1373](../queue/Q1373.md) | GMC may run a Deployment as any ServiceAccount in a tenant namespace | `2.2-gate` | 🔲 open |
 | Q1334 | Warn at admission when a gateway's GitHub host is not allowlisted | `2.2-gate` | ✅ landed: both webhooks warn by the reconciler's own verdict, never reject |
@@ -91,7 +91,7 @@ Q1378 misreports an isolation property, the security form of what the headline c
 The [November audit](security-audit-2026-11.md)'s open rows were weighed as the headline.
 Q1378, Q1437, Q1373 and Q1334 gate [for the reasons above](#q1378-q1437-q1373-and-q1334); the rest keep their place in the queue and ride if they land first:
 
-- [Q1378](../queue/Q1378.md): a direct-egress gateway's workload policy opens GitHub to a proxied gateway's workers in the same namespace, while their status reads `Proxied`.
+- Q1378: a direct-egress gateway's workload policy opens GitHub to a proxied gateway's workers in the same namespace, while their status reads `Proxied`.
 - [Q1379](../queue/Q1379.md): a tenant can pre-claim scale-set names in an org it cannot reach; the fix is a design choice between two directions.
 - [Q1384](../queue/Q1384.md): make projection names injective; the cost is renaming objects operators may already see.
 - [Q1344](../queue/Q1344.md): drain-then-delete for a renamed set, or the documented residual; an open choice.
