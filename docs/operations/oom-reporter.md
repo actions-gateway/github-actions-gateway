@@ -9,6 +9,7 @@ It is a chart of its own, `oom-reporter`, and needs nothing of the gateway's.
 
 It names the limit, and not whose memory filled it.
 A job and its neighbours can each fill the limit the node's pods share, so `PodsLimit` on a runner says where to look, and not that the job is to blame.
+Which of them dies is the kernel's pick, process by process: on a GKE node, a pod over its request that held its memory in one process was killed itself when it filled that limit, and the same pod with the same memory in twelve processes killed a runner under its request instead, three times each ([Q1475's run](../plan/q1475-node-fill-split.md#the-run)).
 
 ## What a pod gets
 

@@ -1,7 +1,7 @@
-# Q1475: one process or many, filling a node, planned
+# Q1475: one process or many, filling a node
 
-> **Status: Planned, not run.** Nothing here has touched the cluster; every reading of it below is a read-only one taken on 2026-12-13, with the cluster at rest.
-> It was reviewed before the run, and the holds that review raised are answered in it.
+> **Status: Complete.** Run on 2026-12-13 from 20:10 to about 21:05 UTC, three times in each arm, on one node; [the run](#the-run) is below, and both arms came out as predicted.
+> The plan was reviewed before the run, and the holds that review raised are answered in it; the sections before [the run](#the-run) are the plan as it stood then, but for the status.
 
 ## What it decides
 
@@ -162,6 +162,116 @@ And for each run: whether the filler was ever among the killed, the filler's sum
 Nothing of the kept install has been seen with nodes up (#2582's session; read again 2026-12-13: no nodes, the release `deployed`, `status.oomRetryPolicy` `AssumeContainerLimit`, since the GMC has not run since the install).
 The run records, once the system pool is up and before the first fill: whether the controller and each agent are `Running`, on which pool; what `status.oomRetryPolicy` resolves to, and whether the AGC restarted to take it; and anything left `Pending` on the system pool, with its reason.
 `UseReportedLimit` not resolving is not an abort, and is written down, since arm 2's AGC reading then reads `AssumeContainerLimit`'s behaviour instead.
+
+## The run
+
+Times are UTC on 2026-12-13.
+"Kernel" means the kernel's `Killed process` line, read from node-problem-detector's `OOMKilling` Event on the Node, which carries it verbatim; the `oom-kill:` line itself was not read, since the reporter's agent does not log it and nothing else here reads the node's log.
+
+**Arm 1, one process: the filler died and nothing else did, in 3 of 3.** **Arm 2, twelve processes: every container R0 listed above the runner died, then the runner, and the filler never did, in 3 of 3.** Both are what the plan predicted.
+
+### The standing install, as it was seen
+
+The system pool came up from 0 at 20:10 on kubelet `v1.36.6-gke.1146000` (read), newer than the `v1.35.8` this plan and #2582's README assumed.
+By 20:13:54 `status.oomRetryPolicy` read `UseReportedLimit`, the AGC Deployment carried `AGC_OOM_RETRY_POLICY=UseReportedLimit`, and the AGC pod was 48 s old on a ReplicaSet first created 2026-12-07 20:43, which is a restart to take it.
+The reporter's controller and both system-pool agents were `Running` with no restart; nothing on the cluster was `Pending`.
+Each `workers` node that came up got an agent within seconds.
+
+### The node
+
+Every run was on one node, `gke-gag-dogfood-workers-25afbc61-v6sm`, boot ID `97c402ee-0fee-40c5-ae78-ae4f2f29a2ab` throughout: e2-standard-4 Spot, Container-Optimized OS, kernel `6.12.114+` (read).
+
+| Figure | Value | How |
+|---|---|---|
+| Node memory capacity | 16773111808 bytes, 15.621 GiB | Read |
+| `kubeReserved` memory, `systemReserved` | 2150Mi, none | Read, kubelet `configz` |
+| `kubepods`' limit `L` | 14518673408 bytes, 13.522 GiB | Computed: capacity less the reservations |
+| `memory.oom.group` in the filler's and the runner's containers | 1 | Read from inside each |
+| The runner's memory request and limit | 5696Mi and 8470Mi | Read on the pod; `memory.max` 8881438720 inside it |
+| `oom_score_adj`, the runner's processes | 644 | Computed, then read in the job's samples and the kernel's lines |
+| `oom_score_adj`, the filler (6Gi requested) | 616 | Computed, then read from the filler and the kernel's lines |
+| `oom_score_adj` of the containers above the runner | Metrics collector and reloader 999, the reporter's log-reader 998 and agent 996 | Computed, then read in the kernel's lines; every other container on the node computes -997 (critical priority) |
+| Pods' memory before each fill, the runner holding 2 GiB | 2929 to 3003 MiB, the runner's container 2177 to 2190 MiB | Read, kubelet summary |
+
+From those, before run 1: `θ = 2.0 + 28 × 13.522 / 1000 = 2.379` GiB and `T = 13.522 − 2.912 + 1.066 = 11.68` GiB, so arm 2 took twelve processes of 160 to 1840 MiB (computed).
+Those sizes, and a total of 11,952 MiB in both arms, were held for all six runs.
+The job's own samples, read after runs 1 and 3, put the runner's largest process, the holding `tail`, at 2,113,176 and 2,107,700 kB, so `rss_r` was within 0.02 GiB of the 2.0 GiB the gate assumed.
+
+### Each run
+
+| Run | Arm | Filler applied | Kills, in order | Filler killed |
+|---|---|---|---|---|
+| 1 | One | 20:18:29 | The filler (20:19:31) | Yes |
+| 2 | Many | 20:22:30 | Collector 20:23:29, reloader :31, log-reader :32, agent :33, the runner 20:23:34 | No; completed, 12 of 12 children exit 0 |
+| 3 | One | 20:33:58 | The filler (20:34:57) | Yes |
+| 4 | Many | 20:37:24 | Collector 20:38:24, reloader :25, log-reader :26, agent :28, the runner 20:38:29 | No; completed |
+| 5 | One | 20:52:18 | The filler (20:53:18) | Yes |
+| 6 | Many | 20:55:38 | Collector 20:56:38, reloader :39, log-reader :40, agent :41 (twice), two `runc` processes of the log-reader's restart :42 and :43, the runner about 20:56:45 | No; completed |
+
+Each kill of a container took its whole group, which the kernel's lines show as the victim and then each of its siblings, and is counted once.
+No run raised the kubelet's `SystemOOM` Event, and no pod but the reporter's agent in run 6 was evicted.
+The runner was never killed in arm 1, and every arm 1 job was cancelled to end it.
+
+### One kill per arm, side by side
+
+| Source | Arm 1, run 1: the filler | Arm 2, run 2: the runner |
+|---|---|---|
+| Container status (read) | `OOMKilled`, 137, `finishedAt` 20:19:32 | `OOMKilled`, 137, `finishedAt` 20:23:35; pod `Failed` |
+| Node Events (read) | `OOMKilling` 20:19:31 for the child and its parent; no `SystemOOM`; `NodeNotReady` 20:19:39 to `NodeReady` 20:19:49 | `OOMKilling` for each of the five containers above, and for the runner's `tail`, `wrapper`, `run.sh` and `run-helper.sh`; no `SystemOOM`; the node stayed `Ready` |
+| Kernel's line for the victim (read) | `python3`, `anon-rss` 11151452 kB, `file-rss` 2124 kB, `oom_score_adj` 616 | `tail`, `anon-rss` 2106752 kB, `file-rss` 1348 kB, `oom_score_adj` 644 |
+| `container_oom_events_total` (read) | 0 in every scrape; the series was gone by the first after the kill | Not read: the series went with the container, as for the filler |
+| Reporter's condition and Event (read) | `PodsLimit`, `OOMPodsLimit` at 20:19:32, the second the container ended; condition at 20:19:35 | `LogPodsLimit` ("the kernel's log says, where the counters say nothing"), `OOMLogPodsLimit` at 20:23:35, condition at 20:23:39 |
+| What the AGC did (read) | Nothing: no worker died | At 20:24:05, 30 s after the end, it scheduled a re-run and raised the job's limit from 8470Mi to 12736Mi; at 20:33:11 it logged the platform fault with `oomReason` `LogPodsLimit`; the re-run was then withheld as `superseded`, because run 3 had started on a newer commit |
+
+Run 4's re-run was not superseded, since nothing was pushed until it concluded: the AGC released it at 20:50:22 and attempt 2 ran with a 12736Mi limit, its `MemoryLimitRaisedForRetry` Event saying the termination reason "does not say whether it reached that limit or memory ran out above it, as on a full node", beside a condition on the same pod that said the pods' limit.
+Run 6's was parked at 20:57:15 and never ran, since run 6 was cancelled for the restore.
+
+### The scores, as read
+
+The kernel's score is resident memory plus `oom_score_adj` thousandths of `L`; with `L` computed as above:
+
+| Run | Process | Resident, read | Score |
+|---|---|---|---|
+| 1 | The filler's one process, at its kill | 11,153,576 kB (10.64 GiB), kernel | 10.64 + 8.33 = 18.97 GiB |
+| 1 | The runner's `tail`, the same second | 2,113,176 kB (2.02 GiB), the job's sample | 2.02 + 8.71 = 10.72 GiB |
+| 1 | The reporter's agent | 31,624 kB (0.03 GiB), kernel in run 2 | 0.03 + 13.47 = 13.50 GiB |
+| 2 | The runner's `tail`, at its kill | 2,108,100 kB (2.01 GiB), kernel | 2.01 + 8.71 = 10.72 GiB |
+| 2 | The filler's largest process, 0.5 s before | 1,731,288 kB (1.65 GiB), the filler's sample | 1.65 + 8.33 = 9.98 GiB |
+
+So in arm 1 the filler's one process outscored every other on the node, the agent's included, by 5.5 GiB, and in arm 2 the runner outscored the filler's largest by 0.74 GiB, as the plan's threshold said; runs 4 and 6 read the largest at 1,729,040 and 1,730,844 kB.
+The kubelet's comment holds on this node in both directions: one pod over its request by 5.7 GiB was killed when its memory was one process and killed a runner under its request when the same memory was twelve.
+
+### What else died, and what the reporter lost
+
+In arm 2 the fill killed the reporter's agent and kernel-log reader before the runner in 3 of 3, as predicted.
+Both are Burstable with requests of 64Mi and 32Mi, and the kubelet sets -997 only for Guaranteed or critical-priority pods, so they score near 1000 whatever their memory (read: 996 and 998).
+With the agent down, the counters named nothing, and the runner got the kernel log's `LogPodsLimit` in all three; under `UseReportedLimit` that reason does not end the AGC's wait (`oomLimitReasons` in `oom_reason_wait.go`), so after 30 s the AGC raised the runner's limit and asked for a re-run, which is the action `UseReportedLimit` exists to withhold when the pods' limit ran out.
+In run 6 it went further: the log-reader's restart failed when its own `runc` init was killed, and at 20:56:44 the kubelet evicted the agent's pod, "the node was low on resource: memory.
+Threshold quantity: 100Mi, available: 132Ki"; the DaemonSet replaced it at 20:56:55.
+The metrics collector was killed first in every arm 2 run, so the node's Managed Prometheus series have gaps at each.
+
+The node went `NotReady` for 10 to 21 s in four of six runs: all three of arm 1's, and run 6's.
+Each time the kubelet reported the network plugin unready, Cilium's agent failing its health check; the agent is node-critical and was never killed.
+In runs 2 and 4 the same health check failed only as `NetworkNotReady` on pods whose containers were restarting, with the node `Ready` throughout.
+Q1316's fills, on an n2-standard-8 with 3.5 GiB outside `kubepods`, kept every node `Ready`; this node has 2.1 GiB outside it (computed from the reservation).
+
+### What is weak in it
+
+- **One node, one kernel and one image for all six runs.** The arms alternated on it, so neither arm had a node the other did not, but nothing here says how another node shape picks.
+- **`L` is computed, not read**, from the node's capacity and the kubelet's reservation; the scores above take it as given.
+- **The kernel's `oom-kill:` line was not read**, so whether its rate limit dropped any in arm 2 is unknown.
+  The `Killed process` line was there for every kill but the runner's in run 6, which node-problem-detector folded into a combined Event.
+- **`container_oom_events_total` gave nothing.** cAdvisor's series for the filler stopped moving 14 s before its kill, reading 8.09 GB while the process held 11.15 GB, and every victim's series was gone at the next scrape.
+  `container_memory_max_usage_bytes` read non-zero on this cgroup v2 node, stale in the same way, so the filler's peak charge in each arm is not read from it.
+- **No killed runner's job log survived**: GitHub served "log not found" for run 2, so the runner's scores at an arm 2 kill rest on the kernel's line, and its survivors' on the arm 1 jobs' samples.
+- **The many-process arm's re-run was confounded once**: run 2's was withheld as `superseded` by the next probe push, which is the probe's sequencing and not the reporter's; run 4's is the clean reading.
+- **The runner held 2 GiB in one process**, so it stands for a job whose largest process is 2 GiB; a job with smaller processes has a lower threshold, `θ`, and loses to smaller fillers.
+
+### What it settles
+
+- The kubelet's own comment, that its scoring "won't work if a container has many small processes", is read on a real node: the same pod, the same request and the same total memory killed itself as one process and killed a runner as twelve, three times each.
+- A runner reading `PodsLimit`, or `LogPodsLimit`, has been killed by a neighbour that was never touched, so the operator's page can say more than "where to look".
+- On a node filled to the pods' limit, the reporter's own agent dies before the runner, and the AGC then acts on no reason; that is now a measured defect of the chart's default install, with a fix in its own session.
 
 ## What else dies, and what is lost meanwhile
 
