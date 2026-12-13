@@ -30,8 +30,8 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 
 | Q-ID | Item | Gates? | Status |
 |---|---|---|---|
-| [Q1429](../queue/Q1429.md) | A disruption re-run takes the run's genuine failures with it | `2.2-gate` | 🔲 open; waits on `v2.1.0`'s Q1394 reading of the single-job call |
-| [Q1398](../queue/Q1398.md) | A disruption before its worker's start re-runs the wrong job's run | `2.2-gate` | 🔲 open; first step is measuring how long after a kill a start arrives |
+| Q1429 | A disruption re-run takes the run's genuine failures with it | `2.2-gate` | ✅ landed: every disruption arm parks its re-run and re-runs the disrupted job alone beside a genuine failure |
+| [Q1398](../queue/Q1398.md) | A disruption before its worker's start is judged against the wrong run | `2.2-gate` | 🔲 open; first step is measuring how long after a kill a start arrives |
 | Q1427 | `maxEvictionRetries: 0` reports every disruption as budget exhausted | `2.2-gate` | ✅ landed: a budget of 0 counts as `retries_disabled` on the withheld counter, and the exhausted counter keeps a spent budget |
 | Q1428 | `maxEvictionRetries: 0` does not stop the abandoned force-cancel | `2.2-gate` | ✅ landed: at 0 the abandoned run is withheld as `retries_disabled` and not force-cancelled |
 | [Q1485](../queue/Q1485.md) | Run probe E3: does a GAG force-cancel free the scale-set slot | `2.2-gate` | 🔲 open; Karl runs it before `v2.2.0` is tagged stable |
@@ -58,7 +58,7 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 ### Q1429 and Q1398
 
 These are the two limits `v2.1.0` states on the boundary (Q1434, Q1465), and closing them is the headline.
-Q1429 is a change of shape rather than a flag: the disruption arms call inside a 15-minute window, and a job-scoped decision needs the run concluded, which the out-of-memory class gets by parking the re-run.
+Q1429 is a change of shape rather than a flag: a job-scoped decision needs the run concluded, so the disruption arms park their re-run as the out-of-memory class does, where they used to call inside a 15-minute window.
 
 ### Q1427 and Q1428
 
