@@ -6,10 +6,12 @@
 # that kill with no error anywhere. The two modules import nothing of each other
 # (check-oomreporter-imports.sh), so the sets are compared here, as text.
 #
-# Two pairs: every Reason constant in the reporter's rule package against the keys
-# of the AGC's oomReasonWords, and the reporter's counter limits (a constant
-# ending in Limit, without the Log prefix) against the AGC's oomLimitReasons.
-# Refuses with rc 2 where either side reads fewer than two reasons.
+# Two pairs: the reasons the reporter writes against the keys of the AGC's
+# oomReasonWords, and the reporter's counter limits (a constant ending in Limit,
+# without the Log prefix) against the AGC's oomLimitReasons. The reporter writes
+# each Reason constant, and Log<limit> for each limit, which Reason.Log derives
+# whether or not a constant spells it. Refuses with rc 2 where either side reads
+# fewer than two reasons, or rule.go declares a name in a form it does not read.
 # Usage: scripts/go/check-oomreporter-reasons.sh
 set -euo pipefail
 shopt -s inherit_errexit
@@ -20,11 +22,13 @@ cd "$REPO_ROOT"
 RULE=cmd/oomreporter/internal/rule/rule.go
 PROV=cmd/agc/internal/provisioner
 
-# reporter_reasons — the value of each `X Reason = "V"` constant, one per line.
+# reporter_reasons — the value of each `X Reason = "V"` constant, one per line,
+# and `? LINE` for an exported name given a value in any other form.
 reporter_reasons() {
 	awk 'match($0, /^[[:space:]]*[A-Z][A-Za-z0-9_]*[[:space:]]+Reason[[:space:]]*=[[:space:]]*"[^"]+"/) {
-		s = substr($0, RSTART, RLENGTH); sub(/^[^"]*"/, "", s); sub(/"$/, "", s); print s
-	}' "$RULE" | sort -u
+		s = substr($0, RSTART, RLENGTH); sub(/^[^"]*"/, "", s); sub(/"$/, "", s); print s; next
+	}
+	/^[[:space:]]*[A-Z][A-Za-z0-9_]*([[:space:]]+[A-Za-z0-9_.]+)?[[:space:]]*=[^=]/ { print "? " $0 }' "$RULE" | sort -u
 }
 
 # agc_consts — `name value` for each string constant of the provisioner package.
@@ -72,8 +76,14 @@ compare() {
 	return 1
 }
 
-reasons="$(reporter_reasons)"
-limits="$(grep -E '^[A-Za-z]+Limit$' <<<"$reasons" | grep -v '^Log' || true)"
+declared="$(reporter_reasons)"
+unread="$(grep '^? ' <<<"$declared" || true)"
+if [[ -n "$unread" ]]; then
+	printf 'check-oomreporter-reasons: %s declares a name in a form this does not read:\n%s\n' "$RULE" "${unread//\? /}" >&2
+	exit 2
+fi
+limits="$(grep -E '^[A-Za-z]+Limit$' <<<"$declared" | grep -v '^Log' || true)"
+reasons="$({ printf '%s\n' "$declared"; awk '{ print "Log" $0 }' <<<"$limits"; } | sort -u)"
 
 rc=0
 compare "reasons ($RULE, oomReasonWords in $PROV)" "$reasons" "$(agc_keys oomReasonWords)" || rc=$?
