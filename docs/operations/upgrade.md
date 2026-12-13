@@ -19,8 +19,8 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Before upgrading to v2.0.0: every tenant namespace carries the actions-gateway.com labels](#before-upgrading-to-v200-every-tenant-namespace-carries-the-actions-gatewaycom-labels)
 - [Migration Notes](#migration-notes)
   - [Action required if you alert on or count exhausted retries for a set at `maxEvictionRetries: 0`: those disruptions move to the withheld counter](#action-required-if-you-alert-on-or-count-exhausted-retries-for-a-set-at-maxevictionretries-0-those-disruptions-move-to-the-withheld-counter)
-  - [Non-breaking: a direct-egress gateway's GitHub rule moves to its own NetworkPolicy](#non-breaking-a-direct-egress-gateways-github-rule-moves-to-its-own-networkpolicy)
   - [Non-breaking: a pool with failure attribution reissues its attribution certificates once](#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once)
+  - [Non-breaking: a direct-egress gateway's GitHub rule moves to its own NetworkPolicy](#non-breaking-a-direct-egress-gateways-github-rule-moves-to-its-own-networkpolicy)
   - [Non-breaking: an abandoned run's capacity wait survives an AGC restart](#non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart)
   - [Action required before v2.0.0: v2 is the storage version, and stored objects need rewriting](#action-required-before-v200-v2-is-the-storage-version-and-stored-objects-need-rewriting)
   - [Action required before v2.0.0: a Classic RunnerSet now runs on the scale-set protocol](#action-required-before-v200-a-classic-runnerset-now-runs-on-the-scale-set-protocol)
@@ -308,6 +308,13 @@ If you counted lost jobs on sets at 0 from the exhausted counter, read the withh
 
 **Rolling back** returns those disruptions to the exhausted counter and the alert.
 
+### Non-breaking: a pool with failure attribution reissues its attribution certificates once
+
+The `<proxy>-attribution-clients` Secret now keeps each namespace's client certificate under `client.<namespace>.crt` and `client.<namespace>.key`, because a consumer namespace named `ca` used to overwrite the Secret's own `ca.crt` and reissue the bundle on every reconcile (Q1323).
+On the first reconcile after the upgrade, the GMC reads no namespaces from the old keys, reissues the bundle, and emits one `AttributionCertificateIssued` Event whose message ends `(namespaces changed)`.
+The pool rolls once to pick up the new CA, as it does whenever the attributed namespaces change, and consumers' projected Secrets follow it.
+Nothing needs doing.
+
 ### Non-breaking: a direct-egress gateway's GitHub rule moves to its own NetworkPolicy
 
 A gateway with no `defaultProxyRef` now carries its workers' GitHub allowlist on a new `<gateway>-workload-direct` NetworkPolicy rather than on `<gateway>-workload`, because the workload policy selects every gateway's workers in the namespace and so opened GitHub to proxied ones too (Q1378).
@@ -320,13 +327,6 @@ If you pin `agc.image` to an earlier release than the chart's, that holds for ev
 
 Anything that reads `<gateway>-workload` for the GitHub `ipBlock` peers, a script or a policy audit, should read `<gateway>-workload-direct` instead.
 Nothing needs doing otherwise.
-
-### Non-breaking: a pool with failure attribution reissues its attribution certificates once
-
-The `<proxy>-attribution-clients` Secret now keeps each namespace's client certificate under `client.<namespace>.crt` and `client.<namespace>.key`, because a consumer namespace named `ca` used to overwrite the Secret's own `ca.crt` and reissue the bundle on every reconcile (Q1323).
-On the first reconcile after the upgrade, the GMC reads no namespaces from the old keys, reissues the bundle, and emits one `AttributionCertificateIssued` Event whose message ends `(namespaces changed)`.
-The pool rolls once to pick up the new CA, as it does whenever the attributed namespaces change, and consumers' projected Secrets follow it.
-Nothing needs doing.
 
 ### Non-breaking: an abandoned run's capacity wait survives an AGC restart
 
