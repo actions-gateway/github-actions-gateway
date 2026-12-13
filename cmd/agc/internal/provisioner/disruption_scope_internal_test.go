@@ -262,3 +262,29 @@ func TestDisruptionArms_AnAbandonedRunReRunsItsOwnJob(t *testing.T) {
 	assert.Equal(t, "failure", api.jobs[0].conclusion, "the job that failed on its own is not re-run")
 	assert.Equal(t, "success", api.jobs[1].conclusion, "the abandoned job is")
 }
+
+// TestDisruptionArms_AnAbandonedJobThatRanElsewhere: another runner took and finished the
+// abandoned job, so the name match does not say what the force-cancel cost, and the run's
+// failed jobs are re-run.
+func TestDisruptionArms_AnAbandonedJobThatRanElsewhere(t *testing.T) {
+	ctx := context.Background()
+	p, api, target, _, _ := jobsFixture(t,
+		runJob{name: "build", runner: "r-other", conclusion: "success"},
+		runJob{name: "test", runner: "r-test", conclusion: "cancelled"})
+	api.refuseFor = "none"
+	api.conclude()
+	require.NoError(t, p.recordSelfCancel(ctx, target, "4242", 1))
+	p.registerAbandonedRerun(target, "myorg", "myrepo", "4242", evictionTierScaleSet,
+		rerunDisruption{key: "runner-gpu-build", job: "build", failedAttempt: 1})
+	bound := scaleSetWorkerPod("runner-gpu-next", identityAnnotations())
+	bound.Status.Conditions = []corev1.PodCondition{{Type: corev1.PodScheduled, Status: corev1.ConditionTrue,
+		LastTransitionTime: metav1.NewTime(time.Now().Add(time.Minute))}}
+	require.NoError(t, p.Client.Create(ctx, bound))
+
+	for _, armed := range p.sweepAbandonedReruns(ctx) {
+		<-armed
+	}
+	sweepPendingAndWait(t, p, ctx, 1)
+
+	assert.Equal(t, []string{"failed-jobs"}, api.accepted())
+}

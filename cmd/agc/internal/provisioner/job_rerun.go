@@ -64,9 +64,10 @@ func (w killedWorker) find(jobs []workflowJobSummary) (job workflowJobSummary, f
 // rerunScopeJob re-runs the first of them alone. rerunScopeFailedJobs is for the cases
 // where every other failed job of the attempt was cancelled, so that call re-runs no job
 // that ended failure on its own, or where the list does not say which jobs they are: an
-// unread or empty one, a worker matched by a name that does not name one job, or a worker
-// whose runner is not listed beside a job that failed with no runner named, which may be
-// its job. dependents, the red dependents of a job re-run before, are no other failure.
+// unread or empty one, a worker matched by a name that does not name one job or names one
+// that did not fail (another runner took it), or a worker whose runner is not listed
+// beside a job that failed with no runner named, which may be its job. dependents, the
+// red dependents of a job re-run before, are no other failure.
 //
 // rerun-failed-jobs takes the cancelled jobs too, which are a fail-fast matrix's siblings
 // of a killed leg. The list spells a job past its own timeout the same way, and that one
@@ -78,7 +79,7 @@ func planJobRerun(workers []killedWorker, jobs []workflowJobSummary, dependents 
 	killed := map[int64]bool{}
 	for _, w := range workers {
 		j, found, ambiguous := w.find(jobs)
-		if ambiguous || (!found && w.Runner != "" && slices.ContainsFunc(jobs, func(j workflowJobSummary) bool {
+		if ambiguous || (found && w.Runner == "" && !j.failed()) || (!found && w.Runner != "" && slices.ContainsFunc(jobs, func(j workflowJobSummary) bool {
 			return j.RunnerName == "" && j.Conclusion == runConclusionFailure
 		})) {
 			return rerunScopeFailedJobs, workers

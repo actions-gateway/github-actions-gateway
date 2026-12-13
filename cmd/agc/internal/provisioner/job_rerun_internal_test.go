@@ -1411,6 +1411,8 @@ func TestPlanJobRerun(t *testing.T) {
 		{"every failure", []killedWorker{a, b}, jobs, rerunScopeFailedJobs, []killedWorker{a, b}},
 		{"one whose runner is not listed beside one that is", []killedWorker{{Job: "b", Runner: "gone"}, a}, jobs, rerunScopeJob, []killedWorker{a}},
 		{"none listed", []killedWorker{{Job: "a", Runner: "gone"}}, jobs, rerunScopeJob, nil},
+		{"a job named by a worker that never started", []killedWorker{{Job: "a", Disruption: "pod-a"}}, jobs, rerunScopeJob, []killedWorker{{Job: "a", Disruption: "pod-a"}}},
+		{"a job named by a worker that never started, run elsewhere", []killedWorker{{Job: "docs", Disruption: "pod-d"}}, jobs, rerunScopeFailedJobs, []killedWorker{{Job: "docs", Disruption: "pod-d"}}},
 		{"no list", []killedWorker{a}, nil, rerunScopeFailedJobs, []killedWorker{a}},
 		{"no workers", nil, jobs, rerunScopeFailedJobs, nil},
 	} {

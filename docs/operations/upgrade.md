@@ -343,7 +343,7 @@ Nothing to do, unless a matrix with GitHub's default `fail-fast: true` loses a l
 
 **What changed.** These causes called `rerun-failed-jobs` within 15 minutes of the disruption, so a job of the same attempt that failed on its own was re-run with the disrupted one and could turn green.
 They now park the re-run in `scaleset-failures-<set>` until GitHub concludes the run, as the out-of-memory retry does, and re-run the disrupted job alone, found by its runner's name, where another job failed on its own (Q1429).
-A worker lost while the AGC was down names no runner, so its run's failed jobs are still re-run together, as they are where a failed job names no runner and the worker's runner is not listed.
+A worker lost while the AGC was down names no runner, so its run's failed jobs are still re-run together, as they are where a failed job names no runner and the worker's runner is not listed, or where another runner took the job of a worker that never started and the job did not fail.
 
 **What you will see.**
 

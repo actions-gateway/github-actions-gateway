@@ -815,7 +815,7 @@ Two jobs of a run can share a display name, and a worker often runs a job other 
 | Several killed jobs, and another job failed | The first alone. The others stay parked and are judged again once the attempt it starts concludes | One each |
 | No killed job is left, and every failed job is a red dependent beside a cancelled one | `rerun-failed-jobs`, as the [siblings' turn](#the-jobs-a-killed-job-took-with-it-q1401) | One |
 | No failed job ran on a killed worker's runner | None: `reason="job_not_found"` | The one taken when the class fired |
-| The list is refused or empty, a display name does not name exactly one job, a worker's runner is not listed beside a failed job that names no runner, 16 workers are listed, or an older AGC wrote the entry | `rerun-failed-jobs`, as before Q1319 | One |
+| The list is refused or empty, a display name does not name exactly one job or names one that did not fail, because another runner took it, a worker's runner is not listed beside a failed job that names no runner, 16 workers are listed, or an older AGC wrote the entry | `rerun-failed-jobs`, as before Q1319 | One |
 
 A list GitHub fails to serve retries at the next poll, like the run read.
 Taking turns is GitHub's limit as much as the budget's: it refuses a single-job re-run while the run is in progress.
