@@ -4677,3 +4677,10 @@ The dashboard check exists because manifest-validate parses the dashboards with 
 The dashboards are appliable by the same argument as the rule file, since their README tells an operator to import them, and a panel whose query does not parse shows an error where a number should be.
 The mirror check is why this is a Go program rather than `promtool`, which validates expressions and nothing else, cannot read a PrometheusRule (it wants a top-level `groups:`, not `spec.groups`), and would need `yq` or `python3` with PyYAML on `PATH` to extract the spec first; reading the YAML in Go costs one dependency the module already had.
 Every set comparison is asserted in both directions: a rule shipped but undocumented and a rule documented but unshipped are both drift, and the second is a rule the docs describe that no operator ever receives.
+
+Parsing says nothing about when a rule fires, which is what `make promql-rules-test` asks.
+It runs `promtool test rules` over [`deploy/monitoring/tests/`](../../deploy/monitoring/tests/), whose cases feed series to the shipped rules and assert which alerts fire and what the recording rules record: [`check-promql-rules.sh`](../../scripts/manifest/check-promql-rules.sh) extracts the CR's `spec.groups` with `awk`, so promtool needs no `yq`.
+That makes it an `extended`-tier tool (`scripts/ci/check-tools.sh promtool`; `brew install prometheus` ships it), so the target is not in `make check`, and CI's `promql` job installs the pinned release and runs it.
+Run it whenever you change a rule's expression.
+These tests are promtool rather than Go beside `promqlcheck` because Prometheus's rule-test harness (`promql/promqltest`) needs the whole query engine and TSDB: vendoring it grew `devtools/vendor` from 16 MB to 40 MB and pulled in the AWS, Azure and GCP SDKs, measured against Prometheus v0.313.2.
+The first cases pin the counter-creation trap: the controllers create a counter's label set on its first increment, so a rule built on a bare `increase()` never sees that series' first count (promtool 3.17.0 showed six rules missing it).

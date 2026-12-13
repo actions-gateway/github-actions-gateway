@@ -248,6 +248,13 @@ design-scope-check: ## Fail when a branch states an operator-visible scope in do
 promql-check: ## Fail on unparseable PromQL in the rules or the dashboards, or alert rules that have drifted from their docs
 	scripts/manifest/check-promql.sh
 
+# Parsing says nothing about when a rule fires. deploy/monitoring/tests/ holds
+# promtool cases for that; promtool is an extended-tier tool, so this stays out
+# of `make check` and CI's promql job installs it.
+.PHONY: promql-rules-test
+promql-rules-test: ## Run promtool's alert and recording rule tests against the shipped PrometheusRule (requires promtool on PATH)
+	scripts/manifest/check-promql-rules.sh
+
 # The docs embed a screenshot per dashboard, and deploy/monitoring/preview/README.md
 # asks a contributor to re-render after changing one. A panel series added with
 # no render leaves the published screenshot without that series, still reading

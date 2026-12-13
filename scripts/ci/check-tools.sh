@@ -98,6 +98,7 @@ yamllint|extended|yamllint|yamllint|https://yamllint.readthedocs.io/en/stable/qu
 kubeconform|extended|kubeconform||https://github.com/yannh/kubeconform#installation||@ci:KUBECONFORM_VERSION|-v
 trivy|extended|trivy||https://trivy.dev/latest/getting-started/installation/|||
 polaris|extended|FairwindsOps/tap/polaris||https://polaris.docs.fairwinds.com/infrastructure-as-code/#installation||@ci:POLARIS_VERSION|version
+promtool|extended|prometheus||https://prometheus.io/docs/prometheus/latest/configuration/unit_testing_rules/||@ci:PROMETHEUS_VERSION|
 python3|extended|python|python3|https://www.python.org/downloads/|||
 clang|extended||clang|https://clang.llvm.org/get_started.html (macOS: xcode-select --install)|||
 gcloud|extended|||https://cloud.google.com/sdk/docs/install|||

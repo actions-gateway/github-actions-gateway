@@ -1,0 +1,124 @@
+# promtool unit tests for ../prometheusrule.yaml, run by `make promql-rules-test`.
+# The script extracts the PrometheusRule's spec.groups to rules.yaml beside a
+# copy of this file, since promtool cannot read the CR itself.
+#
+# The AGC creates a counter's label set on its first increment, so its first
+# scraped sample is already 1. Each "new" series below starts that way, and
+# the alert must still see that first count.
+rule_files:
+  - rules.yaml
+
+evaluation_interval: 1m
+
+tests:
+  - name: a retry budget's first exhaustion pages, and only once
+    interval: 1m
+    input_series:
+      - series: 'actions_gateway_eviction_retries_exhausted_total{namespace="tenant-a",runner_group="new",cause="eviction"}'
+        values: '_x60 1x30'
+      - series: 'actions_gateway_eviction_retries_exhausted_total{namespace="tenant-a",runner_group="existing",cause="eviction"}'
+        values: '0x60 1x30'
+      - series: 'actions_gateway_eviction_retries_exhausted_total{namespace="tenant-a",runner_group="steady",cause="eviction"}'
+        values: '2x90'
+      # Missing scrapes for ten minutes, then the same value: not a new event.
+      - series: 'actions_gateway_eviction_retries_exhausted_total{namespace="tenant-a",runner_group="gap",cause="eviction"}'
+        values: '1x30 _x10 1x50'
+      - series: 'actions_gateway_quota_retries_exhausted_total{namespace="tenant-a",runner_group="new"}'
+        values: '_x60 1x30'
+    alert_rule_test:
+      - eval_time: 45m
+        alertname: ActionsGatewayEvictionRetriesExhausted
+        exp_alerts: []
+      - eval_time: 62m
+        alertname: ActionsGatewayEvictionRetriesExhausted
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: tenant-a, runner_group: new, cause: eviction}
+            exp_annotations:
+              runbook_url: "https://actions-gateway.com/operations/runbook/#actionsgatewayevictionretriesexhausted"
+              summary: "Eviction retry budget exhausted for new in tenant-a"
+              description: "A job's eviction retry budget has been exhausted. Manual re-run required."
+          - exp_labels: {severity: warning, namespace: tenant-a, runner_group: existing, cause: eviction}
+            exp_annotations:
+              runbook_url: "https://actions-gateway.com/operations/runbook/#actionsgatewayevictionretriesexhausted"
+              summary: "Eviction retry budget exhausted for existing in tenant-a"
+              description: "A job's eviction retry budget has been exhausted. Manual re-run required."
+      - eval_time: 70m
+        alertname: ActionsGatewayEvictionRetriesExhausted
+        exp_alerts: []
+      - eval_time: 62m
+        alertname: ActionsGatewayQuotaRetriesExhausted
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: tenant-a, runner_group: new}
+            exp_annotations:
+              runbook_url: "https://actions-gateway.com/operations/runbook/#actionsgatewayquotaretriesexhausted"
+              summary: "Quota retry budget exhausted for new in tenant-a"
+              description: "A job was abandoned after its namespace ResourceQuota retry budget was exhausted. Raise the quota or lower maxWorkers, then re-run."
+
+  - name: five failed re-runs spread over two new series meet the floor
+    interval: 1m
+    input_series:
+      - series: 'actions_gateway_eviction_rerun_outcomes_total{namespace="tenant-a",runner_group="g",cause="oom",event="push",result="failed"}'
+        values: '_x60 1x10 2x10 3x200'
+      - series: 'actions_gateway_eviction_rerun_outcomes_total{namespace="tenant-a",runner_group="g",cause="oom",event="pull_request",result="failed"}'
+        values: '_x70 1x10 2x200'
+      # Four failures stay under the floor.
+      - series: 'actions_gateway_eviction_rerun_outcomes_total{namespace="tenant-a",runner_group="g",cause="eviction",event="push",result="failed"}'
+        values: '_x60 1x10 2x10 3x10 4x200'
+    alert_rule_test:
+      - eval_time: 4h
+        alertname: ActionsGatewayRetryCauseMisclassified
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: tenant-a, runner_group: g, cause: oom}
+            exp_annotations:
+              runbook_url: "https://actions-gateway.com/operations/runbook/#actionsgatewayretrycausemisclassified"
+              summary: "Most oom re-runs fail for g in tenant-a"
+              description: "More than half of GAG's oom re-runs on this set failed again over 7 days, so re-running is not fixing what that cause names. Investigate the jobs before trusting its automatic retries."
+
+  - name: a set's first assignment counts as demand and as a stall
+    interval: 1m
+    input_series:
+      - series: 'actions_gateway_scaleset_capacity_withheld{namespace="tenant-a",runner_set="s",reason="capacity"}'
+        values: '1x60'
+      - series: 'actions_gateway_scaleset_jobs_assigned_total{namespace="tenant-a",runner_set="s"}'
+        values: '_x10 1x50'
+    alert_rule_test:
+      - eval_time: 45m
+        alertname: ActionsGatewayScaleSetCapacityWithheld
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: tenant-a, runner_set: s, reason: capacity}
+            exp_annotations:
+              runbook_url: "https://actions-gateway.com/operations/runbook/#actionsgatewayscalesetcapacitywithheld"
+              summary: "Capacity gate withholding advertised capacity for s in tenant-a"
+              description: "The opt-in capacity gate has held slots back from the set's advertised ceiling for 30+ minutes while GitHub was still assigning it work, so runs are waiting on capacity the set is declining to advertise. Read the reason label on actions_gateway_runnerset_worker_capacity_declined for the evidence, and actions_gateway_scaleset_advertised_capacity for what is left."
+      - eval_time: 22m
+        alertname: ActionsGatewayScaleSetProvisioningStalled
+        exp_alerts:
+          - exp_labels: {severity: critical, namespace: tenant-a, runner_set: s}
+            exp_annotations:
+              runbook_url: "https://actions-gateway.com/operations/runbook/#actionsgatewayscalesetprovisioningstalled"
+              summary: "Scale-set provisioning stalled for s in tenant-a"
+              description: "The scale-set acquisition tier is receiving JobAssigned messages but has provisioned no worker pods for 10+ minutes — the tier is wedged. Acquired jobs will not start. Check actions_gateway_scaleset_provision_errors_total, the worker-pod ResourceQuota, and the listener session health."
+
+  - name: a set whose first assignment was provisioned is not stalled
+    interval: 1m
+    input_series:
+      - series: 'actions_gateway_scaleset_jobs_assigned_total{namespace="tenant-a",runner_set="s"}'
+        values: '_x10 1x50'
+      - series: 'actions_gateway_scaleset_jobs_provisioned_total{namespace="tenant-a",runner_set="s"}'
+        values: '_x11 1x49'
+    alert_rule_test:
+      - eval_time: 22m
+        alertname: ActionsGatewayScaleSetProvisioningStalled
+        exp_alerts: []
+
+  - name: a namespace's first token refresh error is recorded
+    interval: 1m
+    input_series:
+      - series: 'actions_gateway_token_refresh_errors_total{namespace="tenant-a"}'
+        values: '_x10 1x80'
+    promql_expr_test:
+      - expr: actions_gateway:token_refresh_errors:rate1h
+        eval_time: 30m
+        exp_samples:
+          - labels: 'actions_gateway:token_refresh_errors:rate1h{namespace="tenant-a"}'
+            value: 1
