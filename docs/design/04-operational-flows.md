@@ -1116,7 +1116,7 @@ This is unlike the Q260 fan-out's sibling completions, which conclude nothing be
 The job was abandoned because its worker could not be placed, so an immediate re-run re-queues it into the pool that was starved and a shortage compounds into a re-run storm.
 The provisioner registers the run instead and re-runs it when a worker pod of the same owner binds to a node (`PodScheduled=True`) after the abandonment, which is the same evidence-of-capacity test the Q512 capacity-gate latch uses, and for the same reason: binding rather than phase, because a bound pod still pulling images proves the pool has room just as well as a running one.
 Two bounds keep the loop finite.
-The re-run goes through the tier's per-run retry budget as `cause="abandoned"`, so a run abandoned again after its re-run is capped at `maxEvictionRetries` re-runs across all disruption causes together, with exhaustion surfaced as `eviction_retries_exhausted_total{cause="abandoned"}` and an `EvictionRetriesExhausted` Event; and a wait that never sees a placement is dropped after 30 minutes, counted as `actions_gateway_abandoned_run_rerun_waits_total{outcome="expired"}`.
+The re-run goes through the tier's per-run retry budget as `cause="abandoned"`, so a run abandoned again after its re-run is capped at `maxEvictionRetries` re-runs across all disruption causes together, with exhaustion surfaced as `eviction_retries_exhausted_total{cause="abandoned"}` and an `EvictionRetriesExhausted` Event; and a wait that never sees a placement is dropped after 30 minutes, counted as `actions_gateway_abandoned_run_rerun_waits_total{outcome="expired"}` with an `AbandonedRunRerunExpired` Warning Event naming the run (Q1430).
 
 #### On the scale-set tier (Q766)
 
@@ -1154,13 +1154,15 @@ The recovery names no job while any worker is `Running` with no start recorded, 
 It walks once more after that start lands instead, from the abandoned-run sweeper's 30-second tick: at most once per lost worker, and for at most ten minutes after the loss (Q1235).
 GitHub's ~15-minute unstarted-job timeout runs from the stranded job's queueing, which is earlier than the loss, so it can end the job inside that window: at the default `pendingPodDeadline` of ten minutes, a job queued alongside the reaped worker times out about five minutes after the reap.
 The window therefore bounds how long a walk waits, not whether the recovery beats GitHub's timeout.
-The waiting walks are in process memory like the sweeper's other set, so a restart drops them and the job then waits out that timeout.
+The waiting walks are in process memory, so a restart drops them and the job then waits out that timeout.
 An idle worker beside it does not count here: it is most often waiting on the same capacity the reaped worker never got.
 A finished job leaves the record only in a later save, so its worker pod can be gone first, at once under `completedPodTTL: 0s`.
 The listener therefore marks a job's record started when its `JobStarted` arrives, and the walk names no job whose record is marked.
 Two windows stay open: a start not yet saved, either because the guard save keeps failing or because the job started and its pod went within one poll; and the marks a restart drops, since the next listener rebuilds the record from the jobs still assigned.
 The **budget** is the scale-set tier's ledger budget (Q1182), and the force-cancel is recorded in it: before cancelling, the AGC reads the run's attempt and stores it as `selfCancelledAttempt`, so the graceful-deletion arm's `cancelled` check reads a cancel of that attempt as GAG's own rather than a user's, and the abandoned run's later re-run merges into one another disruption of the same attempt already reserved.
 And the **wait** is the identical capacity test: a worker pod of the same owner binding after the abandonment.
+It is parked in the same ledger under `abandoned["<runID>"]`, so an AGC restarted while the pool is starved adopts it at its first reconcile of the set, alongside the `pending` map, and still tells GAG's cancel from a user's by `selfCancelledAttempt` (Q1430).
+Claiming a wait deletes it from the ledger, so a replica still holding it in memory does not fire it a second time; a ledger write that fails keeps the wait in process memory, where it fires as before but a restart drops it.
 
 A second, narrower seam covers an *external* delete of a still-`Pending` worker, a drain catching one before it starts.
 That shape does publish the transient `Failed` + mark with no exit record, so the recovery scan can see it; it takes the same claim as a disrupted pod (an entry in the recovery-claim ledger, under an optimistic lock) but the force-cancel path rather than `rerun-failed-jobs`.

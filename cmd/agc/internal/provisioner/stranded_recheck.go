@@ -41,9 +41,8 @@ func (p *Provisioner) strandedJobFor(ctx context.Context, target Target, workers
 	return stranded, found
 }
 
-// deferStrandedWalk registers podName's walk for a re-check. In process memory, like the
-// abandoned arm's waiting set: a restart drops it, and the stranded job then waits out
-// GitHub's unstarted-job timeout.
+// deferStrandedWalk registers podName's walk for a re-check. In process memory: a restart
+// drops it, and the stranded job then waits out GitHub's unstarted-job timeout.
 func (p *Provisioner) deferStrandedWalk(target Target, podName string) {
 	key := strandedRecheckKey{owner: target.Key(), podName: podName}
 	p.strandedRechecksMu.Lock()

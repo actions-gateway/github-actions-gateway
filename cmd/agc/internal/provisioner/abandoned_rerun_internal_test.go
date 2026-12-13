@@ -174,7 +174,7 @@ func TestAbandonedRerun_WaitsForCapacityBeforeReRunning(t *testing.T) {
 	f := newAbandonedRerunFixture(t, 2, stuck)
 	target := f.target("g", 2)
 
-	f.p.registerAbandonedRerun(target, "owner", "repo", "4242", evictionTierClassic, rerunDisruption{})
+	f.p.registerAbandonedRerun(context.Background(), target, "owner", "repo", "4242", evictionTierClassic, rerunDisruption{}, discardLog)
 
 	// Pool still starved: the only worker pod is unschedulable.
 	f.clock = f.clock.Add(time.Minute)
@@ -216,7 +216,7 @@ func TestAbandonedRerun_PodBoundBeforeTheAbandonmentIsNotEvidence(t *testing.T) 
 	old := workerPod("earlier", "g", f.clock.Add(-time.Hour))
 	require.NoError(t, f.fc.Create(ctx, old))
 
-	f.p.registerAbandonedRerun(target, "owner", "repo", "77", evictionTierClassic, rerunDisruption{})
+	f.p.registerAbandonedRerun(context.Background(), target, "owner", "repo", "77", evictionTierClassic, rerunDisruption{}, discardLog)
 	f.clock = f.clock.Add(time.Minute)
 
 	sweepAndWait(t, f.p, ctx, 0)
@@ -234,7 +234,7 @@ func TestAbandonedRerun_ExpiresWhenCapacityNeverReturns(t *testing.T) {
 	f.p.AbandonedRerunWaitWindow = 10 * time.Minute
 	target := f.target("g", 2)
 
-	f.p.registerAbandonedRerun(target, "owner", "repo", "555", evictionTierClassic, rerunDisruption{})
+	f.p.registerAbandonedRerun(context.Background(), target, "owner", "repo", "555", evictionTierClassic, rerunDisruption{}, discardLog)
 
 	f.clock = f.clock.Add(9 * time.Minute)
 	sweepAndWait(t, f.p, ctx, 0)
@@ -278,8 +278,8 @@ func TestAbandonedRerun_LoopBudgetBindsPerRun(t *testing.T) {
 	// (capacity returned), then the sweeper re-runs whatever the budget still allows.
 	// Without the budget this loop would issue `cycles` re-runs for each run.
 	for i := 0; i < cycles; i++ {
-		f.p.registerAbandonedRerun(target, "owner", "repo", "runA", evictionTierClassic, rerunDisruption{})
-		f.p.registerAbandonedRerun(target, "owner", "repo", "runB", evictionTierClassic, rerunDisruption{})
+		f.p.registerAbandonedRerun(context.Background(), target, "owner", "repo", "runA", evictionTierClassic, rerunDisruption{}, discardLog)
+		f.p.registerAbandonedRerun(context.Background(), target, "owner", "repo", "runB", evictionTierClassic, rerunDisruption{}, discardLog)
 
 		f.clock = f.clock.Add(time.Minute)
 		require.NoError(t, f.fc.Create(ctx, workerPod("bound-"+strconv.Itoa(i), "g", f.clock)))
@@ -311,8 +311,8 @@ func TestAbandonedRerun_OneRunOneEntry(t *testing.T) {
 	f := newAbandonedRerunFixture(t, 3)
 	target := f.target("g", 3)
 
-	f.p.registerAbandonedRerun(target, "owner", "repo", "9001", evictionTierClassic, rerunDisruption{})
-	f.p.registerAbandonedRerun(target, "owner", "repo", "9001", evictionTierClassic, rerunDisruption{})
+	f.p.registerAbandonedRerun(context.Background(), target, "owner", "repo", "9001", evictionTierClassic, rerunDisruption{}, discardLog)
+	f.p.registerAbandonedRerun(context.Background(), target, "owner", "repo", "9001", evictionTierClassic, rerunDisruption{}, discardLog)
 
 	f.clock = f.clock.Add(time.Minute)
 	require.NoError(t, f.fc.Create(ctx, workerPod("bound", "g", f.clock)))
@@ -369,7 +369,7 @@ func TestAbandonedRerun_UnreadablePodsDeferRatherThanDrop(t *testing.T) {
 	ctx := context.Background()
 	f := newAbandonedRerunFixture(t, 2)
 	target := f.target("g", 2)
-	f.p.registerAbandonedRerun(target, "owner", "repo", "31337", evictionTierClassic, rerunDisruption{})
+	f.p.registerAbandonedRerun(context.Background(), target, "owner", "repo", "31337", evictionTierClassic, rerunDisruption{}, discardLog)
 
 	// A client whose List always fails.
 	f.p.Client = fake.NewClientBuilder().

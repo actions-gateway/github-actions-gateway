@@ -157,7 +157,8 @@ func (p *Provisioner) watchPendingReruns(target Target) {
 }
 
 // AdoptPendingReruns adds target's set to the pending sweep where its ledger holds
-// parked re-runs, once per process per set: entries this process parks are added as
+// parked re-runs, and the abandoned runs its ledger holds waiting for capacity to the
+// abandoned sweep, once per process per set: entries this process parks are added as
 // they are parked, so the question is only what a previous process left. The owning
 // reconciler calls it for every scale-set RunnerSet. A returned error means the ledger
 // could not be read; the claim is released so the next reconcile asks again.
@@ -174,6 +175,7 @@ func (p *Provisioner) AdoptPendingReruns(ctx context.Context, target Target) err
 	if len(l.Pending) > 0 {
 		p.watchPendingReruns(target)
 	}
+	p.adoptAbandonedWaits(target, l)
 	return nil
 }
 

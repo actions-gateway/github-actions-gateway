@@ -77,7 +77,7 @@ func (p *Provisioner) forceCancelAbandonedRun(ctx context.Context, target Target
 			// Only this outcome is re-runnable: the cancelled conclusion is the state
 			// rerun-failed-jobs was measured to accept, and it is the one outcome in
 			// which we know the run concluded at all (abandoned_rerun.go).
-			p.registerAbandonedRerun(target, owner, repo, runID, tier, d)
+			p.registerAbandonedRerun(ctx, target, owner, repo, runID, tier, d, log)
 		}
 	}
 	if p.Metrics != nil {

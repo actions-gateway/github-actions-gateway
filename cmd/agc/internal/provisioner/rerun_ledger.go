@@ -30,7 +30,8 @@ import (
 // writer below minWriterVersion reads but never writes. Design:
 // docs/design/04-operational-flows.md, "Worker Pod Eviction and Auto-Retry", "On the
 // scale-set tier". The ledger also holds the failures map (flaky_jobs.go), the
-// memoryFloors map (oom_class.go), and the pending map (pending_rerun.go).
+// memoryFloors map (oom_class.go), the pending map (pending_rerun.go), and the abandoned
+// map (abandoned_rerun.go).
 
 // rerunLedgerDataKey is the one data key in a failure-ledger ConfigMap.
 const rerunLedgerDataKey = "failures.json"
@@ -103,7 +104,10 @@ type rerunLedger struct {
 	// Pending holds each retry-class re-run waiting for its run to conclude, keyed by
 	// failureKey.
 	Pending map[string]*pendingRerun `json:"pending,omitempty"`
-	extra   map[string]json.RawMessage
+	// Abandoned holds each force-cancelled abandoned run waiting for capacity to return,
+	// keyed by run ID.
+	Abandoned map[string]*abandonedWait `json:"abandoned,omitempty"`
+	extra     map[string]json.RawMessage
 }
 
 // rerunRecord is one run's budget, keyed by run ID: Count is how many times GAG has
@@ -140,11 +144,13 @@ type (
 	memoryFloorFields   memoryFloor
 	pendingRerunFields  pendingRerun
 	killedWorkerFields  killedWorker
+	abandonedWaitFields abandonedWait
 )
 
 // The JSON names each type declares, which the preserving helpers keep out of extra.
 var (
-	rerunLedgerNames   = []string{"version", "minWriterVersion", "reruns", "failures", "memoryFloors", "pending"}
+	rerunLedgerNames = []string{"version", "minWriterVersion", "reruns", "failures", "memoryFloors", "pending",
+		"abandoned"}
 	rerunRecordNames   = []string{"expiresAt", "count", "selfCancelledAttempt", "attempts"}
 	rerunAttemptNames  = []string{"scope", "cause", "jobs", "disruptions"}
 	failureRecordNames = []string{"expiresAt", "failedAt", "jobID", "runner", "cause", "event", "workflowRef",
@@ -152,7 +158,8 @@ var (
 	memoryFloorNames  = []string{"expiresAt", "pod", "container", "killedLimit", "limit", "requestsFollow"}
 	pendingRerunNames = []string{"expiresAt", "firedAt", "cause", "repository", "runID", "job", "disruption",
 		"failedAttempt", "workers", "startedAttempt", "startedJob"}
-	killedWorkerNames = []string{"job", "runner", "disruption"}
+	killedWorkerNames  = []string{"job", "runner", "disruption"}
+	abandonedWaitNames = []string{"expiresAt", "abandonedAt", "repository", "disruption", "job", "failedAttempt"}
 )
 
 func (l *rerunLedger) UnmarshalJSON(b []byte) error {
@@ -209,6 +216,14 @@ func (w *killedWorker) UnmarshalJSON(b []byte) error {
 
 func (w killedWorker) MarshalJSON() ([]byte, error) {
 	return marshalPreserving(killedWorkerFields(w), w.extra)
+}
+
+func (a *abandonedWait) UnmarshalJSON(b []byte) error {
+	return unmarshalPreserving(b, (*abandonedWaitFields)(a), abandonedWaitNames, &a.extra)
+}
+
+func (a abandonedWait) MarshalJSON() ([]byte, error) {
+	return marshalPreserving(abandonedWaitFields(a), a.extra)
 }
 
 // unmarshalPreserving decodes b into known and stores every key not in names in extra.
@@ -279,6 +294,9 @@ func decodeRerunLedger(raw string) (*rerunLedger, error) {
 	if l.Pending == nil {
 		l.Pending = map[string]*pendingRerun{}
 	}
+	if l.Abandoned == nil {
+		l.Abandoned = map[string]*abandonedWait{}
+	}
 	return l, nil
 }
 
@@ -304,6 +322,11 @@ func pruneRerunLedger(l *rerunLedger, now time.Time) {
 	for key, r := range l.Pending {
 		if r == nil || r.ExpiresAt.Before(now) {
 			delete(l.Pending, key)
+		}
+	}
+	for runID, a := range l.Abandoned {
+		if a == nil || a.ExpiresAt.Before(now) {
+			delete(l.Abandoned, runID)
 		}
 	}
 	for name, raw := range l.extra {
