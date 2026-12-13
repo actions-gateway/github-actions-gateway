@@ -1,7 +1,7 @@
 # Q1475: one process or many, filling a node, planned
 
 > **Status: Planned, not run.** Nothing here has touched the cluster; every reading of it below is a read-only one taken on 2026-12-13, with the cluster at rest.
-> The run waits on [two answers](#open-before-the-run) that are the maintainer's.
+> It was reviewed before the run, and the holds that review raised are answered in it.
 
 ## What it decides
 
@@ -56,33 +56,43 @@ The pod, `q1475-fill`, is created in `gag-dogfood`:
 
 Its script, the same in both arms but for one argument, the list of process sizes:
 
-1. Prints its own `oom_score_adj` and the node's `MemTotal`.
-2. Forks one child per size; each allocates its size in 16 MiB steps, all children at a rate proportional to their size, so every arm reaches `T` together at an aggregate 200 MiB/s.
+1. Prints its own `oom_score_adj`, its container's `memory.oom.group`, and the node's `MemTotal`.
+2. Forks one child per size; each writes its size in 16 MiB steps, all children at a rate proportional to their size, so every arm reaches `T` together at an aggregate 200 MiB/s.
    The total takes about `T / 200` seconds.
+   Every byte is written, so each step is resident (measured locally: a 32 MiB child read 38,300 kB `VmRSS`, its interpreter included).
 3. Every 0.5 s, the parent prints each child's pid, `VmRSS` and `oom_score_adj`, and each child's exit status as it happens.
 4. Holds `T` for 120 s, then the children exit and the pod ends `Succeeded`.
 
-Unlike Q1316's filler, **it does not stop at a kill**: a child the kernel kills is reported and not replaced, and the others go on to their size.
+Unlike Q1316's filler, **it does not stop at a kill of anything else**: the fill goes on to `T` whoever dies on the node.
+**A kill of any of its own processes ends the whole container**, because worker nodes here run containers with `memory.oom.group` at 1 ([04-operational-flows.md](../design/04-operational-flows.md#out-of-memory-under-right-sizing-the-first-retry-class-scale-set-q1183), measured on dogfood under the kubelet the run uses).
+The kernel still picks its victim by each process's score, so the split decides whether the filler is picked; once it is, the filler is one kill, however many processes it had, and its last 0.5 s line is what its log keeps.
+Locally, under Docker with no group, a 160 MiB child was killed and its two siblings ran to their end; that is the behaviour the run does not expect.
 
 The worker job, `q1475-probe.yml` on a throwaway branch `claude/q1475-probe-run`, push-only with `[q1475-probe]` in the message and `permissions: {}`, runs one job on `gag-ci-scaleset` that:
 
 - does nothing on a run attempt above 1, so an AGC re-run repeats no reading;
+- prints its container's `memory.max` and `memory.oom.group`;
 - prints, every second, each of its container's processes' pid, `comm`, `oom_score_adj` and `VmRSS`;
 - after 30 s, holds 2 GiB in one process (`{ head -c 2048M /dev/zero; sleep 900; } | tail > /dev/null`, Q1436's hold), for 15 minutes.
 
 Its log streams to GitHub, so what it printed before a kill survives the kill, up to the stream's last flush.
+`gh` serves a job's log only once the job ends, so the log confirms the runner's scores after a run and does not supply them before it.
 
 ## Order and number of runs
 
 Arm 1, arm 2, arm 1, arm 2, each on a fresh worker job, so each arm runs twice and the two alternate.
 A fifth and sixth (arm 1, arm 2) run only where the first four end inside 2 hours of step 1.
-The record says how many times each arm ran, and on which node.
+The record says how many times each arm ran, and on which node, by name and boot ID.
+
+**A node is reused only once it has recovered.** The `workers` pool keeps an idle node for some minutes, so a run can land on the node the run before it filled, and arm 2 is expected to leave that node's DaemonSet containers, the reporter's among them, in crash backoff, which the kubelet resets only after 10 minutes running.
+So R0's gate below requires every container on the node `Ready` with no restart in the last 10 minutes; where it fails, the run waits for it, or for a new node.
 
 ## R0: the node's own scores, before each fill
 
 Read once a worker is `Running` and its step has held 2 GiB for 30 s, and before the filler starts:
 
-- **The runner's**: its processes' `oom_score_adj` and `VmRSS`, from the job's log; `rss_r` is the largest, which is expected to be the holding `tail`.
+- **The runner's**: `adj_r` computed from the runner container's memory request on the pod, and `rss_r` taken as the 2 GiB the holding `tail` writes; the runner container's working set from the kubelet's summary checks that it holds them.
+  The job's log, read after the run, gives the measured figures, and a difference of more than 2 in `adj_r` or 0.25 GiB in `rss_r` voids the run.
 - **The filler's**: `adj_f` is computed from `F` by the kubelet's formula, and read from the pod's first line when it starts; a difference of more than 2 voids the run.
 - **`L`, `kubepods`' limit**: node `capacity` less the kubelet's `kubeReserved` and `systemReserved` memory, from `kubectl get node` and the kubelet's `configz` (read-only, through the API server's node proxy).
   That is computed; the kernel's line for the first kill names `oom_memcg=/kubepods`, which says the limit was this one and not its value.
@@ -99,24 +109,32 @@ From those, before the filler starts, the record writes down:
 On the planning figures (`L` about 13 GiB, runner at 643 holding 2.3 GiB in its container and 2.1 in its largest process, the node's DaemonSets at 0.8 GiB, filler at 6 GiB and 615; computed, not read), `θ` is about 2.5 GiB and `T` about 11 GiB, so arm 2 is about eleven processes, from 0.2 to 1.8 GiB.
 A process that small is a compiler's or a test binary's, which is the case the kubelet's comment names.
 
-**R0 is a gate.** The fill does not start, and the run is recomputed, where: the runner's processes are not at one `oom_score_adj`; `adj_f` is not below `adj_r`; `θ − 0.5 GiB` is below 0.5 GiB, so arm 2 would need tiny processes; or another worker is on the node.
+**R0 is a gate.** The fill does not start, and the run is recomputed, where: `adj_f` is not below `adj_r`; `θ − 0.5 GiB` is below 0.5 GiB, so arm 2 would need tiny processes; another worker is on the node; or a container on the node is not `Ready`, or restarted in the last 10 minutes.
+
+The scores the gate and the predictions use are the kernel's: resident memory of every kind, anonymous, file and shared, which the kernel's `Killed process` line prints separately and the record sums.
+A forked child's resident memory includes the interpreter pages it shares with its parent, a few MiB each (computed from the local reading above), which is small beside the 0.5 GiB margin.
 
 ## Predicted
 
 Written before the run, from the formula and the R0 figures above; the record keeps these lines as they are.
 
 **Arm 1.** The filler's one process passes every other score by several GiB once it holds about 40% of `L` (computed: it then outscores a container at 994), which is long before the limit.
-So the **first kill is the filler**, `OOMKilled` 137, the pod `Failed`, and **nothing else dies**: the runner's job runs on to its end, and no DaemonSet container restarts.
+So the **first kill is the filler**, its whole container, `OOMKilled` 137, the pod `Failed`, and **nothing else dies**: the runner's job runs on to its end, and no DaemonSet container restarts.
 The reporter is untouched by the fill, so the filler's pod gets `oom.actions-gateway.com/fill` with `PodsLimit` and an `OOMPodsLimit` Event within seconds.
 The AGC does nothing: no worker died.
 
-**Arm 2.** No filler process reaches `θ`, so the kernel goes down the scores: **first every container R0 lists above the runner**, each `OOMKilled` and restarted by its kubelet, then **the runner**, `OOMKilled` 137, pod `Failed`; **no filler process dies**, and the filler holds `T` to its end.
+**Arm 2.** No filler process reaches `θ`, so the kernel goes down the scores: **first every container R0 lists above the runner**, each `OOMKilled` and restarted by its kubelet, then **the runner's container**, `OOMKilled` 137, pod `Failed`; **the filler's container is never killed**, and the filler holds `T` to its end.
+Each of those is counted as one kill of one container, however many processes the group took with it.
 The containers expected above the runner are the small-request DaemonSet ones that are not node-critical: from Q1316, the metrics collector and its config reloader (read there at 999), and **the oom-reporter's own agent and kernel-log containers**, which request 64Mi and 32Mi with no priority class (`charts/oom-reporter/values.yaml`, read) and so compute at about 996 and 998.
 So the reporter is expected to be killed by the fill before the runner is, and to be restarting when the runner dies.
 Its reading of the runner is therefore **not predicted**; the two outcomes and what the AGC does with each are written down instead:
 
 - A counter reason, `PodsLimit`, on the runner within 30 s of its end: the AGC withholds as `above_container` and raises `EvictionRerunWithheld`, as Q1436 read.
 - No counter reason by then: the AGC acts as it would with no reporter (`oom_reason_wait.go`, read), raising the runner's limit and asking GitHub to re-run the job, and the reporter's later answer, if any, is a `Log` reason from the kernel log, as Q1436's kill with no agent read `LogContainerLimit` 25 s after it.
+  The re-run is a second worker that can land on the filled node while the filler holds; its job does nothing, and its node and start are recorded against the fill's window.
+
+Arm 2 also makes several kills a few seconds apart, and the kernel rate-limits the report that carries its `oom-kill:` line (the reviewer's reading of `oom_kill.c` v6.12, not checked here), so the runner's kill may have no such line where arm 1's single kill will; the `Killed process` line is not limited.
+The record says, per kill, whether each line was there.
 
 Neither arm is predicted to evict a pod, to raise the kubelet's `SystemOOM` Event, or to take the node `NotReady`: the fill stops at `kubepods`' limit, about 2.6 GiB under the node's memory (computed), as Q1316's four did with every node staying ready.
 
@@ -130,11 +148,12 @@ For every kill, in order, side by side, each figure marked read, measured or com
 |---|---|
 | The pod's container status: `reason`, `exitCode`, `finishedAt`, `restartCount` | `kubectl get pod -w -o json`, started first, every line stamped on arrival |
 | The Node's Events: `SystemOOM`, node-problem-detector's `OOMKilling` | `kubectl get events --field-selector involvedObject.kind=Node,involvedObject.name=<node> -w`, stamped |
-| `container_oom_events_total` for the victim | The kubelet's cAdvisor metrics through the node proxy, read before the fill and 60 s after it ends |
-| The kernel's `oom-kill:` line, and the `Killed process … anon-rss … oom_score_adj` line | The reporter's report as the agent logs it, and node-problem-detector's `OOMKilling` message, which carries the second line |
+| `container_oom_events_total` for the victim | The kubelet's cAdvisor metrics through the node proxy, scraped every 5 s through the fill's window, since a killed container's series goes with its cgroup and a restarted one starts again at 0 |
+| The kernel's `oom-kill:` line, and the `Killed process … anon-rss … file-rss … shmem-rss … oom_score_adj` line | The reporter's report as the agent logs it, and node-problem-detector's `OOMKilling` message, which carries the second line; each marked present or absent |
+| What the filler's container was charged at its peak, beside `T` | `container_memory_max_usage_bytes` or the working set from the same scrape, so the arms' interpreter overhead is read and not assumed |
 | The reporter's condition and `OOM<reason>` Event, and the delay from the container's `finishedAt` | `kubectl get pod -o json` and the namespace's Events, stamped |
 | What the AGC did | Its log's `scale-set job failed` lines, `PlatformFaultOnFailedJob` and `EvictionRerunWithheld` Events, and whether a run attempt 2 appeared |
-| Scores at the kill | The victim's `oom_score_adj` and `anon-rss` from the kernel's line; every survivor's from the last filler and job samples before the kill |
+| Scores at the kill | The victim's `oom_score_adj` and its three resident counts summed, from the kernel's line; every survivor's from the last filler and job samples before the kill |
 
 And for each run: whether the filler was ever among the killed, the filler's summary line, and the order of every kill on the node in the fill's window.
 
@@ -170,8 +189,11 @@ Environment, every command: `PROJECT=actions-gateway-dogfood CLUSTER=gag-dogfood
 The reporter, its values and the gateway are not changed, and nothing of theirs is restarted by hand.
 Steps 1 to 3 are joined to the lease check with `&&`, as Q1316's were; 4 and 5 remove by name only what this run made and are not.
 
-**Before step 0b**, read-only: the active project, `scripts/dogfood/ops.sh at-rest`, each pool's node count, the lease, pods in `gag-dogfood`, and queued or running runs on `gag-ci-scaleset`.
+**Before step 0b**, read-only: the active project, `scripts/dogfood/ops.sh at-rest`, each pool's node count, the lease, pods in `gag-dogfood`, queued or running runs on `gag-ci-scaleset`, and the `ci` set's `status.sizingRecommendation`.
 Any lease, worker or queued run means the cluster is taken: stop, with nothing taken.
+After 0b the pods and the queued runs are read once more, since something can start between; a stop there releases the lease and does nothing else.
+
+The probe jobs enter the `ci` set's sizing samples: about six jobs at 2.3 GiB beside 559 samples (read 2026-12-13), with an observed p95 of 5647Mi, so they are not expected to move it; the restore reads `status.sizingRecommendation` again and the record gives both.
 
 ## Abort
 
@@ -189,6 +211,7 @@ The pool's own kills on the filled node are expected and are not an abort.
 
 1. Step 4 for any filler pod left, cancel any probe run, then step 5, whoever holds the lease.
    Where the lease reads another holder, stop here and report.
+   Where there is no lease, take it again; if that fails, the same.
 2. Step 6 where it applies; where its drain times out, read what it reports and re-run it, and never `SKIP_DRAIN=1`.
 3. `scripts/dogfood/ops.sh at-rest`, against the reading taken before step 0b; the `workers` pool scales to 0 on the autoscaler's schedule, so it is read again 35 minutes later.
 4. Step 7 once the pools are back; where a drain did not finish, the lease is kept and the report says so.
@@ -200,9 +223,11 @@ The reporter stays installed: the restore leaves it as the lease found it.
 Estimated, not measured: 20 minutes to bring the system pool up and read the install, about 15 minutes a run, from the worker's scale-up to the filler's end, four runs, 20 minutes to restore: about 1 hour 50 minutes with the lease held, and 2 hours 20 with the fifth and sixth runs.
 One `e2-standard-4` Spot node and two `e2-standard-2` system nodes for 3 hours is under $2 at the rates Q1316 cites for its sizes ([Q1316's listing](q1316-dogfood-reproduction.md#time-and-cost)); the `e2-standard-4` Spot rate was not read.
 
-## Open before the run
+## How the mutations get through prod-guard
 
-1. **Who runs the direct `kubectl` mutations.** prod-guard denies steps 0b, 3, 4 and 7 on this cluster, which it classifies as production (`.claude/prod-guard.json`), and its only route to a prompt is a `PROD_GUARD_OVERRIDE` or `PROD_GUARD_SESSION_OVERRIDE` prefix (prod-guard 2.10.0's README, read in the installed plugin).
-   Q1436 took a session grant that way.
-   The brief for this run says never to set a guard's override variable, so either the maintainer grants that prefix for this run, or runs those commands by hand.
-2. **The venue.** The run as planned uses the standing tenant rather than the row's e2e pool, for the reasons [above](#the-venue-and-why-it-is-not-the-rows); a maintainer who wants Q1316's node shape instead is asking for the rejected option.
+prod-guard denies steps 0b, 3, 4 and 7 on this cluster, which it classifies as production (`.claude/prod-guard.json`), and its only route to a prompt is an override prefix (prod-guard 2.10.0's README, read in the installed plugin).
+The maintainer decided on 2026-12-13 that this run prefixes those commands, and only those, with `PROD_GUARD_SESSION_OVERRIDE=q1475-node-fill`, and answers the one prompt the first raises; Q1436 took a session grant the same way.
+Any other mutation the run turns out to need is a new question, not something the grant covers.
+Nothing is added to any allowlist or settings file.
+
+The venue move to the standing tenant was put to the maintainer as described [above](#the-venue-and-why-it-is-not-the-rows) and drew no objection.
