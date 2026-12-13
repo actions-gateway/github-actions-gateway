@@ -10,7 +10,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -43,6 +42,7 @@ func settled(gw *agcv2.ActionsGateway) *agcv2.ActionsGateway {
 func TestActionsGatewayWebhook_GitHubHostWarning(t *testing.T) {
 	ctx := context.Background()
 	covers := allowlist.NewEgressDestination([]string{"corp.example"}, nil)
+	unmanaged := false
 
 	cases := []struct {
 		name      string
@@ -61,7 +61,7 @@ func TestActionsGatewayWebhook_GitHubHostWarning(t *testing.T) {
 		{name: "operator-maintained policy, CONNECT allowlist only", url: ghesURL,
 			proxy: &agcv2.EgressProxy{
 				ObjectMeta: metav1.ObjectMeta{Name: "ep", Namespace: "team-a"},
-				Spec:       agcv2.EgressProxySpec{ManagedNetworkPolicy: ptr.To(false), DestinationFQDNs: []string{"golang.org"}},
+				Spec:       agcv2.EgressProxySpec{ManagedNetworkPolicy: &unmanaged, DestinationFQDNs: []string{"golang.org"}},
 			},
 			want: []string{`"ghes.corp.example"`}},
 	}
