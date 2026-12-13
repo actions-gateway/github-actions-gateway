@@ -125,14 +125,15 @@ var heavyTierRoots = []string{
 // asserting the deletion boundary. Each needs a reason, because "this one does not
 // count" is the judgement a sweep exists to make explicit.
 var nonBoundaryFiles = map[string]string{
-	"testdata/gmc/test/e2e/e2e_test.go":                                      "a jsonpath readiness template filters out pods that are mid-delete; no assertion about the mark",
-	"../controller/integration/v2_runnerset_capacity_gate_test.go":           "skips mid-delete worker pods when counting in-flight jobs for the advertised-capacity assertion; no assertion about the mark",
-	"../controller/integration/v2_reissue_loop_test.go":                      "counts a mid-delete worker pod as reaped, since a bound pod stays Terminating with no kubelet; no assertion about the mark",
-	"testdata/gmc/internal/controller/integration/v2_teardown_test.go":       "asserts an ActionsGateway CR is mid-deletion; CR finalizers, not worker pods",
-	"testdata/gmc/internal/controller/integration/priorityclass_vap_test.go": "asserts a RunnerSet CR is held deleting by its finalizer; an admission-policy subject",
-	"testdata/gmc/internal/controller/integration/reconcile_counter_test.go": "reconcileCounter skips a counted CR that is mid-deletion; no worker pods",
-	"testdata/gmc/internal/controller/integration/v2_teardown_scope_test.go": "asserts a neighbouring gateway's children are not mid-deletion; GMC-owned children, not worker pods",
-	"testdata/gmc/test/e2e/tracing_collector_test.go":                        "a go-template skips an AGC pod a rollout is terminating, so its log is not read; no worker pods",
+	"testdata/gmc/test/e2e/e2e_test.go":                                                      "a jsonpath readiness template filters out pods that are mid-delete; no assertion about the mark",
+	"../controller/integration/v2_runnerset_capacity_gate_test.go":                           "skips mid-delete worker pods when counting in-flight jobs for the advertised-capacity assertion; no assertion about the mark",
+	"../controller/integration/v2_reissue_loop_test.go":                                      "counts a mid-delete worker pod as reaped, since a bound pod stays Terminating with no kubelet; no assertion about the mark",
+	"testdata/gmc/internal/controller/integration/v2_teardown_test.go":                       "asserts an ActionsGateway CR is mid-deletion; CR finalizers, not worker pods",
+	"testdata/gmc/internal/controller/integration/priorityclass_vap_test.go":                 "asserts a RunnerSet CR is held deleting by its finalizer; an admission-policy subject",
+	"testdata/gmc/internal/controller/integration/reconcile_counter_test.go":                 "reconcileCounter skips a counted CR that is mid-deletion; no worker pods",
+	"testdata/gmc/internal/controller/integration/v2_teardown_scope_test.go":                 "asserts a neighbouring gateway's children are not mid-deletion; GMC-owned children, not worker pods",
+	"testdata/gmc/test/e2e/tracing_collector_test.go":                                        "a go-template skips an AGC pod a rollout is terminating, so its log is not read; no worker pods",
+	"testdata/gmc/internal/controller/integration/v2_egressproxy_delete_projections_test.go": "holds an EgressProxy CR deleting with a foreign finalizer; its consumer projections, not worker pods",
 }
 
 // TestDeletePathInventory_MatchesDeclaredSites fails when the AGC's set of client
