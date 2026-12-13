@@ -16,6 +16,7 @@
 # Subcommands:
 #   pool-scale <pool> <nodes>   Resize a node pool (default-pool|workers|e2e).
 #   kata-install                (Re)install kata-deploy + the `kata` RuntimeClass.
+#   oom-reporter-install        (Re)install the oom-reporter chart.
 #   agc-bounce [ci|e2e]         Roll-restart the CI (default) or e2e AGC + wait.
 #   debug-pod [--kata]          Interactive throwaway shell pod on the e2e pool.
 #   kvm-check [<node>]          Verify /dev/kvm on the e2e node(s).
@@ -34,6 +35,8 @@ REPO_ROOT="$(git rev-parse --show-toplevel)"
 source "${REPO_ROOT}/scripts/lib/common.sh"
 # shellcheck source=scripts/dogfood/lib/kata.sh
 source "${REPO_ROOT}/scripts/dogfood/lib/kata.sh"
+# shellcheck source=scripts/dogfood/lib/oom-reporter.sh
+source "${REPO_ROOT}/scripts/dogfood/lib/oom-reporter.sh"
 # shellcheck source=scripts/dogfood/lib/nodes.sh
 source "${REPO_ROOT}/scripts/dogfood/lib/nodes.sh"
 
@@ -58,6 +61,7 @@ Usage: scripts/dogfood/ops.sh <subcommand> [args]
 
   pool-scale <pool> <nodes>   Resize a node pool (default-pool|workers|e2e).
   kata-install                (Re)install kata-deploy + the `kata` RuntimeClass.
+  oom-reporter-install        (Re)install the oom-reporter chart.
   agc-bounce [ci|e2e]         Roll-restart the CI (default) or e2e AGC + wait.
   debug-pod [--kata]          Interactive throwaway shell pod on the e2e pool.
   kvm-check [<node>]          Verify /dev/kvm on the e2e node(s).
@@ -93,6 +97,14 @@ op_kata_install() {
 	gke_get_credentials_and_verify "${PROJECT}" "${ZONE}" "${CLUSTER}"
 	kata_install
 	kata_apply_runtimeclass
+	echo "Done."
+}
+
+# op_oom_reporter_install — (re)install the oom-reporter chart as setup.sh
+# does, without the rest of the bootstrap. Works at rest.
+op_oom_reporter_install() {
+	gke_get_credentials_and_verify "${PROJECT}" "${ZONE}" "${CLUSTER}"
+	oom_reporter_install
 	echo "Done."
 }
 
@@ -220,7 +232,7 @@ main() {
 			usage >&2
 			exit 1
 			;;
-		pool-scale|kata-install|agc-bounce|debug-pod|kvm-check|at-rest) ;;
+		pool-scale|kata-install|oom-reporter-install|agc-bounce|debug-pod|kvm-check|at-rest) ;;
 		*)
 			echo "error: unknown subcommand '${cmd}'" >&2
 			usage >&2
@@ -241,6 +253,7 @@ main() {
 	case "$cmd" in
 		pool-scale) op_pool_scale "$@" ;;
 		kata-install) op_kata_install "$@" ;;
+		oom-reporter-install) op_oom_reporter_install "$@" ;;
 		agc-bounce) op_agc_bounce "$@" ;;
 		debug-pod) op_debug_pod "$@" ;;
 		kvm-check) op_kvm_check "$@" ;;

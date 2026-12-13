@@ -75,6 +75,8 @@ KEY_HEX="deadbeef"
 EXISTING_RUNNER_IMAGE=""
 CRD_STORED='["v2"]'
 GMC_IS_READY=0
+NODES=""
+OOM_REPORTER_HELM_RC=0
 PREFLIGHT_RC=0
 export PREFLIGHT_RC
 
@@ -90,6 +92,10 @@ printf 'validate-cluster.sh\n' >>"${CALL_LOG}"
 exit "${PREFLIGHT_RC:-0}"
 STUB
 chmod +x "${FAKE_ROOT}/scripts/e2e/validate-cluster.sh"
+# The helm stub reads every --values file, and the reporter's is a committed
+# one under REPO_ROOT, so the fake root carries the real file.
+mkdir -p "${FAKE_ROOT}/deploy/dogfood-oom-reporter"
+cp "${API_ROOT}/deploy/dogfood-oom-reporter/values.yaml" "${FAKE_ROOT}/deploy/dogfood-oom-reporter/"
 REPO_ROOT="${FAKE_ROOT}"
 
 gcloud() {
@@ -115,6 +121,7 @@ kubectl() {
 		;;
 	*get\ runnertemplate*) echo "${EXISTING_RUNNER_IMAGE}" ;;
 	get\ crd*) printf '%s' "${CRD_STORED}" ;;
+	get\ nodes*) printf '%s' "${NODES}" ;;
 	# The applies read a manifest on stdin; drain it so the writer never sees a
 	# closed pipe, and keep it so the rendered objects can be asserted on. Every
 	# apply looks alike in argv, so log a marker for the tenant CR — the ordering
@@ -136,6 +143,9 @@ kubectl() {
 # dogfood-specific chart overrides land, and none of them show up in argv.
 helm() {
 	printf 'helm %s\n' "$*" >>"${CALL_LOG}"
+	if [[ "$*" == *"--install oom-reporter"* ]]; then
+		return "${OOM_REPORTER_HELM_RC}"
+	fi
 	local prev="" arg
 	for arg in "$@"; do
 		if [[ "${prev}" == "--values" ]]; then
@@ -181,6 +191,8 @@ reset_stubs() {
 	EXISTING_RUNNER_IMAGE=""
 	CRD_STORED='["v2"]'
 	GMC_IS_READY=0
+	NODES="node/gke-default-pool-1"
+	OOM_REPORTER_HELM_RC=0
 	PREFLIGHT_RC=0
 	DOGFOOD_RUNNER_IMAGE=""
 	ATHENS_PERSISTENT=0
@@ -676,6 +688,49 @@ check_not_contains "creates nothing when the confirmation is declined" \
 	"clusters create" "$(cat "${CALL_LOG}")"
 check_not_contains "installs nothing when the confirmation is declined" \
 	"upgrade --install" "$(cat "${CALL_LOG}")"
+
+# --- the oom-reporter, which no gate re-installs if this run drops it ---------
+
+reset_stubs
+run_main
+reporter="$(call_line 'upgrade --install oom-reporter')"
+check_contains "installs a released oom-reporter chart" \
+	"oci://ghcr.io/actions-gateway/charts/oom-reporter --version ${OOM_REPORTER_VERSION}" "${reporter}"
+check_contains "pins the reporter's image by digest" \
+	"--set image.digest=sha256:" "${reporter}"
+check_contains "takes a failed reporter change back while nodes are up" \
+	"--rollback-on-failure" "${reporter}"
+check_before "makes the reporter's namespace before the chart" \
+	"label namespace oom-reporter pod-security.kubernetes.io/enforce=privileged" \
+	"upgrade --install oom-reporter"
+check_before "makes the tenant's namespace before the reporter's grants in it" \
+	"label namespace gag-dogfood" "upgrade --install oom-reporter"
+check_before "installs the reporter before the gateway that resolves by it" \
+	"upgrade --install oom-reporter" "apply-tenant-cr"
+
+reporter_values="$(cat "${API_ROOT}/deploy/dogfood-oom-reporter/values.yaml")"
+check_contains "covers the tenant's namespace, which turns its guard on" \
+	"  - gag-dogfood" "${reporter_values}"
+check_contains "keeps the controller placeable on nodes that come and go" \
+	"placement: Taints" "${reporter_values}"
+check_not_contains "keeps the agents off the e2e pool" "e2e" "${reporter_values}"
+
+# At rest a waiting install would time out on a controller no node can run,
+# and roll a first install back.
+reset_stubs
+NODES=""
+run_main
+check "a run with no nodes up still succeeds" 0 "${MAIN_RC}"
+check_not_contains "does not wait for pods no node can run" \
+	"--rollback-on-failure" "$(call_line 'upgrade --install oom-reporter')"
+check_contains "says nothing was seen running" "nothing has been seen running" "${MAIN_OUT}"
+
+reset_stubs
+OOM_REPORTER_HELM_RC=1
+run_main
+check "a failed reporter install fails the bootstrap" 1 "${MAIN_RC}"
+check_not_contains "never applies the tenant CRs after it" \
+	"apply-tenant-cr" "$(cat "${CALL_LOG}")"
 
 # --- missing configuration aborts before anything runs -----------------------
 
