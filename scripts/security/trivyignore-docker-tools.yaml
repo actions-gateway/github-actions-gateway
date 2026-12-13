@@ -9,10 +9,10 @@ vulnerabilities:
   - id: CVE-2026-17106
     paths:
       - usr/local/lib/docker/cli-plugins/docker-buildx
-    statement: moby/go-archive 0.2.0 in buildx v0.39.0, the newest buildx release on 2026-11-17; waits on a buildx release linking go-archive 0.3.0.
+    statement: moby/go-archive 0.2.0 in buildx v0.39.1, the buildx in docker:29-cli on 2026-12-13; waits on a buildx release linking go-archive 0.3.0.
     expired_at: 2026-12-17
   - id: CVE-2026-78661
     paths:
       - usr/local/lib/docker/cli-plugins/docker-compose
-    statement: golang.org/x/net 0.60.0 in compose v5.7.1; compose v5.8.0 shipped 2026-11-17 and is not in docker:29-cli yet.
+    statement: golang.org/x/net 0.60.0 in compose v5.8.1, the compose in docker:29-cli on 2026-12-13; waits on a compose release linking x/net 0.62.0.
     expired_at: 2026-12-17
