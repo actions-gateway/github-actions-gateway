@@ -5014,6 +5014,14 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>Under <code>oomRetryPolicy: UseReportedLimit</code>, a killed runner waits up to 30 seconds after its pod ends for the oom-reporter's condition to …</td>
 </tr>
 <tr>
+<td><a href="Q1480/">Q1480</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/dogfood-oom-reporter/README.md#reading-the-kills-later">Keep dogfood's out-of-memory kill reasons past Cloud Logging's 30 days</a></td>
+<td><code>dogfood</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>The oom-reporter stays installed on dogfood so that kills of real jobs accrue, and the only record of a kill's reason that outlives its pod …</td>
+</tr>
+<tr>
 <td><a href="Q1460/">Q1460</a></td>
 <td>Rename the reaper's WorkerPod* Events so each says the pod was reaped</td>
 <td><code>debt</code></td>

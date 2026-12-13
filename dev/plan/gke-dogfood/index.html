@@ -2933,6 +2933,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#b6c-install-the-oom-reporter" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        B6c. Install the oom-reporter
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#b7-create-the-v2-tenant-objects" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3608,89 +3619,94 @@ Integrity is upheld by the Go toolchain's <code>go.sum</code> verification — e
 Adding TLS would require cert management (cert-manager or a self-signed CA wired into every worker image) for no meaningful security gain in this single-tenant cluster.
 Revisit if Athens is extended to a shared multi-tenant cluster or used to serve private modules.</p>
 </blockquote>
+<h3 id="b6c-install-the-oom-reporter">B6c. Install the oom-reporter<a class="headerlink" href="#b6c-install-the-oom-reporter" title="Permanent link">&para;</a></h3>
+<p>The cluster runs the <a href="../../operations/oom-reporter/">oom-reporter</a> chart over the <code>gag-dogfood</code> namespace, so a CI job killed for memory is named by the limit that ran out, and the gateway's <code>oomRetryPolicy: Auto</code> resolves to <code>UseReportedLimit</code> there.
+<code>scripts/dogfood/setup.sh</code> installs it before the tenant objects; <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/dogfood-oom-reporter/README.md"><code>deploy/dogfood-oom-reporter/</code></a> has its values, how to tell it is running, and how to read its kills back from Cloud Logging.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>scripts/dogfood/ops.sh<span class="w"> </span>oom-reporter-install
+</code></pre></div>
 <h3 id="b7-create-the-v2-tenant-objects">B7. Create the v2 tenant objects<a class="headerlink" href="#b7-create-the-v2-tenant-objects" title="Permanent link">&para;</a></h3>
 <p>The v2 API decomposes the v1 monolithic <code>ActionsGateway</code> into <code>ActionsGateway</code> (gateway + credentials), <code>RunnerTemplate</code> (worker pod shape), and <code>RunnerSet</code> (runner group).
 This is the minimal <strong>direct-egress</strong> form — no <code>EgressProxy</code>, so workers egress directly to GitHub, still behind the default-deny egress NetworkPolicy (DNS + GitHub CIDR), just without a per-tenant egress IP.
 Attach an <code>EgressProxy</code> and set <code>spec.defaultProxyRef</code> on the gateway to add per-tenant egress IP attribution.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>-<span class="w"> </span><span class="s">&lt;&lt;'EOF'</span>
-<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="s">apiVersion: actions-gateway.com/v2</span>
-<a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a><span class="s">kind: ActionsGateway</span>
-<a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a><span class="s">metadata:</span>
-<a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a><span class="s">  name: dogfood</span>
-<a id="__codelineno-20-6" name="__codelineno-20-6" href="#__codelineno-20-6"></a><span class="s">  namespace: gag-dogfood</span>
-<a id="__codelineno-20-7" name="__codelineno-20-7" href="#__codelineno-20-7"></a><span class="s">spec:</span>
-<a id="__codelineno-20-8" name="__codelineno-20-8" href="#__codelineno-20-8"></a><span class="s">  credentials:</span>
-<a id="__codelineno-20-9" name="__codelineno-20-9" href="#__codelineno-20-9"></a><span class="s">    type: GitHubApp</span>
-<a id="__codelineno-20-10" name="__codelineno-20-10" href="#__codelineno-20-10"></a><span class="s">    githubApp:</span>
-<a id="__codelineno-20-11" name="__codelineno-20-11" href="#__codelineno-20-11"></a><span class="s">      name: github-app-v1</span>
-<a id="__codelineno-20-12" name="__codelineno-20-12" href="#__codelineno-20-12"></a><span class="s">  githubURL: https://github.com/actions-gateway/github-actions-gateway</span>
-<a id="__codelineno-20-13" name="__codelineno-20-13" href="#__codelineno-20-13"></a><span class="s">---</span>
-<a id="__codelineno-20-14" name="__codelineno-20-14" href="#__codelineno-20-14"></a><span class="s">apiVersion: actions-gateway.com/v2</span>
-<a id="__codelineno-20-15" name="__codelineno-20-15" href="#__codelineno-20-15"></a><span class="s">kind: RunnerTemplate</span>
-<a id="__codelineno-20-16" name="__codelineno-20-16" href="#__codelineno-20-16"></a><span class="s">metadata:</span>
-<a id="__codelineno-20-17" name="__codelineno-20-17" href="#__codelineno-20-17"></a><span class="s">  name: default</span>
-<a id="__codelineno-20-18" name="__codelineno-20-18" href="#__codelineno-20-18"></a><span class="s">  namespace: gag-dogfood</span>
-<a id="__codelineno-20-19" name="__codelineno-20-19" href="#__codelineno-20-19"></a><span class="s">spec:</span>
-<a id="__codelineno-20-20" name="__codelineno-20-20" href="#__codelineno-20-20"></a><span class="s">  podTemplate:</span>
-<a id="__codelineno-20-21" name="__codelineno-20-21" href="#__codelineno-20-21"></a><span class="s">    spec:</span>
-<a id="__codelineno-20-22" name="__codelineno-20-22" href="#__codelineno-20-22"></a><span class="s">      tolerations:</span>
-<a id="__codelineno-20-23" name="__codelineno-20-23" href="#__codelineno-20-23"></a><span class="s">        - key: dedicated</span>
-<a id="__codelineno-20-24" name="__codelineno-20-24" href="#__codelineno-20-24"></a><span class="s">          value: workers</span>
-<a id="__codelineno-20-25" name="__codelineno-20-25" href="#__codelineno-20-25"></a><span class="s">          effect: NoSchedule</span>
-<a id="__codelineno-20-26" name="__codelineno-20-26" href="#__codelineno-20-26"></a><span class="s">      containers:</span>
-<a id="__codelineno-20-27" name="__codelineno-20-27" href="#__codelineno-20-27"></a><span class="s">        - name: runner</span>
-<a id="__codelineno-20-28" name="__codelineno-20-28" href="#__codelineno-20-28"></a><span class="s">          # Named but deliberately image-less (Q235 injection default). The AGC</span>
-<a id="__codelineno-20-29" name="__codelineno-20-29" href="#__codelineno-20-29"></a><span class="s">          # gap-fills the resolved worker image on a named image-less runner</span>
-<a id="__codelineno-20-30" name="__codelineno-20-30" href="#__codelineno-20-30"></a><span class="s">          # container (Q233) — here the built-in upstream actions-runner digest</span>
-<a id="__codelineno-20-31" name="__codelineno-20-31" href="#__codelineno-20-31"></a><span class="s">          # (DefaultWorkerImage) — and injects the GAG worker wrapper</span>
-<a id="__codelineno-20-32" name="__codelineno-20-32" href="#__codelineno-20-32"></a><span class="s">          # (WRAPPER_IMAGE) into the pod, so that unmodified upstream image runs</span>
-<a id="__codelineno-20-33" name="__codelineno-20-33" href="#__codelineno-20-33"></a><span class="s">          # jobs. NOTE: the bare upstream image has no build toolchain, so this</span>
-<a id="__codelineno-20-34" name="__codelineno-20-34" href="#__codelineno-20-34"></a><span class="s">          # repo's make-based CI fails `make: command not found` on it (see the</span>
-<a id="__codelineno-20-35" name="__codelineno-20-35" href="#__codelineno-20-35"></a><span class="s">          # Known gap below). For green CI, set a build-capable workerImage here;</span>
-<a id="__codelineno-20-36" name="__codelineno-20-36" href="#__codelineno-20-36"></a><span class="s">          # injection still applies on top of any base.</span>
-<a id="__codelineno-20-37" name="__codelineno-20-37" href="#__codelineno-20-37"></a><span class="s">          env:</span>
-<a id="__codelineno-20-38" name="__codelineno-20-38" href="#__codelineno-20-38"></a><span class="s">            # Athens in-cluster Go module proxy (Q244). Workers cannot reach</span>
-<a id="__codelineno-20-39" name="__codelineno-20-39" href="#__codelineno-20-39"></a><span class="s">            # proxy.golang.org directly (egress NetworkPolicy, GKE DPv2 no FQDN NP).</span>
-<a id="__codelineno-20-40" name="__codelineno-20-40" href="#__codelineno-20-40"></a><span class="s">            # GONOSUMDB=* prevents direct sum.golang.org queries; Athens validates</span>
-<a id="__codelineno-20-41" name="__codelineno-20-41" href="#__codelineno-20-41"></a><span class="s">            # checksums when it fetches from proxy.golang.org upstream.</span>
-<a id="__codelineno-20-42" name="__codelineno-20-42" href="#__codelineno-20-42"></a><span class="s">            - name: GOPROXY</span>
-<a id="__codelineno-20-43" name="__codelineno-20-43" href="#__codelineno-20-43"></a><span class="s">              value: "http://go-module-proxy.gag-dogfood.svc.cluster.local:3000,off"</span>
-<a id="__codelineno-20-44" name="__codelineno-20-44" href="#__codelineno-20-44"></a><span class="s">            - name: GONOSUMDB</span>
-<a id="__codelineno-20-45" name="__codelineno-20-45" href="#__codelineno-20-45"></a><span class="s">              value: "*"</span>
-<a id="__codelineno-20-46" name="__codelineno-20-46" href="#__codelineno-20-46"></a><span class="s">          # Right-sized from measured peak (Q248 Phase 1: heavy CI jobs peaked</span>
-<a id="__codelineno-20-47" name="__codelineno-20-47" href="#__codelineno-20-47"></a><span class="s">          # ~3.8 vCPU / ~2.1Gi). CPU requests-only (no limit — compressible, a</span>
-<a id="__codelineno-20-48" name="__codelineno-20-48" href="#__codelineno-20-48"></a><span class="s">          # limit only throttles bursty Go jobs); request=2 packs one heavy pod</span>
-<a id="__codelineno-20-49" name="__codelineno-20-49" href="#__codelineno-20-49"></a><span class="s">          # per e2-standard-4 (~3.4 vCPU allocatable) so it bursts to the whole</span>
-<a id="__codelineno-20-50" name="__codelineno-20-50" href="#__codelineno-20-50"></a><span class="s">          # node. Memory: request≈peak (2Gi), limit=peak×~1.4 (3Gi) for OOM</span>
-<a id="__codelineno-20-51" name="__codelineno-20-51" href="#__codelineno-20-51"></a><span class="s">          # headroom. See docs/plan/archive/dogfood-runner-rightsizing.md.</span>
-<a id="__codelineno-20-52" name="__codelineno-20-52" href="#__codelineno-20-52"></a><span class="s">          resources:</span>
-<a id="__codelineno-20-53" name="__codelineno-20-53" href="#__codelineno-20-53"></a><span class="s">            requests:</span>
-<a id="__codelineno-20-54" name="__codelineno-20-54" href="#__codelineno-20-54"></a><span class="s">              cpu: "2"</span>
-<a id="__codelineno-20-55" name="__codelineno-20-55" href="#__codelineno-20-55"></a><span class="s">              memory: "2Gi"</span>
-<a id="__codelineno-20-56" name="__codelineno-20-56" href="#__codelineno-20-56"></a><span class="s">            limits:</span>
-<a id="__codelineno-20-57" name="__codelineno-20-57" href="#__codelineno-20-57"></a><span class="s">              memory: "3Gi"</span>
-<a id="__codelineno-20-58" name="__codelineno-20-58" href="#__codelineno-20-58"></a><span class="s">---</span>
-<a id="__codelineno-20-59" name="__codelineno-20-59" href="#__codelineno-20-59"></a><span class="s">apiVersion: actions-gateway.com/v2</span>
-<a id="__codelineno-20-60" name="__codelineno-20-60" href="#__codelineno-20-60"></a><span class="s">kind: RunnerSet</span>
-<a id="__codelineno-20-61" name="__codelineno-20-61" href="#__codelineno-20-61"></a><span class="s">metadata:</span>
-<a id="__codelineno-20-62" name="__codelineno-20-62" href="#__codelineno-20-62"></a><span class="s">  name: ci</span>
-<a id="__codelineno-20-63" name="__codelineno-20-63" href="#__codelineno-20-63"></a><span class="s">  namespace: gag-dogfood</span>
-<a id="__codelineno-20-64" name="__codelineno-20-64" href="#__codelineno-20-64"></a><span class="s">spec:</span>
-<a id="__codelineno-20-65" name="__codelineno-20-65" href="#__codelineno-20-65"></a><span class="s">  gatewayRef:</span>
-<a id="__codelineno-20-66" name="__codelineno-20-66" href="#__codelineno-20-66"></a><span class="s">    name: dogfood</span>
-<a id="__codelineno-20-67" name="__codelineno-20-67" href="#__codelineno-20-67"></a><span class="s">  templateRef:</span>
-<a id="__codelineno-20-68" name="__codelineno-20-68" href="#__codelineno-20-68"></a><span class="s">    name: default</span>
-<a id="__codelineno-20-69" name="__codelineno-20-69" href="#__codelineno-20-69"></a><span class="s">  # No acquisitionProtocol: v2 is ScaleSet-only and has no such field, so naming</span>
-<a id="__codelineno-20-70" name="__codelineno-20-70" href="#__codelineno-20-70"></a><span class="s">  # one fails strict decoding. One runnerLabel, which is BOTH the scale set's name</span>
-<a id="__codelineno-20-71" name="__codelineno-20-71" href="#__codelineno-20-71"></a><span class="s">  # at GitHub and the workflows' runs-on target, so it must match vars.GAG_RUNNER</span>
-<a id="__codelineno-20-72" name="__codelineno-20-72" href="#__codelineno-20-72"></a><span class="s">  # exactly (Part C2).</span>
-<a id="__codelineno-20-73" name="__codelineno-20-73" href="#__codelineno-20-73"></a><span class="s">  runnerLabels: ["gag-ci-scaleset"]</span>
-<a id="__codelineno-20-74" name="__codelineno-20-74" href="#__codelineno-20-74"></a><span class="s">  # maxWorkers 8: the pd-standard disk right-size (Q248) lifted the worker-node</span>
-<a id="__codelineno-20-75" name="__codelineno-20-75" href="#__codelineno-20-75"></a><span class="s">  # ceiling off the SSD quota, so the ~7-job dogfood CI matrix fits. On ScaleSet this</span>
-<a id="__codelineno-20-76" name="__codelineno-20-76" href="#__codelineno-20-76"></a><span class="s">  # is also the capacity advertised to GitHub (X-ScaleSetMaxCapacity). maxListeners is</span>
-<a id="__codelineno-20-77" name="__codelineno-20-77" href="#__codelineno-20-77"></a><span class="s">  # deliberately absent: a Classic-only knob that a scale set (ONE listener) ignores.</span>
-<a id="__codelineno-20-78" name="__codelineno-20-78" href="#__codelineno-20-78"></a><span class="s">  maxWorkers: 8</span>
-<a id="__codelineno-20-79" name="__codelineno-20-79" href="#__codelineno-20-79"></a><span class="s">EOF</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>-<span class="w"> </span><span class="s">&lt;&lt;'EOF'</span>
+<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="s">apiVersion: actions-gateway.com/v2</span>
+<a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a><span class="s">kind: ActionsGateway</span>
+<a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a><span class="s">metadata:</span>
+<a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a><span class="s">  name: dogfood</span>
+<a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a><span class="s">  namespace: gag-dogfood</span>
+<a id="__codelineno-21-7" name="__codelineno-21-7" href="#__codelineno-21-7"></a><span class="s">spec:</span>
+<a id="__codelineno-21-8" name="__codelineno-21-8" href="#__codelineno-21-8"></a><span class="s">  credentials:</span>
+<a id="__codelineno-21-9" name="__codelineno-21-9" href="#__codelineno-21-9"></a><span class="s">    type: GitHubApp</span>
+<a id="__codelineno-21-10" name="__codelineno-21-10" href="#__codelineno-21-10"></a><span class="s">    githubApp:</span>
+<a id="__codelineno-21-11" name="__codelineno-21-11" href="#__codelineno-21-11"></a><span class="s">      name: github-app-v1</span>
+<a id="__codelineno-21-12" name="__codelineno-21-12" href="#__codelineno-21-12"></a><span class="s">  githubURL: https://github.com/actions-gateway/github-actions-gateway</span>
+<a id="__codelineno-21-13" name="__codelineno-21-13" href="#__codelineno-21-13"></a><span class="s">---</span>
+<a id="__codelineno-21-14" name="__codelineno-21-14" href="#__codelineno-21-14"></a><span class="s">apiVersion: actions-gateway.com/v2</span>
+<a id="__codelineno-21-15" name="__codelineno-21-15" href="#__codelineno-21-15"></a><span class="s">kind: RunnerTemplate</span>
+<a id="__codelineno-21-16" name="__codelineno-21-16" href="#__codelineno-21-16"></a><span class="s">metadata:</span>
+<a id="__codelineno-21-17" name="__codelineno-21-17" href="#__codelineno-21-17"></a><span class="s">  name: default</span>
+<a id="__codelineno-21-18" name="__codelineno-21-18" href="#__codelineno-21-18"></a><span class="s">  namespace: gag-dogfood</span>
+<a id="__codelineno-21-19" name="__codelineno-21-19" href="#__codelineno-21-19"></a><span class="s">spec:</span>
+<a id="__codelineno-21-20" name="__codelineno-21-20" href="#__codelineno-21-20"></a><span class="s">  podTemplate:</span>
+<a id="__codelineno-21-21" name="__codelineno-21-21" href="#__codelineno-21-21"></a><span class="s">    spec:</span>
+<a id="__codelineno-21-22" name="__codelineno-21-22" href="#__codelineno-21-22"></a><span class="s">      tolerations:</span>
+<a id="__codelineno-21-23" name="__codelineno-21-23" href="#__codelineno-21-23"></a><span class="s">        - key: dedicated</span>
+<a id="__codelineno-21-24" name="__codelineno-21-24" href="#__codelineno-21-24"></a><span class="s">          value: workers</span>
+<a id="__codelineno-21-25" name="__codelineno-21-25" href="#__codelineno-21-25"></a><span class="s">          effect: NoSchedule</span>
+<a id="__codelineno-21-26" name="__codelineno-21-26" href="#__codelineno-21-26"></a><span class="s">      containers:</span>
+<a id="__codelineno-21-27" name="__codelineno-21-27" href="#__codelineno-21-27"></a><span class="s">        - name: runner</span>
+<a id="__codelineno-21-28" name="__codelineno-21-28" href="#__codelineno-21-28"></a><span class="s">          # Named but deliberately image-less (Q235 injection default). The AGC</span>
+<a id="__codelineno-21-29" name="__codelineno-21-29" href="#__codelineno-21-29"></a><span class="s">          # gap-fills the resolved worker image on a named image-less runner</span>
+<a id="__codelineno-21-30" name="__codelineno-21-30" href="#__codelineno-21-30"></a><span class="s">          # container (Q233) — here the built-in upstream actions-runner digest</span>
+<a id="__codelineno-21-31" name="__codelineno-21-31" href="#__codelineno-21-31"></a><span class="s">          # (DefaultWorkerImage) — and injects the GAG worker wrapper</span>
+<a id="__codelineno-21-32" name="__codelineno-21-32" href="#__codelineno-21-32"></a><span class="s">          # (WRAPPER_IMAGE) into the pod, so that unmodified upstream image runs</span>
+<a id="__codelineno-21-33" name="__codelineno-21-33" href="#__codelineno-21-33"></a><span class="s">          # jobs. NOTE: the bare upstream image has no build toolchain, so this</span>
+<a id="__codelineno-21-34" name="__codelineno-21-34" href="#__codelineno-21-34"></a><span class="s">          # repo's make-based CI fails `make: command not found` on it (see the</span>
+<a id="__codelineno-21-35" name="__codelineno-21-35" href="#__codelineno-21-35"></a><span class="s">          # Known gap below). For green CI, set a build-capable workerImage here;</span>
+<a id="__codelineno-21-36" name="__codelineno-21-36" href="#__codelineno-21-36"></a><span class="s">          # injection still applies on top of any base.</span>
+<a id="__codelineno-21-37" name="__codelineno-21-37" href="#__codelineno-21-37"></a><span class="s">          env:</span>
+<a id="__codelineno-21-38" name="__codelineno-21-38" href="#__codelineno-21-38"></a><span class="s">            # Athens in-cluster Go module proxy (Q244). Workers cannot reach</span>
+<a id="__codelineno-21-39" name="__codelineno-21-39" href="#__codelineno-21-39"></a><span class="s">            # proxy.golang.org directly (egress NetworkPolicy, GKE DPv2 no FQDN NP).</span>
+<a id="__codelineno-21-40" name="__codelineno-21-40" href="#__codelineno-21-40"></a><span class="s">            # GONOSUMDB=* prevents direct sum.golang.org queries; Athens validates</span>
+<a id="__codelineno-21-41" name="__codelineno-21-41" href="#__codelineno-21-41"></a><span class="s">            # checksums when it fetches from proxy.golang.org upstream.</span>
+<a id="__codelineno-21-42" name="__codelineno-21-42" href="#__codelineno-21-42"></a><span class="s">            - name: GOPROXY</span>
+<a id="__codelineno-21-43" name="__codelineno-21-43" href="#__codelineno-21-43"></a><span class="s">              value: "http://go-module-proxy.gag-dogfood.svc.cluster.local:3000,off"</span>
+<a id="__codelineno-21-44" name="__codelineno-21-44" href="#__codelineno-21-44"></a><span class="s">            - name: GONOSUMDB</span>
+<a id="__codelineno-21-45" name="__codelineno-21-45" href="#__codelineno-21-45"></a><span class="s">              value: "*"</span>
+<a id="__codelineno-21-46" name="__codelineno-21-46" href="#__codelineno-21-46"></a><span class="s">          # Right-sized from measured peak (Q248 Phase 1: heavy CI jobs peaked</span>
+<a id="__codelineno-21-47" name="__codelineno-21-47" href="#__codelineno-21-47"></a><span class="s">          # ~3.8 vCPU / ~2.1Gi). CPU requests-only (no limit — compressible, a</span>
+<a id="__codelineno-21-48" name="__codelineno-21-48" href="#__codelineno-21-48"></a><span class="s">          # limit only throttles bursty Go jobs); request=2 packs one heavy pod</span>
+<a id="__codelineno-21-49" name="__codelineno-21-49" href="#__codelineno-21-49"></a><span class="s">          # per e2-standard-4 (~3.4 vCPU allocatable) so it bursts to the whole</span>
+<a id="__codelineno-21-50" name="__codelineno-21-50" href="#__codelineno-21-50"></a><span class="s">          # node. Memory: request≈peak (2Gi), limit=peak×~1.4 (3Gi) for OOM</span>
+<a id="__codelineno-21-51" name="__codelineno-21-51" href="#__codelineno-21-51"></a><span class="s">          # headroom. See docs/plan/archive/dogfood-runner-rightsizing.md.</span>
+<a id="__codelineno-21-52" name="__codelineno-21-52" href="#__codelineno-21-52"></a><span class="s">          resources:</span>
+<a id="__codelineno-21-53" name="__codelineno-21-53" href="#__codelineno-21-53"></a><span class="s">            requests:</span>
+<a id="__codelineno-21-54" name="__codelineno-21-54" href="#__codelineno-21-54"></a><span class="s">              cpu: "2"</span>
+<a id="__codelineno-21-55" name="__codelineno-21-55" href="#__codelineno-21-55"></a><span class="s">              memory: "2Gi"</span>
+<a id="__codelineno-21-56" name="__codelineno-21-56" href="#__codelineno-21-56"></a><span class="s">            limits:</span>
+<a id="__codelineno-21-57" name="__codelineno-21-57" href="#__codelineno-21-57"></a><span class="s">              memory: "3Gi"</span>
+<a id="__codelineno-21-58" name="__codelineno-21-58" href="#__codelineno-21-58"></a><span class="s">---</span>
+<a id="__codelineno-21-59" name="__codelineno-21-59" href="#__codelineno-21-59"></a><span class="s">apiVersion: actions-gateway.com/v2</span>
+<a id="__codelineno-21-60" name="__codelineno-21-60" href="#__codelineno-21-60"></a><span class="s">kind: RunnerSet</span>
+<a id="__codelineno-21-61" name="__codelineno-21-61" href="#__codelineno-21-61"></a><span class="s">metadata:</span>
+<a id="__codelineno-21-62" name="__codelineno-21-62" href="#__codelineno-21-62"></a><span class="s">  name: ci</span>
+<a id="__codelineno-21-63" name="__codelineno-21-63" href="#__codelineno-21-63"></a><span class="s">  namespace: gag-dogfood</span>
+<a id="__codelineno-21-64" name="__codelineno-21-64" href="#__codelineno-21-64"></a><span class="s">spec:</span>
+<a id="__codelineno-21-65" name="__codelineno-21-65" href="#__codelineno-21-65"></a><span class="s">  gatewayRef:</span>
+<a id="__codelineno-21-66" name="__codelineno-21-66" href="#__codelineno-21-66"></a><span class="s">    name: dogfood</span>
+<a id="__codelineno-21-67" name="__codelineno-21-67" href="#__codelineno-21-67"></a><span class="s">  templateRef:</span>
+<a id="__codelineno-21-68" name="__codelineno-21-68" href="#__codelineno-21-68"></a><span class="s">    name: default</span>
+<a id="__codelineno-21-69" name="__codelineno-21-69" href="#__codelineno-21-69"></a><span class="s">  # No acquisitionProtocol: v2 is ScaleSet-only and has no such field, so naming</span>
+<a id="__codelineno-21-70" name="__codelineno-21-70" href="#__codelineno-21-70"></a><span class="s">  # one fails strict decoding. One runnerLabel, which is BOTH the scale set's name</span>
+<a id="__codelineno-21-71" name="__codelineno-21-71" href="#__codelineno-21-71"></a><span class="s">  # at GitHub and the workflows' runs-on target, so it must match vars.GAG_RUNNER</span>
+<a id="__codelineno-21-72" name="__codelineno-21-72" href="#__codelineno-21-72"></a><span class="s">  # exactly (Part C2).</span>
+<a id="__codelineno-21-73" name="__codelineno-21-73" href="#__codelineno-21-73"></a><span class="s">  runnerLabels: ["gag-ci-scaleset"]</span>
+<a id="__codelineno-21-74" name="__codelineno-21-74" href="#__codelineno-21-74"></a><span class="s">  # maxWorkers 8: the pd-standard disk right-size (Q248) lifted the worker-node</span>
+<a id="__codelineno-21-75" name="__codelineno-21-75" href="#__codelineno-21-75"></a><span class="s">  # ceiling off the SSD quota, so the ~7-job dogfood CI matrix fits. On ScaleSet this</span>
+<a id="__codelineno-21-76" name="__codelineno-21-76" href="#__codelineno-21-76"></a><span class="s">  # is also the capacity advertised to GitHub (X-ScaleSetMaxCapacity). maxListeners is</span>
+<a id="__codelineno-21-77" name="__codelineno-21-77" href="#__codelineno-21-77"></a><span class="s">  # deliberately absent: a Classic-only knob that a scale set (ONE listener) ignores.</span>
+<a id="__codelineno-21-78" name="__codelineno-21-78" href="#__codelineno-21-78"></a><span class="s">  maxWorkers: 8</span>
+<a id="__codelineno-21-79" name="__codelineno-21-79" href="#__codelineno-21-79"></a><span class="s">EOF</span>
 </code></pre></div>
 <blockquote>
 <p><strong>Migrating a pre-Q399 Classic CI tenant (one-time).</strong> <code>spec.acquisitionProtocol</code> is <strong>immutable</strong>, so a <code>ci</code> RunnerSet created before Q399 cannot be patched or re-<code>apply</code>ed onto ScaleSet; the write is rejected.
@@ -3710,13 +3726,13 @@ Build a build-capable image (adds <code>build-essential</code> etc. on top of th
 Validation history: <a href="../archive/gke-dogfood-turnup-findings/">archived findings</a>.</p>
 </blockquote>
 <h3 id="b8-validate">B8. Validate<a class="headerlink" href="#b8-validate" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="c1"># Gateway Ready=True; RunnerSet shows its template + egress mode (Direct).</span>
-<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a>kubectl<span class="w"> </span>get<span class="w"> </span>actionsgateway,runnerset<span class="w"> </span>-n<span class="w"> </span>gag-dogfood<span class="w"> </span>-o<span class="w"> </span>wide
-<a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>gag-dogfood<span class="w">   </span><span class="c1"># the dogfood-agc Deployment pod should be Running</span>
-<a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a>
-<a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a><span class="c1"># Runners should appear within ~2 min of the AGC becoming Ready</span>
-<a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a>gh<span class="w"> </span>api<span class="w"> </span>/repos/<span class="s2">"</span><span class="nv">$REPO</span><span class="s2">"</span>/actions/runners<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-21-7" name="__codelineno-21-7" href="#__codelineno-21-7"></a><span class="w">  </span>--jq<span class="w"> </span><span class="s1">'.runners[] | {name, status, labels: [.labels[].name]}'</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="c1"># Gateway Ready=True; RunnerSet shows its template + egress mode (Direct).</span>
+<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a>kubectl<span class="w"> </span>get<span class="w"> </span>actionsgateway,runnerset<span class="w"> </span>-n<span class="w"> </span>gag-dogfood<span class="w"> </span>-o<span class="w"> </span>wide
+<a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>gag-dogfood<span class="w">   </span><span class="c1"># the dogfood-agc Deployment pod should be Running</span>
+<a id="__codelineno-22-4" name="__codelineno-22-4" href="#__codelineno-22-4"></a>
+<a id="__codelineno-22-5" name="__codelineno-22-5" href="#__codelineno-22-5"></a><span class="c1"># Runners should appear within ~2 min of the AGC becoming Ready</span>
+<a id="__codelineno-22-6" name="__codelineno-22-6" href="#__codelineno-22-6"></a>gh<span class="w"> </span>api<span class="w"> </span>/repos/<span class="s2">"</span><span class="nv">$REPO</span><span class="s2">"</span>/actions/runners<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-22-7" name="__codelineno-22-7" href="#__codelineno-22-7"></a><span class="w">  </span>--jq<span class="w"> </span><span class="s1">'.runners[] | {name, status, labels: [.labels[].name]}'</span>
 </code></pre></div>
 <blockquote>
 <p><strong>Turn-up went green — validation history archived.</strong> The <code>v1.1.0-rc.6</code> turn-up, the eight classic-protocol fan-out re-routes that isolated the Q224 distinct-delivery starvation, the Q264 P4 ScaleSet clean-green close-out (7/7), and the root-cause write-ups for Q246/Q247/Q254/Q259/Q260/Q265/Q266/Q267 are recorded in <a href="../archive/gke-dogfood-turnup-findings/">archive/gke-dogfood-turnup-findings.md</a>.
@@ -3730,8 +3746,8 @@ All are resolved; the status summary at the top of this doc reflects current sta
 - Confirm repository access is "All repositories" (or that <code>actions-gateway/github-actions-gateway</code> is explicitly listed)</p>
 <p>Get the installation ID.
 The <code>/user/installations</code> endpoint requires a GitHub-App-authorized token (the <code>gh</code> CLI's token returns HTTP 403), so use the org-scoped endpoint instead — it works for an org owner:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>gh<span class="w"> </span>api<span class="w"> </span>/orgs/actions-gateway/installations<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a><span class="w">  </span>--jq<span class="w"> </span><span class="s1">'.installations[] | select(.app_id == 3752347) | {id, account: .account.login}'</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a>gh<span class="w"> </span>api<span class="w"> </span>/orgs/actions-gateway/installations<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a><span class="w">  </span>--jq<span class="w"> </span><span class="s1">'.installations[] | select(.app_id == 3752347) | {id, account: .account.login}'</span>
 </code></pre></div>
 <p>Set <code>INSTALLATION_ID</code> to the <code>id</code> value and re-run the secret creation in B5 if you had a placeholder.
 As of this writing the install is <code>135739122</code>.</p>
@@ -3748,7 +3764,7 @@ Two paths coexist:</p>
 <p>Both are folded into one <code>runs-on</code> expression, applied to these jobs (leave all <code>changes</code> jobs on <code>ubuntu-latest</code>):</p>
 <p><strong><code>.github/workflows/unit-test.yml</code></strong> — jobs <code>lint</code>, <code>shellcheck</code>, <code>vendor-check</code>, <code>tidy-check</code>, <code>unit-test</code>, <code>coverage</code>.
 <strong><code>.github/workflows/integration-test.yml</code></strong> — job <code>integration-test</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="nt">runs-on</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ (github.event_name == 'workflow_dispatch' &amp;&amp; inputs.target_gag) &amp;&amp; fromJSON(vars.GAG_RUNNER || '"ubuntu-latest"') || 'ubuntu-latest' }}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="nt">runs-on</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ (github.event_name == 'workflow_dispatch' &amp;&amp; inputs.target_gag) &amp;&amp; fromJSON(vars.GAG_RUNNER || '"ubuntu-latest"') || 'ubuntu-latest' }}</span>
 </code></pre></div>
 <ul>
 <li>On <strong>push / pull_request</strong> (or a dispatch with <code>target_gag</code> unset/false): <code>github.event_name == 'workflow_dispatch' &amp;&amp; inputs.target_gag</code> is <code>false</code>, so the whole <code>&amp;&amp; … ||</code> expression short-circuits to the trailing <code>'ubuntu-latest'</code> — GitHub-hosted, exactly as before.
@@ -3761,9 +3777,9 @@ Two paths coexist:</p>
 </ul>
 <p>The gate jobs' <code>if</code> conditions also add <code>|| github.event_name == 'workflow_dispatch'</code> so a manual dispatch still creates the migrated jobs even when the paths-filter finds no matching diff, and each dispatch run gets its own <code>concurrency</code> group (run id appended) so it never queues behind an in-flight push run on the same ref.</p>
 <h3 id="c3-set-default-variable-cluster-off">C3. Set default variable (cluster off)<a class="headerlink" href="#c3-set-default-variable-cluster-off" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a>gh<span class="w"> </span>variable<span class="w"> </span><span class="nb">set</span><span class="w"> </span>GAG_RUNNER<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a><span class="w">  </span>--body<span class="w"> </span><span class="s1">'"ubuntu-latest"'</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a><span class="w">  </span>--repo<span class="w"> </span><span class="s2">"</span><span class="nv">$REPO</span><span class="s2">"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a>gh<span class="w"> </span>variable<span class="w"> </span><span class="nb">set</span><span class="w"> </span>GAG_RUNNER<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a><span class="w">  </span>--body<span class="w"> </span><span class="s1">'"ubuntu-latest"'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-25-3" name="__codelineno-25-3" href="#__codelineno-25-3"></a><span class="w">  </span>--repo<span class="w"> </span><span class="s2">"</span><span class="nv">$REPO</span><span class="s2">"</span>
 </code></pre></div>
 <p>Commit and push the workflow changes.
 Ordinary push/PR CI stays on GitHub-hosted runners regardless of this variable — under the opt-in model the variable is consulted only by a <code>workflow_dispatch</code> run with <code>target_gag=true</code> (Part D).
@@ -3771,28 +3787,28 @@ Keeping it at <code>"ubuntu-latest"</code> also makes such a dispatch a safe no-
 <hr />
 <h2 id="part-d--daily-operations">Part D — Daily operations<a class="headerlink" href="#part-d--daily-operations" title="Permanent link">&para;</a></h2>
 <h3 id="start-dogfooding">Start dogfooding<a class="headerlink" href="#start-dogfooding" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a><span class="c1"># 1. Scale system pool up (takes ~3 min for GAG to be ready)</span>
-<a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a>gcloud<span class="w"> </span>container<span class="w"> </span>clusters<span class="w"> </span>resize<span class="w"> </span><span class="s2">"</span><span class="nv">$CLUSTER</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-25-3" name="__codelineno-25-3" href="#__codelineno-25-3"></a><span class="w">  </span>--node-pool<span class="o">=</span>default-pool<span class="w"> </span>--num-nodes<span class="o">=</span><span class="m">1</span><span class="w"> </span>--zone<span class="o">=</span><span class="s2">"</span><span class="nv">$ZONE</span><span class="s2">"</span><span class="w"> </span>--quiet
-<a id="__codelineno-25-4" name="__codelineno-25-4" href="#__codelineno-25-4"></a>
-<a id="__codelineno-25-5" name="__codelineno-25-5" href="#__codelineno-25-5"></a><span class="c1"># 2. Wait for GMC and AGC pods to be ready</span>
-<a id="__codelineno-25-6" name="__codelineno-25-6" href="#__codelineno-25-6"></a>kubectl<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>deployment/gmc-controller-manager<span class="w"> </span>-n<span class="w"> </span>gmc-system<span class="w"> </span>--timeout<span class="o">=</span>5m
-<a id="__codelineno-25-7" name="__codelineno-25-7" href="#__codelineno-25-7"></a>kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>--for<span class="o">=</span><span class="nv">condition</span><span class="o">=</span>Ready<span class="w"> </span>pod<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-25-8" name="__codelineno-25-8" href="#__codelineno-25-8"></a><span class="w">  </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>actions-gateway-controller,app.kubernetes.io/instance<span class="o">=</span>dogfood<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-25-9" name="__codelineno-25-9" href="#__codelineno-25-9"></a><span class="w">  </span>-n<span class="w"> </span>gag-dogfood<span class="w"> </span>--timeout<span class="o">=</span>3m
-<a id="__codelineno-25-10" name="__codelineno-25-10" href="#__codelineno-25-10"></a>
-<a id="__codelineno-25-11" name="__codelineno-25-11" href="#__codelineno-25-11"></a><span class="c1"># 3. Set the GAG runner label (consulted only by opt-in dispatches below;</span>
-<a id="__codelineno-25-12" name="__codelineno-25-12" href="#__codelineno-25-12"></a><span class="c1">#    does NOT route any push/PR CI on its own). A single JSON string: the</span>
-<a id="__codelineno-25-13" name="__codelineno-25-13" href="#__codelineno-25-13"></a><span class="c1">#    ScaleSet runner set's one label (Q399); must match B7's runnerLabels[0].</span>
-<a id="__codelineno-25-14" name="__codelineno-25-14" href="#__codelineno-25-14"></a>gh<span class="w"> </span>variable<span class="w"> </span><span class="nb">set</span><span class="w"> </span>GAG_RUNNER<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-25-15" name="__codelineno-25-15" href="#__codelineno-25-15"></a><span class="w">  </span>--body<span class="w"> </span><span class="s1">'"gag-ci-scaleset"'</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-25-16" name="__codelineno-25-16" href="#__codelineno-25-16"></a><span class="w">  </span>--repo<span class="w"> </span><span class="s2">"</span><span class="nv">$REPO</span><span class="s2">"</span>
-<a id="__codelineno-25-17" name="__codelineno-25-17" href="#__codelineno-25-17"></a>
-<a id="__codelineno-25-18" name="__codelineno-25-18" href="#__codelineno-25-18"></a><span class="c1"># 4. Dispatch an isolated validation burst onto GAG (scoped — does not touch</span>
-<a id="__codelineno-25-19" name="__codelineno-25-19" href="#__codelineno-25-19"></a><span class="c1">#    other PRs, Dependabot, or push CI). Repeat per burst; --ref picks the</span>
-<a id="__codelineno-25-20" name="__codelineno-25-20" href="#__codelineno-25-20"></a><span class="c1">#    branch whose code to validate.</span>
-<a id="__codelineno-25-21" name="__codelineno-25-21" href="#__codelineno-25-21"></a>gh<span class="w"> </span>workflow<span class="w"> </span>run<span class="w"> </span>unit-test.yml<span class="w"> </span>-f<span class="w"> </span><span class="nv">target_gag</span><span class="o">=</span><span class="nb">true</span><span class="w"> </span>--ref<span class="w"> </span>main<span class="w"> </span>--repo<span class="w"> </span><span class="s2">"</span><span class="nv">$REPO</span><span class="s2">"</span>
-<a id="__codelineno-25-22" name="__codelineno-25-22" href="#__codelineno-25-22"></a>gh<span class="w"> </span>workflow<span class="w"> </span>run<span class="w"> </span>integration-test.yml<span class="w"> </span>-f<span class="w"> </span><span class="nv">target_gag</span><span class="o">=</span><span class="nb">true</span><span class="w"> </span>--ref<span class="w"> </span>main<span class="w"> </span>--repo<span class="w"> </span><span class="s2">"</span><span class="nv">$REPO</span><span class="s2">"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="c1"># 1. Scale system pool up (takes ~3 min for GAG to be ready)</span>
+<a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a>gcloud<span class="w"> </span>container<span class="w"> </span>clusters<span class="w"> </span>resize<span class="w"> </span><span class="s2">"</span><span class="nv">$CLUSTER</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a><span class="w">  </span>--node-pool<span class="o">=</span>default-pool<span class="w"> </span>--num-nodes<span class="o">=</span><span class="m">1</span><span class="w"> </span>--zone<span class="o">=</span><span class="s2">"</span><span class="nv">$ZONE</span><span class="s2">"</span><span class="w"> </span>--quiet
+<a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a>
+<a id="__codelineno-26-5" name="__codelineno-26-5" href="#__codelineno-26-5"></a><span class="c1"># 2. Wait for GMC and AGC pods to be ready</span>
+<a id="__codelineno-26-6" name="__codelineno-26-6" href="#__codelineno-26-6"></a>kubectl<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>deployment/gmc-controller-manager<span class="w"> </span>-n<span class="w"> </span>gmc-system<span class="w"> </span>--timeout<span class="o">=</span>5m
+<a id="__codelineno-26-7" name="__codelineno-26-7" href="#__codelineno-26-7"></a>kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>--for<span class="o">=</span><span class="nv">condition</span><span class="o">=</span>Ready<span class="w"> </span>pod<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-26-8" name="__codelineno-26-8" href="#__codelineno-26-8"></a><span class="w">  </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>actions-gateway-controller,app.kubernetes.io/instance<span class="o">=</span>dogfood<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-26-9" name="__codelineno-26-9" href="#__codelineno-26-9"></a><span class="w">  </span>-n<span class="w"> </span>gag-dogfood<span class="w"> </span>--timeout<span class="o">=</span>3m
+<a id="__codelineno-26-10" name="__codelineno-26-10" href="#__codelineno-26-10"></a>
+<a id="__codelineno-26-11" name="__codelineno-26-11" href="#__codelineno-26-11"></a><span class="c1"># 3. Set the GAG runner label (consulted only by opt-in dispatches below;</span>
+<a id="__codelineno-26-12" name="__codelineno-26-12" href="#__codelineno-26-12"></a><span class="c1">#    does NOT route any push/PR CI on its own). A single JSON string: the</span>
+<a id="__codelineno-26-13" name="__codelineno-26-13" href="#__codelineno-26-13"></a><span class="c1">#    ScaleSet runner set's one label (Q399); must match B7's runnerLabels[0].</span>
+<a id="__codelineno-26-14" name="__codelineno-26-14" href="#__codelineno-26-14"></a>gh<span class="w"> </span>variable<span class="w"> </span><span class="nb">set</span><span class="w"> </span>GAG_RUNNER<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-26-15" name="__codelineno-26-15" href="#__codelineno-26-15"></a><span class="w">  </span>--body<span class="w"> </span><span class="s1">'"gag-ci-scaleset"'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-26-16" name="__codelineno-26-16" href="#__codelineno-26-16"></a><span class="w">  </span>--repo<span class="w"> </span><span class="s2">"</span><span class="nv">$REPO</span><span class="s2">"</span>
+<a id="__codelineno-26-17" name="__codelineno-26-17" href="#__codelineno-26-17"></a>
+<a id="__codelineno-26-18" name="__codelineno-26-18" href="#__codelineno-26-18"></a><span class="c1"># 4. Dispatch an isolated validation burst onto GAG (scoped — does not touch</span>
+<a id="__codelineno-26-19" name="__codelineno-26-19" href="#__codelineno-26-19"></a><span class="c1">#    other PRs, Dependabot, or push CI). Repeat per burst; --ref picks the</span>
+<a id="__codelineno-26-20" name="__codelineno-26-20" href="#__codelineno-26-20"></a><span class="c1">#    branch whose code to validate.</span>
+<a id="__codelineno-26-21" name="__codelineno-26-21" href="#__codelineno-26-21"></a>gh<span class="w"> </span>workflow<span class="w"> </span>run<span class="w"> </span>unit-test.yml<span class="w"> </span>-f<span class="w"> </span><span class="nv">target_gag</span><span class="o">=</span><span class="nb">true</span><span class="w"> </span>--ref<span class="w"> </span>main<span class="w"> </span>--repo<span class="w"> </span><span class="s2">"</span><span class="nv">$REPO</span><span class="s2">"</span>
+<a id="__codelineno-26-22" name="__codelineno-26-22" href="#__codelineno-26-22"></a>gh<span class="w"> </span>workflow<span class="w"> </span>run<span class="w"> </span>integration-test.yml<span class="w"> </span>-f<span class="w"> </span><span class="nv">target_gag</span><span class="o">=</span><span class="nb">true</span><span class="w"> </span>--ref<span class="w"> </span>main<span class="w"> </span>--repo<span class="w"> </span><span class="s2">"</span><span class="nv">$REPO</span><span class="s2">"</span>
 </code></pre></div>
 <p>To route <strong>all</strong> production CI to GAG (the Q224 milestone end-state, not a day-to-day turn-up), see "Route all CI to GAG" below.</p>
 <p>The <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/dogfood/runner/Dockerfile">dogfood runner image</a> omits <code>go</code> on purpose, relying on each job's <code>setup-go</code> step to supply it — a job that shells out to <code>go</code> without declaring that step fails <code>go: command not found</code> on every <code>target_gag=true</code> dispatch while passing on <code>ubuntu-latest</code>, which preinstalls Go.
@@ -3800,20 +3816,20 @@ The <code>shellcheck</code> job had exactly this mismatch (Q482, fixed by adding
 <h3 id="sampling-agc-metrics-during-a-measurement-run">Sampling AGC metrics during a measurement run<a class="headerlink" href="#sampling-agc-metrics-during-a-measurement-run" title="Permanent link">&para;</a></h3>
 <p>The AGC serves <code>/metrics</code> on <strong>8443 behind mTLS</strong> (per-gateway self-signed PKI; see <code>generateMetricsCertsV2</code>).
 Scraping it ad hoc needs the scraper's client leaf from the <code>&lt;gateway&gt;-agc-metrics-client</code> Secret and a hostname that matches the server cert's Service SANs — <code>curl -k</code> is not enough (the server still demands a client cert) and <code>localhost</code> fails SAN verification, so pin the Service name to the forwarded port with <code>--resolve</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>secret<span class="w"> </span>dogfood-agc-metrics-client<span class="w"> </span>-n<span class="w"> </span>gag-dogfood<span class="w"> </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">'{.data}'</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a><span class="w">  </span><span class="c1"># -&gt; extract ca.crt / tls.crt / tls.key (base64) to tmp/certs/</span>
-<a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a>kubectl<span class="w"> </span>port-forward<span class="w"> </span>svc/dogfood-agc<span class="w"> </span>-n<span class="w"> </span>gag-dogfood<span class="w"> </span><span class="m">18443</span>:8443<span class="w"> </span><span class="p">&amp;</span>
-<a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a>curl<span class="w"> </span>--resolve<span class="w"> </span>dogfood-agc.gag-dogfood.svc:18443:127.0.0.1<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-26-5" name="__codelineno-26-5" href="#__codelineno-26-5"></a><span class="w">  </span>--cacert<span class="w"> </span>tmp/certs/ca.crt<span class="w"> </span>--cert<span class="w"> </span>tmp/certs/tls.crt<span class="w"> </span>--key<span class="w"> </span>tmp/certs/tls.key<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-26-6" name="__codelineno-26-6" href="#__codelineno-26-6"></a><span class="w">  </span>https://dogfood-agc.gag-dogfood.svc:18443/metrics
+<div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>secret<span class="w"> </span>dogfood-agc-metrics-client<span class="w"> </span>-n<span class="w"> </span>gag-dogfood<span class="w"> </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">'{.data}'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-27-2" name="__codelineno-27-2" href="#__codelineno-27-2"></a><span class="w">  </span><span class="c1"># -&gt; extract ca.crt / tls.crt / tls.key (base64) to tmp/certs/</span>
+<a id="__codelineno-27-3" name="__codelineno-27-3" href="#__codelineno-27-3"></a>kubectl<span class="w"> </span>port-forward<span class="w"> </span>svc/dogfood-agc<span class="w"> </span>-n<span class="w"> </span>gag-dogfood<span class="w"> </span><span class="m">18443</span>:8443<span class="w"> </span><span class="p">&amp;</span>
+<a id="__codelineno-27-4" name="__codelineno-27-4" href="#__codelineno-27-4"></a>curl<span class="w"> </span>--resolve<span class="w"> </span>dogfood-agc.gag-dogfood.svc:18443:127.0.0.1<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-27-5" name="__codelineno-27-5" href="#__codelineno-27-5"></a><span class="w">  </span>--cacert<span class="w"> </span>tmp/certs/ca.crt<span class="w"> </span>--cert<span class="w"> </span>tmp/certs/tls.crt<span class="w"> </span>--key<span class="w"> </span>tmp/certs/tls.key<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-27-6" name="__codelineno-27-6" href="#__codelineno-27-6"></a><span class="w">  </span>https://dogfood-agc.gag-dogfood.svc:18443/metrics
 </code></pre></div>
 <p>Used by the §9e/§9f (Q469/Q462) and §9h (Q513) capacity-gate measurements in <a href="../capacity-aware-intake/">capacity-aware-intake.md</a>; since Q514, <code>worker_pods_reaped_total</code> stamps <code>runner_set</code> on scale-set reaps alongside <code>runner_group</code>, so one <code>runner_set</code> filter covers it and the <code>scaleset_*</code> gauges.</p>
 <p>A hand sample is one point in time, and the counters reset with the pod.
 To keep history, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/dogfood-metrics/README.md"><code>deploy/dogfood-metrics/</code></a> has Google Managed Prometheus scrape the AGC with the same client Secret; its README lists the namespace label it needs and what is still unmeasured.</p>
 <h3 id="stop-dogfooding">Stop dogfooding<a class="headerlink" href="#stop-dogfooding" title="Permanent link">&para;</a></h3>
 <p>Opt-in dispatches are one-shot, so there is no standing CI route to revert — only the end-state global routing below needs the <code>GAG_RUNNER</code> reset.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a><span class="nb">export</span><span class="w"> </span>PROJECT<span class="w"> </span>CLUSTER<span class="w"> </span>ZONE<span class="w"> </span>REPO<span class="w">   </span><span class="c1"># from the Variables section</span>
-<a id="__codelineno-27-2" name="__codelineno-27-2" href="#__codelineno-27-2"></a>scripts/dogfood/stop.sh
+<div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a><span class="nb">export</span><span class="w"> </span>PROJECT<span class="w"> </span>CLUSTER<span class="w"> </span>ZONE<span class="w"> </span>REPO<span class="w">   </span><span class="c1"># from the Variables section</span>
+<a id="__codelineno-28-2" name="__codelineno-28-2" href="#__codelineno-28-2"></a>scripts/dogfood/stop.sh
 </code></pre></div>
 <p>The script resets <code>GAG_RUNNER</code>, <strong>waits for in-flight worker pods to drain</strong>, and only then scales the system pool to 0.
 Worker nodes then scale to 0 on the cluster autoscaler's own schedule, which no script here drives or waits for; read the managed instance groups rather than a clock (measured 2026-08-28: an e2e node took ~35 minutes).</p>
@@ -3897,7 +3913,7 @@ Watch it land on <code>actions_gateway_scaleset_jobs_abandoned_total</code> and 
 The Q224 end goal — routing <em>every</em> push/PR run to GAG — is a deliberate, separate step because it reintroduces the whole-CI contention the opt-in model exists to avoid.
 It is <strong>not</strong> a <code>GAG_RUNNER</code> flip: under the opt-in expression the variable is ignored on push/PR events.
 Reaching the end-state means editing the migrated jobs' <code>runs-on</code> back to the unconditional form:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a><span class="nt">runs-on</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ fromJSON(vars.GAG_RUNNER || '"ubuntu-latest"') }}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a><span class="nt">runs-on</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ fromJSON(vars.GAG_RUNNER || '"ubuntu-latest"') }}</span>
 </code></pre></div>
 <p>with <code>GAG_RUNNER</code> set to <code>"gag-ci-scaleset"</code>.
 Defer this until the milestone criteria in Q224/Q264 are met (P4-green, scale-set maturity, adoption signal).</p>
@@ -3948,8 +3964,8 @@ Pick deliberately — they are not the same operation with different urgency.</p
 </table>
 <p><strong>Deleting is not a cost optimisation.</strong> The cluster is a zonal Standard cluster, one of which is free per billing account, so at 0 nodes it already bills nothing — <code>stop.sh</code> captures the entire saving (see <a href="#cost-reference">Cost reference</a>).
 Delete because you want the environment <em>gone</em> or <em>rebuilt</em>, not because you want the bill lower.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a><span class="nb">export</span><span class="w"> </span>PROJECT<span class="w"> </span>CLUSTER<span class="w"> </span>ZONE<span class="w"> </span>REPO<span class="w">   </span><span class="c1"># from the Variables section</span>
-<a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a>scripts/dogfood/delete.sh
+<div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a><span class="nb">export</span><span class="w"> </span>PROJECT<span class="w"> </span>CLUSTER<span class="w"> </span>ZONE<span class="w"> </span>REPO<span class="w">   </span><span class="c1"># from the Variables section</span>
+<a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a>scripts/dogfood/delete.sh
 </code></pre></div>
 <p>The script routes CI off the cluster (resetting <code>GAG_RUNNER</code> and <code>GAG_E2E_RUNNER</code>) <strong>before</strong> deleting, so no dispatched job can aim at a cluster that is mid-deletion; deletes the cluster; prunes the now-dead kubeconfig context so a later <code>kubectl</code> fails loudly instead of timing out against a cluster that no longer exists; and reports any disk or reserved address that outlived the cluster, since those keep billing.
 It quotes the live node and in-flight worker-pod counts back at you in the confirmation, so deleting a cluster that is actually busy is a decision rather than an accident.
@@ -3981,7 +3997,7 @@ The check is a WARN, so the bootstrap proceeded correctly, but it is a false neg
 <p>The preflight now retries that check within a bounded budget instead of looking once (<a href="../../queue/Q397/">Q397</a>): 150 s for a registered-but-not-yet-<code>Available</code> <code>metrics.k8s.io</code> APIService, and a 15 s grace for the APIService to appear at all before it concludes metrics-server is absent (so a cluster genuinely without it still warns promptly).
 The retry is unit-tested against faked probes in <code>scripts/e2e/validate-cluster-test.sh</code>; the from-zero timing itself is only observable on a real recreate, so <strong>the next dogfood recreate is where this gets confirmed</strong> — expect a <code>[WAIT]</code> line followed by <code>PASS</code>, not a WARN.</p>
 <p>To go further and remove the project itself (irreversible, and it takes the GCP-side App wiring with it):</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a>gcloud<span class="w"> </span>projects<span class="w"> </span>delete<span class="w"> </span><span class="s2">"</span><span class="nv">$PROJECT</span><span class="s2">"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a>gcloud<span class="w"> </span>projects<span class="w"> </span>delete<span class="w"> </span><span class="s2">"</span><span class="nv">$PROJECT</span><span class="s2">"</span>
 </code></pre></div>
 <hr />
 <h2 id="part-f--e2e-on-gke-kata-containers">Part F — E2e on GKE (Kata Containers)<a class="headerlink" href="#part-f--e2e-on-gke-kata-containers" title="Permanent link">&para;</a></h2>
@@ -4063,8 +4079,8 @@ Regional <code>CPUS</code> and <code>N2_CPUS</code> are both 200 on this project
 <code>N2_CPUS</code> defaults to 200 and n2 is this pool's original family, so it is already proven here.
 Note this alone would not have fixed anything; the global limit was the real blocker.</p>
 <h3 id="f1-run-the-one-time-setup-script">F1. Run the one-time setup script<a class="headerlink" href="#f1-run-the-one-time-setup-script" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a><span class="nb">export</span><span class="w"> </span>CLUSTER<span class="w"> </span>ZONE<span class="w"> </span>APP_ID<span class="w"> </span>INSTALLATION_ID<span class="w">   </span><span class="c1"># from the Variables section</span>
-<a id="__codelineno-31-2" name="__codelineno-31-2" href="#__codelineno-31-2"></a>scripts/dogfood/e2e-setup.sh
+<div class="highlight"><pre><span></span><code><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a><span class="nb">export</span><span class="w"> </span>CLUSTER<span class="w"> </span>ZONE<span class="w"> </span>APP_ID<span class="w"> </span>INSTALLATION_ID<span class="w">   </span><span class="c1"># from the Variables section</span>
+<a id="__codelineno-32-2" name="__codelineno-32-2" href="#__codelineno-32-2"></a>scripts/dogfood/e2e-setup.sh
 </code></pre></div>
 <p>This script owns the <strong>cluster infra</strong> the kustomize overlays can't express:
 1. Creates the <code>e2e</code> node pool (n2-standard-8 spot, nested virt, <code>--workload-metadata=GKE_METADATA</code> — requires cluster-level <code>--workload-pool</code>, see Part A — autoscaling 0→2, taint <code>dedicated=e2e:NoSchedule</code>).
@@ -4083,7 +4099,7 @@ Because all containers in a pod share a network namespace, kind's API server is 
 </blockquote>
 <h3 id="f2-workflow-change--already-wired">F2. Workflow change — already wired<a class="headerlink" href="#f2-workflow-change--already-wired" title="Permanent link">&para;</a></h3>
 <p><code>.github/workflows/e2e-reusable.yml</code> routes to GAG through two mechanisms with one precedence line:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a><span class="nt">runs-on</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ fromJSON(inputs.runner || vars.GAG_E2E_RUNNER || '"ubuntu-latest"') }}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a><span class="nt">runs-on</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ fromJSON(inputs.runner || vars.GAG_E2E_RUNNER || '"ubuntu-latest"') }}</span>
 </code></pre></div>
 <ul>
 <li><strong>Run-scoped (the default path):</strong> dispatch one run with the <code>runner</code> input — <code>gh workflow run e2e-test.yml --ref main -f runner='"gag-ci-e2e"'</code> — and only that run lands on GAG.
@@ -4121,16 +4137,16 @@ The test script asserts the preflight's paths too.</p>
 <p><code>e2e-start.sh</code> scales the system pool up for the e2e window (<code>E2E_SYSTEM_NODES</code>, default <code>2</code>, never below the derived running size — a smaller resize would evict a tenant AGC), then waits for the GMC rollout and one ready konnectivity agent (<code>GMC_ROLLOUT_TIMEOUT</code>, default <code>5m</code>, bounds each) before applying the tenant, because that apply is converted by GMC's webhook and at rest GMC has no node to schedule on until the resize lands.
 <code>e2e-stop.sh</code> restores the running size afterwards (derived the same way as <code>dogfood/start.sh</code>, so the two agree by construction; <code>SYSTEM_POOL_AT_REST_NODES</code> pins it instead); <code>dogfood/stop.sh</code> later takes the pool to 0 for the zero-cost-at-rest state.
 All resizes pin <code>--project</code> and <code>--zone</code> and are idempotent, so re-running any of these scripts is safe.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a><span class="nb">export</span><span class="w"> </span>PROJECT<span class="w"> </span>CLUSTER<span class="w"> </span>ZONE<span class="w"> </span>REPO<span class="w">   </span><span class="c1"># from the Variables section</span>
-<a id="__codelineno-33-2" name="__codelineno-33-2" href="#__codelineno-33-2"></a>
-<a id="__codelineno-33-3" name="__codelineno-33-3" href="#__codelineno-33-3"></a><span class="c1"># Enable (requires the system pool up via dogfood/start.sh first): scales the</span>
-<a id="__codelineno-33-4" name="__codelineno-33-4" href="#__codelineno-33-4"></a><span class="c1"># system pool up for the e2e window, spins up the on-demand AGC, then routes</span>
-<a id="__codelineno-33-5" name="__codelineno-33-5" href="#__codelineno-33-5"></a><span class="c1"># e2e onto GAG.</span>
-<a id="__codelineno-33-6" name="__codelineno-33-6" href="#__codelineno-33-6"></a>scripts/dogfood/e2e-start.sh
-<a id="__codelineno-33-7" name="__codelineno-33-7" href="#__codelineno-33-7"></a>
-<a id="__codelineno-33-8" name="__codelineno-33-8" href="#__codelineno-33-8"></a><span class="c1"># Disable: routes e2e back to github-hosted, deletes the AGC (frees ~500m), then</span>
-<a id="__codelineno-33-9" name="__codelineno-33-9" href="#__codelineno-33-9"></a><span class="c1"># restores the system pool to the derived running size.</span>
-<a id="__codelineno-33-10" name="__codelineno-33-10" href="#__codelineno-33-10"></a>scripts/dogfood/e2e-stop.sh
+<div class="highlight"><pre><span></span><code><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a><span class="nb">export</span><span class="w"> </span>PROJECT<span class="w"> </span>CLUSTER<span class="w"> </span>ZONE<span class="w"> </span>REPO<span class="w">   </span><span class="c1"># from the Variables section</span>
+<a id="__codelineno-34-2" name="__codelineno-34-2" href="#__codelineno-34-2"></a>
+<a id="__codelineno-34-3" name="__codelineno-34-3" href="#__codelineno-34-3"></a><span class="c1"># Enable (requires the system pool up via dogfood/start.sh first): scales the</span>
+<a id="__codelineno-34-4" name="__codelineno-34-4" href="#__codelineno-34-4"></a><span class="c1"># system pool up for the e2e window, spins up the on-demand AGC, then routes</span>
+<a id="__codelineno-34-5" name="__codelineno-34-5" href="#__codelineno-34-5"></a><span class="c1"># e2e onto GAG.</span>
+<a id="__codelineno-34-6" name="__codelineno-34-6" href="#__codelineno-34-6"></a>scripts/dogfood/e2e-start.sh
+<a id="__codelineno-34-7" name="__codelineno-34-7" href="#__codelineno-34-7"></a>
+<a id="__codelineno-34-8" name="__codelineno-34-8" href="#__codelineno-34-8"></a><span class="c1"># Disable: routes e2e back to github-hosted, deletes the AGC (frees ~500m), then</span>
+<a id="__codelineno-34-9" name="__codelineno-34-9" href="#__codelineno-34-9"></a><span class="c1"># restores the system pool to the derived running size.</span>
+<a id="__codelineno-34-10" name="__codelineno-34-10" href="#__codelineno-34-10"></a>scripts/dogfood/e2e-stop.sh
 </code></pre></div>
 <p>The e2e pool toggles independently from the CI pool — you can run only one or both at the same time.</p>
 <blockquote>
@@ -4190,14 +4206,15 @@ Verified live 2026-07-07 (Q231).</p>
 These are folded into <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/dogfood/ops.sh"><code>scripts/dogfood/ops.sh</code></a> as named subcommands so they aren't re-typed ad hoc (Q342).
 Each pins <code>--project</code>/<code>--zone</code> on every gcloud call and verifies the resolved kubectl context before any mutating kubectl call — the same target-safety layer the lifecycle scripts use — so they need no per-command <code>PROD_GUARD_OVERRIDE</code> (the hook doesn't parse a <code>bash scripts/…</code> invocation; see <a href="../../development/kind-iteration/#verify-the-resolved-target-before-any-mutating-command">kind-iteration.md</a>).
 All subcommands are idempotent and safe to re-run.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a><span class="nb">export</span><span class="w"> </span>PROJECT<span class="w"> </span>CLUSTER<span class="w"> </span>ZONE<span class="w">   </span><span class="c1"># from the Variables section</span>
-<a id="__codelineno-34-2" name="__codelineno-34-2" href="#__codelineno-34-2"></a>
-<a id="__codelineno-34-3" name="__codelineno-34-3" href="#__codelineno-34-3"></a>scripts/dogfood/ops.sh<span class="w"> </span>pool-scale<span class="w"> </span>&lt;pool&gt;<span class="w"> </span>&lt;nodes&gt;<span class="w">  </span><span class="c1"># resize default-pool|workers|e2e</span>
-<a id="__codelineno-34-4" name="__codelineno-34-4" href="#__codelineno-34-4"></a>scripts/dogfood/ops.sh<span class="w"> </span>kata-install<span class="w">               </span><span class="c1"># (re)install kata-deploy + `kata` RuntimeClass</span>
-<a id="__codelineno-34-5" name="__codelineno-34-5" href="#__codelineno-34-5"></a>scripts/dogfood/ops.sh<span class="w"> </span>agc-bounce<span class="w"> </span><span class="o">[</span>ci<span class="p">|</span>e2e<span class="o">]</span><span class="w">        </span><span class="c1"># roll-restart the CI (default) or e2e AGC + wait</span>
-<a id="__codelineno-34-6" name="__codelineno-34-6" href="#__codelineno-34-6"></a>scripts/dogfood/ops.sh<span class="w"> </span>debug-pod<span class="w"> </span><span class="o">[</span>--kata<span class="o">]</span><span class="w">         </span><span class="c1"># interactive shell pod on the e2e pool (bisecting)</span>
-<a id="__codelineno-34-7" name="__codelineno-34-7" href="#__codelineno-34-7"></a>scripts/dogfood/ops.sh<span class="w"> </span>kvm-check<span class="w"> </span><span class="o">[</span>&lt;node&gt;<span class="o">]</span><span class="w">         </span><span class="c1"># verify /dev/kvm on the e2e node(s)</span>
-<a id="__codelineno-34-8" name="__codelineno-34-8" href="#__codelineno-34-8"></a>scripts/dogfood/ops.sh<span class="w"> </span>at-rest<span class="w">                    </span><span class="c1"># is anything still billing? 0 at rest, 1 not, 2 unreadable</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a><span class="nb">export</span><span class="w"> </span>PROJECT<span class="w"> </span>CLUSTER<span class="w"> </span>ZONE<span class="w">   </span><span class="c1"># from the Variables section</span>
+<a id="__codelineno-35-2" name="__codelineno-35-2" href="#__codelineno-35-2"></a>
+<a id="__codelineno-35-3" name="__codelineno-35-3" href="#__codelineno-35-3"></a>scripts/dogfood/ops.sh<span class="w"> </span>pool-scale<span class="w"> </span>&lt;pool&gt;<span class="w"> </span>&lt;nodes&gt;<span class="w">  </span><span class="c1"># resize default-pool|workers|e2e</span>
+<a id="__codelineno-35-4" name="__codelineno-35-4" href="#__codelineno-35-4"></a>scripts/dogfood/ops.sh<span class="w"> </span>kata-install<span class="w">               </span><span class="c1"># (re)install kata-deploy + `kata` RuntimeClass</span>
+<a id="__codelineno-35-5" name="__codelineno-35-5" href="#__codelineno-35-5"></a>scripts/dogfood/ops.sh<span class="w"> </span>oom-reporter-install<span class="w">       </span><span class="c1"># (re)install the oom-reporter chart; works at rest</span>
+<a id="__codelineno-35-6" name="__codelineno-35-6" href="#__codelineno-35-6"></a>scripts/dogfood/ops.sh<span class="w"> </span>agc-bounce<span class="w"> </span><span class="o">[</span>ci<span class="p">|</span>e2e<span class="o">]</span><span class="w">        </span><span class="c1"># roll-restart the CI (default) or e2e AGC + wait</span>
+<a id="__codelineno-35-7" name="__codelineno-35-7" href="#__codelineno-35-7"></a>scripts/dogfood/ops.sh<span class="w"> </span>debug-pod<span class="w"> </span><span class="o">[</span>--kata<span class="o">]</span><span class="w">         </span><span class="c1"># interactive shell pod on the e2e pool (bisecting)</span>
+<a id="__codelineno-35-8" name="__codelineno-35-8" href="#__codelineno-35-8"></a>scripts/dogfood/ops.sh<span class="w"> </span>kvm-check<span class="w"> </span><span class="o">[</span>&lt;node&gt;<span class="o">]</span><span class="w">         </span><span class="c1"># verify /dev/kvm on the e2e node(s)</span>
+<a id="__codelineno-35-9" name="__codelineno-35-9" href="#__codelineno-35-9"></a>scripts/dogfood/ops.sh<span class="w"> </span>at-rest<span class="w">                    </span><span class="c1"># is anything still billing? 0 at rest, 1 not, 2 unreadable</span>
 </code></pre></div>
 <p><code>kata-install</code> reuses exactly the install logic <code>e2e-setup.sh</code> runs (both source <code>scripts/dogfood/lib/kata.sh</code>), so it re-applies the DaemonSet + RuntimeClass without re-running the full billable one-time setup.
 <code>debug-pod</code>/<code>kvm-check</code> target the <code>e2e</code> pool, which autoscales from 0 — scale a node up first (<code>ops.sh pool-scale e2e 1</code>) or run them during an in-flight e2e session.</p>
