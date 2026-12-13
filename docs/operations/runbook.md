@@ -138,6 +138,7 @@ Triage with [`pod_creation_latency_seconds p95 > 15s`](#pod_creation_latency_sec
 ### ActionsGatewayEvictionRetriesExhausted
 
 **Ticket.** A job's eviction-retry budget is exhausted and the job requires a manual re-run.
+A set with `maxEvictionRetries: 0` does not fire it; its disruptions count as `eviction_rerun_withheld_total{reason="retries_disabled"}`.
 See [Evicted Worker Pods Exhausting Retry Budget](troubleshooting.md#evicted-worker-pods-exhausting-retry-budget).
 
 ### ActionsGatewayRetryCauseMisclassified

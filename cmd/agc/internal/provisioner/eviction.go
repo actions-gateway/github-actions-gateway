@@ -134,6 +134,10 @@ const (
 // counter: the run concluded `cancelled`, so no re-run was requested.
 const rerunWithheldReasonRunCancelled = "run_cancelled"
 
+// rerunWithheldReasonRetriesDisabled is the EvictionRerunWithheld reason for a
+// disruption on a set whose maxEvictionRetries is 0.
+const rerunWithheldReasonRetriesDisabled = "retries_disabled"
+
 // runConclusionCancelled is the conclusion GitHub records for a cancelled run — the one
 // value that stands a recovery down on both tiers.
 const runConclusionCancelled = "cancelled"
@@ -224,7 +228,11 @@ func (p *Provisioner) handleEviction(ctx context.Context, target Target, owner, 
 func (p *Provisioner) handleScaleSetEviction(ctx context.Context, target Target, owner, repo, runID string, log *slog.Logger, maxRetries int, retryDelay time.Duration, cause string, d rerunDisruption) <-chan struct{} {
 	const tier = evictionTierScaleSet
 	if maxRetries <= 0 {
-		p.recordRetriesExhausted(target, runID, log, maxRetries, cause)
+		// A budget of 0 turns re-runs off rather than spending one, so the exhausted
+		// counter, which pages, stays for a budget that was spent.
+		log.Info("worker pod disrupted; automatic re-runs are off on this set, so none was requested",
+			"runID", runID, "cause", cause)
+		p.recordRerunWithheld(target, runID, cause, rerunWithheldReasonRetriesDisabled, retriesDisabledMessage(runID, cause))
 		return closedChan()
 	}
 
@@ -358,6 +366,10 @@ func (p *Provisioner) readRerunCandidate(ctx context.Context, target Target, own
 // recordRetriesExhausted surfaces a disruption refused for an exhausted budget.
 func (p *Provisioner) recordRetriesExhausted(target Target, runID string, log *slog.Logger, maxRetries int, cause string) {
 	p.recordExhausted(target, runID, log, maxRetries, cause, retriesExhaustedMessage(runID, cause, maxRetries))
+}
+
+func retriesDisabledMessage(runID, cause string) string {
+	return fmt.Sprintf("worker pod for run %s was lost to %s, and automatic re-runs are turned off on this set (maxEvictionRetries is 0), so no re-run was requested; re-run the job by hand if it needs one", runID, cause)
 }
 
 func retriesExhaustedMessage(runID, cause string, maxRetries int) string {
@@ -555,8 +567,8 @@ func (p *Provisioner) canReadRun(owner, repo string) bool {
 // read before its force-cancel, run_succeeded from attemptRerun's conclusion
 // check (scale-set tier only), superseded from attemptRerun's merge-group check,
 // own_limit from withholdOwnLimitRerun (eviction only), job_not_found from a parked
-// re-run's release, and the scale-set tier's pre-reservation futility checks
-// (futileRerun).
+// re-run's release, retries_disabled from a scale-set budget of 0, and the scale-set
+// tier's pre-reservation futility checks (futileRerun).
 func (p *Provisioner) recordRerunWithheld(target Target, runID, cause, reason, message string) {
 	key := target.Key()
 	if p.Metrics != nil && p.Metrics.EvictionRerunWithheld != nil {

@@ -158,7 +158,7 @@ Ginkgo earns its place in e2e specifically — a shared expensive cluster fixtur
   Verify the recommended `app.kubernetes.io/*` labels are present.
 * **Failure recovery** — Simulate a non-eviction pod failure (set pod status to `Failed` without `reason: Evicted`) and verify the AGC cleans up the associated Secret without leaking it and without triggering an automatic rerun.
   Simulate an eviction (set `reason: Evicted`) and verify the AGC calls the rerun API, increments `actions_gateway_eviction_retries_total`, and cleans up the Secret.
-  Verify `maxEvictionRetries: 0` suppresses the rerun call and increments `actions_gateway_eviction_retries_exhausted_total` instead.
+  Verify `maxEvictionRetries: 0` suppresses the rerun call and increments `actions_gateway_eviction_rerun_withheld_total{reason="retries_disabled"}`, leaving `actions_gateway_eviction_retries_exhausted_total` for a non-zero budget that was spent.
   Simulate a namespace ResourceQuota rejection on pod create and verify the provisioner retries up to `maxQuotaRetries` times, increments `actions_gateway_quota_retries_total` on each attempt, and increments `actions_gateway_quota_retries_exhausted_total` when the budget is exhausted.
   Verify `maxQuotaRetries: 0` returns an error immediately without touching any quota counter.
 * **Worker quota footprint** — Verify the worker footprint behind the `WorkerQuota{Pressure,Exceeded}` conditions, the pre-claim quota gate, and the scale-set capacity integer matches what Kubernetes charges a pod, since all three read one calculation (Q450).

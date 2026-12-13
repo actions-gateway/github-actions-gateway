@@ -32,7 +32,7 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 |---|---|---|---|
 | [Q1429](../queue/Q1429.md) | A disruption re-run takes the run's genuine failures with it | `2.2-gate` | 🔲 open; waits on `v2.1.0`'s Q1394 reading of the single-job call |
 | [Q1398](../queue/Q1398.md) | A disruption before its worker's start re-runs the wrong job's run | `2.2-gate` | 🔲 open; first step is measuring how long after a kill a start arrives |
-| [Q1427](../queue/Q1427.md) | `maxEvictionRetries: 0` reports every disruption as budget exhausted | `2.2-gate` | 🔲 open |
+| Q1427 | `maxEvictionRetries: 0` reports every disruption as budget exhausted | `2.2-gate` | ✅ landed: a budget of 0 counts as `retries_disabled` on the withheld counter, and the exhausted counter keeps a spent budget |
 | [Q1428](../queue/Q1428.md) | `maxEvictionRetries: 0` does not stop the abandoned force-cancel | `2.2-gate` | 🔲 open |
 | [Q1430](../queue/Q1430.md) | An abandoned run's re-run wait is lost on an AGC restart | `2.2-gate` | 🔲 open |
 | [Q1230](../queue/Q1230.md) | Never-started preemption and eviction victims re-run instead of cancel | `2.2-gate` | 🔲 open |

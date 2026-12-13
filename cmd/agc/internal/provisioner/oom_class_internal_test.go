@@ -143,7 +143,7 @@ func TestRecoverOOMKilled_RaisesTheLimitAndReruns(t *testing.T) {
 }
 
 // TestRecoverOOMKilled_NoBudgetPromisesNoRerun: a set with no re-run budget reports
-// the run exhausted, never a raised limit "re-run automatically", and the breaker
+// the re-run withheld, never a raised limit "re-run automatically", and the breaker
 // counts it not.
 func TestRecoverOOMKilled_NoBudgetPromisesNoRerun(t *testing.T) {
 	ctx := context.Background()
@@ -158,6 +158,8 @@ func TestRecoverOOMKilled_NoBudgetPromisesNoRerun(t *testing.T) {
 
 	assert.Zero(t, rerunCount.Load())
 	assert.Equal(t, float64(1), testutil.ToFloat64(
+		m.EvictionRerunWithheld.WithLabelValues("team-a", "gpu", recoveryCauseOOM, rerunWithheldReasonRetriesDisabled)))
+	assert.Zero(t, testutil.ToFloat64(
 		m.EvictionRetriesExhausted.WithLabelValues("team-a", "gpu", recoveryCauseOOM)))
 	assert.NotContains(t, target.events, "MemoryLimitRaisedForRetry")
 	assert.Nil(t, p.classBreakers.byKey[classBreakerKey{set: target.Key(), cause: recoveryCauseOOM}],

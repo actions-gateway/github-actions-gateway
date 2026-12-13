@@ -18,6 +18,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Before upgrading to v2.0.0: no v1alpha1 object is left](#before-upgrading-to-v200-no-v1alpha1-object-is-left)
   - [Before upgrading to v2.0.0: every tenant namespace carries the actions-gateway.com labels](#before-upgrading-to-v200-every-tenant-namespace-carries-the-actions-gatewaycom-labels)
 - [Migration Notes](#migration-notes)
+  - [Action required if you alert on or count exhausted retries for a set at `maxEvictionRetries: 0`: those disruptions move to the withheld counter](#action-required-if-you-alert-on-or-count-exhausted-retries-for-a-set-at-maxevictionretries-0-those-disruptions-move-to-the-withheld-counter)
   - [Non-breaking: a pool with failure attribution reissues its attribution certificates once](#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once)
   - [Action required before v2.0.0: v2 is the storage version, and stored objects need rewriting](#action-required-before-v200-v2-is-the-storage-version-and-stored-objects-need-rewriting)
   - [Action required before v2.0.0: a Classic RunnerSet now runs on the scale-set protocol](#action-required-before-v200-a-classic-runnerset-now-runs-on-the-scale-set-protocol)
@@ -290,6 +291,19 @@ Also check the release notes for the new version before upgrading, particularly:
 ## Migration Notes
 
 Each note is written as of its release, so one older than `v2.0.0` can name a version or a kind that has since been removed.
+
+### Action required if you alert on or count exhausted retries for a set at `maxEvictionRetries: 0`: those disruptions move to the withheld counter
+
+**Who is affected:** `RunnerSet`s with `maxEvictionRetries: 0`, and any alert, dashboard or report that reads `actions_gateway_eviction_retries_exhausted_total` or `EvictionRetriesExhausted` Events for them.
+
+**What changed.** At 0 every disruption counted as an exhausted budget: a Warning `EvictionRetriesExhausted` Event and an increment of `actions_gateway_eviction_retries_exhausted_total`, so the shipped `ActionsGatewayEvictionRetriesExhausted` alert fired on each one.
+A budget of 0 now turns re-runs off instead (Q1427): the disruption counts as `actions_gateway_eviction_rerun_withheld_total{reason="retries_disabled"}`, and a Normal `EvictionRerunWithheld` Event says no re-run was requested.
+A set whose non-zero budget is spent still increments the exhausted counter, and the alert still fires for it.
+
+**What you will see.** The alert goes quiet for sets at 0, and `eviction_rerun_withheld_total` gains the `reason` value `retries_disabled`.
+If you counted lost jobs on sets at 0 from the exhausted counter, read the withheld counter with that reason instead.
+
+**Rolling back** returns those disruptions to the exhausted counter and the alert.
 
 ### Non-breaking: a pool with failure attribution reissues its attribution certificates once
 

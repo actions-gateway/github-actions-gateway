@@ -167,6 +167,43 @@ func TestScaleSetBudget_SurvivesARestart(t *testing.T) {
 	assert.Contains(t, target.events, "EvictionRetriesExhausted")
 }
 
+// TestScaleSetBudget_ZeroIsOffNotExhausted: a budget of 0 withholds every re-run without
+// touching the exhausted counter the shipped alert pages on, while a budget that was
+// spent still increments it.
+func TestScaleSetBudget_ZeroIsOffNotExhausted(t *testing.T) {
+	cases := []struct {
+		name          string
+		maxRetries    int
+		wantReruns    int64
+		wantExhausted float64
+		wantWithheld  float64
+		wantEvent     string
+		unwantedEvent string
+	}{
+		{"budget of 0", 0, 0, 0, 2, "EvictionRerunWithheld", "EvictionRetriesExhausted"},
+		{"budget of 1, spent", 1, 1, 1, 0, "EvictionRetriesExhausted", "EvictionRerunWithheld"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c, api, srv, target := ledgerFixture(t)
+			p := ledgerProvisioner(c, srv)
+
+			evictScaleSet(p, target, "4242", tc.maxRetries, recoveryCauseEviction, rerunDisruption{key: "pod-a"})
+			// The first re-run's attempt failed again, so the second disruption is not merged.
+			api.set("failure", 2)
+			evictScaleSet(p, target, "4242", tc.maxRetries, recoveryCauseEviction, rerunDisruption{key: "pod-b"})
+
+			assert.Equal(t, tc.wantReruns, api.reruns.Load())
+			assert.Equal(t, tc.wantExhausted, testutil.ToFloat64(p.Metrics.EvictionRetriesExhausted.WithLabelValues(
+				"team-a", "gpu", recoveryCauseEviction)))
+			assert.Equal(t, tc.wantWithheld, testutil.ToFloat64(p.Metrics.EvictionRerunWithheld.WithLabelValues(
+				"team-a", "gpu", recoveryCauseEviction, rerunWithheldReasonRetriesDisabled)))
+			assert.Contains(t, target.events, tc.wantEvent)
+			assert.NotContains(t, target.events, tc.unwantedEvent)
+		})
+	}
+}
+
 // TestScaleSetBudget_AMergeIntoADeadReservationStillReRuns is the review finding on
 // the merge: disruption A reserved attempt 1 and its process died before its re-run
 // landed, so A's claim keeps it from ever being re-driven. B, a later disruption of the
