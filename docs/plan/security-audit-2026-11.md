@@ -1278,4 +1278,4 @@ Three candidates were rejected, and are listed so a later audit does not re-rais
 
 The hunting passes also recorded 195 hardening observations that are not findings and were not independently checked.
 They are not filed.
-The ones most likely to matter: `vendor-check` does not notice a file deleted from a vendored tree, the admission-policy copies that envtest loads can drift from the chart templates with no gate comparing them, the proxy's default ServiceAccount token is automounted, and deleting an EgressProxy leaves its share ConfigMaps behind.
+The ones most likely to matter: `vendor-check` does not notice a file deleted from a vendored tree, the admission-policy copies that envtest loads can drift from the chart templates with no gate comparing them, the proxy's default ServiceAccount token is automounted, and deleting an EgressProxy left its share ConfigMaps behind, which Q1437 measured with its attribution projections too and fixed.

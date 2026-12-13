@@ -46,7 +46,7 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 | [Q1457](../queue/Q1457.md) | Fail a reason the oom-reporter writes that the AGC does not know | rides | 🔲 open |
 | [Q1459](../queue/Q1459.md) | Name the oom-reporter's socket, interval and namespace flags alike | rides | 🔲 open |
 | [Q1378](../queue/Q1378.md) | Direct-egress gateway's workload policy opens GitHub to proxied workers | `2.2-gate` | 🔲 open |
-| [Q1437](../queue/Q1437.md) | Unmeasured: deleting an EgressProxy may leave its projections behind | `2.2-gate` | 🔲 open; an envtest reading first, and an empty list closes it |
+| Q1437 | Unmeasured: deleting an EgressProxy may leave its projections behind | `2.2-gate` | ✅ landed: the envtest found both projections and the client key left behind; a deleted pool now withdraws them, including one deleted while the GMC was down |
 | [Q1373](../queue/Q1373.md) | GMC may run a Deployment as any ServiceAccount in a tenant namespace | `2.2-gate` | 🔲 open |
 | [Q1334](../queue/Q1334.md) | Warn at admission when a gateway's GitHub host is not allowlisted | `2.2-gate` | 🔲 open |
 | - | RC validated on dogfood | gates | 🔲 no candidate cut |
@@ -75,7 +75,7 @@ Measuring it is cheap, and its answer decides whether the alerts the headline re
 ### Q1378, Q1437, Q1373 and Q1334
 
 Gated 2026-12-06, the audit rows that can be built without a design choice and leave no rename behind.
-Q1378 misreports an isolation property, the security form of what the headline closes for recovery; Q1437 may close on one envtest reading; Q1373 is a route the Q1343 fix did not reach; and Q1334 is a warning rather than a stricter rule, so it ships in a minor.
+Q1378 misreports an isolation property, the security form of what the headline closes for recovery; Q1437 left a deleted pool's client private key in every consumer namespace; Q1373 is a route the Q1343 fix did not reach; and Q1334 is a warning rather than a stricter rule, so it ships in a minor.
 
 ## Explicitly out of scope
 
@@ -94,7 +94,7 @@ Q1378, Q1437, Q1373 and Q1334 gate [for the reasons above](#q1378-q1437-q1373-an
 - [Q1379](../queue/Q1379.md): a tenant can pre-claim scale-set names in an org it cannot reach; the fix is a design choice between two directions.
 - [Q1384](../queue/Q1384.md): make projection names injective; the cost is renaming objects operators may already see.
 - [Q1344](../queue/Q1344.md): drain-then-delete for a renamed set, or the documented residual; an open choice.
-- [Q1373](../queue/Q1373.md) and [Q1437](../queue/Q1437.md): a GMC Deployment's ServiceAccount, and projections an EgressProxy delete may leave behind (the second is unmeasured, and an envtest reading may close it).
+- [Q1373](../queue/Q1373.md) and Q1437: a GMC Deployment's ServiceAccount, and the projections an EgressProxy delete left behind (the second has landed).
 - [Q1334](../queue/Q1334.md), [Q1350](../queue/Q1350.md), [Q1396](../queue/Q1396.md): an admission warning for an unlisted GHES host, narrower FQDN blob egress, and the `privileged-dind` memory limit that does not bound a job's containers.
 
 Every confirmed finding is low severity.
