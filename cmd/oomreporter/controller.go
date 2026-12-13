@@ -47,10 +47,11 @@ type controllerOptions struct {
 
 func controllerFlags(flags *flag.FlagSet, env func(string) string) func(context.Context, *rest.Config, *slog.Logger) error {
 	o := controllerOptions{waits: usual}
-	flags.StringVar(&o.namespace, "namespace", env("POD_NAMESPACE"), "the reports' and the agents' namespace (default $POD_NAMESPACE)")
+	flags.StringVar(&o.namespace, "report-namespace", env("POD_NAMESPACE"), "the reports' and the agents' namespace (default $POD_NAMESPACE)")
 	flags.StringVar(&o.agents, "agents", "", "the labels of the agents' pods, as key=value,key=value")
 	flags.StringVar(&o.namespaces, "namespaces", "", "the namespaces whose pods are written to, with commas between")
 	flags.BoolVar(&o.all, "all-namespaces", false, "write to the pods of every namespace")
+	rename(flags, "namespace", "report-namespace")
 	return func(ctx context.Context, cfg *rest.Config, log *slog.Logger) error { return o.run(ctx, cfg, log) }
 }
 
@@ -228,7 +229,7 @@ func (o controllerOptions) options(names map[string]bool) ctrl.Options {
 
 func (o controllerOptions) reconciler() (*controller.Reconciler, error) {
 	if o.namespace == "" {
-		return nil, errors.New("want -namespace")
+		return nil, errors.New("want -report-namespace")
 	}
 	agents, err := metav1.ParseToLabelSelector(o.agents)
 	if err != nil {

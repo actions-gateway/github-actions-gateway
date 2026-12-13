@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -133,6 +134,8 @@ func TestChart_AllNamespacesAreAClusterRoleInPlaceOfEach(t *testing.T) {
 		return args
 	}
 	assert.Equal(t, append(args(each)[:len(args(each))-1], "-all-namespaces"), args(all))
+	parses(t, args(each))
+	parses(t, args(all))
 }
 
 func TestChart_TaintsRequireNoLabelAndChangeNothingElse(t *testing.T) {
@@ -199,6 +202,9 @@ func TestChart_TheKernelLogAddsAContainerWithOneCapabilityAndNoToken(t *testing.
 	}
 	assert.Equal(t, map[string]bool{"cgroup": true, "token": true, "log-socket": true}, mounts)
 	assert.Contains(t, agentContainer["args"], "-log-socket=/run/oom-reporter/log.sock")
+	parses(t, agentContainer["args"].([]any))
+	parses(t, reader["args"].([]any))
+	assert.Contains(t, reader["args"], "-socket=/run/oom-reporter/log.sock")
 
 	volumes := map[string]map[string]any{}
 	for _, v := range pod["volumes"].([]any) {
@@ -207,3 +213,36 @@ func TestChart_TheKernelLogAddsAContainerWithOneCapabilityAndNoToken(t *testing.
 	assert.NotContains(t, volumes["log-socket"], "hostPath")
 	assert.Contains(t, volumes["token"], "projected")
 }
+
+// parses requires a container's args to name a mode and only flags it defines, by their
+// current names.
+func parses(t *testing.T, args []any) {
+	t.Helper()
+	flags := flag.NewFlagSet(fmt.Sprint(args[0]), flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	switch args[0] {
+	case "agent":
+		agentFlags(flags, env(nil))
+	case "controller":
+		controllerFlags(flags, env(nil))
+	case "logreader":
+		logReaderFlags(flags)
+	default:
+		t.Fatalf("args name no mode: %v", args)
+	}
+	given := make([]string, 0, len(args)-1)
+	for _, a := range args[1:] {
+		given = append(given, a.(string))
+	}
+	require.NoError(t, flags.Parse(given), args[0])
+	flags.Visit(func(f *flag.Flag) {
+		if _, old := f.Value.(alias); old && !oldNameKept[fmt.Sprint(args[0], " -", f.Name)] {
+			t.Errorf("the chart passes %s -%s, an old name", args[0], f.Name)
+		}
+	})
+}
+
+// oldNameKept are the old names the chart still passes, so that an image a release older
+// than the chart's takes them too.
+// TODO(Q1482): pass -log-socket, and drop this.
+var oldNameKept = map[string]bool{"logreader -socket": true}

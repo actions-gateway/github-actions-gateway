@@ -33,17 +33,19 @@ type agentOptions struct {
 func agentFlags(flags *flag.FlagSet, env func(string) string) func(context.Context, *rest.Config, *slog.Logger) error {
 	o := agentOptions{mountinfo: "/proc/self/mountinfo"}
 	flags.StringVar(&o.node, "node", env("NODE_NAME"), "the node's name (default $NODE_NAME)")
-	flags.StringVar(&o.namespace, "namespace", env("POD_NAMESPACE"), "the reports' namespace (default $POD_NAMESPACE)")
+	flags.StringVar(&o.namespace, "report-namespace", env("POD_NAMESPACE"), "the reports' namespace (default $POD_NAMESPACE)")
 	flags.StringVar(&o.mount, "cgroup-mount", "/sys/fs/cgroup", "where the node's cgroup v2 hierarchy is mounted")
 	flags.StringVar(&o.root, "pods-root", "", "the kubelet's cgroup of all pods below that, where it is not found")
-	flags.DurationVar(&o.poll, "poll", 250*time.Millisecond, "the longest time between two samples")
+	flags.DurationVar(&o.poll, "every", 250*time.Millisecond, "the longest time between two samples")
 	flags.StringVar(&o.socket, "log-socket", "", "a socket to take the log reader's lines on (default none)")
+	rename(flags, "namespace", "report-namespace")
+	rename(flags, "poll", "every")
 	return func(ctx context.Context, cfg *rest.Config, log *slog.Logger) error {
 		if o.node == "" || o.namespace == "" {
-			return errors.New("want -node and -namespace")
+			return errors.New("want -node and -report-namespace")
 		}
 		if o.poll <= 0 {
-			return errors.New("want a -poll above 0")
+			return errors.New("want an -every above 0")
 		}
 		kube, err := kubernetes.NewForConfig(cfg)
 		if err != nil {
@@ -87,7 +89,7 @@ func (o agentOptions) run(ctx context.Context, kube kubernetes.Interface, log *s
 		a.Watch, a.Changed = w.Follow, w.Changed
 		wg.Go(func() { w.Run(ctx) })
 	}
-	log.Info("sampling", "node", o.node, "poll", o.poll.String())
+	log.Info("sampling", "node", o.node, "every", o.poll.String())
 	return a.Run(ctx)
 }
 

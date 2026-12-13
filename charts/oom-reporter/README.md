@@ -95,6 +95,9 @@ Leave this namespace out of it.
 
 **An upgrade stops at a node whose agent exits**, since the agents are replaced one at a time, and leaves the others' as they were.
 
+**The 2.2 chart passes the log reader its socket as `-socket`**, the name the 2.1 image takes, so a chart and an `image.digest` upgraded at different times both work.
+The 2.2 image calls it `-log-socket` and still takes `-socket`; the chart moves to the new name in 2.3.
+
 **Uninstalling leaves** the `oom-report-` ConfigMaps, the node labels, the namespace, and the conditions of the pods there are.
 A node that is replaced comes without the label, and the controller is Pending until one has it.
 Set it again, by hand or by a controller of yours that writes Nodes: a kubelet may not be given it, so a pool that passes its labels to the kubelet makes nodes that do not start.
