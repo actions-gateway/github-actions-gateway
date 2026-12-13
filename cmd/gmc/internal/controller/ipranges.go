@@ -529,18 +529,18 @@ func (r *IPRangeReconciler) reconcileAll(ctx context.Context, log *slog.Logger) 
 // reconcile creates it. The patch is metrics-counted once per gateway.
 func (r *IPRangeReconciler) patchDirectEgressNetworkPolicies(ctx context.Context, ag *gmcv2.ActionsGateway, cidrs []net.IPNet) error {
 	patched := false
-	patch := func(name string, desired *networkingv1.NetworkPolicy) error {
+	patch := func(name string, desired *networkingv1.NetworkPolicy) (found bool, err error) {
 		var np networkingv1.NetworkPolicy
 		if err := r.Get(ctx, types.NamespacedName{Namespace: ag.Namespace, Name: name}, &np); err != nil {
-			return client.IgnoreNotFound(err)
+			return false, client.IgnoreNotFound(err)
 		}
 		np.Spec.Egress = desired.Spec.Egress
 		np.Spec.Ingress = desired.Spec.Ingress
 		if err := r.Update(ctx, &np); err != nil {
-			return err
+			return true, err
 		}
 		patched = true
-		return nil
+		return true, nil
 	}
 
 	// This patch replaces Egress wholesale, so it must reproduce every rule the
@@ -561,13 +561,18 @@ func (r *IPRangeReconciler) patchDirectEgressNetworkPolicies(ctx context.Context
 	if attributes {
 		applyAttributionEgress(workloadNP, agcNP, remoteProxies)
 	}
-	if err := patch(directNPNameV2(ag), directNP); err != nil {
+	directFound, err := patch(directNPNameV2(ag), directNP)
+	if err != nil {
 		return err
 	}
-	if err := patch(workloadNPNameV2(ag), workloadNP); err != nil {
-		return err
+	// A workload policy written by an earlier GMC still carries the GitHub rule; leave it
+	// until the per-CR reconcile has created the direct policy that replaces it.
+	if directFound {
+		if _, err := patch(workloadNPNameV2(ag), workloadNP); err != nil {
+			return err
+		}
 	}
-	if err := patch(agcNameV2(ag), agcNP); err != nil {
+	if _, err := patch(agcNameV2(ag), agcNP); err != nil {
 		return err
 	}
 	if patched && r.Metrics != nil {

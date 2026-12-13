@@ -1086,6 +1086,38 @@ func TestActionsGatewayV2Reconcile_UpgradeMovesGitHubRuleOffWorkloadPolicy(t *te
 		"a running worker with no egress-mode label must keep GitHub across the upgrade")
 }
 
+// TestPatchDirectEgressNetworkPolicies_KeepsOldRuleUntilDirectPolicyExists: an IP-range
+// refresh that runs before the upgraded GMC's first reconcile of a gateway must not strip
+// the GitHub rule an earlier GMC wrote on the workload policy, or direct workers lose
+// GitHub until that reconcile.
+func TestPatchDirectEgressNetworkPolicies_KeepsOldRuleUntilDirectPolicyExists(t *testing.T) {
+	scheme := actionsGatewayV2TestScheme(t)
+	ag := v2Gateway("gw", "team-a", "github-app", "")
+	_, cidr, err := net.ParseCIDR("140.82.112.0/20")
+	require.NoError(t, err)
+	old := buildWorkloadNetworkPolicyV2(ag, nil)
+	rule, ok := githubCIDREgressRule([]net.IPNet{*cidr})
+	require.True(t, ok)
+	old.Spec.Egress = append(old.Spec.Egress, rule)
+	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(ag, old).Build()
+	r := &IPRangeReconciler{Client: c}
+	ctx := context.Background()
+	key := types.NamespacedName{Namespace: "team-a", Name: workloadNPNameV2(ag)}
+
+	require.NoError(t, r.patchDirectEgressNetworkPolicies(ctx, ag, []net.IPNet{*cidr}))
+	var wnp networkingv1.NetworkPolicy
+	require.NoError(t, c.Get(ctx, key, &wnp))
+	assert.True(t, hasGitHubCIDREgress(&wnp, "140.82.112.0/20"), "no direct policy yet: the old rule must stay")
+
+	require.NoError(t, c.Create(ctx, buildDirectEgressNetworkPolicyV2(ag, nil)))
+	require.NoError(t, r.patchDirectEgressNetworkPolicies(ctx, ag, []net.IPNet{*cidr}))
+	var dnp networkingv1.NetworkPolicy
+	require.NoError(t, c.Get(ctx, key, &wnp))
+	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: "team-a", Name: directNPNameV2(ag)}, &dnp))
+	assert.False(t, hasGitHubCIDREgress(&wnp, "140.82.112.0/20"))
+	assert.True(t, hasGitHubCIDREgress(&dnp, "140.82.112.0/20"))
+}
+
 // TestActionsGatewayV2Reconcile_ProxiedGatewayPrunesDirectEgressPolicy: a gateway given
 // a defaultProxyRef deletes the direct-egress policy it held, so its workers stop
 // reaching GitHub directly.
