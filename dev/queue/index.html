@@ -4798,6 +4798,30 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>The controller counts a kill for a container only when the kill is within 5 seconds before to 6 after the container's end; the design calls …</td>
 </tr>
 <tr>
+<td><a href="Q1474/">Q1474</a></td>
+<td><a href="../plan/q1403-oom-kill-reporter/#the-container-that-has-gone">Read a kill at a container limit and at the pods limit on a CRI-O node</a></td>
+<td><code>tests</code> <code>docs</code></td>
+<td>🔲</td>
+<td>M</td>
+<td>Every reading of the oom-reporter is on containerd, on kind and on GKE ([where its answers have been …</td>
+</tr>
+<tr>
+<td><a href="Q1475/">Q1475</a></td>
+<td><a href="../plan/q1316-dogfood-reproduction/#kill-order-computed">Fill a node as one process and as many, and read each source on the kill</a></td>
+<td><code>tests</code> <code>dogfood</code> <code>docs</code></td>
+<td>🔲</td>
+<td>M</td>
+<td>When a pod over its request fills the limit a node's pods share, which container dies depends on how the pod's memory is split among …</td>
+</tr>
+<tr>
+<td><a href="Q1476/">Q1476</a></td>
+<td><a href="../plan/q1316-dogfood-reproduction/#the-first-run">Reproduce a node-wide memory kill and read what each source says of it</a></td>
+<td><code>tests</code> <code>dogfood</code> <code>docs</code></td>
+<td>🔲</td>
+<td>M</td>
+<td>No kill for a node's own memory has been reproduced by this repository, so everything it says of one rests on source.</td>
+</tr>
+<tr>
 <td><a href="Q1408/">Q1408</a></td>
 <td><a href="../plan/q1403-oom-kill-reporter/#the-re-run-class-a-follow-up">Re-run a job killed at the limit all pods share, with no tenant cause</a></td>
 <td><code>feature</code></td>
