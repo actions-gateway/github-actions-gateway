@@ -7,7 +7,7 @@ The first audit (2026-05) is [security.md](security.md) and the second (2026-06)
 > The fork pull request lead is closed by Q1330's default refusal once the dogfood cluster runs it.
 > Nothing reached high or critical.
 > Two rows gated `v2.0.0`, Q1321 and Q1322, and both have landed.
-> Of the rows filed from it, [Q1379](../queue/Q1379.md), [Q1384](../queue/Q1384.md) and the follow-ups [Q1341](../queue/Q1341.md), [Q1344](../queue/Q1344.md) and [Q1373](../queue/Q1373.md) are open, Q1343 having closed its token route and Q1378 the direct-egress policy; the Azure range lead closed with Q1253 as a [recorded residual](../design/05-security.md#worker-exfiltration-to-azure-hosted-endpoints-inside-githubs-published-ranges), and its narrowing is [Q1350](../queue/Q1350.md).
+> Of the rows filed from it, [Q1379](../queue/Q1379.md), [Q1384](../queue/Q1384.md) and the follow-ups [Q1341](../queue/Q1341.md) and [Q1344](../queue/Q1344.md) are open, Q1343 and Q1373 having closed its two token routes and Q1378 the direct-egress policy; the Azure range lead closed with Q1253 as a [recorded residual](../design/05-security.md#worker-exfiltration-to-azure-hosted-endpoints-inside-githubs-published-ranges), and its narrowing is [Q1350](../queue/Q1350.md).
 
 ## Method and limits
 
@@ -1178,7 +1178,7 @@ Stop at that one Get.
 `TestGMC_TenantSecretAccess_UnmarkRevokesEveryGMCBinding`, run as the plan describes against `main`'s guard, admitted both `extra-reader` and `extra-agc`, and after the unmark the GMC's Get of the Secret still succeeded.
 `gmc-tenant-resource-guard` now admits a GMC RoleBinding write only in the two shapes the GMC provisions: its own reader binding naming itself, or an `agc-tenant-role` binding whose subjects are ServiceAccounts of that namespace; both creates are denied by the guard and the Secret read is Forbidden after the unmark.
 What unmarking cannot do, recall what a GMC compromised while the namespace was marked already read, is recorded in [05-security.md §5.1 Residuals](../design/05-security.md#51-gmc-level-threats-cluster-scoped).
-Bounding it found one more route, a ServiceAccount token Secret the GMC creates and reads back, unmeasured and filed as Q1343, which the guard now refuses; a Deployment running as a tenant ServiceAccount is the remaining route, [Q1373](../queue/Q1373.md).
+Bounding it found one more route, a ServiceAccount token Secret the GMC creates and reads back, unmeasured and filed as Q1343, which the guard now refuses; a Deployment running as a tenant ServiceAccount was the remaining route, which Q1373 closed.
 
 **Evidence.** `charts/actions-gateway/templates/tenant-resource-guard.yaml:4-5`, `docs/design/05-security.md:54`, `docs/operations/upgrade.md:595`, `charts/actions-gateway/templates/tenant-resource-guard.yaml:86`, `charts/actions-gateway/files/agc-tenant-role-rules.yaml:49`, `cmd/gmc/internal/controller/integration/tenant_secret_access_test.go:217`, `docs/operations/tenant-onboarding.md:25`.
 
@@ -1278,4 +1278,4 @@ Three candidates were rejected, and are listed so a later audit does not re-rais
 
 The hunting passes also recorded 195 hardening observations that are not findings and were not independently checked.
 They are not filed.
-The ones most likely to matter: `vendor-check` does not notice a file deleted from a vendored tree, the admission-policy copies that envtest loads can drift from the chart templates with no gate comparing them, the proxy's default ServiceAccount token is automounted, and deleting an EgressProxy left its share ConfigMaps behind, which Q1437 measured with its attribution projections too and fixed.
+The ones most likely to matter: `vendor-check` does not notice a file deleted from a vendored tree, the admission-policy copies that envtest loads can drift from the chart templates with no gate comparing them, the proxy's default ServiceAccount token was automounted (Q1373 turned it off), and deleting an EgressProxy left its share ConfigMaps behind, which Q1437 measured with its attribution projections too and fixed.
