@@ -1090,7 +1090,7 @@ The `EgressProxy` is a tenant-authorable CR, so a tenant may *request* a destina
 - `--allowed-egress-fqdns` (chart: `allowedEgressFQDNs`) — permitted FQDN **suffixes**.
   A request matches if it equals or is a subdomain of an entry (allowing `golang.org` permits `proxy.golang.org`).
   Gates `EgressProxy.spec.destinationFQDNs`, and the `githubURL` host of every gateway that uses the proxy.
-  The second is not checked at admission: the GMC leaves an uncovered host out of the policy it emits and names it on the pool's `GitHubEgressIncomplete` condition.
+  The second is warned at admission and never rejected: the GMC leaves an uncovered host out of the policy it emits and names it on the pool's `GitHubEgressIncomplete` condition, and applying the `ActionsGateway` or `RunnerSet` that binds it returns a warning naming the host.
 - `--allowed-egress-cidrs` (chart: `allowedEgressCIDRs`) — permitted IP ranges.
   A request matches by **subnet containment** (allowing `10.0.0.0/8` permits a requested `10.1.0.0/16`).
   Gates `EgressProxy.spec.destinationCIDRs`.

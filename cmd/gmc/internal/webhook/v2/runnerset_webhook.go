@@ -46,14 +46,20 @@ type RunnerSetCustomValidator struct {
 	// for the noProxyCIDRs GitHub-bypass guard (validateProxyGitHubBypass). It is
 	// the manager's uncached API reader in production: a just-created sibling may
 	// not be in the informer cache yet. A nil reader disables both checks
-	// (direct-construction unit tests).
+	// (direct-construction unit tests), and the GitHub host warning with them.
 	reader client.Reader
+
+	// egressAllowlist is the platform egress allowlist (--allowed-egress-fqdns) the
+	// GitHub host warning judges the gateway's host against. A nil allowlist covers
+	// nothing, as in the EgressProxy reconciler.
+	egressAllowlist *allowlist.EgressDestinationAllowlist
 }
 
 // ValidateCreate rejects a RunnerSet naming an off-allowlist PriorityClass in
 // priorityTiers, a ScaleSet RunnerSet whose single runnerLabel collides with an
 // existing ScaleSet sibling under the same gateway, or a proxyRef naming an EgressProxy
-// whose noProxyCIDRs would route the gateway's GitHub host around it.
+// whose noProxyCIDRs would route the gateway's GitHub host around it. It warns, and
+// never rejects, when the set's EgressProxy leaves that host out (gitHubHostWarnings).
 func (v *RunnerSetCustomValidator) ValidateCreate(ctx context.Context, obj *agcv2.RunnerSet) (admission.Warnings, error) {
 	if err := v.validatePriorityTiers(obj); err != nil {
 		return nil, logRejection(ctx, "RunnerSet", "create", obj.Namespace, obj.Name, err)
@@ -64,7 +70,7 @@ func (v *RunnerSetCustomValidator) ValidateCreate(ctx context.Context, obj *agcv
 	if err := v.validateProxyGitHubBypass(ctx, nil, obj); err != nil {
 		return nil, logRejection(ctx, "RunnerSet", "create", obj.Namespace, obj.Name, err)
 	}
-	return nil, nil
+	return v.gitHubHostWarnings(ctx, obj), nil
 }
 
 // ValidateUpdate applies the same checks on update: an existing RunnerSet cannot be
@@ -72,7 +78,8 @@ func (v *RunnerSetCustomValidator) ValidateCreate(ctx context.Context, obj *agcv
 // and proxyRef can still change, so an update can still move a set onto a colliding
 // label or bind the gateway's GitHub host to a proxy that excludes it. Deletion-only
 // updates — deletionTimestamp set, spec unchanged — are admitted without
-// re-validation (see validation.DeletionOnlyUpdate).
+// re-validation (see validation.DeletionOnlyUpdate). The GitHub host warning
+// repeats on every other update, an unchanged binding included.
 func (v *RunnerSetCustomValidator) ValidateUpdate(ctx context.Context, oldObj, newObj *agcv2.RunnerSet) (admission.Warnings, error) {
 	if validation.DeletionOnlyUpdate(newObj, oldObj.Spec, newObj.Spec) {
 		return nil, nil
@@ -86,7 +93,7 @@ func (v *RunnerSetCustomValidator) ValidateUpdate(ctx context.Context, oldObj, n
 	if err := v.validateProxyGitHubBypass(ctx, oldObj, newObj); err != nil {
 		return nil, logRejection(ctx, "RunnerSet", "update", newObj.Namespace, newObj.Name, err)
 	}
-	return nil, nil
+	return v.gitHubHostWarnings(ctx, newObj), nil
 }
 
 // validatePriorityTiers rejects any priorityTiers[].priorityClassName not on the
@@ -212,14 +219,38 @@ func (v *RunnerSetCustomValidator) validateProxyGitHubBypass(ctx context.Context
 		"spec.proxyRef", gitHubURLHost(gw.Spec.GitHubURL))
 }
 
+// gitHubHostWarnings warns when the EgressProxy this set's workers egress through
+// leaves its gateway's GitHub host out: the proxyRef, or the gateway's
+// defaultProxyRef where the set names none. It runs on every create and update, a
+// stored binding included, and a missing gateway or a failed read drops the warning
+// rather than refusing the write.
+func (v *RunnerSetCustomValidator) gitHubHostWarnings(ctx context.Context, rs *agcv2.RunnerSet) admission.Warnings {
+	if v.reader == nil {
+		return nil
+	}
+	var gw agcv2.ActionsGateway
+	if err := v.reader.Get(ctx, client.ObjectKey{Namespace: rs.Namespace, Name: rs.Spec.GatewayRef.Name}, &gw); err != nil {
+		return nil
+	}
+	binding := proxyBinding{ref: rs.Spec.ProxyRef, field: "spec.proxyRef"}
+	if binding.ref == nil {
+		binding = proxyBinding{
+			ref:   gw.Spec.DefaultProxyRef,
+			field: fmt.Sprintf("spec.gatewayRef (ActionsGateway %q spec.defaultProxyRef)", gw.Name),
+		}
+	}
+	return gitHubHostWarnings(ctx, v.reader, v.egressAllowlist, rs.Namespace, gitHubURLHost(gw.Spec.GitHubURL), []proxyBinding{binding})
+}
+
 // SetupRunnerSetWebhookWithManager registers the validating webhook for the
 // namespaced RunnerSet. The manager's scheme must already include agcv2 (the
 // GMC registers it at startup). The uncached API reader backs the sibling-uniqueness
 // guard, matching the v1 ActionsGateway singleton webhook. priorityClasses is the
 // shared platform PriorityClass allowlist priorityTiers are gated against;
-// nil forbids every named class, the secure default.
-func SetupRunnerSetWebhookWithManager(mgr ctrl.Manager, priorityClasses *allowlist.PriorityClassAllowlist) error {
-	v := &RunnerSetCustomValidator{reader: mgr.GetAPIReader(), PriorityClasses: priorityClasses}
+// nil forbids every named class, the secure default. egressAllowlist backs the GitHub
+// host warning.
+func SetupRunnerSetWebhookWithManager(mgr ctrl.Manager, priorityClasses *allowlist.PriorityClassAllowlist, egressAllowlist *allowlist.EgressDestinationAllowlist) error {
+	v := &RunnerSetCustomValidator{reader: mgr.GetAPIReader(), PriorityClasses: priorityClasses, egressAllowlist: egressAllowlist}
 	if err := ctrl.NewWebhookManagedBy(mgr, &agcv2.RunnerSet{}).
 		WithValidator(v).
 		Complete(); err != nil {

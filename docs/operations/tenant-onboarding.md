@@ -47,7 +47,7 @@ Before beginning, confirm all of the following:
   In that mode the tenant's `EgressProxy` must carry the appliance's ranges in `spec.destinationCIDRs`, and because that field is gated by the platform `--allowed-egress-cidrs` allowlist, **a platform admin has to allowlist them first**; a tenant cannot self-serve.
   A pool missing them reports `GitHubEgressIncomplete=True` (reason `ApplianceRangesRequired`) naming the unreachable host.
   An FQDN egress mode needs the appliance's hostname on the platform `--allowed-egress-fqdns` allowlist instead, which is also a platform admin's change.
-  A pool whose gateway names a host that is not on it reports `GitHubEgressIncomplete=True` (reason `GitHubHostNotAllowlisted`).
+  A pool whose gateway names a host that is not on it reports `GitHubEgressIncomplete=True` (reason `GitHubHostNotAllowlisted`), and `kubectl apply` of the gateway prints a warning naming the host.
   See [troubleshooting: GHES tenant's egress is denied](troubleshooting.md#a-ghes-tenants-traffic-never-reaches-the-appliance).
 - [ ] **GHES only: the appliance's CA is available, if it is a private one.** Reaching the appliance and trusting it are separate problems.
   The AGC and its worker pods trust the OS system roots plus the egress proxy's own CA, so an appliance fronted by an internal certificate authority fails the TLS handshake — a handshake error, not a timeout.
