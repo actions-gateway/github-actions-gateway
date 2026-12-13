@@ -35,7 +35,7 @@
 # --platform=$BUILDPLATFORM: the builder always runs on the build host's native
 # platform and CROSS-COMPILES for $TARGETARCH — no QEMU emulation of the Go
 # toolchain on a multi-platform build.
-FROM --platform=$BUILDPLATFORM golang:1.27@sha256:01aa404fa56b604b6f48e90c1d6e2c79fe5cd78f9592f78d80303fbe171cdcc0 AS deps
+FROM --platform=$BUILDPLATFORM golang:1.27@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb AS deps
 WORKDIR /src
 
 # TARGETOS/TARGETARCH are populated by BuildKit from the requested target
@@ -300,8 +300,8 @@ ENTRYPOINT ["/wrapper"]
 ## What this image adds is narrower:
 ##   - docker compose, which the runner base ships in no form;
 ##   - a CLI and buildx pinned and bumped here, rather than whichever versions the
-##     runner release vendored (base 29.4.3 / buildx 0.34.1 against 29.7.2 /
-##     0.36.1 at this pin).
+##     runner release vendored (base 29.4.3 / buildx 0.34.1 against 29.10.2 /
+##     0.39.1 at this pin).
 ## ~58 MB compressed.
 ##
 ## THE PLUGIN DESTINATION IS LOAD-BEARING. docker/cli searches its plugin dirs in
@@ -321,7 +321,7 @@ ENTRYPOINT ["/wrapper"]
 ##   docker buildx imagetools inspect docker:29-cli
 ## Re-check the source plugin paths when bumping the major: they are set by
 ## docker-library/docker's own Dockerfile, not by the CLI.
-FROM docker:29-cli@sha256:4e60c31615e83523afbb59773b25d055c0da9edcd5f80a4c6a6eebad49de1a25 AS docker-cli
+FROM docker:29-cli@sha256:7033d6e9290fd5ef08d3844decb87257ec87670a62865d5be57f8fa10bbb3a08 AS docker-cli
 
 ## Exactly the Docker binaries build-runner ships, at the paths it ships them, in
 ## an image of their own so security-scan.yml can block on their findings: the

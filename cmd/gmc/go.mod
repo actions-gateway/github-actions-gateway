@@ -1,6 +1,6 @@
 module github.com/actions-gateway/github-actions-gateway/gmc
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/actions-gateway/github-actions-gateway/agc v0.0.0-00010101000000-000000000000 // workspace-local
@@ -13,7 +13,7 @@ require (
 	github.com/prometheus/client_model v0.6.3
 	github.com/stretchr/testify v1.12.1
 	go.uber.org/zap v1.28.0
-	golang.org/x/net v0.63.0
+	golang.org/x/net v0.64.0
 	k8s.io/api v0.37.3
 	k8s.io/apiextensions-apiserver v0.37.3
 	k8s.io/apimachinery v0.37.3
