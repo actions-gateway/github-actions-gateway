@@ -36,7 +36,7 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 | [Q1428](../queue/Q1428.md) | `maxEvictionRetries: 0` does not stop the abandoned force-cancel | `2.2-gate` | 🔲 open |
 | [Q1430](../queue/Q1430.md) | An abandoned run's re-run wait is lost on an AGC restart | `2.2-gate` | 🔲 open |
 | [Q1230](../queue/Q1230.md) | Never-started preemption and eviction victims re-run instead of cancel | `2.2-gate` | 🔲 open |
-| [Q1255](../queue/Q1255.md) | Make `increase()`-based alerts see a lazily created counter's first count | `2.2-gate` | 🔲 open; measure with a `promtool` rule test first |
+| Q1255 | Make `increase()`-based alerts see a lazily created counter's first count | `2.2-gate` | ✅ landed: measured on promtool 3.17.0, six rules missed a new series' first count; promtool cases in `deploy/monitoring/tests/` now pin each one |
 | [Q1431](../queue/Q1431.md) | `FlakyJobDetected` names a run with no repository | rides | 🔲 open |
 | [Q1399](../queue/Q1399.md) | Tell a kill's fail-fast siblings from a timed-out job | rides | 🔲 open; needs `Checks: read`, optional for the App |
 | [Q1404](../queue/Q1404.md) | Recover two fail-fast matrices that each lost a leg behind a gate | rides | 🔲 open |
