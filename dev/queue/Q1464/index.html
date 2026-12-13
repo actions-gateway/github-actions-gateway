@@ -2734,30 +2734,21 @@
 
 
 <h1 id="validate-release-signal-test-closed-terminal-case-loses-its-job-status">validate-release-signal-test: closed-terminal case loses its job-status<a class="headerlink" href="#validate-release-signal-test-closed-terminal-case-loses-its-job-status" title="Permanent link">&para;</a></h1>
-<p><strong>Top of queue per <a href="../../development/maintaining-backlog/#flake-fixes-go-first">flakes-first rule</a>.</strong></p>
-<p>The <code>scripts-test</code> job of <code>unit-test.yml</code> failed once in <a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/47763364131">merge-group run 47763364131</a>, 2026-12-07 06:30 UTC on <code>ubuntu-latest</code>, in the queue entry for #2505, a cosign pin bump that touches no release-signal code.
-The same test passed on #2505's own PR run at head <code>4d334f315</code>, and it is not among the failures of the only other merge-group <code>unit-test.yml</code> failure in the last 60 runs (47559101811, an unrelated oomreporter Go test).
-One sighting, so the rate is unknown.</p>
-<p><strong>What failed.</strong> The harness <code>ending.py</code> (written by the test into its <code>mktemp -d</code>) raised at line 93, where the parent reads the status file the pty's session-leader "shell" writes after its job exits:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>FileNotFoundError: [Errno 2] No such file or directory: '/tmp/tmp.kGZTe8D9w2/job-status'
-</code></pre></div>
-<p>The case then read an empty result, and two checks failed:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>FAIL a closed terminal, output to that terminal: want '129|gate exited 129|failed|diagnostics,e2e-stop,stop', got ''
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>FAIL the closed terminal's teardown writes to TEARDOWN_LOG: want '1 1', got '0 0'
-</code></pre></div>
-<p>The preceding case, <code>a closed terminal, output to a file</code>, passed in the same run, and so did every non-pty case.
-<code>TEARDOWN_LOG</code> holding neither line says the gate's teardown never wrote there, so the gate itself likely never ran its HUP teardown, not only that the status file went missing.</p>
-<p><strong>Mechanism: unverified, not reproduced.</strong> The parent sees the shell process exit and then finds no <code>job-status</code>, so the shell exited without reaching its write.
-The shell's own output goes to the pty the parent has just closed, so whatever it printed on the way out was lost, and the parent does not report the shell's exit status.
-Candidates from reading the harness, none measured:</p>
+<p><strong>Event:</strong> a closed-terminal case of <code>validate-release-signal-test.sh</code> (<code>a closed terminal, output to a file</code> or <code>… output to that terminal</code>) fails on <code>main</code> or in a merge-group run, in <code>scripts-test</code> of <code>unit-test.yml</code>.
+The harness now prints <code>shell exited N before job-status</code> where it used to raise <code>FileNotFoundError</code>, so a recurrence names how the pty's shell ended.</p>
+<p>Sighted twice on <code>ubuntu-latest</code>, each time in a run whose change touched no release-signal code, with the same signature: <code>ending.py</code> raised <code>FileNotFoundError</code> reading <code>WORK/job-status</code>, and the case read <code>''</code> where it wanted <code>129|gate exited 129|failed|diagnostics,e2e-stop,stop</code>.</p>
 <ul>
-<li>The shell's <code>SIGHUP</code> handler calls <code>os.killpg(job, SIGHUP)</code>; if that raises (the job's group already gone), the exception escapes <code>os.waitpid</code> and the shell dies with a traceback and no status file.
-  On Linux, unlike the macOS behaviour the test's header describes, a pty hangup may also signal the foreground process group directly, so the job can be ending before the shell's resend.</li>
-<li>The shell is killed by the hangup before its handler is installed.
-  Unlikely: the handler is set right after <code>fork</code>, and the parent waits for the gate's <code>ready</code> file plus 0.3 s, though the case ran beside the rest of <code>make scripts-test</code>, which runs its scripts in parallel (<code>scripts/ci/run-parallel.sh</code>).</li>
+<li><a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/47763364131">Merge-group run 47763364131</a>, 2026-12-07, the queue entry for #2505: <code>output to that terminal</code>, with its <code>TEARDOWN_LOG</code> check reading <code>0 0</code>.</li>
+<li><a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/49146446587">Run 49146446587</a>, job 151183731071, 2026-12-13, PR #2576: <code>output to a file</code>, taking 1.1 s like the passing cases around it.</li>
 </ul>
-<p><strong>First step.</strong> Make the harness say why: when <code>job-status</code> is missing, print the shell's wait status and send the shell's stderr to a file under <code>WORK</code> instead of the closed pty.
-That turns the next sighting into a measurement; then reproduce on Linux (a container loop over the <code>tty-closed</code> case under CPU load) before changing the shell's signal handling.</p>
+<p>The cause was a race in the harness's pty "shell", not in the gate.
+The shell forked the gate's job and then called <code>os.setpgid(job, job)</code>; when the child had already called <code>exec</code>, that <code>setpgid</code> fails with <code>EACCES</code>, so the shell died on a <code>PermissionError</code> before it gave the job the terminal, installed its <code>SIGHUP</code> resend, or wrote <code>job-status</code>.
+Its traceback went to the pty, which nothing reads.
+The gate ran on, orphaned, wrote <code>ready</code>, and never received a hangup, which is why the first sighting's teardown log was empty.</p>
+<p>Measured on macOS: a 0.5 s sleep before the shell's <code>setpgid</code> failed both closed-terminal cases and the <code>TEARDOWN_LOG</code> check (<code>0 0</code>), matching both sightings, and a standalone probe showed <code>setpgid</code> on an exec'd child raising <code>PermissionError [Errno 13]</code>.
+The Linux runner was not probed directly; the CI symptoms match the forced reproduction.</p>
+<p>The fix holds the child on a pipe until the shell has set its process group, written <code>job-pid</code>, handed it the terminal and installed the handler, and only then lets it <code>exec</code>.
+With the same forced delay, the test passes; deleting the pipe wait turns the three checks red again.</p>
 
 
 
