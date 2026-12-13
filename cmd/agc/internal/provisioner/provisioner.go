@@ -225,10 +225,13 @@ type Provisioner struct {
 	// for capacity to return before its automatic re-run is given up on. Zero
 	// means the default (30 minutes).
 	AbandonedRerunWaitWindow time.Duration
-	MaxQuotaRetries          int
-	QuotaRetryDelay          time.Duration
-	PollInterval             time.Duration
-	DefaultWorkerImage       string
+	// AbandonedRerunSweepInterval is the tick of the sweeper that fires abandoned runs'
+	// re-runs and releases parked ones. Zero means the default (30 seconds).
+	AbandonedRerunSweepInterval time.Duration
+	MaxQuotaRetries             int
+	QuotaRetryDelay             time.Duration
+	PollInterval                time.Duration
+	DefaultWorkerImage          string
 
 	// DisableQuotaAdmission turns OFF the admission gate's namespace-ResourceQuota
 	// rung, so quota exhaustion is

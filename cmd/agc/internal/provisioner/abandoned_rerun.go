@@ -1,6 +1,7 @@
 package provisioner
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -185,11 +186,9 @@ func (p *Provisioner) peekAbandonedRerun(key abandonedRerunKey) (pendingAbandone
 }
 
 // takeAbandonedRerun removes and returns an entry, reporting whether this caller claimed
-// it. Removing before the re-run fires is what keeps the recovery at-most-once:
-// handleEviction's GitHub calls outlive this sweep pass, and an entry left in the map
-// would be drained again on the next tick and spend a second budget slot. A parked
-// entry is claimed by deleting it from the ledger, so of the processes holding it only
-// one fires it; where that write fails the entry is put back and the error returned.
+// it. A parked entry is claimed by deleting it from the ledger, so of the processes
+// holding it only one ends it; where that write fails the entry is put back and the error
+// returned.
 func (p *Provisioner) takeAbandonedRerun(ctx context.Context, key abandonedRerunKey) (pendingAbandonedRerun, bool, error) {
 	p.abandonedRerunsMu.Lock()
 	e, ok := p.abandonedReruns[key]
@@ -270,9 +269,8 @@ func (p *Provisioner) sweepAbandonedReruns(ctx context.Context) []<-chan struct{
 			continue
 		}
 
-		// Removing the entry is the claim, so a recovery is armed at most once even if
-		// two passes, or two processes, ever overlap.
-		if !p.claimAbandonedRerun(ctx, key, log) {
+		e, held := p.holdAbandonedRerun(ctx, key, log)
+		if !held {
 			continue
 		}
 		p.countAbandonedRerunWait(e.target, abandonedRerunOutcomeCapacityReturned)
@@ -283,10 +281,66 @@ func (p *Provisioner) sweepAbandonedReruns(ctx context.Context) []<-chan struct{
 		// not re-run with this one (planJobRerun).
 		d := e.disruption
 		d.park = true
-		armed = append(armed, p.handleEviction(ctx, e.target, e.owner, e.repo, e.runID, log,
-			p.ownerMaxEvictionRetries(ctx, e.target), 0, e.tier, recoveryCauseAbandoned, d))
+		done := p.handleEviction(ctx, e.target, e.owner, e.repo, e.runID, log,
+			p.ownerMaxEvictionRetries(ctx, e.target), 0, e.tier, recoveryCauseAbandoned, d)
+		armed = append(armed, p.endAbandonedWait(ctx, key, e, done, log))
 	}
 	return armed
+}
+
+// holdAbandonedRerun takes key's entry from this process's waiting set to fire it, where
+// the ledger still holds the wait a parked entry names; one another process has ended is
+// dropped, and one the ledger cannot answer for is kept for the next pass. The wait stays
+// in the ledger until the re-run has parked (endAbandonedWait), so a restart between the
+// two fires it again, which resumes the reservation it already holds.
+func (p *Provisioner) holdAbandonedRerun(ctx context.Context, key abandonedRerunKey, log *slog.Logger) (pendingAbandonedRerun, bool) {
+	p.abandonedRerunsMu.Lock()
+	e, ok := p.abandonedReruns[key]
+	if ok {
+		delete(p.abandonedReruns, key)
+	}
+	p.abandonedRerunsMu.Unlock()
+	if !ok || !e.parked {
+		return e, ok
+	}
+	lctx, cancel := context.WithTimeout(ctx, abandonedWaitLedgerBudget)
+	defer cancel()
+	l, _, err := p.readRerunLedger(lctx, e.target)
+	if err == nil && l.MinWriterVersion > rerunLedgerVersion {
+		err = errRerunLedgerReadOnly
+	}
+	if err != nil {
+		p.adoptAbandonedRerun(key, e)
+		log.Warn("could not claim the abandoned run's re-run wait in the failure ledger; retrying next pass",
+			"runID", key.runID, "error", err)
+		return e, false
+	}
+	_, held := l.Abandoned[key.runID]
+	return e, held
+}
+
+// endAbandonedWait removes e's wait from the ledger once done, its recovery, has closed,
+// and returns a channel closed after that.
+func (p *Provisioner) endAbandonedWait(ctx context.Context, key abandonedRerunKey, e pendingAbandonedRerun, done <-chan struct{}, log *slog.Logger) <-chan struct{} {
+	if !e.parked {
+		return done
+	}
+	ended := make(chan struct{})
+	go func() {
+		defer close(ended)
+		<-done
+		lctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), abandonedWaitLedgerBudget)
+		defer cancel()
+		if err := p.updateRerunLedger(lctx, e.target, func(l *rerunLedger, _ time.Time) bool {
+			_, held := l.Abandoned[key.runID]
+			delete(l.Abandoned, key.runID)
+			return held
+		}); err != nil {
+			log.Warn("could not remove the fired abandoned run's wait from the failure ledger; an AGC restart fires it again, resuming its re-run",
+				"runID", key.runID, "error", err)
+		}
+	}()
+	return ended
 }
 
 // claimAbandonedRerun takes key's entry for this caller, logging a claim the ledger could
@@ -375,10 +429,10 @@ type AbandonedRerunSweeper struct {
 	interval time.Duration
 }
 
-// NewAbandonedRerunSweeper returns an AbandonedRerunSweeper for p using the default
-// poll interval.
+// NewAbandonedRerunSweeper returns an AbandonedRerunSweeper for p ticking every
+// p.AbandonedRerunSweepInterval.
 func NewAbandonedRerunSweeper(p *Provisioner) *AbandonedRerunSweeper {
-	return &AbandonedRerunSweeper{p: p, interval: defaultAbandonedRerunPollInterval}
+	return &AbandonedRerunSweeper{p: p, interval: cmp.Or(p.AbandonedRerunSweepInterval, defaultAbandonedRerunPollInterval)}
 }
 
 // Start runs the poll loop until ctx is cancelled. It satisfies

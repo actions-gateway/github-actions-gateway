@@ -2,11 +2,14 @@ package provisioner
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -14,9 +17,11 @@ import (
 	"github.com/prometheus/client_golang/prometheus/testutil"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	corev1 "k8s.io/api/core/v1"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 )
 
 // abandonedRunAPI fakes one run the way GitHub answers the abandoned arm: in progress with
@@ -156,6 +161,7 @@ func TestAbandonedWait_SurvivesARestart(t *testing.T) {
 
 	require.NoError(t, after.AdoptPendingReruns(ctx, f.target))
 	sweepAndWait(t, after, ctx, 1)
+	sweepPendingAndWait(t, after, ctx, 1)
 
 	_, reruns := f.api.counts()
 	assert.Equal(t, 1, reruns, "the restarted AGC re-runs the run its predecessor cancelled")
@@ -258,6 +264,51 @@ func TestAbandonedWait_AClaimTheLedgerRefusesWaits(t *testing.T) {
 	assert.Zero(t, reruns)
 	_, ok := p.peekAbandonedRerun(abandonedRerunKey{owner: f.target.Key(), runID: "4242"})
 	assert.True(t, ok, "the wait is kept for the next pass")
+}
+
+// TestAbandonedWait_ACrashBetweenParkAndClaimReFiresIt: the wait leaves the ledger only
+// after the re-run has parked, so a process that dies between the two writes leaves both,
+// and the AGC that adopts the wait fires it again on the slot it already holds.
+func TestAbandonedWait_ACrashBetweenParkAndClaimReFiresIt(t *testing.T) {
+	ctx := context.Background()
+	f := newAbandonedWaitFixture(t)
+	var dying atomic.Bool
+	dying.Store(true)
+	f.c = interceptor.NewClient(f.c.(client.WithWatch), interceptor.Funcs{
+		Update: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.UpdateOption) error {
+			if cm, ok := obj.(*corev1.ConfigMap); ok && dying.Load() {
+				var l rerunLedger
+				if json.Unmarshal([]byte(cm.Data[rerunLedgerDataKey]), &l) == nil && len(l.Pending) > 0 && l.Abandoned["4242"] == nil {
+					return errors.New("the AGC died before this write")
+				}
+			}
+			return c.Update(ctx, obj, opts...)
+		},
+	})
+	before := f.newP()
+	f.abandon(before)
+	f.clock.advance(time.Minute)
+	f.placeWorker(t, "bound")
+	f.clock.advance(time.Minute)
+	sweepAndWait(t, before, ctx, 1)
+
+	l, _, err := before.readRerunLedger(ctx, f.target)
+	require.NoError(t, err)
+	require.Len(t, l.Pending, 1, "the re-run parked")
+	require.NotNil(t, l.Abandoned["4242"], "the wait outlives the crash")
+
+	dying.Store(false)
+	after := f.newP()
+	require.NoError(t, after.AdoptPendingReruns(ctx, f.target))
+	sweepAndWait(t, after, ctx, 1)
+	sweepPendingAndWait(t, after, ctx, 1)
+
+	_, reruns := f.api.counts()
+	assert.Equal(t, 1, reruns)
+	l, _, err = after.readRerunLedger(ctx, f.target)
+	require.NoError(t, err)
+	assert.Equal(t, 1, l.Reruns["4242"].Count, "the second firing resumes the slot the first reserved")
+	assert.Empty(t, l.Abandoned)
 }
 
 // freezeLedger raises target's ledger's minWriterVersion past this AGC's, so every write
