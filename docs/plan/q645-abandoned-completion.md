@@ -243,7 +243,7 @@ One run, so the five-minute figure and the count of two are readings and not a r
 - A never-started job left alone costs its run's other jobs nothing, for at least 41 minutes, and the force-cancel costs each of them its progress.
   The check the stranded-job branch makes before cancelling (Q1235) is right, and the direct branch now makes it too, with a read of the run's jobs for a job the set cannot see (Q1426).
 - `maxEvictionRetries: 0` has to skip the force-cancel, since at 0 it ends healthy jobs and re-runs nothing (Q1428).
-- Routing never-started preemption and eviction victims through the force-cancel would end the healthy jobs of every multi-job run it touched ([Q1230](../queue/Q1230.md)).
+- Routing never-started preemption and eviction victims through the force-cancel would end the healthy jobs of every multi-job run it touched, so Q1230 routed them there only behind the Q1426 check.
 - "GitHub cancels it at its ~15-minute unstarted-job timeout" is a classic-tier reading, and the operator docs state it for the scale-set tier, where this run did not show it ([Q1248](../queue/Q1248.md)).
 
 Not read: a matrix, a job that `needs` the stuck one, a run whose stuck job is on the same set as a running one, and anything past 41 minutes.

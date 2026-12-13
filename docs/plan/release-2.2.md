@@ -36,7 +36,7 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 | Q1428 | `maxEvictionRetries: 0` does not stop the abandoned force-cancel | `2.2-gate` | ✅ landed: at 0 the abandoned run is withheld as `retries_disabled` and not force-cancelled |
 | [Q1485](../queue/Q1485.md) | Run probe E3: does a GAG force-cancel free the scale-set slot | `2.2-gate` | 🔲 open; Karl runs it before `v2.2.0` is tagged stable |
 | Q1430 | An abandoned run's re-run wait is lost on an AGC restart | `2.2-gate` | ✅ landed: the wait is parked in the failure ledger, and its expiry is an Event |
-| [Q1230](../queue/Q1230.md) | Never-started preemption and eviction victims re-run instead of cancel | `2.2-gate` | 🔲 open |
+| Q1230 | Never-started preemption and eviction victims re-run instead of cancel | `2.2-gate` | ✅ landed: scale-set victims with no container start take the abandoned arm; the classic half was unreachable |
 | Q1255 | Make `increase()`-based alerts see a lazily created counter's first count | `2.2-gate` | ✅ landed: measured on promtool 3.17.0, six rules missed a new series' first count; promtool cases in `deploy/monitoring/tests/` now pin each one |
 | [Q1431](../queue/Q1431.md) | `FlakyJobDetected` names a run with no repository | rides | 🔲 open |
 | [Q1399](../queue/Q1399.md) | Tell a kill's fail-fast siblings from a timed-out job | rides | 🔲 open; needs `Checks: read`, optional for the App |
