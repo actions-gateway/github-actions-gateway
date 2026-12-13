@@ -4,6 +4,7 @@
 package e2e
 
 import (
+	"encoding/json"
 	"fmt"
 	"os/exec"
 	"strconv"
@@ -176,7 +177,7 @@ var _ = Describe("E2E_AGC_WorkerPreemption", Ordered, Serial, Label("multi-node"
 		}
 	})
 
-	It("E2E_AGC_PreemptedWorkerIsRecovered: a preempted worker pod is deleted, never Evicted, and its run is re-run automatically", func() {
+	It("E2E_AGC_PreemptedWorkerIsRecovered: a preempted never-started worker pod is deleted, never Evicted, and its run is force-cancelled, then re-run once capacity returns", func() {
 		By("confirming a rerun is observable")
 		// The AGC builds the rerun-failed-jobs URL from GITHUB_API_BASE_URL; if that did
 		// not address fakegithub the call would leave for the real api.github.com and
@@ -197,12 +198,8 @@ var _ = Describe("E2E_AGC_WorkerPreemption", Ordered, Serial, Label("multi-node"
 			"no rerun may exist for this spec's run before the spec has done anything")
 
 		By("marking the run as not yet concluded, as a just-disrupted real run is")
-		// Real GitHub refuses rerun-failed-jobs with 403 "This workflow is already
-		// running" until it concludes the original run — after an ungraceful kill,
-		// ~10 minutes away (measured 9m36s). fakegithub gives this spec's run
-		// the same answer, so the assertions below cover the retry loop that live
-		// measurement forced: an AGC that fires once and gives up on the refusal
-		// fails here, though it would pass every fake-backed tier.
+		// The abandoned arm reads the run before it cancels, and a real run whose job
+		// never started still reads in progress.
 		setRunConcluded(runID, false)
 		DeferCleanup(func() { setRunConcluded(runID, true) })
 
@@ -301,45 +298,44 @@ var _ = Describe("E2E_AGC_WorkerPreemption", Ordered, Serial, Label("multi-node"
 			"the victim never carried DisruptionTarget/%s; that condition is the whole basis "+
 				"for recovering this path, so recovery cannot be attributed to it", preemptionConditionReason)
 
-		By("asserting the recovery's first re-run attempt was refused, not accepted")
-		// The behaviour DisruptionTarget-keyed recovery provides, and the half of the
-		// oversubscription claim it backs: displaced work comes back without a human. Eviction recovery
-		// waits out evictionRetryDelay before calling GitHub, so the attempt needs room
-		// to appear — Eventually, not an immediate read. With the run non-concluded the
-		// attempt lands as a refusal, which the AGC must treat as "not yet".
+		By("asserting the never-started victim's run was force-cancelled, not re-run")
+		// A victim with no container start takes the abandoned arm: GitHub will not
+		// re-run a run whose job never started until the run concludes, and left alone it
+		// does not conclude, so the AGC ends it and waits for capacity before re-running.
 		Eventually(func(g Gomega) {
-			g.Expect(refusedRerunCountForRun(runID)).To(BeNumerically(">=", 1),
-				"a preempted worker's run was never re-run; the safety half of the oversubscription "+
-					"claim is unbacked again — check the AGC logs for 'worker pod disrupted; scheduling auto-retry'")
+			g.Expect(forceCancelCountForRun(runID)).To(BeNumerically(">=", 1),
+				"a preempted never-started worker's run was never force-cancelled — check the AGC logs "+
+					"for 'force-cancelled the abandoned job's run'")
 		}, 90*time.Second, 2*time.Second).Should(Succeed())
-		Expect(rerunCountForRun(runID)).To(Equal(0),
-			"a re-run was accepted while the run was still marked non-concluded; fakegithub's "+
-				"conclusion gate is not holding and the refusal-window assertion proves nothing")
+		concludeRunCancelled(runID)
+		Consistently(func(g Gomega) {
+			g.Expect(rerunCountForRun(runID)+refusedRerunCountForRun(runID)).To(BeZero(),
+				"the run was re-run while the displacing pod still held the only slot; the abandoned "+
+					"re-run must wait for a worker pod of the set to be placed")
+		}, 40*time.Second, 2*time.Second).Should(Succeed())
 
-		By("concluding the run and asserting the retried re-run is then accepted")
-		// GitHub concluding the original run is what flips its answer to 201; the AGC's
-		// next paced retry (30s interval) must then land — an AGC that fires once has
-		// already given up on the refusal above and never reaches this branch.
-		setRunConcluded(runID, true)
+		By("freeing the slot and placing another worker, which releases the re-run")
+		_, _ = utils.Run(exec.Command("kubectl", "delete", "pod", preemptorPodName,
+			"-n", preemptorNS, "--ignore-not-found", "--wait=true"))
+		scaleSetEnqueue(tenant.ScaleSetName(0))
 		Eventually(func(g Gomega) {
 			g.Expect(rerunCountForRun(runID)).To(BeNumerically(">=", 1),
-				"the re-run was never accepted after the run concluded; the AGC gave up on the "+
-					"still-running refusal instead of retrying it (Q503) — check the AGC logs for "+
-					"'re-run refused; GitHub has not concluded the original run yet'")
-		}, 90*time.Second, 2*time.Second).Should(Succeed())
+				"no re-run landed after a worker pod was placed again — check the AGC logs for "+
+					"'a worker pod was placed for this owner since the run was abandoned'")
+		}, 3*time.Minute, 2*time.Second).Should(Succeed())
 
 		By("asserting the run was re-run exactly once")
-		// At-most-once is what keeps one preemption from spending the run's whole retry
-		// budget. The victim is readable for its entire termination grace period and the
-		// worker-pod watch fires more than once inside it, so the claim annotation is
-		// doing real work here rather than guarding a hypothetical. Refused attempts are
-		// counted separately, so this stays a claim about accepted re-runs — one
-		// recovery, one budget slot, one re-run that lands.
+		// The victim is readable for its whole grace period and the worker-pod watch fires
+		// more than once inside it, so one preemption must still spend one budget slot.
 		Consistently(func(g Gomega) {
 			g.Expect(rerunCountForRun(runID)).To(Equal(1),
 				"one preemption produced more than one accepted rerun; the at-most-once claim on the "+
 					"disrupted pod is not holding, and a run's retry budget can be spent by a single event")
 		}, 30*time.Second, 3*time.Second).Should(Succeed())
+
+		By("removing the worker placed for the second job, so the next spec has the slot")
+		_, _ = utils.Run(exec.Command("kubectl", "delete", "pods", "-n", tenantNS,
+			"-l", "actions-gateway.com/runner-set="+rsName, "--ignore-not-found", "--wait=true"))
 	})
 
 	// Answers what phase a preempted worker publishes on its way out, which the spec
@@ -603,4 +599,23 @@ func podEvents(ns, name string) string {
 		return "events unavailable: " + err.Error()
 	}
 	return strings.TrimSpace(out)
+}
+
+// forceCancelCountForRun reports how many force-cancel calls fakegithub has taken for
+// the given workflow run.
+func forceCancelCountForRun(runID string) int {
+	GinkgoHelper()
+	out := fakegithubControlRequest(nil, "GET", "/control/reruns?run=%2Fruns%2F"+runID+"%2F", nil)
+	var result struct {
+		ForceCancelCount int `json:"forceCancelCount"`
+	}
+	Expect(json.Unmarshal([]byte(out), &result)).To(Succeed(), "parse reruns response: %s", out)
+	return result.ForceCancelCount
+}
+
+// concludeRunCancelled marks the run concluded `cancelled`, as GitHub does once a
+// force-cancel lands; fakegithub records the call but leaves the run's state alone.
+func concludeRunCancelled(runID string) {
+	GinkgoHelper()
+	fakegithubControlRequest(nil, "POST", "/control/runstate?run="+runID+"&concluded=true&conclusion=cancelled", nil)
 }

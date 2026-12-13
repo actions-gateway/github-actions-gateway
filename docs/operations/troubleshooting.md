@@ -3427,6 +3427,8 @@ If a drain of running workers produced no re-run, check whether the pods carried
 
 **Symptoms.** A higher-priority `priorityTiers` tier displaces an opportunistic worker, and the displaced run stays failed: `actions_gateway_eviction_retries_total{cause="preemption"}` does not move, and no `rerun-failed-jobs` call is made.
 Expected behaviour is one automatic re-run per preempted run.
+A victim whose container never started is handled differently: the AGC force-cancels its run, counts it on `actions_gateway_abandoned_run_force_cancels_total`, and re-runs it only once a worker pod of the set is placed again, as for [a worker reaped while `Pending`](#worker-pod-reaped-while-pending-workerpodstuckpending).
+So for a never-started victim, check that counter and `actions_gateway_abandoned_run_rerun_waits_total` before the causes below.
 
 **Cause.** Work through these in order:
 

@@ -497,6 +497,13 @@ func TestV2_RunnerSet_ScaleSet_EvictedWorkerTriggersRerun(t *testing.T) {
 	// so the job would sit failed until a human re-ran it.
 	pod.Status.Phase = corev1.PodFailed
 	pod.Status.Reason = "Evicted"
+	pod.Status.ContainerStatuses = []corev1.ContainerStatus{{
+		Name:        "runner",
+		ContainerID: "containerd://runner",
+		State: corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{
+			ExitCode: 137, StartedAt: metav1.Now(), FinishedAt: metav1.Now(),
+		}},
+	}}
 	require.NoError(t, k8sClient.Status().Update(ctx, &pod))
 
 	require.Eventually(t, func() bool { return rerunCalls.Load() >= 1 },
