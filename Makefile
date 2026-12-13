@@ -511,6 +511,11 @@ test-cache-inputs-check: ## Fail if a cached test reads a file outside its modul
 oomreporter-imports-check: ## Fail if cmd/oomreporter imports another module of this repository, or one imports it
 	scripts/go/check-oomreporter-imports.sh
 
+# The reasons the oom-reporter writes and the AGC reads are two copies, one per module.
+.PHONY: oomreporter-reasons-check
+oomreporter-reasons-check: ## Fail if the reasons cmd/oomreporter writes and the AGC reads differ
+	scripts/go/check-oomreporter-reasons.sh
+
 # Compile and vet the build-tagged Go files no other fast gate builds.
 # `make lint` and `make test` both use the DEFAULT tag set, so the integration
 # (envtest), e2e, and load packages are invisible to them and a compile break

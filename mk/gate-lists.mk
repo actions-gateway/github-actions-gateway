@@ -54,6 +54,7 @@ CHECK_FAST_GATES := roadmap-check \
                     webhook-versions-check \
                     chart-values-docs-check \
                     oomreporter-imports-check \
+                    oomreporter-reasons-check \
                     webhook-selectors-check \
                     gate-needs-check \
                     gha-cache-render-check
@@ -247,6 +248,7 @@ SCRIPTS_TESTS := agent/claude-go-throttle-hook-test agent/local-throttle-test \
                  lib/retry-test \
                  manifest/check-gha-cache-render-test \
                  go/check-oomreporter-imports-test \
+                 go/check-oomreporter-reasons-test \
                  ci/check-comment-provenance-test \
                  ci/check-comment-header-test \
                  ci/check-comment-body-test
