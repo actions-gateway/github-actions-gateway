@@ -181,6 +181,7 @@ func podLevelMemoryRoom(spec *corev1.PodSpec, container string, requestsFollow b
 // withholds a kill the next attempt would repeat, records the raised limit for the
 // job's next attempt, and hands the re-run to the disruption arms' path.
 func (p *Provisioner) recoverOOMKilled(ctx context.Context, target Target, spec *ResolvedSpec, pod *corev1.Pod, owner, repo, runID string, log *slog.Logger) <-chan struct{} {
+	p.countOOMReasonWait(target, pod, log)
 	reason := p.oomReasonToActOn(pod)
 	facts := fmt.Sprintf("worker pod %s for run %s had its runner %s", pod.Name, runID, oomKillFactsSaying(pod, reason))
 	// Ahead of the breaker, which counts only a re-run.

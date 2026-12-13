@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/testutil"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
@@ -23,7 +25,21 @@ func newReasonFixture(t *testing.T, change func(*corev1.Pod)) *waitFixture {
 		}
 	})
 	f.p.OOMRetryPolicy = OOMRetryPolicyUseReportedLimit
+	f.p.Metrics.OOMReasonWaits = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "t_q1468_oom_reason_waits_total",
+	}, []string{"namespace", "runner_group", "outcome"})
 	return f
+}
+
+// waits is how many of the kill's waits for its reason ended with each outcome.
+func (f *waitFixture) waits() map[string]float64 {
+	got := map[string]float64{}
+	for _, outcome := range []string{oomReasonWaitLimit, oomReasonWaitNoAgent, oomReasonWaitNoLimit, oomReasonWaitExpired, oomReasonWaitGone} {
+		if n := testutil.ToFloat64(f.p.Metrics.OOMReasonWaits.WithLabelValues("team-a", "gpu", outcome)); n != 0 {
+			got[outcome] = n
+		}
+	}
+	return got
 }
 
 // say writes a reporter's condition for container on the live pod, as the reporter does.
@@ -231,4 +247,58 @@ func TestParseOOMRetryPolicyMode(t *testing.T) {
 	} {
 		assert.Equal(t, want, ParseOOMRetryPolicyMode(in), "%q", in)
 	}
+}
+
+// TestOOMReasonWait_CountsHowItEnded: each kill counts once, by how its wait ended, so a
+// wait that ran out is told apart from one a reporter answered.
+func TestOOMReasonWait_CountsHowItEnded(t *testing.T) {
+	t.Run("a named limit", func(t *testing.T) {
+		f := newReasonFixture(t, nil)
+		f.say(t, runnerContainer, "ContainerLimit")
+		f.watch(t)
+		f.scan(t)
+		assert.Equal(t, map[string]float64{oomReasonWaitLimit: 1}, f.waits())
+	})
+	t.Run("no agent", func(t *testing.T) {
+		f := newReasonFixture(t, nil)
+		f.say(t, runnerContainer, "NoAgent")
+		f.watch(t)
+		f.scan(t)
+		assert.Equal(t, map[string]float64{oomReasonWaitNoAgent: 1}, f.waits())
+	})
+	for _, tc := range []struct{ name, container, reason, want string }{
+		{"a condition that names no limit", runnerContainer, "Unknown", oomReasonWaitNoLimit},
+		{"the kernel log's reason alone", runnerContainer, "LogPodsLimit", oomReasonWaitNoLimit},
+		{"no condition in time", "", "", oomReasonWaitExpired},
+		{"only another container's condition", "dind", "PodsLimit", oomReasonWaitExpired},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newReasonFixture(t, nil)
+			if tc.container != "" {
+				f.say(t, tc.container, tc.reason)
+			}
+			f.scan(t)
+			require.Empty(t, f.waits(), "nothing is counted while the wait runs")
+			f.clock.advance(oomReasonWait)
+			f.scan(t)
+			f.scan(t)
+			assert.Equal(t, map[string]float64{tc.want: 1}, f.waits())
+		})
+	}
+	t.Run("the pod deleted first", func(t *testing.T) {
+		f := newReasonFixture(t, nil)
+		gone := f.live(t)
+		require.NoError(t, f.c.Delete(context.Background(), gone))
+		done, err := f.p.SettleDeletedKill(context.Background(), f.target, gone)
+		require.NoError(t, err)
+		<-done
+		assert.Equal(t, map[string]float64{oomReasonWaitGone: 1}, f.waits())
+	})
+	t.Run("not under AssumeContainerLimit", func(t *testing.T) {
+		f := newReasonFixture(t, nil)
+		f.p.OOMRetryPolicy = OOMRetryPolicyAssumeContainerLimit
+		f.scan(t)
+		require.True(t, f.raised(t))
+		assert.Empty(t, f.waits())
+	})
 }

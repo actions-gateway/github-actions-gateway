@@ -63,6 +63,8 @@ Installing, upgrading or removing the chart re-resolves `Auto`, and the gateway'
 kubectl get actionsgateway <name> -n <namespace> -o jsonpath='{.status.oomRetryPolicy}'
 ```
 
+A change in the value in effect restarts the AGC.
+
 `UseReportedLimit` is that behavior set by hand, and `AssumeContainerLimit` turns it off whatever is installed.
 
 Under `UseReportedLimit`, a runner killed for memory waits up to 30 seconds after its pod ends for the runner's condition to name a limit, and then:
@@ -76,7 +78,20 @@ Under `UseReportedLimit`, a runner killed for memory waits up to 30 seconds afte
 | `NoAgent` | What it does with no reporter, at once rather than after the 30 seconds |
 
 The two withholds count in `actions_gateway_eviction_rerun_withheld_total{cause="oom", reason="above_container"}`.
-A change in the value in effect restarts the AGC.
+
+Each kill's wait counts once in `actions_gateway_oom_reason_waits_total`, by how it ended: `limit`, `no_agent`, `no_limit`, `expired` or `pod_gone`.
+`no_limit` is a condition that came and named no limit, `Unknown` or a reason from the kernel's log alone, and `expired` is no condition at all within the 30 seconds.
+Both are handled as with no reporter, and the AGC logs a line with the pod's name: `the reporter's condition named no limit` or `no reporter's condition came ... in time`.
+The share of `expired` alone says how often the reporter answers too late to act on:
+
+```promql
+sum by (namespace, runner_group) (increase(actions_gateway_oom_reason_waits_total{outcome="expired"}[1d]))
+  / sum by (namespace, runner_group) (increase(actions_gateway_oom_reason_waits_total[1d]))
+```
+
+A rising share points at a loaded API server or reporter controller, since the 30 seconds is a guess at several times the reporter's delay.
+A rising `no_limit` share instead says the reporter answers but cannot place the kill; read [what a pod gets](#what-a-pod-gets) for when it says `Unknown`.
+`pod_gone` is a pod deleted while it waited, which no condition can be written on.
 
 `Auto` resolves to `UseReportedLimit` only where this chart is installed with the tenant's namespace among those it is given.
 There, an admission policy of the chart refuses anyone but its controller who adds, changes or removes one of its conditions.
