@@ -101,7 +101,7 @@ The AGC policy therefore still keys on `app`; what changed is the value, which i
 The workload policy is untouched, which is what lets co-located gateways share one egress lockdown.
 That sharing is also why the workload policy carries no GitHub rule: it selects every gateway's workers, and NetworkPolicy is additive, so a GitHub rule there would reach a proxied gateway's workers too.
 The AGC stamps each worker's `actions-gateway.com/egress-mode` from the proxy its `RunnerSet` resolved, `Direct` or `Proxied`, and the direct-egress policy selects on it.
-Its `NotIn` form also selects a worker with no label, which only an AGC older than the GMC starts, so a direct-mode job running across an upgrade keeps GitHub; a proxied worker from such an AGC gets it as well until that AGC is replaced.
+Its `NotIn` form also selects a worker with no label, which only an AGC older than the GMC starts, so a direct-mode worker running across an upgrade stays selected by it; so does a proxied worker from such an AGC, until that AGC is replaced.
 `actions-gateway.com/gateway` is metadata carried on every v2 child and is the selector of no policy at all; the identity label that *is* selected on is the `EgressProxy`'s.
 Two consequences follow from that, both load-bearing during a [v1→v2 migration](../operations/migration-v1-to-v2.md)'s coexistence window, when a namespace holds both:
 

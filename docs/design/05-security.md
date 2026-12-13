@@ -153,7 +153,7 @@ This is a deliberate, reviewed trade and it splits the two properties the proxy 
 
 **The direct-egress allowlist reaches direct-mode workers only.** The workload policy selects every gateway's workers in the namespace, and NetworkPolicy is additive, so the GitHub rule lives on a separate `<gateway>-workload-direct` policy that selects workers whose `actions-gateway.com/egress-mode` label, stamped by the AGC from the proxy the `RunnerSet` resolved, is not `Proxied`.
 A worker reporting `proxyMode: Proxied` therefore has no policy granting it GitHub, whether its namespace also holds a direct-egress gateway or its `RunnerSet` names a `proxyRef` under one.
-The selector is `NotIn [Proxied]` rather than `In [Direct]` so a worker started before the upgrade, which carries no label, keeps GitHub mid-job.
+The selector is `NotIn [Proxied]` rather than `In [Direct]` so a worker started before the upgrade, which carries no label, stays selected by a policy permitting the GitHub CIDRs while its job runs.
 The residual: while an AGC older than the GMC runs, its proxied workers carry no label either and stay selected.
 The chart sets the AGC image beside the GMC's, so a chart upgrade rolls each AGC and the residual lasts until the old AGC's last worker exits; an operator who pins `agc.image` to an older release keeps it until they move the pin.
 The selector constrains the pods the AGC builds; a principal that can create pods in the namespace can set these labels, as it can set `actions-gateway/component: workload` on any pod.

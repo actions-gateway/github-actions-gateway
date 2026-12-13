@@ -4381,7 +4381,7 @@ Direct egress is a supported mode and never makes the object `NotReady`; the con
 
 **What is still guaranteed.** Egress is still **restricted**: the GMC's default-deny egress NetworkPolicy permits only **DNS (cluster DNS) + the GitHub CIDR allowlist** for workers (plus the kube API server for the AGC), and the IP-range refresh keeps that allowlist current.
 A direct-egress worker cannot reach an arbitrary internet host.
-The allowlist reaches only workers whose `actions-gateway.com/egress-mode` label is not `Proxied`, so a `Proxied` worker gets none of it, even beside a direct-egress gateway in the same namespace or under one through its own `proxyRef`.
+The allowlist reaches only workers whose `actions-gateway.com/egress-mode` label is not `Proxied`, so no policy carrying it selects a `Proxied` worker, even beside a direct-egress gateway in the same namespace or under one through its own `proxyRef`.
 What you lose is only the stable per-tenant *source IP* (needed for GitHub IP-allowlisting / EMU, incident attribution, and avoiding shared-NAT throttling).
 
 **If you wanted attribution.** Create an `EgressProxy` in the namespace and set `spec.defaultProxyRef` on the gateway (or `spec.proxyRef` on the specific `RunnerSet`).

@@ -320,13 +320,19 @@ Nothing needs doing.
 A gateway with no `defaultProxyRef` now carries its workers' GitHub allowlist on a new `<gateway>-workload-direct` NetworkPolicy rather than on `<gateway>-workload`, because the workload policy selects every gateway's workers in the namespace and so opened GitHub to proxied ones too (Q1378).
 Each worker pod now carries `actions-gateway.com/egress-mode: Direct` or `Proxied`, and the new policy selects the workers not labelled `Proxied`.
 
-A job running across the upgrade keeps GitHub.
+A direct-mode worker running across the upgrade stays selected by a policy that permits the GitHub CIDRs.
 The GMC writes the new policy before it removes the rule from the workload policy, and a worker started by the previous AGC carries no label, which the new policy still selects.
-For the same reason a proxied worker started by the previous AGC can still reach GitHub directly until it exits; workers the upgraded AGC starts cannot.
+For the same reason a proxied worker started by the previous AGC stays selected by the new policy until it exits; a proxied worker the upgraded AGC starts is selected by no policy that permits those CIDRs.
 If you pin `agc.image` to an earlier release than the chart's, that holds for every worker until you move the pin.
+
+The new policy also requires the `actions-gateway.com/runner-set` label, which a v1 worker does not carry, so during a [v1→v2 migration](migration-v1-to-v2.md) the v2 gateway's GitHub rule no longer selects v1 workers sharing its namespace.
 
 Anything that reads `<gateway>-workload` for the GitHub `ipBlock` peers, a script or a policy audit, should read `<gateway>-workload-direct` instead.
 Nothing needs doing otherwise.
+
+**On rollback** to an earlier release, delete the new policy once the older GMC is running: `kubectl delete networkpolicy -n <namespace> <gateway>-workload-direct`.
+The older GMC puts the GitHub rule back on `<gateway>-workload` and does not know the new policy exists, so it never removes it.
+Left in place, it keeps selecting every unlabelled worker with the CIDRs as they stood at rollback, and if the gateway is later given a `defaultProxyRef`, every one of its workers stays selected by a policy that permits GitHub until the gateway is deleted.
 
 ### Non-breaking: an abandoned run's capacity wait survives an AGC restart
 
