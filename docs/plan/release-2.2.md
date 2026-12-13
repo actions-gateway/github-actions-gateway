@@ -42,6 +42,9 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 | [Q1404](../queue/Q1404.md) | Recover two fail-fast matrices that each lost a leg behind a gate | rides | 🔲 open |
 | [Q1388](../queue/Q1388.md) | An out-of-memory raise no node can hold spends the run's whole budget | rides | 🔲 open; operators have a workaround in `maxRequests.memory` |
 | [Q1408](../queue/Q1408.md) | Re-run a job killed at the limit all pods share, with no tenant cause | rides | 🔲 blocked on `v2.1.0` and a dogfood reproduction of its own |
+| [Q1468](../queue/Q1468.md) | Count an out-of-memory kill whose reason wait expires | rides | 🔲 open |
+| [Q1457](../queue/Q1457.md) | Fail a reason the oom-reporter writes that the AGC does not know | rides | 🔲 open |
+| [Q1459](../queue/Q1459.md) | Name the oom-reporter's socket, interval and namespace flags alike | rides | 🔲 open |
 | [Q1378](../queue/Q1378.md) | Direct-egress gateway's workload policy opens GitHub to proxied workers | `2.2-gate` | 🔲 open |
 | [Q1437](../queue/Q1437.md) | Unmeasured: deleting an EgressProxy may leave its projections behind | `2.2-gate` | 🔲 open; an envtest reading first, and an empty list closes it |
 | [Q1373](../queue/Q1373.md) | GMC may run a Deployment as any ServiceAccount in a tenant namespace | `2.2-gate` | 🔲 open |
@@ -97,7 +100,8 @@ Q1378, Q1437, Q1373 and Q1334 gate [for the reasons above](#q1378-q1437-q1373-an
 Every confirmed finding is low severity.
 Q1379 and Q1344 cannot be built until their design choice is made, Q1384's fix renames objects operators may see, and Q1350 and Q1396 start with a measurement, so none of them gates.
 
-## Decisions still open
+## The oom-reporter riders
 
-- **Q1457 and Q1459, which #2541 files, join the ledger as riders once it merges.** The open part is whether Q1459's flag renames ship here.
-  Each release that ships the reporter without them is one more release whose spellings the aliases have to cover.
+Q1457, Q1459 and Q1468 joined the ledger as riders on 2026-12-13.
+Q1459's flag renames ship here if they land: each release that ships the reporter without them is one more release whose spellings the aliases have to cover, and only the chart passes those flags.
+Q1468 is the "follow" half of the headline for the out-of-memory class: an expired reason wait reads today exactly like a gateway with no reporter.
