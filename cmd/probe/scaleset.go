@@ -37,6 +37,12 @@
 //	                             JobAssigned is reported with a run-identity
 //	                             verdict (reportRunIdentity). Grep the
 //	                             output for "run identity present" or "GAP".
+//	PROBE_SCALESET_SLOT_TEST   - "true" to run Investigation E3 (slot.go): does a
+//	                             force-cancel free the slot its assignment held?
+//	                             Needs PROBE_SCALESET_CONTROL_JITCONFIG.
+//	PROBE_SCALESET_CONTROL_JITCONFIG - File E3 writes the control job's JIT config to.
+//	PROBE_SCALESET_SLOT_WORKFLOW - E3's fixture workflow (default scaleset-slot-probe.yml).
+//	PROBE_SCALESET_SLOT_WINDOW - How long each E3 phase waits (default 15m).
 //	PROBE_SCALESET_NAME        - Scale set name (default gag-probe-scaleset).
 //	PROBE_SCALESET_CLEANUP     - "true" to skip the scenario and instead LIST every
 //	                             scale set registered against the scope, then delete
@@ -95,6 +101,13 @@ type scalesetConfig struct {
 	// HoldSeconds delays cleanup so externally started runners can register,
 	// receive a job, and run under the probe's scale set.
 	HoldSeconds int
+	// SlotTest runs Investigation E3 (slot.go). ControlJITConfig is where it writes
+	// the control job's runner config, SlotWorkflow names the fixture it checks for
+	// a queued run, and SlotWindow bounds each of its phases.
+	SlotTest         bool
+	ControlJITConfig string
+	SlotWorkflow     string
+	SlotWindow       time.Duration
 	// Cleanup makes the probe only look up the scale set by name and delete
 	// it — the recovery path for a scale set leaked by an interrupted run
 	// (observed live: the admin JWT expired during a long hold, 401-ing the
@@ -166,6 +179,18 @@ func parseScalesetConfig(getenv func(string) string) (scalesetConfig, error) {
 			return scalesetConfig{}, fmt.Errorf("parse PROBE_SCALESET_HOLD_SECONDS: %w", err)
 		}
 	}
+	cfg.SlotTest = getenv("PROBE_SCALESET_SLOT_TEST") == "true"
+	cfg.ControlJITConfig = getenv("PROBE_SCALESET_CONTROL_JITCONFIG")
+	if cfg.SlotTest && cfg.ControlJITConfig == "" {
+		return scalesetConfig{}, fmt.Errorf("PROBE_SCALESET_SLOT_TEST needs PROBE_SCALESET_CONTROL_JITCONFIG")
+	}
+	cfg.SlotWorkflow = getenv("PROBE_SCALESET_SLOT_WORKFLOW")
+	if cfg.SlotWorkflow == "" {
+		cfg.SlotWorkflow = "scaleset-slot-probe.yml"
+	}
+	if cfg.SlotWindow, err = parseDurationEnv(getenv, "PROBE_SCALESET_SLOT_WINDOW", 15*time.Minute); err != nil {
+		return scalesetConfig{}, err
+	}
 	cfg.Cleanup = getenv("PROBE_SCALESET_CLEANUP") == "true"
 	cfg.PrunePrefix = getenv("PROBE_SCALESET_PRUNE_PREFIX")
 	cfg.DryRun = getenv("PROBE_SCALESET_DRY_RUN") == "true"
@@ -225,6 +250,10 @@ type scalesetProbe struct {
 	// deliberately does not speak (the queue-host acquire family, a delivered
 	// acquireJobUrl). Every modelled call goes through client instead.
 	hc *http.Client
+	// tokens and restBase serve the REST calls E3 makes outside the scale-set
+	// protocol: the force-cancel and the queued-run read.
+	tokens   githubapp.TokenProvider
+	restBase string
 	// jobTestTimeout bounds the optional live-job test's wait for a
 	// JobAvailable (default 3 minutes; injectable for tests).
 	jobTestTimeout time.Duration
@@ -254,7 +283,7 @@ func newScalesetProbe(logger *slog.Logger, cfg scalesetConfig, provider githubap
 	if hc == nil {
 		hc = httpx.NewClient()
 	}
-	return &scalesetProbe{log: logger, cfg: cfg, client: client, hc: hc}, nil
+	return &scalesetProbe{log: logger, cfg: cfg, client: client, hc: hc, tokens: provider, restBase: apiBase}, nil
 }
 
 // runScalesetProbe is the Investigation E entry point wired from run().
@@ -394,6 +423,10 @@ func (p *scalesetProbe) run(ctx context.Context) error {
 	// ── 11. Optional live-job test ───────────────────────────────────────────
 	if p.cfg.JobTest {
 		p.jobTest(ctx, ss.ID, sess)
+	}
+
+	if p.cfg.SlotTest {
+		p.slotTest(ctx, ss.ID, sess)
 	}
 
 	// ── 12. Optional hold: keep the scale set alive for external runners, ────

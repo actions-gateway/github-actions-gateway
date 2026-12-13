@@ -9,6 +9,7 @@ self-hosted-runner:
     - probe
     - gag-ci-scaleset
     - gag-probe-scaleset
+    - gag-probe-slot
     - gag-q468-retention
     - gag-q583-replay
     - gag-q645-abandoned

@@ -666,6 +666,8 @@ func TestParseScalesetConfig_Errors(t *testing.T) {
 		{"bad installation", func(m map[string]string) { m["GITHUB_APP_INSTALLATION_ID"] = "x" }, "parse GITHUB_APP_INSTALLATION_ID"},
 		{"missing key", func(m map[string]string) { delete(m, "GITHUB_APP_PRIVATE_KEY") }, "GITHUB_APP_PRIVATE_KEY"},
 		{"missing org url", func(m map[string]string) { delete(m, "GITHUB_ORG_URL") }, "GITHUB_ORG_URL"},
+		{"slot test without control file", func(m map[string]string) { m["PROBE_SCALESET_SLOT_TEST"] = "true" }, "PROBE_SCALESET_CONTROL_JITCONFIG"},
+		{"bad slot window", func(m map[string]string) { m["PROBE_SCALESET_SLOT_WINDOW"] = "soon" }, "PROBE_SCALESET_SLOT_WINDOW"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			env := map[string]string{}

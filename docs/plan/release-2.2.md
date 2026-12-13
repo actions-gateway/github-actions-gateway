@@ -34,6 +34,7 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 | [Q1398](../queue/Q1398.md) | A disruption before its worker's start re-runs the wrong job's run | `2.2-gate` | 🔲 open; first step is measuring how long after a kill a start arrives |
 | Q1427 | `maxEvictionRetries: 0` reports every disruption as budget exhausted | `2.2-gate` | ✅ landed: a budget of 0 counts as `retries_disabled` on the withheld counter, and the exhausted counter keeps a spent budget |
 | [Q1428](../queue/Q1428.md) | `maxEvictionRetries: 0` does not stop the abandoned force-cancel | `2.2-gate` | 🔲 open |
+| [Q1485](../queue/Q1485.md) | Run probe E3: does a GAG force-cancel free the scale-set slot | `2.2-gate` | 🔲 open; Karl runs it before `v2.2.0` is tagged stable |
 | Q1430 | An abandoned run's re-run wait is lost on an AGC restart | `2.2-gate` | ✅ landed: the wait is parked in the failure ledger, and its expiry is an Event |
 | [Q1230](../queue/Q1230.md) | Never-started preemption and eviction victims re-run instead of cancel | `2.2-gate` | 🔲 open |
 | Q1255 | Make `increase()`-based alerts see a lazily created counter's first count | `2.2-gate` | ✅ landed: measured on promtool 3.17.0, six rules missed a new series' first count; promtool cases in `deploy/monitoring/tests/` now pin each one |
