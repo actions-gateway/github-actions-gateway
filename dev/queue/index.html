@@ -3395,7 +3395,7 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td><code>bug</code> <code>security</code></td>
 <td>🔲</td>
 <td>S</td>
-<td>On the one node image read, the <code>privileged-dind</code> sidecar's 4Gi memory limit does not cap a job's containers, so a job that outgrows it is …</td>
+<td>On the two node images read, a job's containers sit outside the <code>privileged-dind</code> sidecar's cgroup, where its 4Gi memory limit does not cap …</td>
 </tr>
 <tr>
 <td><a href="Q1341/">Q1341</a></td>

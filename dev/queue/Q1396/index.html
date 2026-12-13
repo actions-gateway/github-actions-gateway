@@ -2734,11 +2734,16 @@
 
 
 <h1 id="privileged-dinds-memory-limit-does-not-bound-a-jobs-containers">privileged-dind's memory limit does not bound a job's containers<a class="headerlink" href="#privileged-dinds-memory-limit-does-not-bound-a-jobs-containers" title="Permanent link">&para;</a></h1>
-<p>On the one node image read, the <code>privileged-dind</code> sidecar's 4Gi memory limit does not cap a job's containers, so a job that outgrows it is not killed at 4Gi and the node runs short instead.
+<p>On the two node images read, a job's containers sit outside the <code>privileged-dind</code> sidecar's cgroup, where its 4Gi memory limit does not cap them, so a job that outgrows it is not killed at 4Gi and the node runs short instead.
 Node memory pressure then falls on whatever else is there, which can be another tenant's worker (evicted, or killed by the kernel), and a <code>ResourceQuota</code> on the tenant's namespace does not count that memory.</p>
-<p>Measured on 2026-11-24 on one node image only, <code>kindest/node:v1.35.5</code> (containerd 2.3.1, kubelet 1.35.5): dockerd put the job's containers in <code>/sys/fs/cgroup/docker</code>, at the node's cgroup root (a kind node is itself a container, so a GKE host's root is a different one), and a container that allocated 150 MB was charged there while the sidecar's own usage moved by 5 MB. containerd gives a privileged container no private cgroup namespace (<code>container_create.go</code>, v2.1.4 source; v2.3.1 is the same there), so dockerd sees the host's cgroup root.
-Nothing above the limit was run, so the node pressure is inferred from where the memory is charged.
-No GKE or dogfood node was read.</p>
+<p>Measured on 2026-11-24 on <code>kindest/node:v1.35.5</code> (containerd 2.3.1, kubelet 1.35.5): dockerd put the job's containers in <code>/sys/fs/cgroup/docker</code>, at the node's cgroup root (a kind node is itself a container, so a GKE host's root is a different one), and a container that allocated 150 MB was charged there while the sidecar's own usage moved by 5 MB. containerd gives a privileged container no private cgroup namespace (<code>container_create.go</code>, v2.1.4 source; v2.3.1 is the same there), so dockerd sees the host's cgroup root.
+On GKE the paths are the same.
+<a href="../../plan/q1316-dogfood-reproduction/#the-first-run">Q1316's dogfood runs</a> of 2026-11-24 and 25 read, on the e2e pool's <code>n2-standard-8</code> nodes (Ubuntu 24.04.5, kernel 6.8.0-1064-gke, containerd 2.2.7, kubelet v1.35.8-gke.1796000), a job's containers under <code>/docker</code>, outside the pod and outside <code>kubepods.slice</code>, with <code>oom_score_adj</code> 0 (R0 of the first run).
+A job's container killed at its own <code>-m 64m</code> raised no counter of the pod or of <code>kubepods</code> (R1).
+What a container allocates was not read against the sidecar's usage there, so where it is charged on GKE follows from the path and is not measured.</p>
+<p>The node pressure is still inferred.
+The one fill made from a job's own containers, that plan's R2, lost its node with no kill recorded and both jobs' logs gone, which fits a node run short and shows nothing about what is killed or evicted first.
+The dogfood cluster's Container-Optimized OS nodes, the image <a href="../../operations/oom-reporter/#where-its-answers-have-been-checked">the oom-reporter was read on</a>, are unread.</p>
 <p><strong>This is not a new escape.</strong> <a href="../../design/05-security/#the-three-profiles">Security § 5.3</a> rates the <code>privileged</code> profile's escape risk "High — admission imposes no restrictions" and says of a node without a sandbox runtime that "a privileged worker's escape lands on the node"; the operator guide tells a <code>privileged-dind</code> deployment to <a href="../../operations/runner-template-library/#running-privileged-dind-assume-the-node-is-lost">assume the node is lost</a> and to use one pool per tenant.
 The difference is that an ordinary job reaches this by accident, with no escape, and one pool per tenant still shares the node among that tenant's own workers.</p>
 <p><strong>Claims this makes wrong, where it holds:</strong></p>
@@ -2747,7 +2752,7 @@ The difference is that an ordinary job reaches this by accident, with no escape,
 <li><a href="../../operations/runner-template-library/#sizing">Template library § Sizing</a> calls the requests and limits measured on "a nested Kubernetes cluster inside the sidecar".</li>
 <li>The <a href="../../design/05-security/">security table</a>'s resource-exhaustion row says "Rogue workflows cannot exceed the tenant quota".</li>
 <li>Q248 read the sidecar at 2343Mi on dogfood (<code>kubectl top pod --containers</code>) and attributed it to the nested cluster.
-  The two are not reconciled: on the node image read here a nested container is charged elsewhere, and the dogfood nodes were not read.</li>
+  The two are not reconciled: a nested container sits outside the sidecar's cgroup on the GKE nodes read as well, and what <code>kubectl top</code> counted there was not read.</li>
 <li>
 <p><a href="../../operations/resourcequota-sizing/">Resource quota sizing</a> counts the sidecar's <code>limits</code>, which is right as a quota figure and not a bound on the job's containers.</p>
 </li>
@@ -2759,7 +2764,7 @@ The difference is that an ordinary job reaches this by accident, with no escape,
 For CPU two do: <a href="../../operations/resourcequota-sizing/">resource quota sizing</a> says "throttling a DinD daemon slows every container inside it", and the template says "throttling dind slows everything nested inside it" and sizes the sidecar's CPU request from the nested cluster.
 CPU follows from the one cgroup path and was not measured.</p>
 <ul>
-<li>Read <code>/proc/&lt;pid&gt;/cgroup</code> of a job's container on a dogfood node (<code>E2E_VARIANT=dind</code>), and the sidecar's metrics while one allocates.</li>
+<li>Read the sidecar's metrics on a dogfood node (<code>E2E_VARIANT=dind</code>) while a job's container allocates, which settles the charge on GKE and Q248's figure; the path is read.</li>
 <li>Where it holds, decide between a <code>--cgroup-parent</code> under the sidecar's own cgroup, as <code>kata-dind</code>'s entrypoint does by evacuating its root (its step 4), and saying in the template that the limit covers the daemon only.
   The first needs its own probe: <a href="../../plan/q555-automatic-recovery-design/#what-counts-as-a-container-killed-for-memory-q1395">Q1395's readings</a> say what a nested kill then does to the sidecar's status.</li>
 <li>Correct the claims listed above to whatever this finds.</li>
