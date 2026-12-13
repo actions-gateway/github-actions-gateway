@@ -18,6 +18,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Before upgrading to v2.0.0: no v1alpha1 object is left](#before-upgrading-to-v200-no-v1alpha1-object-is-left)
   - [Before upgrading to v2.0.0: every tenant namespace carries the actions-gateway.com labels](#before-upgrading-to-v200-every-tenant-namespace-carries-the-actions-gatewaycom-labels)
 - [Migration Notes](#migration-notes)
+  - [Non-breaking: `maxEvictionRetries: 0` no longer force-cancels the run of a worker that never started](#non-breaking-maxevictionretries-0-no-longer-force-cancels-the-run-of-a-worker-that-never-started)
   - [Action required if you alert on or count exhausted retries for a set at `maxEvictionRetries: 0`: those disruptions move to the withheld counter](#action-required-if-you-alert-on-or-count-exhausted-retries-for-a-set-at-maxevictionretries-0-those-disruptions-move-to-the-withheld-counter)
   - [Non-breaking: a pool with failure attribution reissues its attribution certificates once](#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once)
   - [Non-breaking: an abandoned run's capacity wait survives an AGC restart](#non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart)
@@ -293,6 +294,20 @@ Also check the release notes for the new version before upgrading, particularly:
 ## Migration Notes
 
 Each note is written as of its release, so one older than `v2.0.0` can name a version or a kind that has since been removed.
+
+### Non-breaking: `maxEvictionRetries: 0` no longer force-cancels the run of a worker that never started
+
+**Who is affected:** `RunnerSet`s with `maxEvictionRetries: 0`.
+Nothing to do at upgrade time.
+
+**What changed.** A worker reaped at `pendingPodDeadline`, or deleted before its container ran, had its run force-cancelled whatever the budget held, and at 0 the run was then never re-run.
+The force-cancel ends every unfinished job of the run on any runner, so at 0 it ended healthy jobs and nothing restarted them.
+At 0 the AGC now cancels nothing (Q1428).
+
+**What you will see.** `actions_gateway_eviction_rerun_withheld_total{cause="abandoned", reason="retries_disabled"}` increments, and a **Normal** `EvictionRerunWithheld` Event names the run.
+`actions_gateway_abandoned_run_force_cancels_total` does not move for these sets, and the abandoned job stays queued at GitHub; cancel the run yourself if it should not wait.
+
+**Rolling back** returns these runs to being force-cancelled.
 
 ### Action required if you alert on or count exhausted retries for a set at `maxEvictionRetries: 0`: those disruptions move to the withheld counter
 

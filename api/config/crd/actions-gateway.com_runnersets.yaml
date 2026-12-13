@@ -188,8 +188,14 @@ spec:
               maxEvictionRetries:
                 description: |-
                   MaxEvictionRetries controls how many times the AGC automatically re-queues a
-                  job whose worker pod was evicted. Set to 0 to disable auto-retry entirely.
-                  Defaults to 2 when omitted.
+                  job whose worker pod was evicted. Defaults to 2 when omitted.
+
+                  Set to 0 to turn automatic recovery off. A disrupted job is then not re-run,
+                  and the run of a job whose worker was removed before it ran is not
+                  force-cancelled, because that would end the run's other unfinished jobs with
+                  nothing to re-run them; the job stays queued at GitHub. Each such disruption
+                  counts on actions_gateway_eviction_rerun_withheld_total with reason
+                  retries_disabled, and none counts as an exhausted budget.
 
                   Honored on both acquisition tiers. On ScaleSet — the only tier this
                   API version offers — the worker is provisioned fire-and-forget, so the eviction

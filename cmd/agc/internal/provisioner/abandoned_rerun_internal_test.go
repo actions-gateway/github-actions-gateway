@@ -352,7 +352,7 @@ func TestAbandonedRerun_OnlyTheCancelledOutcomeRegisters(t *testing.T) {
 				GitHubAPIURL: srv.URL,
 				HTTPClient:   srv.Client(),
 			}
-			target := &stubTarget{key: client.ObjectKey{Namespace: "ns", Name: "g"}}
+			target := &stubTarget{key: client.ObjectKey{Namespace: "ns", Name: "g"}, spec: &ResolvedSpec{MaxEvictionRetries: 2}}
 
 			p.forceCancelAbandonedRun(ctx, target, tc.owner, tc.repo, tc.runID, evictionTierClassic, p.logFor(), rerunDisruption{})
 

@@ -1558,6 +1558,8 @@ The AGC looks for one on its own set's workers and then in the run's jobs at Git
 The reaped pod's job stays queued at GitHub and gets a new worker if GitHub offers it to the set again.
 If it is still queued once the run's other jobs finish, cancel the run and re-run its failed jobs.
 Where the run's jobs cannot be read, the force-cancel goes ahead.
+A set with `maxEvictionRetries: 0` is left alone too, since nothing would re-run what a force-cancel ends: the AGC cancels nothing and counts `actions_gateway_eviction_rerun_withheld_total{cause="abandoned",reason="retries_disabled"}` with a Normal `EvictionRerunWithheld` Event (Q1428).
+The job stays queued at GitHub, which on a scale set cancelled neither the job nor its run in 41 minutes measured on 2026-11-27, so cancel the run yourself if it should not wait.
 The identity comes off the worker pod's `actions-gateway.com/run-id` annotation, so a missing one reports as `actions_gateway_eviction_recovery_identity_unknown_total{cause="abandoned"}` with an `EvictionRecoveryIdentityUnknown` Warning Event, and means the assignment message carried no `workflowRunId`.
 The cancelled run can belong to a different job than the reaped pod's: when another worker's runner took the pod's job, the AGC cancels the run of the job left without a runner instead, and logs `recovering the job left without a runner instead` with its `jobID` and `runID` (Q1195).
 A worker evicted, preempted or drained before its container ran is handled the same way when no idle worker of its set could take a job instead (Q1235).

@@ -142,7 +142,7 @@ There is **no `gh` command to create a GitHub App** (the GitHub CLI has no `gh a
 >
 > If you choose read-only, set `maxEvictionRetries: 0` on every `RunnerSet` so the gateway never attempts the re-run.
 > Each lost worker then emits a Normal `EvictionRerunWithheld` Event and counts as `actions_gateway_eviction_rerun_withheld_total{reason="retries_disabled"}` instead of a failed re-run, and nothing pages: the job needs a manual re-run either way.
-> The force-cancel call has no switch; it fails harmlessly and the timeout above applies.
+> At 0 the gateway also skips the force-cancel, so no call fails and the abandoned job stays queued at GitHub.
 
 ### 0b. Capture the `appId`
 

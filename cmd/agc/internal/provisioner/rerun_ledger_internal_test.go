@@ -135,7 +135,7 @@ func ledgerFixture(t *testing.T) (client.Client, *ledgerRunAPI, *httptest.Server
 	api := &ledgerRunAPI{conclusion: "failure", attempt: 1}
 	srv := api.server(t)
 	c := fake.NewClientBuilder().WithScheme(clientgoscheme.Scheme).Build()
-	target := &stubTarget{key: client.ObjectKey{Namespace: "team-a", Name: "gpu"}}
+	target := &stubTarget{key: client.ObjectKey{Namespace: "team-a", Name: "gpu"}, spec: &ResolvedSpec{MaxEvictionRetries: 2}}
 	return c, api, srv, target
 }
 
