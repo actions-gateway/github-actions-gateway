@@ -6,7 +6,7 @@
 ## What it decides
 
 When a pod over its request fills the limit a node's pods share, the kernel kills the process with the highest score: its resident memory plus `oom_score_adj` thousandths of that limit (`oom_kill.c`, v6.12, read for [Q1316](q1316-dogfood-reproduction.md#kill-order-computed)).
-The kubelet sets a Burstable container's `oom_score_adj` from its memory request alone, and its own comment says the heuristic "won't work if a container has many small processes" (`pkg/kubelet/qos/policy.go`, v1.35.5, read 2026-12-13 for [Q1475](../queue/Q1475.md)).
+The kubelet sets a Burstable container's `oom_score_adj` from its memory request alone, and its own comment says the heuristic "won't work if a container has many small processes" (`pkg/kubelet/qos/policy.go`, v1.35.5, read 2026-12-13 for Q1475).
 So which pod dies depends on how the over-user's memory is split among its processes, and this repository has read one split: Q1316's seven fillers of 4 GiB each, which stopped at the first worker's kill.
 
 This run fills one node twice over with the same pod, once as one process and once as many, and reads every kill in order.
