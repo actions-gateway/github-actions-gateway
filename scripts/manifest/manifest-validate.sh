@@ -58,7 +58,7 @@ kubeconform_flags="-strict -summary -kubernetes-version $MANIFEST_K8S_VERSION -i
 # kubeconformed, which are yamllint-only, which gate covers what kubeconform
 # skips, and why deploy/monitoring/preview/ is excluded:
 # docs/development/testing.md § Install-artifact validation.
-yamllint_paths="charts/actions-gateway charts/actions-gateway-crds-v2 charts/oom-reporter cmd/agc/config cmd/gmc/config deploy/dogfood-metrics deploy/dragonfly-core deploy/dragonfly-node deploy/gha-cache deploy/kata-ci deploy/registry-mirror deploy/templates deploy/monitoring/prometheusrule.yaml"
+yamllint_paths="charts/actions-gateway charts/actions-gateway-crds-v2 charts/oom-reporter cmd/agc/config cmd/gmc/config deploy/dogfood-metrics deploy/dogfood-oom-reporter deploy/dragonfly-core deploy/dragonfly-node deploy/gha-cache deploy/kata-ci deploy/registry-mirror deploy/templates deploy/monitoring/prometheusrule.yaml"
 
 # The shipped Grafana dashboards. Without this step a stray comma
 # survives to whoever imports the file. jq is required-tier already.

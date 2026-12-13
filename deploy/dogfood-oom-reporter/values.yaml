@@ -1,0 +1,21 @@
+# Values for the oom-reporter chart on the dogfood cluster. Applied by
+# scripts/dogfood/lib/oom-reporter.sh, which also pins the chart version and
+# the image digest. README.md has the reason for each.
+namespaces:
+  - gag-dogfood
+
+kernelLog:
+  enabled: true
+
+controller:
+  placement: Taints
+
+agent:
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: cloud.google.com/gke-nodepool
+                operator: In
+                values: [default-pool, workers, workers-od]

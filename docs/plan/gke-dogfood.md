@@ -425,6 +425,15 @@ Trade-off and tear-down: [`deploy/athens/README.md`](../../deploy/athens/README.
 > Adding TLS would require cert management (cert-manager or a self-signed CA wired into every worker image) for no meaningful security gain in this single-tenant cluster.
 > Revisit if Athens is extended to a shared multi-tenant cluster or used to serve private modules.
 
+### B6c. Install the oom-reporter
+
+The cluster runs the [oom-reporter](../operations/oom-reporter.md) chart over the `gag-dogfood` namespace, so a CI job killed for memory is named by the limit that ran out, and the gateway's `oomRetryPolicy: Auto` resolves to `UseReportedLimit` there.
+`scripts/dogfood/setup.sh` installs it before the tenant objects; [`deploy/dogfood-oom-reporter/`](../../deploy/dogfood-oom-reporter/README.md) has its values, how to tell it is running, and how to read its kills back from Cloud Logging.
+
+```bash
+scripts/dogfood/ops.sh oom-reporter-install
+```
+
 ### B7. Create the v2 tenant objects
 
 The v2 API decomposes the v1 monolithic `ActionsGateway` into `ActionsGateway` (gateway + credentials), `RunnerTemplate` (worker pod shape), and `RunnerSet` (runner group).
@@ -988,6 +997,7 @@ export PROJECT CLUSTER ZONE   # from the Variables section
 
 scripts/dogfood/ops.sh pool-scale <pool> <nodes>  # resize default-pool|workers|e2e
 scripts/dogfood/ops.sh kata-install               # (re)install kata-deploy + `kata` RuntimeClass
+scripts/dogfood/ops.sh oom-reporter-install       # (re)install the oom-reporter chart; works at rest
 scripts/dogfood/ops.sh agc-bounce [ci|e2e]        # roll-restart the CI (default) or e2e AGC + wait
 scripts/dogfood/ops.sh debug-pod [--kata]         # interactive shell pod on the e2e pool (bisecting)
 scripts/dogfood/ops.sh kvm-check [<node>]         # verify /dev/kvm on the e2e node(s)

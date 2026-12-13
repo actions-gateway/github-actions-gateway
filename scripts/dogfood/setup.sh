@@ -2,7 +2,8 @@
 # One-time bootstrap: create the dogfood GKE cluster (system + spot worker
 # node pools), then install the v2 CRDs + GAG and provision the gag-dogfood
 # tenant on the v2 API (namespace + GitHub App secret + ResourceQuota +
-# ActionsGateway + RunnerTemplate + RunnerSet, direct egress).
+# ActionsGateway + RunnerTemplate + RunnerSet, direct egress), with the
+# oom-reporter chart covering the tenant's namespace.
 # See the GKE dogfood plan (indexed in docs/plan/README.md), Parts A3–B8.
 #
 # Run after the account-level GCP setup (Parts A1–A2: gcloud installed and
@@ -55,6 +56,8 @@ REPO_ROOT="$(git rev-parse --show-toplevel)"
 source "${REPO_ROOT}/scripts/lib/common.sh"
 # shellcheck source=scripts/dogfood/lib/gmc.sh
 source "${REPO_ROOT}/scripts/dogfood/lib/gmc.sh"
+# shellcheck source=scripts/dogfood/lib/oom-reporter.sh
+source "${REPO_ROOT}/scripts/dogfood/lib/oom-reporter.sh"
 
 # Default: the first ref whose CRD chart serves and stores v2, which the
 # tenant CRs below are authored at; an older chart serves no v2 and the apply
@@ -713,6 +716,9 @@ main() {
 	create_secret
 	apply_quota
 	apply_athens
+	# Before the gateway: its oomRetryPolicy resolves by the reporter's guard,
+	# and a change in what it resolves to restarts the AGC.
+	oom_reporter_install
 	apply_cr
 
 	echo ""
