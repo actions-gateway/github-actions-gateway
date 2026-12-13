@@ -259,9 +259,10 @@ If it keeps counting it, each abandoned force-cancel uses up one slot of a capac
 | Phase | Job | Read |
 |---|---|---|
 | Control | The first assignment, run by a real runner from the JIT config the probe writes | Its `JobCompleted` must arrive, or every verdict is `INCONCLUSIVE` |
-| Target | The next assignment, force-cancelled at once with no runner | Whether a `JobCompleted` for it arrives, and how long after the cancel |
-| Third | The next assignment after the cancel | `SLOT-FREED` if it arrives; `SLOT-HELD` if none does while a fixture run is still queued |
+| Target | The next assignment, given a JIT config and no runner as the AGC leaves a never-started worker's job, then held 60 seconds before the force-cancel | A third run assigned during the hold makes every slot verdict `INCONCLUSIVE`, since the target never held the slot; after the cancel, whether a `JobCompleted` for it arrives, and how long after |
+| Third | The next assignment from a run other than the control's and the target's | `SLOT-FREED` if it arrives within two minutes of the cancel; `SLOT-HELD` if it arrives later, or not at all while a fixture run is still queued |
 
+The bound and the run match keep GitHub's own withdrawal from reading as the cancel's work: Q1246 saw it end an untaken assignment about five minutes in and re-offer the job under a new job ID in the same run.
 The fixture is [`scaleset-slot-probe.yml`](../../.github/workflows/scaleset-slot-probe.yml), dispatched three times before the probe starts.
 The probe force-cancels the third run once it is assigned, and leaves a held one for the operator to cancel.
 

@@ -6,9 +6,13 @@
 //
 //  1. control: its JIT config is written to the control file. Start a runner with
 //     it (run.sh --jitconfig "$(cat <file>)"); its JobCompleted is the control.
-//  2. target: force-cancelled over REST at once, with no runner. The window records
-//     whether a JobCompleted for it arrives, and how long after the cancel.
-//  3. third: an assignment after the cancel means the target's slot was freed.
+//  2. target: given a JIT config and no runner, as the AGC leaves a never-started
+//     worker's job, and held PROBE_SCALESET_SLOT_HOLD to show it holds the slot;
+//     then force-cancelled over REST. The window records whether a JobCompleted for
+//     it arrives, and how long after the cancel.
+//  3. third: an assignment from another run within PROBE_SCALESET_SLOT_FREE_BOUND of
+//     the cancel means the cancel freed the slot. Later than that, GitHub's own
+//     withdrawal of the target (about five minutes) could have freed it instead.
 //
 // It logs one VERDICT line per question; grep for "INVESTIGATION-E3: VERDICT".
 package main
@@ -158,18 +162,49 @@ func (p *scalesetProbe) runSlotTest(ctx context.Context, scaleSetID int, sess *s
 			"jobId", target.JobID)
 		return res
 	}
+	// otherRun reports an assignment from neither the control's run nor the
+	// target's: GitHub re-offers a withdrawn job under a new job ID in the same run.
+	otherRun := func(j scaleset.JobMessage) bool {
+		return j.MessageType == scaleset.MessageTypeJobAssigned &&
+			j.WorkflowRunID != control.WorkflowRunID && j.WorkflowRunID != target.WorkflowRunID
+	}
+	for _, j := range pending {
+		if otherRun(j) {
+			p.log.Warn("INVESTIGATION-E3: a third run was assigned before the cancel; the slot verdict cannot be read",
+				"jobId", j.JobID)
+			return res
+		}
+	}
+
+	// Baseline: hold the target as the AGC holds a never-started worker's job, with a
+	// JIT config minted and no runner started, and require the slot to stay held.
+	if _, err := p.client.GenerateJITConfig(ctx, scaleSetID, p.cfg.ScaleSetName+"-target", "_work"); err != nil {
+		p.log.Warn("INVESTIGATION-E3: target JIT config not minted", "error", err)
+		return res
+	}
+	hold, holdCancel := context.WithTimeout(ctx, p.cfg.SlotHold)
+	for jobs := q.next(hold); jobs != nil; jobs = q.next(hold) {
+		for _, j := range jobs {
+			if otherRun(j) {
+				holdCancel()
+				p.log.Warn("INVESTIGATION-E3: a third run was assigned while the runnerless target held the only "+
+					"slot, so the target never held it; the slot verdict cannot be read", "jobId", j.JobID)
+				return res
+			}
+		}
+	}
+	holdCancel()
+	p.log.Info("INVESTIGATION-E3: the target held the slot through the baseline", "hold", p.cfg.SlotHold)
+
 	if !p.forceCancelSlotRun(ctx, owner, repo, runID) {
 		return res
 	}
 	cancelledAt := time.Now()
 
-	// Phase 3: watch for the target's JobCompleted and for a third assignment.
-	if len(pending) > 0 {
-		p.log.Warn("INVESTIGATION-E3: the third job was assigned before the cancel; the slot verdict cannot be read")
-		return res
-	}
+	// Phase 3: watch for the target's JobCompleted and for an assignment from another run.
 	completedSeen := false
 	var third *scaleset.JobMessage
+	var thirdAfter time.Duration
 	phase, cancel = context.WithTimeout(ctx, p.cfg.SlotWindow)
 	defer cancel()
 	for !completedSeen || third == nil {
@@ -178,15 +213,19 @@ func (p *scalesetProbe) runSlotTest(ctx context.Context, scaleSetID int, sess *s
 			break
 		}
 		for _, j := range jobs {
+			after := time.Since(cancelledAt).Round(time.Millisecond)
 			switch {
 			case j.MessageType == scaleset.MessageTypeJobCompleted && j.JobID == target.JobID:
 				completedSeen = true
 				p.log.Info("INVESTIGATION-E3: target JobCompleted after the force-cancel",
-					"jobId", j.JobID, "result", j.Result, "afterCancel", time.Since(cancelledAt).Round(time.Millisecond).String())
-			case j.MessageType == scaleset.MessageTypeJobAssigned && j.JobID != control.JobID && j.JobID != target.JobID && third == nil:
-				third = &j
-				p.log.Info("INVESTIGATION-E3: third job assigned after the force-cancel",
-					"jobId", j.JobID, "afterCancel", time.Since(cancelledAt).Round(time.Millisecond).String())
+					"jobId", j.JobID, "result", j.Result, "afterCancel", after.String())
+			case j.MessageType == scaleset.MessageTypeJobAssigned && j.WorkflowRunID == target.WorkflowRunID:
+				p.log.Info("INVESTIGATION-E3: the target's run was assigned again under a new job ID",
+					"jobId", j.JobID, "afterCancel", after.String())
+			case otherRun(j) && third == nil:
+				third, thirdAfter = &j, after
+				p.log.Info("INVESTIGATION-E3: third run assigned after the force-cancel",
+					"jobId", j.JobID, "runId", j.WorkflowRunID, "afterCancel", after.String())
 			}
 		}
 	}
@@ -195,12 +234,18 @@ func (p *scalesetProbe) runSlotTest(ctx context.Context, scaleSetID int, sess *s
 	if completedSeen {
 		res.Completed = slotVerdictCompletedSent
 	}
-	switch {
-	case third != nil:
-		res.Slot = slotVerdictFreed
+	if third != nil {
 		if o, r, id, ok := third.RunIdentity(); ok {
 			p.forceCancelSlotRun(ctx, o, r, id)
 		}
+	}
+	switch {
+	case third != nil && thirdAfter <= p.cfg.SlotFreeBound:
+		res.Slot = slotVerdictFreed
+	case third != nil:
+		res.Slot = slotVerdictHeld
+		p.log.Warn("INVESTIGATION-E3: the slot came back only past the bound, as GitHub's own withdrawal would give it",
+			"afterCancel", thirdAfter.String(), "bound", p.cfg.SlotFreeBound)
 	case p.fixtureQueued(ctx, owner, repo):
 		res.Slot = slotVerdictHeld
 		p.log.Warn("INVESTIGATION-E3: a fixture run is still queued; cancel it by hand", "workflow", p.cfg.SlotWorkflow)

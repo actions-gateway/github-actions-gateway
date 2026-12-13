@@ -43,6 +43,9 @@
 //	PROBE_SCALESET_CONTROL_JITCONFIG - File E3 writes the control job's JIT config to.
 //	PROBE_SCALESET_SLOT_WORKFLOW - E3's fixture workflow (default scaleset-slot-probe.yml).
 //	PROBE_SCALESET_SLOT_WINDOW - How long each E3 phase waits (default 15m).
+//	PROBE_SCALESET_SLOT_HOLD   - How long E3 holds the target before cancelling (default 60s).
+//	PROBE_SCALESET_SLOT_FREE_BOUND - How soon after the cancel a third assignment
+//	                             counts as freed by it (default 2m).
 //	PROBE_SCALESET_NAME        - Scale set name (default gag-probe-scaleset).
 //	PROBE_SCALESET_CLEANUP     - "true" to skip the scenario and instead LIST every
 //	                             scale set registered against the scope, then delete
@@ -103,11 +106,15 @@ type scalesetConfig struct {
 	HoldSeconds int
 	// SlotTest runs Investigation E3 (slot.go). ControlJITConfig is where it writes
 	// the control job's runner config, SlotWorkflow names the fixture it checks for
-	// a queued run, and SlotWindow bounds each of its phases.
+	// a queued run, and SlotWindow bounds each of its phases. SlotHold is the
+	// baseline before the cancel; SlotFreeBound is how soon after it a freed slot
+	// must show.
 	SlotTest         bool
 	ControlJITConfig string
 	SlotWorkflow     string
 	SlotWindow       time.Duration
+	SlotHold         time.Duration
+	SlotFreeBound    time.Duration
 	// Cleanup makes the probe only look up the scale set by name and delete
 	// it — the recovery path for a scale set leaked by an interrupted run
 	// (observed live: the admin JWT expired during a long hold, 401-ing the
@@ -189,6 +196,12 @@ func parseScalesetConfig(getenv func(string) string) (scalesetConfig, error) {
 		cfg.SlotWorkflow = "scaleset-slot-probe.yml"
 	}
 	if cfg.SlotWindow, err = parseDurationEnv(getenv, "PROBE_SCALESET_SLOT_WINDOW", 15*time.Minute); err != nil {
+		return scalesetConfig{}, err
+	}
+	if cfg.SlotHold, err = parseDurationEnv(getenv, "PROBE_SCALESET_SLOT_HOLD", time.Minute); err != nil {
+		return scalesetConfig{}, err
+	}
+	if cfg.SlotFreeBound, err = parseDurationEnv(getenv, "PROBE_SCALESET_SLOT_FREE_BOUND", 2*time.Minute); err != nil {
 		return scalesetConfig{}, err
 	}
 	cfg.Cleanup = getenv("PROBE_SCALESET_CLEANUP") == "true"
