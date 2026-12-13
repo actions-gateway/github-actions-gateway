@@ -308,9 +308,9 @@ var _ = Describe("E2E_AGC_WorkerPreemption", Ordered, Serial, Label("multi-node"
 				"a preempted never-started worker's run was never force-cancelled — check the AGC logs "+
 					"for 'force-cancelled the abandoned job's run'")
 		}, 90*time.Second, 2*time.Second).Should(Succeed())
-		// The capacity-gated re-run that follows is pinned by the provisioner's unit tests:
-		// fakegithub does not end a force-cancelled job's scale-set assignment, so no
-		// second worker can be placed here (TODO(Q1484)).
+		// The capacity-gated re-run that follows is pinned by the provisioner's unit tests
+		// only: a second job got no worker here after the force-cancel, for a reason not
+		// yet measured (TODO(Q1484)).
 		concludeRunCancelled(runID)
 		Consistently(func(g Gomega) {
 			g.Expect(rerunCountForRun(runID)+refusedRerunCountForRun(runID)).To(BeZero(),
