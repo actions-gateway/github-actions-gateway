@@ -23,6 +23,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Non-breaking: a pool with failure attribution reissues its attribution certificates once](#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once)
   - [Non-breaking: a direct-egress gateway's GitHub rule moves to its own NetworkPolicy](#non-breaking-a-direct-egress-gateways-github-rule-moves-to-its-own-networkpolicy)
   - [Non-breaking: an abandoned run's capacity wait survives an AGC restart](#non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart)
+  - [Non-breaking: a worker preempted or evicted before it started has its run cancelled, then re-run](#non-breaking-a-worker-preempted-or-evicted-before-it-started-has-its-run-cancelled-then-re-run)
   - [Action required before v2.0.0: v2 is the storage version, and stored objects need rewriting](#action-required-before-v200-v2-is-the-storage-version-and-stored-objects-need-rewriting)
   - [Action required before v2.0.0: a Classic RunnerSet now runs on the scale-set protocol](#action-required-before-v200-a-classic-runnerset-now-runs-on-the-scale-set-protocol)
   - [Action required at v2.0.0: remove the CRDs' conversion webhook before applying them](#action-required-at-v200-remove-the-crds-conversion-webhook-before-applying-them)
@@ -358,6 +359,18 @@ A wait that ends with nothing placed now also emits an `AbandonedRunRerunExpired
 Nothing needs doing.
 
 **Rolling back** to an AGC without the change keeps the `abandoned` key and ignores it, so a wait in progress is lost as before; the entries age out on their own.
+
+### Non-breaking: a worker preempted or evicted before it started has its run cancelled, then re-run
+
+**Who is affected:** scale-set `RunnerSet`s using `priorityTiers` preemption, or on nodes that evict under pressure, whose workers can be lost while still pulling their image.
+
+**What changed.** Such a worker ran no job, so its run was still in progress, and the immediate re-run it used to get was refused.
+It now takes the never-started handling a reaped or node-lost worker already gets: the run is force-cancelled at once and re-run once the set places a worker again (Q1230).
+Where an idle worker of the set can still take its job, or another job of its run is running, the run is not cancelled.
+
+**What you will see.** These losses move from `actions_gateway_eviction_retries_total{cause="preemption"}` or `{cause="eviction"}` to `actions_gateway_abandoned_run_force_cancels_total` and `eviction_retries_total{cause="abandoned"}`.
+A worker that started its job is recovered exactly as before.
+Nothing needs doing.
 
 ### Action required before `v2.0.0`: `v2` is the storage version, and stored objects need rewriting
 
