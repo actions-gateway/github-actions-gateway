@@ -258,7 +258,7 @@ If it keeps counting it, each abandoned force-cancel uses up one slot of a capac
 
 | Phase | Job | Read |
 |---|---|---|
-| Control | The first assignment, run by a real runner from the JIT config the probe writes | Its `JobCompleted` must arrive, or every verdict is `INCONCLUSIVE` |
+| Control | The first assignment, run by a real runner from the JIT config the probe writes | Its `JobCompleted` must arrive with result `succeeded`, or every verdict is `INCONCLUSIVE`; a second assignment while it holds the only slot means capacity is not 1, and the slot verdict is `INCONCLUSIVE` |
 | Target | The next assignment, given a JIT config and no runner as the AGC leaves a never-started worker's job, then held 60 seconds before the force-cancel | A third run assigned during the hold makes every slot verdict `INCONCLUSIVE`, since the target never held the slot; after the cancel, whether a `JobCompleted` for it arrives, and how long after |
 | Third | The next assignment from a run other than the control's and the target's | `SLOT-FREED` if it arrives within two minutes of the cancel; `SLOT-HELD` if it arrives later, or not at all while a fixture run is still queued |
 

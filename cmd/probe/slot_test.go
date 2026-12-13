@@ -281,6 +281,25 @@ func runSlotProbe(t *testing.T, queued int, msgs ...[]scaleset.JobMessage) (stri
 	return logs.String(), rest
 }
 
+// TestSlotProbe_AWithdrawnControlIsNotAControl: a control GitHub withdrew before a
+// runner took it completes canceled, which shows no runner ran anything.
+func TestSlotProbe_AWithdrawnControlIsNotAControl(t *testing.T) {
+	logs, rest := runSlotProbe(t, 1,
+		assigned("control", 1), completed("control", "canceled"), assigned("target", 2))
+	requireVerdicts(t, logs, slotVerdictInconclusive, slotVerdictInconclusive, slotVerdictInconclusive)
+	if got := rest.cancels(); len(got) != 0 {
+		t.Errorf("force-cancelled runs = %v, want none", got)
+	}
+}
+
+// TestSlotProbe_AboveCapacityHasNoSlotVerdict: a second assignment while the control
+// held the only slot shows capacity is not 1, so no slot verdict can be read.
+func TestSlotProbe_AboveCapacityHasNoSlotVerdict(t *testing.T) {
+	logs, _ := runSlotProbe(t, 1,
+		assigned("control", 1), assigned("target", 2), completed("control", "succeeded"))
+	requireVerdicts(t, logs, slotVerdictControlOK, slotVerdictCompletedNotSent, slotVerdictInconclusive)
+}
+
 func TestSlotProbe_WritesTheControlJITConfig(t *testing.T) {
 	srv := newScalesetStub(t)
 	srv.SeedMessage(assigned("control", 1))

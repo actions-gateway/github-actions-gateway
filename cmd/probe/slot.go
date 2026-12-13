@@ -21,6 +21,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/actions-gateway/github-actions-gateway/githubapp"
@@ -99,7 +100,7 @@ func (p *scalesetProbe) runSlotTest(ctx context.Context, scaleSetID int, sess *s
 
 	// Phase 1: the control job, run by a real runner, must reach JobCompleted.
 	phase, cancel := context.WithTimeout(ctx, p.cfg.SlotWindow)
-	controlDone := false
+	controlDone, aboveCapacity := false, false
 	for !controlDone {
 		jobs := q.next(phase)
 		if jobs == nil {
@@ -118,10 +119,17 @@ func (p *scalesetProbe) runSlotTest(ctx context.Context, scaleSetID int, sess *s
 				}
 			case j.MessageType == scaleset.MessageTypeJobAssigned:
 				p.log.Warn("INVESTIGATION-E3: ABOVE-CAPACITY — a second job was assigned while the control "+
-					"held the only advertised slot", "jobId", j.JobID)
+					"held the only advertised slot, so capacity is not 1 and the slot verdict cannot be read",
+					"jobId", j.JobID)
+				aboveCapacity = true
 				pending = append(pending, j)
 			case j.MessageType == scaleset.MessageTypeJobCompleted && control != nil && j.JobID == control.JobID:
 				p.log.Info("INVESTIGATION-E3: control JobCompleted", "jobId", j.JobID, "result", j.Result)
+				if !strings.EqualFold(j.Result, "succeeded") {
+					p.log.Warn("INVESTIGATION-E3: the control did not succeed, so no runner is shown to have run it")
+					cancel()
+					return res
+				}
 				controlDone = true
 			}
 		}
@@ -240,6 +248,8 @@ func (p *scalesetProbe) runSlotTest(ctx context.Context, scaleSetID int, sess *s
 		}
 	}
 	switch {
+	case aboveCapacity:
+		p.log.Warn("INVESTIGATION-E3: no slot verdict, since a job was assigned above capacity")
 	case third != nil && thirdAfter <= p.cfg.SlotFreeBound:
 		res.Slot = slotVerdictFreed
 	case third != nil:
