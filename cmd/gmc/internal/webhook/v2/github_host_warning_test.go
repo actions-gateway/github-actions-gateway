@@ -170,6 +170,16 @@ func TestRunnerSetWebhook_GitHubHostWarning(t *testing.T) {
 		require.NoError(t, err)
 		assert.Empty(t, warnings)
 	})
+	t.Run("ungranted shared proxy", func(t *testing.T) {
+		shared := fqdnProxy("provider", "shared")
+		shared.Spec.Sharing = &agcv2.ProxySharing{AllowedNamespaces: []string{"someone-else"}}
+		rs := scaleSetRS("rs", "team-a", "gw", "linux")
+		rs.Spec.ProxyRef = &agcv2.ProxyObjectRef{Name: "shared", Namespace: "provider"}
+		v := &RunnerSetCustomValidator{reader: fakeReader(t, gw, shared)}
+		warnings, err := v.ValidateCreate(ctx, rs)
+		require.NoError(t, err)
+		assert.Empty(t, warnings)
+	})
 	t.Run("missing gateway", func(t *testing.T) {
 		v := &RunnerSetCustomValidator{reader: fakeReader(t, fqdnProxy("team-a", "default-ep"))}
 		warnings, err := v.ValidateCreate(ctx, scaleSetRS("rs", "team-a", "gw", "linux"))
