@@ -83,6 +83,7 @@ func (f *orphanFixture) startAGC(t *testing.T) func() {
 	stop := startRunnerSetReconcilerWithScaleSet(t, f.srv, func(p *provisioner.Provisioner) {
 		p.GitHubAPIURL = f.gitHub.URL
 		p.HTTPClient = f.gitHub.Client()
+		p.AbandonedRerunSweepInterval = 100 * time.Millisecond
 	})
 	require.Eventually(t, func() bool {
 		id, ok := f.srv.ScaleSetIDByName(f.label)

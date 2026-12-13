@@ -153,6 +153,8 @@ func startRunnerSetReconcilerWithScaleSetClients(t *testing.T, clients scaleSetC
 		tweak(r)
 	}
 	require.NoError(t, r.SetupWithManager(mgr))
+	// main.go wires it too: its tick releases parked re-runs.
+	require.NoError(t, mgr.Add(provisioner.NewAbandonedRerunSweeper(p)))
 
 	mgrDone := make(chan struct{})
 	go func() { defer close(mgrDone); _ = mgr.Start(mgrCtx) }()
@@ -455,6 +457,7 @@ func TestV2_RunnerSet_ScaleSet_EvictedWorkerTriggersRerun(t *testing.T) {
 	startRunnerSetReconcilerWithScaleSet(t, srv, func(p *provisioner.Provisioner) {
 		p.GitHubAPIURL = fakeGitHub.URL
 		p.HTTPClient = fakeGitHub.Client()
+		p.AbandonedRerunSweepInterval = 100 * time.Millisecond
 	})
 
 	var ssID int
