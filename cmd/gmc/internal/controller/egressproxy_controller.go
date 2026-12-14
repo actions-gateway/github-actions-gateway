@@ -51,6 +51,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
+	"sigs.k8s.io/controller-runtime/pkg/source"
 )
 
 // EgressProxyReconciler reconciles a v2 EgressProxy into a standalone proxy
@@ -122,18 +123,19 @@ func (r *EgressProxyReconciler) nowFunc() func() time.Time {
 }
 
 // Reconcile drives an EgressProxy toward its desired proxy pool. EgressProxy uses
-// no finalizer (§H.8), so deletion is handled by owner-reference garbage collection
-// of the children; a delete in flight simply returns without re-provisioning.
+// no finalizer (§H.8): owner-reference garbage collection removes its children,
+// and a pool that is gone or being deleted has its consumer projections withdrawn.
 func (r *EgressProxyReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	var ep gmcv2.EgressProxy
 	if err := r.Get(ctx, req.NamespacedName, &ep); err != nil {
-		return ctrl.Result{}, client.IgnoreNotFound(err)
+		if apierrors.IsNotFound(err) {
+			return ctrl.Result{}, r.withdrawProjections(ctx, req.NamespacedName)
+		}
+		return ctrl.Result{}, err
 	}
 
-	// No finalizer: children carry an owner reference and are GC'd by the
-	// apiserver. Do not re-provision an object that is being deleted.
 	if !ep.DeletionTimestamp.IsZero() {
-		return ctrl.Result{}, nil
+		return ctrl.Result{}, r.withdrawProjections(ctx, req.NamespacedName)
 	}
 
 	var githubCIDRs []net.IPNet
@@ -756,6 +758,7 @@ func (r *EgressProxyReconciler) SetupWithManager(mgr ctrl.Manager) error {
 			handler.EnqueueRequestsFromMapFunc(r.referrerToEgressProxies),
 			builder.WithPredicates(predicate.GenerationChangedPredicate{}),
 		).
+		WatchesRawSource(source.Func(r.requeueProjectedPools)).
 		Named("egressproxy")
 	return b.Complete(r)
 }

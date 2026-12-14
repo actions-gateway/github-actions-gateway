@@ -26,8 +26,9 @@ import (
 
 // startEgressProxyAsServiceAccount runs the EgressProxy reconciler and the tenant
 // Secret access reconciler as the GMC ServiceAccount, with the production Secret
-// cache bypass, so every Secret call the pool makes meets the shipped RBAC.
-func startEgressProxyAsServiceAccount(t *testing.T) {
+// cache bypass, so every Secret call the pool makes meets the shipped RBAC. The
+// returned cancel stops the manager, and done closes once it has stopped.
+func startEgressProxyAsServiceAccount(t *testing.T) (cancel context.CancelFunc, done <-chan struct{}) {
 	t.Helper()
 	mgrCtx, mgrCancel := context.WithCancel(ctx)
 	t.Cleanup(mgrCancel)
@@ -64,7 +65,12 @@ func startEgressProxyAsServiceAccount(t *testing.T) {
 		Recorder:   mgr.GetEventRecorder("egressproxy-controller"),
 	}).SetupWithManager(mgr))
 
-	go func() { _ = mgr.Start(mgrCtx) }()
+	stopped := make(chan struct{})
+	go func() {
+		defer close(stopped)
+		_ = mgr.Start(mgrCtx)
+	}()
+	return mgrCancel, stopped
 }
 
 // markPoolRolledOut reports the pool Deployment's current template as fully

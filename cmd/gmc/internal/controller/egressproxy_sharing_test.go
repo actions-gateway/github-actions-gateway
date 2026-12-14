@@ -239,6 +239,28 @@ func TestReconcileProxyShares_RevokedGrantIsPruned(t *testing.T) {
 	}
 }
 
+// A tenant can label any ConfigMap in its namespace as a pool's share; the prune
+// deletes only one at the name the GMC writes.
+func TestPruneProxyShares_KeepsALabelledConfigMapAtAnotherName(t *testing.T) {
+	ctx := context.Background()
+	ep := proxyWithSharing("provider", "pool", "team-a")
+	labels := map[string]string{labelShareManaged: "true", labelShareProxyNS: "provider", labelShareProxyNam: "pool"}
+	own := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Namespace: "team-a", Name: proxyShareConfigMapName("provider", "pool"), Labels: labels}}
+	planted := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Namespace: "team-a", Name: "app-config", Labels: labels}}
+	c := fake.NewClientBuilder().WithScheme(shareTestScheme(t)).WithObjects(own, planted).Build()
+	r := &EgressProxyReconciler{Client: c}
+
+	if err := r.pruneProxyShares(ctx, ep, nil); err != nil {
+		t.Fatalf("prune: %v", err)
+	}
+	if err := c.Get(ctx, client.ObjectKeyFromObject(own), &corev1.ConfigMap{}); !apierrors.IsNotFound(err) {
+		t.Errorf("the pool's own projection survived the prune (err=%v)", err)
+	}
+	if err := c.Get(ctx, client.ObjectKeyFromObject(planted), &corev1.ConfigMap{}); err != nil {
+		t.Errorf("the prune deleted a ConfigMap the GMC did not name: %v", err)
+	}
+}
+
 // gmc-tenant-resource-guard denies a projection into a namespace that is not a
 // marked tenant. That denial is reported, and must not stop the same reconcile
 // withdrawing a share another namespace has lost.

@@ -1166,6 +1166,9 @@ kubectl get deployment -n <pool-namespace> <pool>-proxy \
   -o jsonpath='{.metadata.annotations.actions-gateway\.com/attribution-held-until}'
 ```
 
+**Deleting the pool holds nothing.** The GMC deletes the ConfigMap and empties the client certificate and key in the Secret, which stays because the GMC holds no Secret `delete` in tenant namespaces.
+If the GMC was down when the pool went, it does this on its next start.
+
 Removing the namespace from `spec.sharing.allowedNamespaces` is different: it refuses the namespace on every port at once, so running jobs lose the pool.
 A job outliving its `maxWorkerLifetime` (one whose template sets a longer `activeDeadlineSeconds`, or whose RunnerSet sets `0s`) loses its new connections when the hold ends.
 

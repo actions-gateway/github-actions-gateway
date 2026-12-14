@@ -726,6 +726,8 @@ A per-grant `Role` plus an uncached read preserves least privilege but loses the
 So the CA ConfigMap this section already mandates carries the decision as well as the trust material: **its presence is the grant**, and its data holds the proxy's Service DNS name and port.
 The AGC reads it from its own namespace, resolves nothing across a boundary, and fails closed when it is absent.
 Revoking a grant deletes it.
+Deleting the pool deletes it too, along with any attribution projection, whose client key the GMC blanks: a projection carries no owner reference, since one cannot cross namespaces, so the reconcile of a pool that is gone withdraws them by label.
+A pool deleted while the GMC is down is found from those labels when the GMC next starts, which keeps [§H.8](#h8-ownership-gc-and-deletion)'s no-finalizer rule.
 That is one mechanism doing two jobs rather than a second mechanism invented for the purpose.
 
 The GMC's egress rules toward a remote proxy also skip any reference the provider has not consented to.

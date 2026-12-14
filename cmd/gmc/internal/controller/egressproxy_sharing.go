@@ -14,8 +14,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/actions-gateway/github-actions-gateway/api/apinames"
 	gmcv2 "github.com/actions-gateway/github-actions-gateway/api/v2"
@@ -23,8 +25,10 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/client-go/util/workqueue"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 )
 
 const (
@@ -370,7 +374,9 @@ func (r *EgressProxyReconciler) pruneProxyShares(ctx context.Context, ep *gmcv2.
 	}
 	for i := range existing.Items {
 		cm := &existing.Items[i]
-		if slices.Contains(keep, cm.Namespace) {
+		// The labels are settable by any tenant, so only the name the GMC writes
+		// marks a projection as this pool's.
+		if slices.Contains(keep, cm.Namespace) || cm.Name != proxyShareConfigMapName(ep.Namespace, ep.Name) {
 			continue
 		}
 		if err := r.Delete(ctx, cm); err != nil && !apierrors.IsNotFound(err) {
@@ -378,4 +384,63 @@ func (r *EgressProxyReconciler) pruneProxyShares(ctx context.Context, ep *gmcv2.
 		}
 	}
 	return nil
+}
+
+// withdrawProjections removes a pool's share and attribution projections from
+// every consumer namespace and blanks its client certificates, for a pool that is
+// gone or being deleted. Garbage collection never reaches them, as they carry no
+// owner reference.
+func (r *EgressProxyReconciler) withdrawProjections(ctx context.Context, pool types.NamespacedName) error {
+	gone := &gmcv2.EgressProxy{ObjectMeta: metav1.ObjectMeta{Namespace: pool.Namespace, Name: pool.Name}}
+	failed, err := r.reconcileAttributionProjections(ctx, gone, nil, nil, false, nil)
+	if err != nil {
+		failed = append(failed, err)
+	}
+	if err := r.pruneProxyShares(ctx, gone, nil); err != nil {
+		failed = append(failed, err)
+	}
+	return errors.Join(failed...)
+}
+
+// requeueProjectedPools queues, once at start, every pool a projection names, so
+// a pool deleted while the GMC was down, with no referrer left to requeue it, still
+// has its projections withdrawn. It is a source.Func, so it must not block.
+func (r *EgressProxyReconciler) requeueProjectedPools(ctx context.Context, q workqueue.TypedRateLimitingInterface[reconcile.Request]) error {
+	go func() {
+		for {
+			pools, err := r.projectedPools(ctx)
+			if err == nil {
+				for _, pool := range pools {
+					q.Add(reconcile.Request{NamespacedName: pool})
+				}
+				return
+			}
+			logf.FromContext(ctx).Error(err, "list projections to requeue the pools they name")
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(30 * time.Second):
+			}
+		}
+	}()
+	return nil
+}
+
+// projectedPools lists every pool named by a share or attribution projection in
+// any namespace.
+func (r *EgressProxyReconciler) projectedPools(ctx context.Context) ([]types.NamespacedName, error) {
+	pools := map[types.NamespacedName]bool{}
+	for _, managed := range []string{labelShareManaged, labelAttributionManaged} {
+		var cms corev1.ConfigMapList
+		if err := r.shareReader().List(ctx, &cms, client.MatchingLabels{managed: "true"}); err != nil {
+			return nil, err
+		}
+		for i := range cms.Items {
+			pool := types.NamespacedName{Namespace: cms.Items[i].Labels[labelShareProxyNS], Name: cms.Items[i].Labels[labelShareProxyNam]}
+			if pool.Namespace != "" && pool.Name != "" {
+				pools[pool] = true
+			}
+		}
+	}
+	return slices.Collect(maps.Keys(pools)), nil
 }

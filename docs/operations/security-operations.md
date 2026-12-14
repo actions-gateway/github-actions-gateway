@@ -1191,6 +1191,7 @@ The same limit reaches the [per-connection egress audit](#per-connection-egress-
 **Only the public certificate crosses the boundary.** The GMC copies the proxy's certificate into each granted namespace as a ConfigMap named `proxy-share-<provider-namespace>-<proxy-name>`.
 The private key stays in the provider namespace.
 That ConfigMap is GMC-owned: do not edit or delete it, and do not create one by hand expecting it to grant access, since the GMC reconciles it back.
+Deleting the `EgressProxy` deletes it from every consumer namespace, as withdrawing the grant does; if the GMC was down at the time, it does this on its next start.
 
 **Two pools can derive one name.** The name joins the namespace and the proxy name with `-`, so `team-a-b`/`c` and `team-a`/`b-c` both project `proxy-share-team-a-b-c`, and a consumer granted by both can hold only one of them.
 The pool that wrote it first keeps it; the other skips that consumer and records a `ProjectionNameCollision` Warning Event on its `EgressProxy`, and the consumer's reference to it fails closed with `ProxyShareNotGranted`: a `RunnerSet`'s message names the pool that holds the name, and a gateway's `defaultProxyRef` keeps reporting that the certificate "has not yet been projected here".
