@@ -178,6 +178,7 @@ nav:
   - Why GAG: why-gag.md
   - Alternatives: alternatives.md
   - Worker isolation: worker-isolation.md
+  - OOM reporter: oom-reporter.md
   - Features: features.md
   - Demo: demo.md
   - Get started: getting-started.md

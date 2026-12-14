@@ -5,7 +5,7 @@
 A container killed for memory reads `OOMKilled`, whichever limit ran out: its own, its pod's, or the one all of a node's pods share.
 A kill for the node's own memory is expected to read the same, though none has been reproduced.
 The oom-reporter says which one, as a condition on the pod and an Event beside it.
-It is a chart of its own, `oom-reporter`, and needs nothing of the gateway's.
+It is a chart of its own, `oom-reporter`, and needs nothing of the gateway's; [its own page](../oom-reporter.md) introduces it to someone who does not run the gateway.
 
 It names the limit, and not whose memory filled it.
 A job and its neighbours can each fill the limit the node's pods share, so `PodsLimit` on a runner says where to look, and not that the job is to blame.
