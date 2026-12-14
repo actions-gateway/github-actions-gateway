@@ -3524,6 +3524,13 @@ So the pod's <code>.local</code> alone does not mean a pod-level limit, and only
 <p>The last is one reading, of a limit put on the slice above the pods' root for a few seconds.
 Nothing has filled a node: Q1316's R2 lost it, and <a href="../q1316-dogfood-reproduction/#the-second-run">its second run</a> drops that fill and reads a kill at <code>kubepods</code>' limit.
 Its R8 cannot show the second row, because <code>privileged-dind</code>'s pod cap has room above the runner's limit (computed, not run).</p>
+<p><strong>Which pods' limit.</strong> <code>PodsLimit</code> covers two cgroups, the pods' root and the QoS slice the pod is in, and on a default node only the first has a limit.
+The kubelet writes a <code>memory.max</code> on the <code>burstable</code> and <code>besteffort</code> slices only under its <code>QOSReserved</code> feature gate with <code>qosReserved</code> memory set (read, <code>qos_container_manager_linux.go</code> and <code>kube_features.go</code> at v1.36.1, where the gate is alpha and off); <code>MemoryQoS</code> writes only <code>memory.min</code> and <code>memory.low</code> there, which kill nothing.
+A default kind node read <code>memory.max</code> <code>max</code> on both slices, and its pods' root 16,745,533,440 bytes (measured, <code>kindest/node:v1.36.1</code>, 2026-12-13).</p>
+<p>With the gate on and <code>qosReserved: {memory: "100%"}</code>, a <code>Guaranteed</code> pod requesting 14Gi cut the <code>burstable</code> slice to 1,660,719,104 bytes, and a <code>Burstable</code> pod filling it by one process was killed there.
+The slice's <code>memory.events.local</code> rose to <code>oom 1</code>, the pods' root's stayed at <code>oom 0</code>, and the root counted it only in its hierarchical <code>memory.events</code>; the kernel's <code>oom_memcg</code> named the <code>burstable</code> slice (measured, a kind cluster on the same image, 2026-12-13).
+So both the counters and the kernel's line tell the two apart, and the reason does not: the AGC acts on them alike, and splitting it would add a reason for a limit that only an alpha gate makes.
+The words say the class's limit exists only under that gate.</p>
 <p><strong>Which container.</strong> A pod-level rise does not say, and containerd marks a container <code>OOMKilled</code> for an earlier nested kill too (measured on local nodes, Q1395), so a status alone would give a later SIGKILL the nested kill's answer.
 Two things narrow it:</p>
 <ul>

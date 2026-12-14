@@ -3033,7 +3033,7 @@ Which of them dies is the kernel's pick, process by process: on a GKE node, a po
 </tr>
 <tr>
 <td><code>PodsLimit</code></td>
-<td>The limit all of the node's pods share, or that of the pod's QoS class</td>
+<td>The limit all of the node's pods share, or, where the kubelet's alpha <code>QOSReserved</code> feature gate sets one, that of the pods of the pod's QoS class</td>
 </tr>
 <tr>
 <td><code>SliceLimit</code></td>
@@ -3057,6 +3057,7 @@ Which of them dies is the kernel's pick, process by process: on a GKE node, a po
 </tr>
 </tbody>
 </table>
+<p>A QoS class's limit is one the kubelet sets only with its alpha <code>QOSReserved</code> feature gate on and <code>qosReserved</code> memory configured, both off by default; without them both class cgroups have no memory limit, so on a default node every <code>PodsLimit</code> is the limit all pods share (<a href="../../plan/q1403-oom-kill-reporter/#the-rule">measured on kind</a>).</p>
 <p>With <a href="#the-kernel-log-as-an-option">the kernel log</a> on, the same limits can also read <code>LogContainerLimit</code>, <code>LogPodLimit</code>, <code>LogPodsLimit</code>, <code>LogSliceLimit</code>, <code>LogNodeLimit</code> and <code>LogAbovePodsLimit</code>.</p>
 <p>Only the kernel log places memory above the pods.
 The counters see only that it ran out above them, and read <code>AbovePodsLimit</code>; the kernel's line for the same kill names the cgroup whose limit ran out, <code>SliceLimit</code>, or no cgroup where the node's memory ran out, <code>NodeLimit</code>.
