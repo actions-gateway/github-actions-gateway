@@ -394,7 +394,7 @@ The kubelet's `GetContainerOOMScoreAdjust` *(read, `pkg/kubelet/qos/policy.go`)*
 `IsNodeCriticalPod` *(read, `pkg/kubelet/types/pod_update.go`)* is a priority of at least 2,000,000,000 and the class name `system-node-critical`, so priority reaches the score through that one name and no other class.
 Both functions read the same at `v1.36.6`, the minor GKE's nodes ran in Q1475.
 
-The chart as first built gave the agent a 64Mi request, its log reader 32Mi, and no class: 996 and 998 on a node of 15,969 MiB *(measured, kind, `/proc/<pid>/oom_score_adj`)*, above any pod that requests more.
+The chart as first built gave the agent a 64Mi request, its log reader 32Mi, and no class: 996 and 998 on a kind node whose host has 15,969 MiB *(measured, kind, `/proc/<pid>/oom_score_adj`)*, above any pod that requests more.
 A pod requesting 256Mi that filled the pods' limit from 4 MiB processes had both killed before it was, and its own kill read `LogPodsLimit` *(measured, kind, 2026-12-13)*.
 On GKE they read the same 996 and 998, and three fills of twelve processes killed both before the runner each time ([Q1475's run](q1475-node-fill-split.md#what-else-died-and-what-the-reporter-lost)).
 

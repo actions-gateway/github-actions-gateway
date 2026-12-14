@@ -96,7 +96,7 @@ No other PriorityClass does this: a class of your own changes which pods the sch
 The [chart's README](https://github.com/actions-gateway/github-actions-gateway/blob/main/charts/oom-reporter/README.md#why-the-agent-is-node-critical) has each setting beside what it changes, and what to set where a cluster refuses the class.
 
 **The chart of `v2.1.0`** runs the agent with a request of 64Mi, its log reader with 32Mi, and no class.
-On a 16 GiB node those are 996 and 998, above any job that requested more, so a fill of small processes kills both before it kills the job.
+On a node reporting 15.6 GiB, as a 16 GB machine does, those are 996 and 998, above any job that requested more, so a fill of small processes kills both before it kills the job.
 The agent restarts, and a kill made while it was down is one the counters cannot place:
 
 | `kernelLog.enabled` | What the job's kill reads |
@@ -125,7 +125,7 @@ kubectl apply -f - <<'YAML'
 apiVersion: v1
 kind: ResourceQuota
 metadata:
-  name: oom-reporter-critical-pods
+  name: critical-pods-by-hand
   namespace: oom-reporter
 spec:
   hard:
@@ -138,7 +138,7 @@ spec:
 YAML
 ```
 
-Delete that quota before upgrading to a chart that makes its own under the same name, or Helm refuses to adopt it.
+Its name is not the one a later chart gives its own quota, so an upgrade needs nothing done first; delete this one after it.
 
 ## Installing it
 

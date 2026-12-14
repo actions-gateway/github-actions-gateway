@@ -1415,7 +1415,7 @@ An agent pod can now preempt another pod on a node with no room for its requests
 
 **What to do.** Nothing on most clusters.
 Where a policy of your own refuses the system classes outside `kube-system`, the DaemonSet's pods are refused, and an upgrade with `--rollback-on-failure` rolls back: allow the release's namespace, or set `agent.priorityClassName=""` and make the agent's pod `Guaranteed` as the [chart's README](https://github.com/actions-gateway/github-actions-gateway/blob/main/charts/oom-reporter/README.md#why-the-agent-is-node-critical) says.
-Where you made a quota of that name by hand, delete it first.
+A quota you made by hand under another name can stay through the upgrade and be deleted after it; one named `<release>-critical-pods` has to go first, since Helm does not take over an object it did not make.
 
 **Rolling back** the chart returns the agent to no class and removes the quota.
 

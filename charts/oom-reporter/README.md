@@ -107,7 +107,7 @@ Delete the `oom-report-` ConfigMaps before it, and the controller makes them aga
 
 When a node's pods fill the memory they share, the kernel kills the process with the highest score: its resident memory, plus its `oom_score_adj` thousandths of that limit.
 The kubelet sets `oom_score_adj` from a pod's QoS class and not from its priority, with one exception: a pod whose class is `system-node-critical`, by that name, gets the −997 of a `Guaranteed` pod.
-A `Burstable` container gets 1000 less a thousand times its memory request over the node's memory, so one that requests 64Mi on a 16 GiB node gets 996, and is killed before any job that requested more.
+A `Burstable` container gets 1000 less a thousand times its memory request over the node's memory, so one that requests 64Mi on a node reporting 15.6 GiB, as a 16 GB machine does, gets 996, and is killed before any job that requested more.
 
 That was the agent in `v2.1.0`: when a pod of many small processes filled a node, the kernel killed the agent and its log reader before it killed the job's runner, and the runner's kill read `LogPodsLimit` or `Unknown` where it would have read `PodsLimit`.
 With `agent.priorityClassName: system-node-critical`, both of the agent's containers are the last of the node's pods' processes to be killed.
