@@ -5408,7 +5408,7 @@ The <code>EgressProxy</code> is a tenant-authorable CR, so a tenant may <em>requ
 <li><code>--allowed-egress-fqdns</code> (chart: <code>allowedEgressFQDNs</code>) — permitted FQDN <strong>suffixes</strong>.
   A request matches if it equals or is a subdomain of an entry (allowing <code>golang.org</code> permits <code>proxy.golang.org</code>).
   Gates <code>EgressProxy.spec.destinationFQDNs</code>, and the <code>githubURL</code> host of every gateway that uses the proxy.
-  The second is not checked at admission: the GMC leaves an uncovered host out of the policy it emits and names it on the pool's <code>GitHubEgressIncomplete</code> condition.</li>
+  The second is warned at admission and never rejected: the GMC leaves an uncovered host out of the policy it emits and names it on the pool's <code>GitHubEgressIncomplete</code> condition, and applying the <code>ActionsGateway</code> or <code>RunnerSet</code> that binds it returns a warning naming the host.</li>
 <li><code>--allowed-egress-cidrs</code> (chart: <code>allowedEgressCIDRs</code>) — permitted IP ranges.
   A request matches by <strong>subnet containment</strong> (allowing <code>10.0.0.0/8</code> permits a requested <code>10.1.0.0/16</code>).
   Gates <code>EgressProxy.spec.destinationCIDRs</code>.</li>

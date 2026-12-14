@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1334/">
+        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1470/">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>Warn at admission when a gateway's GitHub host is not allowlisted - GitHub Actions Gateway</title>
+        <title>Egress allowlist remedies name a ConfigMap watch that does not exist - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#warn-at-admission-when-a-gateways-github-host-is-not-allowlisted" class="md-skip">
+        <a href="#egress-allowlist-remedies-name-a-configmap-watch-that-does-not-exist" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Warn at admission when a gateway's GitHub host is not allowlisted
+              Egress allowlist remedies name a ConfigMap watch that does not exist
             
           </span>
         </div>
@@ -2733,15 +2733,18 @@
   
 
 
-<h1 id="warn-at-admission-when-a-gateways-github-host-is-not-allowlisted">Warn at admission when a gateway's GitHub host is not allowlisted<a class="headerlink" href="#warn-at-admission-when-a-gateways-github-host-is-not-allowlisted" title="Permanent link">&para;</a></h1>
-<p><strong>An FQDN-mode EgressProxy leaves a referrer's GitHub Enterprise Server (GHES) host out of its policy until the platform allowlists it, and the tenant learns that only from a condition on the EgressProxy.</strong> The reconciler sets <code>GitHubEgressIncomplete=True</code> with reason <code>GitHubHostNotAllowlisted</code>, but <code>kubectl apply</code> of the gateway or the RunnerSet returns clean.
-An admission warning on the ActionsGateway and RunnerSet webhooks would say so at apply time: the bound pool is in an FQDN mode, the gateway's host is neither public GitHub nor covered by the platform egress allowlist, and a platform admin has to add it.</p>
-<p>It is a warning and not a rejection for two reasons.
-The allowlist's ConfigMap half and the proxy binding both change after admission, so the reconciler is the enforcement point whatever admission says.
-A rejection is also a stricter admission rule, which needs a major, where a warning can ship in any minor.</p>
-<p>The two webhooks hold no reference to <code>EgressDestinationAllowlist</code>, so the change includes wiring it into both validators.
-How often a tenant applies a GHES gateway before the platform allowlists its host is unmeasured, and no report of the confusion exists, which is why this row is unscheduled.</p>
-<p><strong>Done when</strong> applying a gateway or RunnerSet that binds an FQDN-mode pool with an uncovered host returns a warning naming the host and the fix, an unchanged stored object is warned the same way and never refused, and <code>troubleshooting.md</code> quotes the warning.</p>
+<h1 id="egress-allowlist-remedies-name-a-configmap-watch-that-does-not-exist">Egress allowlist remedies name a ConfigMap watch that does not exist<a class="headerlink" href="#egress-allowlist-remedies-name-a-configmap-watch-that-does-not-exist" title="Permanent link">&para;</a></h1>
+<p><strong>Three messages a tenant or platform admin acts on send them to a "watched ConfigMap" for the egress allowlist, which <code>v2.0.0</code> removed (Q1353, <code>f3ef28e5c</code>).</strong> The allowlist is built once from <code>--allowed-egress-fqdns</code> and <code>--allowed-egress-cidrs</code> at GMC start and has no setter (<code>cmd/gmc/internal/allowlist/egressdestination.go:13:--allowed-egress-fqdns / --allowed-egress-cidrs flags, so it is read without a</code>), so the flag is the only remedy.</p>
+<p>The three, read with <code>git grep -n -i "watched ConfigMap\|allowlist ConfigMap"</code> at <code>09160d201</code>:</p>
+<ul>
+<li><code>cmd/gmc/internal/webhook/v2/egressproxy_webhook.go:53:(set by the GMC --allowed-egress-fqdns flag / its watched ConfigMap; empty forbids all non-GitHub destinations)</code>, the <code>destinationFQDNs</code> rejection.</li>
+<li><code>cmd/gmc/internal/webhook/v2/egressproxy_webhook.go:65:(set by the GMC --allowed-egress-cidrs flag / its watched ConfigMap; empty forbids all non-GitHub destinations)</code>, the <code>destinationCIDRs</code> rejection.</li>
+<li><code>cmd/gmc/internal/controller/egressproxy_referrers.go:236:"to the GMC --allowed-egress-fqdns flag or the watched allowlist ConfigMap",</code> in the <code>GitHubHostNotAllowlisted</code> condition message, which <code>egressproxy_referrers_test.go</code> and the FQDN envtest pin only by the flag substring.</li>
+</ul>
+<p>The same claim sits in comments at <code>cmd/gmc/cmd/config.go:92:webhook reads it and the ConfigMap watch augments it.</code> and <code>cmd/gmc/internal/webhook/v2/egressproxy_webhook.go:44:--allowed-egress-cidrs allowlist (plus its watched ConfigMap) decides what is</code>, and in <code>docs/operations/upgrade.md:812:or the watched allowlist ConfigMap covers it.</code> inside the <code>v2.0.0</code> notes, whose own line 833 says the ConfigMap is removed.
+The admission warning on the ActionsGateway and RunnerSet webhooks names the flag alone.</p>
+<p>Q1337 describes a wait on that ConfigMap's first read (<code>awaitEgressAllowlistConfigMap</code>); <code>git log -S awaitEgressAllowlistConfigMap</code> shows <code>f3ef28e5c</code> removed it, so that row is moot.</p>
+<p><strong>Done when</strong> the three messages and both comments name only the flag, a test asserts each message does not mention a ConfigMap, and the <code>v2.0.0</code> upgrade note no longer offers the ConfigMap as a current remedy.</p>
 
 
 

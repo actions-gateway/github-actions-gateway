@@ -4654,14 +4654,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>**The cache server and the registry mirrors GAG ships can still land beside a worker, where a worker that escapes its container can write …</td>
 </tr>
 <tr>
-<td><a href="Q1334/">Q1334</a></td>
-<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/internal/webhook/v2/actionsgateway_webhook.go">Warn at admission when a gateway's GitHub host is not allowlisted</a></td>
-<td><code>feature</code> <code>2.2-gate</code></td>
-<td>🔲</td>
-<td>S</td>
-<td>**An FQDN-mode EgressProxy leaves a referrer's GitHub Enterprise Server (GHES) host out of its policy until the platform allowlists it, and …</td>
-</tr>
-<tr>
 <td><a href="Q1337/">Q1337</a></td>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/cmd/wiring.go">Allowlist ConfigMap wait starts before the manager, not at cache sync</a></td>
 <td><code>bug</code></td>
@@ -4988,6 +4980,14 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>💤</td>
 <td>M</td>
 <td><strong>Decision:</strong> a major release that may break Event reasons (v3) is being planned.</td>
+</tr>
+<tr>
+<td><a href="Q1470/">Q1470</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/internal/webhook/v2/egressproxy_webhook.go">Egress allowlist remedies name a ConfigMap watch that does not exist</a></td>
+<td><code>bug</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>**Three messages a tenant or platform admin acts on send them to a "watched ConfigMap" for the egress allowlist, which <code>v2.0.0</code> removed …</td>
 </tr>
 <tr>
 <td><a href="Q1471/">Q1471</a></td>

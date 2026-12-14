@@ -3358,7 +3358,7 @@ The first audit (2026-05) is <a href="../security/">security.md</a> and the seco
 The fork pull request lead is closed by Q1330's default refusal once the dogfood cluster runs it.
 Nothing reached high or critical.
 Two rows gated <code>v2.0.0</code>, Q1321 and Q1322, and both have landed.
-Of the rows filed from it, <a href="../../queue/Q1378/">Q1378</a>, <a href="../../queue/Q1379/">Q1379</a>, <a href="../../queue/Q1384/">Q1384</a> and the follow-ups <a href="../../queue/Q1334/">Q1334</a>, <a href="../../queue/Q1341/">Q1341</a>, <a href="../../queue/Q1344/">Q1344</a> and <a href="../../queue/Q1373/">Q1373</a> are open, Q1343 having closed its token route; the Azure range lead closed with Q1253 as a <a href="../../design/05-security/#worker-exfiltration-to-azure-hosted-endpoints-inside-githubs-published-ranges">recorded residual</a>, and its narrowing is <a href="../../queue/Q1350/">Q1350</a>.</p>
+Of the rows filed from it, <a href="../../queue/Q1378/">Q1378</a>, <a href="../../queue/Q1379/">Q1379</a>, <a href="../../queue/Q1384/">Q1384</a> and the follow-ups <a href="../../queue/Q1341/">Q1341</a>, <a href="../../queue/Q1344/">Q1344</a> and <a href="../../queue/Q1373/">Q1373</a> are open, Q1343 having closed its token route; the Azure range lead closed with Q1253 as a <a href="../../design/05-security/#worker-exfiltration-to-azure-hosted-endpoints-inside-githubs-published-ranges">recorded residual</a>, and its narrowing is <a href="../../queue/Q1350/">Q1350</a>.</p>
 </blockquote>
 <h2 id="method-and-limits">Method and limits<a class="headerlink" href="#method-and-limits" title="Permanent link">&para;</a></h2>
 <p>The audit read source and ran nothing.
@@ -3690,7 +3690,7 @@ Each ConfigMap read then requeues every EgressProxy, so an added entry reaches t
 <p>This changes what a stored GHES gateway on an FQDN-mode pool can reach on upgrade, and <code>docs/operations/upgrade.md</code> says how to find one and which allowlist entry restores it.
 The optional admission-time rejection is declined.
 The allowlist and the proxy binding both change after admission, so the reconciler has to enforce the rule whatever admission says, and a rejection would add a second stricter rule for no added protection.
-An admission warning gives the same early signal without refusing anything and can ship in a minor (<a href="../../queue/Q1334/">Q1334</a>).
+An admission warning gives the same early signal without refusing anything and can ship in a minor (Q1334).
 Whether packets reach a covered host still depends on the CNI and DNS and was not observed: the envtest asserts the emitted policy and the proxy's environment, not traffic.</p>
 <h3 id="noproxycidrs-admission-guard-does-not-model-comma-carrying-wildcard-port-qualified-or-ip-literal-no_proxy-forms">noProxyCIDRs admission guard does not model comma-carrying, wildcard, port-qualified or IP-literal NO_PROXY forms<a class="headerlink" href="#noproxycidrs-admission-guard-does-not-model-comma-carrying-wildcard-port-qualified-or-ip-literal-no_proxy-forms" title="Permanent link">&para;</a></h3>
 <p><code>gmc-webhook-noproxy:matcher-misses-no-proxy-forms</code>: needs validation.

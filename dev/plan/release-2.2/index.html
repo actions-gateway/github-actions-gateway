@@ -3024,10 +3024,10 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 <td>🔲 open</td>
 </tr>
 <tr>
-<td><a href="../../queue/Q1334/">Q1334</a></td>
+<td>Q1334</td>
 <td>Warn at admission when a gateway's GitHub host is not allowlisted</td>
 <td><code>2.2-gate</code></td>
-<td>🔲 open</td>
+<td>✅ landed: both webhooks warn by the reconciler's own verdict, never reject</td>
 </tr>
 <tr>
 <td>-</td>
@@ -3088,7 +3088,7 @@ Q1378, Q1437, Q1373 and Q1334 gate <a href="#q1378-q1437-q1373-and-q1334">for th
 <li><a href="../../queue/Q1384/">Q1384</a>: make projection names injective; the cost is renaming objects operators may already see.</li>
 <li><a href="../../queue/Q1344/">Q1344</a>: drain-then-delete for a renamed set, or the documented residual; an open choice.</li>
 <li><a href="../../queue/Q1373/">Q1373</a> and Q1437: a GMC Deployment's ServiceAccount, and the projections an EgressProxy delete left behind (the second has landed).</li>
-<li><a href="../../queue/Q1334/">Q1334</a>, <a href="../../queue/Q1350/">Q1350</a>, <a href="../../queue/Q1396/">Q1396</a>: an admission warning for an unlisted GHES host, narrower FQDN blob egress, and the <code>privileged-dind</code> memory limit that does not bound a job's containers.</li>
+<li>Q1334, <a href="../../queue/Q1350/">Q1350</a>, <a href="../../queue/Q1396/">Q1396</a>: an admission warning for an unlisted GHES host, narrower FQDN blob egress, and the <code>privileged-dind</code> memory limit that does not bound a job's containers.</li>
 </ul>
 <p>Every confirmed finding is low severity.
 Q1379 and Q1344 cannot be built until their design choice is made, Q1384's fix renames objects operators may see, and Q1350 and Q1396 start with a measurement, so none of them gates.</p>
