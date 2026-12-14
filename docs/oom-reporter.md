@@ -22,8 +22,7 @@ kind: Pod
 # metadata and spec left out
 status:
   conditions:
-  # type: domain/killed container
-  - type: oom.actions-gateway.com/fill
+  - type: oom.actions-gateway.com/<container-name>
     status: "True"
     reason: PodsLimit
     message: >-
@@ -34,9 +33,13 @@ status:
   # the pod's other conditions left out
 ```
 
-The condition's type ends with the killed container's name, here `fill`, so each container of a pod keeps its own answer.
+The condition's type is the reporter's domain, `oom.actions-gateway.com`, then the killed container's name, so each container of a pod keeps its own answer.
+This pod's container was named `fill`, so its condition's type was `oom.actions-gateway.com/fill`.
 Beside it is an Event on the pod with the reason `OOMPodsLimit` and the same words.
 The Event outlives the pod, until it expires after an hour by default.
+
+In v2.1.0 the message offers the pod's QoS class as a second possibility.
+The kubelet gives a QoS class a memory limit only with its alpha `QOSReserved` feature gate on, so on a default node a `PodsLimit` is the limit all of the node's pods share.
 
 ### The reasons a condition can give
 
@@ -44,7 +47,7 @@ The Event outlives the pod, until it expires after an hour by default.
 |---|---|
 | <code class="gag-nowrap">ContainerLimit</code> | The container's own memory limit |
 | <code class="gag-nowrap">PodLimit</code> | The pod's own limit, set in `spec.resources` |
-| <code class="gag-nowrap">PodsLimit</code> | The limit all of the node's pods share, or that of the pod's QoS class |
+| <code class="gag-nowrap">PodsLimit</code> | The limit all of the node's pods share, or, where the kubelet's alpha `QOSReserved` feature gate sets one, that of the pods of the pod's QoS class |
 | <code class="gag-nowrap">AbovePodsLimit</code> | Memory above the node's pods: a systemd slice's limit or the node's memory |
 | <code class="gag-nowrap">SliceLimit</code>, <code class="gag-nowrap">NodeLimit</code> | Which of those two it was, when the optional kernel log reader is on |
 | <code class="gag-nowrap">Unknown</code> | The counters do not say |
