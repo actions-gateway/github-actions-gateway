@@ -146,7 +146,7 @@ func (p *Provisioner) RecoverOrphanedScaleSetWorkers(ctx context.Context, target
 		recoveries = append(recoveries,
 			p.handleEviction(ctx, target, w.Owner, w.Repository, w.RunID, podLog,
 				spec.MaxEvictionRetries, spec.EvictionRetryDelay, evictionTierScaleSet, recoveryCauseVanished,
-				rerunDisruption{key: podName, assignedAt: w.AssignedAt}))
+				rerunDisruption{key: podName, assignedAt: w.AssignedAt, park: true}))
 	}
 
 	done := make(chan struct{})

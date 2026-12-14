@@ -171,6 +171,10 @@ func TestQ766_ReapedPendingScaleSetWorker_ForceCancelsThenRerunsOnCapacity(t *te
 	for _, ch := range f.p.sweepAbandonedReruns(ctx) {
 		<-ch
 	}
+	// The release parks the re-run like the other arms; the pending sweep releases it.
+	for _, ch := range f.p.sweepPendingReruns(ctx) {
+		<-ch
+	}
 
 	_, rerun = f.calls.snapshot()
 	require.Len(t, rerun, 1, "the cancelled run is re-run once the owner can place a worker again")
@@ -378,7 +382,7 @@ func TestQ766_ScanSendsNeverStartedToForceCancelAndDisruptedToRerun(t *testing.T
 
 	done, err := f.p.RecoverEvictedScaleSetWorkers(ctx, f.target)
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, f.p, done)
 
 	forceCancel, rerun := f.calls.snapshot()
 	assert.Equal(t, []string{"/repos/myorg/myrepo/actions/runs/111/force-cancel"}, forceCancel,
@@ -387,7 +391,7 @@ func TestQ766_ScanSendsNeverStartedToForceCancelAndDisruptedToRerun(t *testing.T
 		"a worker deleted mid-run keeps the unchanged Q502 disruption path")
 
 	// The never-started run is queued for its capacity-gated re-run; the disrupted one
-	// was re-run at once and never enters the wait.
+	// was parked in the failure ledger and released from there, and never enters that wait.
 	keys := f.p.pendingAbandonedRerunKeys()
 	require.Len(t, keys, 1)
 	assert.Equal(t, "111", keys[0].runID)
@@ -420,7 +424,7 @@ func TestQ1198_ScanSendsNodeLostBeforeStartToForceCancel(t *testing.T) {
 
 	done, err := f.p.RecoverEvictedScaleSetWorkers(ctx, f.target)
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, f.p, done)
 
 	forceCancel, rerun := f.calls.snapshot()
 	assert.Equal(t, []string{"/repos/myorg/myrepo/actions/runs/111/force-cancel"}, forceCancel,

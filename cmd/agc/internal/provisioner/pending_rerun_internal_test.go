@@ -419,7 +419,7 @@ func TestPendingRerun_DroppedWhenTheRunWasReRun(t *testing.T) {
 }
 
 // TestPendingRerun_PollCadenceBoundsTheReads: the widening cadence keeps a day-long wait
-// near the design's 175 reads.
+// near the design's 190 reads.
 func TestPendingRerun_PollCadenceBoundsTheReads(t *testing.T) {
 	var s pendingSets
 	t0 := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
@@ -429,7 +429,7 @@ func TestPendingRerun_PollCadenceBoundsTheReads(t *testing.T) {
 			reads++
 		}
 	}
-	assert.InDelta(t, 175, reads, 5)
+	assert.InDelta(t, 190, reads, 5)
 }
 
 // TestPendingRerun_AFailedReadRetries: over a day of

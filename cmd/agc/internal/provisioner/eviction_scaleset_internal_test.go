@@ -183,6 +183,20 @@ func recoveryFixtureWith(t *testing.T, ic interceptor.Funcs, pods ...*corev1.Pod
 	return p, target, m, rerunCount, paths
 }
 
+// releaseRecovery waits for a recovery, then runs one pending sweep and waits for what it
+// releases: a disruption arm parks its re-run until the sweep finds the run concluded.
+func releaseRecovery(t *testing.T, ctx context.Context, p *Provisioner, done <-chan struct{}) {
+	t.Helper()
+	<-done
+	for _, released := range p.sweepPendingReruns(ctx) {
+		select {
+		case <-released:
+		case <-time.After(10 * time.Second):
+			t.Fatal("a released re-run never finished")
+		}
+	}
+}
+
 // TestRecoverEvictedScaleSetWorkers_RerunsTheEvictedRun is the headline behaviour: an
 // evicted scale-set worker gets its run re-run automatically.
 // It asserts the run named in the API call comes from the pod's own
@@ -194,7 +208,7 @@ func TestRecoverEvictedScaleSetWorkers_RerunsTheEvictedRun(t *testing.T) {
 
 	done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 
 	require.Equal(t, int64(1), rerunCount.Load(), "the evicted run must be re-run exactly once")
 	select {
@@ -228,7 +242,7 @@ func TestRecoverEvictedScaleSetWorkers_AtMostOncePerPod(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 		require.NoError(t, err)
-		<-done
+		releaseRecovery(t, ctx, p, done)
 	}
 
 	assert.Equal(t, int64(1), rerunCount.Load(),
@@ -248,7 +262,7 @@ func TestRecoverEvictedScaleSetWorkers_IgnoresClassicWorkers(t *testing.T) {
 
 	done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 
 	assert.Equal(t, int64(0), rerunCount.Load(),
 		"a worker with no scale-set tier marker is the classic path's to recover")
@@ -277,7 +291,7 @@ func TestRecoverEvictedScaleSetWorkers_IgnoresNonEvictionOutcomes(t *testing.T) 
 
 	done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 
 	assert.Equal(t, int64(0), rerunCount.Load(),
 		"only PodFailed/Evicted is a kubelet eviction; nothing else may trigger a re-run")
@@ -294,7 +308,7 @@ func TestRecoverEvictedScaleSetWorkers_IdentityUnknownIsSurfaced(t *testing.T) {
 
 	done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 
 	assert.Equal(t, int64(0), rerunCount.Load(), "there is no run to re-run")
 	assert.Equal(t, float64(1),
@@ -337,7 +351,7 @@ func TestRecoverEvictedScaleSetWorkers_RerunURLRejectsAdversarialRepository(t *t
 
 			done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 			require.NoError(t, err)
-			<-done
+			releaseRecovery(t, ctx, p, done)
 
 			assert.Equal(t, tc.reruns, rerunCount.Load(),
 				"re-run API calls for repository %q", tc.repository)
@@ -375,7 +389,7 @@ func TestRecoverEvictedScaleSetWorkers_OneAttemptIsOneRerun(t *testing.T) {
 
 	done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 
 	assert.Equal(t, int64(1), api.reruns.Load(), "one attempt's disruptions share one re-run")
 	assert.Equal(t, float64(1),
@@ -438,7 +452,7 @@ func TestRecoverEvictedScaleSetWorkers_AHumansReRunIsLeftAlone(t *testing.T) {
 
 	done, err := p.RecoverEvictedScaleSetWorkers(context.Background(), target)
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, context.Background(), p, done)
 
 	assertWithheld(t, p, target, api, recoveryCauseEviction, rerunWithheldReasonAlreadyRerun, false)
 }
@@ -721,7 +735,7 @@ func TestRecoverEvictedScaleSetWorkers_PodGoneBeforeTheStampIsStillRecovered(t *
 
 	done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 
 	assert.Equal(t, int64(1), rerunCount.Load(),
 		"a drain whose pod went away before the marker could be stamped must still be re-run")
@@ -748,7 +762,7 @@ func TestRecoverEvictedScaleSetWorkers_ConcurrentPodWriteDoesNotCostTheRerun(t *
 
 	done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 
 	assert.Equal(t, int64(1), rerunCount.Load(),
 		"a write to the pod raised by a writer that is not a claimant must not cost the disruption its re-run")
@@ -767,7 +781,7 @@ func TestRecoverEvictedScaleSetWorkers_ClaimHeldElsewhereStillSkips(t *testing.T
 
 	done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 
 	assert.Equal(t, int64(0), rerunCount.Load(),
 		"the replica that lost the claim must not also re-run the job")
@@ -792,7 +806,7 @@ func TestRecoverEvictedScaleSetWorkers_UnrecordableClaimIsSurfaced(t *testing.T)
 
 	done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 
 	assert.Equal(t, int64(0), rerunCount.Load(), "an unclaimable disruption must not be re-run")
 	assert.Equal(t, float64(1),
@@ -818,7 +832,7 @@ func TestRecoverEvictedScaleSetWorkers_UnparseableLedgerRefusesRatherThanDoubleR
 
 	done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 
 	assert.Equal(t, int64(0), rerunCount.Load(), "an unreadable ledger must not be read as unclaimed")
 	assert.Equal(t, float64(1),
@@ -931,7 +945,7 @@ func TestRecoverEvictedScaleSetWorkers_DeclinedDisruptionIsLogged(t *testing.T) 
 
 	done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 
 	assert.Equal(t, int64(0), rerunCount.Load(), "a job that failed on its own must not be re-run")
 	assert.Contains(t, logged(), "did not qualify as a recoverable disruption")
@@ -976,7 +990,7 @@ func TestRecoverEvictedScaleSetWorkers_DeclineIsNotLoggedForNonCandidates(t *tes
 
 			done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 			require.NoError(t, err)
-			<-done
+			releaseRecovery(t, ctx, p, done)
 
 			assert.NotContains(t, logged(), "did not qualify as a recoverable disruption")
 		})
@@ -994,7 +1008,7 @@ func TestRecoverDisruptedScaleSetWorker_RerunsOffTheEvent(t *testing.T) {
 
 	done, err := p.RecoverDisruptedScaleSetWorker(ctx, target, pod.DeepCopy())
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 
 	assert.Equal(t, int64(1), rerunCount.Load(), "the drained worker's run must be re-run off the event alone")
 	assert.Contains(t, <-paths, "/runs/4242/rerun-failed-jobs", "the run comes off the pod's own annotations")
@@ -1040,7 +1054,7 @@ func TestRecoverDisruptedScaleSetWorker_IgnoresWhatIsNotADisruption(t *testing.T
 
 			done, err := p.RecoverDisruptedScaleSetWorker(ctx, target, pod.DeepCopy())
 			require.NoError(t, err)
-			<-done
+			releaseRecovery(t, ctx, p, done)
 
 			assert.Equal(t, int64(0), rerunCount.Load())
 		})
@@ -1073,12 +1087,12 @@ func TestRecoverDisruptedScaleSetWorker_AtMostOnceWithTheScan(t *testing.T) {
 					// Each delivery is its own copy of the pod as it was: no claim on it.
 					done, err := p.RecoverDisruptedScaleSetWorker(ctx, target, pod.DeepCopy())
 					require.NoError(t, err)
-					<-done
+					releaseRecovery(t, ctx, p, done)
 				},
 				"scan": func() {
 					done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 					require.NoError(t, err)
-					<-done
+					releaseRecovery(t, ctx, p, done)
 				},
 			}
 			for _, s := range tc.order {

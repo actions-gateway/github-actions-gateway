@@ -51,7 +51,7 @@ func TestRecoverEvictedScaleSetWorkers_AStartedVictimIsStillReRun(t *testing.T) 
 
 			done, err := f.p.RecoverEvictedScaleSetWorkers(ctx, f.target)
 			require.NoError(t, err)
-			<-done
+			releaseRecovery(t, ctx, f.p, done)
 
 			forceCancel, rerun := f.calls.snapshot()
 			assert.Empty(t, forceCancel)

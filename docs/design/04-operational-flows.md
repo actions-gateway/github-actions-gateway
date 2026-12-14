@@ -449,7 +449,8 @@ sequenceDiagram
     R->>C: claim the pod's recovery (optimistic lock) — outlives the pod (Q1108)
     alt claim won and identity present
         R->>P: stamp eviction-handled-at (best-effort cache filter)
-        R->>GH: POST .../runs/{run_id}/rerun-failed-jobs (retried until the run concludes — the classic loop above)
+        R->>GH: read the run, then reserve a slot and park the re-run in the failure ledger
+        Note over R,GH: the pending sweep releases it once GitHub concludes the run: the disrupted job alone beside a genuine failure, otherwise rerun-failed-jobs (Q1429)
     else identity absent
         Note over R: eviction_recovery_identity_unknown_total++, Warning Event (manual re-run)
     else claim held elsewhere
@@ -465,8 +466,9 @@ The recovery scan runs **before** the worker-pod reaper in the same reconcile, s
 And the budget survives a restart, which the classic tier's in-memory one does not (Q1182).
 It lives in the set's `scaleset-failures-<set>` ConfigMap as a count of GAG's own re-runs per run plus a record, per run attempt GAG re-ran from, of the disruptions that re-run covered, written with the same read, modify, compare-and-swap loop as the claim.
 A reservation is taken once per disruption, after a run read that names the attempt the job failed in, and does one of four things: it **resumes** a reservation the same worker already holds, **merges** into a re-run already reserved for that attempt (rerun-failed-jobs re-runs every failed job of an attempt, so a second disruption of the same attempt is covered and spends nothing), **refuses** at `maxEvictionRetries`, or **reserves** a slot.
-Every outcome but a refusal then enters the re-run loop, which reads the run before each call and stands down once its attempt is past the one the job failed in, unless that attempt's jobs show the job was not re-run in it.
-That is what stops two disruptions in one run from each landing a re-run (before it, the second retried against `403 This workflow is already running` until GAG's first re-run concluded, then re-ran the run again), and what keeps a merge safe: a merged disruption re-runs the attempt itself if the reservation it joined never lands, because that recovery failed or the AGC restarted before it.
+Every outcome but a refusal then parks the re-run in the same ledger, as the [out-of-memory class does](#out-of-memory-under-right-sizing-the-first-retry-class-scale-set-q1183), and the pending sweep releases it once GitHub has concluded the run, which is what lets it [re-run the disrupted job alone](#the-re-run-takes-only-the-killed-jobs-q1319) beside a job that failed on its own (Q1429).
+The release waits out whatever is left of `evictionRetryDelay`, counted from the disruption, then enters the re-run loop, which reads the run before each call and stands down once its attempt is past the one the job failed in, unless that attempt's jobs show the job was not re-run in it.
+That is what stops two disruptions in one run from each landing a re-run (before it, the second retried against `403 This workflow is already running` until GAG's first re-run concluded, then re-ran the run again), and what keeps a merge safe: a merged disruption joins the attempt's parked entry, whose release takes its job too.
 A disruption detected late (the vanished arm, or a scan after a restart) can read an attempt another re-run already started; the [`already_rerun` check](#futile-re-runs-are-withheld-before-a-slot-is-spent-scale-set) tells that from when the worker was provisioned, and judges the job rather than the attempt (Q1320).
 The cap covers every disruption cause, so the `cause` label splits the reporting but not the cap; it is per set, so a run whose jobs span two sets, or a set and a classic group, has a budget in each.
 A run that cannot be read, or a decision that cannot be written, withholds the re-run, counted as `eviction_rerun_failures_total{reason="conclusion_unknown"|"api_error"|"budget_unrecorded"}`.
@@ -475,7 +477,7 @@ The ConfigMap's schema and its rules for being shared by two AGC versions are in
 #### Which disruptions are recovered, and which are not
 
 Five causes reach the recovery above, and the boundary between them and everything else is the whole safety argument.
-Four of them re-run at once; the fifth, an abandoned never-started worker, re-runs only once capacity returns, because it was the absence of capacity that abandoned it (Q691):
+Four of them re-run once GitHub has concluded the run; the fifth, an abandoned never-started worker, re-runs only once capacity returns, because it was the absence of capacity that abandoned it (Q691):
 
 | Disruption | Pod shape | Recovered | Why |
 |---|---|---|---|
@@ -782,19 +784,18 @@ While it is open `actions_gateway_auto_retry_paused{cause="oom"}` reads 1, and t
 The disruption arms are outside it: a mass Spot preemption is exactly when their recovery is wanted.
 
 **The re-run waits for the run to conclude** (Q1244), the design's [deferred wait](../plan/q555-automatic-recovery-design.md#how-it-waits).
-The disruption arms' 15-minute window covers GitHub concluding a runner it lost, about 10 minutes, and not a sibling job that runs longer, and a job that outgrows its memory is often one of a long matrix.
-So the class takes its slot when it fires, with the run read and the futility checks the arms take, and parks the re-run in the failure ledger under `pending["<runID>/<job name>"]` in the same write, recording the attempt the job failed in.
-A sweep on the abandoned-run sweeper's 30-second tick reads each parked run every 30 seconds for its first 5 minutes, every 2 minutes to its first hour, then every 10, about 175 reads in a day.
+GitHub refuses a re-run until every job of the run has concluded, and a job that outgrows its memory is often one of a long matrix.
+So the class takes its slot when it fires, as every disruption arm does, with the run read and the futility checks the arms take, and parks the re-run in the failure ledger under `pending["<runID>/<job name>"]` in the same write, recording the attempt the job failed in.
+A sweep on the abandoned-run sweeper's 30-second tick reads each parked run every 30 seconds for its first 15 minutes, which covers GitHub concluding a runner it lost, every 2 minutes to its first hour, then every 10, about 190 reads in a day.
 A run past the recorded attempt whose latest attempt re-ran every job the entry is for has been re-run by someone, and the entry is dropped.
 A read that fails retries at the next poll, whatever the failure, since over a day of polling a rate limit or a token that would not mint is expected; only a 404 or 410 ends the wait early, as `eviction_rerun_failures_total{reason="api_error"}`.
-A concluded run is released into the arms' path with no delay: it reads the run and takes the futility checks again, its reservation resumes the slot already held, and the entry leaves the ledger once the re-run has finished.
+A concluded run is released into the arms' path once what is left of `evictionRetryDelay` has passed: it reads the run and takes the futility checks again, its reservation resumes the slot already held, and the entry leaves the ledger once the re-run has finished.
 The release re-runs the killed jobs and no other where it can tell them apart ([below](#the-re-run-takes-only-the-killed-jobs-q1319)).
 At 24 hours the entry gets one last read, whatever the cadence, so a run that concluded while no process swept, or since the last due read, is still released, and one already re-run is still dropped.
 A run still in progress at that read ends the wait as `eviction_rerun_failures_total{reason="run_never_concluded"}` with an `EvictionRerunFailed` Event; a read that fails is retried at the 10-minute cadence for half an hour, about four reads, before ending the wait the same way, so one bad answer costs a poll rather than the re-run (Q1254); the entry is kept an hour past the 24 hours so a prune on another write does not drop it unreported.
 **A restart loses no parked re-run.** The entries are in the ledger; what a new process lacks is which sets to sweep, since the AGC runs no ConfigMap informer and a ledger does not hold the owner the release needs.
 The `RunnerSet` reconciler hands every scale-set set to the sweep once per process, ahead of resolving its references so a set whose template or proxy is missing is found too, which reads that set's ledger and adds the set where it holds entries; the reconciler's initial list reaches every set at startup.
 Two replicas can both release one entry: the second reservation resumes the same slot and its re-run loop stands down once the first re-run moves the run past the recorded attempt, as for any resumed disruption.
-The disruption arms keep their 15-minute window.
 
 **The shape is the cgroup v2 one, measured on dogfood** ([R12](../plan/q555-flaky-job-retry.md#classified-platform-retry-phase-2)).
 On cgroup v2 with `memory.oom.group` at 1, as on its worker nodes (kubelet `v1.35.8-gke.1796000`, `singleProcessOOMKill` unset), an out-of-memory kill takes the whole container, so it ends the runner along with the step that used the memory.
@@ -803,7 +804,7 @@ On cgroup v1, or with the kubelet's `singleProcessOOMKill`, only the largest pro
 #### The re-run takes only the killed jobs (Q1319)
 
 `rerun-failed-jobs` would re-run every failed job of the run, a sibling's genuine failure included, and hide it if it passed.
-So the parked entry lists each worker killed in the attempt with its runner's name, up to 16, and the release reads the latest attempt's jobs list, which is complete once the run has concluded ([`job_rerun.go`](../../cmd/agc/internal/provisioner/job_rerun.go)).
+So the parked entry lists each worker killed or disrupted in the attempt with its runner's name, up to 16, and the release reads the latest attempt's jobs list, which is complete once the run has concluded ([`job_rerun.go`](../../cmd/agc/internal/provisioner/job_rerun.go)).
 A listed job whose `runner_name` is a killed worker's, and which failed, is one to re-run.
 Two jobs of a run can share a display name, and a worker often runs a job other than the one its pod was built for, so the runner's name is what identifies the job ([measured](../plan/q555-automatic-recovery-design.md#m6-readings-from-the-job-granular-probe-2026-11-24)); the display name is used only where the pod carries no runner name.
 
@@ -814,7 +815,7 @@ Two jobs of a run can share a display name, and a worker often runs a job other 
 | Several killed jobs, and another job failed | The first alone. The others stay parked and are judged again once the attempt it starts concludes | One each |
 | No killed job is left, and every failed job is a red dependent beside a cancelled one | `rerun-failed-jobs`, as the [siblings' turn](#the-jobs-a-killed-job-took-with-it-q1401) | One |
 | No failed job ran on a killed worker's runner | None: `reason="job_not_found"` | The one taken when the class fired |
-| The list is refused or empty, a display name does not name exactly one job, 16 workers are listed, or an older AGC wrote the entry | `rerun-failed-jobs`, as before Q1319 | One |
+| The list is refused or empty, a display name does not name exactly one job or names one that did not fail, because another runner took it, a worker's runner is not listed beside a failed job that names no runner, 16 workers are listed, or an older AGC wrote the entry | `rerun-failed-jobs`, as before Q1319 | One |
 
 A list GitHub fails to serve retries at the next poll, like the run read.
 Taking turns is GitHub's limit as much as the budget's: it refuses a single-job re-run while the run is in progress.
@@ -826,7 +827,7 @@ A run GitHub itself concludes `cancelled`, as it can one holding a timeout, is n
 
 **The reservation follows the call.** A kill reserves its attempt's one slot when it fires, with scope `FailedJobs`, and later kills of the attempt merge into it.
 A release that re-runs one job narrows that record to the job, scope `Job`, in the write before the call, so each job that waits reserves a slot of its own at its turn, and a release that crashes before the call resumes the same job on the same slot.
-The record is not narrowed where a disruption arm holds the attempt too, since its own loop calls `rerun-failed-jobs`, and the release then makes that call.
+The record is not narrowed where a re-run that was not parked holds the attempt too, one an older AGC reserved, since its own loop calls `rerun-failed-jobs`, and the release then makes that call.
 An arm's disruption that finds a single-job re-run recorded for the attempt reserves beside it rather than merging, because that re-run does not cover its job.
 A resumed single-job re-run whose run has since moved on is recorded under the attempt it now re-runs from, so detection pairs the job with it.
 A release that re-runs every failed job instead, because the other failure is gone, widens the record to the killed jobs it takes.
@@ -1115,9 +1116,10 @@ This is unlike the Q260 fan-out's sibling completions, which conclude nothing be
 
 **The cancelled run is then re-run automatically, but only once capacity returns (Q691).** A cancelled conclusion accepts `rerun-failed-jobs`, so the recovery the false green made impossible is available; what makes it safe is *when* it fires.
 The job was abandoned because its worker could not be placed, so an immediate re-run re-queues it into the pool that was starved and a shortage compounds into a re-run storm.
-The provisioner registers the run instead and re-runs it when a worker pod of the same owner binds to a node (`PodScheduled=True`) after the abandonment, which is the same evidence-of-capacity test the Q512 capacity-gate latch uses, and for the same reason: binding rather than phase, because a bound pod still pulling images proves the pool has room just as well as a running one.
+The provisioner registers the run instead and releases its re-run when a worker pod of the same owner binds to a node (`PodScheduled=True`) after the abandonment, which is the same evidence-of-capacity test the Q512 capacity-gate latch uses, and for the same reason: binding rather than phase, because a bound pod still pulling images proves the pool has room just as well as a running one.
 Two bounds keep the loop finite.
 The re-run goes through the tier's per-run retry budget as `cause="abandoned"`, so a run abandoned again after its re-run is capped at `maxEvictionRetries` re-runs across all disruption causes together, with exhaustion surfaced as `eviction_retries_exhausted_total{cause="abandoned"}` and an `EvictionRetriesExhausted` Event; and a wait that never sees a placement is dropped after 30 minutes, counted as `actions_gateway_abandoned_run_rerun_waits_total{outcome="expired"}` with an `AbandonedRunRerunExpired` Warning Event naming the run (Q1430).
+The release parks like the other arms', so [beside a job that failed on its own](#the-re-run-takes-only-the-killed-jobs-q1319) only the abandoned job and its `needs:` dependents are re-run, and the other jobs the force-cancel ended stay cancelled (Q1478, Q1429).
 
 #### On the scale-set tier (Q766)
 
@@ -1164,7 +1166,7 @@ Two windows stay open: a start not yet saved, either because the guard save keep
 The **budget** is the scale-set tier's ledger budget (Q1182), and the force-cancel is recorded in it: before cancelling, the AGC reads the run's attempt and stores it as `selfCancelledAttempt`, so the graceful-deletion arm's `cancelled` check reads a cancel of that attempt as GAG's own rather than a user's, and the abandoned run's later re-run merges into one another disruption of the same attempt already reserved.
 And the **wait** is the identical capacity test: a worker pod of the same owner binding after the abandonment.
 It is parked in the same ledger under `abandoned["<runID>"]`, so an AGC restarted while the pool is starved adopts it at its first reconcile of the set, alongside the `pending` map, and still tells GAG's cancel from a user's by `selfCancelledAttempt` (Q1430).
-Claiming a wait deletes it from the ledger, so a replica still holding it in memory does not fire it a second time; a ledger write that fails keeps the wait in process memory, where it fires as before but a restart drops it.
+A wait leaves the ledger once its re-run has parked there, and a replica still holding it in memory fires only a wait the ledger still holds, so an AGC that dies between those two writes fires it again on the slot it already reserved (Q1429); a ledger write that fails keeps the wait in process memory, where it fires as before but a restart drops it.
 
 A second, narrower seam covers an *external* delete of a still-`Pending` worker, a drain catching one before it starts.
 That shape does publish the transient `Failed` + mark with no exit record, so the recovery scan can see it; it takes the same claim as a disrupted pod (an entry in the recovery-claim ledger, under an optimistic lock) but the force-cancel path rather than `rerun-failed-jobs`.

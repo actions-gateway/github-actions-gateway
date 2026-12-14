@@ -138,8 +138,8 @@ func (p *Provisioner) recoverScaleSetWorker(ctx context.Context, target Target, 
 type disruptedScaleSetWorker struct {
 	pod   *corev1.Pod
 	cause string
-	// abandoned routes the pod to the force-cancel path instead of straight to
-	// rerun-failed-jobs: it never ran its job, so the run has to be concluded before
+	// abandoned routes the pod to the force-cancel path instead of the parked re-run the
+	// other arms take: it never ran its job, so the run has to be concluded before
 	// a re-run is legal (abandoned_scaleset.go).
 	abandoned bool
 	// gone is a pod the API no longer has.
@@ -269,8 +269,12 @@ func (p *Provisioner) recoverDisruptedScaleSetWorker(ctx context.Context, target
 	if cause == recoveryCauseOOM {
 		return p.recoverOOMKilled(ctx, target, spec, pod, owner, repo, runID, podLog)
 	}
+	// Parked like a class re-run, so the release can re-run this job alone where another
+	// job of the run failed on its own (planJobRerun), which needs the run concluded.
+	disruption := disruptionOf(pod)
+	disruption.park = true
 	return p.handleEviction(ctx, target, owner, repo, runID, podLog, spec.MaxEvictionRetries, spec.EvictionRetryDelay, evictionTierScaleSet, cause,
-		disruptionOf(pod))
+		disruption)
 }
 
 // disruptionOf names one disrupted worker's job to the re-run path.

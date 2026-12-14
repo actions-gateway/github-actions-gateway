@@ -21,6 +21,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Non-breaking: `maxEvictionRetries: 0` no longer force-cancels the run of a worker that never started](#non-breaking-maxevictionretries-0-no-longer-force-cancels-the-run-of-a-worker-that-never-started)
   - [Action required if you alert on or count exhausted retries for a set at `maxEvictionRetries: 0`: those disruptions move to the withheld counter](#action-required-if-you-alert-on-or-count-exhausted-retries-for-a-set-at-maxevictionretries-0-those-disruptions-move-to-the-withheld-counter)
   - [Non-breaking: egress proxy pods no longer hold a ServiceAccount token, so every pool rolls once](#non-breaking-egress-proxy-pods-no-longer-hold-a-serviceaccount-token-so-every-pool-rolls-once)
+  - [Non-breaking: a disruption re-run takes the disrupted job, not every failed job of its run](#non-breaking-a-disruption-re-run-takes-the-disrupted-job-not-every-failed-job-of-its-run)
   - [Non-breaking: a pool with failure attribution reissues its attribution certificates once](#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once)
   - [Non-breaking: a direct-egress gateway's GitHub rule moves to its own NetworkPolicy](#non-breaking-a-direct-egress-gateways-github-rule-moves-to-its-own-networkpolicy)
   - [Non-breaking: an abandoned run's capacity wait survives an AGC restart](#non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart)
@@ -334,6 +335,29 @@ The GMC now sets `automountServiceAccountToken: false` on the proxy's pod templa
 The template change rolls every `EgressProxy` pool once, on the GMC's first reconcile after the upgrade.
 A GMC of the previous release that rewrites a proxy Deployment before its own pod is replaced can be refused by the new policy; that `EgressProxy` reads `Degraded` until the new GMC reconciles it.
 Nothing needs doing.
+
+### Non-breaking: a disruption re-run takes the disrupted job, not every failed job of its run
+
+**Who is affected:** a tenant whose scale-set `RunnerSet` re-runs a job automatically after an eviction, a preemption, a node shutdown, a drain or delete, a worker lost while the AGC was down, or a worker removed before it ran.
+Nothing to do, unless a matrix with GitHub's default `fail-fast: true` loses a leg beside a job that failed on its own: its cancelled legs then stay cancelled, as they do [after an out-of-memory retry](#non-breaking-an-out-of-memory-retry-re-runs-the-killed-job-not-every-failed-job-of-its-run).
+
+**What changed.** These causes called `rerun-failed-jobs` within 15 minutes of the disruption, so a job of the same attempt that failed on its own was re-run with the disrupted one and could turn green.
+They now park the re-run in `scaleset-failures-<set>` until GitHub concludes the run, as the out-of-memory retry does, and re-run the disrupted job alone, found by its runner's name, where another job failed on its own (Q1429).
+A worker lost while the AGC was down names no runner, so its run's failed jobs are still re-run together, as they are where a failed job names no runner and the worker's runner is not listed, or where another runner took the job of a worker that never started and the job did not fail.
+
+**What you will see.**
+
+- The job that failed on its own keeps its `failure`, and the run stays red.
+  `actions_gateway_scaleset_job_reruns_total{trigger="gag_collateral"}` falls.
+- The re-run waits for the run to conclude, up to 24 hours, read every 30 seconds for the first 15 minutes.
+  A run whose other jobs outlast the disruption by more than 15 minutes is now re-run, where it used to end as `eviction_rerun_failures_total{reason="run_never_concluded"}`; that reason now means the run had not concluded 24 hours after the disruption.
+- `evictionRetryDelay` still counts from the disruption, so a run that concludes sooner waits out the rest of it.
+- A run force-cancelled because its worker was removed before it ran is re-run the same way: beside a job that failed on its own, the jobs the force-cancel ended stay `cancelled` unless they need the abandoned job; re-run them by hand (Q1478).
+- Several disrupted jobs beside one that failed on its own are re-run one attempt at a time, a slot of `maxEvictionRetries` each.
+- A worker disrupted before its job's start reached the AGC is re-run only where its runner held a job of the run its pod names.
+  Where the runner held another run's job, a **Normal** `EvictionRerunWithheld` Event with `reason="job_not_found"` replaces the re-run of the wrong run ([Q1398](../queue/Q1398.md) is the rest).
+
+**Rolling back** to `v2.1.0` returns these causes to re-running every failed job; a re-run this version parked is still released, by job, by that version's sweep.
 
 ### Non-breaking: a pool with failure attribution reissues its attribution certificates once
 

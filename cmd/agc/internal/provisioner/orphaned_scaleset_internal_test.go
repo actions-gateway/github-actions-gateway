@@ -53,7 +53,7 @@ func TestRecoverOrphanedScaleSetWorkers_AHumansReRunIsLeftAlone(t *testing.T) {
 
 			done, err := p.RecoverOrphanedScaleSetWorkers(context.Background(), target, []OrphanedWorker{w})
 			require.NoError(t, err)
-			<-done
+			releaseRecovery(t, context.Background(), p, done)
 
 			assert.Equal(t, tc.wantReruns, api.reruns.Load())
 			if tc.wantReruns == 0 {
@@ -73,7 +73,7 @@ func TestRecoverOrphanedScaleSetWorkers_RerunsAWorkerThatIsGone(t *testing.T) {
 
 	done, err := p.RecoverOrphanedScaleSetWorkers(ctx, target, []OrphanedWorker{orphan("job1")})
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 
 	require.Equal(t, int64(1), rerunCount.Load(), "the run whose worker vanished must be re-run exactly once")
 	select {
@@ -111,7 +111,7 @@ func TestRecoverOrphanedScaleSetWorkers_LeavesAnAlreadyRecoveredWorkerAlone(t *t
 	done, err := p.RecoverOrphanedScaleSetWorkers(ctx, target,
 		[]OrphanedWorker{orphan("job1"), orphan("job2")})
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 
 	assert.Equal(t, int64(1), rerunCount.Load(),
 		"only the entry with no claim behind it may be re-run; the claimed one was already recovered")
@@ -132,7 +132,7 @@ func TestRecoverOrphanedScaleSetWorkers_LeavesALiveWorkerAlone(t *testing.T) {
 	done, err := p.RecoverOrphanedScaleSetWorkers(ctx, target,
 		[]OrphanedWorker{orphan("job1"), orphan("job2")})
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 
 	assert.Equal(t, int64(0), rerunCount.Load(), "a worker whose pod is still there is the live path's to handle")
 	assert.Equal(t, float64(0),
@@ -151,7 +151,7 @@ func TestRecoverOrphanedScaleSetWorkers_RunsOncePerProcess(t *testing.T) {
 	for range 3 {
 		done, err := p.RecoverOrphanedScaleSetWorkers(ctx, target, []OrphanedWorker{orphan("job1")})
 		require.NoError(t, err)
-		<-done
+		releaseRecovery(t, ctx, p, done)
 	}
 
 	assert.Equal(t, int64(1), rerunCount.Load(), "the startup scan must not repeat on later reconciles")
@@ -182,7 +182,7 @@ func TestRecoverOrphanedScaleSetWorkers_UnreadableClusterRecoversNothingAndRetri
 	failing = false
 	done, err := p.RecoverOrphanedScaleSetWorkers(ctx, target, []OrphanedWorker{orphan("job1")})
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 	assert.Equal(t, int64(1), rerunCount.Load(), "a failed scan must be retried, not silently skipped for the process")
 }
 
@@ -203,7 +203,7 @@ func TestRecoverOrphanedScaleSetWorkers_SpendsTheSharedRetryBudget(t *testing.T)
 
 	done, err := p.RecoverOrphanedScaleSetWorkers(ctx, target, []OrphanedWorker{orphan("job1")})
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 
 	assert.Equal(t, int64(1), rerunCount.Load(), "the orphan recovery must not get a budget of its own")
 	assert.Equal(t, float64(1),
@@ -222,12 +222,12 @@ func TestRecoverOrphanedScaleSetWorkers_EmptySetSpendsTheClaim(t *testing.T) {
 
 	done, err := p.RecoverOrphanedScaleSetWorkers(ctx, target, nil)
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 	require.Equal(t, int64(0), rerunCount.Load())
 
 	done, err = p.RecoverOrphanedScaleSetWorkers(ctx, target, []OrphanedWorker{orphan("job1")})
 	require.NoError(t, err)
-	<-done
+	releaseRecovery(t, ctx, p, done)
 	assert.Equal(t, int64(0), rerunCount.Load(),
 		"an empty first reading is the verdict that nothing was inherited, so the scan is spent")
 }

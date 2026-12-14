@@ -95,9 +95,10 @@ func gitHubCalls(t *testing.T) (srv *httptest.Server, reruns, cancels *atomic.In
 
 // runAttemptBody is a run read's answer after reruns accepted re-runs: the scale-set
 // tier keys its re-run budget on run_attempt and refuses a run without one, and live
-// GitHub starts a new attempt for each re-run.
-func runAttemptBody(reruns int64) map[string]int64 {
-	return map[string]int64{"run_attempt": reruns + 1}
+// GitHub starts a new attempt for each re-run. The run has concluded, which a parked
+// re-run waits for.
+func runAttemptBody(reruns int64) map[string]any {
+	return map[string]any{"run_attempt": reruns + 1, "status": "completed", "conclusion": "failure"}
 }
 
 // holdWithFinalizer pins the pod in the API through its deletion, so the object
@@ -193,6 +194,7 @@ func TestAGC_Drain_ScaleSetWorkerEviction_DoesNotRecover(t *testing.T) {
 	startRunnerSetReconcilerWithScaleSet(t, srv, func(p *provisioner.Provisioner) {
 		p.GitHubAPIURL = fakeGitHub.URL
 		p.HTTPClient = fakeGitHub.Client()
+		p.AbandonedRerunSweepInterval = 100 * time.Millisecond
 	})
 
 	var ssID int
@@ -272,6 +274,7 @@ func TestAGC_Drain_ScaleSetWorkerTerminalWithMark_Recovers(t *testing.T) {
 	startRunnerSetReconcilerWithScaleSet(t, srv, func(p *provisioner.Provisioner) {
 		p.GitHubAPIURL = fakeGitHub.URL
 		p.HTTPClient = fakeGitHub.Client()
+		p.AbandonedRerunSweepInterval = 100 * time.Millisecond
 	})
 
 	var ssID int
@@ -425,6 +428,7 @@ func provisionPreemptionVictim(t *testing.T, ns, label, name string, fakeGitHub 
 	startRunnerSetReconcilerWithScaleSet(t, srv, func(p *provisioner.Provisioner) {
 		p.GitHubAPIURL = fakeGitHub.URL
 		p.HTTPClient = fakeGitHub.Client()
+		p.AbandonedRerunSweepInterval = 100 * time.Millisecond
 	})
 
 	var ssID int
@@ -551,6 +555,7 @@ func TestAGC_Drain_ScaleSetWorkerRecovers_WhileTheReconcileQueueIsHeld(t *testin
 		p := r.Provisioner
 		p.GitHubAPIURL = fakeGitHub.URL
 		p.HTTPClient = fakeGitHub.Client()
+		p.AbandonedRerunSweepInterval = 100 * time.Millisecond
 	})
 
 	var ssID int

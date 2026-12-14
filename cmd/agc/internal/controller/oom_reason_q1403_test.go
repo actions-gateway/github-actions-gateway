@@ -90,13 +90,13 @@ func TestWorkerPodHandler_AReasonReachesTheRecordAlone(t *testing.T) {
 func TestWorkerPodHandler_AReasonThatComesWithTheFailureTakesNothingFromIt(t *testing.T) {
 	ctx := context.Background()
 	pod := drainedScaleSetWorkerPod("runner-set-abc", "team-a", "set")
-	r, q, reruns := podWatchFixture(t, pod)
+	r, q, _ := podWatchFixture(t, pod)
 	running := pod.DeepCopy()
 	running.Status.Phase = corev1.PodRunning
 
 	r.workerPodHandler().Update(ctx, event.UpdateEvent{ObjectOld: running, ObjectNew: told(pod, "AbovePodsLimit")}, q)
 	assert.Equal(t, 1, q.Len())
-	assert.Eventually(t, func() bool { return reruns.Load() == 1 }, 5*time.Second, 20*time.Millisecond)
+	assert.Eventually(t, parkedRerun(t, r, pod), 5*time.Second, 20*time.Millisecond)
 }
 
 // TestWorkerPodHandler_AReasonEndsTheWaitOfAKill: under UseReportedLimit the condition is what starts
