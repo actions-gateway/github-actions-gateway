@@ -22,7 +22,7 @@ kind: Pod
 # metadata and spec left out
 status:
   conditions:
-  - type: oom.actions-gateway.com/fill
+  - type: oom.actions-gateway.com/fill   # the domain, then the killed container's name
     status: "True"
     reason: PodsLimit
     message: >-
