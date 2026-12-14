@@ -1609,4 +1609,5 @@ button.persona-pill:focus-visible {
 
 .md-typeset > .gag-nest {
   max-width: 24rem;
+  margin-inline: auto;
 }
