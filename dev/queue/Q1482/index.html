@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1459/">
+        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1482/">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>Name the oom-reporter's socket, interval and namespace flags alike - GitHub Actions Gateway</title>
+        <title>Pass the oom-reporter log reader -log-socket from the 2.3 chart - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#name-the-oom-reporters-socket-interval-and-namespace-flags-alike" class="md-skip">
+        <a href="#pass-the-oom-reporter-log-reader--log-socket-from-the-23-chart" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Name the oom-reporter's socket, interval and namespace flags alike
+              Pass the oom-reporter log reader -log-socket from the 2.3 chart
             
           </span>
         </div>
@@ -2733,11 +2733,12 @@
   
 
 
-<h1 id="name-the-oom-reporters-socket-interval-and-namespace-flags-alike">Name the oom-reporter's socket, interval and namespace flags alike<a class="headerlink" href="#name-the-oom-reporters-socket-interval-and-namespace-flags-alike" title="Permanent link">&para;</a></h1>
-<p>The reporter's three subcommands name one thing two ways.
-The agent takes the log reader's socket as <code>--log-socket</code> and the log reader takes the same socket as <code>--socket</code> (<code>cmd/oomreporter/agent.go</code>, <code>logreader.go</code>); the agent's interval is <code>--poll</code> and the reader's is <code>--every</code>; and the controller's <code>--namespace</code>, where reports live, differs by one letter from its <code>--namespaces</code>, the pods it writes to (<code>controller.go</code>).
-Found by the v2.1.0 pre-cut API review, 2026-12-01, and left for later because only the chart passes these flags, so a rename changes the chart's templates and no operator's configuration.</p>
-<p>Pick one name per thing, keep the old spelling as a hidden alias for one release in case anyone runs the binary by hand, and update the chart's templates in the same change.</p>
+<h1 id="pass-the-oom-reporter-log-reader--log-socket-from-the-23-chart">Pass the oom-reporter log reader -log-socket from the 2.3 chart<a class="headerlink" href="#pass-the-oom-reporter-log-reader--log-socket-from-the-23-chart" title="Permanent link">&para;</a></h1>
+<p><strong>Event:</strong> <code>v2.2.0</code> is tagged, so every image a 2.3 chart can be given takes <code>-log-socket</code>.</p>
+<p>Q1459 renamed the log reader's <code>-socket</code> to <code>-log-socket</code> in the 2.2 image, which still takes <code>-socket</code> as an alias.
+The 2.2 chart keeps passing <code>-socket</code>, because a 2.1 image refuses <code>-log-socket</code> and exits 1 (<code>flag provided but not defined: -log-socket</code>, measured by #2576's review), so a 2.2 chart over a pinned 2.1 <code>image.digest</code> with <code>kernelLog.enabled</code> would crash-loop every log reader until Helm rolled the upgrade back.</p>
+<p>In the 2.3 chart, pass <code>-log-socket</code> in <code>charts/oom-reporter/templates/agent.yaml</code>, drop <code>oldNameKept</code> and its <code>TODO(Q1482)</code> from <code>cmd/oomreporter/chart_test.go</code>, and replace the chart README's paragraph on the socket's name with the new one.
+Q1472 drops the binary's aliases once this chart has shipped.</p>
 
 
 
