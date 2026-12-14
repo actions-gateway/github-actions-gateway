@@ -9,6 +9,11 @@ Kubernetes reports `OOMKilled` and exit code 137 whichever memory limit ran out:
 So when a neighbour fills the node, the usual fix of raising the killed container's limit treats the wrong cause.
 The oom-reporter is a Helm chart that writes onto the killed pod which of those limits ran out, as a pod condition and an Event.
 
+It is a chart of its own and stands alone.
+It ships from the GitHub Actions Gateway repository, and it needs nothing of the gateway to run.
+
+## Which limit it names
+
 <div class="gag-nest" markdown="0"><code>NodeLimit</code> The node's memory
 <div class="gag-nest"><code>SliceLimit</code> A systemd slice above the pods
 <div class="gag-nest"><code>PodsLimit</code> All of the node's pods
@@ -20,11 +25,19 @@ The oom-reporter is a Helm chart that writes onto the killed pod which of those 
 </div>
 
 Each box is a cgroup with a memory limit of its own, and the reason names the box whose limit ran out.
+The pod's limit is the one set in its `spec.resources`.
 Where the kubelet's alpha `QOSReserved` feature gate gives the pod's QoS class a limit, that limit sits between the pods' and the pod's, and a kill there also reads `PodsLimit`.
-Without the optional kernel log reader, the two outer boxes both read `AbovePodsLimit`.
 
-It is a chart of its own and stands alone.
-It ships from the GitHub Actions Gateway repository, and it needs nothing of the gateway to run.
+### The reasons that name no box
+
+| Reason | What it means |
+|---|---|
+| <code class="gag-nowrap">AbovePodsLimit</code> | One of the two outer boxes, when the optional kernel log reader is off and so cannot say which |
+| <code class="gag-nowrap">Unknown</code> | The counters do not say |
+| <code class="gag-nowrap">NoAgent</code> | Nothing measured the kill: no agent runs on the pod's node |
+
+With the kernel log reader on, a kill the counters missed can also read `LogContainerLimit`, `LogPodsLimit` and so on: the limit as the kernel's own log line names it.
+A kill that ended no container, such as a build's child process, gets an `OOMProcessKilled` Event and no condition.
 
 ## What it writes on a pod
 
@@ -54,21 +67,6 @@ The Event outlives the pod, until it expires after an hour by default.
 
 In v2.1.0 the message offers the pod's QoS class as a second possibility.
 The kubelet gives a QoS class a memory limit only with its alpha `QOSReserved` feature gate on, so on a default node a `PodsLimit` is the limit all of the node's pods share.
-
-### The reasons a condition can give
-
-| Reason | What ran out |
-|---|---|
-| <code class="gag-nowrap">ContainerLimit</code> | The container's own memory limit |
-| <code class="gag-nowrap">PodLimit</code> | The pod's own limit, set in `spec.resources` |
-| <code class="gag-nowrap">PodsLimit</code> | The limit all of the node's pods share, or, where the kubelet's alpha `QOSReserved` feature gate sets one, that of the pods of the pod's QoS class |
-| <code class="gag-nowrap">AbovePodsLimit</code> | Memory above the node's pods: a systemd slice's limit or the node's memory |
-| <code class="gag-nowrap">SliceLimit</code>, <code class="gag-nowrap">NodeLimit</code> | Which of those two it was, when the optional kernel log reader is on |
-| <code class="gag-nowrap">Unknown</code> | The counters do not say |
-| <code class="gag-nowrap">NoAgent</code> | Nothing measured the kill: no agent runs on the pod's node |
-
-With the kernel log reader on, a kill the counters missed can also read `LogContainerLimit`, `LogPodsLimit` and so on: the limit as the kernel's own log line names it.
-A kill that ended no container, such as a build's child process, gets an `OOMProcessKilled` Event and no condition.
 
 ## What it cannot tell you
 
