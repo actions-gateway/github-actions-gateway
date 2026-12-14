@@ -9,6 +9,22 @@ Kubernetes reports `OOMKilled` and exit code 137 whichever memory limit ran out:
 So when a neighbour fills the node, the usual fix of raising the killed container's limit treats the wrong cause.
 The oom-reporter is a Helm chart that writes onto the killed pod which of those limits ran out, as a pod condition and an Event.
 
+<div class="gag-nest" markdown="0">The node's memory: <code>NodeLimit</code>
+<div class="gag-nest">A systemd slice above the pods: <code>SliceLimit</code>
+<div class="gag-nest">All of the node's pods: <code>PodsLimit</code>
+<div class="gag-nest">The pod's QoS class: <code>PodsLimit</code>
+<div class="gag-nest">The pod: <code>PodLimit</code>
+<div class="gag-nest">The container: <code>ContainerLimit</code></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+
+Each box is a cgroup with a memory limit of its own, and the reason names the box whose limit ran out.
+The QoS class has a limit only where the kubelet's alpha `QOSReserved` feature gate sets one.
+Without the optional kernel log reader, the two outer boxes both read `AbovePodsLimit`.
+
 It is a chart of its own and stands alone.
 It ships from the GitHub Actions Gateway repository, and it needs nothing of the gateway to run.
 

@@ -1594,3 +1594,15 @@ button.persona-pill:focus-visible {
     flex-basis: 100%;
   }
 }
+
+/* Nested boxes for cgroups inside one another (oom-reporter page). */
+.md-typeset .gag-nest {
+  border: 1px solid var(--md-default-fg-color--lighter);
+  border-radius: 0.2rem;
+  padding: 0.3rem 0.6rem 0.6rem;
+  background: var(--md-default-fg-color--lightest);
+}
+
+.md-typeset .gag-nest > .gag-nest {
+  margin-top: 0.4rem;
+}
