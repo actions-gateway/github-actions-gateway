@@ -12,17 +12,15 @@ The oom-reporter is a Helm chart that writes onto the killed pod which of those 
 <div class="gag-nest" markdown="0"><code>NodeLimit</code> The node's memory
 <div class="gag-nest"><code>SliceLimit</code> A systemd slice above the pods
 <div class="gag-nest"><code>PodsLimit</code> All of the node's pods
-<div class="gag-nest"><code>PodsLimit</code> The pod's QoS class
 <div class="gag-nest"><code>PodLimit</code> The pod
 <div class="gag-nest"><code>ContainerLimit</code> The container</div>
 </div>
 </div>
 </div>
 </div>
-</div>
 
 Each box is a cgroup with a memory limit of its own, and the reason names the box whose limit ran out.
-The QoS class has a limit only where the kubelet's alpha `QOSReserved` feature gate sets one.
+Where the kubelet's alpha `QOSReserved` feature gate gives the pod's QoS class a limit, that limit sits between the pods' and the pod's, and a kill there also reads `PodsLimit`.
 Without the optional kernel log reader, the two outer boxes both read `AbovePodsLimit`.
 
 It is a chart of its own and stands alone.
