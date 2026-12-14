@@ -3641,7 +3641,7 @@ It can also outlive its pool: a set whose <code>EgressProxy</code> is deleted ke
 <tbody>
 <tr>
 <td>Admission-policy verdicts/s by policy</td>
-<td><code>sum by (policy, enforcement_action) (rate(apiserver_validating_admission_policy_check_total{policy=~".*-(namespace-psa-guard|namespace-security-profile-guard|priorityclass-allowlist-guard|tenant-resource-guard)"}[5m]))</code></td>
+<td><code>sum by (policy, enforcement_action) (rate(apiserver_validating_admission_policy_check_total{policy=~".*-(namespace-psa-guard|namespace-security-profile-guard|priorityclass-allowlist-guard|tenant-resource-guard|agc-workload-guard)"}[5m]))</code></td>
 <td>Time series, split by the action the binding took: <code>deny</code> rejected the write, <code>audit</code> and <code>warn</code> let a failed validation through, and <code>allow</code> is an evaluation error (<code>error_type</code> of <code>compile_error</code>, <code>invalid_error</code>, or <code>out_of_budget</code>) admitted under <code>failurePolicy: Ignore</code>. The apiserver never increments the counter for a validation that simply passed, so the series is what the policies refused or could not evaluate, not a request count. Values read from <code>kubernetes/kubernetes</code> at <code>release-1.36</code> on 2026-09-07. The policy name is matched on its suffix because the chart prefixes it with the release's <code>namePrefix</code>. Apiserver scrape</td>
 </tr>
 <tr>

@@ -2168,6 +2168,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#set-allowprojectedtokens-for-an-in-mesh-namespace" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Set allowProjectedTokens for an in-mesh namespace
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3172,6 +3183,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#set-allowprojectedtokens-for-an-in-mesh-namespace" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Set allowProjectedTokens for an in-mesh namespace
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3567,6 +3589,11 @@ Additive policies only <em>add</em> an allowed path; they do not weaken the deny
 <a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a><span class="w">    </span><span class="nt">ports</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[{</span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="nv">8086</span><span class="p p-Indicator">,</span><span class="nt"> protocol</span><span class="p">:</span><span class="w"> </span><span class="nv">TCP</span><span class="p p-Indicator">},</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="nv">8080</span><span class="p p-Indicator">,</span><span class="nt"> protocol</span><span class="p">:</span><span class="w"> </span><span class="nv">TCP</span><span class="p p-Indicator">},</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="nv">8090</span><span class="p p-Indicator">,</span><span class="nt"> protocol</span><span class="p">:</span><span class="w"> </span><span class="nv">TCP</span><span class="p p-Indicator">}]</span>
 </code></pre></div>
 <p>(Also confirmed in passing: the tenant namespace must carry <code>actions-gateway.com/tenant=managed</code> for the GMC to reconcile it at all — this is normal <a href="../tenant-onboarding/">tenant onboarding</a>, not mesh-specific, but a fresh meshed namespace created by hand will otherwise be refused by the GMC's namespace-PSA admission policy.)</p>
+<h3 id="set-allowprojectedtokens-for-an-in-mesh-namespace">Set allowProjectedTokens for an in-mesh namespace<a class="headerlink" href="#set-allowprojectedtokens-for-an-in-mesh-namespace" title="Permanent link">&para;</a></h3>
+<p>A sidecar injector adds a projected ServiceAccount token to every pod it injects, and from <code>v2.2.0</code> the chart's <code>agc-workload-guard</code> policy refuses a worker pod that carries one, so an in-mesh namespace gets no worker pods.
+Set <code>admissionPolicy.agcWorkloadGuard.allowProjectedTokens=true</code> on the chart.
+It applies to every gateway in the cluster and reopens a route for a compromised GMC to the token of any tenant ServiceAccount whose name ends in <code>-worker</code>; the <a href="../upgrade/#action-required-if-worker-pods-are-meshed-set-allowprojectedtokens">upgrade note</a> has the detail.
+A namespace taken out of the mesh needs no change to the policy.</p>
 <hr />
 <h2 id="problem-1-sidecars-strand-worker-slots">Problem 1: sidecars strand worker slots<a class="headerlink" href="#problem-1-sidecars-strand-worker-slots" title="Permanent link">&para;</a></h2>
 <h3 id="what-happens">What happens<a class="headerlink" href="#what-happens" title="Permanent link">&para;</a></h3>
