@@ -37,7 +37,7 @@ The condition's type ends with the killed container's name, here `fill`, so each
 Beside it is an Event on the pod with the reason `OOMPodsLimit` and the same words.
 The Event outlives the pod, until it expires after an hour by default.
 
-The reason is one of these:
+### The reasons a condition can give
 
 | Reason | What ran out |
 |---|---|
