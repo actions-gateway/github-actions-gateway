@@ -367,6 +367,25 @@
   
   
     <li class="md-tabs__item">
+      <a href="../../oom-reporter/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  OOM reporter
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
       <a href="../../features/" class="md-tabs__link">
         
   
@@ -664,6 +683,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../oom-reporter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OOM reporter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../features/" class="md-nav__link">
         
   
@@ -827,7 +873,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -849,14 +895,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1472,7 +1518,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" checked>
         
           
           <div class="md-nav__link md-nav__container">
@@ -1494,14 +1540,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="">
+              <label class="md-nav__link " for="__nav_11" id="__nav_11_label" tabindex="">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_10">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_11">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2054,10 +2100,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_20" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11_20" >
         
           
-          <label class="md-nav__link" for="__nav_10_20" id="__nav_10_20_label" tabindex="">
+          <label class="md-nav__link" for="__nav_11_20" id="__nav_11_20_label" tabindex="">
             
   
   
@@ -2075,8 +2121,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_20_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_10_20">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_11_20_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11_20">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2757,7 +2803,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_12" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -2779,14 +2825,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_11" id="__nav_11_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_12" id="__nav_12_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_11">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_12">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2963,7 +3009,7 @@
 <p>A container killed for memory reads <code>OOMKilled</code>, whichever limit ran out: its own, its pod's, or the one all of a node's pods share.
 A kill for the node's own memory is expected to read the same, though none has been reproduced.
 The oom-reporter says which one, as a condition on the pod and an Event beside it.
-It is a chart of its own, <code>oom-reporter</code>, and needs nothing of the gateway's.</p>
+It is a chart of its own, <code>oom-reporter</code>, and needs nothing of the gateway's; <a href="../../oom-reporter/">its own page</a> introduces it to someone who does not run the gateway.</p>
 <p>It names the limit, and not whose memory filled it.
 A job and its neighbours can each fill the limit the node's pods share, so <code>PodsLimit</code> on a runner says where to look, and not that the job is to blame.
 Which of them dies is the kernel's pick, process by process: on a GKE node, a pod over its request that held its memory in one process was killed itself when it filled that limit, and the same pod with the same memory in twelve processes killed a runner under its request instead, three times each (<a href="../../plan/q1475-node-fill-split/#the-run">Q1475's run</a>).</p>
