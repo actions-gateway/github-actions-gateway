@@ -2956,14 +2956,14 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 </thead>
 <tbody>
 <tr>
-<td><a href="../../queue/Q1429/">Q1429</a></td>
+<td>Q1429</td>
 <td>A disruption re-run takes the run's genuine failures with it</td>
 <td><code>2.2-gate</code></td>
-<td>🔲 open; waits on <code>v2.1.0</code>'s Q1394 reading of the single-job call</td>
+<td>✅ landed: every disruption arm parks its re-run and re-runs the disrupted job alone beside a genuine failure</td>
 </tr>
 <tr>
 <td><a href="../../queue/Q1398/">Q1398</a></td>
-<td>A disruption before its worker's start re-runs the wrong job's run</td>
+<td>A disruption before its worker's start is judged against the wrong run</td>
 <td><code>2.2-gate</code></td>
 <td>🔲 open; first step is measuring how long after a kill a start arrives</td>
 </tr>
@@ -3092,7 +3092,7 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 <h2 id="why-the-gating-rows-gate">Why the gating rows gate<a class="headerlink" href="#why-the-gating-rows-gate" title="Permanent link">&para;</a></h2>
 <h3 id="q1429-and-q1398">Q1429 and Q1398<a class="headerlink" href="#q1429-and-q1398" title="Permanent link">&para;</a></h3>
 <p>These are the two limits <code>v2.1.0</code> states on the boundary (Q1434, Q1465), and closing them is the headline.
-Q1429 is a change of shape rather than a flag: the disruption arms call inside a 15-minute window, and a job-scoped decision needs the run concluded, which the out-of-memory class gets by parking the re-run.</p>
+Q1429 is a change of shape rather than a flag: a job-scoped decision needs the run concluded, so the disruption arms park their re-run as the out-of-memory class does, where they used to call inside a 15-minute window.</p>
 <h3 id="q1427-and-q1428">Q1427 and Q1428<a class="headerlink" href="#q1427-and-q1428" title="Permanent link">&para;</a></h3>
 <p>The documented off switch does not switch recovery off, and the runbooks tell operators to use it: tenant onboarding's read-only <code>Actions</code> path and a workload that fails consistently.
 An operator who follows them is paged on every disruption and still has runs force-cancelled.</p>

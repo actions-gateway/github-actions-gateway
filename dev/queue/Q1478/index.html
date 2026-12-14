@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1429/">
+        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1478/">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>A disruption re-run takes the run's genuine failures with it - GitHub Actions Gateway</title>
+        <title>An abandoned run's force-cancelled jobs stay cancelled beside a failure - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#a-disruption-re-run-takes-the-runs-genuine-failures-with-it" class="md-skip">
+        <a href="#an-abandoned-runs-force-cancelled-jobs-stay-cancelled-beside-a-failure" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              A disruption re-run takes the run's genuine failures with it
+              An abandoned run's force-cancelled jobs stay cancelled beside a failure
             
           </span>
         </div>
@@ -2779,18 +2779,18 @@
   
 
 
-<h1 id="a-disruption-re-run-takes-the-runs-genuine-failures-with-it">A disruption re-run takes the run's genuine failures with it<a class="headerlink" href="#a-disruption-re-run-takes-the-runs-genuine-failures-with-it" title="Permanent link">&para;</a></h1>
-<p>A job that failed on its own is re-run automatically when another job of its run is disrupted.
-Every disruption arm (eviction, preemption, node shutdown, deletion, vanished, abandoned) calls <code>rerun-failed-jobs</code>, which re-runs every failed job of the run; only the out-of-memory class re-runs the killed job alone (Q1319).
-The design says what that costs, in its account of Q1319: the call re-runs a sibling's genuine failure and hides it if it passes.
-A job that is not safe to repeat, such as a deploy that failed partway, is re-run without anyone asking.</p>
-<p>Read from source and the design on 2026-11-27; how often a disrupted run also holds a genuine failure is not measured.
-<code>actions_gateway_scaleset_job_reruns_total{trigger="gag_collateral"}</code> counts these re-runs, and its share of <code>trigger="gag"</code> on dogfood is that measurement.
-The runbook's boundary, the README and the comparison page state this as a known limit (Q1434).</p>
-<p><strong>A fix:</strong> give the disruption arms the scope decision the out-of-memory release already makes (<code>planJobRerun</code>), re-running the disrupted job by its runner's name where another job of the attempt failed on its own.
-That decision needs the run concluded and its jobs list read, which the out-of-memory class gets by parking the re-run; the disruption arms call inside a 15-minute window instead, so this is a change of shape and not a flag.
-GitHub accepts the single-job call for a killed job, read on dogfood on 2026-12-07 (Q1394).
-Q1398 is a different defect on the same arms: there the re-run names the wrong run, and here it names the right run and too many of its jobs.</p>
+<h1 id="an-abandoned-runs-force-cancelled-jobs-stay-cancelled-beside-a-failure">An abandoned run's force-cancelled jobs stay cancelled beside a failure<a class="headerlink" href="#an-abandoned-runs-force-cancelled-jobs-stay-cancelled-beside-a-failure" title="Permanent link">&para;</a></h1>
+<p>When a run's worker is abandoned beside a job that failed on its own, the jobs GAG's force-cancel ended stay cancelled unless they need the abandoned job.
+The force-cancel ends every unfinished job of the run (Q1246), and the abandoned arm's re-run parks and re-runs the abandoned job alone beside a genuine failure (Q1429).
+GitHub re-runs that job's <code>needs:</code> dependents with it, and nothing else.
+The siblings' turn that follows is dropped wherever another job failed on its own, the rule that keeps a fail-fast matrix's cancelled legs from re-running a genuine failure.
+Here the cancel was GAG's own, so a healthy job GAG ended is left for a person to re-run.</p>
+<p>Read from source on 2026-12-13, not run on dogfood.
+The single-job release is pinned by <code>TestDisruptionArms_AnAbandonedRunReRunsItsOwnJob</code>.
+The dropped siblings' turn is the existing <code>onlyCancelledLeft</code> check in <code>pending_rerun.go</code>.
+How often an abandoned run holds both a genuine failure and a queued job outside the abandoned job's <code>needs:</code> is not measured.
+Q1426 keeps the force-cancel off a run with a job running, so the jobs it ends are queued ones.</p>
+<p><strong>A fix:</strong> let the siblings' turn re-run the jobs an attempt GAG force-cancelled itself (<code>selfCancelledAttempt</code>) with a single-job call each, rather than dropping them beside another failure.</p>
 
 
 

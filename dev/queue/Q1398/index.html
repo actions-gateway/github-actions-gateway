@@ -23,7 +23,7 @@
     
     
       
-        <title>A disruption before its worker's start re-runs the wrong job's run - GitHub Actions Gateway</title>
+        <title>A disruption before its worker's start is judged against the wrong run - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#a-disruption-before-its-workers-start-re-runs-the-wrong-jobs-run" class="md-skip">
+        <a href="#a-disruption-before-its-workers-start-is-judged-against-the-wrong-run" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              A disruption before its worker's start re-runs the wrong job's run
+              A disruption before its worker's start is judged against the wrong run
             
           </span>
         </div>
@@ -2779,16 +2779,17 @@
   
 
 
-<h1 id="a-disruption-before-its-workers-start-re-runs-the-wrong-jobs-run">A disruption before its worker's start re-runs the wrong job's run<a class="headerlink" href="#a-disruption-before-its-workers-start-re-runs-the-wrong-jobs-run" title="Permanent link">&para;</a></h1>
+<h1 id="a-disruption-before-its-workers-start-is-judged-against-the-wrong-run">A disruption before its worker's start is judged against the wrong run<a class="headerlink" href="#a-disruption-before-its-workers-start-is-judged-against-the-wrong-run" title="Permanent link">&para;</a></h1>
 <p>Until GitHub's <code>JobStarted</code> is handled, a scale-set worker's pod names the job it was created for, and 2 of 16 and 4 of 19 workers on dogfood ran that job (2026-11-24).
 The out-of-memory class waits for the start since Q1389; the disruption arms do not.</p>
-<p>Read from source, not run: an eviction, preemption, node shutdown or drain of a worker in its first seconds reserves a slot of the created-for job's run and re-runs that run's failed jobs, and where another worker has started that job it withholds with no Event.
-The job the runner held is then not re-run.
+<p>Read from source, not run: an eviction, preemption, node shutdown or drain of a worker in its first seconds reserves a slot of the created-for job's run and parks its re-run there, and where another worker has started that job it withholds with no Event.
+The release finds the job by the worker's runner name, so a runner that held a job of that run gets it re-run; one that held another run's job is withheld as <code>job_not_found</code>, and that job is not re-run.
+Where the release cannot read the jobs list, it re-runs the created-for run's failed jobs instead.
 No limit is raised, so it costs less than the out-of-memory case did.</p>
 <p>A kill the out-of-memory class does not wait for, because its runner had no memory limit or no sizing profile built its pod, is claimed with no job ID.
 That claim covers the created-for job for an hour: a restarted AGC's orphan scan counts it as recovered, and its own failure is recorded with cause <code>oom</code>, though nothing was recovered.</p>
-<p>Not the same wait: those arms re-run from 5 seconds by default (<code>evictionRetryDelay</code>) and within a 15-minute window, so a wait delays the recovery it is for, and a drained pod is usually gone before a start could be stamped on it.
-One candidate is to key the recovery on the runner's name instead, and let a start that arrives for a pod already claimed correct the parked re-run; the first step is measuring how long after a kill a start arrives.</p>
+<p>Those arms park their re-run until the run concludes, so a start that arrives before then delays nothing, but a drained pod is usually gone before a start could be stamped on it.
+One candidate is to let a start that arrives for a pod already claimed move the parked re-run to the run the runner held; the first step is measuring how long after a kill a start arrives.</p>
 
 
 

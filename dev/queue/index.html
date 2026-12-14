@@ -3308,12 +3308,12 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>Unmeasured: whether a scale-set slot is given back after GAG force-cancels the run of a job assigned to it.</td>
 </tr>
 <tr>
-<td><a href="Q1429/">Q1429</a></td>
-<td><a href="../design/04-operational-flows/#the-re-run-takes-only-the-killed-jobs-q1319">A disruption re-run takes the run's genuine failures with it</a></td>
-<td><code>feature</code> <code>2.2-gate</code></td>
+<td><a href="Q1478/">Q1478</a></td>
+<td><a href="../design/04-operational-flows/#the-jobs-a-killed-job-took-with-it-q1401">An abandoned run's force-cancelled jobs stay cancelled beside a failure</a></td>
+<td><code>bug</code></td>
 <td>🔲</td>
-<td>M</td>
-<td>A job that failed on its own is re-run automatically when another job of its run is disrupted.</td>
+<td>S</td>
+<td>When a run's worker is abandoned beside a job that failed on its own, the jobs GAG's force-cancel ended stay cancelled unless they need the …</td>
 </tr>
 <tr>
 <td><a href="Q1432/">Q1432</a></td>
@@ -3373,7 +3373,7 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 </tr>
 <tr>
 <td><a href="Q1398/">Q1398</a></td>
-<td><a href="../design/04-operational-flows/#out-of-memory-under-right-sizing-the-first-retry-class-scale-set-q1183">A disruption before its worker's start re-runs the wrong job's run</a></td>
+<td><a href="../design/04-operational-flows/#out-of-memory-under-right-sizing-the-first-retry-class-scale-set-q1183">A disruption before its worker's start is judged against the wrong run</a></td>
 <td><code>bug</code> <code>2.2-gate</code></td>
 <td>🔲</td>
 <td>S</td>
