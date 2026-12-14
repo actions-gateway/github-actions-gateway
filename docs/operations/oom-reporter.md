@@ -19,12 +19,14 @@ A condition of type `oom.actions-gateway.com/<container>`, and an Event whose re
 |---|---|
 | `ContainerLimit` | The container's own memory limit, or those of the pod's containers together |
 | `PodLimit` | The pod's own limit (`spec.resources`) |
-| `PodsLimit` | The limit all of the node's pods share, or that of the pod's QoS class |
+| `PodsLimit` | The limit all of the node's pods share, or, where the kubelet's alpha `QOSReserved` feature gate sets one, that of the pods of the pod's QoS class |
 | `SliceLimit` | The limit of a cgroup above the node's pods, such as a systemd slice |
 | `NodeLimit` | The node's memory as a whole |
 | `AbovePodsLimit` | Memory above the node's pods that could not be placed: a slice's limit or the node's memory, or that of some of the node's memory nodes, which a cpuset or a memory policy names |
 | `Unknown` | Not known from the counters. The condition's status is `Unknown` |
 | `NoAgent` | Not known: no agent runs on the pod's node, so nothing measured the kill. The condition's status is `Unknown`, and an agent that starts later can replace it with what it reads |
+
+A QoS class's limit is one the kubelet sets only with its alpha `QOSReserved` feature gate on and `qosReserved` memory configured, both off by default; without them both class cgroups have no memory limit, so on a default node every `PodsLimit` is the limit all pods share ([measured on kind](../plan/q1403-oom-kill-reporter.md#the-rule)).
 
 With [the kernel log](#the-kernel-log-as-an-option) on, the same limits can also read `LogContainerLimit`, `LogPodLimit`, `LogPodsLimit`, `LogSliceLimit`, `LogNodeLimit` and `LogAbovePodsLimit`.
 

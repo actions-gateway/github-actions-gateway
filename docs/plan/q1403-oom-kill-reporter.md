@@ -191,6 +191,15 @@ The last is one reading, of a limit put on the slice above the pods' root for a 
 Nothing has filled a node: Q1316's R2 lost it, and [its second run](q1316-dogfood-reproduction.md#the-second-run) drops that fill and reads a kill at `kubepods`' limit.
 Its R8 cannot show the second row, because `privileged-dind`'s pod cap has room above the runner's limit (computed, not run).
 
+**Which pods' limit.** `PodsLimit` covers two cgroups, the pods' root and the QoS slice the pod is in, and on a default node only the first has a limit.
+The kubelet writes a `memory.max` on the `burstable` and `besteffort` slices only under its `QOSReserved` feature gate with `qosReserved` memory set (read, `qos_container_manager_linux.go` and `kube_features.go` at v1.36.1, where the gate is alpha and off); `MemoryQoS` writes only `memory.min` and `memory.low` there, which kill nothing.
+A default kind node read `memory.max` `max` on both slices, and its pods' root 16,745,533,440 bytes (measured, `kindest/node:v1.36.1`, 2026-12-13).
+
+With the gate on and `qosReserved: {memory: "100%"}`, a `Guaranteed` pod requesting 14Gi cut the `burstable` slice to 1,660,719,104 bytes, and a `Burstable` pod filling it by one process was killed there.
+The slice's `memory.events.local` rose to `oom 1`, the pods' root's stayed at `oom 0`, and the root counted it only in its hierarchical `memory.events`; the kernel's `oom_memcg` named the `burstable` slice (measured, a kind cluster on the same image, 2026-12-13).
+So both the counters and the kernel's line tell the two apart, and the reason does not: the AGC acts on them alike, and splitting it would add a reason for a limit that only an alpha gate makes.
+The words say the class's limit exists only under that gate.
+
 **Which container.** A pod-level rise does not say, and containerd marks a container `OOMKilled` for an earlier nested kill too (measured on local nodes, Q1395), so a status alone would give a later SIGKILL the nested kill's answer.
 Two things narrow it:
 

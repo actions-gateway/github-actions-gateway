@@ -15,7 +15,8 @@ const (
 	ContainerLimit Reason = "ContainerLimit"
 	// PodLimit is the pod's spec.resources memory limit.
 	PodLimit Reason = "PodLimit"
-	// PodsLimit is the limit all pods on the node share, or one QoS class's.
+	// PodsLimit is the limit all pods on the node share, or one QoS class's, which the kubelet sets
+	// only under its QOSReserved feature gate.
 	PodsLimit Reason = "PodsLimit"
 	// SliceLimit is the limit of a cgroup above the pods' root.
 	SliceLimit Reason = "SliceLimit"

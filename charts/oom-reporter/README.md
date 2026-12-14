@@ -17,7 +17,7 @@ A condition of type `oom.actions-gateway.com/<container>`, and an Event with the
 |---|---|
 | `ContainerLimit` | The container's own memory limit, or those of the pod's containers together |
 | `PodLimit` | The pod's own limit (`spec.resources`) |
-| `PodsLimit` | The limit all of the node's pods share, or those of the pod's QoS class |
+| `PodsLimit` | The limit all of the node's pods share, or, where the kubelet's alpha `QOSReserved` feature gate sets one, that of the pods of the pod's QoS class |
 | `SliceLimit` | The limit of a cgroup above the node's pods, such as a systemd slice |
 | `NodeLimit` | The node's memory as a whole |
 | `AbovePodsLimit` | Memory above the node's pods that could not be placed. Without `kernelLog.enabled`, every kill above the pods reads so |
