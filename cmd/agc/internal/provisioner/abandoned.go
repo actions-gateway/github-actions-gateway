@@ -3,6 +3,7 @@ package provisioner
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -28,15 +29,16 @@ const abandonedForceCancelTimeout = 30 * time.Second
 // Best-effort: on an unknown identity or a refused call GitHub's unstarted-job timeout
 // remains the backstop, so every outcome is logged and counted, none returned.
 //
-// On the scale-set tier the run's attempt is read and recorded in the owner's failure
-// ledger as GAG's own cancel before cancelling. Neither step blocks the cancel: without
-// them every later scale-set check, this arm's own re-run included, reads the cancel as a
-// user's and withholds the re-run, the safe direction. A run the read finds already
-// cancelled on an attempt the ledger does not hold as GAG's is withheld as run_cancelled,
-// and one with a job in progress on a runner as job_running; neither is cancelled. A
-// set whose maxEvictionRetries is 0 is withheld as retries_disabled before any call:
-// nothing would re-run the jobs a force-cancel ends. d names the abandoned worker to the
-// ledger, and is ignored on the classic tier.
+// On the scale-set tier the run and its attempt's jobs are read, and the attempt recorded
+// in the owner's failure ledger as GAG's own cancel, before cancelling. A failed read
+// withholds the cancel as run_unread, since an unseen job of the run may be running. A
+// failed ledger write does not: every later scale-set check, this arm's own re-run
+// included, then reads the cancel as a user's and withholds the re-run, the safe
+// direction. A run the read finds already cancelled on an attempt the ledger does not
+// hold as GAG's is withheld as run_cancelled, and one with a job in progress on a runner
+// as job_running; neither is cancelled. A set whose maxEvictionRetries is 0 is withheld
+// as retries_disabled before any call: nothing would re-run the jobs a force-cancel
+// ends. d names the abandoned worker to the ledger, and is ignored on the classic tier.
 //
 // Design: docs/design/04-operational-flows.md, "Stuck-Pending Worker Pod".
 func (p *Provisioner) forceCancelAbandonedRun(ctx context.Context, target Target, owner, repo, runID, tier string, log *slog.Logger, d rerunDisruption) {
@@ -52,8 +54,12 @@ func (p *Provisioner) forceCancelAbandonedRun(ctx context.Context, target Target
 		if tier == evictionTierScaleSet {
 			// Its own deadline, so a slow ledger write cannot spend the cancel's.
 			rctx, rcancel := context.WithTimeout(ctx, abandonedForceCancelTimeout)
-			attempt, cancelledElsewhere, running := p.recordAbandonedAttempt(rctx, target, owner, repo, runID, log)
+			attempt, cancelledElsewhere, running, err := p.recordAbandonedAttempt(rctx, target, owner, repo, runID, log)
 			rcancel()
+			if err != nil {
+				p.withholdForUnreadRun(target, runID, err, log)
+				return
+			}
 			if running != "" {
 				p.withholdForRunningJob(target, runID, running, log)
 				return
@@ -93,34 +99,37 @@ func (p *Provisioner) forceCancelAbandonedRun(ctx context.Context, target Target
 }
 
 // recordAbandonedAttempt reads the run's attempt and records it in target's failure
-// ledger as the one GAG is about to force-cancel, returning it, or 0 where either step
-// failed. cancelledElsewhere reports a run already concluded cancelled on an attempt the
-// ledger does not hold as GAG's, which is recorded nothing: that cancel is a user's, a
-// concurrency group's or GitHub's unstarted-job timeout. A cancel GAG made itself, for
+// ledger as the one GAG is about to force-cancel, returning it. err reports a read of the
+// run or of its jobs that failed, and nothing is recorded. cancelledElsewhere reports a
+// run already concluded cancelled on an attempt the ledger does not hold as GAG's, which
+// is recorded nothing: that cancel is a user's, a concurrency group's or GitHub's
+// unstarted-job timeout. A cancel GAG made itself, for
 // another abandoned job of the run, is recorded again and force-cancelled as before.
 // running names a job of the attempt that is running on a runner, where there is one:
 // nothing is recorded, because the caller does not cancel.
-func (p *Provisioner) recordAbandonedAttempt(ctx context.Context, target Target, owner, repo, runID string, log *slog.Logger) (attempt int, cancelledElsewhere bool, running string) {
+func (p *Provisioner) recordAbandonedAttempt(ctx context.Context, target Target, owner, repo, runID string, log *slog.Logger) (attempt int, cancelledElsewhere bool, running string, err error) {
 	run, err := p.runConclusion(ctx, owner, repo, runID)
-	if err != nil || run.attempt == 0 {
-		log.Warn("could not read the abandoned job's run attempt; force-cancelling without recording it, so the cancel may read as a user's",
-			"runID", runID, "error", err)
-		return 0, false, ""
+	if err != nil {
+		return 0, false, "", fmt.Errorf("read the run: %w", err)
+	}
+	if run.attempt == 0 {
+		return 0, false, "", errors.New("read the run: no run_attempt in the answer")
 	}
 	if run.status == runStatusCompleted && run.conclusion == runConclusionCancelled &&
 		p.selfCancelledAttempt(ctx, target, runID) != run.attempt {
-		return run.attempt, true, ""
+		return run.attempt, true, "", nil
 	}
 	if run.status != runStatusCompleted {
-		if running = p.runningJob(ctx, owner, repo, runID, run.attempt, log); running != "" {
-			return run.attempt, false, running
+		running, err = p.runningJob(ctx, owner, repo, runID, run.attempt)
+		if err != nil || running != "" {
+			return run.attempt, false, running, err
 		}
 	}
 	if err := p.recordSelfCancel(ctx, target, runID, run.attempt); err != nil {
 		log.Warn("could not record GAG's own force-cancel in the failure ledger; force-cancelling anyway, so the cancel may read as a user's",
 			"runID", runID, "runAttempt", run.attempt, "error", err)
 	}
-	return run.attempt, false, ""
+	return run.attempt, false, "", nil
 }
 
 // rerunWithheldReasonJobRunning is the EvictionRerunWithheld reason for an abandoned job
@@ -128,22 +137,23 @@ func (p *Provisioner) recordAbandonedAttempt(ctx context.Context, target Target,
 // on any runner, so the run is left alone.
 const rerunWithheldReasonJobRunning = "job_running"
 
+// rerunWithheldReasonRunUnread is the EvictionRerunWithheld reason for an abandoned job
+// whose run or jobs list could not be read, so a running job of it may be unseen.
+const rerunWithheldReasonRunUnread = "run_unread"
+
 // runningJob returns the name of a job of the run's attempt that is running on a runner,
-// "" where none is or the list cannot be read. An abandoned job is not one: it is listed
-// queued, with no runner. An unread list does not withhold the cancel.
-func (p *Provisioner) runningJob(ctx context.Context, owner, repo, runID string, attempt int, log *slog.Logger) string {
+// "" where none is. An abandoned job is not one: it is listed queued, with no runner.
+func (p *Provisioner) runningJob(ctx context.Context, owner, repo, runID string, attempt int) (string, error) {
 	jobs, err := p.attemptJobs(ctx, owner, repo, runID, attempt)
 	if err != nil {
-		log.Warn("could not list the abandoned job's run's jobs; force-cancelling without knowing whether another job of the run is running",
-			"runID", runID, "runAttempt", attempt, "error", err)
-		return ""
+		return "", fmt.Errorf("list the jobs of run attempt %d: %w", attempt, err)
 	}
 	for _, j := range jobs {
 		if j.Status == jobStatusInProgress && j.RunnerName != "" {
-			return j.Name
+			return j.Name, nil
 		}
 	}
-	return ""
+	return "", nil
 }
 
 // withholdForRunningJob surfaces an abandoned job whose run is not force-cancelled because
@@ -157,6 +167,15 @@ func (p *Provisioner) withholdForRunningJob(target Target, runID, job string, lo
 	}
 	p.recordRerunWithheld(target, runID, recoveryCauseAbandoned, rerunWithheldReasonJobRunning,
 		fmt.Sprintf("a worker pod for run %s was removed before it ran, and %s is running, so the run is not force-cancelled: that would end every unfinished job of it. The job left without a worker stays queued for GitHub to offer again", runID, which))
+}
+
+// withholdForUnreadRun surfaces an abandoned job whose run is not force-cancelled because
+// the run or its jobs could not be read.
+func (p *Provisioner) withholdForUnreadRun(target Target, runID string, err error, log *slog.Logger) {
+	log.Warn("could not read the abandoned job's run or its jobs, so a job of it may be running unseen; not force-cancelling or re-running the run",
+		"runID", runID, "error", err)
+	p.recordRerunWithheld(target, runID, recoveryCauseAbandoned, rerunWithheldReasonRunUnread,
+		fmt.Sprintf("a worker pod for run %s was removed before it ran, and the run or its jobs could not be read, so the run is not force-cancelled: that would end every unfinished job of it, including any running where GAG cannot see. The job left without a worker stays queued for GitHub to offer again", runID))
 }
 
 // withholdForRetriesDisabled surfaces an abandoned job whose run is not force-cancelled

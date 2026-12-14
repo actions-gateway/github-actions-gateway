@@ -24,6 +24,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Non-breaking: a direct-egress gateway's GitHub rule moves to its own NetworkPolicy](#non-breaking-a-direct-egress-gateways-github-rule-moves-to-its-own-networkpolicy)
   - [Non-breaking: an abandoned run's capacity wait survives an AGC restart](#non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart)
   - [Non-breaking: a worker preempted or evicted before it started has its run cancelled, then re-run](#non-breaking-a-worker-preempted-or-evicted-before-it-started-has-its-run-cancelled-then-re-run)
+  - [Non-breaking: a worker that never started no longer force-cancels a run the AGC could not read](#non-breaking-a-worker-that-never-started-no-longer-force-cancels-a-run-the-agc-could-not-read)
   - [Action required before v2.0.0: v2 is the storage version, and stored objects need rewriting](#action-required-before-v200-v2-is-the-storage-version-and-stored-objects-need-rewriting)
   - [Action required before v2.0.0: a Classic RunnerSet now runs on the scale-set protocol](#action-required-before-v200-a-classic-runnerset-now-runs-on-the-scale-set-protocol)
   - [Action required at v2.0.0: remove the CRDs' conversion webhook before applying them](#action-required-at-v200-remove-the-crds-conversion-webhook-before-applying-them)
@@ -371,6 +372,23 @@ Where an idle worker of the set can still take its job, or another job of its ru
 **What you will see.** These losses move from `actions_gateway_eviction_retries_total{cause="preemption"}` or `{cause="eviction"}` to `actions_gateway_abandoned_run_force_cancels_total` and `eviction_retries_total{cause="abandoned"}`.
 A worker that started its job is recovered exactly as before.
 Nothing needs doing.
+
+### Non-breaking: a worker that never started no longer force-cancels a run the AGC could not read
+
+**Who is affected:** scale-set `RunnerSet`s whose workers are lost before they start, while GitHub's API is failing the AGC's reads.
+Nothing to do at upgrade time.
+
+**What changed.** Before force-cancelling such a worker's run, the AGC reads the run and its jobs to find a job of it running elsewhere, since the cancel would end that job too.
+Where either read failed, it cancelled anyway, without having looked.
+It now cancels nothing and re-runs nothing (Q1481).
+
+**What you will see.** `actions_gateway_eviction_rerun_withheld_total{cause="abandoned", reason="run_unread"}` increments, and a **Normal** `EvictionRerunWithheld` Event names the run.
+`actions_gateway_abandoned_run_force_cancels_total` does not move.
+The job stays queued at GitHub, where it gets a new worker if GitHub offers it to the set again, and nothing in the AGC ends that wait.
+On the one run measured, GitHub cancelled neither a job left this way nor its run in 41 minutes (Q1246).
+If the job is still queued once the run's other jobs finish, cancel the run and re-run its failed jobs.
+
+**Rolling back** returns these runs to being force-cancelled without the check.
 
 ### Action required before `v2.0.0`: `v2` is the storage version, and stored objects need rewriting
 
