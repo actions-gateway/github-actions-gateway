@@ -6,6 +6,8 @@ A kill for the node's own memory is expected to read the same, though none has b
 
 It stands alone.
 It needs nothing of the actions-gateway charts, and they neither contain it nor need it.
+New to it?
+[The oom-reporter's page](https://github.com/actions-gateway/github-actions-gateway/blob/main/docs/oom-reporter.md) says what it tells you, where it has run, and what it cannot tell.
 
 ## What a pod gets
 
