@@ -31,9 +31,6 @@ No pill means no release is decided for that item yet.
 - **[Re-run only the job a disruption hit](design/04-operational-flows.md#the-re-run-takes-only-the-killed-jobs-q1319)** <!-- q:Q1429 --> An evicted or preempted worker's re-run also repeats every other failed job of its run, a genuine failure included.
   Next, it re-runs the disrupted job alone, as the out-of-memory retry already does.
 
-- **[Close the last finding from the November security audit](plan/security-audit-2026-11.md)** <!-- q:Q1373 --> A compromised GMC can still run a Deployment in a marked namespace as any ServiceAccount there, a tenant's own included.
-  A guard rule will refuse a pod template naming one the GMC did not provision.
-
 
 ## Exploring / longer-term
 

@@ -48,7 +48,7 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 | Q1459 | Name the oom-reporter's socket, interval and namespace flags alike | rides | ✅ landed: `-log-socket`, `-every` and `-report-namespace`, the old names kept as aliases until [Q1472](../queue/Q1472.md) |
 | Q1378 | Direct-egress gateway's workload policy opens GitHub to proxied workers | `2.2-gate` | ✅ landed: the GitHub rule moved to a policy selecting only workers not labelled `Proxied` |
 | Q1437 | Unmeasured: deleting an EgressProxy may leave its projections behind | `2.2-gate` | ✅ landed: the envtest found both projections and the client key left behind; a deleted pool now withdraws them, including one deleted while the GMC was down |
-| [Q1373](../queue/Q1373.md) | GMC may run a Deployment as any ServiceAccount in a tenant namespace | `2.2-gate` | 🔲 open |
+| Q1373 | GMC may run a Deployment as any ServiceAccount in a tenant namespace | `2.2-gate` | ✅ landed: the guard admits only the AGC's own ServiceAccount or a tokenless pod, and the proxy pod no longer mounts a token |
 | Q1334 | Warn at admission when a gateway's GitHub host is not allowlisted | `2.2-gate` | ✅ landed: both webhooks warn by the reconciler's own verdict, never reject |
 | - | RC validated on dogfood | gates | 🔲 no candidate cut |
 
@@ -95,7 +95,7 @@ Q1378, Q1437, Q1373 and Q1334 gate [for the reasons above](#q1378-q1437-q1373-an
 - [Q1379](../queue/Q1379.md): a tenant can pre-claim scale-set names in an org it cannot reach; the fix is a design choice between two directions.
 - [Q1384](../queue/Q1384.md): make projection names injective; the cost is renaming objects operators may already see.
 - [Q1344](../queue/Q1344.md): drain-then-delete for a renamed set, or the documented residual; an open choice.
-- [Q1373](../queue/Q1373.md) and Q1437: a GMC Deployment's ServiceAccount, and the projections an EgressProxy delete left behind (the second has landed).
+- Q1373 and Q1437: a GMC Deployment's ServiceAccount, and the projections an EgressProxy delete left behind (both have landed).
 - Q1334, [Q1350](../queue/Q1350.md), [Q1396](../queue/Q1396.md): an admission warning for an unlisted GHES host, narrower FQDN blob egress, and the `privileged-dind` memory limit that does not bound a job's containers.
 
 Every confirmed finding is low severity.

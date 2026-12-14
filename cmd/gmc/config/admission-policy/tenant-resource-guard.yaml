@@ -8,6 +8,8 @@
 #     agc-clusterrunnertemplate-reader role, because a ClusterRoleBinding to a role
 #     that grants Secret reads would grant them in every namespace;
 #   - refuses a kubernetes.io/service-account-token Secret inside a tenant namespace;
+#   - refuses a Deployment whose pods would run as any ServiceAccount but the AGC's
+#     own, unless they carry no ServiceAccount token at all;
 #   - admits three writes outside one: the GMC deleting its own
 #     gmc-tenant-secret-reader RoleBinding, any ConfigMap write in the GMC's install
 #     namespace (its IP-range store), and the GMC deleting a ConfigMap labelled as a
@@ -176,6 +178,34 @@ spec:
         oldObject.metadata.labels['actions-gateway/proxy-share'] == 'true') ||
         ('actions-gateway.com/proxy-attribution' in oldObject.metadata.labels &&
         oldObject.metadata.labels['actions-gateway.com/proxy-attribution'] == 'true'))
+    # A Deployment's pods run either as the AGC ServiceAccount, which the GMC names
+    # after the Deployment (<gateway>-agc), or with no ServiceAccount credential at
+    # all. Any other name would let the GMC run a pod holding a tenant's token.
+    # The deprecated serviceAccount alias is read too; envtest 1.35 already copies it
+    # into serviceAccountName before admission, but nothing here depends on that.
+    - name: isDeploymentWrite
+      expression: >-
+        request.resource.group == 'apps' && request.resource.resource == 'deployments' &&
+        request.operation != 'DELETE'
+    - name: podServiceAccounts
+      expression: >-
+        [has(object.spec.template.spec.serviceAccountName) ? object.spec.template.spec.serviceAccountName : '',
+        has(object.spec.template.spec.serviceAccount) ? object.spec.template.spec.serviceAccount : '']
+    - name: runsAsOwnAGCServiceAccount
+      expression: >-
+        object.metadata.name.endsWith('-agc') &&
+        variables.podServiceAccounts.exists(n, n == object.metadata.name) &&
+        variables.podServiceAccounts.all(n, n == '' || n == object.metadata.name)
+    # automountServiceAccountToken: false alone still lets a projected volume mint
+    # a token for the pod's ServiceAccount, so both are refused.
+    - name: runsWithoutServiceAccountToken
+      expression: >-
+        variables.podServiceAccounts.all(n, n == '' || n == 'default') &&
+        has(object.spec.template.spec.automountServiceAccountToken) &&
+        object.spec.template.spec.automountServiceAccountToken == false &&
+        (!has(object.spec.template.spec.volumes) ||
+        object.spec.template.spec.volumes.all(v, !has(v.projected) || !has(v.projected.sources) ||
+        v.projected.sources.all(s, !has(s.serviceAccountToken))))
     # Kubernetes' token controller fills a Secret of this type with a non-expiring
     # token for the ServiceAccount its kubernetes.io/service-account.name annotation
     # names, which the GMC could read back through its tenant reader binding and keep
@@ -188,6 +218,9 @@ spec:
   validations:
     - expression: "!variables.isServiceAccountTokenSecretWrite"
       messageExpression: "'the GMC service account may not write a Secret of type kubernetes.io/service-account-token; namespace ' + request.namespace"
+      reason: Forbidden
+    - expression: "!variables.isDeploymentWrite || variables.runsAsOwnAGCServiceAccount || variables.runsWithoutServiceAccountToken"
+      messageExpression: "'the GMC service account may only write a Deployment whose pods run as the ServiceAccount of its own name ending in -agc, or as no ServiceAccount with automountServiceAccountToken false and no projected token; Deployment ' + request.namespace + '/' + object.metadata.name"
       reason: Forbidden
     - expression: "!variables.isClusterRoleBinding || variables.bindingRoleRef == 'agc-clusterrunnertemplate-reader'"
       messageExpression: "'the GMC service account may only write ClusterRoleBindings to agc-clusterrunnertemplate-reader; this one references ' + variables.bindingRoleRef"

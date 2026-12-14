@@ -20,6 +20,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
 - [Migration Notes](#migration-notes)
   - [Non-breaking: `maxEvictionRetries: 0` no longer force-cancels the run of a worker that never started](#non-breaking-maxevictionretries-0-no-longer-force-cancels-the-run-of-a-worker-that-never-started)
   - [Action required if you alert on or count exhausted retries for a set at `maxEvictionRetries: 0`: those disruptions move to the withheld counter](#action-required-if-you-alert-on-or-count-exhausted-retries-for-a-set-at-maxevictionretries-0-those-disruptions-move-to-the-withheld-counter)
+  - [Non-breaking: egress proxy pods no longer hold a ServiceAccount token, so every pool rolls once](#non-breaking-egress-proxy-pods-no-longer-hold-a-serviceaccount-token-so-every-pool-rolls-once)
   - [Non-breaking: a pool with failure attribution reissues its attribution certificates once](#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once)
   - [Non-breaking: a direct-egress gateway's GitHub rule moves to its own NetworkPolicy](#non-breaking-a-direct-egress-gateways-github-rule-moves-to-its-own-networkpolicy)
   - [Non-breaking: an abandoned run's capacity wait survives an AGC restart](#non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart)
@@ -323,6 +324,14 @@ A set whose non-zero budget is spent still increments the exhausted counter, and
 If you counted lost jobs on sets at 0 from the exhausted counter, read the withheld counter with that reason instead.
 
 **Rolling back** returns those disruptions to the exhausted counter and the alert.
+
+### Non-breaking: egress proxy pods no longer hold a ServiceAccount token, so every pool rolls once
+
+The egress proxy never calls the Kubernetes API, but its pods ran as their namespace's `default` ServiceAccount with its token mounted, so they held whatever a tenant had bound to `default`.
+The GMC now sets `automountServiceAccountToken: false` on the proxy's pod template, and the `gmc-tenant-resource-guard` policy refuses a GMC Deployment whose pods would run as any ServiceAccount but the AGC's own unless they hold no token (Q1373).
+The template change rolls every `EgressProxy` pool once, on the GMC's first reconcile after the upgrade.
+A GMC of the previous release that rewrites a proxy Deployment before its own pod is replaced can be refused by the new policy; that `EgressProxy` reads `Degraded` until the new GMC reconciles it.
+Nothing needs doing.
 
 ### Non-breaking: a pool with failure attribution reissues its attribution certificates once
 

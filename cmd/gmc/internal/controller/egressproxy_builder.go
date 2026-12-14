@@ -331,7 +331,10 @@ func buildEgressProxyDeployment(ep *gmcv2.EgressProxy, proxyImage string, gitHub
 			Template: corev1.PodTemplateSpec{
 				ObjectMeta: metav1.ObjectMeta{Labels: podLabels},
 				Spec: corev1.PodSpec{
-					SecurityContext: nonrootPodSecurityContext(),
+					// The proxy never calls the API, and the tenant-resource guard
+					// refuses a proxy pod that would hold the default ServiceAccount's token.
+					AutomountServiceAccountToken: ptr(false),
+					SecurityContext:              nonrootPodSecurityContext(),
 					// Covers the proxy's whole SIGTERM sequence — see the arithmetic
 					// above proxyDrainBudgetSeconds in builder.go. Shared with v1's
 					// buildProxyDeployment: same image, same shutdown sequence.
