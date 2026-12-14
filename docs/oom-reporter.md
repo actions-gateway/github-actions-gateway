@@ -41,7 +41,7 @@ A kill that ended no container, such as a build's child process, gets an `OOMPro
 
 ## What it writes on a pod
 
-Here is the condition a pod got on GKE on 2026-12-13, when a test pod's container filled the memory its node's pods share ([the run](plan/q1475-node-fill-split.md#each-run), run 1):
+For example, a container that filled the memory its node's pods share got this condition ([recorded on GKE](plan/q1475-node-fill-split.md#each-run)):
 
 ```yaml
 apiVersion: v1
