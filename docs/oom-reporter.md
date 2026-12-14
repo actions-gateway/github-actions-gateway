@@ -22,7 +22,8 @@ kind: Pod
 # metadata and spec left out
 status:
   conditions:
-  - type: oom.actions-gateway.com/fill   # the domain, then the killed container's name
+  # type: domain/killed container
+  - type: oom.actions-gateway.com/fill
     status: "True"
     reason: PodsLimit
     message: >-
@@ -41,13 +42,13 @@ The Event outlives the pod, until it expires after an hour by default.
 
 | Reason | What ran out |
 |---|---|
-| `ContainerLimit` | The container's own memory limit |
-| `PodLimit` | The pod's own limit, set in `spec.resources` |
-| `PodsLimit` | The limit all of the node's pods share, or that of the pod's QoS class |
-| `AbovePodsLimit` | Memory above the node's pods: a systemd slice's limit or the node's memory |
-| `SliceLimit`, `NodeLimit` | Which of those two it was, when the optional kernel log reader is on |
-| `Unknown` | The counters do not say |
-| `NoAgent` | Nothing measured the kill: no agent runs on the pod's node |
+| <code class="gag-nowrap">ContainerLimit</code> | The container's own memory limit |
+| <code class="gag-nowrap">PodLimit</code> | The pod's own limit, set in `spec.resources` |
+| <code class="gag-nowrap">PodsLimit</code> | The limit all of the node's pods share, or that of the pod's QoS class |
+| <code class="gag-nowrap">AbovePodsLimit</code> | Memory above the node's pods: a systemd slice's limit or the node's memory |
+| <code class="gag-nowrap">SliceLimit</code>, <code class="gag-nowrap">NodeLimit</code> | Which of those two it was, when the optional kernel log reader is on |
+| <code class="gag-nowrap">Unknown</code> | The counters do not say |
+| <code class="gag-nowrap">NoAgent</code> | Nothing measured the kill: no agent runs on the pod's node |
 
 With the kernel log reader on, a kill the counters missed can also read `LogContainerLimit`, `LogPodsLimit` and so on: the limit as the kernel's own log line names it.
 A kill that ended no container, such as a build's child process, gets an `OOMProcessKilled` Event and no condition.
