@@ -1,0 +1,28 @@
+# Scale-set slot probe fixture — dispatch-only, never runs in normal CI.
+#
+# Queues one quick job on runs-on: gag-probe-slot for cmd/probe Investigation E3
+# (PROBE_SCALESET_SLOT_TEST=true, PROBE_SCALESET_NAME=gag-probe-slot). Dispatch it
+# three times before starting the probe: the first run is the control a real
+# runner completes, the second is force-cancelled, and the third shows whether
+# that cancel freed the scale set's only slot. See testing.md § Credential-gated
+# probe scenarios.
+name: scaleset-slot-probe
+on:
+  workflow_dispatch: {}
+  # workflow_dispatch only works once the file reaches the default branch; the
+  # push trigger lets a session queue the job from its own feature branch.
+  push:
+    branches: ["claude/**"]
+    paths: [".github/workflows/scaleset-slot-probe.yml"]
+
+permissions: {}
+
+# Runs only on a workflow_dispatch or a push whose head commit message carries
+# "[slot-probe]", so editing this file leaves no queued job on the PR.
+jobs:
+  slot-job:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[slot-probe]')
+    runs-on: gag-probe-slot
+    timeout-minutes: 10
+    steps:
+      - run: echo "slot-job ran under the Investigation E3 scale set."

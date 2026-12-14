@@ -1116,7 +1116,13 @@ func (p *abandonedProbe) cancelFixtureRun(ctx context.Context, runID int64) {
 // postJSON issues one authorized bodyless REST POST and returns the response
 // status and body.
 func (p *abandonedProbe) postJSON(ctx context.Context, url string) (int, []byte, error) {
-	token, err := p.tokens.Token(ctx)
+	return restPost(ctx, p.hc, p.tokens, url)
+}
+
+// restPost issues one authorized bodyless REST POST and returns the response
+// status and body.
+func restPost(ctx context.Context, hc *http.Client, tokens githubapp.TokenProvider, url string) (int, []byte, error) {
+	token, err := tokens.Token(ctx)
 	if err != nil {
 		return 0, nil, fmt.Errorf("installation token: %w", err)
 	}
@@ -1126,7 +1132,7 @@ func (p *abandonedProbe) postJSON(ctx context.Context, url string) (int, []byte,
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Accept", "application/vnd.github+json")
-	resp, err := p.hc.Do(req)
+	resp, err := hc.Do(req)
 	if err != nil {
 		return 0, nil, err
 	}

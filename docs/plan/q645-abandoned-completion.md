@@ -248,6 +248,27 @@ One run, so the five-minute figure and the count of two are readings and not a r
 
 Not read: a matrix, a job that `needs` the stuck one, a run whose stuck job is on the same set as a running one, and anything past 41 minutes.
 
+## Q1485 — does a force-cancel free the scale-set slot? (not yet run live)
+
+Q683 and Q1246 read the run and its jobs after a force-cancel, never the scale set's session.
+So whether GitHub stops counting the cancelled assignment against the set's capacity is unmeasured.
+If it keeps counting it, each abandoned force-cancel uses up one slot of a capacity-limited set.
+
+`cmd/probe` Investigation E3 (`PROBE_SCALESET_SLOT_TEST=true`, in `slot.go`) answers it on a throwaway scale set, polling at capacity 1:
+
+| Phase | Job | Read |
+|---|---|---|
+| Control | The first assignment, run by a real runner from the JIT config the probe writes | Its `JobCompleted` must arrive with result `succeeded`, or every verdict is `INCONCLUSIVE`; a second assignment while it holds the only slot means capacity is not 1, and the slot verdict is `INCONCLUSIVE` |
+| Target | The next assignment, given a JIT config and no runner as the AGC leaves a never-started worker's job, then held 60 seconds before the force-cancel | A third run assigned during the hold makes every slot verdict `INCONCLUSIVE`, since the target never held the slot; after the cancel, whether a `JobCompleted` for it arrives, and how long after |
+| Third | The next assignment from a run other than the control's and the target's | `SLOT-FREED` if it arrives within two minutes of the cancel; `SLOT-HELD` if it arrives later, or not at all while a fixture run is still queued |
+
+The bound and the run match keep GitHub's own withdrawal from reading as the cancel's work: Q1246 saw it end an untaken assignment about five minutes in and re-offer the job under a new job ID in the same run.
+That withdrawal is timed from the assignment and the bound from the cancel, so the probe refuses a hold plus bound over four minutes.
+The fixture is [`scaleset-slot-probe.yml`](../../.github/workflows/scaleset-slot-probe.yml), dispatched three times before the probe starts.
+The probe force-cancels the third run once it is assigned, and leaves a held one for the operator to cancel.
+
+Not yet run live.
+
 ## Q691 — the recovery re-run arm (2026-08-08)
 
 The Q683 ending is honest and recoverable, but recovery was still a human opening the run and clicking re-run.
