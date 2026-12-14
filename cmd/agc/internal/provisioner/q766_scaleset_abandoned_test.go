@@ -80,6 +80,9 @@ func abandonedScaleSetMetrics() *runnercore.Metrics {
 		AbandonedRunRerunWaits: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "t_q766_abandoned_run_rerun_waits_total",
 		}, []string{"namespace", "runner_group", "outcome"}),
+		EvictionRerunWithheld: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "t_q766_eviction_rerun_withheld_total",
+		}, []string{"namespace", "runner_group", "cause", "reason"}),
 	}
 }
 

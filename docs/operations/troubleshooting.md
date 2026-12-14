@@ -1539,10 +1539,11 @@ Diagnose a stuck pod (`kubectl describe pod`) *before* the deadline reaps it, or
 **Symptoms.** A `Warning` Event with reason `WorkerPodStuckPending` appears on the `RunnerSet` (`kubectl describe runnerset -n <namespace> <name>`), `actions_gateway_worker_pods_reaped_total{reason="pending_deadline"}` increments, and the job the pod was created for does not run: its workflow run and job conclude **`cancelled`** within seconds of the reap (`actions_gateway_abandoned_run_force_cancels_total{outcome="cancelled"}` increments alongside).
 The worker pod itself is gone.
 If the run instead lingers `in_progress` for ~15 minutes before the same `cancelled` ending, the force-cancel could not act — see the outcome labels below.
+On a set with `maxEvictionRetries: 0` the AGC makes no force-cancel at all: the run stays `in_progress` with the job queued, no `abandoned_run_force_cancels_total` outcome increments, and `actions_gateway_eviction_rerun_withheld_total{cause="abandoned",reason="retries_disabled"}` does instead (Q1428).
 
 **What happened.** The pod stayed `Pending` longer than the owner's `pendingPodDeadline` (default 10m), so the AGC deleted it.
 A permanently Pending pod would otherwise hold one of the set's concurrency-ceiling slots forever — the ceiling counts Pending pods.
-The deadline is a capacity-protection mechanism; the job is re-queued separately, by the automatic re-run described below, and only once the set can place a worker pod again.
+The deadline is a capacity-protection mechanism; the job is re-queued separately, by the automatic re-run described below, and only once the set can place a worker pod again, except on a set with `maxEvictionRetries: 0`, which re-runs nothing.
 
 **The AGC force-cancels the run (Q683, Q766).** The worker never ran, so nothing will ever report its job, and the assignment is fire-and-forget, so the AGC has no way to report it either.
 The reconciler that reaped the pod issues a REST `force-cancel` of the run and logs `force-cancelled the abandoned job's run`: measured live (2026-08-05), the standalone call is accepted and concludes the run *and* job as **`cancelled`** about one second later, and the cancelled run *does* accept `rerun-failed-jobs`.
@@ -1558,6 +1559,9 @@ The AGC looks for one on its own set's workers and then in the run's jobs at Git
 The reaped pod's job stays queued at GitHub and gets a new worker if GitHub offers it to the set again.
 If it is still queued once the run's other jobs finish, cancel the run and re-run its failed jobs.
 Where the run's jobs cannot be read, the force-cancel goes ahead.
+A set with `maxEvictionRetries: 0` is left alone too, since nothing would re-run what a force-cancel ends: the AGC cancels nothing and counts `actions_gateway_eviction_rerun_withheld_total{cause="abandoned",reason="retries_disabled"}` with a Normal `EvictionRerunWithheld` Event (Q1428).
+The job stays queued at GitHub and the run's other jobs carry on: measured on dogfood on 2026-11-27, a never-started job left alone ended none of them, and GitHub cancelled neither the job nor its run, in 41 minutes (Q1246).
+If the job is still queued once the run's other jobs finish, cancel the run and re-run its failed jobs by hand; cancelling sooner ends those jobs too, and at 0 nothing re-runs them.
 The identity comes off the worker pod's `actions-gateway.com/run-id` annotation, so a missing one reports as `actions_gateway_eviction_recovery_identity_unknown_total{cause="abandoned"}` with an `EvictionRecoveryIdentityUnknown` Warning Event, and means the assignment message carried no `workflowRunId`.
 The cancelled run can belong to a different job than the reaped pod's: when another worker's runner took the pod's job, the AGC cancels the run of the job left without a runner instead, and logs `recovering the job left without a runner instead` with its `jobID` and `runID` (Q1195).
 A worker evicted, preempted or drained before its container ran is handled the same way when no idle worker of its set could take a job instead (Q1235).

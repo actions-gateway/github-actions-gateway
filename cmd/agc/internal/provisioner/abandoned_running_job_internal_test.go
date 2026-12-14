@@ -9,6 +9,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/prometheus/client_golang/prometheus/testutil"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
@@ -116,6 +117,36 @@ func TestAbandoned_NoJobRunningStillForceCancels(t *testing.T) {
 
 			assert.Equal(t, []string{"/repos/myorg/repo-a/actions/runs/111/force-cancel"}, api.cancels())
 			assert.Empty(t, f.target.events)
+		})
+	}
+}
+
+// TestAbandoned_RetriesOffSparesTheRun: at maxEvictionRetries 0 nothing re-runs what a
+// force-cancel ends, so the run is left alone; a budget of 1 still cancels it.
+func TestAbandoned_RetriesOffSparesTheRun(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		budget      int
+		wantCancels []string
+		wantEvents  []string
+	}{
+		{"budget of 0", 0, nil, []string{"EvictionRerunWithheld"}},
+		{"budget of 1", 1, []string{"/repos/myorg/repo-a/actions/runs/111/force-cancel"}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			api := &runningRunAPI{jobs: jobsStuckOnly, jobsStatus: http.StatusOK}
+			f := abandonedFixtureOn(t, api)
+			f.target.spec.MaxEvictionRetries = tc.budget
+
+			<-f.p.RecoverAbandonedScaleSetWorker(context.Background(), f.target, reapedWorkerOf("job-a"))
+
+			assert.Equal(t, tc.wantCancels, api.cancels())
+			assert.Equal(t, tc.wantEvents, f.target.events)
+			_, waiting := f.p.peekAbandonedRerun(abandonedRerunKey{owner: f.target.Key(), runID: "111"})
+			assert.Equal(t, tc.budget > 0, waiting, "only a cancelled run waits to be re-run")
+			withheld := testutil.ToFloat64(f.m.EvictionRerunWithheld.WithLabelValues(
+				"team-a", "gpu", recoveryCauseAbandoned, rerunWithheldReasonRetriesDisabled))
+			assert.Equal(t, float64(len(tc.wantEvents)), withheld)
 		})
 	}
 }

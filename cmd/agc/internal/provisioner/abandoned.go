@@ -33,8 +33,10 @@ const abandonedForceCancelTimeout = 30 * time.Second
 // them every later scale-set check, this arm's own re-run included, reads the cancel as a
 // user's and withholds the re-run, the safe direction. A run the read finds already
 // cancelled on an attempt the ledger does not hold as GAG's is withheld as run_cancelled,
-// and one with a job in progress on a runner as job_running; neither is cancelled. d
-// names the abandoned worker to the ledger, and is ignored on the classic tier.
+// and one with a job in progress on a runner as job_running; neither is cancelled. A
+// set whose maxEvictionRetries is 0 is withheld as retries_disabled before any call:
+// nothing would re-run the jobs a force-cancel ends. d names the abandoned worker to the
+// ledger, and is ignored on the classic tier.
 //
 // Design: docs/design/04-operational-flows.md, "Stuck-Pending Worker Pod".
 func (p *Provisioner) forceCancelAbandonedRun(ctx context.Context, target Target, owner, repo, runID, tier string, log *slog.Logger, d rerunDisruption) {
@@ -43,6 +45,10 @@ func (p *Provisioner) forceCancelAbandonedRun(ctx context.Context, target Target
 		log.Warn("run identity unknown; cannot force-cancel the abandoned job's run; GitHub cancels it at its ~15-minute unstarted-job timeout")
 		outcome = "identity_unknown"
 	} else {
+		if p.ownerMaxEvictionRetries(ctx, target) <= 0 {
+			p.withholdForRetriesDisabled(target, runID, log)
+			return
+		}
 		if tier == evictionTierScaleSet {
 			// Its own deadline, so a slow ledger write cannot spend the cancel's.
 			rctx, rcancel := context.WithTimeout(ctx, abandonedForceCancelTimeout)
@@ -151,6 +157,15 @@ func (p *Provisioner) withholdForRunningJob(target Target, runID, job string, lo
 	}
 	p.recordRerunWithheld(target, runID, recoveryCauseAbandoned, rerunWithheldReasonJobRunning,
 		fmt.Sprintf("a worker pod for run %s was removed before it ran, and %s is running, so the run is not force-cancelled: that would end every unfinished job of it. The job left without a worker stays queued for GitHub to offer again", runID, which))
+}
+
+// withholdForRetriesDisabled surfaces an abandoned job whose run is not force-cancelled
+// because its set's maxEvictionRetries is 0.
+func (p *Provisioner) withholdForRetriesDisabled(target Target, runID string, log *slog.Logger) {
+	log.Info("automatic re-runs are off on this set, so the abandoned job's run is not force-cancelled; the job stays queued",
+		"runID", runID)
+	p.recordRerunWithheld(target, runID, recoveryCauseAbandoned, rerunWithheldReasonRetriesDisabled,
+		fmt.Sprintf("a worker pod for run %s was removed before it ran, and automatic re-runs are turned off on this set (maxEvictionRetries is 0), so the run is not force-cancelled: that would end every unfinished job of it and nothing would re-run them. The job left without a worker stays queued for GitHub to offer again", runID))
 }
 
 // forceCancelRun calls POST /repos/{owner}/{repo}/actions/runs/{run_id}/force-cancel.
