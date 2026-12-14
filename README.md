@@ -264,6 +264,7 @@ It is the only version `v2.0.0` serves.
 | What is next | [Public roadmap](docs/roadmap.md) |
 | Capability by capability against ARC | [Why GAG?](docs/why-gag.md) |
 | Whether GAG is the right choice at all | [Choosing how to run self-hosted CI](docs/alternatives.md) |
+| Which memory limit killed a container, on any cluster, with or without GAG | [oom-reporter](docs/oom-reporter.md) |
 | Metrics, dashboards, and the 20 shipped alert rules | [Observability](docs/operations/observability.md) |
 | Per-AGC, per-installation, and per-proxy limits and SLO targets | [Capacity Targets and SLOs](docs/design/appendix-a-capacity-slos.md) |
 | Who owns what, and what each role cannot do | [Personas](docs/operations/personas.md) |
