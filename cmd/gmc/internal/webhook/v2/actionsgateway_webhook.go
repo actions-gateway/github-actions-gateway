@@ -44,7 +44,7 @@ type ActionsGatewayCustomValidator struct {
 	// cluster's ScaleSet claims for the label-uniqueness guard
 	// (scaleset_scope.go). It is the manager's uncached API reader in production (wired
 	// by SetupActionsGatewayWebhookWithManager). A nil reader disables both checks
-	// (direct-construction unit tests not exercising them).
+	// and the GitHub host warning (direct-construction unit tests not exercising them).
 	reader client.Reader
 
 	// reservedNamespaces is the set of namespaces where a v2 ActionsGateway may
@@ -55,6 +55,35 @@ type ActionsGatewayCustomValidator struct {
 	// a nil set disables the guard (direct-construction unit tests not
 	// exercising it).
 	reservedNamespaces map[string]bool
+
+	// egressAllowlist is the platform egress allowlist (--allowed-egress-fqdns) the
+	// GitHub host warning judges the gateway's host against. A nil allowlist covers
+	// nothing, as in the EgressProxy reconciler.
+	egressAllowlist *allowlist.EgressDestinationAllowlist
+}
+
+// gitHubHostWarnings warns when an EgressProxy this gateway binds its GitHub host
+// to leaves that host out: its defaultProxyRef, and the proxyRef of every RunnerSet
+// under it. It runs on every create and update, a stored binding included, and a
+// failed read drops the warning rather than refusing the write.
+func (v *ActionsGatewayCustomValidator) gitHubHostWarnings(ctx context.Context, gw *agcv2.ActionsGateway) admission.Warnings {
+	if v.reader == nil {
+		return nil
+	}
+	bindings := []proxyBinding{{ref: gw.Spec.DefaultProxyRef, field: "spec.defaultProxyRef"}}
+	var runnerSets agcv2.RunnerSetList
+	if err := v.reader.List(ctx, &runnerSets, client.InNamespace(gw.Namespace)); err == nil {
+		for i := range runnerSets.Items {
+			rs := &runnerSets.Items[i]
+			if rs.Spec.GatewayRef.Name == gw.Name && rs.Spec.ProxyRef != nil {
+				bindings = append(bindings, proxyBinding{
+					ref:   rs.Spec.ProxyRef,
+					field: fmt.Sprintf("spec.githubURL (EgressProxy referenced by RunnerSet %q)", rs.Name),
+				})
+			}
+		}
+	}
+	return gitHubHostWarnings(ctx, v.reader, v.egressAllowlist, gw.Namespace, gitHubURLHost(gw.Spec.GitHubURL), bindings)
 }
 
 // validateGitHubHostVsProxies rejects a gateway write whose gitHubURL host —
@@ -198,7 +227,8 @@ func validatePublicGitHubSpelling(raw string) error {
 // alias, whose spec.scheduling.priorityClassName is
 // not on the infra allowlist, whose gitHubURL host a bound EgressProxy's
 // noProxyCIDRs would route around the proxy, or whose GitHub scope would put two
-// ScaleSet RunnerSets on one scale-set name.
+// ScaleSet RunnerSets on one scale-set name. It warns, and never rejects, when a bound
+// EgressProxy leaves the gateway's GitHub host out (gitHubHostWarnings).
 func (v *ActionsGatewayCustomValidator) ValidateCreate(ctx context.Context, obj *agcv2.ActionsGateway) (admission.Warnings, error) {
 	if v.reservedNamespaces[obj.Namespace] {
 		return nil, logRejection(ctx, "ActionsGateway", "create", obj.Namespace, obj.Name,
@@ -219,7 +249,7 @@ func (v *ActionsGatewayCustomValidator) ValidateCreate(ctx context.Context, obj 
 	if err := v.validateScaleSetLabelsVsScope(ctx, obj, false); err != nil {
 		return nil, logRejection(ctx, "ActionsGateway", "create", obj.Namespace, obj.Name, err)
 	}
-	return nil, nil
+	return v.gitHubHostWarnings(ctx, obj), nil
 }
 
 // ValidateUpdate applies the same gates on update, so an existing gateway cannot be
@@ -231,7 +261,8 @@ func (v *ActionsGatewayCustomValidator) ValidateCreate(ctx context.Context, obj 
 // the structural gitHubURL check re-runs as version-agnostic defense even though
 // the CRD's immutability CEL should make it unreachable on update. Deletion-only
 // updates — deletionTimestamp set, spec unchanged — are admitted without
-// re-validation (see validation.DeletionOnlyUpdate).
+// re-validation (see validation.DeletionOnlyUpdate). The GitHub host warning
+// repeats on every other update, an unchanged binding included.
 func (v *ActionsGatewayCustomValidator) ValidateUpdate(ctx context.Context, oldObj, newObj *agcv2.ActionsGateway) (admission.Warnings, error) {
 	if validation.DeletionOnlyUpdate(newObj, oldObj.Spec, newObj.Spec) {
 		return nil, nil
@@ -256,7 +287,7 @@ func (v *ActionsGatewayCustomValidator) ValidateUpdate(ctx context.Context, oldO
 			return nil, logRejection(ctx, "ActionsGateway", "update", newObj.Namespace, newObj.Name, err)
 		}
 	}
-	return nil, nil
+	return v.gitHubHostWarnings(ctx, newObj), nil
 }
 
 // scaleSetScopeSettled reports whether an update is exempt from the scale-set scope
@@ -281,11 +312,12 @@ func (v *ActionsGatewayCustomValidator) ValidateDelete(_ context.Context, _ *agc
 // manager's uncached API reader for the noProxyCIDRs GitHub-bypass guard, and
 // the reserved-namespace set — the GMC's own install namespace is read from
 // the POD_NAMESPACE env var (populated by the Deployment via the downward API),
-// matching the v1 webhook. The manager's scheme must already include agcv2
+// matching the v1 webhook. egressAllowlist backs the GitHub host warning. The manager's scheme must already include agcv2
 // (the GMC registers it at startup).
-func SetupActionsGatewayWebhookWithManager(mgr ctrl.Manager, infraPriorityClasses *allowlist.PriorityClassAllowlist) error {
+func SetupActionsGatewayWebhookWithManager(mgr ctrl.Manager, infraPriorityClasses *allowlist.PriorityClassAllowlist, egressAllowlist *allowlist.EgressDestinationAllowlist) error {
 	v := &ActionsGatewayCustomValidator{
 		InfraPriorityClasses: infraPriorityClasses,
+		egressAllowlist:      egressAllowlist,
 		reader:               mgr.GetAPIReader(),
 		reservedNamespaces:   validation.ReservedNamespaces(os.Getenv("POD_NAMESPACE")),
 	}

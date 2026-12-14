@@ -304,14 +304,15 @@ func registerWebhooks(mgr ctrl.Manager, rc *resolvedConfig) error {
 		return fmt.Errorf("create EgressProxy webhook: %w", err)
 	}
 	// Gate the v2 ActionsGateway spec.scheduling.priorityClassName on the AGC
-	// control-plane pod against the infra-only allowlist.
-	if err := webhookv2.SetupActionsGatewayWebhookWithManager(mgr, rc.infraPriorityClassAllowlist); err != nil {
+	// control-plane pod against the infra-only allowlist. The egress allowlist backs
+	// this webhook's and the RunnerSet webhook's GitHub host warning.
+	if err := webhookv2.SetupActionsGatewayWebhookWithManager(mgr, rc.infraPriorityClassAllowlist, rc.egressDestinationAllowlist); err != nil {
 		return fmt.Errorf("create ActionsGateway webhook: %w", err)
 	}
 	// Reject two ScaleSet-protocol RunnerSets sharing a runnerLabel under
 	// one gateway, and gate priorityTiers[].priorityClassName against the platform
 	// PriorityClass allowlist.
-	if err := webhookv2.SetupRunnerSetWebhookWithManager(mgr, rc.priorityClassAllowlist); err != nil {
+	if err := webhookv2.SetupRunnerSetWebhookWithManager(mgr, rc.priorityClassAllowlist, rc.egressDestinationAllowlist); err != nil {
 		return fmt.Errorf("create RunnerSet webhook: %w", err)
 	}
 	return nil

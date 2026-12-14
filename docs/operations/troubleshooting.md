@@ -834,6 +834,13 @@ Depending on which of the two gaps you have hit:
   The tenant's `EgressProxy` reports `GitHubEgressIncomplete=True` / reason `ApplianceRangesRequired`, with a message naming the host.
 - **The host is not on the platform egress allowlist.** The pool is in an FQDN egress mode and the AGC cannot reach the appliance.
   The `EgressProxy` reports `GitHubEgressIncomplete=True` / reason `GitHubHostNotAllowlisted`, with a message naming the host.
+  From `v2.2.0`, applying the `ActionsGateway` or `RunnerSet` that binds the host to the pool also returns an admission warning, and the apply still succeeds:
+
+  ```text
+  spec.defaultProxyRef: the platform egress allowlist does not cover GitHub host "ghes.corp.example", so EgressProxy "pool" does not allow egress to it; runners behind that proxy cannot reach GitHub until a platform admin adds the host to the GMC --allowed-egress-fqdns flag
+  ```
+
+  The warning repeats on every apply of that object until the allowlist covers the host.
   On a pool that worked before, this starts at the upgrade to `v2.0.0` ([upgrade note](upgrade.md#action-required-if-a-gateway-names-a-github-enterprise-server-host-an-fqdn-mode-pool-reaches-it-only-when-the-platform-allowlists-it)).
 
 **Cause of the second.** The default `CIDR` egress mode programs the merged `api`/`actions`/`web` ranges from `api.github.com/meta` as the proxy pool's egress `ipBlock`.

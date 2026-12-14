@@ -219,7 +219,7 @@ func startValidatingWebhook() error {
 	// (failurePolicy=Fail), so this server MUST serve its path or every v2
 	// ActionsGateway create in the suite would fail closed. Gates
 	// spec.scheduling.priorityClassName against the same infra allowlist.
-	if err := webhookv2.SetupActionsGatewayWebhookWithManager(mgr, infraTestAllowlist); err != nil {
+	if err := webhookv2.SetupActionsGatewayWebhookWithManager(mgr, infraTestAllowlist, egressTestAllowlist); err != nil {
 		return fmt.Errorf("register v2 ActionsGateway webhook: %w", err)
 	}
 	// The same ValidatingWebhookConfiguration also carries the RunnerSet webhook
@@ -229,7 +229,7 @@ func startValidatingWebhook() error {
 	// closed. The static allowlist carries one tier class, "high". The gate's own
 	// semantics — including the nil/secure default — are exercised in
 	// priorityclass_allowlist_test.go and the webhook unit tests.
-	if err := webhookv2.SetupRunnerSetWebhookWithManager(mgr, allowlist.New([]string{"high"})); err != nil {
+	if err := webhookv2.SetupRunnerSetWebhookWithManager(mgr, allowlist.New([]string{"high"}), egressTestAllowlist); err != nil {
 		return fmt.Errorf("register RunnerSet webhook: %w", err)
 	}
 

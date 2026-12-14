@@ -34,9 +34,6 @@ No pill means no release is decided for that item yet.
 - **[Close the last findings from the November security audit](plan/security-audit-2026-11.md)** <!-- q:Q1378,Q1373 --> A proxied gateway's workers can reach GitHub directly when a direct-egress gateway shares their namespace, while their status reads `Proxied`.
   Another closes a route a compromised controller could leave open.
 
-- **[Warn when a gateway's GitHub host is not allowlisted](design/network-architecture.md)** <!-- q:Q1334 --> A gateway bound to an FQDN-mode proxy whose GitHub Enterprise Server host is not on the platform allowlist applies clean today.
-  An admission warning will say so at `kubectl apply`.
-
 
 ## Exploring / longer-term
 
