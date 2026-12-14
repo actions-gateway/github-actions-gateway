@@ -23,7 +23,7 @@ const reasonProcess = eventPrefix + "ProcessKilled"
 var words = withLog(map[rule.Reason]string{
 	rule.ContainerLimit: "The container's own memory limit ran out, or those of the pod's containers together.",
 	rule.PodLimit:       "The memory limit in the pod's spec.resources ran out.",
-	rule.PodsLimit:      "The memory limit that all pods of the node share ran out, or that of those of this pod's QoS class.",
+	rule.PodsLimit:      "The memory limit all pods of the node share ran out, or one the kubelet's QOSReserved gate sets on this pod's QoS class.",
 	rule.SliceLimit:     "No limit of the pod's or the pods' ran out: the limit of a cgroup above them did.",
 	rule.NodeLimit:      "No limit of the pod's or the pods' ran out: the node's memory as a whole did.",
 	rule.AbovePodsLimit: "No limit of the pod's or the pods' ran out: memory above them did, a cgroup's, the node's, or some of its memory nodes'.",
