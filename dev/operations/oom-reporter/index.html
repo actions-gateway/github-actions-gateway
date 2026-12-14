@@ -3080,6 +3080,7 @@ The chart's guard is an admission policy that lets no one but its controller wri
 Installing, upgrading or removing the chart re-resolves <code>Auto</code>, and the gateway's <code>status.oomRetryPolicy</code> says what it resolved to:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>actionsgateway<span class="w"> </span>&lt;name&gt;<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">'{.status.oomRetryPolicy}'</span>
 </code></pre></div>
+<p>A change in the value in effect restarts the AGC.</p>
 <p><code>UseReportedLimit</code> is that behavior set by hand, and <code>AssumeContainerLimit</code> turns it off whatever is installed.</p>
 <p>Under <code>UseReportedLimit</code>, a runner killed for memory waits up to 30 seconds after its pod ends for the runner's condition to name a limit, and then:</p>
 <table>
@@ -3112,8 +3113,17 @@ Installing, upgrading or removing the chart re-resolves <code>Auto</code>, and t
 </tr>
 </tbody>
 </table>
-<p>The two withholds count in <code>actions_gateway_eviction_rerun_withheld_total{cause="oom", reason="above_container"}</code>.
-A change in the value in effect restarts the AGC.</p>
+<p>The two withholds count in <code>actions_gateway_eviction_rerun_withheld_total{cause="oom", reason="above_container"}</code>.</p>
+<p>Each kill's wait counts once in <code>actions_gateway_oom_reason_waits_total</code>, by how it ended: <code>limit</code>, <code>no_agent</code>, <code>no_limit</code>, <code>expired</code> or <code>pod_gone</code>.
+<code>no_limit</code> is a condition that came and named no limit, <code>Unknown</code> or a reason from the kernel's log alone, and <code>expired</code> is no condition at all within the 30 seconds.
+Both are handled as with no reporter, and the AGC logs a line with the pod's name: <code>the reporter's condition named no limit</code> or <code>no reporter's condition came ... in time</code>.
+The share of <code>expired</code> alone says how often the reporter answers too late to act on:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">sum</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="o">(</span><span class="nv">namespace</span><span class="p">,</span><span class="w"> </span><span class="nv">runner_group</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="kr">increase</span><span class="o">(</span><span class="nv">actions_gateway_oom_reason_waits_total</span><span class="p">{</span><span class="nl">outcome</span><span class="o">=</span><span class="p">"</span><span class="s">expired</span><span class="p">"}[</span><span class="s">1d</span><span class="p">]</span><span class="o">))</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="o">/</span><span class="w"> </span><span class="k">sum</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="o">(</span><span class="nv">namespace</span><span class="p">,</span><span class="w"> </span><span class="nv">runner_group</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="kr">increase</span><span class="o">(</span><span class="nv">actions_gateway_oom_reason_waits_total</span><span class="p">[</span><span class="s">1d</span><span class="p">]</span><span class="o">))</span>
+</code></pre></div>
+<p>A rising share points at a loaded API server or reporter controller, since the 30 seconds is a guess at several times the reporter's delay.
+A rising <code>no_limit</code> share instead says the reporter answers but cannot place the kill; read <a href="#what-a-pod-gets">what a pod gets</a> for when it says <code>Unknown</code>.
+<code>pod_gone</code> is a pod deleted while it waited, which no condition can be written on.</p>
 <p><code>Auto</code> resolves to <code>UseReportedLimit</code> only where this chart is installed with the tenant's namespace among those it is given.
 There, an admission policy of the chart refuses anyone but its controller who adds, changes or removes one of its conditions.
 Set <code>UseReportedLimit</code> by hand only where you trust who can write pod status in the tenant's namespace.
@@ -3154,26 +3164,26 @@ On kind, on 2026-12-13, a fill of 4 MiB processes from a pod requesting 256Mi re
 On GKE the same day, three fills of twelve processes each killed both before the job's runner, whose kill read <code>LogPodsLimit</code>, and the AGC raised its limit and scheduled a re-run each time (<a href="../../plan/q1475-node-fill-split/#what-else-died-and-what-the-reporter-lost">Q1475's run</a>); in one of them the kubelet also evicted the agent's pod for the node's memory, which the class prevents too.
 The class has not been run on GKE.</p>
 <p>Whether the agent's containers have been killed on a node:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>&lt;release-namespace&gt;<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/component<span class="o">=</span>agent<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span>-o<span class="w"> </span>custom-columns<span class="o">=</span><span class="s1">'NODE:.spec.nodeName,RESTARTS:.status.containerStatuses[*].restartCount,LAST:.status.containerStatuses[*].lastState.terminated.reason'</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>&lt;release-namespace&gt;<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/component<span class="o">=</span>agent<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span>-o<span class="w"> </span>custom-columns<span class="o">=</span><span class="s1">'NODE:.spec.nodeName,RESTARTS:.status.containerStatuses[*].restartCount,LAST:.status.containerStatuses[*].lastState.terminated.reason'</span>
 </code></pre></div>
 <p><strong>To get the class on <code>v2.1.0</code> without upgrading</strong>, set <code>agent.priorityClassName=system-node-critical</code>, which that chart already takes.
 GKE refuses the class in a namespace with no quota scoped to it, and that chart makes none, so create it first:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>-<span class="w"> </span><span class="s">&lt;&lt;'YAML'</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="s">apiVersion: v1</span>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="s">kind: ResourceQuota</span>
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="s">metadata:</span>
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="s">  name: critical-pods-by-hand</span>
-<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="s">  namespace: oom-reporter</span>
-<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="s">spec:</span>
-<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="s">  hard:</span>
-<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="s">    pods: "100000"</span>
-<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="s">  scopeSelector:</span>
-<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="s">    matchExpressions:</span>
-<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="s">      - operator: In</span>
-<a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="s">        scopeName: PriorityClass</span>
-<a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="s">        values: [system-node-critical, system-cluster-critical]</span>
-<a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="s">YAML</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>-<span class="w"> </span><span class="s">&lt;&lt;'YAML'</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="s">apiVersion: v1</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="s">kind: ResourceQuota</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="s">metadata:</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="s">  name: critical-pods-by-hand</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="s">  namespace: oom-reporter</span>
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="s">spec:</span>
+<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="s">  hard:</span>
+<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="s">    pods: "100000"</span>
+<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="s">  scopeSelector:</span>
+<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="s">    matchExpressions:</span>
+<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="s">      - operator: In</span>
+<a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="s">        scopeName: PriorityClass</span>
+<a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="s">        values: [system-node-critical, system-cluster-critical]</span>
+<a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="s">YAML</span>
 </code></pre></div>
 <p>Its name is not the one a later chart gives its own quota, so an upgrade needs nothing done first; delete this one after it.</p>
 <h2 id="installing-it">Installing it<a class="headerlink" href="#installing-it" title="Permanent link">&para;</a></h2>
@@ -3259,7 +3269,7 @@ The gateway acts on none of them: under <code>oomRetryPolicy: UseReportedLimit</
 GKE's Container-Optimized OS (kernel 6.12.105+) does not refuse it: on dogfood, every node's reader read each kill's line, and a kill made while its node had no agent read <code>LogContainerLimit</code> 2 seconds after the agent came back.</p>
 <p>A container's process can make the kernel print a cgroup name of its choosing in that line, so the reader takes a line only in the form the kernel prints and refuses the rest, logging each refusal by its reason.
 Read them:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>kubectl<span class="w"> </span>logs<span class="w"> </span>-n<span class="w"> </span>&lt;release-namespace&gt;<span class="w"> </span>&lt;agent-pod&gt;<span class="w"> </span>-c<span class="w"> </span>log-reader
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>kubectl<span class="w"> </span>logs<span class="w"> </span>-n<span class="w"> </span>&lt;release-namespace&gt;<span class="w"> </span>&lt;agent-pod&gt;<span class="w"> </span>-c<span class="w"> </span>log-reader
 </code></pre></div>
 <p>On the repository's kind lane the option is on, each kill's line is required in the agent's report at the limit the kernel names, and a line a job forged with its own cgroup names is required to be refused.
 A kill made while the worker had no agent is required to read <code>LogContainerLimit</code>.

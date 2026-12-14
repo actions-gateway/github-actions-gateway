@@ -3287,6 +3287,12 @@ For SLO targets, see <a href="../../design/appendix-a-capacity-slos/">Appendix A
 <td>Intake withheld by the opt-in per-owner scale-up rate limit (<code>spec.scaleUp</code>): the token bucket was empty, so the AGC declined to take on another job rather than create its pod (Q223, Q717). <strong>Zero unless the owner sets <code>scaleUp</code></strong>, which is default-off. The ramp itself is expressed as withheld capacity (<code>actions_gateway_scaleset_capacity_withheld{reason="scaleup"}</code>), so this counter ticks only when a pod creation <em>still</em> had to wait, which means the advertisement was stale. Sustained throttling is therefore a signal about the advertisement rather than about the ramp. To tune the ramp, raise <code>maxPerSecond</code>/<code>burst</code>, or confirm a rate limit is the right tool for the burst (see <a href="../tenant-onboarding/#step-2-create-the-gateway-and-its-runner-set">tenant-onboarding: worker scale-up rate limit</a>).</td>
 </tr>
 <tr>
+<td><code>actions_gateway_oom_reason_waits_total</code></td>
+<td>Counter</td>
+<td><code>namespace</code>, <code>runner_group</code>, <code>outcome</code></td>
+<td>How a runner killed for memory under <code>oomRetryPolicy: UseReportedLimit</code> stopped waiting for the oom-reporter's condition: <code>limit</code> (one was named), <code>no_agent</code>, <code>no_limit</code> (a condition named no limit, such as <code>Unknown</code>), <code>expired</code> (no condition within 30 seconds) or <code>pod_gone</code> (deleted first). The last three are handled as with no reporter. See <a href="../oom-reporter/#what-the-gateway-does-with-it">the oom-reporter page</a>.</td>
+</tr>
+<tr>
 <td><code>actions_gateway_message_poll_errors_total</code></td>
 <td>Counter</td>
 <td><code>namespace</code>, <code>reason</code></td>
