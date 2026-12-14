@@ -997,6 +997,33 @@ func TestBuildPod_InjectsProxyEnv(t *testing.T) {
 	assert.Equal(t, "localhost,127.0.0.1", envMap["NO_PROXY"])
 }
 
+// TestBuildPod_StampsEgressMode: the GMC's direct-egress NetworkPolicy opens GitHub to
+// every worker not labelled Proxied, so a worker wired through a proxy must carry it.
+func TestBuildPod_StampsEgressMode(t *testing.T) {
+	// The GMC selects on these literals; it cannot import this package.
+	require.Equal(t, "actions-gateway.com/egress-mode", provisioner.LabelEgressMode)
+	require.Equal(t, []string{"Direct", "Proxied"}, []string{provisioner.EgressModeDirect, provisioner.EgressModeProxied})
+	for _, tc := range []struct {
+		httpsProxy, want string
+	}{
+		{"https://pool-proxy.team-a.svc.cluster.local:8080", provisioner.EgressModeProxied},
+		{"", provisioner.EgressModeDirect},
+	} {
+		t.Run(tc.want, func(t *testing.T) {
+			defer goleak.VerifyNone(t)
+			ctx := context.Background()
+			fc := fake.NewClientBuilder().WithScheme(newScheme()).WithStatusSubresource(&corev1.Pod{}).Build()
+			p := newProvisioner(fc)
+			p.HTTPSProxy = tc.httpsProxy
+
+			require.NoError(t, newRG("mygroup", "team-a").provision(ctx, p, "plan-egress-mode"))
+
+			pod := waitForPodCreated(ctx, t, fc, "team-a")
+			assert.Equal(t, tc.want, pod.Labels[provisioner.LabelEgressMode])
+		})
+	}
+}
+
 // proxyCA* mirror the unexported provisioner constants. Kept in sync via the
 // test below so a future rename of either side surfaces immediately.
 const (

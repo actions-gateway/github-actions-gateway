@@ -20,6 +20,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
 - [Migration Notes](#migration-notes)
   - [Action required if you alert on or count exhausted retries for a set at `maxEvictionRetries: 0`: those disruptions move to the withheld counter](#action-required-if-you-alert-on-or-count-exhausted-retries-for-a-set-at-maxevictionretries-0-those-disruptions-move-to-the-withheld-counter)
   - [Non-breaking: a pool with failure attribution reissues its attribution certificates once](#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once)
+  - [Non-breaking: a direct-egress gateway's GitHub rule moves to its own NetworkPolicy](#non-breaking-a-direct-egress-gateways-github-rule-moves-to-its-own-networkpolicy)
   - [Non-breaking: an abandoned run's capacity wait survives an AGC restart](#non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart)
   - [Action required before v2.0.0: v2 is the storage version, and stored objects need rewriting](#action-required-before-v200-v2-is-the-storage-version-and-stored-objects-need-rewriting)
   - [Action required before v2.0.0: a Classic RunnerSet now runs on the scale-set protocol](#action-required-before-v200-a-classic-runnerset-now-runs-on-the-scale-set-protocol)
@@ -313,6 +314,25 @@ The `<proxy>-attribution-clients` Secret now keeps each namespace's client certi
 On the first reconcile after the upgrade, the GMC reads no namespaces from the old keys, reissues the bundle, and emits one `AttributionCertificateIssued` Event whose message ends `(namespaces changed)`.
 The pool rolls once to pick up the new CA, as it does whenever the attributed namespaces change, and consumers' projected Secrets follow it.
 Nothing needs doing.
+
+### Non-breaking: a direct-egress gateway's GitHub rule moves to its own NetworkPolicy
+
+A gateway with no `defaultProxyRef` now carries its workers' GitHub allowlist on a new `<gateway>-workload-direct` NetworkPolicy rather than on `<gateway>-workload`, because the workload policy selects every gateway's workers in the namespace and so opened GitHub to proxied ones too (Q1378).
+Each worker pod now carries `actions-gateway.com/egress-mode: Direct` or `Proxied`, and the new policy selects the workers not labelled `Proxied`.
+
+A direct-mode worker running across the upgrade stays selected by a policy that permits the GitHub CIDRs.
+The GMC writes the new policy before it removes the rule from the workload policy, and a worker started by the previous AGC carries no label, which the new policy still selects.
+For the same reason a proxied worker started by the previous AGC stays selected by the new policy until it exits; a proxied worker the upgraded AGC starts is selected by no policy that permits those CIDRs.
+If you pin `agc.image` to an earlier release than the chart's, that holds for every worker until you move the pin.
+
+The new policy also requires the `actions-gateway.com/runner-set` label, which a v1 worker does not carry, so during a [v1→v2 migration](migration-v1-to-v2.md) the v2 gateway's GitHub rule no longer selects v1 workers sharing its namespace.
+
+Anything that reads `<gateway>-workload` for the GitHub `ipBlock` peers, a script or a policy audit, should read `<gateway>-workload-direct` instead.
+Nothing needs doing otherwise.
+
+**On rollback** to an earlier release, delete the new policy once the older GMC is running: `kubectl delete networkpolicy -n <namespace> <gateway>-workload-direct`.
+The older GMC puts the GitHub rule back on `<gateway>-workload` and does not know the new policy exists, so it never removes it.
+Left in place, it keeps selecting every unlabelled worker with the CIDRs as they stood at rollback, and if the gateway is later given a `defaultProxyRef`, every one of its workers stays selected by a policy that permits GitHub until the gateway is deleted.
 
 ### Non-breaking: an abandoned run's capacity wait survives an AGC restart
 

@@ -18,6 +18,18 @@ import (
 // watches and reapers never cross-wire during v1/v2 coexistence.
 const LabelRunnerSet = "actions-gateway.com/runner-set"
 
+// LabelEgressMode is stamped on every worker pod with its resolved egress mode,
+// EgressModeDirect or EgressModeProxied. The GMC's direct-egress NetworkPolicy
+// selects on it to open GitHub to direct-mode workers alone, so a worker must never
+// carry Direct while its runner is wired through a proxy, or the reverse.
+const LabelEgressMode = "actions-gateway.com/egress-mode"
+
+// The LabelEgressMode values, matching RunnerSet status.proxyMode.
+const (
+	EgressModeDirect  = "Direct"
+	EgressModeProxied = "Proxied"
+)
+
 // AnnotationJobCompletedAt is stamped on a scale-set worker pod, with an RFC 3339
 // UTC timestamp as its value, when the scale-set listener observes a terminal
 // JobCompleted that retires that pod's runner (markJobCompleted): the job its runner

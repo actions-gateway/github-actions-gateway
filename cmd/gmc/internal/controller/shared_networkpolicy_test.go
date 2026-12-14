@@ -23,8 +23,8 @@ func managedNetworkPolicies(managed bool) []*networkingv1.NetworkPolicy {
 	direct := v2Gateway("direct", "team-a", "github-app", "")
 	return []*networkingv1.NetworkPolicy{
 		buildEgressProxyNetworkPolicy(ep, githubCIDRs),
-		buildWorkloadNetworkPolicyV2(proxied, githubCIDRs, false, nil),
-		buildWorkloadNetworkPolicyV2(direct, githubCIDRs, true, nil),
+		buildWorkloadNetworkPolicyV2(proxied, nil),
+		buildWorkloadNetworkPolicyV2(direct, nil),
 		buildAGCNetworkPolicyV2(proxied, []string{"10.0.0.0/24"}, githubCIDRs, false, nil),
 		buildAGCNetworkPolicyV2(direct, []string{"10.0.0.0/24"}, githubCIDRs, true, nil),
 	}
@@ -246,7 +246,7 @@ func TestBuildAGCNetworkPolicy_APIServerCIDRsEmptyKeepsAnyDest(t *testing.T) {
 }
 
 func TestBuildWorkloadNetworkPolicy_EgressToProxy(t *testing.T) {
-	np := buildWorkloadNetworkPolicyV2(v2Gateway("gateway", "team-a", "github-app", "proxy"), nil, false, nil)
+	np := buildWorkloadNetworkPolicyV2(v2Gateway("gateway", "team-a", "github-app", "proxy"), nil)
 	assert.Equal(t, componentWorkload, np.Spec.PodSelector.MatchLabels[labelComponent],
 		"workload NP must select workload-labeled pods")
 
@@ -270,13 +270,10 @@ func TestBuildWorkloadNetworkPolicy_EgressToProxy(t *testing.T) {
 	assert.True(t, found, "expected workload egress rule to select proxy pods by label on port 8080")
 }
 
-// TestBuildWorkloadNetworkPolicy_NoGitHubEgressWhenProxied: a proxied gateway's
-// workers reach GitHub only through the pool, so no 443 rule of any shape may
-// appear, whatever GitHub CIDRs the cache holds.
-func TestBuildWorkloadNetworkPolicy_NoGitHubEgressWhenProxied(t *testing.T) {
-	_, githubCIDR, _ := net.ParseCIDR("140.82.112.0/20")
-	np := buildWorkloadNetworkPolicyV2(v2Gateway("gateway", "team-a", "github-app", "proxy"),
-		[]net.IPNet{*githubCIDR}, false, nil)
+// TestBuildWorkloadNetworkPolicy_NoGitHubEgress: the workload policy selects proxied
+// workers in either gateway mode, so no 443 rule of any shape may appear on it.
+func TestBuildWorkloadNetworkPolicy_NoGitHubEgress(t *testing.T) {
+	np := buildWorkloadNetworkPolicyV2(v2Gateway("gateway", "team-a", "github-app", ""), nil)
 
 	for _, rule := range np.Spec.Egress {
 		for _, port := range rule.Ports {
@@ -294,14 +291,10 @@ func TestBuildWorkloadNetworkPolicy_NoGitHubEgressWhenProxied(t *testing.T) {
 // not enforce ingress NetworkPolicy (see Q7b, worker-egress isolation); a
 // runtime negative needs a policy-enforcing CNI such as Calico.
 func TestBuildWorkloadNetworkPolicy_DefaultDenyIngress(t *testing.T) {
-	_, githubCIDR, _ := net.ParseCIDR("140.82.112.0/20")
-	for _, direct := range []bool{false, true} {
-		np := buildWorkloadNetworkPolicyV2(v2Gateway("gateway", "team-a", "github-app", "proxy"),
-			[]net.IPNet{*githubCIDR}, direct, nil)
+	np := buildWorkloadNetworkPolicyV2(v2Gateway("gateway", "team-a", "github-app", "proxy"), nil)
 
-		assert.Contains(t, np.Spec.PolicyTypes, networkingv1.PolicyTypeIngress,
-			"workload NP must declare PolicyTypeIngress so ingress to worker pods defaults to deny")
-		assert.Empty(t, np.Spec.Ingress,
-			"workload NP must carry no ingress rules — default-deny all inbound to untrusted worker pods")
-	}
+	assert.Contains(t, np.Spec.PolicyTypes, networkingv1.PolicyTypeIngress,
+		"workload NP must declare PolicyTypeIngress so ingress to worker pods defaults to deny")
+	assert.Empty(t, np.Spec.Ingress,
+		"workload NP must carry no ingress rules — default-deny all inbound to untrusted worker pods")
 }

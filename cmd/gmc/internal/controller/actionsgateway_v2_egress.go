@@ -14,7 +14,7 @@ import (
 )
 
 // evalDirectEgressRulesStale computes the EgressRulesStale condition for a v2
-// ActionsGateway. In direct egress its AGC and workload NetworkPolicies carry
+// ActionsGateway. In direct egress its AGC and direct-egress NetworkPolicies carry
 // the GitHub-CIDR allowlist from the shared IP-range cache, so the cache's state is
 // reported with the evaluation the CIDR-mode EgressProxy uses. A proxied gateway's
 // policies carry no GitHub rule, and its pool reports its own allowlist.
@@ -59,7 +59,7 @@ func (r *ActionsGatewayV2Reconciler) servedGitHubRules(ctx context.Context, ag *
 	var denied []string
 	for _, p := range []struct{ name, who string }{
 		{agcNameV2(ag), "the AGC"},
-		{workloadNPNameV2(ag), "workers"},
+		{directNPNameV2(ag), "direct-mode workers"},
 	} {
 		var np networkingv1.NetworkPolicy
 		if err := r.Get(ctx, types.NamespacedName{Namespace: ag.Namespace, Name: p.name}, &np); err == nil &&

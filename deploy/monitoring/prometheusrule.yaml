@@ -244,7 +244,7 @@ spec:
           annotations:
             runbook_url: "https://actions-gateway.com/operations/runbook/#actionsgatewaydirectegressrulesstale"
             summary: "GitHub egress allowlist stale for direct-egress gateway {{ $labels.name }} in {{ $labels.namespace }}"
-            description: "The GitHub IP-range allowlist on a direct-egress gateway's AGC and workload NetworkPolicies has not refreshed within the staleness window, so new GitHub ranges may be silently dropped. When the GMC serves no ranges, the condition message says whether each policy still keeps the rules it was last programmed with or carries no GitHub rule, which denies GitHub egress."
+            description: "The GitHub IP-range allowlist on a direct-egress gateway's AGC and direct-egress NetworkPolicies has not refreshed within the staleness window, so new GitHub ranges may be silently dropped. When the GMC serves no ranges, the condition message says whether each policy still keeps the rules it was last programmed with or carries no GitHub rule, which denies GitHub egress."
 
         # Ticket: a GHES tenant's egress allowlist can't reach its appliance
         - alert: ActionsGatewayGitHubEgressIncomplete

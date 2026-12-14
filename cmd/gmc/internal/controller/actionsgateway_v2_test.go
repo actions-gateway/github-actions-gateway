@@ -16,9 +16,11 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	networkingv1 "k8s.io/api/networking/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	k8slabels "k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/tools/events"
@@ -255,12 +257,15 @@ func TestActionsGatewayV2Reconcile_DirectEgressWhenNoProxyRef(t *testing.T) {
 	assert.NotContains(t, env, "HTTPS_PROXY", "direct egress: AGC has no proxy env")
 	assert.NotContains(t, env, "PROXY_TLS_SECRET_NAME")
 
-	// AGC + workload NetworkPolicies carry the GitHub CIDR allowlist (restriction).
-	var anp, wnp networkingv1.NetworkPolicy
+	// The AGC and direct-egress NetworkPolicies carry the GitHub CIDR allowlist; the
+	// namespace-wide workload NetworkPolicy does not.
+	var anp, wnp, dnp networkingv1.NetworkPolicy
 	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: "team-a", Name: agcNameV2(ag)}, &anp))
 	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: "team-a", Name: workloadNPNameV2(ag)}, &wnp))
+	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: "team-a", Name: directNPNameV2(ag)}, &dnp))
 	assert.True(t, hasGitHubCIDREgress(&anp, "140.82.112.0/20"), "direct AGC NP allows GitHub")
-	assert.True(t, hasGitHubCIDREgress(&wnp, "140.82.112.0/20"), "direct workload NP allows GitHub")
+	assert.True(t, hasGitHubCIDREgress(&dnp, "140.82.112.0/20"), "direct-egress NP allows GitHub")
+	assert.False(t, hasGitHubCIDREgress(&wnp, "140.82.112.0/20"), "workload NP selects proxied workers too")
 	assert.NotNil(t, findApiserverEgressRule(&anp), "AGC NP keeps apiserver egress")
 
 	// Status: proxyMode Direct, EgressUnattributed=True, not Degraded.
@@ -585,20 +590,102 @@ func findVaultEgressRule(np *networkingv1.NetworkPolicy) *networkingv1.NetworkPo
 	return nil
 }
 
-// TestBuildWorkloadNetworkPolicyV2_DirectEgress: direct mode keeps the DNS rule and
-// adds the GitHub-CIDR rule; proxied mode carries no GitHub rule.
-func TestBuildWorkloadNetworkPolicyV2_DirectEgress(t *testing.T) {
-	ag := v2Gateway("gw", "team-a", "github-app", "shared")
+// TestBuildWorkloadNetworkPolicyV2_NoGitHubRule: the workload policy selects every
+// gateway's workload pods in the namespace, so it carries no GitHub rule in either mode;
+// the direct-egress policy carries it instead.
+func TestBuildWorkloadNetworkPolicyV2_NoGitHubRule(t *testing.T) {
+	ag := v2Gateway("gw", "team-a", "github-app", "")
 	_, cidr, err := net.ParseCIDR("140.82.112.0/20")
 	require.NoError(t, err)
 
-	direct := buildWorkloadNetworkPolicyV2(ag, []net.IPNet{*cidr}, true, nil)
-	assert.True(t, hasGitHubCIDREgress(direct, "140.82.112.0/20"), "direct mode permits the GitHub CIDR")
-	assert.True(t, hasDNSEgress(direct), "DNS egress is preserved in direct mode")
+	workload := buildWorkloadNetworkPolicyV2(ag, nil)
+	assert.False(t, hasGitHubCIDREgress(workload, "140.82.112.0/20"))
+	assert.True(t, hasDNSEgress(workload))
 
-	proxied := buildWorkloadNetworkPolicyV2(ag, []net.IPNet{*cidr}, false, nil)
-	assert.False(t, hasGitHubCIDREgress(proxied, "140.82.112.0/20"), "proxied mode carries no direct GitHub rule")
-	assert.True(t, hasDNSEgress(proxied))
+	direct := buildDirectEgressNetworkPolicyV2(ag, []net.IPNet{*cidr})
+	assert.True(t, hasGitHubCIDREgress(direct, "140.82.112.0/20"))
+	assert.Equal(t, []networkingv1.PolicyType{networkingv1.PolicyTypeEgress}, direct.Spec.PolicyTypes,
+		"the direct-egress policy must not declare Ingress: the workload policy owns the ingress default-deny")
+
+	assert.Empty(t, buildDirectEgressNetworkPolicyV2(ag, nil).Spec.Egress,
+		"an empty IP-range cache must build no GitHub rule, fail-closed")
+}
+
+// TestV2NetworkPolicies_ProxiedWorkersGetNoIPBlockEgress builds a direct and a proxied
+// gateway's policies in one namespace and matches each selector against the pods the
+// namespace can hold. No policy selecting a proxied worker, or the proxied gateway's AGC,
+// may carry an ipBlock egress peer beyond the DNS link-local block.
+func TestV2NetworkPolicies_ProxiedWorkersGetNoIPBlockEgress(t *testing.T) {
+	// The AGC stamps these literals (provisioner.LabelEgressMode); this module cannot import it.
+	require.Equal(t, "actions-gateway.com/egress-mode", labelEgressMode)
+	require.Equal(t, "Proxied", gmcv2.ProxyModeProxied)
+	_, cidr, err := net.ParseCIDR("140.82.112.0/20")
+	require.NoError(t, err)
+	cidrs := []net.IPNet{*cidr}
+	direct := v2Gateway("direct", "team-a", "github-app", "")
+	proxied := v2Gateway("proxied", "team-a", "github-app", "pool")
+	apiServer := []string{"10.0.0.0/24"}
+	policies := []*networkingv1.NetworkPolicy{
+		buildWorkloadNetworkPolicyV2(direct, nil),
+		buildDirectEgressNetworkPolicyV2(direct, cidrs),
+		buildAGCNetworkPolicyV2(direct, apiServer, cidrs, true, nil),
+		buildWorkloadNetworkPolicyV2(proxied, nil),
+		buildAGCNetworkPolicyV2(proxied, apiServer, cidrs, false, nil),
+	}
+
+	worker := func(set, mode string) map[string]string {
+		l := map[string]string{labelComponent: componentWorkload, labelRunnerSetOwner: set}
+		if mode != "" {
+			l[labelEgressMode] = mode
+		}
+		return l
+	}
+	agcPod := func(ag *gmcv2.ActionsGateway) map[string]string {
+		return buildAGCDeploymentV2(ag, "agc:test", nil, "baseline", nil).Spec.Template.Labels
+	}
+	// A direct gateway's RunnerSet may name its own proxyRef, so it runs Proxied workers too.
+	mustNotReachGitHub := map[string]map[string]string{
+		"proxied gateway's worker":        worker("proxied-set", gmcv2.ProxyModeProxied),
+		"direct gateway's proxied worker": worker("own-proxy-set", gmcv2.ProxyModeProxied),
+		"proxied gateway's AGC":           agcPod(proxied),
+	}
+	mustReachGitHub := map[string]map[string]string{
+		"direct worker":                    worker("direct-set", gmcv2.ProxyModeDirect),
+		"worker from an AGC with no label": worker("direct-set", ""),
+		"direct gateway's AGC":             agcPod(direct),
+	}
+
+	selects := func(np *networkingv1.NetworkPolicy, pod map[string]string) bool {
+		sel, err := metav1.LabelSelectorAsSelector(&np.Spec.PodSelector)
+		require.NoError(t, err)
+		return sel.Matches(k8slabels.Set(pod))
+	}
+	for name, pod := range mustNotReachGitHub {
+		for _, np := range policies {
+			if !selects(np, pod) {
+				continue
+			}
+			assert.False(t, hasGitHubCIDREgress(np, "140.82.112.0/20"), "%s is selected by %s, which carries the GitHub CIDR", name, np.Name)
+			if pod[labelRunnerSetOwner] == "" {
+				continue // the AGC's own policy also carries the API server's ipBlock
+			}
+			for _, rule := range np.Spec.Egress {
+				for _, peer := range rule.To {
+					if peer.IPBlock != nil {
+						assert.Equal(t, dnsNodeLocalCIDR, peer.IPBlock.CIDR,
+							"%s is selected by %s, which carries ipBlock %s", name, np.Name, peer.IPBlock.CIDR)
+					}
+				}
+			}
+		}
+	}
+	for name, pod := range mustReachGitHub {
+		reached := false
+		for _, np := range policies {
+			reached = reached || (selects(np, pod) && hasGitHubCIDREgress(np, "140.82.112.0/20"))
+		}
+		assert.True(t, reached, "%s is selected by no policy carrying the GitHub CIDR", name)
+	}
 }
 
 // hasGitHubCIDREgress reports whether np has an egress rule with an ipBlock peer
@@ -910,22 +997,22 @@ func TestActionsGatewayV2Reconcile_PreservesEgressWhenCacheEmpty(t *testing.T) {
 
 	// Steady state: cache populated ⇒ NPs carry the GitHub allowlist.
 	reconcileV2Gateway(t, r, "team-a", "gw")
-	var anp, wnp networkingv1.NetworkPolicy
+	var anp, dnp networkingv1.NetworkPolicy
 	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: "team-a", Name: agcNameV2(ag)}, &anp))
-	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: "team-a", Name: workloadNPNameV2(ag)}, &wnp))
+	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: "team-a", Name: directNPNameV2(ag)}, &dnp))
 	require.True(t, hasGitHubCIDREgress(&anp, "140.82.112.0/20"), "precondition: AGC NP programmed")
-	require.True(t, hasGitHubCIDREgress(&wnp, "140.82.112.0/20"), "precondition: workload NP programmed")
+	require.True(t, hasGitHubCIDREgress(&dnp, "140.82.112.0/20"), "precondition: direct-egress NP programmed")
 
 	// Simulate a GMC restart: the in-memory cache starts empty until the first fetch.
 	cache.Set(nil)
 	reconcileV2Gateway(t, r, "team-a", "gw")
 
 	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: "team-a", Name: agcNameV2(ag)}, &anp))
-	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: "team-a", Name: workloadNPNameV2(ag)}, &wnp))
+	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: "team-a", Name: directNPNameV2(ag)}, &dnp))
 	assert.True(t, hasGitHubCIDREgress(&anp, "140.82.112.0/20"),
 		"empty cache must not blank the already-programmed AGC GitHub allowlist (Q246/Q61)")
-	assert.True(t, hasGitHubCIDREgress(&wnp, "140.82.112.0/20"),
-		"empty cache must not blank the already-programmed workload GitHub allowlist (Q246/Q61)")
+	assert.True(t, hasGitHubCIDREgress(&dnp, "140.82.112.0/20"),
+		"empty cache must not blank the already-programmed direct-egress GitHub allowlist (Q246/Q61)")
 	// The apiserver egress rule is unrelated to the cache and stays either way.
 	assert.NotNil(t, findApiserverEgressRule(&anp), "AGC NP keeps apiserver egress")
 }
@@ -954,11 +1041,114 @@ func TestActionsGatewayV2Reconcile_FailsClosedOnFreshInstallEmptyCache(t *testin
 		"AGC NP is created even before the cache is ready")
 	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: "team-a", Name: workloadNPNameV2(ag)}, &wnp),
 		"workload NP is created even before the cache is ready")
-	assert.False(t, hasGitHubCIDREgress(&wnp, "140.82.112.0/20"), "fresh install: no GitHub rule yet (fail-closed)")
+	var dnp networkingv1.NetworkPolicy
+	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: "team-a", Name: directNPNameV2(ag)}, &dnp),
+		"direct-egress NP is created even before the cache is ready")
+	assert.Empty(t, dnp.Spec.Egress, "fresh install: no GitHub rule yet (fail-closed)")
 	// Egress is restricted, not open: workers still reach DNS and the apiserver rule
 	// remains on the AGC NP; the GitHub allowlist simply arrives on the IPRange patch.
 	assert.True(t, hasDNSEgress(&wnp), "workload NP still permits DNS")
 	assert.NotNil(t, findApiserverEgressRule(&anp), "AGC NP keeps apiserver egress")
+}
+
+// TestActionsGatewayV2Reconcile_UpgradeMovesGitHubRuleOffWorkloadPolicy: a workload
+// NetworkPolicy programmed by an earlier GMC carries the GitHub rule. With ranges cached,
+// one reconcile moves it to the direct-egress policy, whose selector still admits the
+// unlabelled workers that GMC's AGC started.
+func TestActionsGatewayV2Reconcile_UpgradeMovesGitHubRuleOffWorkloadPolicy(t *testing.T) {
+	scheme := actionsGatewayV2TestScheme(t)
+	ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "team-a"}}
+	secret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "github-app", Namespace: "team-a"}}
+	ag := v2Gateway("gw", "team-a", "github-app", "")
+	_, cidr, err := net.ParseCIDR("140.82.112.0/20")
+	require.NoError(t, err)
+	old := buildWorkloadNetworkPolicyV2(ag, nil)
+	rule, ok := githubCIDREgressRule([]net.IPNet{*cidr})
+	require.True(t, ok)
+	old.Spec.Egress = append(old.Spec.Egress, rule)
+	c := fake.NewClientBuilder().WithScheme(scheme).
+		WithObjects(ns, secret, ag, old).WithStatusSubresource(ag).Build()
+	cache := &IPRangeCache{}
+	cache.Set([]net.IPNet{*cidr})
+	r := &ActionsGatewayV2Reconciler{Client: c, Scheme: scheme, AGCImage: "agc:test", IPCache: cache}
+
+	reconcileV2Gateway(t, r, "team-a", "gw")
+
+	ctx := context.Background()
+	var wnp, dnp networkingv1.NetworkPolicy
+	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: "team-a", Name: workloadNPNameV2(ag)}, &wnp))
+	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: "team-a", Name: directNPNameV2(ag)}, &dnp))
+	assert.False(t, hasGitHubCIDREgress(&wnp, "140.82.112.0/20"))
+	assert.True(t, hasGitHubCIDREgress(&dnp, "140.82.112.0/20"))
+	sel, err := metav1.LabelSelectorAsSelector(&dnp.Spec.PodSelector)
+	require.NoError(t, err)
+	assert.True(t, sel.Matches(k8slabels.Set{labelComponent: componentWorkload, labelRunnerSetOwner: "set"}),
+		"a running worker with no egress-mode label must keep GitHub across the upgrade")
+}
+
+// TestPatchDirectEgressNetworkPolicies_KeepsOldRuleUntilDirectPolicyExists: an IP-range
+// refresh that runs before the upgraded GMC's first reconcile of a gateway must not strip
+// the GitHub rule an earlier GMC wrote on the workload policy, or direct workers lose
+// GitHub until that reconcile.
+func TestPatchDirectEgressNetworkPolicies_KeepsOldRuleUntilDirectPolicyExists(t *testing.T) {
+	scheme := actionsGatewayV2TestScheme(t)
+	ag := v2Gateway("gw", "team-a", "github-app", "")
+	_, cidr, err := net.ParseCIDR("140.82.112.0/20")
+	require.NoError(t, err)
+	old := buildWorkloadNetworkPolicyV2(ag, nil)
+	rule, ok := githubCIDREgressRule([]net.IPNet{*cidr})
+	require.True(t, ok)
+	old.Spec.Egress = append(old.Spec.Egress, rule)
+	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(ag, old).Build()
+	r := &IPRangeReconciler{Client: c}
+	ctx := context.Background()
+	key := types.NamespacedName{Namespace: "team-a", Name: workloadNPNameV2(ag)}
+
+	require.NoError(t, r.patchDirectEgressNetworkPolicies(ctx, ag, []net.IPNet{*cidr}))
+	var wnp networkingv1.NetworkPolicy
+	require.NoError(t, c.Get(ctx, key, &wnp))
+	assert.True(t, hasGitHubCIDREgress(&wnp, "140.82.112.0/20"), "no direct policy yet: the old rule must stay")
+
+	require.NoError(t, c.Create(ctx, buildDirectEgressNetworkPolicyV2(ag, nil)))
+	require.NoError(t, r.patchDirectEgressNetworkPolicies(ctx, ag, []net.IPNet{*cidr}))
+	var dnp networkingv1.NetworkPolicy
+	require.NoError(t, c.Get(ctx, key, &wnp))
+	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: "team-a", Name: directNPNameV2(ag)}, &dnp))
+	assert.False(t, hasGitHubCIDREgress(&wnp, "140.82.112.0/20"))
+	assert.True(t, hasGitHubCIDREgress(&dnp, "140.82.112.0/20"))
+}
+
+// TestActionsGatewayV2Reconcile_ProxiedGatewayPrunesDirectEgressPolicy: a gateway given
+// a defaultProxyRef deletes the direct-egress policy it held, so its workers stop
+// reaching GitHub directly.
+func TestActionsGatewayV2Reconcile_ProxiedGatewayPrunesDirectEgressPolicy(t *testing.T) {
+	scheme := actionsGatewayV2TestScheme(t)
+	ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "team-a"}}
+	secret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "github-app", Namespace: "team-a"}}
+	ag := v2Gateway("gw", "team-a", "github-app", "")
+	c := fake.NewClientBuilder().WithScheme(scheme).
+		WithObjects(ns, secret, ag).WithStatusSubresource(ag).Build()
+	_, cidr, err := net.ParseCIDR("140.82.112.0/20")
+	require.NoError(t, err)
+	cache := &IPRangeCache{}
+	cache.Set([]net.IPNet{*cidr})
+	r := &ActionsGatewayV2Reconciler{Client: c, Scheme: scheme, AGCImage: "agc:test", IPCache: cache}
+	ctx := context.Background()
+
+	reconcileV2Gateway(t, r, "team-a", "gw")
+	var dnp networkingv1.NetworkPolicy
+	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: "team-a", Name: directNPNameV2(ag)}, &dnp),
+		"precondition: the direct gateway holds the policy")
+
+	require.NoError(t, c.Create(ctx, &gmcv2.EgressProxy{ObjectMeta: metav1.ObjectMeta{Name: "pool", Namespace: "team-a"}}))
+	var got gmcv2.ActionsGateway
+	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: "team-a", Name: "gw"}, &got))
+	got.Spec.DefaultProxyRef = &gmcv2.ProxyObjectRef{Name: "pool"}
+	require.NoError(t, c.Update(ctx, &got))
+	reconcileV2Gateway(t, r, "team-a", "gw")
+
+	err = c.Get(ctx, types.NamespacedName{Namespace: "team-a", Name: directNPNameV2(ag)}, &dnp)
+	assert.True(t, apierrors.IsNotFound(err), "direct-egress NP must be gone once the gateway is proxied, got %v", err)
 }
 
 // TestBuildAGCDeploymentV2_RenderIsDeterministic: identical inputs must produce a

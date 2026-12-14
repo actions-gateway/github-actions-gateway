@@ -212,7 +212,7 @@ It must never become the default or a silent behavior.
 
 **Current behavior.** The GMC reconciles three default-deny per-tenant NetworkPolicies (§5.2, [`actionsgateway_v2_builder.go`](../../cmd/gmc/internal/controller/actionsgateway_v2_builder.go)).
 The **AGC** policy permits egress to cluster DNS + the kube API server (+ the GitHub CIDR allowlist in direct mode), and — once the Vault egress work landed — a *scoped* AGC→Vault rule when a workload-identity gateway declares `signer.vault.networkPolicy` (a pod/namespace selector or a CIDR; the rule targets only that peer, on the Vault API port from the signer address, and only the AGC pod selects into it).
-The **workload** policy permits worker pods egress to cluster DNS + the proxy on 8080 (+ the GitHub CIDRs in direct mode) and nothing else.
+The **workload** policy permits worker pods egress to cluster DNS + the proxy on 8080 and nothing else; in direct mode a separate policy adds the GitHub CIDRs for workers not labelled `Proxied`.
 The link-local block `169.254.0.0/16` is permitted on **port 53 only** (NodeLocal DNSCache), not for anything else.
 
 The Vault work established the reusable pattern for opening a hole in the default-deny envelope: a peer the **tenant names in its own CR**, that the **GMC scopes** to a single peer + port, attached to the **AGC policy only** so untrusted worker pods never inherit it.

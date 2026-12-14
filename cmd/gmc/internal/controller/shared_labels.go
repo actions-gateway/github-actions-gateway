@@ -36,6 +36,10 @@ const (
 	// labelRunnerSetOwner names the RunnerSet that owns a v2 worker pod; the AGC
 	// stamps it (provisioner.LabelRunnerSet).
 	labelRunnerSetOwner = "actions-gateway.com/runner-set"
+
+	// labelEgressMode carries a v2 worker pod's resolved egress mode, Direct or Proxied
+	// (status.proxyMode's values); the AGC stamps it (provisioner.LabelEgressMode).
+	labelEgressMode = "actions-gateway.com/egress-mode"
 )
 
 // copyRecommendedLabels copies the app.kubernetes.io/* recommended metadata from

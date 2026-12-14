@@ -768,7 +768,7 @@ So on a public repository GitHub's controls separate contributors and repositori
 
 **The secure default is controller-managed and not opt-in.** For every tenant, the GMC reconciles three NetworkPolicies that confine worker (and AGC) egress to exactly what the design requires: DNS to the cluster DNS service only, and all GitHub-bound traffic through the per-tenant egress proxy (whose source IPs are attributable).
 Worker pods cannot reach arbitrary destinations directly — that is the per-tenant egress-IP isolation property, and it is present automatically the moment a tenant is provisioned.
-Do **not** hand-edit the GMC-managed policies (`<gateway>-workload`, `<gateway>-agc` and the `EgressProxy`'s own): the controller reconciles them back, and the proxy policy's GitHub-CIDR rule is refreshed from `api.github.com/meta` every 24h, so a hand-edit would be reverted or go stale.
+Do **not** hand-edit the GMC-managed policies (`<gateway>-workload`, `<gateway>-agc`, a direct-egress gateway's `<gateway>-workload-direct`, and the `EgressProxy`'s own): the controller reconciles them back, and the proxy policy's GitHub-CIDR rule is refreshed from `api.github.com/meta` every 24h, so a hand-edit would be reverted or go stale.
 See [network-architecture.md](../design/network-architecture.md#networkpolicy-rules) for the full policy set.
 
 > **Running a service mesh?** A mesh sidecar transparently intercepts the worker's outbound TCP and can re-route GitHub-bound traffic through a mesh egress gateway, silently bypassing the per-tenant proxy and dropping the egress-IP attribution this isolation property rests on.

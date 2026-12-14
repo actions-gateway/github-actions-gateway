@@ -150,7 +150,7 @@ actions_gateway_agc_autoscaling_unavailable{name="healthy",namespace="healthy"} 
 # TYPE actions_gateway_agc_available gauge
 actions_gateway_agc_available{name="degraded",namespace="degraded"} 0
 actions_gateway_agc_available{name="healthy",namespace="healthy"} 1
-# HELP actions_gateway_direct_egress_rules_stale 1 when the v2 ActionsGateway EgressRulesStale condition is True (the gateway egresses directly and the GitHub IP-range allowlist on its AGC and workload NetworkPolicies has not been refreshed within the staleness window, or the GMC holds no ranges at all), else 0. Always 0 on a proxied gateway, whose EgressProxy reports on actions_gateway_egress_rules_stale.
+# HELP actions_gateway_direct_egress_rules_stale 1 when the v2 ActionsGateway EgressRulesStale condition is True (the gateway egresses directly and the GitHub IP-range allowlist on its AGC and direct-egress NetworkPolicies has not been refreshed within the staleness window, or the GMC holds no ranges at all), else 0. Always 0 on a proxied gateway, whose EgressProxy reports on actions_gateway_egress_rules_stale.
 # TYPE actions_gateway_direct_egress_rules_stale gauge
 actions_gateway_direct_egress_rules_stale{name="degraded",namespace="degraded"} 1
 actions_gateway_direct_egress_rules_stale{name="healthy",namespace="healthy"} 0
