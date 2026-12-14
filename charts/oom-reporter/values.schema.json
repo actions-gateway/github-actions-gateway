@@ -70,6 +70,15 @@
       },
       "required": ["placement", "nodeLabel"]
     },
+    "systemCriticalPriorityQuota": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "maxPods": { "type": "integer", "minimum": 1 }
+      },
+      "required": ["enabled", "maxPods"]
+    },
     "networkPolicy": {
       "type": "object",
       "additionalProperties": false,

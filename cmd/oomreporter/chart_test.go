@@ -152,6 +152,34 @@ func TestChart_EgressIsNarrowedToTheAddressesGiven(t *testing.T) {
 	assert.Equal(t, want, rendered(t, values+"networkPolicy:\n  apiServerPorts: [6443]\n  apiServerCIDRs: [10.0.0.1/32]\n"))
 }
 
+// The quota is there only while a pod names a class it permits, and goes with the value.
+func TestChart_TheQuotaPermitsASystemCriticalClassAndGoesWithIt(t *testing.T) {
+	const agent, quota = "DaemonSet " + reporter + " " + release + "-agent", "ResourceQuota " + reporter + " " + release + "-critical-pods"
+	const controller = "Deployment " + reporter + " " + controllerAccount
+	class := func(by map[string]map[string]any, pod string) string {
+		name, _, err := unstructured.NestedString(by[pod], "spec", "template", "spec", "priorityClassName")
+		require.NoError(t, err)
+		return name
+	}
+	on := rendered(t, values)
+	assert.Equal(t, "system-node-critical", class(on, agent))
+	assert.Contains(t, on, quota)
+
+	none := rendered(t, values+"agent:\n  podsRoot: kubepods.slice\n  priorityClassName: \"\"\n")
+	assert.Empty(t, class(none, agent))
+	assert.Equal(t, without(without(on, "DaemonSet"), "ResourceQuota"), without(none, "DaemonSet"))
+
+	other := rendered(t, values+"agent:\n  podsRoot: kubepods.slice\n  priorityClassName: mine\n")
+	assert.NotContains(t, other, quota)
+
+	cluster := rendered(t, values+"agent:\n  podsRoot: kubepods.slice\n  priorityClassName: \"\"\ncontroller:\n  priorityClassName: system-cluster-critical\n")
+	assert.Equal(t, "system-cluster-critical", class(cluster, controller))
+	assert.Equal(t, on[quota], cluster[quota])
+
+	off := rendered(t, values+"systemCriticalPriorityQuota:\n  enabled: false\n  maxPods: 1\n")
+	assert.Equal(t, without(on, "ResourceQuota"), off)
+}
+
 // Two releases of one name in two namespaces may name one tenant, and each keeps its policies.
 func TestChart_SharesNoNameWithAReleaseInAnotherNamespace(t *testing.T) {
 	for k := range rendered(t, values) {

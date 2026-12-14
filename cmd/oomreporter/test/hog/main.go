@@ -6,12 +6,16 @@
 //	hog <MiB> <name>...  first moves itself into a cgroup of 32 MiB at the path the names make,
 //	                     below its own, as a job that names its cgroups to forge the kernel's
 //	                     line would; it needs a privileged container
+//
+// With HOG_SPLIT_MIB set, it holds nothing itself and starts a child for each that many MiB, as a
+// parallel build does, so no one process is large.
 package main
 
 import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -19,6 +23,12 @@ import (
 )
 
 const step = 16 << 20
+
+// splitEnv is how many MiB each child holds, and childEnv marks a child.
+const (
+	splitEnv = "HOG_SPLIT_MIB"
+	childEnv = "HOG_CHILD"
+)
 
 // cgroupRoot is the container's own cgroup, in its cgroup namespace.
 var cgroupRoot = "/sys/fs/cgroup"
@@ -28,6 +38,24 @@ func main() {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "hog:", err)
 		os.Exit(2)
+	}
+	if os.Getenv(childEnv) != "" {
+		held := hold(mib << 20)
+		for {
+			time.Sleep(time.Hour)
+			_ = held
+		}
+	}
+	if each, err := strconv.Atoi(os.Getenv(splitEnv)); err == nil && each > 0 {
+		time.Sleep(5 * time.Second)
+		if err := split(mib, each); err != nil {
+			fmt.Fprintln(os.Stderr, "hog:", err)
+			os.Exit(1)
+		}
+		fmt.Printf("hog: holding %d MiB in children of %d, not killed\n", mib, each)
+		for {
+			time.Sleep(time.Hour)
+		}
 	}
 	var leaf string
 	if names := os.Args[2:]; len(names) > 0 {
@@ -39,12 +67,7 @@ func main() {
 	time.Sleep(5 * time.Second)
 	var held [][]byte
 	for len(held)*step < mib<<20 {
-		b := make([]byte, step)
-		// A page counts once it is written.
-		for i := 0; i < len(b); i += os.Getpagesize() {
-			b[i] = 1
-		}
-		held = append(held, b)
+		held = append(held, hold(step))
 		time.Sleep(50 * time.Millisecond)
 	}
 	fmt.Printf("hog: holding %d MiB, not killed\n", len(held)*step>>20)
@@ -55,6 +78,31 @@ func main() {
 		time.Sleep(time.Hour)
 		_ = held
 	}
+}
+
+// hold returns n bytes with every page written, since a page counts once it is.
+func hold(n int) []byte {
+	b := make([]byte, n)
+	for i := 0; i < len(b); i += os.Getpagesize() {
+		b[i] = 1
+	}
+	return b
+}
+
+// split starts a child holding each MiB until they hold mib together, at the rate one hog takes
+// memory, and leaves them running.
+func split(mib, each int) error {
+	for held := 0; held < mib; held += each {
+		//nolint:gosec // G204: the hog's own binary and a number.
+		child := exec.Command(os.Args[0], strconv.Itoa(each))
+		child.Env = append(os.Environ(), childEnv+"=1", "GOMAXPROCS=1")
+		child.Stderr = os.Stderr
+		if err := child.Start(); err != nil {
+			return err
+		}
+		time.Sleep(time.Duration(each) * 50 * time.Millisecond / 16)
+	}
+	return nil
 }
 
 func parse(args []string) (mib int, err error) {

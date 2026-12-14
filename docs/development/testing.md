@@ -4489,6 +4489,8 @@ The check passes if either adoption or a successful fetch's save supplies the ow
   `cmd/oomreporter/e2e_test.go` requires the condition and the `OOM<reason>` Event for each.
   A hog the runtime ends with a reason other than `OOMKilled` gets nothing from the reporter by design, so the test kills again, up to three hogs a limit, and logs `kill N of 3 is not counted`; a hog that ended `OOMKilled` gets no other kill, and fails if its condition has not come within 3 minutes ([Q1412](../queue/Q1412.md) asks how often real nodes do this).
   The worker reserves all but 1 GiB of the host for the system, so a pod taking 2 GiB is killed at the pods' limit rather than the host's; the kill above them is a limit the test writes to the worker's `kubelet.slice` and takes off again, checking the kubelet and containerd outlive it.
+  One more fill of the pods' limit comes from a pod with a 256Mi request whose hog holds nothing itself and starts a child for each 4 MiB (`HOG_SPLIT_MIB`), so that no process of it outscores a container with a smaller request; the test requires neither of the agent's containers to have restarted and the fill's kill to read `PodsLimit`.
+  It fails with `agent.priorityClassName=""`: both containers restart and the kill reads `LogPodsLimit`.
 
   **When it runs:** at merge-queue time, on push to main, and on dispatch, when the diff touches the reporter's module, chart, image stage or the script; `e2e-gate` requires it, so a skip passes and a failure blocks.
   It is hosted only, since it fills a worker's memory limits.
