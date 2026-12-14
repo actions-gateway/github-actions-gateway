@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -169,7 +170,9 @@ func TestFlakyJobs_PairingTable(t *testing.T) {
 				assert.Zero(t, testutil.CollectAndCount(p.Metrics.EvictionRerunOutcomes), "only GAG's own re-runs have an outcome")
 			}
 			if tc.wantFlaky {
-				assert.Contains(t, target.events, "FlakyJobDetected")
+				i := slices.Index(target.events, "FlakyJobDetected")
+				require.NotEqual(t, -1, i)
+				assert.Contains(t, target.messages[i], `Job "build" of run 900 in org/repo failed`, "names the run's repository")
 			} else {
 				assert.NotContains(t, target.events, "FlakyJobDetected")
 			}
