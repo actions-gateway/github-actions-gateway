@@ -74,22 +74,22 @@ GKE Autopilot is expected to refuse the agent's host mount.
 
 ## What it installs, and what it may do
 
-| Part | Where | What it may do |
-|---|---|---|
-| Agent | A pod on every node | Reads `/sys/fs/cgroup` through a read-only `hostPath`, as a non-root user with no capabilities, and writes one ConfigMap for its node |
-| Controller | One pod | Writes conditions of its own domain and Events on pods in the namespaces you list, and nothing else of a pod |
-| Admission policies | Cluster-wide | Four ValidatingAdmissionPolicies: three hold each part to less than its RBAC grants, and one refuses anyone but the controller a write of its conditions. No value turns them off |
-| Kernel log reader, off by default | A second container in each agent's pod | Runs as root with `CAP_SYSLOG` alone and no token, and so can read the node's whole kernel log, every tenant's process names in it included |
+| Part | What it may do |
+|---|---|
+| Agent, a pod on every node | Reads `/sys/fs/cgroup` through a read-only `hostPath`, as a non-root user with no capabilities, and writes one ConfigMap for its node |
+| Controller, one pod | Writes conditions of its own domain and Events on pods in the namespaces you list, and nothing else of a pod |
+| Four admission policies | Three ValidatingAdmissionPolicies hold each part to less than its RBAC grants, and one refuses anyone but the controller a write of its conditions. No value turns them off |
+| Kernel log reader, off by default | A second container in each agent's pod. Runs as root with `CAP_SYSLOG` alone and no token, and so can read the node's whole kernel log, every tenant's process names in it included |
 
 The agent's host mount means its namespace must allow the Pod Security level `privileged`, so give it a namespace of its own that tenants cannot use.
 
 What each part requests, from the chart's defaults:
 
-| Container | CPU request | Memory request | Memory limit |
-|---|---|---|---|
-| Agent, per node | 50m | 64Mi | 128Mi |
-| Kernel log reader, per node | 10m | 32Mi | 64Mi |
-| Controller | 20m | 64Mi | 256Mi |
+| Container | Requests | Memory limit |
+|---|---|---|
+| Agent, per node | 50m CPU, 64Mi | 128Mi |
+| Kernel log reader, per node | 10m CPU, 32Mi | 64Mi |
+| Controller | 20m CPU, 64Mi | 256Mi |
 
 What they actually use has not been measured.
 
