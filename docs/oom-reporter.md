@@ -17,14 +17,20 @@ It ships from the GitHub Actions Gateway repository, and it needs nothing of the
 Here is the condition a pod got on GKE on 2026-12-13, when a test pod's container filled the memory its node's pods share ([the run](plan/q1475-node-fill-split.md#each-run), run 1):
 
 ```yaml
-- type: oom.actions-gateway.com/fill
-  status: "True"
-  reason: PodsLimit
-  message: >-
-    The memory limit that all pods of the node share ran out, or that of those
-    of this pod's QoS class. It ended at 2026-12-13T20:19:32Z, container ID
-    e64429f6868f4fb3f792e199902783d62afd079b18f6cc0fac1f57771545fe6c.
-  lastTransitionTime: "2026-12-13T20:19:35Z"
+apiVersion: v1
+kind: Pod
+# metadata and spec left out
+status:
+  conditions:
+  - type: oom.actions-gateway.com/fill
+    status: "True"
+    reason: PodsLimit
+    message: >-
+      The memory limit that all pods of the node share ran out, or that of those
+      of this pod's QoS class. It ended at 2026-12-13T20:19:32Z, container ID
+      e64429f6868f4fb3f792e199902783d62afd079b18f6cc0fac1f57771545fe6c.
+    lastTransitionTime: "2026-12-13T20:19:35Z"
+  # the pod's other conditions left out
 ```
 
 The condition's type ends with the killed container's name, here `fill`, so each container of a pod keeps its own answer.
