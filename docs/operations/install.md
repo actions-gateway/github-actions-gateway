@@ -7,7 +7,7 @@ For day-2 operations after install, see [upgrade.md](upgrade.md).
 For the full end-to-end walkthrough that continues past the GMC install into the GitHub App Secret and the first `ActionsGateway` CR, see [Getting Started](../getting-started.md).
 **Replacing Actions Runner Controller (ARC)?** After the GMC is installed, the [Migrating from ARC guide](migration-from-arc.md) maps ARC scale sets onto tenant gateways and walks one runner group across.
 
-The Helm chart installs the GMC and its cluster prerequisites **only** — CRDs, RBAC, the validating webhook, the `namespace-psa-guard`, `gmc-tenant-resource-guard`, and `priorityclass-allowlist-guard` admission policies, and NetworkPolicies.
+The Helm chart installs the GMC and its cluster prerequisites **only** — CRDs, RBAC, the validating webhook, the `namespace-psa-guard`, `namespace-security-profile-guard`, `gmc-tenant-resource-guard`, `priorityclass-allowlist-guard`, and `agc-workload-guard` admission policies, and NetworkPolicies.
 Per-tenant Actions Gateway Controller (AGC) instances and egress proxy pools are **not** chart resources; the GMC provisions them at runtime from each tenant's `ActionsGateway` CR.
 The chart is the **sole** install path — there is no kustomize overlay; the plain-YAML files under `cmd/gmc/config/` are the controller-gen codegen + test substrate, not an install vehicle.
 For the full chart reference (every value, the templates it renders, offline validation), see the [chart README](../../charts/actions-gateway/README.md).
@@ -342,8 +342,8 @@ kubectl wait --for=condition=Established \
 # 4. The validating webhook and the admission policies are present.
 # (Resource names carry the chart namePrefix, default "gmc-".)
 kubectl get validatingwebhookconfiguration | grep actions-gateway
-kubectl get validatingadmissionpolicy gmc-namespace-psa-guard gmc-tenant-resource-guard \
-  gmc-priorityclass-allowlist-guard
+kubectl get validatingadmissionpolicy gmc-namespace-psa-guard gmc-namespace-security-profile-guard \
+  gmc-tenant-resource-guard gmc-priorityclass-allowlist-guard gmc-agc-workload-guard
 
 # 5. No errors in the GMC manager logs.
 kubectl logs -n gmc-system deploy/gmc-controller-manager --tail=30

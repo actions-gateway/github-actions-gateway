@@ -90,6 +90,7 @@ cmd/gmc/config/webhook/manifests.yaml
 cmd/gmc/config/admission-policy/namespace-psa-guard.yaml
 cmd/gmc/config/admission-policy/namespace-security-profile-guard.yaml
 cmd/gmc/config/admission-policy/tenant-resource-guard.yaml
+cmd/gmc/config/admission-policy/agc-workload-guard.yaml
 cmd/gmc/config/admission-policy/priorityclass-allowlist-guard.yaml
 deploy/kata-ci/runtimeclass.yaml
 deploy/kata-ci/runner-pod.yaml
@@ -280,6 +281,27 @@ if ! awk -v want="$psa_sa_name" '/^kind:/{k=$2} k=="ServiceAccount" && $1=="name
 	exit 1
 fi
 echo "OK: admission-policy matchConditions bind to the rendered GMC ServiceAccount ($psa_sa_ref)"
+
+echo "==> helm template: allowProjectedTokens changes only agc-workload-guard's token clause (Q1483)"
+# The opt-out reopens a route, so it must flip the one variable and nothing else.
+agc_guard_render() {
+	helm template ag "$chart" "${RENDER_DIGEST_ARGS[@]}" \
+		--show-only templates/agc-workload-guard.yaml "$@"
+}
+agc_guard_off="$(agc_guard_render)"
+agc_guard_on="$(agc_guard_render --set admissionPolicy.agcWorkloadGuard.allowProjectedTokens=true)"
+agc_guard_changed="$(diff <(printf '%s\n' "$agc_guard_off") <(printf '%s\n' "$agc_guard_on") | grep '^[<>]' || true)"
+agc_guard_want=$'<       expression: "false"\n>       expression: "true"'
+if [[ "$agc_guard_changed" != "$agc_guard_want" ]]; then
+	echo "ERROR: allowProjectedTokens=true must change the allowProjectedTokens variable and nothing else; the changed lines were:" >&2
+	printf '%s\n' "$agc_guard_changed" >&2
+	exit 1
+fi
+if ! grep -A1 -- '- name: allowProjectedTokens' <<<"$agc_guard_off" | grep -q 'expression: "false"'; then
+	echo "ERROR: agc-workload-guard does not render allowProjectedTokens as \"false\" by default" >&2
+	exit 1
+fi
+echo "OK: allowProjectedTokens defaults to false and changes only its own variable"
 
 echo "==> helm template: no ValidatingAdmissionPolicyBinding survives uninstall"
 # Bindings must never carry helm.sh/resource-policy: keep. A retained binding

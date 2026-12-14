@@ -23,6 +23,7 @@ The recommended `app.kubernetes.io/name` label is `actions-gateway-controller` o
 - [GMC Pods Rejected: insufficient quota to match these scopes (PriorityClass)](#gmc-pods-rejected-insufficient-quota-to-match-these-scopes-priorityclass)
 - [helm upgrade Fails With nil pointer evaluating interface {}.FIELD](#helm-upgrade-fails-with-nil-pointer-evaluating-interface-field)
 - [Every RunnerSet / RunnerTemplate Write Denied: no params found for policy binding](#every-runnerset--runnertemplate-write-denied-no-params-found-for-policy-binding)
+- [Pod or Secret Write by an AGC ServiceAccount Denied: a gateway AGC service account may](#pod-or-secret-write-by-an-agc-serviceaccount-denied-a-gateway-agc-service-account-may)
 - [GMC Exits at Startup: an Installed CRD Schema Is Older Than the GMC](#gmc-exits-at-startup-an-installed-crd-schema-is-older-than-the-gmc)
 - [GMC Not Provisioning Tenant Resources](#gmc-not-provisioning-tenant-resources)
 - [`kubectl rollout restart` of a Managed Deployment Reports Success but Nothing Restarts](#kubectl-rollout-restart-of-a-managed-deployment-reports-success-but-nothing-restarts)
@@ -340,6 +341,38 @@ Full mechanism and the reproducer: [`q444-vap-param-resolution.md`](../plan/arch
   `kubectl delete pod -n kube-system kube-apiserver-…` does **not** work — it recreates the static pod's mirror object while the container keeps running.
 
 ---
+
+## Pod or Secret Write by an AGC ServiceAccount Denied: `a gateway AGC service account may`
+
+**Symptoms.** A pod create or update, or a Secret write, by a ServiceAccount whose name ends in `-agc` is rejected:
+
+```
+Error from server (Forbidden): ... ValidatingAdmissionPolicy 'gmc-agc-workload-guard'
+with binding 'gmc-agc-workload-guard-binding' denied request: a gateway AGC service
+account may only create pods that run as its worker ServiceAccount team-a-worker with
+automountServiceAccountToken false; namespace team-a
+```
+
+For a gateway's own AGC, the AGC logs `apiserver rejected worker pod` with that message and the job's worker never starts.
+
+**Cause.** The `agc-workload-guard` policy (Q1483) treats every ServiceAccount named `*-agc` as a gateway's AGC.
+It admits a pod create only as `<prefix>-worker` with `automountServiceAccountToken: false` and no projected ServiceAccount token, refuses any change to a pod's spec, and refuses a `kubernetes.io/service-account-token` Secret.
+
+**Resolution.**
+
+- **The message is `may not create a pod that projects a ServiceAccount token`.** A mutating webhook, usually a service-mesh sidecar injector, added a token to the worker pod.
+  Opt the namespace out of the mesh, or set `admissionPolicy.agcWorkloadGuard.allowProjectedTokens`; see the [upgrade note](upgrade.md#action-required-if-worker-pods-are-meshed-set-allowprojectedtokens) for what that costs.
+- **The ServiceAccount is not a gateway's.** A gateway's is named `<ActionsGateway name>-agc`, in the gateway's namespace.
+  Rename yours; see the [upgrade note](upgrade.md#action-required-if-a-serviceaccount-of-your-own-ends-in--agc-its-pod-and-secret-writes-are-now-confined).
+- **It is a gateway's AGC.** The GMC sets the AGC's worker ServiceAccount to `<gateway>-worker`, so read what the AGC Deployment carries:
+
+  ```sh
+  kubectl get deployment <gateway>-agc -n <namespace> \
+    -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="WORKER_SERVICE_ACCOUNT")].value}{"\n"}'
+  ```
+
+  Any other value means the Deployment was edited outside the GMC.
+  With the expected value, the AGC never makes the refused write, so treat the denial as a signal of compromise: see [Audit-log abuse detections](security-operations.md#audit-log-abuse-detections).
 
 ## GMC Exits at Startup: an Installed CRD Schema Is Older Than the GMC
 

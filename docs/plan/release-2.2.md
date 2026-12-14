@@ -50,6 +50,7 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 | Q1378 | Direct-egress gateway's workload policy opens GitHub to proxied workers | `2.2-gate` | ✅ landed: the GitHub rule moved to a policy selecting only workers not labelled `Proxied` |
 | Q1437 | Unmeasured: deleting an EgressProxy may leave its projections behind | `2.2-gate` | ✅ landed: the envtest found both projections and the client key left behind; a deleted pool now withdraws them, including one deleted while the GMC was down |
 | Q1373 | GMC may run a Deployment as any ServiceAccount in a tenant namespace | `2.2-gate` | ✅ landed: the guard admits only the AGC's own ServiceAccount or a tokenless pod, and the proxy pod no longer mounts a token |
+| Q1483 | The GMC reaches tenant ServiceAccounts through the AGC's token | rides | ✅ landed: an AGC may create pods only as its gateway's worker ServiceAccount and, unless a meshed install opts out, with no projected token, may not change a pod's spec, and may not write a token Secret |
 | Q1334 | Warn at admission when a gateway's GitHub host is not allowlisted | `2.2-gate` | ✅ landed: both webhooks warn by the reconciler's own verdict, never reject |
 | - | RC validated on dogfood | gates | 🔲 no candidate cut |
 
