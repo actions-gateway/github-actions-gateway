@@ -2911,6 +2911,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#q1485--does-a-force-cancel-free-the-scale-set-slot-not-yet-run-live" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Q1485 — does a force-cancel free the scale-set slot? (not yet run live)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#q691--the-recovery-re-run-arm-2026-08-08" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3383,6 +3394,42 @@ One run, so the five-minute figure and the count of two are readings and not a r
 <li>"GitHub cancels it at its ~15-minute unstarted-job timeout" is a classic-tier reading, and the operator docs state it for the scale-set tier, where this run did not show it (<a href="../../queue/Q1248/">Q1248</a>).</li>
 </ul>
 <p>Not read: a matrix, a job that <code>needs</code> the stuck one, a run whose stuck job is on the same set as a running one, and anything past 41 minutes.</p>
+<h2 id="q1485--does-a-force-cancel-free-the-scale-set-slot-not-yet-run-live">Q1485 — does a force-cancel free the scale-set slot? (not yet run live)<a class="headerlink" href="#q1485--does-a-force-cancel-free-the-scale-set-slot-not-yet-run-live" title="Permanent link">&para;</a></h2>
+<p>Q683 and Q1246 read the run and its jobs after a force-cancel, never the scale set's session.
+So whether GitHub stops counting the cancelled assignment against the set's capacity is unmeasured.
+If it keeps counting it, each abandoned force-cancel uses up one slot of a capacity-limited set.</p>
+<p><code>cmd/probe</code> Investigation E3 (<code>PROBE_SCALESET_SLOT_TEST=true</code>, in <code>slot.go</code>) answers it on a throwaway scale set, polling at capacity 1:</p>
+<table>
+<thead>
+<tr>
+<th>Phase</th>
+<th>Job</th>
+<th>Read</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Control</td>
+<td>The first assignment, run by a real runner from the JIT config the probe writes</td>
+<td>Its <code>JobCompleted</code> must arrive with result <code>succeeded</code>, or every verdict is <code>INCONCLUSIVE</code>; a second assignment while it holds the only slot means capacity is not 1, and the slot verdict is <code>INCONCLUSIVE</code></td>
+</tr>
+<tr>
+<td>Target</td>
+<td>The next assignment, given a JIT config and no runner as the AGC leaves a never-started worker's job, then held 60 seconds before the force-cancel</td>
+<td>A third run assigned during the hold makes every slot verdict <code>INCONCLUSIVE</code>, since the target never held the slot; after the cancel, whether a <code>JobCompleted</code> for it arrives, and how long after</td>
+</tr>
+<tr>
+<td>Third</td>
+<td>The next assignment from a run other than the control's and the target's</td>
+<td><code>SLOT-FREED</code> if it arrives within two minutes of the cancel; <code>SLOT-HELD</code> if it arrives later, or not at all while a fixture run is still queued</td>
+</tr>
+</tbody>
+</table>
+<p>The bound and the run match keep GitHub's own withdrawal from reading as the cancel's work: Q1246 saw it end an untaken assignment about five minutes in and re-offer the job under a new job ID in the same run.
+That withdrawal is timed from the assignment and the bound from the cancel, so the probe refuses a hold plus bound over four minutes.
+The fixture is <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/scaleset-slot-probe.yml"><code>scaleset-slot-probe.yml</code></a>, dispatched three times before the probe starts.
+The probe force-cancels the third run once it is assigned, and leaves a held one for the operator to cancel.</p>
+<p>Not yet run live.</p>
 <h2 id="q691--the-recovery-re-run-arm-2026-08-08">Q691 — the recovery re-run arm (2026-08-08)<a class="headerlink" href="#q691--the-recovery-re-run-arm-2026-08-08" title="Permanent link">&para;</a></h2>
 <p>The Q683 ending is honest and recoverable, but recovery was still a human opening the run and clicking re-run.
 This arm automates it, and the whole design question is <em>when</em>, not <em>whether</em>: the run was abandoned because a worker pod sat Pending past <code>pendingPodDeadline</code> and the reaper deleted it, so an immediate re-run re-queues the job into the pool that was starved in the first place.

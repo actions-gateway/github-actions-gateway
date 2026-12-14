@@ -3278,6 +3278,14 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>With automatic re-runs turned off, a worker removed before it ran still has its run force-cancelled, and the run is then never re-run.</td>
 </tr>
 <tr>
+<td><a href="Q1485/">Q1485</a></td>
+<td><a href="../plan/q645-abandoned-completion/#q1485--does-a-force-cancel-free-the-scale-set-slot-not-yet-run-live">Run probe E3: does a GAG force-cancel free the scale-set slot</a></td>
+<td><code>bug</code> <code>2.2-gate</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>Unmeasured: whether a scale-set slot is given back after GAG force-cancels the run of a job assigned to it.</td>
+</tr>
+<tr>
 <td><a href="Q1429/">Q1429</a></td>
 <td><a href="../design/04-operational-flows/#the-re-run-takes-only-the-killed-jobs-q1319">A disruption re-run takes the run's genuine failures with it</a></td>
 <td><code>feature</code> <code>2.2-gate</code></td>

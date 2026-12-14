@@ -8063,6 +8063,12 @@ They are operator-run, never CI-run: they need live App credentials and, in one 
 <td><a href="../../plan/q264-scale-set-protocol/">q264-scale-set-protocol.md</a></td>
 </tr>
 <tr>
+<td>Investigation E3</td>
+<td><code>PROBE_SCALESET_TEST=true</code> with <code>PROBE_SCALESET_SLOT_TEST=true</code></td>
+<td>Does a force-cancel GAG makes give back the scale-set slot its assignment held, and does the session get a <code>JobCompleted</code> for it? <strong>Not yet run live</strong> (<a href="../../queue/Q1485/">Q1485</a>). Polls at capacity 1; a control job a real runner completes must reach <code>JobCompleted</code>, or every verdict is <code>INCONCLUSIVE</code>, and the target must hold the slot through a baseline before it is cancelled.</td>
+<td><a href="../../plan/q645-abandoned-completion/#q1485--does-a-force-cancel-free-the-scale-set-slot-not-yet-run-live">q645-abandoned-completion.md</a></td>
+</tr>
+<tr>
 <td>Investigation F</td>
 <td><code>PROBE_RETENTION_TEST=arm|check|cleanup</code></td>
 <td>Does GitHub redeliver an unacknowledged <code>JobCompleted</code> to a session created after a multi-hour gap with no session at all? The Q435 replay path depends on it and the contract does not cover it. <strong>Answered 2026-07-29: yes at a 13 h gap</strong> — re-arm it against a future GitHub rather than trusting the number indefinitely.</td>
