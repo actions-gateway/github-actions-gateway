@@ -62,6 +62,8 @@ Do not merge it into the workspace vendor.
 It holds pinned third-party tools only — first-party Go tooling gets its own module, per [First-party Go tooling stays outside the workspace](#first-party-go-tooling-stays-outside-the-workspace).
 
 When you need to *read* a dependency's source, read the committed `vendor/` (or `tools/vendor/`) tree, not the module cache — `~/go/pkg/mod` sits outside the worktree (so workspace-guard prompts on it) *and* may hold a different version than the `-mod=vendor` build actually uses.
+Some vendored modules ship their own `CLAUDE.md` or `AGENTS.md` (gosec's, for one), which Claude Code would otherwise load as instructions once a session reads a file beside it.
+`claudeMdExcludes` in `.claude/settings.json` keeps both out of the context, because `go mod vendor` cannot leave the files behind and Dependabot regenerates `vendor/` on every bump.
 
 ### Why replace directives are still present
 
