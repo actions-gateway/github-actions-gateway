@@ -28,5 +28,9 @@
         ]
       }
     ]
-  }
+  },
+  "claudeMdExcludes": [
+    "**/vendor/**/CLAUDE.md",
+    "**/vendor/**/AGENTS.md"
+  ]
 }
