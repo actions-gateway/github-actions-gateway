@@ -366,6 +366,25 @@
   
   
     <li class="md-tabs__item">
+      <a href="../../oom-reporter/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  OOM reporter
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
       <a href="../../features/" class="md-tabs__link">
         
   
@@ -663,6 +682,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../oom-reporter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OOM reporter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../features/" class="md-nav__link">
         
   
@@ -831,7 +877,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" checked>
         
           
           <div class="md-nav__link md-nav__container">
@@ -853,14 +899,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="">
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_9">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_10">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1601,7 +1647,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -1623,14 +1669,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_11" id="__nav_11_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_10">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2180,10 +2226,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_20" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11_20" >
         
           
-          <label class="md-nav__link" for="__nav_10_20" id="__nav_10_20_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_11_20" id="__nav_11_20_label" tabindex="0">
             
   
   
@@ -2201,8 +2247,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_20_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_10_20">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_11_20_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11_20">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2759,7 +2805,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_12" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -2781,14 +2827,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_11" id="__nav_11_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_12" id="__nav_12_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_11">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_12">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -3196,7 +3242,7 @@ If a memory comparison is reintroduced, it must benchmark an actual ARC <code>gh
 Treat the locally-measured figures as validated lower bounds on efficiency, not as a production-scale contract.</p>
 <blockquote>
 <p><strong>Validation status.</strong> The scale-set tier's <strong>per-set memory is pinned</strong>, and nothing else about it has been load-tested.
-<code>TestScaleSetPerListenerMemory</code> holds 200 parked sessions and measures memory only: it runs no jobs through them, so it says nothing about throughput with many jobs in flight or about goroutine leaks, and <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/queue/Q1279.md">Q1279</a> asks for that run.
+<code>TestScaleSetPerListenerMemory</code> holds 200 parked sessions and measures memory only: it runs no jobs through them, so it says nothing about throughput with many jobs in flight or about goroutine leaks, and <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/queue/Q1279.md">Q1279</a> asks for that run.
 The classic tier's in-process harness (<a href="https://github.com/actions-gateway/github-actions-gateway/tree/v1.10.0/cmd/agc/test/load"><code>cmd/agc/test/load/</code> at <code>v1.10.0</code></a>, Q13) did test both, holding <strong>~1,000 concurrent virtual sessions in a single AGC</strong> with <strong>zero goroutine leak</strong>, but it drove the classic multiplexer, which <code>v2.0.0</code> removes (Q264), so none of its results describe the scale-set path.
 One caveat remains: the <strong>real-cluster, real-GitHub scale run</strong> — worker-pod scheduling and cross-tenant network at full concurrency — is still deferred.
 Operators should size against their own observed telemetry rather than treat these ceilings as proven.</p>

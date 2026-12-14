@@ -366,6 +366,25 @@
   
   
     <li class="md-tabs__item">
+      <a href="../../oom-reporter/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  OOM reporter
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
       <a href="../../features/" class="md-tabs__link">
         
   
@@ -663,6 +682,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../oom-reporter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OOM reporter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../features/" class="md-nav__link">
         
   
@@ -826,7 +872,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -848,14 +894,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1471,7 +1517,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" checked>
         
           
           <div class="md-nav__link md-nav__container">
@@ -1493,14 +1539,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="">
+              <label class="md-nav__link " for="__nav_11" id="__nav_11_label" tabindex="">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_10">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_11">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2188,10 +2234,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_20" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11_20" >
         
           
-          <label class="md-nav__link" for="__nav_10_20" id="__nav_10_20_label" tabindex="">
+          <label class="md-nav__link" for="__nav_11_20" id="__nav_11_20_label" tabindex="">
             
   
   
@@ -2209,8 +2255,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_20_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_10_20">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_11_20_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11_20">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2767,7 +2813,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_12" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -2789,14 +2835,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_11" id="__nav_11_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_12" id="__nav_12_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_11">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_12">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -3069,7 +3115,7 @@ The worker's default <code>NO_PROXY</code> exempts <code>svc.cluster.local</code
 <h2 id="validation">Validation<a class="headerlink" href="#validation" title="Permanent link">&para;</a></h2>
 <p>Measured against real GitHub on 2026-11-01, falcondev 10.0.0 deployed from this base, first on kind and then on GKE under Kata workers with the untrusted-PR egress profile: a save and a restore on two worker pods, an artifact through the server's forward, and a restore from a sibling branch that the server refused.
 On kind, a pull request from a fork saved under its own <code>refs/pull/&lt;n&gt;/merge</code> scope and read its base branch's entries, and the base branch could not restore what it saved.
-The details are in the design (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/q215-worker-cache.md#the-v1000-re-run-2026-11-01">kind</a>, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/q215-worker-cache.md#the-kata-run-2026-11-01">Kata</a>, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/q215-worker-cache.md#the-fork-pull-request-run-2026-11-01">fork</a>).</p>
+The details are in the design (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q215-worker-cache.md#the-v1000-re-run-2026-11-01">kind</a>, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q215-worker-cache.md#the-kata-run-2026-11-01">Kata</a>, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q215-worker-cache.md#the-fork-pull-request-run-2026-11-01">fork</a>).</p>
 <p>Under that profile a worker can still reach GitHub's own cache storage, because Azure blob storage is in the address ranges GitHub requires runners to reach.
 The server keeps cache traffic in the cluster; it does not make GitHub's cache unreachable.</p>
 <p>Not yet measured: BuildKit's <code>type=gha</code> cache, which uses the same address but has not been run against it.</p>

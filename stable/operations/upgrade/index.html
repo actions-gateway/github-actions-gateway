@@ -366,6 +366,25 @@
   
   
     <li class="md-tabs__item">
+      <a href="../../oom-reporter/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  OOM reporter
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
       <a href="../../features/" class="md-tabs__link">
         
   
@@ -663,6 +682,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../oom-reporter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OOM reporter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../features/" class="md-nav__link">
         
   
@@ -826,7 +872,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -848,14 +894,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1471,7 +1517,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" checked>
         
           
           <div class="md-nav__link md-nav__container">
@@ -1493,14 +1539,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="">
+              <label class="md-nav__link " for="__nav_11" id="__nav_11_label" tabindex="">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_10">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_11">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -3484,10 +3530,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_20" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11_20" >
         
           
-          <label class="md-nav__link" for="__nav_10_20" id="__nav_10_20_label" tabindex="">
+          <label class="md-nav__link" for="__nav_11_20" id="__nav_11_20_label" tabindex="">
             
   
   
@@ -3505,8 +3551,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_20_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_10_20">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_11_20_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11_20">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -4063,7 +4109,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_12" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -4085,14 +4131,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_11" id="__nav_11_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_12" id="__nav_12_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_11">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_12">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -6043,7 +6089,7 @@ Rewriting its reference did not help within three minutes: measured the same way
 A ConfigMap left in place also matters if you recreate a set of the same name, because the AGC finds these ConfigMaps by name (read from the code, not measured).
 An object whose owner still exists needs nothing, except the agent Secrets of a set <a href="#action-required-before-v200-a-classic-runnerset-now-runs-on-the-scale-set-protocol">kept from <code>Classic</code></a>, which nothing cleans up.</p>
 <h3 id="action-required-if-you-alert-on-or-chart-the-classic-acquisition-series-they-are-no-longer-exported">Action required if you alert on or chart the classic acquisition series: they are no longer exported<a class="headerlink" href="#action-required-if-you-alert-on-or-chart-the-classic-acquisition-series-they-are-no-longer-exported" title="Permanent link">&para;</a></h3>
-<p><strong>Who is affected:</strong> anyone whose alerts, recording rules or dashboards read a series only the classic tier wrote, including copies of the reference <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/deploy/monitoring/prometheusrule.yaml"><code>PrometheusRule</code></a> and Grafana dashboards taken before <code>v2.0.0</code>.</p>
+<p><strong>Who is affected:</strong> anyone whose alerts, recording rules or dashboards read a series only the classic tier wrote, including copies of the reference <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/deploy/monitoring/prometheusrule.yaml"><code>PrometheusRule</code></a> and Grafana dashboards taken before <code>v2.0.0</code>.</p>
 <p><strong>What changed.</strong> With the classic tier gone (Q264), the AGC no longer exports <code>actions_gateway_active_sessions</code>, <code>jobs_acquired_total</code>, <code>job_acquisition_errors_total</code>, <code>jobs_admission_rejected_total</code>, <code>jobs_duplicate_delivery_total</code>, <code>abandoned_delivery_completions_total</code>, <code>fanout_loser_recycle_deferred_total</code>, <code>renew_job_errors_total</code>, <code>renew_job_teardowns_total</code>, <code>agent_recycles_total</code>, <code>agent_recycle_errors_total</code>, <code>broker_token_propagation_retries_total</code> or <code>broker_session_leaks_total</code>.
 A rule reading one of them never fires again, and a panel reading one shows <code>No data</code>, without any error to say why.</p>
 <p>The <code>RunnerGroup</code> removal (Q273) took four more the same way, each with a twin to read instead: <code>actions_gateway_worker_quota_exceeded</code>, <code>worker_quota_pressure</code> and <code>workers_unschedulable</code> have <code>actions_gateway_runnerset_worker_quota_exceeded</code>, <code>runnerset_worker_quota_pressure</code> and <code>runnerset_workers_unschedulable</code>, and <code>actions_gateway_runnergroups_degraded</code> has <code>actions_gateway_runnersets_degraded</code>.</p>
@@ -6140,7 +6186,7 @@ A change to the list that leaves it out of order is rejected, and so is a delete
 To keep today's behaviour, delete every tier whose threshold is not above all the thresholds before it, then set <code>maxWorkers</code> to the new last threshold, or unset it.</p>
 <h3 id="action-required-if-a-query-reads-tier-on-a-disruption-series-the-label-is-gone">Action required if a query reads <code>tier</code> on a disruption series: the label is gone<a class="headerlink" href="#action-required-if-a-query-reads-tier-on-a-disruption-series-the-label-is-gone" title="Permanent link">&para;</a></h3>
 <p><strong>Who is affected:</strong> anyone whose own alerts, recording rules or dashboards filter or group on <code>tier</code> on a disruption series, including copies of the tenant Grafana dashboard taken before <code>v2.0.0</code>.
-The reference <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/deploy/monitoring/prometheusrule.yaml"><code>PrometheusRule</code></a> never read it.</p>
+The reference <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/deploy/monitoring/prometheusrule.yaml"><code>PrometheusRule</code></a> never read it.</p>
 <p><strong>What changed.</strong> <a href="../observability-metrics/#breaking-observability-changes-q1291">Six series</a> no longer carry <code>tier</code>, whose values were <code>classic</code> and <code>scaleset</code>, because the classic tier is gone.
 A query filtering on either value, such as <code>{tier="scaleset"}</code>, returns nothing and raises no error, so a rule reading it never fires again and a panel reading it shows <code>No data</code>.
 <code>by (tier)</code> keeps working, with one group and an empty <code>tier</code> value.
@@ -7631,7 +7677,7 @@ Schedule a GMC upgrade in the low-traffic window you would give an AGC upgrade, 
 <p><strong>Do not hand-edit a GMC-managed AGC <code>Deployment</code>.</strong> The reconciler watches the Deployments it owns and replaces the whole spec from its own render, so a <code>kubectl set image</code> — or any other direct edit — is reverted within seconds.
 <code>kubectl rollout restart</code> is the one exception, and its history is a trap of its own: see <a href="../troubleshooting/#kubectl-rollout-restart-of-a-managed-deployment-reports-success-but-nothing-restarts"><code>kubectl rollout restart</code> of a Managed Deployment Reports Success but Nothing Restarts</a>.</p>
 <h3 id="gmc-install-and-upgrade-via-helm-recommended">GMC install and upgrade via Helm (recommended)<a class="headerlink" href="#gmc-install-and-upgrade-via-helm-recommended" title="Permanent link">&para;</a></h3>
-<p>The shipped install artifact is the <strong><code>actions-gateway</code> Helm chart</strong>, published and cosign-signed to the GHCR OCI registry (<code>oci://ghcr.io/actions-gateway/charts/actions-gateway</code>); the <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/charts/actions-gateway/README.md"><code>charts/actions-gateway/</code></a> source path is the dev/CI copy of the same chart.
+<p>The shipped install artifact is the <strong><code>actions-gateway</code> Helm chart</strong>, published and cosign-signed to the GHCR OCI registry (<code>oci://ghcr.io/actions-gateway/charts/actions-gateway</code>); the <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/charts/actions-gateway/README.md"><code>charts/actions-gateway/</code></a> source path is the dev/CI copy of the same chart.
 The chart is the <strong>sole</strong> install/upgrade vehicle — there is no kustomize path.
 For dev/CI iteration <code>make deploy</code> wraps <code>helm install</code> of the local chart with floating image tags.</p>
 <blockquote>

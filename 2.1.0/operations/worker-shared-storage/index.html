@@ -366,6 +366,25 @@
   
   
     <li class="md-tabs__item">
+      <a href="../../oom-reporter/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  OOM reporter
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
       <a href="../../features/" class="md-tabs__link">
         
   
@@ -663,6 +682,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../oom-reporter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OOM reporter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../features/" class="md-nav__link">
         
   
@@ -826,7 +872,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -848,14 +894,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1471,7 +1517,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" checked>
         
           
           <div class="md-nav__link md-nav__container">
@@ -1493,14 +1539,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="">
+              <label class="md-nav__link " for="__nav_11" id="__nav_11_label" tabindex="">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_10">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_11">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2155,10 +2201,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_20" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11_20" >
         
           
-          <label class="md-nav__link" for="__nav_10_20" id="__nav_10_20_label" tabindex="">
+          <label class="md-nav__link" for="__nav_11_20" id="__nav_11_20_label" tabindex="">
             
   
   
@@ -2176,8 +2222,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_20_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_10_20">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_11_20_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11_20">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2734,7 +2780,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_12" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -2756,14 +2802,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_11" id="__nav_11_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_12" id="__nav_12_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_11">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_12">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2997,7 +3043,7 @@ Pod-level <code>fsGroup</code> is what fixes it: the kubelet adds the group to t
 <p>Nothing else has been exercised, and that is the honest state.
 Amazon EFS, Google Cloud Filestore, Azure Files, CephFS and Longhorn all advertise RWX and all should work, but "should" is what this page exists to avoid asserting.
 Treat them as unvalidated until someone runs the harness against one.
-<code>make test-rwx-storage</code> takes the class to test in <code>RWX_STORAGE_CLASS</code>, so validating your own is one run: <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/development/testing.md#the-shared-worker-storage-validation">testing.md § The shared worker storage validation</a>.</p>
+<code>make test-rwx-storage</code> takes the class to test in <code>RWX_STORAGE_CLASS</code>, so validating your own is one run: <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/development/testing.md#the-shared-worker-storage-validation">testing.md § The shared worker storage validation</a>.</p>
 <p>The failure mode a wrong class produces is not subtle.
 A <code>ReadWriteOnce</code> class either refuses the claim outright or binds it to one node, at which point the second worker is unschedulable and its job never starts.</p>
 <h2 id="coming-from-arcs-containermode-kubernetes">Coming from ARC's <code>containerMode: kubernetes</code><a class="headerlink" href="#coming-from-arcs-containermode-kubernetes" title="Permanent link">&para;</a></h2>

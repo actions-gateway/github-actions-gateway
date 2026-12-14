@@ -16,7 +16,7 @@
         <link rel="prev" href="../alternatives/">
       
       
-        <link rel="next" href="../features/">
+        <link rel="next" href="../oom-reporter/">
       
       
         
@@ -356,6 +356,25 @@
     
   
   Worker isolation
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../oom-reporter/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  OOM reporter
 
       </a>
     </li>
@@ -778,6 +797,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../oom-reporter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OOM reporter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../features/" class="md-nav__link">
         
   
@@ -941,7 +987,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -963,14 +1009,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1581,7 +1627,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -1603,14 +1649,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_11" id="__nav_11_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_10">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2160,10 +2206,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_20" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11_20" >
         
           
-          <label class="md-nav__link" for="__nav_10_20" id="__nav_10_20_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_11_20" id="__nav_11_20_label" tabindex="0">
             
   
   
@@ -2181,8 +2227,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_20_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_10_20">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_11_20_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11_20">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2739,7 +2785,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_12" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -2761,14 +2807,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_11" id="__nav_11_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_12" id="__nav_12_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_11">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_12">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -3010,7 +3056,7 @@ On GAG's dogfood nodes (GKE <code>c2-standard-4</code> with nested virtualizatio
 The exceptions are jobs that load host kernel modules or need a specific host device, which need extra Kata configuration if they work at all, and GPU jobs.
 Kata does support GPUs: NVIDIA's GPU Operator passes whole NVIDIA GPUs through to Kata VMs.
 It needs Access Control Services (ACS) and IOMMU enabled in the BIOS, no NVIDIA driver on the host, and every GPU on the node given over to Kata, and it does not support vGPU or a fraction of a GPU (<a href="https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/deploy-kata-containers.html">NVIDIA's guide</a>, read 2026-08-08).
-A managed cloud node pool exposes none of those settings, so in practice that means hardware you control, and it means NVIDIA: neither Kata nor gVisor has an upstream path for AMD GPUs (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/docs/plan/gpu-and-accelerated-ci.md#the-collision-with-the-security-goal">detail</a>).</p>
+A managed cloud node pool exposes none of those settings, so in practice that means hardware you control, and it means NVIDIA: neither Kata nor gVisor has an upstream path for AMD GPUs (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/gpu-and-accelerated-ci.md#the-collision-with-the-security-goal">detail</a>).</p>
 <p>On the node side, Kata needs the <code>/dev/kvm</code> device, which on a cloud means nested virtualization or bare metal.
 That rules out more clusters than it sounds like:</p>
 <ul>
@@ -3108,13 +3154,13 @@ Neither has run a job on a GAG cluster, so neither ships as a template (<a href=
         
         
           
-          <a href="../features/" class="md-footer__link md-footer__link--next" aria-label="Next: Features">
+          <a href="../oom-reporter/" class="md-footer__link md-footer__link--next" aria-label="Next: OOM reporter">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Features
+                OOM reporter
               </div>
             </div>
             <div class="md-footer__button md-icon">

@@ -366,6 +366,25 @@
   
   
     <li class="md-tabs__item">
+      <a href="../../oom-reporter/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  OOM reporter
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
       <a href="../../features/" class="md-tabs__link">
         
   
@@ -663,6 +682,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../oom-reporter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OOM reporter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../features/" class="md-nav__link">
         
   
@@ -826,7 +872,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -848,14 +894,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1471,7 +1517,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" checked>
         
           
           <div class="md-nav__link md-nav__container">
@@ -1493,14 +1539,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="">
+              <label class="md-nav__link " for="__nav_11" id="__nav_11_label" tabindex="">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_10">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_11">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2053,10 +2099,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_20" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11_20" >
         
           
-          <label class="md-nav__link" for="__nav_10_20" id="__nav_10_20_label" tabindex="">
+          <label class="md-nav__link" for="__nav_11_20" id="__nav_11_20_label" tabindex="">
             
   
   
@@ -2074,8 +2120,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_20_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_10_20">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_11_20_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11_20">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2807,7 +2853,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_12" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -2829,14 +2875,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_11" id="__nav_11_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_12" id="__nav_12_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_11">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_12">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -3245,7 +3291,7 @@ The proxy, AGC, and GMC pods are <strong>uniformly hardened</strong> and not ten
 </tbody>
 </table>
 <h3 id="row-notes-the-why-grounded-in-the-pod-specs">Row notes (the <em>why</em>, grounded in the pod specs)<a class="headerlink" href="#row-notes-the-why-grounded-in-the-pod-specs" title="Permanent link">&para;</a></h3>
-<p><strong><code>runAsNonRoot: true</code></strong> — On <code>baseline</code>/<code>restricted</code> the AGC gap-fills pod-level <code>runAsNonRoot: true</code> <em>and</em> a numeric <code>runAsUser: 1001</code> (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/cmd/agc/internal/provisioner/provisioner.go"><code>provisioner.go</code></a> <code>applySecurityDefaults</code>).
+<p><strong><code>runAsNonRoot: true</code></strong> — On <code>baseline</code>/<code>restricted</code> the AGC gap-fills pod-level <code>runAsNonRoot: true</code> <em>and</em> a numeric <code>runAsUser: 1001</code> (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/cmd/agc/internal/provisioner/provisioner.go"><code>provisioner.go</code></a> <code>applySecurityDefaults</code>).
 The numeric UID matters: kubelet cannot verify <code>runAsNonRoot</code> against the runner image's non-numeric <code>USER runner</code>, so without it the pod is rejected with <code>CreateContainerConfigError</code> (Q115).
 The <code>privileged</code> profile stamps <strong>no</strong> securityContext defaults — that is its whole purpose (DinD, root-requiring builds) — so a <code>runAsNonRoot</code> policy will reject it; that is correct, and those tenants need an explicit exception.
 Proxy, AGC, and GMC containers set <code>runAsNonRoot: true</code> directly.</p>
@@ -3269,7 +3315,7 @@ The proxy, AGC, and GMC containers all run with <code>readOnlyRootFilesystem: tr
 <p><strong>No privileged containers / no host namespaces</strong> — The AGC unconditionally forces <code>hostPID/hostNetwork/hostIPC: false</code> and <code>automountServiceAccountToken: false</code> on every worker pod (all three profiles), overwriting any tenant <code>PodTemplate</code> value, and removes any projected <code>serviceAccountToken</code> volume source.
 <code>baseline</code>/<code>restricted</code> also forbid privileged containers via PSA.
 Only the <code>privileged</code> profile permits a privileged container — by design, and gated behind an admission webhook that requires an explicit per-tenant opt-in (<a href="../../design/05-security/#53-security-profiles-and-the-privileged-opt-in">§5.3</a>).</p>
-<p><strong>Block <code>:latest</code> / require digest pin</strong> — All GAG-managed images are pinned by <code>@sha256:</code> digest: the GMC, AGC, and proxy images are digest-pinned and the Helm chart <strong>refuses to render</strong> without a digest (<code>validateImageDigest</code>); the default worker image is also digest-pinned (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.1.0/cmd/agc/names/names.go"><code>names.go</code></a>).
+<p><strong>Block <code>:latest</code> / require digest pin</strong> — All GAG-managed images are pinned by <code>@sha256:</code> digest: the GMC, AGC, and proxy images are digest-pinned and the Helm chart <strong>refuses to render</strong> without a digest (<code>validateImageDigest</code>); the default worker image is also digest-pinned (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/cmd/agc/names/names.go"><code>names.go</code></a>).
 The ⚠️ is only because a tenant <em>may</em> override <code>spec.workerImage</code> (or a <code>PodTemplate</code> container image) with a floating tag — a tenant choice, not a GAG default.
 A "require digest" policy scoped to tenant namespaces is a good way to force tenants to pin too.</p>
 <p><strong>Registry allowlist</strong> — ⚠️ for every class because you must add GAG's registries to your allowlist:</p>
