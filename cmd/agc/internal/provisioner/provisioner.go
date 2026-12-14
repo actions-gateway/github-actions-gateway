@@ -344,8 +344,9 @@ type Provisioner struct {
 	// to return before they are re-run, keyed by owner and run_id so two
 	// abandoned jobs of one run cost one run-level re-run. Bounded by the wait
 	// window rather than by a cap: an entry that never sees a worker pod placed is
-	// dropped once it expires. abandonedRerunsMu guards it; the lock is never held
-	// across a pod list or a GitHub call.
+	// dropped once it expires. A scale-set entry is parked in the failure ledger too.
+	// abandonedRerunsMu guards it; the lock is never held across a pod list, a ledger
+	// write or a GitHub call.
 	abandonedReruns   map[abandonedRerunKey]pendingAbandonedRerun
 	abandonedRerunsMu sync.Mutex
 
