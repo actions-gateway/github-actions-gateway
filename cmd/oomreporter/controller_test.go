@@ -157,7 +157,7 @@ func TestController_ListsNoMoreThanItIsGranted(t *testing.T) {
 	ctx, stop := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() {
-		done <- run(ctx, []string{"controller", "-namespace=oom", "-agents=app=agent", "-namespaces=team-a,team-b"}, env(nil),
+		done <- run(ctx, []string{"controller", "-report-namespace=oom", "-agents=app=agent", "-namespaces=team-a,team-b"}, env(nil),
 			func() (*rest.Config, error) { return cfg, nil }, noLog)
 	}()
 	assert.Eventually(t, func() bool { return len(lists()) >= len(want) }, 20*time.Second, 20*time.Millisecond)

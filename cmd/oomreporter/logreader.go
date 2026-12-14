@@ -17,12 +17,13 @@ type logReaderOptions struct {
 
 func logReaderFlags(flags *flag.FlagSet) func(context.Context, *slog.Logger) error {
 	var o logReaderOptions
-	flags.StringVar(&o.socket, "socket", "", "the agent's socket, which it is handed each line's numbers on")
+	flags.StringVar(&o.socket, "log-socket", "", "the agent's socket, which it is handed each line's numbers on")
 	flags.StringVar(&o.root, "pods-root", "", "the kubelet's cgroup of all pods, as the agent is given it")
 	flags.DurationVar(&o.every, "every", 2*time.Second, "how often the kernel's log is read")
+	rename(flags, "socket", "log-socket")
 	return func(ctx context.Context, log *slog.Logger) error {
 		if o.socket == "" || o.root == "" {
-			return errors.New("want -socket and -pods-root")
+			return errors.New("want -log-socket and -pods-root")
 		}
 		if o.every <= 0 {
 			return errors.New("want an -every above 0")
