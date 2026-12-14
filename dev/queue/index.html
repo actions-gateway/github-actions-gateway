@@ -3476,12 +3476,12 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>Separate from <a href="Q1165/">Q1165</a>: that row's page made no load-blocking off-host request, and this one is a page that does.</td>
 </tr>
 <tr>
-<td><a href="Q1373/">Q1373</a></td>
-<td>GMC may run a Deployment as any ServiceAccount in a tenant namespace</td>
-<td><code>security</code> <code>2.2-gate</code></td>
+<td><a href="Q1483/">Q1483</a></td>
+<td>Close the GMC's route to tenant ServiceAccounts through the AGC's token</td>
+<td><code>security</code></td>
 <td>🔲</td>
-<td>S</td>
-<td>**A GMC compromised while a namespace is marked can create a Deployment there that runs as any ServiceAccount in it, a tenant's own …</td>
+<td>M</td>
+<td><strong>A GMC compromised while a namespace is marked can still reach any ServiceAccount's token there, in two hops through the AGC.</strong> Q1373 made …</td>
 </tr>
 <tr>
 <td><a href="Q401/">Q401</a></td>

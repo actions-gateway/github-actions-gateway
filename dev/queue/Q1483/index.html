@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1373/">
+        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1483/">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>GMC may run a Deployment as any ServiceAccount in a tenant namespace - GitHub Actions Gateway</title>
+        <title>Close the GMC's route to tenant ServiceAccounts through the AGC's token - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#gmc-may-run-a-deployment-as-any-serviceaccount-in-a-tenant-namespace" class="md-skip">
+        <a href="#close-the-gmcs-route-to-tenant-serviceaccounts-through-the-agcs-token" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              GMC may run a Deployment as any ServiceAccount in a tenant namespace
+              Close the GMC's route to tenant ServiceAccounts through the AGC's token
             
           </span>
         </div>
@@ -2779,16 +2779,27 @@
   
 
 
-<h1 id="gmc-may-run-a-deployment-as-any-serviceaccount-in-a-tenant-namespace">GMC may run a Deployment as any ServiceAccount in a tenant namespace<a class="headerlink" href="#gmc-may-run-a-deployment-as-any-serviceaccount-in-a-tenant-namespace" title="Permanent link">&para;</a></h1>
-<p><strong>A GMC compromised while a namespace is marked can create a Deployment there that runs as any ServiceAccount in it, a tenant's own included, and the pod keeps that ServiceAccount's tokens after the unmark.</strong> Found while closing Q1343, which stops the GMC minting a ServiceAccount token Secret; this is the route that rule does not reach, so it is a separate fix rather than part of that one.</p>
-<p>Read from source at <code>f69b814</code>, not measured.
-<code>gmc-tenant-resource-guard</code> confines the GMC's Deployment writes to marked tenant namespaces and checks nothing in the pod template, so <code>spec.template.spec.serviceAccountName</code> may name any ServiceAccount there.
-Kubernetes checks no permission on the ServiceAccount a pod names, and a pod gets a projected token for it unless automount is off.
-After the unmark the guard refuses the GMC deleting that Deployment, so its pods keep refreshing the token for as long as they run.</p>
-<p>The GMC provisions two ServiceAccounts per gateway, the AGC's (bound to <code>agc-tenant-role</code>) and the worker's, and the AGC Deployment names the first (<code>cmd/gmc/internal/controller/shared_agc_deployment.go:249:ServiceAccountName: names.serviceAccount,</code>).
-Which ServiceAccount the egress proxy Deployment runs as has not been checked.
-Once that set is known, a guard rule refusing a GMC Deployment write whose pod template names any ServiceAccount outside it should cost nothing in normal operation.</p>
-<p><strong>Done when</strong> the guard refuses a GMC Deployment write naming a ServiceAccount outside the set the GMC provisions, with an envtest case in <code>cmd/gmc/internal/controller/integration/tenant_resource_guard_test.go</code> that goes red with the rule removed, and <code>docs/design/05-security.md</code> §5.1 says so.</p>
+<h1 id="close-the-gmcs-route-to-tenant-serviceaccounts-through-the-agcs-token">Close the GMC's route to tenant ServiceAccounts through the AGC's token<a class="headerlink" href="#close-the-gmcs-route-to-tenant-serviceaccounts-through-the-agcs-token" title="Permanent link">&para;</a></h1>
+<p><strong>A GMC compromised while a namespace is marked can still reach any ServiceAccount's token there, in two hops through the AGC.</strong> Q1373 made <code>gmc-tenant-resource-guard</code> refuse a GMC Deployment whose pods run as anything but the AGC's own ServiceAccount (<code>&lt;gateway&gt;-agc</code>) or with no token, which closes the direct route.
+It does not pin what that Deployment runs: a GMC Deployment named <code>&lt;gw&gt;-agc</code>, running as <code>&lt;gw&gt;-agc</code>, with an image of the GMC's choosing, is admitted.</p>
+<p>Read from RBAC and the policies at <code>ac9e72a</code>, not exercised on a cluster:</p>
+<ul>
+<li><code>agc-tenant-role</code> grants the AGC's token Pod <code>create</code> (<code>charts/actions-gateway/files/agc-tenant-role-rules.yaml:10:verbs: ["get", "list", "watch", "create", "patch", "delete"]</code>) and Secret <code>create</code> and <code>get</code> (<code>charts/actions-gateway/files/agc-tenant-role-rules.yaml:50:verbs: ["get", "list", "create", "update", "patch", "delete"]</code>) in its namespace.</li>
+<li>No shipped admission policy or webhook checks a Pod or Secret the AGC writes.
+  The two GMC policies match only the GMC's username, the other three policies match namespaces, RunnerSets and RunnerTemplates, and the webhooks match only this project's own kinds (read from <code>charts/actions-gateway/templates/*-guard.yaml</code> and <code>cmd/gmc/config/webhook/manifests.yaml</code>).
+  Pod Security admission still applies, and it does not look at a pod's ServiceAccount.</li>
+<li>So code running as the AGC can create a pod naming any ServiceAccount in the namespace, or a <code>kubernetes.io/service-account-token</code> Secret and read it back, which Q1343's rule refuses only to the GMC's own ServiceAccount.</li>
+</ul>
+<p>The GMC already refuses an AGC image that is not digest-pinned at its own startup, but a compromised GMC is not bound by its own check.</p>
+<p>Candidate approaches, none measured, and the choice between them is a design call:</p>
+<ul>
+<li>Pin the AGC Deployment's container image in the guard to the chart's AGC digest.
+  The chart template could render the digest into the expression as it already renders the release namespace; the envtest copy under <code>cmd/gmc/config/admission-policy/</code> would need a literal of its own.</li>
+<li>Confine the AGC's ServiceAccount: a policy refusing a pod it creates whose <code>serviceAccountName</code> is not the gateway's worker ServiceAccount, or that projects a token, plus Q1343's token-Secret rule extended to the AGC's ServiceAccount.
+  This also bounds a compromised AGC, not only a compromised GMC reaching through one.</li>
+</ul>
+<p>Q1373's residual, a tenant ServiceAccount whose name ends in <code>-agc</code>, is subsumed by this route and closes with it only under the first approach.
+Found by the independent review of #2586 (Q1373); whether it gates v2.2.0 is the release plan's call.</p>
 
 
 

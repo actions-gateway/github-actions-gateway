@@ -1855,6 +1855,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#non-breaking-egress-proxy-pods-no-longer-hold-a-serviceaccount-token-so-every-pool-rolls-once" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: egress proxy pods no longer hold a ServiceAccount token, so every pool rolls once
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4385,6 +4396,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#non-breaking-egress-proxy-pods-no-longer-hold-a-serviceaccount-token-so-every-pool-rolls-once" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: egress proxy pods no longer hold a ServiceAccount token, so every pool rolls once
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5745,6 +5767,7 @@ For <strong>initial installation</strong> of the GMC, see <a href="../install/">
 <li><a href="#migration-notes">Migration Notes</a></li>
 <li><a href="#non-breaking-maxevictionretries-0-no-longer-force-cancels-the-run-of-a-worker-that-never-started">Non-breaking: <code>maxEvictionRetries: 0</code> no longer force-cancels the run of a worker that never started</a></li>
 <li><a href="#action-required-if-you-alert-on-or-count-exhausted-retries-for-a-set-at-maxevictionretries-0-those-disruptions-move-to-the-withheld-counter">Action required if you alert on or count exhausted retries for a set at <code>maxEvictionRetries: 0</code>: those disruptions move to the withheld counter</a></li>
+<li><a href="#non-breaking-egress-proxy-pods-no-longer-hold-a-serviceaccount-token-so-every-pool-rolls-once">Non-breaking: egress proxy pods no longer hold a ServiceAccount token, so every pool rolls once</a></li>
 <li><a href="#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once">Non-breaking: a pool with failure attribution reissues its attribution certificates once</a></li>
 <li><a href="#non-breaking-a-direct-egress-gateways-github-rule-moves-to-its-own-networkpolicy">Non-breaking: a direct-egress gateway's GitHub rule moves to its own NetworkPolicy</a></li>
 <li><a href="#non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart">Non-breaking: an abandoned run's capacity wait survives an AGC restart</a></li>
@@ -6024,6 +6047,12 @@ A set whose non-zero budget is spent still increments the exhausted counter, and
 <p><strong>What you will see.</strong> The alert goes quiet for sets at 0, and <code>eviction_rerun_withheld_total</code> gains the <code>reason</code> value <code>retries_disabled</code>.
 If you counted lost jobs on sets at 0 from the exhausted counter, read the withheld counter with that reason instead.</p>
 <p><strong>Rolling back</strong> returns those disruptions to the exhausted counter and the alert.</p>
+<h3 id="non-breaking-egress-proxy-pods-no-longer-hold-a-serviceaccount-token-so-every-pool-rolls-once">Non-breaking: egress proxy pods no longer hold a ServiceAccount token, so every pool rolls once<a class="headerlink" href="#non-breaking-egress-proxy-pods-no-longer-hold-a-serviceaccount-token-so-every-pool-rolls-once" title="Permanent link">&para;</a></h3>
+<p>The egress proxy never calls the Kubernetes API, but its pods ran as their namespace's <code>default</code> ServiceAccount with its token mounted, so they held whatever a tenant had bound to <code>default</code>.
+The GMC now sets <code>automountServiceAccountToken: false</code> on the proxy's pod template, and the <code>gmc-tenant-resource-guard</code> policy refuses a GMC Deployment whose pods would run as any ServiceAccount but the AGC's own unless they hold no token (Q1373).
+The template change rolls every <code>EgressProxy</code> pool once, on the GMC's first reconcile after the upgrade.
+A GMC of the previous release that rewrites a proxy Deployment before its own pod is replaced can be refused by the new policy; that <code>EgressProxy</code> reads <code>Degraded</code> until the new GMC reconciles it.
+Nothing needs doing.</p>
 <h3 id="non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once">Non-breaking: a pool with failure attribution reissues its attribution certificates once<a class="headerlink" href="#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once" title="Permanent link">&para;</a></h3>
 <p>The <code>&lt;proxy&gt;-attribution-clients</code> Secret now keeps each namespace's client certificate under <code>client.&lt;namespace&gt;.crt</code> and <code>client.&lt;namespace&gt;.key</code>, because a consumer namespace named <code>ca</code> used to overwrite the Secret's own <code>ca.crt</code> and reissue the bundle on every reconcile (Q1323).
 On the first reconcile after the upgrade, the GMC reads no namespaces from the old keys, reissues the bundle, and emits one <code>AttributionCertificateIssued</code> Event whose message ends <code>(namespaces changed)</code>.
