@@ -303,6 +303,9 @@ jobs:
       # cmd/oomreporter stays movable to a repository of its own.
       - name: cmd/oomreporter imports no other module, nor they it (make oomreporter-imports-check)
         run: make oomreporter-imports-check
+      # The reporter's reasons and the AGC's copy of them stay one set.
+      - name: cmd/oomreporter's reasons match the AGC's (make oomreporter-reasons-check)
+        run: make oomreporter-reasons-check
       # Compile + vet the build-tagged (integration/e2e/load) Go files.
       # `make lint` above and the unit-test job both build with the DEFAULT tag
       # set, so a compile break in an envtest/e2e/load package would otherwise reach only
