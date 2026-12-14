@@ -1558,7 +1558,7 @@ A run with another job running is left alone as well.
 The AGC looks for one on its own set's workers and then in the run's jobs at GitHub, which shows a job on another `RunnerSet` or a GitHub-hosted runner; where it finds one it cancels nothing, re-runs nothing, and counts `actions_gateway_eviction_rerun_withheld_total{cause="abandoned",reason="job_running"}` with a Normal `EvictionRerunWithheld` Event naming the job.
 The reaped pod's job stays queued at GitHub and gets a new worker if GitHub offers it to the set again.
 If it is still queued once the run's other jobs finish, cancel the run and re-run its failed jobs.
-Where the run's jobs cannot be read, the force-cancel goes ahead.
+Where the run or its jobs cannot be read, the AGC cannot tell whether a job of it is running, so it cancels nothing and counts `reason="run_unread"` instead, with the same Event and the same remedy (Q1481).
 A set with `maxEvictionRetries: 0` is left alone too, since nothing would re-run what a force-cancel ends: the AGC cancels nothing and counts `actions_gateway_eviction_rerun_withheld_total{cause="abandoned",reason="retries_disabled"}` with a Normal `EvictionRerunWithheld` Event (Q1428).
 The job stays queued at GitHub and the run's other jobs carry on: measured on dogfood on 2026-11-27, a never-started job left alone ended none of them, and GitHub cancelled neither the job nor its run, in 41 minutes (Q1246).
 If the job is still queued once the run's other jobs finish, cancel the run and re-run its failed jobs by hand; cancelling sooner ends those jobs too, and at 0 nothing re-runs them.
@@ -3054,8 +3054,8 @@ It is covered in [Worker Pod Reaped While Pending](#worker-pod-reaped-while-pend
 
 | Disruption | <span class="gag-nowrap">`cause` label</span> | Detected by |
 |---|---|---|
-| Kubelet eviction (node pressure) | <code class="gag-nowrap">eviction</code> | pod `Failed` with `reason: Evicted` (the kubelet also sets a `DisruptionTarget` condition, reason `TerminationByKubelet`, but the arm does not read it) |
-| Scheduler preemption (a preempting `priorityTiers` floor) | <code class="gag-nowrap">preemption</code> | `DisruptionTarget` condition, reason `PreemptionByScheduler` |
+| Kubelet eviction (node pressure) | <code class="gag-nowrap">eviction</code> | pod `Failed` with `reason: Evicted` (the kubelet also sets a `DisruptionTarget` condition, reason `TerminationByKubelet`, but the arm does not read it), on a worker one of whose containers started |
+| Scheduler preemption (a preempting `priorityTiers` floor) | <code class="gag-nowrap">preemption</code> | `DisruptionTarget` condition, reason `PreemptionByScheduler`, on a worker one of whose containers started |
 | Node shutdown under a running worker: a Spot or preemptible reclamation the kubelet shuts down gracefully, a Node object deleted under it, or a dead node you taint `node.kubernetes.io/out-of-service` | <code class="gag-nowrap">node_shutdown</code> | pod `Failed` with a `DisruptionTarget` condition, reason `TerminationByKubelet` (the kubelet's graceful shutdown), `DeletionByPodGC` (the node was gone first), or `DeletionByTaintManager` with the runner container still recorded `Running` (the out-of-service taint), on a worker one of whose containers started |
 | Node drain of a running worker | <code class="gag-nowrap">deletion</code> | terminal phase published while the pod carries a `deletionTimestamp` |
 | Bare `kubectl delete pod` of a running worker | <code class="gag-nowrap">deletion</code> | same mark as a drain — indistinguishable, by design |
@@ -3084,7 +3084,7 @@ It is covered in [Worker Pod Reaped While Pending](#worker-pod-reaped-while-pend
   Each is stamped `actions-gateway.com/deletion-reason` before deletion and excluded: the gateway just judged that job stuck, so a re-run would loop it.
   The stamp is the pod's, so it does not survive the pod: a reaped worker whose job completion a previous AGC process never read is picked up by the `vanished` row above instead, which needs the completion to have gone unread for `completedPodTTL` and then a kill inside that state.
 - **A worker whose container never ran** does not fire *this* recovery.
-  A drain catching a still-`Pending` pod, the `pendingPodDeadline` reap, or a node shutdown while the worker was still pulling its image leaves no reportable failure for `rerun-failed-jobs` to act on.
+  A drain catching a still-`Pending` pod, the `pendingPodDeadline` reap, or a node shutdown, a scheduler preemption or a kubelet eviction while the worker was still pulling its image leaves no reportable failure for `rerun-failed-jobs` to act on (Q1230 added the last two; whether the kubelet ever evicts a worker before its container starts is unmeasured).
   It is not lost, though: the run is force-cancelled and then re-run once capacity returns, which is the out-of-table `abandoned` cause named above.
   One case does take the `vanished` row instead: a never-started worker removed while the AGC was down, because whether a container ever ran is a fact about the pod.
   A run with no failed job gets no re-run: one that concluded `success` is withheld as `run_succeeded`, and any other refusal of GitHub's is logged and dropped, so the outcome is a manual re-run rather than a wrong one.
@@ -3115,6 +3115,7 @@ The `EvictionRerunWithheld` Event names the reason and, where one is needed, the
 |---|---|---|
 | <code class="gag-nowrap">already_rerun</code> | A later attempt of the run already re-ran the job | Nothing |
 | <code class="gag-nowrap">job_running</code> | A worker never started, and another job of its run is running, which the force-cancel ahead of the re-run would end | Nothing while the job is queued; if it still is once the run's other jobs finish, [cancel the run and re-run its failed jobs](#worker-pod-reaped-while-pending-workerpodstuckpending) |
+| <code class="gag-nowrap">run_unread</code> | A worker never started, and its run or the run's jobs could not be read, so a job of it may be running where the AGC cannot see | Nothing while the job is queued; if it still is once the run's other jobs finish, [cancel the run and re-run its failed jobs](#worker-pod-reaped-while-pending-workerpodstuckpending) |
 | <code class="gag-nowrap">run_succeeded</code> | The run concluded `success`, and GitHub refuses to re-run it | Nothing; seen after detection, it has spent its slot |
 | <code class="gag-nowrap">attempt_limit</code> | The run is past GitHub's 50 re-runs | Start a new run |
 | <code class="gag-nowrap">run_too_old</code> | The run was created more than 30 days ago | Start a new run |
@@ -3427,6 +3428,8 @@ If a drain of running workers produced no re-run, check whether the pods carried
 
 **Symptoms.** A higher-priority `priorityTiers` tier displaces an opportunistic worker, and the displaced run stays failed: `actions_gateway_eviction_retries_total{cause="preemption"}` does not move, and no `rerun-failed-jobs` call is made.
 Expected behaviour is one automatic re-run per preempted run.
+A victim whose container never started is handled differently: the AGC force-cancels its run, counts it on `actions_gateway_abandoned_run_force_cancels_total`, and re-runs it only once a worker pod of the set is placed again, as for [a worker reaped while `Pending`](#worker-pod-reaped-while-pending-workerpodstuckpending).
+So for a never-started victim, check that counter and `actions_gateway_abandoned_run_rerun_waits_total` before the causes below.
 
 **Cause.** Work through these in order:
 

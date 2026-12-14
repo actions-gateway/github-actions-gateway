@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -43,6 +44,15 @@ func (s *forceCancelSpy) server(t *testing.T) *httptest.Server {
 			s.mu.Lock()
 			s.runs = append(s.runs, parts[len(parts)-2])
 			s.mu.Unlock()
+		}
+		// An unread run or jobs list withholds the cancel, so both reads are answered.
+		switch {
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/jobs"):
+			_, _ = io.WriteString(w, `{"total_count":0,"jobs":[]}`)
+			return
+		case r.Method == http.MethodGet:
+			_, _ = io.WriteString(w, `{"status":"in_progress","conclusion":null,"run_attempt":1}`)
+			return
 		}
 		w.WriteHeader(http.StatusAccepted)
 	}))

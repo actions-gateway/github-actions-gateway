@@ -67,20 +67,30 @@ func requirePodGone(t *testing.T, namespace, name string) {
 // answers with runAttemptBody.
 func rerunCounter(t *testing.T) (*httptest.Server, *atomic.Int64) {
 	t.Helper()
-	var calls atomic.Int64
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.Contains(r.URL.Path, "rerun-failed-jobs") {
-			calls.Add(1)
-		} else if r.Method == http.MethodGet {
+	srv, reruns, _ := gitHubCalls(t)
+	return srv, reruns
+}
+
+// gitHubCalls is rerunCounter that also counts force-cancel calls.
+func gitHubCalls(t *testing.T) (srv *httptest.Server, reruns, cancels *atomic.Int64) {
+	t.Helper()
+	reruns, cancels = new(atomic.Int64), new(atomic.Int64)
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.Contains(r.URL.Path, "rerun-failed-jobs"):
+			reruns.Add(1)
+		case strings.HasSuffix(r.URL.Path, "/force-cancel"):
+			cancels.Add(1)
+		case r.Method == http.MethodGet:
 			w.WriteHeader(http.StatusOK)
-			_ = json.NewEncoder(w).Encode(runAttemptBody(calls.Load()))
+			_ = json.NewEncoder(w).Encode(runAttemptBody(reruns.Load()))
 			return
 		}
 		w.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(w).Encode(map[string]string{})
 	}))
 	t.Cleanup(srv.Close)
-	return srv, &calls
+	return srv, reruns, cancels
 }
 
 // runAttemptBody is a run read's answer after reruns accepted re-runs: the scale-set
@@ -319,8 +329,8 @@ func TestAGC_Drain_ScaleSetWorkerTerminalWithMark_Recovers(t *testing.T) {
 
 // TestAGC_Preemption_ScaleSetWorker_IsRecovered is the preemption twin of the drain test
 // above, and the two together are the whole scope statement: same harness, same real
-// provisioning path, same worker pod, same graceful removal — and the ONE difference is
-// the reason on the DisruptionTarget condition. That single substitution is what turns
+// provisioning path, same worker pod, same graceful removal — and, for a worker that had
+// started, the ONE difference is the reason on the DisruptionTarget condition. That single substitution is what turns
 // no rerun into a rerun, which is exactly the claim (`PreemptionByScheduler` has one
 // writer, so it is safe to recover on where a bare deletionTimestamp is not).
 //
@@ -332,18 +342,75 @@ func TestAGC_Drain_ScaleSetWorkerTerminalWithMark_Recovers(t *testing.T) {
 // terminating pod, the optimistic-lock claim landing on it, and the identity coming off
 // its annotations.
 func TestAGC_Preemption_ScaleSetWorker_IsRecovered(t *testing.T) {
-	const ns = "v2-rs-ss-preempt"
-	const label = "linux-preempt"
+	fakeGitHub, rerunCalls := rerunCounter(t)
+	pod := provisionPreemptionVictim(t, "v2-rs-ss-preempt", "linux-preempt", "ss-preempt", fakeGitHub)
+
+	// The substitution, on a worker whose container had started: one never started is
+	// force-cancelled instead, which the never-started test below pins.
+	markStarted(t, &pod)
+	markPreempted(t, &pod)
+
+	// The measurement.
+	require.Eventually(t, func() bool { return rerunCalls.Load() >= 1 }, 30*time.Second, 100*time.Millisecond,
+		"a preempted scale-set worker's run must be re-run automatically; without it, oversubscription "+
+			"costs a manual re-run for every displaced job")
+
+	// At-most-once across the many reconciles the pod's remaining lifetime produces.
+	assert.Never(t, func() bool { return rerunCalls.Load() > 1 }, 5*time.Second, 100*time.Millisecond,
+		"one preemption must spend exactly one slot of the run's retry budget, however many "+
+			"reconciles observe the victim")
+
+	// The claim annotation is what enforces that, including across a restart or a second
+	// replica, so it must actually be on the pod rather than implied by the count.
+	var claimed corev1.Pod
+	require.NoError(t, k8sClient.Get(ctx, types.NamespacedName{Namespace: pod.Namespace, Name: pod.Name}, &claimed))
+	assert.Contains(t, claimed.Annotations, provisioner.AnnotationEvictionHandledAt,
+		"the preempted pod must carry the handled stamp, or a later reconcile would re-run its job again")
+}
+
+// TestAGC_Preemption_ScaleSetWorkerNeverStarted_IsCancelledNotReRun: a victim preempted
+// before its container started takes the abandoned arm, so its run is force-cancelled and
+// no rerun-failed-jobs is posted for the preemption.
+func TestAGC_Preemption_ScaleSetWorkerNeverStarted_IsCancelledNotReRun(t *testing.T) {
+	fakeGitHub, rerunCalls, cancelCalls := gitHubCalls(t)
+	pod := provisionPreemptionVictim(t, "v2-rs-ss-preempt-pending", "linux-preempt-pending", "ss-preempt-pending", fakeGitHub)
+
+	markPreempted(t, &pod)
+
+	require.Eventually(t, func() bool { return cancelCalls.Load() >= 1 }, 30*time.Second, 100*time.Millisecond,
+		"a scale-set worker preempted before it started must have its run force-cancelled")
+	assert.Never(t, func() bool { return rerunCalls.Load() > 0 }, 3*time.Second, 100*time.Millisecond,
+		"a never-started victim's run must not be re-run before it is concluded")
+}
+
+// markStarted publishes a running runner container, as a kubelet does once the worker
+// starts; envtest has no kubelet to do it.
+func markStarted(t *testing.T, pod *corev1.Pod) {
+	t.Helper()
+	var fresh corev1.Pod
+	require.NoError(t, k8sClient.Get(ctx, types.NamespacedName{Namespace: pod.Namespace, Name: pod.Name}, &fresh))
+	fresh.Status.Phase = corev1.PodRunning
+	fresh.Status.ContainerStatuses = []corev1.ContainerStatus{{
+		Name:        "runner",
+		ContainerID: "containerd://runner",
+		State:       corev1.ContainerState{Running: &corev1.ContainerStateRunning{StartedAt: metav1.Now()}},
+	}}
+	require.NoError(t, k8sClient.Status().Update(ctx, &fresh), "the worker's started container must be writable")
+	*pod = fresh
+}
+
+// provisionPreemptionVictim provisions one scale-set worker in ns through the real
+// provisioning path, its re-run and force-cancel calls aimed at fakeGitHub.
+func provisionPreemptionVictim(t *testing.T, ns, label, name string, fakeGitHub *httptest.Server) corev1.Pod {
+	t.Helper()
 	createNSForAGC(t, ns)
 
 	srv := scalesettest.New()
 	t.Cleanup(srv.Close)
 
-	fakeGitHub, rerunCalls := rerunCounter(t)
-
 	require.NoError(t, k8sClient.Create(ctx, newGatewayForSet("gw", ns, "")))
 	require.NoError(t, k8sClient.Create(ctx, newRunnerTemplate("tmpl", ns)))
-	rs := newScaleSetRunnerSet("ss-preempt", ns, "gw", label, 3)
+	rs := newScaleSetRunnerSet(name, ns, "gw", label, 3)
 	rs.Spec.EvictionRetryDelay = &metav1.Duration{Duration: time.Second}
 	rs.Spec.MaxEvictionRetries = ptr.To(int32(2))
 	rs.Spec.CompletedPodTTL = &metav1.Duration{Duration: time.Hour}
@@ -366,7 +433,7 @@ func TestAGC_Preemption_ScaleSetWorker_IsRecovered(t *testing.T) {
 		ssID = id
 		return ok
 	}, 20*time.Second, 100*time.Millisecond, "the listener must register its scale set")
-	waitForSetReadyReason(t, ns, "ss-preempt", metav1.ConditionTrue, v2.ReasonListenerActive)
+	waitForSetReadyReason(t, ns, name, metav1.ConditionTrue, v2.ReasonListenerActive)
 
 	srv.EnqueueJob(ssID)
 
@@ -374,7 +441,7 @@ func TestAGC_Preemption_ScaleSetWorker_IsRecovered(t *testing.T) {
 	require.Eventually(t, func() bool {
 		var pods corev1.PodList
 		if err := k8sClient.List(ctx, &pods, client.InNamespace(ns),
-			client.MatchingLabels{provisioner.LabelRunnerSet: "ss-preempt"}); err != nil {
+			client.MatchingLabels{provisioner.LabelRunnerSet: name}); err != nil {
 			return false
 		}
 		for i := range pods.Items {
@@ -388,28 +455,7 @@ func TestAGC_Preemption_ScaleSetWorker_IsRecovered(t *testing.T) {
 
 	require.NotEmpty(t, pod.Annotations[provisioner.AnnotationRunID],
 		"the assignment's workflowRunId must have reached the pod, or no rerun could fire either way")
-
-	// The substitution. The phase is left exactly as it is — Pending, with no container
-	// ever started, which is the shape the real preemption e2e reproduces and the shape
-	// no phase-based detection could ever act on.
-	markPreempted(t, &pod)
-
-	// The measurement.
-	require.Eventually(t, func() bool { return rerunCalls.Load() >= 1 }, 30*time.Second, 100*time.Millisecond,
-		"a preempted scale-set worker's run must be re-run automatically; without it, oversubscription "+
-			"costs a manual re-run for every displaced job")
-
-	// At-most-once across the many reconciles the pod's remaining lifetime produces.
-	assert.Never(t, func() bool { return rerunCalls.Load() > 1 }, 5*time.Second, 100*time.Millisecond,
-		"one preemption must spend exactly one slot of the run's retry budget, however many "+
-			"reconciles observe the victim")
-
-	// The claim annotation is what enforces that, including across a restart or a second
-	// replica, so it must actually be on the pod rather than implied by the count.
-	var claimed corev1.Pod
-	require.NoError(t, k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: pod.Name}, &claimed))
-	assert.Contains(t, claimed.Annotations, provisioner.AnnotationEvictionHandledAt,
-		"the preempted pod must carry the handled stamp, or a later reconcile would re-run its job again")
+	return pod
 }
 
 // markPreempted stamps the DisruptionTarget condition kube-scheduler writes on a

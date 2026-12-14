@@ -23,6 +23,8 @@ type runningRunAPI struct {
 	mu          sync.Mutex
 	jobs        string
 	jobsStatus  int
+	run         string
+	runStatus   int
 	forceCancel []string
 }
 
@@ -37,7 +39,14 @@ func (a *runningRunAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(a.jobsStatus)
 		_, _ = io.WriteString(w, a.jobs)
 	default:
-		_, _ = io.WriteString(w, `{"status":"in_progress","conclusion":null,"run_attempt":1}`)
+		if a.runStatus != 0 {
+			w.WriteHeader(a.runStatus)
+		}
+		run := a.run
+		if run == "" {
+			run = `{"status":"in_progress","conclusion":null,"run_attempt":1}`
+		}
+		_, _ = io.WriteString(w, run)
 	}
 }
 
@@ -103,20 +112,42 @@ func TestAbandoned_AJobRunningOnThisSetSparesTheRun(t *testing.T) {
 	assert.Contains(t, f.target.messages[0], "another job of the run is running")
 }
 
-// TestAbandoned_NoJobRunningStillForceCancels is the control, and the unread list beside
-// it: neither withholds the cancel.
+// TestAbandoned_NoJobRunningStillForceCancels is the control: only the abandoned job of
+// the run is unfinished.
 func TestAbandoned_NoJobRunningStillForceCancels(t *testing.T) {
+	api := &runningRunAPI{jobs: jobsStuckOnly, jobsStatus: http.StatusOK}
+	f := abandonedFixtureOn(t, api)
+
+	<-f.p.RecoverAbandonedScaleSetWorker(context.Background(), f.target, reapedWorkerOf("job-a"))
+
+	assert.Equal(t, []string{"/repos/myorg/repo-a/actions/runs/111/force-cancel"}, api.cancels())
+	assert.Empty(t, f.target.events)
+}
+
+// TestAbandoned_AnUnreadRunSparesTheRun: without the run and its jobs, GAG cannot tell
+// whether a force-cancel would end a running job, so it does not post one.
+func TestAbandoned_AnUnreadRunSparesTheRun(t *testing.T) {
 	for name, api := range map[string]*runningRunAPI{
-		"only the abandoned job is unfinished": {jobs: jobsStuckOnly, jobsStatus: http.StatusOK},
-		"the jobs list cannot be read":         {jobs: `{}`, jobsStatus: http.StatusInternalServerError},
+		"the run cannot be read":        {runStatus: http.StatusInternalServerError, run: `{}`},
+		"the run read names no attempt": {run: `{"status":"in_progress","conclusion":null,"run_attempt":0}`},
+		"the jobs list cannot be read":  {jobs: `{}`, jobsStatus: http.StatusInternalServerError},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := abandonedFixtureOn(t, api)
 
 			<-f.p.RecoverAbandonedScaleSetWorker(context.Background(), f.target, reapedWorkerOf("job-a"))
 
-			assert.Equal(t, []string{"/repos/myorg/repo-a/actions/runs/111/force-cancel"}, api.cancels())
-			assert.Empty(t, f.target.events)
+			assert.Empty(t, api.cancels(), "a blind force-cancel could end a job GAG never saw")
+			_, waiting := f.p.peekAbandonedRerun(abandonedRerunKey{owner: f.target.Key(), runID: "111"})
+			assert.False(t, waiting, "nothing was cancelled, so nothing waits to be re-run")
+			require.Equal(t, []string{"EvictionRerunWithheld"}, f.target.events)
+			assert.Contains(t, f.target.messages[0], "could not be read")
+			assert.Zero(t, f.p.selfCancelledAttempt(context.Background(), f.target, "111"))
+			withheld := testutil.ToFloat64(f.m.EvictionRerunWithheld.WithLabelValues(
+				"team-a", "gpu", recoveryCauseAbandoned, rerunWithheldReasonRunUnread))
+			assert.Equal(t, 1.0, withheld)
+			forceCancels := testutil.ToFloat64(f.m.AbandonedRunForceCancels.WithLabelValues("team-a", "gpu", "cancelled"))
+			assert.Zero(t, forceCancels)
 		})
 	}
 }

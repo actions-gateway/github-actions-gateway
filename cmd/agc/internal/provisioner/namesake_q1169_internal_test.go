@@ -48,9 +48,9 @@ func TestRecoverAbandonedScaleSetWorker_StillCancelsBesideOtherWorkers(t *testin
 	assert.Equal(t, []string{"/repos/myorg/myrepo/actions/runs/4242/force-cancel"}, forceCancel)
 }
 
-// TestRecoverEvictedScaleSetWorkers_SparesANeverStartedWorkersHeldJob is the eviction
-// path for a worker evicted before its runner started anything: its job-a is either
-// running on another worker or can still be taken by an idle one.
+// TestRecoverEvictedScaleSetWorkers_SparesANeverStartedWorkersHeldJob is a worker evicted
+// before any of its containers started: its job-a is either running on another worker or
+// can still be taken by an idle one, so its run is neither cancelled nor re-run.
 func TestRecoverEvictedScaleSetWorkers_SparesANeverStartedWorkersHeldJob(t *testing.T) {
 	for name, other := range map[string]func() *corev1.Pod{
 		"started elsewhere": func() *corev1.Pod {
@@ -62,13 +62,13 @@ func TestRecoverEvictedScaleSetWorkers_SparesANeverStartedWorkersHeldJob(t *test
 	} {
 		t.Run(name, func(t *testing.T) {
 			ctx := context.Background()
-			p, target, _, rerunCount, _ := recoveryFixture(t, evicted(mintedWorker("job-a", "myorg/repo-a", "111")), other())
+			p, target, _, rerunCount, _ := recoveryFixture(t, evictedBeforeStart(mintedWorker("job-a", "myorg/repo-a", "111")), other())
 
 			done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 			require.NoError(t, err)
 			<-done
 
-			assert.Equal(t, int64(0), rerunCount.Load(), "run 111 lost nothing on this worker and must not be re-run")
+			assert.Equal(t, int64(0), rerunCount.Load(), "run 111 lost nothing on this worker and must not be cancelled or re-run")
 		})
 	}
 }
@@ -107,7 +107,7 @@ func TestRecoverEvictedScaleSetWorkers_AStartedWorkerIgnoresIdleOnes(t *testing.
 // TestRecoverDisruptedScaleSetWorker_APreemptedWorkerIsNotItsOwnIdleWorker is the
 // preemption victim inside the window kube-scheduler opens by stamping the condition
 // before the delete: still Pending, no deletion mark, so it reads as a worker that could
-// take a job. Counted as one, it would talk its own recovery out of re-running.
+// take a job. Counted as one, it would talk its own recovery out of cancelling its run.
 func TestRecoverDisruptedScaleSetWorker_APreemptedWorkerIsNotItsOwnIdleWorker(t *testing.T) {
 	ctx := context.Background()
 	p, target, _, _, paths := recoveryFixture(t, preemptionVictim("job-a", "myorg/repo-a", "111"))
@@ -116,7 +116,8 @@ func TestRecoverDisruptedScaleSetWorker_APreemptedWorkerIsNotItsOwnIdleWorker(t 
 	require.NoError(t, err)
 	<-done
 
-	assert.Equal(t, []string{"/repos/myorg/repo-a/actions/runs/111/rerun-failed-jobs"}, reruns(paths))
+	assert.Equal(t, []string{"/repos/myorg/repo-a/actions/runs/111/force-cancel"}, reruns(paths),
+		"a victim that never started has its run cancelled, and re-run once capacity returns")
 }
 
 // preemptionVictim is a worker kube-scheduler has selected for preemption but not yet
@@ -166,5 +167,5 @@ func TestRecoverEvictedScaleSetWorkers_PreemptionVictimsAreNotEachOthersIdleWork
 	require.NoError(t, err)
 	<-done
 
-	assert.Equal(t, int64(2), rerunCount.Load(), "both victims' runs must be re-run")
+	assert.Equal(t, int64(2), rerunCount.Load(), "both victims' runs must be cancelled for the capacity-gated re-run")
 }

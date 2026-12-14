@@ -34,7 +34,7 @@ func q1235Jobs() []OrphanedWorker {
 func TestRecoverEvictedScaleSetWorkers_Q1235_RecoversTheStrandedJob(t *testing.T) {
 	ctx := context.Background()
 	f := newAbandonedScaleSetFixture(t, http.StatusAccepted,
-		evicted(mintedWorker("job-a", "myorg/repo-a", "111")),
+		evictedBeforeStart(mintedWorker("job-a", "myorg/repo-a", "111")),
 		startedOn(mintedWorker("job-b", "myorg/repo-a", "111"), "job-a"))
 	target := &inFlightTarget{stubTarget: f.target, jobs: q1235Jobs()}
 
