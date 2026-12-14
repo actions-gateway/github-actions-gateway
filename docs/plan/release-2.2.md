@@ -38,7 +38,7 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 | Q1430 | An abandoned run's re-run wait is lost on an AGC restart | `2.2-gate` | ✅ landed: the wait is parked in the failure ledger, and its expiry is an Event |
 | Q1230 | Never-started preemption and eviction victims re-run instead of cancel | `2.2-gate` | ✅ landed: scale-set victims with no container start take the abandoned arm; the classic half was unreachable |
 | Q1255 | Make `increase()`-based alerts see a lazily created counter's first count | `2.2-gate` | ✅ landed: measured on promtool 3.17.0, six rules missed a new series' first count; promtool cases in `deploy/monitoring/tests/` now pin each one |
-| [Q1481](../queue/Q1481.md) | A failed run or jobs read lets the abandoned force-cancel go ahead | rides | 🔲 open; folded into Q1230's change |
+| Q1481 | A failed run or jobs read lets the abandoned force-cancel go ahead | rides | ✅ landed: a failed read withholds the cancel as `run_unread`, and the job stays queued at GitHub |
 | [Q1431](../queue/Q1431.md) | `FlakyJobDetected` names a run with no repository | rides | 🔲 open |
 | [Q1399](../queue/Q1399.md) | Tell a kill's fail-fast siblings from a timed-out job | rides | 🔲 open; needs `Checks: read`, optional for the App |
 | [Q1404](../queue/Q1404.md) | Recover two fail-fast matrices that each lost a leg behind a gate | rides | 🔲 open |
