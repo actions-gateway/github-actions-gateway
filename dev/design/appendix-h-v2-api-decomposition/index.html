@@ -4485,7 +4485,7 @@ Dropping the proxy drops <em>identity</em>, but it does <strong>not</strong> dro
 <ul>
 <li>The <strong>NetworkPolicy egress lockdown stays mandatory and on by default</strong> even with no proxy — default-deny egress, allow only DNS + GitHub CIDRs (+ kube API for the AGC).
   Direct egress is still IP-restricted egress; there is no proxy-less mode in which a worker or AGC can reach arbitrary internet.</li>
-<li>The <strong>managed GitHub-IP refresh loop</strong>, which previously hung off the proxy, now runs at the gateway level: the GMC's <code>IPRangeReconciler</code> patches each direct-egress gateway's AGC + workload NetworkPolicies (as well as the proxied EgressProxy policies) so the direct-egress allowlist stays current as GitHub rotates ranges.</li>
+<li>The <strong>managed GitHub-IP refresh loop</strong>, which previously hung off the proxy, now runs at the gateway level: the GMC's <code>IPRangeReconciler</code> patches each direct-egress gateway's AGC and direct-egress NetworkPolicies (as well as the proxied EgressProxy policies) so the direct-egress allowlist stays current as GitHub rotates ranges.</li>
 </ul>
 <p>With those two in place, defaulting the proxy off loses only per-tenant <em>IP identity</em> — a property a subset of tenants need and opt into by attaching a proxy — not the egress <em>containment</em> baseline.
 Defaulting off the <em>restriction</em> would be a security regression and is out of scope.
@@ -4498,7 +4498,7 @@ See <a href="../07-test-plan/#73-end-to-end-tests">§7.3 of the test plan</a>.</
 <li><strong>Direct egress is a structurally explicit state.</strong> An unset <code>proxyRef</code> resolves to direct egress, and the gateway/runner-set status records <code>proxyMode: Direct</code> rather than leaving "no proxy" to be inferred from an absent field.</li>
 <li><strong>Surface the attribution trade.</strong> The proxy-less gateway and runner set carry an advisory <code>EgressUnattributed</code> condition (True), so an operator sees at a glance that this workload has no per-tenant egress identity — the property they opted out of — without grepping specs.
   It is advisory only and never gates Ready.</li>
-<li><strong>Report the allowlist's freshness where it lives (Q1249).</strong> In direct egress the GitHub allowlist sits on the gateway's own AGC and workload NetworkPolicies, so the gateway carries the <code>EgressRulesStale</code> condition the CIDR-mode <code>EgressProxy</code> carries, exported on its own gauge, <code>actions_gateway_direct_egress_rules_stale</code>.
+<li><strong>Report the allowlist's freshness where it lives (Q1249).</strong> In direct egress the GitHub allowlist sits on the gateway's own AGC and direct-egress NetworkPolicies, so the gateway carries the <code>EgressRulesStale</code> condition the CIDR-mode <code>EgressProxy</code> carries, exported on its own gauge, <code>actions_gateway_direct_egress_rules_stale</code>.
   While the GMC serves no ranges it keeps an already-programmed policy's rules (Q246), so the condition's message reads the policies to say whether GitHub egress is denied, rather than inferring it from the empty cache.</li>
 </ul>
 <p><strong>Composition bonus.</strong> §H.9 and §H.10 combine: a platform team runs one shared <code>EgressProxy</code> in a central namespace, grants it to the EMU/allowlist tenants who need stable IPs, and everyone else runs proxy-less.</p>

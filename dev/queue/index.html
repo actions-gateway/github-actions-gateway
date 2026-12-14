@@ -3196,14 +3196,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td><strong>A reader cannot paste the install command as written.</strong> The five pages <code>release-pins-check</code> reads carry 40 <code>sha256:&lt;component&gt;</code> …</td>
 </tr>
 <tr>
-<td><a href="Q1378/">Q1378</a></td>
-<td><a href="../plan/security-audit-2026-11/#a-direct-egress-gateways-workload-networkpolicy-permits-direct-github-egress-for-proxied-workers-in-the-same-namespace-while-their-status-reports-proxied-and-attributed">Direct-egress gateway's workload policy opens GitHub to proxied workers</a></td>
-<td><code>security</code> <code>bug</code> <code>2.2-gate</code></td>
-<td>🔲</td>
-<td>M</td>
-<td>**In a namespace holding a direct-egress gateway and a proxied one, the proxied gateway's workers can reach GitHub directly, while their …</td>
-</tr>
-<tr>
 <td><a href="Q1379/">Q1379</a></td>
 <td><a href="../plan/security-audit-2026-11/#a-tenant-can-pre-claim-scale-set-names-in-a-github-org-it-holds-no-credentials-for-and-another-tenants-runnerset-or-gateway-is-then-rejected-at-admission">A tenant can pre-claim scale-set names in a GitHub org it cannot reach</a></td>
 <td><code>security</code> <code>bug</code></td>
@@ -3316,14 +3308,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>A run holds two matrices under GitHub's default <code>fail-fast: true</code>, each with an aggregate job of its own (<code>if: always()</code>, red when one it …</td>
 </tr>
 <tr>
-<td><a href="Q1428/">Q1428</a></td>
-<td><a href="../operations/troubleshooting/#worker-pod-reaped-while-pending-workerpodstuckpending"><code>maxEvictionRetries: 0</code> does not stop the abandoned force-cancel</a></td>
-<td><code>bug</code> <code>2.2-gate</code></td>
-<td>🔲</td>
-<td>S</td>
-<td>With automatic re-runs turned off, a worker removed before it ran still has its run force-cancelled, and the run is then never re-run.</td>
-</tr>
-<tr>
 <td><a href="Q1485/">Q1485</a></td>
 <td><a href="../plan/q645-abandoned-completion/#q1485--does-a-force-cancel-free-the-scale-set-slot-not-yet-run-live">Run probe E3: does a GAG force-cancel free the scale-set slot</a></td>
 <td><code>bug</code> <code>2.2-gate</code></td>
@@ -3346,6 +3330,14 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>🔲</td>
 <td>M</td>
 <td>The only switch on automatic re-runs is <code>maxEvictionRetries</code> on the <code>RunnerSet</code>, so a job that must not be repeated cannot say so.</td>
+</tr>
+<tr>
+<td><a href="Q1479/">Q1479</a></td>
+<td><a href="../operations/troubleshooting/#worker-pod-reaped-while-pending-workerpodstuckpending">maxEvictionRetries 0 is ignored while a set's template fails to resolve</a></td>
+<td><code>bug</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>A <code>RunnerSet</code> at <code>maxEvictionRetries: 0</code> whose template reference fails to resolve has its abandoned runs force-cancelled and later re-run …</td>
 </tr>
 <tr>
 <td><a href="Q1431/">Q1431</a></td>
@@ -5034,6 +5026,14 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>💤</td>
 <td>S</td>
 <td><strong>Event:</strong> <code>v2.3.0</code> is tagged with Q1482 done, so a release's chart has passed <code>-log-socket</code> and every chart since names only the new flags.</td>
+</tr>
+<tr>
+<td><a href="Q1473/">Q1473</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/internal/controller/actionsgateway_v2_builder.go">Select direct-egress workers by In Direct once every AGC labels them</a></td>
+<td><code>security</code> <code>debt</code></td>
+<td>💤</td>
+<td>S</td>
+<td><strong>Event:</strong> an upgrade that starts from a release before <code>v2.2.0</code> is no longer supported, so no GMC can find an unlabelled worker still …</td>
 </tr>
 <tr>
 <td><a href="Q1477/">Q1477</a></td>

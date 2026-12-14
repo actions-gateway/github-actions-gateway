@@ -3653,7 +3653,7 @@ Granting more than this set widens the blast radius of a key compromise for no f
 </ul>
 <p>If you choose read-only, set <code>maxEvictionRetries: 0</code> on every <code>RunnerSet</code> so the gateway never attempts the re-run.
 Each lost worker then emits a Normal <code>EvictionRerunWithheld</code> Event and counts as <code>actions_gateway_eviction_rerun_withheld_total{reason="retries_disabled"}</code> instead of a failed re-run, and nothing pages: the job needs a manual re-run either way.
-The force-cancel call has no switch; it fails harmlessly and the timeout above applies.</p>
+At 0 the gateway also skips the force-cancel, so no call fails and the abandoned job stays queued at GitHub.</p>
 </blockquote>
 <h3 id="0b-capture-the-appid">0b. Capture the <code>appId</code><a class="headerlink" href="#0b-capture-the-appid" title="Permanent link">&para;</a></h3>
 <p>On the App's <strong>General</strong> page, copy the numeric <strong>App ID</strong> (top of the page).

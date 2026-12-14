@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1428/">
+        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1473/">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>maxEvictionRetries: 0 does not stop the abandoned force-cancel - GitHub Actions Gateway</title>
+        <title>Select direct-egress workers by In Direct once every AGC labels them - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#maxevictionretries-0-does-not-stop-the-abandoned-force-cancel" class="md-skip">
+        <a href="#select-direct-egress-workers-by-in-direct-once-every-agc-labels-them" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              maxEvictionRetries: 0 does not stop the abandoned force-cancel
+              Select direct-egress workers by In Direct once every AGC labels them
             
           </span>
         </div>
@@ -2779,16 +2779,15 @@
   
 
 
-<h1 id="maxevictionretries-0-does-not-stop-the-abandoned-force-cancel"><code>maxEvictionRetries: 0</code> does not stop the abandoned force-cancel<a class="headerlink" href="#maxevictionretries-0-does-not-stop-the-abandoned-force-cancel" title="Permanent link">&para;</a></h1>
-<p>With automatic re-runs turned off, a worker removed before it ran still has its run force-cancelled, and the run is then never re-run.
-Read from source on 2026-11-27, not run: <code>forceCancelAbandonedRun</code> takes no budget, so the cancel is posted whatever <code>maxEvictionRetries</code> holds, and the budget is consulted only when the capacity-gated re-run is released, where 0 refuses it as exhausted.
-No field turns the force-cancel off.
-Withholding the App's <code>Actions: write</code> permission stops it, and each attempt then counts as <code>actions_gateway_abandoned_run_force_cancels_total{outcome="error"}</code>.</p>
-<p>Without the cancel the job stays queued: on a scale set GitHub did not cancel it, or its run, in 41 minutes.
-What it changes is the run's other jobs: measured on dogfood on 2026-11-27, the force-cancel ends every unfinished job of the run, and a never-started job left alone ended none in 41 minutes and was not cancelled by GitHub either (<a href="../../plan/q645-abandoned-completion/#q1246--the-multi-job-measurement-2026-11-27">the readings</a>, Q1246).
-Q1426 is the guard for a run with a job running; this row is the off switch alone.</p>
-<p><strong>A fix:</strong> at 0, skip the force-cancel and leave the job queued, since at 0 it ends healthy jobs and nothing re-runs them.
-The field's description and the runbook's section on a worker reaped while <code>Pending</code> say what 0 covers.</p>
+<h1 id="select-direct-egress-workers-by-in-direct-once-every-agc-labels-them">Select direct-egress workers by In Direct once every AGC labels them<a class="headerlink" href="#select-direct-egress-workers-by-in-direct-once-every-agc-labels-them" title="Permanent link">&para;</a></h1>
+<p><strong>Event:</strong> an upgrade that starts from a release before <code>v2.2.0</code> is no longer supported, so no GMC can find an unlabelled worker still running.
+<a href="../../operations/upgrade/">upgrade.md</a> names no oldest supported starting release today, so the trigger fires when one is stated at <code>v2.2.0</code> or later.</p>
+<p>A direct-egress gateway's <code>&lt;gateway&gt;-workload-direct</code> NetworkPolicy opens GitHub to workers whose <code>actions-gateway.com/egress-mode</code> label is <code>NotIn [Proxied]</code> (<code>cmd/gmc/internal/controller/actionsgateway_v2_builder.go:298:{Key: labelEgressMode, Operator: metav1.LabelSelectorOpNotIn, Values: []string{gmcv2.ProxyModeProxied}},</code>).
+<code>NotIn</code> also selects a worker with no label, which is what an AGC before <code>v2.2.0</code> starts, and that is deliberate for the upgrade: a direct-mode worker running across it stays selected by a policy permitting the GitHub CIDRs (Q1378, the change that moved the rule; <a href="../../design/05-security/">05-security.md</a> states the residual).
+The cost is that a proxied worker from such an AGC is selected too, so the policy fails open on a missing label.</p>
+<p>Once no supported upgrade can leave an unlabelled worker running, switch the requirement to <code>In [Direct]</code>, which fails closed: a worker the AGC did not label gets no GitHub rule.
+<code>TestV2NetworkPolicies_ProxiedWorkersGetNoIPBlockEgress</code> and <code>TestActionsGatewayV2Reconcile_UpgradeMovesGitHubRuleOffWorkloadPolicy</code> assert the unlabelled case both ways, so both change with it, and the residual paragraph in <code>05-security.md</code> and the <code>network-architecture.md</code> sentence on <code>NotIn</code> go.</p>
+<p>Measured when filed: with the operator flipped to <code>In [Direct]</code> on the Q1378 branch, those two tests fail on their unlabelled-worker assertions; only those two were run against the flip, so other tests it breaks are unmeasured.</p>
 
 
 

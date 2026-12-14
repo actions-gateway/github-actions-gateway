@@ -3469,6 +3469,7 @@ Only the AGC Deployment has API-server egress.</p>
 No policy carries a rule for the kubelet's probes: probe traffic originates from the node, which every CNI this project targets exempts from NetworkPolicy, and node IPs are not portably expressible as a peer.</p>
 <p>The policies below are the v1 (<code>actions-gateway.github.com</code>) shape, whose names and selectors are fixed because v1 permits one gateway and one proxy pool per namespace.
 <strong>v2 emits the same three policies with the same posture</strong>, per-object rather than per-namespace: the workload and AGC policies are named for the gateway (<code>&lt;gateway&gt;-workload</code>, <code>&lt;gateway&gt;-agc</code>), the proxy policy for the <code>EgressProxy</code>.
+A direct-egress v2 gateway (no <code>defaultProxyRef</code>) adds a fourth, <code>&lt;gateway&gt;-workload-direct</code>, which carries the GitHub CIDR allowlist for its workers.
 The <em>selectors</em> move less than the names do, and only one of the three reaches for an identity label.
 Read off <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/internal/controller/actionsgateway_v2_builder.go"><code>actionsgateway_v2_builder.go</code></a> and <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/internal/controller/egressproxy_builder.go"><code>egressproxy_builder.go</code></a>:</p>
 <table>
@@ -3495,10 +3496,18 @@ Read off <a href="https://github.com/actions-gateway/github-actions-gateway/blob
 <td><code>app: actions-gateway-proxy</code></td>
 <td><code>actions-gateway.com/egress-proxy: &lt;proxy&gt;</code></td>
 </tr>
+<tr>
+<td>direct-egress</td>
+<td>none</td>
+<td><code>actions-gateway/component: workload</code>, <code>actions-gateway.com/runner-set</code> present, <code>actions-gateway.com/egress-mode</code> not <code>Proxied</code></td>
+</tr>
 </tbody>
 </table>
 <p>The AGC policy therefore still keys on <code>app</code>; what changed is the value, which is the AGC's own per-gateway name.
 The workload policy is untouched, which is what lets co-located gateways share one egress lockdown.
+That sharing is also why the workload policy carries no GitHub rule: it selects every gateway's workers, and NetworkPolicy is additive, so a GitHub rule there would reach a proxied gateway's workers too.
+The AGC stamps each worker's <code>actions-gateway.com/egress-mode</code> from the proxy its <code>RunnerSet</code> resolved, <code>Direct</code> or <code>Proxied</code>, and the direct-egress policy selects on it.
+Its <code>NotIn</code> form also selects a worker with no label, which only an AGC older than the GMC starts, so a direct-mode worker running across an upgrade stays selected by it; so does a proxied worker from such an AGC, until that AGC is replaced.
 <code>actions-gateway.com/gateway</code> is metadata carried on every v2 child and is the selector of no policy at all; the identity label that <em>is</em> selected on is the <code>EgressProxy</code>'s.
 Two consequences follow from that, both load-bearing during a <a href="../../operations/migration-v1-to-v2/">v1→v2 migration</a>'s coexistence window, when a namespace holds both:</p>
 <ul>
