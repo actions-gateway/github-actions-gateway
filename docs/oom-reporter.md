@@ -35,7 +35,7 @@ status:
 
 The condition's type is the reporter's domain, `oom.actions-gateway.com`, then the killed container's name, so each container of a pod keeps its own answer.
 This pod's container was named `fill`, so its condition's type was `oom.actions-gateway.com/fill`.
-Beside it is an Event on the pod with the reason `OOMPodsLimit` and the same words.
+Beside it is an Event on the pod with the reason `OOMPodsLimit`, whose message is the condition's first sentence after `Container fill:`.
 The Event outlives the pod, until it expires after an hour by default.
 
 In v2.1.0 the message offers the pod's QoS class as a second possibility.
