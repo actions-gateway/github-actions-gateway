@@ -185,6 +185,23 @@ spec:
         kubernetes.io/os: linux
       tolerations:
         - operator: Exists
+      priorityClassName: system-node-critical
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: oom-reporter-critical-pods
+  namespace: oom-system
+spec:
+  hard:
+    pods: "100000"
+  scopeSelector:
+    matchExpressions:
+    - operator: In
+      scopeName: PriorityClass
+      values:
+      - system-node-critical
+      - system-cluster-critical
 ---
 apiVersion: apps/v1
 kind: Deployment

@@ -66,6 +66,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Non-breaking: an out-of-memory retry's Events no longer name the limit as the cause](#non-breaking-an-out-of-memory-retrys-events-no-longer-name-the-limit-as-the-cause)
   - [Non-breaking: the text of `PlatformFaultOnFailedJob`](#non-breaking-the-text-of-platformfaultonfailedjob)
   - [Non-breaking: `ActionsGateway.spec.oomRetryPolicy`, on only under the oom-reporter's guard](#non-breaking-actionsgatewayspecoomretrypolicy-on-only-under-the-oom-reporters-guard)
+  - [Non-breaking: the oom-reporter's agent is `system-node-critical`](#non-breaking-the-oom-reporters-agent-is-system-node-critical)
   - [A disrupted job is not re-run while its set's workers cannot pull their image](#a-disrupted-job-is-not-re-run-while-its-sets-workers-cannot-pull-their-image)
   - [A worker evicted for its own storage limit is no longer re-run](#a-worker-evicted-for-its-own-storage-limit-is-no-longer-re-run)
   - [Non-breaking: the scale-set re-run budget survives an AGC restart, and one run attempt is re-run once](#non-breaking-the-scale-set-re-run-budget-survives-an-agc-restart-and-one-run-attempt-is-re-run-once)
@@ -1399,6 +1400,24 @@ Installing the chart later re-resolves `Auto` to `UseReportedLimit` in the names
 **What you will see**, where the value in effect is `UseReportedLimit` only: a Normal `EvictionRerunWithheld` Event and `actions_gateway_eviction_rerun_withheld_total{cause="oom", reason="above_container"}` where a raise and a re-run used to be, and Event text that names the limit for a kill at the container's own.
 
 **Rolling back** either the GMC or the AGC leaves the AGC acting as under `AssumeContainerLimit`: an older GMC sets no `AGC_OOM_RETRY_POLICY`, and an older AGC reads none.
+
+### Non-breaking: the oom-reporter's agent is `system-node-critical`
+
+**Who is affected:** anyone who installed the [oom-reporter](oom-reporter.md) chart of `v2.1.0`.
+
+**What changed.** `agent.priorityClassName` defaults to `system-node-critical`, where it was empty, and the chart makes a `ResourceQuota` named `<release>-critical-pods` in its namespace that permits the class (`systemCriticalPriorityQuota`).
+With no class, a node whose pods filled the memory they share killed the agent before the job it would have read, and under `oomRetryPolicy: UseReportedLimit` the AGC then raised that job's limit and re-ran it ([what happened, and how to tell](oom-reporter.md#the-agent-on-a-node-whose-pods-fill-their-memory)).
+The agent's requests and limits are unchanged.
+
+**What you will see.** The upgrade replaces every agent pod, one node at a time.
+A value you set for `agent.priorityClassName` is kept, and a class other than `system-node-critical` leaves the agent as it was; the chart's notes say so after the upgrade.
+An agent pod can now preempt another pod on a node with no room for its requests.
+
+**What to do.** Nothing on most clusters.
+Where a policy of your own refuses the system classes outside `kube-system`, the DaemonSet's pods are refused, and an upgrade with `--rollback-on-failure` rolls back: allow the release's namespace, or set `agent.priorityClassName=""` and make the agent's pod `Guaranteed` as the [chart's README](https://github.com/actions-gateway/github-actions-gateway/blob/main/charts/oom-reporter/README.md#why-the-agent-is-node-critical) says.
+Where you made a quota of that name by hand, delete it first.
+
+**Rolling back** the chart returns the agent to no class and removes the quota.
 
 ### A disrupted job is not re-run while its set's workers cannot pull their image
 

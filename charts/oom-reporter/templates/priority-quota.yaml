@@ -1,0 +1,21 @@
+{{- $critical := list "system-node-critical" "system-cluster-critical" }}
+{{- if and .Values.systemCriticalPriorityQuota.enabled (or (has .Values.agent.priorityClassName $critical) (has .Values.controller.priorityClassName $critical)) }}
+# Permits the system-critical classes in this namespace, where the API server
+# refuses them without a quota scoped to them. It caps nothing else.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: {{ include "oom-reporter.fullname" . }}-critical-pods
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "oom-reporter.labels" . | nindent 4 }}
+spec:
+  hard:
+    pods: {{ .Values.systemCriticalPriorityQuota.maxPods | quote }}
+  scopeSelector:
+    matchExpressions:
+    - operator: In
+      scopeName: PriorityClass
+      values:
+      {{- toYaml $critical | nindent 6 }}
+{{- end }}

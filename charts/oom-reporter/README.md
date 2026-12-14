@@ -103,6 +103,33 @@ Where nothing can, use `controller.placement=Taints`.
 **A change of the cluster's encryption keys** that rewrites every stored ConfigMap is refused on the reports, as any other writer is.
 Delete the `oom-report-` ConfigMaps before it, and the controller makes them again.
 
+## Why the agent is node-critical
+
+When a node's pods fill the memory they share, the kernel kills the process with the highest score: its resident memory, plus its `oom_score_adj` thousandths of that limit.
+The kubelet sets `oom_score_adj` from a pod's QoS class and not from its priority, with one exception: a pod whose class is `system-node-critical`, by that name, gets the −997 of a `Guaranteed` pod.
+A `Burstable` container gets 1000 less a thousand times its memory request over the node's memory, so one that requests 64Mi on a 16 GiB node gets 996, and is killed before any job that requested more.
+
+That was the agent in `v2.1.0`: when a pod of many small processes filled a node, the kernel killed the agent and its log reader before it killed the job's runner, and the runner's kill read `LogPodsLimit` or `Unknown` where it would have read `PodsLimit`.
+With `agent.priorityClassName: system-node-critical`, both of the agent's containers are the last of the node's pods' processes to be killed.
+The class also keeps the kubelet from evicting the agent for the node's memory or disk, and has the scheduler preempt another pod where a node has no room for it.
+
+| Setting | Kill order when the pods fill their memory | Kubelet eviction | Scheduling |
+|---|---|---|---|
+| `system-node-critical`, the default | Last | Never evicted | Preempts any pod below it |
+| Another PriorityClass | As with none: by request, so among the first | Ranked by its value | Preempts by its value |
+| None, with CPU and memory requests equal to limits on both containers (`Guaranteed`) | Last | Evicted after pods over their requests | Preempts nothing |
+| None, as in `v2.1.0` | Among the first | Ranked with every other pod | Preempts nothing |
+
+**Where your cluster refuses the class** to this namespace by a policy of its own, the third row is the way to keep the kill order: set `agent.priorityClassName=""`, and give `agent.resources` and `kernelLog.resources` a CPU limit equal to the request and a memory request equal to the limit.
+The agent is then held to that CPU, and killed at its own memory limit with no room above its request.
+
+The controller is left without a class.
+It runs where no tenant's job does, and a controller that restarts answers from the reports the agents kept, late by its restart.
+`controller.priorityClassName` takes `system-cluster-critical` where you want it kept from eviction; that class does not change its kill order, and `Guaranteed` resources do.
+
+Whoever can create a pod in the release's namespace can give it either class while the quota is there.
+That namespace already admits `privileged` pods, so it is one tenants must not be able to use.
+
 ## Values
 
 | Key | Default | Description |
@@ -116,7 +143,7 @@ Delete the `oom-report-` ConfigMaps before it, and the controller makes them aga
 | `agent.podsRoot` | `kubepods.slice` | The kubelet's cgroup of all pods, below `/sys/fs/cgroup`. `kubepods.slice` for the systemd driver, `kubepods` for cgroupfs, `kubelet.slice/kubelet-kubepods.slice` on kind. Fixed and not found, because a job with the host's view of the cgroup tree can make a second one. |
 | `agent.nodeSelector`, `agent.affinity` | `{}` | Where the agent runs, on Linux nodes alone. A node without it gets no answer. |
 | `agent.tolerations` | every taint | As above. |
-| `agent.priorityClassName` | `""` | |
+| `agent.priorityClassName` | `system-node-critical` | What keeps the agent alive on a node whose pods have filled the memory they share: see [Why the agent is node-critical](#why-the-agent-is-node-critical). No other class does that, and `""` leaves the agent as it was in `v2.1.0`. |
 | `agent.resources` | 50m and 64Mi, limit 128Mi | |
 | `kernelLog.enabled` | `false` | Adds a container to each agent's pod that reads the kernel's out-of-memory lines by `syslog(2)`, as the node's uid 0 in the agent's group with `CAP_SYSLOG` alone, no token and no `hostPath`. The agent keeps what it hands over in its report, and the controller writes a line's limit as a `Log` reason where the counters name none, and `SliceLimit` or `NodeLimit` where the counters read `AbovePodsLimit` and the line places the kill; the gateway acts on no `Log` reason. Taken over, it reads the node's whole kernel log. |
 | `kernelLog.resources` | 10m and 32Mi, limit 64Mi | |
@@ -126,6 +153,8 @@ Delete the `oom-report-` ConfigMaps before it, and the controller makes them aga
 | `controller.tolerations` | `[]` | |
 | `controller.priorityClassName` | `""` | |
 | `controller.resources` | 20m and 64Mi, limit 256Mi | |
+| `systemCriticalPriorityQuota.enabled` | `true` | A `ResourceQuota` in the release's namespace that permits pods of the `system-node-critical` and `system-cluster-critical` classes there, which GKE refuses without one. It counts those pods alone, does nothing on a cluster that does not refuse them, and is rendered only while `agent.priorityClassName` or `controller.priorityClassName` is one of the two. Set `false` where you make that quota yourself. |
+| `systemCriticalPriorityQuota.maxPods` | `100000` | The quota's ceiling on those pods. Keep it above the number of nodes, since each has an agent. |
 | `networkPolicy.enabled` | `true` | No ingress to either, and egress to the API server's ports alone. Needs a CNI that enforces NetworkPolicy. |
 | `networkPolicy.apiServerCIDRs` | `[]` | Narrows that egress to these addresses. |
 | `networkPolicy.apiServerPorts` | `[443, 6443]` | The API server's ports, before and after its Service's address is rewritten. |

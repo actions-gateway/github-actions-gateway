@@ -387,6 +387,31 @@ The option's container is neither: its privilege is [above](#the-kernel-log-as-a
 The service accounts live in a platform namespace.
 Kubernetes' `edit` role can mint a token for, and impersonate, any service account in its own namespace (read, `bootstrappolicy/policy.go`), so one in a tenant's namespace would belong to the tenant.
 
+### What keeps the agent alive on a filled node
+
+The agent has to outlive the kill it reads, and at the pods' limit the kernel picks by score: resident memory plus `oom_score_adj` thousandths of the limit (`oom_kill.c`, read for [Q1316](q1316-dogfood-reproduction.md#kill-order-computed)).
+The kubelet's `GetContainerOOMScoreAdjust` *(read, `pkg/kubelet/qos/policy.go`)* returns −997 for a `Guaranteed` pod and for one that `IsNodeCriticalPod` holds of, 1000 for `BestEffort`, and for a `Burstable` container 1000 less a thousand times its memory request over the node's memory, kept between 3 and 999.
+`IsNodeCriticalPod` *(read, `pkg/kubelet/types/pod_update.go`)* is a priority of at least 2,000,000,000 and the class name `system-node-critical`, so priority reaches the score through that one name and no other class.
+Both functions read the same at `v1.36.6`, the minor GKE's nodes ran in Q1475.
+
+The chart as first built gave the agent a 64Mi request, its log reader 32Mi, and no class: 996 and 998 on a node of 15,969 MiB *(measured, kind, `/proc/<pid>/oom_score_adj`)*, above any pod that requests more.
+A pod requesting 256Mi that filled the pods' limit from 4 MiB processes had both killed before it was, and its own kill read `LogPodsLimit` *(measured, kind, 2026-12-13)*.
+On GKE they read the same 996 and 998, and three fills of twelve processes killed both before the runner each time ([Q1475's run](q1475-node-fill-split.md#what-else-died-and-what-the-reporter-lost)).
+
+| Candidate | Kernel's order | Kubelet eviction | Scheduling | Costs |
+|---|---|---|---|---|
+| `system-node-critical`, chosen | −997 | Not evicted (`IsCriticalPod`, read, `eviction_manager.go`) | Preempts | A quota where a cluster refuses the class without one; the namespace then admits both system classes |
+| `Guaranteed` QoS | −997 | Ranked after pods over their requests | None | A CPU limit on both containers, and no memory above the request |
+| A PriorityClass of the chart's | Unchanged | Ranked by value | Preempts by value | A cluster-scoped object, for no change in the kill order |
+
+The class is the one kube-proxy and kind's network agent run under *(measured, kind)*, reserves nothing on the node, and leaves the agent's own 128Mi and 64Mi limits to bound a leak.
+The quota is the one the gateway's chart already ships for its `system-cluster-critical` GMC, where GKE refused the pods without it.
+The namespace is one tenants cannot use and already admits `privileged` pods, so admitting the system classes there grants nobody more.
+The controller keeps no class: it runs where no tenant's job does, and after a restart it answers from the reports the agents kept.
+
+The kind lane holds this: a fill of the pods' limit by many small processes, both of the agent's containers running after it, and `PodsLimit` on the fill.
+GKE has not run the chosen class.
+
 ### Admission policies
 
 Three, in the reporter's chart, with `failurePolicy: Fail`:

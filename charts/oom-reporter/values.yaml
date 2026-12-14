@@ -38,7 +38,13 @@ agent:
   tolerations:
     - operator: Exists
   affinity: {}
-  priorityClassName: ""
+  # What the agent outlives a filled node by. The kubelet gives the containers
+  # of a system-node-critical pod, by that name, the oom_score_adj of a
+  # Guaranteed pod's, so that the kernel kills every other pod's processes
+  # first; it also does not evict the pod, and the scheduler preempts for it.
+  # Any other class, or none, leaves the agent among the first killed when the
+  # node's pods fill the memory they share, and the kill that follows unread.
+  priorityClassName: system-node-critical
   resources:
     requests:
       cpu: 50m
@@ -90,6 +96,17 @@ controller:
       memory: 64Mi
     limits:
       memory: 256Mi
+
+# systemCriticalPriorityQuota is a ResourceQuota in the release's namespace that
+# permits pods of the system-node-critical and system-cluster-critical classes
+# there. GKE, and a cluster whose API server is set up the same way, refuses
+# such a pod in a namespace with no quota scoped to its class. It counts those
+# pods alone. Rendered only while agent.priorityClassName or
+# controller.priorityClassName is one of the two.
+systemCriticalPriorityQuota:
+  enabled: true
+  # Above the number of nodes, since each has an agent.
+  maxPods: 100000
 
 # networkPolicy refuses all ingress to both, and egress but to the API server's
 # ports. Needs a CNI that enforces NetworkPolicy.

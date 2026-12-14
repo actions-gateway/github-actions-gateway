@@ -14,6 +14,13 @@ The controller may run on any node without a taint (controller.placement=Taints)
 pool that runs tenants' jobs.
 {{- end }}
 
+{{- if ne .Values.agent.priorityClassName "system-node-critical" }}
+
+agent.priorityClassName is not system-node-critical, so a node whose pods fill the memory they
+share can kill the agent before the pod it would have read. The chart's README says what else
+keeps it alive.
+{{- end }}
+
 An agent that exits naming its pods' root has the wrong agent.podsRoot for its node.
 
 A controller that keeps exiting with "the admission policies are not in force" has its grants

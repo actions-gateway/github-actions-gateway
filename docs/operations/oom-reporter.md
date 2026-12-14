@@ -83,6 +83,63 @@ There, an admission policy of the chart refuses anyone but its controller who ad
 Set `UseReportedLimit` by hand only where you trust who can write pod status in the tenant's namespace.
 Without the guard, anyone who can write a pod's status can write the condition, and under `UseReportedLimit` a false `PodsLimit` withholds a re-run the job would have had; it cannot get a job a raise it would not have had.
 
+## The agent on a node whose pods fill their memory
+
+The kill this reporter is most needed for can take the reporter first.
+When a node's pods fill the memory they share, the kernel kills the process with the highest score: its resident memory, plus its `oom_score_adj` thousandths of that limit.
+The kubelet sets `oom_score_adj` from a container's memory request, 1000 less a thousand times the request over the node's memory, so the smallest requests score highest.
+A pod of many small processes, as a parallel build is, can fill the node with no process of its own scoring above them.
+
+**The chart after `v2.1.0`** runs the agent's pod as `system-node-critical`.
+The kubelet gives the containers of a pod of that class, by that name, −997, where every `Burstable` container is at 3 or above, so the fill kills every other pod's processes before the agent's, and the agent reads the kill.
+No other PriorityClass does this: a class of your own changes which pods the scheduler preempts and the order the kubelet evicts in, and leaves the kernel's order as it was.
+The [chart's README](https://github.com/actions-gateway/github-actions-gateway/blob/main/charts/oom-reporter/README.md#why-the-agent-is-node-critical) has each setting beside what it changes, and what to set where a cluster refuses the class.
+
+**The chart of `v2.1.0`** runs the agent with a request of 64Mi, its log reader with 32Mi, and no class.
+On a 16 GiB node those are 996 and 998, above any job that requested more, so a fill of small processes kills both before it kills the job.
+The agent restarts, and a kill made while it was down is one the counters cannot place:
+
+| `kernelLog.enabled` | What the job's kill reads |
+|---|---|
+| On | `LogPodsLimit`, from the kernel's line |
+| Off | `Unknown`, or nothing |
+
+Under `oomRetryPolicy: UseReportedLimit`, none of those ends the AGC's 30-second wait.
+The AGC then does what it does with no reporter: it raises the runner's memory limit and re-runs the job, for a kill that the runner's limit had nothing to do with, which is the action `UseReportedLimit` withholds wherever the reporter answers `PodsLimit`.
+On kind, on 2026-12-13, a fill of 4 MiB processes from a pod requesting 256Mi restarted both containers and its own kill read `LogPodsLimit`; with the class set, neither restarted and it read `PodsLimit`.
+On GKE the same day, three fills of twelve processes each killed both before the job's runner, whose kill read `LogPodsLimit`, and the AGC raised its limit and scheduled a re-run each time ([Q1475's run](../plan/q1475-node-fill-split.md#what-else-died-and-what-the-reporter-lost)); in one of them the kubelet also evicted the agent's pod for the node's memory, which the class prevents too.
+The class has not been run on GKE.
+
+Whether the agent's containers have been killed on a node:
+
+```bash
+kubectl get pods -n <release-namespace> -l app.kubernetes.io/component=agent \
+  -o custom-columns='NODE:.spec.nodeName,RESTARTS:.status.containerStatuses[*].restartCount,LAST:.status.containerStatuses[*].lastState.terminated.reason'
+```
+
+**To get the class on `v2.1.0` without upgrading**, set `agent.priorityClassName=system-node-critical`, which that chart already takes.
+GKE refuses the class in a namespace with no quota scoped to it, and that chart makes none, so create it first:
+
+```bash
+kubectl apply -f - <<'YAML'
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: oom-reporter-critical-pods
+  namespace: oom-reporter
+spec:
+  hard:
+    pods: "100000"
+  scopeSelector:
+    matchExpressions:
+      - operator: In
+        scopeName: PriorityClass
+        values: [system-node-critical, system-cluster-critical]
+YAML
+```
+
+Delete that quota before upgrading to a chart that makes its own under the same name, or Helm refuses to adopt it.
+
 ## Installing it
 
 The [chart's README](https://github.com/actions-gateway/github-actions-gateway/blob/main/charts/oom-reporter/README.md) has the install command, the values, and what an install that fails partway leaves.
@@ -91,6 +148,7 @@ Three admission policies hold each to less than its grants, a fourth refuses any
 
 It is off unless installed.
 It adds a `hostPath` pod on every node, a namespace at the Pod Security level `privileged`, and write access to the status of pods in the namespaces it is given.
+That pod is `system-node-critical`, and the chart makes a `ResourceQuota` in its namespace that permits the class where a cluster refuses it without one.
 
 During an upgrade that adds a level for the kernel log's lines, an older controller still running skips each line of the new level and logs `skipped lines of a level this controller does not know`; the report's kills and other lines still count.
 
@@ -134,6 +192,7 @@ kubectl logs -n <release-namespace> <agent-pod> -c log-reader
 
 On the repository's kind lane the option is on, each kill's line is required in the agent's report at the limit the kernel names, and a line a job forged with its own cgroup names is required to be refused.
 A kill made while the worker had no agent is required to read `LogContainerLimit`.
+A fill of the pods' limit by many small processes is required to leave both of the agent's containers running, and to read `PodsLimit`.
 A line a job forges about its own pod can still be taken, and then reads as a `Log` reason on that pod alone, which the gateway does not act on.
 
 ## Where its answers have been checked

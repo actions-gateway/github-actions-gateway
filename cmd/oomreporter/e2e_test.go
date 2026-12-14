@@ -454,3 +454,80 @@ func TestE2E_TheLogNamesAKillTheAgentMissed(t *testing.T) {
 	require.Equal(t, corev1.ConditionTrue, got.Status)
 	waitForEvent(t, kube, p, "OOM"+string(rule.LogContainerLimit))
 }
+
+// TestE2E_TheAgentOutlivesAFillOfThePodsLimit fills the limit the worker's pods share from a pod
+// with a memory request and no process larger than the agent's, so the kernel goes down the
+// node's containers by their oom_score_adj before it reaches the pod. The agent's containers are
+// required to outlive that, and the pod's kill to be named by the counters.
+func TestE2E_TheAgentOutlivesAFillOfThePodsLimit(t *testing.T) {
+	require.NotEmpty(t, e2eKubeconfig, "OOM_E2E_KUBECONFIG")
+	cfg, err := clientcmd.BuildConfigFromFlags("", e2eKubeconfig)
+	require.NoError(t, err)
+	kube, err := kubernetes.NewForConfig(cfg)
+	require.NoError(t, err)
+	require.Less(t, readBytes(t, nodePods+"/memory.max"), int64(1536)<<20, "the worker's pods share less than the fill takes")
+
+	agent := agentOnWorker(t, kube)
+	restarts := func() map[string]int32 {
+		pod, err := kube.CoreV1().Pods(e2eReporter).Get(t.Context(), agent, metav1.GetOptions{})
+		require.NoError(t, err, "the worker's agent is the pod it was")
+		got := map[string]int32{}
+		for _, c := range pod.Status.ContainerStatuses {
+			got[c.Name] = c.RestartCount
+		}
+		return got
+	}
+	before := restarts()
+	require.Contains(t, before, "log-reader", "the lane runs the kernel log's reader")
+	t.Cleanup(func() {
+		if t.Failed() {
+			pod, err := kube.CoreV1().Pods(e2eReporter).Get(context.WithoutCancel(t.Context()), agent, metav1.GetOptions{})
+			if err != nil {
+				t.Logf("the agent's pod: %v", err)
+				return
+			}
+			for _, c := range pod.Status.ContainerStatuses {
+				if last := c.LastTerminationState.Terminated; last != nil {
+					t.Logf("the agent's %s has restarted %d times, and last ended %s %d at %s", c.Name, c.RestartCount, last.Reason, last.ExitCode, last.FinishedAt.UTC().Format(time.RFC3339))
+				}
+			}
+		}
+	})
+
+	for kill := 1; ; kill++ {
+		p := hogPod(fmt.Sprintf("oom-fill-%d", kill), func(p *corev1.Pod) {
+			p.Spec.Containers = p.Spec.Containers[:1]
+			p.Spec.Containers[0].Args = []string{"1536"}
+			p.Spec.Containers[0].Env = []corev1.EnvVar{{Name: "HOG_SPLIT_MIB", Value: "4"}}
+			// At least the agent's own request, so no process of the fill scores above the agent's
+			// by its request alone.
+			p.Spec.Containers[0].Resources.Requests = memory("256Mi")
+		})
+		p, err := kube.CoreV1().Pods(e2eNamespace).Create(t.Context(), p, metav1.CreateOptions{})
+		require.NoError(t, err)
+		t.Cleanup(func() {
+			_ = kube.CoreV1().Pods(e2eNamespace).Delete(context.WithoutCancel(t.Context()), p.Name, metav1.DeleteOptions{GracePeriodSeconds: new(int64(0))})
+		})
+		var end *corev1.ContainerStateTerminated
+		require.NoError(t, wait.PollUntilContextTimeout(t.Context(), time.Second, 3*time.Minute, true, func(ctx context.Context) (bool, error) {
+			read, err := kube.CoreV1().Pods(p.Namespace).Get(ctx, p.Name, metav1.GetOptions{})
+			if err != nil {
+				return false, err
+			}
+			for _, c := range read.Status.ContainerStatuses {
+				end = c.State.Terminated
+			}
+			return end != nil, nil
+		}), "the fill did not end: %s", hogLogs(t, kube, p))
+		if end.Reason != "OOMKilled" && kill < kills {
+			t.Logf("kill %d of %d is not counted: the fill ended %s %d", kill, kills, end.Reason, end.ExitCode)
+			continue
+		}
+		got, err := waitForCondition(t, kube, p, rule.PodsLimit)
+		require.NoError(t, err, "kill %d of %d", kill, kills)
+		require.Equal(t, string(rule.PodsLimit), got.Reason, "%s", got.Message)
+		waitForEvent(t, kube, p, "OOM"+string(rule.PodsLimit))
+		require.Equal(t, before, restarts(), "the fill killed a container of the agent's pod")
+		return
+	}
+}
