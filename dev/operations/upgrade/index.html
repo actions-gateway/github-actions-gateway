@@ -1809,6 +1809,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: an abandoned run's capacity wait survives an AGC restart
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#action-required-before-v200-v2-is-the-storage-version-and-stored-objects-need-rewriting" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4295,6 +4306,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: an abandoned run's capacity wait survives an AGC restart
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#action-required-before-v200-v2-is-the-storage-version-and-stored-objects-need-rewriting" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5611,6 +5633,7 @@ For <strong>initial installation</strong> of the GMC, see <a href="../install/">
 <li><a href="#migration-notes">Migration Notes</a></li>
 <li><a href="#action-required-if-you-alert-on-or-count-exhausted-retries-for-a-set-at-maxevictionretries-0-those-disruptions-move-to-the-withheld-counter">Action required if you alert on or count exhausted retries for a set at <code>maxEvictionRetries: 0</code>: those disruptions move to the withheld counter</a></li>
 <li><a href="#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once">Non-breaking: a pool with failure attribution reissues its attribution certificates once</a></li>
+<li><a href="#non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart">Non-breaking: an abandoned run's capacity wait survives an AGC restart</a></li>
 <li><a href="#action-required-before-v200-v2-is-the-storage-version-and-stored-objects-need-rewriting">Action required before v2.0.0: v2 is the storage version, and stored objects need rewriting</a></li>
 <li><a href="#action-required-before-v200-a-classic-runnerset-now-runs-on-the-scale-set-protocol">Action required before v2.0.0: a Classic RunnerSet now runs on the scale-set protocol</a></li>
 <li><a href="#action-required-at-v200-remove-the-crds-conversion-webhook-before-applying-them">Action required at v2.0.0: remove the CRDs' conversion webhook before applying them</a></li>
@@ -5881,6 +5904,12 @@ If you counted lost jobs on sets at 0 from the exhausted counter, read the withh
 On the first reconcile after the upgrade, the GMC reads no namespaces from the old keys, reissues the bundle, and emits one <code>AttributionCertificateIssued</code> Event whose message ends <code>(namespaces changed)</code>.
 The pool rolls once to pick up the new CA, as it does whenever the attributed namespaces change, and consumers' projected Secrets follow it.
 Nothing needs doing.</p>
+<h3 id="non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart">Non-breaking: an abandoned run's capacity wait survives an AGC restart<a class="headerlink" href="#non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart" title="Permanent link">&para;</a></h3>
+<p>A run the AGC force-cancelled because its worker was never placed waits up to 30 minutes for a worker of the set to be placed before it is re-run.
+That wait is now kept in the set's failure ledger, the <code>scaleset-failures-&lt;set&gt;</code> ConfigMap, under a new <code>abandoned</code> key, so an AGC restarted during the wait still re-runs the run (Q1430).
+A wait that ends with nothing placed now also emits an <code>AbandonedRunRerunExpired</code> Warning Event naming the run, beside <code>actions_gateway_abandoned_run_rerun_waits_total{outcome="expired"}</code>.
+Nothing needs doing.</p>
+<p><strong>Rolling back</strong> to an AGC without the change keeps the <code>abandoned</code> key and ignores it, so a wait in progress is lost as before; the entries age out on their own.</p>
 <h3 id="action-required-before-v200-v2-is-the-storage-version-and-stored-objects-need-rewriting">Action required before <code>v2.0.0</code>: <code>v2</code> is the storage version, and stored objects need rewriting<a class="headerlink" href="#action-required-before-v200-v2-is-the-storage-version-and-stored-objects-need-rewriting" title="Permanent link">&para;</a></h3>
 <p><strong>Who is affected:</strong> every cluster with the v2 CRDs installed.</p>
 <p><strong>What changed.</strong> Every <code>actions-gateway.com</code> kind now stores <code>v2</code>, the six in both charts alike.

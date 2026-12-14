@@ -6687,7 +6687,9 @@ The job was abandoned because its worker could not be scheduled, so re-running a
   On exhaustion you get <code>actions_gateway_eviction_retries_exhausted_total{cause="abandoned"}</code> and an <code>EvictionRetriesExhausted</code> Warning Event on the owner, and the run then needs a manual re-run.
   The budget covers every disruption cause, so a run that is abandoned <em>and</em> evicted cannot spend two budgets.</li>
 <li><strong>The wait window.</strong> Capacity may never return, because <code>pending_deadline</code> also reaps a pod no amount of waiting will place (an unpullable image, a constraint no node satisfies).
-  After 30 minutes the wait is given up and counted as <code>actions_gateway_abandoned_run_rerun_waits_total{outcome="expired"}</code>; the successful case is <code>{outcome="capacity_returned"}</code>.</li>
+  After 30 minutes the wait is given up, counted as <code>actions_gateway_abandoned_run_rerun_waits_total{outcome="expired"}</code>, and an <code>AbandonedRunRerunExpired</code> Warning Event names the run (Q1430); the successful case is <code>{outcome="capacity_returned"}</code>.
+  The wait survives an AGC restart: it is kept in the set's failure ledger, the <code>scaleset-failures-&lt;set&gt;</code> ConfigMap, and the restarted AGC picks it up on its first reconcile of the set (Q1430).
+  Where the ledger cannot be written, the AGC logs <code>could not park the abandoned run's re-run wait</code> and keeps the wait in memory only, so a restart before capacity returns leaves that run cancelled.</li>
 </ul>
 <p>Fixing the root cause is still yours to do: the re-run is a recovery, not a repair.
 While another worker of the set is stuck in <code>ImagePullBackOff</code> and no worker still present has started since, the re-run is withheld with <code>reason="worker_unstartable"</code> instead, and needs a manual re-run once the image pulls (Q1320); with no such worker left to read, a re-run into an unchanged unpullable image is abandoned again until the budget runs out.</p>
@@ -6714,7 +6716,7 @@ That retry is capped at 30s, so on a contended cluster a reap can land up to abo
 - Fix the unpullable image or unsatisfiable scheduling constraint — that is the root cause; the reap is the messenger.
 - If scheduling is legitimately slow (autoscaled GPU nodes), raise <code>spec.pendingPodDeadline</code> on the <code>RunnerSet</code> above the worst-case node-provisioning time, e.g. <code>pendingPodDeadline: "30m"</code>.
 - Fix the cause first, then let the automatic re-run land: it fires on the next worker pod the group places, so a fix that restores scheduling also releases the recovery.
-  Re-run from the GitHub UI when the budget is already exhausted (<code>eviction_retries_exhausted_total{cause="abandoned"}</code>) or the wait expired (<code>abandoned_run_rerun_waits_total{outcome="expired"}</code>).</p>
+  Re-run from the GitHub UI when the budget is already exhausted (<code>eviction_retries_exhausted_total{cause="abandoned"}</code>) or the wait expired (<code>abandoned_run_rerun_waits_total{outcome="expired"}</code>, and an <code>AbandonedRunRerunExpired</code> Event naming the run).</p>
 <hr />
 <h2 id="worker-pod-reaped-while-pending-after-its-job-completed-workerpodcompletedpending">Worker Pod Reaped While Pending After Its Job Completed (WorkerPodCompletedPending)<a class="headerlink" href="#worker-pod-reaped-while-pending-after-its-job-completed-workerpodcompletedpending" title="Permanent link">&para;</a></h2>
 <p><strong>Symptoms.</strong> A <code>Warning</code> Event with reason <code>WorkerPodCompletedPending</code> appears on the <code>RunnerSet</code> (<code>kubectl describe runnerset &lt;name&gt; -n &lt;namespace&gt;</code>) and <code>actions_gateway_worker_pods_reaped_total{reason="completed_pending"}</code> increments.
@@ -7330,6 +7332,12 @@ An event is recorded on the owner's next reconcile, so it can trail the underlyi
 <td>Warning</td>
 <td>A scale-set job failed and its worker shows a platform fault: the pod <code>Failed</code>, a <code>DisruptionTarget</code> condition, a container killed for memory (the runner <code>OOMKilled</code>, or another container <code>OOMKilled</code> with exit code 137), the runner container exiting non-zero, or the set's colocated EgressProxy not <code>Ready</code> or with no ready replica (Q555, Q1237). Names the run, the job, the worker and the fault, and beside a kill for memory the limit a pod condition says ran out (Q1403).</td>
 <td><a href="#flaky-jobs-and-platform-faults-on-failed-jobs">Flaky Jobs and Platform Faults on Failed Jobs</a></td>
+</tr>
+<tr>
+<td><code>AbandonedRunRerunExpired</code></td>
+<td>Warning</td>
+<td>A run the AGC force-cancelled because its worker pod was never placed waited 30 minutes for a worker of the set to be placed, and none was, so it is not re-run automatically (Q1430). Names the run; re-run its failed jobs by hand once the set can place workers.</td>
+<td><a href="#worker-pod-reaped-while-pending-workerpodstuckpending">Worker Pod Reaped While Pending</a></td>
 </tr>
 <tr>
 <td><code>JobProvisionStalled</code></td>

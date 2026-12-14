@@ -3286,14 +3286,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>A job that failed on its own is re-run automatically when another job of its run is disrupted.</td>
 </tr>
 <tr>
-<td><a href="Q1430/">Q1430</a></td>
-<td><a href="../operations/troubleshooting/#worker-pod-reaped-while-pending-workerpodstuckpending">An abandoned run's re-run wait is lost on an AGC restart</a></td>
-<td><code>bug</code> <code>2.2-gate</code></td>
-<td>🔲</td>
-<td>S</td>
-<td>A run the gateway force-cancelled, because its worker never started, stays cancelled with no re-run and no signal when the AGC restarts …</td>
-</tr>
-<tr>
 <td><a href="Q1432/">Q1432</a></td>
 <td><a href="../operations/troubleshooting/#which-disruptions-auto-re-run-a-job-and-which-never-do">No workflow or job can opt out of the automatic re-run</a></td>
 <td><code>feature</code> <code>open-question</code></td>
