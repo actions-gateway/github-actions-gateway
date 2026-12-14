@@ -4613,6 +4613,8 @@ The release time is on the pool's Deployment:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-37-1" name="__codelineno-37-1" href="#__codelineno-37-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>deployment<span class="w"> </span>-n<span class="w"> </span>&lt;pool-namespace&gt;<span class="w"> </span>&lt;pool&gt;-proxy<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-37-2" name="__codelineno-37-2" href="#__codelineno-37-2"></a><span class="w">  </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">'{.metadata.annotations.actions-gateway\.com/attribution-held-until}'</span>
 </code></pre></div>
+<p><strong>Deleting the pool holds nothing.</strong> The GMC deletes the ConfigMap and empties the client certificate and key in the Secret, which stays because the GMC holds no Secret <code>delete</code> in tenant namespaces.
+If the GMC was down when the pool went, it does this on its next start.</p>
 <p>Removing the namespace from <code>spec.sharing.allowedNamespaces</code> is different: it refuses the namespace on every port at once, so running jobs lose the pool.
 A job outliving its <code>maxWorkerLifetime</code> (one whose template sets a longer <code>activeDeadlineSeconds</code>, or whose RunnerSet sets <code>0s</code>) loses its new connections when the hold ends.</p>
 <p><strong>Limits.</strong> While the pool has it on, <code>spec.sharing.allowedNamespaces</code> takes at most 32 namespaces.

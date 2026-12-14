@@ -4503,7 +4503,7 @@ Record the answer as a threat-table residual in docs/design/05-security.md or na
 <h2 id="hardening-notes">Hardening notes<a class="headerlink" href="#hardening-notes" title="Permanent link">&para;</a></h2>
 <p>The hunting passes also recorded 195 hardening observations that are not findings and were not independently checked.
 They are not filed.
-The ones most likely to matter: <code>vendor-check</code> does not notice a file deleted from a vendored tree, the admission-policy copies that envtest loads can drift from the chart templates with no gate comparing them, the proxy's default ServiceAccount token is automounted, and deleting an EgressProxy leaves its share ConfigMaps behind.</p>
+The ones most likely to matter: <code>vendor-check</code> does not notice a file deleted from a vendored tree, the admission-policy copies that envtest loads can drift from the chart templates with no gate comparing them, the proxy's default ServiceAccount token is automounted, and deleting an EgressProxy left its share ConfigMaps behind, which Q1437 measured with its attribution projections too and fixed.</p>
 
 
 
