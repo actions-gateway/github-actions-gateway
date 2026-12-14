@@ -225,7 +225,8 @@ func (p *scalesetProbe) runSlotTest(ctx context.Context, scaleSetID int, sess *s
 			break
 		}
 		for _, j := range jobs {
-			after := time.Since(cancelledAt).Round(time.Millisecond)
+			elapsed := time.Since(cancelledAt)
+			after := elapsed.Round(time.Millisecond)
 			switch {
 			case j.MessageType == scaleset.MessageTypeJobCompleted && j.JobID == target.JobID:
 				completedSeen = true
@@ -235,7 +236,7 @@ func (p *scalesetProbe) runSlotTest(ctx context.Context, scaleSetID int, sess *s
 				p.log.Info("INVESTIGATION-E3: the target's run was assigned again under a new job ID",
 					"jobId", j.JobID, "afterCancel", after.String())
 			case otherRun(j) && third == nil:
-				third, thirdAfter = &j, after
+				third, thirdAfter = &j, elapsed
 				p.log.Info("INVESTIGATION-E3: third run assigned after the force-cancel",
 					"jobId", j.JobID, "runId", j.WorkflowRunID, "afterCancel", after.String())
 			}
@@ -254,7 +255,7 @@ func (p *scalesetProbe) runSlotTest(ctx context.Context, scaleSetID int, sess *s
 	switch {
 	case aboveCapacity:
 		p.log.Warn("INVESTIGATION-E3: no slot verdict, since a job was assigned above capacity")
-	case third != nil && thirdAfter <= p.cfg.SlotFreeBound:
+	case third != nil && thirdAfter < p.cfg.SlotFreeBound:
 		res.Slot = slotVerdictFreed
 	case third != nil:
 		res.Slot = slotVerdictHeld
