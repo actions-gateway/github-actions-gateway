@@ -1,6 +1,7 @@
 package provisioner
 
 import (
+	"log/slog"
 	"strings"
 	"time"
 
@@ -68,6 +69,16 @@ func runnerOOMAnswer(pod *corev1.Pod) string {
 	return ""
 }
 
+// runnerOOMSaid reports whether a reporter's condition on pod speaks for its runner at all.
+func runnerOOMSaid(pod *corev1.Pod) bool {
+	for _, c := range pod.Status.Conditions {
+		if container, _, ok := oomReason(c); ok && container == runnerContainer {
+			return true
+		}
+	}
+	return false
+}
+
 // oomReasonToActOn is the reason the class acts on for pod's kill, "" where it acts as it
 // does with none.
 func (p *Provisioner) oomReasonToActOn(pod *corev1.Pod) string {
@@ -89,6 +100,43 @@ func (p *Provisioner) awaitingOOMReason(pod *corev1.Pod, now time.Time) (deadlin
 	}
 	deadline = PodTerminalTime(pod).Add(oomReasonWait)
 	return deadline, now.Before(deadline)
+}
+
+// How a kill's wait for its runner's reason ended.
+const (
+	oomReasonWaitLimit   = "limit"
+	oomReasonWaitNoAgent = "no_agent"
+	oomReasonWaitNoLimit = "no_limit"
+	oomReasonWaitExpired = "expired"
+	oomReasonWaitGone    = "pod_gone"
+)
+
+// countOOMReasonWait counts how pod's wait for its runner's reason ended, where the class
+// waited for one, and logs a wait that ended with no limit named.
+func (p *Provisioner) countOOMReasonWait(target Target, pod *corev1.Pod, log *slog.Logger) {
+	if p.OOMRetryPolicy != OOMRetryPolicyUseReportedLimit {
+		return
+	}
+	outcome := oomReasonWaitLimit
+	switch answer := runnerOOMAnswer(pod); {
+	case answer == oomReasonNoAgent:
+		outcome = oomReasonWaitNoAgent
+	case answer != "":
+	case PodTerminalTime(pod).Add(oomReasonWait).After(p.nowFn()):
+		outcome = oomReasonWaitGone
+		log.Info("runner killed for memory was deleted before a reporter's condition named a limit; handling it as with no reporter")
+	case runnerOOMSaid(pod):
+		outcome = oomReasonWaitNoLimit
+		log.Info("the reporter's condition named no limit for the runner killed for memory; handling it as with no reporter")
+	default:
+		outcome = oomReasonWaitExpired
+		log.Info("no reporter's condition came for the runner killed for memory in time; handling it as with no reporter",
+			"wait", oomReasonWait.String())
+	}
+	if p.Metrics != nil {
+		key := target.Key()
+		p.Metrics.OOMReasonWaits.WithLabelValues(key.Namespace, key.Name, outcome).Inc()
+	}
 }
 
 // OOMReasonEndsWait reports whether pod, an unclaimed kill, has the reason its wait is

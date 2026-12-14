@@ -960,6 +960,7 @@ The wait runs from the pod's end, beside the start wait where both apply, so an 
 The reaper keeps the pod for it whether or not the class would retry the kill, the condition's update starts the recovery, and a pod deleted while it waits is recovered at once with no reason.
 The 30 seconds is a guess at several times the reporter's delay, 10 of which are its hold of an answer that rests on a container's end time ([the design](../plan/q1403-oom-kill-reporter.md#timing)).
 On GKE dogfood the condition came 0 to 6 seconds after the container's end on each of five kills ([the reading](../plan/q1403-oom-kill-reporter.md#what-to-measure-first)).
+Each wait counts once in `actions_gateway_oom_reason_waits_total`, by how it ended, and one that ran out logs the pod's name, so a cluster whose conditions come late shows as a share of `expired`, apart from an on-time `Unknown` (`no_limit`), rather than as `AssumeContainerLimit` with no sign of it (Q1468).
 
 | Reason | What the class does |
 |---|---|

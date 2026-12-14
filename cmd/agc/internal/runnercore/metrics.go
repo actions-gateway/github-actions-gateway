@@ -102,6 +102,10 @@ type Metrics struct {
 	// token (the burst was spent). Only non-zero when a group sets spec.scaleUp; a
 	// sustained rate shows the ramp is actively smoothing a burst.
 	ScaleUpThrottled *prometheus.CounterVec
+	// OOMReasonWaits counts how an out-of-memory kill's wait for the oom-reporter's
+	// reason ended under UseReportedLimit, by outcome: limit, no_agent, no_limit, expired
+	// (no condition in time, so the kill is handled as with no reporter) or pod_gone.
+	OOMReasonWaits *prometheus.CounterVec
 	// Worker pod lifecycle (emitted by the RunnerSet reconciler's reaper)
 	WorkerPodsReaped *prometheus.CounterVec
 	// Number of regular (non-native) sidecar containers in a RunnerSet's
@@ -206,6 +210,11 @@ func NewMetrics() *Metrics {
 			Help: "Intake withheld by the opt-in per-owner scale-up rate limit (spec.scaleUp): the token bucket was empty (Q223, Q717). The rung is expressed as reduced advertised capacity, so this counts only a pod creation that still had to wait, which means the advertisement was stale. Only non-zero when scaleUp is set.",
 		}, []string{"namespace", "runner_group"}),
 
+		OOMReasonWaits: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "actions_gateway_oom_reason_waits_total",
+			Help: "How a runner killed for memory under oomRetryPolicy UseReportedLimit stopped waiting for the oom-reporter's condition to name a limit, by outcome: limit (one was named), no_agent (no reporter's agent runs on the node), no_limit (a condition came but named no limit, as Unknown or the kernel log's reason alone), expired (no condition came within 30 seconds) or pod_gone (the pod was deleted first). The last three are handled as with no reporter; expired over the total is how often the reporter answers too late to act on.",
+		}, []string{"namespace", "runner_group", "outcome"}),
+
 		WorkerPodsReaped: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "actions_gateway_worker_pods_reaped_total",
 			Help: "Worker pods the AGC deleted, by reason (completed_ttl, pending_deadline, completed_pending, orphaned_running, idle_runner, lifetime_exceeded, gateway_deleted), all from the reconciler's reaper. runner_group and runner_set both carry the owning RunnerSet's name, so the series join the runner_set-labelled scaleset_* gauges (Q514).",
@@ -235,6 +244,7 @@ func NewMetrics() *Metrics {
 		m.QuotaRetries,
 		m.QuotaRetriesExhausted,
 		m.ScaleUpThrottled,
+		m.OOMReasonWaits,
 		m.WorkerPodsReaped,
 		m.ReapBlockingSidecarTemplates,
 	)
