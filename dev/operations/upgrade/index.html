@@ -1899,6 +1899,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#non-breaking-a-worker-preempted-or-evicted-before-it-started-has-its-run-cancelled-then-re-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: a worker preempted or evicted before it started has its run cancelled, then re-run
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#non-breaking-a-worker-that-never-started-no-longer-force-cancels-a-run-the-agc-could-not-read" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: a worker that never started no longer force-cancels a run the AGC could not read
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#action-required-before-v200-v2-is-the-storage-version-and-stored-objects-need-rewriting" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4440,6 +4462,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#non-breaking-a-worker-preempted-or-evicted-before-it-started-has-its-run-cancelled-then-re-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: a worker preempted or evicted before it started has its run cancelled, then re-run
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#non-breaking-a-worker-that-never-started-no-longer-force-cancels-a-run-the-agc-could-not-read" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: a worker that never started no longer force-cancels a run the AGC could not read
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#action-required-before-v200-v2-is-the-storage-version-and-stored-objects-need-rewriting" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5771,6 +5815,8 @@ For <strong>initial installation</strong> of the GMC, see <a href="../install/">
 <li><a href="#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once">Non-breaking: a pool with failure attribution reissues its attribution certificates once</a></li>
 <li><a href="#non-breaking-a-direct-egress-gateways-github-rule-moves-to-its-own-networkpolicy">Non-breaking: a direct-egress gateway's GitHub rule moves to its own NetworkPolicy</a></li>
 <li><a href="#non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart">Non-breaking: an abandoned run's capacity wait survives an AGC restart</a></li>
+<li><a href="#non-breaking-a-worker-preempted-or-evicted-before-it-started-has-its-run-cancelled-then-re-run">Non-breaking: a worker preempted or evicted before it started has its run cancelled, then re-run</a></li>
+<li><a href="#non-breaking-a-worker-that-never-started-no-longer-force-cancels-a-run-the-agc-could-not-read">Non-breaking: a worker that never started no longer force-cancels a run the AGC could not read</a></li>
 <li><a href="#action-required-before-v200-v2-is-the-storage-version-and-stored-objects-need-rewriting">Action required before v2.0.0: v2 is the storage version, and stored objects need rewriting</a></li>
 <li><a href="#action-required-before-v200-a-classic-runnerset-now-runs-on-the-scale-set-protocol">Action required before v2.0.0: a Classic RunnerSet now runs on the scale-set protocol</a></li>
 <li><a href="#action-required-at-v200-remove-the-crds-conversion-webhook-before-applying-them">Action required at v2.0.0: remove the CRDs' conversion webhook before applying them</a></li>
@@ -6077,6 +6123,26 @@ That wait is now kept in the set's failure ledger, the <code>scaleset-failures-&
 A wait that ends with nothing placed now also emits an <code>AbandonedRunRerunExpired</code> Warning Event naming the run, beside <code>actions_gateway_abandoned_run_rerun_waits_total{outcome="expired"}</code>.
 Nothing needs doing.</p>
 <p><strong>Rolling back</strong> to an AGC without the change keeps the <code>abandoned</code> key and ignores it, so a wait in progress is lost as before; the entries age out on their own.</p>
+<h3 id="non-breaking-a-worker-preempted-or-evicted-before-it-started-has-its-run-cancelled-then-re-run">Non-breaking: a worker preempted or evicted before it started has its run cancelled, then re-run<a class="headerlink" href="#non-breaking-a-worker-preempted-or-evicted-before-it-started-has-its-run-cancelled-then-re-run" title="Permanent link">&para;</a></h3>
+<p><strong>Who is affected:</strong> scale-set <code>RunnerSet</code>s using <code>priorityTiers</code> preemption, or on nodes that evict under pressure, whose workers can be lost while still pulling their image.</p>
+<p><strong>What changed.</strong> Such a worker ran no job, so its run was still in progress, and the immediate re-run it used to get was refused.
+It now takes the never-started handling a reaped or node-lost worker already gets: the run is force-cancelled at once and re-run once the set places a worker again (Q1230).
+Where an idle worker of the set can still take its job, or another job of its run is running, the run is not cancelled.</p>
+<p><strong>What you will see.</strong> These losses move from <code>actions_gateway_eviction_retries_total{cause="preemption"}</code> or <code>{cause="eviction"}</code> to <code>actions_gateway_abandoned_run_force_cancels_total</code> and <code>eviction_retries_total{cause="abandoned"}</code>.
+A worker that started its job is recovered exactly as before.
+Nothing needs doing.</p>
+<h3 id="non-breaking-a-worker-that-never-started-no-longer-force-cancels-a-run-the-agc-could-not-read">Non-breaking: a worker that never started no longer force-cancels a run the AGC could not read<a class="headerlink" href="#non-breaking-a-worker-that-never-started-no-longer-force-cancels-a-run-the-agc-could-not-read" title="Permanent link">&para;</a></h3>
+<p><strong>Who is affected:</strong> scale-set <code>RunnerSet</code>s whose workers are lost before they start, while GitHub's API is failing the AGC's reads.
+Nothing to do at upgrade time.</p>
+<p><strong>What changed.</strong> Before force-cancelling such a worker's run, the AGC reads the run and its jobs to find a job of it running elsewhere, since the cancel would end that job too.
+Where either read failed, it cancelled anyway, without having looked.
+It now cancels nothing and re-runs nothing (Q1481).</p>
+<p><strong>What you will see.</strong> <code>actions_gateway_eviction_rerun_withheld_total{cause="abandoned", reason="run_unread"}</code> increments, and a <strong>Normal</strong> <code>EvictionRerunWithheld</code> Event names the run.
+<code>actions_gateway_abandoned_run_force_cancels_total</code> does not move.
+The job stays queued at GitHub, where it gets a new worker if GitHub offers it to the set again, and nothing in the AGC ends that wait.
+On the one run measured, GitHub cancelled neither a job left this way nor its run in 41 minutes (Q1246).
+If the job is still queued once the run's other jobs finish, cancel the run and re-run its failed jobs.</p>
+<p><strong>Rolling back</strong> returns these runs to being force-cancelled without the check.</p>
 <h3 id="action-required-before-v200-v2-is-the-storage-version-and-stored-objects-need-rewriting">Action required before <code>v2.0.0</code>: <code>v2</code> is the storage version, and stored objects need rewriting<a class="headerlink" href="#action-required-before-v200-v2-is-the-storage-version-and-stored-objects-need-rewriting" title="Permanent link">&para;</a></h3>
 <p><strong>Who is affected:</strong> every cluster with the v2 CRDs installed.</p>
 <p><strong>What changed.</strong> Every <code>actions-gateway.com</code> kind now stores <code>v2</code>, the six in both charts alike.

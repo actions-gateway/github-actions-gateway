@@ -3276,14 +3276,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>The e2e tenant's <code>NodeShare</code> envelope is pinned at <code>1500m</code> with one worker per node, a lower bound chosen to sit under both variants' …</td>
 </tr>
 <tr>
-<td><a href="Q1230/">Q1230</a></td>
-<td><a href="../design/04-operational-flows/#which-disruptions-are-recovered-and-which-are-not">Never-started preemption and eviction victims re-run instead of cancel</a></td>
-<td><code>bug</code> <code>2.2-gate</code></td>
-<td>🔲</td>
-<td>S</td>
-<td>The abandoned handling these victims would be routed to force-cancels the run, and that ends every unfinished job of it: measured on …</td>
-</tr>
-<tr>
 <td><a href="Q1248/">Q1248</a></td>
 <td><a href="../design/04-operational-flows/">Abandoned arm withholds runs GitHub's unstarted-job timeout cancelled</a></td>
 <td><code>bug</code></td>
@@ -3346,6 +3338,22 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>🔲</td>
 <td>XS</td>
 <td>A flaky verdict cannot be followed to its run from what it reports.</td>
+</tr>
+<tr>
+<td><a href="Q1488/">Q1488</a></td>
+<td><a href="../operations/troubleshooting/#worker-pod-reaped-while-pending-workerpodstuckpending">Re-read a run_unread run so its never-started job is not left queued</a></td>
+<td><code>bug</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>When the AGC cannot read a never-started worker's run or its jobs, it withholds the force-cancel as …</td>
+</tr>
+<tr>
+<td><a href="Q1484/">Q1484</a></td>
+<td><a href="../development/testing/#what-the-disruption-and-egress-specs-measure">e2e: drive the abandoned re-run's capacity gate past a force-cancel</a></td>
+<td><code>tests</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>No e2e spec shows an abandoned run re-run once capacity returns, so the preemption spec now stops at the force-cancel.</td>
 </tr>
 <tr>
 <td><a href="Q1315/">Q1315</a></td>

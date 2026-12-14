@@ -3990,7 +3990,7 @@ Four of them re-run at once; the fifth, an abandoned never-started worker, re-ru
 <td>Kubelet node-pressure eviction</td>
 <td><code>PodFailed</code> + <code>Status.Reason: Evicted</code>, with <code>DisruptionTarget=True</code> / <code>TerminationByKubelet</code></td>
 <td>✅</td>
-<td>SIGKILL — nothing inside the pod reported, so the job hangs until its lock lapses</td>
+<td>SIGKILL — nothing inside the pod reported, so the job hangs until its lock lapses. A worker none of whose containers started takes the never-started row below (Q1230)</td>
 </tr>
 <tr>
 <td>Kubelet eviction for the pod's own limit: its total <code>ephemeral-storage</code>, one container's, or an <code>emptyDir</code> <code>sizeLimit</code></td>
@@ -4002,7 +4002,7 @@ Four of them re-run at once; the fifth, an abandoned never-started worker, re-ru
 <td>kube-scheduler preemption (<code>priorityTiers</code>)</td>
 <td>Deleted, with <code>DisruptionTarget=True</code> / <code>PreemptionByScheduler</code></td>
 <td>✅ (Q497)</td>
-<td>The scheduler is the condition's only writer, so the signal is unambiguous</td>
+<td>The scheduler is the condition's only writer, so the signal is unambiguous. A victim none of whose containers started, such as one still pulling its image, takes the never-started row below (Q1230)</td>
 </tr>
 <tr>
 <td>Node shutdown: a Spot or preemptible reclamation the kubelet shuts down gracefully, a Node object deleted under the worker, or a dead node an admin taints <code>node.kubernetes.io/out-of-service</code></td>
@@ -4024,7 +4024,7 @@ Four of them re-run at once; the fifth, an abandoned never-started worker, re-ru
 </tr>
 <tr>
 <td>Deleted before its container ever ran, or lost with its node before it did</td>
-<td>Vanishes, or publishes a transient <code>Failed</code> + mark with <strong>no container start record</strong> (a drained or reaped <em>Pending</em> worker, whose waiting container the kubelet rewrites as <code>Terminated</code>/<code>ContainerStatusUnknown</code> with no start, exit or container ID; measured on kind v1.36.1, Q1231), or <code>PodFailed</code> with one of the node-shutdown row's <code>DisruptionTarget</code> reasons and no container start record (Q1198)</td>
+<td>Vanishes, or publishes a transient <code>Failed</code> + mark with <strong>no container start record</strong> (a drained or reaped <em>Pending</em> worker, whose waiting container the kubelet rewrites as <code>Terminated</code>/<code>ContainerStatusUnknown</code> with no start, exit or container ID; measured on kind v1.36.1, Q1231), or <code>PodFailed</code> with one of the node-shutdown row's <code>DisruptionTarget</code> reasons and no container start record (Q1198), or the eviction or preemption row's shape with no container start record (Q1230)</td>
 <td>✅ (Q691, both tiers since Q766; the transient <code>Failed</code> since Q1231)</td>
 <td>The job never ran to a reportable end, so nothing is reported for the assignment; the run is force-cancelled instead, concluding run and job <code>cancelled</code> in ~1s (GitHub's ~15-minute unstarted-job timeout is the backstop). The cancelled run then <strong>does</strong> accept <code>rerun-failed-jobs</code>, so it is re-run automatically once the owner places a worker pod again, on the shared retry budget. This row is the one cause that does <strong>not</strong> enter <code>disruptionAwaitingRecovery</code>, on either tier: a job that never ran has no failed job for <code>rerun-failed-jobs</code> to act on, so the run has to be concluded first. See <a href="#stuck-pending-worker-pod">Stuck-Pending Worker Pod</a> (Q628/Q676/Q683/Q691/Q766)</td>
 </tr>
@@ -4763,7 +4763,7 @@ First, the terminal phase on this path is the interrupted container's own exit s
 Second, <code>PreemptionByScheduler</code> is written only by the scheduler, never by a human cancel or a job failing on its own.
 So <strong>detection keys on the condition, never the phase</strong>, and the preemption slice closed on its own — ahead of the drain slice, which needed the cancel-path measurement Q459 took the same day and closed once that measurement landed (Q502).</p>
 <p>The consequence for the published claim is that <code>priorityTiers</code> now buys both halves: the <em>packing</em> guarantee (a guaranteed tier preempts its way in, so reserved idle headroom is unnecessary) and the <em>recovery</em> guarantee for the work it displaces.
-Pinned at three tiers — unit (<code>TestProvisioner_PreemptionAutoRetry</code> on classic, the <code>preemption_internal_test.go</code> set on scale-set), envtest (<code>TestAGC_Preemption_ScaleSetWorker_IsRecovered</code>, whose deliberate twin <code>TestAGC_Drain_ScaleSetWorkerEviction_DoesNotRecover</code> differs only in the condition's <code>reason</code>), and fake-GitHub (<code>E2E_AGC_PreemptedWorkerIsRecovered</code>, plus <code>E2E_AGC_PreemptedRunningPodPhaseFollowsItsExitCode</code> for the phase finding).
+Pinned at three tiers — unit (<code>TestProvisioner_PreemptionAutoRetry</code> on classic, the <code>preemption_internal_test.go</code> set on scale-set), envtest (<code>TestAGC_Preemption_ScaleSetWorker_IsRecovered</code>, whose deliberate twin <code>TestAGC_Drain_ScaleSetWorkerEviction_DoesNotRecover</code> differs in the condition's <code>reason</code>, and <code>TestAGC_Preemption_ScaleSetWorkerNeverStarted_IsCancelledNotReRun</code> for a victim with no container start), and fake-GitHub (<code>E2E_AGC_PreemptedWorkerIsRecovered</code>, whose victim never started and so is force-cancelled; its re-run once capacity returns is pinned by unit tests, plus <code>E2E_AGC_PreemptedRunningPodPhaseFollowsItsExitCode</code> for the phase finding).
 Full result: <a href="../../plan/eviction-oversubscription-validation/#result-measured-2026-07-29-preemption-is-not-eviction">the experiment</a>.</p>
 <p>The window this leaves, and how Q844 closed it: on the scale-set tier a preempted or drained pod is being deleted and is readable only until the kubelet finishes tearing it down: the whole termination grace period for a preemption victim (the condition is stamped before the delete), only the tail of it for a drain (the terminal phase publishes as the container exits, shortly before the object goes away).
 An AGC down for that window sees no pod at all, where an evicted one would still be sitting in <code>PodFailed</code> for a late scan to find.</p>
@@ -4858,7 +4858,7 @@ It follows the runners: the worker that took the reaped worker's job was created
 A force-cancel ends the whole run, so a job it names whose run has a job a live worker has started, such as another leg of one matrix, is not recovered: cancelling it would end that running job (Q1235).
 The lost worker's own run takes the same check, and a second one the set's workers cannot answer: before recording the cancel, the AGC lists the run's jobs for the current attempt and stands down where one is <code>in_progress</code> on a runner, which covers a job on another <code>RunnerSet</code> or a GitHub-hosted runner (Q1426).
 Either withholds as <code>reason="job_running"</code> under <code>cause="abandoned"</code>, with no cancel, no re-run and no slot spent, and the lost job stays queued at GitHub.
-A jobs list GitHub refuses does not withhold, so the cancel goes ahead as before.
+Where the run or its jobs list cannot be read, the AGC cannot rule such a job out, so it withholds too, as <code>reason="run_unread"</code>, and the lost job stays queued at GitHub with nothing in the AGC to end the wait (Q1481).
 A set whose <code>maxEvictionRetries</code> is 0 is withheld before either read, as <code>reason="retries_disabled"</code> under <code>cause="abandoned"</code>: a force-cancel there ends the run's unfinished jobs and nothing re-runs them, so the lost job stays queued at GitHub (Q1428).
 A worker's name is a hash of the job it was created for and the started stamp has replaced its run identity (Q1152), so that job and its run come from the listener's in-flight record (Q844).
 The recovery names no job while any worker is <code>Running</code> with no start recorded, because that runner may hold the job already with its <code>JobStarted</code> still in flight.
@@ -4929,7 +4929,7 @@ The idle-runner deadline below collects both.
 The listener records each <code>JobStarted</code> on its runner's pod as <code>actions-gateway.com/started-job-id</code>, handling a batch's starts before its completions.
 The same start replaces the pod's <code>run-id</code> and <code>repository</code> with the started job's run, which is what eviction recovery re-runs (Q1152).
 A worker disrupted before its runner started anything still carries the identity of the job it was created for, so eviction recovery re-runs nothing for it while another worker has started that job (Q1169).
-Where its container never ran, the same holds while another worker that can still be given a job has started nothing, since that worker may take it.
+Where its container never ran, it takes the abandoned arm whatever lost it, a preemption, an eviction or its node, and the same holds while another worker that can still be given a job has started nothing, since that worker may take it (Q1198, Q1230).
 Where no such idle worker exists, a worker whose container never ran and whose job another worker started still leaves the set one runner short, so recovery names the job left without one and force-cancels its run, as for a reaped worker (Q1195, Q1235).
 The idle check comes first because the disrupted worker was placed, so an idle worker beside it is not waiting on capacity and can take a job.
 If the AGC cannot list the set's workers, it recovers the disrupted worker's own run: the check only ever withholds an action, so a check that could not be made withholds nothing.
