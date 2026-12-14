@@ -1405,7 +1405,7 @@ Installing the chart later re-resolves `Auto` to `UseReportedLimit` in the names
 
 **Who is affected:** anyone who installed the [oom-reporter](oom-reporter.md) chart of `v2.1.0`.
 
-**What changed.** `agent.priorityClassName` defaults to `system-node-critical`, where it was empty, and the chart makes a `ResourceQuota` named `<release>-critical-pods` in its namespace that permits the class (`systemCriticalPriorityQuota`).
+**What changed.** `agent.priorityClassName` defaults to `system-node-critical`, where it was empty, and the chart makes a `ResourceQuota` in its namespace, `oom-reporter-critical-pods` for a release named `oom-reporter`, that permits the class (`systemCriticalPriorityQuota`).
 With no class, a node whose pods filled the memory they share killed the agent before the job it would have read, and under `oomRetryPolicy: UseReportedLimit` the AGC then raised that job's limit and re-ran it ([what happened, and how to tell](oom-reporter.md#the-agent-on-a-node-whose-pods-fill-their-memory)).
 The agent's requests and limits are unchanged.
 
@@ -1415,7 +1415,7 @@ An agent pod can now preempt another pod on a node with no room for its requests
 
 **What to do.** Nothing on most clusters.
 Where a policy of your own refuses the system classes outside `kube-system`, the DaemonSet's pods are refused, and an upgrade with `--rollback-on-failure` rolls back: allow the release's namespace, or set `agent.priorityClassName=""` and make the agent's pod `Guaranteed` as the [chart's README](https://github.com/actions-gateway/github-actions-gateway/blob/main/charts/oom-reporter/README.md#why-the-agent-is-node-critical) says.
-A quota you made by hand under another name can stay through the upgrade and be deleted after it; one named `<release>-critical-pods` has to go first, since Helm does not take over an object it did not make.
+A quota you made by hand under another name can stay through the upgrade and be deleted after it; one with the name the chart gives its own has to go first, since Helm does not take over an object it did not make.
 
 **Rolling back** the chart returns the agent to no class and removes the quota.
 
