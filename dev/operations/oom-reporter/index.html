@@ -2407,6 +2407,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-agent-on-a-node-whose-pods-fill-their-memory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The agent on a node whose pods fill their memory
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#installing-it" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2871,6 +2882,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-agent-on-a-node-whose-pods-fill-their-memory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The agent on a node whose pods fill their memory
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#installing-it" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3050,12 +3072,71 @@ A change in the value in effect restarts the AGC.</p>
 There, an admission policy of the chart refuses anyone but its controller who adds, changes or removes one of its conditions.
 Set <code>UseReportedLimit</code> by hand only where you trust who can write pod status in the tenant's namespace.
 Without the guard, anyone who can write a pod's status can write the condition, and under <code>UseReportedLimit</code> a false <code>PodsLimit</code> withholds a re-run the job would have had; it cannot get a job a raise it would not have had.</p>
+<h2 id="the-agent-on-a-node-whose-pods-fill-their-memory">The agent on a node whose pods fill their memory<a class="headerlink" href="#the-agent-on-a-node-whose-pods-fill-their-memory" title="Permanent link">&para;</a></h2>
+<p>The kill this reporter is most needed for can take the reporter first.
+When a node's pods fill the memory they share, the kernel kills the process with the highest score: its resident memory, plus its <code>oom_score_adj</code> thousandths of that limit.
+The kubelet sets <code>oom_score_adj</code> from a container's memory request, 1000 less a thousand times the request over the node's memory, so the smallest requests score highest.
+A pod of many small processes, as a parallel build is, can fill the node with no process of its own scoring above them.</p>
+<p><strong>The chart after <code>v2.1.0</code></strong> runs the agent's pod as <code>system-node-critical</code>.
+The kubelet gives the containers of a pod of that class, by that name, −997, where every <code>Burstable</code> container is at 3 or above, so the fill kills every other pod's processes before the agent's, and the agent reads the kill.
+No other PriorityClass does this: a class of your own changes which pods the scheduler preempts and the order the kubelet evicts in, and leaves the kernel's order as it was.
+The <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/charts/oom-reporter/README.md#why-the-agent-is-node-critical">chart's README</a> has each setting beside what it changes, and what to set where a cluster refuses the class.</p>
+<p><strong>The chart of <code>v2.1.0</code></strong> runs the agent with a request of 64Mi, its log reader with 32Mi, and no class.
+On a node reporting 15.6 GiB, as a 16 GB machine does, those are 996 and 998, above any job that requested more, so a fill of small processes kills both before it kills the job.
+The agent restarts, and a kill made while it was down is one the counters cannot place:</p>
+<table>
+<thead>
+<tr>
+<th><code>kernelLog.enabled</code></th>
+<th>What the job's kill reads</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>On</td>
+<td><code>LogPodsLimit</code>, from the kernel's line</td>
+</tr>
+<tr>
+<td>Off</td>
+<td><code>Unknown</code>, or nothing</td>
+</tr>
+</tbody>
+</table>
+<p>Under <code>oomRetryPolicy: UseReportedLimit</code>, none of those ends the AGC's 30-second wait.
+The AGC then does what it does with no reporter: it raises the runner's memory limit and re-runs the job, for a kill that the runner's limit had nothing to do with, which is the action <code>UseReportedLimit</code> withholds wherever the reporter answers <code>PodsLimit</code>.
+On kind, on 2026-12-13, a fill of 4 MiB processes from a pod requesting 256Mi restarted both containers and its own kill read <code>LogPodsLimit</code>; with the class set, neither restarted and it read <code>PodsLimit</code>.
+On GKE the same day, three fills of twelve processes each killed both before the job's runner, whose kill read <code>LogPodsLimit</code>, and the AGC raised its limit and scheduled a re-run each time (<a href="../../plan/q1475-node-fill-split/#what-else-died-and-what-the-reporter-lost">Q1475's run</a>); in one of them the kubelet also evicted the agent's pod for the node's memory, which the class prevents too.
+The class has not been run on GKE.</p>
+<p>Whether the agent's containers have been killed on a node:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>&lt;release-namespace&gt;<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/component<span class="o">=</span>agent<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span>-o<span class="w"> </span>custom-columns<span class="o">=</span><span class="s1">'NODE:.spec.nodeName,RESTARTS:.status.containerStatuses[*].restartCount,LAST:.status.containerStatuses[*].lastState.terminated.reason'</span>
+</code></pre></div>
+<p><strong>To get the class on <code>v2.1.0</code> without upgrading</strong>, set <code>agent.priorityClassName=system-node-critical</code>, which that chart already takes.
+GKE refuses the class in a namespace with no quota scoped to it, and that chart makes none, so create it first:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>-<span class="w"> </span><span class="s">&lt;&lt;'YAML'</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="s">apiVersion: v1</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="s">kind: ResourceQuota</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="s">metadata:</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="s">  name: critical-pods-by-hand</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="s">  namespace: oom-reporter</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="s">spec:</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="s">  hard:</span>
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="s">    pods: "100000"</span>
+<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="s">  scopeSelector:</span>
+<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="s">    matchExpressions:</span>
+<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="s">      - operator: In</span>
+<a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="s">        scopeName: PriorityClass</span>
+<a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="s">        values: [system-node-critical, system-cluster-critical]</span>
+<a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="s">YAML</span>
+</code></pre></div>
+<p>Its name is not the one a later chart gives its own quota, so an upgrade needs nothing done first; delete this one after it.</p>
 <h2 id="installing-it">Installing it<a class="headerlink" href="#installing-it" title="Permanent link">&para;</a></h2>
 <p>The <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/charts/oom-reporter/README.md">chart's README</a> has the install command, the values, and what an install that fails partway leaves.
 It runs an agent on every node, which reads the node's cgroup counters through a read-only <code>hostPath</code>, and one controller, which writes the conditions and Events.
 Three admission policies hold each to less than its grants, a fourth refuses anyone else a write of the controller's conditions, and no value turns them off.</p>
 <p>It is off unless installed.
-It adds a <code>hostPath</code> pod on every node, a namespace at the Pod Security level <code>privileged</code>, and write access to the status of pods in the namespaces it is given.</p>
+It adds a <code>hostPath</code> pod on every node, a namespace at the Pod Security level <code>privileged</code>, and write access to the status of pods in the namespaces it is given.
+That pod is <code>system-node-critical</code>, and the chart makes a <code>ResourceQuota</code> in its namespace that permits the class where a cluster refuses it without one.</p>
 <p>During an upgrade that adds a level for the kernel log's lines, an older controller still running skips each line of the new level and logs <code>skipped lines of a level this controller does not know</code>; the report's kills and other lines still count.</p>
 <h2 id="the-kernel-log-as-an-option">The kernel log, as an option<a class="headerlink" href="#the-kernel-log-as-an-option" title="Permanent link">&para;</a></h2>
 <p><code>kernelLog.enabled</code>, off by default, adds a second container to each agent's pod.
@@ -3132,10 +3213,11 @@ The gateway acts on none of them: under <code>oomRetryPolicy: UseReportedLimit</
 GKE's Container-Optimized OS (kernel 6.12.105+) does not refuse it: on dogfood, every node's reader read each kill's line, and a kill made while its node had no agent read <code>LogContainerLimit</code> 2 seconds after the agent came back.</p>
 <p>A container's process can make the kernel print a cgroup name of its choosing in that line, so the reader takes a line only in the form the kernel prints and refuses the rest, logging each refusal by its reason.
 Read them:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>kubectl<span class="w"> </span>logs<span class="w"> </span>-n<span class="w"> </span>&lt;release-namespace&gt;<span class="w"> </span>&lt;agent-pod&gt;<span class="w"> </span>-c<span class="w"> </span>log-reader
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>kubectl<span class="w"> </span>logs<span class="w"> </span>-n<span class="w"> </span>&lt;release-namespace&gt;<span class="w"> </span>&lt;agent-pod&gt;<span class="w"> </span>-c<span class="w"> </span>log-reader
 </code></pre></div>
 <p>On the repository's kind lane the option is on, each kill's line is required in the agent's report at the limit the kernel names, and a line a job forged with its own cgroup names is required to be refused.
 A kill made while the worker had no agent is required to read <code>LogContainerLimit</code>.
+A fill of the pods' limit by many small processes is required to leave both of the agent's containers running, and to read <code>PodsLimit</code>.
 A line a job forges about its own pod can still be taken, and then reads as a <code>Log</code> reason on that pod alone, which the gateway does not act on.</p>
 <h2 id="where-its-answers-have-been-checked">Where its answers have been checked<a class="headerlink" href="#where-its-answers-have-been-checked" title="Permanent link">&para;</a></h2>
 <p>Each answer comes from a rule over the cgroup counters, and the rule's tests hold it to the limit the kernel's own line names for the same kill.</p>
