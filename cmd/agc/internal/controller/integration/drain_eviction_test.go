@@ -61,6 +61,20 @@ func requirePodGone(t *testing.T, namespace, name string) {
 	}, 20*time.Second, 50*time.Millisecond, "an admitted eviction must remove the worker pod")
 }
 
+// startJobOnWorker delivers jobID's JobStarted naming pod's runner and waits for the start
+// to be stamped on it. A worker that ran a job has had its start handled; a disruption of
+// one whose start has not been waits up to 5 minutes for it.
+func startJobOnWorker(t *testing.T, srv *scalesettest.Server, ssID int, jobID string, pod *corev1.Pod) {
+	t.Helper()
+	require.True(t, srv.StartAssignedJob(ssID, jobID, pod.Annotations[provisioner.AnnotationRunnerName]))
+	require.Eventually(t, func() bool {
+		if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(pod), pod); err != nil {
+			return false
+		}
+		return pod.Annotations[provisioner.AnnotationStartedJobID] == jobID
+	}, 20*time.Second, 50*time.Millisecond, "the job's start must be recorded on its worker")
+}
+
 // rerunCounter is a stand-in for the GitHub REST API that counts rerun-failed-jobs
 // calls. Both tiers reach GitHub through the same handleEviction → rerunFailedJobs
 // path, so one counter is the observable for "recovery fired" on either. A run read
@@ -285,7 +299,7 @@ func TestAGC_Drain_ScaleSetWorkerTerminalWithMark_Recovers(t *testing.T) {
 	}, 20*time.Second, 100*time.Millisecond, "the listener must register its scale set")
 	waitForSetReadyReason(t, ns, "ss-drain-mark", metav1.ConditionTrue, v2.ReasonListenerActive)
 
-	srv.EnqueueJob(ssID)
+	_, jobID := srv.EnqueueJob(ssID)
 
 	var pod corev1.Pod
 	require.Eventually(t, func() bool {
@@ -305,6 +319,7 @@ func TestAGC_Drain_ScaleSetWorkerTerminalWithMark_Recovers(t *testing.T) {
 
 	require.NotEmpty(t, pod.Annotations[provisioner.AnnotationRunID],
 		"the assignment's workflowRunId must have reached the pod, or no rerun could fire either way")
+	startJobOnWorker(t, srv, ssID, jobID, &pod)
 
 	// The kubelet's sequence, reproduced: mark first, terminal phase second (with the
 	// container exit the scan orders the mark against).
@@ -346,7 +361,8 @@ func TestAGC_Drain_ScaleSetWorkerTerminalWithMark_Recovers(t *testing.T) {
 // its annotations.
 func TestAGC_Preemption_ScaleSetWorker_IsRecovered(t *testing.T) {
 	fakeGitHub, rerunCalls := rerunCounter(t)
-	pod := provisionPreemptionVictim(t, "v2-rs-ss-preempt", "linux-preempt", "ss-preempt", fakeGitHub)
+	pod, startJob := provisionPreemptionVictim(t, "v2-rs-ss-preempt", "linux-preempt", "ss-preempt", fakeGitHub)
+	startJob()
 
 	// The substitution, on a worker whose container had started: one never started is
 	// force-cancelled instead, which the never-started test below pins.
@@ -376,7 +392,7 @@ func TestAGC_Preemption_ScaleSetWorker_IsRecovered(t *testing.T) {
 // no rerun-failed-jobs is posted for the preemption.
 func TestAGC_Preemption_ScaleSetWorkerNeverStarted_IsCancelledNotReRun(t *testing.T) {
 	fakeGitHub, rerunCalls, cancelCalls := gitHubCalls(t)
-	pod := provisionPreemptionVictim(t, "v2-rs-ss-preempt-pending", "linux-preempt-pending", "ss-preempt-pending", fakeGitHub)
+	pod, _ := provisionPreemptionVictim(t, "v2-rs-ss-preempt-pending", "linux-preempt-pending", "ss-preempt-pending", fakeGitHub)
 
 	markPreempted(t, &pod)
 
@@ -403,8 +419,9 @@ func markStarted(t *testing.T, pod *corev1.Pod) {
 }
 
 // provisionPreemptionVictim provisions one scale-set worker in ns through the real
-// provisioning path, its re-run and force-cancel calls aimed at fakeGitHub.
-func provisionPreemptionVictim(t *testing.T, ns, label, name string, fakeGitHub *httptest.Server) corev1.Pod {
+// provisioning path, its re-run and force-cancel calls aimed at fakeGitHub, and returns
+// it with a func that starts its job on it.
+func provisionPreemptionVictim(t *testing.T, ns, label, name string, fakeGitHub *httptest.Server) (corev1.Pod, func()) {
 	t.Helper()
 	createNSForAGC(t, ns)
 
@@ -439,7 +456,7 @@ func provisionPreemptionVictim(t *testing.T, ns, label, name string, fakeGitHub 
 	}, 20*time.Second, 100*time.Millisecond, "the listener must register its scale set")
 	waitForSetReadyReason(t, ns, name, metav1.ConditionTrue, v2.ReasonListenerActive)
 
-	srv.EnqueueJob(ssID)
+	_, jobID := srv.EnqueueJob(ssID)
 
 	var pod corev1.Pod
 	require.Eventually(t, func() bool {
@@ -459,7 +476,7 @@ func provisionPreemptionVictim(t *testing.T, ns, label, name string, fakeGitHub 
 
 	require.NotEmpty(t, pod.Annotations[provisioner.AnnotationRunID],
 		"the assignment's workflowRunId must have reached the pod, or no rerun could fire either way")
-	return pod
+	return pod, func() { startJobOnWorker(t, srv, ssID, jobID, &pod) }
 }
 
 // markPreempted stamps the DisruptionTarget condition kube-scheduler writes on a
@@ -566,7 +583,7 @@ func TestAGC_Drain_ScaleSetWorkerRecovers_WhileTheReconcileQueueIsHeld(t *testin
 	}, 20*time.Second, 100*time.Millisecond, "the listener must register its scale set")
 	waitForSetReadyReason(t, ns, "ss-drain-held", metav1.ConditionTrue, v2.ReasonListenerActive)
 
-	srv.EnqueueJob(ssID)
+	_, jobID := srv.EnqueueJob(ssID)
 
 	var pod corev1.Pod
 	require.Eventually(t, func() bool {
@@ -585,6 +602,7 @@ func TestAGC_Drain_ScaleSetWorkerRecovers_WhileTheReconcileQueueIsHeld(t *testin
 	}, 20*time.Second, 50*time.Millisecond, "a worker pod must be provisioned for the assigned job")
 	require.NotEmpty(t, pod.Annotations[provisioner.AnnotationRunID],
 		"the assignment's workflowRunId must have reached the pod, or no rerun could fire either way")
+	startJobOnWorker(t, srv, ssID, jobID, &pod)
 
 	// Park the worker: the holding set resolves the same referents and then blocks in
 	// its listener bootstrap.

@@ -190,6 +190,15 @@ func (p *Provisioner) recoverDisruptedScaleSetWorker(ctx context.Context, target
 		podLog.Debug("runner was killed for memory and no reporter's reason for it has come yet; waiting for one")
 		return closedChan()
 	}
+	// A disruption with no start recorded waits for one (unstarted_worker.go), unless this
+	// process has handled it already.
+	waits := cause != recoveryCauseOOM && !d.abandoned && pod.Annotations[AnnotationStartedJobID] == "" &&
+		pod.Annotations[AnnotationRunnerName] != ""
+	// The stamp's patch overwrites what it is given with the server's copy.
+	stamped := pod
+	if job, ok := p.recentStarts.lookup(key, pod.Annotations[AnnotationRunnerName]); waits && ok {
+		pod, waits = withStart(key.Name, pod, job), false
+	}
 
 	// Claim before calling GitHub, and off the pod: the claim outlives the pod the
 	// evidence was read from, so a drain that removes the object seconds after the
@@ -220,7 +229,7 @@ func (p *Provisioner) recoverDisruptedScaleSetWorker(ctx context.Context, target
 	// Stamp the pod so the scan's cache-level filter skips it next reconcile. It is no
 	// longer the lock, so failing here costs nothing: a pod already gone has no later
 	// pass to filter, and one still there costs a redundant ledger read on the next.
-	if err := p.stampEvictionHandled(ctx, pod); err != nil {
+	if err := p.stampEvictionHandled(ctx, stamped); err != nil {
 		podLog.Debug("could not stamp the eviction-handled marker on a claimed scale-set worker",
 			"cause", cause, "error", err)
 	}
@@ -232,21 +241,35 @@ func (p *Provisioner) recoverDisruptedScaleSetWorker(ctx context.Context, target
 		return p.recoverAbandoned(ctx, target, pod, abandonedDetectionOf(pod))
 	}
 
-	// A worker whose runner started no job names the job it was created for, so its run is
-	// spared where another worker started that job; a failed List recovers its own run.
+	if waits {
+		return p.awaitUnstarted(ctx, target, spec, podLog, pod, cause)
+	}
+	return p.recoverAsCreated(ctx, target, spec, podLog, pod, cause, ownLimitEviction(pod))
+}
+
+// recoverAsCreated is recoverClaimed for a worker that may have no start recorded, which
+// names the job it was created for: its run is spared where another worker started that
+// job, and a failed List recovers it.
+func (p *Provisioner) recoverAsCreated(ctx context.Context, target Target, spec *ResolvedSpec, podLog *slog.Logger, pod *corev1.Pod, cause, ownLimit string) <-chan struct{} {
 	if pod.Annotations[AnnotationStartedJobID] == "" {
 		workers, err := p.liveScaleSetWorkers(ctx, target)
 		switch {
 		case err != nil:
 			podLog.Warn("could not list the set's workers to check whether another one holds this worker's job; recovering it by its own run identity",
 				"error", err)
-		case workers.startedElsewhere(key.Name, pod.Name):
+		case workers.startedElsewhere(target.Key().Name, pod.Name):
 			podLog.Info("scale-set worker was disrupted before its runner started a job, and the job it was created for is running on another worker; not re-running that job's run",
 				"cause", cause, "runID", pod.Annotations[AnnotationRunID])
 			return closedChan()
 		}
 	}
+	return p.recoverClaimed(ctx, target, spec, podLog, pod, cause, ownLimit)
+}
 
+// recoverClaimed re-runs the job pod names, its disruption claimed. ownLimit is the
+// kubelet's message where the worker was evicted for its own limit, which withholds it.
+func (p *Provisioner) recoverClaimed(ctx context.Context, target Target, spec *ResolvedSpec, podLog *slog.Logger, pod *corev1.Pod, cause, ownLimit string) <-chan struct{} {
+	key := target.Key()
 	owner, repo, runID, ok := runIdentityFromPod(pod)
 	if !ok {
 		// Neither the assignment nor the start of the job the worker was serving carried
@@ -262,8 +285,8 @@ func (p *Provisioner) recoverDisruptedScaleSetWorker(ctx context.Context, target
 		return closedChan()
 	}
 
-	if msg := ownLimitEviction(pod); cause == recoveryCauseEviction && msg != "" {
-		p.withholdOwnLimitRerun(target, runID, evictionTierScaleSet, podLog, msg)
+	if cause == recoveryCauseEviction && ownLimit != "" {
+		p.withholdOwnLimitRerun(target, runID, evictionTierScaleSet, podLog, ownLimit)
 		return closedChan()
 	}
 	if cause == recoveryCauseOOM {

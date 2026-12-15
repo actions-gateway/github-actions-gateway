@@ -173,7 +173,7 @@ func (p *Provisioner) AdoptPendingReruns(ctx context.Context, target Target) err
 		p.pendingAdoptions.release(key)
 		return err
 	}
-	if len(l.Pending) > 0 {
+	if len(l.Pending) > 0 || len(l.Unstarted) > 0 {
 		p.watchPendingReruns(target)
 	}
 	p.adoptAbandonedWaits(target, l)
@@ -259,7 +259,8 @@ func (p *Provisioner) sweepPendingReruns(ctx context.Context) []<-chan struct{} 
 			log.Warn("could not read the failure ledger for parked re-runs; will retry", "error", err)
 			continue
 		}
-		if len(l.Pending) == 0 {
+		released = append(released, p.sweepUnstarted(ctx, set.target, l)...)
+		if len(l.Pending) == 0 && len(l.Unstarted) == 0 {
 			p.pendingSets.unwatch(setKey, set.gen)
 			continue
 		}

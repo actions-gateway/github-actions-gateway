@@ -84,12 +84,43 @@ func OwnedConfigMapNames(ownerName string) []string {
 // pod. It returns errRecoveryClaimHeld when the claim is already there, and any other
 // error when no claim could be recorded at all — which is the one remaining way a
 // detected disruption goes unrecovered.
+func (p *Provisioner) claimDisruptionRecovery(ctx context.Context, target Target, podName, jobID, cause string) error {
+	return p.updateRecoveryClaims(ctx, target, func(ledger *recoveryClaimLedger, now time.Time) (bool, error) {
+		if _, held := ledger.Claims[podName]; held {
+			return false, errRecoveryClaimHeld
+		}
+		ledger.Claims[podName] = recoveryClaim{ClaimedAt: now, Cause: cause, JobID: jobID}
+		return true, nil
+	})
+}
+
+// retargetRecoveryClaim records jobID, the job podName's runner was seen starting after its
+// claim, on a claim that recorded none. A jobID the worker was created for is left
+// unrecorded, since a claim recording none covers that job already.
+func (p *Provisioner) retargetRecoveryClaim(ctx context.Context, target Target, podName, jobID string) error {
+	if jobID == "" || scaleSetPodName(target.Key().Name, jobID) == podName {
+		return nil
+	}
+	return p.updateRecoveryClaims(ctx, target, func(ledger *recoveryClaimLedger, _ time.Time) (bool, error) {
+		c, held := ledger.Claims[podName]
+		if !held || c.JobID != "" {
+			return false, nil
+		}
+		c.JobID = jobID
+		ledger.Claims[podName] = c
+		return true, nil
+	})
+}
+
+// updateRecoveryClaims applies mutate to target's recovery-claim ledger under the
+// ConfigMap's optimistic lock, re-reading and re-applying on a conflict. mutate reports
+// whether it changed the ledger, and an error it returns ends the update unwritten.
 //
 // The ConfigMap is created on first use and owner-ref'd to target, so the garbage
 // collector reaps it with the owner. Reads go through the uncached reader for the same
 // reason the guard store's do: the AGC runs no ConfigMap informer, and a cached read
 // would answer "unclaimed" from a copy that predates the rival's write.
-func (p *Provisioner) claimDisruptionRecovery(ctx context.Context, target Target, podName, jobID, cause string) error {
+func (p *Provisioner) updateRecoveryClaims(ctx context.Context, target Target, mutate func(ledger *recoveryClaimLedger, now time.Time) (bool, error)) error {
 	// Serialise this process's own claims, so the compare-and-swap below arbitrates
 	// between REPLICAS rather than between the goroutines of one AGC. A node drain
 	// disrupts every worker it holds at once and both detection paths see each of them,
@@ -114,7 +145,7 @@ func (p *Provisioner) claimDisruptionRecovery(ctx context.Context, target Target
 	// path's disruptedWorkerRecoveryBudget, but not the reconcile scan's.
 	for {
 		if err := ctx.Err(); err != nil {
-			return fmt.Errorf("provisioner: claim recovery of %s: %w", podName, err)
+			return fmt.Errorf("provisioner: write recovery claims: %w", err)
 		}
 		var cm corev1.ConfigMap
 		err := reader.Get(ctx, cmKey, &cm)
@@ -138,11 +169,12 @@ func (p *Provisioner) claimDisruptionRecovery(ctx context.Context, target Target
 			return fmt.Errorf("provisioner: recovery-claim ConfigMap %s holds unparseable state "+
 				"(delete the ConfigMap to reset it): %w", cmKey.Name, err)
 		}
-		if _, held := ledger.Claims[podName]; held {
-			return errRecoveryClaimHeld
+		now := p.nowFn().UTC()
+		changed, err := mutate(ledger, now)
+		if err != nil || !changed {
+			return err
 		}
-		ledger.Claims[podName] = recoveryClaim{ClaimedAt: p.nowFn().UTC(), Cause: cause, JobID: jobID}
-		pruneRecoveryClaims(ledger, p.nowFn().UTC())
+		pruneRecoveryClaims(ledger, now)
 
 		data, err := json.Marshal(ledger)
 		if err != nil {
@@ -166,7 +198,7 @@ func (p *Provisioner) claimDisruptionRecovery(ctx context.Context, target Target
 			return nil
 		case apierrors.IsConflict(err) || apierrors.IsAlreadyExists(err):
 		default:
-			return fmt.Errorf("provisioner: claim recovery of %s: %w", podName, err)
+			return fmt.Errorf("provisioner: write recovery claims %s: %w", cmKey.Name, err)
 		}
 	}
 }

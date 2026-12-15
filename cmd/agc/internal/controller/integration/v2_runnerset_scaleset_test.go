@@ -468,7 +468,7 @@ func TestV2_RunnerSet_ScaleSet_EvictedWorkerTriggersRerun(t *testing.T) {
 	}, 20*time.Second, 100*time.Millisecond, "the listener must register its scale set")
 	waitForSetReadyReason(t, ns, "ss-evict", metav1.ConditionTrue, v2.ReasonListenerActive)
 
-	srv.EnqueueJob(ssID)
+	_, jobID := srv.EnqueueJob(ssID)
 
 	// The worker pod comes out of the real provisioning path, so its identity annotations
 	// and tier label are the ones production would write — not fixtures.
@@ -495,6 +495,7 @@ func TestV2_RunnerSet_ScaleSet_EvictedWorkerTriggersRerun(t *testing.T) {
 		"the assignment's owner/repository must have reached the pod")
 	runID := pod.Annotations[provisioner.AnnotationRunID]
 	require.NotEmpty(t, runID, "the assignment's workflowRunId must have reached the pod")
+	startJobOnWorker(t, srv, ssID, jobID, &pod)
 
 	// The kubelet evicts the worker mid-job under node pressure: nothing in the pod runs,
 	// so the job would sit failed until a human re-ran it.

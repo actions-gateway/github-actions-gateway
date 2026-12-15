@@ -24,6 +24,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Action required if a ServiceAccount of your own ends in -agc: its pod and Secret writes are now confined](#action-required-if-a-serviceaccount-of-your-own-ends-in--agc-its-pod-and-secret-writes-are-now-confined)
   - [Non-breaking: egress proxy pods no longer hold a ServiceAccount token, so every pool rolls once](#non-breaking-egress-proxy-pods-no-longer-hold-a-serviceaccount-token-so-every-pool-rolls-once)
   - [Non-breaking: a disruption re-run takes the disrupted job, not every failed job of its run](#non-breaking-a-disruption-re-run-takes-the-disrupted-job-not-every-failed-job-of-its-run)
+  - [Non-breaking: a disruption before its worker's job start waits for the start](#non-breaking-a-disruption-before-its-workers-job-start-waits-for-the-start)
   - [Non-breaking: a pool with failure attribution reissues its attribution certificates once](#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once)
   - [Non-breaking: a direct-egress gateway's GitHub rule moves to its own NetworkPolicy](#non-breaking-a-direct-egress-gateways-github-rule-moves-to-its-own-networkpolicy)
   - [Non-breaking: an abandoned run's capacity wait survives an AGC restart](#non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart)
@@ -389,10 +390,22 @@ A worker lost while the AGC was down names no runner, so its run's failed jobs a
 - `evictionRetryDelay` still counts from the disruption, so a run that concludes sooner waits out the rest of it.
 - A run force-cancelled because its worker was removed before it ran is re-run the same way: beside a job that failed on its own, the jobs the force-cancel ended stay `cancelled` unless they need the abandoned job; re-run them by hand (Q1478).
 - Several disrupted jobs beside one that failed on its own are re-run one attempt at a time, a slot of `maxEvictionRetries` each.
-- A worker disrupted before its job's start reached the AGC is re-run only where its runner held a job of the run its pod names.
-  Where the runner held another run's job, a **Normal** `EvictionRerunWithheld` Event with `reason="job_not_found"` replaces the re-run of the wrong run ([Q1398](../queue/Q1398.md) is the rest).
+- A worker disrupted before its job's start reached the AGC waits for the start, below.
 
 **Rolling back** to `v2.1.0` returns these causes to re-running every failed job; a re-run this version parked is still released, by job, by that version's sweep.
+
+### Non-breaking: a disruption before its worker's job start waits for the start
+
+A scale-set worker evicted, preempted, lost with its node or drained after its runner took a job, but before GitHub's message naming that job reached the AGC, was recovered as the job its pod was created for, which is often not the job its runner held (Q1398).
+Where the runner held another run's job, that job was not re-run and the created-for run spent a slot; where another worker ran the created-for job, nothing was re-run and only the AGC log said so.
+
+**What you will see.**
+
+- The AGC logs `waiting for the start to learn which job it held`, and the disruption waits in `scaleset-failures-<set>` under `unstarted`, keyed by the runner's name, for up to 5 minutes.
+- The start re-runs the run it names, parked until that run concludes, so the wait delays no re-run; the run the worker was created for is not charged.
+- With no start, the job the worker was created for is re-run as before, unless another worker runs it: then a **Normal** `EvictionRecoveryNoJobStarted` Event names the worker and its runner, and nothing is re-run.
+
+**Rolling back** to `v2.1.0` leaves any waiting entry unread: that version recovers nothing for it and drops it an hour after its wait would have ended.
 
 ### Non-breaking: a pool with failure attribution reissues its attribution certificates once
 
