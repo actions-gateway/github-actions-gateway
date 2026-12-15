@@ -72,6 +72,7 @@ func (p *Provisioner) recoverAbandoned(ctx context.Context, target Target, pod *
 	// job. Why: docs/design/04-operational-flows.md, "Orphaned Running Worker Pod".
 	owner, repo, runID, ok := runIdentityFromPod(pod)
 	job := pod.Annotations[annotationJobName]
+	needs := placementRequests(&pod.Spec)
 	if workers, err := p.liveScaleSetWorkers(ctx, target); err != nil {
 		log.Warn("could not list the set's workers to check whether another one holds this worker's job; recovering it by its own run identity",
 			"error", err)
@@ -90,7 +91,7 @@ func (p *Provisioner) recoverAbandoned(ctx context.Context, target Target, pod *
 			"detection", detection, "jobID", stranded.JobID, "runID", stranded.RunID)
 		owner, repo, runID = stranded.Owner, stranded.Repository, stranded.RunID
 		ok = owner != "" && repo != "" && runID != "" && runID != "0"
-		job = ""
+		job, needs = "", nil
 	} else if ok && p.runStartedOnSet(ctx, target, workers, runID, log) {
 		p.withholdForRunningJob(target, runID, "", log)
 		return closedChan()
@@ -114,7 +115,51 @@ func (p *Provisioner) recoverAbandoned(ctx context.Context, target Target, pod *
 
 	log.Warn("scale-set worker pod was removed before it ran; force-cancelling its run",
 		"detection", detection, "runID", runID)
-	return p.forceCancelInBackground(ctx, target, pod.Name, owner, repo, runID, job, log)
+	if job != "" {
+		p.reportUnplacedRaise(ctx, target, pod, runID, job, log)
+	}
+	return p.forceCancelInBackground(ctx, target, pod.Name, owner, repo, runID, job, needs, log)
+}
+
+// reportUnplacedRaise events a worker removed unschedulable while it requested the
+// memory an out-of-memory retry raised for job: no node may hold the raise, which
+// nothing here can see, since the AGC reads no nodes and a full cluster reads the same.
+func (p *Provisioner) reportUnplacedRaise(ctx context.Context, target Target, pod *corev1.Pod, runID, job string, log *slog.Logger) {
+	why, unschedulable := unschedulableMessage(pod)
+	if !unschedulable {
+		return
+	}
+	key, fkey := target.Key(), failureKey(runID, job)
+	f, loaded := p.failureIndex.floor(key, fkey)
+	if !loaded {
+		if _, _, err := p.readRerunLedger(ctx, target); err != nil {
+			log.Warn("could not read the failure ledger to check the unplaced worker for a raised memory limit", "error", err)
+			return
+		}
+		f, _ = p.failureIndex.floor(key, fkey)
+	}
+	if f == nil || !f.RequestsFollow {
+		return
+	}
+	request, _ := containerMemory(pod, f.Container)
+	if request.Cmp(f.KilledLimit) <= 0 {
+		return
+	}
+	target.RecordEvent(corev1.EventTypeWarning, "RaisedMemoryUnplaced", "RecoverAbandonedWorker",
+		fmt.Sprintf("worker pod %s for run %s requested the memory an out-of-memory retry raised job %q to, %s from %s, and was never placed: %s. If no node of the set holds that beside the pod's other containers, set spec.sizing.maxRequests.memory to what one does, which caps later raises",
+			pod.Name, runID, job, request.String(), f.KilledLimit.String(), why))
+}
+
+// unschedulableMessage returns the scheduler's message on pod's PodScheduled=False
+// condition, and whether the reason is Unschedulable.
+func unschedulableMessage(pod *corev1.Pod) (string, bool) {
+	for i := range pod.Status.Conditions {
+		c := &pod.Status.Conditions[i]
+		if c.Type == corev1.PodScheduled && c.Status == corev1.ConditionFalse && c.Reason == corev1.PodReasonUnschedulable {
+			return c.Message, true
+		}
+	}
+	return "", false
 }
 
 // abandonedAwaitingRecovery reports whether pod is a scale-set worker that was
