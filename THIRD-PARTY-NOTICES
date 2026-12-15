@@ -221,7 +221,7 @@ License file: cel.dev/expr/LICENSE
    limitations under the License.
 
 ================================================================================
-Module: github.com/Masterminds/semver/v3 (v3.4.0)
+Module: github.com/Masterminds/semver/v3 (v3.5.0)
 License file: github.com/Masterminds/semver/v3/LICENSE.txt
 ================================================================================
 
@@ -334,8 +334,8 @@ THE SOFTWARE.
 
 
 ================================================================================
-Module: github.com/cenkalti/backoff/v5 (v5.0.3)
-License file: github.com/cenkalti/backoff/v5/LICENSE
+Module: github.com/cenkalti/backoff/v7 (v7.0.3)
+License file: github.com/cenkalti/backoff/v7/LICENSE
 ================================================================================
 
 The MIT License (MIT)
@@ -4196,7 +4196,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ================================================================================
-Module: github.com/golang-jwt/jwt/v5 (v5.3.1)
+Module: github.com/golang-jwt/jwt/v5 (v5.4.0)
 License file: github.com/golang-jwt/jwt/v5/LICENSE
 ================================================================================
 
@@ -4692,7 +4692,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-Module: github.com/google/pprof (v0.0.0-20260402051712-545e8a4df936)
+Module: github.com/google/pprof (v0.0.0-20261207092506-5fc685c84086)
 License file: github.com/google/pprof/LICENSE
 ================================================================================
 
@@ -4933,7 +4933,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-Module: github.com/grpc-ecosystem/grpc-gateway/v2 (v2.31.0)
+Module: github.com/grpc-ecosystem/grpc-gateway/v2 (v2.34.0)
 License file: github.com/grpc-ecosystem/grpc-gateway/v2/LICENSE
 ================================================================================
 
@@ -5859,7 +5859,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-Module: github.com/onsi/ginkgo/v2 (v2.34.0)
+Module: github.com/onsi/ginkgo/v2 (v2.36.0)
 License file: github.com/onsi/ginkgo/v2/LICENSE
 ================================================================================
 
@@ -5885,7 +5885,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-Module: github.com/onsi/gomega (v1.44.0)
+Module: github.com/onsi/gomega (v1.45.0)
 License file: github.com/onsi/gomega/LICENSE
 ================================================================================
 
@@ -7186,7 +7186,7 @@ SOFTWARE.
 
 
 ================================================================================
-Module: go.opentelemetry.io/auto/sdk (v1.2.1)
+Module: go.opentelemetry.io/auto/sdk (v1.2.2)
 License file: go.opentelemetry.io/auto/sdk/LICENSE
 ================================================================================
 
@@ -7629,7 +7629,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ================================================================================
-Module: go.opentelemetry.io/otel (v1.47.0)
+Module: go.opentelemetry.io/otel (v1.48.0)
 License file: go.opentelemetry.io/otel/LICENSE
 ================================================================================
 
@@ -7865,7 +7865,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ================================================================================
-Module: go.opentelemetry.io/otel/exporters/otlp/otlptrace (v1.47.0)
+Module: go.opentelemetry.io/otel/exporters/otlp/otlptrace (v1.48.0)
 License file: go.opentelemetry.io/otel/exporters/otlp/otlptrace/LICENSE
 ================================================================================
 
@@ -8101,7 +8101,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ================================================================================
-Module: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc (v1.47.0)
+Module: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc (v1.48.0)
 License file: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/LICENSE
 ================================================================================
 
@@ -8337,7 +8337,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ================================================================================
-Module: go.opentelemetry.io/otel/log (v1.47.0)
+Module: go.opentelemetry.io/otel/log (v1.48.0)
 License file: go.opentelemetry.io/otel/log/LICENSE
 ================================================================================
 
@@ -8573,7 +8573,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ================================================================================
-Module: go.opentelemetry.io/otel/metric (v1.47.0)
+Module: go.opentelemetry.io/otel/metric (v1.48.0)
 License file: go.opentelemetry.io/otel/metric/LICENSE
 ================================================================================
 
@@ -8809,7 +8809,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ================================================================================
-Module: go.opentelemetry.io/otel/sdk (v1.47.0)
+Module: go.opentelemetry.io/otel/sdk (v1.48.0)
 License file: go.opentelemetry.io/otel/sdk/LICENSE
 ================================================================================
 
@@ -9045,7 +9045,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ================================================================================
-Module: go.opentelemetry.io/otel/trace (v1.47.0)
+Module: go.opentelemetry.io/otel/trace (v1.48.0)
 License file: go.opentelemetry.io/otel/trace/LICENSE
 ================================================================================
 
@@ -9281,7 +9281,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ================================================================================
-Module: go.opentelemetry.io/proto/otlp (v1.11.1)
+Module: go.opentelemetry.io/proto/otlp (v1.12.0)
 License file: go.opentelemetry.io/proto/otlp/LICENSE
 ================================================================================
 
@@ -9828,7 +9828,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ================================================================================
-Module: go.yaml.in/yaml/v3 (v3.0.5)
+Module: go.yaml.in/yaml/v3 (v3.0.6)
 License file: go.yaml.in/yaml/v3/LICENSE
 ================================================================================
 
@@ -9884,7 +9884,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ================================================================================
-Module: go.yaml.in/yaml/v3 (v3.0.5)
+Module: go.yaml.in/yaml/v3 (v3.0.6)
 License file: go.yaml.in/yaml/v3/NOTICE
 ================================================================================
 
@@ -9903,7 +9903,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ================================================================================
-Module: golang.org/x/exp (v0.0.0-20260908205506-85c1c2202aba)
+Module: golang.org/x/exp (v0.0.0-20261113113407-e3970619a1a4)
 License file: golang.org/x/exp/LICENSE
 ================================================================================
 
@@ -9936,7 +9936,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-Module: golang.org/x/mod (v0.42.0)
+Module: golang.org/x/mod (v0.43.0)
 License file: golang.org/x/mod/LICENSE
 ================================================================================
 
@@ -9969,7 +9969,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-Module: golang.org/x/net (v0.64.0)
+Module: golang.org/x/net (v0.65.0)
 License file: golang.org/x/net/LICENSE
 ================================================================================
 
@@ -10068,7 +10068,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-Module: golang.org/x/sys (v0.50.0)
+Module: golang.org/x/sys (v0.51.0)
 License file: golang.org/x/sys/LICENSE
 ================================================================================
 
@@ -10101,7 +10101,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-Module: golang.org/x/term (v0.48.0)
+Module: golang.org/x/term (v0.49.0)
 License file: golang.org/x/term/LICENSE
 ================================================================================
 
@@ -10134,7 +10134,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-Module: golang.org/x/text (v0.44.0)
+Module: golang.org/x/text (v0.45.0)
 License file: golang.org/x/text/LICENSE
 ================================================================================
 
@@ -10200,7 +10200,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-Module: golang.org/x/tools (v0.52.0)
+Module: golang.org/x/tools (v0.53.0)
 License file: golang.org/x/tools/LICENSE
 ================================================================================
 
@@ -10441,7 +10441,7 @@ License file: gomodules.xyz/jsonpatch/v2/LICENSE
 
 
 ================================================================================
-Module: google.golang.org/genproto/googleapis/api (v0.0.0-20260928230214-8a89bd6388cc)
+Module: google.golang.org/genproto/googleapis/api (v0.0.0-20261208174415-ec42e8b014cb)
 License file: google.golang.org/genproto/googleapis/api/LICENSE
 ================================================================================
 
@@ -10649,7 +10649,7 @@ License file: google.golang.org/genproto/googleapis/api/LICENSE
    limitations under the License.
 
 ================================================================================
-Module: google.golang.org/genproto/googleapis/rpc (v0.0.0-20260928230214-8a89bd6388cc)
+Module: google.golang.org/genproto/googleapis/rpc (v0.0.0-20261208174415-ec42e8b014cb)
 License file: google.golang.org/genproto/googleapis/rpc/LICENSE
 ================================================================================
 
@@ -10857,7 +10857,7 @@ License file: google.golang.org/genproto/googleapis/rpc/LICENSE
    limitations under the License.
 
 ================================================================================
-Module: google.golang.org/grpc (v1.85.0)
+Module: google.golang.org/grpc (v1.86.0)
 License file: google.golang.org/grpc/LICENSE
 ================================================================================
 
@@ -11065,7 +11065,7 @@ License file: google.golang.org/grpc/LICENSE
    limitations under the License.
 
 ================================================================================
-Module: google.golang.org/grpc (v1.85.0)
+Module: google.golang.org/grpc (v1.86.0)
 License file: google.golang.org/grpc/NOTICE.txt
 ================================================================================
 
@@ -11182,7 +11182,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-Module: k8s.io/api (v0.37.3)
+Module: k8s.io/api (v0.37.4)
 License file: k8s.io/api/LICENSE
 ================================================================================
 
@@ -11390,7 +11390,7 @@ License file: k8s.io/api/LICENSE
    limitations under the License.
 
 ================================================================================
-Module: k8s.io/apiextensions-apiserver (v0.37.3)
+Module: k8s.io/apiextensions-apiserver (v0.37.4)
 License file: k8s.io/apiextensions-apiserver/LICENSE
 ================================================================================
 
@@ -11598,7 +11598,7 @@ License file: k8s.io/apiextensions-apiserver/LICENSE
    limitations under the License.
 
 ================================================================================
-Module: k8s.io/apimachinery (v0.37.3)
+Module: k8s.io/apimachinery (v0.37.4)
 License file: k8s.io/apimachinery/LICENSE
 ================================================================================
 
@@ -11806,7 +11806,7 @@ License file: k8s.io/apimachinery/LICENSE
    limitations under the License.
 
 ================================================================================
-Module: k8s.io/apimachinery (v0.37.3)
+Module: k8s.io/apimachinery (v0.37.4)
 License file: k8s.io/apimachinery/third_party/forked/golang/LICENSE
 ================================================================================
 
@@ -11839,7 +11839,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-Module: k8s.io/apiserver (v0.37.3)
+Module: k8s.io/apiserver (v0.37.4)
 License file: k8s.io/apiserver/LICENSE
 ================================================================================
 
@@ -12047,7 +12047,7 @@ License file: k8s.io/apiserver/LICENSE
    limitations under the License.
 
 ================================================================================
-Module: k8s.io/client-go (v0.37.3)
+Module: k8s.io/client-go (v0.37.4)
 License file: k8s.io/client-go/LICENSE
 ================================================================================
 
@@ -12255,7 +12255,7 @@ License file: k8s.io/client-go/LICENSE
    limitations under the License.
 
 ================================================================================
-Module: k8s.io/component-base (v0.37.3)
+Module: k8s.io/component-base (v0.37.4)
 License file: k8s.io/component-base/LICENSE
 ================================================================================
 
@@ -13580,7 +13580,7 @@ License file: k8s.io/kube-openapi/pkg/validation/strfmt/LICENSE
    limitations under the License.
 
 ================================================================================
-Module: k8s.io/metrics (v0.37.3)
+Module: k8s.io/metrics (v0.37.4)
 License file: k8s.io/metrics/LICENSE
 ================================================================================
 
@@ -13787,7 +13787,7 @@ License file: k8s.io/metrics/LICENSE
    limitations under the License.
 
 ================================================================================
-Module: k8s.io/pod-security-admission (v0.37.3)
+Module: k8s.io/pod-security-admission (v0.37.4)
 License file: k8s.io/pod-security-admission/LICENSE
 ================================================================================
 
@@ -13994,7 +13994,7 @@ License file: k8s.io/pod-security-admission/LICENSE
    limitations under the License.
 
 ================================================================================
-Module: k8s.io/streaming (v0.37.3)
+Module: k8s.io/streaming (v0.37.4)
 License file: k8s.io/streaming/LICENSE
 ================================================================================
 
