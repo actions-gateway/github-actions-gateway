@@ -9,7 +9,7 @@ require (
 )
 
 require (
-	github.com/golang-jwt/jwt/v5 v5.3.1 // indirect
+	github.com/golang-jwt/jwt/v5 v5.4.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
 )
 
