@@ -25,6 +25,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Non-breaking: egress proxy pods no longer hold a ServiceAccount token, so every pool rolls once](#non-breaking-egress-proxy-pods-no-longer-hold-a-serviceaccount-token-so-every-pool-rolls-once)
   - [Non-breaking: a disruption re-run takes the disrupted job, not every failed job of its run](#non-breaking-a-disruption-re-run-takes-the-disrupted-job-not-every-failed-job-of-its-run)
   - [Non-breaking: a disruption before its worker's job start waits for the start](#non-breaking-a-disruption-before-its-workers-job-start-waits-for-the-start)
+  - [Non-breaking: a timed-out job beside a lost one is no longer re-run with it](#non-breaking-a-timed-out-job-beside-a-lost-one-is-no-longer-re-run-with-it)
   - [Non-breaking: a pool with failure attribution reissues its attribution certificates once](#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once)
   - [Non-breaking: a direct-egress gateway's GitHub rule moves to its own NetworkPolicy](#non-breaking-a-direct-egress-gateways-github-rule-moves-to-its-own-networkpolicy)
   - [Non-breaking: an abandoned run's capacity wait survives an AGC restart](#non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart)
@@ -406,6 +407,23 @@ Where the runner held another run's job, that job was not re-run and the created
 - With no start, the job the worker was created for is re-run as before, unless another worker runs it: then a **Normal** `EvictionRecoveryNoJobStarted` Event names the worker and its runner, and nothing is re-run.
 
 **Rolling back** to `v2.1.0` leaves any waiting entry unread: that version recovers nothing for it and drops it an hour after its wait would have ended.
+
+### Non-breaking: a timed-out job beside a lost one is no longer re-run with it
+
+**Who is affected:** a tenant whose scale-set `RunnerSet` re-runs a job lost to memory or a disruption, in a run where another job was cancelled past its `timeout-minutes` or by a concurrency group, and no job failed on its own.
+Nothing to do.
+
+**What changed.** GitHub lists such a job `cancelled`, as it does the legs a `fail-fast: true` matrix cancels with a failed leg, so the AGC re-ran it with them in one `rerun-failed-jobs`.
+It now reads each cancelled job's check-run annotations, one GitHub call each, and treats a timeout or a concurrency cancel as a job that failed on its own (Q1399).
+
+**What you will see.**
+
+- The lost job is re-run alone, and the timed-out job and the matrix's cancelled legs stay `cancelled`; the run stays red.
+  Re-run the run's failed jobs by hand if you want them, or set `fail-fast: false` on the matrix so it has no legs to cancel.
+- In a private repository whose GitHub App lacks the optional [`Checks: Read`](tenant-onboarding.md#0a-create-the-app-web-ui), nothing changes, and the AGC logs `GitHub would not say why it cancelled the jobs beside a killed one`.
+- A legs-only matrix with no timeout beside it is re-run as before.
+
+**Rolling back** to `v2.1.0` re-runs such a job with the legs again; a waiting re-run's `ownCancels` is ignored by that version.
 
 ### Non-breaking: a pool with failure attribution reissues its attribution certificates once
 

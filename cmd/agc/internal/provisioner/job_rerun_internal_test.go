@@ -33,6 +33,9 @@ type runJob struct {
 	// ended as and fails where one did not succeed.
 	needs []string
 	gate  bool
+	// cancel is the first annotation of the check run of a job cancelled in the attempt it
+	// ran in.
+	cancel string
 }
 
 // jobsAPI fakes one run as GitHub treats it (measured 2026-11-24, the design's M6): each
@@ -71,6 +74,10 @@ type jobsAPI struct {
 	hold chan struct{}
 	// calls is every accepted re-run: "failed-jobs", or a job's runner.
 	calls []string
+	// denyAnnotations refuses every annotations read, as for an App without Checks: Read.
+	denyAnnotations bool
+	// annotationReads is the check run of each annotations read.
+	annotationReads []int
 }
 
 func (a *jobsAPI) failed(i int) bool { return a.jobs[i].failed() }
@@ -166,6 +173,23 @@ func (a *jobsAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case a.gone:
 		w.WriteHeader(http.StatusNotFound)
+	case strings.HasPrefix(path, "/repos/myorg/myrepo/check-runs/") && r.Method == http.MethodGet:
+		id, _ := strconv.Atoi(strings.TrimSuffix(strings.TrimPrefix(path, "/repos/myorg/myrepo/check-runs/"), "/annotations"))
+		a.annotationReads = append(a.annotationReads, id)
+		if a.denyAnnotations {
+			refuse(annotationsDenied)
+			return
+		}
+		jobs := a.jobs
+		if id/1000 != a.attempt {
+			jobs = a.past[id/1000]
+		}
+		// A row of a job its attempt did not run has no annotations (measured 2026-12-15).
+		rows := []map[string]string{}
+		if j := jobs[id%1000]; j.conclusion == "cancelled" && j.cancel != "" && max(j.ranIn, 1) == id/1000 {
+			rows = append(rows, map[string]string{"annotation_level": "failure", "message": j.cancel})
+		}
+		_ = json.NewEncoder(w).Encode(rows)
 	case path == "runs/4242/rerun-failed-jobs" && r.Method == http.MethodPost:
 		if a.running || a.busy {
 			_ = r.Body.Close()
@@ -912,6 +936,21 @@ func TestSiblings_ASecondKillOfTheJobTakesTheEntry(t *testing.T) {
 	assert.Empty(t, readLedger(t, p, target).Pending)
 }
 
+// TestSiblings_ASecondKillKeepsWhatTheEntryRead: the entry a second kill of the job parks
+// in place of the siblings' keeps the cancels of their own already read, since the attempt
+// it is released from carries them unread.
+func TestSiblings_ASecondKillKeepsWhatTheEntryRead(t *testing.T) {
+	p, api, target, clock, _ := siblingsFixture(t, runJob{name: "t", runner: "r-t", conclusion: "cancelled", cancel: timedOutCancel})
+	target.spec.MaxEvictionRetries = 3
+	api.jobs[0].conclusion = "failure"
+	evictScaleSet(p, target, "4242", 3, recoveryCauseOOM, rerunDisruption{key: "pod-a-2", job: "a", workerRunner: "r-a-2", park: true})
+	release(t, p, api, clock, 1)
+	release(t, p, api, clock, 0)
+	assert.Equal(t, []string{"r-a", "r-a-2"}, api.accepted())
+	assert.Equal(t, "cancelled", api.jobs[4].conclusion)
+	assert.Empty(t, readLedger(t, p, target).Pending)
+}
+
 // TestFutileRerun_WhoCancelledIsReadAgain: an attempt that carries cancelled jobs is no
 // cancel on any arm, and a list GitHub fails to serve is asked for again before that is
 // decided.
@@ -1060,6 +1099,102 @@ func TestJobRerun_ACancelledSiblingIsReRunWithTheKilledLeg(t *testing.T) {
 			l := readLedger(t, p, target)
 			assert.Empty(t, l.Pending)
 			assert.Equal(t, 1, l.Reruns["4242"].Count)
+		})
+	}
+}
+
+// The first annotations GitHub writes on a cancelled job's check run (measured on public
+// runs 2026-12-15).
+const (
+	failFastCancel    = `The strategy configuration was canceled because "test.a" failed`
+	timedOutCancel    = "The job has exceeded the maximum execution time of 30m0s"
+	concurrencyCancel = "Canceling since a higher priority waiting request for refs/pull/1/merge-bench exists"
+)
+
+// TestJobRerun_ACancelOfItsOwnIsAnotherFailure: a job GitHub cancelled past its timeout or
+// for a concurrency group is not re-run as a killed leg's fail-fast sibling, so the leg is
+// re-run alone and its siblings stay cancelled with it; where GitHub will not say why, the
+// cancels are siblings.
+func TestJobRerun_ACancelOfItsOwnIsAnotherFailure(t *testing.T) {
+	sibling := runJob{name: "b", runner: "r-b", conclusion: "cancelled", cancel: failFastCancel}
+	for _, tc := range []struct {
+		name  string
+		other runJob
+		deny  bool
+		want  []string
+	}{
+		{"a timeout", runJob{name: "t", runner: "r-t", conclusion: "cancelled", cancel: timedOutCancel}, false, []string{"r-a"}},
+		{"a concurrency group's cancel", runJob{name: "t", runner: "r-t", conclusion: "cancelled", cancel: concurrencyCancel}, false, []string{"r-a"}},
+		{"another sibling", runJob{name: "t", runner: "r-t", conclusion: "cancelled", cancel: failFastCancel}, false, []string{"failed-jobs"}},
+		{"a cancel that names neither", runJob{name: "t", runner: "r-t", conclusion: "cancelled", cancel: "The operation was canceled."}, false, []string{"failed-jobs"}},
+		{"a timeout GitHub will not name", runJob{name: "t", runner: "r-t", conclusion: "cancelled", cancel: timedOutCancel}, true, []string{"failed-jobs"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p, api, target, clock, newP := jobsFixture(t,
+				runJob{name: "a", runner: "r-a", conclusion: "failure"}, sibling, tc.other)
+			api.denyAnnotations = tc.deny
+			parkKill(p, target, "pod-a", "a", "r-a")
+			release(t, p, api, clock, 1)
+			assert.Equal(t, tc.want, api.accepted())
+			reads := []int{1001, 1002}
+			if tc.deny {
+				reads = reads[:1]
+			}
+			assert.Equal(t, reads, api.annotationReads, "one read for each cancel the attempt ran, and none past a refusal")
+			api.conclude()
+			p = newP()
+			require.NoError(t, p.AdoptPendingReruns(context.Background(), target))
+			for range 3 {
+				clock.advance(10 * time.Minute)
+				for _, done := range p.sweepPendingReruns(context.Background()) {
+					<-done
+				}
+			}
+			assert.Equal(t, tc.want, api.accepted(), "the siblings' turn re-runs nothing")
+			assert.Equal(t, reads, api.annotationReads, "a carried row is not read")
+			l := readLedger(t, p, target)
+			assert.Empty(t, l.Pending)
+			assert.Equal(t, 1, l.Reruns["4242"].Count)
+			if tc.want[0] == "r-a" {
+				assert.Equal(t, "cancelled", api.jobs[2].conclusion, "the cancel of its own is not re-run")
+				assert.Equal(t, "cancelled", api.jobs[1].conclusion)
+			}
+		})
+	}
+}
+
+// TestSiblings_ACarriedCancelOfItsOwnIsRemembered: a later attempt lists a cancelled job it
+// did not re-run under a check run with no annotations, so the siblings' turn goes by what
+// the release before it read, across a restart.
+func TestSiblings_ACarriedCancelOfItsOwnIsRemembered(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		cancel string
+		want   []string
+	}{
+		{"a timeout", timedOutCancel, []string{"r-a"}},
+		{"a sibling", failFastCancel, []string{"r-a", "failed-jobs"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p, api, target, clock, newP := jobsFixture(t, matrixJobs("cancelled", "cancelled",
+				runJob{name: "t", runner: "r-t", conclusion: "cancelled", cancel: tc.cancel})...)
+			parkKill(p, target, "pod-a", "a", "r-a")
+			release(t, p, api, clock, 1)
+			require.Equal(t, []string{"r-a"}, api.accepted())
+			reads := len(api.annotationReads)
+			api.conclude()
+			p = newP()
+			require.NoError(t, p.AdoptPendingReruns(context.Background(), target))
+			for range 3 {
+				clock.advance(10 * time.Minute)
+				for _, done := range p.sweepPendingReruns(context.Background()) {
+					<-done
+				}
+				api.conclude()
+			}
+			assert.Equal(t, tc.want, api.accepted())
+			assert.Len(t, api.annotationReads, reads, "a carried row is not read")
+			assert.Empty(t, readLedger(t, p, target).Pending)
 		})
 	}
 }
@@ -1417,7 +1552,7 @@ func TestPlanJobRerun(t *testing.T) {
 		{"no workers", nil, jobs, rerunScopeFailedJobs, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			scope, standing := planJobRerun(tc.workers, tc.jobs, nil)
+			scope, standing := planJobRerun(tc.workers, tc.jobs, nil, nil)
 			assert.Equal(t, tc.wantScope, scope)
 			assert.Equal(t, tc.want, standing)
 		})

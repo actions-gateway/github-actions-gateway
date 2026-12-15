@@ -61,7 +61,11 @@ type pendingRerun struct {
 	// StartedAttempt is one an older AGC wrote.
 	StartedAttempt int    `json:"startedAttempt,omitempty"`
 	StartedJob     string `json:"startedJob,omitempty"`
-	extra          map[string]json.RawMessage
+	// OwnCancels names the jobs a release found GitHub had cancelled on their own account,
+	// a timeout or a concurrency group's, which stay another failure while a later attempt
+	// carries them.
+	OwnCancels []string `json:"ownCancels,omitempty"`
+	extra      map[string]json.RawMessage
 }
 
 // siblingsKey is the disruption that re-runs the jobs GitHub cancelled beside r's last
@@ -81,6 +85,16 @@ func parkRerun(l *rerunLedger, now time.Time, r pendingRerun) bool {
 	key := failureKey(r.RunID, r.Job)
 	if e := l.Pending[key]; e != nil && (len(e.Workers) > 0 || e.StartedAttempt == 0) {
 		return false
+	}
+	// The attempt it is released from carries the run's cancels, so it keeps what was read.
+	for _, e := range l.Pending {
+		if e != nil && e.RunID == r.RunID {
+			for _, name := range e.OwnCancels {
+				if !slices.Contains(r.OwnCancels, name) {
+					r.OwnCancels = append(r.OwnCancels, name)
+				}
+			}
+		}
 	}
 	r.FiredAt = now
 	r.ExpiresAt = now.Add(pendingRerunMaxWait + pendingRerunExpiryGrace)
@@ -306,7 +320,7 @@ func (p *Provisioner) sweepPendingRerun(ctx context.Context, target Target, key 
 		p.recordRerunFailure(target, e.RunID, e.Cause, reason, err)
 	}
 	drop := func() {
-		p.pendingSets.settle(entry, runKey, p.finishPendingRerun(ctx, target, key, e, nil, startedJob{}, log))
+		p.pendingSets.settle(entry, runKey, p.finishPendingRerun(ctx, target, key, e, nil, startedJob{}, nil, log))
 	}
 	expire := func(readErr error) {
 		err := fmt.Errorf("the run did not conclude within %s of the job failing", pendingRerunMaxWait)
@@ -400,7 +414,12 @@ func (p *Provisioner) sweepPendingRerun(ctx context.Context, target Target, key 
 		return nil, false
 	}
 	scope := rerunScopeFailedJobs
-	if siblings && (run.conclusion == runConclusionSuccess || !onlyCancelledLeft(jobs, dependents)) {
+	var own map[int64]bool
+	ownNames := e.OwnCancels
+	if run.conclusion != runConclusionSuccess {
+		own, ownNames = p.ownCancels(rctx, owner, repo, e.RunID, run, jobs, workers, e.OwnCancels, log)
+	}
+	if siblings && (run.conclusion == runConclusionSuccess || !onlyCancelledLeft(jobs, dependents, own)) {
 		log.Info("the jobs cancelled beside a killed one are not re-run: none is left, or another job of the run failed on its own",
 			"runID", e.RunID, "runAttempt", run.attempt, "cause", e.Cause)
 		drop()
@@ -409,7 +428,7 @@ func (p *Provisioner) sweepPendingRerun(ctx context.Context, target Target, key 
 	// A full entry may not list every worker killed, and a run that succeeded is the
 	// futility checks' to withhold.
 	if !siblings && len(e.Workers) > 0 && len(e.Workers) < maxMergedPerAttempt && run.conclusion != runConclusionSuccess {
-		if scope, workers = planJobRerun(workers, jobs, dependents); len(workers) == 0 {
+		if scope, workers = planJobRerun(workers, jobs, dependents, own); len(workers) == 0 {
 			log.Info("no failed job of the run ran on the killed worker's runner; the parked re-run is dropped",
 				"runID", e.RunID, "runAttempt", run.attempt, "job", e.Job, "cause", e.Cause)
 			p.recordRerunWithheld(target, e.RunID, e.Cause, rerunWithheldReasonJobNotFound, fmt.Sprintf("worker pod for run %s was lost to %s, but no failed job of the run's attempt %d ran on that worker's runner, so there is nothing to re-run automatically; if a job was lost, find it in the run's other attempts or in another run and re-run it by hand",
@@ -459,7 +478,7 @@ func (p *Provisioner) sweepPendingRerun(ctx context.Context, target Target, key 
 		}
 		// Dropped only once the release has finished, so a restart mid-release releases
 		// it again and the reservation resumes rather than reserving a second slot.
-		p.pendingSets.settle(entry, runKey, p.finishPendingRerun(context.WithoutCancel(ctx), target, key, e, rest, started, log))
+		p.pendingSets.settle(entry, runKey, p.finishPendingRerun(context.WithoutCancel(ctx), target, key, e, rest, started, ownNames, log))
 	}()
 	return done, true
 }
@@ -493,9 +512,10 @@ func notReRun(workers []killedWorker, jobs []workflowJobSummary, run runState) [
 }
 
 // finishPendingRerun leaves rest parked of the entry at key, e as its turn read it, and
-// records the single-job re-run started. It deletes the entry where rest is empty and
-// started is zero, reporting whether the entry is gone.
-func (p *Provisioner) finishPendingRerun(ctx context.Context, target Target, key string, e pendingRerun, rest []killedWorker, started startedJob, log *slog.Logger) bool {
+// records the single-job re-run started and the cancels it read as on their own account.
+// It deletes the entry where rest is empty and started is zero, reporting whether the
+// entry is gone.
+func (p *Provisioner) finishPendingRerun(ctx context.Context, target Target, key string, e pendingRerun, rest []killedWorker, started startedJob, ownCancels []string, log *slog.Logger) bool {
 	gone := false
 	err := p.updateRerunLedger(ctx, target, func(l *rerunLedger, _ time.Time) bool {
 		r := l.Pending[key]
@@ -520,6 +540,7 @@ func (p *Provisioner) finishPendingRerun(ctx context.Context, target Target, key
 		if started.attempt > 0 {
 			r.StartedAttempt, r.StartedJob = started.attempt, started.job
 		}
+		r.OwnCancels = ownCancels
 		return true
 	})
 	if err != nil {

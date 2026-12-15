@@ -67,12 +67,12 @@ func (w killedWorker) find(jobs []workflowJobSummary) (job workflowJobSummary, f
 // unread or empty one, a worker matched by a name that does not name one job or names one
 // that did not fail (another runner took it), or a worker whose runner is not listed
 // beside a job that failed with no runner named, which may be its job. dependents, the
-// red dependents of a job re-run before, are no other failure.
+// red dependents of a job re-run before, are no other failure, and own, the cancels
+// ownCancels found, are.
 //
 // rerun-failed-jobs takes the cancelled jobs too, which are a fail-fast matrix's siblings
-// of a killed leg. The list spells a job past its own timeout the same way, and that one
-// is re-run with them.
-func planJobRerun(workers []killedWorker, jobs []workflowJobSummary, dependents map[int64]bool) (scope string, standing []killedWorker) {
+// of a killed leg, and one own leaves out may be a timeout it cannot tell from them.
+func planJobRerun(workers []killedWorker, jobs []workflowJobSummary, dependents, own map[int64]bool) (scope string, standing []killedWorker) {
 	if len(jobs) == 0 || len(workers) == 0 {
 		return rerunScopeFailedJobs, workers
 	}
@@ -89,33 +89,80 @@ func planJobRerun(workers []killedWorker, jobs []workflowJobSummary, dependents 
 			standing = append(standing, w)
 		}
 	}
-	if anotherFailed(jobs, killed, dependents) {
+	if anotherFailed(jobs, killed, dependents, own) {
 		return rerunScopeJob, standing
 	}
 	return rerunScopeFailedJobs, standing
 }
 
 // anotherFailed reports whether a job of the attempt failed that is neither killed, a red
-// dependent nor cancelled.
-func anotherFailed(jobs []workflowJobSummary, killed, dependents map[int64]bool) bool {
+// dependent nor a cancel own leaves out.
+func anotherFailed(jobs []workflowJobSummary, killed, dependents, own map[int64]bool) bool {
 	return slices.ContainsFunc(jobs, func(j workflowJobSummary) bool {
-		return j.failed() && j.Conclusion != runConclusionCancelled && !killed[j.ID] && !dependents[j.ID]
+		return j.failed() && (j.Conclusion != runConclusionCancelled || own[j.ID]) && !killed[j.ID] && !dependents[j.ID]
 	})
 }
 
 // onlyCancelledLeft reports whether what a run needs re-run is its cancelled jobs and their
 // red dependents.
-func onlyCancelledLeft(jobs []workflowJobSummary, dependents map[int64]bool) bool {
-	return cancelledBeside(jobs, nil) && !anotherFailed(jobs, nil, dependents)
+func onlyCancelledLeft(jobs []workflowJobSummary, dependents, own map[int64]bool) bool {
+	return cancelledBeside(jobs, nil) && !anotherFailed(jobs, nil, dependents, own)
 }
 
 // cancelledBeside reports whether GitHub cancelled a job that ran on none of workers.
 func cancelledBeside(jobs []workflowJobSummary, workers []killedWorker) bool {
 	return slices.ContainsFunc(jobs, func(j workflowJobSummary) bool {
-		return j.Conclusion == runConclusionCancelled && !slices.ContainsFunc(workers, func(w killedWorker) bool {
-			return w.Runner == j.RunnerName && w.Runner != "" || w.Runner == "" && w.Job == j.Name
-		})
+		return j.Conclusion == runConclusionCancelled && !ranOnOneOf(j, workers)
 	})
+}
+
+func ranOnOneOf(j workflowJobSummary, workers []killedWorker) bool {
+	return slices.ContainsFunc(workers, func(w killedWorker) bool {
+		return w.Runner == j.RunnerName && w.Runner != "" || w.Runner == "" && w.Job == j.Name
+	})
+}
+
+// ownCancels returns the IDs of the latest attempt's jobs that GitHub cancelled on their
+// own account, past their timeout-minutes or for a concurrency group, rather than as a
+// fail-fast matrix's siblings, and their names with known's. A job the attempt ran is read
+// from its check run; one it carried counts where known names it, since a carried row's
+// check run has no annotations. A cancel left unread, for want of Checks: Read or of time,
+// is a sibling, as is one whose annotations name neither cause.
+func (p *Provisioner) ownCancels(ctx context.Context, owner, repo, runID string, run runState, jobs []workflowJobSummary, workers []killedWorker, known []string, log *slog.Logger) (map[int64]bool, []string) {
+	own := map[int64]bool{}
+	names := slices.DeleteFunc(slices.Clone(known), func(name string) bool {
+		return slices.ContainsFunc(jobs, func(j workflowJobSummary) bool { return j.Name == name && !j.carried(run) })
+	})
+	for _, j := range jobs {
+		if j.Conclusion != runConclusionCancelled || ranOnOneOf(j, workers) {
+			continue
+		}
+		if j.carried(run) {
+			own[j.ID] = slices.Contains(names, j.Name)
+			continue
+		}
+		if ctx.Err() != nil {
+			log.Warn("ran out of time to read why GitHub cancelled the jobs beside a killed one; those left unread are re-run as a fail-fast matrix's",
+				"runID", runID, "runAttempt", run.attempt)
+			return own, names
+		}
+		cause, err := p.cancelCauseOf(ctx, owner, repo, j.ID)
+		switch {
+		case errors.Is(err, errAnnotationsDenied), errors.Is(err, errAnnotationsLimited):
+			log.Info("GitHub would not say why it cancelled the jobs beside a killed one, so they are re-run as a fail-fast matrix's; grant the GitHub App Checks: Read to keep a timed-out job out of that re-run",
+				"runID", runID, "runAttempt", run.attempt, "error", err)
+			return own, names
+		case err != nil:
+			log.Warn("could not read why GitHub cancelled a job beside a killed one; it is re-run as a fail-fast matrix's",
+				"runID", runID, "jobID", j.ID, "error", err)
+		case cause != cancelUnexplained:
+			own[j.ID] = true
+			if !slices.Contains(names, j.Name) && len(names) < maxMergedPerAttempt {
+				names = append(names, j.Name)
+			}
+		}
+	}
+	return own, names
 }
 
 // startedJob is an accepted single-job re-run: the attempt GitHub started for it, and the
