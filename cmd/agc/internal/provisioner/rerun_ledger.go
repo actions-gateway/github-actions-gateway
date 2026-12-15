@@ -163,8 +163,9 @@ var (
 	pendingRerunNames = []string{"expiresAt", "firedAt", "cause", "repository", "runID", "job", "disruption",
 		"failedAttempt", "workers", "startedAttempt", "startedJob"}
 	killedWorkerNames  = []string{"job", "runner", "disruption"}
-	abandonedWaitNames = []string{"expiresAt", "abandonedAt", "repository", "disruption", "job", "failedAttempt"}
-	unstartedNames     = []string{"expiresAt", "disruptedAt", "cause", "disruption", "repository", "runID", "job",
+	abandonedWaitNames = []string{"expiresAt", "abandonedAt", "repository", "disruption", "job", "failedAttempt",
+		"requests"}
+	unstartedNames = []string{"expiresAt", "disruptedAt", "cause", "disruption", "repository", "runID", "job",
 		"assignedAt", "ownLimit"}
 )
 
@@ -427,6 +428,9 @@ type rerunDisruption struct {
 	// the ledger's pending map in the same write, and the recovery returns once the slot
 	// is held instead of re-running (pending_rerun.go).
 	park bool
+	// needs is an abandoned worker's placementRequests, nil where unknown: its run's
+	// wait is released only by a worker placed with at least as much.
+	needs corev1.ResourceList
 }
 
 // Reservation outcomes, in the order reserveScaleSetRerun tests them.

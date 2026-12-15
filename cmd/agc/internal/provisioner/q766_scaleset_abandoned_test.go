@@ -161,10 +161,11 @@ func TestQ766_ReapedPendingScaleSetWorker_ForceCancelsThenRerunsOnCapacity(t *te
 		f.m.AbandonedRunForceCancels.WithLabelValues("team-a", "gpu", "cancelled")),
 		"the force-cancel is attributed to the scale-set tier, so an operator can tell the two apart")
 
-	// Capacity returns: a worker pod of the same owner binds after the abandonment.
+	// Capacity returns: a worker pod of the same owner and size binds after the abandonment.
 	f.clock = f.clock.Add(time.Minute)
 	bound := workerPod("bound", "gpu", f.clock)
 	bound.Namespace = "team-a"
+	bound.Spec = reapedPendingWorker("runner-gpu-job1").Spec
 	require.NoError(t, f.fc.Create(ctx, bound))
 	f.clock = f.clock.Add(time.Minute)
 

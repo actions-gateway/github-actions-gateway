@@ -30,6 +30,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Non-breaking: an abandoned run's capacity wait survives an AGC restart](#non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart)
   - [Non-breaking: a worker preempted or evicted before it started has its run cancelled, then re-run](#non-breaking-a-worker-preempted-or-evicted-before-it-started-has-its-run-cancelled-then-re-run)
   - [Non-breaking: a worker that never started no longer force-cancels a run the AGC could not read](#non-breaking-a-worker-that-never-started-no-longer-force-cancels-a-run-the-agc-could-not-read)
+  - [Non-breaking: an abandoned run waits for a worker at least as large as its own](#non-breaking-an-abandoned-run-waits-for-a-worker-at-least-as-large-as-its-own)
   - [Action required before v2.0.0: v2 is the storage version, and stored objects need rewriting](#action-required-before-v200-v2-is-the-storage-version-and-stored-objects-need-rewriting)
   - [Action required before v2.0.0: a Classic RunnerSet now runs on the scale-set protocol](#action-required-before-v200-a-classic-runnerset-now-runs-on-the-scale-set-protocol)
   - [Action required at v2.0.0: remove the CRDs' conversion webhook before applying them](#action-required-at-v200-remove-the-crds-conversion-webhook-before-applying-them)
@@ -470,6 +471,22 @@ On the one run measured, GitHub cancelled neither a job left this way nor its ru
 If the job is still queued once the run's other jobs finish, cancel the run and re-run its failed jobs.
 
 **Rolling back** returns these runs to being force-cancelled without the check.
+
+### Non-breaking: an abandoned run waits for a worker at least as large as its own
+
+**Who is affected:** scale-set `RunnerSet`s whose workers differ in size, from a per-job memory floor an out-of-memory retry raised, or a resolved size that changed since the run was abandoned.
+Nothing to do at upgrade time.
+
+**What changed.** A run the AGC force-cancelled because its worker was never placed was re-run as soon as any worker of the set was placed.
+A worker smaller than the one that could not be placed proves nothing about room for it, so a job whose raised memory fits no node was re-run into the same `Pending` wait until its budget was spent (Q1388).
+The wait now records the abandoned worker's CPU and memory requests and is released only by a worker requesting at least as much of each.
+
+**What you will see.** On a set whose workers are one size, nothing changes.
+On one whose workers differ, a run whose worker was the largest waits for a worker as large or for the 30-minute expiry, then gets `AbandonedRunRerunExpired`, which now names the requests no placed worker reached, and needs a re-run by hand; that includes a cluster that was only full, where the old rule would have re-run it on the first placement.
+A worker removed unschedulable while requesting the memory an out-of-memory retry raised also emits a Warning `RaisedMemoryUnplaced` Event naming the raise and `spec.sizing.maxRequests.memory`.
+A wait an older AGC parked carries no requests and is released by any placement, as before.
+
+**Rolling back** keeps the recorded requests in the ledger and ignores them, so waits return to any-placement release.
 
 ### Action required before `v2.0.0`: `v2` is the storage version, and stored objects need rewriting
 
