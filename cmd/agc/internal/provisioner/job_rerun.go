@@ -209,6 +209,32 @@ func redDependents(job string, run runState, before, now []workflowJobSummary) m
 	return ids
 }
 
+// addCarriedDependents adds to dependents each job of now that run's attempt carried red
+// under a name known gives, as an earlier release of the entry found it, where the name is
+// one row of now. The attempts since were the entry's own calls, which ran none of them.
+func addCarriedDependents(dependents map[int64]bool, run runState, now []workflowJobSummary, known []string) {
+	if dependents == nil {
+		return
+	}
+	for _, j := range now {
+		if j.carried(run) && j.Conclusion == runConclusionFailure && slices.Contains(known, j.Name) &&
+			!slices.ContainsFunc(now, func(o workflowJobSummary) bool { return o.Name == j.Name && o.ID != j.ID }) {
+			dependents[j.ID] = true
+		}
+	}
+}
+
+// namesOf returns the names of the jobs of now that ids holds, up to maxMergedPerAttempt.
+func namesOf(ids map[int64]bool, now []workflowJobSummary) []string {
+	var names []string
+	for _, j := range now {
+		if ids[j.ID] && len(names) < maxMergedPerAttempt {
+			names = append(names, j.Name)
+		}
+	}
+	return names
+}
+
 // rerunJob re-runs the job d's worker ran, by its ID in attempt, the run's latest. GitHub
 // re-runs the job's dependents with it, whether or not they had failed.
 func (p *Provisioner) rerunJob(ctx context.Context, owner, repo, runID string, attempt int, d rerunDisruption, log *slog.Logger) error {

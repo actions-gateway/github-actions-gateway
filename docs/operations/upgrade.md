@@ -26,6 +26,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Non-breaking: a disruption re-run takes the disrupted job, not every failed job of its run](#non-breaking-a-disruption-re-run-takes-the-disrupted-job-not-every-failed-job-of-its-run)
   - [Non-breaking: a disruption before its worker's job start waits for the start](#non-breaking-a-disruption-before-its-workers-job-start-waits-for-the-start)
   - [Non-breaking: a timed-out job beside a lost one is no longer re-run with it](#non-breaking-a-timed-out-job-beside-a-lost-one-is-no-longer-re-run-with-it)
+  - [Non-breaking: two fail-fast matrices that each lost a leg behind a reporting job are recovered on a third slot](#non-breaking-two-fail-fast-matrices-that-each-lost-a-leg-behind-a-reporting-job-are-recovered-on-a-third-slot)
   - [Non-breaking: a pool with failure attribution reissues its attribution certificates once](#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once)
   - [Non-breaking: a direct-egress gateway's GitHub rule moves to its own NetworkPolicy](#non-breaking-a-direct-egress-gateways-github-rule-moves-to-its-own-networkpolicy)
   - [Non-breaking: an abandoned run's capacity wait survives an AGC restart](#non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart)
@@ -424,6 +425,23 @@ It now reads each cancelled job's check-run annotations, one GitHub call each, a
 - A legs-only matrix with no timeout beside it is re-run as before.
 
 **Rolling back** to `v2.1.0` re-runs such a job with the legs again; a waiting re-run's `ownCancels` is ignored by that version.
+
+### Non-breaking: two fail-fast matrices that each lost a leg behind a reporting job are recovered on a third slot
+
+**Who is affected:** a tenant whose run holds two matrices under GitHub's default `fail-fast: true`, each with a job that reports on it (`if: always()`, red when one it needs is), where each matrix lost a leg to memory or a disruption.
+
+**What changed.** The AGC re-ran each lost leg alone and then dropped the matrices' cancelled legs with only a log line, because the second leg's attempt still carried the first reporting job red (Q1404).
+It now remembers which red jobs were the reporting jobs of a leg it re-ran, so a third attempt re-runs every cancelled leg with both reporting jobs.
+
+**What you will see.** It depends on `maxEvictionRetries`, since the run takes three slots:
+
+- **At 2, the default:** both lost legs are re-run, and the cancelled legs stay cancelled, as before, but now with a **Warning** `EvictionRetriesExhausted` Event naming them, and a count on `actions_gateway_eviction_retries_exhausted_total`, in place of a log line.
+  Re-run the run's failed jobs by hand, or raise the budget to 3.
+- **At 3 or more:** the third attempt re-runs the cancelled legs and both reporting jobs, and the run can end green.
+
+A reporting job red for its own reason in both attempts it ran is re-run once more, as a single matrix's already is.
+
+**Rolling back** to `v2.1.0` drops the cancelled legs again; a waiting re-run's `dependents` is ignored by that version.
 
 ### Non-breaking: a pool with failure attribution reissues its attribution certificates once
 

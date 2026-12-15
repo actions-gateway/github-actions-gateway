@@ -874,6 +874,8 @@ A single-job re-run tells what the list does not: GitHub runs the job, its `need
 So the entry records the attempt its accepted call started and the display name of the job it re-ran (`startedAttempt`, `startedJob`), and a release whose latest attempt is that one also lists the attempt before.
 A job is a **red dependent** where that attempt ran it, it is not the job called, it ended `failure` there and in the attempt before, and its name is one row of each list.
 It is not another failure, so a run whose only other failure is an aggregate is recovered in two attempts: the killed job and the aggregate, then every other killed job and every cancelled one with the aggregate again.
+The entry keeps the names of the red dependents its release found (`dependents`), and the next release counts a job of one of those names as a dependent too while its attempt carries it red under a name of one row (Q1404).
+A release in an attempt somebody else started computes no dependents, so the names are dropped there and a red job that attempt carried is another failure again.
 
 | Attempt 1 | Attempt 2, re-running `a` and `gate` | Attempt 3 | Slots |
 |---|---|---|---|
@@ -881,6 +883,9 @@ It is not another failure, so a run whose only other failure is an aggregate is 
 | `a`, `b` and `c` killed, `gate` red | `a` passes, `gate` red again | `b`, `c` and `gate` | 2 |
 | `a` killed, siblings cancelled, `gate` and `lint` red | `a` passes, `gate` red again, `lint` carried | None: `lint` failed on its own | 1 |
 | `a` killed, siblings cancelled, `gate` red | `a` fails again | None: `a` failed on its own | 1 |
+
+Two fail-fast matrices that each lost a leg behind an aggregate of their own take a third attempt and a third slot: `a` and `gate`, then `x` and `gatex` while `gate` is carried red, then every cancelled leg with both aggregates.
+At the default `maxEvictionRetries` of 2 the third attempt is refused, and the run ends as `EvictionRetriesExhausted` naming the siblings; raise it to 3 to recover it.
 
 **Red in both attempts is what keeps a genuine failure out.** A `deploy` that needs the killed `build` is skipped in attempt 1, and red in attempt 2 for its own reason; it is a dependent and it is not re-run.
 One red in both, such as a cleanup job with a bug, is re-run once more; nothing in the list says why a job failed.
@@ -894,8 +899,6 @@ What loses that turn, where a killed job still parked goes one at a time instead
 
 - A restart between GitHub accepting the call and the record of it, or a call whose response is lost.
   The ledger holds what GAG meant to call, not that the attempt was its own, and after a person's `rerun-failed-jobs` every red job would read as a dependent.
-- A red job that reports on another matrix.
-  Of two fail-fast matrices with a killed leg and an aggregate each, the second leg's attempt carries the first aggregate, which is then another failure, so the siblings of both stay cancelled (Q1404).
 - A killed job no red job needs, handled before the leg whose aggregate is red.
   It takes a slot and shows no dependent, so the leg and the siblings then need two more; the other order recovers all three on two.
 - A list GitHub refuses, or two jobs of the called job's name, since the dependents are then unknown.
