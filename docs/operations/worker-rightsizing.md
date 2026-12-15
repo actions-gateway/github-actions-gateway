@@ -177,10 +177,12 @@ Five things follow:
 - **A job that reports on the others** (`if: always()`, red when one it needs is) costs the rest of the run a second attempt and slot, because GitHub's job list does not say what needs what.
   The first killed job is re-run with it; where it is red again and nothing else failed, the other killed jobs and the cancelled ones are then re-run together (Q1401).
 - **A cancelled job is re-run with the killed one where no other job failed**, such as the unfinished legs that GitHub's default `fail-fast: true` cancels with a killed leg.
-  GitHub's job list spells a job past its `timeout-minutes` the same way, and one a concurrency group cancelled, so those are re-run too.
+  GitHub's job list spells a job past its `timeout-minutes` the same way, and one a concurrency group cancelled, so the AGC reads each cancelled job's annotations and counts those two as jobs that failed on their own: the killed job is re-run alone, and the matrix's legs stay cancelled with them (Q1399).
+  Where the GitHub App lacks the optional [`Checks: Read`](tenant-onboarding.md#0a-create-the-app-web-ui) in a private repository, the AGC cannot tell them apart, and re-runs them with the legs.
   A run GitHub itself concludes `cancelled`, as it can one holding a failure and a timeout, is not re-run at all (`run_cancelled`), unless the attempt only carries cancelled jobs from an earlier one.
   Behind a job that reports on the matrix the cancelled legs are re-run in a second attempt, which needs `maxEvictionRetries` of at least 2, the default; at 1 they get `EvictionRetriesExhausted`.
-  It needs one more for each other killed job re-run before the matrix's leg, and two matrices that each lost a leg and have a reporting job each keep their cancelled legs.
+  It needs one more for each other killed job re-run before the matrix's leg.
+  Two matrices that each lost a leg and have a reporting job each need a third attempt: at the default `maxEvictionRetries` of 2 their cancelled legs stay cancelled and the run gets `EvictionRetriesExhausted` naming them, and at 3 the run is recovered (Q1404).
   Where another job failed on its own they are not re-run: re-run the run's failed jobs by hand, or set `fail-fast: false` on a matrix whose legs outgrow their memory.
 
 Every failed job is re-run, as a disruption's recovery does, where the AGC cannot tell which jobs were killed: GitHub's job list cannot be read, the worker's pod names no runner and its job name is not unique, a disruption recovery is re-running the same attempt, or 16 or more workers of one attempt were killed.

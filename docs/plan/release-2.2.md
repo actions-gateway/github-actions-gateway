@@ -40,8 +40,8 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 | Q1255 | Make `increase()`-based alerts see a lazily created counter's first count | `2.2-gate` | ✅ landed: measured on promtool 3.17.0, six rules missed a new series' first count; promtool cases in `deploy/monitoring/tests/` now pin each one |
 | Q1481 | A failed run or jobs read lets the abandoned force-cancel go ahead | rides | ✅ landed: a failed read withholds the cancel as `run_unread`, and the job stays queued at GitHub |
 | Q1431 | `FlakyJobDetected` names a run with no repository | rides | ✅ landed: the Event names the run's `owner/repo`, and the completion log lines carry a `repository` field |
-| [Q1399](../queue/Q1399.md) | Tell a kill's fail-fast siblings from a timed-out job | rides | 🔲 open; needs `Checks: read`, optional for the App |
-| [Q1404](../queue/Q1404.md) | Recover two fail-fast matrices that each lost a leg behind a gate | rides | 🔲 open |
+| Q1399 | Tell a kill's fail-fast siblings from a timed-out job | rides | ✅ landed: a cancel annotated as a timeout or a concurrency cancel is another failure; without `Checks: read`, the cancels are siblings as before |
+| Q1404 | Recover two fail-fast matrices that each lost a leg behind a gate | rides | ✅ landed: the parked entry keeps the red dependents each release found; three slots, so the default budget of 2 ends in `EvictionRetriesExhausted` |
 | [Q1388](../queue/Q1388.md) | An out-of-memory raise no node can hold spends the run's whole budget | rides | 🔲 open; operators have a workaround in `maxRequests.memory` |
 | [Q1408](../queue/Q1408.md) | Re-run a job killed at the limit all pods share, with no tenant cause | rides | 🔲 blocked on `v2.1.0` and a dogfood reproduction of its own |
 | Q1468 | Count an out-of-memory kill whose reason wait expires | rides | ✅ landed: `actions_gateway_oom_reason_waits_total{outcome="expired"}`, and a log line naming the pod |
