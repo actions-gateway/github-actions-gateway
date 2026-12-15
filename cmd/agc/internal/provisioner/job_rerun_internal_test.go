@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -934,6 +935,44 @@ func TestSiblings_ASecondKillOfTheJobTakesTheEntry(t *testing.T) {
 	release(t, p, api, clock, 1)
 	assert.Equal(t, []string{"r-a", "r-a-2", "failed-jobs"}, api.accepted())
 	assert.Empty(t, readLedger(t, p, target).Pending)
+}
+
+// TestOwnCancels_AStoredNameOutlivesAnUnreadCancel: a carried row listed after a cancel
+// whose read GitHub refuses, or that the budget leaves unread, still counts by its stored
+// name.
+func TestOwnCancels_AStoredNameOutlivesAnUnreadCancel(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		deny  bool
+		spent bool
+	}{
+		{name: "read"},
+		{name: "refused", deny: true},
+		{name: "out of time", spent: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p, api, _, _, _ := jobsFixture(t, runJob{name: "a", runner: "r-a", conclusion: "failure"})
+			api.denyAnnotations = tc.deny
+			ctx := context.Background()
+			if tc.spent {
+				var cancel context.CancelFunc
+				ctx, cancel = context.WithCancel(ctx)
+				cancel()
+			}
+			start := time.Now().Add(-time.Hour)
+			run := runState{status: "completed", conclusion: "failure", attempt: 2, startedAt: start}
+			jobs := []workflowJobSummary{
+				{ID: 2000, Name: "a", Conclusion: "failure", RunnerName: "r-a", RunAttempt: 2, CompletedAt: start.Add(time.Minute)},
+				{ID: 2001, Name: "fresh", Conclusion: "cancelled", RunnerName: "r-f", RunAttempt: 2, CompletedAt: start.Add(time.Minute)},
+				{ID: 2002, Name: "t", Conclusion: "cancelled", RunnerName: "r-t", RunAttempt: 2, CompletedAt: start.Add(-time.Hour)},
+			}
+			own, names := p.ownCancels(ctx, "myorg", "myrepo", "4242", run, jobs,
+				[]killedWorker{{Job: "a", Runner: "r-a"}}, []string{"t"}, slog.Default())
+			assert.True(t, own[2002], "the carried stored timeout is another failure")
+			assert.False(t, own[2001])
+			assert.Equal(t, []string{"t"}, names)
+		})
+	}
 }
 
 // TestSiblings_ASecondKillKeepsWhatTheEntryRead: the entry a second kill of the job parks

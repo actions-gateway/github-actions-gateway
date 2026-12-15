@@ -133,6 +133,8 @@ func (p *Provisioner) ownCancels(ctx context.Context, owner, repo, runID string,
 	names := slices.DeleteFunc(slices.Clone(known), func(name string) bool {
 		return slices.ContainsFunc(jobs, func(j workflowJobSummary) bool { return j.Name == name && !j.carried(run) })
 	})
+	// A refusal or a spent budget stops the reads, and the carried rows are still compared.
+	stopped := false
 	for _, j := range jobs {
 		if j.Conclusion != runConclusionCancelled || ranOnOneOf(j, workers) {
 			continue
@@ -141,17 +143,21 @@ func (p *Provisioner) ownCancels(ctx context.Context, owner, repo, runID string,
 			own[j.ID] = slices.Contains(names, j.Name)
 			continue
 		}
+		if stopped {
+			continue
+		}
 		if ctx.Err() != nil {
 			log.Warn("ran out of time to read why GitHub cancelled the jobs beside a killed one; those left unread are re-run as a fail-fast matrix's",
 				"runID", runID, "runAttempt", run.attempt)
-			return own, names
+			stopped = true
+			continue
 		}
 		cause, err := p.cancelCauseOf(ctx, owner, repo, j.ID)
 		switch {
 		case errors.Is(err, errAnnotationsDenied), errors.Is(err, errAnnotationsLimited):
 			log.Info("GitHub would not say why it cancelled the jobs beside a killed one, so they are re-run as a fail-fast matrix's; grant the GitHub App Checks: Read to keep a timed-out job out of that re-run",
 				"runID", runID, "runAttempt", run.attempt, "error", err)
-			return own, names
+			stopped = true
 		case err != nil:
 			log.Warn("could not read why GitHub cancelled a job beside a killed one; it is re-run as a fail-fast matrix's",
 				"runID", runID, "jobID", j.ID, "error", err)
