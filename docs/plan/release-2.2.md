@@ -74,6 +74,7 @@ Read from dogfood's Cloud Logging on 2026-12-14, read-only, over the 30 days fro
 
 Q1429's release finds a job by its runner's name, which covers the same-run case once a re-run is parked on the right run; the other-run case, and a worker whose created-for job runs on another worker, needed the start.
 A move of the parked re-run and its budget slot when the start arrived was the first design, and was not built: it refunds one run and charges another across two ledger writes, racing the first run's release.
+The wait is 5 minutes, about six times the slowest start measured, leaving room for a listener reconnecting or a queue backlog the quiet month never produced, and under the 10 minutes a lost job takes to conclude, so it delays only the fallback for a start that never comes.
 Waiting for the start charges one run once, and delays nothing, because the re-run is parked until its run concludes, and GitHub concluded a killed job about 10 minutes after it started ([measured](q555-automatic-recovery-design.md#readings-from-the-binpack-turn-up-2026-11-24) on three kills).
 
 ### Q1427 and Q1428

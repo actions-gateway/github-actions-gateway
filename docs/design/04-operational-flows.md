@@ -486,8 +486,11 @@ A drained pod is usually gone by then, so the match is by runner, never by pod.
 The recovery claim records the started job, so the orphaned-worker scan and flaky-job detection stop treating the job the worker was created for as recovered.
 A start handled before the disruption was recorded is kept in memory for 10 minutes and applied at once; each side checks for the other after its own write, and deleting the entry decides which of them recovers it.
 
-The wait is 5 minutes from the disruption.
-A start reached the AGC 0 to 46 seconds after its job started, and GitHub concludes a job whose runner it lost about 10 minutes after the job started, so the wait delays no re-run: the re-run is parked until its run concludes anyway.
+The wait is 5 minutes from the disruption, or from this process's first scan of the set where that is later, because a restarted AGC scans before its listener has polled the start.
+It ends 35 minutes after the disruption whatever the scan, inside the hour the ledger keeps the entry, so it never ends in a silent prune.
+Five minutes is about six times the slowest start measured, 46 seconds after its job started (41 starts, 2026-11-18 to 2026-12-13), which leaves room for a listener reconnecting or a backlog in its queue that the quiet month never produced.
+It is also under the 10 minutes GitHub took to conclude a job whose runner it lost, so neither the start's re-run nor the fallback's is delayed: either is parked until its run concludes, and a run that concludes during the wait is released on the sweep after the start.
+A longer wait would delay only the fallback, and a shorter one would turn a late start into the old created-for recovery.
 
 | After the wait | What happens |
 |---|---|
@@ -498,7 +501,7 @@ A start reached the AGC 0 to 46 seconds after its job started, and GitHub conclu
 
 The out-of-memory class keeps [its own wait](#out-of-memory-under-right-sizing-the-first-retry-class-scale-set-q1183), which holds the pod rather than the ledger because it raises the job's limit before it parks.
 A worker whose pod names no runner, and a worker whose container never ran, are recovered at once as before.
-An AGC that restarts during the wait keeps the entry, and the wait ends on time; a start it never reads, because it arrived while no AGC was polling and was not redelivered, ends as if none came.
+An AGC that restarts during the wait keeps the entry and resolves it on the start or the wait's end; a start it never reads, because it arrived while no AGC was polling and was not redelivered, ends as if none came.
 An AGC from before this change keeps the entry it does not know and drops it an hour after the wait would have ended, with no Event.
 
 #### Which disruptions are recovered, and which are not

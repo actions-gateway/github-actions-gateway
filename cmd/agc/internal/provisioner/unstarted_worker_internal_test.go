@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -205,16 +206,125 @@ func TestUnstartedWorker_NoStartBesideAJobHeldElsewhereIsReported(t *testing.T) 
 
 func TestUnstartedWorker_NoStartRecoversTheJobItWasCreatedFor(t *testing.T) {
 	ctx := context.Background()
-	p, target, _, _, paths := recoveryFixture(t, evicted(mintedWorker("job-a", "myorg/repo-a", "111")))
+	p, target, _, rerunCount, paths := recoveryFixture(t, evicted(mintedWorker("job-a", "myorg/repo-a", "111")))
 
 	done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 	require.NoError(t, err)
 	releaseRecovery(t, ctx, p, done)
 	endStartWaits(t, ctx, p)
+	endStartWaits(t, ctx, p)
 
 	assert.Equal(t, []string{"/repos/myorg/repo-a/actions/runs/111/rerun-failed-jobs"}, reruns(paths))
+	assert.Equal(t, int64(1), rerunCount.Load())
 	assert.Equal(t, map[string]int{"111": 1}, rerunCounts(t, ctx, p, target))
 	assert.NotContains(t, target.events, "EvictionRecoveryNoJobStarted")
+}
+
+// TestUnstartedWorker_ARunConcludedDuringTheWaitIsReRunOnce: the fixture's runs read as
+// concluded from the first read, so the start finds its run concluded already and the
+// parked re-run is released on the next sweep, once, with no wait of its own.
+func TestUnstartedWorker_ARunConcludedDuringTheWaitIsReRunOnce(t *testing.T) {
+	ctx := context.Background()
+	p, target, _, rerunCount, paths := recoveryFixture(t, evicted(mintedWorker("job-a", "myorg/repo-a", "111")))
+
+	done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
+	require.NoError(t, err)
+	releaseRecovery(t, ctx, p, done)
+	p.now = func() time.Time { return time.Now().Add(unstartedWait - time.Minute) }
+	started, err := p.markScaleSetJobStarted(ctx, target, startOfJobX())
+	require.NoError(t, err)
+	releaseRecovery(t, ctx, p, started)
+	assert.Equal(t, []string{"/repos/myorg/repo-x/actions/runs/999/rerun-failed-jobs"}, reruns(paths))
+
+	endStartWaits(t, ctx, p)
+	endStartWaits(t, ctx, p)
+	assert.Equal(t, int64(1), rerunCount.Load(), "the wait's end and later sweeps re-run nothing more")
+	assert.Equal(t, map[string]int{"999": 1}, rerunCounts(t, ctx, p, target))
+}
+
+// restarted is a second AGC process over p's cluster and GitHub, with its own clock.
+func restarted(p *Provisioner, clock *atomic.Int64) *Provisioner {
+	q := NewProvisioner(p.Client, p.Metrics, nil)
+	q.TokenFunc, q.GitHubAPIURL, q.HTTPClient = p.TokenFunc, p.GitHubAPIURL, p.HTTPClient
+	q.now = func() time.Time { return time.Unix(0, clock.Load()) }
+	return q
+}
+
+// sweepTwice ends what is due in p's sweep, then releases the re-runs that parked.
+func sweepTwice(t *testing.T, ctx context.Context, p *Provisioner) {
+	t.Helper()
+	for _, ended := range p.sweepPendingReruns(ctx) {
+		<-ended
+	}
+	releaseRecovery(t, ctx, p, closedChan())
+}
+
+func TestUnstartedWorker_AWaitSurvivesARestartAndTakesItsStart(t *testing.T) {
+	ctx := context.Background()
+	first, target, _, rerunCount, paths := recoveryFixture(t, evicted(mintedWorker("job-a", "myorg/repo-a", "111")))
+	done, err := first.RecoverEvictedScaleSetWorkers(ctx, target)
+	require.NoError(t, err)
+	releaseRecovery(t, ctx, first, done)
+
+	var clock atomic.Int64
+	clock.Store(time.Now().UnixNano())
+	p := restarted(first, &clock)
+	require.NoError(t, p.AdoptPendingReruns(ctx, target))
+	started, err := p.markScaleSetJobStarted(ctx, target, startOfJobX())
+	require.NoError(t, err)
+	releaseRecovery(t, ctx, p, started)
+
+	assert.Equal(t, []string{"/repos/myorg/repo-x/actions/runs/999/rerun-failed-jobs"}, reruns(paths))
+	assert.Equal(t, int64(1), rerunCount.Load())
+	assert.Equal(t, map[string]int{"999": 1}, rerunCounts(t, ctx, p, target))
+}
+
+// TestUnstartedWorker_ARestartedAGCWaitsFromItsFirstScan: an AGC back after the wait would
+// have ended gives its listener the wait again before falling back.
+func TestUnstartedWorker_ARestartedAGCWaitsFromItsFirstScan(t *testing.T) {
+	ctx := context.Background()
+	first, target, _, rerunCount, paths := recoveryFixture(t, evicted(mintedWorker("job-a", "myorg/repo-a", "111")))
+	done, err := first.RecoverEvictedScaleSetWorkers(ctx, target)
+	require.NoError(t, err)
+	releaseRecovery(t, ctx, first, done)
+
+	var clock atomic.Int64
+	clock.Store(time.Now().Add(unstartedWait + time.Minute).UnixNano())
+	p := restarted(first, &clock)
+	require.NoError(t, p.AdoptPendingReruns(ctx, target))
+	scan, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
+	require.NoError(t, err)
+	<-scan
+	sweepTwice(t, ctx, p)
+	assert.Empty(t, reruns(paths), "the wait counts from this process's first scan")
+	assert.Equal(t, []string{"gpu-job-a"}, unstartedRunners(t, ctx, p, target))
+
+	clock.Add(int64(unstartedWait))
+	sweepTwice(t, ctx, p)
+	assert.Equal(t, []string{"/repos/myorg/repo-a/actions/runs/111/rerun-failed-jobs"}, reruns(paths))
+	assert.Equal(t, int64(1), rerunCount.Load())
+	assert.Empty(t, unstartedRunners(t, ctx, p, target))
+}
+
+// TestUnstartedWorker_AWaitEndsAtItsCapWithoutAScan: a set this process never scans still
+// has its wait ended before the ledger's prune could drop the entry without a word.
+func TestUnstartedWorker_AWaitEndsAtItsCapWithoutAScan(t *testing.T) {
+	ctx := context.Background()
+	first, target, _, _, paths := recoveryFixture(t, evicted(mintedWorker("job-a", "myorg/repo-a", "111")))
+	done, err := first.RecoverEvictedScaleSetWorkers(ctx, target)
+	require.NoError(t, err)
+	releaseRecovery(t, ctx, first, done)
+
+	var clock atomic.Int64
+	clock.Store(time.Now().Add(unstartedWait + time.Minute).UnixNano())
+	p := restarted(first, &clock)
+	require.NoError(t, p.AdoptPendingReruns(ctx, target))
+	sweepTwice(t, ctx, p)
+	assert.Empty(t, reruns(paths), "an unscanned set's wait is not over before its cap")
+
+	clock.Store(time.Now().Add(unstartedWaitCap).UnixNano())
+	sweepTwice(t, ctx, p)
+	assert.Equal(t, []string{"/repos/myorg/repo-a/actions/runs/111/rerun-failed-jobs"}, reruns(paths))
 }
 
 func TestUnstartedWorker_AnOwnLimitEvictionIsWithheldOnTheStartsRun(t *testing.T) {

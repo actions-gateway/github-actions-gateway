@@ -21,9 +21,15 @@ import (
 // docs/design/04-operational-flows.md, "A disruption before its worker's start".
 
 // unstartedWait is how long a disruption waits for its runner's start before it is
-// recovered as the job its worker was created for. Under the 10 minutes GitHub takes to
-// conclude a job whose runner it lost, so the fallback's parked re-run is not delayed.
+// recovered as the job its worker was created for, counted from the later of the
+// disruption and this process's first scan of the set, since a restarted AGC scans before
+// its listener has polled. Design: docs/design/04-operational-flows.md, "A disruption
+// before its worker's start", for why 5 minutes.
 const unstartedWait = 5 * time.Minute
+
+// unstartedWaitCap ends a wait however late the scan, inside the ledger entry's
+// pendingRerunExpiryGrace, so the entry ends here and not in a silent prune.
+const unstartedWaitCap = unstartedWait + pendingRerunExpiryGrace/2
 
 // unstartedWorker is one disruption waiting for its runner's start. Every field past Cause
 // is read off the worker's pod when it was claimed, since a drained pod is gone by the time
@@ -243,14 +249,28 @@ func (p *Provisioner) expireUnstarted(ctx context.Context, target Target, runner
 	return p.recoverClaimed(ctx, target, spec, podLog, u.pod(key.Namespace, runner), u.Cause, u.OwnLimit)
 }
 
-// sweepUnstarted ends every wait in l, target's ledger, that has run unstartedWait.
+// sweepUnstarted ends every wait in l, target's ledger, that is over.
 func (p *Provisioner) sweepUnstarted(ctx context.Context, target Target, l *rerunLedger) []<-chan struct{} {
 	var done []<-chan struct{}
 	now := p.nowFn()
+	set := target.Key().String()
 	for runner, u := range l.Unstarted {
-		if !now.Before(u.DisruptedAt.Add(unstartedWait)) {
+		from, scanned := p.startWaits.since(set, u.DisruptedAt)
+		if scanned && !now.Before(from.Add(unstartedWait)) || !now.Before(u.DisruptedAt.Add(unstartedWaitCap)) {
 			done = append(done, p.expireUnstarted(ctx, target, runner))
 		}
 	}
 	return done
+}
+
+// since returns the later of t and this process's first scan of set, reporting false where
+// it has not scanned set yet.
+func (s *startWaitState) since(set string, t time.Time) (time.Time, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	scannedAt, ok := s.scannedAt[set]
+	if ok && scannedAt.After(t) {
+		t = scannedAt
+	}
+	return t, ok
 }
