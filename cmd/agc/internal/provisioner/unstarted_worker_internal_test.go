@@ -392,3 +392,33 @@ func claimedJobID(t *testing.T, ctx context.Context, p *Provisioner, target Targ
 	require.True(t, held, "no claim for %s", podName)
 	return c.JobID
 }
+
+// TestUnstartedWorker_AStartOnATerminatingWorkerTakesItsWait: a preemption victim is still
+// Running when its start arrives, so the start is stamped on it and must take the wait too.
+func TestUnstartedWorker_AStartOnATerminatingWorkerTakesItsWait(t *testing.T) {
+	ctx := context.Background()
+	victim := preempted(mintedWorker("job-a", "myorg/repo-a", "111"))
+	require.Equal(t, corev1.PodRunning, victim.Status.Phase, "the victim must still be terminating, or this is the terminal case")
+	p, target, _, rerunCount, paths := recoveryFixture(t, victim)
+
+	done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
+	require.NoError(t, err)
+	releaseRecovery(t, ctx, p, done)
+	require.Equal(t, []string{"gpu-job-a"}, unstartedRunners(t, ctx, p, target))
+
+	started, err := p.markScaleSetJobStarted(ctx, target, startOfJobX())
+	require.NoError(t, err)
+	releaseRecovery(t, ctx, p, started)
+
+	assert.Equal(t, []string{"/repos/myorg/repo-x/actions/runs/999/rerun-failed-jobs"}, reruns(paths),
+		"re-run on the start, not at the wait's end")
+	assert.Empty(t, unstartedRunners(t, ctx, p, target))
+	assert.Equal(t, "job-x", claimedJobID(t, ctx, p, target, victim.Name))
+	var got corev1.Pod
+	require.NoError(t, p.Client.Get(ctx, client.ObjectKeyFromObject(victim), &got))
+	assert.Equal(t, "job-x", got.Annotations[AnnotationStartedJobID], "the start is still recorded on the pod")
+
+	endStartWaits(t, ctx, p)
+	assert.Equal(t, int64(1), rerunCount.Load())
+	assert.Equal(t, map[string]int{"999": 1}, rerunCounts(t, ctx, p, target))
+}
