@@ -126,8 +126,8 @@ There is **no `gh` command to create a GitHub App** (the GitHub CLI has no `gh a
    - **Repository permissions → Metadata: Read-only** is added by GitHub automatically.
    - **Optional: Repository permissions → Checks: Read and write.** Write is used only to write a failed check run on a pull request whose fork job a `RunnerSet` refused, naming the set and `spec.forkPullRequests`, because the cancelled run shows no reason ([what a refusal does](security-operations.md#fork-pull-requests-choose-their-own-runner-label)).
      Without it the refusal still happens.
-     Read is used only to tell a cancelled job that [timed out](troubleshooting.md#timed-out-jobs) from a user's cancel once its re-run has passed.
-     Without it such a job in a private repository is not counted.
+     Read is used only to tell a cancelled job that [timed out](troubleshooting.md#timed-out-jobs) from a user's cancel once its re-run has passed, and to keep a timed-out job, or one a concurrency group cancelled, out of the re-run of a [job killed beside it](worker-rightsizing.md#when-a-job-runs-out-of-memory).
+     Without it, in a private repository, such a re-run passing is not counted, and such a job is re-run with the killed one's fail-fast siblings.
    - Leave **Contents**, **Pull requests**, and the rest at **No access**: the gateway never reads tenant code or writes to repositories.
 6. **Where can this GitHub App be installed?** — **Only on this account** is the typical choice for a single-org deployment.
 7. Click **Create GitHub App**.

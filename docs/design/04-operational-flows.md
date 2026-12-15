@@ -852,7 +852,7 @@ Taking turns is GitHub's limit as much as the budget's: it refuses a single-job 
 The list carries no `needs:`, so in the attempt of the kill a dependent that failed because a killed job did, such as an `if: always()` aggregate, counts as another failure; the killed job's re-run takes it along.
 A job GitHub cancelled is not another failure here, so a killed leg of a fail-fast matrix and the siblings GitHub cancelled with it are re-run together, as they were before Q1319.
 Beside another failure the leg is re-run alone, and the siblings are re-run only where that failure turns out to be its [dependent](#the-jobs-a-killed-job-took-with-it-q1401).
-The list says `cancelled` for a fail-fast matrix's sibling, a job past its `timeout-minutes` and a job a concurrency group cancelled alike ([measured](../plan/q555-automatic-recovery-design.md#readings-for-a-cancelled-sibling-2026-11-24)), so the last two are re-run with the siblings.
+A job past its `timeout-minutes` and one a concurrency group cancelled are listed `cancelled` too, and are told from the siblings by their annotations ([a cancel of its own](#a-cancel-of-its-own-q1399)).
 A run GitHub itself concludes `cancelled`, as it can one holding a timeout, is not re-run at all (`run_cancelled`), unless the attempt only [carries its cancelled jobs](#who-cancelled-an-attempt-q1401).
 
 **The reservation follows the call.** A kill reserves its attempt's one slot when it fires, with scope `FailedJobs`, and later kills of the attempt merge into it.
@@ -888,7 +888,7 @@ One red in both, such as a cleanup job with a bug, is re-run once more; nothing 
 **The siblings' turn** is the release with no killed job left, and the entry stays parked for it only where the list the last call was made from held a cancelled job that was not killed.
 It holds a slot of its own, under the last killed worker's key with `/siblings` appended, so it needs `maxEvictionRetries` of at least 2; on a spent budget it ends as `EvictionRetriesExhausted`, whose message names the siblings, as the Events that end its wait do.
 A killed job that needs the one the call named was re-run with it, so it is no longer waiting.
-The turn is dropped where the run succeeded, another job failed on its own, no cancelled job is left, or somebody re-ran the run since.
+The turn is dropped where the run succeeded, another job failed on its own or was [cancelled on its own](#a-cancel-of-its-own-q1399), no cancelled job is left, or somebody re-ran the run since.
 
 What loses that turn, where a killed job still parked goes one at a time instead:
 
@@ -902,6 +902,21 @@ What loses that turn, where a killed job still parked goes one at a time instead
 - Another set's re-run of the same run in between, whose own last release takes the cancelled jobs where that set's ledger allows it.
 
 Only the spent budget, a run gone at GitHub and the end of the 24 hours are reported in an Event; a dropped turn is a log line.
+
+##### A cancel of its own (Q1399)
+
+The list says `cancelled` for a fail-fast matrix's sibling, a job past its `timeout-minutes` and a job a concurrency group cancelled alike, and only the annotations on the job's check run tell them apart ([measured](../plan/q555-automatic-recovery-design.md#readings-for-a-cancelled-sibling-2026-11-24)).
+So a release reads the annotations of each cancelled job the attempt ran, one call each, and a job annotated `The job has exceeded the maximum execution time of …` or `Canceling since a higher priority waiting request for … exists` is another failure: the killed leg is re-run alone, and its siblings stay cancelled with it, since `rerun-failed-jobs` would take the timeout too.
+A later attempt lists a cancelled job it did not re-run under a check run with no annotations (measured 2026-12-15), so the parked entry keeps the names of the jobs read that way (`ownCancels`), and a later release counts a carried job of one of those names as another failure.
+An entry a second kill parks in place of the siblings' takes the names of its run's other entries.
+
+A cancel is a sibling, as before Q1399, wherever the reading cannot say otherwise:
+
+- GitHub refuses the read: the GitHub App lacks the optional `Checks: Read` in a private repository, or the read is rate-limited.
+  The release stops reading and logs `GitHub would not say why it cancelled the jobs beside a killed one`.
+- A read fails otherwise, or the release runs out of its 60-second budget for GitHub calls.
+- The annotations name neither cause, including a wording GitHub changes.
+- A job the entry never read in the attempt it ran, such as one an earlier, unrelated re-run of the run had already carried when the kill came.
 
 #### Flaky jobs: pairing a failure with its later attempt (scale-set, Q555)
 
