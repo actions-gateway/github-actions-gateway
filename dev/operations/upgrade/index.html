@@ -1899,6 +1899,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#non-breaking-a-disruption-before-its-workers-job-start-waits-for-the-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: a disruption before its worker's job start waits for the start
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4495,6 +4506,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#non-breaking-a-disruption-before-its-workers-job-start-waits-for-the-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: a disruption before its worker's job start waits for the start
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5881,6 +5903,7 @@ For <strong>initial installation</strong> of the GMC, see <a href="../install/">
 <li><a href="#action-required-if-a-serviceaccount-of-your-own-ends-in--agc-its-pod-and-secret-writes-are-now-confined">Action required if a ServiceAccount of your own ends in -agc: its pod and Secret writes are now confined</a></li>
 <li><a href="#non-breaking-egress-proxy-pods-no-longer-hold-a-serviceaccount-token-so-every-pool-rolls-once">Non-breaking: egress proxy pods no longer hold a ServiceAccount token, so every pool rolls once</a></li>
 <li><a href="#non-breaking-a-disruption-re-run-takes-the-disrupted-job-not-every-failed-job-of-its-run">Non-breaking: a disruption re-run takes the disrupted job, not every failed job of its run</a></li>
+<li><a href="#non-breaking-a-disruption-before-its-workers-job-start-waits-for-the-start">Non-breaking: a disruption before its worker's job start waits for the start</a></li>
 <li><a href="#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once">Non-breaking: a pool with failure attribution reissues its attribution certificates once</a></li>
 <li><a href="#non-breaking-a-direct-egress-gateways-github-rule-moves-to-its-own-networkpolicy">Non-breaking: a direct-egress gateway's GitHub rule moves to its own NetworkPolicy</a></li>
 <li><a href="#non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart">Non-breaking: an abandoned run's capacity wait survives an AGC restart</a></li>
@@ -6204,10 +6227,19 @@ A worker lost while the AGC was down names no runner, so its run's failed jobs a
 <li><code>evictionRetryDelay</code> still counts from the disruption, so a run that concludes sooner waits out the rest of it.</li>
 <li>A run force-cancelled because its worker was removed before it ran is re-run the same way: beside a job that failed on its own, the jobs the force-cancel ended stay <code>cancelled</code> unless they need the abandoned job; re-run them by hand (Q1478).</li>
 <li>Several disrupted jobs beside one that failed on its own are re-run one attempt at a time, a slot of <code>maxEvictionRetries</code> each.</li>
-<li>A worker disrupted before its job's start reached the AGC is re-run only where its runner held a job of the run its pod names.
-  Where the runner held another run's job, a <strong>Normal</strong> <code>EvictionRerunWithheld</code> Event with <code>reason="job_not_found"</code> replaces the re-run of the wrong run (<a href="../../queue/Q1398/">Q1398</a> is the rest).</li>
+<li>A worker disrupted before its job's start reached the AGC waits for the start, below.</li>
 </ul>
 <p><strong>Rolling back</strong> to <code>v2.1.0</code> returns these causes to re-running every failed job; a re-run this version parked is still released, by job, by that version's sweep.</p>
+<h3 id="non-breaking-a-disruption-before-its-workers-job-start-waits-for-the-start">Non-breaking: a disruption before its worker's job start waits for the start<a class="headerlink" href="#non-breaking-a-disruption-before-its-workers-job-start-waits-for-the-start" title="Permanent link">&para;</a></h3>
+<p>A scale-set worker evicted, preempted, lost with its node or drained after its runner took a job, but before GitHub's message naming that job reached the AGC, was recovered as the job its pod was created for, which is often not the job its runner held (Q1398).
+Where the runner held another run's job, that job was not re-run and the created-for run spent a slot; where another worker ran the created-for job, nothing was re-run and only the AGC log said so.</p>
+<p><strong>What you will see.</strong></p>
+<ul>
+<li>The AGC logs <code>waiting for the start to learn which job it held</code>, and the disruption waits in <code>scaleset-failures-&lt;set&gt;</code> under <code>unstarted</code>, keyed by the runner's name, for up to 5 minutes.</li>
+<li>The start re-runs the run it names, parked until that run concludes, so the wait delays no re-run; the run the worker was created for is not charged.</li>
+<li>With no start, the job the worker was created for is re-run as before, unless another worker runs it: then a <strong>Normal</strong> <code>EvictionRecoveryNoJobStarted</code> Event names the worker and its runner, and nothing is re-run.</li>
+</ul>
+<p><strong>Rolling back</strong> to <code>v2.1.0</code> leaves any waiting entry unread: that version recovers nothing for it and drops it an hour after its wait would have ended.</p>
 <h3 id="non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once">Non-breaking: a pool with failure attribution reissues its attribution certificates once<a class="headerlink" href="#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once" title="Permanent link">&para;</a></h3>
 <p>The <code>&lt;proxy&gt;-attribution-clients</code> Secret now keeps each namespace's client certificate under <code>client.&lt;namespace&gt;.crt</code> and <code>client.&lt;namespace&gt;.key</code>, because a consumer namespace named <code>ca</code> used to overwrite the Secret's own <code>ca.crt</code> and reissue the bundle on every reconcile (Q1323).
 On the first reconcile after the upgrade, the GMC reads no namespaces from the old keys, reissues the bundle, and emits one <code>AttributionCertificateIssued</code> Event whose message ends <code>(namespaces changed)</code>.

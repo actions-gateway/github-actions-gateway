@@ -2824,6 +2824,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#q1398-what-the-start-latency-measurement-found" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Q1398: what the start-latency measurement found
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#q1427-and-q1428" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2962,10 +2973,10 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 <td>✅ landed: every disruption arm parks its re-run and re-runs the disrupted job alone beside a genuine failure</td>
 </tr>
 <tr>
-<td><a href="../../queue/Q1398/">Q1398</a></td>
+<td>Q1398</td>
 <td>A disruption before its worker's start is judged against the wrong run</td>
 <td><code>2.2-gate</code></td>
-<td>🔲 open; first step is measuring how long after a kill a start arrives</td>
+<td>✅ landed: a disruption with no start recorded waits up to 5 minutes for it and is recovered on the run it names (<a href="#q1398-what-the-start-latency-measurement-found">measured</a>)</td>
 </tr>
 <tr>
 <td>Q1427</td>
@@ -3099,6 +3110,20 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 <h3 id="q1429-and-q1398">Q1429 and Q1398<a class="headerlink" href="#q1429-and-q1398" title="Permanent link">&para;</a></h3>
 <p>These are the two limits <code>v2.1.0</code> states on the boundary (Q1434, Q1465), and closing them is the headline.
 Q1429 is a change of shape rather than a flag: a job-scoped decision needs the run concluded, so the disruption arms park their re-run as the out-of-memory class does, where they used to call inside a 15-minute window.</p>
+<h3 id="q1398-what-the-start-latency-measurement-found">Q1398: what the start-latency measurement found<a class="headerlink" href="#q1398-what-the-start-latency-measurement-found" title="Permanent link">&para;</a></h3>
+<p>Read from dogfood's Cloud Logging on 2026-12-14, read-only, over the 30 days from 2026-11-18 to 2026-12-13.</p>
+<ul>
+<li><strong>No natural disruption happened.</strong> Every <code>worker pod disrupted</code> line, 23 of them, was an out-of-memory probe or a worker removed before it ran; there was no eviction, preemption, node shutdown or drain, so the logs cannot show the defect firing.</li>
+<li><strong>A start still arrives for a killed runner.</strong> All 8 runners killed for memory got a <code>scaleset: job started</code> line.
+  One kill has a recorded time: its start was logged 18 seconds after it.</li>
+<li><strong>A start reaches the AGC 0 to 46 seconds after its job started</strong> at GitHub: median 6, 90th percentile 36, over 41 jobs sampled.</li>
+<li><strong>The created-for job is often not the started one.</strong> Of 132 scale-set starts, 64 took the job their worker was created for, 58 another job of the same run, and 10 a job of another run.
+  The e2e set's 30 starts are left out, because its runner names do not carry the created-for job.</li>
+</ul>
+<p>Q1429's release finds a job by its runner's name, which covers the same-run case once a re-run is parked on the right run; the other-run case, and a worker whose created-for job runs on another worker, needed the start.
+A move of the parked re-run and its budget slot when the start arrived was the first design, and was not built: it refunds one run and charges another across two ledger writes, racing the first run's release.
+The wait is 5 minutes, about six times the slowest start measured, leaving room for a listener reconnecting or a queue backlog the quiet month never produced, and under the 10 minutes a lost job takes to conclude, so it delays only the fallback for a start that never comes.
+Waiting for the start charges one run once, and delays nothing, because the re-run is parked until its run concludes, and GitHub concluded a killed job about 10 minutes after it started (<a href="../q555-automatic-recovery-design/#readings-from-the-binpack-turn-up-2026-11-24">measured</a> on three kills).</p>
 <h3 id="q1427-and-q1428">Q1427 and Q1428<a class="headerlink" href="#q1427-and-q1428" title="Permanent link">&para;</a></h3>
 <p>The documented off switch does not switch recovery off, and the runbooks tell operators to use it: tenant onboarding's read-only <code>Actions</code> path and a workload that fails consistently.
 An operator who follows them is paged on every disruption and still has runs force-cancelled.</p>

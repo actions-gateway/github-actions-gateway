@@ -3203,7 +3203,7 @@ Beside any other disruption, a job that failed on its own is re-run with the dis
 <td>Q1465</td>
 <td>Say that a disruption before a worker's start can re-run another run</td>
 <td><code>2.1-gate</code></td>
-<td>✅ landed: the runbook's boundary names the limit, read from source on 2026-12-07 and not run; the fix is <a href="../../queue/Q1398/">Q1398</a>, not gated</td>
+<td>✅ landed: the runbook's boundary names the limit, read from source on 2026-12-07 and not run; the fix is Q1398, not gated</td>
 </tr>
 <tr>
 <td>Q1467</td>
@@ -3387,7 +3387,7 @@ Since #2542 the first is no longer opt-in: <code>oomRetryPolicy</code> defaults 
 The reporter's report format arrives with this release, and the controller it ships is the one that will read a later release's agents while the two roll.
 A skip for an unknown level is only useful in that controller, so it lands here or the first upgrade that adds a level loses kills.</p>
 <h3 id="q1465">Q1465<a class="headerlink" href="#q1465" title="Permanent link">&para;</a></h3>
-<p>Gated 2026-12-06, for Q1434's reason: a disruption in a worker's first seconds can re-run another job's run (<a href="../../queue/Q1398/">Q1398</a>), and the boundary the operator reads does not say so.
+<p>Gated 2026-12-06, for Q1434's reason: a disruption in a worker's first seconds can re-run another job's run (Q1398), and the boundary the operator reads does not say so.
 The fix stays Q1398's and does not gate.</p>
 <h3 id="q1467">Q1467<a class="headerlink" href="#q1467" title="Permanent link">&para;</a></h3>
 <p>Gated 2026-12-07.

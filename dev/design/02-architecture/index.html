@@ -3881,6 +3881,12 @@ Each <code>Reason</code> mirrors the corresponding metric name so the two correl
 <td>An evicted scale-set worker carried no workflow-run identity, so there was no run to re-run; or a runner was killed for memory and no start of its job was recorded, so its job is unknown (Q1389). Manual re-run required (Q417)</td>
 </tr>
 <tr>
+<td><code>EvictionRecoveryNoJobStarted</code></td>
+<td>Normal</td>
+<td>none</td>
+<td>A scale-set worker was disrupted before its runner's job start was handled, no start came within 5 minutes, and the job it was created for runs on another worker, so nothing was re-run (Q1398)</td>
+</tr>
+<tr>
 <td><code>EvictionRecoveryEvidenceLost</code></td>
 <td>Warning</td>
 <td><code>actions_gateway_eviction_recovery_evidence_lost_total</code></td>
