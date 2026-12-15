@@ -1046,6 +1046,20 @@ The jobs list gives `conclusion: cancelled` for every shape below; the failure-l
 None of these runs lost a runner.
 Not read: a matrix whose failed leg lost its runner, which is taken to cancel its siblings as any failed leg does; and how often a run the class acts on holds either shape, since every kill it has acted on was a probe's.
 
+### Readings for a cancel of its own, 2026-12-15
+
+Taken for Q1399 from the API, on public repositories ([what ships](../design/04-operational-flows.md#a-cancel-of-its-own-q1399)).
+
+- **A carried row has no annotations.** `rust-lang/cargo` run 40960902618's attempt 2 lists the 11 legs attempt 1 cancelled under new IDs: job 123775041537 (`Tests Linux x86_64 stable`) is `cancelled` with `output.annotations_count` 0, where the same job's attempt-1 row, 123753063882, has 3, the first `The strategy configuration was canceled because "test.macOS_aarch64_stable_maco" failed`.
+  The carried row's `check_run_url` names its own ID, so nothing leads back to the row that ran.
+- **The concurrency wording is current.** `pandas-dev/pandas` jobs 152731744062, 152731743716 and 152769391600 each open with `Canceling since a higher priority waiting request for refs/pull/<n>/merge-<group> exists`.
+- **A lost runner beside a timeout is a shape public runs hold.** Of the newest 50 failed runs of each of 9 repositories (450 runs; those with a failed and a cancelled job read), two held a job whose first annotation was `The hosted runner lost communication with the server…`, and in both the cancelled job beside it had run on to `The job has exceeded the maximum execution time of …`.
+  `denoland/deno` 49475678606: `build release macos-x86_64` lost its runner at 08:12 and `build release macos-aarch64`, a separate job, ran to its 4-hour limit at 10:01; of the first 100 of the run's 118 jobs no other failed.
+  `apache/arrow` 49045459372: two legs of a `fail-fast: false` matrix, one lost at 01:09 and the other at its 2-hour limit at 02:24, beside two other failed jobs.
+  So neither says what a lost runner's leg does to a `fail-fast: true` matrix.
+
+Not read: a `fail-fast: true` matrix whose failed leg lost its runner, which is still taken to cancel its siblings as any failed leg does.
+
 ### What the readings recommend
 
 Wait for the run to conclude, as the parked out-of-memory re-run already does, which is also when the jobs list is complete.
