@@ -7407,7 +7407,7 @@ An event is recorded on the owner's next reconcile, so it can trail the underlyi
 <tr>
 <td><code>FlakyJobDetected</code></td>
 <td>Normal</td>
-<td>A scale-set job failed with no disruption attributed to it, or <a href="#timed-out-jobs">timed out</a>, and a later attempt of it succeeded: a flake, re-run by a human or by GAG alongside a disrupted job (Q555). Names the run and the job. Not a fault of the platform; a run of them on one job is a test worth fixing.</td>
+<td>A scale-set job failed with no disruption attributed to it, or <a href="#timed-out-jobs">timed out</a>, and a later attempt of it succeeded: a flake, re-run by a human or by GAG alongside a disrupted job (Q555). Names the job, its run and the run's repository. Not a fault of the platform; a run of them on one job is a test worth fixing.</td>
 <td><a href="#flaky-jobs-and-platform-faults-on-failed-jobs">Flaky Jobs and Platform Faults on Failed Jobs</a></td>
 </tr>
 <tr>
@@ -8310,7 +8310,8 @@ A <code>canceled</code> completion is recorded only when a disruption recovery c
 </tr>
 </tbody>
 </table>
-<p>A flaky verdict counts <code>actions_gateway_scaleset_flaky_jobs_total</code> and emits a Normal <code>FlakyJobDetected</code> Event.</p>
+<p>A flaky verdict counts <code>actions_gateway_scaleset_flaky_jobs_total</code> and emits a Normal <code>FlakyJobDetected</code> Event naming the job, its run and the run's repository, as in <code>Job "build" of run 900 in org/repo failed with no disruption attributed and then succeeded when re-run by someone other than GAG</code>.
+The counter carries no job or repository label, so the Event and the AGC log line <code>scale-set job re-run completed</code>, whose <code>repository</code>, <code>runID</code> and <code>job</code> fields say the same, are where a verdict names its job.</p>
 <p><strong>Read a failure's context</strong> from the AGC log, which carries it on every failed job, at Warn when it shows a platform fault and Info otherwise.
 A job recorded while its worker still ran is logged twice: at its completion, and with <code>workerFinished=true</code> once the worker finishes, where a Warn names only a fault the first line did not.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-133-1" name="__codelineno-133-1" href="#__codelineno-133-1"></a>kubectl<span class="w"> </span>logs<span class="w"> </span>-n<span class="w"> </span>&lt;agc-namespace&gt;<span class="w"> </span>deploy/&lt;agc-deployment&gt;<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s1">'scale-set job failed'</span>
