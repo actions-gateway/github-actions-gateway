@@ -186,7 +186,7 @@ func TestTimedOut_AReRunThatPassesCounts(t *testing.T) {
 				assert.Empty(t, target.events)
 			} else {
 				require.Equal(t, []string{"FlakyJobDetected"}, target.events)
-				assert.Contains(t, target.messages[0], "reached its time limit")
+				assert.Contains(t, target.messages[0], `Job "build" of run 900 in org/repo reached its time limit`)
 			}
 			var cms corev1.ConfigMapList
 			require.NoError(t, c.List(ctx, &cms))
