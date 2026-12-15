@@ -52,7 +52,7 @@ What the `v2.1.0` tag waits for, per the [scope-ledger convention](../developmen
 | Q1436 | Run the out-of-memory `UseReportedLimit` setting and the kernel-log option on dogfood | `2.1-gate` | ✅ read on `v2.1.0-rc.1`, 2026-12-07: `Auto` resolved to `UseReportedLimit` under the chart; kills at a runner's own limit were raised and re-run with Events naming the limit, and one at the pods' limit was withheld as `above_container`, the counter rising once; conditions came 0 to 6 s after the kill against the 30 s wait. The kernel log was read on every GKE node, and a kill with no agent read `LogContainerLimit` |
 | Q1394 | Re-run one job whose runner was killed, on dogfood | `2.1-gate` | ✅ read on `v2.1.0-rc.1`, 2026-12-07: GitHub accepted the single-job call for each of two killed jobs in turn, the failed sibling kept its first attempt and the run stayed `failure`; a killed job a later attempt did not re-run kept its runner's name |
 | Q1462 | Let an old oom-reporter controller skip a line of a level it lacks | `2.1-gate` | ✅ landed: the controller skips and logs a kernel-log line of a level past the last it knows, and reads the report's kills and other lines; unit-tested, and the rollout order it guards against is not measured |
-| Q1465 | Say that a disruption before a worker's start can re-run another run | `2.1-gate` | ✅ landed: the runbook's boundary names the limit, read from source on 2026-12-07 and not run; the fix is [Q1398](../queue/Q1398.md), not gated |
+| Q1465 | Say that a disruption before a worker's start can re-run another run | `2.1-gate` | ✅ landed: the runbook's boundary names the limit, read from source on 2026-12-07 and not run; the fix is Q1398, not gated |
 | Q1467 | verify-release fails every image under cosign v3.1.6's bundle default | `2.1-gate` | ✅ landed (#2555): `make verify-release` reads the images' v2 signatures with `--new-bundle-format=false`, and `v2.1.0-rc.1` verifies all 29 checks on cosign v3.1.6 and on v2.5.2, measured 2026-12-07; under v3.1.4 it had been verifying the build-provenance attestation instead |
 | - | RC validated on dogfood | gates | ✅ `v2.1.0-rc.1` at `c2bb2ac10`, 2026-12-07: run 47847776549 passed all six legs; Q1436's and Q1394's readings, not among them, were taken on the same candidate the same day |
 
@@ -169,7 +169,7 @@ A skip for an unknown level is only useful in that controller, so it lands here 
 
 ### Q1465
 
-Gated 2026-12-06, for Q1434's reason: a disruption in a worker's first seconds can re-run another job's run ([Q1398](../queue/Q1398.md)), and the boundary the operator reads does not say so.
+Gated 2026-12-06, for Q1434's reason: a disruption in a worker's first seconds can re-run another job's run (Q1398), and the boundary the operator reads does not say so.
 The fix stays Q1398's and does not gate.
 
 ### Q1467

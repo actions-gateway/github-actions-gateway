@@ -74,8 +74,8 @@ func TestRecoverEvictedScaleSetWorkers_SparesANeverStartedWorkersHeldJob(t *test
 }
 
 // TestRecoverEvictedScaleSetWorkers_RerunsWhenNothingHoldsTheJob is the control for the
-// test above: the only other worker is busy with another job, so the check withholds
-// nothing and recovery behaves as before.
+// test above: the only other worker is busy with another job, so once the wait for the
+// victim's start ends with none, the check withholds nothing.
 func TestRecoverEvictedScaleSetWorkers_RerunsWhenNothingHoldsTheJob(t *testing.T) {
 	ctx := context.Background()
 	busy := mintedWorker("job-b", "myorg/repo-b", "222")
@@ -85,6 +85,7 @@ func TestRecoverEvictedScaleSetWorkers_RerunsWhenNothingHoldsTheJob(t *testing.T
 	done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 	require.NoError(t, err)
 	releaseRecovery(t, ctx, p, done)
+	endStartWaits(t, ctx, p)
 
 	assert.Equal(t, []string{"/repos/myorg/repo-a/actions/runs/111/rerun-failed-jobs"}, reruns(paths))
 }
@@ -135,9 +136,8 @@ func preemptionVictim(jobID, repository, runID string) *corev1.Pod {
 
 // TestRecoverEvictedScaleSetWorkers_AnUnstampedWorkerThatRanIgnoresIdleOnes is the
 // stamp race: job-a's runner took job-a, and the worker was evicted before the
-// started-job-id stamp landed, which is never written on a terminal pod. Its container
-// ran, so an empty stamp does not mean its runner started nothing, and run 111 did lose
-// a job.
+// started-job-id stamp landed, which is never written on a terminal pod. Its recovery
+// waits for the start, and the idle worker beside it does not talk it out of one.
 func TestRecoverEvictedScaleSetWorkers_AnUnstampedWorkerThatRanIgnoresIdleOnes(t *testing.T) {
 	ctx := context.Background()
 	victim := evicted(mintedWorker("job-a", "myorg/repo-a", "111"))
@@ -151,6 +151,11 @@ func TestRecoverEvictedScaleSetWorkers_AnUnstampedWorkerThatRanIgnoresIdleOnes(t
 	done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 	require.NoError(t, err)
 	releaseRecovery(t, ctx, p, done)
+	started, err := p.markScaleSetJobStarted(ctx, target, ScaleSetJob{
+		JobID: "job-a", RunnerName: "gpu-job-a", Owner: "myorg", Repository: "repo-a", RunID: "111",
+	})
+	require.NoError(t, err)
+	releaseRecovery(t, ctx, p, started)
 
 	assert.Equal(t, []string{"/repos/myorg/repo-a/actions/runs/111/rerun-failed-jobs"}, reruns(paths))
 }

@@ -31,7 +31,7 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 | Q-ID | Item | Gates? | Status |
 |---|---|---|---|
 | Q1429 | A disruption re-run takes the run's genuine failures with it | `2.2-gate` | ✅ landed: every disruption arm parks its re-run and re-runs the disrupted job alone beside a genuine failure |
-| [Q1398](../queue/Q1398.md) | A disruption before its worker's start is judged against the wrong run | `2.2-gate` | 🔲 open; first step is measuring how long after a kill a start arrives |
+| Q1398 | A disruption before its worker's start is judged against the wrong run | `2.2-gate` | ✅ landed: a disruption with no start recorded waits up to 5 minutes for it and is recovered on the run it names ([measured](#q1398-what-the-start-latency-measurement-found)) |
 | Q1427 | `maxEvictionRetries: 0` reports every disruption as budget exhausted | `2.2-gate` | ✅ landed: a budget of 0 counts as `retries_disabled` on the withheld counter, and the exhausted counter keeps a spent budget |
 | Q1428 | `maxEvictionRetries: 0` does not stop the abandoned force-cancel | `2.2-gate` | ✅ landed: at 0 the abandoned run is withheld as `retries_disabled` and not force-cancelled |
 | [Q1485](../queue/Q1485.md) | Run probe E3: does a GAG force-cancel free the scale-set slot | `2.2-gate` | 🔲 open; Karl runs it before `v2.2.0` is tagged stable |
@@ -60,6 +60,21 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 
 These are the two limits `v2.1.0` states on the boundary (Q1434, Q1465), and closing them is the headline.
 Q1429 is a change of shape rather than a flag: a job-scoped decision needs the run concluded, so the disruption arms park their re-run as the out-of-memory class does, where they used to call inside a 15-minute window.
+
+### Q1398: what the start-latency measurement found
+
+Read from dogfood's Cloud Logging on 2026-12-14, read-only, over the 30 days from 2026-11-18 to 2026-12-13.
+
+- **No natural disruption happened.** Every `worker pod disrupted` line, 23 of them, was an out-of-memory probe or a worker removed before it ran; there was no eviction, preemption, node shutdown or drain, so the logs cannot show the defect firing.
+- **A start still arrives for a killed runner.** All 8 runners killed for memory got a `scaleset: job started` line.
+  One kill has a recorded time: its start was logged 18 seconds after it.
+- **A start reaches the AGC 0 to 46 seconds after its job started** at GitHub: median 6, 90th percentile 36, over 41 jobs sampled.
+- **The created-for job is often not the started one.** Of 132 scale-set starts, 64 took the job their worker was created for, 58 another job of the same run, and 10 a job of another run.
+  The e2e set's 30 starts are left out, because its runner names do not carry the created-for job.
+
+Q1429's release finds a job by its runner's name, which covers the same-run case once a re-run is parked on the right run; the other-run case, and a worker whose created-for job runs on another worker, needed the start.
+A move of the parked re-run and its budget slot when the start arrived was the first design, and was not built: it refunds one run and charges another across two ledger writes, racing the first run's release.
+Waiting for the start charges one run once, and delays nothing, because the re-run is parked until its run concludes, and GitHub concluded a killed job about 10 minutes after it started ([measured](q555-automatic-recovery-design.md#readings-from-the-binpack-turn-up-2026-11-24) on three kills).
 
 ### Q1427 and Q1428
 

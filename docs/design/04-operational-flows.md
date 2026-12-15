@@ -474,6 +474,33 @@ The cap covers every disruption cause, so the `cause` label splits the reporting
 A run that cannot be read, or a decision that cannot be written, withholds the re-run, counted as `eviction_rerun_failures_total{reason="conclusion_unknown"|"api_error"|"budget_unrecorded"}`.
 The ConfigMap's schema and its rules for being shared by two AGC versions are in [the Q555 recovery design](../plan/q555-automatic-recovery-design.md#the-storage-shape).
 
+#### A disruption before its worker's start (Q1398)
+
+Until its runner's `JobStarted` is handled, a scale-set worker's pod names the job it was created for, and GitHub gives a job to whichever runner asks first.
+Of 132 starts on dogfood, 64 took the job their worker was created for, 58 another job of the same run, and 10 a job of another run ([measured](../plan/release-2.2.md#q1398-what-the-start-latency-measurement-found)).
+So a disruption arm that claims a worker whose container ran but whose pod carries no `started-job-id` does not recover the job the pod names.
+It records the disruption in the failure ledger's `unstarted` map, keyed by the runner's name, and waits for that runner's start.
+
+The start, handled by the listener's `Started` hook, takes the entry and recovers the disruption on the run it names, as a parked re-run whose release finds the job by the runner's name.
+A drained pod is usually gone by then, so the match is by runner, never by pod.
+The recovery claim records the started job, so the orphaned-worker scan and flaky-job detection stop treating the job the worker was created for as recovered.
+A start handled before the disruption was recorded is kept in memory for 10 minutes and applied at once; each side checks for the other after its own write, and deleting the entry decides which of them recovers it.
+
+The wait is 5 minutes from the disruption.
+A start reached the AGC 0 to 46 seconds after its job started, and GitHub concludes a job whose runner it lost about 10 minutes after the job started, so the wait delays no re-run: the re-run is parked until its run concludes anyway.
+
+| After the wait | What happens |
+|---|---|
+| The start arrived | A parked re-run of the run the start names, one slot of that run's budget; nothing is charged to the run the worker was created for |
+| No start, and the job the worker was created for runs on another worker | A **Normal** `EvictionRecoveryNoJobStarted` Event; nothing is re-run |
+| No start otherwise | Recovered as the job the worker was created for, as before |
+| The wait could not be recorded in the ledger | Recovered as the job the worker was created for, at once |
+
+The out-of-memory class keeps [its own wait](#out-of-memory-under-right-sizing-the-first-retry-class-scale-set-q1183), which holds the pod rather than the ledger because it raises the job's limit before it parks.
+A worker whose pod names no runner, and a worker whose container never ran, are recovered at once as before.
+An AGC that restarts during the wait keeps the entry, and the wait ends on time; a start it never reads, because it arrived while no AGC was polling and was not redelivered, ends as if none came.
+An AGC from before this change keeps the entry it does not know and drops it an hour after the wait would have ended, with no Event.
+
 #### Which disruptions are recovered, and which are not
 
 Five causes reach the recovery above, and the boundary between them and everything else is the whole safety argument.
@@ -763,7 +790,7 @@ That arm re-runs nothing for a job whose own worker is still listed, with no sta
 
 The reaper keeps an unclaimed kill past `completedPodTTL`, to 5 minutes after the wait ends.
 Only a kill the class could retry waits: a runner with its own memory limit and a name, on a pod a sizing profile built, that no disruption arm takes.
-The disruption arms do not wait, and read the created-for identity as before ([Q1398](../queue/Q1398.md)).
+The disruption arms wait for the start in the ledger instead, since a drained pod cannot be held ([A disruption before its worker's start](#a-disruption-before-its-workers-start-q1398)).
 
 **The raised limit is a per-job floor in the failure ledger**, under `memoryFloors["<runID>/<job name>"]` for 7 days.
 Provisioning a scale-set worker looks it up by the assignment's run ID and job display name and raises the runner's memory limit to it, held to `room` for a template lowered since the kill, where the resolved limit is lower; under `Binpack` the memory request rises with it, since that profile sets the two equal.
@@ -892,7 +919,7 @@ A worker whose completion has already been handled is not snapshotted, since not
 A restart loses the snapshots waiting for a completion and the failures waiting for a worker, and the latter keep the running pod's context.
 The snapshot also carries the set's egress proxy pool as `proxy`, read from the AGC's cache: a colocated pool's `Ready` condition and `readyReplicas`, or `mode: shared` alone for a pool in another namespace, which that cache cannot see (Q1237).
 It is read once: a `Failed` worker snapshotted again as its job's start is recorded keeps the readiness read as it failed.
-The cause a recovery claim names for the job is recorded with it, so a disrupted job is not read as flaky, with two exceptions: a runner killed for memory whose [start never came](#out-of-memory-under-right-sizing-the-first-retry-class-scale-set-q1183), and any other worker claimed before its start was recorded, where it ran a job other than the one it was created for ([Q1398](../queue/Q1398.md)).
+The cause a recovery claim names for the job is recorded with it, so a disrupted job is not read as flaky, with two exceptions: a runner killed for memory whose [start never came](#out-of-memory-under-right-sizing-the-first-retry-class-scale-set-q1183), and any other worker claimed before its start was recorded whose start never came, where it ran a job other than the one it was created for ([Q1398](#a-disruption-before-its-workers-start-q1398)).
 
 A later completion of the same key with a new job ID is the job's next attempt or another job with its `name:`, which GitHub allows in one run, and the completion carries no attempt number to tell them apart.
 So the AGC reads the run's jobs in every attempt (`GET …/actions/runs/{id}/jobs?filter=all`) and finds the completed job by its runner's name (Q1375).
@@ -1231,7 +1258,7 @@ Where no worker takes that surplus, the re-issue's worker is idle with no stamp,
 The idle-runner deadline below collects both.
 The listener records each `JobStarted` on its runner's pod as `actions-gateway.com/started-job-id`, handling a batch's starts before its completions.
 The same start replaces the pod's `run-id` and `repository` with the started job's run, which is what eviction recovery re-runs (Q1152).
-A worker disrupted before its runner started anything still carries the identity of the job it was created for, so eviction recovery re-runs nothing for it while another worker has started that job (Q1169).
+A worker disrupted before its runner's start was handled still carries the identity of the job it was created for, so eviction recovery waits for the start and re-runs the job it names ([Q1398](#a-disruption-before-its-workers-start-q1398)); one whose start never comes re-runs nothing while another worker has started that job (Q1169).
 Where its container never ran, it takes the abandoned arm whatever lost it, a preemption, an eviction or its node, and the same holds while another worker that can still be given a job has started nothing, since that worker may take it (Q1198, Q1230).
 Where no such idle worker exists, a worker whose container never ran and whose job another worker started still leaves the set one runner short, so recovery names the job left without one and force-cancels its run, as for a reaped worker (Q1195, Q1235).
 The idle check comes first because the disrupted worker was placed, so an idle worker beside it is not waiting on capacity and can take a job.

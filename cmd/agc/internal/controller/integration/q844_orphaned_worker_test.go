@@ -198,10 +198,11 @@ func TestAGC_ScaleSet_RecoveredDrainIsNotReRunAfterARestart(t *testing.T) {
 	f := newOrphanFixture(t, "v2-rs-ss-claimed", "ss-claimed", "linux-claimed")
 
 	stopFirst := f.startAGC(t)
-	f.srv.Enqueue(f.ssID)
+	job := f.srv.Enqueue(f.ssID)
 	pod := f.worker(t)
 	require.Eventually(t, func() bool { return len(f.storedInFlight(t)) == 1 }, 20*time.Second,
 		100*time.Millisecond, "the run behind the live worker must reach the guard ConfigMap")
+	startJobOnWorker(t, f.srv, f.ssID, job.JobID, &pod)
 
 	// The drain, with the AGC watching: the kubelet's sequence, mark then terminal phase.
 	holdWithFinalizer(t, f.ns, pod.Name)
