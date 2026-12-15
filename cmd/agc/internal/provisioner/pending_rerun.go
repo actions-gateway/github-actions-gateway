@@ -65,7 +65,15 @@ type pendingRerun struct {
 	// a timeout or a concurrency group's, which stay another failure while a later attempt
 	// carries them.
 	OwnCancels []string `json:"ownCancels,omitempty"`
+	// Dependents names the red dependents the entry's releases found, which stay no other
+	// failure while an attempt the entry's own call started carries them.
+	Dependents []string `json:"dependents,omitempty"`
 	extra      map[string]json.RawMessage
+}
+
+// releaseReadings is what a release read that the entry's next release needs.
+type releaseReadings struct {
+	ownCancels, dependents []string
 }
 
 // siblingsKey is the disruption that re-runs the jobs GitHub cancelled beside r's last
@@ -320,7 +328,7 @@ func (p *Provisioner) sweepPendingRerun(ctx context.Context, target Target, key 
 		p.recordRerunFailure(target, e.RunID, e.Cause, reason, err)
 	}
 	drop := func() {
-		p.pendingSets.settle(entry, runKey, p.finishPendingRerun(ctx, target, key, e, nil, startedJob{}, nil, log))
+		p.pendingSets.settle(entry, runKey, p.finishPendingRerun(ctx, target, key, e, nil, startedJob{}, releaseReadings{}, log))
 	}
 	expire := func(readErr error) {
 		err := fmt.Errorf("the run did not conclude within %s of the job failing", pendingRerunMaxWait)
@@ -391,7 +399,10 @@ func (p *Provisioner) sweepPendingRerun(ctx context.Context, target Target, key 
 			return nil, false
 		}
 		dependents = redDependents(e.StartedJob, run, before, jobs)
+		addCarriedDependents(dependents, run, jobs, e.Dependents)
 	}
+	// Read only in an attempt the entry's own call started, so another's re-run drops them.
+	dependentNames := namesOf(dependents, jobs)
 	// The call re-runs a killed job that needs the one it names, too.
 	siblings = len(workers) == 0 && e.StartedAttempt > 0 && run.attempt <= e.StartedAttempt
 	switch {
@@ -478,7 +489,7 @@ func (p *Provisioner) sweepPendingRerun(ctx context.Context, target Target, key 
 		}
 		// Dropped only once the release has finished, so a restart mid-release releases
 		// it again and the reservation resumes rather than reserving a second slot.
-		p.pendingSets.settle(entry, runKey, p.finishPendingRerun(context.WithoutCancel(ctx), target, key, e, rest, started, ownNames, log))
+		p.pendingSets.settle(entry, runKey, p.finishPendingRerun(context.WithoutCancel(ctx), target, key, e, rest, started, releaseReadings{ownNames, dependentNames}, log))
 	}()
 	return done, true
 }
@@ -512,10 +523,9 @@ func notReRun(workers []killedWorker, jobs []workflowJobSummary, run runState) [
 }
 
 // finishPendingRerun leaves rest parked of the entry at key, e as its turn read it, and
-// records the single-job re-run started and the cancels it read as on their own account.
-// It deletes the entry where rest is empty and started is zero, reporting whether the
-// entry is gone.
-func (p *Provisioner) finishPendingRerun(ctx context.Context, target Target, key string, e pendingRerun, rest []killedWorker, started startedJob, ownCancels []string, log *slog.Logger) bool {
+// records the single-job re-run started and what the turn read. It deletes the entry where
+// rest is empty and started is zero, reporting whether the entry is gone.
+func (p *Provisioner) finishPendingRerun(ctx context.Context, target Target, key string, e pendingRerun, rest []killedWorker, started startedJob, read releaseReadings, log *slog.Logger) bool {
 	gone := false
 	err := p.updateRerunLedger(ctx, target, func(l *rerunLedger, _ time.Time) bool {
 		r := l.Pending[key]
@@ -540,7 +550,7 @@ func (p *Provisioner) finishPendingRerun(ctx context.Context, target Target, key
 		if started.attempt > 0 {
 			r.StartedAttempt, r.StartedJob = started.attempt, started.job
 		}
-		r.OwnCancels = ownCancels
+		r.OwnCancels, r.Dependents = read.ownCancels, read.dependents
 		return true
 	})
 	if err != nil {

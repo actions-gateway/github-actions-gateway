@@ -161,7 +161,7 @@ var (
 		"context"}
 	memoryFloorNames  = []string{"expiresAt", "pod", "container", "killedLimit", "limit", "requestsFollow"}
 	pendingRerunNames = []string{"expiresAt", "firedAt", "cause", "repository", "runID", "job", "disruption",
-		"failedAttempt", "workers", "startedAttempt", "startedJob", "ownCancels"}
+		"failedAttempt", "workers", "startedAttempt", "startedJob", "ownCancels", "dependents"}
 	killedWorkerNames  = []string{"job", "runner", "disruption"}
 	abandonedWaitNames = []string{"expiresAt", "abandonedAt", "repository", "disruption", "job", "failedAttempt",
 		"requests"}
