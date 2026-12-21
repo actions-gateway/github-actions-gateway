@@ -9,10 +9,46 @@ vulnerabilities:
   - id: CVE-2026-17106
     paths:
       - usr/local/lib/docker/cli-plugins/docker-buildx
-    statement: moby/go-archive 0.2.0 in buildx v0.39.1, the buildx in docker:29-cli on 2026-12-13; waits on a buildx release linking go-archive 0.3.0.
-    expired_at: 2026-12-17
+    statement: "moby/go-archive 0.2.0 in buildx v0.39.1, the buildx in docker:29-cli on 2026-12-20; the binary does not contain the affected unpack functions. Waits on a buildx release linking go-archive 0.3.0."
+    expired_at: 2027-01-03
   - id: CVE-2026-78661
     paths:
       - usr/local/lib/docker/cli-plugins/docker-compose
-    statement: golang.org/x/net 0.60.0 in compose v5.8.1, the compose in docker:29-cli on 2026-12-13; waits on a compose release linking x/net 0.62.0.
-    expired_at: 2026-12-17
+    statement: "golang.org/x/net 0.60.0 in compose v5.8.1, the compose in docker:29-cli on 2026-12-20; the binary does not contain the affected html package. Waits on a compose release linking x/net 0.62.0."
+    expired_at: 2027-01-03
+  - id: CVE-2026-97044
+    paths:
+      - usr/local/lib/docker/cli-plugins/docker-buildx
+      - usr/local/lib/docker/cli-plugins/docker-compose
+    statement: "buildx v0.39.1 and compose v5.8.1, the plugins in docker:29-cli on 2026-12-20, are built with go1.27.4; excess CPU on an overlong hostname. Waits on releases built with go1.27.5 and linking x/net 0.64.0."
+    expired_at: 2027-01-03
+  - id: CVE-2026-97047
+    paths:
+      - usr/local/lib/docker/cli-plugins/docker-buildx
+      - usr/local/lib/docker/cli-plugins/docker-compose
+    statement: "buildx v0.39.1 and compose v5.8.1, the plugins in docker:29-cli on 2026-12-20, are built with go1.27.4; excess CPU on a response with very many trailers. Waits on releases built with go1.27.5 and linking x/net 0.64.0."
+    expired_at: 2027-01-03
+  - id: CVE-2026-97048
+    paths:
+      - usr/local/lib/docker/cli-plugins/docker-buildx
+      - usr/local/lib/docker/cli-plugins/docker-compose
+    statement: "buildx v0.39.1 and compose v5.8.1, the plugins in docker:29-cli on 2026-12-20, are built with go1.27.4; excess memory on a crafted Content-Type or Content-Disposition header. Waits on releases built with go1.27.5."
+    expired_at: 2027-01-03
+  - id: CVE-2026-97049
+    paths:
+      - usr/local/lib/docker/cli-plugins/docker-buildx
+      - usr/local/lib/docker/cli-plugins/docker-compose
+    statement: "buildx v0.39.1 and compose v5.8.1, the plugins in docker:29-cli on 2026-12-20, are built with go1.27.4; excess memory on a crafted multipart header. Waits on releases built with go1.27.5."
+    expired_at: 2027-01-03
+  - id: CVE-2026-97050
+    paths:
+      - usr/local/lib/docker/cli-plugins/docker-buildx
+      - usr/local/lib/docker/cli-plugins/docker-compose
+    statement: "buildx v0.39.1 and compose v5.8.1, the plugins in docker:29-cli on 2026-12-20, are built with go1.27.4; excess CPU or memory on crafted JSON. Waits on releases built with go1.27.5."
+    expired_at: 2027-01-03
+  - id: CVE-2026-97053
+    paths:
+      - usr/local/lib/docker/cli-plugins/docker-buildx
+      - usr/local/lib/docker/cli-plugins/docker-compose
+    statement: "buildx v0.39.1 and compose v5.8.1, the plugins in docker:29-cli on 2026-12-20, are built with go1.27.4; an https:// proxy can read an HTTPS request that follows a plain HTTP one to the same host. Waits on releases built with go1.27.5."
+    expired_at: 2027-01-03
