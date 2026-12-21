@@ -967,7 +967,7 @@ What is built is in [04-operational-flows.md](../design/04-operational-flows.md#
   A job that aggregates the others (`if: always()`, red when one it needs is) is another failure in the first attempt only, since the jobs list carries no `needs:` and the first single-job re-run shows them (Q1401, [how](../design/04-operational-flows.md#the-jobs-a-killed-job-took-with-it-q1401)); so three killed legs behind one are recovered on two slots, and two matrices with an aggregate each are not ([Q1404](../queue/Q1404.md)).
   The alternatives: one `rerun-failed-jobs` for the set, which recovers them all on one slot and re-runs the genuine failure, as this release [must not](release-2.1.md#what-this-release-must-not-do); or one slot for the whole set, which lets one reservation start an attempt for each kill, up to 15.
 - **A cancelled job is not another failure**, so a killed leg of a fail-fast matrix and its cancelled siblings take one `rerun-failed-jobs` where no other job ended `failure`, as they did before Q1319.
-  A timeout or a concurrency cancel beside the kill is re-run with them, since the list spells the three the same ([readings](#readings-for-a-cancelled-sibling-2026-11-24)); telling them apart is [Q1399](../queue/Q1399.md).
+  The list spells a timeout and a concurrency cancel the same ([readings](#readings-for-a-cancelled-sibling-2026-11-24)), so Q1399 tells them apart by the check run's annotations and counts them as another failure ([how](../design/04-operational-flows.md#a-cancel-of-its-own-q1399)).
   Counting a cancelled job as a failure would re-run neither, and would end red the default matrix with one killed leg.
 - **A dependent the single-job re-run took along counts as `gag_collateral`**, since GAG's re-run took it and no person did.
 
@@ -1045,6 +1045,20 @@ The jobs list gives `conclusion: cancelled` for every shape below; the failure-l
 
 None of these runs lost a runner.
 Not read: a matrix whose failed leg lost its runner, which is taken to cancel its siblings as any failed leg does; and how often a run the class acts on holds either shape, since every kill it has acted on was a probe's.
+
+### Readings for a cancel of its own, 2026-12-15
+
+Taken for Q1399 from the API, on public repositories ([what ships](../design/04-operational-flows.md#a-cancel-of-its-own-q1399)).
+
+- **A carried row has no annotations.** `rust-lang/cargo` run 40960902618's attempt 2 lists the 11 legs attempt 1 cancelled under new IDs: job 123775041537 (`Tests Linux x86_64 stable`) is `cancelled` with `output.annotations_count` 0, where the same job's attempt-1 row, 123753063882, has 3, the first `The strategy configuration was canceled because "test.macOS_aarch64_stable_maco" failed`.
+  The carried row's `check_run_url` names its own ID, so nothing leads back to the row that ran.
+- **The concurrency wording is current.** `pandas-dev/pandas` jobs 152731744062, 152731743716 and 152769391600 each open with `Canceling since a higher priority waiting request for refs/pull/<n>/merge-<group> exists`.
+- **A lost runner beside a timeout is a shape public runs hold.** Of the newest 50 failed runs of each of 9 repositories (450 runs; those with a failed and a cancelled job read), two held a job whose first annotation was `The hosted runner lost communication with the server…`, and in both the cancelled job beside it had run on to `The job has exceeded the maximum execution time of …`.
+  `denoland/deno` 49475678606: `build release macos-x86_64` lost its runner at 08:12 and `build release macos-aarch64`, a separate job, ran to its 4-hour limit at 10:01; of the first 100 of the run's 118 jobs no other failed.
+  `apache/arrow` 49045459372: two legs of a `fail-fast: false` matrix, one lost at 01:09 and the other at its 2-hour limit at 02:24, beside two other failed jobs.
+  So neither says what a lost runner's leg does to a `fail-fast: true` matrix.
+
+Not read: a `fail-fast: true` matrix whose failed leg lost its runner, which is still taken to cancel its siblings as any failed leg does.
 
 ### What the readings recommend
 

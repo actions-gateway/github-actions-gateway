@@ -43,6 +43,21 @@ const (
 // jobs (run 45052015868) and the second, older one is quoted in public issues.
 var timedOutMessage = regexp.MustCompile(`^The job (running on runner .+ )?has exceeded the maximum execution time of `)
 
+// concurrencyCancelMessage is how GitHub annotates a job a concurrency group cancelled for
+// a newer one (measured on public runs 2026-12-15).
+var concurrencyCancelMessage = regexp.MustCompile(`^Canceling since a higher priority waiting request for .+ exists`)
+
+// cancelCause is what a cancelled job's annotations say cancelled it.
+type cancelCause int
+
+const (
+	// cancelUnexplained: no annotation names a timeout or a concurrency group, as for a
+	// fail-fast matrix's sibling.
+	cancelUnexplained cancelCause = iota
+	cancelTimedOut
+	cancelByConcurrency
+)
+
 var (
 	// errAnnotationsDenied: the App lacks Checks: Read, so no read would be answered.
 	errAnnotationsDenied = errors.New("the GitHub App may not read check runs")
@@ -148,7 +163,7 @@ func (p *Provisioner) pairTimedOut(ctx context.Context, reruns []*heldRerun, log
 			return
 		}
 		c := h.c
-		timedOut, err := p.jobTimedOut(ctx, c.job.Owner, c.job.Repository, h.checkRun)
+		cause, err := p.cancelCauseOf(ctx, c.job.Owner, c.job.Repository, h.checkRun)
 		if err != nil {
 			p.completionLog(c).Warn("could not read whether a cancelled job that was re-run had timed out; its re-run goes uncounted",
 				"checkRun", h.checkRun, "error", err)
@@ -162,29 +177,30 @@ func (p *Provisioner) pairTimedOut(ctx context.Context, reruns []*heldRerun, log
 		case errors.Is(err, errAnnotationsLimited):
 			return
 		case err != nil:
-		case p.cancelHolds.settle(c.hold) && timedOut:
+		case p.cancelHolds.settle(c.hold) && cause == cancelTimedOut:
 			p.reportRerunJob(c.target, c.runID, c.jobName, c.result, h.o, p.completionLog(c))
 		}
 	}
 }
 
-// jobTimedOut calls GET /repos/{owner}/{repo}/check-runs/{check_run_id}/annotations, one
-// page of which holds every annotation a job may have, and reports whether GitHub said the
-// job had exceeded its limit. The annotations are the job's own output too, so an error
-// never carries a body that was answered.
-func (p *Provisioner) jobTimedOut(ctx context.Context, owner, repo string, checkRun int64) (bool, error) {
+// cancelCauseOf calls GET /repos/{owner}/{repo}/check-runs/{check_run_id}/annotations, one
+// page of which holds every annotation a job may have, and reports what GitHub said
+// cancelled the job. The check run must be the job's row in the attempt it ran in: a later
+// attempt's row for a job it did not re-run has none. The annotations are the job's own
+// output too, so an error never carries a body that was answered.
+func (p *Provisioner) cancelCauseOf(ctx context.Context, owner, repo string, checkRun int64) (cancelCause, error) {
 	if err := p.githubReady(owner, repo, "check-run annotations"); err != nil {
-		return false, err
+		return cancelUnexplained, err
 	}
 	apiURL := fmt.Sprintf("%s/repos/%s/%s/check-runs/%d/annotations",
 		p.GitHubAPIURL, neturl.PathEscape(owner), neturl.PathEscape(repo), checkRun)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, apiURL+"?per_page=100", nil)
 	if err != nil {
-		return false, fmt.Errorf("build check-run annotations request: %w", err)
+		return cancelUnexplained, fmt.Errorf("build check-run annotations request: %w", err)
 	}
 	status, body, err := p.githubSend(ctx, req)
 	if err != nil {
-		return false, fmt.Errorf("check-run annotations API call: %w", err)
+		return cancelUnexplained, fmt.Errorf("check-run annotations API call: %w", err)
 	}
 	if status < 200 || status > 299 {
 		err := fmt.Errorf("check-run annotations API returned %d: %s", status, githubapp.SanitizeBody(bytes.TrimSpace(body), 512))
@@ -194,18 +210,21 @@ func (p *Provisioner) jobTimedOut(ctx context.Context, owner, repo string, check
 		case status == http.StatusForbidden || status == http.StatusTooManyRequests:
 			err = fmt.Errorf("%w: %w", errAnnotationsLimited, err)
 		}
-		return false, err
+		return cancelUnexplained, err
 	}
 	var annotations []struct {
 		Message string `json:"message"`
 	}
 	if err := json.Unmarshal(body, &annotations); err != nil {
-		return false, errors.New("decode check-run annotations: not a list of annotations")
+		return cancelUnexplained, errors.New("decode check-run annotations: not a list of annotations")
 	}
 	for _, a := range annotations {
-		if timedOutMessage.MatchString(a.Message) {
-			return true, nil
+		switch {
+		case timedOutMessage.MatchString(a.Message):
+			return cancelTimedOut, nil
+		case concurrencyCancelMessage.MatchString(a.Message):
+			return cancelByConcurrency, nil
 		}
 	}
-	return false, nil
+	return cancelUnexplained, nil
 }

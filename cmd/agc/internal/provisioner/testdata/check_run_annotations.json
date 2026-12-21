@@ -46,5 +46,69 @@
       "message": "The operation was canceled.",
       "raw_details": ""
     }
+  ],
+  "failFastSibling": [
+    {
+      "path": ".github",
+      "blob_href": "https://github.com/rust-lang/cargo/blob/f86b707c77cfeb565145c1028a5620664582592e/.github",
+      "start_line": 1,
+      "start_column": null,
+      "end_line": 1,
+      "end_column": null,
+      "annotation_level": "failure",
+      "title": "",
+      "message": "The strategy configuration was canceled because \"test.macOS_aarch64_stable_maco\" failed",
+      "raw_details": ""
+    },
+    {
+      "path": ".github",
+      "blob_href": "https://github.com/rust-lang/cargo/blob/f86b707c77cfeb565145c1028a5620664582592e/.github",
+      "start_line": 659,
+      "start_column": null,
+      "end_line": 659,
+      "end_column": null,
+      "annotation_level": "failure",
+      "title": "",
+      "message": "The operation was canceled.",
+      "raw_details": ""
+    },
+    {
+      "path": ".github",
+      "blob_href": "https://github.com/rust-lang/cargo/blob/f86b707c77cfeb565145c1028a5620664582592e/.github",
+      "start_line": 1,
+      "start_column": null,
+      "end_line": 1,
+      "end_column": null,
+      "annotation_level": "notice",
+      "title": "",
+      "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times.",
+      "raw_details": ""
+    }
+  ],
+  "concurrencyCancelled": [
+    {
+      "path": ".github",
+      "blob_href": "https://github.com/pandas-dev/pandas/blob/264d55d497973786728d652ca9c71ba828fb47d4/.github",
+      "start_line": 1,
+      "start_column": null,
+      "end_line": 1,
+      "end_column": null,
+      "annotation_level": "failure",
+      "title": "",
+      "message": "Canceling since a higher priority waiting request for refs/pull/72178/merge-asv-benchmarks exists",
+      "raw_details": ""
+    },
+    {
+      "path": ".github",
+      "blob_href": "https://github.com/pandas-dev/pandas/blob/264d55d497973786728d652ca9c71ba828fb47d4/.github",
+      "start_line": 145,
+      "start_column": null,
+      "end_line": 145,
+      "end_column": null,
+      "annotation_level": "failure",
+      "title": "",
+      "message": "The operation was canceled.",
+      "raw_details": ""
+    }
   ]
 }

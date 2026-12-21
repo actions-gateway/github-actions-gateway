@@ -167,6 +167,8 @@ func TestTimedOut_AReRunThatPassesCounts(t *testing.T) {
 		{"timed out, in the older words", annotation("The job running on runner GitHub Actions 2 has exceeded the maximum execution time of 360 minutes."), 1},
 		{"timed out, listed after the job's own", annotation("unused variable", "The job has exceeded the maximum execution time of 5m0s"), 1},
 		{"a user's cancel", capturedAnnotations(t, "userCancelled"), 0},
+		{"a concurrency group's cancel", capturedAnnotations(t, "concurrencyCancelled"), 0},
+		{"a fail-fast matrix's cancel", capturedAnnotations(t, "failFastSibling"), 0},
 		{"a user's cancel of a job that says the words itself", annotation("subtest: The job has exceeded the maximum execution time of 1m0s"), 0},
 		{"no annotation", annotationsAnswer{}, 0},
 	} {
