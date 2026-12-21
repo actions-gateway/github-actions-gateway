@@ -3340,7 +3340,8 @@ Five things follow:</p>
   Where the GitHub App lacks the optional <a href="../tenant-onboarding/#0a-create-the-app-web-ui"><code>Checks: Read</code></a> in a private repository, the AGC cannot tell them apart, and re-runs them with the legs.
   A run GitHub itself concludes <code>cancelled</code>, as it can one holding a failure and a timeout, is not re-run at all (<code>run_cancelled</code>), unless the attempt only carries cancelled jobs from an earlier one.
   Behind a job that reports on the matrix the cancelled legs are re-run in a second attempt, which needs <code>maxEvictionRetries</code> of at least 2, the default; at 1 they get <code>EvictionRetriesExhausted</code>.
-  It needs one more for each other killed job re-run before the matrix's leg, and two matrices that each lost a leg and have a reporting job each keep their cancelled legs.
+  It needs one more for each other killed job re-run before the matrix's leg.
+  Two matrices that each lost a leg and have a reporting job each need a third attempt: at the default <code>maxEvictionRetries</code> of 2 their cancelled legs stay cancelled and the run gets <code>EvictionRetriesExhausted</code> naming them, and at 3 the run is recovered (Q1404).
   Where another job failed on its own they are not re-run: re-run the run's failed jobs by hand, or set <code>fail-fast: false</code> on a matrix whose legs outgrow their memory.</li>
 </ul>
 <p>Every failed job is re-run, as a disruption's recovery does, where the AGC cannot tell which jobs were killed: GitHub's job list cannot be read, the worker's pod names no runner and its job name is not unique, a disruption recovery is re-running the same attempt, or 16 or more workers of one attempt were killed.</p>

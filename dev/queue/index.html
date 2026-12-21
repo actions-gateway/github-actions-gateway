@@ -3292,14 +3292,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>The timeout this row rests on did not appear on a scale set: measured on dogfood on 2026-11-27 with <code>pendingPodDeadline: 60m</code>, GitHub …</td>
 </tr>
 <tr>
-<td><a href="Q1404/">Q1404</a></td>
-<td><a href="../design/04-operational-flows/#the-jobs-a-killed-job-took-with-it-q1401">Recover two fail-fast matrices that each lost a leg behind a gate</a></td>
-<td><code>feature</code></td>
-<td>🔲</td>
-<td>S</td>
-<td>A run holds two matrices under GitHub's default <code>fail-fast: true</code>, each with an aggregate job of its own (<code>if: always()</code>, red when one it …</td>
-</tr>
-<tr>
 <td><a href="Q1485/">Q1485</a></td>
 <td><a href="../plan/q645-abandoned-completion/#q1485--does-a-force-cancel-free-the-scale-set-slot-not-yet-run-live">Run probe E3: does a GAG force-cancel free the scale-set slot</a></td>
 <td><code>bug</code> <code>2.2-gate</code></td>
@@ -4629,11 +4621,11 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 </tr>
 <tr>
 <td><a href="Q1310/">Q1310</a></td>
-<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/go/vendor-sync.sh">deps-sync can leave go.sum untidy after go work sync moves an indirect</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/go/vendor-sync.sh">deps-sync leaves go.sum short when go work sync moves an indirect</a></td>
 <td><code>debt</code> <code>ci</code> <code>retro</code></td>
 <td>🔲</td>
 <td>S</td>
-<td><code>make deps-sync</code> is the documented remedy for a dependency change, and once it left a tree that <code>make tidy-check</code> rejects.</td>
+<td>One pass of <code>make deps-sync</code> can leave a tree that <code>make tidy-check</code> rejects, and on a Dependabot PR that costs a second sync commit and a …</td>
 </tr>
 <tr>
 <td><a href="Q1311/">Q1311</a></td>

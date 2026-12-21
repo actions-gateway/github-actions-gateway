@@ -23,7 +23,7 @@
     
     
       
-        <title>deps-sync can leave go.sum untidy after go work sync moves an indirect - GitHub Actions Gateway</title>
+        <title>deps-sync leaves go.sum short when go work sync moves an indirect - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#deps-sync-can-leave-gosum-untidy-after-go-work-sync-moves-an-indirect" class="md-skip">
+        <a href="#deps-sync-leaves-gosum-short-when-go-work-sync-moves-an-indirect" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              deps-sync can leave go.sum untidy after go work sync moves an indirect
+              deps-sync leaves go.sum short when go work sync moves an indirect
             
           </span>
         </div>
@@ -2761,6 +2761,25 @@
     
   
   
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#done-when" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Done when
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
 </nav>
                   </div>
                 </div>
@@ -2779,20 +2798,56 @@
   
 
 
-<h1 id="deps-sync-can-leave-gosum-untidy-after-go-work-sync-moves-an-indirect">deps-sync can leave go.sum untidy after go work sync moves an indirect<a class="headerlink" href="#deps-sync-can-leave-gosum-untidy-after-go-work-sync-moves-an-indirect" title="Permanent link">&para;</a></h1>
-<p><code>make deps-sync</code> is the documented remedy for a dependency change, and once it left a tree that <code>make tidy-check</code> rejects.
-Measured 2026-11-07 on the <code>golang.org/x/net</code> v0.60.0 → v0.62.0 bump that became #2273: <code>go get</code> in <code>api</code>, <code>cmd/agc</code>, <code>cmd/gmc</code> and <code>tools</code>, then <code>make deps-sync</code> (exit 0), then <code>make tidy-check</code> failed with one line of drift:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>diff --git a/cmd/proxy/go.sum b/cmd/proxy/go.sum
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>+golang.org/x/sys v0.49.0/go.mod h1:hNLxWAXmnKAxqDtdwIYC4bM9oQPEecfsnNMuSxOs3og=
-</code></pre></div>
-<p><code>cmd/proxy</code> was not one of the modules bumped by hand; its <code>x/sys</code> requirement moved because the bump raised it workspace-wide.
-The tidy-check run wrote the missing line itself, and a re-run of <code>vendor-check</code>, <code>tidy-check</code> and <code>third-party-notices-check</code> passed with it committed.
-The same flow passed <code>tidy-check</code> twice the same day on a k8s.io v0.37.2 bump that moved no indirect into an un-bumped module.</p>
-<p><strong>The mechanism is unverified.</strong> <code>scripts/go/vendor-sync.sh</code> runs <code>scripts/go/go-work-tidy.sh</code> and then <code>go work sync</code>, and the likely cause is that order: <code>go work sync</code> raises a module's requirement after that module was tidied, leaving its <code>go.sum</code> short of the new version's <code>go.mod</code> hash.
-Reproduce it before fixing: on a branch, bump an indirect in one module so that <code>go work sync</code> carries it into a module not bumped by hand, run <code>make deps-sync</code>, and confirm <code>make tidy-check</code> goes red.
-If that reproduces, the candidate fix is a second tidy pass after <code>go work sync</code> in <code>vendor-sync.sh</code>, proved by the same reproduction going green.</p>
-<p>What it costs by hand: one extra gate run and an amend, because <code>tidy-check</code> catches it locally and in CI.
-It costs more on the bot path: <code>.github/workflows/dependabot-go-sync.yml</code> runs <code>make deps-sync</code> and pushes whatever changed, with no <code>tidy-check</code> in between, so a Dependabot bump that hits this drift goes red on CI's <code>tidy-check</code> straight after the sync commit, and only a human can repair that branch.</p>
+<h1 id="deps-sync-leaves-gosum-short-when-go-work-sync-moves-an-indirect">deps-sync leaves go.sum short when go work sync moves an indirect<a class="headerlink" href="#deps-sync-leaves-gosum-short-when-go-work-sync-moves-an-indirect" title="Permanent link">&para;</a></h1>
+<p>One pass of <code>make deps-sync</code> can leave a tree that <code>make tidy-check</code> rejects, and on a Dependabot PR that costs a second sync commit and a second human approval of the withheld checks.</p>
+<p><strong>The cause is the step order in <code>scripts/go/vendor-sync.sh</code>.</strong> It runs <code>scripts/go/go-work-tidy.sh</code> and then <code>go work sync</code>.
+<code>go work sync</code> can raise or add an indirect requirement in a module that was already tidied, and it writes that version's <code>h1:</code> hash to <code>go.sum</code> without the <code>/go.mod</code> hash.
+Only another <code>go mod tidy</code> adds the missing line, and nothing in the script runs one.</p>
+<p><strong>Reproduced 2026-12-20 from <a href="https://github.com/actions-gateway/github-actions-gateway/pull/2605">#2605</a></strong> with Go 1.27.5, by applying the 30 bumps in that PR's audit comment to the replay's own base, <code>5c5f466d3</code>:</p>
+<table>
+<thead>
+<tr>
+<th>After</th>
+<th><code>cmd/agc</code> and <code>github.com/Masterminds/semver/v3</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>tidy</td>
+<td>not in <code>go.mod</code>; <code>go.sum</code> holds both v3.4.0 lines</td>
+</tr>
+<tr>
+<td><code>go work sync</code></td>
+<td>v3.5.0 added to <code>go.mod</code>; <code>go.sum</code> holds the v3.5.0 <code>h1:</code> line only</td>
+</tr>
+<tr>
+<td>second tidy</td>
+<td>the v3.5.0 <code>/go.mod</code> line appears</td>
+</tr>
+<tr>
+<td>two more rounds of sync and tidy</td>
+<td>no change</td>
+</tr>
+</tbody>
+</table>
+<p>All 27 module files after the first <code>go work sync</code> match the pushed replay commit <code>7c27e5fdf</code> byte for byte, and after the second tidy they match the repair commit <code>71e41b9ec</code>.
+The <code>go.sum</code> backup and restore in <code>scripts/ci/dependabot-rebase-stale.sh</code> plays no part: the reproduction never runs it.</p>
+<p><strong>How often.</strong> Of the 55 Dependabot Go-module PRs up to 2026-12-20, nine carry a bot sync commit that follows an earlier bot pass and adds nothing but <code>/go.mod</code> hashes, 99 lines in all: #315, #372, #472, #820, #1821, #1978, #2050, #2564 and #2605.
+No branch among the nine carries a third such commit.
+A human dependency change hits it too: the <code>golang.org/x/net</code> bump that became #2273 left <code>cmd/proxy/go.sum</code> short of one <code>golang.org/x/sys</code> line.</p>
+<p><strong>What it costs.</strong> The bot's first push leaves its checks held for approval, and approving them turns <code>tidy-check</code> red.
+The same approval re-runs <code>dependabot-go-sync</code>, whose second pass adds the missing lines and pushes a new head, and that head's checks are held again.
+So the branch repairs itself, at the price of a second approval and a second full CI run.</p>
+<p><strong>Candidate fix:</strong> run <code>go-work-tidy.sh</code> again after <code>go work sync</code> in <code>vendor-sync.sh</code>, or repeat the pair until the module files stop changing, with a bound.
+One extra tidy was enough in the reproduction above; whether <code>go work sync</code> can move something again after it is not established in general.</p>
+<h2 id="done-when">Done when<a class="headerlink" href="#done-when" title="Permanent link">&para;</a></h2>
+<ul>
+<li><code>vendor-sync.sh</code> leaves a tree on which a further tidy and <code>go work sync</code> change nothing.</li>
+<li>A test fails with the fix removed.
+  <code>go-work-tidy-test.sh</code> shows the <code>PATH</code> shim to copy: a stub <code>go work sync</code> that drops a <code>go.sum</code> line, and a stub <code>go mod tidy</code> that restores it.</li>
+<li>The "Changing dependencies" steps in <a href="../../development/go-workspaces/#changing-dependencies">go-workspaces.md</a> match the new order.</li>
+<li><a href="../../development/go-workspaces/#both-bot-pushes-leave-the-checks-withheld-pending-approval">Both bot pushes leave the checks withheld</a> no longer calls the old flow idempotent, and no longer offers #1821's second sync commit as drift from <code>main</code> moving: that commit added 34 <code>/go.mod</code> hashes and nothing else.</li>
+</ul>
 
 
 

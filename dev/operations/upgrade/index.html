@@ -1943,6 +1943,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#non-breaking-two-fail-fast-matrices-that-each-lost-a-leg-behind-a-reporting-job-are-recovered-on-a-third-slot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: two fail-fast matrices that each lost a leg behind a reporting job are recovered on a third slot
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4594,6 +4605,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#non-breaking-two-fail-fast-matrices-that-each-lost-a-leg-behind-a-reporting-job-are-recovered-on-a-third-slot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: two fail-fast matrices that each lost a leg behind a reporting job are recovered on a third slot
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5995,6 +6017,7 @@ For <strong>initial installation</strong> of the GMC, see <a href="../install/">
 <li><a href="#non-breaking-a-disruption-re-run-takes-the-disrupted-job-not-every-failed-job-of-its-run">Non-breaking: a disruption re-run takes the disrupted job, not every failed job of its run</a></li>
 <li><a href="#non-breaking-a-disruption-before-its-workers-job-start-waits-for-the-start">Non-breaking: a disruption before its worker's job start waits for the start</a></li>
 <li><a href="#non-breaking-a-timed-out-job-beside-a-lost-one-is-no-longer-re-run-with-it">Non-breaking: a timed-out job beside a lost one is no longer re-run with it</a></li>
+<li><a href="#non-breaking-two-fail-fast-matrices-that-each-lost-a-leg-behind-a-reporting-job-are-recovered-on-a-third-slot">Non-breaking: two fail-fast matrices that each lost a leg behind a reporting job are recovered on a third slot</a></li>
 <li><a href="#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once">Non-breaking: a pool with failure attribution reissues its attribution certificates once</a></li>
 <li><a href="#non-breaking-a-direct-egress-gateways-github-rule-moves-to-its-own-networkpolicy">Non-breaking: a direct-egress gateway's GitHub rule moves to its own NetworkPolicy</a></li>
 <li><a href="#non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart">Non-breaking: an abandoned run's capacity wait survives an AGC restart</a></li>
@@ -6367,6 +6390,18 @@ It now reads each cancelled job's check-run annotations, one GitHub call each, a
 <li>A legs-only matrix with no timeout beside it is re-run as before.</li>
 </ul>
 <p><strong>Rolling back</strong> to <code>v2.1.0</code> re-runs such a job with the legs again; a waiting re-run's <code>ownCancels</code> is ignored by that version.</p>
+<h3 id="non-breaking-two-fail-fast-matrices-that-each-lost-a-leg-behind-a-reporting-job-are-recovered-on-a-third-slot">Non-breaking: two fail-fast matrices that each lost a leg behind a reporting job are recovered on a third slot<a class="headerlink" href="#non-breaking-two-fail-fast-matrices-that-each-lost-a-leg-behind-a-reporting-job-are-recovered-on-a-third-slot" title="Permanent link">&para;</a></h3>
+<p><strong>Who is affected:</strong> a tenant whose run holds two matrices under GitHub's default <code>fail-fast: true</code>, each with a job that reports on it (<code>if: always()</code>, red when one it needs is), where each matrix lost a leg to memory or a disruption.</p>
+<p><strong>What changed.</strong> The AGC re-ran each lost leg alone and then dropped the matrices' cancelled legs with only a log line, because the second leg's attempt still carried the first reporting job red (Q1404).
+It now remembers which red jobs were the reporting jobs of a leg it re-ran, so a third attempt re-runs every cancelled leg with both reporting jobs.</p>
+<p><strong>What you will see.</strong> It depends on <code>maxEvictionRetries</code>, since the run takes three slots:</p>
+<ul>
+<li><strong>At 2, the default:</strong> both lost legs are re-run, and the cancelled legs stay cancelled, as before, but now with a <strong>Warning</strong> <code>EvictionRetriesExhausted</code> Event naming them, and a count on <code>actions_gateway_eviction_retries_exhausted_total</code>, in place of a log line.
+  Re-run the run's failed jobs by hand, or raise the budget to 3.</li>
+<li><strong>At 3 or more:</strong> the third attempt re-runs the cancelled legs and both reporting jobs, and the run can end green.</li>
+</ul>
+<p>A reporting job red for its own reason in both attempts it ran is re-run once more, as a single matrix's already is.</p>
+<p><strong>Rolling back</strong> to <code>v2.1.0</code> drops the cancelled legs again; a waiting re-run's <code>dependents</code> is ignored by that version.</p>
 <h3 id="non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once">Non-breaking: a pool with failure attribution reissues its attribution certificates once<a class="headerlink" href="#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once" title="Permanent link">&para;</a></h3>
 <p>The <code>&lt;proxy&gt;-attribution-clients</code> Secret now keeps each namespace's client certificate under <code>client.&lt;namespace&gt;.crt</code> and <code>client.&lt;namespace&gt;.key</code>, because a consumer namespace named <code>ca</code> used to overwrite the Secret's own <code>ca.crt</code> and reissue the bundle on every reconcile (Q1323).
 On the first reconcile after the upgrade, the GMC reads no namespaces from the old keys, reissues the bundle, and emits one <code>AttributionCertificateIssued</code> Event whose message ends <code>(namespaces changed)</code>.
