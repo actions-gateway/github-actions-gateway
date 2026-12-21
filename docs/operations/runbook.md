@@ -101,6 +101,7 @@ For **abuse and compromise** detection (eviction-retry loops, proxy slowloris, c
 ### Page-Worthy vs. Ticket-Worthy
 
 **Page** (requires immediate response, typically < 15 minutes):
+
 - `scaleset_session_open = 0` for 10 minutes — the listener holds no session, so no jobs can be acquired until fixed.
 - `token_refresh_errors_total` spiking — token will expire within ~1 hour.
 - `pod_creation_latency p99 > 60s` — scheduling is stalled.
@@ -108,6 +109,7 @@ For **abuse and compromise** detection (eviction-retry loops, proxy slowloris, c
 - AGC pod in `OOMKilled` / `CrashLoopBackOff`.
 
 **Ticket** (respond within next business day):
+
 - `pod_creation_latency p95 > 15s` — degraded but jobs are completing.
 - `eviction_retries_exhausted_total` incrementing — jobs require manual re-run.
 - `reconcile_errors_total` non-zero — investigate before it becomes a page.
@@ -323,9 +325,9 @@ A wedge shows up as `scaleset_jobs_assigned_total` climbing while `scaleset_jobs
 2. Check the provision-error rate: `rate(actions_gateway_scaleset_provision_errors_total[5m])`.
    A non-zero rate points at JIT-config mint or pod-create failures — inspect the AGC logs for `generate-jitconfig` errors and worker-pod create rejections.
 
-   ```sh
-   kubectl logs -n <namespace> deploy/<gateway>-agc --tail=100
-   ```
+    ```sh
+    kubectl logs -n <namespace> deploy/<gateway>-agc --tail=100
+    ```
 
 3. Check the worker-pod `ResourceQuota` (see [Adjusting Tenant Quota](#adjusting-tenant-quota)) and the `WorkerQuotaExceeded` / `WorkersUnschedulable` conditions — a full quota or an unschedulable pod stalls provisioning with no provision *error*.
 4. If provision errors are zero and quota is healthy, check the listener session itself: the RunnerSet's `Ready`/`RateLimited`/`Degraded` conditions (`kubectl get runnerset -n <namespace> -o yaml`) surface a rate-limited or unauthorized scale-set session (Q325).
@@ -388,9 +390,9 @@ If the AGC pod is destroyed and cannot restart (e.g. node failure without resche
    It also replays any unacknowledged messages; a replayed job that already has a worker pod adopts that pod.
 3. **To force restart:**
 
-   ```sh
-   kubectl rollout restart deploy/<gateway>-agc -n <namespace>
-   ```
+    ```sh
+    kubectl rollout restart deploy/<gateway>-agc -n <namespace>
+    ```
 
 4. Monitor `actions_gateway_scaleset_session_open` — it should read `1` for every `runner_set` within a few seconds of the pod starting.
 

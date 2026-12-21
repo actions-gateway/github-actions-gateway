@@ -49,17 +49,17 @@ How the scrape verifies that certificate is controlled by `metrics.tls.certManag
 - **`true` (default, secure):** cert-manager issues a dedicated metrics serving cert — the `metrics-serving-cert` `Certificate`, minted from the same `selfsigned-issuer` as the webhook into the `metrics-server-cert` Secret.
   The GMC serves it (`--metrics-cert-path`), and the rendered `ServiceMonitor` verifies it against the issuing CA:
 
-  ```yaml
-  tlsConfig:
-    serverName: <namePrefix>-controller-manager-metrics-service.<namespace>.svc
-    ca:
-      secret:
-        name: metrics-server-cert
-        key: ca.crt
-  ```
+    ```yaml
+    tlsConfig:
+      serverName: <namePrefix>-controller-manager-metrics-service.<namespace>.svc
+      ca:
+        secret:
+          name: metrics-server-cert
+          key: ca.crt
+    ```
 
-  The scrape is authenticated end-to-end and **not** MITM-able.
-  This path requires cert-manager (it reuses the webhook's Issuer) and is automatically inert when `certManager.enabled=false`.
+    The scrape is authenticated end-to-end and **not** MITM-able.
+    This path requires cert-manager (it reuses the webhook's Issuer) and is automatically inert when `certManager.enabled=false`.
 
 - **`false`, or `certManager.enabled=false`:** the GMC falls back to controller-runtime's auto-generated self-signed metrics cert, and the `ServiceMonitor` scrapes with `tlsConfig.insecureSkipVerify: true`.
   Prometheus cannot verify the server, so an in-cluster attacker who can intercept the scrape connection could impersonate the metrics endpoint (the bearer token still authenticates the *scraper* to the server, but not the server to the scraper).
@@ -83,13 +83,13 @@ Three things are wired per tenant so Prometheus can scrape them:
 3. **The scraper client bundle (mTLS).** Each `ServiceMonitor` presents the per-tenant scraper client bundle from the `<ep>-metrics-client` Secret in the tenant namespace (the AGC's is `<gateway>-agc-metrics-client`) — `tls.crt`/`tls.key` authenticate the scraper to the listener and `ca.crt` verifies the listener's server cert.
    `serverName` is the component's `<service>.<namespace>.svc` DNS name (a SAN on the server cert), so the scrape is verified end-to-end and **not** MITM-able:
 
-   ```yaml
-   tlsConfig:
-     serverName: <ep>-proxy.<tenant-namespace>.svc
-     ca:        { secret: { name: <ep>-metrics-client, key: ca.crt } }
-     cert:      { secret: { name: <ep>-metrics-client, key: tls.crt } }
-     keySecret: { name: <ep>-metrics-client, key: tls.key }
-   ```
+    ```yaml
+    tlsConfig:
+      serverName: <ep>-proxy.<tenant-namespace>.svc
+      ca:        { secret: { name: <ep>-metrics-client, key: ca.crt } }
+      cert:      { secret: { name: <ep>-metrics-client, key: tls.crt } }
+      keySecret: { name: <ep>-metrics-client, key: tls.key }
+    ```
 
 #### `EgressProxy` proxy metrics
 
@@ -166,12 +166,12 @@ You need:
 - **The collector's namespace labeled `metrics=enabled`,** or the per-tenant NetworkPolicy drops the scrape.
   The collector runs in `gmp-system` on Standard clusters and `gke-gmp-system` on Autopilot:
 
-  ```bash
-  kubectl label namespace <collector-namespace> metrics=enabled
-  ```
+    ```bash
+    kubectl label namespace <collector-namespace> metrics=enabled
+    ```
 
-  The label admits every pod in that namespace to every tenant's metrics port and to the GMC manager's, not only the collector.
-  Each listener still demands its own credential.
+    The label admits every pod in that namespace to every tenant's metrics port and to the GMC manager's, not only the collector.
+    Each listener still demands its own credential.
 
 Then apply one `PodMonitoring` per component, with the `Role` and `RoleBinding` that let the collector read that component's client bundle.
 For a gateway's AGC:

@@ -92,12 +92,12 @@ To also capture live status and resources not in Git, add one of:
   For concrete Velero backup/restore commands grounded in the ownership model above — including the label selector that skips the GMC-owned children so the controllers rebuild them — see [Velero Backup and Restore](velero-backup-restore.md).
 - **Ad-hoc CR export** — for a point-in-time copy of a single gateway:
 
-  ```sh
-  kubectl get actionsgateway -n <namespace> <name> -o yaml > backup-<name>.yaml
-  ```
+    ```sh
+    kubectl get actionsgateway -n <namespace> <name> -o yaml > backup-<name>.yaml
+    ```
 
-  Strip the runtime fields before re-applying (`status`, `metadata.uid`, `metadata.resourceVersion`, `metadata.creationTimestamp`, and the `metadata.finalizers` entry) — re-applying them can wedge the apply or resurrect a stale finalizer.
-  The spec is the only part you need.
+    Strip the runtime fields before re-applying (`status`, `metadata.uid`, `metadata.resourceVersion`, `metadata.creationTimestamp`, and the `metadata.finalizers` entry) — re-applying them can wedge the apply or resurrect a stale finalizer.
+    The spec is the only part you need.
 
 ### What to Back Up
 

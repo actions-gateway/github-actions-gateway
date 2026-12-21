@@ -103,13 +103,13 @@ For multi-tenant clusters, drive one schedule per tenant namespace, or select ac
    The owned children all carry `app.kubernetes.io/managed-by=actions-gateway-gmc`; the operator inputs and the top-level CRs do not.
    A single label selector expresses exactly that:
 
-   ```sh
-   velero restore create gag-restore-<namespace> \
-     --from-backup gag-tenant-<namespace> \
-     --selector 'app.kubernetes.io/managed-by notin (actions-gateway-gmc)'
-   ```
+    ```sh
+    velero restore create gag-restore-<namespace> \
+      --from-backup gag-tenant-<namespace> \
+      --selector 'app.kubernetes.io/managed-by notin (actions-gateway-gmc)'
+    ```
 
-   This restores the `Namespace`, the `ResourceQuota`, the GitHub App credential `Secret`, the `ActionsGateway` CR, and any `EgressProxy` CR — and **nothing else**.
+    This restores the `Namespace`, the `ResourceQuota`, the GitHub App credential `Secret`, the `ActionsGateway` CR, and any `EgressProxy` CR — and **nothing else**.
 
 3. **Let the controllers reconcile.** Once the CRs land, the GMC re-provisions every owned child within ~30 seconds and **regenerates the metrics TLS Secrets fresh** (new key material — exactly as in a normal re-apply).
    The cluster-scoped `ClusterRoleBinding` the AGC needs is recreated by the GMC's reconcile, not by Velero.

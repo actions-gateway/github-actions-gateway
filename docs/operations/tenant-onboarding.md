@@ -74,25 +74,26 @@ Before beginning, confirm all of the following:
   The profile is a property of the **namespace**, not of any CR, because Pod Security Admission is namespace-scoped, so co-located gateways share it and tenants with both needs use two namespaces.
   Label the namespace, and the GMC stamps the `pod-security.kubernetes.io/*` labels from it:
 
-  ```bash
-  kubectl label namespace <tenant-namespace> actions-gateway.com/security-profile=restricted   # baseline | restricted | privileged; absent means baseline
-  ```
+    ```bash
+    kubectl label namespace <tenant-namespace> actions-gateway.com/security-profile=restricted   # baseline | restricted | privileged; absent means baseline
+    ```
 
-  You can *harden* a profile later in place (`baseline → restricted`) freely, but *relaxing* it is denied by the `gmc-namespace-security-profile-guard` ValidatingAdmissionPolicy unless the namespace carries the annotation `actions-gateway.com/allow-profile-downgrade: allowed` — see [troubleshooting: security profile downgrade rejected](troubleshooting.md#security-profile-downgrade-rejected-by-admission).
-  See [§5.3 — Security Profiles](../design/05-security.md#53-security-profiles-and-the-privileged-opt-in).
+    You can *harden* a profile later in place (`baseline → restricted`) freely, but *relaxing* it is denied by the `gmc-namespace-security-profile-guard` ValidatingAdmissionPolicy unless the namespace carries the annotation `actions-gateway.com/allow-profile-downgrade: allowed` — see [troubleshooting: security profile downgrade rejected](troubleshooting.md#security-profile-downgrade-rejected-by-admission).
+    See [§5.3 — Security Profiles](../design/05-security.md#53-security-profiles-and-the-privileged-opt-in).
+
 - [ ] **Privileged eligibility granted (only if the tenant needs `privileged`).** The `privileged` profile is a **platform** decision, not tenant-settable: the same policy refuses the profile label unless the namespace carries the eligibility label, applied by a trusted administrator:
 
-  ```bash
-  kubectl label namespace <tenant-namespace> actions-gateway.com/privileged-profile=allowed
-  ```
+    ```bash
+    kubectl label namespace <tenant-namespace> actions-gateway.com/privileged-profile=allowed
+    ```
 
-  The granting value is the enum keyword `allowed`, not `true` — a boolean-looking label value is a YAML footgun.
-  This is a separate gate from the `actions-gateway.com/tenant` marker (which authorizes GMC management at all): without `privileged-profile`, the tenant can still run `baseline`/`restricted` but not `privileged`.
-  The gate is fail-closed — absent the label (or any value other than `allowed`), privileged is refused — so a tenant cannot self-grant the cluster's least-restrictive PSA posture.
-  Apply this only for tenants approved for docker-in-docker / kernel-module workloads, ideally paired with a sandbox `runtimeClassName`.
-  Verify: `kubectl get namespace <tenant-namespace> -o jsonpath='{.metadata.labels.actions-gateway\.com/privileged-profile}'` → `allowed`.
-  To revoke, remove the label (`…/privileged-profile-`).
-  See [troubleshooting: privileged security profile rejected](troubleshooting.md#privileged-security-profile-rejected-namespace-not-eligible) and [§5.3](../design/05-security.md#privileged-eligibility-is-a-platform-decision).
+    The granting value is the enum keyword `allowed`, not `true` — a boolean-looking label value is a YAML footgun.
+    This is a separate gate from the `actions-gateway.com/tenant` marker (which authorizes GMC management at all): without `privileged-profile`, the tenant can still run `baseline`/`restricted` but not `privileged`.
+    The gate is fail-closed — absent the label (or any value other than `allowed`), privileged is refused — so a tenant cannot self-grant the cluster's least-restrictive PSA posture.
+    Apply this only for tenants approved for docker-in-docker / kernel-module workloads, ideally paired with a sandbox `runtimeClassName`.
+    Verify: `kubectl get namespace <tenant-namespace> -o jsonpath='{.metadata.labels.actions-gateway\.com/privileged-profile}'` → `allowed`.
+    To revoke, remove the label (`…/privileged-profile-`).
+    See [troubleshooting: privileged security profile rejected](troubleshooting.md#privileged-security-profile-rejected-namespace-not-eligible) and [§5.3](../design/05-security.md#privileged-eligibility-is-a-platform-decision).
 
 ---
 
@@ -607,10 +608,10 @@ kubectl patch actionsgateway -n <tenant-namespace> <name> \
 - Only `info` and `debug` are accepted; admission rejects any other value.
 - **The two kinds are independent**, so a shared pool can be flipped to `debug` without touching any gateway:
 
-  ```sh
-  kubectl patch egressproxy -n <tenant-namespace> <name> \
-    --type merge -p '{"spec":{"logLevel":"debug"}}'
-  ```
+    ```sh
+    kubectl patch egressproxy -n <tenant-namespace> <name> \
+      --type merge -p '{"spec":{"logLevel":"debug"}}'
+    ```
 
 ---
 
@@ -683,6 +684,7 @@ kubectl logs -n <tenant-namespace> deploy/<gateway>-agc --tail=30
 ```
 
 If sessions are not appearing:
+
 - Check for token errors: `kubectl logs ... | grep "token refresh"`.
 - Check proxy connectivity: see [Troubleshooting — AGC CrashLoopBackOff](troubleshooting.md#agc-crashloopbackoff-or-not-acquiring-jobs).
 

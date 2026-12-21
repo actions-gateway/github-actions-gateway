@@ -34,28 +34,28 @@ Artifacts still reach GitHub: the server forwards every call it does not serve i
    The claim is billed while it exists and counts against the tenant's storage quota.
 3. Apply it:
 
-   ```bash
-   kubectl apply -k path/to/your/copy
-   ```
+    ```bash
+    kubectl apply -k path/to/your/copy
+    ```
 
 4. Point a `RunnerTemplate` at the server, replacing `team-a` with the tenant namespace and the digest with the one from the release notes of the version you run:
 
-   ```yaml
-   apiVersion: actions-gateway.com/v2
-   kind: RunnerTemplate
-   metadata:
-     name: cache-runner
-     namespace: team-a
-   spec:
-     workerImage: ghcr.io/actions-gateway/cache-runner@sha256:<digest from the release notes>
-     podTemplate:
-       spec:
-         containers:
-           - name: runner
-             env:
-               - name: ACTIONS_RESULTS_URL
-                 value: http://gha-cache.team-a.svc.cluster.local:3000/
-   ```
+    ```yaml
+    apiVersion: actions-gateway.com/v2
+    kind: RunnerTemplate
+    metadata:
+      name: cache-runner
+      namespace: team-a
+    spec:
+      workerImage: ghcr.io/actions-gateway/cache-runner@sha256:<digest from the release notes>
+      podTemplate:
+        spec:
+          containers:
+            - name: runner
+              env:
+                - name: ACTIONS_RESULTS_URL
+                  value: http://gha-cache.team-a.svc.cluster.local:3000/
+    ```
 
 5. Point the tenant's `RunnerSet` at it with `templateRef: {name: cache-runner, kind: RunnerTemplate}`.
 
@@ -70,17 +70,17 @@ Run a workflow that saves and then restores a cache on the tenant's runners, and
 - **GitHub's cache.** It should hold no entry for that key: `gh cache list --repo <owner>/<repo> --key <key>` prints nothing.
 - **The server's counters.** The server admits only worker pods, so read them through the kubelet:
 
-  ```bash
-  kubectl -n team-a port-forward svc/gha-cache 13999:3000
-  ```
+    ```bash
+    kubectl -n team-a port-forward svc/gha-cache 13999:3000
+    ```
 
-  Then, from another shell:
+    Then, from another shell:
 
-  ```bash
-  curl -s http://127.0.0.1:13999/metrics | grep ^cache_
-  ```
+    ```bash
+    curl -s http://127.0.0.1:13999/metrics | grep ^cache_
+    ```
 
-  `cache_uploads_total` and `cache_requests_total{result="hit"}` should count your runs.
+    `cache_uploads_total` and `cache_requests_total{result="hit"}` should count your runs.
 
 ## What the defaults do
 

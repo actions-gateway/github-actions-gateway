@@ -184,14 +184,14 @@ Common ways to get here:
 
 - **Production:** pin the digest published for the release you are installing (see [release.md](release.md) for where digests are recorded):
 
-  ```sh
-  helm upgrade --install gag charts/actions-gateway \
-    --namespace gmc-system \
-    --set gmc.image.digest=sha256:<gmc> \
-    --set agc.image.digest=sha256:<agc> \
-    --set proxy.image.digest=sha256:<proxy> \
-    --set wrapper.image.digest=sha256:<wrapper>
-  ```
+    ```sh
+    helm upgrade --install gag charts/actions-gateway \
+      --namespace gmc-system \
+      --set gmc.image.digest=sha256:<gmc> \
+      --set agc.image.digest=sha256:<agc> \
+      --set proxy.image.digest=sha256:<proxy> \
+      --set wrapper.image.digest=sha256:<wrapper>
+    ```
 
 - **Dev/test only:** `--set allowFloatingImageTags=true` lets all four images render from a floating tag *and* disables the GMC's startup digest check on the AGC/proxy/wrapper images.
   Never use it in production.
@@ -223,13 +223,14 @@ If you hit it:
 
 - **Confirm the quota is enabled.** The chart renders `<namePrefix>-critical-pods` (default `gmc-critical-pods`) when `systemCriticalPriorityQuota.enabled=true` (the default) and `priorityClassName` is a system-critical class:
 
-  ```sh
-  kubectl get resourcequota -n gmc-system gmc-critical-pods
-  ```
+    ```sh
+    kubectl get resourcequota -n gmc-system gmc-critical-pods
+    ```
 
-  If it is missing, you likely installed with `--set systemCriticalPriorityQuota.enabled=false`.
-  Re-run the install/upgrade without that override (it defaults to `true`).
-  See [install.md § GKE and other restricted-PriorityClass clusters](install.md#gke-and-other-restricted-priorityclass-clusters).
+    If it is missing, you likely installed with `--set systemCriticalPriorityQuota.enabled=false`.
+    Re-run the install/upgrade without that override (it defaults to `true`).
+    See [install.md § GKE and other restricted-PriorityClass clusters](install.md#gke-and-other-restricted-priorityclass-clusters).
+
 - **Do not** work around the rejection by clearing `priorityClassName` — that removes the GMC's eviction protection (a security regression).
   Keep `system-cluster-critical` and let the quota permit it.
 - **If you manage the quota out-of-band** (e.g. a cluster-wide policy), ensure it exists in the install namespace and its `scopeSelector` matches the system-critical classes before installing.
@@ -327,18 +328,19 @@ Full mechanism and the reproducer: [`q444-vap-param-resolution.md`](../plan/arch
   Note the upgrade does **not** by itself un-break an apiserver that is already in the broken state for the ConfigMap kind; the breakage is per-kind, so pointing the policy at the new kind is what restores resolution.
 - **Restore writes immediately**, if you cannot upgrade right now, by removing the binding — that is what evaluates the policy:
 
-  ```sh
-  helm upgrade gag charts/actions-gateway --namespace gmc-system --reset-then-reuse-values \
-    --set admissionPolicy.enabled=false
-  ```
+    ```sh
+    helm upgrade gag charts/actions-gateway --namespace gmc-system --reset-then-reuse-values \
+      --set admissionPolicy.enabled=false
+    ```
 
-  Denials stop at once.
-  This also disables the PriorityClass backstop, so treat it as mitigation, not a fix — the GMC webhook allowlist still gates the tenant-facing CRs in the meantime.
+    Denials stop at once.
+    This also disables the PriorityClass backstop, so treat it as mitigation, not a fix — the GMC webhook allowlist still gates the tenant-facing CRs in the meantime.
+
 - **Restarting kube-apiserver** also clears it, and was the only recovery before Q492.
   Straightforward on a self-managed control plane; on EKS/GKE/AKS you cannot restart it directly, and a control-plane version upgrade is usually the only lever that recycles the process.
 
-  Restart the container itself (`crictl stop` on the apiserver container, then confirm its `createdAt` changed).
-  `kubectl delete pod -n kube-system kube-apiserver-…` does **not** work — it recreates the static pod's mirror object while the container keeps running.
+    Restart the container itself (`crictl stop` on the apiserver container, then confirm its `createdAt` changed).
+    `kubectl delete pod -n kube-system kube-apiserver-…` does **not** work — it recreates the static pod's mirror object while the container keeps running.
 
 ---
 
@@ -366,13 +368,13 @@ It admits a pod create only as `<prefix>-worker` with `automountServiceAccountTo
   Rename yours; see the [upgrade note](upgrade.md#action-required-if-a-serviceaccount-of-your-own-ends-in--agc-its-pod-and-secret-writes-are-now-confined).
 - **It is a gateway's AGC.** The GMC sets the AGC's worker ServiceAccount to `<gateway>-worker`, so read what the AGC Deployment carries:
 
-  ```sh
-  kubectl get deployment <gateway>-agc -n <namespace> \
-    -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="WORKER_SERVICE_ACCOUNT")].value}{"\n"}'
-  ```
+    ```sh
+    kubectl get deployment <gateway>-agc -n <namespace> \
+      -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="WORKER_SERVICE_ACCOUNT")].value}{"\n"}'
+    ```
 
-  Any other value means the Deployment was edited outside the GMC.
-  With the expected value, the AGC never makes the refused write, so treat the denial as a signal of compromise: see [Audit-log abuse detections](security-operations.md#audit-log-abuse-detections).
+    Any other value means the Deployment was edited outside the GMC.
+    With the expected value, the AGC never makes the refused write, so treat the denial as a signal of compromise: see [Audit-log abuse detections](security-operations.md#audit-log-abuse-detections).
 
 ## GMC Exits at Startup: an Installed CRD Schema Is Older Than the GMC
 
@@ -422,6 +424,7 @@ The apply above is refused with a conflict on `.spec.conversion.strategy` and ch
 **Symptoms.** An `ActionsGateway` CR was applied but nothing has been created in the tenant namespace: no AGC Deployment and no proxy Deployment.
 
 **Likely causes.**
+
 - GMC pod is not running or not the leader.
 - GMC lacks permission to write to the tenant namespace (RBAC misconfiguration during initial GMC install).
 - The `ActionsGateway` CR failed admission validation (check for validation errors in `kubectl apply` output or `Events`).
@@ -454,6 +457,7 @@ kubectl get actionsgateway -n <namespace> <name> \
 ```
 
 **Resolution.**
+
 - If the GMC pod is not running, restore it from its Deployment.
 - If RBAC is missing, re-run `helm upgrade --install` of the chart (RBAC ships with it).
 - If the admission webhook is rejecting the CR, fix the CR spec and re-apply.
@@ -475,17 +479,18 @@ On GMC versions without the Q552 fix, the reconciler rebuilt the whole pod templ
 `kubectl rollout status` then reported the *pre-existing* ReplicaSet — trivially complete — as a successful rollout.
 
 **Resolution.**
+
 - **Upgrade the GMC** to a release carrying the Q552 fix.
   Fixed versions carry an operator-injected `kubectl.kubernetes.io/restartedAt` through reconcile, so `kubectl rollout restart` performs a real rolling update.
   Nothing else on the pod template is tolerated — a hand-edited image, env var, or any other annotation is still reconciled back to the CR, which remains the source of truth.
 - **Workaround on an older GMC:** delete the pod and let the Deployment recreate it.
 
-  ```sh
-  kubectl delete pod -n <namespace> -l app.kubernetes.io/name=actions-gateway-controller
-  ```
+    ```sh
+    kubectl delete pod -n <namespace> -l app.kubernetes.io/name=actions-gateway-controller
+    ```
 
-  This is a hard restart, not a rolling one: the replacement pod is only scheduled after the old one terminates, so the tenant's control plane is down for the pod's startup time.
-  The AGC's 60s termination grace period still applies, so in-flight session work drains as it would on a rollout.
+    This is a hard restart, not a rolling one: the replacement pod is only scheduled after the old one terminates, so the tenant's control plane is down for the pod's startup time.
+    The AGC's 60s termination grace period still applies, so in-flight session work drains as it would on a rollout.
 
 **What a working restart still does not do.** Either path replaces the control-plane pod and nothing else.
 It deletes no worker pod — see [Workers Left Behind by an AGC That Was Down](#workers-left-behind-by-an-agc-that-was-down) for what actually reclaims those — so a restart is not a remedy for workers that will not drain.
@@ -524,6 +529,7 @@ kubectl get runnerset -n <namespace> <runner-set> -o jsonpath='{.status.conditio
 ```
 
 **Resolution.** Resolve the underlying per-set condition, then the rollup clears automatically on the next reconcile (the GMC watches bound `RunnerSet`s):
+
 - `Degraded` → see [GitHub App Secret Misconfiguration](#github-app-secret-misconfiguration).
 - `RunnerVersionTooOld` → see [Worker Image Runner Version](#worker-image-runner-version).
 - `WorkersUnschedulable` → see [RunnerSet Reports WorkersUnschedulable](#runnerset-reports-workersunschedulable).
@@ -555,6 +561,7 @@ kubectl describe pod -n <namespace> <worker-pod>   # look for "FailedScheduling"
 ```
 
 **Resolution.** Match the scheduler verdict to the fix:
+
 - *Insufficient cpu/memory* → add nodes / scale the cluster autoscaler, or lower the worker pod's resource requests in the set's `podTemplate`.
 - *node(s) didn't match nodeSelector / affinity* → correct the `podTemplate`'s `nodeSelector`/affinity, or label the intended nodes.
 - *node(s) had untolerated taint* → add the matching toleration to the `podTemplate`, or remove the taint from the target nodes.
@@ -763,6 +770,7 @@ kubectl get constraints            # Gatekeeper
 
 **Resolution.** Reconcile the cluster policy with GAG's real pod posture — see the [admission-policies compatibility matrix](admission-policies.md), which states per policy class whether GAG complies or what to allow.
 In short:
+
 - Add GAG's registries to your allowlist (`ghcr.io/actions-gateway/*` for the control plane, `ghcr.io/actions/actions-runner` for the default worker).
 - For `drop-ALL` / no-privilege-escalation requirements: have tenants set the namespace label `actions-gateway.com/security-profile=restricted` (which satisfies them), or apply the scoped [exception samples](examples/policies/README.md) so `baseline` workers pass.
 - For `readOnlyRootFilesystem`: exempt worker pods (no profile can satisfy it).
@@ -869,12 +877,12 @@ Depending on which of the two gaps you have hit:
   The `EgressProxy` reports `GitHubEgressIncomplete=True` / reason `GitHubHostNotAllowlisted`, with a message naming the host.
   From `v2.2.0`, applying the `ActionsGateway` or `RunnerSet` that binds the host to the pool also returns an admission warning, and the apply still succeeds:
 
-  ```text
-  spec.defaultProxyRef: the platform egress allowlist does not cover GitHub host "ghes.corp.example", so EgressProxy "pool" does not allow egress to it; runners behind that proxy cannot reach GitHub until a platform admin adds the host to the GMC --allowed-egress-fqdns flag
-  ```
+    ```text
+    spec.defaultProxyRef: the platform egress allowlist does not cover GitHub host "ghes.corp.example", so EgressProxy "pool" does not allow egress to it; runners behind that proxy cannot reach GitHub until a platform admin adds the host to the GMC --allowed-egress-fqdns flag
+    ```
 
-  The warning repeats on every apply of that object until the allowlist covers the host.
-  On a pool that worked before, this starts at the upgrade to `v2.0.0` ([upgrade note](upgrade.md#action-required-if-a-gateway-names-a-github-enterprise-server-host-an-fqdn-mode-pool-reaches-it-only-when-the-platform-allowlists-it)).
+    The warning repeats on every apply of that object until the allowlist covers the host.
+    On a pool that worked before, this starts at the upgrade to `v2.0.0` ([upgrade note](upgrade.md#action-required-if-a-gateway-names-a-github-enterprise-server-host-an-fqdn-mode-pool-reaches-it-only-when-the-platform-allowlists-it)).
 
 **Cause of the second.** The default `CIDR` egress mode programs the merged `api`/`actions`/`web` ranges from `api.github.com/meta` as the proxy pool's egress `ipBlock`.
 A GHES appliance sits on your own address space and appears in none of them, so the `NetworkPolicy` denies the proxy's traffic to the one host it exists to reach.
@@ -1127,9 +1135,9 @@ See [Narrowing the allowlist: drain stored references first](security-operations
 
 1. **Re-add the removed class** to the `PriorityClassAllowlist` CR in place — effective on the next watch event, no GMC restart, and it unblocks both the guard and the webhooks (the webhook allowlist is the union of the flag and this CR):
 
-   ```sh
-   kubectl --context "$CTX" edit priorityclassallowlist gmc-priorityclass-allowlist
-   ```
+    ```sh
+    kubectl --context "$CTX" edit priorityclassallowlist gmc-priorityclass-allowlist
+    ```
 
 2. **Let the AGC finish.** Its retry backoff clears the finalizer and the namespace completes terminating on its own.
    **Do not** strip the finalizer by hand while the controller can still do it — that skips the GitHub-side runner deregistration the finalizer exists for.
@@ -1215,6 +1223,7 @@ Use `CIDR`, or ask the platform operator to enable a backend.
 **Symptoms.** The AGC pod is restarting repeatedly, or it is running but `actions_gateway_scaleset_session_open` is `0` and `actions_gateway_scaleset_jobs_assigned_total` is not incrementing even when jobs are queued.
 
 **Likely causes.**
+
 - GitHub App Secret is missing, malformed, or contains an invalid private key.
 - GitHub App `installationId` or `appId` is wrong.
 - The proxy pool is not reachable from the AGC (network policy or proxy pod not ready).
@@ -1255,6 +1264,7 @@ kubectl describe runnerset -n <namespace> <name>
 ```
 
 **Resolution.**
+
 - If the Secret is missing or has wrong keys, recreate it.
   See [Getting Started — GitHub App Secret](../getting-started.md#3-create-a-github-app-credential-secret).
 - If the private key format is wrong, ensure it is a PEM-encoded key starting with `-----BEGIN RSA PRIVATE KEY-----` (PKCS#1) or `-----BEGIN PRIVATE KEY-----` (PKCS#8, RSA or Ed25519).
@@ -1412,6 +1422,7 @@ Fixed versions build these clients with a bounded default (an overall request ti
 The message-queue long poll is the one deliberate exception — it is bounded by the response-header deadline above, not an overall timeout.
 
 **Resolution.**
+
 - Upgrade to a version with the Q138 fix.
   No configuration is required; the bound is built in.
 - Repeated timeout errors point at the egress path to `api.github.com` / `*.githubusercontent.com` (proxy, NAT, or DNS latency), not the gateway — investigate connectivity to those hosts.
@@ -1448,6 +1459,7 @@ kubectl logs -n gmc-system deploy/gmc-controller-manager \
 ```
 
 **Resolution.**
+
 - Confirm the GMC pod itself can reach `api.github.com` (corporate egress firewall, DNS, or proxy in front of the cluster).
   The reconciler retries automatically; once connectivity is restored the next successful fetch patches every existing `NetworkPolicy`.
 - If the tenant manages its own egress policy (Cilium/Calico FQDN rules), set `spec.managedNetworkPolicy: false` on the `EgressProxy` so the reconciler leaves the policy alone.
@@ -1491,6 +1503,7 @@ kubectl logs -n <namespace> deploy/<gateway>-agc | grep -i "rejected worker pod"
 ```
 
 **Resolution.**
+
 - Read the API server's message in the event.
   `metadata.name: Invalid value` or `metadata.labels: Invalid value … must be no more than 63 bytes` means a derived name — upgrade to a release carrying the Q467/Q473 fixes, or shorten the gateway name (or its first runner label) in the meantime.
   An `admission webhook … denied the request` means a cluster policy engine — see [Worker / Proxy / AGC Pods Rejected by a Cluster Policy Engine](#worker--proxy--agc-pods-rejected-by-a-cluster-policy-engine).
@@ -1518,6 +1531,7 @@ kubectl get pods -A -l actions-gateway/component=workload,app.kubernetes.io/comp
 ```
 
 **Resolution.**
+
 - Give workers a pool of their own, tainted, with workers pinned to it ([procedure](security-operations.md#keep-gags-control-plane-off-worker-nodes)), so other nodes stay free for the controllers.
 - On a cluster with one schedulable node, set the chart value `controllerWorkerSeparation: none`.
   This gives up the separation; [upgrade notes](upgrade.md#action-required-if-controllers-and-workers-share-nodes-the-controllers-now-keep-off-worker-nodes) say what it costs.
@@ -1530,6 +1544,7 @@ kubectl get pods -A -l actions-gateway/component=workload,app.kubernetes.io/comp
 `pod_creation_latency_seconds` p95 exceeds the 15s SLO target.
 
 **Likely causes.**
+
 - Namespace `ResourceQuota` is exhausted — no pod slot, CPU request, or memory request available.
 - No node has enough capacity for the pod's requested resources (GPU nodes may be at capacity).
 - `PriorityClass` referenced in `priorityTiers` does not exist.
@@ -1556,6 +1571,7 @@ kubectl describe nodes | grep -A 5 "Allocated resources"
 ```
 
 **Resolution.**
+
 - If quota is exhausted: raise the platform-owned `ResourceQuota` on the namespace (`kubectl edit resourcequota -n <namespace> <quota-name>`) or reduce `maxWorkers` / last-tier threshold.
 - If no GPU nodes are available: check node autoscaler status or provision additional nodes.
 - If a `PriorityClass` is missing: create it (cluster-admin action) or remove the tier reference.
@@ -1627,6 +1643,7 @@ The AGC arms a timer for it on the reconcile that last saw the pod, and a reconc
 That retry is capped at 30s, so on a contended cluster a reap can land up to about half a minute past the deadline, and the `WorkerPodStuckPending` event with it.
 
 **Likely causes.**
+
 - `workerImage` (or the `podTemplate` container image) does not exist or is not pullable from the cluster — `ErrImagePull` / `ImagePullBackOff`.
 - `podTemplate` scheduling constraints (nodeSelector, tolerations, GPU resources) that no node satisfies.
 - Node autoscaler provisioning slower than the deadline (common for GPU node pools).
@@ -1647,6 +1664,7 @@ kubectl describe pod -n <namespace> <worker-pod-name>
 ```
 
 **Resolution.**
+
 - Fix the unpullable image or unsatisfiable scheduling constraint — that is the root cause; the reap is the messenger.
 - If scheduling is legitimately slow (autoscaled GPU nodes), raise `spec.pendingPodDeadline` on the `RunnerSet` above the worst-case node-provisioning time, e.g. `pendingPodDeadline: "30m"`.
 - Fix the cause first, then let the automatic re-run land: it fires on the next worker pod the group places, so a fix that restores scheduling also releases the recovery.
@@ -1666,6 +1684,7 @@ This is **not** a scheduling problem, which is why it is a separate reason from 
 Before Q575 these pods were left to the unrelated `pendingPodDeadline` (default 10m), holding a concurrency slot and a node the whole time and then reporting themselves as a scheduling stall.
 
 **Likely causes.**
+
 - **Workflow runs cancelled shortly after being assigned** — the common one, and benign.
   The job ends between the assignment and the pod starting.
 - **An AGC restart replaying its message queue — on releases before Q583.** A re-created scale-set session polls from cursor 0, and until the listener started deleting the messages it had finished with, every job the scale set had ever run was still in that queue: a restart replayed the lot and provisioned a worker for each.
@@ -2746,6 +2765,7 @@ kubectl get runnerset -n <namespace>
 ```
 
 **Resolution.**
+
 - `RateLimited=True` is advisory, does not gate `Ready`, and needs no AGC restart to clear: it clears to `RateLimited=False` (reason `PollingHealthy`) on the first successful poll.
 - If it does not clear, there is no per-set setting to tune: each `RunnerSet` holds one session with one long poll, whatever its job count, so the polling rate follows the number of sets.
 
@@ -2808,6 +2828,7 @@ See [Getting Started — Rotating GitHub App Credentials](../getting-started.md#
 GitHub App installation tokens expire after one hour; if refresh fails, new sessions cannot be established once the token expires.
 
 **Likely causes.**
+
 - GitHub API is temporarily unavailable or returning 5xx errors.
 - The GitHub App private key was rotated but the Secret was not updated.
 - Network path from AGC to GitHub API is down (proxy pool issue).
@@ -2829,6 +2850,7 @@ kubectl run nettest-$$ -n <namespace> --rm -it --restart=Never \
 ```
 
 **Resolution.**
+
 - If GitHub is temporarily unavailable: the AGC's exponential back-off retry (5s → 60s cap) will recover automatically.
   Monitor until the error rate returns to zero.
 - If the private key was rotated: update the Secret.
@@ -2847,6 +2869,7 @@ In-flight sessions will fail at the next reconnection once the token expires (~1
 Logs show `connection refused`, `dial tcp: i/o timeout`, or `proxy: no response from proxy`.
 
 **Likely causes.**
+
 - The proxy pod is not running or not ready.
 - `HTTP_PROXY`/`HTTPS_PROXY` environment variables are incorrect (wrong Service name or port).
 - `<gateway>-workload` NetworkPolicy is blocking the AGC-to-proxy egress path (e.g. proxy ClusterIP changed after a recreate and the rule wasn't reconciled).
@@ -2882,6 +2905,7 @@ kubectl describe networkpolicy -n <namespace>
 ```
 
 **Resolution.**
+
 - If the proxy pod is down: check its logs and restart if necessary.
 - If the `NetworkPolicy` egress rules are stale: trigger a manual refresh by temporarily setting the `EgressProxy`'s `spec.managedNetworkPolicy: false` and back to `true`, or wait for the 24-hour automatic refresh cycle.
   Check the GitHub meta API for current IP ranges: `curl https://api.github.com/meta | jq .actions`.
@@ -3067,6 +3091,7 @@ kubectl get secret -n <namespace> <proxy>-proxy-tls \
 ```
 
 **Resolution.**
+
 - If the worker pod has no `proxy-ca` volume: ensure the AGC was started with `PROXY_TLS_SECRET_NAME=<proxy>-proxy-tls` (the GMC injects this automatically — if it's missing, the GMC needs to roll the AGC Deployment, e.g. by bumping `ag.Spec` or restarting the GMC).
 - If the volume is present but the wrapper logs nothing about `proxy CA trust installed`: check that `PROXY_CA_CERT_PATH` is set on the runner container and the mounted file is non-empty.
   An empty/missing file is tolerated as a no-op, which silently leaves the runner with no proxy trust — the wrapper log line `no proxy CA cert mounted; skipping trust-store install` distinguishes this case from a wrapper that ran the install successfully.
@@ -3315,6 +3340,7 @@ Jobs are being cancelled after eviction despite automatic retries.
 `kubectl describe` on the owning `RunnerSet` shows a `Warning` event with reason `EvictionRetriesExhausted` (Q170) naming the affected run — the event-based companion to the metric.
 
 **Likely causes.**
+
 - Worker pod keeps being evicted on every attempt (persistent node pressure, OOM loop, or scheduling conflict that prevents the pod from completing).
 - The run is being **repeatedly preempted** by a higher `priorityTiers` floor.
   The budget is shared across every cause (see the `cause` label below), so a run alternately evicted and preempted exhausts it twice as fast as either alone.
@@ -3345,6 +3371,7 @@ kubectl describe runnerset -n <namespace> <name> | grep -A1 EvictionRetriesExhau
 ```
 
 **Resolution.**
+
 - `cause="eviction"` climbing — node memory pressure: increase the worker pod's memory requests to discourage the kubelet from evicting it, or investigate the workload's actual memory usage.
 - `cause="preemption"` climbing — a higher-priority tier is repeatedly displacing this group: reduce the priority of competing workloads, adjust `priorityTiers` to give this `RunnerSet` a higher floor, or move the work to a tier that is not displaceable.
   A long job in an opportunistic tier is the usual culprit, since every displacement restarts it from the beginning.
@@ -3385,13 +3412,14 @@ Consequences an operator should know:
   Those runs need a manual re-run.
   The metric is the same one a lost pod used to produce and it still means the same thing to act on; what changed is the cause behind it, so check the AGC's permissions and the ConfigMap rather than its responsiveness:
 
-  ```sh
-  kubectl get configmap -n <namespace> scaleset-recovery-claims-<runnerset> -o yaml
-  kubectl auth can-i update configmaps -n <namespace> \
-    --as=system:serviceaccount:<namespace>:<agc-serviceaccount>
-  ```
+    ```sh
+    kubectl get configmap -n <namespace> scaleset-recovery-claims-<runnerset> -o yaml
+    kubectl auth can-i update configmaps -n <namespace> \
+      --as=system:serviceaccount:<namespace>:<agc-serviceaccount>
+    ```
 
-  A ConfigMap the AGC cannot parse is repaired by deleting it — it holds claims, not work, so deleting it re-opens the at-most-once window for whatever is in flight at that instant and nothing else.
+    A ConfigMap the AGC cannot parse is repaired by deleting it — it holds claims, not work, so deleting it re-opens the at-most-once window for whatever is in flight at that instant and nothing else.
+
 - **On an AGC before Q1029, a smaller fraction was not reported by any metric.** The recovery scan read the worker pods once per reconcile, so a drained worker was judged only if a reconcile began between the kubelet publishing the terminal phase and removing the object, and a reconcile already in flight held the next one past that window.
   If none did, the pod was never seen: no claim, no metric, no Event, and no log line naming it.
   Since Q1029 the worker-pod watch hands the pod to recovery as its phase change arrives, so a drain is judged whether or not a reconcile turns over; the per-reconcile scan remains for pods no event reached.
@@ -3445,6 +3473,7 @@ kubectl logs -n <namespace> deploy/<agc-deployment> \
 If a drain of running workers produced no re-run, check whether the pods carried the `actions-gateway.com/deletion-reason` stamp (then the AGC deleted them, not your drain), whether the run's retry budget was already spent (`eviction_retries_exhausted_total`), and whether the AGC was down across the teardown window, could not record its claim (`eviction_recovery_evidence_lost_total`), or the pods carried no run identity (see [A Preempted Worker's Job Is Not Re-Run](#a-preempted-workers-job-is-not-re-run), whose failure modes apply to drains identically).
 
 **Resolution / how to drain safely.**
+
 - **Prefer a quiet window anyway.** The re-run restarts each interrupted job from the beginning, so a drain mid-job still costs the work done so far — and each interrupted run spends re-run budget.
   `kubectl get pods -n <namespace> -l app.kubernetes.io/managed-by=actions-gateway-controller` on the target node shows what a drain would interrupt; an empty result is the free moment.
 - **Give the runner room to report** before you drain, so the jobs at least conclude cleanly instead of hanging: raise `terminationGracePeriodSeconds` in the runner group's `podTemplate` and `WORKER_SHUTDOWN_GRACE` with it, per [Terminated Worker Pod Never Reports Its Job](#terminated-worker-pod-never-reports-its-job-job-hangs-on-github-until-the-lock-lapses).
@@ -3454,10 +3483,10 @@ If a drain of running workers produced no re-run, check whether the pods carried
 - Do **not** try to make the drain fail instead: a PodDisruptionBudget over worker pods would block the drain rather than protect the job, and would leave the node undrainable for as long as any job runs.
   It would not stop a preemption at all — the scheduler's victim selection does not consult PodDisruptionBudgets as a hard constraint.
 
-  That last point is deliberate upstream behaviour, not an oversight, and it is worth knowing before you spend time on it.
-  The Eviction API a drain uses is effectively *a delete that checks PDBs first*; kube-scheduler preemption skips that check because a PDB that could veto preemption would let any low-priority workload make itself un-preemptible simply by declaring one — which would turn a guaranteed tier's scheduling guarantee into a suggestion, and in a shared cluster would let one tenant starve another's guaranteed capacity.
-  The same reasoning is why the worker's `safe-to-evict: false` and `do-not-disrupt` annotations do not deflect a preemption: they are advisory to autoscalers and deschedulers, and the scheduler is neither.
-  See [§4.2](../design/04-operational-flows.md#why-preemption-deletes-rather-than-evicts-and-what-that-costs-us) for the full reasoning and what it costs the gateway.
+    That last point is deliberate upstream behaviour, not an oversight, and it is worth knowing before you spend time on it.
+    The Eviction API a drain uses is effectively *a delete that checks PDBs first*; kube-scheduler preemption skips that check because a PDB that could veto preemption would let any low-priority workload make itself un-preemptible simply by declaring one — which would turn a guaranteed tier's scheduling guarantee into a suggestion, and in a shared cluster would let one tenant starve another's guaranteed capacity.
+    The same reasoning is why the worker's `safe-to-evict: false` and `do-not-disrupt` annotations do not deflect a preemption: they are advisory to autoscalers and deschedulers, and the scheduler is neither.
+    See [§4.2](../design/04-operational-flows.md#why-preemption-deletes-rather-than-evicts-and-what-that-costs-us) for the full reasoning and what it costs the gateway.
 
 ---
 
@@ -3500,6 +3529,7 @@ kubectl get pods -n <namespace> -l app.kubernetes.io/name=actions-gateway-contro
 ```
 
 **Resolution.**
+
 - **Raise `maxEvictionRetries`** on the `RunnerSet` spec (default 2, max 10) if a workload is legitimately displaced more than twice per run.
 - **Fix the missing run identity** per the runbook linked above; without it no disruption of any cause can be recovered.
 - **Re-run the affected run manually** for anything lost to case 5, and keep AGC restarts (upgrades, node maintenance on the control-plane namespace) out of windows where a floor tier is actively preempting.
@@ -3541,14 +3571,16 @@ kubectl logs -n <namespace> <worker-pod> --tail=50
 ```
 
 **Resolution.**
+
 - **Delete the worker pod to reclaim the capacity.** `kubectl delete pod -n <namespace> <worker-pod>` terminates it gracefully: the wrapper relays SIGTERM and the runner stops.
   The cancel stands, and the job is **not** re-queued.
 
-  > **Why the delete does not undo the cancel.** A hand-deleted worker is the shape graceful-deletion recovery acts on (an external delete ordered before the container's exit), so the AGC would otherwise ask GitHub to re-run the run's failed jobs, and GitHub honours that for a `cancelled` conclusion, where a `success` conclusion refuses it with a 403 (measured live 2026-08-05, [the Q683 measurement](../plan/q645-abandoned-completion.md#q683--the-fast-ending-measurement-2026-08-05)).
-  > That arm reads the run's conclusion first and stands down on `cancelled`, counting `actions_gateway_eviction_rerun_withheld_total{reason="run_cancelled"}` and emitting a Normal `EvictionRerunWithheld` Event on the owner instead of calling.
-  > The gateway's own reclaim of a cancelled run's pod carries the `actions-gateway.com/deletion-reason` stamp and is excluded, while a hand-delete carries no stamp and takes the recovery path, so the conclusion check is what separates that delete from a drain.
-  > The recovery still spends one slot of the run's shared `maxEvictionRetries` budget (default 2, max 10), because the slot is reserved when the disruption is detected, minutes before GitHub has a conclusion to read.
-  > So a repeated cancel-then-delete cycle ends in an `EvictionRetriesExhausted` warning Event on the owner even though nothing was re-run.
+    > **Why the delete does not undo the cancel.** A hand-deleted worker is the shape graceful-deletion recovery acts on (an external delete ordered before the container's exit), so the AGC would otherwise ask GitHub to re-run the run's failed jobs, and GitHub honours that for a `cancelled` conclusion, where a `success` conclusion refuses it with a 403 (measured live 2026-08-05, [the Q683 measurement](../plan/q645-abandoned-completion.md#q683--the-fast-ending-measurement-2026-08-05)).
+    > That arm reads the run's conclusion first and stands down on `cancelled`, counting `actions_gateway_eviction_rerun_withheld_total{reason="run_cancelled"}` and emitting a Normal `EvictionRerunWithheld` Event on the owner instead of calling.
+    > The gateway's own reclaim of a cancelled run's pod carries the `actions-gateway.com/deletion-reason` stamp and is excluded, while a hand-delete carries no stamp and takes the recovery path, so the conclusion check is what separates that delete from a drain.
+    > The recovery still spends one slot of the run's shared `maxEvictionRetries` budget (default 2, max 10), because the slot is reserved when the disruption is detected, minutes before GitHub has a conclusion to read.
+    > So a repeated cancel-then-delete cycle ends in an `EvictionRetriesExhausted` warning Event on the owner even though nothing was re-run.
+
 - **If the run is still `in_progress` at GitHub when you delete, the job *is* re-queued.** The check reads what GitHub has concluded, and a cancel takes up to GitHub's ~5-minute cancellation grace to land (measured 5m02s above); a delete that beats it looks exactly like a drain.
   Confirm with `gh run view <run-id> --json status,conclusion` before deleting, and expect `status: completed`, `conclusion: cancelled`.
 - **Bound the worst case with `maxWorkerLifetime`** on the `RunnerSet`, which caps how long any worker — cancelled or not — can hold its slot.
@@ -3598,6 +3630,7 @@ kubectl logs -n <namespace> deploy/<agc-deployment> \
 ```
 
 **Resolution.**
+
 - **`RUN`/`REPO` empty on every evicted worker.** GitHub is not sending the assignment fields recovery depends on.
   There is no configuration workaround: the identity has no other source.
   Re-run affected jobs manually, and treat a sustained rate as a protocol regression worth reporting rather than a capacity problem.
@@ -3612,12 +3645,12 @@ kubectl logs -n <namespace> deploy/<agc-deployment> \
   Before the Q504 fix the rerun always addressed `api.github.com` regardless of `GITHUB_API_BASE_URL`, so on GHES it presented a token that host had never issued.
   Confirm the endpoint the AGC is using and upgrade if it is not yours:
 
-  ```sh
-  kubectl get deployment <agc-deployment> -n <namespace> \
-    -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="GITHUB_API_BASE_URL")].value}'
-  ```
+    ```sh
+    kubectl get deployment <agc-deployment> -n <namespace> \
+      -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="GITHUB_API_BASE_URL")].value}'
+    ```
 
-  A 401 naming a host you did not configure is the signature; a 401 from your own endpoint is a genuine credential problem instead.
+    A 401 naming a host you did not configure is the signature; a 401 from your own endpoint is a genuine credential problem instead.
 
 ### A runner killed for memory whose job is unknown
 
@@ -3683,6 +3716,7 @@ kubectl get pod -n <namespace> <worker-pod> \
 ```
 
 **Resolution.**
+
 - Upgrade to a gateway version that includes the Q385 fix; there is no configuration workaround on affected versions.
 - If jobs need longer than the default to wind down and report (large cleanup steps, slow log flushes), raise **both** budgets together, in this order: `terminationGracePeriodSeconds` in the runner group's `podTemplate`, then `WORKER_SHUTDOWN_GRACE` (a Go duration, e.g. `40s`) as an env var on the runner container.
   The wrapper's grace must stay comfortably **below** the pod's, or the kubelet's SIGKILL lands first and you are back to the unreported case.
@@ -3719,6 +3753,7 @@ kubectl get runnerset -n <namespace> <name> \
 ```
 
 **Likely causes.**
+
 - The namespace ResourceQuota `pods` or `requests.cpu`/`requests.memory` limit is too low for the burst of concurrent jobs arriving.
 - A long-running job is holding quota that a new job needs; quota will clear once it completes.
 - The quota retry budget (`maxQuotaRetries`, default 5) is exhausting before quota clears.
@@ -3767,6 +3802,7 @@ kubectl describe runnerset -n <namespace> <name> | grep -A1 QuotaRetriesExhauste
 ```
 
 **Resolution.**
+
 - If quota is consistently full: increase the namespace `ResourceQuota` limits or reduce `maxWorkers` / `priorityTiers` thresholds so the AGC holds fewer concurrent pods.
 - If quota clears quickly but the retry window is too short: increase `maxQuotaRetries` or `quotaRetryDelay` on the `RunnerSet` spec (defaults: 5 retries / 30s delay).
 - To skip the in-place wait: set `maxQuotaRetries: 0`, so a pod create that hits the quota fails immediately and the listener retries the job on a later poll.
@@ -3846,6 +3882,7 @@ It is still a snapshot rather than a live feed: a set whose capacity is oscillat
 
 **Symptoms.** A worker pod that previously ran now stays in `CreateContainerConfigError` or `Pending`, or is rejected at admission.
 `kubectl describe pod` shows one of:
+
 - `Error: container has runAsNonRoot and image has non-numeric user (<name>), cannot verify user is non-root` — the AGC stamped `runAsNonRoot: true` (every profile except `privileged`) and the image declares its user **by name**, which kubelet cannot verify against a numeric UID.
   The **default** `ghcr.io/actions/actions-runner` image (`USER runner`) is handled automatically — the AGC gap-fills `runAsUser: 1001` so kubelet can verify it (Q115).
   You hit this only with a **custom/third-party** runner image whose named user is **not** UID 1001, so the auto-stamped 1001 doesn't match what its `USER` resolves to, or whose image has no numeric UID at all.
@@ -3853,6 +3890,7 @@ It is still a snapshot rather than a live feed: a set whose capacity is oscillat
 - A PodSecurity admission denial naming `allowPrivilegeEscalation != false` or `unrestricted capabilities` — the namespace is on the `restricted` security profile and a tenant container needs `sudo` or extra capabilities.
 
 **Likely causes.**
+
 - A **custom** worker image declares a **named** (non-numeric) user other than the default runner's UID 1001.
   The AGC's secure-by-default gap-fill stamps `runAsUser: 1001` to match the upstream `actions-runner` image; an image whose user is a different UID still needs its own numeric UID declared.
   (The default `actions-runner` image needs no action.)
@@ -3874,19 +3912,21 @@ kubectl get deploy <gateway>-agc -n <tenant-namespace> -o jsonpath='{.spec.templ
 ```
 
 **Resolution.**
+
 - Default `actions-runner` image: **no action needed** — the AGC gap-fills `runAsUser: 1001` automatically (Q115).
 - Custom named-user image whose user is **not** UID 1001: declare its actual numeric UID in the `RunnerTemplate` `podTemplate` so kubelet can verify non-root (an explicit `runAsUser` overrides the gap-filled 1001):
 
-  ```yaml
-  podTemplate:
-    spec:
-      securityContext:
-        runAsUser: <image-uid>
-        runAsGroup: <image-gid>
-  ```
+    ```yaml
+    podTemplate:
+      spec:
+        securityContext:
+          runAsUser: <image-uid>
+          runAsGroup: <image-gid>
+    ```
 
-  Note: a `podTemplate` edit takes effect on the next acquired job — the AGC re-reads the `RunnerTemplate` at pod-build time, so no AGC restart is needed (Q117).
-  Pods already running keep the template they were built with.
+    Note: a `podTemplate` edit takes effect on the next acquired job — the AGC re-reads the `RunnerTemplate` at pod-build time, so no AGC restart is needed (Q117).
+    Pods already running keep the template they were built with.
+
 - Root-based image that must run as root: the defaults are gap-fill only — set an explicit `securityContext.runAsNonRoot: false` (and `runAsUser`/`runAsGroup` as needed) on the runner container in the `RunnerTemplate` `podTemplate`.
   No profile escalation is required for `baseline`.
 - Job genuinely needs `sudo`/capabilities: move that workload to a `baseline` namespace (the default), which does not stamp the privilege-escalation/capability floor.
@@ -3908,6 +3948,7 @@ relaxes Pod Security Admission isolation and must be deliberate
 The profiles rank `privileged` (least restrictive) < `baseline` < `restricted` (most restrictive); any move *down* that ranking is a downgrade, including `baseline → privileged`.
 
 **Likely causes.**
+
 - A deliberate relaxation, such as rolling back a `baseline → restricted` hardening attempt that broke the tenant's pods at Pod Security Admission.
 - **Unintentional drift:** a GitOps sync or a re-applied namespace manifest that omits the label while the live namespace is on `restricted`.
   An absent label compares as `baseline`, so an omitted label reads as a downgrade: the guard catching a silent weakening.
@@ -3919,15 +3960,17 @@ kubectl get namespace <tenant-namespace> -o jsonpath='{.metadata.labels.actions-
 ```
 
 **Resolution.**
+
 - **If the downgrade is intended:** add the opt-in annotation, then change the label:
 
-  ```sh
-  kubectl annotate namespace <tenant-namespace> actions-gateway.com/allow-profile-downgrade=allowed
-  kubectl label namespace <tenant-namespace> actions-gateway.com/security-profile=baseline --overwrite
-  ```
+    ```sh
+    kubectl annotate namespace <tenant-namespace> actions-gateway.com/allow-profile-downgrade=allowed
+    kubectl label namespace <tenant-namespace> actions-gateway.com/security-profile=baseline --overwrite
+    ```
 
-  Remove the annotation afterwards so that future accidental downgrades keep being blocked.
-  The looser profile applies to future worker pods once the GMC re-stamps the namespace's Pod Security labels; pods already running are not re-evaluated.
+    Remove the annotation afterwards so that future accidental downgrades keep being blocked.
+    The looser profile applies to future worker pods once the GMC re-stamps the namespace's Pod Security labels; pods already running are not re-evaluated.
+
 - **If the downgrade is accidental (drift):** do **not** add the annotation.
   Fix the manifest to match the live profile, so GitOps stops trying to weaken the namespace.
 
@@ -4004,6 +4047,7 @@ namespaced RunnerTemplate; use a platform-owned ClusterRunnerTemplate
 **Likely cause.** A tenant must not be able to author a privileged worker shape, so a namespaced `RunnerTemplate` refuses `securityContext.privileged: true` under every profile.
 
 **Resolution.**
+
 - If the privileged worker is intended (e.g. the Kata/DinD pattern), have the platform create a `ClusterRunnerTemplate` holding it and set the `RunnerSet`'s `templateRef.kind: ClusterRunnerTemplate`.
   The worker pod is admitted only in a namespace on the `privileged` security profile, which a platform admin must make **eligible** with the label `actions-gateway.com/privileged-profile=allowed` (see [Privileged Security Profile Rejected](#privileged-security-profile-rejected-namespace-not-eligible) below).
   Privileged is a deliberate, audited relaxation: pair it with a sandboxed `runtimeClassName` (Kata, gVisor) per [§5.3](../design/05-security.md#53-security-profiles-and-the-privileged-opt-in).
@@ -4040,6 +4084,7 @@ The `v2` API makes them an author-time rejection, so a template fails closed ins
 The scalar reserved pod-level fields (`serviceAccountName`, `host{PID,Network,IPC}`, `automountServiceAccountToken`) are rejected by the CRD's own validation rules with a similar "is reserved" message.
 
 **Resolution.**
+
 - Remove the reserved proxy env vars from every container and init container; the AGC sets them itself.
 - For a **privileged** worker shape (Kata/DinD/sysbox), have a platform administrator publish it as a `ClusterRunnerTemplate` and reference it from the `RunnerSet`'s `templateRef` with `kind: ClusterRunnerTemplate`.
   Privileged pods still require the namespace's Pod Security Admission level to admit them (stamped from the namespace's security profile), which remains the runtime backstop.
@@ -4140,30 +4185,30 @@ scale-set names that GitHub scope already holds)
   Give each set a distinct *first* label.
   Labels after the first are ordinary match targets and **may** be shared: `[gpu, linux]` and `[arm64, linux]` coexist happily, and a job asking for `runs-on: linux` alone reaches whichever GitHub picks.
 
-  **The uniqueness boundary is the GitHub org, enterprise, or repo that the set's gateway `githubURL` names, not the namespace.** A scale set is adopted by name against the Actions service that URL reaches, so two `RunnerSet`s in *different namespaces* whose gateways point at the *same* org still collide, and each tenant's AGC would acquire the other's jobs.
-  That is why the second message names a GitHub scope but not the holding set: the conflicting `RunnerSet` may belong to another tenant, so it is withheld from the rejection and written to the GMC controller log instead.
-  The `RunnerSet`'s own name plays no part: two sets named `build` in different namespaces under one org are admitted, so long as their first labels differ.
-  A platform admin can find it there, or with:
+    **The uniqueness boundary is the GitHub org, enterprise, or repo that the set's gateway `githubURL` names, not the namespace.** A scale set is adopted by name against the Actions service that URL reaches, so two `RunnerSet`s in *different namespaces* whose gateways point at the *same* org still collide, and each tenant's AGC would acquire the other's jobs.
+    That is why the second message names a GitHub scope but not the holding set: the conflicting `RunnerSet` may belong to another tenant, so it is withheld from the rejection and written to the GMC controller log instead.
+    The `RunnerSet`'s own name plays no part: two sets named `build` in different namespaces under one org are admitted, so long as their first labels differ.
+    A platform admin can find it there, or with:
 
-  ```bash
-  kubectl get runnersets -A -o jsonpath='{range .items[*]}{.metadata.namespace}{"\t"}{.metadata.name}{"\t"}{.spec.runnerLabels[0]}{"\n"}{end}'
-  ```
+    ```bash
+    kubectl get runnersets -A -o jsonpath='{range .items[*]}{.metadata.namespace}{"\t"}{.metadata.name}{"\t"}{.spec.runnerLabels[0]}{"\n"}{end}'
+    ```
 
-  The same label under a gateway bound to a **different** org, enterprise, or repo is free, because that is a different scale-set namespace at GitHub.
-  Org names are matched case-insensitively (`github.com/Acme` and `github.com/acme` are one scope), matching how GitHub resolves them.
-  The hosts `www.github.com` and `api.github.com` are read as `github.com`, because the AGC addresses all three as public GitHub; the rejection names the scope as `github.com/<org>` whichever one the gateway spells.
+    The same label under a gateway bound to a **different** org, enterprise, or repo is free, because that is a different scale-set namespace at GitHub.
+    Org names are matched case-insensitively (`github.com/Acme` and `github.com/acme` are one scope), matching how GitHub resolves them.
+    The hosts `www.github.com` and `api.github.com` are read as `github.com`, because the AGC addresses all three as public GitHub; the rejection names the scope as `github.com/<org>` whichever one the gateway spells.
 
 - **The rejection can land on the `ActionsGateway` instead.** If a `RunnerSet` is applied *before* its gateway exists, admission has no `githubURL` to resolve and the set is admitted (references resolve at runtime).
   The conflict is then caught when the gateway arrives:
 
-  ```
-  admission webhook "vactionsgateway-v2.kb.io" denied the request:
-  spec.githubURL binds GitHub scope "github.com/acme", where RunnerSet "linux-set" in
-  this namespace would claim scale-set name "linux" — a name already claimed by another
-  RunnerSet registered against that scope
-  ```
+    ```
+    admission webhook "vactionsgateway-v2.kb.io" denied the request:
+    spec.githubURL binds GitHub scope "github.com/acme", where RunnerSet "linux-set" in
+    this namespace would claim scale-set name "linux" — a name already claimed by another
+    RunnerSet registered against that scope
+    ```
 
-  Rename the named set's first `runnerLabel`, or bind the gateway to a different GitHub org, enterprise, or repo.
+    Rename the named set's first `runnerLabel`, or bind the gateway to a different GitHub org, enterprise, or repo.
 
 ---
 
@@ -4204,17 +4249,18 @@ Two ways that happens:
 1. **Find the other holder.** The condition names only this gateway's own `RunnerSet`s; the holder may belong to another tenant, so it is withheld from tenant-readable status for the same reason the admission rejection withholds it.
    As a platform admin, read the GMC log:
 
-   ```bash
-   kubectl logs -n gmc-system deploy/gmc-controller-manager | grep 'ScaleSet name collision'
-   ```
+    ```bash
+    kubectl logs -n gmc-system deploy/gmc-controller-manager | grep 'ScaleSet name collision'
+    ```
 
-   Or list every claim in the cluster and look for a repeated first label:
+    Or list every claim in the cluster and look for a repeated first label:
 
-   ```bash
-   kubectl get runnersets -A -o jsonpath='{range .items[*]}{.metadata.namespace}{"\t"}{.metadata.name}{"\t"}{.spec.runnerLabels[0]}{"\n"}{end}'
-   ```
+    ```bash
+    kubectl get runnersets -A -o jsonpath='{range .items[*]}{.metadata.namespace}{"\t"}{.metadata.name}{"\t"}{.spec.runnerLabels[0]}{"\n"}{end}'
+    ```
 
-   Cross-reference each set's gateway `githubURL`: only sets under gateways bound to the *same* org, enterprise, or repo collide.
+    Cross-reference each set's gateway `githubURL`: only sets under gateways bound to the *same* org, enterprise, or repo collide.
+
 2. **Decide which side keeps the name**, then change the other's **first** `runnerLabel`.
    GAG does not pick: it cannot know which tenant owns the name, and both sides carry the condition.
    Renaming re-registers a new scale set, so update the affected workflows' `runs-on` in the same change; see [Jobs Targeting One of a Runner Set's Labels Never Start](#jobs-targeting-one-of-a-runner-sets-labels-never-start-runnerlabelsincomplete).
@@ -4592,6 +4638,7 @@ spec.tracing.sampler: Unsupported value: "ratio": supported values:
 A value outside that set — a typo, or one of the SDK's externally-configured samplers (`jaeger_remote`, `xray`) that this field intentionally does not expose — is rejected by the CRD schema before the object is stored.
 
 **Resolution.**
+
 - Pick a supported value.
   For probabilistic sampling use `parentbased_traceidratio` with `spec.tracing.samplerArg: "0.1"` (10%); for all/no traces use `parentbased_always_on` / `always_off`.
 - Leave `sampler` unset to use the SDK default (`parentbased_always_on`).
@@ -4700,6 +4747,7 @@ The CRD enforces a non-empty `https://` value; the GMC validating webhook additi
 Common misses: the field omitted entirely, an `http://` (non-TLS) URL, or a bare host (`https://github.com`) with no org.
 
 **Resolution.**
+
 - Set `spec.githubURL` to an org URL (`https://github.com/my-org`), a single-repo URL (`https://github.com/my-org/my-repo`), or your GitHub Enterprise Server URL (`https://ghes.example.com/my-org`).
 - It must use `https://` and name the org/enterprise/owner, and must match where the App in `spec.credentials.githubApp` is installed.
 - See [tenant-onboarding — Step 2](tenant-onboarding.md#step-2-create-the-gateway-and-its-runner-set).
@@ -4745,6 +4793,7 @@ pendingPodDeadline must be at least 1s
 **Likely cause.** CRD CEL validation on the two worker-pod lifecycle knobs: `completedPodTTL` accepts any non-negative duration (`"0s"` means delete worker pods immediately on completion), while `pendingPodDeadline` must be at least `1s` — a zero deadline would reap every worker pod the instant it was admitted, and there is deliberately no way to disable the deadline (an unbounded Pending pod permanently leaks a concurrency-ceiling slot).
 
 **Resolution.**
+
 - Use a non-negative Go duration string for `completedPodTTL` (`"0s"`, `"5m"`, `"1h"`).
 - Use a duration of `1s` or more for `pendingPodDeadline`; to effectively park the deadline while debugging a scheduling issue, set it large (e.g.
   `"24h"`) rather than zero.
@@ -4790,6 +4839,7 @@ The webhook recovers seconds later; the same `kubectl apply` succeeds on retry.
 Common pattern in CI / e2e suites that change GMC env vars then immediately apply a CR.
 
 **Likely causes.**
+
 - Running a GMC image built before the readyz-gates-webhook fix landed (commit `0eaa30e`).
   The default Kubebuilder scaffold registers `mgr.AddReadyzCheck("readyz", healthz.Ping)`, which returns OK as soon as the manager process is up — *before* the webhook listener on port 9443 is bound.
   The new pod is briefly added to the `gmc-webhook-service` endpoints in a not-yet-serving state.
@@ -4810,6 +4860,7 @@ kubectl rollout status deployment/gmc-controller-manager -n gmc-system --timeout
 ```
 
 **Resolution.**
+
 - Upgrade the GMC image to one built from commit `0eaa30e` or later — the readyz check now waits for the webhook server's `StartedChecker()`.
 - Until the upgrade is in place, retry the failing `kubectl apply` after 5–10 seconds.
 
@@ -4866,17 +4917,17 @@ kubectl get pods -n kube-system -l k8s-app=konnectivity-agent
 
 - **Wait for the rollout, then re-apply.** Nothing is broken; the apply was simply made too early:
 
-  ```sh
-  kubectl rollout status deployment/gmc-controller-manager -n gmc-system --timeout=5m
-  ```
+    ```sh
+    kubectl rollout status deployment/gmc-controller-manager -n gmc-system --timeout=5m
+    ```
 
 - **If the pod is `Pending`, add capacity** and let the rollout complete.
   The apply cannot succeed before it does.
 - **If the message is `No agent available`, wait for the agents, then re-apply:**
 
-  ```sh
-  kubectl rollout status deployment/konnectivity-agent -n kube-system --timeout=5m
-  ```
+    ```sh
+    kubectl rollout status deployment/konnectivity-agent -n kube-system --timeout=5m
+    ```
 
 **Ordering, so it does not recur.** Bring the GMC up before applying v2 objects, which is the rule [install.md § the v2 API CRDs](install.md#the-v2-api-crds) states as *create v2 objects only once the GMC is running*.
 The dogfood scripts encode it: `wait_for_gmc` in `scripts/dogfood/lib/gmc.sh` runs after the pool resize that gives the GMC a node and before the apply its webhook serves, and waits for the rollout and for one ready konnectivity agent.
@@ -4889,6 +4940,7 @@ The dogfood scripts encode it: `wait_for_gmc` in `scripts/dogfood/lib/gmc.sh` ru
 The proxy pods report `READY 1/1` and `/healthz` returns 200.
 
 **Likely causes.**
+
 - Running a proxy image built before the proxy `/readyz` gate landed.
   The pre-fix proxy bound the health server on `:8081` in parallel with the CONNECT server on `:8080`.
   The kubelet observed `/healthz` returning 200 and added the pod IP to the proxy `Service` EndpointSlice before the CONNECT serve goroutine had bound the kernel socket.
@@ -4921,6 +4973,7 @@ kubectl run dbg-connect --rm -i --restart=Never --quiet \
 ```
 
 **Resolution.**
+
 - Upgrade the proxy image to one built with the `/readyz` gate.
   The handler returns 503 until both listeners are bound (`cmd/proxy/proxy.go` — `handleReadyz`).
 - If a custom override changed the readinessProbe path back to `/healthz`, remove it.
@@ -4961,6 +5014,7 @@ kubectl run dbg-scrape --rm -i --restart=Never --quiet \
 ```
 
 **Resolution.**
+
 - Label the namespace your Prometheus runs in: `kubectl label ns <prometheus-namespace> metrics=enabled`.
 - The proxy and AGC `/metrics` endpoints are served over **mutual TLS on `:8443`** (Q69), so the scraper also needs the per-tenant client certificate — see [Metrics scrape returns a TLS / connection error](#metrics-scrape-returns-a-tls--connection-error) for fetching the bundle.
   The `metrics: enabled` label gates *ingress*; the client cert *authenticates* the scraper.
@@ -4983,6 +5037,7 @@ On a single-node dev/kind cluster (e.g.
 `test/kind-config-1worker.yaml`, where the control-plane is tainted and only one worker is schedulable) the second replica can never place.
 
 **Resolution.**
+
 - Production: ensure the cluster has at least `spec.minReplicas` schedulable nodes for the proxy pods (the default kind config ships two workers).
 - Single-node dev clusters: set `spec.minReplicas: 1` on the `EgressProxy` to run a single proxy replica.
 
@@ -5012,12 +5067,13 @@ Two consequences worth knowing:
 - **Raising the `EgressProxy`'s `spec.minReplicas` no longer bumps the Deployment directly.** The GMC raises the HPA's `minReplicas`, and the HPA scales the pool.
   That needs a working metrics pipeline — check `ScalingActive=True`:
 
-  ```sh
-  kubectl get hpa <proxy> -n <tenant-namespace> \
-    -o jsonpath='{.status.conditions[?(@.type=="ScalingActive")].status}{"\n"}'
-  ```
+    ```sh
+    kubectl get hpa <proxy> -n <tenant-namespace> \
+      -o jsonpath='{.status.conditions[?(@.type=="ScalingActive")].status}{"\n"}'
+    ```
 
-  `False` with reason `FailedGetResourceMetric` means metrics-server is missing or unhealthy; install it, or the floor will not be enforced.
+    `False` with reason `FailedGetResourceMetric` means metrics-server is missing or unhealthy; install it, or the floor will not be enforced.
+
 - **Lowering the `EgressProxy`'s `spec.minReplicas` no longer shrinks the pool immediately.** The HPA's downscale stabilisation window (5 minutes by default) applies.
 
 An out-of-band `kubectl scale` on the proxy Deployment is likewise no longer reverted — but the HPA will pull the count back toward its own bounds on its next sync, so it is not a durable way to resize a pool.

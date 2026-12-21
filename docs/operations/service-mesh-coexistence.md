@@ -285,20 +285,20 @@ The full working sequence:
    Excluding GAG's proxy port (`8080`) and the cluster service CIDR from outbound capture is therefore an **optimization** (it skips the extra Envoy hop and the mTLS-wrap of the worker→proxy leg), not a correctness requirement.
    The per-pod form (shown for reference) is:
 
-   ```yaml
-   # Reference only — GAG drops these from the worker podTemplate.
-   metadata:
-     annotations:
-       traffic.sidecar.istio.io/excludeOutboundPorts: "8080"        # GAG proxy CONNECT port
-       traffic.sidecar.istio.io/excludeOutboundIPRanges: "10.96.0.0/12"  # your cluster service CIDR
-   ```
+    ```yaml
+    # Reference only — GAG drops these from the worker podTemplate.
+    metadata:
+      annotations:
+        traffic.sidecar.istio.io/excludeOutboundPorts: "8080"        # GAG proxy CONNECT port
+        traffic.sidecar.istio.io/excludeOutboundIPRanges: "10.96.0.0/12"  # your cluster service CIDR
+    ```
 
-   Because the annotation cannot reach the worker pod, set the equivalent default on the injection template for this revision via the `istio-sidecar-injector` `ConfigMap` (`values.global.proxy.excludeOutboundPorts` / `excludeIPRanges`), scoped to the revision that meshes the GAG namespace.
-   Confirm your cluster service CIDR first:
+    Because the annotation cannot reach the worker pod, set the equivalent default on the injection template for this revision via the `istio-sidecar-injector` `ConfigMap` (`values.global.proxy.excludeOutboundPorts` / `excludeIPRanges`), scoped to the revision that meshes the GAG namespace.
+    Confirm your cluster service CIDR first:
 
-   ```sh
-   kubectl cluster-info dump | grep -m1 service-cluster-ip-range
-   ```
+    ```sh
+    kubectl cluster-info dump | grep -m1 service-cluster-ip-range
+    ```
 
 3. Do **not** define an egress `Gateway` / `ServiceEntry` that claims GitHub hostnames for the GAG namespace — that is precisely the path that would strip the per-tenant egress IP.
 
@@ -329,9 +329,9 @@ Injection is **opt-in** and driven by an **annotation** (not a label like Istio'
   Confirm there is no inherited `linkerd.io/inject=enabled` **annotation**.
 - If a parent scope injects, opt the namespace out:
 
-  ```sh
-  kubectl annotate namespace <tenant-ns> linkerd.io/inject=disabled
-  ```
+    ```sh
+    kubectl annotate namespace <tenant-ns> linkerd.io/inject=disabled
+    ```
 
 > **Validation (Q220 + Q280): Linkerd in-mesh coexistence needs one extra annotation, and the opt-out is still strongly preferred.** On Linkerd edge-26.6.3 / k8s 1.35, after clearing both [in-mesh prerequisites](#two-hard-prerequisites-for-any-in-mesh-gag-namespace) — the `linkerd2-cni` chart + `cniEnabled=true` for Pod Security, and a control-plane egress NetworkPolicy for `linkerd-dst:8086` / `linkerd-identity:8080` / `linkerd-policy:8090` — **lifecycle is fine**: `linkerd-proxy` injects as a native sidecar (the edge default) and worker pods reached a terminal phase in ~7 s and were reaped.
 > The problem is the **per-tenant-proxy HTTPS `CONNECT` leg** (port `8080`): `linkerd-proxy` mTLS-wraps that outbound connection, which collides with the proxy's own per-tenant TLS and **resets it** (Q280 A/B: without the fix, `curl -x https://actions-gateway-proxy:8080` → HTTP 000, `curl (35) Connection reset by peer`).

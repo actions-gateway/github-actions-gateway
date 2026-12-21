@@ -77,9 +77,9 @@ Non-privileged groups are unaffected.
 - **Deleting the tenant namespace does not reclaim it.** Cluster-scoped objects have no owning namespace.
   Every emitted template is labelled with the namespace it came from, so you can always find them again:
 
-  ```bash
-  kubectl get clusterrunnertemplates -l actions-gateway.com/migrated-from-namespace=team-a
-  ```
+    ```bash
+    kubectl get clusterrunnertemplates -l actions-gateway.com/migrated-from-namespace=team-a
+    ```
 
 - **Templates are not shared between tenants.** The emitted name is namespace-qualified (`crt-<namespace>-<hash>`), so two tenants with a byte-identical DinD worker shape still get their own object — editing one never changes the other's worker pods.
   Within one namespace, identical groups still collapse to a single template as usual.
@@ -116,12 +116,12 @@ Tenants migrating to `baseline` or `restricted` need none of this.
   Either **download the signed release binary** for your platform from the [GitHub Release](https://github.com/actions-gateway/github-actions-gateway/releases) (`gag-migrate-<version>-<os>-<arch>`), or **build from source**: from `cmd/gmc`, `make build-migrate` (or `make build-migrate` at the repo root) — both produce `.build/gag-migrate`.
   To verify a downloaded binary (keyless signature over the checksum manifest):
 
-  ```bash
-  cosign verify-blob --bundle SHA256SUMS.cosign.bundle SHA256SUMS \
-    --certificate-identity-regexp 'https://github.com/actions-gateway/github-actions-gateway/.*' \
-    --certificate-oidc-issuer https://token.actions.githubusercontent.com
-  sha256sum -c SHA256SUMS   # then confirm your binary's checksum matches
-  ```
+    ```bash
+    cosign verify-blob --bundle SHA256SUMS.cosign.bundle SHA256SUMS \
+      --certificate-identity-regexp 'https://github.com/actions-gateway/github-actions-gateway/.*' \
+      --certificate-oidc-issuer https://token.actions.githubusercontent.com
+    sha256sum -c SHA256SUMS   # then confirm your binary's checksum matches
+    ```
 
 ### Pin the target cluster
 
@@ -348,9 +348,10 @@ Before upgrading, while the 1.x controllers still run, finish the [removal notic
 - **The dry-run warns the namespace "holds no privileged-eligibility grant on either label domain".** The tenant migrates to `securityProfile: privileged` but carries the grant label on neither domain, or carries it with a value other than `allowed` (the match is exact — the legacy `"true"` is *not* a grant here).
   Apply the v2 label the warning names, as a platform administrator:
 
-  ```bash
-  kubectl label namespace team-a actions-gateway.com/privileged-profile=allowed
-  ```
+    ```bash
+    kubectl label namespace team-a actions-gateway.com/privileged-profile=allowed
+    ```
 
-  The warning fires only when the grant is genuinely absent from both domains: a namespace holding it on either one is recognized, and the tool carries it forward onto the v2 domain without complaint.
+    The warning fires only when the grant is genuinely absent from both domains: a namespace holding it on either one is recognized, and the tool carries it forward onto the v2 domain without complaint.
+
 - **`gag-migrate` reports no namespaces.** With `--all-namespaces` it only targets namespaces holding a v1 `ActionsGateway`; pass `--namespace` explicitly otherwise.
