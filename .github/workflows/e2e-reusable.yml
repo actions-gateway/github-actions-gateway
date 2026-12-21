@@ -567,7 +567,7 @@ jobs:
         # Hosted-only, matching GHA_CACHE. See docs/development/testing.md
         # § Image builds: retry the transport, never the pin.
         if: runner.environment == 'github-hosted'
-        uses: crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487 # v4.0.0
+        uses: crazy-max/ghaction-github-runtime@878d8b7a6623bf7103d29f99dc61bf060c1253a5 # v4.1.0
 
       - name: Build images while the kind cluster and cert-manager come up
         # The image build is the long pole on a cold cache (~8 min). It depends
