@@ -346,38 +346,38 @@ The provider's default policy is broader than this sample (it logs more than the
   Events land in CloudWatch log group `/aws/eks/<cluster>/cluster`, streams `kube-apiserver-audit-*`; EKS's fixed policy logs Secret access at `Metadata`.
   Query with CloudWatch Logs Insights:
 
-  ```
-  fields @timestamp, user.username, verb, objectRef.namespace, objectRef.name, responseStatus.code
-  | filter @logStream like /kube-apiserver-audit/
-  | filter objectRef.resource = "secrets"
-      and user.username = "system:serviceaccount:gmc-system:gmc-controller-manager"
-  | filter responseStatus.code = 403 or not ispresent(objectRef.namespace)
-  ```
+    ```
+    fields @timestamp, user.username, verb, objectRef.namespace, objectRef.name, responseStatus.code
+    | filter @logStream like /kube-apiserver-audit/
+    | filter objectRef.resource = "secrets"
+        and user.username = "system:serviceaccount:gmc-system:gmc-controller-manager"
+    | filter responseStatus.code = 403 or not ispresent(objectRef.namespace)
+    ```
 
 - **Google GKE.** API-server **write** events are Admin Activity audit logs (always on).
   Secret **reads** are **Data Access** logs, which are **off by default** — enable `DATA_READ`/`ADMIN_READ` for the Kubernetes Engine API (Cloud Console → IAM → Audit Logs, or IaC).
   Query in Logs Explorer; the Kubernetes verb is encoded in `protoPayload.methodName` (`io.k8s.core.v1.secrets.get` / `.list` / `.watch`) and the caller in `protoPayload.authenticationInfo.principalEmail`:
 
-  ```
-  resource.type="k8s_cluster"
-  protoPayload.methodName=~"io.k8s.core.v1.secrets.(get|list|watch)"
-  protoPayload.authenticationInfo.principalEmail="system:serviceaccount:gmc-system:gmc-controller-manager"
-  ```
+    ```
+    resource.type="k8s_cluster"
+    protoPayload.methodName=~"io.k8s.core.v1.secrets.(get|list|watch)"
+    protoPayload.authenticationInfo.principalEmail="system:serviceaccount:gmc-system:gmc-controller-manager"
+    ```
 
 - **Azure AKS.** Add a cluster **diagnostic setting** forwarding the **`kube-audit`** category (to Log Analytics, a storage account, or Event Hub).
   Use `kube-audit`, **not** `kube-audit-admin`: the `-admin` variant drops `get`/`list` events, so it cannot see Secret reads — the very signal this policy exists for.
   Query with KQL (the event is JSON in the `log_s` column):
 
-  ```kusto
-  AzureDiagnostics
-  | where Category == "kube-audit"
-  | extend e = parse_json(log_s)
-  | where e.objectRef.resource == "secrets"
-      and e.user.username == "system:serviceaccount:gmc-system:gmc-controller-manager"
-  | where e.responseStatus.code == 403 or isempty(e.objectRef.namespace)
-  ```
+    ```kusto
+    AzureDiagnostics
+    | where Category == "kube-audit"
+    | extend e = parse_json(log_s)
+    | where e.objectRef.resource == "secrets"
+        and e.user.username == "system:serviceaccount:gmc-system:gmc-controller-manager"
+    | where e.responseStatus.code == 403 or isempty(e.objectRef.namespace)
+    ```
 
-  Repeat the per-provider queries for each AGC ServiceAccount (`system:serviceaccount:<tenant-ns>:<gateway>-agc`), alerting on `verb == "list"` or a `get` on a Secret the AGC does not own.
+    Repeat the per-provider queries for each AGC ServiceAccount (`system:serviceaccount:<tenant-ns>:<gateway>-agc`), alerting on `verb == "list"` or a `get` on a Secret the AGC does not own.
 
 **Read the events.** Audit events are one JSON object per line.
 To see GMC Secret reads (substitute your GMC user string):
@@ -391,8 +391,10 @@ jq -c 'select(.user.username == "system:serviceaccount:gmc-system:gmc-controller
 ```
 
 A baseline is one `get` per `spec.credentials.githubApp` Secret per reconcile, plus one `list` and a long-lived `watch` per tenant namespace from its metadata-only informer, issued when the GMC starts and whenever a watch is re-established, all in tenant namespaces.
+
 Alert on: any `403` (RBAC refused a read outside the tenant namespaces); a `list`/`watch` with no namespace, which is a cluster-wide read the GMC no longer holds; or a `get` rate well above the reconcile cadence.
 For the GMC write rule, a `responseStatus.code` of `403` is a VAP block — investigate the binary that attempted it.
+
 For AGC reads, filter by each AGC user string and alert on `verb == "list"` (the legit path is metadata-only) or a `get` on a Secret name the AGC does not own, other than a pull secret.
 The registry read `get`s each `imagePullSecrets` entry the worker pod template names, or, when it names none, those on the worker ServiceAccount, which it reads with one `get` on `serviceaccounts`; it repeats on a failure's backoff (one minute doubling to an hour) and on each hourly re-check of a tag-addressed image.
 A `get` on a ServiceAccount other than the worker ServiceAccount, or on a Secret that neither names, is outside it.
@@ -430,12 +432,13 @@ The abuse-specific first moves:
 1. **Contain.** Scale the AGC to zero so it stops acting.
    The AGC Deployment is named per gateway, as `<gateway>-agc`.
 
-   ```sh
-   kubectl scale deploy/<gateway>-agc -n <namespace> --replicas=0
-   ```
+    ```sh
+    kubectl scale deploy/<gateway>-agc -n <namespace> --replicas=0
+    ```
 
-   This does not stop worker pods that are already running, because each runner holds its own session with GitHub.
-   Delete those pods as well if their jobs must stop.
+    This does not stop worker pods that are already running, because each runner holds its own session with GitHub.
+    Delete those pods as well if their jobs must stop.
+
 2. **Rotate.** Rotate the tenant's GitHub App key ([runbook.md § GitHub App Key Compromise](runbook.md#github-app-key-compromise)) — the AGC held it in memory.
 3. **Scope.** Check the API-server audit log for Secret `get`/`list` calls by the AGC ServiceAccount; enumerate which tenant Secrets may have been read.
 4. **Verify the image.** Confirm the running AGC image digest matches the GMC-pinned `AGC_IMAGE` (digest pinning is enforced — see [§5.2 Supply-Chain](../design/05-security.md#52-agc--proxy-level-threats-namespace-scoped)).
@@ -718,12 +721,12 @@ Do it before anyone else can claim the name, for every rename and every deleted 
 2. **Delete the old scale set at GitHub.** The scale-set API is not reachable with `gh`; the probe's cleanup mode lists and deletes scale sets with the gateway's GitHub App credentials, from a checkout of this repository.
    `PROBE_SCALESET_NAME` selects one scale set by its exact name, and `PROBE_SCALESET_DRY_RUN=true` reports what would be deleted without deleting it:
 
-   ```bash
-   GITHUB_APP_ID=… GITHUB_APP_INSTALLATION_ID=… GITHUB_APP_PRIVATE_KEY=/path/to/key.pem GITHUB_ORG_URL=https://github.com/<org> PROBE_SCALESET_TEST=true PROBE_SCALESET_CLEANUP=true PROBE_SCALESET_NAME=<old-first-label> PROBE_SCALESET_DRY_RUN=true go run -C cmd/probe .
-   ```
+    ```bash
+    GITHUB_APP_ID=… GITHUB_APP_INSTALLATION_ID=… GITHUB_APP_PRIVATE_KEY=/path/to/key.pem GITHUB_ORG_URL=https://github.com/<org> PROBE_SCALESET_TEST=true PROBE_SCALESET_CLEANUP=true PROBE_SCALESET_NAME=<old-first-label> PROBE_SCALESET_DRY_RUN=true go run -C cmd/probe .
+    ```
 
-   Check that the `WOULD DELETE` line names only the old label, then run it again without `PROBE_SCALESET_DRY_RUN` to delete it.
-   Leave `PROBE_SCALESET_PRUNE_PREFIX` unset: a prefix also matches every longer label that starts with it, another tenant's included.
+    Check that the `WOULD DELETE` line names only the old label, then run it again without `PROBE_SCALESET_DRY_RUN` to delete it.
+    Leave `PROBE_SCALESET_PRUNE_PREFIX` unset: a prefix also matches every longer label that starts with it, another tenant's included.
 
 **Bind every set to a runner group as well.** A set that declares `runnerGroup`, or inherits `defaultRunnerGroup`, moves an adopted scale set into its own group, so a name another tenant gave up cannot bring that tenant's group with it.
 The queued jobs are not covered by this; only draining them in step 1 does.
@@ -852,6 +855,7 @@ The labels above are what make all of these targetable; the secure floor stays G
 
 By default the GMC expresses the proxy pool's GitHub allowlist as **IP CIDR ranges**, refreshed from `api.github.com/meta` every 24h (`egressPolicyMode: CIDR`).
 The GMC keeps the last fetched set in the `actions-gateway-gmc-ip-ranges` ConfigMap in its own namespace and seeds itself from it at startup, so a restart keeps GitHub egress.
+
 Anyone who can write that ConfigMap can set the ranges a restarted GMC serves, up to and including a default route, for every `CIDR`-mode proxy pool until the GMC's first successful fetch replaces them, which a rate-limited `/meta` can delay for up to the 49-hour window.
 The GMC checks only that each entry parses, not its width, so grant write access to ConfigMaps in the GMC namespace only to whoever you trust to administer the GMC itself.
 A copy as old as the `EgressRulesStale` window, or with any unreadable entry, is refused, never partly used.
@@ -892,6 +896,7 @@ The emitted object is named `<proxy>-proxy-fqdn`, owned by the `EgressProxy` (ga
 That is what makes an FQDN mode work for GitHub Enterprise Server with nothing set on the `EgressProxy`: the appliance's hostname is on the referring `ActionsGateway`, and a gateway applied after the proxy re-triggers the policy.
 A host the allowlist does not cover is left out, and the pool reports `GitHubEgressIncomplete=True` / `GitHubHostNotAllowlisted` naming it.
 A public-GitHub-only pool emits exactly what it did before.
+
 In an FQDN mode the standard `NetworkPolicy` drops its GitHub-CIDR rule (DNS + ingress are unchanged) and the 24h IP-range reconcile skips this proxy.
 The GMC also re-checks the emitted policy on a bounded cadence (a fraction of the egress-staleness window, ~6h at the default; Q326), so an out-of-band edit or delete is repaired within that window even when nothing else touches the `EgressProxy`.
 
@@ -1077,8 +1082,10 @@ Per-ecosystem mirrors: **Athens** (Go module proxy), **Verdaccio** (npm), a regi
 Two of those are built here as reference manifests: [`deploy/athens/`](../../deploy/athens/README.md) for Go modules, and [`deploy/registry-mirror/`](../../deploy/registry-mirror/README.md) for container images.
 The registry mirror is one [CNCF Distribution](https://github.com/distribution/distribution) instance per upstream, shipped with the NetworkPolicies that make it a worker's only registry path.
 Both are dogfood-shaped; each README names the handful of cluster-specific values to retarget.
+
 With more than one tenant the registry mirror needs a topology decision as well as retargeting, one shared set or one per tenant: [Choosing a mirror topology](kata-dind-workloads.md#choosing-a-mirror-topology).
 Its opt-in Dragonfly back end shares layers peer to peer at a cost in trust: the mirrors stop verifying upstreams themselves and rely on the seed peer, and on the secrecy of its interception CA's key ([Dragonfly back end](../../deploy/registry-mirror/README.md#dragonfly-back-end)).
+
 Reserve the destination allowlist for what a mirror genuinely cannot proxy: a *specific* live cloud-provider API (`kms.<region>.amazonaws.com`, a Private-Google-Access CIDR like `199.36.153.8/30`), internal services reachable only by IP, and one-off stable endpoints.
 **Never** a wildcard like `*.googleapis.com` (it covers `storage.googleapis.com/<any-bucket>` and reopens broad exfil), and **not** the metadata/IMDS endpoint.
 
@@ -1198,8 +1205,10 @@ Deleting the `EgressProxy` deletes it from every consumer namespace, as withdraw
 
 **Two pools can derive one name.** The name joins the namespace and the proxy name with `-`, so `team-a-b`/`c` and `team-a`/`b-c` both project `proxy-share-team-a-b-c`, and a consumer granted by both can hold only one of them.
 The pool that wrote it first keeps it; the other skips that consumer and records a `ProjectionNameCollision` Warning Event on its `EgressProxy`, and the consumer's reference to it fails closed with `ProxyShareNotGranted`: a `RunnerSet`'s message names the pool that holds the name, and a gateway's `defaultProxyRef` keeps reporting that the certificate "has not yet been projected here".
+
 Each controller that reads a projection checks the `proxy-namespace` and `proxy-name` keys inside it, so neither consumer is ever wired to the wrong pool.
 The GMC defers only to a pool that could have written the projection, one that derives the same name and grants this namespace; it restores a projection whose labels a tenant changed to name any other pool, so the labels neither stop the restore nor reveal which pools exist elsewhere.
+
 Rename one of the two proxies to clear it.
 
 ### Verifying a grant took effect
@@ -1379,28 +1388,28 @@ The platform owns which classes a tenant may use:
 1. **The platform pre-creates the `PriorityClass` objects.** The GMC never creates cluster-scoped objects (same platform-ownership model as the `ResourceQuota`, Q130).
    Create allowlisted classes with **`preemptionPolicy: Never`** unless cross-tenant preemption is genuinely intended for that tier — `PriorityClass` is global, so a `PreemptLowerPriority` class lets *any* tenant that uses it evict *any* lower-priority pod cluster-wide, across tenant boundaries.
 
-   ```yaml
-   apiVersion: scheduling.k8s.io/v1
-   kind: PriorityClass
-   metadata:
-     name: runner-standard
-   value: 100000
-   preemptionPolicy: Never   # orders ahead in scheduling without evicting others
-   description: "Standard self-hosted runner worker pods."
-   ```
+    ```yaml
+    apiVersion: scheduling.k8s.io/v1
+    kind: PriorityClass
+    metadata:
+      name: runner-standard
+    value: 100000
+    preemptionPolicy: Never   # orders ahead in scheduling without evicting others
+    description: "Standard self-hosted runner worker pods."
+    ```
 
 2. **The platform allowlists the names on the GMC.** Set the `--allowed-priority-classes` flag (comma-separated) on the GMC controller.
    The validating webhook rejects — naming both the offending class and the permitted set — any `RunnerTemplate` whose `podTemplate.spec.priorityClassName` is off the list, and any `RunnerSet` whose `priorityTiers[].priorityClassName` is off the list.
 
-   ```yaml
-   # GMC Deployment / Helm values — args on the controller-manager container
-   args:
-     - --allowed-priority-classes=runner-standard,runner-opportunistic
-   ```
+    ```yaml
+    # GMC Deployment / Helm values — args on the controller-manager container
+    args:
+      - --allowed-priority-classes=runner-standard,runner-opportunistic
+    ```
 
-   **An empty/unset allowlist forbids every named PriorityClass** (secure default): out of the box no tenant can set one.
-   An *unset* `podTemplate.spec.priorityClassName` is always admitted — the default forbids named classes, not ordinary unprioritized worker pods.
-   Tenants that only need a soft concurrency ceiling can use `maxWorkers` instead, which requires no `PriorityClass`.
+    **An empty/unset allowlist forbids every named PriorityClass** (secure default): out of the box no tenant can set one.
+    An *unset* `podTemplate.spec.priorityClassName` is always admitted — the default forbids named classes, not ordinary unprioritized worker pods.
+    Tenants that only need a soft concurrency ceiling can use `maxWorkers` instead, which requires no `PriorityClass`.
 
 The cluster-scoped `ClusterRunnerTemplate` is **exempt**: only the platform can create cluster-scoped objects, so it may name any class — the same reasoning that lets it declare privileged containers.
 
@@ -1664,22 +1673,22 @@ The compiled binaries statically link third-party Go modules (MIT/BSD/Apache/ISC
 Each of the four production images therefore ships its license attribution under **`/licenses/`**, the [Red Hat/OpenShift container-certification](https://github.com/redhat-openshift-ecosystem/openshift-preflight) convention, which pairs with the `org.opencontainers.image.licenses="Apache-2.0"` label every image already carries.
 
 - **What is bundled.** `/licenses/` in the `agc`, `gmc`, `proxy`, and `worker` images contains three files:
-  - `LICENSE` — the project's own Apache-2.0 license.
-  - `NOTICE` — the project's Apache-style copyright/attribution notice.
-  - `THIRD-PARTY-NOTICES` — the aggregated license and notice texts of every vendored module statically linked into the binary.
+    - `LICENSE` — the project's own Apache-2.0 license.
+    - `NOTICE` — the project's Apache-style copyright/attribution notice.
+    - `THIRD-PARTY-NOTICES` — the aggregated license and notice texts of every vendored module statically linked into the binary.
 
-  The `worker` image is built on the upstream `actions-runner` base, which carries its own license files for its components; the `/licenses/` files we add cover only the wrapper binary and its dependencies.
+    The `worker` image is built on the upstream `actions-runner` base, which carries its own license files for its components; the `/licenses/` files we add cover only the wrapper binary and its dependencies.
 
 - **Inspect it on a running pod.** The files are plain text at `/licenses/`.
   The worker image ships a shell + coreutils + tar, so `exec`-cat and `kubectl cp` work on a worker pod:
 
-  ```bash
-  kubectl exec -n <tenant-ns> <worker-pod> -- cat /licenses/LICENSE
-  kubectl cp <tenant-ns>/<worker-pod>:/licenses/THIRD-PARTY-NOTICES ./THIRD-PARTY-NOTICES
-  # The agc/gmc/proxy images are distroless (no shell, cat, or tar), so neither
-  # exec-cat nor kubectl cp works on them — read their /licenses from the repo
-  # root (THIRD-PARTY-NOTICES) or from the image with an OCI tool (crane/skopeo).
-  ```
+    ```bash
+    kubectl exec -n <tenant-ns> <worker-pod> -- cat /licenses/LICENSE
+    kubectl cp <tenant-ns>/<worker-pod>:/licenses/THIRD-PARTY-NOTICES ./THIRD-PARTY-NOTICES
+    # The agc/gmc/proxy images are distroless (no shell, cat, or tar), so neither
+    # exec-cat nor kubectl cp works on them — read their /licenses from the repo
+    # root (THIRD-PARTY-NOTICES) or from the image with an OCI tool (crane/skopeo).
+    ```
 
 - **How it is kept current.** `THIRD-PARTY-NOTICES` lives at the repo root and is **generated and committed** by `make third-party-notices` ([`scripts/release/gen-third-party-notices.sh`](../../scripts/release/gen-third-party-notices.sh)), which concatenates the `LICENSE`/`NOTICE`/`COPYING` files of every module under the committed, version-pinned `vendor/` tree — offline, no network or module cache.
   The CI `license-notices` workflow runs `make third-party-notices-check` on every change to `vendor/**` (or the generator) and fails the PR if the committed file is stale, so a dependency add/remove/bump cannot ship without refreshed attribution.

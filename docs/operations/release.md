@@ -162,64 +162,67 @@ In 1.5 the answers arrived after `rc.1` had been cut, published and validated, a
 
 - `main` is green: every required gate passing on the commit you are about to tag.
 
-  ```bash
-  scripts/release/check-gates-green.sh origin/main
-  ```
+    ```bash
+    scripts/release/check-gates-green.sh origin/main
+    ```
 
-  It asks by commit across every lane, because `gh run list --branch main` hides merge-queue runs and so reports "not validated" about a commit that is.
-  It reads **job** conclusions rather than the run's, because each `<workflow>-gate` job passes on `skipped` as readily as on `success` ([testing.md](../development/testing.md#path-gated-workflows-verify-the-heavy-gates-actually-ran)).
+    It asks by commit across every lane, because `gh run list --branch main` hides merge-queue runs and so reports "not validated" about a commit that is.
+    It reads **job** conclusions rather than the run's, because each `<workflow>-gate` job passes on `skipped` as readily as on `success` ([testing.md](../development/testing.md#path-gated-workflows-verify-the-heavy-gates-actually-ran)).
 
-  **Expect `SKIPPED`, and do not read it as red.** It is the ordinary shape of a release tip: docs-only merges sit on top of the last code change, so the heavy jobs path-gate themselves away.
-  All nine required workflows had skipped their heavy job on the commit `v1.5.0` was tagged at, and the release was sound, because the code was the tree an earlier commit had validated in full.
-  Prove exactly that, and say which commit you are relying on:
+    **Expect `SKIPPED`, and do not read it as red.** It is the ordinary shape of a release tip: docs-only merges sit on top of the last code change, so the heavy jobs path-gate themselves away.
+    All nine required workflows had skipped their heavy job on the commit `v1.5.0` was tagged at, and the release was sound, because the code was the tree an earlier commit had validated in full.
+    Prove exactly that, and say which commit you are relying on:
 
-  ```bash
-  scripts/release/check-artifact-unchanged.sh <last-fully-validated-sha> origin/main
-  ```
+    ```bash
+    scripts/release/check-artifact-unchanged.sh <last-fully-validated-sha> origin/main
+    ```
 
-  When only some lanes skipped, prove each against its own last full run and pass the workflow name `check-gates-green.sh` printed:
+    When only some lanes skipped, prove each against its own last full run and pass the workflow name `check-gates-green.sh` printed:
 
-  ```bash
-  scripts/release/check-artifact-unchanged.sh --lane e2e-calico.yml <lane-last-full-run-sha> origin/main
-  ```
+    ```bash
+    scripts/release/check-artifact-unchanged.sh --lane e2e-calico.yml <lane-last-full-run-sha> origin/main
+    ```
 
-  `--lane` counts only the changes that lane's own path filter matches, because the lane could not have run for any other change.
-  Without it, an unrelated change fails the proof: `v1.8.0-rc.1` failed it on a `cmd/agc` comment, a path the Calico lane never runs for.
+    `--lane` counts only the changes that lane's own path filter matches, because the lane could not have run for any other change.
+    Without it, an unrelated change fails the proof: `v1.8.0-rc.1` failed it on a `cmd/agc` comment, a path the Calico lane never runs for.
 
-  A `NOT GREEN` line is the different answer: a lane failed, or none reported at all.
-  That one blocks the tag.
-  Run `make check` locally as a final gate, from a branch cut from `origin/main` so the tree matches the target.
+    A `NOT GREEN` line is the different answer: a lane failed, or none reported at all.
+    That one blocks the tag.
+    Run `make check` locally as a final gate, from a branch cut from `origin/main` so the tree matches the target.
+
 - **No fixable HIGH or CRITICAL vulnerability ships**: [the vulnerability policy](#the-vulnerability-policy), checked against the commit you are about to tag.
 
-  ```bash
-  scripts/release/check-vuln-policy.sh origin/main
-  ```
+    ```bash
+    scripts/release/check-vuln-policy.sh origin/main
+    ```
 
-  It binds at every tag, like the gate check above, and a `FAIL` blocks the tag.
+    It binds at every tag, like the gate check above, and a `FAIL` blocks the tag.
+
 - Choose the version `vX.Y.Z` (semver).
   The tag **must** match `v*` or `publish.yml` will refuse to publish.
 - **Re-read every open gate row's premise against what has landed since.** A gate row says why the tag waits for it, and a later change can make that reason false while the label stays put, so counting labels confirms the scope and checks none of its reasoning.
   At each candidate, list the released-surface commits since the last stable tag (since the previous candidate, on a later one) and read each open row's stated reason, and the plan's own reason for gating it, against that list:
 
-  ```bash
-  scripts/release/semver-floor.sh <last-stable-or-previous-rc-tag>
-  ```
+    ```bash
+    scripts/release/semver-floor.sh <last-stable-or-previous-rc-tag>
+    ```
 
-  A reason that no longer holds is corrected in the row and the plan before the cut, and may change the row's weight.
-  Record a `Gate premises` line in the plan's pre-flight table, naming the window and each row read; `make release-ladder-check` refuses a pre-flight table without one.
-  [Why a label count is not enough](../development/maintaining-backlog.md#cutting-a-release-the-scope-ledger) has the case that added this step.
+    A reason that no longer holds is corrected in the row and the plan before the cut, and may change the row's weight.
+    Record a `Gate premises` line in the plan's pre-flight table, naming the window and each row read; `make release-ladder-check` refuses a pre-flight table without one.
+    [Why a label count is not enough](../development/maintaining-backlog.md#cutting-a-release-the-scope-ledger) has the case that added this step.
+
 - **Review the API surface this tag publishes for the first time.** A field, enum value, or default costs a rename to change before it ships and a conversion shim plus a deprecation window afterwards, so the tag is the moment the cheap window closes.
   Nothing lints this — it is judgement, not a gate that can pass or fail mechanically.
 
-  ```bash
-  scripts/release/api-surface-since.sh
-  ```
+    ```bash
+    scripts/release/api-surface-since.sh
+    ```
 
-  It needs Go on `PATH`: the Event reasons are scanned out of the source at each end rather than pattern-matched, so a window carrying AGC changes builds `devtools/docs/eventreasons` first.
-  Apply the checklist in [api-review.md](../development/api-review.md#step-2--ask-these-of-each-addition) to each addition it lists, record the verdict in the release's plan doc, and file anything deferred as a Queue row carrying this release's gate label.
-  **"Ship as-is, deliberately" is a valid and common outcome** — the point is that the shape is chosen rather than frozen by default.
+    It needs Go on `PATH`: the Event reasons are scanned out of the source at each end rather than pattern-matched, so a window carrying AGC changes builds `devtools/docs/eventreasons` first.
+    Apply the checklist in [api-review.md](../development/api-review.md#step-2--ask-these-of-each-addition) to each addition it lists, record the verdict in the release's plan doc, and file anything deferred as a Queue row carrying this release's gate label.
+    **"Ship as-is, deliberately" is a valid and common outcome** — the point is that the shape is chosen rather than frozen by default.
 
-  This step exists because it nearly did not happen: Q476 renamed `capacityGate.mode: On` days before 1.3.0 would have published it, and only because the question came up in an unrelated conversation.
+    This step exists because it nearly did not happen: Q476 renamed `capacityGate.mode: On` days before 1.3.0 would have published it, and only because the question came up in an unrelated conversation.
 
 - **Read the three chart READMEs against the tree you are about to tag.** `charts/actions-gateway/README.md`, `charts/actions-gateway-crds-v2/README.md` and `charts/oom-reporter/README.md` ship inside the chart tarballs, so a fix after the cut costs a new candidate and a full dogfood run.
   Check that every `values.yaml` key has a row in the values table, and that the install and upgrade commands, the Kubernetes floor, and the links into `docs/operations/` still hold.
@@ -228,47 +231,47 @@ In 1.5 the answers arrived after `rc.1` had been cut, published and validated, a
 - **Reconcile the marketing surfaces against what this tag actually ships.** `docs/index.md`, `docs/why-gag.md`, `README.md`, and `docs/features.md` make claims about GAG *and* about alternatives, and both halves rot: GAG gains capabilities the pages never learn about, and a competitor closes a gap the pages still assert.
   Neither is caught by any gate, because both are prose.
 
-  Three questions, in this order:
+    Three questions, in this order:
 
-  1. **Does anything shipped since the last tag belong on a marketing surface?** `docs/features.md` is the accurate inventory; the other three are curated.
-     Nothing propagates upward on its own, so a capability that lands only in `features.md` is a capability nobody selling the project knows about.
-  2. **Does every claim about GAG still describe GAG?** Check especially claims written against an older acquisition tier or API version, and any "by default" wording against the actual kubebuilder defaults in `api/`.
-  3. **Does every claim about an alternative still hold?** Whether each one *says* when it was measured is no longer a question you have to ask of `why-gag.md`'s comparison table: `make comparison-stamps-check` fails the page if a verdict there carries no version and date.
-     What is left is deciding which stamps have aged out, oldest first:
+    1. **Does anything shipped since the last tag belong on a marketing surface?** `docs/features.md` is the accurate inventory; the other three are curated.
+       Nothing propagates upward on its own, so a capability that lands only in `features.md` is a capability nobody selling the project knows about.
+    2. **Does every claim about GAG still describe GAG?** Check especially claims written against an older acquisition tier or API version, and any "by default" wording against the actual kubebuilder defaults in `api/`.
+    3. **Does every claim about an alternative still hold?** Whether each one *says* when it was measured is no longer a question you have to ask of `why-gag.md`'s comparison table: `make comparison-stamps-check` fails the page if a verdict there carries no version and date.
+       What is left is deciding which stamps have aged out, oldest first:
 
-     ```bash
-     scripts/docs/check-comparison-stamps.sh --report
-     ```
+       ```bash
+       scripts/docs/check-comparison-stamps.sh --report
+       ```
 
-     Re-read a stale cell at the current upstream version and re-stamp it, or drop it to the unverified state until someone can.
-     Prose claims outside that table (the "where ARC is ahead" bullets, `README.md`, `docs/index.md`) are not gated and still need the eye.
+       Re-read a stale cell at the current upstream version and re-stamp it, or drop it to the unverified state until someone can.
+       Prose claims outside that table (the "where ARC is ahead" bullets, `README.md`, `docs/index.md`) are not gated and still need the eye.
 
-  Record the verdict in the release's plan doc and file corrections as Queue rows carrying this release's gate label.
+    Record the verdict in the release's plan doc and file corrections as Queue rows carrying this release's gate label.
 
-  This step exists because the 2026-08-06 competitive review found 11 rows in `why-gag.md` asserting a gap in Actions Runner Controller (ARC) with **no ARC version and no measurement date on any of them**.
-  Two had gone false at datable upstream releases (ARC 0.13.1 and 0.14.0) and nobody noticed, one contradicted an explicit instruction in the project's own working notes, and one promised a recovery behaviour the code deliberately refuses.
-  The same review found nine shipped capabilities that no marketing surface mentioned.
-  Rot runs in both directions and only a deliberate pass catches it.
+    This step exists because the 2026-08-06 competitive review found 11 rows in `why-gag.md` asserting a gap in Actions Runner Controller (ARC) with **no ARC version and no measurement date on any of them**.
+    Two had gone false at datable upstream releases (ARC 0.13.1 and 0.14.0) and nobody noticed, one contradicted an explicit instruction in the project's own working notes, and one promised a recovery behaviour the code deliberately refuses.
+    The same review found nine shipped capabilities that no marketing surface mentioned.
+    Rot runs in both directions and only a deliberate pass catches it.
 
 - **Review the operator-facing caveats this tag publishes, and curate the notes if there are any.** `publish.yml` writes a generated body from the commit log, which never says "this upgrade needs a manual step first".
   Richer notes are opt-in and must be created *before* you push the tag ([§ 5](#5-cut-the-github-release)), so the decision belongs here, not after.
 
-  ```bash
-  scripts/release/operator-caveats-since.sh
-  ```
+    ```bash
+    scripts/release/operator-caveats-since.sh
+    ```
 
-  It needs no bookkeeping to stay current: the [doc-update matrix](../development/doc-update-matrix.md) already requires an operator-visible change to land in `docs/operations/`, so the diff of those pages since the last tag already *is* the list — this only makes it scannable (added sections, bold-lead bullets, anything marked `BREAKING`) instead of a release-sized raw diff.
+    It needs no bookkeeping to stay current: the [doc-update matrix](../development/doc-update-matrix.md) already requires an operator-visible change to land in `docs/operations/`, so the diff of those pages since the last tag already *is* the list — this only makes it scannable (added sections, bold-lead bullets, anything marked `BREAKING`) instead of a release-sized raw diff.
 
-  Reading it is judgement: a clarification is not a caveat, and the script cannot tell them apart.
-  What it guarantees is that you have **seen** them.
-  Carry the real ones into a curated body:
+    Reading it is judgement: a clarification is not a caveat, and the script cannot tell them apart.
+    What it guarantees is that you have **seen** them.
+    Carry the real ones into a curated body:
 
-  ```bash
-  gh release create vX.Y.Z --draft --notes-file <file>
-  ```
+    ```bash
+    gh release create vX.Y.Z --draft --notes-file <file>
+    ```
 
-  This step exists because the alternative is remembering.
-  The `v1.2.0`→next window accumulated a required pre-upgrade `kubectl apply`, a removed values key that fails the render, and a rollback that re-arms a cluster-wide outage — each recorded correctly in `docs/operations/upgrade.md` by the change that introduced it, and each invisible to anyone reading a generated changelog.
+    This step exists because the alternative is remembering.
+    The `v1.2.0`→next window accumulated a required pre-upgrade `kubectl apply`, a removed values key that fails the render, and a rollback that re-arms a cluster-wide outage — each recorded correctly in `docs/operations/upgrade.md` by the change that introduced it, and each invisible to anyone reading a generated changelog.
 
 - **Reconcile [`docs/roadmap.md`](../roadmap.md) and [`docs/features.md`](../features.md) against [`docs/queue/`](https://github.com/actions-gateway/github-actions-gateway/blob/main/docs/queue/README.md) before you tag.** The same freeze that applies to the announce bar applies here: a stable tag's `docs/` are published as they stood at the tag, so a stale roadmap is published permanently under that version.
   `make roadmap-check` catches the mechanical half — a roadmap bullet naming a deleted Queue row, or one sitting in the wrong section — and it runs in CI.
@@ -281,18 +284,18 @@ In 1.5 the answers arrived after `rc.1` had been cut, published and validated, a
   Read the release notes."*, which is correct but plainer; update them together and it leads with this release's headline.
   Land the change before you tag either way.
 
-  This used to be a manual version bump, and every stable tag to date missed it: `v1.0.0` shipped saying *"Alpha, pre-1.0"*, and `v1.1.0` and `v1.2.0` both said *"v1.0.0 is here"*.
-  Preview what the tag will render, standing in the version you are about to cut (without it the local build resolves the *current* newest tag, which is still the previous release):
+    This used to be a manual version bump, and every stable tag to date missed it: `v1.0.0` shipped saying *"Alpha, pre-1.0"*, and `v1.1.0` and `v1.2.0` both said *"v1.0.0 is here"*.
+    Preview what the tag will render, standing in the version you are about to cut (without it the local build resolves the *current* newest tag, which is still the previous release):
 
-  ```bash
-  GAG_DOCS_RELEASE=vX.Y.Z make docs-build && awk '/md-banner/,/<\/aside>/' site/index.html
-  ```
+    ```bash
+    GAG_DOCS_RELEASE=vX.Y.Z make docs-build && awk '/md-banner/,/<\/aside>/' site/index.html
+    ```
 
-  **`publish.yml` enforces the result** via its `announce-bar` job, which every publishing job depends on: it builds the site at the tag and fails the release if the *rendered* banner does not name it, before any image is pushed.
-  Prereleases are exempt (they publish no docs), as is a backport tag cut after a newer minor, since the banner advertises the newest release by design.
+    **`publish.yml` enforces the result** via its `announce-bar` job, which every publishing job depends on: it builds the site at the tag and fails the release if the *rendered* banner does not name it, before any image is pushed.
+    Prereleases are exempt (they publish no docs), as is a backport tag cut after a newer minor, since the banner advertises the newest release by design.
 
-  (A `docs_ref` seed of an already-cut release pins `overrides/` to the current checkout, so re-seeding refreshes the highlight on past tags too.
-  See [website.md § Seeding](../development/website.md#seeding-already-released-versions).)
+    (A `docs_ref` seed of an already-cut release pins `overrides/` to the current checkout, so re-seeding refreshes the highlight on past tags too.
+    See [website.md § Seeding](../development/website.md#seeding-already-released-versions).)
 
 #### Validate the release candidate on dogfood
 
@@ -651,60 +654,62 @@ From a detached checkout of the RC tag (`git switch --detach vX.Y.Z-rc.N`):
    `scripts/dogfood/e2e-start.sh` spins up the on-demand e2e tenant's AGC — it does **not** start a run and does **not** touch routing.
    Trigger the matrix by **dispatching a run with routing scoped to it**:
 
-   ```bash
-   gh workflow run e2e-test.yml --ref main -f runner='"gag-ci-e2e"'
-   ```
+    ```bash
+    gh workflow run e2e-test.yml --ref main -f runner='"gag-ci-e2e"'
+    ```
 
-   (same for `e2e-calico.yml`).
-   Only that dispatched run lands on the RC's GAG-provisioned runners; every concurrent PR and merge keeps its normal hosted runners.
-   Do **not** reach for the repo-wide `GAG_E2E_RUNNER` variable here — flipping it routes every e2e job in the window, and a caught job wedged main CI when the teardown deleted the AGC under it (2026-07-31; the variable remains only as an `E2E_ROUTE_VAR=1` opt-in for a standing dogfood soak).
-   **Node contention:** the on-demand e2e AGC (~500m CPU) does not fit on the single `e2-standard-2` system node beside the always-on CI AGCs (the CI AGC goes `Pending`/`Insufficient cpu`), so temporarily add a system node (e.g. scale `default-pool` to 2) for the duration of the e2e leg and scale it back after.
-   **CPU budget:** running the legs by hand skips the reservation the gate applies, so if the e2e pool reports `FailedScaleUp` here, read [the reservation section above](#the-gate-reserves-the-e2e-pools-cpu-budget) rather than the family quotas.
-   Require the matrix **green** — this is GAG running its own CI end-to-end on the RC images.
+    (same for `e2e-calico.yml`).
+    Only that dispatched run lands on the RC's GAG-provisioned runners; every concurrent PR and merge keeps its normal hosted runners.
+    Do **not** reach for the repo-wide `GAG_E2E_RUNNER` variable here — flipping it routes every e2e job in the window, and a caught job wedged main CI when the teardown deleted the AGC under it (2026-07-31; the variable remains only as an `E2E_ROUTE_VAR=1` opt-in for a standing dogfood soak).
+    **Node contention:** the on-demand e2e AGC (~500m CPU) does not fit on the single `e2-standard-2` system node beside the always-on CI AGCs (the CI AGC goes `Pending`/`Insufficient cpu`), so temporarily add a system node (e.g. scale `default-pool` to 2) for the duration of the e2e leg and scale it back after.
+    **CPU budget:** running the legs by hand skips the reservation the gate applies, so if the e2e pool reports `FailedScaleUp` here, read [the reservation section above](#the-gate-reserves-the-e2e-pools-cpu-budget) rather than the family quotas.
+    Require the matrix **green** — this is GAG running its own CI end-to-end on the RC images.
+
 3. **Assert the sizing profiles actuated.** A profile that silently falls back to `Static` still provisions a healthy pod and still runs the matrix green, so without this leg every other check reports success while the release's headline feature sits inert.
    `sizing_leg` treats the two profiles differently on purpose:
 
-   | Profile | Tenant | Behaviour |
-   |---|---|---|
-   | `NodeShare` | `gag-dogfood-e2e` | **Hard failure.** It needs no sample history, so it must report `sizingProfileState: Active` and derive the envelope's per-worker share. Anything else is a defect. |
-   | `Throughput` | `gag-dogfood` | **Reported, never fatal**, and by now normally `Active`. The ≥20 samples per template container come from the CI tenant's ordinary traffic rather than this gate's ~7-job matrix, and that history is long past the threshold: measured `Active` on `v1.4.0-rc.1` (2026-08-09) and again on `v1.5.0-rc.1` (2026-08-14, `sampleCounts=[188]`). |
-   | `Binpack` | — | Not re-asserted; live-validated 2026-07-25. |
+    | Profile | Tenant | Behaviour |
+    |---|---|---|
+    | `NodeShare` | `gag-dogfood-e2e` | **Hard failure.** It needs no sample history, so it must report `sizingProfileState: Active` and derive the envelope's per-worker share. Anything else is a defect. |
+    | `Throughput` | `gag-dogfood` | **Reported, never fatal**, and by now normally `Active`. The ≥20 samples per template container come from the CI tenant's ordinary traffic rather than this gate's ~7-job matrix, and that history is long past the threshold: measured `Active` on `v1.4.0-rc.1` (2026-08-09) and again on `v1.5.0-rc.1` (2026-08-14, `sampleCounts=[188]`). |
+    | `Binpack` | — | Not re-asserted; live-validated 2026-07-25. |
 
-   **`NOT VALIDATED THIS RUN` is the exception, not the expected reading — and it is two different problems, so read the state before reaching for the sample count.** The leg prints which one you have:
+    **`NOT VALIDATED THIS RUN` is the exception, not the expected reading — and it is two different problems, so read the state before reaching for the sample count.** The leg prints which one you have:
 
-   | `sizingProfileState` | What it means | Fix |
-   |---|---|---|
-   | *empty* | `spec.sizing` is not on the live RunnerSet — a deploy gap, not a sample gap. A CR edit reaches the cluster only through `setup.sh`'s `apply_cr` or a direct patch; `scripts/dogfood/start.sh` resizes the pool and routes CI but **never applies CRs**, so no start can deploy it. | Re-run `scripts/dogfood/setup.sh`, or `kubectl patch` `runnersets.actions-gateway.com/ci` in `gag-dogfood`. |
-   | `AwaitingSamples` | The profile is deployed but a template container is below the threshold. Check the `sampleCounts` the leg prints for which one. | Let ordinary CI traffic run ~20 jobs per container. |
+    | `sizingProfileState` | What it means | Fix |
+    |---|---|---|
+    | *empty* | `spec.sizing` is not on the live RunnerSet — a deploy gap, not a sample gap. A CR edit reaches the cluster only through `setup.sh`'s `apply_cr` or a direct patch; `scripts/dogfood/start.sh` resizes the pool and routes CI but **never applies CRs**, so no start can deploy it. | Re-run `scripts/dogfood/setup.sh`, or `kubectl patch` `runnersets.actions-gateway.com/ci` in `gag-dogfood`. |
+    | `AwaitingSamples` | The profile is deployed but a template container is below the threshold. Check the `sampleCounts` the leg prints for which one. | Let ordinary CI traffic run ~20 jobs per container. |
 
-   Sample history needs no advance planning: the sampler tracks every worker pod regardless of `spec.sizing`, and the aggregate re-seeds from the persisted `status.sizingRecommendation` — so samples accrue without the profile configured and survive a stop/start rather than being re-earned.
+    Sample history needs no advance planning: the sampler tracks every worker pod regardless of `spec.sizing`, and the aggregate re-seeds from the persisted `status.sizingRecommendation` — so samples accrue without the profile configured and survive a stop/start rather than being re-earned.
 
 4. **Drive the admission ladder's quota rung.** Every other leg builds an autoscaling cluster with headroom and asks for two workers, which is the one shape under which no rung of the pre-acquisition gate ever binds.
    So without this leg a ladder that stopped being evaluated, or a rung that shipped to one acquisition tier only, leaves the whole gate green.
    `capacity_leg` asserts several different things:
 
-   | Assertion | Behaviour |
-   |---|---|
-   | **Every rung is evaluated** | **Hard failure.** `status.withheldCapacity` on `ci-e2e` must carry `quota`, `capacity` and `scaleup`. Each rung publishes an *explicit zero* when it does not bind, so an **absent** reason means the rung was never evaluated on this tier. Needs no constraint to detect. This observes the scale-set path only, and the rung *roster* is already gated both ways by `TestAdmissionRungParity_CoversEveryAdmitReason` (Q973). What this adds is that the ladder ran at all against a live cluster. |
-   | **The quota rung binds, then releases** | **Hard failure.** The leg patches the tenant's own `ResourceQuota` down to zero pods headroom, requires `withheldCapacity[quota]` to rise above zero, restores the ceiling, and requires it to fall back to zero. Reversible, costs no nodes, and needs no scale-up. |
-   | **A dirty baseline declines the drive** | **Pass, and said out loud.** A rung already withholding before the leg tightens anything would have a bind asserted for a state the leg did not cause, and its release could never return to zero, which the leg would report as a latch. It skips the drive instead. That is a green leg which proved evaluation only, the same shape as `NOT VALIDATED THIS RUN` above: read the phase detail (`quota rung NOT driven: …`) before taking a green capacity leg as a driven rung. |
-   | **The placeability rung publishes a verdict** | **Hard failure.** `ci-e2e` opts in at `spec.capacityGate.mode: Observe`, and its `WorkerCapacityDeclined` condition must be present and must not read `GateModeUnsupported`. The rung's `withheldCapacity` zero above says the *ladder* ran; it does not say the *gate* did, because that zero is written whether or not the set opted in, and mode `Off` **removes** the condition rather than publishing it `False`. So the condition is the only evidence here that the opt-in path evaluates end to end: the CRD carries the field, the AGC implements the mode, and the gateway's `clusterCapacity` reached the verdict. An absent condition points at the applied manifest or a CRD that predates the field; `GateModeUnsupported` points at an AGC older than the CRD. |
-   | **The placeability rung declines** | **Pass, and said out loud.** A decline is a fact about the cluster rather than about the release, and it is the verdict this leg cannot manufacture, so it is reported with the rung's own message rather than failing the gate. It is unexpected on a pool with budget headroom, so read the message before the next release. The set is idle by then, so per Q1035 the *value* may be up to a resync stale; check the metric before reading it as live. Presence is what the row above asserts, and that cannot go stale: nothing clears the condition while the opt-in stands. |
+    | Assertion | Behaviour |
+    |---|---|
+    | **Every rung is evaluated** | **Hard failure.** `status.withheldCapacity` on `ci-e2e` must carry `quota`, `capacity` and `scaleup`. Each rung publishes an *explicit zero* when it does not bind, so an **absent** reason means the rung was never evaluated on this tier. Needs no constraint to detect. This observes the scale-set path only, and the rung *roster* is already gated both ways by `TestAdmissionRungParity_CoversEveryAdmitReason` (Q973). What this adds is that the ladder ran at all against a live cluster. |
+    | **The quota rung binds, then releases** | **Hard failure.** The leg patches the tenant's own `ResourceQuota` down to zero pods headroom, requires `withheldCapacity[quota]` to rise above zero, restores the ceiling, and requires it to fall back to zero. Reversible, costs no nodes, and needs no scale-up. |
+    | **A dirty baseline declines the drive** | **Pass, and said out loud.** A rung already withholding before the leg tightens anything would have a bind asserted for a state the leg did not cause, and its release could never return to zero, which the leg would report as a latch. It skips the drive instead. That is a green leg which proved evaluation only, the same shape as `NOT VALIDATED THIS RUN` above: read the phase detail (`quota rung NOT driven: …`) before taking a green capacity leg as a driven rung. |
+    | **The placeability rung publishes a verdict** | **Hard failure.** `ci-e2e` opts in at `spec.capacityGate.mode: Observe`, and its `WorkerCapacityDeclined` condition must be present and must not read `GateModeUnsupported`. The rung's `withheldCapacity` zero above says the *ladder* ran; it does not say the *gate* did, because that zero is written whether or not the set opted in, and mode `Off` **removes** the condition rather than publishing it `False`. So the condition is the only evidence here that the opt-in path evaluates end to end: the CRD carries the field, the AGC implements the mode, and the gateway's `clusterCapacity` reached the verdict. An absent condition points at the applied manifest or a CRD that predates the field; `GateModeUnsupported` points at an AGC older than the CRD. |
+    | **The placeability rung declines** | **Pass, and said out loud.** A decline is a fact about the cluster rather than about the release, and it is the verdict this leg cannot manufacture, so it is reported with the rung's own message rather than failing the gate. It is unexpected on a pool with budget headroom, so read the message before the next release. The set is idle by then, so per Q1035 the *value* may be up to a resync stale; check the metric before reading it as live. Presence is what the row above asserts, and that cannot go stale: nothing clears the condition while the opt-in stands. |
 
-   The release half matters as much as the bind: the advertisement is recomputed per long-poll rather than latched, so a rung that kept withholding after a quota was raised would throttle a tenant indefinitely.
+    The release half matters as much as the bind: the advertisement is recomputed per long-poll rather than latched, so a rung that kept withholding after a quota was raised would throttle a tenant indefinitely.
 
-   **The placeability rung's negative verdict is deliberately not driven.** Binding it needs a worker pod the cluster cannot place, and an autoscaling cluster answers that by growing a node; Q1025 tracks it.
-   Opting in cannot starve the tenant, because the gateway leaves `clusterCapacity.nodeAutoscaling` at its `Present` default, under which a decline needs the autoscaler's own declination.
-   The leg says so out loud rather than reporting only what it proved.
+    **The placeability rung's negative verdict is deliberately not driven.** Binding it needs a worker pod the cluster cannot place, and an autoscaling cluster answers that by growing a node; Q1025 tracks it.
+    Opting in cannot starve the tenant, because the gateway leaves `clusterCapacity.nodeAutoscaling` at its `Present` default, under which a decline needs the autoscaler's own declination.
+    The leg says so out loud rather than reporting only what it proved.
 
-   **If the gate died mid-leg, check the tenant's ceiling before re-running.** Teardown restores it on every exit, but a killed process reaches no teardown:
+    **If the gate died mid-leg, check the tenant's ceiling before re-running.** Teardown restores it on every exit, but a killed process reaches no teardown:
 
-   ```bash
-   kubectl get resourcequota dogfood-e2e-quota -n gag-dogfood-e2e -o jsonpath='{.status.hard.pods}'
-   ```
+    ```bash
+    kubectl get resourcequota dogfood-e2e-quota -n gag-dogfood-e2e -o jsonpath='{.status.hard.pods}'
+    ```
 
-   It should read `6` (`deploy/dogfood-e2e/base/resources.yaml`).
-   The next run's `e2e-start.sh` reapplies the overlay and repairs it anyway, so this is a backstop rather than the plan.
+    It should read `6` (`deploy/dogfood-e2e/base/resources.yaml`).
+    The next run's `e2e-start.sh` reapplies the overlay and repairs it anyway, so this is a backstop rather than the plan.
+
 5. **Smoke the signed v2 CRD asset.** Download the RC release's `actions-gateway-crds-v2.yaml` + `.cosign.bundle`, `cosign verify-blob` against the publish identity (step 3 below), `kubectl apply --server-side` it, and assert the five v2 CRDs register — the helm-free install path operators actually use.
 6. **Take the v2 GA soak reading.** Manufacture a `v2` `EgressProxy` in the standing tenant, assert it reconciles, confirm all five `v2` kinds are present, and delete it again.
    **This is a reading, not a gate, and a bad one does not stop the ship.** A proxy that never reaches Ready is the negative evidence the soak exists to find: record it against the criteria and let the candidate stand.
@@ -732,26 +737,27 @@ From a detached checkout of the RC tag (`git switch --detach vX.Y.Z-rc.N`):
    A red matrix is a red gate.
    A green one says nothing about Dragonfly, because the mirrors serve either way, so the leg also takes the mirror census and four readings, six with the node client, before `e2e-stop.sh` scales the seed peer, and its log, away:
 
-   | Reading | `pass` means |
-   |---|---|
-   | `mirror-battery` | `scripts/dogfood/e2e-mirror-validate.sh` passed against the Dragonfly-backed mirrors: every instance serves a real manifest and refuses a push. |
-   | `p2p-path` | At least one request in the seed peer's log took the peer-to-peer rule. Direct requests and none by rule is a `finding`; a log with neither line is `not-taken`, because a reworded log and an unused seed look the same. |
-   | `worker-to-seed-proxy` | A worker-labelled pod timed out on the seed's proxy port, which is an open forward proxy, while the same pod reached a mirror. A dead control is `not-taken`. |
-   | `connect-upstream-tls` | A `CONNECT` through the seed to `self-signed.badssl.com` was refused, while one to `badssl.com` succeeded. A `finding` means the seed peer carries traffic to hosts whose certificates it should reject. |
-   | `node-p2p` | With the node client installed, at least one download task finished from peers. No request by the peer-to-peer rule at all is a `finding`: containerd is not pulling through the node client. Requests with no peer is `not-taken`, since one e2e node leaves no peer to use. |
-   | `worker-to-node-client` | With the node client installed, a worker-labelled pod timed out on a node client's upload port (4000), which is unauthenticated and listens on every node address, while the same pod reached a mirror. A refusal is a `finding` too: the node answered. |
+    | Reading | `pass` means |
+    |---|---|
+    | `mirror-battery` | `scripts/dogfood/e2e-mirror-validate.sh` passed against the Dragonfly-backed mirrors: every instance serves a real manifest and refuses a push. |
+    | `p2p-path` | At least one request in the seed peer's log took the peer-to-peer rule. Direct requests and none by rule is a `finding`; a log with neither line is `not-taken`, because a reworded log and an unused seed look the same. |
+    | `worker-to-seed-proxy` | A worker-labelled pod timed out on the seed's proxy port, which is an open forward proxy, while the same pod reached a mirror. A dead control is `not-taken`. |
+    | `connect-upstream-tls` | A `CONNECT` through the seed to `self-signed.badssl.com` was refused, while one to `badssl.com` succeeded. A `finding` means the seed peer carries traffic to hosts whose certificates it should reject. |
+    | `node-p2p` | With the node client installed, at least one download task finished from peers. No request by the peer-to-peer rule at all is a `finding`: containerd is not pulling through the node client. Requests with no peer is `not-taken`, since one e2e node leaves no peer to use. |
+    | `worker-to-node-client` | With the node client installed, a worker-labelled pod timed out on a node client's upload port (4000), which is unauthenticated and listens on every node address, while the same pod reached a mirror. A refusal is a `finding` too: the node answered. |
 
-   **These are readings, not gates**, recorded under `Q539` (the last two under `Q540`) with the soak readings in step 6 and rendered by the same script.
-   A `finding` on either network reading is a security property failing on the candidate's cluster: read it before promoting, even though the gate passed.
+    **These are readings, not gates**, recorded under `Q539` (the last two under `Q540`) with the soak readings in step 6 and rendered by the same script.
+    A `finding` on either network reading is a security property failing on the candidate's cluster: read it before promoting, even though the gate passed.
 
-   The readings are taken at once, since the two worker probes each wait out a timeout that is the expected answer.
-   The three on the seed peer run one after another, because `p2p-path` counts the seed's log lines and the battery's fetches and the `CONNECT`s add to them.
-   At most three probe pods run together, which with the AGC and two workers fills the e2e tenant's `ResourceQuota` of six pods.
+    The readings are taken at once, since the two worker probes each wait out a timeout that is the expected answer.
+    The three on the seed peer run one after another, because `p2p-path` counts the seed's log lines and the battery's fetches and the `CONNECT`s add to them.
+    At most three probe pods run together, which with the AGC and two workers fills the e2e tenant's `ResourceQuota` of six pods.
 
-   **The mirror census is a reading too, and never gates.** It resolves every address that reached a registry mirror to a pod or a node, and checks each carries the `actions-gateway/component: workload` label that the shared topology's ingress rule requires.
-   A client without it predicts breakage for an adopter running the *shared* topology, not for dogfood, which runs the isolated one, so the gate reports it loudly and continues.
-   The plain Kata leg and this one each take a census, under separate readings, so the second cannot hide the first.
-   It runs in the gate rather than as a step in the e2e workflow because it reads the mirror pods' proxy logs and resolves addresses against the dogfood cluster's own pods and nodes, while the e2e job's `kubectl` addresses the kind cluster that `make e2e` stands up.
+    **The mirror census is a reading too, and never gates.** It resolves every address that reached a registry mirror to a pod or a node, and checks each carries the `actions-gateway/component: workload` label that the shared topology's ingress rule requires.
+    A client without it predicts breakage for an adopter running the *shared* topology, not for dogfood, which runs the isolated one, so the gate reports it loudly and continues.
+    The plain Kata leg and this one each take a census, under separate readings, so the second cannot hide the first.
+    It runs in the gate rather than as a step in the e2e workflow because it reads the mirror pods' proxy logs and resolves addresses against the dogfood cluster's own pods and nodes, while the e2e job's `kubectl` addresses the kind cluster that `make e2e` stands up.
+
 10. **Tear down.** `scripts/dogfood/e2e-stop.sh`, then `scripts/dogfood/stop.sh` (dogfood scales to 0 at rest).
     **Teardown hands the worker and e2e pools to the cluster autoscaler rather than forcing them to zero**, so the gate can report success with a node still billing for several more minutes.
     Confirm at rest by asking the cluster (`scripts/dogfood/ops.sh at-rest`), never by reading the gate's own teardown line.
@@ -1338,17 +1344,18 @@ The remaining items below are one-time setup or guardrails, not per-release step
   Until that field is filled, ownership is unverified, but the chart still indexes from its `Chart.yaml` annotations.
   This is a one-time control-panel action, not part of `publish.yml`:
 
-  1. In the Artifact Hub control panel, add a repository of kind "Helm charts" with URL `oci://ghcr.io/actions-gateway/charts/actions-gateway`.
-  2. Copy the `repositoryID` it assigns into `artifacthub-repo.yml` and commit it.
-  3. Push the file to the registry as the repository-metadata OCI artifact:
+    1. In the Artifact Hub control panel, add a repository of kind "Helm charts" with URL `oci://ghcr.io/actions-gateway/charts/actions-gateway`.
+    2. Copy the `repositoryID` it assigns into `artifacthub-repo.yml` and commit it.
+    3. Push the file to the registry as the repository-metadata OCI artifact:
 
-     ```bash
-     oras push \
-       ghcr.io/actions-gateway/charts/actions-gateway:artifacthub.io \
-       artifacthub-repo.yml:application/vnd.cncf.artifacthub.repository-metadata.layer.v1.yaml
-     ```
+       ```bash
+       oras push \
+         ghcr.io/actions-gateway/charts/actions-gateway:artifacthub.io \
+         artifacthub-repo.yml:application/vnd.cncf.artifacthub.repository-metadata.layer.v1.yaml
+       ```
 
-  4. Trigger a refresh in the control panel; the listing then verifies as owned.
+    4. Trigger a refresh in the control panel; the listing then verifies as owned.
+
 - **Empty `values.yaml` digests.** **Do not** commit real `sha256:…` digests into [`values.yaml`](../../charts/actions-gateway/values.yaml).
   The empty `digest` fields are the *secure default*: an unconfigured install fails closed (the GMC rejects floating AGC/proxy tags at startup) until the operator pins a real digest at install time.
   Baking a digest into the shipped chart would defeat that fail-closed posture and immediately go stale.

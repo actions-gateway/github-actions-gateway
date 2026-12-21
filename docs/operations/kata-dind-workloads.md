@@ -42,6 +42,7 @@ Because the isolation is enforced at the hypervisor, the pod itself needs no `pr
 One PSA nuance is easy to get wrong, though: the unprivileged `dockerd` still needs a capability set (`SYS_ADMIN`, `NET_ADMIN`, `SYS_RESOURCE`, `SYS_PTRACE`, `NET_RAW` — [see below](#what-an-unprivileged-dockerd-actually-needs-inside-the-guest)) that exceeds the PSS **baseline** `capabilities.add` allowlist, and Pod Security Admission (PSA) is not Kata-aware — it cannot see that these capabilities act on a guest kernel.
 Verified against a real apiserver: `enforce=baseline` rejects this pod shape as Forbidden.
 So the worker namespace still needs the [`privileged` profile](in-runner-image-builds.md#how-the-security-profiles-constrain-a-build) (platform-granted label) — or, on a self-managed control plane, a [PodSecurity admission exemption](https://kubernetes.io/docs/concepts/security/pod-security-admission/#exemptions) for the Kata `runtimeClass` (managed offerings like GKE do not expose that config).
+
 What keeps the pod unprivileged is therefore **not** the PSA level but the worker template being platform-owned: author the Kata shape as a cluster-scoped `ClusterRunnerTemplate`, which tenants cannot edit, exactly as for privileged DinD.
 A tenant cannot author the shape either: admission holds a namespaced `RunnerTemplate` to PSS `baseline` on every profile, so this capability set is refused there.
 That holds unless the platform has set `allowUncheckedRunnerTemplatePodShape`, in which case its own admission policy decides ([the opt-out](upgrade.md#action-required-if-a-namespaced-runnertemplate-goes-past-pod-security-baseline-the-shape-is-now-rejected)).
@@ -117,38 +118,38 @@ Two steps:
    The canonical installer is an OCI Helm chart.
    It drops the Kata binaries, the QEMU hypervisor, the guest kernel/image, and the containerd runtime handler onto each node it lands on:
 
-   ```bash
-   helm install kata-deploy \
-     oci://quay.io/kata-containers/kata-deploy-charts/kata-deploy \
-     --version 3.32.0 -n kube-system \
-     -f deploy/kata-ci/kata-values.yaml --wait
-   ```
+    ```bash
+    helm install kata-deploy \
+      oci://quay.io/kata-containers/kata-deploy-charts/kata-deploy \
+      --version 3.32.0 -n kube-system \
+      -f deploy/kata-ci/kata-values.yaml --wait
+    ```
 
-   > **Do not scope the installer with `katacontainers.io/kata-runtime`.** That is the label `kata-deploy` *sets* on a node once the runtime is in place, and it is what the `RuntimeClass` schedules on.
-   > Select the installer with the **node pool's own** label (the shipped values use `gag.dev/kata-ci=true`).
-   > Using one label for both creates a race in which a Kata pod can be scheduled onto a node whose runtime does not exist yet.
+    > **Do not scope the installer with `katacontainers.io/kata-runtime`.** That is the label `kata-deploy` *sets* on a node once the runtime is in place, and it is what the `RuntimeClass` schedules on.
+    > Select the installer with the **node pool's own** label (the shipped values use `gag.dev/kata-ci=true`).
+    > Using one label for both creates a race in which a Kata pod can be scheduled onto a node whose runtime does not exist yet.
 
-   The DaemonSet itself runs `privileged: true` — installing a node-level container runtime means writing `/opt/kata`, `/usr/local/bin` and `/etc/containerd`.
-   That privilege is confined to the trusted, operator-run installer; the *workload* pod stays unprivileged.
-   That asymmetry is the Kata model.
+    The DaemonSet itself runs `privileged: true` — installing a node-level container runtime means writing `/opt/kata`, `/usr/local/bin` and `/etc/containerd`.
+    That privilege is confined to the trusted, operator-run installer; the *workload* pod stays unprivileged.
+    That asymmetry is the Kata model.
 
 2. **Register the `RuntimeClass`.** The chart already creates `kata-qemu` (with the correct pod `overhead`).
    The repo ships only a stable `kata` alias, so the hypervisor can be retargeted later without editing every pod spec — see [`deploy/kata-ci/runtimeclass.yaml`](../../deploy/kata-ci/runtimeclass.yaml):
 
-   ```yaml
-   apiVersion: node.k8s.io/v1
-   kind: RuntimeClass
-   metadata:
-     name: kata
-   handler: kata-qemu            # must match the kata-deploy handler
-   overhead:
-     podFixed:
-       memory: "160Mi"           # the micro-VM's footprint; size nodes for it
-       cpu: "250m"
-   scheduling:
-     nodeSelector:
-       katacontainers.io/kata-runtime: "true"   # set BY kata-deploy, post-install
-   ```
+    ```yaml
+    apiVersion: node.k8s.io/v1
+    kind: RuntimeClass
+    metadata:
+      name: kata
+    handler: kata-qemu            # must match the kata-deploy handler
+    overhead:
+      podFixed:
+        memory: "160Mi"           # the micro-VM's footprint; size nodes for it
+        cpu: "250m"
+    scheduling:
+      nodeSelector:
+        katacontainers.io/kata-runtime: "true"   # set BY kata-deploy, post-install
+    ```
 
 Confirm the classes exist before configuring workers.
 Note GKE preinstalls `gvisor` and `confidential-linked-runner` classes that have nothing to do with Kata — a non-empty listing does not mean Kata is installed:
@@ -490,8 +491,9 @@ Run the negatives on **every** run rather than once: a policy that stops selecti
   `c2`/`c2d` worked.
   Check the **per-family** regional quota: `C2_CPUS` defaults to 8 on a fresh project, which is one node of an 8-vCPU shape; `N2_CPUS` defaults to 200.
 
-  **`c2d` no longer takes `--enable-nested-virtualization`.** As of 2026-08-02 GCP rejects the create and names the families that can, which is the list in [the machine-family row](#prerequisite--nested-virtualization-nodes): no `C2D`, no `N2D`.
-  Whether support was withdrawn or the observation above was of a pool created without the flag is unresolved; take the API's rejection as current.
+    **`c2d` no longer takes `--enable-nested-virtualization`.** As of 2026-08-02 GCP rejects the create and names the families that can, which is the list in [the machine-family row](#prerequisite--nested-virtualization-nodes): no `C2D`, no `N2D`.
+    Whether support was withdrawn or the observation above was of a pool created without the flag is unresolved; take the API's rejection as current.
+
 - **A node-pool stockout wedges the cluster.** A failing `CREATE_NODE_POOL` operation holds a cluster-level lock (`Cluster is running incompatible operation`) that blocks even deleting the pool, for tens of minutes.
   Prefer creating the nested-virt pool as the cluster's *initial* pool (`gcloud container clusters create --enable-nested-virtualization`).
 - **`kata-deploy` is a DaemonSet, so it self-heals.** Recreating the node pool (for example to flip `--workload-metadata`) reinstalls Kata automatically and the `RuntimeClass` survives.

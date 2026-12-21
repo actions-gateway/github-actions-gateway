@@ -295,6 +295,7 @@ kubectl label namespace <namespace> actions-gateway.com/privileged-profile=allow
 The downgrade annotation is read only on the update that lowers a profile, so nothing breaks at upgrade; replace the old spelling in any manifest or GitOps source that sets it.
 
 Also check the release notes for the new version before upgrading, particularly:
+
 - CRD schema changes (new required fields, removed fields, validation tightening).
 - Behavior changes that require configuration updates before the new binary takes effect.
 
@@ -503,18 +504,19 @@ An `EgressProxy` that still names `CiliumFQDN` or `CalicoFQDN` is stored from it
    `v2.0.0` cannot represent an alias, so the sweep refuses to start while one exists, names each pool, and writes nothing.
 2. Preview the sweep, which writes nothing and prints each CRD's `storedVersions` and how many objects it would rewrite:
 
-   ```sh
-   gag-migrate storage-version --context <your-cluster-context>
-   ```
+    ```sh
+    gag-migrate storage-version --context <your-cluster-context>
+    ```
 
 3. Run it, and confirm the prompt that echoes the target context:
 
-   ```sh
-   gag-migrate storage-version --context <your-cluster-context> --apply
-   ```
+    ```sh
+    gag-migrate storage-version --context <your-cluster-context> --apply
+    ```
 
-   It writes every object of each kind back unchanged, which makes the apiserver store it at `v2`, then sets `storedVersions` to `["v2"]`.
-   A CRD already reading `["v2"]` is skipped, so a second run is safe.
+    It writes every object of each kind back unchanged, which makes the apiserver store it at `v2`, then sets `storedVersions` to `["v2"]`.
+    A CRD already reading `["v2"]` is skipped, so a second run is safe.
+
 4. Confirm with the [storedVersions check](#before-upgrading-to-v200-every-actions-gatewaycom-crd-stores-only-v2).
 
 The sweep needs `list` and `update` on every `actions-gateway.com` kind cluster-wide and `update` on `customresourcedefinitions/status`: run it as a cluster administrator, as you apply the CRDs.
@@ -805,13 +807,13 @@ A `helm upgrade --wait` on such a cluster times out on the GMC rollout.
   The controllers then already sit apart from the workers, and the new rule changes nothing.
 - **Keep today's placement** by setting the opt-out, which leaves every pod as it was before this release:
 
-  ```bash
-  helm upgrade <release> <chart> --namespace gmc-system --reuse-values \
-    --set controllerWorkerSeparation=none
-  ```
+    ```bash
+    helm upgrade <release> <chart> --namespace gmc-system --reuse-values \
+      --set controllerWorkerSeparation=none
+    ```
 
-  This gives up the separation, so a worker escape can reach the controllers on its node.
-  Use it on a single-node cluster, or until a separate worker pool exists.
+    This gives up the separation, so a worker escape can reach the controllers on its node.
+    Use it on a single-node cluster, or until a separate worker pool exists.
 
 `ActionsGateway.spec.scheduling` and `EgressProxy.spec.scheduling` cannot remove the term: it is appended after them.
 The chart's `affinity` value cannot remove it either, for the same reason.
@@ -1114,11 +1116,14 @@ Otherwise remove the field.
 
 **If your own admission policy already decides tenant pod shape,** you can turn this rule and the volume-type rule in the next section off instead.
 A `ValidatingAdmissionPolicy` or a policy engine can refuse more than the GMC webhook does, but it cannot admit a template the webhook refuses, so with the rules on, a policy that permits tenants one specific shape past `baseline`, such as a `hostPath` under one directory, has no effect.
+
 Set the chart value `allowUncheckedRunnerTemplatePodShape: true`, which passes `--allow-unchecked-runner-template-pod-shape` to the GMC.
 The webhook then checks neither rule on a namespaced `RunnerTemplate`, and what a tenant may author is whatever your policy admits.
+
 With no such policy, two things come back.
 A tenant in a `privileged`-profile namespace can again author a worker pod that reaches the node.
 And a tenant in any namespace below the `restricted` profile, the default `baseline` one included, can again declare an `nfs` or `iscsi` volume that the node mounts from a server the tenant names, so an install with no `privileged`-profile namespace gives something up too.
+
 Turning the value off again does not re-check a template admitted while it was on: it is a stored template like any other, checked the next time its `podTemplate` changes.
 The privileged-container, PriorityClass and ServiceAccount-token rules stay on either way.
 
@@ -1421,6 +1426,7 @@ Nothing to do.
 A restarted GMC used to give those pools no GitHub egress until its first `api.github.com/meta` fetch succeeded, which a rate-limited fetch could hold off for up to an hour.
 The GMC now writes each successful fetch to a ConfigMap named `actions-gateway-gmc-ip-ranges` in its own namespace and seeds itself from it at startup (Q1227).
 A copy as old as the `EgressRulesStale` window (49 hours on the default refresh) is not used, and a seeded copy stops being used at that age even if no fetch has succeeded.
+
 The ConfigMap is created on the first successful fetch after the upgrade and is owned by the GMC's Deployment, so `helm uninstall` deletes it with the Deployment.
 A GMC that finds the ConfigMap without that owner adds it at startup, so the owner does not wait on a fetch that a rate-limited `/meta` can withhold (Q1386).
 The attempt is made once per start, and a failure is logged as `not adopting the persisted GitHub IP ranges`.
@@ -1719,6 +1725,7 @@ The GMC's conversion webhook converts the five chart kinds between `v2` and the 
 `v2` is identical to `v2beta1` except that `EgressProxy.spec.egressPolicyMode` accepts only `CIDR` and `FQDN`.
 
 **What you will see.** The apiserver prefers a GA version, so `kubectl get <kind>` and `kubectl get <kind> -o yaml` without a version now return `apiVersion: actions-gateway.com/v2`.
+
 An `EgressProxy` that still names `CiliumFQDN` or `CalicoFQDN` reads at `v2` as `egressPolicyMode: FQDN`, with the alias in the annotation `conversion.actions-gateway.com/egress-policy-mode`.
 The stored object keeps the alias, and so does the pool: writing the `v2` view back with the annotation in place restores it.
 Deleting the annotation, or setting another mode, at `v2` migrates the pool off the alias.
@@ -2413,32 +2420,32 @@ The rationale: a tenant-set quota is no real cap (the tenant could raise it in t
 1. **Provision a platform-managed `ResourceQuota` in each tenant namespace** *before* the new GMC takes over — the gateway no longer creates one, so a namespace with no quota becomes uncapped.
    For each tenant that relied on `spec.namespaceQuota`, read the current values and create a standalone `ResourceQuota`:
 
-   ```sh
-   # Inspect the GAG-managed quota the old GMC created (named "actions-gateway")
-   kubectl get resourcequota actions-gateway -n <tenant-namespace> -o yaml
-   ```
+    ```sh
+    # Inspect the GAG-managed quota the old GMC created (named "actions-gateway")
+    kubectl get resourcequota actions-gateway -n <tenant-namespace> -o yaml
+    ```
 
-   ```yaml
-   apiVersion: v1
-   kind: ResourceQuota
-   metadata:
-     name: <tenant>-quota
-     namespace: <tenant-namespace>
-   spec:
-     hard:
-       requests.cpu: "20"
-       requests.memory: "40Gi"
-       pods: "50"
-   ```
+    ```yaml
+    apiVersion: v1
+    kind: ResourceQuota
+    metadata:
+      name: <tenant>-quota
+      namespace: <tenant-namespace>
+    spec:
+      hard:
+        requests.cpu: "20"
+        requests.memory: "40Gi"
+        pods: "50"
+    ```
 
 2. **Adopt or replace the orphaned GAG-created quota.** A `ResourceQuota` the old GMC created carries an `ownerReference` to the `ActionsGateway` CR, so it would be garbage-collected if the CR were ever deleted.
    Either adopt it by stripping that ownerReference (so it survives independently), or delete it and recreate a platform-managed one as in step 1:
 
-   ```sh
-   # Adopt: drop the ownerReference so the quota is no longer GC-tied to the CR
-   kubectl patch resourcequota actions-gateway -n <tenant-namespace> \
-     --type=json -p='[{"op":"remove","path":"/metadata/ownerReferences"}]'
-   ```
+    ```sh
+    # Adopt: drop the ownerReference so the quota is no longer GC-tied to the CR
+    kubectl patch resourcequota actions-gateway -n <tenant-namespace> \
+      --type=json -p='[{"op":"remove","path":"/metadata/ownerReferences"}]'
+    ```
 
 3. **Drop `namespaceQuota` from your `ActionsGateway` manifests / GitOps.** On upgrade the CRD's structural-schema pruning silently drops the now-unknown field from stored and re-applied CRs — applying a manifest that still sets `namespaceQuota` is **not rejected**, the field is just ignored.
    Remove it from source so intent stays clear.
@@ -2545,9 +2552,9 @@ After upgrading the GMC:
 2. The old `actions-gateway-agc` Deployment is left **orphaned** (still running but no longer managed).
    Remove it manually per tenant:
 
-   ```sh
-   kubectl delete deploy actions-gateway-agc -n <namespace>
-   ```
+    ```sh
+    kubectl delete deploy actions-gateway-agc -n <namespace>
+    ```
 
 3. Pods labelled `app=actions-gateway-agc` become `app=actions-gateway-controller`, which is v1's fixed label; on v2 the same label carries `<gateway>-agc` instead.
    Update any Prometheus alerts, Grafana dashboards, or PodMonitor selectors that reference the old label before upgrading, and prefer `app.kubernetes.io/name=actions-gateway-controller` where the selector has to survive the move to v2 as well.
@@ -2654,19 +2661,20 @@ The following upgrade-time behaviors are specific to this chart:
 
 - **Use `--reset-then-reuse-values`, not `--reuse-values`.** `--reuse-values` replays the *old* release's values over the *old* chart's defaults, so any values key introduced after your release was created is simply absent — and a template reading a field under it fails the render with an opaque Go error naming a file you did not touch:
 
-  ```text
-  Error: UPGRADE FAILED: actions-gateway/templates/vpa.yaml:1:14
-    executing "actions-gateway/templates/vpa.yaml" at <.Values.vpa.enabled>:
-      nil pointer evaluating interface {}.enabled
-  ```
+    ```text
+    Error: UPGRADE FAILED: actions-gateway/templates/vpa.yaml:1:14
+      executing "actions-gateway/templates/vpa.yaml" at <.Values.vpa.enabled>:
+        nil pointer evaluating interface {}.enabled
+    ```
 
-  `--reset-then-reuse-values` (Helm ≥ 3.14) starts from the *new* chart's defaults and layers your release's values on top, so new keys get their intended defaults and everything you set is preserved.
-  It is the correct flag for every upgrade of this chart, not just ones that hit the error.
+    `--reset-then-reuse-values` (Helm ≥ 3.14) starts from the *new* chart's defaults and layers your release's values on top, so new keys get their intended defaults and everything you set is preserved.
+    It is the correct flag for every upgrade of this chart, not just ones that hit the error.
 
-  The chart deliberately does **not** paper over this by making templates tolerate a missing block.
-  A missing block would then render as "unset", and for a security-relevant key — `admissionPolicy`, `networkPolicy` — that silently disables a guard on upgrade.
-  Failing the render loudly is the safe direction; reaching for the right flag is the fix.
-  See the [troubleshooting runbook](troubleshooting.md#helm-upgrade-fails-with-nil-pointer-evaluating-interface-field).
+    The chart deliberately does **not** paper over this by making templates tolerate a missing block.
+    A missing block would then render as "unset", and for a security-relevant key — `admissionPolicy`, `networkPolicy` — that silently disables a guard on upgrade.
+    Failing the render loudly is the safe direction; reaching for the right flag is the fix.
+    See the [troubleshooting runbook](troubleshooting.md#helm-upgrade-fails-with-nil-pointer-evaluating-interface-field).
+
 - **All four image digests are required at render time.** Both `helm install` and `helm upgrade` fail with `<image>.image must be pinned by digest …` (naming `gmc`/`agc`/`proxy`/`wrapper`) when the release values carry no digest for one of the four — e.g. a values file that omits it, or `--reset-values`.
   `--reset-then-reuse-values` and `--reuse-values` both carry the previously pinned digests forward; pass `--set <image>.image.digest=sha256:<new>` for each image you are moving to the new release's build.
   See the [troubleshooting runbook](troubleshooting.md#helm-render-fails-gmcimage-must-be-pinned-by-digest).
@@ -2675,17 +2683,18 @@ The following upgrade-time behaviors are specific to this chart:
   It therefore ships in the chart-root `crds/` directory — which Helm installs on `helm install` **only, never on upgrade**.
   The tenant CRDs are not in this chart: they ship in `actions-gateway-crds-v2`, applied with `kubectl apply --server-side`.
 
-  Rather than make that a conditional "did your release predate X?" step, the upgrade command above applies the chart's CRDs unconditionally:
+    Rather than make that a conditional "did your release predate X?" step, the upgrade command above applies the chart's CRDs unconditionally:
 
-  ```bash
-  helm pull oci://ghcr.io/actions-gateway/charts/actions-gateway \
-    --version <new-chart-version> --untar --untardir gag-chart-<new-chart-version>
-  helm show crds gag-chart-<new-chart-version>/actions-gateway | kubectl apply -f -
-  ```
+    ```bash
+    helm pull oci://ghcr.io/actions-gateway/charts/actions-gateway \
+      --version <new-chart-version> --untar --untardir gag-chart-<new-chart-version>
+    helm show crds gag-chart-<new-chart-version>/actions-gateway | kubectl apply -f -
+    ```
 
-  It is idempotent (a no-op when nothing changed), needs no local checkout, and reads the CRDs from the exact chart version you are upgrading to — so it stays correct for any future schema change without a release-note callout to remember.
-  The one exception is 1.x to `v2.0.0`, where [it goes after the upgrade](#action-required-at-v200-apply-the-crds-with-the-upgrade-because-the-agcs-watch-depends-on-them).
-  The chart also preflights the CRD's presence and fails with this command if you skip it, so a missed step costs you a re-run, not a broken cluster.
+    It is idempotent (a no-op when nothing changed), needs no local checkout, and reads the CRDs from the exact chart version you are upgrading to — so it stays correct for any future schema change without a release-note callout to remember.
+    The one exception is 1.x to `v2.0.0`, where [it goes after the upgrade](#action-required-at-v200-apply-the-crds-with-the-upgrade-because-the-agcs-watch-depends-on-them).
+    The chart also preflights the CRD's presence and fails with this command if you skip it, so a missed step costs you a re-run, not a broken cluster.
+
 - **The webhook cert path depends on `certManager.enabled`.** With the default `certManager.enabled=true`, cert-manager issues and rotates the serving cert; nothing to do on upgrade.
   With `certManager.enabled=false`, the chart generates a self-signed serving cert and wires the webhook `caBundle` itself.
   On an in-place `helm upgrade` the chart **reuses the existing `webhook-server-cert` Secret** (it looks the Secret up), so the cert does not rotate; it only regenerates if that Secret is missing (a fresh install, or after you delete it to force rotation).
@@ -2701,15 +2710,16 @@ The following upgrade-time behaviors are specific to this chart:
 - **A hand-patched release blocks the next `helm upgrade`.** Helm 4 applies server-side, so a field owned by a different field manager is a hard conflict rather than a silent overwrite.
   If you have `kubectl patch`ed or `kubectl edit`ed a chart-owned object — the GMC Deployment's container `args` is the usual one — the next upgrade fails outright:
 
-  ```text
-  Error: UPGRADE FAILED: conflict occurred while applying object gmc-system/gmc-controller-manager
-  apps/v1, Kind=Deployment: Apply failed with 1 conflict: conflict with "kubectl-patch" using
-  apps/v1: .spec.template.spec.containers[name="manager"].args
-  ```
+    ```text
+    Error: UPGRADE FAILED: conflict occurred while applying object gmc-system/gmc-controller-manager
+    apps/v1, Kind=Deployment: Apply failed with 1 conflict: conflict with "kubectl-patch" using
+    apps/v1: .spec.template.spec.containers[name="manager"].args
+    ```
 
-  Re-run the upgrade with `--force-conflicts` to hand the field back to Helm — your manual edit is reverted, which is the point of the flag.
-  The durable fix is to express the change in chart values so it survives every upgrade instead of being reapplied by hand.
-  Do **not** reach for `--force-replace`: it replaces objects wholesale and is destructive.
+    Re-run the upgrade with `--force-conflicts` to hand the field back to Helm — your manual edit is reverted, which is the point of the flag.
+    The durable fix is to express the change in chart values so it survives every upgrade instead of being reapplied by hand.
+    Do **not** reach for `--force-replace`: it replaces objects wholesale and is destructive.
+
 - **The `namespace-psa-guard` and `gmc-tenant-resource-guard` bindings deny by default.** If you are upgrading a cluster whose existing tenant namespaces are not yet labeled `actions-gateway.com/tenant=managed`, label them **before** the upgrade (see the migration note above), or the GMC's namespace patches *and all tenant-resource writes* will be denied.
   To stage the rollout you can temporarily set both bindings to `Audit` by editing `validationActions` on each `ValidatingAdmissionPolicyBinding`, then flip them back to `Deny` once the labels are in place.
 
@@ -2902,6 +2912,7 @@ On the restored CRDs it logged `field label not supported` on each watch retry, 
 A `RunnerSet` edited in the gap was admitted and left unreconciled, with `Ready` still reporting the old generation, until the `v1.10.0` AGC took over; that AGC then reconciled it through the restored conversion webhook and had a session within 30 seconds.
 An AGC pod restarted in the gap reads `Ready`, holds no session, and exits after about two minutes, as [the upgrade note](#action-required-at-v200-apply-the-crds-with-the-upgrade-because-the-agcs-watch-depends-on-them) describes.
 Keep this gap short as well; the chart-first order was not measured for a rollback.
+
 Between the applies and the rollback, a read at `v2alpha1` or `v2beta1` fails because a `v2.0.0` GMC has no conversion endpoint, and a write at `v2beta1` is denied with `failed to convert object version`:
 
 ```text
