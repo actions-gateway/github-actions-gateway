@@ -75,10 +75,10 @@ func startPrivateCACollector(t *testing.T) (*countingCollector, []byte, string) 
 	return collector, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), net.JoinHostPort("localhost", port)
 }
 
-// exportOneSpan runs one span through Init's provider and flushes it.
+// exportOneSpan runs one span through Init's provider and flushes it. endpoint carries its scheme.
 func exportOneSpan(t *testing.T, endpoint, certificate string) {
 	t.Helper()
-	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "https://"+endpoint)
+	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", endpoint)
 	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_CERTIFICATE", certificate)
 	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_TIMEOUT", "3000")
 	t.Setenv("OTEL_SDK_DISABLED", "")
@@ -112,7 +112,7 @@ func TestInit_UnusableCertificateFileKeepsVerifying(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			collector, _, endpoint := startPrivateCACollector(t)
-			exportOneSpan(t, endpoint, file)
+			exportOneSpan(t, "https://"+endpoint, file)
 			if got := collector.exports.Load(); got != 0 {
 				t.Fatalf("collector received %d exports over a connection the AGC had no CA to verify", got)
 			}
@@ -127,9 +127,42 @@ func TestInit_UnusableCertificateFileKeepsVerifying(t *testing.T) {
 		if err := os.WriteFile(file, caPEM, 0o600); err != nil {
 			t.Fatal(err)
 		}
-		exportOneSpan(t, endpoint, file)
+		exportOneSpan(t, "https://"+endpoint, file)
 		if collector.exports.Load() == 0 {
 			t.Fatal("collector received nothing with the right CA")
+		}
+	})
+}
+
+// A gateway stored before admission refused the pair can still hold insecure: true with an
+// https:// endpoint. The scheme must win, or its spans leave in plaintext. Pinned against
+// otlptracegrpc as vendored: v1.47.0 let insecure win.
+func TestInit_HTTPSEndpointIgnoresInsecure(t *testing.T) {
+	export := func(t *testing.T, scheme string) int32 {
+		t.Helper()
+		listener, err := net.Listen("tcp", "localhost:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		server := grpc.NewServer()
+		collector := &countingCollector{}
+		coltrace.RegisterTraceServiceServer(server, collector)
+		go func() { _ = server.Serve(listener) }()
+		t.Cleanup(server.Stop)
+		t.Setenv("OTEL_EXPORTER_OTLP_TRACES_INSECURE", "true")
+		exportOneSpan(t, scheme+listener.Addr().String(), "")
+		return collector.exports.Load()
+	}
+
+	t.Run("https", func(t *testing.T) {
+		if got := export(t, "https://"); got != 0 {
+			t.Fatalf("a plaintext collector received %d exports from an https:// endpoint", got)
+		}
+	})
+	// The control: the same collector receives the span once the scheme asks for plaintext.
+	t.Run("http", func(t *testing.T) {
+		if export(t, "http://") == 0 {
+			t.Fatal("a plaintext collector received nothing from an http:// endpoint")
 		}
 	})
 }

@@ -2052,7 +2052,7 @@ spec:
                       AGC; leaving it empty keeps tracing off. Maps to OTEL_EXPORTER_OTLP_TRACES_ENDPOINT.
 
                       A value the exporter cannot parse as a URL is rejected, because the exporter ignores
-                      it and sends spans to 127.0.0.1:4317 with no error (otlptracegrpc v1.47.0). A bare IP
+                      it and sends spans to 127.0.0.1:4317 with no error (otlptracegrpc v1.48.0). A bare IP
                       with a port is the common case, so write https://10.0.0.5:4317. A name with a port
                       parses and needs no scheme, and the exporter trims surrounding whitespace. A value
                       already stored is not re-checked until it changes.
@@ -2071,8 +2071,8 @@ spec:
                       Insecure disables TLS for the OTLP/gRPC connection. Defaults to false (TLS
                       required). Maps to OTEL_EXPORTER_OTLP_TRACES_INSECURE.
 
-                      It cannot be true with an https:// endpoint: the exporter applies it after the scheme,
-                      so the pair exports in plaintext (otlptracegrpc v1.47.0). A stored pair is not
+                      It cannot be true with an https:// endpoint: the pair contradicts itself, and the
+                      exporter follows the scheme and uses TLS (otlptracegrpc v1.48.0). A stored pair is not
                       re-checked until the endpoint or this field changes.
                     type: boolean
                   networkPolicy:
@@ -2269,9 +2269,9 @@ spec:
                     has no collector to reach
                   rule: '!has(self.networkPolicy) || (has(self.endpoint) && size(self.endpoint)
                     > 0)'
-                - message: 'insecure: true overrides an https:// endpoint and the
-                    AGC exports in plaintext; drop insecure to keep TLS, or write
-                    http:// to mean plaintext'
+                - message: 'insecure: true contradicts an https:// endpoint, and the
+                    AGC exports over TLS; drop insecure to keep TLS, or write http://
+                    to mean plaintext'
                   optionalOldSelf: true
                   rule: '!(has(self.insecure) && self.insecure && has(self.endpoint)
                     && self.endpoint.trim().matches(''^[hH][tT][tT][pP][sS]://''))

@@ -239,13 +239,13 @@ type ProxySharing struct {
 //
 // +kubebuilder:validation:XValidation:rule="!has(self.caBundleRef) || (has(self.endpoint) && self.endpoint.startsWith('https://') && !(has(self.insecure) && self.insecure))",message="caBundleRef needs an https:// endpoint with insecure unset or false; a plaintext export never reads the bundle"
 // +kubebuilder:validation:XValidation:rule="!has(self.networkPolicy) || (has(self.endpoint) && size(self.endpoint) > 0)",message="networkPolicy needs an endpoint; with tracing off the AGC has no collector to reach"
-// +kubebuilder:validation:XValidation:rule="!(has(self.insecure) && self.insecure && has(self.endpoint) && self.endpoint.trim().matches('^[hH][tT][tT][pP][sS]://')) || (oldSelf.hasValue() && has(oldSelf.value().insecure) && oldSelf.value().insecure && has(oldSelf.value().endpoint) && oldSelf.value().endpoint == self.endpoint)",optionalOldSelf=true,message="insecure: true overrides an https:// endpoint and the AGC exports in plaintext; drop insecure to keep TLS, or write http:// to mean plaintext"
+// +kubebuilder:validation:XValidation:rule="!(has(self.insecure) && self.insecure && has(self.endpoint) && self.endpoint.trim().matches('^[hH][tT][tT][pP][sS]://')) || (oldSelf.hasValue() && has(oldSelf.value().insecure) && oldSelf.value().insecure && has(oldSelf.value().endpoint) && oldSelf.value().endpoint == self.endpoint)",optionalOldSelf=true,message="insecure: true contradicts an https:// endpoint, and the AGC exports over TLS; drop insecure to keep TLS, or write http:// to mean plaintext"
 type TracingConfig struct {
 	// Endpoint is the OTLP/gRPC collector address. Setting it enables tracing on the
 	// AGC; leaving it empty keeps tracing off. Maps to OTEL_EXPORTER_OTLP_TRACES_ENDPOINT.
 	//
 	// A value the exporter cannot parse as a URL is rejected, because the exporter ignores
-	// it and sends spans to 127.0.0.1:4317 with no error (otlptracegrpc v1.47.0). A bare IP
+	// it and sends spans to 127.0.0.1:4317 with no error (otlptracegrpc v1.48.0). A bare IP
 	// with a port is the common case, so write https://10.0.0.5:4317. A name with a port
 	// parses and needs no scheme, and the exporter trims surrounding whitespace. A value
 	// already stored is not re-checked until it changes.
@@ -257,8 +257,8 @@ type TracingConfig struct {
 	// Insecure disables TLS for the OTLP/gRPC connection. Defaults to false (TLS
 	// required). Maps to OTEL_EXPORTER_OTLP_TRACES_INSECURE.
 	//
-	// It cannot be true with an https:// endpoint: the exporter applies it after the scheme,
-	// so the pair exports in plaintext (otlptracegrpc v1.47.0). A stored pair is not
+	// It cannot be true with an https:// endpoint: the pair contradicts itself, and the
+	// exporter follows the scheme and uses TLS (otlptracegrpc v1.48.0). A stored pair is not
 	// re-checked until the endpoint or this field changes.
 	//
 	// +optional

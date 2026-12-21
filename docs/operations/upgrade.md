@@ -19,6 +19,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Before upgrading to v2.0.0: every tenant namespace carries the actions-gateway.com labels](#before-upgrading-to-v200-every-tenant-namespace-carries-the-actions-gatewaycom-labels)
 - [Migration Notes](#migration-notes)
   - [Action required if an action or script needs Node 20: the default worker image no longer bundles it](#action-required-if-an-action-or-script-needs-node-20-the-default-worker-image-no-longer-bundles-it)
+  - [Action required if a stored gateway sets `insecure: true` with an `https://` tracing endpoint: it now exports over TLS](#action-required-if-a-stored-gateway-sets-insecure-true-with-an-https-tracing-endpoint-it-now-exports-over-tls)
   - [Non-breaking: `maxEvictionRetries: 0` no longer force-cancels the run of a worker that never started](#non-breaking-maxevictionretries-0-no-longer-force-cancels-the-run-of-a-worker-that-never-started)
   - [Action required if you alert on or count exhausted retries for a set at `maxEvictionRetries: 0`: those disruptions move to the withheld counter](#action-required-if-you-alert-on-or-count-exhausted-retries-for-a-set-at-maxevictionretries-0-those-disruptions-move-to-the-withheld-counter)
   - [Action required if worker pods are meshed: set allowProjectedTokens](#action-required-if-worker-pods-are-meshed-set-allowprojectedtokens)
@@ -315,6 +316,26 @@ An action that declares `node20` still loads and runs on Node 24, and the `ACTIO
 **What to do.** Update actions pinned to a release that fails on Node 24, and replace any use of `/home/runner/externals/node20` with `actions/setup-node`.
 A `RunnerTemplate` that pins its own `workerImage` keeps the runner it was built on.
 Staying on the older runner is temporary: GitHub stops queueing jobs to a runner 30 days after a newer release.
+
+### Action required if a stored gateway sets `insecure: true` with an `https://` tracing endpoint: it now exports over TLS
+
+**Who is affected:** operators with an `ActionsGateway` stored before `v2.0.0` whose `spec.tracing` still has `insecure: true` and an `endpoint` starting `https://`.
+Admission has rejected the pair since `v2.0.0`, but a stored one was left running.
+
+**What changed.** The exporter used to let `insecure: true` win, so these gateways sent spans in plaintext.
+It now follows the scheme and uses TLS.
+
+**What you will see.** Spans stop arriving at a collector that does not serve TLS, and the AGC logs the export error.
+Jobs are not affected.
+
+**Before you upgrade,** list the gateways that have the pair:
+
+```bash
+kubectl get actionsgateways.actions-gateway.com -A -o json \
+  | jq -r '.items[] | select(.spec.tracing.insecure == true and ((.spec.tracing.endpoint // "") | test("^\\s*https://"; "i"))) | "\(.metadata.namespace)/\(.metadata.name)"'
+```
+
+Remove `insecure` if the collector serves TLS, or change the scheme to `http://` if it does not.
 
 ### Non-breaking: `maxEvictionRetries: 0` no longer force-cancels the run of a worker that never started
 

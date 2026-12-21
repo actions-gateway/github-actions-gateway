@@ -4631,16 +4631,17 @@ Deleting and re-creating it, or changing `endpoint` to another value that does n
 
 ```
 The ActionsGateway "<name>" is invalid: spec.tracing: Invalid value:
-insecure: true overrides an https:// endpoint and the AGC exports in plaintext;
+insecure: true contradicts an https:// endpoint, and the AGC exports over TLS;
 drop insecure to keep TLS, or write http:// to mean plaintext
 ```
 
 **Likely cause.** `insecure` is `true` and `endpoint` starts with `https://`, in any letter case.
-The exporter applies `insecure` after the scheme, so the pair would export in plaintext while the endpoint says TLS, and the schema refuses it.
+The pair asks for TLS and plaintext at once, so the schema refuses it.
 
 **Resolution.** Write `http://` for a collector that does not serve TLS, or remove `insecure` for one that does.
 
-A gateway stored before this check keeps working, still in plaintext: an edit that leaves `endpoint` and `insecure` alone is accepted.
+A gateway stored before this check now exports over TLS, so a collector that serves only plaintext stops receiving its spans ([what changed](upgrade.md#action-required-if-a-stored-gateway-sets-insecure-true-with-an-https-tracing-endpoint-it-now-exports-over-tls)).
+An edit that leaves `endpoint` and `insecure` alone is accepted.
 Deleting and re-creating it, or changing `endpoint` to another `https://` value while `insecure` stays true, is rejected ([finding the affected gateways](upgrade.md#action-required-if-spectracing-sets-insecure-true-with-an-https-endpoint-the-pair-is-now-rejected)).
 
 ---
