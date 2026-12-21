@@ -161,7 +161,7 @@ serialize_on_cluster() {
 }
 
 ensure_cluster() {
-	if kind get clusters 2>/dev/null | grep -qx "$CLUSTER"; then
+	if grep -qx "$CLUSTER" < <(kind get clusters 2>/dev/null); then
 		log "reusing kind cluster '$CLUSTER'"
 	else
 		log "creating kind cluster '$CLUSTER'"

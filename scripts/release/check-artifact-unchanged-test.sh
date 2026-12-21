@@ -191,7 +191,7 @@ narrowed_blob="$(git -C "$REPO_ROOT" show HEAD:.github/workflows/e2e-calico.yml 
 GIT_INDEX_FILE="$objs/index" git -C "$REPO_ROOT" read-tree "$gmc_commit"
 GIT_INDEX_FILE="$objs/index" git -C "$REPO_ROOT" update-index --cacheinfo "100644,$narrowed_blob,.github/workflows/e2e-calico.yml"
 narrowed_commit="$(git -C "$REPO_ROOT" commit-tree "$(GIT_INDEX_FILE="$objs/index" git -C "$REPO_ROOT" write-tree)" -p HEAD -m q1103)"
-if git -C "$REPO_ROOT" show "$narrowed_commit:.github/workflows/e2e-calico.yml" | grep -qF "'cmd/gmc/**'"; then
+if grep -qF "'cmd/gmc/**'" < <(git -C "$REPO_ROOT" show "$narrowed_commit:.github/workflows/e2e-calico.yml"); then
 	bad "fixture: the narrowed filter still names cmd/gmc"
 else
 	run_lane_case "--lane reads the filter at both ends of the window" 1 "$head_sha" "$narrowed_commit" --lane e2e-calico.yml

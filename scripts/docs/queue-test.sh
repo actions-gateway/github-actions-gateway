@@ -710,7 +710,7 @@ git -C "$C/other" rm -q docs/queue/Q1.md
 git -C "$C/other" commit -qm 'complete Q1'
 git -C "$C/other" push -q origin HEAD:main
 git -C "$C/work" fetch -q origin
-if git -C "$C/work" ls-tree -r --name-only origin/main -- docs/queue | grep -q Q1; then
+if grep -q Q1 < <(git -C "$C/work" ls-tree -r --name-only origin/main -- docs/queue); then
     bad "claims: fixture wrong — main still carries Q1, so the tip case is untested"
 else
     ok "claims: main has dropped Q1, so a tip-keyed check would demand a claim"

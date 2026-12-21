@@ -54,7 +54,7 @@ kubectl_ctx() {
 }
 
 create_cluster() {
-	if kind get clusters 2>/dev/null | grep -qx "${KARPENTER_CLUSTER}"; then
+	if grep -qx "${KARPENTER_CLUSTER}" < <(kind get clusters 2>/dev/null); then
 		echo "==> kind cluster ${KARPENTER_CLUSTER} already exists"
 		return 0
 	fi

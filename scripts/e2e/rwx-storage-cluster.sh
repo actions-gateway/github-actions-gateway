@@ -40,7 +40,7 @@ kubectl_ctx() {
 }
 
 create_cluster() {
-	if kind get clusters 2>/dev/null | grep -qx "${RWX_STORAGE_CLUSTER}"; then
+	if grep -qx "${RWX_STORAGE_CLUSTER}" < <(kind get clusters 2>/dev/null); then
 		echo "==> kind cluster ${RWX_STORAGE_CLUSTER} already exists"
 		return 0
 	fi

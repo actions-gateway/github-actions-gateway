@@ -179,7 +179,7 @@ REGISTRY_NAME="${REGISTRY_NAME}" REGISTRY_PORT="${REGISTRY_PORT}" \
 # 2. Create the kind cluster (with a containerd patch enabling certs.d) if it
 #    does not already exist. The patch tells containerd to honour per-registry
 #    config files under /etc/containerd/certs.d, which step 3 populates.
-if kind get clusters 2>/dev/null | grep -qx "${KIND_CLUSTER}"; then
+if grep -qx "${KIND_CLUSTER}" < <(kind get clusters 2>/dev/null); then
   echo "==> kind cluster ${KIND_CLUSTER} already exists"
 else
   echo "==> creating kind cluster ${KIND_CLUSTER} (config: ${KIND_CONFIG})"

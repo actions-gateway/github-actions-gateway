@@ -264,7 +264,7 @@ done <<<"${param_policies}"
 # Bindings must be gone: they are what make a policy enforce, so a retained one
 # would leave the guard active after uninstall and make admissionPolicy.enabled=false
 # a silent no-op.
-if kc get validatingadmissionpolicybinding -o name 2>/dev/null | grep -q priorityclass; then
+if grep -q priorityclass < <(kc get validatingadmissionpolicybinding -o name 2>/dev/null); then
 	echo "FAIL: a priorityclass policy BINDING survived the uninstall; enforcement never stops." >&2
 	kc get validatingadmissionpolicybinding -o name | grep priorityclass >&2
 	exit 1

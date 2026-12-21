@@ -297,7 +297,7 @@ if [[ "$agc_guard_changed" != "$agc_guard_want" ]]; then
 	printf '%s\n' "$agc_guard_changed" >&2
 	exit 1
 fi
-if ! grep -A1 -- '- name: allowProjectedTokens' <<<"$agc_guard_off" | grep -q 'expression: "false"'; then
+if ! grep -q 'expression: "false"' < <(grep -A1 -- '- name: allowProjectedTokens' <<<"$agc_guard_off"); then
 	echo "ERROR: agc-workload-guard does not render allowProjectedTokens as \"false\" by default" >&2
 	exit 1
 fi

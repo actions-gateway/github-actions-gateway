@@ -241,8 +241,8 @@ check_cert_manager() {
 		return 0
 	fi
 	# CRDs present — confirm the webhook is actually serving (Available).
-	if "$KUBECTL" get deploy -A -l app.kubernetes.io/name=webhook,app.kubernetes.io/instance=cert-manager \
-		-o jsonpath='{range .items[*]}{.status.conditions[?(@.type=="Available")].status}{"\n"}{end}' 2>/dev/null | grep -q '^True$'; then
+	if grep -q '^True$' < <("$KUBECTL" get deploy -A -l app.kubernetes.io/name=webhook,app.kubernetes.io/instance=cert-manager \
+		-o jsonpath='{range .items[*]}{.status.conditions[?(@.type=="Available")].status}{"\n"}{end}' 2>/dev/null); then
 		report pass "cert-manager" "installed and the webhook is Available"
 	else
 		report warn "cert-manager" "CRDs present but the webhook is not reporting Available yet" \
@@ -252,8 +252,8 @@ check_cert_manager() {
 
 # metrics_api_available — does the metrics.k8s.io APIService report Available?
 metrics_api_available() {
-	"$KUBECTL" get apiservice v1beta1.metrics.k8s.io \
-		-o jsonpath='{.status.conditions[?(@.type=="Available")].status}' 2>/dev/null | grep -q '^True$'
+	grep -q '^True$' < <("$KUBECTL" get apiservice v1beta1.metrics.k8s.io \
+		-o jsonpath='{.status.conditions[?(@.type=="Available")].status}' 2>/dev/null)
 }
 
 # metrics_api_registered — is the metrics.k8s.io APIService present at all
