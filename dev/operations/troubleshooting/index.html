@@ -9761,13 +9761,14 @@ Deleting and re-creating it, or changing <code>endpoint</code> to another value 
 <h2 id="tracing-rejected-by-admission-insecure-with-an-https-endpoint">Tracing Rejected by Admission: <code>insecure</code> With an <code>https</code> Endpoint<a class="headerlink" href="#tracing-rejected-by-admission-insecure-with-an-https-endpoint" title="Permanent link">&para;</a></h2>
 <p><strong>Symptoms.</strong> A create or an edit of <code>spec.tracing</code> on an <code>ActionsGateway</code> is rejected at admission:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-188-1" name="__codelineno-188-1" href="#__codelineno-188-1"></a>The ActionsGateway "&lt;name&gt;" is invalid: spec.tracing: Invalid value:
-<a id="__codelineno-188-2" name="__codelineno-188-2" href="#__codelineno-188-2"></a>insecure: true overrides an https:// endpoint and the AGC exports in plaintext;
+<a id="__codelineno-188-2" name="__codelineno-188-2" href="#__codelineno-188-2"></a>insecure: true contradicts an https:// endpoint, and the AGC exports over TLS;
 <a id="__codelineno-188-3" name="__codelineno-188-3" href="#__codelineno-188-3"></a>drop insecure to keep TLS, or write http:// to mean plaintext
 </code></pre></div>
 <p><strong>Likely cause.</strong> <code>insecure</code> is <code>true</code> and <code>endpoint</code> starts with <code>https://</code>, in any letter case.
-The exporter applies <code>insecure</code> after the scheme, so the pair would export in plaintext while the endpoint says TLS, and the schema refuses it.</p>
+The pair asks for TLS and plaintext at once, so the schema refuses it.</p>
 <p><strong>Resolution.</strong> Write <code>http://</code> for a collector that does not serve TLS, or remove <code>insecure</code> for one that does.</p>
-<p>A gateway stored before this check keeps working, still in plaintext: an edit that leaves <code>endpoint</code> and <code>insecure</code> alone is accepted.
+<p>A gateway stored before this check now exports over TLS, so a collector that serves only plaintext stops receiving its spans (<a href="../upgrade/#action-required-if-a-stored-gateway-sets-insecure-true-with-an-https-tracing-endpoint-it-now-exports-over-tls">what changed</a>).
+An edit that leaves <code>endpoint</code> and <code>insecure</code> alone is accepted.
 Deleting and re-creating it, or changing <code>endpoint</code> to another <code>https://</code> value while <code>insecure</code> stays true, is rejected (<a href="../upgrade/#action-required-if-spectracing-sets-insecure-true-with-an-https-endpoint-the-pair-is-now-rejected">finding the affected gateways</a>).</p>
 <hr />
 <h2 id="egress-peer-cidr-rejected-by-admission">Egress Peer <code>cidr</code> Rejected by Admission<a class="headerlink" href="#egress-peer-cidr-rejected-by-admission" title="Permanent link">&para;</a></h2>

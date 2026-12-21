@@ -3329,7 +3329,7 @@ The schemas below describe the 1.x <code>v1alpha1</code> API as it was served be
 <a id="__codelineno-0-258" name="__codelineno-0-258" href="#__codelineno-0-258"></a>
 <a id="__codelineno-0-259" name="__codelineno-0-259" href="#__codelineno-0-259"></a><span class="w">    </span><span class="c1">// Insecure disables TLS for the OTLP/gRPC connection. Defaults to false</span>
 <a id="__codelineno-0-260" name="__codelineno-0-260" href="#__codelineno-0-260"></a><span class="w">    </span><span class="c1">// (TLS required). Maps to OTEL_EXPORTER_OTLP_TRACES_INSECURE. Rejected with an</span>
-<a id="__codelineno-0-261" name="__codelineno-0-261" href="#__codelineno-0-261"></a><span class="w">    </span><span class="c1">// https:// Endpoint, where the exporter would let it override the scheme; an</span>
+<a id="__codelineno-0-261" name="__codelineno-0-261" href="#__codelineno-0-261"></a><span class="w">    </span><span class="c1">// https:// Endpoint, which contradicts it and which the exporter follows; an</span>
 <a id="__codelineno-0-262" name="__codelineno-0-262" href="#__codelineno-0-262"></a><span class="w">    </span><span class="c1">// unchanged stored pair still passes.</span>
 <a id="__codelineno-0-263" name="__codelineno-0-263" href="#__codelineno-0-263"></a><span class="w">    </span><span class="c1">// +optional</span>
 <a id="__codelineno-0-264" name="__codelineno-0-264" href="#__codelineno-0-264"></a><span class="w">    </span><span class="nx">Insecure</span><span class="w"> </span><span class="o">*</span><span class="kt">bool</span><span class="w"> </span><span class="s">`json:"insecure,omitempty"`</span>
