@@ -80,7 +80,10 @@ type abandonedWait struct {
 	Disruption    string `json:"disruption"`
 	Job           string `json:"job,omitempty"`
 	FailedAttempt int    `json:"failedAttempt,omitempty"`
-	extra         map[string]json.RawMessage
+	// Requests is the abandoned worker's placementRequests, absent where an older AGC
+	// parked the wait or the worker's size is not known.
+	Requests corev1.ResourceList `json:"requests,omitempty"`
+	extra    map[string]json.RawMessage
 }
 
 // registerAbandonedRerun records a force-cancelled run to re-run once capacity returns.
@@ -152,6 +155,7 @@ func (p *Provisioner) parkAbandonedWait(ctx context.Context, target Target, e pe
 			Disruption:    e.disruption.key,
 			Job:           e.disruption.job,
 			FailedAttempt: e.disruption.failedAttempt,
+			Requests:      e.disruption.needs,
 		}
 		return true
 	})
@@ -170,7 +174,7 @@ func (p *Provisioner) adoptAbandonedWaits(target Target, l *rerunLedger) {
 			runID:       runID,
 			abandonedAt: w.AbandonedAt,
 			tier:        evictionTierScaleSet,
-			disruption:  rerunDisruption{key: w.Disruption, job: w.Job, failedAttempt: w.FailedAttempt},
+			disruption:  rerunDisruption{key: w.Disruption, job: w.Job, failedAttempt: w.FailedAttempt, needs: w.Requests},
 			parked:      true,
 		})
 	}
@@ -252,12 +256,12 @@ func (p *Provisioner) sweepAbandonedReruns(ctx context.Context) []<-chan struct{
 				"runID", key.runID, "tier", e.tier, "window", p.abandonedRerunWaitWindow())
 			p.countAbandonedRerunWait(e.target, abandonedRerunOutcomeExpired)
 			e.target.RecordEvent(corev1.EventTypeWarning, "AbandonedRunRerunExpired", "RetryEvictedJob",
-				fmt.Sprintf("run %s was force-cancelled because its worker pod was never placed, and no worker pod of this set was placed within %s, so it is not re-run automatically; re-run its failed jobs by hand",
-					key.runID, p.abandonedRerunWaitWindow()))
+				fmt.Sprintf("run %s was force-cancelled because its worker pod was never placed, and no worker pod of this set%s was placed within %s, so it is not re-run automatically; re-run its failed jobs by hand",
+					key.runID, atLeast(e.disruption.needs), p.abandonedRerunWaitWindow()))
 			continue
 		}
 
-		returned, err := p.capacityReturnedSince(ctx, e.target, e.abandonedAt)
+		returned, err := p.capacityReturnedSince(ctx, e.target, e.abandonedAt, e.disruption.needs)
 		if err != nil {
 			// Nothing was decided, so leave the entry in place and re-ask next tick
 			// rather than spend its wait on an unreadable pod list.
@@ -365,11 +369,13 @@ func (p *Provisioner) ownerMaxEvictionRetries(ctx context.Context, target Target
 	return p.MaxEvictionRetries
 }
 
-// capacityReturnedSince reports whether any of the owner's worker pods bound to a node
-// after t. Binding is the evidence-of-capacity test: the scheduler placing a pod
-// of this owner's shape is what proves the pool can hold another one, and the pod's
-// phase is irrelevant (one still pulling images proves as much as one running).
-func (p *Provisioner) capacityReturnedSince(ctx context.Context, target Target, t time.Time) (bool, error) {
+// capacityReturnedSince reports whether any of the owner's worker pods requesting at
+// least needs bound to a node after t; with needs nil, any pod. Binding is the
+// evidence-of-capacity test: the scheduler placing a pod of this owner's shape is what
+// proves the pool can hold another one, and the pod's phase is irrelevant (one still
+// pulling images proves as much as one running). A smaller pod proves nothing for a
+// larger one.
+func (p *Provisioner) capacityReturnedSince(ctx context.Context, target Target, t time.Time, needs corev1.ResourceList) (bool, error) {
 	var pods corev1.PodList
 	if err := p.Client.List(ctx, &pods,
 		client.InNamespace(target.Key().Namespace),
@@ -378,11 +384,54 @@ func (p *Provisioner) capacityReturnedSince(ctx context.Context, target Target, 
 		return false, err
 	}
 	for i := range pods.Items {
-		if at, ok := PodScheduledAt(&pods.Items[i]); ok && at.After(t) {
+		if at, ok := PodScheduledAt(&pods.Items[i]); ok && at.After(t) && covers(placementRequests(&pods.Items[i].Spec), needs) {
 			return true, nil
 		}
 	}
 	return false, nil
+}
+
+// placementRequests is the CPU and memory the scheduler must find on a node for spec:
+// its effective requests, or its pod-level ones where those are larger.
+func placementRequests(spec *corev1.PodSpec) corev1.ResourceList {
+	eff := podEffectiveRequests(spec)
+	out := corev1.ResourceList{}
+	for _, name := range []corev1.ResourceName{corev1.ResourceCPU, corev1.ResourceMemory} {
+		q := eff[name]
+		if spec.Resources != nil {
+			if pod, ok := spec.Resources.Requests[name]; ok && pod.Cmp(q) > 0 {
+				q = pod
+			}
+		}
+		if !q.IsZero() {
+			out[name] = q
+		}
+	}
+	return out
+}
+
+// covers reports whether have holds at least needs of every resource needs names.
+func covers(have, needs corev1.ResourceList) bool {
+	for name, q := range needs {
+		if h := have[name]; h.Cmp(q) < 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// atLeast phrases needs for an Event, "" where it names nothing.
+func atLeast(needs corev1.ResourceList) string {
+	if len(needs) == 0 {
+		return ""
+	}
+	var parts []string
+	for _, name := range []corev1.ResourceName{corev1.ResourceCPU, corev1.ResourceMemory} {
+		if q, ok := needs[name]; ok {
+			parts = append(parts, string(name)+" "+q.String())
+		}
+	}
+	return " requesting at least as much as the abandoned one (" + strings.Join(parts, ", ") + ")"
 }
 
 // countAbandonedRerunWait records how a wait ended.
