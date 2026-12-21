@@ -3027,10 +3027,10 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 <td>✅ landed: the Event names the run's <code>owner/repo</code>, and the completion log lines carry a <code>repository</code> field</td>
 </tr>
 <tr>
-<td><a href="../../queue/Q1399/">Q1399</a></td>
+<td>Q1399</td>
 <td>Tell a kill's fail-fast siblings from a timed-out job</td>
 <td>rides</td>
-<td>🔲 open; needs <code>Checks: read</code>, optional for the App</td>
+<td>✅ landed: a cancel annotated as a timeout or a concurrency cancel is another failure; without <code>Checks: read</code>, the cancels are siblings as before</td>
 </tr>
 <tr>
 <td><a href="../../queue/Q1404/">Q1404</a></td>
@@ -3039,10 +3039,10 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 <td>🔲 open</td>
 </tr>
 <tr>
-<td><a href="../../queue/Q1388/">Q1388</a></td>
+<td>Q1388</td>
 <td>An out-of-memory raise no node can hold spends the run's whole budget</td>
 <td>rides</td>
-<td>🔲 open; operators have a workaround in <code>maxRequests.memory</code></td>
+<td>✅ landed: an abandoned run waits for a worker at least as large, and an unplaced raise is a <code>RaisedMemoryUnplaced</code> Event naming <code>maxRequests.memory</code></td>
 </tr>
 <tr>
 <td><a href="../../queue/Q1408/">Q1408</a></td>

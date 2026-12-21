@@ -3929,6 +3929,12 @@ Each <code>Reason</code> mirrors the corresponding metric name so the two correl
 <td>A scale-set runner was killed for memory and the sizing profile gives the job's next attempt a higher limit, so the run is re-run; names the worker, its node, its memory request and both limits (Q1183)</td>
 </tr>
 <tr>
+<td><code>RaisedMemoryUnplaced</code></td>
+<td>Warning</td>
+<td>none</td>
+<td>A scale-set worker requesting the memory an out-of-memory retry raised was removed at <code>pendingPodDeadline</code> as unschedulable; names the raise, the scheduler's message and <code>maxRequests.memory</code> (Q1388)</td>
+</tr>
+<tr>
 <td><code>AutoRetryPaused</code></td>
 <td>Warning</td>
 <td><code>actions_gateway_eviction_rerun_withheld_total{reason="breaker_open"}</code></td>

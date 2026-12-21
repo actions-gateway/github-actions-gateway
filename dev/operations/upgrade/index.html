@@ -1932,6 +1932,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#non-breaking-a-timed-out-job-beside-a-lost-one-is-no-longer-re-run-with-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: a timed-out job beside a lost one is no longer re-run with it
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1980,6 +1991,17 @@
     <span class="md-ellipsis">
       
         Non-breaking: a worker that never started no longer force-cancels a run the AGC could not read
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#non-breaking-an-abandoned-run-waits-for-a-worker-at-least-as-large-as-its-own" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: an abandoned run waits for a worker at least as large as its own
       
     </span>
   </a>
@@ -4561,6 +4583,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#non-breaking-a-timed-out-job-beside-a-lost-one-is-no-longer-re-run-with-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: a timed-out job beside a lost one is no longer re-run with it
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4609,6 +4642,17 @@
     <span class="md-ellipsis">
       
         Non-breaking: a worker that never started no longer force-cancels a run the AGC could not read
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#non-breaking-an-abandoned-run-waits-for-a-worker-at-least-as-large-as-its-own" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: an abandoned run waits for a worker at least as large as its own
       
     </span>
   </a>
@@ -5950,11 +5994,13 @@ For <strong>initial installation</strong> of the GMC, see <a href="../install/">
 <li><a href="#non-breaking-egress-proxy-pods-no-longer-hold-a-serviceaccount-token-so-every-pool-rolls-once">Non-breaking: egress proxy pods no longer hold a ServiceAccount token, so every pool rolls once</a></li>
 <li><a href="#non-breaking-a-disruption-re-run-takes-the-disrupted-job-not-every-failed-job-of-its-run">Non-breaking: a disruption re-run takes the disrupted job, not every failed job of its run</a></li>
 <li><a href="#non-breaking-a-disruption-before-its-workers-job-start-waits-for-the-start">Non-breaking: a disruption before its worker's job start waits for the start</a></li>
+<li><a href="#non-breaking-a-timed-out-job-beside-a-lost-one-is-no-longer-re-run-with-it">Non-breaking: a timed-out job beside a lost one is no longer re-run with it</a></li>
 <li><a href="#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once">Non-breaking: a pool with failure attribution reissues its attribution certificates once</a></li>
 <li><a href="#non-breaking-a-direct-egress-gateways-github-rule-moves-to-its-own-networkpolicy">Non-breaking: a direct-egress gateway's GitHub rule moves to its own NetworkPolicy</a></li>
 <li><a href="#non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart">Non-breaking: an abandoned run's capacity wait survives an AGC restart</a></li>
 <li><a href="#non-breaking-a-worker-preempted-or-evicted-before-it-started-has-its-run-cancelled-then-re-run">Non-breaking: a worker preempted or evicted before it started has its run cancelled, then re-run</a></li>
 <li><a href="#non-breaking-a-worker-that-never-started-no-longer-force-cancels-a-run-the-agc-could-not-read">Non-breaking: a worker that never started no longer force-cancels a run the AGC could not read</a></li>
+<li><a href="#non-breaking-an-abandoned-run-waits-for-a-worker-at-least-as-large-as-its-own">Non-breaking: an abandoned run waits for a worker at least as large as its own</a></li>
 <li><a href="#action-required-before-v200-v2-is-the-storage-version-and-stored-objects-need-rewriting">Action required before v2.0.0: v2 is the storage version, and stored objects need rewriting</a></li>
 <li><a href="#action-required-before-v200-a-classic-runnerset-now-runs-on-the-scale-set-protocol">Action required before v2.0.0: a Classic RunnerSet now runs on the scale-set protocol</a></li>
 <li><a href="#action-required-at-v200-remove-the-crds-conversion-webhook-before-applying-them">Action required at v2.0.0: remove the CRDs' conversion webhook before applying them</a></li>
@@ -6308,6 +6354,19 @@ Where the runner held another run's job, that job was not re-run and the created
 <li>With no start, the job the worker was created for is re-run as before, unless another worker runs it: then a <strong>Normal</strong> <code>EvictionRecoveryNoJobStarted</code> Event names the worker and its runner, and nothing is re-run.</li>
 </ul>
 <p><strong>Rolling back</strong> to <code>v2.1.0</code> leaves any waiting entry unread: that version recovers nothing for it and drops it an hour after its wait would have ended.</p>
+<h3 id="non-breaking-a-timed-out-job-beside-a-lost-one-is-no-longer-re-run-with-it">Non-breaking: a timed-out job beside a lost one is no longer re-run with it<a class="headerlink" href="#non-breaking-a-timed-out-job-beside-a-lost-one-is-no-longer-re-run-with-it" title="Permanent link">&para;</a></h3>
+<p><strong>Who is affected:</strong> a tenant whose scale-set <code>RunnerSet</code> re-runs a job lost to memory or a disruption, in a run where another job was cancelled past its <code>timeout-minutes</code> or by a concurrency group, and no job failed on its own.
+Nothing to do.</p>
+<p><strong>What changed.</strong> GitHub lists such a job <code>cancelled</code>, as it does the legs a <code>fail-fast: true</code> matrix cancels with a failed leg, so the AGC re-ran it with them in one <code>rerun-failed-jobs</code>.
+It now reads each cancelled job's check-run annotations, one GitHub call each, and treats a timeout or a concurrency cancel as a job that failed on its own (Q1399).</p>
+<p><strong>What you will see.</strong></p>
+<ul>
+<li>The lost job is re-run alone, and the timed-out job and the matrix's cancelled legs stay <code>cancelled</code>; the run stays red.
+  Re-run the run's failed jobs by hand if you want them, or set <code>fail-fast: false</code> on the matrix so it has no legs to cancel.</li>
+<li>In a private repository whose GitHub App lacks the optional <a href="../tenant-onboarding/#0a-create-the-app-web-ui"><code>Checks: Read</code></a>, nothing changes, and the AGC logs <code>GitHub would not say why it cancelled the jobs beside a killed one</code>.</li>
+<li>A legs-only matrix with no timeout beside it is re-run as before.</li>
+</ul>
+<p><strong>Rolling back</strong> to <code>v2.1.0</code> re-runs such a job with the legs again; a waiting re-run's <code>ownCancels</code> is ignored by that version.</p>
 <h3 id="non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once">Non-breaking: a pool with failure attribution reissues its attribution certificates once<a class="headerlink" href="#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once" title="Permanent link">&para;</a></h3>
 <p>The <code>&lt;proxy&gt;-attribution-clients</code> Secret now keeps each namespace's client certificate under <code>client.&lt;namespace&gt;.crt</code> and <code>client.&lt;namespace&gt;.key</code>, because a consumer namespace named <code>ca</code> used to overwrite the Secret's own <code>ca.crt</code> and reissue the bundle on every reconcile (Q1323).
 On the first reconcile after the upgrade, the GMC reads no namespaces from the old keys, reissues the bundle, and emits one <code>AttributionCertificateIssued</code> Event whose message ends <code>(namespaces changed)</code>.
@@ -6352,6 +6411,17 @@ The job stays queued at GitHub, where it gets a new worker if GitHub offers it t
 On the one run measured, GitHub cancelled neither a job left this way nor its run in 41 minutes (Q1246).
 If the job is still queued once the run's other jobs finish, cancel the run and re-run its failed jobs.</p>
 <p><strong>Rolling back</strong> returns these runs to being force-cancelled without the check.</p>
+<h3 id="non-breaking-an-abandoned-run-waits-for-a-worker-at-least-as-large-as-its-own">Non-breaking: an abandoned run waits for a worker at least as large as its own<a class="headerlink" href="#non-breaking-an-abandoned-run-waits-for-a-worker-at-least-as-large-as-its-own" title="Permanent link">&para;</a></h3>
+<p><strong>Who is affected:</strong> scale-set <code>RunnerSet</code>s whose workers differ in size, from a per-job memory floor an out-of-memory retry raised, or a resolved size that changed since the run was abandoned.
+Nothing to do at upgrade time.</p>
+<p><strong>What changed.</strong> A run the AGC force-cancelled because its worker was never placed was re-run as soon as any worker of the set was placed.
+A worker smaller than the one that could not be placed proves nothing about room for it, so a job whose raised memory fits no node was re-run into the same <code>Pending</code> wait until its budget was spent (Q1388).
+The wait now records the abandoned worker's CPU and memory requests and is released only by a worker requesting at least as much of each.</p>
+<p><strong>What you will see.</strong> On a set whose workers are one size, nothing changes.
+On one whose workers differ, a run whose worker was the largest waits for a worker as large or for the 30-minute expiry, then gets <code>AbandonedRunRerunExpired</code>, which now names the requests no placed worker reached, and needs a re-run by hand; that includes a cluster that was only full, where the old rule would have re-run it on the first placement.
+A worker removed unschedulable while requesting the memory an out-of-memory retry raised also emits a Warning <code>RaisedMemoryUnplaced</code> Event naming the raise and <code>spec.sizing.maxRequests.memory</code>.
+A wait an older AGC parked carries no requests and is released by any placement, as before.</p>
+<p><strong>Rolling back</strong> keeps the recorded requests in the ledger and ignores them, so waits return to any-placement release.</p>
 <h3 id="action-required-before-v200-v2-is-the-storage-version-and-stored-objects-need-rewriting">Action required before <code>v2.0.0</code>: <code>v2</code> is the storage version, and stored objects need rewriting<a class="headerlink" href="#action-required-before-v200-v2-is-the-storage-version-and-stored-objects-need-rewriting" title="Permanent link">&para;</a></h3>
 <p><strong>Who is affected:</strong> every cluster with the v2 CRDs installed.</p>
 <p><strong>What changed.</strong> Every <code>actions-gateway.com</code> kind now stores <code>v2</code>, the six in both charts alike.

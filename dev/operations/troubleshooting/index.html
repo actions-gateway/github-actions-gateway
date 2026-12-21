@@ -6832,6 +6832,8 @@ The job was abandoned because its worker could not be scheduled, so re-running a
   On exhaustion you get <code>actions_gateway_eviction_retries_exhausted_total{cause="abandoned"}</code> and an <code>EvictionRetriesExhausted</code> Warning Event on the owner, and the run then needs a manual re-run.
   The budget covers every disruption cause, so a run that is abandoned <em>and</em> evicted cannot spend two budgets.</li>
 <li><strong>The wait window.</strong> Capacity may never return, because <code>pending_deadline</code> also reaps a pod no amount of waiting will place (an unpullable image, a constraint no node satisfies).
+  A scale-set wait records the abandoned worker's CPU and memory requests, and only a worker requesting at least as much of each releases it (Q1388): a smaller job's worker placing says nothing about room for this one.
+  On a set whose workers differ in size, a run whose worker was the largest therefore waits for a worker as large or for the expiry, even on a cluster that is only full.
   After 30 minutes the wait is given up, counted as <code>actions_gateway_abandoned_run_rerun_waits_total{outcome="expired"}</code>, and an <code>AbandonedRunRerunExpired</code> Warning Event names the run (Q1430); the successful case is <code>{outcome="capacity_returned"}</code>.
   The wait survives an AGC restart: it is kept in the set's failure ledger, the <code>scaleset-failures-&lt;set&gt;</code> ConfigMap, and the restarted AGC picks it up on its first reconcile of the set (Q1430).
   Where the ledger cannot be written, the AGC logs <code>could not park the abandoned run's re-run wait</code> and keeps the wait in memory only, so a restart before capacity returns leaves that run cancelled.</li>
@@ -7501,8 +7503,14 @@ An event is recorded on the owner's next reconcile, so it can trail the underlyi
 <tr>
 <td><code>AbandonedRunRerunExpired</code></td>
 <td>Warning</td>
-<td>A run the AGC force-cancelled because its worker pod was never placed waited 30 minutes for a worker of the set to be placed, and none was, so it is not re-run automatically (Q1430). Names the run; re-run its failed jobs by hand once the set can place workers.</td>
+<td>A run the AGC force-cancelled because its worker pod was never placed waited 30 minutes for a worker of the set to be placed, on the scale-set tier one requesting at least the abandoned worker's CPU and memory, and none was, so it is not re-run automatically (Q1430, Q1388). Names the run, and the requests no placed worker reached; re-run its failed jobs by hand once the set can place workers that size.</td>
 <td><a href="#worker-pod-reaped-while-pending-workerpodstuckpending">Worker Pod Reaped While Pending</a></td>
+</tr>
+<tr>
+<td><code>RaisedMemoryUnplaced</code></td>
+<td>Warning</td>
+<td>A scale-set worker requesting the memory an out-of-memory retry raised its job to was removed at <code>pendingPodDeadline</code> while the scheduler judged it <code>Unschedulable</code> (Q1388). Names the worker, the run, the job, the raised and killed limits, and the scheduler's message. Where no node holds the raised request, set <code>spec.sizing.maxRequests.memory</code> to what one does; the AGC reads no nodes, so a full cluster reads the same.</td>
+<td><a href="../worker-rightsizing/#when-a-job-runs-out-of-memory">When a job runs out of memory</a></td>
 </tr>
 <tr>
 <td><code>JobProvisionStalled</code></td>
