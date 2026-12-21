@@ -408,7 +408,7 @@ for version in "${!rung_plan[@]}"; do
 		f="$STORE/$id.md"
 		# A closed row has no file; the ledger keeps its Q-ID with a ✅.
 		[[ -f "$f" ]] || continue
-		if ! item_gate_labels "$f" | grep -qx -- "$version-gate"; then
+		if ! grep -qx -- "$version-gate" < <(item_gate_labels "$f"); then
 			fail "$plan's scope ledger says $id gates $version, but $f does not carry the $version-gate label
        add the label, or mark the ledger row 'rides' if the tag does not wait for it (Q1087)"
 		fi

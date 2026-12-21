@@ -204,7 +204,7 @@ fi
 # An attestation check that skipped --type would accept any predicate, and a
 # blob check must name the bundle that signs the subject it verifies.
 if grep -q '^verify-attestation .*--type spdxjson ' "$COSIGN_LOG" &&
-	! grep '^verify-attestation ' "$COSIGN_LOG" | grep -qv -- '--type spdxjson '; then
+	! grep -qv -- '--type spdxjson ' < <(grep '^verify-attestation ' "$COSIGN_LOG"); then
 	pass 'every attestation check requires the spdxjson predicate'
 else
 	fail 'every attestation check requires the spdxjson predicate' "calls:"$'\n'"$(< "$COSIGN_LOG")"
