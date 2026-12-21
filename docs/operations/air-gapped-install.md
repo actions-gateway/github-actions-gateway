@@ -59,8 +59,8 @@ done
 
 # Worker (upstream runner image — has no GAG cosign signature):
 crane copy \
-  ghcr.io/actions/actions-runner:2.338.2 \
-  registry.internal/gag/actions-runner:2.338.2
+  ghcr.io/actions/actions-runner:2.339.1 \
+  registry.internal/gag/actions-runner:2.339.1
 ```
 
 `crane copy` or `skopeo copy --all` (use `--all` to carry the full multi-arch OCI index, not just one platform) are equivalent for the copy itself; they do not relocate the cosign signature, so use `cosign copy` for the signed GAG images if you intend to re-verify provenance from the mirror.
@@ -200,7 +200,7 @@ apiVersion: actions-gateway.com/v2
 kind: RunnerTemplate
 spec:
   # Mirror of ghcr.io/actions/actions-runner, digest preserved.
-  workerImage: registry.internal/gag/actions-runner:2.338.2@sha256:6d0b2d80d80f143f77dcb676e50920100bbb547e39e883454d57f45ab8c31300
+  workerImage: registry.internal/gag/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
 ```
 
 Keep the `@sha256:` digest — it must match the upstream image you mirrored in step 1.

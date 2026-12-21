@@ -584,7 +584,7 @@ type RunnerGroupSpec struct {
     // Omitting this field causes the AGC to use its operator-configured default.
     // The compile-time constant DefaultWorkerImage in
     // cmd/agc/internal/provisioner/provisioner.go supplies the baseline value
-    // (currently the digest-pinned "ghcr.io/actions/actions-runner:2.338.2@sha256:…",
+    // (currently the digest-pinned "ghcr.io/actions/actions-runner:2.339.1@sha256:…",
     // aligned with the ARC gha-runner-scale-set chart default). Its runner
     // version is the single source of truth in cmd/agc/names (RunnerVersion).
     // Operators override it via
