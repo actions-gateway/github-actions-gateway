@@ -39,7 +39,7 @@ expected_sha256() {
 	case "$key" in
 		"v3.1.7 darwin-amd64") echo "95e7b4de8ede9874d7e3550e80ba792341490fa6ad33b8dd704dec9fa86943b6" ;;
 		"v3.1.6 darwin-arm64") echo "0ce6045c42e9f21427b3a8b70d54b130ca35cdd88a38358cc303fc6fec7366ba" ;;
-		"v3.1.6 linux-amd64") echo "318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6" ;;
+		"v3.1.7 linux-amd64") echo "51c91de4d1a42872db0067b48518175e8cb08f6c1d53c21bdc8cb1c552f53afe" ;;
 		"v3.1.7 linux-arm64") echo "c84ae4e7cf6e53144927a255cc74f160d737d916332d2e78eec681ec33b90977" ;;
 		*) return 1 ;;
 	esac
