@@ -3589,25 +3589,29 @@ For day-2 operations after onboarding, see the <a href="../runbook/">Runbook</a>
   See <a href="../troubleshooting/#a-preempted-workers-job-is-not-re-run">troubleshooting: a preempted worker's job is not re-run</a>.</li>
 <li>[ ] <strong><code>noProxyCIDRs</code> is left unset unless the tenant has its own internal destination.</strong> The cluster-internal exemptions — <code>svc.cluster.local</code>, <code>kubernetes.default.svc</code>, <code>localhost</code>, <code>127.0.0.1</code>, and the cluster's API server ClusterIP — are appended automatically on every distribution, so neither the service CIDR nor the API server needs to be named here (this was not true before Q465; see <a href="../troubleshooting/#agc-crash-loops-dialling-the-api-server-through-the-egress-proxy">troubleshooting: AGC crash-loops dialling the API server through the egress proxy</a>).
   Add an entry only for a destination the tenant genuinely reaches directly, and keep it as narrow as possible: everything listed bypasses the tenant's egress proxy and so leaves its traffic unattributed.</li>
-<li>[ ] <strong>Security profile decided.</strong> Default <code>baseline</code> is correct for normal CI workloads (builds, tests).
+<li>
+<p>[ ] <strong>Security profile decided.</strong> Default <code>baseline</code> is correct for normal CI workloads (builds, tests).
   Confirm with the tenant whether they need <code>restricted</code> (compliance / high-isolation) or <code>privileged</code> (docker-in-docker, kernel-module workflows).
   The profile is a property of the <strong>namespace</strong>, not of any CR, because Pod Security Admission is namespace-scoped, so co-located gateways share it and tenants with both needs use two namespaces.
-  Label the namespace, and the GMC stamps the <code>pod-security.kubernetes.io/*</code> labels from it:</li>
-</ul>
+  Label the namespace, and the GMC stamps the <code>pod-security.kubernetes.io/*</code> labels from it:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>kubectl<span class="w"> </span>label<span class="w"> </span>namespace<span class="w"> </span>&lt;tenant-namespace&gt;<span class="w"> </span>actions-gateway.com/security-profile<span class="o">=</span>restricted<span class="w">   </span><span class="c1"># baseline | restricted | privileged; absent means baseline</span>
 </code></pre></div>
 <p>You can <em>harden</em> a profile later in place (<code>baseline → restricted</code>) freely, but <em>relaxing</em> it is denied by the <code>gmc-namespace-security-profile-guard</code> ValidatingAdmissionPolicy unless the namespace carries the annotation <code>actions-gateway.com/allow-profile-downgrade: allowed</code> — see <a href="../troubleshooting/#security-profile-downgrade-rejected-by-admission">troubleshooting: security profile downgrade rejected</a>.
-  See <a href="../../design/05-security/#53-security-profiles-and-the-privileged-opt-in">§5.3 — Security Profiles</a>.
-- [ ] <strong>Privileged eligibility granted (only if the tenant needs <code>privileged</code>).</strong> The <code>privileged</code> profile is a <strong>platform</strong> decision, not tenant-settable: the same policy refuses the profile label unless the namespace carries the eligibility label, applied by a trusted administrator:</p>
+See <a href="../../design/05-security/#53-security-profiles-and-the-privileged-opt-in">§5.3 — Security Profiles</a>.</p>
+</li>
+<li>
+<p>[ ] <strong>Privileged eligibility granted (only if the tenant needs <code>privileged</code>).</strong> The <code>privileged</code> profile is a <strong>platform</strong> decision, not tenant-settable: the same policy refuses the profile label unless the namespace carries the eligibility label, applied by a trusted administrator:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>kubectl<span class="w"> </span>label<span class="w"> </span>namespace<span class="w"> </span>&lt;tenant-namespace&gt;<span class="w"> </span>actions-gateway.com/privileged-profile<span class="o">=</span>allowed
 </code></pre></div>
 <p>The granting value is the enum keyword <code>allowed</code>, not <code>true</code> — a boolean-looking label value is a YAML footgun.
-  This is a separate gate from the <code>actions-gateway.com/tenant</code> marker (which authorizes GMC management at all): without <code>privileged-profile</code>, the tenant can still run <code>baseline</code>/<code>restricted</code> but not <code>privileged</code>.
-  The gate is fail-closed — absent the label (or any value other than <code>allowed</code>), privileged is refused — so a tenant cannot self-grant the cluster's least-restrictive PSA posture.
-  Apply this only for tenants approved for docker-in-docker / kernel-module workloads, ideally paired with a sandbox <code>runtimeClassName</code>.
-  Verify: <code>kubectl get namespace &lt;tenant-namespace&gt; -o jsonpath='{.metadata.labels.actions-gateway\.com/privileged-profile}'</code> → <code>allowed</code>.
-  To revoke, remove the label (<code>…/privileged-profile-</code>).
-  See <a href="../troubleshooting/#privileged-security-profile-rejected-namespace-not-eligible">troubleshooting: privileged security profile rejected</a> and <a href="../../design/05-security/#privileged-eligibility-is-a-platform-decision">§5.3</a>.</p>
+This is a separate gate from the <code>actions-gateway.com/tenant</code> marker (which authorizes GMC management at all): without <code>privileged-profile</code>, the tenant can still run <code>baseline</code>/<code>restricted</code> but not <code>privileged</code>.
+The gate is fail-closed — absent the label (or any value other than <code>allowed</code>), privileged is refused — so a tenant cannot self-grant the cluster's least-restrictive PSA posture.
+Apply this only for tenants approved for docker-in-docker / kernel-module workloads, ideally paired with a sandbox <code>runtimeClassName</code>.
+Verify: <code>kubectl get namespace &lt;tenant-namespace&gt; -o jsonpath='{.metadata.labels.actions-gateway\.com/privileged-profile}'</code> → <code>allowed</code>.
+To revoke, remove the label (<code>…/privileged-profile-</code>).
+See <a href="../troubleshooting/#privileged-security-profile-rejected-namespace-not-eligible">troubleshooting: privileged security profile rejected</a> and <a href="../../design/05-security/#privileged-eligibility-is-a-platform-decision">§5.3</a>.</p>
+</li>
+</ul>
 <hr />
 <h2 id="step-0-create-and-install-the-github-app">Step 0: Create and Install the GitHub App<a class="headerlink" href="#step-0-create-and-install-the-github-app" title="Permanent link">&para;</a></h2>
 <blockquote>
@@ -3897,12 +3901,14 @@ A pod whose job is still assigned is never touched, however long it runs.</p>
 It is deleted as soon as the job finishes — independent of <code>completedPodTTL</code>, which retains only the pod — so <code>kubectl get secrets -n &lt;tenant-ns&gt;</code> shows Secrets for in-flight jobs only, never a backlog proportional to jobs run.
 Both objects also carry an <code>OwnerReference</code> to their <code>RunnerSet</code> as a backstop, so deleting the owner cascade-deletes anything still present.
 If you do see <code>job-</code> or <code>job-ss-</code> Secrets outliving their pods, check the AGC log for <code>reclaim completed job's worker Secret</code> warnings — a persistently failing delete (usually an RBAC regression on <code>secrets</code>) falls back to that cascade-GC and leaves credentials in the namespace until the owner is deleted.</p>
-<p><strong>Up to three small ConfigMaps per <code>RunnerSet</code> is normal.</strong> All are labelled <code>actions-gateway.com/runner-set=&lt;name&gt;</code>, bounded rather than accumulating, owner-ref'd to their RunnerSet so they are garbage-collected with it, and neither is something to edit.
-<code>scaleset-guards-&lt;runnerset&gt;</code> is the AGC's durable record of jobs it has concluded whose queue messages are not yet deleted, which is what stops a hard-killed AGC from re-running a finished job's assignment (Q606); a hand-edited one fails the listener start, see <a href="../troubleshooting/#scaleset-runnerset-stuck-not-ready-scalesetlistenerstartfailed-naming-the-guard-configmap">troubleshooting</a>.
-<code>scaleset-recovery-claims-&lt;runnerset&gt;</code> appears only once a worker of that set has been disrupted: it records which disruptions have already been recovered, so a drained or preempted worker's run is re-run exactly once even though the pod that used to hold that record is gone (Q1108).
-It holds claims rather than work, so deleting it re-opens the at-most-once window for whatever is in flight at that instant and costs nothing else.
-<code>scaleset-failures-&lt;runnerset&gt;</code> appears beside it on the same occasion: it holds each run's <code>maxEvictionRetries</code> budget and what each automatic re-run covered, so an AGC restart does not refill a budget (Q1182).
-Deleting it resets every run's budget for that set.</p>
+<p><strong>Up to three small ConfigMaps per <code>RunnerSet</code> is normal.</strong> All are labelled <code>actions-gateway.com/runner-set=&lt;name&gt;</code>, bounded rather than accumulating, owner-ref'd to their RunnerSet so they are garbage-collected with it, and neither is something to edit.</p>
+<ul>
+<li><code>scaleset-guards-&lt;runnerset&gt;</code> is the AGC's durable record of jobs it has concluded whose queue messages are not yet deleted, which is what stops a hard-killed AGC from re-running a finished job's assignment (Q606); a hand-edited one fails the listener start, see <a href="../troubleshooting/#scaleset-runnerset-stuck-not-ready-scalesetlistenerstartfailed-naming-the-guard-configmap">troubleshooting</a>.</li>
+<li><code>scaleset-recovery-claims-&lt;runnerset&gt;</code> appears only once a worker of that set has been disrupted: it records which disruptions have already been recovered, so a drained or preempted worker's run is re-run exactly once even though the pod that used to hold that record is gone (Q1108).
+  It holds claims rather than work, so deleting it re-opens the at-most-once window for whatever is in flight at that instant and costs nothing else.</li>
+<li><code>scaleset-failures-&lt;runnerset&gt;</code> appears beside it on the same occasion: it holds each run's <code>maxEvictionRetries</code> budget and what each automatic re-run covered, so an AGC restart does not refill a budget (Q1182).
+  Deleting it resets every run's budget for that set.</li>
+</ul>
 <p><strong>Optional — worker scale-up rate limit (<code>scaleUp</code>, opt-in, default-off).</strong> A <code>RunnerSet</code> accepts an optional <code>spec.scaleUp</code> token bucket that caps the <strong>rate</strong> at which the AGC <em>creates</em> new worker pods.
 It is <strong>off by default</strong> — omit it and provisioning stays immediate (GAG's zero-idle default).
 It is <strong>not</strong> the same as <code>maxWorkers</code>: <code>maxWorkers</code> caps how <em>many</em> worker pods run at once (a ceiling), while <code>scaleUp</code> caps how <em>fast</em> they start (a ramp).
@@ -4035,8 +4041,8 @@ So the gate takes one input from each party, and a runner set cannot choose a si
 <p><strong>Retiring a runner set.</strong> Deleting a <code>RunnerSet</code> stops its listener and cascades to its worker pods.</p>
 <p><strong>Worker image — the default works out of the box.</strong> A plain install runs jobs with no <code>workerImage</code> set: the AGC <strong>injects</strong> GAG's wrapper into every worker pod — a read-only OCI image volume on Kubernetes ≥ 1.33, an initContainer below that — so the runner image itself can be the unmodified upstream <code>ghcr.io/actions/actions-runner</code> (the default) or <strong>any <code>actions/runner</code>-derived image</strong>.
 The wrapper is what hands the mounted JIT config to the runner's <code>run.sh</code>; injecting it means the runner image does not have to carry it.
-Set <code>workerImage</code> only to use a <strong>custom</strong> image (your own tools, a pinned digest) — the wrapper is injected into that too.
-The upstream <code>actions-runner</code> (and GAG's images built on it) run as UID 1001, so on every profile except <code>privileged</code> the AGC stamps <code>runAsNonRoot: true</code> and gap-fills <code>runAsUser: 1001</code> automatically.
+Set <code>workerImage</code> only to use a <strong>custom</strong> image (your own tools, a pinned digest) — the wrapper is injected into that too.</p>
+<p>The upstream <code>actions-runner</code> (and GAG's images built on it) run as UID 1001, so on every profile except <code>privileged</code> the AGC stamps <code>runAsNonRoot: true</code> and gap-fills <code>runAsUser: 1001</code> automatically.
 If you point <code>workerImage</code> at a <strong>custom</strong> image whose user is <strong>not</strong> UID 1001 — a different named user, or one that runs as root — set <code>securityContext.runAsUser</code> (or <code>runAsNonRoot: false</code> for a root-based image) on the runner container in the <code>podTemplate</code>; otherwise kubelet rejects the pod with <code>CreateContainerConfigError</code>.
 See <a href="../troubleshooting/#worker-pod-fails-to-start-after-secure-by-default-securitycontext">troubleshooting: worker pod fails to start after secure-by-default SecurityContext</a>.</p>
 <p><strong>Building a build-capable <code>workerImage</code>.</strong> The default upstream <code>actions-runner</code> is deliberately minimal — it ships the runner agent but <strong>no build toolchain</strong> (<code>make</code>, a C compiler, language SDKs).
@@ -4128,11 +4134,13 @@ The GMC threads it to the workload as the <code>LOG_LEVEL</code> environment var
 <li><code>debug</code> surfaces the AGC's per-job and per-pod lifecycle lines (the listener and provisioner traces; <a href="../observability-logging/">observability: logging</a> lists their correlation fields) and the proxy's per-CONNECT detail.
   The grep anchors are in <a href="../observability-logging/#debug-diagnostics-for-otherwise-silent-paths">observability — debug diagnostics</a>.</li>
 <li>Only <code>info</code> and <code>debug</code> are accepted; admission rejects any other value.</li>
-<li><strong>The two kinds are independent</strong>, so a shared pool can be flipped to <code>debug</code> without touching any gateway:</li>
-</ul>
+<li>
+<p><strong>The two kinds are independent</strong>, so a shared pool can be flipped to <code>debug</code> without touching any gateway:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>kubectl<span class="w"> </span>patch<span class="w"> </span>egressproxy<span class="w"> </span>-n<span class="w"> </span>&lt;tenant-namespace&gt;<span class="w"> </span>&lt;name&gt;<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a><span class="w">  </span>--type<span class="w"> </span>merge<span class="w"> </span>-p<span class="w"> </span><span class="s1">'{"spec":{"logLevel":"debug"}}'</span>
 </code></pre></div>
+</li>
+</ul>
 <hr />
 <h2 id="step-3-validate-provisioning">Step 3: Validate Provisioning<a class="headerlink" href="#step-3-validate-provisioning" title="Permanent link">&para;</a></h2>
 <p>The GMC provisions all tenant resources within ~30 seconds of CR creation.</p>
@@ -4189,9 +4197,11 @@ See <a href="../troubleshooting/#proxy-pool-not-scaling">Troubleshooting — Pro
 <a id="__codelineno-22-5" name="__codelineno-22-5" href="#__codelineno-22-5"></a><span class="c1"># Metric: actions_gateway_scaleset_session_open{namespace="&lt;tenant-namespace&gt;"}</span>
 <a id="__codelineno-22-6" name="__codelineno-22-6" href="#__codelineno-22-6"></a><span class="c1"># Expected: 1 for every runner_set</span>
 </code></pre></div>
-<p>If sessions are not appearing:
-- Check for token errors: <code>kubectl logs ... | grep "token refresh"</code>.
-- Check proxy connectivity: see <a href="../troubleshooting/#agc-crashloopbackoff-or-not-acquiring-jobs">Troubleshooting — AGC CrashLoopBackOff</a>.</p>
+<p>If sessions are not appearing:</p>
+<ul>
+<li>Check for token errors: <code>kubectl logs ... | grep "token refresh"</code>.</li>
+<li>Check proxy connectivity: see <a href="../troubleshooting/#agc-crashloopbackoff-or-not-acquiring-jobs">Troubleshooting — AGC CrashLoopBackOff</a>.</li>
+</ul>
 <hr />
 <h2 id="step-5-run-a-test-job">Step 5: Run a Test Job<a class="headerlink" href="#step-5-run-a-test-job" title="Permanent link">&para;</a></h2>
 <p>Have the tenant run a workflow in their repository targeting the registered labels.</p>
@@ -4616,8 +4626,8 @@ The record shapes, the join, and the CNI assumption it rests on are in <a href="
 <p><strong>Checking it took effect.</strong> <code>kubectl describe actionsgateway &lt;gateway&gt;</code> shows an <code>EgressAuditUnattributed</code> condition, which clears to <code>False</code>/<code>EgressAuditJoined</code> once both halves are on.
 While it is <code>True</code> the reason names the half still off: <code>ProxySourceAuditDisabled</code> (the pool), <code>WorkerAuditDisabled</code> (the gateway), <code>EgressAuditDisabled</code> (neither), or <code>DirectEgress</code> (no <code>defaultProxyRef</code>, so the AGC's own egress leaves from no pool).
 Fleet-wide the same fact is the <code>actions_gateway_egress_audit_unattributed</code> gauge (Q1062), which reads <code>1</code> until you turn both on.
-Both read the gateway's spec and its <code>defaultProxyRef</code>, so they say the pair is <em>configured</em>, not that a log pipeline is running the join.
-Worker egress is judged per set: <code>kubectl describe runnerset &lt;set&gt;</code> shows the same condition read off the pool that set's workers use, its own <code>spec.proxyRef</code> before the gateway's <code>defaultProxyRef</code>, and <code>actions_gateway_runnerset_egress_audit_unattributed</code> is its fleet-wide gauge (Q1069).
+Both read the gateway's spec and its <code>defaultProxyRef</code>, so they say the pair is <em>configured</em>, not that a log pipeline is running the join.</p>
+<p>Worker egress is judged per set: <code>kubectl describe runnerset &lt;set&gt;</code> shows the same condition read off the pool that set's workers use, its own <code>spec.proxyRef</code> before the gateway's <code>defaultProxyRef</code>, and <code>actions_gateway_runnerset_egress_audit_unattributed</code> is its fleet-wide gauge (Q1069).
 For a shared pool the set learns the pool's setting from the share the provider's grant projects, so it can lag a change by the projection recheck.
 A set with no pool reads <code>WorkerAuditWithoutProxy</code> when the gateway half is on, since its workers egress directly and leave no proxy record to join, and <code>DirectEgress</code> when it is off.</p>
 <p>Weigh it as a third cost on top of the two below: together the two streams say which host each of a tenant's jobs reached, which is the evidence an auditor asks for and also a per-worker record the platform now keeps.</p>
@@ -4732,11 +4742,11 @@ Instead you put the non-secret App identity (<code>appId</code>/<code>installati
 <blockquote>
 <p><strong>NetworkPolicy egress to Vault (Q202).</strong> The GMC's per-tenant AGC NetworkPolicy default-denies egress except DNS, GitHub, and the kube API server.
 Vault's <code>address</code> is not itself a NetworkPolicy-expressible peer, so set <code>signer.vault.networkPolicy</code> (above) to identify Vault — a <code>namespaceSelector</code>/<code>podSelector</code> for an in-cluster Vault, or a <code>cidr</code> for an external one.
-The GMC then opens a <strong>scoped</strong> AGC→Vault egress rule (that peer, on the Vault API port from <code>address</code>) on the AGC NetworkPolicy automatically — you no longer add it by hand.
-If you leave <code>networkPolicy</code> unset on a policy-enforcing CNI (Calico/Cilium — the production recommendation), the AGC's Vault login will be dropped, so set it; on a non-enforcing CNI (kindnet) it is inert and may be omitted.
+The GMC then opens a <strong>scoped</strong> AGC→Vault egress rule (that peer, on the Vault API port from <code>address</code>) on the AGC NetworkPolicy automatically — you no longer add it by hand.</p>
+<p>If you leave <code>networkPolicy</code> unset on a policy-enforcing CNI (Calico/Cilium — the production recommendation), the AGC's Vault login will be dropped, so set it; on a non-enforcing CNI (kindnet) it is inert and may be omitted.
 A <code>cidr</code> can be no broader than <code>/16</code> for IPv4 or <code>/48</code> for IPv6 and cannot be link-local, so name Vault's address or its subnet (<a href="../troubleshooting/#egress-peer-cidr-rejected-by-admission">what admission refuses</a>).
-As with all egress rules, it is enforced only by a policy-aware CNI.
-The field is a shared <code>EgressPeer</code> type (Q204) — the optional <code>port</code> overrides the address-derived port and is normally left unset; <code>spec.tracing.networkPolicy</code> is the same type, and future egress peers such as a cloud KMS will be too, so the example shape stays stable.</p>
+As with all egress rules, it is enforced only by a policy-aware CNI.</p>
+<p>The field is a shared <code>EgressPeer</code> type (Q204) — the optional <code>port</code> overrides the address-derived port and is normally left unset; <code>spec.tracing.networkPolicy</code> is the same type, and future egress peers such as a cloud KMS will be too, so the example shape stays stable.</p>
 </blockquote>
 <p>The GMC provisions the workload-identity AGC the same as a <code>GitHubApp</code> gateway — minus the credential <code>Secret</code> mount (there is none), plus the projected Vault-audience ServiceAccount token and the signer config env.
 A <code>WorkloadIdentity</code> gateway reaches <code>Ready=True</code> once its AGC mints its first installation token through Vault.</p>

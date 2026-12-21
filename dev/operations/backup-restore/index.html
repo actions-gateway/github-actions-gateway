@@ -3293,12 +3293,14 @@ To also capture live status and resources not in Git, add one of:</p>
   Treat the snapshot as sensitive: it contains every Secret in the cluster.</li>
 <li><strong>Namespace-scoped backups</strong> — a tool such as <a href="https://velero.io/">Velero</a> can back up and restore a tenant namespace (CRs, Secrets, quota) as a unit, which is convenient for <a href="#scenario-b-whole-tenant-namespace-lost">Scenario B</a>.
   For concrete Velero backup/restore commands grounded in the ownership model above — including the label selector that skips the GMC-owned children so the controllers rebuild them — see <a href="../velero-backup-restore/">Velero Backup and Restore</a>.</li>
-<li><strong>Ad-hoc CR export</strong> — for a point-in-time copy of a single gateway:</li>
-</ul>
+<li>
+<p><strong>Ad-hoc CR export</strong> — for a point-in-time copy of a single gateway:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>actionsgateway<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>&lt;name&gt;<span class="w"> </span>-o<span class="w"> </span>yaml<span class="w"> </span>&gt;<span class="w"> </span>backup-&lt;name&gt;.yaml
 </code></pre></div>
 <p>Strip the runtime fields before re-applying (<code>status</code>, <code>metadata.uid</code>, <code>metadata.resourceVersion</code>, <code>metadata.creationTimestamp</code>, and the <code>metadata.finalizers</code> entry) — re-applying them can wedge the apply or resurrect a stale finalizer.
-  The spec is the only part you need.</p>
+The spec is the only part you need.</p>
+</li>
+</ul>
 <h3 id="what-to-back-up">What to Back Up<a class="headerlink" href="#what-to-back-up" title="Permanent link">&para;</a></h3>
 <table>
 <thead>

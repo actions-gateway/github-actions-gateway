@@ -2879,6 +2879,67 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#phase-4-what-changed-in-docsoperations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phase 4: what changed in docs/operations/
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Phase 4: what changed in docs/operations/">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#how-it-was-verified" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How it was verified
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-the-first-pass-got-wrong_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the first pass got wrong
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-bold-run-in-already-governs-several-paragraphs-on-these-pages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A bold run-in already governs several paragraphs on these pages
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-paragraph-break-inside-a-list-item-needs-4-columns-or-the-site-ends-the-list" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A paragraph break inside a list item needs 4 columns, or the site ends the list
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#related-and-deliberately-not-absorbed" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2943,7 +3004,7 @@ Where a split would cost a condition, a bound, or a named exception, the paragra
 <tr>
 <td>4</td>
 <td><code>docs/operations/</code>, starting with <code>troubleshooting.md</code> (5 prose, 3 list, 2 quote)</td>
-<td>❌ Open</td>
+<td>❌ Open: 42 blocks split, <a href="#phase-4-what-changed-in-docsoperations">what is left</a></td>
 </tr>
 <tr>
 <td>5</td>
@@ -3116,6 +3177,57 @@ The first paragraph of each stays unheaded as the section lead: a <code>###</cod
 <p><code>02-architecture.md</code> is the next target and it is a different shape: 25 of its 27 hits are list items, the "component: description" bullets under §2.1 and §2.2, each 150–250 words.
 A bullet that long usually wants a nested sub-list or a short bullet followed by a paragraph, not a split down the middle.
 Judge each one against what the bullet is enumerating.</p>
+<h2 id="phase-4-what-changed-in-docsoperations">Phase 4: what changed in <code>docs/operations/</code><a class="headerlink" href="#phase-4-what-changed-in-docsoperations" title="Permanent link">&para;</a></h2>
+<p>Forty-two blocks over 150 words were split on 11 pages, 18 of them in <code>troubleshooting.md</code>, the longest a 730-word paragraph on what the AGC does with a worker reaped while <code>Pending</code>.
+Two became lists, because that is what they were: the three per-<code>RunnerSet</code> ConfigMaps in <code>tenant-onboarding.md</code>, and the reading of each eviction <code>cause</code> in <code>observability-metrics.md</code>.</p>
+<p><strong>The scope came from a line-based scan, not the parser probe above</strong>, taken 2026-12-20: it splits list items out, counts a code span as one token and a link as its text, and found 75 blocks over 150 words.
+Five of the 75 were the artifact the measurement section warns about, a blockquote holding several paragraphs or a list read as one block.
+Re-measure with the probe before quoting either number as what remains.</p>
+<p>What is left in <code>docs/operations/</code>:</p>
+<ul>
+<li><strong><code>release.md</code></strong>, 15 blocks, untouched: it is the maintainer's page and was held back to keep the change to operator pages.</li>
+<li><strong><code>worker-rightsizing.md</code></strong>, 3 blocks, untouched: three open PRs were editing that part of the page.</li>
+<li><strong>Nine list items</strong>, left whole.
+  A bullet or a numbered step that long wants the judgement Phase 2 describes, not a break down the middle.</li>
+<li><strong>One paragraph in <code>upgrade.md</code></strong>, re-merged: its only seam opened on "These workers".</li>
+<li><strong>Everything between the 140-word line this plan uses and 150</strong>, and every table cell, which is <a href="../../queue/Q1492/">Q1492</a>.</li>
+</ul>
+<h3 id="how-it-was-verified">How it was verified<a class="headerlink" href="#how-it-was-verified" title="Permanent link">&para;</a></h3>
+<p>Two reconciliations, both against the tree before the change.
+The multiset of prose lines per file, with list and quote markers stripped, is equal apart from the lines named below.
+The words GitHub's parse renders (<code>pandoc -f gfm -t plain</code>) are an identical multiset in 18 of the 20 files the change touches.</p>
+<p>The other two differ by three deliberate edits, each one a defect a split exposed:</p>
+<ul>
+<li><strong>A stranded connective</strong>, <code>observability-metrics.md</code>.
+  "…for an abandonment but a set keeps one budget…" had lost the dash before its "but" in #2263 and no longer parsed.
+  It is two sentences now.</li>
+<li><strong>A stale count</strong>, same block.
+  "the <strong>four</strong> recovered disruptions" sat above a table row naming six <code>cause</code> values.
+  It reads "each recovered disruption".</li>
+<li><strong>A referent</strong>, <code>troubleshooting.md</code>.
+  "On a sidecar it means…" opened a paragraph two paragraphs below the <code>OOMKilled</code> it pointed at.
+  It names <code>OOMKilled</code>.</li>
+</ul>
+<p>Four sentences moved within their own block to sit beside what they refer to, which the multisets cannot see and a reviewer should read: the Q503 sentence in the retry-budget callout, two in the <code>WorkerImageVersionUnknown</code> bullet, and the closing sentence of the <code>cause</code> block, which now leads its list.</p>
+<h3 id="what-the-first-pass-got-wrong_1">What the first pass got wrong<a class="headerlink" href="#what-the-first-pass-got-wrong_1" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Seven splits opened a paragraph on a pronoun</strong>: "It", "This" twice, "That", "They", "Both" and "These".
+  Six were undone and one moved to the next seam.
+  The rule was already in this plan, and the splits were made before the plan was read.</li>
+<li><strong>The plan was found late.</strong> A search for prior work before starting looked for "readab", "wall of text" and "scannab", and this row's title says "overlong".
+  <code>make queue-id</code> named it at once when a duplicate row was about to be filed, which is the search to run first.</li>
+<li><strong>A count was recalled, not re-derived.</strong> A commit message said 58 blocks when the diff held 43, the 58 being an estimate made before any was read.</li>
+</ul>
+<h3 id="a-bold-run-in-already-governs-several-paragraphs-on-these-pages">A bold run-in already governs several paragraphs on these pages<a class="headerlink" href="#a-bold-run-in-already-governs-several-paragraphs-on-these-pages" title="Permanent link">&para;</a></h3>
+<p>The run-in problem above did not recur, and the reason is the page and not the care taken.
+<code>troubleshooting.md</code> writes <code>**Symptoms.**</code>, <code>**What happened.**</code> and <code>**Cause.**</code> as leads over as many paragraphs as follow, up to the next lead, and did so before this change.
+Each block split under a run-in was checked against that: every one sits under a lead whose scope ends at the next lead or heading.
+<code>07-test-plan.md</code>, where a lead governs one paragraph, is the opposite idiom, so this does not carry back to the design chapters.</p>
+<h3 id="a-paragraph-break-inside-a-list-item-needs-4-columns-or-the-site-ends-the-list">A paragraph break inside a list item needs 4 columns, or the site ends the list<a class="headerlink" href="#a-paragraph-break-inside-a-list-item-needs-4-columns-or-the-site-ends-the-list" title="Permanent link">&para;</a></h3>
+<p>Phase 2 inherits this, since its targets are list items.
+The published site's renderer ends a list at a block indented under 4 columns, where github.com continues it, so a bullet split with a 2-column second paragraph is correct on GitHub and publishes every later bullet as literal text.
+<code>make md-reflow</code> resets an item's first paragraph to the marker's width and leaves later blocks alone, so the shape that survives both is a first paragraph at the marker's width and every block after the first blank line at 4.
+<a href="../../queue/Q1490/">Q1490</a> has the measurement, 205 such lines on the operations pages before this change, and the gate that would catch the next one.</p>
 <h2 id="related-and-deliberately-not-absorbed">Related, and deliberately not absorbed<a class="headerlink" href="#related-and-deliberately-not-absorbed" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../../queue/">Q650</a> covers em-dash density in the same files.

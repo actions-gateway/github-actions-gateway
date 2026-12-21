@@ -3044,9 +3044,9 @@ The toggle does nothing for Google Managed Prometheus managed collection, which 
 <p>The GMC metrics endpoint (<code>:8443</code>) is served over TLS.
 How the scrape verifies that certificate is controlled by <code>metrics.tls.certManager.enabled</code>:</p>
 <ul>
-<li><strong><code>true</code> (default, secure):</strong> cert-manager issues a dedicated metrics serving cert — the <code>metrics-serving-cert</code> <code>Certificate</code>, minted from the same <code>selfsigned-issuer</code> as the webhook into the <code>metrics-server-cert</code> Secret.
-  The GMC serves it (<code>--metrics-cert-path</code>), and the rendered <code>ServiceMonitor</code> verifies it against the issuing CA:</li>
-</ul>
+<li>
+<p><strong><code>true</code> (default, secure):</strong> cert-manager issues a dedicated metrics serving cert — the <code>metrics-serving-cert</code> <code>Certificate</code>, minted from the same <code>selfsigned-issuer</code> as the webhook into the <code>metrics-server-cert</code> Secret.
+  The GMC serves it (<code>--metrics-cert-path</code>), and the rendered <code>ServiceMonitor</code> verifies it against the issuing CA:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">tlsConfig</span><span class="p">:</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">serverName</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;namePrefix&gt;-controller-manager-metrics-service.&lt;namespace&gt;.svc</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span><span class="nt">ca</span><span class="p">:</span>
@@ -3055,11 +3055,13 @@ How the scrape verifies that certificate is controlled by <code>metrics.tls.cert
 <a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">      </span><span class="nt">key</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ca.crt</span>
 </code></pre></div>
 <p>The scrape is authenticated end-to-end and <strong>not</strong> MITM-able.
-  This path requires cert-manager (it reuses the webhook's Issuer) and is automatically inert when <code>certManager.enabled=false</code>.</p>
-<ul>
-<li><strong><code>false</code>, or <code>certManager.enabled=false</code>:</strong> the GMC falls back to controller-runtime's auto-generated self-signed metrics cert, and the <code>ServiceMonitor</code> scrapes with <code>tlsConfig.insecureSkipVerify: true</code>.
+This path requires cert-manager (it reuses the webhook's Issuer) and is automatically inert when <code>certManager.enabled=false</code>.</p>
+</li>
+<li>
+<p><strong><code>false</code>, or <code>certManager.enabled=false</code>:</strong> the GMC falls back to controller-runtime's auto-generated self-signed metrics cert, and the <code>ServiceMonitor</code> scrapes with <code>tlsConfig.insecureSkipVerify: true</code>.
   Prometheus cannot verify the server, so an in-cluster attacker who can intercept the scrape connection could impersonate the metrics endpoint (the bearer token still authenticates the <em>scraper</em> to the server, but not the server to the scraper).
-  Use this only on clusters without cert-manager, accepting the weaker posture.</li>
+  Use this only on clusters without cert-manager, accepting the weaker posture.</p>
+</li>
 </ul>
 <p>The metrics-server-cert Secret is read from the <strong>ServiceMonitor's namespace</strong> (the GMC release namespace), where the chart creates it — no extra copying is needed.
 Because verification follows <code>certManager.enabled</code> by default, an install that already uses cert-manager for the webhook (the default) gets verified metrics scraping automatically once the <code>ServiceMonitor</code> is enabled.</p>
@@ -3074,15 +3076,17 @@ Three things are wired per tenant so Prometheus can scrape them:</p>
 <li><strong>Per-tenant <code>ServiceMonitor</code>s (opt-in).</strong> When <code>metrics.serviceMonitor.enabled=true</code>, the GMC creates one <code>ServiceMonitor</code> per component in the tenant namespace (<code>&lt;ep&gt;-proxy-metrics</code>, <code>&lt;gateway&gt;-agc-metrics</code>).
    Each selects only its own component's Service via the tenant's owner labels, so one tenant's monitor never selects another tenant's pods.
    Under v2 the monitors are named per resource instead: <code>&lt;gateway&gt;-agc-metrics</code> for each <code>ActionsGateway</code>'s AGC, and <code>&lt;ep&gt;-proxy-metrics</code> for each <code>EgressProxy</code>.</li>
-<li><strong>The scraper client bundle (mTLS).</strong> Each <code>ServiceMonitor</code> presents the per-tenant scraper client bundle from the <code>&lt;ep&gt;-metrics-client</code> Secret in the tenant namespace (the AGC's is <code>&lt;gateway&gt;-agc-metrics-client</code>) — <code>tls.crt</code>/<code>tls.key</code> authenticate the scraper to the listener and <code>ca.crt</code> verifies the listener's server cert.
-   <code>serverName</code> is the component's <code>&lt;service&gt;.&lt;namespace&gt;.svc</code> DNS name (a SAN on the server cert), so the scrape is verified end-to-end and <strong>not</strong> MITM-able:</li>
-</ol>
+<li>
+<p><strong>The scraper client bundle (mTLS).</strong> Each <code>ServiceMonitor</code> presents the per-tenant scraper client bundle from the <code>&lt;ep&gt;-metrics-client</code> Secret in the tenant namespace (the AGC's is <code>&lt;gateway&gt;-agc-metrics-client</code>) — <code>tls.crt</code>/<code>tls.key</code> authenticate the scraper to the listener and <code>ca.crt</code> verifies the listener's server cert.
+   <code>serverName</code> is the component's <code>&lt;service&gt;.&lt;namespace&gt;.svc</code> DNS name (a SAN on the server cert), so the scrape is verified end-to-end and <strong>not</strong> MITM-able:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">tlsConfig</span><span class="p">:</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="nt">serverName</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;ep&gt;-proxy.&lt;tenant-namespace&gt;.svc</span>
 <a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span><span class="nt">ca</span><span class="p">:</span><span class="w">        </span><span class="p p-Indicator">{</span><span class="nt"> secret</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">&lt;ep&gt;-metrics-client</span><span class="p p-Indicator">,</span><span class="nt"> key</span><span class="p">:</span><span class="w"> </span><span class="nv">ca.crt</span><span class="w"> </span><span class="p p-Indicator">}</span><span class="w"> </span><span class="p p-Indicator">}</span>
 <a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">  </span><span class="nt">cert</span><span class="p">:</span><span class="w">      </span><span class="p p-Indicator">{</span><span class="nt"> secret</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">&lt;ep&gt;-metrics-client</span><span class="p p-Indicator">,</span><span class="nt"> key</span><span class="p">:</span><span class="w"> </span><span class="nv">tls.crt</span><span class="w"> </span><span class="p p-Indicator">}</span><span class="w"> </span><span class="p p-Indicator">}</span>
 <a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">  </span><span class="nt">keySecret</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">&lt;ep&gt;-metrics-client</span><span class="p p-Indicator">,</span><span class="nt"> key</span><span class="p">:</span><span class="w"> </span><span class="nv">tls.key</span><span class="w"> </span><span class="p p-Indicator">}</span>
 </code></pre></div>
+</li>
+</ol>
 <h4 id="egressproxy-proxy-metrics"><code>EgressProxy</code> proxy metrics<a class="headerlink" href="#egressproxy-proxy-metrics" title="Permanent link">&para;</a></h4>
 <p>The egress proxy is a standalone <code>EgressProxy</code> resource (multiple per namespace are allowed), so its proxy-metrics objects are keyed on the <code>EgressProxy</code> name <code>&lt;ep&gt;</code>:</p>
 <table>
@@ -3178,13 +3182,15 @@ This section covers the per-tenant AGC and egress proxy, not the GMC manager.</p
 <li><strong>Managed collection turned on.</strong> The same page says it is on by default for GKE Standard 1.27 and later and for Autopilot 1.25 and later.</li>
 <li><strong>A <code>PodMonitoring</code> schema with Secret references for <code>tls.ca</code>, <code>tls.cert</code> and <code>tls.key</code>.</strong> The <a href="https://github.com/GoogleCloudPlatform/prometheus-engine/blob/main/doc/api.md">API reference</a> (read 2026-11-26) lists them.
   Neither page names the first GKE or GMP version that has them.</li>
-<li><strong>The collector's namespace labeled <code>metrics=enabled</code>,</strong> or the per-tenant NetworkPolicy drops the scrape.
-  The collector runs in <code>gmp-system</code> on Standard clusters and <code>gke-gmp-system</code> on Autopilot:</li>
-</ul>
+<li>
+<p><strong>The collector's namespace labeled <code>metrics=enabled</code>,</strong> or the per-tenant NetworkPolicy drops the scrape.
+  The collector runs in <code>gmp-system</code> on Standard clusters and <code>gke-gmp-system</code> on Autopilot:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>kubectl<span class="w"> </span>label<span class="w"> </span>namespace<span class="w"> </span>&lt;collector-namespace&gt;<span class="w"> </span><span class="nv">metrics</span><span class="o">=</span>enabled
 </code></pre></div>
 <p>The label admits every pod in that namespace to every tenant's metrics port and to the GMC manager's, not only the collector.
-  Each listener still demands its own credential.</p>
+Each listener still demands its own credential.</p>
+</li>
+</ul>
 <p>Then apply one <code>PodMonitoring</code> per component, with the <code>Role</code> and <code>RoleBinding</code> that let the collector read that component's client bundle.
 For a gateway's AGC:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">monitoring.googleapis.com/v1</span>

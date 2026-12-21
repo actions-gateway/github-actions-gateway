@@ -6184,9 +6184,11 @@ Label each one it prints, as an administrator:</p>
 <a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>kubectl<span class="w"> </span>label<span class="w"> </span>namespace<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>actions-gateway.com/privileged-profile<span class="o">=</span>allowed
 </code></pre></div>
 <p>The downgrade annotation is read only on the update that lowers a profile, so nothing breaks at upgrade; replace the old spelling in any manifest or GitOps source that sets it.</p>
-<p>Also check the release notes for the new version before upgrading, particularly:
-- CRD schema changes (new required fields, removed fields, validation tightening).
-- Behavior changes that require configuration updates before the new binary takes effect.</p>
+<p>Also check the release notes for the new version before upgrading, particularly:</p>
+<ul>
+<li>CRD schema changes (new required fields, removed fields, validation tightening).</li>
+<li>Behavior changes that require configuration updates before the new binary takes effect.</li>
+</ul>
 <hr />
 <h2 id="migration-notes">Migration Notes<a class="headerlink" href="#migration-notes" title="Permanent link">&para;</a></h2>
 <p>Each note is written as of its release, so one older than <code>v2.0.0</code> can name a version or a kind that has since been removed.</p>
@@ -6328,18 +6330,22 @@ An <code>EgressProxy</code> that still names <code>CiliumFQDN</code> or <code>Ca
 <ol>
 <li>Run the <a href="#before-upgrading-to-v200-no-egressproxy-still-names-a-deprecated-fqdn-alias">pre-upgrade alias check</a> and migrate every pool it prints.
    <code>v2.0.0</code> cannot represent an alias, so the sweep refuses to start while one exists, names each pool, and writes nothing.</li>
-<li>Preview the sweep, which writes nothing and prints each CRD's <code>storedVersions</code> and how many objects it would rewrite:</li>
-</ol>
+<li>
+<p>Preview the sweep, which writes nothing and prints each CRD's <code>storedVersions</code> and how many objects it would rewrite:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>gag-migrate<span class="w"> </span>storage-version<span class="w"> </span>--context<span class="w"> </span>&lt;your-cluster-context&gt;
 </code></pre></div>
-<ol>
-<li>Run it, and confirm the prompt that echoes the target context:</li>
-</ol>
+</li>
+<li>
+<p>Run it, and confirm the prompt that echoes the target context:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>gag-migrate<span class="w"> </span>storage-version<span class="w"> </span>--context<span class="w"> </span>&lt;your-cluster-context&gt;<span class="w"> </span>--apply
 </code></pre></div>
 <p>It writes every object of each kind back unchanged, which makes the apiserver store it at <code>v2</code>, then sets <code>storedVersions</code> to <code>["v2"]</code>.
-   A CRD already reading <code>["v2"]</code> is skipped, so a second run is safe.
-4. Confirm with the <a href="#before-upgrading-to-v200-every-actions-gatewaycom-crd-stores-only-v2">storedVersions check</a>.</p>
+A CRD already reading <code>["v2"]</code> is skipped, so a second run is safe.</p>
+</li>
+<li>
+<p>Confirm with the <a href="#before-upgrading-to-v200-every-actions-gatewaycom-crd-stores-only-v2">storedVersions check</a>.</p>
+</li>
+</ol>
 <p>The sweep needs <code>list</code> and <code>update</code> on every <code>actions-gateway.com</code> kind cluster-wide and <code>update</code> on <code>customresourcedefinitions/status</code>: run it as a cluster administrator, as you apply the CRDs.
 Every write passes through the GMC's validating webhooks, so run it with the GMC up.
 If the apiserver refuses an object, for example because a validating webhook rejects it, the sweep finishes the other objects, names each refused one, leaves that object's CRD listing the old version, and exits non-zero.
@@ -6582,13 +6588,15 @@ A <code>helm upgrade --wait</code> on such a cluster times out on the GMC rollou
 <ul>
 <li><strong>Run workers on their own pool</strong>, tainted, with workers pinned to it (<a href="../security-operations/#recommended-separate-pools-for-the-control-plane-egress-and-workers">procedure</a>).
   The controllers then already sit apart from the workers, and the new rule changes nothing.</li>
-<li><strong>Keep today's placement</strong> by setting the opt-out, which leaves every pod as it was before this release:</li>
-</ul>
+<li>
+<p><strong>Keep today's placement</strong> by setting the opt-out, which leaves every pod as it was before this release:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a>helm<span class="w"> </span>upgrade<span class="w"> </span>&lt;release&gt;<span class="w"> </span>&lt;chart&gt;<span class="w"> </span>--namespace<span class="w"> </span>gmc-system<span class="w"> </span>--reuse-values<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a><span class="w">  </span>--set<span class="w"> </span><span class="nv">controllerWorkerSeparation</span><span class="o">=</span>none
 </code></pre></div>
 <p>This gives up the separation, so a worker escape can reach the controllers on its node.
-  Use it on a single-node cluster, or until a separate worker pool exists.</p>
+Use it on a single-node cluster, or until a separate worker pool exists.</p>
+</li>
+</ul>
 <p><code>ActionsGateway.spec.scheduling</code> and <code>EgressProxy.spec.scheduling</code> cannot remove the term: it is appended after them.
 The chart's <code>affinity</code> value cannot remove it either, for the same reason.</p>
 <h3 id="action-required-if-a-runnersets-prioritytiers-do-not-ascend-the-list-is-now-rejected">Action required if a <code>RunnerSet</code>'s <code>priorityTiers</code> do not ascend: the list is now rejected<a class="headerlink" href="#action-required-if-a-runnersets-prioritytiers-do-not-ascend-the-list-is-now-rejected" title="Permanent link">&para;</a></h3>
@@ -6830,13 +6838,13 @@ It does not read a probe or lifecycle hook's <code>host</code> field, which <cod
 <p>Have a platform administrator publish each shape that has to stay as a <code>ClusterRunnerTemplate</code>, and point the <code>RunnerSet</code>'s <code>templateRef</code> at it with <code>kind: ClusterRunnerTemplate</code>.
 Otherwise remove the field.</p>
 <p><strong>If your own admission policy already decides tenant pod shape,</strong> you can turn this rule and the volume-type rule in the next section off instead.
-A <code>ValidatingAdmissionPolicy</code> or a policy engine can refuse more than the GMC webhook does, but it cannot admit a template the webhook refuses, so with the rules on, a policy that permits tenants one specific shape past <code>baseline</code>, such as a <code>hostPath</code> under one directory, has no effect.
-Set the chart value <code>allowUncheckedRunnerTemplatePodShape: true</code>, which passes <code>--allow-unchecked-runner-template-pod-shape</code> to the GMC.
-The webhook then checks neither rule on a namespaced <code>RunnerTemplate</code>, and what a tenant may author is whatever your policy admits.
-With no such policy, two things come back.
+A <code>ValidatingAdmissionPolicy</code> or a policy engine can refuse more than the GMC webhook does, but it cannot admit a template the webhook refuses, so with the rules on, a policy that permits tenants one specific shape past <code>baseline</code>, such as a <code>hostPath</code> under one directory, has no effect.</p>
+<p>Set the chart value <code>allowUncheckedRunnerTemplatePodShape: true</code>, which passes <code>--allow-unchecked-runner-template-pod-shape</code> to the GMC.
+The webhook then checks neither rule on a namespaced <code>RunnerTemplate</code>, and what a tenant may author is whatever your policy admits.</p>
+<p>With no such policy, two things come back.
 A tenant in a <code>privileged</code>-profile namespace can again author a worker pod that reaches the node.
-And a tenant in any namespace below the <code>restricted</code> profile, the default <code>baseline</code> one included, can again declare an <code>nfs</code> or <code>iscsi</code> volume that the node mounts from a server the tenant names, so an install with no <code>privileged</code>-profile namespace gives something up too.
-Turning the value off again does not re-check a template admitted while it was on: it is a stored template like any other, checked the next time its <code>podTemplate</code> changes.
+And a tenant in any namespace below the <code>restricted</code> profile, the default <code>baseline</code> one included, can again declare an <code>nfs</code> or <code>iscsi</code> volume that the node mounts from a server the tenant names, so an install with no <code>privileged</code>-profile namespace gives something up too.</p>
+<p>Turning the value off again does not re-check a template admitted while it was on: it is a stored template like any other, checked the next time its <code>podTemplate</code> changes.
 The privileged-container, PriorityClass and ServiceAccount-token rules stay on either way.</p>
 <h3 id="action-required-if-a-namespaced-runnertemplate-declares-an-nfs-iscsi-or-similar-volume-the-type-is-now-rejected">Action required if a namespaced <code>RunnerTemplate</code> declares an <code>nfs</code>, <code>iscsi</code> or similar volume: the type is now rejected<a class="headerlink" href="#action-required-if-a-namespaced-runnertemplate-declares-an-nfs-iscsi-or-similar-volume-the-type-is-now-rejected" title="Permanent link">&para;</a></h3>
 <p><strong>Who is affected:</strong> tenants whose <code>RunnerTemplate</code> declares a volume of any type other than <code>configMap</code>, <code>csi</code>, <code>downwardAPI</code>, <code>emptyDir</code>, <code>ephemeral</code>, <code>image</code>, <code>persistentVolumeClaim</code>, <code>projected</code> or <code>secret</code>.
@@ -7030,8 +7038,8 @@ The gauge has its own name, rather than a series on <code>actions_gateway_egress
 Nothing to do.</p>
 <p>A restarted GMC used to give those pools no GitHub egress until its first <code>api.github.com/meta</code> fetch succeeded, which a rate-limited fetch could hold off for up to an hour.
 The GMC now writes each successful fetch to a ConfigMap named <code>actions-gateway-gmc-ip-ranges</code> in its own namespace and seeds itself from it at startup (Q1227).
-A copy as old as the <code>EgressRulesStale</code> window (49 hours on the default refresh) is not used, and a seeded copy stops being used at that age even if no fetch has succeeded.
-The ConfigMap is created on the first successful fetch after the upgrade and is owned by the GMC's Deployment, so <code>helm uninstall</code> deletes it with the Deployment.
+A copy as old as the <code>EgressRulesStale</code> window (49 hours on the default refresh) is not used, and a seeded copy stops being used at that age even if no fetch has succeeded.</p>
+<p>The ConfigMap is created on the first successful fetch after the upgrade and is owned by the GMC's Deployment, so <code>helm uninstall</code> deletes it with the Deployment.
 A GMC that finds the ConfigMap without that owner adds it at startup, so the owner does not wait on a fetch that a rate-limited <code>/meta</code> can withhold (Q1386).
 The attempt is made once per start, and a failure is logged as <code>not adopting the persisted GitHub IP ranges</code>.
 An install that does not set the chart's <code>DEPLOYMENT_NAME</code> environment variable on the GMC writes it with no owner, and it is left behind on uninstall.
@@ -7241,8 +7249,8 @@ No action is required at upgrade time.</p>
 <code>v2beta1</code> stays the storage version, so no stored object is rewritten.
 The GMC's conversion webhook converts the five chart kinds between <code>v2</code> and the other two versions; <code>PriorityClassAllowlist</code> has no webhook, and the apiserver converts it by rewriting <code>apiVersion</code> alone.
 <code>v2</code> is identical to <code>v2beta1</code> except that <code>EgressProxy.spec.egressPolicyMode</code> accepts only <code>CIDR</code> and <code>FQDN</code>.</p>
-<p><strong>What you will see.</strong> The apiserver prefers a GA version, so <code>kubectl get &lt;kind&gt;</code> and <code>kubectl get &lt;kind&gt; -o yaml</code> without a version now return <code>apiVersion: actions-gateway.com/v2</code>.
-An <code>EgressProxy</code> that still names <code>CiliumFQDN</code> or <code>CalicoFQDN</code> reads at <code>v2</code> as <code>egressPolicyMode: FQDN</code>, with the alias in the annotation <code>conversion.actions-gateway.com/egress-policy-mode</code>.
+<p><strong>What you will see.</strong> The apiserver prefers a GA version, so <code>kubectl get &lt;kind&gt;</code> and <code>kubectl get &lt;kind&gt; -o yaml</code> without a version now return <code>apiVersion: actions-gateway.com/v2</code>.</p>
+<p>An <code>EgressProxy</code> that still names <code>CiliumFQDN</code> or <code>CalicoFQDN</code> reads at <code>v2</code> as <code>egressPolicyMode: FQDN</code>, with the alias in the annotation <code>conversion.actions-gateway.com/egress-policy-mode</code>.
 The stored object keeps the alias, and so does the pool: writing the <code>v2</code> view back with the annotation in place restores it.
 Deleting the annotation, or setting another mode, at <code>v2</code> migrates the pool off the alias.
 So does replacing the whole object with a <code>v2</code> manifest that lacks the annotation, as <code>kubectl replace</code> or a GitOps tool that replaces objects does, with no warning; migrate such a pool deliberately first.
@@ -7895,9 +7903,9 @@ The GMC's <code>resourcequotas</code> write RBAC has been dropped (least privile
 The rationale: a tenant-set quota is no real cap (the tenant could raise it in their own CR) and it fought GitOps and tenant-operator stacks (Capsule, HNC, vCluster, kiosk) that already own namespaces and quotas.</p>
 <p><strong>What you must do before (or as part of) the upgrade:</strong></p>
 <ol>
-<li><strong>Provision a platform-managed <code>ResourceQuota</code> in each tenant namespace</strong> <em>before</em> the new GMC takes over — the gateway no longer creates one, so a namespace with no quota becomes uncapped.
-   For each tenant that relied on <code>spec.namespaceQuota</code>, read the current values and create a standalone <code>ResourceQuota</code>:</li>
-</ol>
+<li>
+<p><strong>Provision a platform-managed <code>ResourceQuota</code> in each tenant namespace</strong> <em>before</em> the new GMC takes over — the gateway no longer creates one, so a namespace with no quota becomes uncapped.
+   For each tenant that relied on <code>spec.namespaceQuota</code>, read the current values and create a standalone <code>ResourceQuota</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-61-1" name="__codelineno-61-1" href="#__codelineno-61-1"></a><span class="c1"># Inspect the GAG-managed quota the old GMC created (named "actions-gateway")</span>
 <a id="__codelineno-61-2" name="__codelineno-61-2" href="#__codelineno-61-2"></a>kubectl<span class="w"> </span>get<span class="w"> </span>resourcequota<span class="w"> </span>actions-gateway<span class="w"> </span>-n<span class="w"> </span>&lt;tenant-namespace&gt;<span class="w"> </span>-o<span class="w"> </span>yaml
 </code></pre></div>
@@ -7912,17 +7920,19 @@ The rationale: a tenant-set quota is no real cap (the tenant could raise it in t
 <a id="__codelineno-62-9" name="__codelineno-62-9" href="#__codelineno-62-9"></a><span class="w">    </span><span class="nt">requests.memory</span><span class="p">:</span><span class="w"> </span><span class="s">"40Gi"</span>
 <a id="__codelineno-62-10" name="__codelineno-62-10" href="#__codelineno-62-10"></a><span class="w">    </span><span class="nt">pods</span><span class="p">:</span><span class="w"> </span><span class="s">"50"</span>
 </code></pre></div>
-<ol>
-<li><strong>Adopt or replace the orphaned GAG-created quota.</strong> A <code>ResourceQuota</code> the old GMC created carries an <code>ownerReference</code> to the <code>ActionsGateway</code> CR, so it would be garbage-collected if the CR were ever deleted.
-   Either adopt it by stripping that ownerReference (so it survives independently), or delete it and recreate a platform-managed one as in step 1:</li>
-</ol>
+</li>
+<li>
+<p><strong>Adopt or replace the orphaned GAG-created quota.</strong> A <code>ResourceQuota</code> the old GMC created carries an <code>ownerReference</code> to the <code>ActionsGateway</code> CR, so it would be garbage-collected if the CR were ever deleted.
+   Either adopt it by stripping that ownerReference (so it survives independently), or delete it and recreate a platform-managed one as in step 1:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-63-1" name="__codelineno-63-1" href="#__codelineno-63-1"></a><span class="c1"># Adopt: drop the ownerReference so the quota is no longer GC-tied to the CR</span>
 <a id="__codelineno-63-2" name="__codelineno-63-2" href="#__codelineno-63-2"></a>kubectl<span class="w"> </span>patch<span class="w"> </span>resourcequota<span class="w"> </span>actions-gateway<span class="w"> </span>-n<span class="w"> </span>&lt;tenant-namespace&gt;<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-63-3" name="__codelineno-63-3" href="#__codelineno-63-3"></a><span class="w">  </span>--type<span class="o">=</span>json<span class="w"> </span>-p<span class="o">=</span><span class="s1">'[{"op":"remove","path":"/metadata/ownerReferences"}]'</span>
 </code></pre></div>
-<ol>
-<li><strong>Drop <code>namespaceQuota</code> from your <code>ActionsGateway</code> manifests / GitOps.</strong> On upgrade the CRD's structural-schema pruning silently drops the now-unknown field from stored and re-applied CRs — applying a manifest that still sets <code>namespaceQuota</code> is <strong>not rejected</strong>, the field is just ignored.
-   Remove it from source so intent stays clear.</li>
+</li>
+<li>
+<p><strong>Drop <code>namespaceQuota</code> from your <code>ActionsGateway</code> manifests / GitOps.</strong> On upgrade the CRD's structural-schema pruning silently drops the now-unknown field from stored and re-applied CRs — applying a manifest that still sets <code>namespaceQuota</code> is <strong>not rejected</strong>, the field is just ignored.
+   Remove it from source so intent stays clear.</p>
+</li>
 </ol>
 <h3 id="breaking-prioritytiers-priorityclasses-now-require-a-platform-allowlist-per-tier-preemptionpolicy-removed">BREAKING: <code>priorityTiers</code> PriorityClasses now require a platform allowlist; per-tier <code>preemptionPolicy</code> removed<a class="headerlink" href="#breaking-prioritytiers-priorityclasses-now-require-a-platform-allowlist-per-tier-preemptionpolicy-removed" title="Permanent link">&para;</a></h3>
 <p><strong>Two breaking CRD/admission changes, made pre-1.0 (Q132).</strong> Both concern <code>spec.runnerGroups[].priorityTiers</code>:</p>
@@ -8017,14 +8027,16 @@ Under v2 the AGC is named per gateway as <code>&lt;gateway&gt;-agc</code>, so th
 After upgrading the GMC:</p>
 <ol>
 <li>The GMC creates a new <code>actions-gateway-controller</code> Deployment in each tenant namespace.</li>
-<li>The old <code>actions-gateway-agc</code> Deployment is left <strong>orphaned</strong> (still running but no longer managed).
-   Remove it manually per tenant:</li>
-</ol>
+<li>
+<p>The old <code>actions-gateway-agc</code> Deployment is left <strong>orphaned</strong> (still running but no longer managed).
+   Remove it manually per tenant:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-68-1" name="__codelineno-68-1" href="#__codelineno-68-1"></a>kubectl<span class="w"> </span>delete<span class="w"> </span>deploy<span class="w"> </span>actions-gateway-agc<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;
 </code></pre></div>
-<ol>
-<li>Pods labelled <code>app=actions-gateway-agc</code> become <code>app=actions-gateway-controller</code>, which is v1's fixed label; on v2 the same label carries <code>&lt;gateway&gt;-agc</code> instead.
-   Update any Prometheus alerts, Grafana dashboards, or PodMonitor selectors that reference the old label before upgrading, and prefer <code>app.kubernetes.io/name=actions-gateway-controller</code> where the selector has to survive the move to v2 as well.</li>
+</li>
+<li>
+<p>Pods labelled <code>app=actions-gateway-agc</code> become <code>app=actions-gateway-controller</code>, which is v1's fixed label; on v2 the same label carries <code>&lt;gateway&gt;-agc</code> instead.
+   Update any Prometheus alerts, Grafana dashboards, or PodMonitor selectors that reference the old label before upgrading, and prefer <code>app.kubernetes.io/name=actions-gateway-controller</code> where the selector has to survive the move to v2 as well.</p>
+</li>
 </ol>
 <h3 id="gmc-manager-networkpolicy-is-now-enabled-by-default">GMC manager NetworkPolicy is now enabled by default<a class="headerlink" href="#gmc-manager-networkpolicy-is-now-enabled-by-default" title="Permanent link">&para;</a></h3>
 <p>The default install ships the GMC manager NetworkPolicy enabled (<code>networkPolicy.enabled=true</code>).
@@ -8147,23 +8159,27 @@ Pin <code>--version 2.1.0</code>; copy the image digests from the <a href="https
 </code></pre></div>
 <p>The following upgrade-time behaviors are specific to this chart:</p>
 <ul>
-<li><strong>Use <code>--reset-then-reuse-values</code>, not <code>--reuse-values</code>.</strong> <code>--reuse-values</code> replays the <em>old</em> release's values over the <em>old</em> chart's defaults, so any values key introduced after your release was created is simply absent — and a template reading a field under it fails the render with an opaque Go error naming a file you did not touch:</li>
-</ul>
+<li>
+<p><strong>Use <code>--reset-then-reuse-values</code>, not <code>--reuse-values</code>.</strong> <code>--reuse-values</code> replays the <em>old</em> release's values over the <em>old</em> chart's defaults, so any values key introduced after your release was created is simply absent — and a template reading a field under it fails the render with an opaque Go error naming a file you did not touch:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-71-1" name="__codelineno-71-1" href="#__codelineno-71-1"></a>Error: UPGRADE FAILED: actions-gateway/templates/vpa.yaml:1:14
 <a id="__codelineno-71-2" name="__codelineno-71-2" href="#__codelineno-71-2"></a>  executing "actions-gateway/templates/vpa.yaml" at &lt;.Values.vpa.enabled&gt;:
 <a id="__codelineno-71-3" name="__codelineno-71-3" href="#__codelineno-71-3"></a>    nil pointer evaluating interface {}.enabled
 </code></pre></div>
 <p><code>--reset-then-reuse-values</code> (Helm ≥ 3.14) starts from the <em>new</em> chart's defaults and layers your release's values on top, so new keys get their intended defaults and everything you set is preserved.
-  It is the correct flag for every upgrade of this chart, not just ones that hit the error.</p>
+It is the correct flag for every upgrade of this chart, not just ones that hit the error.</p>
 <p>The chart deliberately does <strong>not</strong> paper over this by making templates tolerate a missing block.
-  A missing block would then render as "unset", and for a security-relevant key — <code>admissionPolicy</code>, <code>networkPolicy</code> — that silently disables a guard on upgrade.
-  Failing the render loudly is the safe direction; reaching for the right flag is the fix.
-  See the <a href="../troubleshooting/#helm-upgrade-fails-with-nil-pointer-evaluating-interface-field">troubleshooting runbook</a>.
-- <strong>All four image digests are required at render time.</strong> Both <code>helm install</code> and <code>helm upgrade</code> fail with <code>&lt;image&gt;.image must be pinned by digest …</code> (naming <code>gmc</code>/<code>agc</code>/<code>proxy</code>/<code>wrapper</code>) when the release values carry no digest for one of the four — e.g. a values file that omits it, or <code>--reset-values</code>.
+A missing block would then render as "unset", and for a security-relevant key — <code>admissionPolicy</code>, <code>networkPolicy</code> — that silently disables a guard on upgrade.
+Failing the render loudly is the safe direction; reaching for the right flag is the fix.
+See the <a href="../troubleshooting/#helm-upgrade-fails-with-nil-pointer-evaluating-interface-field">troubleshooting runbook</a>.</p>
+</li>
+<li>
+<p><strong>All four image digests are required at render time.</strong> Both <code>helm install</code> and <code>helm upgrade</code> fail with <code>&lt;image&gt;.image must be pinned by digest …</code> (naming <code>gmc</code>/<code>agc</code>/<code>proxy</code>/<code>wrapper</code>) when the release values carry no digest for one of the four — e.g. a values file that omits it, or <code>--reset-values</code>.
   <code>--reset-then-reuse-values</code> and <code>--reuse-values</code> both carry the previously pinned digests forward; pass <code>--set &lt;image&gt;.image.digest=sha256:&lt;new&gt;</code> for each image you are moving to the new release's build.
   See the <a href="../troubleshooting/#helm-render-fails-gmcimage-must-be-pinned-by-digest">troubleshooting runbook</a>.
-  Dev/test only: <code>allowFloatingImageTags=true</code> opts out.
-- <strong>Helm never upgrades this chart's one CRD, so apply the chart's CRDs every time.</strong> The <code>PriorityClassAllowlist</code> CRD cannot ship as a template: the same release <em>creates</em> a <code>PriorityClassAllowlist</code> object, and Helm resolves REST mappings for the whole manifest before applying any of it, so a CR whose CRD is a template in the same release fails outright.
+  Dev/test only: <code>allowFloatingImageTags=true</code> opts out.</p>
+</li>
+<li>
+<p><strong>Helm never upgrades this chart's one CRD, so apply the chart's CRDs every time.</strong> The <code>PriorityClassAllowlist</code> CRD cannot ship as a template: the same release <em>creates</em> a <code>PriorityClassAllowlist</code> object, and Helm resolves REST mappings for the whole manifest before applying any of it, so a CR whose CRD is a template in the same release fails outright.
   It therefore ships in the chart-root <code>crds/</code> directory — which Helm installs on <code>helm install</code> <strong>only, never on upgrade</strong>.
   The tenant CRDs are not in this chart: they ship in <code>actions-gateway-crds-v2</code>, applied with <code>kubectl apply --server-side</code>.</p>
 <p>Rather than make that a conditional "did your release predate X?" step, the upgrade command above applies the chart's CRDs unconditionally:</p>
@@ -8172,31 +8188,39 @@ Pin <code>--version 2.1.0</code>; copy the image digests from the <a href="https
 <a id="__codelineno-72-3" name="__codelineno-72-3" href="#__codelineno-72-3"></a>helm<span class="w"> </span>show<span class="w"> </span>crds<span class="w"> </span>gag-chart-&lt;new-chart-version&gt;/actions-gateway<span class="w"> </span><span class="p">|</span><span class="w"> </span>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>-
 </code></pre></div>
 <p>It is idempotent (a no-op when nothing changed), needs no local checkout, and reads the CRDs from the exact chart version you are upgrading to — so it stays correct for any future schema change without a release-note callout to remember.
-  The one exception is 1.x to <code>v2.0.0</code>, where <a href="#action-required-at-v200-apply-the-crds-with-the-upgrade-because-the-agcs-watch-depends-on-them">it goes after the upgrade</a>.
-  The chart also preflights the CRD's presence and fails with this command if you skip it, so a missed step costs you a re-run, not a broken cluster.
-- <strong>The webhook cert path depends on <code>certManager.enabled</code>.</strong> With the default <code>certManager.enabled=true</code>, cert-manager issues and rotates the serving cert; nothing to do on upgrade.
+The one exception is 1.x to <code>v2.0.0</code>, where <a href="#action-required-at-v200-apply-the-crds-with-the-upgrade-because-the-agcs-watch-depends-on-them">it goes after the upgrade</a>.
+The chart also preflights the CRD's presence and fails with this command if you skip it, so a missed step costs you a re-run, not a broken cluster.</p>
+</li>
+<li>
+<p><strong>The webhook cert path depends on <code>certManager.enabled</code>.</strong> With the default <code>certManager.enabled=true</code>, cert-manager issues and rotates the serving cert; nothing to do on upgrade.
   With <code>certManager.enabled=false</code>, the chart generates a self-signed serving cert and wires the webhook <code>caBundle</code> itself.
   On an in-place <code>helm upgrade</code> the chart <strong>reuses the existing <code>webhook-server-cert</code> Secret</strong> (it looks the Secret up), so the cert does not rotate; it only regenerates if that Secret is missing (a fresh install, or after you delete it to force rotation).
-  A <code>helm template</code> (no cluster) cannot look the Secret up and therefore renders a fresh cert each time — expected for offline rendering only.
-- <strong><code>priorityClassAllowlist.configMapName</code> is removed (Q492) — a breaking values change.</strong> The PriorityClass allowlist moved from a watched ConfigMap to the cluster-scoped <code>PriorityClassAllowlist</code> CR, which is now both the GMC's dynamic source and the guard policy's <code>paramKind</code>.
+  A <code>helm template</code> (no cluster) cannot look the Secret up and therefore renders a fresh cert each time — expected for offline rendering only.</p>
+</li>
+<li><strong><code>priorityClassAllowlist.configMapName</code> is removed (Q492) — a breaking values change.</strong> The PriorityClass allowlist moved from a watched ConfigMap to the cluster-scoped <code>PriorityClassAllowlist</code> CR, which is now both the GMC's dynamic source and the guard policy's <code>paramKind</code>.
   A release that sets the old key fails the render with a migration message; every other release needs no values change, because the chart renders the new object from the <code>allowedPriorityClasses</code> it already rendered the ConfigMap from.
   Full steps: <a href="#priorityclass-allowlist-configmap-to-cr">PriorityClass allowlist: ConfigMap to CR</a> below.
-  (The CRD itself is covered by the apply step above, like any other chart-root CRD.)
-- <strong><code>allowedInfraPriorityClasses</code> is new (Q298) and needs no upgrade action unless you set it.</strong> The <code>PriorityClassAllowlist</code> CR gained a second list, so the infra PriorityClass allowlist can be grown without a GMC restart like the worker one.
+  (The CRD itself is covered by the apply step above, like any other chart-root CRD.)</li>
+<li><strong><code>allowedInfraPriorityClasses</code> is new (Q298) and needs no upgrade action unless you set it.</strong> The <code>PriorityClassAllowlist</code> CR gained a second list, so the infra PriorityClass allowlist can be grown without a GMC restart like the worker one.
   The chart renders the key only when the value is non-empty, so an upgrade that has not adopted it applies cleanly against the CRD your <em>current</em> release installed — no ordering requirement.
   If you do set it, apply the chart's CRDs first (the step above): a field the stored CRD does not declare fails server-side apply <strong>midway</strong> through the upgrade, so the chart preflights it and fails at render with the same command instead.
-  This is a stale <em>schema</em>, not a missing kind, which the older CRD-presence preflight cannot see.
-- <strong>A hand-patched release blocks the next <code>helm upgrade</code>.</strong> Helm 4 applies server-side, so a field owned by a different field manager is a hard conflict rather than a silent overwrite.
+  This is a stale <em>schema</em>, not a missing kind, which the older CRD-presence preflight cannot see.</li>
+<li>
+<p><strong>A hand-patched release blocks the next <code>helm upgrade</code>.</strong> Helm 4 applies server-side, so a field owned by a different field manager is a hard conflict rather than a silent overwrite.
   If you have <code>kubectl patch</code>ed or <code>kubectl edit</code>ed a chart-owned object — the GMC Deployment's container <code>args</code> is the usual one — the next upgrade fails outright:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-73-1" name="__codelineno-73-1" href="#__codelineno-73-1"></a>Error: UPGRADE FAILED: conflict occurred while applying object gmc-system/gmc-controller-manager
 <a id="__codelineno-73-2" name="__codelineno-73-2" href="#__codelineno-73-2"></a>apps/v1, Kind=Deployment: Apply failed with 1 conflict: conflict with "kubectl-patch" using
 <a id="__codelineno-73-3" name="__codelineno-73-3" href="#__codelineno-73-3"></a>apps/v1: .spec.template.spec.containers[name="manager"].args
 </code></pre></div>
 <p>Re-run the upgrade with <code>--force-conflicts</code> to hand the field back to Helm — your manual edit is reverted, which is the point of the flag.
-  The durable fix is to express the change in chart values so it survives every upgrade instead of being reapplied by hand.
-  Do <strong>not</strong> reach for <code>--force-replace</code>: it replaces objects wholesale and is destructive.
-- <strong>The <code>namespace-psa-guard</code> and <code>gmc-tenant-resource-guard</code> bindings deny by default.</strong> If you are upgrading a cluster whose existing tenant namespaces are not yet labeled <code>actions-gateway.com/tenant=managed</code>, label them <strong>before</strong> the upgrade (see the migration note above), or the GMC's namespace patches <em>and all tenant-resource writes</em> will be denied.
+The durable fix is to express the change in chart values so it survives every upgrade instead of being reapplied by hand.
+Do <strong>not</strong> reach for <code>--force-replace</code>: it replaces objects wholesale and is destructive.</p>
+</li>
+<li>
+<p><strong>The <code>namespace-psa-guard</code> and <code>gmc-tenant-resource-guard</code> bindings deny by default.</strong> If you are upgrading a cluster whose existing tenant namespaces are not yet labeled <code>actions-gateway.com/tenant=managed</code>, label them <strong>before</strong> the upgrade (see the migration note above), or the GMC's namespace patches <em>and all tenant-resource writes</em> will be denied.
   To stage the rollout you can temporarily set both bindings to <code>Audit</code> by editing <code>validationActions</code> on each <code>ValidatingAdmissionPolicyBinding</code>, then flip them back to <code>Deny</code> once the labels are in place.</p>
+</li>
+</ul>
 <h3 id="priorityclass-allowlist-configmap-to-cr">PriorityClass allowlist: ConfigMap to CR<a class="headerlink" href="#priorityclass-allowlist-configmap-to-cr" title="Permanent link">&para;</a></h3>
 <p><strong>Who this affects:</strong> everyone, for step 1 — which is now simply part of every upgrade of this chart, not a one-off.
 Step 2 additionally applies if you set <code>priorityClassAllowlist.configMapName</code>.</p>
@@ -8340,8 +8364,8 @@ Helm also prunes old revisions, so one too old fails with <code>release has no 1
 On the restored CRDs it logged <code>field label not supported</code> on each watch retry, kept its session, and took a job queued in the gap.
 A <code>RunnerSet</code> edited in the gap was admitted and left unreconciled, with <code>Ready</code> still reporting the old generation, until the <code>v1.10.0</code> AGC took over; that AGC then reconciled it through the restored conversion webhook and had a session within 30 seconds.
 An AGC pod restarted in the gap reads <code>Ready</code>, holds no session, and exits after about two minutes, as <a href="#action-required-at-v200-apply-the-crds-with-the-upgrade-because-the-agcs-watch-depends-on-them">the upgrade note</a> describes.
-Keep this gap short as well; the chart-first order was not measured for a rollback.
-Between the applies and the rollback, a read at <code>v2alpha1</code> or <code>v2beta1</code> fails because a <code>v2.0.0</code> GMC has no conversion endpoint, and a write at <code>v2beta1</code> is denied with <code>failed to convert object version</code>:</p>
+Keep this gap short as well; the chart-first order was not measured for a rollback.</p>
+<p>Between the applies and the rollback, a read at <code>v2alpha1</code> or <code>v2beta1</code> fails because a <code>v2.0.0</code> GMC has no conversion endpoint, and a write at <code>v2beta1</code> is denied with <code>failed to convert object version</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-87-1" name="__codelineno-87-1" href="#__codelineno-87-1"></a>Error from server: conversion webhook for actions-gateway.com/v2, Kind=RunnerTemplate failed: the server could not find the requested resource
 </code></pre></div>
 <p>Measured on kind with Kubernetes 1.36.1 and cert-manager v1.20.2, rolling back to the <code>v1.10.0</code> chart with no restart: every command exited 0, two <code>v1.10.0</code> pods were Ready, reads at all three versions returned a <code>RunnerTemplate</code> stored at <code>v2</code>, and the guard denied an off-allowlist write.</p>

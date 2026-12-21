@@ -3396,18 +3396,18 @@ On a fresh install this resolves itself; on an existing cluster, install the CRD
 <ul>
 <li><strong>Without them, nothing reconciles.</strong> The GMC <strong>detects the v2 CRDs at startup</strong>: when they are absent it logs a single info line — <code>actions-gateway.com/v2 CRDs not installed; v2 controllers disabled</code> — and starts no tenant controller or IP-range refresh pass.
   A per-tenant AGC exits at startup with an error naming the missing <code>RunnerSet</code> CRD.</li>
-<li><strong>Apply them server-side</strong> — do <strong>not</strong> <code>helm install</code> the chart.
+<li>
+<p><strong>Apply them server-side</strong> — do <strong>not</strong> <code>helm install</code> the chart.
   The two <code>RunnerTemplate</code> CRDs each embed a full <code>PodTemplateSpec</code>, so the rendered chart (~2.5 MB) exceeds the 1 MiB Helm release-Secret limit and <code>helm install</code> cannot store it.
   Applying the CRDs server-side is the <strong>supported, deliberate install/upgrade path</strong>, not a stopgap (see below for why, and the <a href="../../design/appendix-h-v2-api-decomposition/#h132-installupgrade-lifecycle--apply-render-not-helm-install-q276">design decision</a> for the rejected alternatives).
-  Two equivalent ways:</li>
-</ul>
+  Two equivalent ways:</p>
 <p><strong>Default namespace (<code>gmc-system</code>), no helm — simplest for a manual install.</strong> Every release attaches a pre-rendered, cosign-signed <code>actions-gateway-crds-v2.yaml</code> to its <a href="https://github.com/actions-gateway/github-actions-gateway/releases">GitHub Release</a>.
-  Apply it straight from the release URL (pin <code>vX.Y.Z</code> to the GMC image's release):</p>
+Apply it straight from the release URL (pin <code>vX.Y.Z</code> to the GMC image's release):</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>kubectl<span class="w"> </span>apply<span class="w"> </span>--server-side<span class="w"> </span>-f<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span>https://github.com/actions-gateway/github-actions-gateway/releases/download/vX.Y.Z/actions-gateway-crds-v2.yaml
 </code></pre></div>
 <p>Optionally verify the asset's keyless signature first (no key material — the same Fulcio/Rekor identity that signs the images and charts).
-  Download the manifest and its <code>.cosign.bundle</code> from the same release, then:</p>
+Download the manifest and its <code>.cosign.bundle</code> from the same release, then:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>cosign<span class="w"> </span>verify-blob<span class="w"> </span>--bundle<span class="w"> </span>actions-gateway-crds-v2.yaml.cosign.bundle<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">  </span>--certificate-identity-regexp<span class="w"> </span><span class="s1">'^https://github.com/actions-gateway/github-actions-gateway/\.github/workflows/publish\.yml@refs/tags/v.*$'</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">  </span>--certificate-oidc-issuer<span class="w"> </span>https://token.actions.githubusercontent.com<span class="w"> </span><span class="se">\</span>
@@ -3420,20 +3420,22 @@ On a fresh install this resolves itself; on an existing cluster, install the CRD
 <a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>kubectl<span class="w"> </span>apply<span class="w"> </span>--server-side<span class="w"> </span>-f<span class="w"> </span>-
 </code></pre></div>
 <p><strong>Why apply-render and not <code>helm install</code>.</strong> Server-side apply is declarative and idempotent, so install and upgrade are the <em>same</em> command; it also clears kubectl's 256 KB client-side-apply annotation ceiling, which each ~1.16 MB <code>RunnerTemplate</code> CRD exceeds on its own.
-  This is the mainstream practice for large CRDs (cert-manager, Crossplane, Istio, Gateway API all apply their CRDs out-of-band).
-  The properties it forgoes — <code>helm rollback</code>, <code>helm uninstall</code> cleanup — are ones you should not use on CRDs anyway: rolling a schema backward can strand stored objects, and a cascading CRD delete removes every custom resource with it.</p>
+This is the mainstream practice for large CRDs (cert-manager, Crossplane, Istio, Gateway API all apply their CRDs out-of-band).
+The properties it forgoes — <code>helm rollback</code>, <code>helm uninstall</code> cleanup — are ones you should not use on CRDs anyway: rolling a schema backward can strand stored objects, and a cascading CRD delete removes every custom resource with it.</p>
 <p><strong>Upgrade.</strong> Re-apply the newer release the same way you installed — either <code>kubectl apply --server-side -f …/releases/download/vX.Y.Z/actions-gateway-crds-v2.yaml</code> with the newer tag, or re-run the <code>helm template … | kubectl apply --server-side</code> render with the newer chart (<code>--version &lt;x.y.z&gt;</code> for a pinned OCI ref).
-  Server-side apply merges the new schema in place, so an additive field change needs no other step.
-  From 1.x to <code>v2.0.0</code>, <a href="../upgrade/#action-required-at-v200-remove-the-crds-conversion-webhook-before-applying-them">remove the conversion webhook first</a>, or the apply is refused.
-  Re-apply on <strong>every</strong> GMC upgrade, not only when you want a new field: the GMC checks the installed schema at startup and refuses to start when a CRD no longer declares a field that bounds tenant access, because a structural schema prunes such a field on write with no error (<a href="../troubleshooting/#gmc-exits-at-startup-an-installed-crd-schema-is-older-than-the-gmc">troubleshooting.md</a>).</p>
+Server-side apply merges the new schema in place, so an additive field change needs no other step.
+From 1.x to <code>v2.0.0</code>, <a href="../upgrade/#action-required-at-v200-remove-the-crds-conversion-webhook-before-applying-them">remove the conversion webhook first</a>, or the apply is refused.
+Re-apply on <strong>every</strong> GMC upgrade, not only when you want a new field: the GMC checks the installed schema at startup and refuses to start when a CRD no longer declares a field that bounds tenant access, because a structural schema prunes such a field on write with no error (<a href="../troubleshooting/#gmc-exits-at-startup-an-installed-crd-schema-is-older-than-the-gmc">troubleshooting.md</a>).</p>
 <p><strong>Rollback.</strong> Re-apply the render of the <em>previous</em> chart version the same way.
-  From <code>v2.0.0</code> back to 1.x that takes <code>--force-conflicts</code>, and it <a href="../upgrade/#gmc-rollback">goes ahead of rolling back the chart</a>, along with the 1.x chart's own chart-root CRD.
-  Treat this as a deliberate migration, not a casual undo: if the newer version added a served or storage version, or a field that existing objects now populate, rolling back can reject or truncate stored resources.
-  Prefer rolling <em>forward</em> with a corrected chart.</p>
+From <code>v2.0.0</code> back to 1.x that takes <code>--force-conflicts</code>, and it <a href="../upgrade/#gmc-rollback">goes ahead of rolling back the chart</a>, along with the 1.x chart's own chart-root CRD.
+Treat this as a deliberate migration, not a casual undo: if the newer version added a served or storage version, or a field that existing objects now populate, rolling back can reject or truncate stored resources.
+Prefer rolling <em>forward</em> with a corrected chart.</p>
 <p><strong>Uninstall.</strong> There is no Helm release to <code>helm uninstall</code>; remove the CRDs explicitly and only when you intend to — deleting a CRD <strong>cascades to every custom resource of that kind</strong> (<code>kubectl delete -f &lt;(helm template actions-gateway-crds-v2 … )</code>).
-  The templates carry <code>helm.sh/resource-policy: keep</code>, so a GitOps tool that fronts this chart with a real Helm release will not prune the CRDs on its own uninstall.</p>
+The templates carry <code>helm.sh/resource-policy: keep</code>, so a GitOps tool that fronts this chart with a real Helm release will not prune the CRDs on its own uninstall.</p>
 <p>Detection happens once at GMC startup, so <strong>after installing the CRDs into a running v1-only cluster, restart the GMC</strong> (<code>kubectl rollout restart deploy -n gmc-system gmc-controller-manager</code>) to enable the v2 controllers.
-  On startup the GMC logs <code>actions-gateway.com/v2 CRDs detected; enabling v2 controllers</code>.</p>
+On startup the GMC logs <code>actions-gateway.com/v2 CRDs detected; enabling v2 controllers</code>.</p>
+</li>
+</ul>
 <p>See <a href="../../getting-started/#4-create-your-gateway-and-runner-set">getting-started.md § the v2 API</a> for what v2 adds, and <a href="../../getting-started/#1-deploy-the-gmc">§1 Deploy the GMC</a> for the v2 CRD chart install and the Kubernetes version requirements.</p>
 <hr />
 <h2 id="key-values-an-operator-sets">Key values an operator sets<a class="headerlink" href="#key-values-an-operator-sets" title="Permanent link">&para;</a></h2>

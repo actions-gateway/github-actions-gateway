@@ -3211,17 +3211,17 @@ Capturing the owned children too is fine — they make the backup a useful point
 <p><strong>Inputs and top-level CRs, skipping owned children.</strong> Restore the tenant namespace, but <strong>exclude everything the GMC owns</strong> and let the controllers rebuild it.
    The owned children all carry <code>app.kubernetes.io/managed-by=actions-gateway-gmc</code>; the operator inputs and the top-level CRs do not.
    A single label selector expresses exactly that:</p>
-</li>
-</ol>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>velero<span class="w"> </span>restore<span class="w"> </span>create<span class="w"> </span>gag-restore-&lt;namespace&gt;<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span>--from-backup<span class="w"> </span>gag-tenant-&lt;namespace&gt;<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">  </span>--selector<span class="w"> </span><span class="s1">'app.kubernetes.io/managed-by notin (actions-gateway-gmc)'</span>
 </code></pre></div>
 <p>This restores the <code>Namespace</code>, the <code>ResourceQuota</code>, the GitHub App credential <code>Secret</code>, the <code>ActionsGateway</code> CR, and any <code>EgressProxy</code> CR — and <strong>nothing else</strong>.</p>
-<ol>
-<li><strong>Let the controllers reconcile.</strong> Once the CRs land, the GMC re-provisions every owned child within ~30 seconds and <strong>regenerates the metrics TLS Secrets fresh</strong> (new key material — exactly as in a normal re-apply).
+</li>
+<li>
+<p><strong>Let the controllers reconcile.</strong> Once the CRs land, the GMC re-provisions every owned child within ~30 seconds and <strong>regenerates the metrics TLS Secrets fresh</strong> (new key material — exactly as in a normal re-apply).
    The cluster-scoped <code>ClusterRoleBinding</code> the AGC needs is recreated by the GMC's reconcile, not by Velero.
-   <code>RunnerSet</code>s that target the gateway re-bind automatically.</li>
+   <code>RunnerSet</code>s that target the gateway re-bind automatically.</p>
+</li>
 </ol>
 <blockquote>
 <p><strong>Ordering within step 2 is handled for you.</strong> Velero restores the <code>Namespace</code> and <code>Secret</code> before the CRs (namespaces and secrets also precede custom resources in the default priority list), so the gateway does not transiently report <code>CredentialUnavailable</code>.

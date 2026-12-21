@@ -3287,20 +3287,24 @@ The template stays authoritative unless you opt in.</p>
   Declaring just one of the two is fine — the other keeps the template's ask.</li>
 <li><strong>History-based profiles fall back to <code>Static</code> until confident</strong> — <code>Binpack</code> and <code>Throughput</code> apply only once <em>every</em> template container has a recommendation with ≥20 sampled jobs (whole-pod, so QoS stays predictable).
   <code>status.sizingProfileState</code> reports which side you're on: <code>Active</code> (derived values applied) or <code>AwaitingSamples</code> (template values, history accumulating).</li>
-<li><strong>Clamps</strong> — <code>minRequests</code>/<code>maxRequests</code> bound every derived request, and <code>Throughput</code>'s derived memory limit, so a skewed history (one pathological job) cannot push pods beyond an operator-set envelope.
+<li>
+<p><strong>Clamps</strong> — <code>minRequests</code>/<code>maxRequests</code> bound every derived request, and <code>Throughput</code>'s derived memory limit, so a skewed history (one pathological job) cannot push pods beyond an operator-set envelope.
   The limit needs the bound most: it follows a peak the jobs control, so without <code>maxRequests.memory</code> a job held near its limit raises the next one by the headroom factor each generation (Q1327).
   A derived limit is also held to the template's pod-level <code>spec.resources.limits</code>, which the API server requires every container's limit to be at or below (Q1402).
   Size the ceiling against the namespace <code>ResourceQuota</code> and any <code>LimitRange</code>: derived values are still subject to both at admission, and the existing <code>WorkerQuota*</code> conditions and quota retries surface a conflict at runtime.
-  An admission mutation that cancels <code>Throughput</code> rejects nothing, so it gets its own condition — <a href="#when-something-re-injects-the-cpu-limit-throughput-removes"><code>SizingProfileOverridden</code></a>.</li>
-</ul>
+  An admission mutation that cancels <code>Throughput</code> rejects nothing, so it gets its own condition — <a href="#when-something-re-injects-the-cpu-limit-throughput-removes"><code>SizingProfileOverridden</code></a>.</p>
 <blockquote>
 <p><strong>Set <code>maxRequests</code> before enabling <code>Binpack</code> <em>or</em> <code>Throughput</code> on a shape whose measured peak approaches node allocatable.</strong> Both derive <code>requests</code> from the observed history, and a derived request above a node's allocatable CPU is simply unschedulable: every worker pod sits <code>Pending</code> and no job runs.
 This is not hypothetical — on the project's own dogfood tenant a measured CPU peak of ~3750m derived a <strong>request of 3800m</strong> against an <code>e2-standard-4</code>'s ~3.4 vCPU allocatable, so either profile without <code>maxRequests: {cpu: "3"}</code> would have wedged the pool.
 <strong><code>Throughput</code> is not exempt because it drops the CPU <em>limit</em>:</strong> scheduling is decided by the <em>request</em>, so the clamp matters exactly as much — and it is the derived request, not the peak, you size against allocatable, since the request is the p95 rounded up and can land above the peak.
 The failure is silent until pods stop scheduling, so clamp first, then enable.
-<code>WorkersUnschedulable</code> is the condition that fires if you get it wrong.
-- <strong>Drift reporting steps aside</strong> — while a profile is <code>Active</code>, the <code>SizingDrift</code> condition reports <code>False/SizingProfileActive</code> (pods no longer run the template ask, so judging it would mislead).</p>
+<code>WorkersUnschedulable</code> is the condition that fires if you get it wrong.</p>
 </blockquote>
+</li>
+<li>
+<p><strong>Drift reporting steps aside</strong> — while a profile is <code>Active</code>, the <code>SizingDrift</code> condition reports <code>False/SizingProfileActive</code> (pods no longer run the template ask, so judging it would mislead).</p>
+</li>
+</ul>
 <h3 id="when-a-job-runs-out-of-memory">When a job runs out of memory<a class="headerlink" href="#when-a-job-runs-out-of-memory" title="Permanent link">&para;</a></h3>
 <p>A job killed at its memory limit is normally the job's to fix: a re-run gets the same limit and is killed the same way.
 Under <code>Binpack</code> and <code>Throughput</code> the AGC chose that limit, so on a scale-set <code>RunnerSet</code> it re-runs a job killed for memory with a higher one (Q1183).

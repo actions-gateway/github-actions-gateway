@@ -3994,47 +3994,55 @@ Each of them found something real in the 1.5 cycle, and each found it <em>after<
 <p>Record the verdict in the release's plan doc as with the other pre-flight steps, and file what it turns up as gating rows.
 In 1.5 the answers arrived after <code>rc.1</code> had been cut, published and validated, and superseded it.</p>
 <ul>
-<li><code>main</code> is green: every required gate passing on the commit you are about to tag.</li>
-</ul>
+<li>
+<p><code>main</code> is green: every required gate passing on the commit you are about to tag.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>scripts/release/check-gates-green.sh<span class="w"> </span>origin/main
 </code></pre></div>
 <p>It asks by commit across every lane, because <code>gh run list --branch main</code> hides merge-queue runs and so reports "not validated" about a commit that is.
-  It reads <strong>job</strong> conclusions rather than the run's, because each <code>&lt;workflow&gt;-gate</code> job passes on <code>skipped</code> as readily as on <code>success</code> (<a href="../../development/testing/#path-gated-workflows-verify-the-heavy-gates-actually-ran">testing.md</a>).</p>
+It reads <strong>job</strong> conclusions rather than the run's, because each <code>&lt;workflow&gt;-gate</code> job passes on <code>skipped</code> as readily as on <code>success</code> (<a href="../../development/testing/#path-gated-workflows-verify-the-heavy-gates-actually-ran">testing.md</a>).</p>
 <p><strong>Expect <code>SKIPPED</code>, and do not read it as red.</strong> It is the ordinary shape of a release tip: docs-only merges sit on top of the last code change, so the heavy jobs path-gate themselves away.
-  All nine required workflows had skipped their heavy job on the commit <code>v1.5.0</code> was tagged at, and the release was sound, because the code was the tree an earlier commit had validated in full.
-  Prove exactly that, and say which commit you are relying on:</p>
+All nine required workflows had skipped their heavy job on the commit <code>v1.5.0</code> was tagged at, and the release was sound, because the code was the tree an earlier commit had validated in full.
+Prove exactly that, and say which commit you are relying on:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>scripts/release/check-artifact-unchanged.sh<span class="w"> </span>&lt;last-fully-validated-sha&gt;<span class="w"> </span>origin/main
 </code></pre></div>
 <p>When only some lanes skipped, prove each against its own last full run and pass the workflow name <code>check-gates-green.sh</code> printed:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>scripts/release/check-artifact-unchanged.sh<span class="w"> </span>--lane<span class="w"> </span>e2e-calico.yml<span class="w"> </span>&lt;lane-last-full-run-sha&gt;<span class="w"> </span>origin/main
 </code></pre></div>
 <p><code>--lane</code> counts only the changes that lane's own path filter matches, because the lane could not have run for any other change.
-  Without it, an unrelated change fails the proof: <code>v1.8.0-rc.1</code> failed it on a <code>cmd/agc</code> comment, a path the Calico lane never runs for.</p>
+Without it, an unrelated change fails the proof: <code>v1.8.0-rc.1</code> failed it on a <code>cmd/agc</code> comment, a path the Calico lane never runs for.</p>
 <p>A <code>NOT GREEN</code> line is the different answer: a lane failed, or none reported at all.
-  That one blocks the tag.
-  Run <code>make check</code> locally as a final gate, from a branch cut from <code>origin/main</code> so the tree matches the target.
-- <strong>No fixable HIGH or CRITICAL vulnerability ships</strong>: <a href="#the-vulnerability-policy">the vulnerability policy</a>, checked against the commit you are about to tag.</p>
+That one blocks the tag.
+Run <code>make check</code> locally as a final gate, from a branch cut from <code>origin/main</code> so the tree matches the target.</p>
+</li>
+<li>
+<p><strong>No fixable HIGH or CRITICAL vulnerability ships</strong>: <a href="#the-vulnerability-policy">the vulnerability policy</a>, checked against the commit you are about to tag.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>scripts/release/check-vuln-policy.sh<span class="w"> </span>origin/main
 </code></pre></div>
-<p>It binds at every tag, like the gate check above, and a <code>FAIL</code> blocks the tag.
-- Choose the version <code>vX.Y.Z</code> (semver).
-  The tag <strong>must</strong> match <code>v*</code> or <code>publish.yml</code> will refuse to publish.
-- <strong>Re-read every open gate row's premise against what has landed since.</strong> A gate row says why the tag waits for it, and a later change can make that reason false while the label stays put, so counting labels confirms the scope and checks none of its reasoning.
+<p>It binds at every tag, like the gate check above, and a <code>FAIL</code> blocks the tag.</p>
+</li>
+<li>
+<p>Choose the version <code>vX.Y.Z</code> (semver).
+  The tag <strong>must</strong> match <code>v*</code> or <code>publish.yml</code> will refuse to publish.</p>
+</li>
+<li>
+<p><strong>Re-read every open gate row's premise against what has landed since.</strong> A gate row says why the tag waits for it, and a later change can make that reason false while the label stays put, so counting labels confirms the scope and checks none of its reasoning.
   At each candidate, list the released-surface commits since the last stable tag (since the previous candidate, on a later one) and read each open row's stated reason, and the plan's own reason for gating it, against that list:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>scripts/release/semver-floor.sh<span class="w"> </span>&lt;last-stable-or-previous-rc-tag&gt;
 </code></pre></div>
 <p>A reason that no longer holds is corrected in the row and the plan before the cut, and may change the row's weight.
-  Record a <code>Gate premises</code> line in the plan's pre-flight table, naming the window and each row read; <code>make release-ladder-check</code> refuses a pre-flight table without one.
-  <a href="../../development/maintaining-backlog/#cutting-a-release-the-scope-ledger">Why a label count is not enough</a> has the case that added this step.
-- <strong>Review the API surface this tag publishes for the first time.</strong> A field, enum value, or default costs a rename to change before it ships and a conversion shim plus a deprecation window afterwards, so the tag is the moment the cheap window closes.
+Record a <code>Gate premises</code> line in the plan's pre-flight table, naming the window and each row read; <code>make release-ladder-check</code> refuses a pre-flight table without one.
+<a href="../../development/maintaining-backlog/#cutting-a-release-the-scope-ledger">Why a label count is not enough</a> has the case that added this step.</p>
+</li>
+<li>
+<p><strong>Review the API surface this tag publishes for the first time.</strong> A field, enum value, or default costs a rename to change before it ships and a conversion shim plus a deprecation window afterwards, so the tag is the moment the cheap window closes.
   Nothing lints this — it is judgement, not a gate that can pass or fail mechanically.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>scripts/release/api-surface-since.sh
 </code></pre></div>
 <p>It needs Go on <code>PATH</code>: the Event reasons are scanned out of the source at each end rather than pattern-matched, so a window carrying AGC changes builds <code>devtools/docs/eventreasons</code> first.
-  Apply the checklist in <a href="../../development/api-review/#step-2--ask-these-of-each-addition">api-review.md</a> to each addition it lists, record the verdict in the release's plan doc, and file anything deferred as a Queue row carrying this release's gate label.
-  <strong>"Ship as-is, deliberately" is a valid and common outcome</strong> — the point is that the shape is chosen rather than frozen by default.</p>
+Apply the checklist in <a href="../../development/api-review/#step-2--ask-these-of-each-addition">api-review.md</a> to each addition it lists, record the verdict in the release's plan doc, and file anything deferred as a Queue row carrying this release's gate label.
+<strong>"Ship as-is, deliberately" is a valid and common outcome</strong> — the point is that the shape is chosen rather than frozen by default.</p>
 <p>This step exists because it nearly did not happen: Q476 renamed <code>capacityGate.mode: On</code> days before 1.3.0 would have published it, and only because the question came up in an unrelated conversation.</p>
-<ul>
+</li>
 <li>
 <p><strong>Read the three chart READMEs against the tree you are about to tag.</strong> <code>charts/actions-gateway/README.md</code>, <code>charts/actions-gateway-crds-v2/README.md</code> and <code>charts/oom-reporter/README.md</code> ship inside the chart tarballs, so a fix after the cut costs a new candidate and a full dogfood run.
   Check that every <code>values.yaml</code> key has a row in the values table, and that the install and upgrade commands, the Kubernetes floor, and the links into <code>docs/operations/</code> still hold.
@@ -4043,61 +4051,61 @@ In 1.5 the answers arrived after <code>rc.1</code> had been cut, published and v
 <li>
 <p><strong>Reconcile the marketing surfaces against what this tag actually ships.</strong> <code>docs/index.md</code>, <code>docs/why-gag.md</code>, <code>README.md</code>, and <code>docs/features.md</code> make claims about GAG <em>and</em> about alternatives, and both halves rot: GAG gains capabilities the pages never learn about, and a competitor closes a gap the pages still assert.
   Neither is caught by any gate, because both are prose.</p>
-</li>
-</ul>
 <p>Three questions, in this order:</p>
 <ol>
 <li><strong>Does anything shipped since the last tag belong on a marketing surface?</strong> <code>docs/features.md</code> is the accurate inventory; the other three are curated.
-     Nothing propagates upward on its own, so a capability that lands only in <code>features.md</code> is a capability nobody selling the project knows about.</li>
+   Nothing propagates upward on its own, so a capability that lands only in <code>features.md</code> is a capability nobody selling the project knows about.</li>
 <li><strong>Does every claim about GAG still describe GAG?</strong> Check especially claims written against an older acquisition tier or API version, and any "by default" wording against the actual kubebuilder defaults in <code>api/</code>.</li>
-<li>
-<p><strong>Does every claim about an alternative still hold?</strong> Whether each one <em>says</em> when it was measured is no longer a question you have to ask of <code>why-gag.md</code>'s comparison table: <code>make comparison-stamps-check</code> fails the page if a verdict there carries no version and date.
-     What is left is deciding which stamps have aged out, oldest first:</p>
+<li><strong>Does every claim about an alternative still hold?</strong> Whether each one <em>says</em> when it was measured is no longer a question you have to ask of <code>why-gag.md</code>'s comparison table: <code>make comparison-stamps-check</code> fails the page if a verdict there carries no version and date.
+   What is left is deciding which stamps have aged out, oldest first:</li>
+</ol>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>scripts/docs/check-comparison-stamps.sh<span class="w"> </span>--report
 </code></pre></div>
 <p>Re-read a stale cell at the current upstream version and re-stamp it, or drop it to the unverified state until someone can.
- Prose claims outside that table (the "where ARC is ahead" bullets, <code>README.md</code>, <code>docs/index.md</code>) are not gated and still need the eye.</p>
-</li>
-</ol>
+   Prose claims outside that table (the "where ARC is ahead" bullets, <code>README.md</code>, <code>docs/index.md</code>) are not gated and still need the eye.</p>
 <p>Record the verdict in the release's plan doc and file corrections as Queue rows carrying this release's gate label.</p>
 <p>This step exists because the 2026-08-06 competitive review found 11 rows in <code>why-gag.md</code> asserting a gap in Actions Runner Controller (ARC) with <strong>no ARC version and no measurement date on any of them</strong>.
-  Two had gone false at datable upstream releases (ARC 0.13.1 and 0.14.0) and nobody noticed, one contradicted an explicit instruction in the project's own working notes, and one promised a recovery behaviour the code deliberately refuses.
-  The same review found nine shipped capabilities that no marketing surface mentioned.
-  Rot runs in both directions and only a deliberate pass catches it.</p>
-<ul>
-<li><strong>Review the operator-facing caveats this tag publishes, and curate the notes if there are any.</strong> <code>publish.yml</code> writes a generated body from the commit log, which never says "this upgrade needs a manual step first".
-  Richer notes are opt-in and must be created <em>before</em> you push the tag (<a href="#5-cut-the-github-release">§ 5</a>), so the decision belongs here, not after.</li>
-</ul>
+Two had gone false at datable upstream releases (ARC 0.13.1 and 0.14.0) and nobody noticed, one contradicted an explicit instruction in the project's own working notes, and one promised a recovery behaviour the code deliberately refuses.
+The same review found nine shipped capabilities that no marketing surface mentioned.
+Rot runs in both directions and only a deliberate pass catches it.</p>
+</li>
+<li>
+<p><strong>Review the operator-facing caveats this tag publishes, and curate the notes if there are any.</strong> <code>publish.yml</code> writes a generated body from the commit log, which never says "this upgrade needs a manual step first".
+  Richer notes are opt-in and must be created <em>before</em> you push the tag (<a href="#5-cut-the-github-release">§ 5</a>), so the decision belongs here, not after.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>scripts/release/operator-caveats-since.sh
 </code></pre></div>
 <p>It needs no bookkeeping to stay current: the <a href="../../development/doc-update-matrix/">doc-update matrix</a> already requires an operator-visible change to land in <code>docs/operations/</code>, so the diff of those pages since the last tag already <em>is</em> the list — this only makes it scannable (added sections, bold-lead bullets, anything marked <code>BREAKING</code>) instead of a release-sized raw diff.</p>
 <p>Reading it is judgement: a clarification is not a caveat, and the script cannot tell them apart.
-  What it guarantees is that you have <strong>seen</strong> them.
-  Carry the real ones into a curated body:</p>
+What it guarantees is that you have <strong>seen</strong> them.
+Carry the real ones into a curated body:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>gh<span class="w"> </span>release<span class="w"> </span>create<span class="w"> </span>vX.Y.Z<span class="w"> </span>--draft<span class="w"> </span>--notes-file<span class="w"> </span>&lt;file&gt;
 </code></pre></div>
 <p>This step exists because the alternative is remembering.
-  The <code>v1.2.0</code>→next window accumulated a required pre-upgrade <code>kubectl apply</code>, a removed values key that fails the render, and a rollback that re-arms a cluster-wide outage — each recorded correctly in <code>docs/operations/upgrade.md</code> by the change that introduced it, and each invisible to anyone reading a generated changelog.</p>
-<ul>
-<li><strong>Reconcile <a href="../../roadmap/"><code>docs/roadmap.md</code></a> and <a href="../../features/"><code>docs/features.md</code></a> against <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/docs/queue/README.md"><code>docs/queue/</code></a> before you tag.</strong> The same freeze that applies to the announce bar applies here: a stable tag's <code>docs/</code> are published as they stood at the tag, so a stale roadmap is published permanently under that version.
+The <code>v1.2.0</code>→next window accumulated a required pre-upgrade <code>kubectl apply</code>, a removed values key that fails the render, and a rollback that re-arms a cluster-wide outage — each recorded correctly in <code>docs/operations/upgrade.md</code> by the change that introduced it, and each invisible to anyone reading a generated changelog.</p>
+</li>
+<li>
+<p><strong>Reconcile <a href="../../roadmap/"><code>docs/roadmap.md</code></a> and <a href="../../features/"><code>docs/features.md</code></a> against <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/docs/queue/README.md"><code>docs/queue/</code></a> before you tag.</strong> The same freeze that applies to the announce bar applies here: a stable tag's <code>docs/</code> are published as they stood at the tag, so a stale roadmap is published permanently under that version.
   <code>make roadmap-check</code> catches the mechanical half — a roadmap bullet naming a deleted Queue row, or one sitting in the wrong section — and it runs in CI.
   What it cannot catch is the move itself: <strong>work that shipped this cycle needs a <code>docs/features.md</code> line</strong>, and a Deferred row describing a capability an adopter would ask about belongs in <em>Exploring</em>.
-  A 2026-07-25 audit found six of seven near-term items already shipped.</li>
-<li><strong>Optional: refresh the docs-site announce bar's highlight.</strong> The banner in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/overrides/main.html"><code>overrides/main.html</code></a> is the "vX.Y.Z is here" strip at the top of every page on the site.
+  A 2026-07-25 audit found six of seven near-term items already shipped.</p>
+</li>
+<li>
+<p><strong>Optional: refresh the docs-site announce bar's highlight.</strong> The banner in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/overrides/main.html"><code>overrides/main.html</code></a> is the "vX.Y.Z is here" strip at the top of every page on the site.
   Its <strong>version needs no action</strong>: it is derived from the git tags at build time, so a stable tag names itself automatically (<a href="../../development/website/#the-announce-bar">website.md § The announce bar</a>).
   What you may want to update is the one-line highlight after it, and the <code>highlight_for</code> version that guards it.
   Leave both alone and the banner reads <em>"vX.Y.Z is here.
   Read the release notes."</em>, which is correct but plainer; update them together and it leads with this release's headline.
-  Land the change before you tag either way.</li>
-</ul>
+  Land the change before you tag either way.</p>
 <p>This used to be a manual version bump, and every stable tag to date missed it: <code>v1.0.0</code> shipped saying <em>"Alpha, pre-1.0"</em>, and <code>v1.1.0</code> and <code>v1.2.0</code> both said <em>"v1.0.0 is here"</em>.
-  Preview what the tag will render, standing in the version you are about to cut (without it the local build resolves the <em>current</em> newest tag, which is still the previous release):</p>
+Preview what the tag will render, standing in the version you are about to cut (without it the local build resolves the <em>current</em> newest tag, which is still the previous release):</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="nv">GAG_DOCS_RELEASE</span><span class="o">=</span>vX.Y.Z<span class="w"> </span>make<span class="w"> </span>docs-build<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>awk<span class="w"> </span><span class="s1">'/md-banner/,/&lt;\/aside&gt;/'</span><span class="w"> </span>site/index.html
 </code></pre></div>
 <p><strong><code>publish.yml</code> enforces the result</strong> via its <code>announce-bar</code> job, which every publishing job depends on: it builds the site at the tag and fails the release if the <em>rendered</em> banner does not name it, before any image is pushed.
-  Prereleases are exempt (they publish no docs), as is a backport tag cut after a newer minor, since the banner advertises the newest release by design.</p>
+Prereleases are exempt (they publish no docs), as is a backport tag cut after a newer minor, since the banner advertises the newest release by design.</p>
 <p>(A <code>docs_ref</code> seed of an already-cut release pins <code>overrides/</code> to the current checkout, so re-seeding refreshes the highlight on past tags too.
-  See <a href="../../development/website/#seeding-already-released-versions">website.md § Seeding</a>.)</p>
+See <a href="../../development/website/#seeding-already-released-versions">website.md § Seeding</a>.)</p>
+</li>
+</ul>
 <h4 id="validate-the-release-candidate-on-dogfood">Validate the release candidate on dogfood<a class="headerlink" href="#validate-the-release-candidate-on-dogfood" title="Permanent link">&para;</a></h4>
 <p>Before promoting a release-candidate line to a <strong>stable</strong> <code>vX.Y.Z</code> tag, validate the <em>latest RC</em> functionally on the dogfood cluster.
 <code>main</code>-green covers unit/integration/kind-e2e, but publishing an image the pipeline signed is not the same as proving it runs jobs — this gate exercises real GAG-provisions-runners-on-GKE behaviour the CI tiers can't observe.
@@ -4346,19 +4354,21 @@ From a detached checkout of the RC tag (<code>git switch --detach vX.Y.Z-rc.N</c
    So: <code>GAG_IMAGE_TAG=vX.Y.Z-rc.N APP_ID=… INSTALLATION_ID=… ASSUME_YES=1 scripts/dogfood/setup.sh</code> (a timed-out rollout wait here is fine), then <code>scripts/dogfood/start.sh</code>.
    Run the one-time <code>scripts/dogfood/e2e-setup.sh</code> first if the e2e node pool / GitHub App Secret aren't set up yet.
    The cluster, context pinning, and prod-guard cautions are in <a href="../../plan/gke-dogfood/">gke-dogfood.md</a>.</li>
-<li><strong>Run the e2e job matrix on GAG runners.</strong> This is two moves, not one.
+<li>
+<p><strong>Run the e2e job matrix on GAG runners.</strong> This is two moves, not one.
    <code>scripts/dogfood/e2e-start.sh</code> spins up the on-demand e2e tenant's AGC — it does <strong>not</strong> start a run and does <strong>not</strong> touch routing.
-   Trigger the matrix by <strong>dispatching a run with routing scoped to it</strong>:</li>
-</ol>
+   Trigger the matrix by <strong>dispatching a run with routing scoped to it</strong>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a>gh<span class="w"> </span>workflow<span class="w"> </span>run<span class="w"> </span>e2e-test.yml<span class="w"> </span>--ref<span class="w"> </span>main<span class="w"> </span>-f<span class="w"> </span><span class="nv">runner</span><span class="o">=</span><span class="s1">'"gag-ci-e2e"'</span>
 </code></pre></div>
 <p>(same for <code>e2e-calico.yml</code>).
-   Only that dispatched run lands on the RC's GAG-provisioned runners; every concurrent PR and merge keeps its normal hosted runners.
-   Do <strong>not</strong> reach for the repo-wide <code>GAG_E2E_RUNNER</code> variable here — flipping it routes every e2e job in the window, and a caught job wedged main CI when the teardown deleted the AGC under it (2026-07-31; the variable remains only as an <code>E2E_ROUTE_VAR=1</code> opt-in for a standing dogfood soak).
-   <strong>Node contention:</strong> the on-demand e2e AGC (~500m CPU) does not fit on the single <code>e2-standard-2</code> system node beside the always-on CI AGCs (the CI AGC goes <code>Pending</code>/<code>Insufficient cpu</code>), so temporarily add a system node (e.g. scale <code>default-pool</code> to 2) for the duration of the e2e leg and scale it back after.
-   <strong>CPU budget:</strong> running the legs by hand skips the reservation the gate applies, so if the e2e pool reports <code>FailedScaleUp</code> here, read <a href="#the-gate-reserves-the-e2e-pools-cpu-budget">the reservation section above</a> rather than the family quotas.
-   Require the matrix <strong>green</strong> — this is GAG running its own CI end-to-end on the RC images.
-3. <strong>Assert the sizing profiles actuated.</strong> A profile that silently falls back to <code>Static</code> still provisions a healthy pod and still runs the matrix green, so without this leg every other check reports success while the release's headline feature sits inert.
+Only that dispatched run lands on the RC's GAG-provisioned runners; every concurrent PR and merge keeps its normal hosted runners.
+Do <strong>not</strong> reach for the repo-wide <code>GAG_E2E_RUNNER</code> variable here — flipping it routes every e2e job in the window, and a caught job wedged main CI when the teardown deleted the AGC under it (2026-07-31; the variable remains only as an <code>E2E_ROUTE_VAR=1</code> opt-in for a standing dogfood soak).
+<strong>Node contention:</strong> the on-demand e2e AGC (~500m CPU) does not fit on the single <code>e2-standard-2</code> system node beside the always-on CI AGCs (the CI AGC goes <code>Pending</code>/<code>Insufficient cpu</code>), so temporarily add a system node (e.g. scale <code>default-pool</code> to 2) for the duration of the e2e leg and scale it back after.
+<strong>CPU budget:</strong> running the legs by hand skips the reservation the gate applies, so if the e2e pool reports <code>FailedScaleUp</code> here, read <a href="#the-gate-reserves-the-e2e-pools-cpu-budget">the reservation section above</a> rather than the family quotas.
+Require the matrix <strong>green</strong> — this is GAG running its own CI end-to-end on the RC images.</p>
+</li>
+<li>
+<p><strong>Assert the sizing profiles actuated.</strong> A profile that silently falls back to <code>Static</code> still provisions a healthy pod and still runs the matrix green, so without this leg every other check reports success while the release's headline feature sits inert.
    <code>sizing_leg</code> treats the two profiles differently on purpose:</p>
 <table>
 <thead>
@@ -4409,11 +4419,11 @@ From a detached checkout of the RC tag (<code>git switch --detach vX.Y.Z-rc.N</c
 </tbody>
 </table>
 <p>Sample history needs no advance planning: the sampler tracks every worker pod regardless of <code>spec.sizing</code>, and the aggregate re-seeds from the persisted <code>status.sizingRecommendation</code> — so samples accrue without the profile configured and survive a stop/start rather than being re-earned.</p>
-<ol>
-<li><strong>Drive the admission ladder's quota rung.</strong> Every other leg builds an autoscaling cluster with headroom and asks for two workers, which is the one shape under which no rung of the pre-acquisition gate ever binds.
+</li>
+<li>
+<p><strong>Drive the admission ladder's quota rung.</strong> Every other leg builds an autoscaling cluster with headroom and asks for two workers, which is the one shape under which no rung of the pre-acquisition gate ever binds.
    So without this leg a ladder that stopped being evaluated, or a rung that shipped to one acquisition tier only, leaves the whole gate green.
-   <code>capacity_leg</code> asserts several different things:</li>
-</ol>
+   <code>capacity_leg</code> asserts several different things:</p>
 <table>
 <thead>
 <tr>
@@ -4446,33 +4456,37 @@ From a detached checkout of the RC tag (<code>git switch --detach vX.Y.Z-rc.N</c
 </table>
 <p>The release half matters as much as the bind: the advertisement is recomputed per long-poll rather than latched, so a rung that kept withholding after a quota was raised would throttle a tenant indefinitely.</p>
 <p><strong>The placeability rung's negative verdict is deliberately not driven.</strong> Binding it needs a worker pod the cluster cannot place, and an autoscaling cluster answers that by growing a node; Q1025 tracks it.
-   Opting in cannot starve the tenant, because the gateway leaves <code>clusterCapacity.nodeAutoscaling</code> at its <code>Present</code> default, under which a decline needs the autoscaler's own declination.
-   The leg says so out loud rather than reporting only what it proved.</p>
+Opting in cannot starve the tenant, because the gateway leaves <code>clusterCapacity.nodeAutoscaling</code> at its <code>Present</code> default, under which a decline needs the autoscaler's own declination.
+The leg says so out loud rather than reporting only what it proved.</p>
 <p><strong>If the gate died mid-leg, check the tenant's ceiling before re-running.</strong> Teardown restores it on every exit, but a killed process reaches no teardown:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>resourcequota<span class="w"> </span>dogfood-e2e-quota<span class="w"> </span>-n<span class="w"> </span>gag-dogfood-e2e<span class="w"> </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">'{.status.hard.pods}'</span>
 </code></pre></div>
 <p>It should read <code>6</code> (<code>deploy/dogfood-e2e/base/resources.yaml</code>).
-   The next run's <code>e2e-start.sh</code> reapplies the overlay and repairs it anyway, so this is a backstop rather than the plan.
-5. <strong>Smoke the signed v2 CRD asset.</strong> Download the RC release's <code>actions-gateway-crds-v2.yaml</code> + <code>.cosign.bundle</code>, <code>cosign verify-blob</code> against the publish identity (step 3 below), <code>kubectl apply --server-side</code> it, and assert the five v2 CRDs register — the helm-free install path operators actually use.
-6. <strong>Take the v2 GA soak reading.</strong> Manufacture a <code>v2</code> <code>EgressProxy</code> in the standing tenant, assert it reconciles, confirm all five <code>v2</code> kinds are present, and delete it again.
+The next run's <code>e2e-start.sh</code> reapplies the overlay and repairs it anyway, so this is a backstop rather than the plan.</p>
+</li>
+<li>
+<p><strong>Smoke the signed v2 CRD asset.</strong> Download the RC release's <code>actions-gateway-crds-v2.yaml</code> + <code>.cosign.bundle</code>, <code>cosign verify-blob</code> against the publish identity (step 3 below), <code>kubectl apply --server-side</code> it, and assert the five v2 CRDs register — the helm-free install path operators actually use.</p>
+</li>
+<li><strong>Take the v2 GA soak reading.</strong> Manufacture a <code>v2</code> <code>EgressProxy</code> in the standing tenant, assert it reconciles, confirm all five <code>v2</code> kinds are present, and delete it again.
    <strong>This is a reading, not a gate, and a bad one does not stop the ship.</strong> A proxy that never reaches Ready is the negative evidence the soak exists to find: record it against the criteria and let the candidate stand.
    Only a reading that could not be <em>taken</em> is worth re-running the window for, and the gate says which happened.
    The <code>EgressProxy</code> is manufactured and deleted because dogfood deliberately runs without one; this does not change what the cluster runs.
    <strong>The readings outlive the run.</strong> The gate appends one record per reading to <code>tmp/soak-readings.jsonl</code>, and <code>scripts/dogfood/soak-readings.sh</code> renders them as the rows the v2 GA plan's soak table takes, so transcribing them is a paste rather than a re-read of the terminal.
    Do it before the window's scrollback is gone: the window is billable and cannot be replayed, so a reading nobody can find afterwards cost the same as one never taken.
-   A CI gate run uploads that stream as its <code>soak-readings-&lt;attempt&gt;</code> artifact: <code>gh run download &lt;run-id&gt; -n soak-readings-&lt;attempt&gt; -D tmp/readings</code>, then <code>scripts/dogfood/soak-readings.sh --file tmp/readings/soak-readings.jsonl</code>.
-7. <strong>Run the storage sweep and read <code>storedVersions</code> (Q1171).</strong> Apply the RC chart's <code>PriorityClassAllowlist</code> CRD from the pulled chart (<code>helm pull --untar</code>, then <code>helm show crds &lt;dir&gt; | kubectl apply -f -</code>), since <code>helm upgrade</code> never re-applies it.
+   A CI gate run uploads that stream as its <code>soak-readings-&lt;attempt&gt;</code> artifact: <code>gh run download &lt;run-id&gt; -n soak-readings-&lt;attempt&gt; -D tmp/readings</code>, then <code>scripts/dogfood/soak-readings.sh --file tmp/readings/soak-readings.jsonl</code>.</li>
+<li><strong>Run the storage sweep and read <code>storedVersions</code> (Q1171).</strong> Apply the RC chart's <code>PriorityClassAllowlist</code> CRD from the pulled chart (<code>helm pull --untar</code>, then <code>helm show crds &lt;dir&gt; | kubectl apply -f -</code>), since <code>helm upgrade</code> never re-applies it.
    Then download the RC's <code>gag-migrate</code> binary for the gate host with <code>SHA256SUMS</code> and its <code>.cosign.bundle</code>, <code>cosign verify-blob</code> the manifest against the publish identity, and check the binary's digest against it.
    Run <code>gag-migrate storage-version --context &lt;dogfood&gt;</code> as a dry run, then again with <code>--apply --assume-yes</code>, and assert all six <code>actions-gateway.com</code> CRDs read <code>storedVersions: ["v2"]</code> with the <a href="../upgrade/#before-upgrading-to-v200-every-actions-gatewaycom-crd-stores-only-v2">pre-upgrade check</a>.
    The dry run refuses, and writes nothing, while a CRD does not store <code>v2</code> or an <code>EgressProxy</code> still names <code>CiliumFQDN</code> or <code>CalicoFQDN</code>, so the <a href="../upgrade/#before-upgrading-to-v200-no-egressproxy-still-names-a-deprecated-fqdn-alias">alias check</a> runs as part of it.
    <strong>This changes the cluster for good.</strong> Once pruned, <code>storedVersions</code> stays <code>["v2"]</code>, so a later run takes the sweep's no-op path and still asserts the reading.
-   A refused precondition, a refused object, or any other value fails the leg.
-8. <strong>Run the e2e matrix again on privileged DinD (Q1159).</strong> <code>scripts/dogfood/e2e-stop.sh</code>, then <code>E2E_VARIANT=dind scripts/dogfood/e2e-start.sh</code>, then step 2's dispatch and watch.
+   A refused precondition, a refused object, or any other value fails the leg.</li>
+<li><strong>Run the e2e matrix again on privileged DinD (Q1159).</strong> <code>scripts/dogfood/e2e-stop.sh</code>, then <code>E2E_VARIANT=dind scripts/dogfood/e2e-start.sh</code>, then step 2's dispatch and watch.
    Step 2 runs the Kata variant, the one untrusted pull requests need, so without this the shipped <code>privileged-dind</code> template reaches operators with no job ever having run on it; 1.9 moved its daemon from <code>docker:27-dind</code> to <code>docker:28-dind</code> that way.
    It runs last because the two variants share one namespace, RunnerSet and node pool, and the sizing and capacity legs read the Kata tenant's state.
    The DinD tenant pulls through the mirrors too, so a mirror outage can redden this leg as well as step 2's: the rewritten refs have no fallback to their upstream.
-   The mirror census is still Kata-only: the DinD tenant keeps open egress, so a client there that skips the mirrors succeeds anyway and its census would be a partial set.
-9. <strong>Run the e2e matrix on Kata with the Dragonfly mirror back end (Q1160).</strong> <code>scripts/dogfood/e2e-stop.sh</code>, then <code>E2E_MIRROR_BACKEND=dragonfly E2E_DRAGONFLY_NODES=1 scripts/dogfood/e2e-start.sh</code>, then step 2's dispatch and watch.
+   The mirror census is still Kata-only: the DinD tenant keeps open egress, so a client there that skips the mirrors succeeds anyway and its census would be a partial set.</li>
+<li>
+<p><strong>Run the e2e matrix on Kata with the Dragonfly mirror back end (Q1160).</strong> <code>scripts/dogfood/e2e-stop.sh</code>, then <code>E2E_MIRROR_BACKEND=dragonfly E2E_DRAGONFLY_NODES=1 scripts/dogfood/e2e-start.sh</code>, then step 2's dispatch and watch.
    The mirrors can fetch through a Dragonfly seed peer instead of from their upstreams directly (Dragonfly is a peer-to-peer image distribution system); without this leg every gate run tests the default Distribution back end alone, and the Dragonfly one has run only on kind.
    It is Kata because only the Kata tenant's egress is mirror-only; DinD is wired to the mirrors but keeps open egress, so a pull that skipped the back end would still succeed there.
    It also installs Dragonfly's node client on the e2e pool (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/dragonfly-node/README.md"><code>deploy/dragonfly-node/</code></a>), so the kubelet pulls worker images through it: this leg is the one full e2e run that recipe gets.
@@ -4514,17 +4528,21 @@ From a detached checkout of the RC tag (<code>git switch --detach vX.Y.Z-rc.N</c
 </tbody>
 </table>
 <p><strong>These are readings, not gates</strong>, recorded under <code>Q539</code> (the last two under <code>Q540</code>) with the soak readings in step 6 and rendered by the same script.
-   A <code>finding</code> on either network reading is a security property failing on the candidate's cluster: read it before promoting, even though the gate passed.</p>
+A <code>finding</code> on either network reading is a security property failing on the candidate's cluster: read it before promoting, even though the gate passed.</p>
 <p>The readings are taken at once, since the two worker probes each wait out a timeout that is the expected answer.
-   The three on the seed peer run one after another, because <code>p2p-path</code> counts the seed's log lines and the battery's fetches and the <code>CONNECT</code>s add to them.
-   At most three probe pods run together, which with the AGC and two workers fills the e2e tenant's <code>ResourceQuota</code> of six pods.</p>
+The three on the seed peer run one after another, because <code>p2p-path</code> counts the seed's log lines and the battery's fetches and the <code>CONNECT</code>s add to them.
+At most three probe pods run together, which with the AGC and two workers fills the e2e tenant's <code>ResourceQuota</code> of six pods.</p>
 <p><strong>The mirror census is a reading too, and never gates.</strong> It resolves every address that reached a registry mirror to a pod or a node, and checks each carries the <code>actions-gateway/component: workload</code> label that the shared topology's ingress rule requires.
-   A client without it predicts breakage for an adopter running the <em>shared</em> topology, not for dogfood, which runs the isolated one, so the gate reports it loudly and continues.
-   The plain Kata leg and this one each take a census, under separate readings, so the second cannot hide the first.
-   It runs in the gate rather than as a step in the e2e workflow because it reads the mirror pods' proxy logs and resolves addresses against the dogfood cluster's own pods and nodes, while the e2e job's <code>kubectl</code> addresses the kind cluster that <code>make e2e</code> stands up.
-10. <strong>Tear down.</strong> <code>scripts/dogfood/e2e-stop.sh</code>, then <code>scripts/dogfood/stop.sh</code> (dogfood scales to 0 at rest).
+A client without it predicts breakage for an adopter running the <em>shared</em> topology, not for dogfood, which runs the isolated one, so the gate reports it loudly and continues.
+The plain Kata leg and this one each take a census, under separate readings, so the second cannot hide the first.
+It runs in the gate rather than as a step in the e2e workflow because it reads the mirror pods' proxy logs and resolves addresses against the dogfood cluster's own pods and nodes, while the e2e job's <code>kubectl</code> addresses the kind cluster that <code>make e2e</code> stands up.</p>
+</li>
+<li>
+<p><strong>Tear down.</strong> <code>scripts/dogfood/e2e-stop.sh</code>, then <code>scripts/dogfood/stop.sh</code> (dogfood scales to 0 at rest).
     <strong>Teardown hands the worker and e2e pools to the cluster autoscaler rather than forcing them to zero</strong>, so the gate can report success with a node still billing for several more minutes.
     Confirm at rest by asking the cluster (<code>scripts/dogfood/ops.sh at-rest</code>), never by reading the gate's own teardown line.</p>
+</li>
+</ol>
 <p>These steps are diagnosis and recovery only: a verdict <code>publish.yml</code> accepts comes from the CI gate run (<a href="#the-gate-records-its-verdict-and-publish-reads-it">why</a>).</p>
 <p>A red matrix, a failed CRD smoke, a CRD left listing a version other than <code>v2</code>, a dead <code>NodeShare</code> profile, or a quota rung that fails to withhold under zero headroom on a run that drove it is a <strong>stop-ship for the GA tag</strong>: fix forward and cut a new RC — never promote a known-bad RC to a stable tag.</p>
 <h3 id="2-tag-and-push">2. Tag and push<a class="headerlink" href="#2-tag-and-push" title="Permanent link">&para;</a></h3>
@@ -5041,25 +5059,25 @@ The remaining items below are one-time setup or guardrails, not per-release step
   Ownership verification uses <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/artifacthub-repo.yml"><code>artifacthub-repo.yml</code></a> at the repo root, which Artifact Hub reads from the registry and matches against the <code>repositoryID</code> it assigned at registration.
   Until that field is filled, ownership is unverified, but the chart still indexes from its <code>Chart.yaml</code> annotations.
   This is a one-time control-panel action, not part of <code>publish.yml</code>:</p>
-</li>
-<li>
-<p>In the Artifact Hub control panel, add a repository of kind "Helm charts" with URL <code>oci://ghcr.io/actions-gateway/charts/actions-gateway</code>.</p>
-</li>
+<ol>
+<li>In the Artifact Hub control panel, add a repository of kind "Helm charts" with URL <code>oci://ghcr.io/actions-gateway/charts/actions-gateway</code>.</li>
 <li>Copy the <code>repositoryID</code> it assigns into <code>artifacthub-repo.yml</code> and commit it.</li>
-<li>
-<p>Push the file to the registry as the repository-metadata OCI artifact:</p>
+<li>Push the file to the registry as the repository-metadata OCI artifact:</li>
+</ol>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-53-1" name="__codelineno-53-1" href="#__codelineno-53-1"></a>oras<span class="w"> </span>push<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-53-2" name="__codelineno-53-2" href="#__codelineno-53-2"></a><span class="w">  </span>ghcr.io/actions-gateway/charts/actions-gateway:artifacthub.io<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-53-3" name="__codelineno-53-3" href="#__codelineno-53-3"></a><span class="w">  </span>artifacthub-repo.yml:application/vnd.cncf.artifacthub.repository-metadata.layer.v1.yaml
 </code></pre></div>
+<ol>
+<li>Trigger a refresh in the control panel; the listing then verifies as owned.</li>
+</ol>
 </li>
 <li>
-<p>Trigger a refresh in the control panel; the listing then verifies as owned.</p>
-</li>
-<li><strong>Empty <code>values.yaml</code> digests.</strong> <strong>Do not</strong> commit real <code>sha256:…</code> digests into <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/charts/actions-gateway/values.yaml"><code>values.yaml</code></a>.
+<p><strong>Empty <code>values.yaml</code> digests.</strong> <strong>Do not</strong> commit real <code>sha256:…</code> digests into <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/charts/actions-gateway/values.yaml"><code>values.yaml</code></a>.
   The empty <code>digest</code> fields are the <em>secure default</em>: an unconfigured install fails closed (the GMC rejects floating AGC/proxy tags at startup) until the operator pins a real digest at install time.
   Baking a digest into the shipped chart would defeat that fail-closed posture and immediately go stale.
-  The published digests belong in the <strong>release notes</strong> (step 5), which is where the operator copies them from.</li>
+  The published digests belong in the <strong>release notes</strong> (step 5), which is where the operator copies them from.</p>
+</li>
 </ul>
 <h3 id="7-bump-the-pinned-release-in-the-docs">7. Bump the pinned release in the docs<a class="headerlink" href="#7-bump-the-pinned-release-in-the-docs" title="Permanent link">&para;</a></h3>
 <p>The adopter-facing pages transcribe the chart version, the image tag, and the release-notes URL by hand.

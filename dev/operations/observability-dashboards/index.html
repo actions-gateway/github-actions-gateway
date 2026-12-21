@@ -3584,8 +3584,8 @@ Filtered by <code>$namespace</code>.
 It reads three scrapes, and each row says which: egress and the abuse counters come from the per-tenant proxy and AGC scrapes, the condition gauges and webhook counters from the GMC scrape, and the admission-policy verdicts from the apiserver scrape, which <code>kube-prometheus-stack</code> collects by default and a hand-built Prometheus may not.</p>
 <p><strong>It is keyed on the pool, not the consumer, and says so on the page.</strong> <code>namespace</code> on every proxy series is the namespace the pool runs in, stamped by the scrape target.
 On a pool no other namespace references that is the tenant; on a pool shared via <code>spec.sharing.allowedNamespaces</code> it is the pool, and no metric says which consumer opened a tunnel.
-Attributing a connection to a tenant and a job is the <a href="../observability-logging/#attributing-a-record-to-a-tenant-and-a-job">audit-record join</a> of two log streams, and no panel here reads them, so the dashboard never presents a pool's traffic as a consumer's.
-Whether that join is missing is a gauge per <code>RunnerSet</code>, <code>actions_gateway_runnerset_egress_audit_unattributed</code>, <code>1</code> while either half of the pair is off for that set's workers (Q1069), and that is the series a consumer-keyed panel would have to gate on.
+Attributing a connection to a tenant and a job is the <a href="../observability-logging/#attributing-a-record-to-a-tenant-and-a-job">audit-record join</a> of two log streams, and no panel here reads them, so the dashboard never presents a pool's traffic as a consumer's.</p>
+<p>Whether that join is missing is a gauge per <code>RunnerSet</code>, <code>actions_gateway_runnerset_egress_audit_unattributed</code>, <code>1</code> while either half of the pair is off for that set's workers (Q1069), and that is the series a consumer-keyed panel would have to gate on.
 It is read off the pool the set's workers actually use, its own <code>spec.proxyRef</code> before the gateway's <code>defaultProxyRef</code>, and its <code>reason</code> label names the missing half.
 The gateway-level <code>actions_gateway_egress_audit_unattributed</code> (Q1062) reads only <code>defaultProxyRef</code>, the AGC's own pool, so it is not the one to gate worker traffic on.
 The egress-posture timeline below plots the per-set gauge; no panel reads the gateway-level one.</p>
@@ -3626,8 +3626,8 @@ A gateway can be proxied and still unattributed by job, and that is the common s
 <strong>They plot only tenants that turned on at least one half.</strong> <code>EgressAuditDisabled</code> and <code>DirectEgress</code> are the only reasons for a set whose tenant turned neither half on, and the query drops them, so a red band is a tenant that turned on one half and is missing the other, and the series' <code>reason</code> label, or the set's <code>EgressAuditUnattributed</code> condition, names the half to fix (<a href="../tenant-onboarding/#per-pool-egress-audit-record">what to set for each</a>).
 The legend leaves the reason out: a label that long clips in the state timeline's label column.
 A tenant that never opted in has no row rather than a permanently red one, which would otherwise light most of a fleet and teach the eye to discount the three neighbours where a <code>1</code> is a fault.
-How many tenants have opted in is not on this dashboard.
-A green row says the pair is configured, not that a pipeline runs the join, and a set whose references have not resolved has no row at all.
+How many tenants have opted in is not on this dashboard.</p>
+<p>A green row says the pair is configured, not that a pipeline runs the join, and a set whose references have not resolved has no row at all.
 It can also outlive its pool: a set whose <code>EgressProxy</code> is deleted keeps its last reading rather than turning red (<a href="../../queue/Q1079/">Q1079</a>).</p>
 <p><strong>Row 2: Admission Decisions</strong></p>
 <table>
