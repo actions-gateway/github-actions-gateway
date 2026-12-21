@@ -1116,11 +1116,14 @@ Otherwise remove the field.
 
 **If your own admission policy already decides tenant pod shape,** you can turn this rule and the volume-type rule in the next section off instead.
 A `ValidatingAdmissionPolicy` or a policy engine can refuse more than the GMC webhook does, but it cannot admit a template the webhook refuses, so with the rules on, a policy that permits tenants one specific shape past `baseline`, such as a `hostPath` under one directory, has no effect.
+
 Set the chart value `allowUncheckedRunnerTemplatePodShape: true`, which passes `--allow-unchecked-runner-template-pod-shape` to the GMC.
 The webhook then checks neither rule on a namespaced `RunnerTemplate`, and what a tenant may author is whatever your policy admits.
+
 With no such policy, two things come back.
 A tenant in a `privileged`-profile namespace can again author a worker pod that reaches the node.
 And a tenant in any namespace below the `restricted` profile, the default `baseline` one included, can again declare an `nfs` or `iscsi` volume that the node mounts from a server the tenant names, so an install with no `privileged`-profile namespace gives something up too.
+
 Turning the value off again does not re-check a template admitted while it was on: it is a stored template like any other, checked the next time its `podTemplate` changes.
 The privileged-container, PriorityClass and ServiceAccount-token rules stay on either way.
 
@@ -1423,6 +1426,7 @@ Nothing to do.
 A restarted GMC used to give those pools no GitHub egress until its first `api.github.com/meta` fetch succeeded, which a rate-limited fetch could hold off for up to an hour.
 The GMC now writes each successful fetch to a ConfigMap named `actions-gateway-gmc-ip-ranges` in its own namespace and seeds itself from it at startup (Q1227).
 A copy as old as the `EgressRulesStale` window (49 hours on the default refresh) is not used, and a seeded copy stops being used at that age even if no fetch has succeeded.
+
 The ConfigMap is created on the first successful fetch after the upgrade and is owned by the GMC's Deployment, so `helm uninstall` deletes it with the Deployment.
 A GMC that finds the ConfigMap without that owner adds it at startup, so the owner does not wait on a fetch that a rate-limited `/meta` can withhold (Q1386).
 The attempt is made once per start, and a failure is logged as `not adopting the persisted GitHub IP ranges`.
@@ -1721,6 +1725,7 @@ The GMC's conversion webhook converts the five chart kinds between `v2` and the 
 `v2` is identical to `v2beta1` except that `EgressProxy.spec.egressPolicyMode` accepts only `CIDR` and `FQDN`.
 
 **What you will see.** The apiserver prefers a GA version, so `kubectl get <kind>` and `kubectl get <kind> -o yaml` without a version now return `apiVersion: actions-gateway.com/v2`.
+
 An `EgressProxy` that still names `CiliumFQDN` or `CalicoFQDN` reads at `v2` as `egressPolicyMode: FQDN`, with the alias in the annotation `conversion.actions-gateway.com/egress-policy-mode`.
 The stored object keeps the alias, and so does the pool: writing the `v2` view back with the annotation in place restores it.
 Deleting the annotation, or setting another mode, at `v2` migrates the pool off the alias.
@@ -2907,6 +2912,7 @@ On the restored CRDs it logged `field label not supported` on each watch retry, 
 A `RunnerSet` edited in the gap was admitted and left unreconciled, with `Ready` still reporting the old generation, until the `v1.10.0` AGC took over; that AGC then reconciled it through the restored conversion webhook and had a session within 30 seconds.
 An AGC pod restarted in the gap reads `Ready`, holds no session, and exits after about two minutes, as [the upgrade note](#action-required-at-v200-apply-the-crds-with-the-upgrade-because-the-agcs-watch-depends-on-them) describes.
 Keep this gap short as well; the chart-first order was not measured for a rollback.
+
 Between the applies and the rollback, a read at `v2alpha1` or `v2beta1` fails because a `v2.0.0` GMC has no conversion endpoint, and a write at `v2beta1` is denied with `failed to convert object version`:
 
 ```text

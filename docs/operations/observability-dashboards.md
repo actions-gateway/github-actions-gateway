@@ -255,6 +255,7 @@ It reads three scrapes, and each row says which: egress and the abuse counters c
 **It is keyed on the pool, not the consumer, and says so on the page.** `namespace` on every proxy series is the namespace the pool runs in, stamped by the scrape target.
 On a pool no other namespace references that is the tenant; on a pool shared via `spec.sharing.allowedNamespaces` it is the pool, and no metric says which consumer opened a tunnel.
 Attributing a connection to a tenant and a job is the [audit-record join](observability-logging.md#attributing-a-record-to-a-tenant-and-a-job) of two log streams, and no panel here reads them, so the dashboard never presents a pool's traffic as a consumer's.
+
 Whether that join is missing is a gauge per `RunnerSet`, `actions_gateway_runnerset_egress_audit_unattributed`, `1` while either half of the pair is off for that set's workers (Q1069), and that is the series a consumer-keyed panel would have to gate on.
 It is read off the pool the set's workers actually use, its own `spec.proxyRef` before the gateway's `defaultProxyRef`, and its `reason` label names the missing half.
 The gateway-level `actions_gateway_egress_audit_unattributed` (Q1062) reads only `defaultProxyRef`, the AGC's own pool, so it is not the one to gate worker traffic on.
@@ -275,6 +276,7 @@ A gateway can be proxied and still unattributed by job, and that is the common s
 The legend leaves the reason out: a label that long clips in the state timeline's label column.
 A tenant that never opted in has no row rather than a permanently red one, which would otherwise light most of a fleet and teach the eye to discount the three neighbours where a `1` is a fault.
 How many tenants have opted in is not on this dashboard.
+
 A green row says the pair is configured, not that a pipeline runs the join, and a set whose references have not resolved has no row at all.
 It can also outlive its pool: a set whose `EgressProxy` is deleted keeps its last reading rather than turning red ([Q1079](../queue/Q1079.md)).
 

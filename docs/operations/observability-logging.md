@@ -299,6 +299,7 @@ kubectl -n team-a create configmap otel-collector-ca --from-file=ca.crt=/path/to
 The GMC mounts the ConfigMap on the AGC and points the exporter at it.
 The bundle replaces the system roots for the export connection and touches nothing else, so it is not added to the trust the AGC uses for GitHub, and it never reaches a worker pod.
 Measured with a real collector over TLS on kind with Calico, on a proxied tenant: without `caBundleRef` the AGC logs `x509: certificate signed by unknown authority` and the collector receives nothing, and naming the bundle delivers the spans.
+
 **A bundle that does not resolve stops the traces and nothing else**, because a lost telemetry bundle should not stop CI.
 A ConfigMap that is missing, or whose `ca.crt` holds no PEM certificate, sets the advisory `TracingCABundleUnresolved` condition with reason `CABundleNotFound` or `CABundleInvalid`, and the gateway stays `Ready` and keeps reconciling.
 The AGC starts without the file and its exporter verifies against the system roots, so a private-CA collector receives nothing and the AGC logs `x509: certificate signed by unknown authority`; no span crosses an unverified connection.

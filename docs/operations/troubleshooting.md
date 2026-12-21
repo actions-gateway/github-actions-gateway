@@ -513,6 +513,7 @@ The gateway infrastructure itself (proxy, AGC) may still be `Ready=True` — thi
 **Cause.** One or more of the `RunnerSet`s bound to the gateway is impaired, on either of two axes.
 It is not `Ready` for a non-transient reason — a reference or provisioning failure, which a `RunnerSet` folds into `Ready=False` (anything but the benign startup `NoActiveSessions`) — **or** any of its abnormal-is-True impairing conditions is `True`: `Degraded` (revoked or invalid credentials), `RunnerVersionTooOld` (the worker image ships a runner below GitHub's enforced minimum; see [Worker Image Runner Version](#worker-image-runner-version)), or `WorkersUnschedulable` (worker pods can't be scheduled).
 The second axis matters because `Degraded` and `RunnerVersionTooOld` move independently of `Ready`: a set whose session creation is rejected as unauthorized reports the benign `Ready=False/NoActiveSessions` while `Degraded=True` sits on its own condition.
+
 Advisory throughput signals (`RateLimited`, the `WorkerQuota` ladder) are deliberately excluded so the rollup does not flap on normal load.
 A set targeting a *different* gateway is never counted.
 `RunnerSetsDegraded` does **not** gate `Ready`: the gateway can keep serving healthy sets while one is impaired.
@@ -597,6 +598,7 @@ A set with no `capacityGate` (the default) never carries this condition at all �
 
 > **The gate throttles, it does not seal.** When the reaper deletes the stuck pod at `pendingPodDeadline`, the condition does not clear — it latches as `AwaitingProbe` and admits exactly **one probe job**; if capacity is still missing, that job's pod trips the live verdict again, and once one of its containers runs the gate clears completely.
 > Starting rather than merely being scheduled is the release condition, because a probe pod binds within a second of being created and only reveals that it cannot start seconds later; releasing on the binding would restore the full advertisement inside that gap (Q714).
+>
 > Expect roughly one claim per deadline window, not zero — a `RunnerSet` that never claims anything again has a different problem.
 > On an idle gated set whose shape stays unplaceable, `AwaitingProbe` can persist `True` indefinitely; that is truthful, and harmless until jobs arrive.
 >
@@ -785,6 +787,7 @@ Optionally, jobs intermittently fail to reach newly-rotated GitHub endpoints.
 **Cause.** The GMC refreshes each managed proxy `NetworkPolicy`'s egress allowlist from `api.github.com/meta` on a ~24h cycle, and on a v2 `ActionsGateway` with no `defaultProxyRef` the GitHub allowlist on its AGC and direct-egress `NetworkPolicies` too.
 If that refresh loop stalls (GitHub meta API unreachable, persistent fetch errors), the allowlist freezes.
 GitHub periodically rotates its published IP ranges, so a frozen allowlist eventually drops egress to the new ranges silently.
+
 The condition trips when the last successful refresh is older than the staleness window (just over two refresh cycles), so a single missed/slow refresh does not false-trip it.
 It is advisory and does **not** gate `Ready` — existing egress keeps working until GitHub rotates.
 It is only evaluated for gateways whose proxy `NetworkPolicy` is gateway-managed (`spec.managedNetworkPolicy` unset or `true`), on an `EgressProxy` only in `CIDR` mode, and on an `ActionsGateway` only in direct egress: a proxied one reads `False` / `RefreshPending`, and its `EgressProxy` reports the allowlist.
@@ -832,6 +835,7 @@ The `ActionsGatewayEgressRulesStale` alert fires once the state has held for 15 
 The GMC writes each successful fetch to the `actions-gateway-gmc-ip-ranges` ConfigMap and seeds itself from that copy at startup, but refuses the copy when it is as old as the `EgressRulesStale` window (49 hours on the default 24-hour refresh), unreadable in any entry, or stamped in the future.
 A blank line between entries counts as unreadable; a trailing newline does not.
 So this symptom means one of three things: a first-ever start, a GMC that has not fetched successfully for over two days, or a copy that was refused.
+
 The fetch is unauthenticated, and GitHub allows 60 calls an hour per source IP.
 When several GMCs, or anything else, share one egress IP, that budget can be spent before the GMC's fetch, and GitHub answers `403` or `429` until the window resets.
 
@@ -1601,17 +1605,22 @@ So the AGC does not cancel a run while another job of it is running (Q1426).
 This holds whether the reaped pod was never scheduled or was bound and still pulling its image; for the second, a real kubelet publishes a transient `Failed` before the pod goes, and the AGC still reads it as never having started (Q1231).
 The same handling takes a still-`Pending` worker someone else deletes, such as a drain.
 When GitHub refuses the call (`outcome="error"` on `actions_gateway_abandoned_run_force_cancels_total`), GitHub's own ~15-minute unstarted-job timeout reaches the same `cancelled` ending.
+
 The AGC reads the run first, and a run already cancelled by anyone but the AGC is left alone: no force-cancel, no automatic re-run, and `actions_gateway_eviction_rerun_withheld_total{cause="abandoned",reason="run_cancelled"}` increments with a Normal `EvictionRerunWithheld` Event in place of a force-cancel outcome (Q1232).
 That includes GitHub's own ~15-minute unstarted-job timeout, which the run's conclusion cannot tell from a user's cancel: with `pendingPodDeadline` set past ~15 minutes, the timeout cancels the run before the reap, and the job needs a manual re-run.
+
 A run with another job running is left alone as well.
 The AGC looks for one on its own set's workers and then in the run's jobs at GitHub, which shows a job on another `RunnerSet` or a GitHub-hosted runner; where it finds one it cancels nothing, re-runs nothing, and counts `actions_gateway_eviction_rerun_withheld_total{cause="abandoned",reason="job_running"}` with a Normal `EvictionRerunWithheld` Event naming the job.
 The reaped pod's job stays queued at GitHub and gets a new worker if GitHub offers it to the set again.
 If it is still queued once the run's other jobs finish, cancel the run and re-run its failed jobs.
 Where the run or its jobs cannot be read, the AGC cannot tell whether a job of it is running, so it cancels nothing and counts `reason="run_unread"` instead, with the same Event and the same remedy (Q1481).
+
 A set with `maxEvictionRetries: 0` is left alone too, since nothing would re-run what a force-cancel ends: the AGC cancels nothing and counts `actions_gateway_eviction_rerun_withheld_total{cause="abandoned",reason="retries_disabled"}` with a Normal `EvictionRerunWithheld` Event (Q1428).
 The job stays queued at GitHub and the run's other jobs carry on: measured on dogfood on 2026-11-27, a never-started job left alone ended none of them, and GitHub cancelled neither the job nor its run, in 41 minutes (Q1246).
 If the job is still queued once the run's other jobs finish, cancel the run and re-run its failed jobs by hand; cancelling sooner ends those jobs too, and at 0 nothing re-runs them.
+
 The identity comes off the worker pod's `actions-gateway.com/run-id` annotation, so a missing one reports as `actions_gateway_eviction_recovery_identity_unknown_total{cause="abandoned"}` with an `EvictionRecoveryIdentityUnknown` Warning Event, and means the assignment message carried no `workflowRunId`.
+
 The cancelled run can belong to a different job than the reaped pod's: when another worker's runner took the pod's job, the AGC cancels the run of the job left without a runner instead, and logs `recovering the job left without a runner instead` with its `jobID` and `runID` (Q1195).
 A worker evicted, preempted or drained before its container ran is handled the same way when no idle worker of its set could take a job instead (Q1235).
 Where it cannot name that job because a `Running` worker has no job start recorded yet, it walks again once the start lands, every 30 seconds for up to ten minutes after the loss, and logs `re-checked the lost worker's walk` (Q1235).
@@ -1722,14 +1731,18 @@ Treat a *sustained* or *bursty* rate as the signal:
   Either way the queue grows and every subsequent restart is worse; an isolated already-gone line is harmless, a steady stream of them means nothing is being pruned at all.
 - **One or two after a restart, with neither of those lines in the log, is the hard-kill window (Q603) — on releases before Q606.** A job concludes in the AGC's memory a moment before its message is deleted at GitHub.
   A graceful stop flushes those deletes on the way out, but a pod killed outright (SIGKILL at the end of its grace period, an OOM kill, a lost node) cannot, so the message survived and the next process read it.
-  Since Q606 the conclusion is persisted to the set's `scaleset-guards-*` ConfigMap *before* any delete is issued, so a restarted AGC recognises the replayed assignment and never builds the pod: the residue of a hard kill is at most a re-derived conclusion in the log, not a worker.
-  Seeing one on a current release means the kill landed in the moment between concluding and the ConfigMap write, which is possible but rare; confirm the kill itself by the pod's last state (`kubectl get pod -n <namespace> <agc-pod> -o jsonpath='{.status.containerStatuses[0].lastState}'`) showing a non-zero exit or `OOMKilled` rather than a clean termination.
-  A *recurring* burst means the AGC is being killed rather than stopped — an under-set memory limit, or a grace period shorter than its shutdown.
+
+    Since Q606 the conclusion is persisted to the set's `scaleset-guards-*` ConfigMap *before* any delete is issued, so a restarted AGC recognises the replayed assignment and never builds the pod: the residue of a hard kill is at most a re-derived conclusion in the log, not a worker.
+    Seeing one on a current release means the kill landed in the moment between concluding and the ConfigMap write, which is possible but rare; confirm the kill itself by the pod's last state (`kubectl get pod -n <namespace> <agc-pod> -o jsonpath='{.status.containerStatuses[0].lastState}'`) showing a non-zero exit or `OOMKilled` rather than a clean termination.
+    A *recurring* burst means the AGC is being killed rather than stopped — an under-set memory limit, or a grace period shorter than its shutdown.
+
 - **One or two after an ordinary rollout, with no kill involved, is the unread-completion window (Q689), on releases before it.** Here the AGC had not yet learned the job was over: GitHub concluded it and wrote the `JobCompleted` to the queue, and the pod was replaced before a poll delivered it.
   Nothing was stranded by a failed delete and nothing was lost to a kill: the assignment was legitimately still held, so it replayed.
   The tell is that the AGC terminated cleanly (`lastState` shows a normal termination, not `OOMKilled` or a non-zero exit) and neither delete-failure line is in the log.
-  Since Q689 the listener reads the queue's outstanding conclusions on its way out, before it flushes its deletes, and logs `read conclusions the queue was still holding at shutdown` with the job count when it did so; a rollout that ends without that line and without an error from `read outstanding conclusions on shutdown` (debug level) simply had nothing outstanding.
-  Nothing to configure, but note it costs a few seconds of the pod's grace period per rollout, so a grace period trimmed below the AGC's shutdown will cut the read short and reopen the window.
+
+    Since Q689 the listener reads the queue's outstanding conclusions on its way out, before it flushes its deletes, and logs `read conclusions the queue was still holding at shutdown` with the job count when it did so; a rollout that ends without that line and without an error from `read outstanding conclusions on shutdown` (debug level) simply had nothing outstanding.
+    Nothing to configure, but note it costs a few seconds of the pod's grace period per rollout, so a grace period trimmed below the AGC's shutdown will cut the read short and reopen the window.
+
 - A steady rate with no restarts means jobs are being cancelled faster than pods start.
   Look at pod startup time (`kubectl describe pod` → image pull duration) rather than at the AGC.
 
@@ -1790,6 +1803,7 @@ Cordoning stops the loop at the next re-issue, since the new worker is scheduled
 Before the reap fires, the shape is a set that looks busy and is not: `status.activeJobs` sits at some non-zero number, worker pods are `Running`, but no job is executing — `kubectl logs` on the pod ends at `Listening for Jobs`, and GitHub shows nothing in progress for the set.
 
 **What happened.** The pod was still `Running` five minutes after GitHub reported the job its runner held terminal, so the AGC deleted it.
+
 For a job that ended before any runner started it, the set is left with one runner more than it has jobs, and one idle worker goes on the clock: the pod the AGC created for that job, or, when that pod's runner has started a different job, the oldest `Running` worker whose runner has started nothing (Q1153).
 When no idle worker is `Running`, a `Pending` one whose runner has started nothing goes instead (Q1360).
 It is reaped under [`completed_pending`](#worker-pod-reaped-while-pending-after-its-job-completed-workerpodcompletedpending) if still `Pending` 30 seconds later, and here if it has reached `Running` by then.
@@ -1799,6 +1813,7 @@ If its runner is given a job after all, the stamp comes off it and moves to anot
 A start the AGC fails to record is redelivered until it is recorded.
 A start that reaches the AGC more than five minutes after the stamp, because the listener's session was down that long, comes too late, and the worker can be reaped mid-job.
 GitHub gives a job to whichever of the set's runners asks first, so a worker often runs a job other than the one it was created for; the AGC follows the runner GitHub names, not the job ID in the pod name.
+
 Three causes produce that:
 
 - **A worker that never received its job** (the common one).
@@ -1904,8 +1919,10 @@ One dogfood incident stranded five workers and 82 spot node-hours this way.
 Restarting the AGC clears most of this on its own.
 Workers that already reached a terminal phase, workers stuck `Pending`, and workers stamped before the AGC died are all reclaimed within their normal deadlines with no action from you.
 A still-`Running` worker whose job ended during the outage is reclaimed if GitHub redelivers that job's completion to the restarted AGC, which stamps the pod and reaps it five minutes later.
+
 GitHub holds that completion for a long time: a live probe found one still redelivered to a brand-new session **13 hours** after the previous session went away (observed 2026-07-29 — GitHub does not publish a retention window, so treat this as "long enough in practice", not a guarantee).
 Since no worker outlives the 12 h `maxWorkerLifetime` below anyway, redelivery covers essentially the whole span in which a stranded `Running` worker can still exist.
+
 Without a redelivered completion, a ScaleSet worker whose runner never started a job is still reaped once GitHub reports that runner idle, ten minutes after it came up ([WorkerPodIdleRunner](#worker-pod-reaped-with-an-idle-runner-workerpodidlerunner)).
 
 **The unconditional backstop is `maxWorkerLifetime` (default 12h).** Every worker pod is created with that value as its `activeDeadlineSeconds`, so the **kubelet** — not the AGC — kills a worker that outlives it.
@@ -2290,9 +2307,12 @@ It covers a digest-only reference and a custom tag, so `Unknown` now means one o
 
 The read happens once per image digest per AGC process; a tag-addressed reference has its manifest re-fetched hourly since a tag can move, and its layers are streamed again only when the digest moved.
 It costs about 114 MB of egress for the official image, which is 544 MB.
+
 Credentials come from the pod template's `imagePullSecrets` (`kubernetes.io/dockerconfigjson`), or, when the template names none, from the worker ServiceAccount's, which is the same set admission puts on the worker pod; the AGC reads both through its own Role.
 A registry kubelet reaches through the node's identity is not something the AGC can present ([Q1066](../queue/Q1066.md)).
+
 Reach is the AGC's egress policy's: by default it admits 443 and 6443 to any destination and no other port, so a registry on a custom port (`registry.example.com:5000`) is out of reach, and an install that scopes it with `apiServerCIDRs` closes the registry too, and carries no registry allowance to reopen it ([the decision](../design/05-security.md#a-scoped-agc-egress-policy-carries-no-registry-allowance)).
+
 A failed read is not an incident: the AGC logs it at warning level, retries on a backoff that doubles from one minute to an hour (on the set's next reconcile once the delay has passed, since the resolver runs no timer of its own), and the verdict the tag supports stands with the failure appended, so a reference whose tag names a runner version never regresses to `Unknown` because a registry was unreachable.
 
 `Unknown` is deliberately not `False`: a custom image is exactly where a stale runner hides, and reporting "current" for an image nothing has checked would be worse than saying so.
@@ -2308,22 +2328,28 @@ A failed read is not an incident: the AGC logs it at warning level, retries on a
   `registry read of the image failed (attempt N: …)` names what the AGC could not do: an HTTP 404 means the reference does not resolve at that registry, and a dial error means the AGC's egress policy does not reach it.
   An authentication failure is about the AGC's own read and not about the pull: kubelet can hold a credential the AGC cannot, so worker pods may be pulling and running normally while this fails.
   Do not read it off pod state either way, since a digest-pinned image defaults to `imagePullPolicy: IfNotPresent` and a node that already has the layers runs the pod without contacting the registry at all.
-  Where the failure names the credential the AGC presented, in a trailing parenthesis, that is what decides the fix, whichever message carries it; the rest fall to the out-of-reach case below.
-  Anything ending `(as <user>)`, whether `unauthorized after authenticating` or `token exchange with <host>: HTTP <n>`, means a Secret the pod template or the worker ServiceAccount names was read and presented and the registry refused it, so the credential is expired, wrong, or carries no pull scope on that repository: replace it rather than naming another.
-  Anything ending `(anonymous)`, and `requires a login and no imagePullSecret names it`, means none was presented, and what to do then turns on whether a `kubernetes.io/dockerconfigjson` Secret exists in the namespace (`kubectl get secrets -n <namespace> --field-selector type=kubernetes.io/dockerconfigjson`).
-  If one does, name it in `podTemplate.spec.imagePullSecrets`, or on the worker ServiceAccount when the template names none.
-  The template's list replaces the ServiceAccount's rather than adding to it, for the pull as for this read, so a template naming one Secret hides every Secret on the ServiceAccount.
-  A failure ending `(worker ServiceAccount imagePullSecrets unread: …)` means the AGC could not read the ServiceAccount, usually because the tenant Role predates the `get` on `serviceaccounts` grant: re-render it from the current chart.
-  A change to the ServiceAccount or the Role is picked up at the read's next retry, up to an hour later, while a change to the pod template's `imagePullSecrets` is read at once; restarting the AGC drops the failed reading and retries immediately.
-  If none does, either no pull credential is configured at all, so create one and name it there, or kubelet is reaching the registry through the node's identity (Artifact Registry under Workload Identity, ECR under the node role) or a node-level `config.json`, neither of which the AGC can present ([Q1066](../queue/Q1066.md)), leaving the tag to carry the verdict.
-  Worker pods that are themselves stuck on the image are a separate problem with its own reading: see the air-gapped install's [verification step](air-gapped-install.md#7-verify).
-  `context deadline exceeded` means one inspection ran past its fifteen-minute budget, which starts once the inspection holds its slot, not while it queues behind another image.
-  `carries no bin/Runner.Listener.deps.json` means the image is not `actions/runner`-derived in the expected layout, and no tag can fix that.
-  `bearer realm "<url>" is not https` is the one authentication failure the remedy below does not fit: the registry answered the `401` with a Bearer challenge naming a plaintext token endpoint, and the AGC refuses it rather than send the login over it.
-  The registry is reachable and no tag can change the challenge, so the fix is on the registry: serve the token realm over TLS.
-  An internal or air-gapped mirror is where this shows up.
-  Where the registry is out of reach or cannot be authenticated to, re-tagging with the runner version the image ships restores the tag verdict, or read what a worker actually ran.
-  The injected wrapper reads the version from the runner's own dependency manifest rather than from the tag, and hands it back on the pod's termination message, so a `RunnerSet` carries the last one it saw (Q792):
+
+    Where the failure names the credential the AGC presented, in a trailing parenthesis, that is what decides the fix, whichever message carries it; the rest fall to the out-of-reach case below.
+    Anything ending `(as <user>)`, whether `unauthorized after authenticating` or `token exchange with <host>: HTTP <n>`, means a Secret the pod template or the worker ServiceAccount names was read and presented and the registry refused it, so the credential is expired, wrong, or carries no pull scope on that repository: replace it rather than naming another.
+
+    Anything ending `(anonymous)`, and `requires a login and no imagePullSecret names it`, means none was presented, and what to do then turns on whether a `kubernetes.io/dockerconfigjson` Secret exists in the namespace (`kubectl get secrets -n <namespace> --field-selector type=kubernetes.io/dockerconfigjson`).
+    If one does, name it in `podTemplate.spec.imagePullSecrets`, or on the worker ServiceAccount when the template names none.
+    The template's list replaces the ServiceAccount's rather than adding to it, for the pull as for this read, so a template naming one Secret hides every Secret on the ServiceAccount.
+    If none does, either no pull credential is configured at all, so create one and name it there, or kubelet is reaching the registry through the node's identity (Artifact Registry under Workload Identity, ECR under the node role) or a node-level `config.json`, neither of which the AGC can present ([Q1066](../queue/Q1066.md)), leaving the tag to carry the verdict.
+    Worker pods that are themselves stuck on the image are a separate problem with its own reading: see the air-gapped install's [verification step](air-gapped-install.md#7-verify).
+
+    A failure ending `(worker ServiceAccount imagePullSecrets unread: …)` means the AGC could not read the ServiceAccount, usually because the tenant Role predates the `get` on `serviceaccounts` grant: re-render it from the current chart.
+    A change to the ServiceAccount or the Role is picked up at the read's next retry, up to an hour later, while a change to the pod template's `imagePullSecrets` is read at once; restarting the AGC drops the failed reading and retries immediately.
+
+    `context deadline exceeded` means one inspection ran past its fifteen-minute budget, which starts once the inspection holds its slot, not while it queues behind another image.
+    `carries no bin/Runner.Listener.deps.json` means the image is not `actions/runner`-derived in the expected layout, and no tag can fix that.
+
+    `bearer realm "<url>" is not https` is the one authentication failure the remedy below does not fit: the registry answered the `401` with a Bearer challenge naming a plaintext token endpoint, and the AGC refuses it rather than send the login over it.
+    The registry is reachable and no tag can change the challenge, so the fix is on the registry: serve the token realm over TLS.
+    An internal or air-gapped mirror is where this shows up.
+
+    Where the registry is out of reach or cannot be authenticated to, re-tagging with the runner version the image ships restores the tag verdict, or read what a worker actually ran.
+    The injected wrapper reads the version from the runner's own dependency manifest rather than from the tag, and hands it back on the pod's termination message, so a `RunnerSet` carries the last one it saw (Q792):
 
 ```bash
 kubectl get runnerset <name> -n <namespace> -o jsonpath='{.status.observedRunnerVersion}'; echo
@@ -3163,6 +3189,7 @@ It is covered in [Worker Pod Reaped While Pending](#worker-pod-reaped-while-pend
 GitHub gives a job to whichever runner asks first, so the runner may have held another job, from another run, than the one its pod names.
 The AGC logs `waiting for the start to learn which job it held`, and once the start arrives re-runs the run it names, logging `a disrupted worker's runner was seen starting a job`; the re-run is parked until that run concludes, so the wait delays nothing.
 With no start after 5 minutes it re-runs the job the worker was created for, unless another worker runs that job, where it emits a Normal `EvictionRecoveryNoJobStarted` Event and re-runs nothing.
+
 A runner killed for memory on a set with no `Binpack` or `Throughput` profile, or with no memory limit, is not re-run, and until its start arrives the AGC treats the job it was created for as recovered: a restarted AGC's `vanished` scan skips it, and a failure of it is logged with `cause=oom`.
 
 **Fires and deliberately stands down**, and not a fault: the run had already concluded `cancelled`, so re-running it would undo a human's or a concurrency group's cancel.
@@ -3199,8 +3226,10 @@ A quota-blocked job is deliberately absent from this table: it is **never claime
 When a scale-set job completes `failed`, the AGC records it in the set's failure ledger, ConfigMap `scaleset-failures-<runnerset>`, key `failures.json`, under `failures["<runID>/<job name>"]`.
 The record holds the worker's state (`context`): pod phase, reason and a truncated message, its conditions, the node and pod IP, and each container's termination reason, exit code and restart count, with the termination before it (`previousReason`, `previousExitCode`) for a sidecar that crashed, restarted and then exited.
 A container killed for memory also has an `oomReason`, where a pod condition named the limit that ran out.
+
 The context is the worker as it finished.
 For a job that ends on a step's result, GitHub's completion arrives while the worker's pod still runs (measured 2026-11-22), so the record first holds the pod as `Running` and is rewritten when the pod finishes (Q1376).
+
 A `canceled` completion is recorded only when a disruption recovery claimed the job, so a user's cancel records nothing, and neither does a job that reached its `timeout-minutes`, which GitHub also reports `canceled` ([what is counted of one](#timed-out-jobs)).
 
 When a later attempt of the same job (same run, same job name, and a re-run by the run's own job list) completes, it is paired with that record and counted in `actions_gateway_scaleset_job_reruns_total{trigger}`:
@@ -3230,30 +3259,38 @@ kubectl get configmap -n <namespace> scaleset-failures-<runnerset> -o jsonpath='
 **A `PlatformFaultOnFailedJob` Warning** names the fault.
 `OOMKilled` on the runner means it was killed for memory, at its own limit or because memory ran out above it, such as on its node (Q1400).
 At its own limit, the job needs more memory than the worker template gives it.
+
 Where the Warning goes on `(a pod condition says …)`, a condition of type `oom.actions-gateway.com/runner` on the pod named the limit.
 It is the out-of-memory reporter's (Q1403), which is not released yet, and the AGC repeats what it names and checks nothing: whoever can write `pods/status` in the namespace could have written it.
 Under `ActionsGateway.spec.oomRetryPolicy: UseReportedLimit` the AGC also acts on it, and a limit above the runner's gets no raise and no re-run ([what it does](oom-reporter.md#what-the-gateway-does-with-it)).
 Without one, nothing GAG reads separates the two ([how to tell](worker-rightsizing.md#which-limit-ran-out)).
-On a sidecar it means the sidecar was killed with that reason, usually for its own memory limit.
+
+On a sidecar `OOMKilled` means the sidecar was killed with that reason, usually for its own memory limit.
 A sidecar killed while the runner works on is restarted, and a kill before a restart is recorded with no limit named.
 A sidecar that runs the job's containers in its own cgroup, as `kata-dind`'s does, is also marked `OOMKilled` when one of them passes its own `docker run -m` limit (measured with runc, and under Kata on GKE on 2026-11-25), so one killed later for another reason, such as the SIGKILL that ends its grace period, reads the same; check the job's log for a container that exited 137 before raising the sidecar's limit.
 A sidecar marked that way which then exits with any code but 137 is taken to have survived the kill, so it raises no Warning, and the record's `context` still shows the reason beside the exit code (Q1395).
 Under Kata that includes a kill at the sidecar's own limit that took one of the job's containers and left the daemon running (the status was read once on GKE, on 2026-11-25; the rule has not run there).
+
 A `DisruptionTarget` condition or a `Failed` pod means the node or the scheduler removed the worker, which the [disruption arms](#which-disruptions-auto-re-run-a-job-and-which-never-do) recover on their own.
 A fault that came after the job's completion, such as a node drain while the runner shut down, stays in the context and raises no Warning.
+
 `EgressProxy <name> has no ready replicas` means no proxy pod could carry the job's egress when the job completed, or when the worker finished if that came first.
 `EgressProxy <name> not Ready`, with its ready count, means the pool had fewer ready pods than its floor (`spec.minReplicas`, or the Deployment's replicas under bring-your-own autoscaling), as during a rolling update or after an eviction, so the remaining pods may still have carried the job's egress.
 Read the pool with `kubectl get egressproxy -n <namespace> <name>`.
 
 **What detection cannot see.** Node conditions are not recorded (the AGC has no `nodes` read), nor is a registry mirror's readiness.
 A proxy pool shared from another namespace is recorded as `proxy.mode: shared` with no readiness, since the AGC's cache does not reach that namespace.
+
 A snapshot is held in memory, so a failure recorded after an AGC restart, or after more than 1,024 workers finished with no completion yet, has no `context`.
 An AGC restart between a job's failure and its worker's finish leaves the record's `context` at `podPhase: Running`, and so does a worker whose pod is removed before it finishes, such as a force delete.
+
 A re-run more than 7 days after the failure, or one that lands on another `RunnerSet`, pairs with nothing and counts nothing.
 Two jobs of one run that share a `name:` share one record, the first failure's, so a re-run counts only where it re-ran that job and no other of its name: re-running both counts nothing, and neither does any re-run of a name under which the run also skipped a job.
+
 Telling a re-run from a job of the same name reads the run's jobs from GitHub, with the `Actions` permission, at most once per run and set every 30 seconds, so a re-run is counted that long after it completes.
 A read is one request per 100 jobs the run lists over its attempts, up to 10.
 A re-run counts nothing where that read fails or takes over 10 seconds, or the run lists more than 1,000 jobs over its attempts (the AGC log says `could not read the run's jobs`), where the AGC restarts before the read, where it completed before GitHub listed the attempt's other jobs of its name, or where it follows a re-run that counted nothing or that a user cancelled.
+
 One false flake is left: a job that GitHub first lists under the failed job's name in a later attempt, such as a leg a dynamic matrix gains, and that completes while the failed job's own re-run still waits on its `needs`.
 
 ### Timed-Out Jobs
@@ -3323,17 +3360,21 @@ gh api --paginate "repos/<owner>/<repo>/actions/runs/<run-id>/jobs?filter=all&pe
 > Expect `the run concluded; releasing its parked re-run` and then `disruption auto-retry triggered` in the AGC log **~10 minutes** after an eviction, not seconds.
 > A run that concludes sooner is released at the next read, as happens when the disrupted runner got its own report out, as a drain or a preemption lets it (15–26s, Q459), once `evictionRetryDelay` has passed since the disruption.
 > One eviction has been seen concluding that fast too (2026-08-03, 17s), but the run could not confirm which worker it disrupted, so do not read a low count after an eviction as proof the runner reported.
+> On an AGC older than the Q503 fix, the single un-retried re-run always lost this race and every evicted job needed a manual re-run.
+>
 > A recovery that gave up instead logs `disruption auto-retry failed`, increments `actions_gateway_eviction_rerun_failures_total`, and emits an `EvictionRerunFailed` Warning Event naming the run — that job needs a manual re-run.
 > `reason="run_never_concluded"` means the run had not concluded 24 hours after the disruption (check whether GitHub still shows it in progress), and it also counts a run the AGC could not read for the half hour after that, which the Event and the AGC log line say ("not seen to conclude") with the read's error (Q1254); `reason="api_error"` means the API failed outright — check the AGC log line's error for a permissions 403 or an endpoint problem.
+>
 > `reason="conclusion_unknown"` is the deletion arm only: its cancel check (Q811) spent the whole window unable to reach the run (the request never completing, or a 5xx), so no re-run was fired rather than one fired blind against a possible cancel.
 > A 4xx or an undecodable 2xx on that same check lands in `api_error` instead, and fails immediately rather than at the window: neither answer changes inside fifteen minutes, and a 2xx that is not a run means the configured endpoint is not the API.
 > Every cause reads the run once before reserving its budget, to learn the attempt the job failed in, and the same two reasons cover that read.
+>
 > `reason="budget_unrecorded"` means the budget decision could not be written to `scaleset-failures-<set>`, so the re-run was withheld rather than made without a slot (Q1182).
 > The AGC log line `could not record the run's re-run budget decision` carries the cause: a `configmaps` write the tenant `Role` refuses, a ledger at its 512 KiB cap, or `requires writer version`: a newer AGC wrote the ConfigMap with a schema this one may not write, which a rollback produces and which clears once the newer AGC is back.
 > Inspect it with `kubectl get configmap -n <namespace> scaleset-failures-<runnerset> -o jsonpath='{.data.failures\.json}'`.
+>
 > **A disrupted worker with no re-run and no counter at all** was most likely merged: the AGC log says `a re-run is already reserved for this run attempt`.
 > The worker joins that attempt's parked re-run, whose release takes its job too: with the others, or in a turn and a slot of its own where another job of the attempt failed on its own.
-> On an AGC older than the Q503 fix, the single un-retried re-run always lost this race and every evicted job needed a manual re-run.
 
 **Symptoms.** `actions_gateway_eviction_retries_exhausted_total` is incrementing.
 Jobs are being cancelled after eviction despite automatic retries.
@@ -3422,10 +3463,13 @@ Consequences an operator should know:
 
 - **On an AGC before Q1029, a smaller fraction was not reported by any metric.** The recovery scan read the worker pods once per reconcile, so a drained worker was judged only if a reconcile began between the kubelet publishing the terminal phase and removing the object, and a reconcile already in flight held the next one past that window.
   If none did, the pod was never seen: no claim, no metric, no Event, and no log line naming it.
-  Since Q1029 the worker-pod watch hands the pod to recovery as its phase change arrives, so a drain is judged whether or not a reconcile turns over; the per-reconcile scan remains for pods no event reached.
-  On an older AGC the tell is the absence: an unrecovered drain whose pod appears nowhere in the AGC log, against a recovered one that appears twice.
-  **That reading needs `spec.logLevel: debug` on the ActionsGateway.** The judge logs the terminating workers it saw and *declined* at `Debug`, and the default is `info` ([observability-logging.md](observability-logging.md)), so at the default a declined pod is silent too and the absence no longer separates the two.
-  The remedy is the upgrade; until then, the AGC's reconcile loop is not turning over fast enough.
+
+    Since Q1029 the worker-pod watch hands the pod to recovery as its phase change arrives, so a drain is judged whether or not a reconcile turns over; the per-reconcile scan remains for pods no event reached.
+    On an older AGC the tell is the absence: an unrecovered drain whose pod appears nowhere in the AGC log, against a recovered one that appears twice.
+
+    **That reading needs `spec.logLevel: debug` on the ActionsGateway.** The judge logs the terminating workers it saw and *declined* at `Debug`, and the default is `info` ([observability-logging.md](observability-logging.md)), so at the default a declined pod is silent too and the absence no longer separates the two.
+    The remedy is the upgrade; until then, the AGC's reconcile loop is not turning over fast enough.
+
 - **The re-run waits for the run to conclude.** GitHub's conclusion on this path takes 15–26s, and the AGC releases the re-run at its next read of the run after that, every 30 seconds at first, so it lands within a minute or so; see [Evicted Worker Pods Exhausting Retry Budget](#evicted-worker-pods-exhausting-retry-budget) for the wait's own failure modes.
 
 Two related things operators reasonably expect to change this, and which do not:
@@ -3578,6 +3622,7 @@ kubectl logs -n <namespace> <worker-pod> --tail=50
     > **Why the delete does not undo the cancel.** A hand-deleted worker is the shape graceful-deletion recovery acts on (an external delete ordered before the container's exit), so the AGC would otherwise ask GitHub to re-run the run's failed jobs, and GitHub honours that for a `cancelled` conclusion, where a `success` conclusion refuses it with a 403 (measured live 2026-08-05, [the Q683 measurement](../plan/q645-abandoned-completion.md#q683--the-fast-ending-measurement-2026-08-05)).
     > That arm reads the run's conclusion first and stands down on `cancelled`, counting `actions_gateway_eviction_rerun_withheld_total{reason="run_cancelled"}` and emitting a Normal `EvictionRerunWithheld` Event on the owner instead of calling.
     > The gateway's own reclaim of a cancelled run's pod carries the `actions-gateway.com/deletion-reason` stamp and is excluded, while a hand-delete carries no stamp and takes the recovery path, so the conclusion check is what separates that delete from a drain.
+    >
     > The recovery still spends one slot of the run's shared `maxEvictionRetries` budget (default 2, max 10), because the slot is reserved when the disruption is detected, minutes before GitHub has a conclusion to read.
     > So a repeated cancel-then-delete cycle ends in an `EvictionRetriesExhausted` warning Event on the owner even though nothing was re-run.
 

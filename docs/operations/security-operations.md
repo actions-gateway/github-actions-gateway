@@ -391,8 +391,10 @@ jq -c 'select(.user.username == "system:serviceaccount:gmc-system:gmc-controller
 ```
 
 A baseline is one `get` per `spec.credentials.githubApp` Secret per reconcile, plus one `list` and a long-lived `watch` per tenant namespace from its metadata-only informer, issued when the GMC starts and whenever a watch is re-established, all in tenant namespaces.
+
 Alert on: any `403` (RBAC refused a read outside the tenant namespaces); a `list`/`watch` with no namespace, which is a cluster-wide read the GMC no longer holds; or a `get` rate well above the reconcile cadence.
 For the GMC write rule, a `responseStatus.code` of `403` is a VAP block — investigate the binary that attempted it.
+
 For AGC reads, filter by each AGC user string and alert on `verb == "list"` (the legit path is metadata-only) or a `get` on a Secret name the AGC does not own, other than a pull secret.
 The registry read `get`s each `imagePullSecrets` entry the worker pod template names, or, when it names none, those on the worker ServiceAccount, which it reads with one `get` on `serviceaccounts`; it repeats on a failure's backoff (one minute doubling to an hour) and on each hourly re-check of a tag-addressed image.
 A `get` on a ServiceAccount other than the worker ServiceAccount, or on a Secret that neither names, is outside it.
@@ -853,6 +855,7 @@ The labels above are what make all of these targetable; the secure floor stays G
 
 By default the GMC expresses the proxy pool's GitHub allowlist as **IP CIDR ranges**, refreshed from `api.github.com/meta` every 24h (`egressPolicyMode: CIDR`).
 The GMC keeps the last fetched set in the `actions-gateway-gmc-ip-ranges` ConfigMap in its own namespace and seeds itself from it at startup, so a restart keeps GitHub egress.
+
 Anyone who can write that ConfigMap can set the ranges a restarted GMC serves, up to and including a default route, for every `CIDR`-mode proxy pool until the GMC's first successful fetch replaces them, which a rate-limited `/meta` can delay for up to the 49-hour window.
 The GMC checks only that each entry parses, not its width, so grant write access to ConfigMaps in the GMC namespace only to whoever you trust to administer the GMC itself.
 A copy as old as the `EgressRulesStale` window, or with any unreadable entry, is refused, never partly used.
@@ -893,6 +896,7 @@ The emitted object is named `<proxy>-proxy-fqdn`, owned by the `EgressProxy` (ga
 That is what makes an FQDN mode work for GitHub Enterprise Server with nothing set on the `EgressProxy`: the appliance's hostname is on the referring `ActionsGateway`, and a gateway applied after the proxy re-triggers the policy.
 A host the allowlist does not cover is left out, and the pool reports `GitHubEgressIncomplete=True` / `GitHubHostNotAllowlisted` naming it.
 A public-GitHub-only pool emits exactly what it did before.
+
 In an FQDN mode the standard `NetworkPolicy` drops its GitHub-CIDR rule (DNS + ingress are unchanged) and the 24h IP-range reconcile skips this proxy.
 The GMC also re-checks the emitted policy on a bounded cadence (a fraction of the egress-staleness window, ~6h at the default; Q326), so an out-of-band edit or delete is repaired within that window even when nothing else touches the `EgressProxy`.
 
@@ -1078,8 +1082,10 @@ Per-ecosystem mirrors: **Athens** (Go module proxy), **Verdaccio** (npm), a regi
 Two of those are built here as reference manifests: [`deploy/athens/`](../../deploy/athens/README.md) for Go modules, and [`deploy/registry-mirror/`](../../deploy/registry-mirror/README.md) for container images.
 The registry mirror is one [CNCF Distribution](https://github.com/distribution/distribution) instance per upstream, shipped with the NetworkPolicies that make it a worker's only registry path.
 Both are dogfood-shaped; each README names the handful of cluster-specific values to retarget.
+
 With more than one tenant the registry mirror needs a topology decision as well as retargeting, one shared set or one per tenant: [Choosing a mirror topology](kata-dind-workloads.md#choosing-a-mirror-topology).
 Its opt-in Dragonfly back end shares layers peer to peer at a cost in trust: the mirrors stop verifying upstreams themselves and rely on the seed peer, and on the secrecy of its interception CA's key ([Dragonfly back end](../../deploy/registry-mirror/README.md#dragonfly-back-end)).
+
 Reserve the destination allowlist for what a mirror genuinely cannot proxy: a *specific* live cloud-provider API (`kms.<region>.amazonaws.com`, a Private-Google-Access CIDR like `199.36.153.8/30`), internal services reachable only by IP, and one-off stable endpoints.
 **Never** a wildcard like `*.googleapis.com` (it covers `storage.googleapis.com/<any-bucket>` and reopens broad exfil), and **not** the metadata/IMDS endpoint.
 
@@ -1199,8 +1205,10 @@ Deleting the `EgressProxy` deletes it from every consumer namespace, as withdraw
 
 **Two pools can derive one name.** The name joins the namespace and the proxy name with `-`, so `team-a-b`/`c` and `team-a`/`b-c` both project `proxy-share-team-a-b-c`, and a consumer granted by both can hold only one of them.
 The pool that wrote it first keeps it; the other skips that consumer and records a `ProjectionNameCollision` Warning Event on its `EgressProxy`, and the consumer's reference to it fails closed with `ProxyShareNotGranted`: a `RunnerSet`'s message names the pool that holds the name, and a gateway's `defaultProxyRef` keeps reporting that the certificate "has not yet been projected here".
+
 Each controller that reads a projection checks the `proxy-namespace` and `proxy-name` keys inside it, so neither consumer is ever wired to the wrong pool.
 The GMC defers only to a pool that could have written the projection, one that derives the same name and grants this namespace; it restores a projection whose labels a tenant changed to name any other pool, so the labels neither stop the restore nor reveal which pools exist elsewhere.
+
 Rename one of the two proxies to clear it.
 
 ### Verifying a grant took effect

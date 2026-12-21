@@ -17,9 +17,12 @@ If you read nothing else, read this: **the supported, lowest-risk coexistence po
 > **Validation status.** The failure analysis, the [namespace opt-out](#the-one-label-answer), and the in-mesh mitigations below were exercised end-to-end on a live **kind** cluster (Kubernetes 1.35).
 > All four meshes/modes named here have now been run through a real GAG job in a meshed tenant namespace: **Istio 1.30.2** in both sidecar (Q220) and **ambient/ztunnel** (Q280) modes, **Linkerd edge-26.6.3** sidecar (Q220, plus the `skip-outbound-ports` fix confirmed in Q280), and **Cilium 1.19.5** as the CNI/sidecar-less mesh (Q280).
 > The exercise confirmed the two hazards, surfaced two hard prerequisites the earlier draft omitted ([in-mesh prerequisites](#two-hard-prerequisites-for-any-in-mesh-gag-namespace): mesh CNI for Pod Security, and a NetworkPolicy that reaches the mesh control plane), and pinned down the one path every mesh breaks.
+>
 > **That path is the worker/AGC → per-tenant-proxy HTTPS `CONNECT` leg** (port `8080`): the mesh proxy wraps it in mesh mTLS (Istio sidecar/ztunnel HBONE, Linkerd mTLS) and collides with the per-tenant proxy's own TLS, resetting the connection.
 > Plain in-cluster HTTP (e.g. the AGC's control-plane calls to a same-cluster endpoint) survives; GitHub-bound egress, which all tunnels through that proxy leg, does not.
+>
 > Mesh knob names and defaults drift between releases (notably: modern Istio and Linkerd now inject **native sidecars by default** — see [Fix B](#fix-b--native-sidecars-kubernetes-128)), so confirm against your own mesh version.
+>
 > **The opt-out remains the recommended default, and the validation made the in-mesh path look *more* involved, not less** — enrolling the GAG namespace in Istio ambient breaks the proxy leg with no explicit policy at all, and Linkerd needs an extra `skip-outbound-ports` annotation to restore it (see [the Linkerd recipe](#linkerd)).
 
 ---
@@ -227,6 +230,7 @@ Ambient is the preferred coexistence story when you want *some* mesh presence in
 > **Scope of validation.** Sidecar mode (Istio + Linkerd) was validated in Q220; ambient (`ztunnel`) and Cilium Service Mesh were validated end-to-end in Q280.
 > **Lifecycle held in every sidecar-less case** — a per-node L4 proxy adds no per-pod container, so worker pods reached a terminal phase and were reaped (Istio ambient ~3 s, Cilium ~2 s).
 > Ambient satisfies the [Pod Security prerequisite](#two-hard-prerequisites-for-any-in-mesh-gag-namespace) natively (ztunnel is per-node, no privileged pod init container) and needs **no** control-plane egress NetworkPolicy (the pod's default-deny egress doesn't have to reach istiod).
+>
 > **But egress is a different story:** enrolling the GAG namespace in Istio ambient *breaks* the worker→proxy `CONNECT` leg (ztunnel HBONE vs the proxy's TLS → connection reset), so ambient is safe for GAG **only when the namespace is left out of the dataplane** — see [the ambient recipe](#istio--ambient-mode).
 > Cilium's base CNI is safe in both dimensions by default (no L7 redirect) and genuinely enforces the egress deny — see [the Cilium recipe](#cilium-service-mesh).
 
@@ -334,9 +338,11 @@ Injection is **opt-in** and driven by an **annotation** (not a label like Istio'
     ```
 
 > **Validation (Q220 + Q280): Linkerd in-mesh coexistence needs one extra annotation, and the opt-out is still strongly preferred.** On Linkerd edge-26.6.3 / k8s 1.35, after clearing both [in-mesh prerequisites](#two-hard-prerequisites-for-any-in-mesh-gag-namespace) — the `linkerd2-cni` chart + `cniEnabled=true` for Pod Security, and a control-plane egress NetworkPolicy for `linkerd-dst:8086` / `linkerd-identity:8080` / `linkerd-policy:8090` — **lifecycle is fine**: `linkerd-proxy` injects as a native sidecar (the edge default) and worker pods reached a terminal phase in ~7 s and were reaped.
+>
 > The problem is the **per-tenant-proxy HTTPS `CONNECT` leg** (port `8080`): `linkerd-proxy` mTLS-wraps that outbound connection, which collides with the proxy's own per-tenant TLS and **resets it** (Q280 A/B: without the fix, `curl -x https://actions-gateway-proxy:8080` → HTTP 000, `curl (35) Connection reset by peer`).
 > Because every GitHub-bound request tunnels through that proxy leg, this is what Q220 saw as the AGC's installation-token fetch failing (`POST access_tokens returned 504`) — the fetch to api.github.com goes through the proxy.
 > (Plain in-cluster HTTP to a *same-cluster* endpoint is unaffected — Linkerd proxies it fine.)
+>
 > The same knobs Istio needs (native sidecars; PSA + NP prerequisites) all apply, plus you must stop Linkerd from capturing the proxy egress port:
 
   ```sh

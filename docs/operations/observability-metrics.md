@@ -53,17 +53,19 @@ For SLO targets, see [Appendix A — Capacity Targets & SLOs](../design/appendix
 | `actions_gateway_direct_egress_rules_stale` | Gauge | `namespace`, `name` | `1` when a v2 `ActionsGateway`'s `EgressRulesStale=True` (Q1249): the gateway egresses directly (no `defaultProxyRef`) and the GitHub IP-range allowlist on its AGC and direct-egress `NetworkPolicies` has not been refreshed within the staleness window, or the GMC holds no ranges at all (reason `RefreshNeverSucceeded`). When the GMC serves no ranges, the condition message says whether each policy keeps the ranges it was last programmed with or carries no GitHub rule and denies GitHub egress. Always `0` on a proxied gateway, whose `EgressProxy` reports on `actions_gateway_egress_rules_stale`. Its own name because a gateway and an `EgressProxy` can share a namespace and a name, and one series per name pair would collide. Advisory, does not gate `Ready`; pages as `ActionsGatewayDirectEgressRulesStale`. |
 | `actions_gateway_build_info` | Gauge | `component`, `version` | Constant `1` per running control-plane binary, following the Prometheus `*_build_info` convention (Q318). Emitted by the GMC, AGC, and proxy — `component` is `gmc`/`agc`/`proxy` and `version` is the build tag stamped into the binary (`dev` for un-stamped local builds). Not load-bearing for alerting; join it into other series to correlate the running version during an incident (worker pods carry `app.kubernetes.io/version`, but the control plane otherwise does not expose its version in metrics). The tenant and platform [dashboards](observability-dashboards.md) surface it, which is how an operator tells whether a tenant's `job_duration_seconds` is the pre- or post-v1.5.0 span. |
 
-> **Reading the eviction metrics across causes.** `eviction_retries_total` and `eviction_retries_exhausted_total` are split by the `cause` label for the **four** recovered disruptions (Q497, Q502, Q691).
-> Detection differs by cause: a `PodFailed`/`Evicted` phase for an eviction, a `DisruptionTarget` condition for a preemption, the pod's `deletionTimestamp` at terminal publish for an external deletion, a force-cancelled run plus a later worker placement for an abandonment but a set keeps one budget per workflow run across every cause, so `maxEvictionRetries` caps re-runs per run rather than once per cause.
+> **Reading the eviction metrics across causes.** `eviction_retries_total` and `eviction_retries_exhausted_total` are split by the `cause` label for each recovered disruption (Q497, Q502, Q691).
+> Detection differs by cause: a `PodFailed`/`Evicted` phase for an eviction, a `DisruptionTarget` condition for a preemption, the pod's `deletionTimestamp` at terminal publish for an external deletion, a force-cancelled run plus a later worker placement for an abandonment.
+> But a set keeps one budget per workflow run across every cause, so `maxEvictionRetries` caps re-runs per run rather than once per cause.
 > A run whose workers span two `RunnerSet`s has a budget in each (Q1182).
 >
-> **The `cause` split is a diagnosis, not decoration.** A climbing `cause="eviction"` rate means node pressure: memory or disk exhaustion on the nodes, and the fix is capacity or worker sizing.
-> A worker evicted for its own storage limit never reaches it; it shows as `eviction_rerun_withheld_total{reason="own_limit"}` instead (Q1177).
-> A climbing `cause="preemption"` rate means a `priorityTiers` floor is displacing more opportunistic work than the tenant sized for, and the fix is tier thresholds or where the work is placed.
-> A climbing `cause="deletion"` rate means something outside the gateway is deleting live workers — node drains from upgrades or autoscaler consolidation, a descheduler, or hand-run deletes — and the fix is finding the deleter.
-> A climbing `cause="abandoned"` rate means workers are not being placed at all before `pendingPodDeadline` reaps them (Q691), and the fix is whatever is blocking scheduling: cluster capacity, an unpullable image, or constraints no node satisfies.
-> A climbing `cause="vanished"` rate means the AGC is missing worker teardowns entirely, and the fix is its own availability: restarts, OOM kills, or evictions of the controller pod, not anything about the workers.
-> Reading one as another sends an operator hunting in entirely the wrong place.
+> **The `cause` split is a diagnosis, not decoration.** Reading one as another sends an operator hunting in entirely the wrong place.
+>
+> - A climbing `cause="eviction"` rate means node pressure: memory or disk exhaustion on the nodes, and the fix is capacity or worker sizing.
+>   A worker evicted for its own storage limit never reaches it; it shows as `eviction_rerun_withheld_total{reason="own_limit"}` instead (Q1177).
+> - A climbing `cause="preemption"` rate means a `priorityTiers` floor is displacing more opportunistic work than the tenant sized for, and the fix is tier thresholds or where the work is placed.
+> - A climbing `cause="deletion"` rate means something outside the gateway is deleting live workers — node drains from upgrades or autoscaler consolidation, a descheduler, or hand-run deletes — and the fix is finding the deleter.
+> - A climbing `cause="abandoned"` rate means workers are not being placed at all before `pendingPodDeadline` reaps them (Q691), and the fix is whatever is blocking scheduling: cluster capacity, an unpullable image, or constraints no node satisfies.
+> - A climbing `cause="vanished"` rate means the AGC is missing worker teardowns entirely, and the fix is its own availability: restarts, OOM kills, or evictions of the controller pod, not anything about the workers.
 >
 > A flat zero while workers are visibly being disrupted means the recovery is not firing, not that nothing happened.
 > Check `kubectl get pods --field-selector=status.phase=Failed` for `Evicted` pods, then `actions_gateway_eviction_recovery_identity_unknown_total` and the [runbook](troubleshooting.md#evicted-scale-set-jobs-are-not-re-run-automatically).
@@ -84,6 +86,7 @@ For SLO targets, see [Appendix A — Capacity Targets & SLOs](../design/appendix
 
 > **`RunnerSetsDegraded` on a v2 `ActionsGateway`.** The v2 `ActionsGateway` carries a `RunnerSetsDegraded` condition (Q304), a child-health rollup.
 > It is `True` when one or more of the `RunnerSet`s bound to the gateway (`spec.gatewayRef`) are impaired — not serving jobs: a non-transient `Ready=False` (a reference did not resolve or a provisioning step failed) **or** any abnormal-is-True impairing condition — `Degraded` (revoked/invalid credentials, pushed by the listener independently of `Ready`, Q330), `CredentialUnavailable`, `RunnerVersionTooOld`, or `WorkersUnschedulable`.
+>
 > The advisory conditions (`RateLimited`, the `WorkerQuota` ladder, `EgressUnattributed`, `EgressAuditUnattributed`, `PossibleReapBlockingSidecar`, `JobProvisionStalled`) are excluded so the rollup does not flap on normal load.
 > The condition message names the impaired sets and their tripped signals, giving the operator a single pane without inspecting each child.
 > Advisory — like the v1 rollup it does **not** gate `Ready`, since the gateway's own AGC control plane can be healthy while a tenant's set is impaired.

@@ -67,6 +67,7 @@ There is no separate proxy or worker namespace to reconcile.
 
 **Re-run compute by cause.** A scale-set worker built for a run GAG has re-run carries the annotation `actions-gateway.com/rerun-cause`, valued with the cause of GAG's latest re-run of that run: `eviction`, `preemption`, `node_shutdown`, `deletion`, `abandoned`, `vanished` or `oom` (Q1245).
 Its values are few, so aggregating worker cost by it is safe where your cost tool reads pod annotations; a worker with no such annotation is not part of a GAG re-run.
+
 The AGC records re-runs by run and not by attempt, so a worker the original attempt builds after GAG has reserved the run's re-run carries it too: a long matrix still scheduling jobs when one of them is disrupted over-counts by those jobs.
 An `oom` re-run reserves its slot when the job is killed and then waits, up to 24 hours, for the run to conclude, so every sibling scheduled in that wait is stamped `oom`, even when the wait expires and no re-run happens.
 

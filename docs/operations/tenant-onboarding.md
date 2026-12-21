@@ -413,11 +413,12 @@ Both objects also carry an `OwnerReference` to their `RunnerSet` as a backstop, 
 If you do see `job-` or `job-ss-` Secrets outliving their pods, check the AGC log for `reclaim completed job's worker Secret` warnings — a persistently failing delete (usually an RBAC regression on `secrets`) falls back to that cascade-GC and leaves credentials in the namespace until the owner is deleted.
 
 **Up to three small ConfigMaps per `RunnerSet` is normal.** All are labelled `actions-gateway.com/runner-set=<name>`, bounded rather than accumulating, owner-ref'd to their RunnerSet so they are garbage-collected with it, and neither is something to edit.
-`scaleset-guards-<runnerset>` is the AGC's durable record of jobs it has concluded whose queue messages are not yet deleted, which is what stops a hard-killed AGC from re-running a finished job's assignment (Q606); a hand-edited one fails the listener start, see [troubleshooting](troubleshooting.md#scaleset-runnerset-stuck-not-ready-scalesetlistenerstartfailed-naming-the-guard-configmap).
-`scaleset-recovery-claims-<runnerset>` appears only once a worker of that set has been disrupted: it records which disruptions have already been recovered, so a drained or preempted worker's run is re-run exactly once even though the pod that used to hold that record is gone (Q1108).
-It holds claims rather than work, so deleting it re-opens the at-most-once window for whatever is in flight at that instant and costs nothing else.
-`scaleset-failures-<runnerset>` appears beside it on the same occasion: it holds each run's `maxEvictionRetries` budget and what each automatic re-run covered, so an AGC restart does not refill a budget (Q1182).
-Deleting it resets every run's budget for that set.
+
+- `scaleset-guards-<runnerset>` is the AGC's durable record of jobs it has concluded whose queue messages are not yet deleted, which is what stops a hard-killed AGC from re-running a finished job's assignment (Q606); a hand-edited one fails the listener start, see [troubleshooting](troubleshooting.md#scaleset-runnerset-stuck-not-ready-scalesetlistenerstartfailed-naming-the-guard-configmap).
+- `scaleset-recovery-claims-<runnerset>` appears only once a worker of that set has been disrupted: it records which disruptions have already been recovered, so a drained or preempted worker's run is re-run exactly once even though the pod that used to hold that record is gone (Q1108).
+  It holds claims rather than work, so deleting it re-opens the at-most-once window for whatever is in flight at that instant and costs nothing else.
+- `scaleset-failures-<runnerset>` appears beside it on the same occasion: it holds each run's `maxEvictionRetries` budget and what each automatic re-run covered, so an AGC restart does not refill a budget (Q1182).
+  Deleting it resets every run's budget for that set.
 
 **Optional — worker scale-up rate limit (`scaleUp`, opt-in, default-off).** A `RunnerSet` accepts an optional `spec.scaleUp` token bucket that caps the **rate** at which the AGC *creates* new worker pods.
 It is **off by default** — omit it and provisioning stays immediate (GAG's zero-idle default).
@@ -517,6 +518,7 @@ Everything about it fails **open**: an unreadable set, an unresolved gateway or 
 **Worker image — the default works out of the box.** A plain install runs jobs with no `workerImage` set: the AGC **injects** GAG's wrapper into every worker pod — a read-only OCI image volume on Kubernetes ≥ 1.33, an initContainer below that — so the runner image itself can be the unmodified upstream `ghcr.io/actions/actions-runner` (the default) or **any `actions/runner`-derived image**.
 The wrapper is what hands the mounted JIT config to the runner's `run.sh`; injecting it means the runner image does not have to carry it.
 Set `workerImage` only to use a **custom** image (your own tools, a pinned digest) — the wrapper is injected into that too.
+
 The upstream `actions-runner` (and GAG's images built on it) run as UID 1001, so on every profile except `privileged` the AGC stamps `runAsNonRoot: true` and gap-fills `runAsUser: 1001` automatically.
 If you point `workerImage` at a **custom** image whose user is **not** UID 1001 — a different named user, or one that runs as root — set `securityContext.runAsUser` (or `runAsNonRoot: false` for a root-based image) on the runner container in the `podTemplate`; otherwise kubelet rejects the pod with `CreateContainerConfigError`.
 See [troubleshooting: worker pod fails to start after secure-by-default SecurityContext](troubleshooting.md#worker-pod-fails-to-start-after-secure-by-default-securitycontext).
@@ -1108,6 +1110,7 @@ The record shapes, the join, and the CNI assumption it rests on are in [logging:
 While it is `True` the reason names the half still off: `ProxySourceAuditDisabled` (the pool), `WorkerAuditDisabled` (the gateway), `EgressAuditDisabled` (neither), or `DirectEgress` (no `defaultProxyRef`, so the AGC's own egress leaves from no pool).
 Fleet-wide the same fact is the `actions_gateway_egress_audit_unattributed` gauge (Q1062), which reads `1` until you turn both on.
 Both read the gateway's spec and its `defaultProxyRef`, so they say the pair is *configured*, not that a log pipeline is running the join.
+
 Worker egress is judged per set: `kubectl describe runnerset <set>` shows the same condition read off the pool that set's workers use, its own `spec.proxyRef` before the gateway's `defaultProxyRef`, and `actions_gateway_runnerset_egress_audit_unattributed` is its fleet-wide gauge (Q1069).
 For a shared pool the set learns the pool's setting from the share the provider's grant projects, so it can lag a change by the projection recheck.
 A set with no pool reads `WorkerAuditWithoutProxy` when the gateway half is on, since its workers egress directly and leave no proxy record to join, and `DirectEgress` when it is off.
@@ -1256,9 +1259,11 @@ Operator prerequisites in Vault (configured out of band, once per gateway):
 > **NetworkPolicy egress to Vault (Q202).** The GMC's per-tenant AGC NetworkPolicy default-denies egress except DNS, GitHub, and the kube API server.
 > Vault's `address` is not itself a NetworkPolicy-expressible peer, so set `signer.vault.networkPolicy` (above) to identify Vault — a `namespaceSelector`/`podSelector` for an in-cluster Vault, or a `cidr` for an external one.
 > The GMC then opens a **scoped** AGC→Vault egress rule (that peer, on the Vault API port from `address`) on the AGC NetworkPolicy automatically — you no longer add it by hand.
+>
 > If you leave `networkPolicy` unset on a policy-enforcing CNI (Calico/Cilium — the production recommendation), the AGC's Vault login will be dropped, so set it; on a non-enforcing CNI (kindnet) it is inert and may be omitted.
 > A `cidr` can be no broader than `/16` for IPv4 or `/48` for IPv6 and cannot be link-local, so name Vault's address or its subnet ([what admission refuses](troubleshooting.md#egress-peer-cidr-rejected-by-admission)).
 > As with all egress rules, it is enforced only by a policy-aware CNI.
+>
 > The field is a shared `EgressPeer` type (Q204) — the optional `port` overrides the address-derived port and is normally left unset; `spec.tracing.networkPolicy` is the same type, and future egress peers such as a cloud KMS will be too, so the example shape stays stable.
 
 The GMC provisions the workload-identity AGC the same as a `GitHubApp` gateway — minus the credential `Secret` mount (there is none), plus the projected Vault-audience ServiceAccount token and the signer config env.
