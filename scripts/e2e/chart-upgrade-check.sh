@@ -138,7 +138,7 @@ fi
 # correct. --force-replace is NOT a substitute: it replaces objects wholesale
 # and can be destructive.
 FORCE_CONFLICTS=()
-if helm help upgrade 2>/dev/null | grep -q -- '--force-conflicts'; then
+if grep -q -- '--force-conflicts' < <(helm help upgrade 2>/dev/null); then
 	FORCE_CONFLICTS=(--force-conflicts)
 fi
 

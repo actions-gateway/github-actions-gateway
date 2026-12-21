@@ -84,6 +84,7 @@ type jobCompletion struct {
 // run's jobs over every attempt: nil where they are not read. It reports whether l changed.
 func (c *jobCompletion) apply(l *rerunLedger, now time.Time, jobs []workflowJobSummary) (o completionPairing, changed bool) {
 	fkey, failed := failureKey(c.runID, c.jobName), c.result != jobResultSucceeded
+	o.repository = c.job.jobMeta().repository
 	f := l.Failures[fkey]
 	if f == nil {
 		if !failed {
@@ -208,7 +209,7 @@ func (p *Provisioner) pairBatch(ctx context.Context, run string, b *pairingBatch
 }
 
 func (p *Provisioner) completionLog(c *jobCompletion) *slog.Logger {
-	return p.logForKey(c.target.Key()).With("runID", c.runID, "job", c.jobName, "jobID", c.job.JobID, "result", c.result)
+	return p.logForKey(c.target.Key()).With("repository", c.job.jobMeta().repository, "runID", c.runID, "job", c.jobName, "jobID", c.job.JobID, "result", c.result)
 }
 
 // runJobs calls GET /repos/{owner}/{repo}/actions/runs/{run_id}/jobs for the jobs of every

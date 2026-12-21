@@ -556,6 +556,8 @@ type completionPairing struct {
 	flaky   bool
 	// timedOut: the earlier attempt was not a failure but a cancel by its own limit.
 	timedOut bool
+	// repository is the completion's owner/repo, "" where its job carried none.
+	repository string
 }
 
 // SnapshotScaleSetWorker records a scale-set worker's platform context at its terminal
@@ -793,9 +795,13 @@ func (p *Provisioner) reportRerunJob(target Target, runID, jobName, result strin
 	if o.timedOut {
 		ended = "reached its time limit"
 	}
+	run := "run " + runID
+	if o.repository != "" {
+		run += " in " + o.repository
+	}
 	target.RecordEvent(corev1.EventTypeNormal, "FlakyJobDetected", "DetectFlakyJob",
-		fmt.Sprintf("Job %q of run %s %s and then succeeded when re-run by %s.",
-			jobName, runID, ended, by))
+		fmt.Sprintf("Job %q of %s %s and then succeeded when re-run by %s.",
+			jobName, run, ended, by))
 }
 
 // disruptionCause returns the cause a recovery claim records for jobID's worker, ""

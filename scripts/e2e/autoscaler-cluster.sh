@@ -41,7 +41,7 @@ kubectl_ctx() {
 }
 
 create_cluster() {
-	if kind get clusters 2>/dev/null | grep -qx "${AUTOSCALER_CLUSTER}"; then
+	if grep -qx "${AUTOSCALER_CLUSTER}" < <(kind get clusters 2>/dev/null); then
 		echo "==> kind cluster ${AUTOSCALER_CLUSTER} already exists"
 		return 0
 	fi
@@ -84,8 +84,8 @@ wait_for_autoscaler_loop() {
 	local deadline=$((SECONDS + 120))
 	echo "==> waiting for cluster-autoscaler's first evaluation"
 	while ((SECONDS < deadline)); do
-		if kubectl_ctx -n kube-system get configmap cluster-autoscaler-status \
-			-o jsonpath='{.data}' 2>/dev/null | grep -q 'standard'; then
+		if grep -q 'standard' < <(kubectl_ctx -n kube-system get configmap cluster-autoscaler-status \
+			-o jsonpath='{.data}' 2>/dev/null); then
 			echo "==> cluster-autoscaler is evaluating node groups"
 			return 0
 		fi

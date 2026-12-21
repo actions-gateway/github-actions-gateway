@@ -131,7 +131,7 @@ func heldRerunOf(c *jobCompletion, jobs []workflowJobSummary, r *rerunRecord) *h
 	if cancelled.Conclusion != conclusionCancelled {
 		return nil
 	}
-	h := &heldRerun{c: c, checkRun: cancelled.ID, o: completionPairing{paired: true, timedOut: true, event: c.hold.event}}
+	h := &heldRerun{c: c, checkRun: cancelled.ID, o: completionPairing{paired: true, timedOut: true, event: c.hold.event, repository: c.job.jobMeta().repository}}
 	h.o.trigger, h.o.cause = pairFailure(r, attempt-1, c.jobName)
 	h.o.flaky = h.o.trigger != rerunTriggerGAG
 	return h

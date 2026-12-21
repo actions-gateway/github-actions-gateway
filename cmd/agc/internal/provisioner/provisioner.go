@@ -420,6 +420,9 @@ type Provisioner struct {
 	// one parked (pending_rerun.go). Their zero values are ready to use.
 	pendingSets      pendingSets
 	pendingAdoptions orphanScanState
+	// recentStarts is the job starts handled lately, for a disruption whose recovery began
+	// before its start was (unstarted_worker.go). Its zero value is ready to use.
+	recentStarts recentStarts
 }
 
 // NewProvisioner creates a Provisioner with sensible defaults.
@@ -1019,31 +1022,70 @@ func surplusBefore(a, b *corev1.Pod) bool {
 // the worker's own job cannot precede its start, since the listener drops a JobStarted
 // for a job it has already seen complete — so it is removed: the runner that was idle
 // is running a job now. A worker that is gone or already terminal is not an error, and a
-// terminal one is stamped only where its out-of-memory kill waits for the start.
+// terminal one is stamped only where its out-of-memory kill waits for the start. Either
+// one's disruption, waiting for this start, is recovered on the run it names, and its
+// recovery claim records the started job.
 func (p *Provisioner) MarkScaleSetJobStarted(ctx context.Context, target Target, job ScaleSetJob) error {
+	_, err := p.markScaleSetJobStarted(ctx, target, job)
+	return err
+}
+
+// markScaleSetJobStarted is MarkScaleSetJobStarted returning a channel closed when the
+// recovery the start began, if any, finishes.
+func (p *Provisioner) markScaleSetJobStarted(ctx context.Context, target Target, job ScaleSetJob) (<-chan struct{}, error) {
+	p.recentStarts.add(target.Key(), job, p.nowFn())
 	found, err := p.scaleSetWorkerByRunner(ctx, target, job.RunnerName)
-	if err != nil || found == nil {
-		return err
+	if err != nil {
+		return closedChan(), err
+	}
+	if found == nil {
+		return p.startUnstarted(ctx, target, job), nil
 	}
 	// The cache finds the pod by its creation-time runner name; whether it carries a
 	// stamp to clear is read live.
 	pod := &corev1.Pod{}
 	if err := p.liveReader().Get(ctx, client.ObjectKeyFromObject(found), pod); err != nil {
 		if apierrors.IsNotFound(err) {
-			return nil
+			return p.startUnstarted(ctx, target, job), nil
 		}
-		return fmt.Errorf("provisioner: get scale-set worker pod %s: %w", found.Name, err)
+		return closedChan(), fmt.Errorf("provisioner: get scale-set worker pod %s: %w", found.Name, err)
 	}
 	switch pod.Status.Phase {
 	case corev1.PodSucceeded, corev1.PodFailed, corev1.PodUnknown:
 		if !oomAwaitingStart(pod) {
-			return nil
+			return p.startDisrupted(ctx, target, pod.Name, job), nil
 		}
 	}
+	// A worker still terminating, or claimed, may have its disruption waiting for this start.
+	_, claimed := pod.Annotations[AnnotationEvictionHandledAt]
+	disrupted := !canTakeAJob(pod) || claimed
+	gone, err := p.recordStart(ctx, target, pod, job)
+	switch {
+	case err != nil:
+		return closedChan(), err
+	case gone || disrupted:
+		return p.startDisrupted(ctx, target, pod.Name, job), nil
+	}
+	return closedChan(), nil
+}
+
+// startDisrupted records job on podName's recovery claim and recovers the disruption
+// waiting for job's runner, where either exists.
+func (p *Provisioner) startDisrupted(ctx context.Context, target Target, podName string, job ScaleSetJob) <-chan struct{} {
+	if err := p.retargetRecoveryClaim(ctx, target, podName, job.JobID); err != nil {
+		p.logFor().Debug("could not record the started job on a disrupted worker's recovery claim",
+			"pod", podName, "jobID", job.JobID, "error", err)
+	}
+	return p.startUnstarted(ctx, target, job)
+}
+
+// recordStart stamps job's start and run identity on pod, live, reporting whether the pod
+// was gone.
+func (p *Provisioner) recordStart(ctx context.Context, target Target, pod *corev1.Pod, job ScaleSetJob) (gone bool, err error) {
 	identity := startedRunIdentity(job, pod.Name == scaleSetPodName(target.Key().Name, job.JobID))
 	_, stamped := pod.Annotations[AnnotationJobCompletedAt]
 	if pod.Annotations[AnnotationStartedJobID] == job.JobID && !stamped && annotationsMatch(pod, identity) {
-		return nil
+		return false, nil
 	}
 	patch := client.MergeFrom(pod.DeepCopy())
 	if pod.Annotations == nil {
@@ -1053,27 +1095,21 @@ func (p *Provisioner) MarkScaleSetJobStarted(ctx context.Context, target Target,
 	pod.Annotations[AnnotationStartedJobID] = job.JobID
 	delete(pod.Annotations, AnnotationJobCompletedAt)
 	delete(pod.Annotations, AnnotationSurplusForJob)
-	for k, v := range identity {
-		if v == "" {
-			delete(pod.Annotations, k)
-		} else {
-			pod.Annotations[k] = v
-		}
-	}
+	setIdentity(pod.Annotations, identity)
 	if err := p.Client.Patch(ctx, pod, patch); err != nil {
 		if apierrors.IsNotFound(err) {
-			return nil
+			return true, nil
 		}
-		return fmt.Errorf("provisioner: record job start on worker pod %s: %w", pod.Name, err)
+		return false, fmt.Errorf("provisioner: record job start on worker pod %s: %w", pod.Name, err)
 	}
 	p.logFor().Debug("recorded job start on worker pod", "pod", pod.Name, "jobID", job.JobID,
 		"runID", identity[AnnotationRunID], "clearedStamp", stamped)
 	if !stamped {
-		return nil
+		return false, nil
 	}
 	// The stamp marked this runner as the set's surplus, and it has just been given a
 	// job, so the runner that would have taken that job is the surplus one now.
-	return p.reclaimSurplusWorker(ctx, target, surplusFor, pod.Name)
+	return false, p.reclaimSurplusWorker(ctx, target, surplusFor, pod.Name)
 }
 
 // startedRunIdentity is the run-identity annotations a worker takes on when its runner

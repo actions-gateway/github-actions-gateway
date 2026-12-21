@@ -35,7 +35,7 @@ KARPENTER_CLUSTER=${KARPENTER_CLUSTER:-gag-karpenter}
 # the latest upstream release, and the resulting PR trips the drift gate's path
 # filter. Keep the assignment on one line in this exact shape — the
 # manifest matches it by regex.
-KARPENTER_VERSION=${KARPENTER_VERSION:-v1.15.1}
+KARPENTER_VERSION=${KARPENTER_VERSION:-v1.15.3}
 KWOK_VERSION=${KWOK_VERSION:-v0.8.0}
 
 KUBE_CONTEXT="kind-${KARPENTER_CLUSTER}"
@@ -54,7 +54,7 @@ kubectl_ctx() {
 }
 
 create_cluster() {
-	if kind get clusters 2>/dev/null | grep -qx "${KARPENTER_CLUSTER}"; then
+	if grep -qx "${KARPENTER_CLUSTER}" < <(kind get clusters 2>/dev/null); then
 		echo "==> kind cluster ${KARPENTER_CLUSTER} already exists"
 		return 0
 	fi

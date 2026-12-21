@@ -1,10 +1,13 @@
 package provisioner
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -169,12 +172,33 @@ func TestFlakyJobs_PairingTable(t *testing.T) {
 				assert.Zero(t, testutil.CollectAndCount(p.Metrics.EvictionRerunOutcomes), "only GAG's own re-runs have an outcome")
 			}
 			if tc.wantFlaky {
-				assert.Contains(t, target.events, "FlakyJobDetected")
+				i := slices.Index(target.events, "FlakyJobDetected")
+				require.NotEqual(t, -1, i)
+				assert.Contains(t, target.messages[i], `Job "build" of run 900 in org/repo failed`, "names the run's repository")
 			} else {
 				assert.NotContains(t, target.events, "FlakyJobDetected")
 			}
 		})
 	}
+}
+
+// TestFlakyJobs_TheVerdictNamesItsRepository: the log line operators grep for carries
+// the run's repository, and a completion with none keeps the bare run wording.
+func TestFlakyJobs_TheVerdictNamesItsRepository(t *testing.T) {
+	ctx := context.Background()
+	_, p, target := flakyFixture(t)
+	var logs bytes.Buffer
+	p.Log = slog.New(slog.NewTextHandler(&logs, nil))
+
+	completeJob(ctx, t, p, target, buildJob(1), "failed")
+	completeJob(ctx, t, p, target, buildJob(2), jobResultSucceeded)
+	assert.Regexp(t, `msg="scale-set job re-run completed" .*repository=org/repo runID=900 job=build`, logs.String())
+
+	bare := &stubTarget{key: target.key}
+	p.reportRerunJob(bare, "900", "build", jobResultSucceeded,
+		completionPairing{paired: true, trigger: rerunTriggerOther, flaky: true}, p.Log)
+	require.Equal(t, []string{"FlakyJobDetected"}, bare.events)
+	assert.Equal(t, `Job "build" of run 900 failed with no disruption attributed and then succeeded when re-run by someone other than GAG.`, bare.messages[0])
 }
 
 // TestFlakyJobs_ALaterFailureUpdatesTheRecord is the table's last row: GAG's re-run of
