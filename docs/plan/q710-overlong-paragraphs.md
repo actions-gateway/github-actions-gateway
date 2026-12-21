@@ -14,7 +14,7 @@ Where a split would cost a condition, a bound, or a named exception, the paragra
 | 1 | Top-level prose paragraphs in the numbered design chapters (`01`–`08`) | ✅ Done, three paragraphs deliberately left long |
 | 2 | Long list items in `02-architecture.md` (24) and `04-operational-flows.md` (5) | ❌ Open |
 | 3 | `appendix-h-v2-api-decomposition.md` (16 prose) and the other design appendices | ❌ Open |
-| 4 | `docs/operations/`, starting with `troubleshooting.md` (5 prose, 3 list, 2 quote) | ❌ Open |
+| 4 | `docs/operations/`, starting with `troubleshooting.md` (5 prose, 3 list, 2 quote) | ❌ Open: 42 blocks split, [what is left](#phase-4-what-changed-in-docsoperations) |
 | 5 | Oversized `>` admonition blocks, judged on their own terms | ❌ Open |
 
 ## The measurement, and how to repeat it
@@ -164,6 +164,67 @@ Recorded because the corrections are the useful part, and because a reviewer rea
 `02-architecture.md` is the next target and it is a different shape: 25 of its 27 hits are list items, the "component: description" bullets under §2.1 and §2.2, each 150–250 words.
 A bullet that long usually wants a nested sub-list or a short bullet followed by a paragraph, not a split down the middle.
 Judge each one against what the bullet is enumerating.
+
+## Phase 4: what changed in `docs/operations/`
+
+Forty-two blocks over 150 words were split on 11 pages, 18 of them in `troubleshooting.md`, the longest a 730-word paragraph on what the AGC does with a worker reaped while `Pending`.
+Two became lists, because that is what they were: the three per-`RunnerSet` ConfigMaps in `tenant-onboarding.md`, and the reading of each eviction `cause` in `observability-metrics.md`.
+
+**The scope came from a line-based scan, not the parser probe above**, taken 2026-12-20: it splits list items out, counts a code span as one token and a link as its text, and found 75 blocks over 150 words.
+Five of the 75 were the artifact the measurement section warns about, a blockquote holding several paragraphs or a list read as one block.
+Re-measure with the probe before quoting either number as what remains.
+
+What is left in `docs/operations/`:
+
+- **`release.md`**, 15 blocks, untouched: it is the maintainer's page and was held back to keep the change to operator pages.
+- **`worker-rightsizing.md`**, 3 blocks, untouched: three open PRs were editing that part of the page.
+- **Nine list items**, left whole.
+  A bullet or a numbered step that long wants the judgement Phase 2 describes, not a break down the middle.
+- **One paragraph in `upgrade.md`**, re-merged: its only seam opened on "These workers".
+- **Everything between the 140-word line this plan uses and 150**, and every table cell, which is [Q1492](../queue/Q1492.md).
+
+### How it was verified
+
+Two reconciliations, both against the tree before the change.
+The multiset of prose lines per file, with list and quote markers stripped, is equal apart from the lines named below.
+The words GitHub's parse renders (`pandoc -f gfm -t plain`) are an identical multiset in 18 of the 20 files the change touches.
+
+The other two differ by three deliberate edits, each one a defect a split exposed:
+
+- **A stranded connective**, `observability-metrics.md`.
+  "…for an abandonment but a set keeps one budget…" had lost the dash before its "but" in #2263 and no longer parsed.
+  It is two sentences now.
+- **A stale count**, same block.
+  "the **four** recovered disruptions" sat above a table row naming six `cause` values.
+  It reads "each recovered disruption".
+- **A referent**, `troubleshooting.md`.
+  "On a sidecar it means…" opened a paragraph two paragraphs below the `OOMKilled` it pointed at.
+  It names `OOMKilled`.
+
+Four sentences moved within their own block to sit beside what they refer to, which the multisets cannot see and a reviewer should read: the Q503 sentence in the retry-budget callout, two in the `WorkerImageVersionUnknown` bullet, and the closing sentence of the `cause` block, which now leads its list.
+
+### What the first pass got wrong
+
+- **Seven splits opened a paragraph on a pronoun**: "It", "This" twice, "That", "They", "Both" and "These".
+  Six were undone and one moved to the next seam.
+  The rule was already in this plan, and the splits were made before the plan was read.
+- **The plan was found late.** A search for prior work before starting looked for "readab", "wall of text" and "scannab", and this row's title says "overlong".
+  `make queue-id` named it at once when a duplicate row was about to be filed, which is the search to run first.
+- **A count was recalled, not re-derived.** A commit message said 58 blocks when the diff held 43, the 58 being an estimate made before any was read.
+
+### A bold run-in already governs several paragraphs on these pages
+
+The run-in problem above did not recur, and the reason is the page and not the care taken.
+`troubleshooting.md` writes `**Symptoms.**`, `**What happened.**` and `**Cause.**` as leads over as many paragraphs as follow, up to the next lead, and did so before this change.
+Each block split under a run-in was checked against that: every one sits under a lead whose scope ends at the next lead or heading.
+`07-test-plan.md`, where a lead governs one paragraph, is the opposite idiom, so this does not carry back to the design chapters.
+
+### A paragraph break inside a list item needs 4 columns, or the site ends the list
+
+Phase 2 inherits this, since its targets are list items.
+The published site's renderer ends a list at a block indented under 4 columns, where github.com continues it, so a bullet split with a 2-column second paragraph is correct on GitHub and publishes every later bullet as literal text.
+`make md-reflow` resets an item's first paragraph to the marker's width and leaves later blocks alone, so the shape that survives both is a first paragraph at the marker's width and every block after the first blank line at 4.
+[Q1490](../queue/Q1490.md) has the measurement, 205 such lines on the operations pages before this change, and the gate that would catch the next one.
 
 ## Related, and deliberately not absorbed
 
