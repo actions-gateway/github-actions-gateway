@@ -1833,6 +1833,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#action-required-if-an-action-or-script-needs-node-20-the-default-worker-image-no-longer-bundles-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Action required if an action or script needs Node 20: the default worker image no longer bundles it
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#non-breaking-maxevictionretries-0-no-longer-force-cancels-the-run-of-a-worker-that-never-started" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4440,6 +4451,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#action-required-if-an-action-or-script-needs-node-20-the-default-worker-image-no-longer-bundles-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Action required if an action or script needs Node 20: the default worker image no longer bundles it
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#non-breaking-maxevictionretries-0-no-longer-force-cancels-the-run-of-a-worker-that-never-started" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5897,6 +5919,7 @@ For <strong>initial installation</strong> of the GMC, see <a href="../install/">
 <li><a href="#before-upgrading-to-v200-no-v1alpha1-object-is-left">Before upgrading to v2.0.0: no v1alpha1 object is left</a></li>
 <li><a href="#before-upgrading-to-v200-every-tenant-namespace-carries-the-actions-gatewaycom-labels">Before upgrading to v2.0.0: every tenant namespace carries the actions-gateway.com labels</a></li>
 <li><a href="#migration-notes">Migration Notes</a></li>
+<li><a href="#action-required-if-an-action-or-script-needs-node-20-the-default-worker-image-no-longer-bundles-it">Action required if an action or script needs Node 20: the default worker image no longer bundles it</a></li>
 <li><a href="#non-breaking-maxevictionretries-0-no-longer-force-cancels-the-run-of-a-worker-that-never-started">Non-breaking: <code>maxEvictionRetries: 0</code> no longer force-cancels the run of a worker that never started</a></li>
 <li><a href="#action-required-if-you-alert-on-or-count-exhausted-retries-for-a-set-at-maxevictionretries-0-those-disruptions-move-to-the-withheld-counter">Action required if you alert on or count exhausted retries for a set at <code>maxEvictionRetries: 0</code>: those disruptions move to the withheld counter</a></li>
 <li><a href="#action-required-if-worker-pods-are-meshed-set-allowprojectedtokens">Action required if worker pods are meshed: set allowProjectedTokens</a></li>
@@ -6167,6 +6190,14 @@ Label each one it prints, as an administrator:</p>
 <hr />
 <h2 id="migration-notes">Migration Notes<a class="headerlink" href="#migration-notes" title="Permanent link">&para;</a></h2>
 <p>Each note is written as of its release, so one older than <code>v2.0.0</code> can name a version or a kind that has since been removed.</p>
+<h3 id="action-required-if-an-action-or-script-needs-node-20-the-default-worker-image-no-longer-bundles-it">Action required if an action or script needs Node 20: the default worker image no longer bundles it<a class="headerlink" href="#action-required-if-an-action-or-script-needs-node-20-the-default-worker-image-no-longer-bundles-it" title="Permanent link">&para;</a></h3>
+<p><strong>Who is affected:</strong> tenants whose workers use the default image, <code>worker</code>, <code>build-runner</code> or <code>cache-runner</code>, and whose workflows use an action that declares <code>using: node20</code> or run Node from the runner's own directory.</p>
+<p><strong>What changed.</strong> The images move to the 2.339 series of <code>actions/runner</code>, which ships Node 24 only.
+An action that declares <code>node20</code> still loads and runs on Node 24, and the <code>ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION</code> opt-out is gone (<a href="https://github.com/actions/runner/pull/4836">actions/runner#4836</a>).
+<code>/home/runner/externals/node20</code> no longer exists.</p>
+<p><strong>What to do.</strong> Update actions pinned to a release that fails on Node 24, and replace any use of <code>/home/runner/externals/node20</code> with <code>actions/setup-node</code>.
+A <code>RunnerTemplate</code> that pins its own <code>workerImage</code> keeps the runner it was built on.
+Staying on the older runner is temporary: GitHub stops queueing jobs to a runner 30 days after a newer release.</p>
 <h3 id="non-breaking-maxevictionretries-0-no-longer-force-cancels-the-run-of-a-worker-that-never-started">Non-breaking: <code>maxEvictionRetries: 0</code> no longer force-cancels the run of a worker that never started<a class="headerlink" href="#non-breaking-maxevictionretries-0-no-longer-force-cancels-the-run-of-a-worker-that-never-started" title="Permanent link">&para;</a></h3>
 <p><strong>Who is affected:</strong> <code>RunnerSet</code>s with <code>maxEvictionRetries: 0</code>.
 Nothing to do at upgrade time.</p>
