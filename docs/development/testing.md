@@ -4533,7 +4533,7 @@ make trivy-scan
 ```
 
 The six images we build from a minimal/distroless or scratch base (`gmc`, `agc`, `proxy`, `oomreporter`, `fakegithub`, and the `FROM scratch` `wrapper`) **block** the gate — every package in them is one we chose, so a finding is actionable by bumping a dependency or the base digest.
-The `worker` image is built `FROM` the upstream `ghcr.io/actions/actions-runner` and inherits CVEs in the bundled node20 runtime and the runner's own Go binaries that we cannot fix without forking the runner, so its leg is **report-only** (findings printed, never blocks), as are those of `build-runner` and `cache-runner`, which are built `FROM` it.
+The `worker` image is built `FROM` the upstream `ghcr.io/actions/actions-runner` and inherits CVEs in the bundled Node.js runtime and the runner's own Go binaries that we cannot fix without forking the runner, so its leg is **report-only** (findings printed, never blocks), as are those of `build-runner` and `cache-runner`, which are built `FROM` it.
 The Docker CLI, buildx and compose that `build-runner` adds are pinned here, so the `docker-tools` leg scans exactly those binaries and **blocks**.
 A fix that no Docker release ships yet is excused CVE by CVE in [`trivyignore-docker-tools.yaml`](../../scripts/security/trivyignore-docker-tools.yaml), each entry with an expiry date at most 60 days out, after which the leg goes red again.
 Runner-base CVEs are reduced by bumping the pinned tag — automated via the `docker` ecosystem in `dependabot.yml` and tracked in [the backlog](../queue/README.md) as Q70.

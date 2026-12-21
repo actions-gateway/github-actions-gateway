@@ -37,7 +37,7 @@ const WorkerSAName = "actions-gateway-worker"
 //
 // It MUST equal the FROM tag in the root Dockerfile's `worker` stage; the
 // lockstep test in runner_version_test.go enforces that.
-const RunnerVersion = "2.338.2"
+const RunnerVersion = "2.339.1"
 
 // MinRunnerVersion is the lowest actions/runner version GitHub accepts when a
 // runner registers; below it GitHub refuses the registration, so a worker image
@@ -63,7 +63,7 @@ const WorkerImageRepo = "ghcr.io/actions/actions-runner"
 // OCI image index, not a per-platform one) of:
 //
 //	docker buildx imagetools inspect ghcr.io/actions/actions-runner:<X.Y.Z>
-const WorkerImageDigest = "sha256:6d0b2d80d80f143f77dcb676e50920100bbb547e39e883454d57f45ab8c31300"
+const WorkerImageDigest = "sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f"
 
 // DefaultWorkerImage is the fully digest-pinned default worker image
 // ("<repo>:<version>@<digest>") the AGC pulls when neither the per-RunnerGroup

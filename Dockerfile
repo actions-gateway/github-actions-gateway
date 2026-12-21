@@ -233,7 +233,7 @@ ENTRYPOINT ["/proxy"]
 ##   3. Update this FROM line AND RunnerVersion + WorkerImageDigest in
 ##      cmd/agc/names/names.go to the same X.Y.Z@sha256:… (provisioner's
 ##      DefaultWorkerImage follows automatically).
-FROM ghcr.io/actions/actions-runner:2.338.2@sha256:6d0b2d80d80f143f77dcb676e50920100bbb547e39e883454d57f45ab8c31300 AS worker
+FROM ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f AS worker
 ENV PATH=/home/runner/bin:$PATH
 ARG REVISION="unknown"
 ARG VERSION="dev"

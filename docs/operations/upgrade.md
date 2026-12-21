@@ -18,6 +18,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Before upgrading to v2.0.0: no v1alpha1 object is left](#before-upgrading-to-v200-no-v1alpha1-object-is-left)
   - [Before upgrading to v2.0.0: every tenant namespace carries the actions-gateway.com labels](#before-upgrading-to-v200-every-tenant-namespace-carries-the-actions-gatewaycom-labels)
 - [Migration Notes](#migration-notes)
+  - [Action required if an action or script needs Node 20: the default worker image no longer bundles it](#action-required-if-an-action-or-script-needs-node-20-the-default-worker-image-no-longer-bundles-it)
   - [Non-breaking: `maxEvictionRetries: 0` no longer force-cancels the run of a worker that never started](#non-breaking-maxevictionretries-0-no-longer-force-cancels-the-run-of-a-worker-that-never-started)
   - [Action required if you alert on or count exhausted retries for a set at `maxEvictionRetries: 0`: those disruptions move to the withheld counter](#action-required-if-you-alert-on-or-count-exhausted-retries-for-a-set-at-maxevictionretries-0-those-disruptions-move-to-the-withheld-counter)
   - [Action required if worker pods are meshed: set allowProjectedTokens](#action-required-if-worker-pods-are-meshed-set-allowprojectedtokens)
@@ -302,6 +303,18 @@ Also check the release notes for the new version before upgrading, particularly:
 ## Migration Notes
 
 Each note is written as of its release, so one older than `v2.0.0` can name a version or a kind that has since been removed.
+
+### Action required if an action or script needs Node 20: the default worker image no longer bundles it
+
+**Who is affected:** tenants whose workers use the default image, `worker`, `build-runner` or `cache-runner`, and whose workflows use an action that declares `using: node20` or run Node from the runner's own directory.
+
+**What changed.** The images move to the 2.339 series of `actions/runner`, which ships Node 24 only.
+An action that declares `node20` still loads and runs on Node 24, and the `ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION` opt-out is gone ([actions/runner#4836](https://github.com/actions/runner/pull/4836)).
+`/home/runner/externals/node20` no longer exists.
+
+**What to do.** Update actions pinned to a release that fails on Node 24, and replace any use of `/home/runner/externals/node20` with `actions/setup-node`.
+A `RunnerTemplate` that pins its own `workerImage` keeps the runner it was built on.
+Staying on the older runner is temporary: GitHub stops queueing jobs to a runner 30 days after a newer release.
 
 ### Non-breaking: `maxEvictionRetries: 0` no longer force-cancels the run of a worker that never started
 
