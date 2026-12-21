@@ -556,6 +556,8 @@ func TestSiblings_ARedGateIsNoOtherFailure(t *testing.T) {
 		budget  int
 		want    []string
 		count   int
+		// exhausted: the siblings' turn finds the budget spent.
+		exhausted bool
 	}{
 		{name: "its cancelled siblings", jobs: matrixJobs("cancelled", "cancelled"), killed: []string{"a"},
 			want: []string{"r-a", "failed-jobs"}, count: 2},
@@ -605,7 +607,18 @@ func TestSiblings_ARedGateIsNoOtherFailure(t *testing.T) {
 			runJob{name: "x", runner: "r-x", conclusion: "failure"},
 			runJob{name: "y", runner: "r-y", conclusion: "cancelled"},
 			runJob{name: "gatex", runner: "r-gatex", conclusion: "failure", needs: []string{"x", "y"}, gate: true}), killed: []string{"a", "x"}, budget: 3,
-			want: []string{"r-a", "r-x"}, count: 2},
+			want: []string{"r-a", "r-x", "failed-jobs"}, count: 3},
+		{name: "a matrix of its own lost a leg too, on the default budget", jobs: matrixJobs("cancelled", "cancelled",
+			runJob{name: "x", runner: "r-x", conclusion: "failure"},
+			runJob{name: "y", runner: "r-y", conclusion: "cancelled"},
+			runJob{name: "gatex", runner: "r-gatex", conclusion: "failure", needs: []string{"x", "y"}, gate: true}), killed: []string{"a", "x"},
+			want: []string{"r-a", "r-x"}, count: 2, exhausted: true},
+		{name: "the other gate was re-run by somebody since", jobs: matrixJobs("cancelled", "cancelled",
+			runJob{name: "x", runner: "r-x", conclusion: "failure"},
+			runJob{name: "y", runner: "r-y", conclusion: "cancelled"},
+			runJob{name: "gatex", runner: "r-gatex", conclusion: "failure", needs: []string{"x", "y"}, gate: true}), killed: []string{"a", "x"}, budget: 3,
+			between: func(a *jobsAPI) { a.humanReruns(3) },
+			want:    []string{"r-a", "human", "r-x"}, count: 2},
 		{name: "the budget is one", jobs: matrixJobs("cancelled", "cancelled"), killed: []string{"a"}, budget: 1,
 			want: []string{"r-a"}, count: 1},
 	} {
@@ -639,12 +652,38 @@ func TestSiblings_ARedGateIsNoOtherFailure(t *testing.T) {
 			l := readLedger(t, p, target)
 			assert.Empty(t, l.Pending)
 			assert.Equal(t, tc.count, l.Reruns["4242"].Count)
-			assert.Equal(t, tc.budget == 1, strings.Contains(strings.Join(target.messages, ""), "the jobs GitHub cancelled beside"))
+			assert.Equal(t, tc.budget == 1 || tc.exhausted, strings.Contains(strings.Join(target.messages, ""), "the jobs GitHub cancelled beside"))
 			if tc.want[len(tc.want)-1] == "failed-jobs" {
 				assert.Equal(t, "success", api.conclusion(api.attempt, api.jobs), "the run ends green")
 			}
 		})
 	}
+}
+
+// TestSiblings_ADependentReadBeforeAnotherReRunIsNotKept: a red dependent one release
+// found is not carried past an attempt somebody else started, so where a person's re-run
+// clears every other failure the gate it carried is another failure again.
+func TestSiblings_ADependentReadBeforeAnotherReRunIsNotKept(t *testing.T) {
+	p, api, target, clock, _ := jobsFixture(t, matrixJobs("cancelled", "cancelled",
+		runJob{name: "x", runner: "r-x", conclusion: "failure"},
+		runJob{name: "y", runner: "r-y", conclusion: "cancelled"},
+		runJob{name: "gatex", runner: "r-gatex", conclusion: "failure", needs: []string{"x", "y"}, gate: true},
+		runJob{name: "z", runner: "r-z", conclusion: "failure"})...)
+	target.spec.MaxEvictionRetries = 5
+	for _, j := range []string{"a", "x", "z"} {
+		parkKill(p, target, "pod-"+j, j, "r-"+j)
+	}
+	release(t, p, api, clock, 1)
+	release(t, p, api, clock, 1)
+	require.Equal(t, []string{"r-a", "r-x"}, api.accepted())
+	require.Equal(t, []string{"gate"}, readLedger(t, p, target).Pending[failureKey("4242", "a")].Dependents)
+	api.conclude()
+	api.humanReruns(5)
+	require.Equal(t, "success", api.jobs[6].conclusion, "the second gate passes with its matrix whole")
+	release(t, p, api, clock, 1)
+	release(t, p, api, clock, 0)
+	assert.Equal(t, []string{"r-a", "r-x", "human", "r-z"}, api.accepted(), "the siblings stay cancelled")
+	assert.Empty(t, readLedger(t, p, target).Pending)
 }
 
 // siblingsFixture is a fail-fast matrix whose killed leg has been re-run alone and passed,
