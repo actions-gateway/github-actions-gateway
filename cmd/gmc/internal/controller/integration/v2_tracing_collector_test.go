@@ -62,28 +62,28 @@ func TestV2_Tracing_Admission(t *testing.T) {
 		"insecure false with TLS":   {tracing: v2.TracingConfig{Endpoint: https, Insecure: &secure}},
 		"insecure with https": {
 			tracing: v2.TracingConfig{Endpoint: https, Insecure: &insecure},
-			reject:  "insecure: true overrides an https:// endpoint",
+			reject:  "insecure: true contradicts an https:// endpoint",
 		},
 		"insecure with HTTPS": {
 			tracing: v2.TracingConfig{Endpoint: "HTTPS://collector:4317", Insecure: &insecure},
-			reject:  "insecure: true overrides an https:// endpoint",
+			reject:  "insecure: true contradicts an https:// endpoint",
 		},
 		"insecure with padded https": {
 			tracing: v2.TracingConfig{Endpoint: " " + https, Insecure: &insecure},
-			reject:  "insecure: true overrides an https:// endpoint",
+			reject:  "insecure: true contradicts an https:// endpoint",
 		},
 		// The exporter trims with strings.TrimSpace, which strips Unicode spaces too.
 		"insecure with NBSP-padded https": {
 			tracing: v2.TracingConfig{Endpoint: "\u00a0" + https, Insecure: &insecure},
-			reject:  "insecure: true overrides an https:// endpoint",
+			reject:  "insecure: true contradicts an https:// endpoint",
 		},
 		"insecure with NEL-padded https": {
 			tracing: v2.TracingConfig{Endpoint: "\u0085" + https, Insecure: &insecure},
-			reject:  "insecure: true overrides an https:// endpoint",
+			reject:  "insecure: true contradicts an https:// endpoint",
 		},
 		"insecure with ideographic-space-padded https": {
 			tracing: v2.TracingConfig{Endpoint: "\u3000" + https, Insecure: &insecure},
-			reject:  "insecure: true overrides an https:// endpoint",
+			reject:  "insecure: true contradicts an https:// endpoint",
 		},
 		"peer with no endpoint": {
 			tracing: v2.TracingConfig{NetworkPolicy: peer},
@@ -350,7 +350,7 @@ func TestV2_Tracing_StoredInsecureHTTPSKeepsWorking(t *testing.T) {
 	})
 	createGitHubAppSecret(t, ns, "github-app")
 
-	const message = "insecure: true overrides an https:// endpoint"
+	const message = "insecure: true contradicts an https:// endpoint"
 	crd := &unstructured.Unstructured{}
 	crd.SetGroupVersionKind(schema.GroupVersionKind{Group: "apiextensions.k8s.io", Version: "v1", Kind: "CustomResourceDefinition"})
 	crdKey := types.NamespacedName{Name: "actionsgateways.actions-gateway.com"}
