@@ -156,6 +156,8 @@ jobs:
               # command could register an over-matching pattern with the test
               # that catches it never running.
               - '.claude/foreground-guard.json'
+              # updatecli/manifests-test.sh reads every manifest.
+              - 'updatecli.d/**'
               - 'Makefile'
               - '.github/workflows/unit-test.yml'
             # Vendor-integrity gate scope: anything that determines what the

@@ -8,6 +8,7 @@
 #
 #   release-freeze-watch.yml  `check` + `report`  — opens/comments/closes an issue
 #   security-scan.yml         `scan-report`       — opens/comments/closes an issue
+#   updatecli.yml             `updatecli-report`  — opens/comments/closes an issue
 #   pages.yml                 `mike`              — pushes the gh-pages version tree
 #   pages.yml                 `handoff`           — dispatches a tag's site deploy
 #
@@ -29,6 +30,7 @@ EXTRACT="$REPO_ROOT/scripts/ci/workflow-step-body.sh"
 FREEZE_WORKFLOW=".github/workflows/release-freeze-watch.yml"
 PAGES_WORKFLOW=".github/workflows/pages.yml"
 SCAN_WORKFLOW=".github/workflows/security-scan.yml"
+UPDATECLI_WORKFLOW=".github/workflows/updatecli.yml"
 
 WORK="$REPO_ROOT/tmp/workflow-acting-steps.$$"
 mkdir -p "$WORK"
@@ -46,8 +48,8 @@ REPORTS="$WORK/reports"
 : >"$REPORTS"
 fails=0
 
-# The 29 cases plus registry-complete. Bump it with the case you add.
-EXPECTED_REPORTS=31
+# Every case plus registry-complete. Bump it with the case you add.
+EXPECTED_REPORTS=36
 
 fail() {
 	printf 'FAIL %-34s %s\n' "$1" "$2" >&2
@@ -80,7 +82,7 @@ refuse() {
 # docs/development/testing.md § "The shell a body is driven under".
 ACTIONS_SHELL=(bash --noprofile --norc -e)
 
-for wf in "$FREEZE_WORKFLOW" "$PAGES_WORKFLOW" "$SCAN_WORKFLOW"; do
+for wf in "$FREEZE_WORKFLOW" "$PAGES_WORKFLOW" "$SCAN_WORKFLOW" "$UPDATECLI_WORKFLOW"; do
 	[[ -f "$wf" ]] || refuse "$wf does not exist, so there are no bodies to drive"
 	if grep -nE '^[[:space:]]*(shell|defaults):' "$wf" >/dev/null; then
 		refuse "$wf now sets shell: or defaults:, so \`${ACTIONS_SHELL[*]}\` may no longer be the shell its steps get — re-derive it from GitHub's defaults before trusting this suite"
@@ -102,6 +104,7 @@ REPORT_BODY="$(extract "$FREEZE_WORKFLOW" report freeze-report)"
 MIKE_BODY="$(extract "$PAGES_WORKFLOW" mike pages-mike)"
 HANDOFF_BODY="$(extract "$PAGES_WORKFLOW" handoff pages-handoff)"
 SCAN_BODY="$(extract "$SCAN_WORKFLOW" scan-report scan-report)"
+UPDATECLI_BODY="$(extract "$UPDATECLI_WORKFLOW" updatecli-report updatecli-report)"
 
 # Each subject must still contain the act the cases assert on. Without this a
 # body rewritten to do nothing would satisfy every negative case in the suite.
@@ -109,6 +112,8 @@ grep -q 'gh issue create' "$REPORT_BODY" ||
 	refuse "the report step no longer runs \`gh issue create\`, so its cases assert about a step that has stopped acting"
 grep -q 'gh issue create' "$SCAN_BODY" ||
 	refuse "the scan-report step no longer runs \`gh issue create\`, so its cases assert about a step that has stopped acting"
+grep -q 'gh issue create' "$UPDATECLI_BODY" ||
+	refuse "the updatecli-report step no longer runs \`gh issue create\`, so its cases assert about a step that has stopped acting"
 grep -q 'git push origin gh-pages' "$MIKE_BODY" ||
 	refuse "the mike step no longer runs \`git push origin gh-pages\`, so its cases assert about a step that has stopped acting"
 grep -q 'gh workflow run' "$HANDOFF_BODY" ||
@@ -637,7 +642,7 @@ fi
 # one closes whatever is open, and a cancelled or timed-out run says nothing
 # about main, so it must not file an issue claiming main is vulnerable.
 
-# run_scan CASE RESULT EXISTING — echoes the sandbox.
+# run_scan CASE RESULT EXISTING [BODY] — echoes the sandbox.
 run_scan() {
 	local case="$1" result="$2" existing="$3" body="${4:-$SCAN_BODY}"
 	local dir got
@@ -708,6 +713,49 @@ else
 fi
 
 # ============================================================================
+# updatecli.yml `updatecli-report` — the weekly run's issue
+# ============================================================================
+#
+# The same decision as scan-report, over the updatecli job's result.
+
+dir="$(run_scan updatecli-clean-no-issue success '' "$UPDATECLI_BODY")"
+if [[ -n "$dir" ]]; then
+	expect_no_call updatecli-clean-no-issue "$dir" 'gh issue create' &&
+		expect_no_call updatecli-clean-no-issue "$dir" 'gh issue comment' &&
+		expect_call updatecli-clean-no-issue "$dir" 'gh label create updatecli --force' &&
+		pass updatecli-clean-no-issue 'a passing run opens nothing'
+fi
+
+dir="$(run_scan updatecli-resolves success 7 "$UPDATECLI_BODY")"
+if [[ -n "$dir" ]]; then
+	expect_call updatecli-resolves "$dir" 'gh issue comment 7 --body Resolved: updatecli passes at deadbeef' &&
+		expect_call updatecli-resolves "$dir" 'gh issue close 7' &&
+		expect_no_call updatecli-resolves "$dir" 'gh issue create' &&
+		pass updatecli-resolves 'a passing run closes the open issue'
+fi
+
+dir="$(run_scan updatecli-opens-issue failure '' "$UPDATECLI_BODY")"
+if [[ -n "$dir" ]]; then
+	expect_call updatecli-opens-issue "$dir" 'gh issue create --label updatecli --title Scheduled updatecli run is failing' &&
+		pass updatecli-opens-issue 'a failed run opens an issue'
+fi
+
+dir="$(run_scan updatecli-still-failing failure 7 "$UPDATECLI_BODY")"
+if [[ -n "$dir" ]]; then
+	expect_call updatecli-still-failing "$dir" 'gh issue comment 7 --body Still failing at deadbeef' &&
+		expect_no_call updatecli-still-failing "$dir" 'gh issue create' &&
+		expect_no_call updatecli-still-failing "$dir" 'gh issue close' &&
+		pass updatecli-still-failing 'a repeat failure comments on the open issue'
+fi
+
+dir="$(run_scan updatecli-cancelled cancelled '' "$UPDATECLI_BODY")"
+if [[ -n "$dir" ]]; then
+	expect_no_call updatecli-cancelled "$dir" 'gh issue create' &&
+		expect_no_call updatecli-cancelled "$dir" 'gh issue comment' &&
+		pass updatecli-cancelled 'a cancelled run reports nothing'
+fi
+
+# ============================================================================
 # Completeness: every workflow that acts is classified
 # ============================================================================
 #
@@ -729,7 +777,7 @@ security-scan.yml|driven|its scan-report step is the subject above
 dependabot-go-sync.yml|pre-merge|pull_request is its only trigger, so every Dependabot PR executes this body before it merges
 e2e-reusable.yml|pre-merge|called by the e2e lanes on merge_group, so the queue runs it on the candidate merge; and its docker push targets the registry the same job stands up
 dependabot-rebase-stale.yml|delegated|the body picks one --dry-run flag and calls scripts/ci/dependabot-rebase-stale.sh, whose decisions are covered by ci/dependabot-rebase-stale-test
-updatecli.yml|delegated|the body picks apply vs diff and calls the updatecli binary; what it changes is updatecli.d/, not this script
+updatecli.yml|driven|its updatecli-report step is the subject above; the apply step only picks apply vs diff for the updatecli binary
 publish.yml|driven-elsewhere|its release lane needs helm, cosign, yq, docker and gh stubs, which do not fit beside this suite's recorders, so its acting steps are driven by ci/workflow-publish-steps-test with a step-level registry of their own
 EOF
 }

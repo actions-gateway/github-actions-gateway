@@ -814,14 +814,15 @@ Eleven workflows carry no `pull_request` trigger at all, measured by parsing eac
 A grep answers ten, because `release-freeze-watch.yml` names `pull_request` only in a comment explaining why it has none.
 That count is not itself the scope: a workflow with a `pull_request` trigger can still gate its acting job off that event, which `pages.yml` does.
 
-Six workflows run an acting command.
-Four are driven:
+Seven workflows run an acting command.
+Five are driven:
 
 | Workflow | Step | Acts by | Why a PR never runs it |
 |---|---|---|---|
 | `release-freeze-watch.yml` | `check`, `report` | `gh issue create` / `comment` / `close` | no `pull_request` trigger |
 | `pages.yml` | `mike` | `git push origin gh-pages` | the `publish` job is `if: github.event_name != 'pull_request'` |
 | `security-scan.yml` | `scan-report` | `gh issue create` / `comment` / `close` | the `report` job runs only on `schedule` and `workflow_dispatch` |
+| `updatecli.yml` | `updatecli-report` | `gh issue create` / `comment` / `close` | no `pull_request` trigger |
 | `publish.yml` | six release-lane steps | `helm push` / `cosign sign` / `gh release create`, `upload`, `edit` | no `pull_request` trigger; it runs on a `v*` tag push |
 
 `publish.yml` is driven by a suite of its own, [`workflow-publish-steps-test.sh`](../../scripts/ci/workflow-publish-steps-test.sh) (Q1056), described [below](#publishyml-has-its-own-suite).
@@ -833,8 +834,8 @@ The other two are excluded, and the reasons are the scope claim rather than an a
 - **`e2e-reusable.yml`** pushes two images, and both e2e lanes that call it declare `merge_group`, so the queue runs it against the candidate merge commit before that commit lands.
   Its push also targets the registry the same job stands up, so it publishes nothing outside the run.
 
-Two workflows act only through a delegate: `dependabot-rebase-stale.yml` calls `scripts/ci/dependabot-rebase-stale.sh` and `updatecli.yml` calls the `updatecli` binary, and in both the `run:` body decides one flag.
-The decisions are in the delegate, which has its own suite, so driving the wrapper would test the flag and nothing else.
+Two steps act only through a delegate: `dependabot-rebase-stale.yml` calls `scripts/ci/dependabot-rebase-stale.sh` and the apply step in `updatecli.yml` calls the `updatecli` binary, and in both the `run:` body decides one flag.
+The decisions are in the delegate, so driving the wrapper would test the flag and nothing else.
 
 **A closing assertion holds that derivation to the tree, both directions.** Every workflow running an acting command must be driven or listed in the suite's `acting_registry()` with a reason, and a registry line naming a workflow that no longer exists, or no longer acts, fails too.
 Without it the suite would cover a frozen pair and a thirty-first workflow could start opening issues uncovered, which is the same false negative the [path-filter gate](#the-path-filter-gate) exists for one rung over.

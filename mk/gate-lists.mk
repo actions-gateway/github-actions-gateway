@@ -229,6 +229,7 @@ SCRIPTS_TESTS := agent/claude-go-throttle-hook-test agent/local-throttle-test \
                  manifest/check-dashboard-render-test \
                  ci/check-tool-pins-test \
                  updatecli/cosign-release-sha256-test \
+                 updatecli/manifests-test \
                  docs/check-release-ladder-test \
                  ci/check-vendored-skills-test \
                  docs/doc-blocks-test \
