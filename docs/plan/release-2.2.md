@@ -43,7 +43,7 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 | Q1399 | Tell a kill's fail-fast siblings from a timed-out job | rides | ✅ landed: a cancel annotated as a timeout or a concurrency cancel is another failure; without `Checks: read`, the cancels are siblings as before |
 | Q1404 | Recover two fail-fast matrices that each lost a leg behind a gate | rides | ✅ landed: the parked entry keeps the red dependents each release found; three slots, so the default budget of 2 ends in `EvictionRetriesExhausted` |
 | Q1388 | An out-of-memory raise no node can hold spends the run's whole budget | rides | ✅ landed: an abandoned run waits for a worker at least as large, and an unplaced raise is a `RaisedMemoryUnplaced` Event naming `maxRequests.memory` |
-| [Q1408](../queue/Q1408.md) | Re-run a job killed at the limit all pods share, with no tenant cause | rides | 🔲 blocked on `v2.1.0` and a dogfood reproduction of its own |
+| [Q1408](../queue/Q1408.md) | Re-run a job killed at the limit all pods share, with no tenant cause | rides | 🔲 blocked on a dogfood reproduction of its own |
 | Q1468 | Count an out-of-memory kill whose reason wait expires | rides | ✅ landed: `actions_gateway_oom_reason_waits_total{outcome="expired"}`, and a log line naming the pod |
 | Q1457 | Fail a reason the oom-reporter writes that the AGC does not know | rides | ✅ landed: `make oomreporter-reasons-check` compares the two sets |
 | Q1459 | Name the oom-reporter's socket, interval and namespace flags alike | rides | ✅ landed: `-log-socket`, `-every` and `-report-namespace`, the old names kept as aliases until [Q1472](../queue/Q1472.md) |
@@ -124,3 +124,11 @@ Q1379 and Q1344 cannot be built until their design choice is made, Q1384's fix r
 Q1457, Q1459 and Q1468 joined the ledger as riders on 2026-12-13.
 Q1459's flag renames ship here if they land: each release that ships the reporter without them is one more release whose spellings the aliases have to cover, and only the chart passes those flags.
 Q1468 is the "follow" half of the headline for the out-of-memory class: an expired reason wait reads today exactly like a gateway with no reporter.
+
+## Release-note items with no upgrade note
+
+These need no migration note, so the [upgrade guide](../operations/upgrade.md#migration-notes) does not carry them, and the curated notes have to name them:
+
+- **Excused findings in `build-runner` and `cache-runner`.** Eight HIGH CVEs in the `docker-buildx` and `docker-compose` plugins have no Docker release carrying their fix, and CI excuses them until 2027-01-03 ([the entries](../../scripts/security/trivyignore-docker-tools.yaml)).
+  Re-read that file when the notes are drafted: after that date the scan blocks again, and with it every pull request that triggers it.
+- **Go 1.27.5 and `golang.org/x/net` v0.65.0** in the gateway's own binaries, which clears GO-2026-7038, GO-2026-7051 and GO-2026-7052.
