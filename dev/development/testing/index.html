@@ -5503,8 +5503,8 @@ It was caught by hand-driving the step, with actionlint, shellcheck and <code>ma
 <p>Eleven workflows carry no <code>pull_request</code> trigger at all, measured by parsing each <code>on:</code> block.
 A grep answers ten, because <code>release-freeze-watch.yml</code> names <code>pull_request</code> only in a comment explaining why it has none.
 That count is not itself the scope: a workflow with a <code>pull_request</code> trigger can still gate its acting job off that event, which <code>pages.yml</code> does.</p>
-<p>Six workflows run an acting command.
-Four are driven:</p>
+<p>Seven workflows run an acting command.
+Five are driven:</p>
 <table>
 <thead>
 <tr>
@@ -5534,6 +5534,12 @@ Four are driven:</p>
 <td>the <code>report</code> job runs only on <code>schedule</code> and <code>workflow_dispatch</code></td>
 </tr>
 <tr>
+<td><code>updatecli.yml</code></td>
+<td><code>updatecli-report</code></td>
+<td><code>gh issue create</code> / <code>comment</code> / <code>close</code></td>
+<td>no <code>pull_request</code> trigger</td>
+</tr>
+<tr>
 <td><code>publish.yml</code></td>
 <td>six release-lane steps</td>
 <td><code>helm push</code> / <code>cosign sign</code> / <code>gh release create</code>, <code>upload</code>, <code>edit</code></td>
@@ -5549,8 +5555,8 @@ Four are driven:</p>
 <li><strong><code>e2e-reusable.yml</code></strong> pushes two images, and both e2e lanes that call it declare <code>merge_group</code>, so the queue runs it against the candidate merge commit before that commit lands.
   Its push also targets the registry the same job stands up, so it publishes nothing outside the run.</li>
 </ul>
-<p>Two workflows act only through a delegate: <code>dependabot-rebase-stale.yml</code> calls <code>scripts/ci/dependabot-rebase-stale.sh</code> and <code>updatecli.yml</code> calls the <code>updatecli</code> binary, and in both the <code>run:</code> body decides one flag.
-The decisions are in the delegate, which has its own suite, so driving the wrapper would test the flag and nothing else.</p>
+<p>Two steps act only through a delegate: <code>dependabot-rebase-stale.yml</code> calls <code>scripts/ci/dependabot-rebase-stale.sh</code> and the apply step in <code>updatecli.yml</code> calls the <code>updatecli</code> binary, and in both the <code>run:</code> body decides one flag.
+The decisions are in the delegate, so driving the wrapper would test the flag and nothing else.</p>
 <p><strong>A closing assertion holds that derivation to the tree, both directions.</strong> Every workflow running an acting command must be driven or listed in the suite's <code>acting_registry()</code> with a reason, and a registry line naming a workflow that no longer exists, or no longer acts, fails too.
 Without it the suite would cover a frozen pair and a thirty-first workflow could start opening issues uncovered, which is the same false negative the <a href="#the-path-filter-gate">path-filter gate</a> exists for one rung over.</p>
 <p>The scan behind it is line-based over every non-comment line rather than scoped to <code>run:</code> bodies, so at worst it over-reports, and an over-report costs one registry line.

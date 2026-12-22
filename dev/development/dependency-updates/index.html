@@ -3140,8 +3140,11 @@ So <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/
   <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/dependabot-rebase-stale.yml"><code>dependabot-rebase-stale.yml</code></a> replays the bumps of both onto current <code>main</code> instead (Q427).
   Resolving that conflict by hand can silently downgrade a module; see <a href="../go-workspaces/#a-synced-branch-stops-auto-rebasing-and-is-rebased-for-you">go-workspaces.md</a>.</li>
 <li><strong>Manifest rot.</strong> A manifest is bespoke: if an upstream renames a release asset or changes its checksum-file layout, the run fails or no-ops.
-  Watch the scheduled run's status: a red run, or a silent green with no PR for a long-stale pin, is the signal to check the manifests.
-  A red run is not a flake to rerun, since nothing alerts on it: the run failed every week from June to October 2026 before anyone read why.</li>
+  A failed run opens an issue labelled <code>updatecli</code>, comments on it each week the run stays red, and closes it on the next pass.
+  It is not a flake to rerun: the run's summary names the manifest that broke, and that manifest's pins get no PR until it is fixed.
+  A green run with no PR for a long-stale pin raises nothing, so it is still worth a look.
+  The issue exists because all 27 scheduled runs from June to December 2026 failed with nobody told, the last nine on one undefined <code>scmid</code> in <code>envtest.yaml</code>.
+  <code>make scripts-test</code> now checks that every <code>scmid</code> is defined.</li>
 </ul>
 <h2 id="deliberately-manual-pins">Deliberately manual pins<a class="headerlink" href="#deliberately-manual-pins" title="Permanent link">&para;</a></h2>
 <p>These are pinned but <strong>not</strong> on the updatecli cadence, for a concrete reason rather than because automation is missing:</p>
