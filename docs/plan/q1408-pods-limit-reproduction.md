@@ -1,10 +1,13 @@
-# Q1408: the pods'-limit reproduction, planned
+# Q1408: the pods'-limit reproduction
 
-> **Status: planned and [rehearsed on a local kind cluster](#the-rehearsal), not run on dogfood.** Nothing on dogfood has been created, changed or deleted for it.
-> It needs Karl's approval first.
+> **Status: partly run.** [P](#p-the-reading) was read on dogfood on 2026-12-22 and the shapes were [rehearsed on kind](#the-rehearsal).
+> A1, A2 and B have not run on dogfood, and no approval for them exists.
 
-**Recommended: do not build the class, and do not run the fills.** [The version that needs no peak memory](#the-version-without-memorypeak) reaches almost no job, and the version that needs it may refuse most of the jobs it is for.
-One reading, [P alone](#the-shorter-run), could still change that.
+**Where it stands: P did not rule the class out, and the class is out of v2.2.0.** One CI job of 16 passed its request by `memory.peak`, under the line fixed beforehand, so peak memory can still be the test for a `Throughput` set like this one.
+That was not the expected answer: this plan had P as the reading most likely to end the class.
+What stands against a build is its cost and its reach.
+It needs [new cluster-wide reads and a peak nothing collects today](#what-the-class-needs-that-is-not-there-today), and the plan docs record no ordinary CI job killed at this limit, only probes' runners.
+[The version that needs no peak](#the-version-without-memorypeak) is safe and reaches almost no job.
 
 ## The version without `memory.peak`
 
@@ -71,6 +74,50 @@ The reading stops 75 minutes after the lease is taken, on a job this run did not
 
 prod-guard refuses 1, 3, 5 and 7 without its override.
 Estimated at 1 hour 5 minutes with the lease held: 20 to start, 25 for the jobs, 20 to clean up.
+
+### P: the reading
+
+Taken on 2026-12-22, 17:54 to 18:20 UTC, on `main` at `fe3dfac55`: unit-test run `51129698754` and integration-test run `51129709412`, 16 jobs on eight `e2-standard-4` nodes, one job to a node at a time.
+Every job's pod requested 5696Mi with a limit of 8470Mi, the figures `Throughput` gives the whole set.
+Each was read every 250 ms from before it used memory until its cgroup went.
+No job was killed for memory.
+
+| Job | Highest anonymous memory, MiB | `memory.peak`, MiB | Peak, share of request | Over by peak |
+|---|---|---|---|---|
+| lint (cancelled at its 10-minute limit) | 2483 | 5812 | 102% | **Yes** |
+| unit-test | 865 | 5163 | 91% | No |
+| coverage | 942 | 4951 | 87% | No |
+| integration-test (gmc) | 832 | 4879 | 86% | No |
+| integration-test (agc) | 701 | 4773 | 84% | No |
+| tidy-check | 178 | 3618 | 64% | No |
+| scripts-test (failed) | 2098 | 3397 | 60% | No |
+| vendor-check | 188 | 2493 | 44% | No |
+| shellcheck | 1311 | 2450 | 43% | No |
+| actionlint | 361 | 1645 | 29% | No |
+| path-filters | 350 | 1527 | 27% | No |
+| semver-floor-sources | 340 | 1517 | 27% | No |
+| uses-pinned | 346 | 1503 | 26% | No |
+| integration-test (oomreporter) (failed before its tests) | 172 | 1316 | 23% | No |
+| publish-digest | 135 | 512 | 9% | No |
+| cosign-pin | 133 | 502 | 9% | No |
+
+None was over by need.
+By the line, 1 of 16 was over by peak, and 1 of the 3 that held 1 GiB or more; both are under half, so **not ruled out**.
+
+What is weak in it:
+
+- **Page cache is most of the peak**, as feared: the five largest peaks held 2 to 7 times their anonymous memory.
+  They fit because the request is set for the whole set from its largest job, not because the test ignores cache.
+- **The five largest sit at 84 to 102% of the request**, so a slightly lower request would turn the answer.
+- **The 1 GiB group is three jobs**, too few to lean on.
+- **Three jobs did not finish their work.** lint was cancelled, so its peak may be low, and it was over already.
+  The oomreporter job failed downloading Helm, so its row is not that job's use.
+  Without it the count is 1 of 15.
+- One run of one commit on one set.
+
+It also read the pods' shared limit directly, 14,518,673,408 bytes on some nodes and up to 20 KiB less on others, which Q1475 had only computed.
+
+The cluster was given back as it was found; the reader ran without the `q1408-neighbour` namespace, which P does not use.
 
 **B is dropped from dogfood either way.** It could only show that the Pod Security condition is stricter than needed, and [kind](#the-rehearsal) has shown that it is needed.
 What kind cannot show is whether GKE's node image also allows it: there the pods' root is at the top of the tree and not inside a container's, and the runtime's setup is Google's.
@@ -248,7 +295,7 @@ An agent could look for such a directory, but the job that made it could probabl
 The condition came within 1 second of the kill, before the pod was deleted, so whether a faster exit beats it is still open.
 
 **Page cache alone breaks the victim's condition.** A pod that wrote a 720 MiB file and held 3 MiB of its own read a peak of 754 against a request of 560.
-A CI job that writes or reads much data would do the same, so P is the reading most likely to rule the class out for this set.
+A CI job that writes or reads much data would do the same, so P looked the reading most likely to rule the class out for this set, and [did not](#p-the-reading).
 
 A2's first try peaked about 5 MiB under the limit and killed nothing, so the totals on dogfood keep the margins above.
 
