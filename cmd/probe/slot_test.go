@@ -300,6 +300,14 @@ func TestSlotProbe_AboveCapacityHasNoSlotVerdict(t *testing.T) {
 	requireVerdicts(t, logs, slotVerdictControlOK, slotVerdictCompletedNotSent, slotVerdictInconclusive)
 }
 
+// TestSlotProbe_AnAssignmentBesideTheControlsCompletionIsWithinCapacity: GitHub can put
+// the control's JobCompleted and the assignment that took its slot in one message.
+func TestSlotProbe_AnAssignmentBesideTheControlsCompletionIsWithinCapacity(t *testing.T) {
+	logs, _ := runSlotProbe(t, 1,
+		assigned("control", 1), append(completed("control", "succeeded"), assigned("target", 2)...))
+	requireVerdicts(t, logs, slotVerdictControlOK, slotVerdictCompletedNotSent, slotVerdictHeld)
+}
+
 func TestSlotProbe_WritesTheControlJITConfig(t *testing.T) {
 	srv := newScalesetStub(t)
 	srv.SeedMessage(assigned("control", 1))
