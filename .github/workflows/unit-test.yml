@@ -46,9 +46,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# The `shellcheck` and `actionlint` jobs both install the shellcheck pinned in
-# scripts/ci/pins.env (SHELLCHECK_VERSION + SHELLCHECK_SHA256), so they cannot
-# drift to different versions and disagree about the same script.
+# The `shellcheck`, `scripts-test` and `actionlint` jobs install the shellcheck
+# pinned in scripts/ci/pins.env (SHELLCHECK_VERSION + SHELLCHECK_SHA256), so they
+# cannot drift to different versions and disagree about the same script.
 
 jobs:
   # Fine-grained path gate. The coarse paths-ignore above still lets non-code,
@@ -612,6 +612,20 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.work
+      - name: Load tool pins (scripts/ci/pins.env)
+        id: pins
+        run: scripts/ci/load-pins.sh
+      # shellcheck-scripts-test.sh runs the real shellcheck, which the GAG dogfood
+      # runner image omits.
+      - name: install pinned shellcheck
+        run: |
+          set -euo pipefail
+          base="shellcheck-${SHELLCHECK_VERSION}"
+          url="https://github.com/koalaman/shellcheck/releases/download/${SHELLCHECK_VERSION}/${base}.linux.x86_64.tar.xz"
+          scripts/fetch/download-verified.sh "$url" "${SHELLCHECK_SHA256}" "$RUNNER_TEMP/sc.tar.xz"
+          tar -xf "$RUNNER_TEMP/sc.tar.xz" -C "$RUNNER_TEMP"
+          sudo install "$RUNNER_TEMP/${base}/shellcheck" /usr/local/bin/shellcheck
+          shellcheck --version
       - name: scripts behavioural tests (make scripts-test)
         # Pure-bash assertions shellcheck can't express — currently the tags-only
         # release signing-identity regexp.
