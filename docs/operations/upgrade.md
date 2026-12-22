@@ -22,6 +22,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Action required if a stored gateway sets `insecure: true` with an `https://` tracing endpoint: it now exports over TLS](#action-required-if-a-stored-gateway-sets-insecure-true-with-an-https-tracing-endpoint-it-now-exports-over-tls)
   - [Non-breaking: `maxEvictionRetries: 0` no longer force-cancels the run of a worker that never started](#non-breaking-maxevictionretries-0-no-longer-force-cancels-the-run-of-a-worker-that-never-started)
   - [Action required if you alert on or count exhausted retries for a set at `maxEvictionRetries: 0`: those disruptions move to the withheld counter](#action-required-if-you-alert-on-or-count-exhausted-retries-for-a-set-at-maxevictionretries-0-those-disruptions-move-to-the-withheld-counter)
+  - [Action required if you run a copy of the reference PrometheusRule: re-apply it](#action-required-if-you-run-a-copy-of-the-reference-prometheusrule-re-apply-it)
   - [Action required if worker pods are meshed: set allowProjectedTokens](#action-required-if-worker-pods-are-meshed-set-allowprojectedtokens)
   - [Action required if a ServiceAccount of your own ends in -agc: its pod and Secret writes are now confined](#action-required-if-a-serviceaccount-of-your-own-ends-in--agc-its-pod-and-secret-writes-are-now-confined)
   - [Non-breaking: egress proxy pods no longer hold a ServiceAccount token, so every pool rolls once](#non-breaking-egress-proxy-pods-no-longer-hold-a-serviceaccount-token-so-every-pool-rolls-once)
@@ -31,6 +32,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Non-breaking: two fail-fast matrices that each lost a leg behind a reporting job are recovered on a third slot](#non-breaking-two-fail-fast-matrices-that-each-lost-a-leg-behind-a-reporting-job-are-recovered-on-a-third-slot)
   - [Non-breaking: a pool with failure attribution reissues its attribution certificates once](#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once)
   - [Non-breaking: a direct-egress gateway's GitHub rule moves to its own NetworkPolicy](#non-breaking-a-direct-egress-gateways-github-rule-moves-to-its-own-networkpolicy)
+  - [Non-breaking: what a deleted EgressProxy left in consumer namespaces is removed](#non-breaking-what-a-deleted-egressproxy-left-in-consumer-namespaces-is-removed)
   - [Non-breaking: an abandoned run's capacity wait survives an AGC restart](#non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart)
   - [Non-breaking: a worker preempted or evicted before it started has its run cancelled, then re-run](#non-breaking-a-worker-preempted-or-evicted-before-it-started-has-its-run-cancelled-then-re-run)
   - [Non-breaking: a worker that never started no longer force-cancels a run the AGC could not read](#non-breaking-a-worker-that-never-started-no-longer-force-cancels-a-run-the-agc-could-not-read)
@@ -369,6 +371,18 @@ If you counted lost jobs on sets at 0 from the exhausted counter, read the withh
 
 **Rolling back** returns those disruptions to the exhausted counter and the alert.
 
+### Action required if you run a copy of the reference PrometheusRule: re-apply it
+
+**Who is affected:** anyone who applied [`deploy/monitoring/prometheusrule.yaml`](../../deploy/monitoring/prometheusrule.yaml) or copied its rules.
+The chart does not install that file, so upgrading the chart does not update it.
+
+**What changed.** Five alerts and one recording rule missed the first count of a new series, so `ActionsGatewayEvictionRetriesExhausted` and `ActionsGatewayQuotaRetriesExhausted` never fired for a set's first exhausted budget (Q1255).
+The others are `ActionsGatewayRetryCauseMisclassified`, `ActionsGatewayScaleSetProvisioningStalled`, `ActionsGatewayScaleSetCapacityWithheld` and `actions_gateway:token_refresh_errors:rate1h`.
+
+**What to do.** Re-apply the file, or carry the new expressions into your copy.
+Until then those alerts keep missing a first event.
+[Alerting](observability-alerting.md) explains the longer expression, when it can fire once after a scrape gap of more than an hour, and the 7d1h of retention `ActionsGatewayRetryCauseMisclassified` needs.
+
 ### Action required if worker pods are meshed: set allowProjectedTokens
 
 The chart's new `agc-workload-guard` policy, shipped under `admissionPolicy.enabled`, refuses a worker pod that carries a projected ServiceAccount token (Q1483).
@@ -504,6 +518,15 @@ Nothing needs doing otherwise.
 **On rollback** to an earlier release, delete the new policy once the older GMC is running: `kubectl delete networkpolicy -n <namespace> <gateway>-workload-direct`.
 The older GMC puts the GitHub rule back on `<gateway>-workload` and does not know the new policy exists, so it never removes it.
 Left in place, it keeps selecting every unlabelled worker with the CIDRs as they stood at rollback, and if the gateway is later given a `defaultProxyRef`, every one of its workers stays selected by a policy that permits GitHub until the gateway is deleted.
+
+### Non-breaking: what a deleted EgressProxy left in consumer namespaces is removed
+
+**Who is affected:** platforms that deleted an `EgressProxy` other namespaces used through sharing or failure attribution.
+
+**What changed.** Deleting such a pool left its ConfigMaps in every consumer namespace, and with failure attribution its client certificate and private key too (Q1437).
+The GMC now deletes the ConfigMaps and empties the certificate and key when the pool is deleted, and does the same at start for pools deleted earlier.
+The emptied Secret stays, because the GMC holds no Secret `delete` in tenant namespaces.
+Nothing needs doing.
 
 ### Non-breaking: an abandoned run's capacity wait survives an AGC restart
 

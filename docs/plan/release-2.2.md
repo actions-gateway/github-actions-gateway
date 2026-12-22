@@ -127,8 +127,7 @@ Q1468 is the "follow" half of the headline for the out-of-memory class: an expir
 
 ## Release-note items with no upgrade note
 
-The [upgrade guide's migration notes](../operations/upgrade.md#migration-notes) carry every change an operator acts on.
-These landed without one, and the curated notes have to name them:
+These need no migration note, so the [upgrade guide](../operations/upgrade.md#migration-notes) does not carry them, and the curated notes have to name them:
 
 - **Excused findings in `build-runner` and `cache-runner`.** Eight HIGH CVEs in the `docker-buildx` and `docker-compose` plugins have no Docker release carrying their fix, and CI excuses them until 2027-01-03 ([the entries](../../scripts/security/trivyignore-docker-tools.yaml)).
   Re-read that file when the notes are drafted: after that date the scan blocks again, and with it every pull request that triggers it.
