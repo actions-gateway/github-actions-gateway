@@ -534,7 +534,9 @@ The emptied Secret stays, because the GMC holds no Secret `delete` in tenant nam
 - The API server refuses the update, as it does for a Secret made immutable.
   The GMC logs `withdrawn attribution Secret cannot be blanked; leaving it`.
 
-Each line gives the Secret's namespace and name: delete that Secret by hand.
+Each line gives the Secret's namespace and name.
+In the second case it can be a Secret a tenant created under that name, so look before deleting: one the GMC wrote carries the label `actions-gateway.com/proxy-attribution: "true"`, though a tenant can set that too.
+Delete the ones that are the GMC's by hand.
 Nothing else needs doing.
 
 ### Non-breaking: an abandoned run's capacity wait survives an AGC restart
