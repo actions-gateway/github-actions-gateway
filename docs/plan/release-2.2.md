@@ -51,7 +51,30 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 | Q1373 | GMC may run a Deployment as any ServiceAccount in a tenant namespace | `2.2-gate` | ✅ landed: the guard admits only the AGC's own ServiceAccount or a tokenless pod, and the proxy pod no longer mounts a token |
 | Q1483 | The GMC reaches tenant ServiceAccounts through the AGC's token | rides | ✅ landed: an AGC may create pods only as its gateway's worker ServiceAccount and, unless a meshed install opts out, with no projected token, may not change a pod's spec, and may not write a token Secret |
 | Q1334 | Warn at admission when a gateway's GitHub host is not allowlisted | `2.2-gate` | ✅ landed: both webhooks warn by the reconciler's own verdict, never reject |
-| - | RC validated on dogfood | gates | 🔲 no candidate cut |
+| - | RC validated on dogfood | gates | 🔲 `v2.2.0-rc.1` tagged 2026-12-22 at `ca9faf014`; its validation run has not reported |
+
+## Pre-flight
+
+Every verdict below was measured at `ca9faf014`, `main`'s tip after #2629 merged, on 2026-12-22, for `v2.2.0-rc.1`, except where a row names another commit.
+
+| Check | Verdict |
+|---|---|
+| Version | `scripts/release/semver-floor.sh v2.1.0` at `401a7513c`: floor `MINOR`; 21 commits touch the released surface. The two commits after it, #2627 and #2629, touch none of it. |
+| `main` green | `scripts/release/check-gates-green.sh`: 0 gates not green. `unit-test`, `license-notices` and `manifest-validate` ran on `ca9faf014`, and so did the scan the next row names. The other released-surface lanes ran in full on `401a7513c`, except `e2e-calico`, on `fcb7c9d7a`; `check-artifact-unchanged.sh` finds nothing on the released surface changed since the first, and its lane-scoped form nothing in the Calico lane's filter since the second. |
+| Vulnerability policy | `scripts/release/check-vuln-policy.sh` passes on scan run 51181230359 of 2026-12-22 22:01 UTC. Eight CVEs in the Docker plugins of `build-runner` and `cache-runner` are excused until 2027-01-03, and the `worker`, `build-runner` and `cache-runner` images carry 44, 51 and 51 inherited findings. |
+| Local gate | `make check` exit 0 on `ca9faf014`, with no failure line in its output. |
+| Gating rows | No open row carries `2.2-gate`. |
+| Gate premises | `scripts/release/semver-floor.sh v2.1.0` at `401a7513c` on 2026-12-22. No gating row is left open, so no row's reason can be falsified by the window. |
+| API surface | `scripts/release/api-surface-since.sh v2.1.0` at `401a7513c`: no field, enum or default changed; three Event reasons, one metric, the reporter's flag aliases and five chart values are new. No rename was called for. |
+| Chart READMEs | Every top-level key of the three `values.yaml` files is documented in its chart's README. |
+| Notes | [Drafted](../releases/v2.2.0.md) and interrogated: no defect in the product or the charts. The upgrade guide's command for meshed clusters used `--reuse-values`, which that page says not to use, and is corrected. |
+| Operator caveats | `scripts/release/operator-caveats-since.sh v2.1.0`: each new section of `upgrade.md` was read into the notes. |
+| Marketing | `features.md` said a disrupted job has its run re-run; it now says the job is re-run alone. `scripts/docs/check-comparison-stamps.sh --report`: 26 stamped verdicts, none unverified. |
+| Roadmap | `make roadmap-check` passes. |
+| Announce bar | The highlight names `v2.2.0`. |
+
+**What this candidate's dogfood run cannot show.** Dogfood's oom-reporter is pinned to a released chart, so the run does not exercise the new `system-node-critical` default, which has run on kind alone.
+GKE refuses that class in a namespace without a quota for it, and the chart makes one.
 
 ## Why the gating rows gate
 
