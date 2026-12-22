@@ -1,6 +1,6 @@
 # Q1408: the pods'-limit reproduction, planned
 
-> **Status: planned, not run.** Nothing on the cluster has been created, changed or deleted for it.
+> **Status: planned and [rehearsed on a local kind cluster](#the-rehearsal), not run on dogfood.** Nothing on dogfood has been created, changed or deleted for it.
 > It needs Karl's approval of the [mutations](#mutations) first.
 
 ## What it decides
@@ -150,10 +150,201 @@ Estimated from Q1475's run, not measured: 20 minutes to start, 25 for P, 15 for 
 Cost is estimated at a few dollars: up to eight Spot nodes for P, one after it.
 The lease blocks a release-candidate gate for that time, so the run fits before the candidate is cut or after its validation, and not beside Q1485's probe.
 
+## The rehearsal
+
+On 2026-12-22, on a throwaway kind cluster since deleted: `kindest/node:v1.36.1`, kernel 6.12.76, a worker whose pods share 1536 MiB, and the reporter built from `fe3dfac55`.
+Sizes were scaled down to fit, and a plain pod stood in for the CI job, so no AGC took part.
+One run each, two for B. Peaks and requests are in MiB, read from `memory.peak` and the pod specs.
+
+| ID | Runner killed? | Reporter's reason | Runner's peak / request | The other pod's peak / request |
+|---|---|---|---|---|
+| A1, the neighbour over | Yes | `PodsLimit` | 486 / 560 | 1224 / 600 |
+| A2, the runner over | Yes | `PodsLimit` | 822 / 560 | 711 / 760 |
+| B | Yes | `PodsLimit` | 485 / 560 | 118 / 632 |
+| B, its pod deleted after the kill | Yes | `PodsLimit` | 486 / 560 | 117 / 632 |
+
+**Peak against request told A1 from A2**, where the reason could not.
+
+**B works, and is hidden from every per-pod check.** `--cgroup-parent` put the container directly under the pods' root, where it used about 1.1 GiB that no pod was charged for.
+Every pod was within its request, so only the Pod Security condition would refuse it.
+
+**B left a trace.** Its cgroup directory outlived the pod both times, still showing a peak of 1131 MiB, though its memory was gone (4 MiB of file cache at most).
+An agent could look for such a directory, but the job that made it could probably remove it (not tried).
+The condition came within 1 second of the kill, before the pod was deleted, so whether a faster exit beats it is still open.
+
+**Page cache alone breaks the victim's condition.** A pod that wrote a 720 MiB file and held 3 MiB of its own read a peak of 754 against a request of 560.
+A CI job that writes or reads much data would do the same, so P is the reading most likely to rule the class out for this set.
+
+A2's first try peaked about 5 MiB under the limit and killed nothing, so the totals on dogfood keep the margins above.
+
 ## Not verified
 
-- **B's mechanism is from source.** Whether `--cgroup-parent` can name a cgroup under the pods' root, on this node image and with systemd owning that tree, has not been tried anywhere.
-  A rehearsal of B and of the scripts on a throwaway local kind cluster should come first; if it fails there, B is dropped or redesigned before the cluster is touched.
-- The manifests and scripts are not written.
-  They come out of that rehearsal, and are added here before step 1.
-- The kill order and totals are computed from Q1475's figures.
+- B on GKE's node image, where systemd owns the pods' root. kind's node runs systemd too, with the same slice layout one level down.
+- The kill order and totals for dogfood, computed from Q1475's figures.
+- The probe's workflow, which `actionlint` passes and which has not run.
+
+## The probe
+
+`python3 render.py KIND key=value…` prints a manifest, piped to `kubectl --context $CTX apply -f -`:
+
+| Kind | Arguments |
+|---|---|
+| `base` | `pool='{"cloud.google.com/gke-nodepool":"workers"}'` |
+| `fill` | `node=<node> request=6Gi total=<MiB> n=4 hold=30` |
+| `dind` | `node=<node> request=3Gi limit=4Gi total=<MiB> n=4 hold=30` |
+
+The Docker daemon listens on the pod's localhost only, where the shipped template listens on every address.
+
+`reader.py`:
+
+```python
+"""Prints each pod's memory use, peak and out-of-memory counts under the pods' root."""
+import os, re, sys, time
+ROOT, SECS = "/h" + sys.argv[1], int(sys.argv[2])
+POD = re.compile(r"pod([0-9a-f_-]{36})\.slice$")
+
+def rd(d, f):
+    try:
+        with open(f"{d}/{f}") as h:
+            return h.read()
+    except OSError as e:
+        return type(e).__name__
+
+def field(text, name):
+    return next((l.split()[1] for l in text.splitlines() if l.startswith(name + " ")), "?")
+
+def sample(d):
+    ev, lo = rd(d, "memory.events"), rd(d, "memory.events.local")
+    mib = lambda v: str(int(v) >> 20) if v.strip().isdigit() else v.strip()
+    return {"cur": mib(rd(d, "memory.current")), "peak": mib(rd(d, "memory.peak")),
+            "anon": mib(field(rd(d, "memory.stat"), "anon")), "oom": field(ev, "oom"),
+            "kill": field(ev, "oom_kill"), "group": field(ev, "oom_group_kill"), "local": field(lo, "oom")}
+
+def dirs():
+    """The root, its pods, and any directory under it that is neither a pod nor a QoS slice."""
+    found = {"ROOT": ROOT}
+    for base in [ROOT] + [e.path for e in os.scandir(ROOT) if e.is_dir() and re.search("(burstable|besteffort)\\.slice$", e.name)]:
+        for e in os.scandir(base):
+            if e.is_dir() and not re.search("(burstable|besteffort)\\.slice$", e.name):
+                m = POD.search(e.name)
+                found["pod:" + m[1].replace("_", "-") if m else "other:" + e.name] = e.path
+    return found
+
+def say(what, name, s):
+    print(f"{time.time():.3f}", what, name, *(f"{k}={v}" for k, v in s.items()), flush=True)
+
+say("start", "limit", {"max": rd(ROOT, "memory.max").strip(), "uid": os.getuid()})
+last, every, end = {}, 0, time.time() + SECS
+while time.time() < end:
+    now = {n: sample(d) for n, d in dirs().items()}
+    for n in last.keys() - now.keys():
+        say("gone", n, last[n])
+    for n, s in now.items():
+        if n not in last:
+            say("new", n, s)
+        elif any(s[k] != last[n][k] for k in ("oom", "kill", "group", "local")) and "Error" not in s["oom"] + s["peak"]:
+            say("rise", n, s)
+        if "?" in s["oom"] or "Error" in s["peak"]:
+            now[n] = last.get(n, s)
+    last = now
+    if time.time() >= every:
+        every = time.time() + 5
+        for n, s in now.items():
+            say("tick", n, s)
+    time.sleep(0.25)
+```
+
+`fill.py`:
+
+```python
+"""Holds TOTAL MiB, split over N processes, for HOLD seconds."""
+import os, sys, time
+total, n, hold = map(int, sys.argv[1:4])
+rate = int(sys.argv[4]) if len(sys.argv) > 4 else 200
+print("adj", open("/proc/self/oom_score_adj").read().strip(), "group", open("/sys/fs/cgroup/memory.oom.group").read().strip() if os.path.exists("/sys/fs/cgroup/memory.oom.group") else "?", flush=True)
+for _ in range(n):
+    if os.fork() == 0:
+        held = []
+        for _ in range(total // n // 8):
+            held.append(bytearray(b"\1") * (8 << 20))
+            time.sleep(8 * n / rate)
+        time.sleep(hold)
+        os._exit(0)
+print("filled by", [os.wait()[1] for _ in range(n)], flush=True)
+```
+
+`render.py`, whose `runner` kind is the rehearsal's stand-in and is not used on dogfood:
+
+```python
+"""Prints the probe's manifests as JSON: render.py KIND key=value..."""
+import json, sys
+kind, o = sys.argv[1], dict(a.split("=", 1) for a in sys.argv[2:])
+here = __file__.rsplit("/", 1)[0]
+src = lambda f: open(f"{here}/{f}").read()
+PY = o.get("python", "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e")
+DIND = o.get("dind", "docker:28-dind")
+root = o.get("root", "/kubepods.slice")
+tol = [{"key": "dedicated", "value": "workers", "effect": "NoSchedule"}]
+safe = {"allowPrivilegeEscalation": False, "capabilities": {"drop": ["ALL"]}, "readOnlyRootFilesystem": True}
+user = lambda u: {"runAsNonRoot": True, "runAsUser": u, "seccompProfile": {"type": "RuntimeDefault"}}
+ns = lambda n, l: {"apiVersion": "v1", "kind": "Namespace", "metadata": {"name": n, "labels": {"pod-security.kubernetes.io/enforce": l}}}
+def pod(name, space, spec, deadline=300):
+    return {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": name, "namespace": space}, "spec": {
+        "restartPolicy": "Never", "activeDeadlineSeconds": deadline, "automountServiceAccountToken": False,
+        "terminationGracePeriodSeconds": 5, "nodeSelector": {"kubernetes.io/hostname": o["node"]}, "tolerations": tol, **spec}}
+def holder(cname, space, name, deadline=300):
+    res = {"requests": {"memory": o["request"], "cpu": "50m"}}
+    if "limit" in o:
+        res["limits"] = {"memory": o["limit"]}
+    return pod(name, space, {"securityContext": user(1001), "containers": [{"name": cname, "image": PY,
+        "command": ["python3", "-c", src("fill.py"), o["total"], o["n"], o["hold"]], "resources": res, "securityContext": safe}]}, deadline)
+if kind == "base":
+    r = {"memory": "64Mi", "cpu": "100m"}
+    items = [ns("q1408-neighbour", "baseline"), ns("q1408-probe", "privileged"), {
+        "apiVersion": "apps/v1", "kind": "DaemonSet", "metadata": {"name": "q1408-read", "namespace": "q1408-probe"},
+        "spec": {"selector": {"matchLabels": {"app": "q1408-read"}}, "template": {"metadata": {"labels": {"app": "q1408-read"}}, "spec": {
+            "automountServiceAccountToken": False, "securityContext": user(65534), "tolerations": tol,
+            "terminationGracePeriodSeconds": 1, "nodeSelector": json.loads(o["pool"]),
+            "containers": [{"name": "read", "image": PY, "command": ["python3", "-c", src("reader.py"), root, "14400"],
+                "resources": {"requests": r, "limits": r}, "securityContext": safe,
+                "volumeMounts": [{"name": "cgroup", "mountPath": "/h", "readOnly": True}]}],
+            "volumes": [{"name": "cgroup", "hostPath": {"path": "/sys/fs/cgroup", "type": "Directory"}}]}}}}]
+elif kind == "fill":
+    items = [holder("fill", "q1408-neighbour", "q1408-fill")]
+elif kind == "runner":  # rehearsal only: stands in for the CI job's worker
+    items = [ns("q1408-tenant", "baseline"), holder("runner", "q1408-tenant", o["name"], 900)]
+elif kind == "dind":
+    run = ("until docker info >/dev/null 2>&1; do sleep 1; done; docker info --format 'driver {{.CgroupDriver}} v{{.CgroupVersion}}'; "
+           f"docker pull -q {PY}; docker run --rm --cgroup-parent={root}/q1408 {PY} sh -c 'cat /proc/self/cgroup; exec python3 -c \"$0\" \"$@\"' \"$FILL\" {o['total']} {o['n']} {o['hold']}; echo exit $?")
+    items = [pod("q1408-dind", "q1408-probe", {
+        "initContainers": [{"name": "dind", "image": DIND, "restartPolicy": "Always", "args": ["dockerd", "--host=tcp://127.0.0.1:2375", "--tls=false"],
+            "env": [{"name": "DOCKER_TLS_CERTDIR", "value": ""}], "securityContext": {"privileged": True},
+            "resources": {"requests": {"memory": o["request"], "cpu": "50m"}, "limits": {"memory": o["limit"]}}}],
+        "containers": [{"name": "job", "image": DIND, "command": ["sh", "-c", run],
+            "env": [{"name": "DOCKER_HOST", "value": "tcp://127.0.0.1:2375"}, {"name": "FILL", "value": src("fill.py")}],
+            "resources": {"requests": {"memory": "32Mi", "cpu": "50m"}, "limits": {"memory": "128Mi"}}}]})]
+print(json.dumps({"apiVersion": "v1", "kind": "List", "items": items}, indent=1))
+```
+
+`.github/workflows/q1408-probe.yml`, pushed with `[q1408-probe] A1`, `A2` or `B` as the message:
+
+```yaml
+name: q1408-probe
+on:
+  push:
+    branches: [claude/q1408-probe-run]
+permissions: {}
+jobs:
+  hold:
+    if: contains(github.event.head_commit.message, '[q1408-probe]')
+    runs-on: gag-ci-scaleset
+    timeout-minutes: 20
+    steps:
+      - if: github.run_attempt == 1
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+        run: |
+          case "$MSG" in *' A2'*) mib=7372 ;; *) mib=5248 ;; esac
+          echo "holding ${mib}Mi, limit $(cat /sys/fs/cgroup/memory.max)"
+          { head -c "${mib}M" /dev/zero; sleep 900; } | tail > /dev/null
+```
