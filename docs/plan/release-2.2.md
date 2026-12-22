@@ -43,7 +43,6 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 | Q1399 | Tell a kill's fail-fast siblings from a timed-out job | rides | ✅ landed: a cancel annotated as a timeout or a concurrency cancel is another failure; without `Checks: read`, the cancels are siblings as before |
 | Q1404 | Recover two fail-fast matrices that each lost a leg behind a gate | rides | ✅ landed: the parked entry keeps the red dependents each release found; three slots, so the default budget of 2 ends in `EvictionRetriesExhausted` |
 | Q1388 | An out-of-memory raise no node can hold spends the run's whole budget | rides | ✅ landed: an abandoned run waits for a worker at least as large, and an unplaced raise is a `RaisedMemoryUnplaced` Event naming `maxRequests.memory` |
-| [Q1408](../queue/Q1408.md) | Re-run a job killed at the limit all pods share, with no tenant cause | rides | 🔲 blocked on a dogfood reproduction of its own |
 | Q1468 | Count an out-of-memory kill whose reason wait expires | rides | ✅ landed: `actions_gateway_oom_reason_waits_total{outcome="expired"}`, and a log line naming the pod |
 | Q1457 | Fail a reason the oom-reporter writes that the AGC does not know | rides | ✅ landed: `make oomreporter-reasons-check` compares the two sets |
 | Q1459 | Name the oom-reporter's socket, interval and namespace flags alike | rides | ✅ landed: `-log-socket`, `-every` and `-report-namespace`, the old names kept as aliases until [Q1472](../queue/Q1472.md) |
@@ -103,6 +102,7 @@ Q1378 misreports an isolation property, the security form of what the headline c
 | [Q1432](../queue/Q1432.md) | Let a workflow or job opt out of the automatic re-run | Filed from an audit, with no request on record; Q1429 removes one case it protects against, a deploy that failed on its own being re-run beside a disrupted sibling, and leaves the deploy that was itself disrupted. |
 | [Q1391](../queue/Q1391.md) | A removed pull request's merge-group run is still re-run | Closing it needs a wider GitHub App permission than onboarding grants, and the row's open question is whether the saving is worth that; it costs one slot per disrupted job. |
 | [Q1315](../queue/Q1315.md), [Q1316](../queue/Q1316.md) | The two retry classes `v2.1.0` punted | Unchanged from [`v2.1.0`'s reasons](release-2.1.md#explicitly-out-of-scope): no discriminator separates either from a tenant's own failure. |
+| [Q1408](../queue/Q1408.md) | Re-run a job killed at the limit all pods share, with no tenant cause | Its reproduction is [partly run](q1408-pods-limit-reproduction.md): the first reading did not rule it out, but the kill readings have not run on dogfood, and a build needs cluster-wide reads and a peak-memory reading that nothing has today. |
 
 ## The security audit's tail: four rows gate
 

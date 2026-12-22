@@ -593,7 +593,7 @@ The plan carries what is known so that a later one starts from it.
 | This pod, over its own request, fills it | `PodsLimit` | Yes, or its sizing profile's |
 | Another pod of the same tenant, over its request, fills it | `PodsLimit` | Yes |
 | The job's own Docker containers, outside its pod's cgroup, fill the node (Q1396, measured on `kindest/node:v1.35.5`) | `AbovePodsLimit`, or `SliceLimit` or `NodeLimit` by the kernel's line: by default they do not count against the pods' limit | Yes |
-| The same, started with `--cgroup-parent` under the pods' root | `PodsLimit`, with every pod within its request (reasoned, not run) | Yes |
+| The same, started with `--cgroup-parent` under the pods' root | `PodsLimit`, with every pod within its request ([run on kind](q1408-pods-limit-reproduction.md#the-rehearsal), 2026-12-22) | Yes |
 | A system daemon, or the node sized too small | `AbovePodsLimit`, or `SliceLimit` or `NodeLimit` by the kernel's line | No, and nothing tells it from a job's containers |
 
 So `SliceLimit`, `NodeLimit` and `AbovePodsLimit` could never qualify, and `PodsLimit` would need at least:
@@ -602,7 +602,7 @@ So `SliceLimit`, `NodeLimit` and `AbovePodsLimit` could never qualify, and `Pods
   A `hostPath` on the cgroup tree or `hostPID` gives the same reach with no privileged container, and a runtime class's name proves nothing (reasoned).
   Tenant namespaces only, since system DaemonSets are privileged on every node.
   So such a class could reach `plain` and `kata-dind` sets and never a `privileged-dind` one.
-- **The victim's pod within its memory request**, by construction where every limit equals its request, as `Binpack` sizes the runner, or by `memory.peak` (kernel 5.19 and later, recall), which counts page cache and so errs toward no.
+- **The victim's pod within its memory request**, by construction where every limit equals its request, as `Binpack` sizes the runner, or by `memory.peak` (kernel 5.19 and later, recall), which counts page cache and so errs toward no. The first is safe and reaches almost no job: the kernel kills a `Binpack` runner last ([why](q1408-pods-limit-reproduction.md#the-version-without-memorypeak)).
 - **No other pod of the same tenant ever over its own**, by `memory.peak` too, since `memory.current` is a sample a job can time around.
   A tenant can have more than one namespace, and nothing here says which are whose.
 
