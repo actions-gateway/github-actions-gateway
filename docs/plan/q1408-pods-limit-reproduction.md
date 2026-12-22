@@ -20,8 +20,8 @@ None can then pass its request, so there is no peak to read.
 
 | How the runner's limit comes to equal its request | Can it be the victim? |
 |---|---|
-| `Binpack`, the one profile that sets it | **No.** It sets CPU the same way, so the pod is `Guaranteed` (read on dogfood, [2026-11-24](q555-automatic-recovery-design.md#readings-from-the-binpack-turn-up-2026-11-24)) and scores -997. On a 13.5 GiB limit a runner holding 8 GiB scores -5.5 GiB, while every process of a `Burstable` pod scores above 0 (computed). The neighbour that is over its request is such a pod, so it always goes first |
-| `Throughput`, and so dogfood's `ci` set | Mostly it does not qualify: its limit is above its request. The exception is a set whose history reaches `maxRequests.memory`, which clamps both to the same figure with no CPU limit (read in `runnerset_sizing_profile.go`). That joins the row below, with a large request |
+| `Binpack`, the one profile that sets it | **Not unless the job raises its own score.** It sets CPU the same way, so the pod is `Guaranteed` (read on dogfood, [2026-11-24](q555-automatic-recovery-design.md#readings-from-the-binpack-turn-up-2026-11-24)) and scores -997. On a 13.5 GiB limit a runner holding 8 GiB scores -5.5 GiB, while every process of a `Burstable` pod scores above 0 (computed). The neighbour that is over its request is such a pod, so it goes first. A process may raise its own `oom_score_adj` with no privilege, and its children inherit it, which would undo this; whether common CI tools do is not measured |
+| `Throughput`, and so dogfood's `ci` set | Mostly it does not qualify: its limit is above its request. Three settings can make them equal, with no CPU limit (read in `runnerset_sizing_profile.go`, not run): a history that reaches `maxRequests.memory`, `limitHeadroomPercent: 100`, or a template's pod-level memory limit no higher than the request. Each joins the row below |
 | A hand-written template with equal memory and no CPU limit, under `Static` or `NodeShare` | **Sometimes**, as below |
 
 For that last shape, the runner goes first only while the neighbour's largest process is smaller than the figure here, in GiB.
@@ -36,7 +36,7 @@ So a small runner beside a large neighbour made of many processes can be killed.
 How many installs run that shape is not known.
 The only `PodsLimit` kills of a runner on dogfood's record are probes built to cause them ([read 2026-12-13](../../deploy/dogfood-oom-reporter/README.md#reading-the-kills-later)).
 
-This also closes the fallback the design left: `Binpack` meets the victim's condition "by construction", and is never the victim.
+This also closes the fallback the design left: `Binpack` meets the victim's condition "by construction", and is not the victim unless the job raises its own score.
 
 **The cluster-wide read it still needs** is the Pod Security condition's, for other tenants' pods on the node.
 The AGC can check the victim and its siblings itself, from its own namespace.
@@ -102,7 +102,8 @@ No job was killed for memory.
 | cosign-pin | 133 | 502 | 9% | No |
 
 None was over by need.
-By the line, 1 of 16 was over by peak, and 1 of the 3 that held 1 GiB or more; both are under half, so **not ruled out**.
+By the line, 1 of 16 was over by peak, and 1 of the 3 that held 1 GiB or more of anonymous memory; both are under half, so **not ruled out**.
+The line did not say which memory the 1 GiB meant; by peak it is 1 of 14, and the verdict is the same.
 
 What is weak in it:
 
@@ -155,7 +156,7 @@ Read from the chart and code at `fe3dfac55`; the two cluster roles and the repor
 
 **The likeliest home is the reporter**, whose agent sees every cgroup on the node: the agent would report peaks, and its controller would write a verdict the AGC reads.
 That controller also lacks a grant today: it reads pods only in the namespaces its values list (`gag-dogfood` here), so it would need every tenant namespace, or `allNamespaces`, plus Namespaces.
-So the build is a new cluster-wide read in one component, not a change inside the AGC alone, and larger than the row's M suggests.
+So the build is a new cluster-wide read in one component, not a change inside the AGC alone, which is why the row is sized L.
 
 ## Venue
 
