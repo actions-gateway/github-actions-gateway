@@ -2888,6 +2888,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Dependabot Go bumps are auto-synced">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#why-toolsgomod-carries-a-placeholder-replace" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why tools/go.mod carries a placeholder replace
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -3165,9 +3182,22 @@ Run <code>make vendor-check</code> locally to reproduce the gate; it needs netwo
 So the shared <code>vendor/</code>, <code>tools/vendor/</code>, <code>go.work.sum</code>, and <code>THIRD-PARTY-NOTICES</code> all desync and the <code>vendor-check</code>, <code>tidy-check</code>, and <code>license-notices</code> gates fail together — historically (#198) a maintainer had to hand-craft a sync commit.</p>
 <p>The <code>dependabot-go-sync</code> workflow (<code>.github/workflows/dependabot-go-sync.yml</code>, Q111) does that for you.
 It triggers on every PR but its job runs only for a same-repo, Dependabot-authored PR whose branch is a Go-module update (<code>dependabot/go_modules/…</code> — the branch slug is <code>go_modules</code>, not the <code>gomod</code> package-ecosystem key in <code>dependabot.yml</code>).
-It runs <code>make deps-sync</code> — the one-shot remedy that performs the whole <a href="#changing-dependencies">Changing dependencies</a> flow, notices and generated output included — and pushes any resulting diff back onto the Dependabot branch as a <code>chore(deps): sync …</code> commit.
+It runs <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/ci/dependabot-deps-sync.sh"><code>dependabot-deps-sync.sh</code></a>, which is <code>make deps-sync</code> for a workspace bump and <code>make vendor-sync</code> for one that changes <code>tools/</code>, and pushes any resulting diff back onto the Dependabot branch as a <code>chore(deps): sync …</code> commit.
 It no-ops cleanly (no commit) when nothing drifted, so a metadata-only bump costs one fast run.</p>
 <p>Run the same remedy locally with <code>make deps-sync</code> whenever you change a dependency by hand.</p>
+<p><strong>A <code>tools/</code> PR is only re-vendored, so its generated output is yours to update.</strong> The full sync builds and runs controller-gen from <code>tools/vendor</code>, and this job holds a token that can push.
+When the new controller-gen or crd-ref-docs changes its output, <code>codegen-check</code>, <code>chart-crds-check</code> or <code>api-reference-check</code> goes red on the PR.
+Read the bump, then check out the branch, run <code>make deps-sync</code> and push the result.</p>
+<h4 id="why-toolsgomod-carries-a-placeholder-replace">Why <code>tools/go.mod</code> carries a placeholder <code>replace</code><a class="headerlink" href="#why-toolsgomod-carries-a-placeholder-replace" title="Permanent link">&para;</a></h4>
+<p><code>tools/go.mod</code> replaces a module that does not exist with a path that does not exist, and nothing imports either.
+Dependabot cannot update the module without it.</p>
+<p>Dependabot runs <code>go mod vendor</code> in any module that has a <code>vendor/modules.txt</code>.
+In <code>tools/</code>, Go finds the repo's <code>go.work</code> and refuses: <code>'go mod vendor' cannot be run in workspace mode</code>.
+Every update then fails, security updates included, and Dependabot had never landed one here before the placeholder.
+Upstream declined to set <code>GOWORK=off</code> (<a href="https://github.com/dependabot/dependabot-core/pull/14268">dependabot-core#14268</a>).</p>
+<p>A <code>replace</code> to a missing path makes Dependabot skip <code>go mod tidy</code> and <code>go mod vendor</code> and change only <code>go.mod</code> and <code>go.sum</code> (read in dependabot-core's <code>go_mod_updater.rb</code> and <code>replace_stubber.rb</code>, 2026-12-22).
+The sync job runs both commands afterwards.
+<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/ci/dependabot-deps-sync-test.sh"><code>dependabot-deps-sync-test.sh</code></a> fails if the placeholder goes missing.</p>
 <h3 id="a-synced-branch-stops-auto-rebasing-and-is-rebased-for-you">A synced branch stops auto-rebasing, and is rebased for you<a class="headerlink" href="#a-synced-branch-stops-auto-rebasing-and-is-rebased-for-you" title="Permanent link">&para;</a></h3>
 <p>Dependabot only rebases a branch it still owns, and the <code>chore(deps): sync …</code> commit marks the branch as modified by someone else.
 From that point Dependabot leaves it alone, so a synced PR that is not merged before <code>main</code> moves under it strands and never self-heals.</p>
@@ -3188,7 +3218,7 @@ Replaying a genuinely broken one trades a clear red required gate for a head car
 It becomes legible again only when someone clicks <strong>Approve and run</strong>, which is the same click the rescue already needs.
 The branch-tip check matters: a branch the bot still owns rebases itself, and force-pushing over that would clobber it mid-flight.
 A run is capped at <code>MAX_PRS=3</code> PRs and names any it defers to the next run.</p>
-<p><strong>It replays, it never merges.</strong> The conflicted tree is discarded outright: the branch is reset to current <code>main</code>, every version bump the PR introduced is re-applied there with <code>go get</code>, and <code>make deps-sync</code> regenerates the vendor trees, <code>go.work.sum</code>, <code>THIRD-PARTY-NOTICES</code>, and the controller-gen output derived from them.
+<p><strong>It replays, it never merges.</strong> The conflicted tree is discarded outright: the branch is reset to current <code>main</code>, every version bump the PR introduced is re-applied there with <code>go get</code>, and <code>dependabot-deps-sync.sh</code> regenerates the vendor trees, <code>go.work.sum</code>, <code>THIRD-PARTY-NOTICES</code>, and, unless the PR changes <code>tools/</code>, the controller-gen output derived from them.
 Bumps are recovered by diffing the <code>require</code> directives of each <code>go.mod</code> between the merge base and the branch tip, so a <em>grouped</em> PR ("bump the go-deps group across 1 directory with 5 updates") replays every one of its modules.
 The branch name carries only the group's hash, so it cannot be parsed for this.</p>
 <p>Replaying rather than merging is what makes it safe.

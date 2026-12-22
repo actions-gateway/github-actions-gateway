@@ -4431,16 +4431,12 @@ Two events reopen them:</p>
 <li><strong>An automated writer can reach them.</strong> The default workflow token is read-only, so the reach is through a job that asks for more.
   The Dependabot writers below are the two such jobs today.</li>
 </ul>
-<p><strong>The Dependabot writers run bumped build-tool code in a job holding <code>contents: write</code>.</strong> <code>dependabot-go-sync.yml</code> and <code>dependabot-rebase-stale.yml</code> both run <code>make deps-sync</code>, which builds and runs tools such as controller-gen from <code>tools/vendor</code>, in the same job that pushes.
-The sync job's checkout persists the credential in git config, and the rebase job exports <code>GH_TOKEN</code> to the script that runs the sync.
-Measured on the Dependabot-triggered sync run <code>42702512168</code> (2026-11-09): the token held <code>Contents: write</code> and <code>Metadata: read</code> only, and <code>make deps-sync</code> built and ran controller-gen in the same job.
-So a malicious release of a module in the tools graph can act with that token.
-It <strong>cannot dispatch <code>publish.yml</code></strong>, because neither job holds <code>actions: write</code>, which the dispatch endpoint requires.
-It <strong>can create a <code>v*</code> tag</strong> as far as the rulesets go, since none targets tags.
-Whether a tag pushed with that token starts <code>publish.yml</code> was not tested, because the test is the write.
-GitHub documents that a <code>GITHUB_TOKEN</code> event starts no workflow, but this repository measured <code>GITHUB_TOKEN</code> pushes creating <code>pull_request</code> runs that were then held for approval (<a href="../../development/go-workspaces/#both-bot-pushes-leave-the-checks-withheld-pending-approval">go-workspaces.md</a>), so the documented rule is not relied on as the bound.
-The precondition is a compromised tools module, and the <code>v*</code> tag ruleset above closes the tag path for this writer as well as for a person.
-Separating tool execution from the write into a second job is hardening tracked as <a href="../../queue/Q1341/">Q1341</a>.</p>
+<p><strong>The Dependabot writers do not run the build tools a bump brings in.</strong> <code>dependabot-go-sync.yml</code> and <code>dependabot-rebase-stale.yml</code> both hold <code>contents: write</code> in the job that syncs the branch, and a full <code>make deps-sync</code> builds and runs controller-gen and crd-ref-docs from <code>tools/vendor</code>.
+Both therefore sync through <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/ci/dependabot-deps-sync.sh"><code>dependabot-deps-sync.sh</code></a>, which drops to <code>make vendor-sync</code> when the branch changes <code>tools/</code>.
+That resolves and copies module source without executing it, so a malicious release in the tools graph is not run beside the token.
+A branch that leaves <code>tools/</code> alone gets the full sync, with the tools <code>main</code> already carries.
+The token matters because it could create a <code>v*</code> tag as far as the rulesets go; it cannot dispatch <code>publish.yml</code>, since neither job holds <code>actions: write</code>.
+The tag ruleset above is still worth adding, because it closes that path for a person too.</p>
 <p><strong>A fork pull request can name a dogfood scale-set label in <code>runs-on</code>.</strong> The label is text in a workflow file the pull request edits, and the dogfood scale sets are repository-scoped on a public repository, so no runner group sits in front of them.
 Since Q1330 every <code>RunnerSet</code> refuses fork jobs unless it sets <code>spec.forkPullRequests: Accept</code> (<a href="#fork-pull-request-jobs-choose-their-own-runner-set">the control</a>), so the lead closes on the AGC side once the dogfood cluster runs a release carrying it, with no dogfood set accepting forks.
 Until that deploy, GitHub's fork approval setting holds it; it read <code>first_time_contributors</code> on 2026-11-11, so a fork author GitHub no longer counts as a first-time contributor runs with no maintainer approval, and <code>all_external_contributors</code> is a cheap tightening that still exempts organization and repository members.

@@ -3388,14 +3388,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>On the two node images read, a job's containers sit outside the <code>privileged-dind</code> sidecar's cgroup, where its 4Gi memory limit does not cap …</td>
 </tr>
 <tr>
-<td><a href="Q1341/">Q1341</a></td>
-<td><a href="../design/05-security/#who-can-start-a-release-is-held-by-a-headcount-not-a-control">Split Dependabot sync so tool code never shares a job with a write token</a></td>
-<td><code>security</code> <code>ci</code></td>
-<td>🔲</td>
-<td>M</td>
-<td><code>dependabot-go-sync.yml</code> and <code>dependabot-rebase-stale.yml</code> run <code>make deps-sync</code>, which builds and runs tools such as controller-gen from a …</td>
-</tr>
-<tr>
 <td><a href="Q1444/">Q1444</a></td>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/doc-links.yml">Fold the sub-minute CI jobs so a commit queues for fewer runners</a></td>
 <td><code>speed</code> <code>ci</code></td>

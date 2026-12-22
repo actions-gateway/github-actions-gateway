@@ -3404,7 +3404,7 @@ The first audit (2026-05) is <a href="../security/">security.md</a> and the seco
 The fork pull request lead is closed by Q1330's default refusal once the dogfood cluster runs it.
 Nothing reached high or critical.
 Two rows gated <code>v2.0.0</code>, Q1321 and Q1322, and both have landed.
-Of the rows filed from it, <a href="../../queue/Q1379/">Q1379</a>, <a href="../../queue/Q1384/">Q1384</a> and the follow-ups <a href="../../queue/Q1341/">Q1341</a> and <a href="../../queue/Q1344/">Q1344</a> are open, Q1343 and Q1373 having closed its two token routes and Q1378 the direct-egress policy; the Azure range lead closed with Q1253 as a <a href="../../design/05-security/#worker-exfiltration-to-azure-hosted-endpoints-inside-githubs-published-ranges">recorded residual</a>, and its narrowing is <a href="../../queue/Q1350/">Q1350</a>.</p>
+Of the rows filed from it, <a href="../../queue/Q1379/">Q1379</a>, <a href="../../queue/Q1384/">Q1384</a> and the follow-up <a href="../../queue/Q1344/">Q1344</a> are open, Q1341 having stopped the Dependabot jobs running bumped tools, Q1343 and Q1373 having closed its two token routes and Q1378 the direct-egress policy; the Azure range lead closed with Q1253 as a <a href="../../design/05-security/#worker-exfiltration-to-azure-hosted-endpoints-inside-githubs-published-ranges">recorded residual</a>, and its narrowing is <a href="../../queue/Q1350/">Q1350</a>.</p>
 </blockquote>
 <h2 id="method-and-limits">Method and limits<a class="headerlink" href="#method-and-limits" title="Permanent link">&para;</a></h2>
 <p>The audit read source and ran nothing.
@@ -3572,7 +3572,7 @@ A coverage critic after the first wave accepted eight gaps, which became the sec
 <tr>
 <td><a href="#release-and-ci-leads">Dependabot sync and rebase writers compile and run a freshly bumped build tool in a job holding a contents:write token</a></td>
 <td>confirmed from a run log; dispatch refuted, tag path an accepted residual</td>
-<td>Q1326, in <a href="../../design/05-security/#who-can-start-a-release-is-held-by-a-headcount-not-a-control">05-security.md</a>; hardening <a href="../../queue/Q1341/">Q1341</a></td>
+<td>Q1326, in <a href="../../design/05-security/#who-can-start-a-release-is-held-by-a-headcount-not-a-control">05-security.md</a>; tool execution removed by Q1341</td>
 </tr>
 <tr>
 <td><a href="#release-and-ci-leads">No source-visible control stops a fork pull request from naming a dogfood scale-set label in runs-on</a></td>
@@ -4232,7 +4232,7 @@ Owner then reads the repository rulesets and release settings to state whether g
 The Dependabot-triggered sync run <code>42702512168</code> (2026-11-09) logged <code>Contents: write</code> and <code>Metadata: read</code> as its whole token, <code>persist-credentials: true</code> at checkout, and controller-gen built from <code>tools/vendor</code> and run under <code>make deps-sync</code>, all in the job that pushes.
 Neither writer holds <code>actions: write</code>, so neither token can dispatch <code>publish.yml</code>.
 Neither ruleset targets tags (read 2026-11-11), so as far as the rulesets go either token can create a <code>v*</code> tag; whether that tag would start <code>publish.yml</code> was not tested, because the test is the write.
-The bound and the control, the same <code>v*</code> tag ruleset the first four need, are in <a href="../../design/05-security/#who-can-start-a-release-is-held-by-a-headcount-not-a-control">05-security.md</a>; moving tool execution out of the writing job is <a href="../../queue/Q1341/">Q1341</a>.
+The bound and the control, the same <code>v*</code> tag ruleset the first four need, are in <a href="../../design/05-security/#who-can-start-a-release-is-held-by-a-headcount-not-a-control">05-security.md</a>; Q1341 later stopped the writing jobs running a bumped tool.
 The sandboxed fixture-module test above was not run: the run log already shows tool code executing beside the credential, which is what it would establish.</p>
 <p><strong>Evidence.</strong> <code>.github/workflows/dependabot-go-sync.yml:44</code>, <code>.github/workflows/dependabot-rebase-stale.yml:63</code>, <code>scripts/ci/dependabot-rebase-stale.sh:420</code>, <code>Makefile:635</code>, <code>.github/workflows/dependabot-go-sync.yml:7</code>, <code>docs/development/go-workspaces.md:259</code>.</p>
 <h3 id="no-source-visible-control-stops-a-fork-pull-request-from-naming-a-dogfood-scale-set-label-in-runs-on">No source-visible control stops a fork pull request from naming a dogfood scale-set label in runs-on<a class="headerlink" href="#no-source-visible-control-stops-a-fork-pull-request-from-naming-a-dogfood-scale-set-label-in-runs-on" title="Permanent link">&para;</a></h3>
