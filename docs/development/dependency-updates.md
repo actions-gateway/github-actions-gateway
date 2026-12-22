@@ -153,8 +153,11 @@ The scheduled [`updatecli.yml`](../../.github/workflows/updatecli.yml) workflow 
   [`dependabot-rebase-stale.yml`](../../.github/workflows/dependabot-rebase-stale.yml) replays the bumps of both onto current `main` instead (Q427).
   Resolving that conflict by hand can silently downgrade a module; see [go-workspaces.md](go-workspaces.md#a-synced-branch-stops-auto-rebasing-and-is-rebased-for-you).
 - **Manifest rot.** A manifest is bespoke: if an upstream renames a release asset or changes its checksum-file layout, the run fails or no-ops.
-  Watch the scheduled run's status: a red run, or a silent green with no PR for a long-stale pin, is the signal to check the manifests.
-  A red run is not a flake to rerun, since nothing alerts on it: the run failed every week from June to October 2026 before anyone read why.
+  A failed run opens an issue labelled `updatecli`, comments on it each week the run stays red, and closes it on the next pass.
+  It is not a flake to rerun: the run's summary names the manifest that broke, and that manifest's pins get no PR until it is fixed.
+  A green run with no PR for a long-stale pin raises nothing, so it is still worth a look.
+  The issue exists because all 27 scheduled runs from June to December 2026 failed with nobody told, the last nine on one undefined `scmid` in `envtest.yaml`.
+  `make scripts-test` now checks that every `scmid` is defined.
 
 ## Deliberately manual pins
 

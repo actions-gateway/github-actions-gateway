@@ -65,3 +65,46 @@ jobs:
             cmd='diff'
           fi
           updatecli "${cmd}" --config updatecli.d/
+
+  # A failed scheduled run notifies nobody by itself, and one broken manifest
+  # fails the run while the others still open their PRs.
+  report:
+    needs: [updatecli]
+    if: ${{ always() && !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      issues: write
+    steps:
+      - name: open or close the updatecli issue
+        id: updatecli-report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RESULT: ${{ needs.updatecli.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          gh label create updatecli --force --color D93F0B \
+            --description "The scheduled updatecli run is failing"
+          existing="$(gh issue list --label updatecli --state open \
+            --json number --jq '.[0].number // empty')"
+          if [[ "${RESULT}" == "success" ]]; then
+            if [[ -n "${existing}" ]]; then
+              gh issue comment "${existing}" --body "Resolved: updatecli passes at ${SHA} (${RUN_URL})."
+              gh issue close "${existing}"
+            fi
+            exit 0
+          fi
+          # A cancelled run says nothing about the manifests.
+          [[ "${RESULT}" == "failure" ]] || exit 0
+          if [[ -n "${existing}" ]]; then
+            gh issue comment "${existing}" --body "Still failing at ${SHA}: ${RUN_URL}"
+            exit 0
+          fi
+          gh issue create --label updatecli \
+            --title "Scheduled updatecli run is failing" \
+            --body "The \`updatecli.yml\` run failed at ${SHA}: ${RUN_URL}
+
+          The pins its broken manifest covers get no bump PR until this is fixed. The run's summary names the manifest; see \`docs/development/dependency-updates.md\` § Operating notes."

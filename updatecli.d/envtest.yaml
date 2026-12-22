@@ -42,7 +42,7 @@ targets:
     name: 'ENVTEST_K8S_VERSION in scripts/ci/pins.env'
     kind: file
     disablesourceinput: true
-    scmid: workflow
+    scmid: repo
     spec:
       file: scripts/ci/pins.env
       matchpattern: '(ENVTEST_K8S_VERSION=)1\.\d+\.x'
