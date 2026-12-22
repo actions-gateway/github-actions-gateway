@@ -3056,12 +3056,6 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 <td>✅ landed: an abandoned run waits for a worker at least as large, and an unplaced raise is a <code>RaisedMemoryUnplaced</code> Event naming <code>maxRequests.memory</code></td>
 </tr>
 <tr>
-<td><a href="../../queue/Q1408/">Q1408</a></td>
-<td>Re-run a job killed at the limit all pods share, with no tenant cause</td>
-<td>rides</td>
-<td>🔲 blocked on a dogfood reproduction of its own</td>
-</tr>
-<tr>
 <td>Q1468</td>
 <td>Count an out-of-memory kill whose reason wait expires</td>
 <td>rides</td>
@@ -3170,6 +3164,11 @@ Q1378 misreports an isolation property, the security form of what the headline c
 <td><a href="../../queue/Q1315/">Q1315</a>, <a href="../../queue/Q1316/">Q1316</a></td>
 <td>The two retry classes <code>v2.1.0</code> punted</td>
 <td>Unchanged from <a href="../release-2.1/#explicitly-out-of-scope"><code>v2.1.0</code>'s reasons</a>: no discriminator separates either from a tenant's own failure.</td>
+</tr>
+<tr>
+<td><a href="../../queue/Q1408/">Q1408</a></td>
+<td>Re-run a job killed at the limit all pods share, with no tenant cause</td>
+<td>Its reproduction is <a href="../q1408-pods-limit-reproduction/">partly run</a>: the first reading did not rule it out, but the kill readings have not run on dogfood, and a build needs cluster-wide reads and a peak-memory reading that nothing has today.</td>
 </tr>
 </tbody>
 </table>

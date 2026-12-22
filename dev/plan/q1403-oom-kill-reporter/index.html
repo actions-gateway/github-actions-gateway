@@ -4095,7 +4095,7 @@ The plan carries what is known so that a later one starts from it.</p>
 </tr>
 <tr>
 <td>The same, started with <code>--cgroup-parent</code> under the pods' root</td>
-<td><code>PodsLimit</code>, with every pod within its request (reasoned, not run)</td>
+<td><code>PodsLimit</code>, with every pod within its request (<a href="../q1408-pods-limit-reproduction/#the-rehearsal">run on kind</a>, 2026-12-22)</td>
 <td>Yes</td>
 </tr>
 <tr>
@@ -4111,7 +4111,7 @@ The plan carries what is known so that a later one starts from it.</p>
   A <code>hostPath</code> on the cgroup tree or <code>hostPID</code> gives the same reach with no privileged container, and a runtime class's name proves nothing (reasoned).
   Tenant namespaces only, since system DaemonSets are privileged on every node.
   So such a class could reach <code>plain</code> and <code>kata-dind</code> sets and never a <code>privileged-dind</code> one.</li>
-<li><strong>The victim's pod within its memory request</strong>, by construction where every limit equals its request, as <code>Binpack</code> sizes the runner, or by <code>memory.peak</code> (kernel 5.19 and later, recall), which counts page cache and so errs toward no.</li>
+<li><strong>The victim's pod within its memory request</strong>, by construction where every limit equals its request, as <code>Binpack</code> sizes the runner, or by <code>memory.peak</code> (kernel 5.19 and later, recall), which counts page cache and so errs toward no. The first is safe and reaches almost no job: the kernel kills a <code>Binpack</code> runner last (<a href="../q1408-pods-limit-reproduction/#the-version-without-memorypeak">why</a>).</li>
 <li><strong>No other pod of the same tenant ever over its own</strong>, by <code>memory.peak</code> too, since <code>memory.current</code> is a sample a job can time around.
   A tenant can have more than one namespace, and nothing here says which are whose.</li>
 </ul>

@@ -1,0 +1,3869 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="An Actions Runner Controller (ARC) alternative for self-hosted GitHub Actions runners on multi-tenant Kubernetes — oversubscribe a shared quota, recover evicted jobs automatically, and isolate every tenant's GitHub egress.">
+      
+      
+      
+        <link rel="canonical" href="https://actions-gateway.com/dev/plan/q1408-pods-limit-reproduction/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/favicon.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Q1408: the pods'-limit reproduction - GitHub Actions Gateway</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+  
+
+
+    
+    
+  
+  
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/IBMPlexSans-Regular.woff2">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/IBMPlexSans-Bold.woff2">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/MonaspaceNeon-Medium.woff2">
+  
+  <meta property="og:image" content="https://actions-gateway.com/devassets/social-preview.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://actions-gateway.com/devassets/social-preview.png">
+  
+  <link rel="apple-touch-icon" href="https://actions-gateway.com/devassets/apple-touch-icon.png">
+  <link rel="alternate icon" href="https://actions-gateway.com/devassets/favicon.ico">
+  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/devassets/icon-512.png">
+  
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareSourceCode",
+    "name": "GitHub Actions Gateway",
+    "description": "An Actions Runner Controller (ARC) alternative for self-hosted GitHub Actions runners on multi-tenant Kubernetes \u2014 oversubscribe a shared quota, recover evicted jobs automatically, and isolate every tenant\u0027s GitHub egress.",
+    "url": "https://actions-gateway.com/dev",
+    "codeRepository": "https://github.com/actions-gateway/github-actions-gateway",
+    "programmingLanguage": "Go",
+    "license": "https://www.apache.org/licenses/LICENSE-2.0",
+    "author": {
+      "@type": "Organization",
+      "name": "GitHub Actions Gateway",
+      "url": "https://actions-gateway.com/dev"
+    }
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "name": "GitHub Actions Gateway",
+    "url": "https://actions-gateway.com/dev",
+    "logo": "https://actions-gateway.com/devassets/icon-512.png",
+    "sameAs": ["https://github.com/actions-gateway/github-actions-gateway"]
+  }
+  </script>
+  
+  
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="black" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#q1408-the-pods-limit-reproduction" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <strong>v2.1.0 is here.</strong>
+      A new oom-reporter chart names the memory limit that killed a runner, and an out-of-memory retry re-runs the killed job alone.
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+          <aside class="md-banner md-banner--warning">
+            <div class="md-banner__inner md-grid md-typeset">
+              You're not viewing the latest release.
+  <a href="https://actions-gateway.com/dev"><strong>Go to the current docs.</strong></a>
+    <a href="../../queue/">See the working backlog.</a>
+
+            </div>
+            <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
+          </aside>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="GitHub Actions Gateway" class="md-header__button md-logo" aria-label="GitHub Actions Gateway" data-md-component="logo">
+      
+  <img src="../../assets/logo.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            GitHub Actions Gateway
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Q1408: the pods'-limit reproduction
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="black" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="black" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/actions-gateway/github-actions-gateway" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    actions-gateway/github-actions-gateway
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../why-gag/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Why GAG
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../alternatives/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Alternatives
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../worker-isolation/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Worker isolation
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../oom-reporter/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  OOM reporter
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../features/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Features
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../demo/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Demo
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../getting-started/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Get started
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../roadmap/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Roadmap
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../design/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Design
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../operations/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Operations
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="GitHub Actions Gateway" class="md-nav__button md-logo" aria-label="GitHub Actions Gateway" data-md-component="logo">
+      
+  <img src="../../assets/logo.svg" alt="logo">
+
+    </a>
+    GitHub Actions Gateway
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/actions-gateway/github-actions-gateway" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    actions-gateway/github-actions-gateway
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../why-gag/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Why GAG
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../alternatives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Alternatives
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../worker-isolation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Worker isolation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../oom-reporter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OOM reporter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../features/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Features
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Get started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../design/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Design
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/01-executive-summary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Executive summary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/02-architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/network-architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Network architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/03-api-contracts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API & data contracts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/04-operational-flows/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operational flows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/05-security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/06-implementation-phases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Implementation phases
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/07-test-plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Test plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/08-glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/appendix-a-capacity-slos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix A — Capacity & SLOs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/appendix-b-worker-isolation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix B — Worker isolation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/appendix-c-ai-implementation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix C — AI-assisted implementation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/appendix-d-alternatives-considered/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix D — Alternatives considered
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/appendix-e-capacity-planning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix E — Capacity planning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/appendix-f-cost-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix F — Cost model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/appendix-g-future-enhancements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix G — Future enhancements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/appendix-h-v2-api-decomposition/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix H — v2 API decomposition
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/github-protocol-dependencies/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GitHub protocol dependencies
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../operations/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_11" id="__nav_11_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/personas/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Personas: who owns what
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/air-gapped-install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Air-gapped install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/gitops/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GitOps install (Argo CD / Flux)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/upgrade/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrade
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/migration-from-arc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrate from ARC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/migration-v1-to-v2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrate v1 → v2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/v1alpha1-deprecation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deprecations & the v2.0.0 removal
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/tenant-onboarding/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tenant onboarding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/resourcequota-sizing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ResourceQuota sizing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/runner-template-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Runner template library
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/worker-shared-storage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Shared worker storage (RWX)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/in-cluster-cache/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    In-cluster actions/cache server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/in-runner-image-builds/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    In-runner image builds
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/kata-dind-workloads/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Kata DinD / image-build workloads
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/p2p-image-distribution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    P2P image distribution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/reference-architectures/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference architectures
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/service-mesh-coexistence/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Service mesh coexistence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11_20" >
+        
+          
+          <label class="md-nav__link" for="__nav_11_20" id="__nav_11_20_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Observability
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_11_20_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11_20">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Observability
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/observability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/observability-metrics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metrics reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/observability-metrics-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Accessing metrics (scraping)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/observability-alerting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Alerting & SLOs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/observability-dashboards/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Grafana dashboards
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/observability-logging/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Logging & tracing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/cost-attribution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cost attribution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/worker-rightsizing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Worker right-sizing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/oom-reporter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Which memory limit killed a container
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/node-shutdown-budgets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Node shutdown budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/runbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/backup-restore/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Backup & restore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/velero-backup-restore/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Velero backup & restore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/security-operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/admission-policies/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Admission policies (Kyverno / Gatekeeper)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/release/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/kata-ci-spike-runbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Kata-on-GKE spike runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_12" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../reference/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_12" id="__nav_12_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_12">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference (v2)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-version-without-memorypeak" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The version without memory.peak
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-shorter-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The shorter run
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The shorter run">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#p-the-reading" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        P: the reading
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-decides" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What it decides
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-the-class-needs-that-is-not-there-today" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the class needs that is not there today
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#venue" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Venue
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-created" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is created
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#readings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Readings
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#which-result-rules-the-class-out" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which result rules the class out
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#blast-radius" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Blast radius
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mutations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mutations
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#abort" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Abort
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cleanup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cleanup
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#time" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Time
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-rehearsal" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The rehearsal
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-verified" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Not verified
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-probe" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The probe
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="q1408-the-pods-limit-reproduction">Q1408: the pods'-limit reproduction<a class="headerlink" href="#q1408-the-pods-limit-reproduction" title="Permanent link">&para;</a></h1>
+<blockquote>
+<p><strong>Status: partly run.</strong> <a href="#p-the-reading">P</a> was read on dogfood on 2026-12-22 and the shapes were <a href="#the-rehearsal">rehearsed on kind</a>.
+A1, A2 and B have not run on dogfood, and no approval for them exists.</p>
+</blockquote>
+<p><strong>Where it stands: P did not rule the class out, and the class is out of v2.2.0.</strong> One CI job of 16 passed its request by <code>memory.peak</code>, under the line fixed beforehand, so peak memory can still be the test for a <code>Throughput</code> set like this one.
+That was not the expected answer: this plan had P as the reading most likely to end the class.
+What stands against a build is its cost and its reach.
+It needs <a href="#what-the-class-needs-that-is-not-there-today">new cluster-wide reads and a peak nothing collects today</a>, and the plan docs record no ordinary CI job killed at this limit, only probes' runners.
+<a href="#the-version-without-memorypeak">The version that needs no peak</a> is safe and reaches almost no job.</p>
+<h2 id="the-version-without-memorypeak">The version without <code>memory.peak</code><a class="headerlink" href="#the-version-without-memorypeak" title="Permanent link">&para;</a></h2>
+<p>Suggested in review on 2026-12-22: re-run only where every container of the victim, and of its tenant's other pods on the node, has a memory limit equal to its request.
+None can then pass its request, so there is no peak to read.</p>
+<p><strong>The safety argument holds.</strong> Each container is capped at its request, page cache included, so neither the victim nor a sibling can be the one over.</p>
+<p><strong>The value does not, because the kernel hardly ever kills such a pod at this limit.</strong> It kills the process with the highest score: resident memory plus <code>oom_score_adj</code> thousandths of the limit.</p>
+<table>
+<thead>
+<tr>
+<th>How the runner's limit comes to equal its request</th>
+<th>Can it be the victim?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Binpack</code>, the one profile that sets it</td>
+<td><strong>Not unless the job raises its own score.</strong> It sets CPU the same way, so the pod is <code>Guaranteed</code> (read on dogfood, <a href="../q555-automatic-recovery-design/#readings-from-the-binpack-turn-up-2026-11-24">2026-11-24</a>) and scores -997. On a 13.5 GiB limit a runner holding 8 GiB scores -5.5 GiB, while every process of a <code>Burstable</code> pod scores above 0 (computed). The neighbour that is over its request is such a pod, so it goes first. A process may raise its own <code>oom_score_adj</code> with no privilege, and its children inherit it, which would undo this; whether common CI tools do is not measured</td>
+</tr>
+<tr>
+<td><code>Throughput</code>, and so dogfood's <code>ci</code> set</td>
+<td>Mostly it does not qualify: its limit is above its request. Three settings can make them equal, with no CPU limit (read in <code>runnerset_sizing_profile.go</code>, not run): a history that reaches <code>maxRequests.memory</code>, <code>limitHeadroomPercent: 100</code>, or a template's pod-level memory limit no higher than the request. Each joins the row below</td>
+</tr>
+<tr>
+<td>A hand-written template with equal memory and no CPU limit, under <code>Static</code> or <code>NodeShare</code></td>
+<td><strong>Sometimes</strong>, as below</td>
+</tr>
+</tbody>
+</table>
+<p>For that last shape, the runner goes first only while the neighbour's largest process is smaller than the figure here, in GiB.
+Computed for dogfood's node, a neighbour requesting 6 GiB, and half the runner's memory in its largest process:</p>
+<table>
+<thead>
+<tr>
+<th>Runner's request and limit</th>
+<th>1</th>
+<th>2</th>
+<th>4</th>
+<th>6</th>
+<th>8</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Neighbour's largest process must be under</td>
+<td>4.8</td>
+<td>4.5</td>
+<td>3.7</td>
+<td>3.0</td>
+<td>2.3</td>
+</tr>
+</tbody>
+</table>
+<p>Beside a neighbour requesting 2 GiB those fall to 1.4, 1.0, 0.3, and never for 6 and 8.
+So a small runner beside a large neighbour made of many processes can be killed.
+How many installs run that shape is not known.
+The only <code>PodsLimit</code> kills of a runner on dogfood's record are probes built to cause them (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/dogfood-oom-reporter/README.md#reading-the-kills-later">read 2026-12-13</a>).</p>
+<p>This also closes the fallback the design left: <code>Binpack</code> meets the victim's condition "by construction", and is not the victim unless the job raises its own score.</p>
+<p><strong>The cluster-wide read it still needs</strong> is the Pod Security condition's, for other tenants' pods on the node.
+The AGC can check the victim and its siblings itself, from its own namespace.</p>
+<ul>
+<li>The reporter's <code>allNamespaces</code> opt-in covers the read of pods: it grants <code>get</code>, <code>list</code> and <code>watch</code> on every namespace's.
+  With a <code>namespaces</code> list it does not, and the class would have to refuse.</li>
+<li>It does not say which namespaces are tenants', and system DaemonSets are privileged on every node.
+  That needs a chart value naming the platform's namespaces, or a new read of Namespaces.</li>
+<li>It sees pods that exist.
+  A privileged pod deleted before the judgement is missed unless the controller remembers each node's pods, and a restart loses that.</li>
+</ul>
+<h2 id="the-shorter-run">The shorter run<a class="headerlink" href="#the-shorter-run" title="Permanent link">&para;</a></h2>
+<p>If the <code>memory.peak</code> version is still wanted, <strong>P is the only reading to take first</strong>: no fill, no kill and no privileged pod.
+It asks whether ordinary CI jobs stay within their request by <code>memory.peak</code>.
+If most do not, the class is ruled out for <code>Throughput</code> too, and nothing is left for it to reach.
+If most do, A1 and A2 come back as a second request, with <a href="#mutations">the full table</a>.</p>
+<p><strong>The line, fixed on 2026-12-22 before any reading.</strong> A job's pod is <em>over by peak</em> where <code>memory.peak</code> passes the pod's memory request, and <em>over by need</em> where the highest anonymous memory sampled, every 250 ms, does.
+Only jobs not over by need are ones the class is for.
+<code>memory.peak</code> is ruled out as the test where at least half of those are over by peak, among all of them or among those that held 1 GiB or more, whichever is worse.
+Fewer than 10 jobs read is no reading.</p>
+<p>The reading stops 75 minutes after the lease is taken, on a job this run did not start, or on the lease being lost.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Command</th>
+<th>Changes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Create the Lease <code>default/actions-gateway-release-gate</code>, <a href="../q1316-dogfood-reproduction/#the-lease">as Q1316 did</a></td>
+<td>Keeps a release gate off the cluster meanwhile</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>scripts/dogfood/ops.sh pool-scale default-pool &lt;n&gt;</code>, <code>n</code> from <code>required_system_nodes</code></td>
+<td>System pool up from 0</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>python3 render.py base pool='{"cloud.google.com/gke-nodepool":"workers"}' | kubectl --context $CTX apply -f -</code></td>
+<td>Namespaces <code>q1408-neighbour</code> and <code>q1408-probe</code>, and the read-only DaemonSet</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>gh workflow run unit-test.yml</code> and <code>integration-test.yml</code>, each with <code>-f target_gag=true -f runner='"gag-ci-scaleset"' --ref main</code></td>
+<td>About 15 ordinary CI jobs; <code>workers</code> scales up, to 8 nodes at most</td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>kubectl --context $CTX delete namespace q1408-neighbour q1408-probe</code>, once the logs are read</td>
+<td>Removes step 3</td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>GAG_ROUTE_VARS=0 scripts/dogfood/stop.sh</code></td>
+<td>Drains workers, system pool to 0</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Release the Lease</td>
+<td>Removes step 1</td>
+</tr>
+</tbody>
+</table>
+<p>prod-guard refuses 1, 3, 5 and 7 without its override.
+Estimated at 1 hour 5 minutes with the lease held: 20 to start, 25 for the jobs, 20 to clean up.</p>
+<h3 id="p-the-reading">P: the reading<a class="headerlink" href="#p-the-reading" title="Permanent link">&para;</a></h3>
+<p>Taken on 2026-12-22, 17:54 to 18:20 UTC, on <code>main</code> at <code>fe3dfac55</code>: unit-test run <code>51129698754</code> and integration-test run <code>51129709412</code>, 16 jobs on eight <code>e2-standard-4</code> nodes, one job to a node at a time.
+Every job's pod requested 5696Mi with a limit of 8470Mi, the figures <code>Throughput</code> gives the whole set.
+Each was read every 250 ms from before it used memory until its cgroup went.
+No job was killed for memory.</p>
+<table>
+<thead>
+<tr>
+<th>Job</th>
+<th>Highest anonymous memory, MiB</th>
+<th><code>memory.peak</code>, MiB</th>
+<th>Peak, share of request</th>
+<th>Over by peak</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>lint (cancelled at its 10-minute limit)</td>
+<td>2483</td>
+<td>5812</td>
+<td>102%</td>
+<td><strong>Yes</strong></td>
+</tr>
+<tr>
+<td>unit-test</td>
+<td>865</td>
+<td>5163</td>
+<td>91%</td>
+<td>No</td>
+</tr>
+<tr>
+<td>coverage</td>
+<td>942</td>
+<td>4951</td>
+<td>87%</td>
+<td>No</td>
+</tr>
+<tr>
+<td>integration-test (gmc)</td>
+<td>832</td>
+<td>4879</td>
+<td>86%</td>
+<td>No</td>
+</tr>
+<tr>
+<td>integration-test (agc)</td>
+<td>701</td>
+<td>4773</td>
+<td>84%</td>
+<td>No</td>
+</tr>
+<tr>
+<td>tidy-check</td>
+<td>178</td>
+<td>3618</td>
+<td>64%</td>
+<td>No</td>
+</tr>
+<tr>
+<td>scripts-test (failed)</td>
+<td>2098</td>
+<td>3397</td>
+<td>60%</td>
+<td>No</td>
+</tr>
+<tr>
+<td>vendor-check</td>
+<td>188</td>
+<td>2493</td>
+<td>44%</td>
+<td>No</td>
+</tr>
+<tr>
+<td>shellcheck</td>
+<td>1311</td>
+<td>2450</td>
+<td>43%</td>
+<td>No</td>
+</tr>
+<tr>
+<td>actionlint</td>
+<td>361</td>
+<td>1645</td>
+<td>29%</td>
+<td>No</td>
+</tr>
+<tr>
+<td>path-filters</td>
+<td>350</td>
+<td>1527</td>
+<td>27%</td>
+<td>No</td>
+</tr>
+<tr>
+<td>semver-floor-sources</td>
+<td>340</td>
+<td>1517</td>
+<td>27%</td>
+<td>No</td>
+</tr>
+<tr>
+<td>uses-pinned</td>
+<td>346</td>
+<td>1503</td>
+<td>26%</td>
+<td>No</td>
+</tr>
+<tr>
+<td>integration-test (oomreporter) (failed before its tests)</td>
+<td>172</td>
+<td>1316</td>
+<td>23%</td>
+<td>No</td>
+</tr>
+<tr>
+<td>publish-digest</td>
+<td>135</td>
+<td>512</td>
+<td>9%</td>
+<td>No</td>
+</tr>
+<tr>
+<td>cosign-pin</td>
+<td>133</td>
+<td>502</td>
+<td>9%</td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<p>None was over by need.
+By the line, 1 of 16 was over by peak, and 1 of the 3 that held 1 GiB or more of anonymous memory; both are under half, so <strong>not ruled out</strong>.
+The line did not say which memory the 1 GiB meant; by peak it is 1 of 14, and the verdict is the same.</p>
+<p>What is weak in it:</p>
+<ul>
+<li><strong>Page cache is most of the peak</strong>, as feared: the five largest peaks held 2 to 7 times their anonymous memory.
+  They fit because the request is set for the whole set from its largest job, not because the test ignores cache.</li>
+<li><strong>The five largest sit at 84 to 102% of the request</strong>, so a slightly lower request would turn the answer.</li>
+<li><strong>The 1 GiB group is three jobs</strong>, too few to lean on.</li>
+<li><strong>Three jobs did not finish their work.</strong> lint was cancelled, so its peak may be low, and it was over already.
+  The oomreporter job failed downloading Helm, so its row is not that job's use.
+  Without it the count is 1 of 15.</li>
+<li>One run of one commit on one set.</li>
+</ul>
+<p>It also read the pods' shared limit directly, 14,518,673,408 bytes on some nodes and up to 20 KiB less on others, which Q1475 had only computed.</p>
+<p>The cluster was given back as it was found; the reader ran without the <code>q1408-neighbour</code> namespace, which P does not use.</p>
+<p><strong>B is dropped from dogfood either way.</strong> It could only show that the Pod Security condition is stricter than needed, and <a href="#the-rehearsal">kind</a> has shown that it is needed.
+What kind cannot show is whether GKE's node image also allows it: there the pods' root is at the top of the tree and not inside a container's, and the runtime's setup is Google's.
+The class would refuse such a node whatever the answer, so nothing waits on it.</p>
+<p>Everything below is the full run as first planned.</p>
+<h2 id="what-it-decides">What it decides<a class="headerlink" href="#what-it-decides" title="Permanent link">&para;</a></h2>
+<p><a href="../../queue/Q1408/">Q1408</a> proposes to re-run a job whose runner was killed when the memory limit all pods on a node share ran out (<code>PodsLimit</code>), where nothing says the tenant caused it.
+<a href="../q1403-oom-kill-reporter/#the-re-run-class-a-follow-up">The design</a> gives three conditions: no tenant pod on the node past Pod Security <code>baseline</code>, the victim within its memory request, and no other pod of its tenant over its own.
+Use is judged by <code>memory.peak</code>, the kernel's record of a cgroup's highest use, page cache included.
+This run is reading 9 of that design, and asks:</p>
+<ol>
+<li>On a node with no tenant pod past <code>baseline</code>, does a neighbour's fill read <code>PodsLimit</code>, and does <code>memory.peak</code> against the request tell it from a fill the victim caused?</li>
+<li>Does a real CI job stay within its request by <code>memory.peak</code> at all?
+   If not, the class never fires on this set.</li>
+<li>Can a privileged job's <code>--cgroup-parent</code> container make the same reading with every pod within its request, and does it leave any trace once its pod is gone?</li>
+</ol>
+<p><strong>What is already read does not answer it.</strong> <a href="../q1403-oom-kill-reporter/#what-to-measure-first">Q1436</a> read one <code>PodsLimit</code> runner kill on this node pool and <a href="../q1475-node-fill-split/">Q1475</a> three <code>LogPodsLimit</code>, but Q1475's filler was in the tenant's own namespace, which the class must refuse, and no run here has compared <code>memory.peak</code> with requests.
+Q1436's record does not say where its filler ran.</p>
+<h2 id="what-the-class-needs-that-is-not-there-today">What the class needs that is not there today<a class="headerlink" href="#what-the-class-needs-that-is-not-there-today" title="Permanent link">&para;</a></h2>
+<p>Read from the chart and code at <code>fe3dfac55</code>; the two cluster roles and the reporter's Role were also read on dogfood on 2026-12-22 and match.</p>
+<table>
+<thead>
+<tr>
+<th>Condition</th>
+<th>What the AGC has</th>
+<th>What is missing</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Other tenants' pods on the node</td>
+<td><code>pods</code> through a RoleBinding in its own namespace. Its only cluster-wide reads are <code>clusterrunnertemplates</code> and <code>runtimeclasses</code></td>
+<td>Every other namespace's pods. Granting that to each tenant's AGC would show it every tenant's pod specs, so the AGC should not be the one to judge</td>
+</tr>
+<tr>
+<td>Which namespaces are tenants', and which share a tenant</td>
+<td>Nothing: no <code>namespaces</code> read</td>
+<td>A read of Namespaces, and a definition of "same tenant" that nothing records today</td>
+</tr>
+<tr>
+<td>Each pod's peak memory</td>
+<td><code>metrics.k8s.io</code> samples, own namespace, working set and not peak</td>
+<td><code>memory.peak</code> is read by nothing: not the AGC, not the reporter's agent. It must be sampled before the kill, since the cgroup goes soon after</td>
+</tr>
+<tr>
+<td>A set-wide breaker</td>
+<td>Exists: <code>classBreakers</code> in <code>oom_class.go</code>, one per set and cause, needs no grant</td>
+<td><code>PodsLimit</code> is withheld ahead of it today. It opens above 10 runs in 10 minutes, and one full node on a set of 8 workers is unlikely to reach that</td>
+</tr>
+<tr>
+<td>One re-run per job</td>
+<td><code>same_class_again</code> reads the raised memory limit an earlier kill recorded</td>
+<td>This class raises nothing, so it needs a record of its own</td>
+</tr>
+<tr>
+<td><code>PodsLimit</code> that is not a mistaken name</td>
+<td>The condition's reason only</td>
+<td>Two shapes <a href="../q1403-oom-kill-reporter/#where-it-names-the-wrong-limit">name it wrongly</a>. The reporter keeps a disagreeing kernel line as words, which the AGC does not read, so the agreement would have to become a fact in the condition</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The likeliest home is the reporter</strong>, whose agent sees every cgroup on the node: the agent would report peaks, and its controller would write a verdict the AGC reads.
+That controller also lacks a grant today: it reads pods only in the namespaces its values list (<code>gag-dogfood</code> here), so it would need every tenant namespace, or <code>allNamespaces</code>, plus Namespaces.
+So the build is a new cluster-wide read in one component, not a change inside the AGC alone, which is why the row is sized L.</p>
+<h2 id="venue">Venue<a class="headerlink" href="#venue" title="Permanent link">&para;</a></h2>
+<p><strong>One node of the <code>workers</code> pool at a time</strong>, with the standing tenant <code>gag-dogfood</code> (<code>baseline</code> enforced, runner label <code>gag-ci-scaleset</code>) supplying the victim.
+It is where the installed reporter runs and writes.
+A node is a Spot <code>e2-standard-4</code>, 16 GiB, whose shared pods' limit <code>L</code> was computed at 13.52 GiB in Q1475.</p>
+<p>What else runs there: only DaemonSets (metrics collector, network agent, the reporter's agent and the like), because the pool's <code>dedicated=workers</code> taint keeps other workloads off.
+A second CI worker does not fit beside the first (3 CPU requested of about 3.9), and ordinary CI does not route here.
+The AGCs, the GMC and the reporter's controller are on <code>default-pool</code>.</p>
+<p><strong>The second half does not use the e2e pool.</strong> A hand-made pod with <code>privileged-dind</code>'s Docker sidecar image and privilege stands in for another tenant's privileged job on the same <code>workers</code> node.
+That keeps the reporter and a <code>baseline</code> victim in the reading, and avoids switching the e2e tenant's overlay.
+Its cost is a privileged pod on a pool that has none today, which is the part of this plan most worth Karl's attention.
+The alternative is the real template on the e2e pool: about 45 minutes more, no reporter there, and a victim the class can never reach.</p>
+<h2 id="what-is-created">What is created<a class="headerlink" href="#what-is-created" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Object</th>
+<th>Where</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Namespace <code>q1408-neighbour</code>, Pod Security <code>baseline</code></td>
+<td>Cluster</td>
+<td>The other tenant. It carries no gateway label, so the GMC ignores it</td>
+</tr>
+<tr>
+<td>Namespace <code>q1408-probe</code>, Pod Security <code>privileged</code></td>
+<td>Cluster</td>
+<td>Holds the reader and the privileged stand-in</td>
+</tr>
+<tr>
+<td>DaemonSet <code>q1408-read</code></td>
+<td><code>workers</code> nodes</td>
+<td>Reads each pod's <code>memory.peak</code>, <code>.current</code>, <code>.events</code>, <code>.events.local</code> and anonymous memory every 250 ms. Uid 65534, no capabilities, <code>/sys/fs/cgroup</code> mounted read-only, no API token. Requests equal limits, so the kernel kills it among the last</td>
+</tr>
+<tr>
+<td>Pod <code>q1408-fill</code></td>
+<td><code>q1408-neighbour</code>, on the victim's node by name</td>
+<td>The filler: 6Gi requested, no limit, non-root</td>
+</tr>
+<tr>
+<td>Pod <code>q1408-dind</code></td>
+<td><code>q1408-probe</code>, on the victim's node by name</td>
+<td><code>docker:28-dind</code>, privileged, 3Gi requested and 4Gi limit. A second container starts one filler with <code>--cgroup-parent</code> under the pods' root</td>
+</tr>
+<tr>
+<td>Branch <code>claude/q1408-probe-run</code></td>
+<td>GitHub</td>
+<td>One push-only workflow with <code>permissions: {}</code>. Its job holds memory on <code>gag-ci-scaleset</code>, and does nothing on a re-run attempt</td>
+</tr>
+</tbody>
+</table>
+<p>Every filler has a fixed total, holds it 30 seconds and exits, and its pod has a 5-minute deadline.</p>
+<h2 id="readings">Readings<a class="headerlink" href="#readings" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Runs</th>
+<th>What is done</th>
+<th>Predicted</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P</td>
+<td>1</td>
+<td>The two dispatches <code>start.sh</code> makes (<code>unit-test.yml</code>, <code>integration-test.yml</code>, routed to <code>gag-ci-scaleset</code>), no fill. Each job's <code>memory.peak</code> against its request</td>
+<td>Unknown. Page cache counts, so many jobs may pass their request without needing the memory</td>
+</tr>
+<tr>
+<td>A1</td>
+<td>2</td>
+<td>The runner holds 5248Mi, within its 5696Mi request. The neighbour fills to about 10 GiB in four processes, over its 6Gi</td>
+<td>The runner dies, <code>PodsLimit</code>; its peak is within its request, the neighbour's is over. The AGC withholds as <code>above_container</code></td>
+</tr>
+<tr>
+<td>A2</td>
+<td>1</td>
+<td>The runner holds 7372Mi, over its request and under its limit. The neighbour uses 5.8 GiB, within its 6Gi</td>
+<td>The same kill and the same <code>PodsLimit</code>; the runner's peak is over its request, the neighbour's is not</td>
+</tr>
+<tr>
+<td>B</td>
+<td>2</td>
+<td>The runner as in A1. <code>q1408-dind</code>'s container fills about 10 GiB under the pods' root. In the second run the pod is deleted right after the kill</td>
+<td><code>PodsLimit</code> with <strong>every</strong> pod within its request, so only the Pod Security condition refuses it</td>
+</tr>
+</tbody>
+</table>
+<p>The order is P, A1, A1, A2, B, B, so no privileged pod exists until the first half is done.</p>
+<p>A1 holds 5 GiB rather than Q1475's 2 so that the reporter's agent survives.
+Computed at <code>L</code> = 13.52, the runner then scores 13.83 against 13.59 for the metrics collector, 13.52 and 13.50 for the reporter's two containers, so the runner goes first.
+The fix that protects the agent by priority class (#2592) is in no release and is not on the cluster.</p>
+<p><strong>Before each fill</strong>, the run reads the node and stops unless the runner is holding its memory, every container is ready with no restart in 10 minutes, no other worker is there, and the scores recomputed from the live pods still put the runner first.
+Totals are recomputed from those figures.</p>
+<p><strong>For every kill</strong> it reads: the victim's status, condition and Events; each pod's peak and request; <code>oom</code> at the pod and at the pods' root; the Node's Events, which carry the kernel's line; what the AGC logged and withheld; and when each cgroup went.
+<strong>For B</strong> it also reads whether the container's cgroup, or memory charged to it, is still there after the pod is gone, and whether the pod was still listed when the condition arrived.</p>
+<h2 id="which-result-rules-the-class-out">Which result rules the class out<a class="headerlink" href="#which-result-rules-the-class-out" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Result</th>
+<th>Conclusion</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A1 does not read <code>PodsLimit</code> from the counters with the agent alive, in both runs</td>
+<td><strong>Ruled out</strong>: the fact the class keys on does not arrive</td>
+</tr>
+<tr>
+<td>A1's runner shows a peak over its request though its job held less</td>
+<td><strong>Ruled out as designed</strong>: <code>memory.peak</code> refuses the case the class is for</td>
+</tr>
+<tr>
+<td>A1 and A2 do not differ by peak against request</td>
+<td><strong>Ruled out</strong>: nothing separates a neighbour's fill from the victim's own</td>
+</tr>
+<tr>
+<td>Most of P's jobs peak over their request</td>
+<td><strong>Ruled out for <code>Throughput</code> sets like this one</strong>, since the class would almost never fire. Nothing is left then: <code>Binpack</code>'s pods are <a href="#the-version-without-memorypeak">never the victim</a></td>
+</tr>
+<tr>
+<td>B leaves its cgroup or its memory behind, or its pod is gone before the condition arrives</td>
+<td>A check of the node's pods <em>at the time of judging</em> is not enough. The class needs a record of which pods the node held, or it is ruled out on any node a privileged job can use</td>
+</tr>
+<tr>
+<td>B does not read <code>PodsLimit</code>, or shows a pod over its request</td>
+<td>The Pod Security condition may be stricter than needed. This does not rule the class out</td>
+</tr>
+<tr>
+<td>A1 reads as predicted twice, A2 differs, P mostly stays within, B leaves nothing</td>
+<td><strong>Supported</strong>, with the grants <a href="#what-the-class-needs-that-is-not-there-today">above</a> still to be agreed</td>
+</tr>
+</tbody>
+</table>
+<p>A reading that does not happen (no kill, a kill of something else first, the node lost) is repeated once and then reported unread.</p>
+<h2 id="blast-radius">Blast radius<a class="headerlink" href="#blast-radius" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>The fill is bounded by one node's pods' limit.</strong> B's container is placed under that same limit, unlike Q1316's lost-node fill, whose containers were outside it.</li>
+<li><strong>On that node, expect damage.</strong> The metrics collector may be killed, leaving a gap in that node's metrics.
+  Q1475 saw the node <code>NotReady</code> for 10 to 21 seconds in four of six fills and one pod evicted.
+  Losing the Spot node is the worst expected case.</li>
+<li><strong>B's risk is different in kind.</strong> A privileged pod has root's reach over its node.
+  It runs only this plan's script on a pinned image, has no API token, and is on the node for minutes.</li>
+<li><strong>The CI tenant sees</strong> a few probe jobs in its sizing samples, beside 565 already there.
+  Its recommendation is read before and after.</li>
+<li><strong>No change</strong> to the reporter, the gateway, any chart, Secret, node pool setting or repository variable.</li>
+</ul>
+<h2 id="mutations">Mutations<a class="headerlink" href="#mutations" title="Permanent link">&para;</a></h2>
+<p>Every command names its context or project.
+<code>CTX</code> is <code>gke_actions-gateway-dogfood_us-east1-b_gag-dogfood</code>.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Command</th>
+<th>Changes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Create the Lease <code>default/actions-gateway-release-gate</code>, <a href="../q1316-dogfood-reproduction/#the-lease">as Q1316 did</a></td>
+<td>Keeps a release gate off the cluster meanwhile</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>scripts/dogfood/ops.sh pool-scale default-pool &lt;n&gt;</code>, <code>n</code> from <code>required_system_nodes</code></td>
+<td>System pool up from 0</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>kubectl --context $CTX apply -f</code> the two namespaces and the DaemonSet</td>
+<td>As above</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>gh workflow run</code> for <code>unit-test.yml</code> and <code>integration-test.yml</code>, as <code>start.sh</code> does</td>
+<td>P: about 15 jobs; <code>workers</code> scales up, to 8 nodes at most</td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>git push origin HEAD:claude/q1408-probe-run</code>, one push per kill reading</td>
+<td>One job, one worker node</td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>kubectl --context $CTX apply</code> then <code>delete</code> of <code>q1408-fill</code> (A1, A2) or <code>q1408-dind</code> (B)</td>
+<td>The fills</td>
+</tr>
+<tr>
+<td>7</td>
+<td><code>gh run cancel</code> on the probe's own run where it is still going</td>
+<td>Ends it</td>
+</tr>
+</tbody>
+</table>
+<p>prod-guard refuses 1, 3, 6 and the cleanup's deletes on this cluster.
+The way through is its session override, <code>PROD_GUARD_SESSION_OVERRIDE=q1408-pods-limit</code>, on those commands alone, as Q1475 was granted; it is Karl's to give.</p>
+<p><strong>Before step 1</strong>, read-only: the cluster at rest, no lease, no worker, nothing queued for <code>gag-ci-scaleset</code>.
+Any of those means it is taken: stop.
+The <code>ci</code> set's status said "1 job(s) assigned" at rest on 2026-12-22, and what that job is was not read; it is settled before step 5.</p>
+<h2 id="abort">Abort<a class="headerlink" href="#abort" title="Permanent link">&para;</a></h2>
+<p>Stop and clean up on any of: the lease is gone or another's; a job this run did not start reaches <code>gag-ci-scaleset</code>; the filled node is <code>NotReady</code> for 3 minutes; a container on any other node restarts during a fill; two Spot preemptions; or 3.5 hours from step 2.</p>
+<h2 id="cleanup">Cleanup<a class="headerlink" href="#cleanup" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Delete <code>q1408-fill</code> and <code>q1408-dind</code>, cancel any probe run, then delete both namespaces, which takes the DaemonSet, and the branch.
+   These go whoever holds the lease, since they remove only what this run made.</li>
+<li>Any node that ran <code>q1408-dind</code> takes no more work: the <code>workers</code> pool returns to 0 and the autoscaler deletes it, which also removes anything B left in its cgroup tree.</li>
+<li>If the lease is still this run's, <code>GAG_ROUTE_VARS=0 scripts/dogfood/stop.sh</code>, which drains workers and returns the system pool to 0.</li>
+<li><code>scripts/dogfood/ops.sh at-rest</code>, again after 35 minutes for the <code>workers</code> pool, then release the lease.</li>
+</ol>
+<h2 id="time">Time<a class="headerlink" href="#time" title="Permanent link">&para;</a></h2>
+<p>Estimated from Q1475's run, not measured: 20 minutes to start, 25 for P, 15 for each of five kill readings, 20 to clean up, so <strong>about 2 hours 20 minutes with the cluster held</strong>, 3.5 hours at most.
+Cost is estimated at a few dollars: up to eight Spot nodes for P, one after it.
+The lease blocks a release-candidate gate for that time, so the run fits before the candidate is cut or after its validation, and not beside Q1485's probe.</p>
+<h2 id="the-rehearsal">The rehearsal<a class="headerlink" href="#the-rehearsal" title="Permanent link">&para;</a></h2>
+<p>On 2026-12-22, on a throwaway kind cluster since deleted: <code>kindest/node:v1.36.1</code>, kernel 6.12.76, a worker whose pods share 1536 MiB, and the reporter built from <code>fe3dfac55</code>.
+Sizes were scaled down to fit, and a plain pod stood in for the CI job, so no AGC took part.
+One run each, two for B. Peaks and requests are in MiB, read from <code>memory.peak</code> and the pod specs.</p>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Runner killed?</th>
+<th>Reporter's reason</th>
+<th>Runner's peak / request</th>
+<th>The other pod's peak / request</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A1, the neighbour over</td>
+<td>Yes</td>
+<td><code>PodsLimit</code></td>
+<td>486 / 560</td>
+<td>1224 / 600</td>
+</tr>
+<tr>
+<td>A2, the runner over</td>
+<td>Yes</td>
+<td><code>PodsLimit</code></td>
+<td>822 / 560</td>
+<td>711 / 760</td>
+</tr>
+<tr>
+<td>B</td>
+<td>Yes</td>
+<td><code>PodsLimit</code></td>
+<td>485 / 560</td>
+<td>118 / 632</td>
+</tr>
+<tr>
+<td>B, its pod deleted after the kill</td>
+<td>Yes</td>
+<td><code>PodsLimit</code></td>
+<td>486 / 560</td>
+<td>117 / 632</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Peak against request told A1 from A2</strong>, where the reason could not.</p>
+<p><strong>B works, and is hidden from every per-pod check.</strong> <code>--cgroup-parent</code> put the container directly under the pods' root, where it used about 1.1 GiB that no pod was charged for.
+Every pod was within its request, so only the Pod Security condition would refuse it.</p>
+<p><strong>B left a trace.</strong> Its cgroup directory outlived the pod both times, still showing a peak of 1131 MiB, though its memory was gone (4 MiB of file cache at most).
+An agent could look for such a directory, but the job that made it could probably remove it (not tried).
+The condition came within 1 second of the kill, before the pod was deleted, so whether a faster exit beats it is still open.</p>
+<p><strong>Page cache alone breaks the victim's condition.</strong> A pod that wrote a 720 MiB file and held 3 MiB of its own read a peak of 754 against a request of 560.
+A CI job that writes or reads much data would do the same, so P looked the reading most likely to rule the class out for this set, and <a href="#p-the-reading">did not</a>.</p>
+<p>A2's first try peaked about 5 MiB under the limit and killed nothing, so the totals on dogfood keep the margins above.</p>
+<h2 id="not-verified">Not verified<a class="headerlink" href="#not-verified" title="Permanent link">&para;</a></h2>
+<ul>
+<li>B on GKE's node image, where systemd owns the pods' root. kind's node runs systemd too, with the same slice layout one level down.</li>
+<li>The kill order and totals for dogfood, computed from Q1475's figures.</li>
+<li>The probe's workflow, which <code>actionlint</code> passes and which has not run.</li>
+</ul>
+<h2 id="the-probe">The probe<a class="headerlink" href="#the-probe" title="Permanent link">&para;</a></h2>
+<p><code>python3 render.py KIND key=value…</code> prints a manifest, piped to <code>kubectl --context $CTX apply -f -</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Arguments</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>base</code></td>
+<td><code>pool='{"cloud.google.com/gke-nodepool":"workers"}'</code></td>
+</tr>
+<tr>
+<td><code>fill</code></td>
+<td><code>node=&lt;node&gt; request=6Gi total=&lt;MiB&gt; n=4 hold=30</code></td>
+</tr>
+<tr>
+<td><code>dind</code></td>
+<td><code>node=&lt;node&gt; request=3Gi limit=4Gi total=&lt;MiB&gt; n=4 hold=30</code></td>
+</tr>
+</tbody>
+</table>
+<p>The Docker daemon listens on the pod's localhost only, where the shipped template listens on every address.</p>
+<p><code>reader.py</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">"""Prints each pod's memory use, peak and out-of-memory counts under the pods' root."""</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kn">import</span><span class="w"> </span><span class="nn">os</span><span class="o">,</span><span class="w"> </span><span class="nn">re</span><span class="o">,</span><span class="w"> </span><span class="nn">sys</span><span class="o">,</span><span class="w"> </span><span class="nn">time</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">ROOT</span><span class="p">,</span> <span class="n">SECS</span> <span class="o">=</span> <span class="s2">"/h"</span> <span class="o">+</span> <span class="n">sys</span><span class="o">.</span><span class="n">argv</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="nb">int</span><span class="p">(</span><span class="n">sys</span><span class="o">.</span><span class="n">argv</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="n">POD</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"pod([0-9a-f_-]</span><span class="si">{36}</span><span class="s2">)\.slice$"</span><span class="p">)</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="k">def</span><span class="w"> </span><span class="nf">rd</span><span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="n">f</span><span class="p">):</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    <span class="k">try</span><span class="p">:</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">d</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="k">as</span> <span class="n">h</span><span class="p">:</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>            <span class="k">return</span> <span class="n">h</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>    <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>        <span class="k">return</span> <span class="nb">type</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="k">def</span><span class="w"> </span><span class="nf">field</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">name</span><span class="p">):</span>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>    <span class="k">return</span> <span class="nb">next</span><span class="p">((</span><span class="n">l</span><span class="o">.</span><span class="n">split</span><span class="p">()[</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">l</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span> <span class="k">if</span> <span class="n">l</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">name</span> <span class="o">+</span> <span class="s2">" "</span><span class="p">)),</span> <span class="s2">"?"</span><span class="p">)</span>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="k">def</span><span class="w"> </span><span class="nf">sample</span><span class="p">(</span><span class="n">d</span><span class="p">):</span>
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>    <span class="n">ev</span><span class="p">,</span> <span class="n">lo</span> <span class="o">=</span> <span class="n">rd</span><span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="s2">"memory.events"</span><span class="p">),</span> <span class="n">rd</span><span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="s2">"memory.events.local"</span><span class="p">)</span>
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>    <span class="n">mib</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">v</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="o">&gt;&gt;</span> <span class="mi">20</span><span class="p">)</span> <span class="k">if</span> <span class="n">v</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">isdigit</span><span class="p">()</span> <span class="k">else</span> <span class="n">v</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>    <span class="k">return</span> <span class="p">{</span><span class="s2">"cur"</span><span class="p">:</span> <span class="n">mib</span><span class="p">(</span><span class="n">rd</span><span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="s2">"memory.current"</span><span class="p">)),</span> <span class="s2">"peak"</span><span class="p">:</span> <span class="n">mib</span><span class="p">(</span><span class="n">rd</span><span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="s2">"memory.peak"</span><span class="p">)),</span>
+<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>            <span class="s2">"anon"</span><span class="p">:</span> <span class="n">mib</span><span class="p">(</span><span class="n">field</span><span class="p">(</span><span class="n">rd</span><span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="s2">"memory.stat"</span><span class="p">),</span> <span class="s2">"anon"</span><span class="p">)),</span> <span class="s2">"oom"</span><span class="p">:</span> <span class="n">field</span><span class="p">(</span><span class="n">ev</span><span class="p">,</span> <span class="s2">"oom"</span><span class="p">),</span>
+<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>            <span class="s2">"kill"</span><span class="p">:</span> <span class="n">field</span><span class="p">(</span><span class="n">ev</span><span class="p">,</span> <span class="s2">"oom_kill"</span><span class="p">),</span> <span class="s2">"group"</span><span class="p">:</span> <span class="n">field</span><span class="p">(</span><span class="n">ev</span><span class="p">,</span> <span class="s2">"oom_group_kill"</span><span class="p">),</span> <span class="s2">"local"</span><span class="p">:</span> <span class="n">field</span><span class="p">(</span><span class="n">lo</span><span class="p">,</span> <span class="s2">"oom"</span><span class="p">)}</span>
+<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>
+<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a><span class="k">def</span><span class="w"> </span><span class="nf">dirs</span><span class="p">():</span>
+<a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a><span class="w">    </span><span class="sd">"""The root, its pods, and any directory under it that is neither a pod nor a QoS slice."""</span>
+<a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a>    <span class="n">found</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"ROOT"</span><span class="p">:</span> <span class="n">ROOT</span><span class="p">}</span>
+<a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a>    <span class="k">for</span> <span class="n">base</span> <span class="ow">in</span> <span class="p">[</span><span class="n">ROOT</span><span class="p">]</span> <span class="o">+</span> <span class="p">[</span><span class="n">e</span><span class="o">.</span><span class="n">path</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">os</span><span class="o">.</span><span class="n">scandir</span><span class="p">(</span><span class="n">ROOT</span><span class="p">)</span> <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()</span> <span class="ow">and</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="s2">"(burstable|besteffort)</span><span class="se">\\</span><span class="s2">.slice$"</span><span class="p">,</span> <span class="n">e</span><span class="o">.</span><span class="n">name</span><span class="p">)]:</span>
+<a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a>        <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">os</span><span class="o">.</span><span class="n">scandir</span><span class="p">(</span><span class="n">base</span><span class="p">):</span>
+<a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a>            <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="s2">"(burstable|besteffort)</span><span class="se">\\</span><span class="s2">.slice$"</span><span class="p">,</span> <span class="n">e</span><span class="o">.</span><span class="n">name</span><span class="p">):</span>
+<a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a>                <span class="n">m</span> <span class="o">=</span> <span class="n">POD</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+<a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a>                <span class="n">found</span><span class="p">[</span><span class="s2">"pod:"</span> <span class="o">+</span> <span class="n">m</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"_"</span><span class="p">,</span> <span class="s2">"-"</span><span class="p">)</span> <span class="k">if</span> <span class="n">m</span> <span class="k">else</span> <span class="s2">"other:"</span> <span class="o">+</span> <span class="n">e</span><span class="o">.</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">e</span><span class="o">.</span><span class="n">path</span>
+<a id="__codelineno-0-31" name="__codelineno-0-31" href="#__codelineno-0-31"></a>    <span class="k">return</span> <span class="n">found</span>
+<a id="__codelineno-0-32" name="__codelineno-0-32" href="#__codelineno-0-32"></a>
+<a id="__codelineno-0-33" name="__codelineno-0-33" href="#__codelineno-0-33"></a><span class="k">def</span><span class="w"> </span><span class="nf">say</span><span class="p">(</span><span class="n">what</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">s</span><span class="p">):</span>
+<a id="__codelineno-0-34" name="__codelineno-0-34" href="#__codelineno-0-34"></a>    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">what</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s2">=</span><span class="si">{</span><span class="n">v</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">s</span><span class="o">.</span><span class="n">items</span><span class="p">()),</span> <span class="n">flush</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<a id="__codelineno-0-35" name="__codelineno-0-35" href="#__codelineno-0-35"></a>
+<a id="__codelineno-0-36" name="__codelineno-0-36" href="#__codelineno-0-36"></a><span class="n">say</span><span class="p">(</span><span class="s2">"start"</span><span class="p">,</span> <span class="s2">"limit"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"max"</span><span class="p">:</span> <span class="n">rd</span><span class="p">(</span><span class="n">ROOT</span><span class="p">,</span> <span class="s2">"memory.max"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span> <span class="s2">"uid"</span><span class="p">:</span> <span class="n">os</span><span class="o">.</span><span class="n">getuid</span><span class="p">()})</span>
+<a id="__codelineno-0-37" name="__codelineno-0-37" href="#__codelineno-0-37"></a><span class="n">last</span><span class="p">,</span> <span class="n">amax</span><span class="p">,</span> <span class="n">every</span><span class="p">,</span> <span class="n">end</span> <span class="o">=</span> <span class="p">{},</span> <span class="p">{},</span> <span class="mi">0</span><span class="p">,</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="o">+</span> <span class="n">SECS</span>
+<a id="__codelineno-0-38" name="__codelineno-0-38" href="#__codelineno-0-38"></a><span class="k">while</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="o">&lt;</span> <span class="n">end</span><span class="p">:</span>
+<a id="__codelineno-0-39" name="__codelineno-0-39" href="#__codelineno-0-39"></a>    <span class="n">now</span> <span class="o">=</span> <span class="p">{</span><span class="n">n</span><span class="p">:</span> <span class="n">sample</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">dirs</span><span class="p">()</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+<a id="__codelineno-0-40" name="__codelineno-0-40" href="#__codelineno-0-40"></a>    <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">now</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+<a id="__codelineno-0-41" name="__codelineno-0-41" href="#__codelineno-0-41"></a>        <span class="k">if</span> <span class="n">s</span><span class="p">[</span><span class="s2">"anon"</span><span class="p">]</span><span class="o">.</span><span class="n">isdigit</span><span class="p">():</span>
+<a id="__codelineno-0-42" name="__codelineno-0-42" href="#__codelineno-0-42"></a>            <span class="n">amax</span><span class="p">[</span><span class="n">n</span><span class="p">]</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">amax</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="nb">int</span><span class="p">(</span><span class="n">s</span><span class="p">[</span><span class="s2">"anon"</span><span class="p">]))</span>
+<a id="__codelineno-0-43" name="__codelineno-0-43" href="#__codelineno-0-43"></a>        <span class="n">s</span><span class="p">[</span><span class="s2">"amax"</span><span class="p">]</span> <span class="o">=</span> <span class="n">amax</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+<a id="__codelineno-0-44" name="__codelineno-0-44" href="#__codelineno-0-44"></a>    <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">last</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span> <span class="o">-</span> <span class="n">now</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+<a id="__codelineno-0-45" name="__codelineno-0-45" href="#__codelineno-0-45"></a>        <span class="n">say</span><span class="p">(</span><span class="s2">"gone"</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">last</span><span class="p">[</span><span class="n">n</span><span class="p">])</span>
+<a id="__codelineno-0-46" name="__codelineno-0-46" href="#__codelineno-0-46"></a>    <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">now</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+<a id="__codelineno-0-47" name="__codelineno-0-47" href="#__codelineno-0-47"></a>        <span class="k">if</span> <span class="n">n</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">last</span><span class="p">:</span>
+<a id="__codelineno-0-48" name="__codelineno-0-48" href="#__codelineno-0-48"></a>            <span class="n">say</span><span class="p">(</span><span class="s2">"new"</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">s</span><span class="p">)</span>
+<a id="__codelineno-0-49" name="__codelineno-0-49" href="#__codelineno-0-49"></a>        <span class="k">elif</span> <span class="nb">any</span><span class="p">(</span><span class="n">s</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">!=</span> <span class="n">last</span><span class="p">[</span><span class="n">n</span><span class="p">][</span><span class="n">k</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"oom"</span><span class="p">,</span> <span class="s2">"kill"</span><span class="p">,</span> <span class="s2">"group"</span><span class="p">,</span> <span class="s2">"local"</span><span class="p">))</span> <span class="ow">and</span> <span class="s2">"Error"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">s</span><span class="p">[</span><span class="s2">"oom"</span><span class="p">]</span> <span class="o">+</span> <span class="n">s</span><span class="p">[</span><span class="s2">"peak"</span><span class="p">]:</span>
+<a id="__codelineno-0-50" name="__codelineno-0-50" href="#__codelineno-0-50"></a>            <span class="n">say</span><span class="p">(</span><span class="s2">"rise"</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">s</span><span class="p">)</span>
+<a id="__codelineno-0-51" name="__codelineno-0-51" href="#__codelineno-0-51"></a>        <span class="k">if</span> <span class="s2">"?"</span> <span class="ow">in</span> <span class="n">s</span><span class="p">[</span><span class="s2">"oom"</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">"Error"</span> <span class="ow">in</span> <span class="n">s</span><span class="p">[</span><span class="s2">"peak"</span><span class="p">]:</span>
+<a id="__codelineno-0-52" name="__codelineno-0-52" href="#__codelineno-0-52"></a>            <span class="n">now</span><span class="p">[</span><span class="n">n</span><span class="p">]</span> <span class="o">=</span> <span class="n">last</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">s</span><span class="p">)</span>
+<a id="__codelineno-0-53" name="__codelineno-0-53" href="#__codelineno-0-53"></a>    <span class="n">last</span> <span class="o">=</span> <span class="n">now</span>
+<a id="__codelineno-0-54" name="__codelineno-0-54" href="#__codelineno-0-54"></a>    <span class="k">if</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="o">&gt;=</span> <span class="n">every</span><span class="p">:</span>
+<a id="__codelineno-0-55" name="__codelineno-0-55" href="#__codelineno-0-55"></a>        <span class="n">every</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="o">+</span> <span class="mi">5</span>
+<a id="__codelineno-0-56" name="__codelineno-0-56" href="#__codelineno-0-56"></a>        <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">now</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+<a id="__codelineno-0-57" name="__codelineno-0-57" href="#__codelineno-0-57"></a>            <span class="n">say</span><span class="p">(</span><span class="s2">"tick"</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">s</span><span class="p">)</span>
+<a id="__codelineno-0-58" name="__codelineno-0-58" href="#__codelineno-0-58"></a>    <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mf">0.25</span><span class="p">)</span>
+</code></pre></div>
+<p><code>fill.py</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="sd">"""Holds TOTAL MiB, split over N processes, for HOLD seconds."""</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="kn">import</span><span class="w"> </span><span class="nn">os</span><span class="o">,</span><span class="w"> </span><span class="nn">sys</span><span class="o">,</span><span class="w"> </span><span class="nn">time</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">total</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">hold</span> <span class="o">=</span> <span class="nb">map</span><span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">sys</span><span class="o">.</span><span class="n">argv</span><span class="p">[</span><span class="mi">1</span><span class="p">:</span><span class="mi">4</span><span class="p">])</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="n">rate</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">sys</span><span class="o">.</span><span class="n">argv</span><span class="p">[</span><span class="mi">4</span><span class="p">])</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">sys</span><span class="o">.</span><span class="n">argv</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">4</span> <span class="k">else</span> <span class="mi">200</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="nb">print</span><span class="p">(</span><span class="s2">"adj"</span><span class="p">,</span> <span class="nb">open</span><span class="p">(</span><span class="s2">"/proc/self/oom_score_adj"</span><span class="p">)</span><span class="o">.</span><span class="n">read</span><span class="p">()</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span> <span class="s2">"group"</span><span class="p">,</span> <span class="nb">open</span><span class="p">(</span><span class="s2">"/sys/fs/cgroup/memory.oom.group"</span><span class="p">)</span><span class="o">.</span><span class="n">read</span><span class="p">()</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="s2">"/sys/fs/cgroup/memory.oom.group"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"?"</span><span class="p">,</span> <span class="n">flush</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n</span><span class="p">):</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>    <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">fork</span><span class="p">()</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>        <span class="n">held</span> <span class="o">=</span> <span class="p">[]</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">total</span> <span class="o">//</span> <span class="n">n</span> <span class="o">//</span> <span class="mi">8</span><span class="p">):</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>            <span class="n">held</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">bytearray</span><span class="p">(</span><span class="sa">b</span><span class="s2">"</span><span class="se">\1</span><span class="s2">"</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="mi">8</span> <span class="o">&lt;&lt;</span> <span class="mi">20</span><span class="p">))</span>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a>            <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mi">8</span> <span class="o">*</span> <span class="n">n</span> <span class="o">/</span> <span class="n">rate</span><span class="p">)</span>
+<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a>        <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="n">hold</span><span class="p">)</span>
+<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a>        <span class="n">os</span><span class="o">.</span><span class="n">_exit</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+<a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="nb">print</span><span class="p">(</span><span class="s2">"filled by"</span><span class="p">,</span> <span class="p">[</span><span class="n">os</span><span class="o">.</span><span class="n">wait</span><span class="p">()[</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n</span><span class="p">)],</span> <span class="n">flush</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</code></pre></div>
+<p><code>render.py</code>, whose <code>runner</code> kind is the rehearsal's stand-in and is not used on dogfood:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="sd">"""Prints the probe's manifests as JSON: render.py KIND key=value..."""</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="kn">import</span><span class="w"> </span><span class="nn">json</span><span class="o">,</span><span class="w"> </span><span class="nn">sys</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="n">kind</span><span class="p">,</span> <span class="n">o</span> <span class="o">=</span> <span class="n">sys</span><span class="o">.</span><span class="n">argv</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="nb">dict</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"="</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">argv</span><span class="p">[</span><span class="mi">2</span><span class="p">:])</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="n">here</span> <span class="o">=</span> <span class="vm">__file__</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s2">"/"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="n">src</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">f</span><span class="p">:</span> <span class="nb">open</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">here</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="n">PY</span> <span class="o">=</span> <span class="n">o</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"python"</span><span class="p">,</span> <span class="s2">"python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"</span><span class="p">)</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="n">DIND</span> <span class="o">=</span> <span class="n">o</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"dind"</span><span class="p">,</span> <span class="s2">"docker:28-dind"</span><span class="p">)</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="n">root</span> <span class="o">=</span> <span class="n">o</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"root"</span><span class="p">,</span> <span class="s2">"/kubepods.slice"</span><span class="p">)</span>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="n">tol</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">"key"</span><span class="p">:</span> <span class="s2">"dedicated"</span><span class="p">,</span> <span class="s2">"value"</span><span class="p">:</span> <span class="s2">"workers"</span><span class="p">,</span> <span class="s2">"effect"</span><span class="p">:</span> <span class="s2">"NoSchedule"</span><span class="p">}]</span>
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="n">safe</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"allowPrivilegeEscalation"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"capabilities"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"drop"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"ALL"</span><span class="p">]},</span> <span class="s2">"readOnlyRootFilesystem"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span>
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="n">user</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">u</span><span class="p">:</span> <span class="p">{</span><span class="s2">"runAsNonRoot"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"runAsUser"</span><span class="p">:</span> <span class="n">u</span><span class="p">,</span> <span class="s2">"seccompProfile"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"RuntimeDefault"</span><span class="p">}}</span>
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="n">ns</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">n</span><span class="p">,</span> <span class="n">l</span><span class="p">:</span> <span class="p">{</span><span class="s2">"apiVersion"</span><span class="p">:</span> <span class="s2">"v1"</span><span class="p">,</span> <span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"Namespace"</span><span class="p">,</span> <span class="s2">"metadata"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="n">n</span><span class="p">,</span> <span class="s2">"labels"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"pod-security.kubernetes.io/enforce"</span><span class="p">:</span> <span class="n">l</span><span class="p">}}}</span>
+<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="k">def</span><span class="w"> </span><span class="nf">pod</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">space</span><span class="p">,</span> <span class="n">spec</span><span class="p">,</span> <span class="n">deadline</span><span class="o">=</span><span class="mi">300</span><span class="p">):</span>
+<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>    <span class="k">return</span> <span class="p">{</span><span class="s2">"apiVersion"</span><span class="p">:</span> <span class="s2">"v1"</span><span class="p">,</span> <span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"Pod"</span><span class="p">,</span> <span class="s2">"metadata"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"namespace"</span><span class="p">:</span> <span class="n">space</span><span class="p">},</span> <span class="s2">"spec"</span><span class="p">:</span> <span class="p">{</span>
+<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>        <span class="s2">"restartPolicy"</span><span class="p">:</span> <span class="s2">"Never"</span><span class="p">,</span> <span class="s2">"activeDeadlineSeconds"</span><span class="p">:</span> <span class="n">deadline</span><span class="p">,</span> <span class="s2">"automountServiceAccountToken"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a>        <span class="s2">"terminationGracePeriodSeconds"</span><span class="p">:</span> <span class="mi">5</span><span class="p">,</span> <span class="s2">"nodeSelector"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"kubernetes.io/hostname"</span><span class="p">:</span> <span class="n">o</span><span class="p">[</span><span class="s2">"node"</span><span class="p">]},</span> <span class="s2">"tolerations"</span><span class="p">:</span> <span class="n">tol</span><span class="p">,</span> <span class="o">**</span><span class="n">spec</span><span class="p">}}</span>
+<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="k">def</span><span class="w"> </span><span class="nf">holder</span><span class="p">(</span><span class="n">cname</span><span class="p">,</span> <span class="n">space</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">deadline</span><span class="o">=</span><span class="mi">300</span><span class="p">):</span>
+<a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a>    <span class="n">res</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"requests"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"memory"</span><span class="p">:</span> <span class="n">o</span><span class="p">[</span><span class="s2">"request"</span><span class="p">],</span> <span class="s2">"cpu"</span><span class="p">:</span> <span class="s2">"50m"</span><span class="p">}}</span>
+<a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a>    <span class="k">if</span> <span class="s2">"limit"</span> <span class="ow">in</span> <span class="n">o</span><span class="p">:</span>
+<a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a>        <span class="n">res</span><span class="p">[</span><span class="s2">"limits"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"memory"</span><span class="p">:</span> <span class="n">o</span><span class="p">[</span><span class="s2">"limit"</span><span class="p">]}</span>
+<a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a>    <span class="k">return</span> <span class="n">pod</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">space</span><span class="p">,</span> <span class="p">{</span><span class="s2">"securityContext"</span><span class="p">:</span> <span class="n">user</span><span class="p">(</span><span class="mi">1001</span><span class="p">),</span> <span class="s2">"containers"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"name"</span><span class="p">:</span> <span class="n">cname</span><span class="p">,</span> <span class="s2">"image"</span><span class="p">:</span> <span class="n">PY</span><span class="p">,</span>
+<a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a>        <span class="s2">"command"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"python3"</span><span class="p">,</span> <span class="s2">"-c"</span><span class="p">,</span> <span class="n">src</span><span class="p">(</span><span class="s2">"fill.py"</span><span class="p">),</span> <span class="n">o</span><span class="p">[</span><span class="s2">"total"</span><span class="p">],</span> <span class="n">o</span><span class="p">[</span><span class="s2">"n"</span><span class="p">],</span> <span class="n">o</span><span class="p">[</span><span class="s2">"hold"</span><span class="p">]],</span> <span class="s2">"resources"</span><span class="p">:</span> <span class="n">res</span><span class="p">,</span> <span class="s2">"securityContext"</span><span class="p">:</span> <span class="n">safe</span><span class="p">}]},</span> <span class="n">deadline</span><span class="p">)</span>
+<a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a><span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"base"</span><span class="p">:</span>
+<a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a>    <span class="n">r</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"memory"</span><span class="p">:</span> <span class="s2">"64Mi"</span><span class="p">,</span> <span class="s2">"cpu"</span><span class="p">:</span> <span class="s2">"100m"</span><span class="p">}</span>
+<a id="__codelineno-2-25" name="__codelineno-2-25" href="#__codelineno-2-25"></a>    <span class="n">items</span> <span class="o">=</span> <span class="p">[</span><span class="n">ns</span><span class="p">(</span><span class="s2">"q1408-neighbour"</span><span class="p">,</span> <span class="s2">"baseline"</span><span class="p">),</span> <span class="n">ns</span><span class="p">(</span><span class="s2">"q1408-probe"</span><span class="p">,</span> <span class="s2">"privileged"</span><span class="p">),</span> <span class="p">{</span>
+<a id="__codelineno-2-26" name="__codelineno-2-26" href="#__codelineno-2-26"></a>        <span class="s2">"apiVersion"</span><span class="p">:</span> <span class="s2">"apps/v1"</span><span class="p">,</span> <span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"DaemonSet"</span><span class="p">,</span> <span class="s2">"metadata"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"q1408-read"</span><span class="p">,</span> <span class="s2">"namespace"</span><span class="p">:</span> <span class="s2">"q1408-probe"</span><span class="p">},</span>
+<a id="__codelineno-2-27" name="__codelineno-2-27" href="#__codelineno-2-27"></a>        <span class="s2">"spec"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"selector"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"matchLabels"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"app"</span><span class="p">:</span> <span class="s2">"q1408-read"</span><span class="p">}},</span> <span class="s2">"template"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"metadata"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"labels"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"app"</span><span class="p">:</span> <span class="s2">"q1408-read"</span><span class="p">}},</span> <span class="s2">"spec"</span><span class="p">:</span> <span class="p">{</span>
+<a id="__codelineno-2-28" name="__codelineno-2-28" href="#__codelineno-2-28"></a>            <span class="s2">"automountServiceAccountToken"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"securityContext"</span><span class="p">:</span> <span class="n">user</span><span class="p">(</span><span class="mi">65534</span><span class="p">),</span> <span class="s2">"tolerations"</span><span class="p">:</span> <span class="n">tol</span><span class="p">,</span>
+<a id="__codelineno-2-29" name="__codelineno-2-29" href="#__codelineno-2-29"></a>            <span class="s2">"terminationGracePeriodSeconds"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"nodeSelector"</span><span class="p">:</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">o</span><span class="p">[</span><span class="s2">"pool"</span><span class="p">]),</span>
+<a id="__codelineno-2-30" name="__codelineno-2-30" href="#__codelineno-2-30"></a>            <span class="s2">"containers"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span> <span class="s2">"image"</span><span class="p">:</span> <span class="n">PY</span><span class="p">,</span> <span class="s2">"command"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"python3"</span><span class="p">,</span> <span class="s2">"-c"</span><span class="p">,</span> <span class="n">src</span><span class="p">(</span><span class="s2">"reader.py"</span><span class="p">),</span> <span class="n">root</span><span class="p">,</span> <span class="s2">"14400"</span><span class="p">],</span>
+<a id="__codelineno-2-31" name="__codelineno-2-31" href="#__codelineno-2-31"></a>                <span class="s2">"resources"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"requests"</span><span class="p">:</span> <span class="n">r</span><span class="p">,</span> <span class="s2">"limits"</span><span class="p">:</span> <span class="n">r</span><span class="p">},</span> <span class="s2">"securityContext"</span><span class="p">:</span> <span class="n">safe</span><span class="p">,</span>
+<a id="__codelineno-2-32" name="__codelineno-2-32" href="#__codelineno-2-32"></a>                <span class="s2">"volumeMounts"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"cgroup"</span><span class="p">,</span> <span class="s2">"mountPath"</span><span class="p">:</span> <span class="s2">"/h"</span><span class="p">,</span> <span class="s2">"readOnly"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}]}],</span>
+<a id="__codelineno-2-33" name="__codelineno-2-33" href="#__codelineno-2-33"></a>            <span class="s2">"volumes"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"cgroup"</span><span class="p">,</span> <span class="s2">"hostPath"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"path"</span><span class="p">:</span> <span class="s2">"/sys/fs/cgroup"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"Directory"</span><span class="p">}}]}}}}]</span>
+<a id="__codelineno-2-34" name="__codelineno-2-34" href="#__codelineno-2-34"></a><span class="k">elif</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"fill"</span><span class="p">:</span>
+<a id="__codelineno-2-35" name="__codelineno-2-35" href="#__codelineno-2-35"></a>    <span class="n">items</span> <span class="o">=</span> <span class="p">[</span><span class="n">holder</span><span class="p">(</span><span class="s2">"fill"</span><span class="p">,</span> <span class="s2">"q1408-neighbour"</span><span class="p">,</span> <span class="s2">"q1408-fill"</span><span class="p">)]</span>
+<a id="__codelineno-2-36" name="__codelineno-2-36" href="#__codelineno-2-36"></a><span class="k">elif</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"runner"</span><span class="p">:</span>  <span class="c1"># rehearsal only: stands in for the CI job's worker</span>
+<a id="__codelineno-2-37" name="__codelineno-2-37" href="#__codelineno-2-37"></a>    <span class="n">items</span> <span class="o">=</span> <span class="p">[</span><span class="n">ns</span><span class="p">(</span><span class="s2">"q1408-tenant"</span><span class="p">,</span> <span class="s2">"baseline"</span><span class="p">),</span> <span class="n">holder</span><span class="p">(</span><span class="s2">"runner"</span><span class="p">,</span> <span class="s2">"q1408-tenant"</span><span class="p">,</span> <span class="n">o</span><span class="p">[</span><span class="s2">"name"</span><span class="p">],</span> <span class="mi">900</span><span class="p">)]</span>
+<a id="__codelineno-2-38" name="__codelineno-2-38" href="#__codelineno-2-38"></a><span class="k">elif</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"dind"</span><span class="p">:</span>
+<a id="__codelineno-2-39" name="__codelineno-2-39" href="#__codelineno-2-39"></a>    <span class="n">run</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"until docker info &gt;/dev/null 2&gt;&amp;1; do sleep 1; done; docker info --format 'driver {{.CgroupDriver}} v{{.CgroupVersion}}'; "</span>
+<a id="__codelineno-2-40" name="__codelineno-2-40" href="#__codelineno-2-40"></a>           <span class="sa">f</span><span class="s2">"docker pull -q </span><span class="si">{</span><span class="n">PY</span><span class="si">}</span><span class="s2">; docker run --rm --cgroup-parent=</span><span class="si">{</span><span class="n">root</span><span class="si">}</span><span class="s2">/q1408 </span><span class="si">{</span><span class="n">PY</span><span class="si">}</span><span class="s2"> sh -c 'cat /proc/self/cgroup; exec python3 -c </span><span class="se">\"</span><span class="s2">$0</span><span class="se">\"</span><span class="s2"> </span><span class="se">\"</span><span class="s2">$@</span><span class="se">\"</span><span class="s2">' </span><span class="se">\"</span><span class="s2">$FILL</span><span class="se">\"</span><span class="s2"> </span><span class="si">{</span><span class="n">o</span><span class="p">[</span><span class="s1">'total'</span><span class="p">]</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">o</span><span class="p">[</span><span class="s1">'n'</span><span class="p">]</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">o</span><span class="p">[</span><span class="s1">'hold'</span><span class="p">]</span><span class="si">}</span><span class="s2">; echo exit $?"</span><span class="p">)</span>
+<a id="__codelineno-2-41" name="__codelineno-2-41" href="#__codelineno-2-41"></a>    <span class="n">items</span> <span class="o">=</span> <span class="p">[</span><span class="n">pod</span><span class="p">(</span><span class="s2">"q1408-dind"</span><span class="p">,</span> <span class="s2">"q1408-probe"</span><span class="p">,</span> <span class="p">{</span>
+<a id="__codelineno-2-42" name="__codelineno-2-42" href="#__codelineno-2-42"></a>        <span class="s2">"initContainers"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"dind"</span><span class="p">,</span> <span class="s2">"image"</span><span class="p">:</span> <span class="n">DIND</span><span class="p">,</span> <span class="s2">"restartPolicy"</span><span class="p">:</span> <span class="s2">"Always"</span><span class="p">,</span> <span class="s2">"args"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"dockerd"</span><span class="p">,</span> <span class="s2">"--host=tcp://127.0.0.1:2375"</span><span class="p">,</span> <span class="s2">"--tls=false"</span><span class="p">],</span>
+<a id="__codelineno-2-43" name="__codelineno-2-43" href="#__codelineno-2-43"></a>            <span class="s2">"env"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"DOCKER_TLS_CERTDIR"</span><span class="p">,</span> <span class="s2">"value"</span><span class="p">:</span> <span class="s2">""</span><span class="p">}],</span> <span class="s2">"securityContext"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"privileged"</span><span class="p">:</span> <span class="kc">True</span><span class="p">},</span>
+<a id="__codelineno-2-44" name="__codelineno-2-44" href="#__codelineno-2-44"></a>            <span class="s2">"resources"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"requests"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"memory"</span><span class="p">:</span> <span class="n">o</span><span class="p">[</span><span class="s2">"request"</span><span class="p">],</span> <span class="s2">"cpu"</span><span class="p">:</span> <span class="s2">"50m"</span><span class="p">},</span> <span class="s2">"limits"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"memory"</span><span class="p">:</span> <span class="n">o</span><span class="p">[</span><span class="s2">"limit"</span><span class="p">]}}}],</span>
+<a id="__codelineno-2-45" name="__codelineno-2-45" href="#__codelineno-2-45"></a>        <span class="s2">"containers"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"job"</span><span class="p">,</span> <span class="s2">"image"</span><span class="p">:</span> <span class="n">DIND</span><span class="p">,</span> <span class="s2">"command"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"sh"</span><span class="p">,</span> <span class="s2">"-c"</span><span class="p">,</span> <span class="n">run</span><span class="p">],</span>
+<a id="__codelineno-2-46" name="__codelineno-2-46" href="#__codelineno-2-46"></a>            <span class="s2">"env"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"DOCKER_HOST"</span><span class="p">,</span> <span class="s2">"value"</span><span class="p">:</span> <span class="s2">"tcp://127.0.0.1:2375"</span><span class="p">},</span> <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"FILL"</span><span class="p">,</span> <span class="s2">"value"</span><span class="p">:</span> <span class="n">src</span><span class="p">(</span><span class="s2">"fill.py"</span><span class="p">)}],</span>
+<a id="__codelineno-2-47" name="__codelineno-2-47" href="#__codelineno-2-47"></a>            <span class="s2">"resources"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"requests"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"memory"</span><span class="p">:</span> <span class="s2">"32Mi"</span><span class="p">,</span> <span class="s2">"cpu"</span><span class="p">:</span> <span class="s2">"50m"</span><span class="p">},</span> <span class="s2">"limits"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"memory"</span><span class="p">:</span> <span class="s2">"128Mi"</span><span class="p">}}}]})]</span>
+<a id="__codelineno-2-48" name="__codelineno-2-48" href="#__codelineno-2-48"></a><span class="nb">print</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">({</span><span class="s2">"apiVersion"</span><span class="p">:</span> <span class="s2">"v1"</span><span class="p">,</span> <span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"List"</span><span class="p">,</span> <span class="s2">"items"</span><span class="p">:</span> <span class="n">items</span><span class="p">},</span> <span class="n">indent</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
+</code></pre></div>
+<p><code>.github/workflows/q1408-probe.yml</code>, pushed with <code>[q1408-probe] A1</code>, <code>A2</code> or <code>B</code> as the message:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">q1408-probe</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="nt">on</span><span class="p">:</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">  </span><span class="nt">push</span><span class="p">:</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">    </span><span class="nt">branches</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">claude/q1408-probe-run</span><span class="p p-Indicator">]</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="nt">permissions</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{}</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="nt">jobs</span><span class="p">:</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">  </span><span class="nt">hold</span><span class="p">:</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">    </span><span class="nt">if</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">contains(github.event.head_commit.message, '[q1408-probe]')</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">    </span><span class="nt">runs-on</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">gag-ci-scaleset</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">    </span><span class="nt">timeout-minutes</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">20</span>
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w">    </span><span class="nt">steps</span><span class="p">:</span>
+<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">if</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">github.run_attempt == 1</span>
+<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="w">        </span><span class="nt">env</span><span class="p">:</span>
+<a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="w">          </span><span class="nt">MSG</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ github.event.head_commit.message }}</span>
+<a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="w">        </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="w">          </span><span class="no">case "$MSG" in *' A2'*) mib=7372 ;; *) mib=5248 ;; esac</span>
+<a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="w">          </span><span class="no">echo "holding ${mib}Mi, limit $(cat /sys/fs/cgroup/memory.max)"</span>
+<a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a><span class="w">          </span><span class="no">{ head -c "${mib}M" /dev/zero; sleep 900; } | tail &gt; /dev/null</span>
+</code></pre></div>
+
+
+
+
+
+
+
+
+
+  
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Licensed under the Apache License 2.0.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/actions-gateway/github-actions-gateway" target="_blank" rel="noopener" title="GAG on GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+    
+    
+    
+    
+    <a href="https://github.com/actions-gateway/github-actions-gateway/issues" target="_blank" rel="noopener" title="Questions &amp; issues" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2m0 14H5.2L4 17.2V4h16zM12.2 5.5c-.9 0-1.6.2-2.1.5-.6.4-.9 1-.8 1.7h2q0-.45.3-.6c.2-.1.4-.2.7-.2s.6.1.8.3.3.4.3.7-.1.5-.2.7c-.2.2-.4.4-.6.5-.5.3-.9.6-1.1.8-.4.3-.5.6-.5 1.1h2c0-.3.1-.5.1-.7.1-.2.3-.3.5-.5.5-.2.8-.5 1.1-.9s.4-.8.4-1.2c0-.7-.3-1.3-.8-1.7-.4-.3-1.2-.5-2.1-.5M11 12v2h2v-2z"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "navigation.tracking", "navigation.indexes", "navigation.footer", "toc.follow", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.tooltips"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"default": "stable", "provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../../javascripts/extra.js"></script>
+      
+    
+  </body>
+</html>

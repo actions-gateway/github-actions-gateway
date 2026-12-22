@@ -2782,6 +2782,11 @@
 <h1 id="re-run-a-job-killed-at-the-limit-all-pods-share-with-no-tenant-cause">Re-run a job killed at the limit all pods share, with no tenant cause<a class="headerlink" href="#re-run-a-job-killed-at-the-limit-all-pods-share-with-no-tenant-cause" title="Permanent link">&para;</a></h1>
 <p>Blocked on a dogfood reproduction of its own (reading 9 of Q1403's design): Q1316's victims are <code>privileged-dind</code>, which this class could never reach.</p>
 <p>PR 8 of Q1403's design.
+<a href="../../plan/q1408-pods-limit-reproduction/">The reproduction</a> is partly run, and the class is out of v2.2.0.
+On dogfood, 1 of 16 CI jobs passed its request by <code>memory.peak</code>, so peak memory is not ruled out as the test; the kill readings, A1 and A2, have run on kind alone and need Karl's approval on dogfood.
+A build needs a cluster-wide read of pods, a way to tell tenants' namespaces, and <code>memory.peak</code>, which nothing collects.
+Requiring limit equal to request instead needs no peak and reaches almost no job, since the kernel kills <code>Binpack</code>'s pods last unless a job raises its own score.
+<strong>Open, and Karl's:</strong> whether that build is worth it with no real job's kill at this limit on record, or the row waits for one.
 Being killed above the pod does not mean the tenant did not cause it, so <code>PodsLimit</code> would qualify only where no tenant pod on the node fails Pod Security <code>baseline</code>, the victim stayed within its memory request, and no other pod of the tenant passed its own.
 <code>SliceLimit</code>, <code>NodeLimit</code> and <code>AbovePodsLimit</code> could never qualify.
 The rule can also name <code>PodsLimit</code> for a kill above the pods, where another pod's allocation at the shared limit is waiting or spare, or that pod's directory went unread (<a href="../../plan/q1403-oom-kill-reporter/#where-it-names-the-wrong-limit">the shapes, and what each costs</a>).
