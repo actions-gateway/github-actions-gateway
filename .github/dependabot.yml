@@ -1,6 +1,6 @@
 version: 2
 updates:
-  # Every Go module in one entry and one group, so a bump that moves a shared
+  # Every workspace Go module in one entry and one group, so a bump that moves a shared
   # dependency opens one PR. dependabot-go-sync.yml re-syncs the whole workspace
   # on each Go PR, so per-module entries produced PRs that each rewrote every
   # module's files and stranded each other on merge.
@@ -15,12 +15,22 @@ updates:
       - "/cmd/worker"
       - "/cmd/probe"
       - "/cmd/oomreporter"
-      - "/tools"
       - "/test/fakegithub"
     schedule:
       interval: "weekly"
     groups:
       go-deps:
+        patterns: ["*"]
+
+  # tools/ is outside go.work and shares no files with the modules above, so its
+  # PR strands none of theirs, and a linter or codegen bump that needs work
+  # cannot hold back a runtime fix.
+  - package-ecosystem: "gomod"
+    directory: "/tools"
+    schedule:
+      interval: "weekly"
+    groups:
+      tools:
         patterns: ["*"]
 
   - package-ecosystem: "github-actions"

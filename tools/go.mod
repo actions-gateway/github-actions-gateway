@@ -291,3 +291,7 @@ require (
 // at rc.3 until an actionlint release builds against rc.6 (every tool here
 // compiles at rc.3: `make tools`, measured 2026-09-07). Q929 is the bump.
 replace go.yaml.in/yaml/v4 => go.yaml.in/yaml/v4 v4.0.0-rc.3
+
+// Lets Dependabot update this module; the path must not exist. See
+// docs/development/go-workspaces.md § Why tools/go.mod carries a placeholder replace.
+replace dependabot.invalid/skip-vendor => ./skip-vendor

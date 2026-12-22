@@ -412,16 +412,12 @@ Two events reopen them:
 - **An automated writer can reach them.** The default workflow token is read-only, so the reach is through a job that asks for more.
   The Dependabot writers below are the two such jobs today.
 
-**The Dependabot writers run bumped build-tool code in a job holding `contents: write`.** `dependabot-go-sync.yml` and `dependabot-rebase-stale.yml` both run `make deps-sync`, which builds and runs tools such as controller-gen from `tools/vendor`, in the same job that pushes.
-The sync job's checkout persists the credential in git config, and the rebase job exports `GH_TOKEN` to the script that runs the sync.
-Measured on the Dependabot-triggered sync run `42702512168` (2026-11-09): the token held `Contents: write` and `Metadata: read` only, and `make deps-sync` built and ran controller-gen in the same job.
-So a malicious release of a module in the tools graph can act with that token.
-It **cannot dispatch `publish.yml`**, because neither job holds `actions: write`, which the dispatch endpoint requires.
-It **can create a `v*` tag** as far as the rulesets go, since none targets tags.
-Whether a tag pushed with that token starts `publish.yml` was not tested, because the test is the write.
-GitHub documents that a `GITHUB_TOKEN` event starts no workflow, but this repository measured `GITHUB_TOKEN` pushes creating `pull_request` runs that were then held for approval ([go-workspaces.md](../development/go-workspaces.md#both-bot-pushes-leave-the-checks-withheld-pending-approval)), so the documented rule is not relied on as the bound.
-The precondition is a compromised tools module, and the `v*` tag ruleset above closes the tag path for this writer as well as for a person.
-Separating tool execution from the write into a second job is hardening tracked as [Q1341](../queue/Q1341.md).
+**The Dependabot writers do not run the build tools a bump brings in.** `dependabot-go-sync.yml` and `dependabot-rebase-stale.yml` both hold `contents: write` in the job that syncs the branch, and a full `make deps-sync` builds and runs controller-gen and crd-ref-docs from `tools/vendor`.
+Both therefore sync through [`dependabot-deps-sync.sh`](../../scripts/ci/dependabot-deps-sync.sh), which drops to `make vendor-sync` when the branch changes `tools/`.
+That resolves and copies module source without executing it, so a malicious release in the tools graph is not run beside the token.
+A branch that leaves `tools/` alone gets the full sync, with the tools `main` already carries.
+The token matters because it could create a `v*` tag as far as the rulesets go; it cannot dispatch `publish.yml`, since neither job holds `actions: write`.
+The tag ruleset above is still worth adding, because it closes that path for a person too.
 
 **A fork pull request can name a dogfood scale-set label in `runs-on`.** The label is text in a workflow file the pull request edits, and the dogfood scale sets are repository-scoped on a public repository, so no runner group sits in front of them.
 Since Q1330 every `RunnerSet` refuses fork jobs unless it sets `spec.forkPullRequests: Accept` ([the control](#fork-pull-request-jobs-choose-their-own-runner-set)), so the lead closes on the AGC side once the dogfood cluster runs a release carrying it, with no dogfood set accepting forks.

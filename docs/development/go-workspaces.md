@@ -192,10 +192,28 @@ So the shared `vendor/`, `tools/vendor/`, `go.work.sum`, and `THIRD-PARTY-NOTICE
 
 The `dependabot-go-sync` workflow (`.github/workflows/dependabot-go-sync.yml`, Q111) does that for you.
 It triggers on every PR but its job runs only for a same-repo, Dependabot-authored PR whose branch is a Go-module update (`dependabot/go_modules/…` — the branch slug is `go_modules`, not the `gomod` package-ecosystem key in `dependabot.yml`).
-It runs `make deps-sync` — the one-shot remedy that performs the whole [Changing dependencies](#changing-dependencies) flow, notices and generated output included — and pushes any resulting diff back onto the Dependabot branch as a `chore(deps): sync …` commit.
+It runs [`dependabot-deps-sync.sh`](../../scripts/ci/dependabot-deps-sync.sh), which is `make deps-sync` for a workspace bump and `make vendor-sync` for one that changes `tools/`, and pushes any resulting diff back onto the Dependabot branch as a `chore(deps): sync …` commit.
 It no-ops cleanly (no commit) when nothing drifted, so a metadata-only bump costs one fast run.
 
 Run the same remedy locally with `make deps-sync` whenever you change a dependency by hand.
+
+**A `tools/` PR is only re-vendored, so its generated output is yours to update.** The full sync builds and runs controller-gen from `tools/vendor`, and this job holds a token that can push.
+When the new controller-gen or crd-ref-docs changes its output, `codegen-check`, `chart-crds-check` or `api-reference-check` goes red on the PR.
+Read the bump, then check out the branch, run `make deps-sync` and push the result.
+
+#### Why `tools/go.mod` carries a placeholder `replace`
+
+`tools/go.mod` replaces a module that does not exist with a path that does not exist, and nothing imports either.
+Dependabot cannot update the module without it.
+
+Dependabot runs `go mod vendor` in any module that has a `vendor/modules.txt`.
+In `tools/`, Go finds the repo's `go.work` and refuses: `'go mod vendor' cannot be run in workspace mode`.
+Every update then fails, security updates included, and Dependabot had never landed one here before the placeholder.
+Upstream declined to set `GOWORK=off` ([dependabot-core#14268](https://github.com/dependabot/dependabot-core/pull/14268)).
+
+A `replace` to a missing path makes Dependabot skip `go mod tidy` and `go mod vendor` and change only `go.mod` and `go.sum` (read in dependabot-core's `go_mod_updater.rb` and `replace_stubber.rb`, 2026-12-22).
+The sync job runs both commands afterwards.
+[`dependabot-deps-sync-test.sh`](../../scripts/ci/dependabot-deps-sync-test.sh) fails if the placeholder goes missing.
 
 ### A synced branch stops auto-rebasing, and is rebased for you
 
@@ -221,7 +239,7 @@ It becomes legible again only when someone clicks **Approve and run**, which is 
 The branch-tip check matters: a branch the bot still owns rebases itself, and force-pushing over that would clobber it mid-flight.
 A run is capped at `MAX_PRS=3` PRs and names any it defers to the next run.
 
-**It replays, it never merges.** The conflicted tree is discarded outright: the branch is reset to current `main`, every version bump the PR introduced is re-applied there with `go get`, and `make deps-sync` regenerates the vendor trees, `go.work.sum`, `THIRD-PARTY-NOTICES`, and the controller-gen output derived from them.
+**It replays, it never merges.** The conflicted tree is discarded outright: the branch is reset to current `main`, every version bump the PR introduced is re-applied there with `go get`, and `dependabot-deps-sync.sh` regenerates the vendor trees, `go.work.sum`, `THIRD-PARTY-NOTICES`, and, unless the PR changes `tools/`, the controller-gen output derived from them.
 Bumps are recovered by diffing the `require` directives of each `go.mod` between the merge base and the branch tip, so a *grouped* PR ("bump the go-deps group across 1 directory with 5 updates") replays every one of its modules.
 The branch name carries only the group's hash, so it cannot be parsed for this.
 
