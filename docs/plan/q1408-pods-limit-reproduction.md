@@ -1,7 +1,75 @@
 # Q1408: the pods'-limit reproduction, planned
 
 > **Status: planned and [rehearsed on a local kind cluster](#the-rehearsal), not run on dogfood.** Nothing on dogfood has been created, changed or deleted for it.
-> It needs Karl's approval of the [mutations](#mutations) first.
+> It needs Karl's approval first.
+
+**Recommended: do not build the class, and do not run the fills.** [The version that needs no peak memory](#the-version-without-memorypeak) reaches almost no job, and the version that needs it may refuse most of the jobs it is for.
+One reading, [P alone](#the-shorter-run), could still change that.
+
+## The version without `memory.peak`
+
+Suggested in review on 2026-12-22: re-run only where every container of the victim, and of its tenant's other pods on the node, has a memory limit equal to its request.
+None can then pass its request, so there is no peak to read.
+
+**The safety argument holds.** Each container is capped at its request, page cache included, so neither the victim nor a sibling can be the one over.
+
+**The value does not, because the kernel hardly ever kills such a pod at this limit.** It kills the process with the highest score: resident memory plus `oom_score_adj` thousandths of the limit.
+
+| How the runner's limit comes to equal its request | Can it be the victim? |
+|---|---|
+| `Binpack`, the one profile that sets it | **No.** It sets CPU the same way, so the pod is `Guaranteed` (read on dogfood, [2026-11-24](q555-automatic-recovery-design.md#readings-from-the-binpack-turn-up-2026-11-24)) and scores -997. On a 13.5 GiB limit a runner holding 8 GiB scores -5.5 GiB, while every process of a `Burstable` pod scores above 0 (computed). The neighbour that is over its request is such a pod, so it always goes first |
+| `Throughput`, and so dogfood's `ci` set | It does not qualify: its limit is above its request |
+| A hand-written template with equal memory and no CPU limit, under `Static` or `NodeShare` | **Sometimes**, as below |
+
+For that last shape, the runner goes first only while the neighbour's largest process is smaller than the figure here, in GiB.
+Computed for dogfood's node, a neighbour requesting 6 GiB, and half the runner's memory in its largest process:
+
+| Runner's request and limit | 1 | 2 | 4 | 6 | 8 |
+|---|---|---|---|---|---|
+| Neighbour's largest process must be under | 4.8 | 4.5 | 3.7 | 3.0 | 2.3 |
+
+Beside a neighbour requesting 2 GiB those fall to 1.4, 1.0, 0.3, and never for 6 and 8.
+So a small runner beside a large neighbour made of many processes can be killed.
+How many installs run that shape is not known.
+The only `PodsLimit` kills of a runner on dogfood's record are probes built to cause them ([read 2026-12-13](../../deploy/dogfood-oom-reporter/README.md#reading-the-kills-later)).
+
+This also closes the fallback the design left: `Binpack` meets the victim's condition "by construction", and is never the victim.
+
+**The cluster-wide read it still needs** is the Pod Security condition's, for other tenants' pods on the node.
+The AGC can check the victim and its siblings itself, from its own namespace.
+
+- The reporter's `allNamespaces` opt-in covers the read of pods: it grants `get`, `list` and `watch` on every namespace's.
+  With a `namespaces` list it does not, and the class would have to refuse.
+- It does not say which namespaces are tenants', and system DaemonSets are privileged on every node.
+  That needs a chart value naming the platform's namespaces, or a new read of Namespaces.
+- It sees pods that exist.
+  A privileged pod deleted before the judgement is missed unless the controller remembers each node's pods, and a restart loses that.
+
+## The shorter run
+
+If the `memory.peak` version is still wanted, **P is the only reading to take first**: no fill, no kill and no privileged pod.
+It asks whether ordinary CI jobs stay within their request by `memory.peak`.
+If most do not, the class is ruled out for `Throughput` too, and nothing is left for it to reach.
+If most do, A1 and A2 come back as a second request, with [the full table](#mutations).
+
+| # | Command | Changes |
+|---|---|---|
+| 1 | Create the Lease `default/actions-gateway-release-gate`, [as Q1316 did](q1316-dogfood-reproduction.md#the-lease) | Keeps a release gate off the cluster meanwhile |
+| 2 | `scripts/dogfood/ops.sh pool-scale default-pool <n>`, `n` from `required_system_nodes` | System pool up from 0 |
+| 3 | `python3 render.py base pool='{"cloud.google.com/gke-nodepool":"workers"}' \| kubectl --context $CTX apply -f -` | Namespaces `q1408-neighbour` and `q1408-probe`, and the read-only DaemonSet |
+| 4 | `gh workflow run unit-test.yml` and `integration-test.yml`, each with `-f target_gag=true -f runner='"gag-ci-scaleset"' --ref main` | About 15 ordinary CI jobs; `workers` scales up, to 8 nodes at most |
+| 5 | `kubectl --context $CTX delete namespace q1408-neighbour q1408-probe`, once the logs are read | Removes step 3 |
+| 6 | `GAG_ROUTE_VARS=0 scripts/dogfood/stop.sh` | Drains workers, system pool to 0 |
+| 7 | Release the Lease | Removes step 1 |
+
+prod-guard refuses 1, 3, 5 and 7 without its override.
+Estimated at 1 hour 5 minutes with the lease held: 20 to start, 25 for the jobs, 20 to clean up.
+
+**B is dropped from dogfood either way.** It could only show that the Pod Security condition is stricter than needed, and [kind](#the-rehearsal) has shown that it is needed.
+What kind cannot show is whether GKE's node image also allows it: there the pods' root is at the top of the tree and not inside a container's, and the runtime's setup is Google's.
+The class would refuse such a node whatever the answer, so nothing waits on it.
+
+Everything below is the full run as first planned.
 
 ## What it decides
 
@@ -91,7 +159,7 @@ Totals are recomputed from those figures.
 | A1 does not read `PodsLimit` from the counters with the agent alive, in both runs | **Ruled out**: the fact the class keys on does not arrive |
 | A1's runner shows a peak over its request though its job held less | **Ruled out as designed**: `memory.peak` refuses the case the class is for |
 | A1 and A2 do not differ by peak against request | **Ruled out**: nothing separates a neighbour's fill from the victim's own |
-| Most of P's jobs peak over their request | **Ruled out for `Throughput` sets like this one**, since the class would almost never fire. What is left is `Binpack`, whose request equals its limit, and Karl decides whether that is worth a build |
+| Most of P's jobs peak over their request | **Ruled out for `Throughput` sets like this one**, since the class would almost never fire. Nothing is left then: `Binpack`'s pods are [never the victim](#the-version-without-memorypeak) |
 | B leaves its cgroup or its memory behind, or its pod is gone before the condition arrives | A check of the node's pods *at the time of judging* is not enough. The class needs a record of which pods the node held, or it is ruled out on any node a privileged job can use |
 | B does not read `PodsLimit`, or shows a pod over its request | The Pod Security condition may be stricter than needed. This does not rule the class out |
 | A1 reads as predicted twice, A2 differs, P mostly stays within, B leaves nothing | **Supported**, with the grants [above](#what-the-class-needs-that-is-not-there-today) still to be agreed |
