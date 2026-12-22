@@ -2787,10 +2787,9 @@ A worker preempted before it started is force-cancelled, and its re-run waits un
 The RunnerSet still showed <code>activeSessions: 1</code> and one job assigned with no worker pod.
 The AGC logged exactly one assignment, the first job (run 900020, force-cancelled in the same second), and advertised capacity 1 with nothing withheld, so it asked for the second job and fakegithub never sent it.
 The <code>force-cancel</code> handler in fakegithub records the call and leaves the job's scale-set assignment in place.
-Whether live GitHub frees the set's slot after a force-cancel GAG makes is unmeasured: the run and job read <code>cancelled</code> within a second (Q683), but no record shows the session's assignment count afterwards.
-Q1246's dogfood run saw a later attempt assigned to the same set after GAG's force-cancel, but that set's capacity was not recorded, so it does not decide it.
-If live GitHub keeps counting the cancelled job, every abandoned force-cancel leaks a slot of a capacity-limited set until the assignment ends, and this row is a production bug, not a fake gap.</p>
-<p><strong>A fix:</strong> first measure what live GitHub does to the set's assignment after a GAG force-cancel, which Q1485's probe run answers; if it frees the slot, make fakegithub's <code>force-cancel</code> do the same, then have the spec free the slot, place a second job's worker, and assert exactly one accepted re-run.
+Live GitHub does free it: within a third of a second of the force-cancel, the session got the job's <code>JobCompleted</code> and the next job was assigned (<a href="../../plan/q645-abandoned-completion/#q1485--does-a-force-cancel-free-the-scale-set-slot-2026-12-22">two runs, 2026-12-22</a>).
+So this is a gap in fakegithub, not a production leak.</p>
+<p><strong>A fix:</strong> make fakegithub's <code>force-cancel</code> end the job's assignment with a <code>canceled</code> <code>JobCompleted</code>, as live GitHub does, then have the spec free the slot, place a second job's worker, and assert exactly one accepted re-run.
 If the second job still gets no worker once the first has ended, that is an AGC defect rather than a fake gap, and this row becomes a bug.</p>
 <p>Separate from Q1428 and Q1481, which change when the force-cancel is sent; this row is about the e2e venue.</p>
 
