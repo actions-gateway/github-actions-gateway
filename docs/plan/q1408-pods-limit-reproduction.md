@@ -18,7 +18,7 @@ None can then pass its request, so there is no peak to read.
 | How the runner's limit comes to equal its request | Can it be the victim? |
 |---|---|
 | `Binpack`, the one profile that sets it | **No.** It sets CPU the same way, so the pod is `Guaranteed` (read on dogfood, [2026-11-24](q555-automatic-recovery-design.md#readings-from-the-binpack-turn-up-2026-11-24)) and scores -997. On a 13.5 GiB limit a runner holding 8 GiB scores -5.5 GiB, while every process of a `Burstable` pod scores above 0 (computed). The neighbour that is over its request is such a pod, so it always goes first |
-| `Throughput`, and so dogfood's `ci` set | It does not qualify: its limit is above its request |
+| `Throughput`, and so dogfood's `ci` set | Mostly it does not qualify: its limit is above its request. The exception is a set whose history reaches `maxRequests.memory`, which clamps both to the same figure with no CPU limit (read in `runnerset_sizing_profile.go`). That joins the row below, with a large request |
 | A hand-written template with equal memory and no CPU limit, under `Static` or `NodeShare` | **Sometimes**, as below |
 
 For that last shape, the runner goes first only while the neighbour's largest process is smaller than the figure here, in GiB.
@@ -51,6 +51,13 @@ If the `memory.peak` version is still wanted, **P is the only reading to take fi
 It asks whether ordinary CI jobs stay within their request by `memory.peak`.
 If most do not, the class is ruled out for `Throughput` too, and nothing is left for it to reach.
 If most do, A1 and A2 come back as a second request, with [the full table](#mutations).
+
+**The line, fixed on 2026-12-22 before any reading.** A job's pod is *over by peak* where `memory.peak` passes the pod's memory request, and *over by need* where the highest anonymous memory sampled, every 250 ms, does.
+Only jobs not over by need are ones the class is for.
+`memory.peak` is ruled out as the test where at least half of those are over by peak, among all of them or among those that held 1 GiB or more, whichever is worse.
+Fewer than 10 jobs read is no reading.
+
+The reading stops 75 minutes after the lease is taken, on a job this run did not start, or on the lease being lost.
 
 | # | Command | Changes |
 |---|---|---|
@@ -302,9 +309,13 @@ def say(what, name, s):
     print(f"{time.time():.3f}", what, name, *(f"{k}={v}" for k, v in s.items()), flush=True)
 
 say("start", "limit", {"max": rd(ROOT, "memory.max").strip(), "uid": os.getuid()})
-last, every, end = {}, 0, time.time() + SECS
+last, amax, every, end = {}, {}, 0, time.time() + SECS
 while time.time() < end:
     now = {n: sample(d) for n, d in dirs().items()}
+    for n, s in now.items():
+        if s["anon"].isdigit():
+            amax[n] = max(amax.get(n, 0), int(s["anon"]))
+        s["amax"] = amax.get(n, 0)
     for n in last.keys() - now.keys():
         say("gone", n, last[n])
     for n, s in now.items():
