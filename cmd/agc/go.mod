@@ -47,7 +47,7 @@ require (
 	github.com/go-openapi/swag/typeutils v0.29.2 // indirect
 	github.com/golang-jwt/jwt/v5 v5.4.0 // indirect
 	github.com/google/gnostic-models v0.7.1 // indirect
-	github.com/google/pprof v0.0.0-20261207092506-5fc685c84086 // indirect
+	github.com/google/pprof v0.0.0-20261211224611-a146631e369a // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.34.0 // indirect
 	github.com/json-iterator/go v1.1.12 // indirect
@@ -75,6 +75,7 @@ require (
 	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/term v0.49.0 // indirect
 	golang.org/x/text v0.45.0 // indirect
+	golang.org/x/tools v0.54.0 // indirect
 	gomodules.xyz/jsonpatch/v2 v2.4.0 // indirect
 	google.golang.org/genproto/googleapis/api v0.0.0-20261208174415-ec42e8b014cb // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261208174415-ec42e8b014cb // indirect
