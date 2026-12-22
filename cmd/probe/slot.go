@@ -121,6 +121,9 @@ func (p *scalesetProbe) runSlotTest(ctx context.Context, scaleSetID int, sess *s
 					cancel()
 					return res
 				}
+			case j.MessageType == scaleset.MessageTypeJobAssigned && controlDone:
+				// One message can carry the control's JobCompleted and then the next assignment.
+				pending = append(pending, j)
 			case j.MessageType == scaleset.MessageTypeJobAssigned:
 				p.log.Warn("INVESTIGATION-E3: ABOVE-CAPACITY — a second job was assigned while the control "+
 					"held the only advertised slot, so capacity is not 1 and the slot verdict cannot be read",
