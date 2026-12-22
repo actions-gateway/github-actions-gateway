@@ -1,8 +1,8 @@
 name: dependabot-go-sync
 
-# Auto-repair Dependabot Go-module bumps: re-run `make deps-sync` on the PR
-# branch and commit the result back, since Dependabot cannot run
-# `go work vendor`.
+# Auto-repair Dependabot Go-module bumps: re-sync the PR branch with
+# scripts/ci/dependabot-deps-sync.sh and commit the result back, since
+# Dependabot cannot run `go work vendor`.
 #
 # The sync commit is pushed with GITHUB_TOKEN, so GitHub holds every run on it
 # at action_required until a maintainer clicks "Approve and run". That
@@ -47,15 +47,17 @@ jobs:
           # commit lands back on it. The default GITHUB_TOKEN — with contents:
           # write above — can push to this same-repo Dependabot branch.
           ref: ${{ github.head_ref }}
+          # The sync needs the merge base to see whether the PR changes tools/.
+          fetch-depth: 0
+          filter: blob:none
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.work
-      # Re-run the full dependency-change remedy: tidy + go work sync + re-vendor
-      # (workspace + tools) + regenerate THIRD-PARTY-NOTICES. Single source of
-      # truth shared with the local remedy and the *-check gates. No-ops cleanly
-      # when nothing drifted.
-      - name: re-sync vendor, notices + generated output (make deps-sync)
-        run: make deps-sync
+      # No-ops cleanly when nothing drifted.
+      - name: re-sync vendor, notices + generated output
+        run: scripts/ci/dependabot-deps-sync.sh "origin/${BASE_REF}"
+        env:
+          BASE_REF: ${{ github.base_ref }}
       - name: commit and push any drift
         run: |
           set -euo pipefail

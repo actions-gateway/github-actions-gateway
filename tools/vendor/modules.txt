@@ -1808,3 +1808,4 @@ sigs.k8s.io/structured-merge-diff/v6/value
 ## explicit; go 1.22
 sigs.k8s.io/yaml
 # go.yaml.in/yaml/v4 => go.yaml.in/yaml/v4 v4.0.0-rc.3
+# dependabot.invalid/skip-vendor => ./skip-vendor

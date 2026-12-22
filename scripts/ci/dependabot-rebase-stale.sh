@@ -3,8 +3,8 @@
 # dependabot-rebase-stale.sh - rebase a stranded Dependabot Go-module PR onto
 # current main by replaying its version bumps: the branch is reset to main,
 # each bump is re-applied with `go get` (a downgrade is rolled back and
-# skipped), and `make deps-sync` rebuilds every generated artifact. A PR left
-# with no applicable bumps is pushed nothing. Why a replay and not a merge or
+# skipped), and dependabot-deps-sync.sh rebuilds the generated artifacts. A PR
+# left with no applicable bumps is pushed nothing. Why a replay and not a merge or
 # `@dependabot recreate`, and why the pushed head's checks then wait for
 # "Approve and run": docs/development/go-workspaces.md § "A synced branch stops
 # auto-rebasing, and is rebased for you".
@@ -416,8 +416,8 @@ rebase_pr() {
 		return 0
 	fi
 
-	step "PR #$number: regenerating vendor trees, notices and generated output (make deps-sync)"
-	make deps-sync
+	step "PR #$number: regenerating vendor trees, notices and generated output"
+	scripts/ci/dependabot-deps-sync.sh "$REMOTE/$BASE_BRANCH"
 
 	if git diff --quiet "$REMOTE/$BASE_BRANCH" -- .; then
 		echo "  the replay produced no diff against $BASE_BRANCH - the PR is obsolete, leaving it alone"
@@ -437,8 +437,8 @@ rebase_pr() {
 		Rebased onto $BASE_BRANCH by dependabot-rebase-stale.sh (Q427). Dependabot
 		disowned this branch when the vendor sync commit landed on it, so it could
 		not rebase itself once $BASE_BRANCH moved. The bumps were replayed on
-		current $BASE_BRANCH with 'go get' and every generated artifact rebuilt
-		with 'make deps-sync'; the conflicted tree was discarded rather than
+		current $BASE_BRANCH with 'go get' and the generated artifacts rebuilt
+		with dependabot-deps-sync.sh; the conflicted tree was discarded rather than
 		merged, because merging a stale Go bump can silently downgrade a module.
 
 		Bump audit:
