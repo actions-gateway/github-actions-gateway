@@ -1877,6 +1877,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#action-required-if-you-run-a-copy-of-the-reference-prometheusrule-re-apply-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Action required if you run a copy of the reference PrometheusRule: re-apply it
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#action-required-if-worker-pods-are-meshed-set-allowprojectedtokens" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1969,6 +1980,17 @@
     <span class="md-ellipsis">
       
         Non-breaking: a direct-egress gateway's GitHub rule moves to its own NetworkPolicy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#non-breaking-what-a-deleted-egressproxy-left-in-consumer-namespaces-is-removed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: what a deleted EgressProxy left in consumer namespaces is removed
       
     </span>
   </a>
@@ -4539,6 +4561,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#action-required-if-you-run-a-copy-of-the-reference-prometheusrule-re-apply-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Action required if you run a copy of the reference PrometheusRule: re-apply it
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#action-required-if-worker-pods-are-meshed-set-allowprojectedtokens" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4631,6 +4664,17 @@
     <span class="md-ellipsis">
       
         Non-breaking: a direct-egress gateway's GitHub rule moves to its own NetworkPolicy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#non-breaking-what-a-deleted-egressproxy-left-in-consumer-namespaces-is-removed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: what a deleted EgressProxy left in consumer namespaces is removed
       
     </span>
   </a>
@@ -6011,6 +6055,7 @@ For <strong>initial installation</strong> of the GMC, see <a href="../install/">
 <li><a href="#action-required-if-a-stored-gateway-sets-insecure-true-with-an-https-tracing-endpoint-it-now-exports-over-tls">Action required if a stored gateway sets <code>insecure: true</code> with an <code>https://</code> tracing endpoint: it now exports over TLS</a></li>
 <li><a href="#non-breaking-maxevictionretries-0-no-longer-force-cancels-the-run-of-a-worker-that-never-started">Non-breaking: <code>maxEvictionRetries: 0</code> no longer force-cancels the run of a worker that never started</a></li>
 <li><a href="#action-required-if-you-alert-on-or-count-exhausted-retries-for-a-set-at-maxevictionretries-0-those-disruptions-move-to-the-withheld-counter">Action required if you alert on or count exhausted retries for a set at <code>maxEvictionRetries: 0</code>: those disruptions move to the withheld counter</a></li>
+<li><a href="#action-required-if-you-run-a-copy-of-the-reference-prometheusrule-re-apply-it">Action required if you run a copy of the reference PrometheusRule: re-apply it</a></li>
 <li><a href="#action-required-if-worker-pods-are-meshed-set-allowprojectedtokens">Action required if worker pods are meshed: set allowProjectedTokens</a></li>
 <li><a href="#action-required-if-a-serviceaccount-of-your-own-ends-in--agc-its-pod-and-secret-writes-are-now-confined">Action required if a ServiceAccount of your own ends in -agc: its pod and Secret writes are now confined</a></li>
 <li><a href="#non-breaking-egress-proxy-pods-no-longer-hold-a-serviceaccount-token-so-every-pool-rolls-once">Non-breaking: egress proxy pods no longer hold a ServiceAccount token, so every pool rolls once</a></li>
@@ -6020,6 +6065,7 @@ For <strong>initial installation</strong> of the GMC, see <a href="../install/">
 <li><a href="#non-breaking-two-fail-fast-matrices-that-each-lost-a-leg-behind-a-reporting-job-are-recovered-on-a-third-slot">Non-breaking: two fail-fast matrices that each lost a leg behind a reporting job are recovered on a third slot</a></li>
 <li><a href="#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once">Non-breaking: a pool with failure attribution reissues its attribution certificates once</a></li>
 <li><a href="#non-breaking-a-direct-egress-gateways-github-rule-moves-to-its-own-networkpolicy">Non-breaking: a direct-egress gateway's GitHub rule moves to its own NetworkPolicy</a></li>
+<li><a href="#non-breaking-what-a-deleted-egressproxy-left-in-consumer-namespaces-is-removed">Non-breaking: what a deleted EgressProxy left in consumer namespaces is removed</a></li>
 <li><a href="#non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart">Non-breaking: an abandoned run's capacity wait survives an AGC restart</a></li>
 <li><a href="#non-breaking-a-worker-preempted-or-evicted-before-it-started-has-its-run-cancelled-then-re-run">Non-breaking: a worker preempted or evicted before it started has its run cancelled, then re-run</a></li>
 <li><a href="#non-breaking-a-worker-that-never-started-no-longer-force-cancels-a-run-the-agc-could-not-read">Non-breaking: a worker that never started no longer force-cancels a run the AGC could not read</a></li>
@@ -6322,6 +6368,14 @@ A set whose non-zero budget is spent still increments the exhausted counter, and
 <p><strong>What you will see.</strong> The alert goes quiet for sets at 0, and <code>eviction_rerun_withheld_total</code> gains the <code>reason</code> value <code>retries_disabled</code>.
 If you counted lost jobs on sets at 0 from the exhausted counter, read the withheld counter with that reason instead.</p>
 <p><strong>Rolling back</strong> returns those disruptions to the exhausted counter and the alert.</p>
+<h3 id="action-required-if-you-run-a-copy-of-the-reference-prometheusrule-re-apply-it">Action required if you run a copy of the reference PrometheusRule: re-apply it<a class="headerlink" href="#action-required-if-you-run-a-copy-of-the-reference-prometheusrule-re-apply-it" title="Permanent link">&para;</a></h3>
+<p><strong>Who is affected:</strong> anyone who applied <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/monitoring/prometheusrule.yaml"><code>deploy/monitoring/prometheusrule.yaml</code></a> or copied its rules.
+The chart does not install that file, so upgrading the chart does not update it.</p>
+<p><strong>What changed.</strong> Five alerts and one recording rule missed the first count of a new series, so <code>ActionsGatewayEvictionRetriesExhausted</code> and <code>ActionsGatewayQuotaRetriesExhausted</code> never fired for a set's first exhausted budget (Q1255).
+The others are <code>ActionsGatewayRetryCauseMisclassified</code>, <code>ActionsGatewayScaleSetProvisioningStalled</code>, <code>ActionsGatewayScaleSetCapacityWithheld</code> and <code>actions_gateway:token_refresh_errors:rate1h</code>.</p>
+<p><strong>What to do.</strong> Re-apply the file, or carry the new expressions into your copy.
+Until then those alerts keep missing a first event.
+<a href="../observability-alerting/">Alerting</a> explains the longer expression, when it can fire once after a scrape gap of more than an hour, and the 7d1h of retention <code>ActionsGatewayRetryCauseMisclassified</code> needs.</p>
 <h3 id="action-required-if-worker-pods-are-meshed-set-allowprojectedtokens">Action required if worker pods are meshed: set allowProjectedTokens<a class="headerlink" href="#action-required-if-worker-pods-are-meshed-set-allowprojectedtokens" title="Permanent link">&para;</a></h3>
 <p>The chart's new <code>agc-workload-guard</code> policy, shipped under <code>admissionPolicy.enabled</code>, refuses a worker pod that carries a projected ServiceAccount token (Q1483).
 The AGC never adds one, but a mutating webhook can: a service-mesh sidecar injector (Istio, Linkerd) or a cloud workload-identity webhook adds a projected token to every pod it injects.
@@ -6420,6 +6474,22 @@ Nothing needs doing otherwise.</p>
 <p><strong>On rollback</strong> to an earlier release, delete the new policy once the older GMC is running: <code>kubectl delete networkpolicy -n &lt;namespace&gt; &lt;gateway&gt;-workload-direct</code>.
 The older GMC puts the GitHub rule back on <code>&lt;gateway&gt;-workload</code> and does not know the new policy exists, so it never removes it.
 Left in place, it keeps selecting every unlabelled worker with the CIDRs as they stood at rollback, and if the gateway is later given a <code>defaultProxyRef</code>, every one of its workers stays selected by a policy that permits GitHub until the gateway is deleted.</p>
+<h3 id="non-breaking-what-a-deleted-egressproxy-left-in-consumer-namespaces-is-removed">Non-breaking: what a deleted EgressProxy left in consumer namespaces is removed<a class="headerlink" href="#non-breaking-what-a-deleted-egressproxy-left-in-consumer-namespaces-is-removed" title="Permanent link">&para;</a></h3>
+<p><strong>Who is affected:</strong> platforms that deleted an <code>EgressProxy</code> other namespaces used through sharing or failure attribution.</p>
+<p><strong>What changed.</strong> Deleting such a pool left its ConfigMaps in every consumer namespace, and with failure attribution its client certificate and private key too (Q1437).
+The GMC now deletes the ConfigMaps and empties the certificate and key when the pool is deleted, and does the same at start for pools deleted earlier.
+The emptied Secret stays, because the GMC holds no Secret <code>delete</code> in tenant namespaces.</p>
+<p><strong>Two cases keep the private key,</strong> and the GMC does not try them again:</p>
+<ul>
+<li>The namespace no longer carries the tenant label, so the GMC may not read its Secrets.
+  It logs <code>cannot read a withdrawn attribution Secret to blank it</code>.</li>
+<li>The API server refuses the update, as it does for a Secret made immutable.
+  The GMC logs <code>withdrawn attribution Secret cannot be blanked; leaving it</code>.</li>
+</ul>
+<p>Each line gives the Secret's namespace and name.
+In the second case it can be a Secret a tenant created under that name, so look before deleting: one the GMC wrote carries the label <code>actions-gateway.com/proxy-attribution: "true"</code>, though a tenant can set that too.
+Delete the ones that are the GMC's by hand.
+Nothing else needs doing.</p>
 <h3 id="non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart">Non-breaking: an abandoned run's capacity wait survives an AGC restart<a class="headerlink" href="#non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart" title="Permanent link">&para;</a></h3>
 <p>A run the AGC force-cancelled because its worker was never placed waits up to 30 minutes for a worker of the set to be placed before it is re-run.
 That wait is now kept in the set's failure ledger, the <code>scaleset-failures-&lt;set&gt;</code> ConfigMap, under a new <code>abandoned</code> key, so an AGC restarted during the wait still re-runs the run (Q1430).

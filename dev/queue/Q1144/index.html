@@ -2780,7 +2780,7 @@
 
 
 <h1 id="check-path-filters-test-read-a-fixture-filter-as-empty-1-run-in-4">check-path-filters-test read a fixture filter as empty, 1 run in 4<a class="headerlink" href="#check-path-filters-test-read-a-fixture-filter-as-empty-1-run-in-4" title="Permanent link">&para;</a></h1>
-<p><strong>Event:</strong> <code>check-path-filters-test.sh</code> reports a pair as listing no paths, or <code>could not read</code> a side, on a fixture that plainly holds them, on <code>main</code> or any branch that does not touch the parser or its fixtures. → top of Queue, escalated.</p>
+<p><strong>Event:</strong> <code>check-path-filters-test.sh</code> reports a pair as listing no paths, or <code>could not read</code> a side, on a fixture that plainly holds them, or its <code>diff</code> fails on a file descriptor, on <code>main</code> or any branch that does not touch the parser or its fixtures. → top of Queue, escalated.</p>
 <p>Observed 2026-09-29 09:25 PDT on the Q574 branch, local run of <code>scripts/ci/check-path-filters-test.sh</code>.
 The <code>lanes-fail-on-subset</code> case read <code>lanes.yml</code> filter <code>calico-short</code> as empty and reported it as a stale entry, although the fixture gives it two patterns and the next case over the same pair passed in the same run.
 Three reruns with no code change passed, and so did a later run after the mitigation below; <code>uptime</code> read <code>load averages: 63.59 68.53 56.40</code> on the 18-core host partway through the reruns, not during the failure.</p>
@@ -2793,6 +2793,10 @@ Separately, <code>assert_twice_written_agree</code> now reports a failed read as
 <p>Not <a href="../Q991/">Q991</a>'s mechanism as it stands: that row is suites whose <code>tmp/</code> fixture path carries no uniquifier, and this suite's fixture carries <code>.$$</code>.
 The adjacent hazard is real, though: <code>.build/pathfilters</code> is one fixed path every run in a worktree shares, and before the mitigation each run rewrote it.
 The failing run was the only one in the worktree at the time, so a second run rewriting the binary under it does not explain this sighting; it is recorded because a recurrence under concurrent runs would read the same way.</p>
+<p><strong>A second mode, seen once on 2026-12-13 in a pull request's local gate, which the mitigation does not reach.</strong> The <code>prpush-fails-on-pr-only</code> case failed with <code>diff: /dev/fd/63: Bad file descriptor</code>, at load averages between 70 and 97, and passed when the suite was rerun alone.
+That is the process substitution that prints a mismatch (<code>scripts/ci/check-path-filters.sh:376:$(diff &lt;(printf '%s\n' "$left_paths") &lt;(printf '%s\n' "$right_paths")</code>), not the parser, so the two sightings may not share a cause.
+Writing both sides to files before the <code>diff</code> would remove that dependence; it is not built, and why the descriptor was gone is not known.
+Count the soak from 2026-12-13.</p>
 <p>Sweep of the idiom: the only other builder of this binary, <code>scripts/ci/check-gate-needs.sh</code>, builds it only when <code>[[ -x "$PATHFILTERS_BIN" ]]</code> is false, so it never rewrites an existing one and does not share the hazard.</p>
 
 

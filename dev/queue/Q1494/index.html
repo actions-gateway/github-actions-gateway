@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1337/">
+        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1494/">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>Allowlist ConfigMap wait starts before the manager, not at cache sync - GitHub Actions Gateway</title>
+        <title>An abandoned wait left after its re-run parked reports expiry falsely - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#allowlist-configmap-wait-starts-before-the-manager-not-at-cache-sync" class="md-skip">
+        <a href="#an-abandoned-wait-left-after-its-re-run-parked-reports-expiry-falsely" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Allowlist ConfigMap wait starts before the manager, not at cache sync
+              An abandoned wait left after its re-run parked reports expiry falsely
             
           </span>
         </div>
@@ -2779,15 +2779,41 @@
   
 
 
-<h1 id="allowlist-configmap-wait-starts-before-the-manager-not-at-cache-sync">Allowlist ConfigMap wait starts before the manager, not at cache sync<a class="headerlink" href="#allowlist-configmap-wait-starts-before-the-manager-not-at-cache-sync" title="Permanent link">&para;</a></h1>
-<p><strong>The EgressProxy reconciler holds a pool for at most 30 s while the egress allowlist ConfigMap is unread, and the 30 s starts when the GMC wires its controllers, before the manager and its caches start.</strong> If the ConfigMap reconciler's first read lands later than that, the first reconcile of a pool refuses a host the ConfigMap covers.
-The pool's policy and the proxy's <code>PROXY_ALLOWED_HOST_SUFFIXES</code> lose the host, and regain it when the read lands and requeues every pool.
-The host is in the proxy Deployment's environment, so that is two rollouts of the proxy, and a window in which the gateway cannot reach its GitHub Enterprise Server (GHES) appliance.</p>
-<p><strong>The mechanism is a source read and is not measured.</strong> <code>awaitEgressAllowlistConfigMap</code> calls <code>AwaitDynamic(time.Now().Add(egressAllowlistConfigMapWait))</code> from <code>registerControllers</code>.
-How long a GMC takes from there to the ConfigMap reconciler's first read on a large or slow cluster is unknown, and so is whether 30 s is ever exceeded.
-The ConfigMap reconciler runs on every replica without leader election, so a standby has read the list before it leads, and the exposure is a process start only.</p>
-<p>The candidate fix, also unmeasured, is to start the clock when the manager's cache has synced instead of at wiring.</p>
-<p><strong>Done when</strong> a measurement shows whether the first read can land after the deadline, and, if it can, the wait is counted from cache sync and an envtest that delays the ConfigMap reconciler's start shows the pool's policy unchanged across the delay.</p>
+<h1 id="an-abandoned-wait-left-after-its-re-run-parked-reports-expiry-falsely">An abandoned wait left after its re-run parked reports expiry falsely<a class="headerlink" href="#an-abandoned-wait-left-after-its-re-run-parked-reports-expiry-falsely" title="Permanent link">&para;</a></h1>
+<p>An abandoned run whose capacity wait outlives its re-run is reported as expired when a restarted AGC adopts the wait more than 30 minutes after the abandonment.
+The operator is told to re-run by hand a run the AGC has already re-run, or is about to.</p>
+<p>The sweep ends the wait in the failure ledger only after the re-run has parked (<code>endAbandonedWait</code>, Q1429).
+An AGC that adopts a wait left behind takes the expiry branch of <code>sweepAbandonedReruns</code> on <code>abandonedAt</code> alone, without looking for a re-run of the same run.
+That emits a Warning <code>AbandonedRunRerunExpired</code> Event and increments <code>actions_gateway_abandoned_run_rerun_waits_total{outcome="expired"}</code>.</p>
+<p>Two triggers leave the wait behind, and the ledger holds something different in each.
+Both were run at <code>71a9bf2e5</code> with a throwaway test, in the <a href="https://github.com/actions-gateway/github-actions-gateway/pull/2618#issuecomment-7960925249">review of #2618</a>, and both reported a false expiry:</p>
+<table>
+<thead>
+<tr>
+<th>Trigger</th>
+<th>Pending re-run in the ledger at adoption</th>
+<th>Re-runs already made</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The AGC dies after the re-run parks, and is back after 30 minutes</td>
+<td>yes</td>
+<td>0</td>
+</tr>
+<tr>
+<td>The wait's delete fails, the AGC lives on, and it restarts after 30 minutes</td>
+<td>no: its own sweep released the re-run long before</td>
+<td>1</td>
+</tr>
+</tbody>
+</table>
+<p>How often either happens is not measured; each needs a failure at one moment and then a restart, so it is expected to be rare.</p>
+<p>Not <a href="../Q1478/">Q1478</a>, which is about which cancelled jobs an abandoned run's re-run takes; here the re-run is right and the report about it is wrong.</p>
+<p><strong>A fix:</strong> in the expiry branch, end the wait silently where the ledger holds a pending re-run for the run, or a record of one already made for the abandoned attempt.
+Looking for a pending re-run alone misses the second trigger.
+There, the ledger still held the run's <code>Reruns</code> record, with a count of 1 and an entry for the attempt; keying on it is not built or tested.</p>
+<p><strong>Done when</strong> a test adopts an expired wait in each of the two states and sees neither the Event nor the counter, and the same wait with neither a pending nor a made re-run still reports its expiry.</p>
 
 
 

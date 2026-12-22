@@ -2916,6 +2916,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#release-note-items-with-no-upgrade-note" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Release-note items with no upgrade note
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -3048,7 +3059,7 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 <td><a href="../../queue/Q1408/">Q1408</a></td>
 <td>Re-run a job killed at the limit all pods share, with no tenant cause</td>
 <td>rides</td>
-<td>🔲 blocked on <code>v2.1.0</code> and a dogfood reproduction of its own</td>
+<td>🔲 blocked on a dogfood reproduction of its own</td>
 </tr>
 <tr>
 <td>Q1468</td>
@@ -3179,6 +3190,13 @@ Q1379 and Q1344 cannot be built until their design choice is made, Q1384's fix r
 <p>Q1457, Q1459 and Q1468 joined the ledger as riders on 2026-12-13.
 Q1459's flag renames ship here if they land: each release that ships the reporter without them is one more release whose spellings the aliases have to cover, and only the chart passes those flags.
 Q1468 is the "follow" half of the headline for the out-of-memory class: an expired reason wait reads today exactly like a gateway with no reporter.</p>
+<h2 id="release-note-items-with-no-upgrade-note">Release-note items with no upgrade note<a class="headerlink" href="#release-note-items-with-no-upgrade-note" title="Permanent link">&para;</a></h2>
+<p>These need no migration note, so the <a href="../../operations/upgrade/#migration-notes">upgrade guide</a> does not carry them, and the curated notes have to name them:</p>
+<ul>
+<li><strong>Excused findings in <code>build-runner</code> and <code>cache-runner</code>.</strong> Eight HIGH CVEs in the <code>docker-buildx</code> and <code>docker-compose</code> plugins have no Docker release carrying their fix, and CI excuses them until 2027-01-03 (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/security/trivyignore-docker-tools.yaml">the entries</a>).
+  Re-read that file when the notes are drafted: after that date the scan blocks again, and with it every pull request that triggers it.</li>
+<li><strong>Go 1.27.5 and <code>golang.org/x/net</code> v0.65.0</strong> in the gateway's own binaries, which clears GO-2026-7038, GO-2026-7051 and GO-2026-7052.</li>
+</ul>
 
 
 

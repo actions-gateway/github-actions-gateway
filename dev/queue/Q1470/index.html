@@ -2787,9 +2787,8 @@
 <li><code>cmd/gmc/internal/webhook/v2/egressproxy_webhook.go:65:(set by the GMC --allowed-egress-cidrs flag / its watched ConfigMap; empty forbids all non-GitHub destinations)</code>, the <code>destinationCIDRs</code> rejection.</li>
 <li><code>cmd/gmc/internal/controller/egressproxy_referrers.go:236:"to the GMC --allowed-egress-fqdns flag or the watched allowlist ConfigMap",</code> in the <code>GitHubHostNotAllowlisted</code> condition message, which <code>egressproxy_referrers_test.go</code> and the FQDN envtest pin only by the flag substring.</li>
 </ul>
-<p>The same claim sits in comments at <code>cmd/gmc/cmd/config.go:92:webhook reads it and the ConfigMap watch augments it.</code> and <code>cmd/gmc/internal/webhook/v2/egressproxy_webhook.go:44:--allowed-egress-cidrs allowlist (plus its watched ConfigMap) decides what is</code>, and in <code>docs/operations/upgrade.md:812:or the watched allowlist ConfigMap covers it.</code> inside the <code>v2.0.0</code> notes, whose own line 833 says the ConfigMap is removed.
+<p>The same claim sits in comments at <code>cmd/gmc/cmd/config.go:92:webhook reads it and the ConfigMap watch augments it.</code> and <code>cmd/gmc/internal/webhook/v2/egressproxy_webhook.go:44:--allowed-egress-cidrs allowlist (plus its watched ConfigMap) decides what is</code>, and in <code>docs/operations/upgrade.md:1074:or the watched allowlist ConfigMap covers it.</code> inside the <code>v2.0.0</code> notes, which say elsewhere that the ConfigMap is removed.
 The admission warning on the ActionsGateway and RunnerSet webhooks names the flag alone.</p>
-<p>Q1337 describes a wait on that ConfigMap's first read (<code>awaitEgressAllowlistConfigMap</code>); <code>git log -S awaitEgressAllowlistConfigMap</code> shows <code>f3ef28e5c</code> removed it, so that row is moot.</p>
 <p><strong>Done when</strong> the three messages and both comments name only the flag, a test asserts each message does not mention a ConfigMap, and the <code>v2.0.0</code> upgrade note no longer offers the ConfigMap as a current remedy.</p>
 
 
