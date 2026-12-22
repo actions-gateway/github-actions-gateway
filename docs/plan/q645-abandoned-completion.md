@@ -248,11 +248,11 @@ One run, so the five-minute figure and the count of two are readings and not a r
 
 Not read: a matrix, a job that `needs` the stuck one, a run whose stuck job is on the same set as a running one, and anything past 41 minutes.
 
-## Q1485 — does a force-cancel free the scale-set slot? (not yet run live)
+## Q1485 — does a force-cancel free the scale-set slot? (2026-12-22)
+
+**Yes, within a third of a second, in two live runs.** So an abandoned force-cancel does not use up a slot of a capacity-limited `RunnerSet`, and the set's session is told the job ended.
 
 Q683 and Q1246 read the run and its jobs after a force-cancel, never the scale set's session.
-So whether GitHub stops counting the cancelled assignment against the set's capacity is unmeasured.
-If it keeps counting it, each abandoned force-cancel uses up one slot of a capacity-limited set.
 
 `cmd/probe` Investigation E3 (`PROBE_SCALESET_SLOT_TEST=true`, in `slot.go`) answers it on a throwaway scale set, polling at capacity 1:
 
@@ -267,7 +267,19 @@ That withdrawal is timed from the assignment and the bound from the cancel, so t
 The fixture is [`scaleset-slot-probe.yml`](../../.github/workflows/scaleset-slot-probe.yml), dispatched three times before the probe starts.
 The probe force-cancels the third run once it is assigned, and leaves a held one for the operator to cancel.
 
-Not yet run live.
+Both runs were on a throwaway scale set on this repository, with the 60-second hold and two-minute bound above.
+Times are after the force-cancel.
+
+| Run | Target's `JobCompleted` | Third run assigned | Printed slot verdict |
+|---|---|---|---|
+| 1 (fixture runs 51166524173, 51166539776, 51166569405) | 170 ms, `canceled` | 320 ms | `INCONCLUSIVE` |
+| 2 (51167115998, 51167136441, 51167153797) | 273 ms, `canceled` | 273 ms | `SLOT-FREED` |
+
+In both, the control completed `succeeded`, and no third run was assigned while the target held the slot.
+Run 1's verdict was the probe's mistake: GitHub sent the control's completion and the next assignment in one message, which the probe read as an assignment above capacity, though that message counted one assigned job.
+Run 2 used the fixed probe.
+
+Not read: a target whose runner had registered, a set with a capacity above 1, and a cancel later than about a minute after the assignment.
 
 ## Q691 — the recovery re-run arm (2026-08-08)
 
