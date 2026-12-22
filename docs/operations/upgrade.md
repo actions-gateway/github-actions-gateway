@@ -526,7 +526,16 @@ Left in place, it keeps selecting every unlabelled worker with the CIDRs as they
 **What changed.** Deleting such a pool left its ConfigMaps in every consumer namespace, and with failure attribution its client certificate and private key too (Q1437).
 The GMC now deletes the ConfigMaps and empties the certificate and key when the pool is deleted, and does the same at start for pools deleted earlier.
 The emptied Secret stays, because the GMC holds no Secret `delete` in tenant namespaces.
-Nothing needs doing.
+
+**Two cases keep the private key,** and the GMC does not try them again:
+
+- The namespace no longer carries the tenant label, so the GMC may not read its Secrets.
+  It logs `cannot read a withdrawn attribution Secret to blank it`.
+- The API server refuses the update, as it does for a Secret made immutable.
+  The GMC logs `withdrawn attribution Secret cannot be blanked; leaving it`.
+
+Each line gives the Secret's namespace and name: delete that Secret by hand.
+Nothing else needs doing.
 
 ### Non-breaking: an abandoned run's capacity wait survives an AGC restart
 
