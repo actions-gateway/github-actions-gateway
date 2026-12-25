@@ -80,7 +80,8 @@ PUNTED_HEADING='## What is punted past'
 # `is|are` for the same reason the counts below take it: a single revived item
 # takes a singular verb, and pinning the plural here made the paragraph itself
 # unfindable, so the count fix alone would leave the gate refusing.
-REVIVED_MARKER='(is|are) back\.\*\*'
+# Bracket expressions, since awk -v drops a backslash before the regex is built.
+REVIVED_MARKER='(is|are) back[.][*][*]'
 
 # The Q-IDs inside the punted table: the rows between its heading and the next
 # heading, table rows only, so the prose around it cannot contribute an ID.
