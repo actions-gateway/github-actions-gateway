@@ -51,7 +51,7 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 | Q1373 | GMC may run a Deployment as any ServiceAccount in a tenant namespace | `2.2-gate` | ✅ landed: the guard admits only the AGC's own ServiceAccount or a tokenless pod, and the proxy pod no longer mounts a token |
 | Q1483 | The GMC reaches tenant ServiceAccounts through the AGC's token | rides | ✅ landed: an AGC may create pods only as its gateway's worker ServiceAccount and, unless a meshed install opts out, with no projected token, may not change a pod's spec, and may not write a token Secret |
 | Q1334 | Warn at admission when a gateway's GitHub host is not allowlisted | `2.2-gate` | ✅ landed: both webhooks warn by the reconciler's own verdict, never reject |
-| - | RC validated on dogfood | gates | ✅ `v2.2.0-rc.1`, tagged 2026-12-22 at `ca9faf014`, passed all six legs on 2026-12-23 (run 51185623209) |
+| - | RC validated on dogfood | gates | ✅ `v2.2.0-rc.1`, tagged 2026-12-22 at `ca9faf014`, passed all six legs on 2026-12-23 (run 51185623209); `v2.2.0-rc.2`, tagged 2026-12-25 at `f16c3aca9`, passed all six on 2026-12-25 (run 51730122813) |
 
 ## Pre-flight
 
@@ -102,6 +102,11 @@ It was tagged at `f16c3aca9` on 2026-12-25 UTC, ten commits after `v2.2.0-rc.1`,
 
 **The new limits do not break a stored template.** Against a Kubernetes 1.35 API server, templates stored under `v2.1.0`'s CRD with 11 responders, a priority of 200000 or an empty name took a label edit and an image change after the new CRD was applied.
 Creating the same three was refused.
+
+**The second candidate's dogfood run passed.** Run 51730122813 finished on 2026-12-25 at 08:39 UTC, and its evidence artifact names `f16c3aca9ed8c6ad96d73dfd79accaf30770b0fe` and the same six legs.
+Its three end-to-end runs, 51743070130, 51747133744 and 51751876877, each report 61 passed, 0 failed and 18 skipped.
+The first ran the suite from `f16c3aca9` and the other two from `610c8dd9b`, because #2634 merged between them; that merge changed nothing on the released surface.
+Every soak and network reading passed, and the storage leg again found every CRD already at `v2`.
 
 ## Why the gating rows gate
 
