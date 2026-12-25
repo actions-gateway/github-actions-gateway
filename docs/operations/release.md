@@ -825,7 +825,7 @@ It accepts the *current* release too, so a green gate is not on its own evidence
 
 The pin bump is a documentation change, so it does not disturb the freeze check above.
 
-**Then run every check that binds at the tag, from a checkout of the commit to be tagged:**
+**Then run the pre-tag check, from a checkout of the commit to be tagged:**
 
 ```bash
 git switch main && git pull --ff-only
