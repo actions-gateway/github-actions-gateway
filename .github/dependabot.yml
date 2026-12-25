@@ -19,6 +19,7 @@ updates:
       - "/cmd/worker"
       - "/cmd/probe"
       - "/cmd/oomreporter"
+      - "/scaleset"
       - "/test/fakegithub"
     schedule:
       interval: "weekly"
@@ -37,6 +38,16 @@ updates:
       interval: "weekly"
     groups:
       tools:
+        patterns: ["*"]
+
+  # devtools/ is outside go.work for the same reason, and backs the local and CI
+  # gates only.
+  - package-ecosystem: "gomod"
+    directory: "/devtools"
+    schedule:
+      interval: "weekly"
+    groups:
+      devtools:
         patterns: ["*"]
 
   - package-ecosystem: "github-actions"
@@ -79,4 +90,28 @@ updates:
       interval: "weekly"
     groups:
       docker-base:
+        patterns: ["*"]
+
+  # Image pins in the Kubernetes manifests under deploy/. Dependabot reads a
+  # directory's own *.yaml files and follows neither subdirectories nor
+  # kustomize references, so every directory that holds an `image:` is listed.
+  # The dind daemon ships to operators in the template library, so its own group
+  # lets a daemon major wait without holding back the other images.
+  - package-ecosystem: "docker"
+    directories:
+      - "/deploy/athens/base"
+      - "/deploy/dragonfly-core"
+      - "/deploy/dragonfly-node"
+      - "/deploy/gha-cache/base"
+      - "/deploy/kata-ci"
+      - "/deploy/monitoring/preview"
+      - "/deploy/registry-mirror/base"
+      - "/deploy/templates/kata-dind"
+      - "/deploy/templates/privileged-dind"
+    schedule:
+      interval: "weekly"
+    groups:
+      dind:
+        patterns: ["docker"]
+      deploy-images:
         patterns: ["*"]
