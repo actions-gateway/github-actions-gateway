@@ -28,6 +28,11 @@ This doc is the map of those channels: what is automated, by what, and where the
 
 Dependabot config: [`.github/dependabot.yml`](../../.github/dependabot.yml).
 
+**A new Kubernetes minor waits for controller-runtime.** The Go libraries `k8s.io/*` and `sigs.k8s.io/controller-runtime` only build together at matching minors, and controller-runtime releases later: 0.25.0 came 8 days after Kubernetes 0.37.0.
+They have their own Dependabot group, `kubernetes`, so that wait holds back no other Go update.
+Leave the PR open while its `unit-test` job fails to compile: Dependabot adds the matching controller-runtime once it is released.
+The pairing is the table in [controller-runtime's README](https://github.com/kubernetes-sigs/controller-runtime#compatibility).
+
 ### Why CI's tool pins live in `pins.env`
 
 No updatecli manifest writes under `.github/workflows/`. updatecli pushes with the workflow's `GITHUB_TOKEN`, and GitHub refuses that token any write to a workflow file: the `workflows` permission is not one a job's `permissions:` block can grant it.
