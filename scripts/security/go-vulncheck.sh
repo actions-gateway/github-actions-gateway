@@ -22,14 +22,17 @@ if [[ ! -x "$GOVULNCHECK" ]]; then
 	exit 1
 fi
 
-for dir in $(workspace_modules); do
+modules=()
+capture_modules modules workspace_modules
+for dir in "${modules[@]}"; do
 	echo "==> govulncheck $dir"
 	(cd "$dir" && "$GOVULNCHECK" ./...)
 done
 
 # Modules outside go.work are invisible to the workspace build list, so they get
 # their own GOWORK=off pass.
-for dir in $(firstparty_nonworkspace_modules); do
+capture_modules modules firstparty_nonworkspace_modules
+for dir in "${modules[@]}"; do
 	echo "==> govulncheck $dir (GOWORK=off)"
 	(cd "$dir" && GOWORK=off "$GOVULNCHECK" ./...)
 done

@@ -145,9 +145,10 @@ mean_busy_pct() {
 # the real script passes.
 run_race() {
 	local jobs="$2"
-	local pfx=() patterns=() dir
+	local pfx=() patterns=() dir modules=()
 	[[ -n "$1" ]] && read -r -a pfx <<<"$1"
-	for dir in $(workspace_modules); do patterns+=("$dir/..."); done
+	capture_modules modules workspace_modules
+	for dir in "${modules[@]}"; do patterns+=("$dir/..."); done
 	(
 		cd "$REPO_ROOT" || exit 1
 		GOMAXPROCS="$jobs" "${pfx[@]}" go test -trimpath -race -count=1 \
@@ -160,9 +161,10 @@ run_race() {
 # defeats only the result cache and the trial comes back INVALID.
 run_test() {
 	local jobs="$2" gocache
-	local pfx=() patterns=() dir
+	local pfx=() patterns=() dir modules=()
 	[[ -n "$1" ]] && read -r -a pfx <<<"$1"
-	for dir in $(workspace_modules); do patterns+=("$dir/..."); done
+	capture_modules modules workspace_modules
+	for dir in "${modules[@]}"; do patterns+=("$dir/..."); done
 	gocache="$(mktemp -d "${TMP_DIR}/gocache.XXXXXX")"
 	(
 		cd "$REPO_ROOT" || exit 1
@@ -308,6 +310,11 @@ main() {
 	fi
 
 	mkdir -p "$TMP_DIR"
+
+	# run_workload discards a holder's status, so an unlistable workspace has to
+	# stop here rather than be timed as an instant run.
+	local modules=()
+	[[ "$WORKLOAD" == "lint" ]] || capture_modules modules workspace_modules
 
 	local jobs
 	jobs="$("${REPO_ROOT}/scripts/agent/local-throttle.sh" jobs)"

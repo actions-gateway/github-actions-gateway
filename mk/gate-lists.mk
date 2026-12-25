@@ -157,6 +157,7 @@ SCRIPTS_TESTS := agent/claude-go-throttle-hook-test agent/local-throttle-test \
                  ci/check-path-filters-test ci/dependabot-rebase-stale-test \
                  ci/dependabot-deps-sync-test \
                  ci/gate-list-test ci/shellcheck-scripts-test \
+                 lib/module-list-test \
                  ci/check-errexit-prologue-test ci/check-tools-test \
                  ci/git-merge-gate-lists-test \
                  docs/git-merge-script-index-test \

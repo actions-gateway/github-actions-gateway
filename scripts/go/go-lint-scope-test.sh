@@ -146,10 +146,11 @@ expect_real() {
 
 # Every non-workspace module must be scopable. Asserted per module rather than
 # by naming devtools, so the next one is covered without editing this file.
-while IFS= read -r nonws; do
-	[[ -n "$nonws" ]] || continue
+modules=()
+capture_modules modules firstparty_nonworkspace_modules
+for nonws in "${modules[@]}"; do
 	expect_real "nonworkspace-$nonws" "$nonws/probe.go" "modules $nonws"
-done < <(firstparty_nonworkspace_modules)
+done
 
 # Controls — scoping must still narrow, not degrade to "lint everything".
 # A workspace module scopes to itself plus its dependents, and pulls in no

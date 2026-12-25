@@ -74,11 +74,14 @@ expect_member() {
 # devtools and tools, so a module added later is covered without editing this
 # file — the shape go-lint's scoping uses.
 module_count=0
-while IFS= read -r dir; do
-	[[ -n "$dir" ]] || continue
+members=()
+others=()
+capture_modules members workspace_modules
+capture_modules others nonworkspace_modules
+for dir in "${members[@]}" "${others[@]}"; do
 	expect_tidied "${dir#./}"
 	module_count=$((module_count + 1))
-done < <(workspace_modules; nonworkspace_modules)
+done
 
 # Control: the workspace modules are still tidied exactly once each, and no
 # extra directory picked one up. A count check is what separates "covers every

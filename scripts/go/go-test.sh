@@ -88,7 +88,9 @@ p_flag=""
 # the integration (envtest) and e2e packages are build-tagged, so they no-op
 # under these patterns exactly as they did under a per-module `./...`.
 patterns=()
-for dir in $(workspace_modules); do
+modules=()
+capture_modules modules workspace_modules
+for dir in "${modules[@]}"; do
 	patterns+=("$dir/...")
 done
 
@@ -162,7 +164,8 @@ fi
 
 # The single invocation above resolves against go.work, which cannot reach a
 # module the workspace does not list, so those run separately with GOWORK=off.
-for dir in $(firstparty_nonworkspace_modules); do
+capture_modules modules firstparty_nonworkspace_modules
+for dir in "${modules[@]}"; do
 	echo "==> go test ${race_flag:+$race_flag }${RUN:+-run $RUN }./$dir/... (GOWORK=off)"
 	(
 		cd "$dir"
