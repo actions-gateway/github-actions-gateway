@@ -52,17 +52,6 @@ jobs:
       # scripts/e2e/kind-with-registry.sh; surfaced as an env var rather than
       # interpolated into a run: script directly (no script-injection surface).
       KIND_CNI: ${{ inputs.kind_cni }}
-      # cert-manager release applied on every e2e run (both CNIs). Keep in sync
-      # with CERTMANAGER_VERSION in cmd/gmc/Makefile. Used to key the image cache
-      # and pin the manifest the pre-pull step reads, so the images kind-loaded
-      # onto the nodes match what `make apply-cert-manager` applies.
-      CERTMANAGER_VERSION: v1.20.2
-      # metrics-server release applied on every e2e run (both CNIs) to back the
-      # HPA specs. Keep in sync with metricsServerVersion in
-      # cmd/gmc/test/e2e/e2e_suite_test.go, which local runs install. Used to key
-      # the image cache and pin the manifest the pre-pull step fetches; the suite
-      # applies that same manifest, so its image is already on the nodes.
-      METRICSSERVER_VERSION: v0.8.1
       # KIND_NODE_IMAGE is digest-pinned to the node image kind v0.32.0 ships
       # for K8s v1.35.5 so the cluster's K8s version is deterministic and the
       # image is cacheable by a stable key. KIND_VERSION + KIND_BINARY_SHA256
@@ -83,28 +72,15 @@ jobs:
       FAKEGITHUB_IMG: 127.0.0.1:5000/fakegithub:e2e-${{ github.sha }}
       WORKER_IMG: 127.0.0.1:5000/worker:e2e-${{ github.sha }}
       WRAPPER_IMG: 127.0.0.1:5000/wrapper:e2e-${{ github.sha }}
-      # The curl-based test pods (proxy connectivity, cross-tenant isolation,
-      # metrics scrape) otherwise pull curlimages/curl live from Docker Hub on
-      # the kind nodes, which flakes under Hub anonymous rate limits (HTTP 429).
-      # Mirror it into the local registry once and point the suite at that ref
-      # via E2E_CURL_IMAGE so kubelet never touches Docker Hub. Bump the pinned
-      # upstream tag and the mirror tag together.
-      E2E_CURL_UPSTREAM: curlimages/curl:8.10.1
-      E2E_CURL_IMAGE: 127.0.0.1:5000/curlimages/curl:8.10.1
-      # The workload-identity e2e stands up an in-cluster TEST Vault (dev
-      # mode, no real credentials) for the no-PEM round-trip. Mirror the upstream
-      # image into the local registry like curl so the kind nodes never pull from
-      # Docker Hub (429 flakes). Bump the pinned upstream and mirror tags together.
-      E2E_VAULT_UPSTREAM: hashicorp/vault:1.18.3
-      E2E_VAULT_IMAGE: 127.0.0.1:5000/hashicorp/vault:1.18.3
-      # E2E_Tracing_CollectorOverTLS exports to a real OpenTelemetry Collector.
-      # Mirrored like curl and Vault. Bump the pinned upstream and mirror tags together.
-      E2E_OTEL_COLLECTOR_UPSTREAM: otel/opentelemetry-collector:0.120.0
-      E2E_OTEL_COLLECTOR_IMAGE: 127.0.0.1:5000/otel/opentelemetry-collector:0.120.0
-      # CALICO_VERSION (the egress-enforcing profile's Calico release, keying the
-      # image cache and pinning `make e2e-cluster`), KIND_VERSION +
-      # KIND_BINARY_SHA256, and BUILDKIT_IMAGE (the digest-pinned buildx builder)
-      # come from scripts/ci/pins.env, loaded by the `pins` step.
+      # Local-registry repositories the test images are mirrored to. The mirror
+      # steps append the upstream tag and export the full E2E_*_IMAGE ref that
+      # the suite reads.
+      E2E_CURL_MIRROR: 127.0.0.1:5000/curlimages/curl
+      E2E_VAULT_MIRROR: 127.0.0.1:5000/hashicorp/vault
+      E2E_OTEL_COLLECTOR_MIRROR: 127.0.0.1:5000/otel/opentelemetry-collector
+      # The remaining versions (Calico, cert-manager, metrics-server, kind, the
+      # buildx builder and the upstream test images) come from
+      # scripts/ci/pins.env, loaded by the `pins` step.
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -275,7 +251,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: /tmp/curl-image
-          key: curl-image-${{ env.E2E_CURL_UPSTREAM }}
+          key: curl-image-${{ steps.pins.outputs.E2E_CURL_UPSTREAM_IMAGE }}
 
       - name: Mirror curl test image into local registry
         # The e2e curl-based test pods otherwise pull curlimages/curl live from
@@ -291,14 +267,16 @@ jobs:
             echo "==> loading curl image from cache"
             docker load -i "$tar"
           else
-            echo "==> pulling ${E2E_CURL_UPSTREAM}"
+            echo "==> pulling ${E2E_CURL_UPSTREAM_IMAGE}"
             PULL_RETRY_ATTEMPTS=3 PULL_RETRY_DELAY=15 \
-              scripts/fetch/pull-image-with-retry.sh "${E2E_CURL_UPSTREAM}"
+              scripts/fetch/pull-image-with-retry.sh "${E2E_CURL_UPSTREAM_IMAGE}"
             mkdir -p /tmp/curl-image
-            docker save -o "$tar" "${E2E_CURL_UPSTREAM}"
+            docker save -o "$tar" "${E2E_CURL_UPSTREAM_IMAGE}"
           fi
-          docker tag "${E2E_CURL_UPSTREAM}" "${E2E_CURL_IMAGE}"
-          docker push "${E2E_CURL_IMAGE}"
+          mirror="${E2E_CURL_MIRROR}:${E2E_CURL_UPSTREAM_IMAGE##*:}"
+          docker tag "${E2E_CURL_UPSTREAM_IMAGE}" "${mirror}"
+          docker push "${mirror}"
+          echo "E2E_CURL_IMAGE=${mirror}" >> "${GITHUB_ENV}"
 
       - name: Cache Vault test image
         # The workload-identity e2e's in-cluster test Vault. Keyed on the pinned
@@ -309,7 +287,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: /tmp/vault-image
-          key: vault-image-${{ env.E2E_VAULT_UPSTREAM }}
+          key: vault-image-${{ steps.pins.outputs.E2E_VAULT_UPSTREAM_IMAGE }}
 
       - name: Mirror Vault test image into local registry
         # Same Docker-Hub-429 avoidance as the curl mirror above: pull once on the
@@ -321,14 +299,16 @@ jobs:
             echo "==> loading vault image from cache"
             docker load -i "$tar"
           else
-            echo "==> pulling ${E2E_VAULT_UPSTREAM}"
+            echo "==> pulling ${E2E_VAULT_UPSTREAM_IMAGE}"
             PULL_RETRY_ATTEMPTS=3 PULL_RETRY_DELAY=15 \
-              scripts/fetch/pull-image-with-retry.sh "${E2E_VAULT_UPSTREAM}"
+              scripts/fetch/pull-image-with-retry.sh "${E2E_VAULT_UPSTREAM_IMAGE}"
             mkdir -p /tmp/vault-image
-            docker save -o "$tar" "${E2E_VAULT_UPSTREAM}"
+            docker save -o "$tar" "${E2E_VAULT_UPSTREAM_IMAGE}"
           fi
-          docker tag "${E2E_VAULT_UPSTREAM}" "${E2E_VAULT_IMAGE}"
-          docker push "${E2E_VAULT_IMAGE}"
+          mirror="${E2E_VAULT_MIRROR}:${E2E_VAULT_UPSTREAM_IMAGE##*:}"
+          docker tag "${E2E_VAULT_UPSTREAM_IMAGE}" "${mirror}"
+          docker push "${mirror}"
+          echo "E2E_VAULT_IMAGE=${mirror}" >> "${GITHUB_ENV}"
 
       - name: Cache OpenTelemetry Collector test image
         # Keyed on the pinned upstream tag so a bump invalidates it.
@@ -338,7 +318,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: /tmp/otel-collector-image
-          key: otel-collector-image-${{ env.E2E_OTEL_COLLECTOR_UPSTREAM }}
+          key: otel-collector-image-${{ steps.pins.outputs.E2E_OTEL_COLLECTOR_UPSTREAM_IMAGE }}
 
       - name: Mirror OpenTelemetry Collector test image into local registry
         run: |
@@ -348,14 +328,16 @@ jobs:
             echo "==> loading collector image from cache"
             docker load -i "$tar"
           else
-            echo "==> pulling ${E2E_OTEL_COLLECTOR_UPSTREAM}"
+            echo "==> pulling ${E2E_OTEL_COLLECTOR_UPSTREAM_IMAGE}"
             PULL_RETRY_ATTEMPTS=3 PULL_RETRY_DELAY=15 \
-              scripts/fetch/pull-image-with-retry.sh "${E2E_OTEL_COLLECTOR_UPSTREAM}"
+              scripts/fetch/pull-image-with-retry.sh "${E2E_OTEL_COLLECTOR_UPSTREAM_IMAGE}"
             mkdir -p /tmp/otel-collector-image
-            docker save -o "$tar" "${E2E_OTEL_COLLECTOR_UPSTREAM}"
+            docker save -o "$tar" "${E2E_OTEL_COLLECTOR_UPSTREAM_IMAGE}"
           fi
-          docker tag "${E2E_OTEL_COLLECTOR_UPSTREAM}" "${E2E_OTEL_COLLECTOR_IMAGE}"
-          docker push "${E2E_OTEL_COLLECTOR_IMAGE}"
+          mirror="${E2E_OTEL_COLLECTOR_MIRROR}:${E2E_OTEL_COLLECTOR_UPSTREAM_IMAGE##*:}"
+          docker tag "${E2E_OTEL_COLLECTOR_UPSTREAM_IMAGE}" "${mirror}"
+          docker push "${mirror}"
+          echo "E2E_OTEL_COLLECTOR_IMAGE=${mirror}" >> "${GITHUB_ENV}"
 
       - name: Cache registry-mirror images
         # Calico-only: mirror_np_test.go is the only consumer and it skips on
@@ -491,7 +473,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: /tmp/cert-manager-images
-          key: cert-manager-images-m2-${{ env.CERTMANAGER_VERSION }}
+          key: cert-manager-images-m2-${{ steps.pins.outputs.CERTMANAGER_VERSION }}
 
       - name: Pre-pull cert-manager images
         # Pre-pull the refs the pinned manifest names so the cluster step can
@@ -515,7 +497,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: /tmp/metrics-server-images
-          key: metrics-server-images-m2-${{ env.METRICSSERVER_VERSION }}
+          key: metrics-server-images-m2-${{ steps.pins.outputs.METRICSSERVER_VERSION }}
 
       - name: Pre-pull metrics-server image
         # Pre-pull the image so the preload step below can kind-load it and

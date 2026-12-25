@@ -1,5 +1,5 @@
-# Keep CALICO_VERSION current in both files that pin it, scripts/ci/pins.env
-# and the root Makefile. Version-only: Calico is referenced as a manifest URL
+# Keep CALICO_VERSION current in the three files that pin it: scripts/ci/pins.env,
+# the root Makefile, and the fallback in kind-with-registry.sh. Version-only: Calico is referenced as a manifest URL
 # built from the version. A bump can outrun the Kubernetes version the e2e
 # cluster pins (KIND_NODE_IMAGE), so the calico e2e lane must pass on the PR
 # before merge: docs/development/dependency-updates.md
@@ -54,4 +54,13 @@ targets:
     spec:
       file: Makefile
       matchpattern: '(CALICO_VERSION \?= )v\d+\.\d+\.\d+'
+      replacepattern: '${1}{{ source "calicoVersion" }}'
+  kindFallback:
+    name: 'CALICO_VERSION fallback in scripts/e2e/kind-with-registry.sh'
+    kind: file
+    disablesourceinput: true
+    scmid: workflow
+    spec:
+      file: scripts/e2e/kind-with-registry.sh
+      matchpattern: '(CALICO_VERSION:-)v\d+\.\d+\.\d+'
       replacepattern: '${1}{{ source "calicoVersion" }}'

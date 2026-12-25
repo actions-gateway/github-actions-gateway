@@ -1,0 +1,66 @@
+# Keep the metrics-server release the e2e suite installs current in
+# scripts/ci/pins.env, the suite itself, and the dogfood mirror probe.
+# Version-only: it is referenced as a manifest URL. The semver filter skips the
+# repository's Helm chart releases. The e2e lanes run in the merge queue, not
+# on the PR: docs/development/dependency-updates.md
+name: 'Bump metrics-server (e2e) version'
+
+scms:
+  workflow:
+    kind: github
+    spec:
+      owner: '{{ requiredEnv "UPDATECLI_OWNER" }}'
+      repository: '{{ requiredEnv "UPDATECLI_REPO" }}'
+      branch: main
+      username: '{{ requiredEnv "UPDATECLI_ACTOR" }}'
+      token: '{{ requiredEnv "UPDATECLI_GITHUB_TOKEN" }}'
+      user: 'github-actions[bot]'
+      email: '41898282+github-actions[bot]@users.noreply.github.com'
+
+actions:
+  pr:
+    kind: github/pullrequest
+    scmid: workflow
+    spec:
+      labels:
+        - dependencies
+
+sources:
+  metricsServerVersion:
+    name: 'Latest metrics-server release tag'
+    kind: githubrelease
+    spec:
+      owner: kubernetes-sigs
+      repository: metrics-server
+      token: '{{ requiredEnv "UPDATECLI_GITHUB_TOKEN" }}'
+      versionfilter:
+        kind: semver
+
+targets:
+  pins:
+    name: 'METRICSSERVER_VERSION in scripts/ci/pins.env'
+    kind: file
+    disablesourceinput: true
+    scmid: workflow
+    spec:
+      file: scripts/ci/pins.env
+      matchpattern: '(METRICSSERVER_VERSION=)v\d+\.\d+\.\d+'
+      replacepattern: '${1}{{ source "metricsServerVersion" }}'
+  suite:
+    name: 'metricsServerVersion in cmd/gmc/test/e2e/e2e_suite_test.go'
+    kind: file
+    disablesourceinput: true
+    scmid: workflow
+    spec:
+      file: cmd/gmc/test/e2e/e2e_suite_test.go
+      matchpattern: '(metricsServerVersion = ")v\d+\.\d+\.\d+'
+      replacepattern: '${1}{{ source "metricsServerVersion" }}'
+  mirrorProbe:
+    name: 'the metrics-server probe in scripts/dogfood/e2e-mirror-validate.sh'
+    kind: file
+    disablesourceinput: true
+    scmid: workflow
+    spec:
+      file: scripts/dogfood/e2e-mirror-validate.sh
+      matchpattern: '(metrics-server/metrics-server )v\d+\.\d+\.\d+'
+      replacepattern: '${1}{{ source "metricsServerVersion" }}'

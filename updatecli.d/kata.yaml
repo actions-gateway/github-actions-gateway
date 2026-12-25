@@ -1,0 +1,74 @@
+# Keep the kata-deploy chart version current where the dogfood cluster installs
+# it and where the docs tell an operator to. No auto-merge: no CI lane runs
+# Kata, so a bump needs a dogfood Kata run before merge:
+# docs/development/dependency-updates.md
+name: 'Bump Kata Containers (kata-deploy) version'
+
+scms:
+  workflow:
+    kind: github
+    spec:
+      owner: '{{ requiredEnv "UPDATECLI_OWNER" }}'
+      repository: '{{ requiredEnv "UPDATECLI_REPO" }}'
+      branch: main
+      username: '{{ requiredEnv "UPDATECLI_ACTOR" }}'
+      token: '{{ requiredEnv "UPDATECLI_GITHUB_TOKEN" }}'
+      user: 'github-actions[bot]'
+      email: '41898282+github-actions[bot]@users.noreply.github.com'
+
+actions:
+  pr:
+    kind: github/pullrequest
+    scmid: workflow
+    spec:
+      labels:
+        - dependencies
+
+sources:
+  kataVersion:
+    name: 'Latest Kata Containers release tag'
+    kind: githubrelease
+    spec:
+      owner: kata-containers
+      repository: kata-containers
+      token: '{{ requiredEnv "UPDATECLI_GITHUB_TOKEN" }}'
+      versionfilter:
+        kind: semver
+
+targets:
+  installer:
+    name: 'KATA_VERSION in scripts/dogfood/lib/kata.sh'
+    kind: file
+    disablesourceinput: true
+    scmid: workflow
+    spec:
+      file: scripts/dogfood/lib/kata.sh
+      matchpattern: '(KATA_VERSION:-)\d+\.\d+\.\d+'
+      replacepattern: '${1}{{ source "kataVersion" }}'
+  values:
+    name: 'the kata-deploy --version in deploy/kata-ci/kata-values.yaml'
+    kind: file
+    disablesourceinput: true
+    scmid: workflow
+    spec:
+      file: deploy/kata-ci/kata-values.yaml
+      matchpattern: '(--version )\d+\.\d+\.\d+( -n kube-system)'
+      replacepattern: '${1}{{ source "kataVersion" }}${2}'
+  readme:
+    name: 'the kata-deploy --version in deploy/kata-ci/README.md'
+    kind: file
+    disablesourceinput: true
+    scmid: workflow
+    spec:
+      file: deploy/kata-ci/README.md
+      matchpattern: '(--version )\d+\.\d+\.\d+( -n kube-system)'
+      replacepattern: '${1}{{ source "kataVersion" }}${2}'
+  operatorDoc:
+    name: 'the kata-deploy --version in docs/operations/kata-dind-workloads.md'
+    kind: file
+    disablesourceinput: true
+    scmid: workflow
+    spec:
+      file: docs/operations/kata-dind-workloads.md
+      matchpattern: '(--version )\d+\.\d+\.\d+( -n kube-system)'
+      replacepattern: '${1}{{ source "kataVersion" }}${2}'

@@ -3669,8 +3669,8 @@ A changed fingerprint therefore means the observation says nothing about the pol
 Calico programs its rules into the kernel, so they survive a calico-node restart, and the fingerprint is informational there.
 
 **Curl test image.** The connectivity, isolation, and metrics specs run a `curlimages/curl` pod.
-It defaults to the upstream Docker Hub ref (`curlimages/curl:8.10.1`), which is fine locally.
-CI sets `E2E_CURL_IMAGE` to a local-registry mirror (`127.0.0.1:5000/curlimages/curl:8.10.1`, populated by the workflow's mirror step) so the kind nodes never pull from Docker Hub — anonymous Hub rate limits (HTTP 429) were starving these pods and flaking three specs.
+It defaults to the pinned upstream Docker Hub ref, which is fine locally.
+CI sets `E2E_CURL_IMAGE` to a local-registry mirror (`127.0.0.1:5000/curlimages/curl`, populated by the workflow's mirror step) so the kind nodes never pull from Docker Hub — anonymous Hub rate limits (HTTP 429) were starving these pods and flaking three specs.
 
 **Test labels and the `multi-node` suite.** Three Ginkgo labels annotate the suite.
 CI runs the **full** suite — `make e2e` with no `SUITE`, so no `--label-filter` — on the default 2-worker cluster (`test/kind-config-2worker.yaml`), so every labelled spec runs in CI:
@@ -4443,7 +4443,7 @@ Calico applies from its own retried temp-file fetch (`install_calico`), so it do
 The metrics-server key carries an `-m2` generation for a different reason: its entry predated the tar's rename to `images.tar`, so it restored, failed the script's hit predicate and re-pulled on every run (Q1138).
 Calico keeps its original key, because its skewed entry was evicted and rewritten by the current script.
 
-The pinned versions live in the workflow env (`E2E_CURL_UPSTREAM`, `CERTMANAGER_VERSION`, `METRICSSERVER_VERSION`) and in `scripts/ci/pins.env` (`CALICO_VERSION`), and must be kept in sync with their source of truth (`CERTMANAGER_VERSION` in `cmd/gmc/Makefile`, `metricsServerVersion` in `cmd/gmc/test/e2e/e2e_suite_test.go`, `CALICO_VERSION` in the root `Makefile`) — bump together.
+The pinned versions live in `scripts/ci/pins.env` (`E2E_CURL_UPSTREAM_IMAGE`, `CERTMANAGER_VERSION`, `METRICSSERVER_VERSION`, `CALICO_VERSION`), and must agree with the copies local runs read (the suite's image defaults, `CERTMANAGER_VERSION` in `cmd/gmc/Makefile`, `metricsServerVersion` in `cmd/gmc/test/e2e/e2e_suite_test.go`, `CALICO_VERSION` in the root `Makefile`); [updatecli](dependency-updates.md) bumps each set together.
 The first-party images (`gmc`/`agc`/`proxy`/`fakegithub`/`worker`) are built and pushed to the local registry by the bake step, whose buildx `GHA_CACHE` exports and restores the shared `deps` layer through the `scope=images` Actions cache.
 Both halves are measured (2026-08-25): run 32805101179 wrote the scope, emitting an `exporting to GitHub Actions Cache` vertex for all six targets, and run 32806162619 restored it, with all six `[<target> deps 15/15] RUN` vertices reporting `CACHED` in place of the ~99 s compile the cold run does.
 Grade a restore on the `[<target> deps 15/15] RUN` vertex rather than on a `CACHED` count: the bake shows 73 cached vertices even with the cache cold, because six targets in one buildkit invocation share `deps` intra-bake.
