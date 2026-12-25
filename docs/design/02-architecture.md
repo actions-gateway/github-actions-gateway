@@ -148,7 +148,7 @@ See [§5.3](05-security.md#53-security-profiles-and-the-privileged-opt-in).
 ### Design choice: the GMC caches only the objects it creates
 
 A `controller-runtime` manager caches every object in the cluster of any kind it reads.
-For the kinds the GMC creates, that is every team's Deployments, Services, ServiceAccounts, bindings, NetworkPolicies, HPAs and PDBs, and it outgrows the default memory limit in a shared cluster of a few hundred namespaces ([measurements](../operations/install.md#size-the-gmcs-memory)).
+For the kinds the GMC creates, that is every team's Deployments, Services, ServiceAccounts, bindings, NetworkPolicies, HPAs and PDBs, and it outgrows the default memory limit in a shared cluster of a few hundred namespaces ([measurements](../operations/troubleshooting.md#gmc-killed-for-memory-on-a-cluster-with-many-namespaces)).
 So the manager's cache selects those eight kinds by `app.kubernetes.io/managed-by: actions-gateway-gmc`, which every builder stamps (`ManagedChildCacheByObject`).
 
 **A selector alone would break reconciles.** A child without the label, because someone removed it, is invisible to a cached read: `CreateOrPatch` would try to create it and fail with `AlreadyExists` on every pass.
