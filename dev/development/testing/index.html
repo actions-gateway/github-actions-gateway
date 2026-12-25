@@ -4469,6 +4469,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#what-runs-on-main" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What runs on main
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#pinned-tool-installs-always-via-download-verifiedsh" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5932,7 +5943,7 @@ Its classification rules are asserted by the package's own tests against a fixtu
 <p><code>make path-filters-check</code> (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/ci/check-path-filters.sh"><code>scripts/ci/check-path-filters.sh</code></a>) reconciles the hand-maintained <code>dorny/paths-filter</code> lists in <code>.github/workflows/</code> with what the repo actually contains.
 It exists because a filter that omits a directory makes its gate report green <strong>by skipping</strong> — the worst kind of false negative, since nothing is red and <code>main</code> ends up green on evidence it never gathered.
 That is not hypothetical: <code>api/</code> and <code>scaleset/</code> were absent from the integration, e2e, and security filters, so changes confined to either module merged without ever meeting envtest, e2e, <code>govulncheck</code>, or trivy (Q400, fixed by hand; this gate is the recurrence guard — Q429).</p>
-<p>Seven assertions, cheapest first:</p>
+<p>Nine assertions, cheapest first:</p>
 <ol>
 <li><strong>Registry completeness.</strong> Every filter in every <code>filters:</code> block is listed in the script as either <code>WORKSPACE_FILTERS</code> (must cover the whole workspace) or <code>NARROW_FILTERS</code> (scoped to one gate's inputs, with the reason inline).
    A new workflow, or a new filter in an existing one, fails until someone classifies it — so the hole cannot reopen in a new shape.
@@ -5953,6 +5964,9 @@ That is not hypothetical: <code>api/</code> and <code>scaleset/</code> were abse
    A module's own <code>&lt;module&gt;/**</code> pattern matches the link and never the file behind it, so an edit confined to the target skips the test that reads it.
    <a href="#the-out-of-module-test-read-gate">The out-of-module test read gate</a> makes a symlink the only way a cached test reaches such a file, which is what makes the links a complete list.
    Tests that find the repo root at runtime (that gate's <code>UNCACHED</code> map) are outside it.</li>
+<li><strong>Runs on main.</strong> Every workflow with a push leg to <code>main</code> is in <code>CACHE_WRITERS</code> or <code>MAIN_PUSH</code>, the second with what only that leg does, so a new one cannot quietly re-run what the merge queue just tested.</li>
+<li><strong>Cache-key coverage.</strong> Each <code>CACHE_WRITERS</code> push list names every file its <code>hashFiles</code> calls read, plus the workflow itself, or a new key would never get an entry on <code>main</code>.
+   It reads <code>hashFiles</code> only: a key built from a version in <code>env:</code> is covered by the workflow file, and one built from <code>scripts/ci/pins.env</code> needs that file listed by hand.</li>
 </ol>
 <p><strong>So adding a workspace module now fails the gate instead of slipping through</strong> — but the gate only knows about <em>whole-workspace</em> coverage.
 Judgement is still yours for the narrow filters: when you add a module, ask what each gate actually compiles, scans, or bakes, and remember the same applies to a gate that names files individually (<code>manifest-validate.sh</code>'s <code>standalone_manifests</code> — adding a path there means adding its directory to the filter).
@@ -6011,14 +6025,9 @@ The assertion was verified by injecting <code>'cmd/**.go'</code> into a real fil
 <p>Some workflows express one scoping decision <strong>twice</strong>, in two places that do not share one list today.
 <strong>Drift between the two is invisible on a PR</strong>: one side keeps classifying correctly, the other silently stops running its leg, and a leg that does not run leaves nothing red to notice.
 Every pair lives in one registry, <code>TWICE_WRITTEN</code> in <code>check-path-filters.sh</code>, and assertion 4 compares each as sorted sets.
-Three shapes are registered today:</p>
+Two shapes are registered today:</p>
 <ul>
-<li><strong>A push trigger and a <code>changes</code> filter</strong> — <code>doc-links.yml</code>, <code>e2e-calico.yml</code>, <code>plan-hygiene.yml</code>, <code>status-lint.yml</code>.
-  The PR leg triggers on every <code>pull_request</code> with no path filter, so its <code>gate</code> job always reports its required check, and is scoped by the <code>changes</code> filter; the post-merge leg is scoped by <code>on.push.paths</code>.
-  Q571 shipped this regression and merged green: it rewrote <code>e2e-calico.yml</code>'s filter to <code>scripts/{e2e,fetch,lib}/**</code> and left the push list naming the two now-moved files it had always enumerated.</li>
-<li><strong>A <code>pull_request</code> trigger and a push trigger</strong> — <code>dockerfile-lint.yml</code>, <code>endpoint-parity.yml</code>, <code>metric-reference.yml</code>, <code>event-runbook.yml</code>, <code>rung-order.yml</code>.
-  Both legs are scoped by their own <code>paths:</code> list.
-  Ungated until Q574, by which time the shape had grown from one workflow to five; all five pairs agreed when the gate landed.</li>
+<li><strong>A <code>pull_request</code> trigger and a push trigger</strong> — <code>dockerfile-lint.yml</code>, whose legs are each scoped by their own <code>paths:</code> list.</li>
 <li><strong>Two lanes over one reusable workflow</strong> — <code>e2e-test.yml</code>'s <code>e2e</code> filter and <code>e2e-calico.yml</code>'s <code>calico</code>, compared only under <code>scripts/</code>, since the rest of each filter is what makes the Calico lane narrower.
   Both call <code>e2e-reusable.yml</code>, yet they disagreed by roughly 60× about which scripts it runs: the Calico lane named two of the six the reusable workflow invokes directly, so a <code>free-runner-disk.sh</code> change skipped the lane that exercises it (Q571).
   This is the one pair assertion 5 cannot discover, because it spans two workflows, so it is registered by hand.</li>
@@ -6028,9 +6037,9 @@ Three shapes are registered today:</p>
 The anchor removes the duplicate rather than gating it, which is why that workflow has no <code>TWICE_WRITTEN</code> entry.
 The key it adds is itself a filter, registered in <code>NARROW_FILTERS</code>, and no job reads its output.
 <code>devtools/ci/pathfilters</code> resolves the alias the same way, so every assertion sees each arm's full list.</p>
-<p>The trigger-and-filter shape cannot use one, because the filter is a string inside the workflow and the trigger list is not, and two workflows share nothing.
+<p>Two workflows share nothing, so that pair cannot use one.
 A <code>pull_request</code> and a push list are both workflow YAML, so an anchor there turns on GitHub's own workflow parser accepting one.
-GitHub's changelog says it does from 2025-09-18, but no run here has exercised it, so those pairs stay duplicated and gated until <a href="../../queue/Q1148/">Q1148</a> measures it.</p>
+GitHub's changelog says it does from 2025-09-18, but no run here has exercised it, so that pair stays duplicated and gated until <a href="../../queue/Q1148/">Q1148</a> measures it.</p>
 <h4 id="scripts-is-grouped-by-blast-radius"><code>scripts/</code> is grouped by blast radius<a class="headerlink" href="#scripts-is-grouped-by-blast-radius" title="Permanent link">&para;</a></h4>
 <p>The other half of keeping these filters honest is where a script lives.
 <code>scripts/</code> has no top-level files: every script sits in a subdirectory named for the gate that consumes it — <code>e2e/</code>, <code>go/</code>, <code>docs/</code>, <code>security/</code>, <code>manifest/</code>, <code>release/</code>, <code>ci/</code>, <code>fetch/</code>, <code>agent/</code>, <code>dev/</code>, plus the pre-existing <code>dogfood/</code>, <code>lib/</code> and <code>updatecli/</code>.
@@ -6236,7 +6245,7 @@ Q953 is the detector.</p>
 <p><code>make claude-usage-test</code> (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/agent/claude-usage-test.sh"><code>scripts/agent/claude-usage-test.sh</code></a>) runs the Python unit tests in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/claude-usage/README.md"><code>claude-usage/</code></a> — the only tests in the repo that aren't Go or bash.
 That module is the committed record of the project's Claude Code usage, and for days whose session transcripts have since been archived its CSVs are the <strong>only</strong> surviving copy, so <code>compute_metrics.py</code>'s merge rule (never revise a recorded day downward, never collapse two machines' shares of one day) is load-bearing.
 <code>test_compute_metrics.py</code> pins it, but the module matched no <code>dorny/paths-filter</code> list — it is neither Go code nor a shell script — so the suite ran only when someone remembered to run it by hand, and PR #841 shipped a model-mapping fix that no gate would have caught (Q437).</p>
-<p>Wired into <code>make check</code> and the <code>claude-usage-test</code> job in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/unit-test.yml"><code>unit-test.yml</code></a>, gated on a <code>claude_usage</code> filter (<code>claude-usage/**</code>, the gate script, the <code>Makefile</code>, the workflow).
+<p>Wired into <code>make check</code> and the <code>claude-usage-test</code> job in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/unit-test.yml"><code>unit-test.yml</code></a>, with no path filter, because the suite also classifies every tracked file and a new page anywhere can fail it.
 The suite is stdlib-only — no venv, no <code>pip install</code>; that is only needed for <code>make_charts.py</code>'s matplotlib/numpy — so the job is a checkout, <code>setup-python</code>, and one <code>make</code> target, in seconds.</p>
 <p>It <strong>byte-compiles the module first</strong> (<code>python3 -m compileall</code>, venvs and stale caches excluded).
 That is the only coverage <code>make_charts.py</code> gets: it has no tests of its own and imports matplotlib/numpy, so nothing else parses it and a syntax error in it would reach <code>main</code> untouched.
@@ -8376,7 +8385,7 @@ That class is exempt, like the node addresses, because narrowing the peer ANDs a
 <h2 id="ci-workflows-and-scripts">CI workflows and scripts<a class="headerlink" href="#ci-workflows-and-scripts" title="Permanent link">&para;</a></h2>
 <p>CI must use the same commands as <a href="#running-tests">Running tests</a> above — per-module invocations or the explicit multi-module patterns <code>scripts/go/go-test.sh</code> builds; never <code>go test ./...</code> from the repo root, which does not work with the Go workspace layout.</p>
 <h3 id="a-new-job-costs-a-runner-not-only-its-run-time">A new job costs a runner, not only its run time<a class="headerlink" href="#a-new-job-costs-a-runner-not-only-its-run-time" title="Permanent link">&para;</a></h3>
-<p>The organisation is on GitHub's free plan, so every PR, merge-queue entry and push to <code>main</code> shares one pool of hosted runners, and on busy days CI time goes mostly to waiting for one.
+<p>The organisation is on GitHub's free plan, so every PR, merge-queue entry and run on <code>main</code> shares one pool of hosted runners, and on busy days CI time goes mostly to waiting for one.
 Measured 2026-11-29 between 19:04Z and 22:00Z: 20 jobs were running for 33% of the time anything was, jobs waited 4.0 to 4.8 times longer than they ran in PR and merge-queue runs, and each commit started 66 to 70 jobs, 77% of them under a minute.
 Short spells at 25 to 28 running jobs are unexplained.
 So before adding a job, prefer a step in an existing one, since a 20-second check in its own job also pays a runner wait and a checkout.</p>
@@ -8459,6 +8468,53 @@ The times are one cold and one restored run each, 2026-12-24, over the same Go s
 </ul>
 <p><code>publish.yml</code> restores none of this: <a href="../../operations/release/">a release builds every layer from source</a>.</p>
 <p>Read the total with <code>gh api repos/{owner}/{repo}/actions/cache/usage</code>, and list entries with <code>gh cache list --limit 1000</code>, because its default of 30 truncates silently.</p>
+<h3 id="what-runs-on-main">What runs on main<a class="headerlink" href="#what-runs-on-main" title="Permanent link">&para;</a></h3>
+<p><strong>A merge does not re-run the suite.</strong> The merge queue tests the exact commit that lands, so a second run on <code>main</code> would repeat it on the same 20 runners the next pull request is waiting for.
+Measured 2026-11-29: 11 of 12 commits pushed to <code>main</code> had the SHA of a merge-queue run, and their push runs took 961 runner-minutes.
+Nothing reaches <code>main</code> around the queue: both rulesets on it have no bypass actors, and one requires the merge queue (read 2026-12-24).</p>
+<p>A push to <code>main</code> still starts these:</p>
+<table>
+<thead>
+<tr>
+<th>Workflow</th>
+<th>Why the queue cannot do it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>unit-test</code>, <code>integration-test</code>, <code>e2e-test</code>, <code>e2e-calico</code>, <code>manifest-validate</code></td>
+<td>Write <a href="#the-actions-cache-budget">the caches</a> other refs restore, so they start only when a cache key's input changes</td>
+</tr>
+<tr>
+<td><code>pages</code></td>
+<td>Publishes the <code>dev</code> docs</td>
+</tr>
+<tr>
+<td><code>release-freeze-watch</code></td>
+<td>Asks whether <code>main</code> moved past the release candidate</td>
+</tr>
+<tr>
+<td><code>dependabot-rebase-stale</code></td>
+<td><code>main</code> moving is what makes a Dependabot pull request stale</td>
+</tr>
+<tr>
+<td><code>dockerfile-lint</code></td>
+<td>Has no merge-queue leg</td>
+</tr>
+</tbody>
+</table>
+<p><a href="#the-path-filter-gate">Assertions 8 and 9 of the path-filter gate</a> hold that list: a new push leg fails until it is registered.
+<code>security-scan</code> also runs daily on a schedule, which is how an advisory published between merges is caught.</p>
+<p>Three habits change with it:</p>
+<ul>
+<li><strong>Look for a commit's verdict by SHA, not on the <code>main</code> branch.</strong> The queue's checks stay attached to the commit after it lands; <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/release/check-gates-green.sh"><code>check-gates-green.sh</code></a> reads them that way.</li>
+<li><strong>Look for flakes in the queue's runs</strong>, with <a href="../maintaining-backlog/#retiring-a-flake-watch-row">the soak count</a> taken there too.</li>
+<li><strong>An evicted cache is refilled by a dispatch</strong>: <code>gh workflow run &lt;workflow&gt;.yml --ref main</code>.
+  <code>manifest-validate</code> takes no dispatch, so its schema cache comes back when that workflow file next changes, and until then each ref downloads its own.</li>
+</ul>
+<p><strong>A path filter that misses an input has no backstop on <code>main</code> any more.</strong> The push runs ignored the filters, so a wrongly skipped test used to surface there after the merge.
+In the three months to 2026-12-24 that found one hole, <code>claude-usage-test</code>, which has run unfiltered since.
+<a href="#the-path-filter-gate">Assertion 7</a> covers inputs behind a symlink, and <a href="../../queue/Q948/">Q948</a> tracks the rest.</p>
 <h3 id="pinned-tool-installs-always-via-download-verifiedsh">Pinned tool installs: always via <code>download-verified.sh</code><a class="headerlink" href="#pinned-tool-installs-always-via-download-verifiedsh" title="Permanent link">&para;</a></h3>
 <p>Every CI step that installs a pinned third-party binary — kind (<code>e2e-reusable.yml</code>, <code>autoscaler-drift.yml</code>), shellcheck (<code>unit-test.yml</code>), kubeconform (<code>manifest-validate.yml</code>), polaris and syft (<code>security-scan.yml</code>, <code>publish.yml</code>) — and the local <code>$(COSIGN)</code> rule fetch it through <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/fetch/download-verified.sh"><code>scripts/fetch/download-verified.sh</code></a> (<code>&lt;url&gt; &lt;sha256&gt; &lt;output-path&gt;</code>).
 Do not hand-roll <code>curl</code> + <code>sha256sum -c</code> in a new step; use the script, and keep the version and its digest pinned side by side in the workflow <code>env:</code> block.</p>
@@ -8693,8 +8749,8 @@ That scope has one writer and seven readers: the bake itself on the next run, an
 Actions caches are scoped to the writing <strong>ref</strong>, and a run may read only its own scope, its base branch's when it is a pull request, and the default branch's.
 That is narrower than "branch-scoped" in the way that matters here: a <code>pull_request</code> run's ref is <code>refs/pull/&lt;n&gt;/merge</code>, so it cannot read a scope written by a <code>workflow_dispatch</code> on the same PR's branch ref, and neither can a sibling branch.
 Measured 2026-08-25 on both sides: a shard on a sibling branch missed 48 s after the index landed with byte-identical <code>deps</code> inputs, and PR 1697's own shards still compiled <code>deps</code> in 81.5 s while 65 buildx entries sat on its branch ref.
-So the shards go warm only once a <code>push</code> to main has written the scope, which <code>e2e-test.yml</code> does, since its <code>e2e</code> job runs on <code>push</code> to <code>main</code> as well as in the merge queue.
-<strong>Watch the size.</strong> The exported scope was 1.40 GiB across 80 entries on 2026-08-25 and 5.3 GB across 168 on 2026-12-24, because every code merge writes its own first-party layers beside the ones before.
+So the shards go warm only once a run on <code>main</code> has written the scope, which <code>e2e-test.yml</code> does <a href="#what-runs-on-main">when a dependency or the bake changes</a>.
+<strong>Watch the size.</strong> The exported scope was 1.40 GiB across 80 entries on 2026-08-25 and 5.3 GB across 168 on 2026-12-24, because every code merge wrote its own first-party layers beside the ones before.
 Only <code>main</code> writes it, for the reason <a href="#the-actions-cache-budget">the cache budget</a> gives, and an eviction there surfaces as a registry-pull flake attributed to the registry rather than as a cache miss.
 Re-check the total if e2e pull flakes rise.</p>
 <p>All of this runner-side caching is <strong>hosted-lane-only</strong>: on a self-hosted runner the <code>actions/cache</code> steps, the bake's <code>GHA_CACHE</code>, and <code>azure/setup-helm</code> are skipped (<code>runner.environment</code> gates in <code>e2e-reusable.yml</code>), because Q408's egress inventory counted the Actions cache data plane and <code>get.helm.sh</code> as job-time egress outside GitHub.
@@ -8827,7 +8883,7 @@ The check passes if either adoption or a successful fetch's save supplies the ow
   <code>egressEnforcingCNI()</code>'s call sites are the authoritative list; grep them rather than trusting this sentence.
   No per-lane spec selection is needed — the suite's runtime <code>egressEnforcingCNI()</code> self-skip does the routing.</li>
 </ul>
-<p><strong>When it runs:</strong> <strong>at merge-queue time (and on push to main) only when the diff touches NetworkPolicy/proxy code</strong> — the GMC (<code>cmd/gmc/**</code>, which generates the tenant + manager policies and the proxy), the egress proxy (<code>cmd/proxy/**</code>), the chart's policy templates (<code>charts/actions-gateway/**</code>), or the CNI/cluster plumbing (<code>scripts/e2e/**</code>, <code>scripts/fetch/**</code>, <code>scripts/lib/**</code>, <code>Makefile</code>, the two e2e workflows — the script groups held identical to <code>e2e-test.yml</code>'s by <a href="#the-path-filter-gate">assertion 4</a> of the path-filter gate).
+<p><strong>When it runs:</strong> <strong>at merge-queue time, only when the diff touches NetworkPolicy/proxy code</strong> — the GMC (<code>cmd/gmc/**</code>, which generates the tenant + manager policies and the proxy), the egress proxy (<code>cmd/proxy/**</code>), the chart's policy templates (<code>charts/actions-gateway/**</code>), or the CNI/cluster plumbing (<code>scripts/e2e/**</code>, <code>scripts/fetch/**</code>, <code>scripts/lib/**</code>, <code>Makefile</code>, the two e2e workflows — the script groups held identical to <code>e2e-test.yml</code>'s by <a href="#the-path-filter-gate">assertion 4</a> of the path-filter gate).
   Queue entries that cannot regress enforcement skip this lane entirely and pay no Calico cost.
   The path filter is the <em>sole</em> automatic gate (there is no nightly catch-all), so it deliberately errs toward the components that produce or police the enforced traffic.
   <strong>Trigger it manually</strong> any time from the Actions tab → <em>e2e (calico)</em> → <em>Run workflow</em> (<code>workflow_dispatch</code>).</p>
@@ -8848,7 +8904,7 @@ The check passes if either adoption or a successful fetch's save supplies the ow
   One more fill of the pods' limit comes from a pod with a 256Mi request whose hog holds nothing itself and starts a child for each 4 MiB (<code>HOG_SPLIT_MIB</code>), so that no process of it outscores a container with a smaller request; the test requires neither of the agent's containers to have restarted and the fill's kill to read <code>PodsLimit</code>.
   It fails with <code>agent.priorityClassName=""</code>: both containers restart and the kill reads <code>LogPodsLimit</code>.</li>
 </ul>
-<p><strong>When it runs:</strong> at merge-queue time, on push to main, and on dispatch, when the diff touches the reporter's module, chart, image stage or the script; <code>e2e-gate</code> requires it, so a skip passes and a failure blocks.
+<p><strong>When it runs:</strong> on dispatch, and at merge-queue time when the diff touches the reporter's module, chart, image stage or the script; <code>e2e-gate</code> requires it, so a skip passes and a failure blocks.
   It is hosted only, since it fills a worker's memory limits.
   Locally it took 2 minutes with Docker's build cache warm (2026-11-26), and it deletes its cluster however it ends; <code>OOM_E2E_KEEP=1</code> keeps it.</p>
 <h3 id="the-dockerfile-lint-gate">The Dockerfile-lint gate<a class="headerlink" href="#the-dockerfile-lint-gate" title="Permanent link">&para;</a></h3>
@@ -8857,7 +8913,7 @@ The failure threshold is <code>style</code> — the strictest level, which both 
 It is its own lightweight workflow (like <code>doc-links.yml</code> and <code>status-lint.yml</code>), so a Dockerfile-only change does not trigger the Go suite.
 There is no local <code>make</code> target; reproduce a run with <code>docker run --rm -i hadolint/hadolint hadolint --failure-threshold style - &lt; Dockerfile</code>.</p>
 <h2 id="security-scanning">Security scanning<a class="headerlink" href="#security-scanning" title="Permanent link">&para;</a></h2>
-<p>The <code>security-scan.yml</code> workflow runs three gates on every PR (and on push to <code>main</code>), independent of the unit/integration/e2e suites — two supply-chain scans plus a Kubernetes posture scan.
+<p>The <code>security-scan.yml</code> workflow runs three gates on every PR, in the merge queue and daily on <code>main</code>, independent of the unit/integration/e2e suites — two supply-chain scans plus a Kubernetes posture scan.
 All three have local equivalents so you can reproduce a CI verdict before pushing.</p>
 <p>It also runs daily against <code>main</code> (05:31 UTC, or on demand with <code>workflow_dispatch</code>), because govulncheck and trivy read advisory databases that change without a commit.
 A newly published advisory turns <code>main</code> red with no merge to trip it, so every PR that runs the scan fails the same way until a standalone fix lands.

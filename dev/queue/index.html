@@ -3396,14 +3396,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>Most of the time a PR or merge-queue entry spends in CI is spent waiting for a hosted runner, not running a check, so fewer jobs per commit …</td>
 </tr>
 <tr>
-<td><a href="Q1445/">Q1445</a></td>
-<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/unit-test.yml">Push to main re-runs every workflow on the commit the queue just tested</a></td>
-<td><code>speed</code> <code>ci</code></td>
-<td>🔲</td>
-<td>S</td>
-<td>Every merge re-runs the full suite on <code>main</code> against the exact commit the merge queue validated minutes earlier, and those runs compete for …</td>
-</tr>
-<tr>
 <td><a href="Q1447/">Q1447</a></td>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/docs/check-render-overflow.py">render-overflow-check measures 540 pages one at a time</a></td>
 <td><code>speed</code> <code>ci</code> <code>docs</code></td>

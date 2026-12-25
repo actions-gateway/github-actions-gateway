@@ -3550,7 +3550,7 @@ Retiring per the ledger rules below needs no exception: the ledger entry clears 
 <p>Flake watch must not grow without bound — a row whose recurrence-memory has decayed to ~zero still costs a live-table scan every grooming pass and a slice of context budget, for no signal.
 Retire a row when <strong>either</strong> holds (never automatically; retirement is always a judgement someone records):</p>
 <ul>
-<li><strong>Soaked</strong> — the covering spec has passed its <strong>blast-radius run threshold</strong> on <code>main</code> since the fix merged (table below), with no recurrence (any recurrence bounces the row back to the Queue, so "since the fix" passes are necessarily consecutive); <strong>or</strong></li>
+<li><strong>Soaked</strong> — the covering spec has passed its <strong>blast-radius run threshold</strong> in the merge queue since the fix merged (table below), with no recurrence (any recurrence bounces the row back to the Queue, so "since the fix" passes are necessarily consecutive); <strong>or</strong></li>
 <li><strong>Obsolete</strong> — the flaky test or the mitigated code path no longer exists or was materially rewritten, so the old memory can no longer map to today's code (auto-retire regardless of age).</li>
 </ul>
 <p>The two are an <strong>or</strong>, not an <strong>and</strong>: a stable test that simply keeps passing graduates via <em>soaked</em>; a deleted/rewritten test graduates immediately via <em>obsolete</em>.
@@ -3566,11 +3566,11 @@ Requiring both would mean a row never retires while its test sits quietly passin
 <tbody>
 <tr>
 <td><strong>Infra / CI flake</strong> — a recurrence just costs a rerun (network / timing / disk / registry; e.g. kindnet, calico)</td>
-<td><strong>≥25</strong> passing <code>main</code> runs</td>
+<td><strong>≥25</strong> passing merge-queue runs</td>
 </tr>
 <tr>
 <td><strong>Correctness-guarding test</strong> — the spec asserts a product behavior, so a false retirement makes a future <em>real</em> red read as "known flake, rerun"</td>
-<td><strong>≥50</strong> passing <code>main</code> runs</td>
+<td><strong>≥50</strong> passing merge-queue runs</td>
 </tr>
 <tr>
 <td><strong>Could mask a data-loss or security regression</strong></td>
@@ -3582,10 +3582,15 @@ Requiring both would mean a row never retires while its test sits quietly passin
 Tune per flake — these are floors, not ceilings.</p>
 <p>Soak is counted in <strong>runs, not calendar days</strong>: what proves a flake dead is the spec being <em>exercised</em> green, and calendar time is only a proxy for that — one that breaks whenever merge velocity shifts or the spec is path-gated and runs rarely.
 Counting runs measures the thing directly and never needs re-tuning to velocity; the recurrences seen here (Q300, Q291) surfaced within a few dozen runs, inside even the lower threshold.
-Count green runs of the covering workflow since the fix's merge date:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>gh<span class="w"> </span>run<span class="w"> </span>list<span class="w"> </span>--workflow<span class="w"> </span>&lt;name&gt;.yml<span class="w"> </span>--branch<span class="w"> </span>main<span class="w"> </span>--status<span class="w"> </span>success<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">  </span>--created<span class="w"> </span><span class="s1">'&gt;=YYYY-MM-DD'</span><span class="w"> </span>--json<span class="w"> </span>databaseId<span class="w"> </span>--jq<span class="w"> </span><span class="s1">'length'</span>
+Count the merge-queue runs in which the covering <strong>job</strong> passed, since the fix's merge date:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">for</span><span class="w"> </span>id<span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="k">$(</span>gh<span class="w"> </span>run<span class="w"> </span>list<span class="w"> </span>--workflow<span class="w"> </span>&lt;name&gt;.yml<span class="w"> </span>--event<span class="w"> </span>merge_group<span class="w"> </span>--status<span class="w"> </span>success<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">    </span>--created<span class="w"> </span><span class="s1">'&gt;=YYYY-MM-DD'</span><span class="w"> </span>--limit<span class="w"> </span><span class="m">1000</span><span class="w"> </span>--json<span class="w"> </span>databaseId<span class="w"> </span>--jq<span class="w"> </span><span class="s1">'.[].databaseId'</span><span class="k">)</span><span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">  </span>gh<span class="w"> </span>run<span class="w"> </span>view<span class="w"> </span><span class="s2">"</span><span class="nv">$id</span><span class="s2">"</span><span class="w"> </span>--json<span class="w"> </span><span class="nb">jobs</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">    </span>--jq<span class="w"> </span><span class="s1">'.jobs[] | select(.name == "&lt;job&gt;" and .conclusion == "success") | .name'</span>
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="k">done</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>wc<span class="w"> </span>-l
 </code></pre></div>
+<p>Count the job and not the run, because a run whose heavy job was path-skipped still concludes <code>success</code>: on 2026-12-24 eight green <code>unit-test.yml</code> queue runs held three in which <code>unit-test</code> ran.
+The queue is where to look because <a href="../testing/#what-runs-on-main">a merge does not re-run the suite on <code>main</code></a>.</p>
 <p>A run that failed on an <em>unrelated</em> flake is excluded, so this undercounts slightly — conservative, which is what we want.
 One thing run-count can't see: a flake suspected to be <strong>time-correlated</strong> (nightly-load or API-rate-limit windows) should also sit through a few day/night cycles before graduating — judgment, not a fixed number.</p>
 <p>On retirement, <strong>move the row to <a href="../flake-watch-retired/">flake-watch-retired.md</a></strong> (a cold, greppable ledger) rather than deleting it.

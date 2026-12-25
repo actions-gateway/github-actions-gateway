@@ -2798,7 +2798,7 @@ What is lost is one status line per check on the PR's checks tab.
 Merging whole workflows would also drop <code>changes</code> and <code>gate</code> jobs, but it renames required checks in the <code>default-protect</code> ruleset, so it is a second step with a ruleset edit, not part of this one.</p>
 <p><strong>What must stay green:</strong> <code>scripts/ci/check-path-filters.sh</code> and the <code>gate-needs</code> check both read job structure and will need updating alongside, and every existing check must still be able to fail the gate it fails today.</p>
 <p><strong>How much it saves is unmeasured.</strong> Wait time is not linear in job count, so compare the per-commit wall time and summed queue wait over a day of runs before and after.
-<a href="../Q1445/">Q1445</a> removes about a fifth of the same load from the other side.</p>
+Merges no longer re-run the suite on <code>main</code>, which removes about a fifth of the same load from the other side.</p>
 <p><strong>Separate from the docs-job timeout rows.</strong> <a href="../Q1280/">Q1280</a> is a full-history checkout running past its job's timeout and <a href="../Q1286/">Q1286</a> is <code>release-links</code> outrunning its limit while provisioning the docs venv; both are about one job failing, and this row is about how many jobs each commit starts.
 A merged job's budget has to cover every step folded into it, so carry their checkout-retry and timeout sizing over rather than re-deriving them.</p>
 
