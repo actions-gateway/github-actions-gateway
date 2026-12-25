@@ -191,6 +191,9 @@ It does not see a version held in a Go constant, a workflow `with:` input, a `*_
   A close and reopen followed eleven minutes later and queued a second set of 13 runs that started immediately, so reopening is the costlier click rather than a broken one.
   It cannot say whether reopening *alone* would release a PR nobody has approved, because that one had already been approved when it happened.
   A stored App token would remove the hold; it is deliberately not used yet (one more secret to manage), matching the go-sync rationale.
+- **Run the e2e lanes before enqueueing a bump they consume.** That is cert-manager, metrics-server, Calico, kind, buildkit and the three test images.
+  The lanes skip on a PR and run in the merge queue, so a bad bump is otherwise found by an eviction.
+  Dispatch both on the bump branch: `gh workflow run e2e-test.yml --ref <branch>` and `gh workflow run e2e-calico.yml --ref <branch>`.
 - **Triage cadence.** updatecli is scheduled just after Dependabot so all dependency PRs land together and are reviewed in one weekly pass.
 - **A stale Go bump PR rebases itself, but never merge one by hand.** The vendor sync commit makes Dependabot disown the branch, so a Go bump PR left unmerged while `main` moves cannot self-rebase.
   It then strands either as a conflict, or as a cleanly mergeable PR that is permanently red, which happens where a required gate reads state that moves on its own: `release-pins-check` compares the install pins against the newest stable tag, so tagging a release reddens every branch based before it (Q1118).
