@@ -29,11 +29,19 @@ echo "syncing workspace build list (go work sync)..."
 go_retry_transient go work sync
 
 # Any drift means the committed module files are not in tidy-canonical form.
-if ! git diff --exit-code -- '**/go.mod' '**/go.sum' go.work go.work.sum; then
+drift=0
+git diff --exit-code -- '**/go.mod' '**/go.sum' go.work go.work.sum || drift=1
+# `git diff` does not see a file the flow created and nobody has added.
+untracked="$(git ls-files --others --exclude-standard -- '**/go.mod' '**/go.sum' go.work go.work.sum)"
+if [[ -n "$untracked" ]]; then
+	printf 'untracked: %s\n' "$untracked"
+	drift=1
+fi
+if ((drift)); then
 	echo "" >&2
 	echo "ERROR: a go.mod/go.sum/go.work.sum is not tidy (drift shown above)." >&2
 	echo "The committed module files differ from what the tidy flow produces." >&2
-	echo "Re-sync and commit: 'scripts/go/go-work-tidy.sh && go work sync'" >&2
+	echo "Re-sync and commit: 'make vendor-sync'" >&2
 	echo "(see docs/development/go-workspaces.md § Changing dependencies)." >&2
 	exit 1
 fi

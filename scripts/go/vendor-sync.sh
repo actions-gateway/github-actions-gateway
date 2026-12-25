@@ -13,11 +13,36 @@ shopt -s inherit_errexit
 
 repo_root="$(git rev-parse --show-toplevel)"
 cd "$repo_root"
+# shellcheck source=scripts/lib/common.sh
+source "$repo_root/scripts/lib/common.sh"
 
-echo "tidying workspace modules (scripts/go/go-work-tidy.sh)..."
-scripts/go/go-work-tidy.sh
-echo "syncing workspace build list (go work sync)..."
-go work sync
+# Every module file's path and content hash.
+module_files_state() {
+	local files
+	files="$(git_candidates go.work go.work.sum '*go.mod' '*go.sum' \
+		':(exclude,glob)**/vendor/**' | select_present_files)"
+	printf '%s\n' "$files"
+	git hash-object --stdin-paths <<<"$files"
+}
+
+# `go work sync` can raise a requirement in an already-tidied module and leave
+# its go.sum short of the /go.mod hash, which only another tidy adds. So repeat
+# the pair until a sync changes nothing that the tidy before it wrote.
+max_passes=5
+for ((pass = 1; ; pass++)); do
+	echo "tidying workspace modules (scripts/go/go-work-tidy.sh)..."
+	scripts/go/go-work-tidy.sh
+	tidied="$(module_files_state)"
+	echo "syncing workspace build list (go work sync)..."
+	go work sync
+	synced="$(module_files_state)"
+	[[ "$synced" != "$tidied" ]] || break
+	if ((pass == max_passes)); then
+		echo "ERROR: 'go work sync' still changes module files after $max_passes tidy-and-sync passes." >&2
+		echo "Read 'git diff' on go.mod and go.sum to see what keeps moving." >&2
+		exit 1
+	fi
+done
 echo "re-vendoring workspace (go work vendor)..."
 go work vendor
 echo "re-vendoring tools module (cd tools && go mod vendor)..."
