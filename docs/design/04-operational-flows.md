@@ -954,7 +954,12 @@ The read happens only for a completion that matches a record, never for an ordin
 A run's matches gather for 30 seconds and share one list and one ledger write, so a run costs a set at most one list in that time, of one request per 100 jobs over its attempts; past 1,000 jobs it costs one request and pairs nothing.
 Re-running 100 of a run's 200 legs, finished together, costs 4 requests and one write.
 The delay also lets a fast job's attempt finish listing.
-A restart loses the matches gathered in those 30 seconds, whose re-runs then count nothing; at most 1,024 wait at once.
+At most 1,024 wait at once.
+An AGC told to stop reads the lists at once instead, including for a match its listeners bring in as they shut down.
+It holds its exit until the ledger is written, for at most 25 seconds from the signal, which fits in controller-runtime's 30.
+What that saves is the ledger: a second failure lost there leaves the record naming the first attempt's runner, and no later attempt pairs with it.
+The counters it adds to are often not scraped again, and an Event it raises may not be written.
+A list read that early may not show a fast job yet, and then pairs nothing, as does a match that had gathered when the AGC is killed with no warning.
 
 A re-run of an attempt is attributed from what the same ledger says GAG re-ran of that attempt:
 
