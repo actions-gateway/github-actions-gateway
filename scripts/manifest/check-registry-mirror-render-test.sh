@@ -25,7 +25,7 @@ cd "${REPO_ROOT}"
 
 CHECKER=scripts/manifest/check-registry-mirror-render.sh
 SRC=deploy/registry-mirror
-WORKDIR=tmp/registry-mirror-render-test
+WORKDIR=tmp/registry-mirror-render-test.$$
 
 pids=()
 cleanup() {

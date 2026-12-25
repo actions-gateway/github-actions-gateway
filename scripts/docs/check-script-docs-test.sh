@@ -15,10 +15,10 @@ REPO_ROOT="$(git rev-parse --show-toplevel)"
 source "$REPO_ROOT/scripts/lib/common.sh"
 CHECK="$REPO_ROOT/scripts/docs/check-script-docs.sh"
 
-# A fixed path under the repo's gitignored tmp/ rather than `mktemp -d`, per the
+# A per-PID path under the repo's gitignored tmp/ rather than `mktemp -d`, per the
 # repo temp-file convention: the throwaway repos below are invisible to the real
 # tree's own file selection, which the last assertion exercises.
-WORKDIR="$REPO_ROOT/tmp/check-script-docs-test"
+WORKDIR="$REPO_ROOT/tmp/check-script-docs-test.$$"
 rm -rf "$WORKDIR"
 mkdir -p "$WORKDIR"
 trap 'rm -rf "$WORKDIR"' EXIT

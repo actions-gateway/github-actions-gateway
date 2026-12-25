@@ -210,6 +210,27 @@ else
 	fails=$((fails + 1))
 fi
 
+# --- fixture paths in *-test.sh ----------------------------------------------
+PROLOGUE=$'#!/usr/bin/env bash\nset -euo pipefail\nshopt -s inherit_errexit\n'
+
+# fixture_case NAME EXPECT_RC LINE [BASENAME] — a clean script carrying LINE.
+fixture_case() {
+	expect "$1" "$2" "$PROLOGUE$3" "" "${4:-$1-test.sh}"
+}
+
+fixture_case fixed-repo-root 1 'WORK="$REPO_ROOT/tmp/x-test"'
+fixture_case fixed-braced-root 1 'WORKDIR="${REPO_ROOT}/tmp/x-test"'
+fixture_case fixed-derived-root 1 'WORK="$(cd "$SCRIPT_DIR/../.." && pwd)/tmp/x-test"'
+fixture_case fixed-relative 1 'WORKDIR=tmp/x-test'
+fixture_case fixed-local 1 '	local dir="$REPO_ROOT/tmp/x-test"'
+fixture_case pid-suffix 0 'WORK="$REPO_ROOT/tmp/x-test.$$"'
+fixture_case bashpid-suffix 0 'WORK="$REPO_ROOT/tmp/x-test.${BASHPID}"'
+fixture_case random-suffix 0 'WORK=tmp/x-test.$RANDOM'
+fixture_case mktemp-template 0 'd="$(mktemp -d "$REPO_ROOT/tmp/x-test.XXXXXX")"'
+fixture_case host-tmp 0 'WORK=/tmp/x-test'
+fixture_case quoted-command 0 'out="$(run "make check > tmp/check.log")"'
+fixture_case not-a-suite 0 'WORK="$REPO_ROOT/tmp/x"' x.sh
+
 # The real tree must pass in the no-args default mode.
 if "$CHECKER" >/dev/null; then
 	printf 'ok   %-28s\n' real-tree-clean

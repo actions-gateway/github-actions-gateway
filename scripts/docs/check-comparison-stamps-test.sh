@@ -16,7 +16,7 @@ GATE="$SCRIPT_DIR/check-comparison-stamps.sh"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 # shellcheck source=scripts/lib/common.sh
 source "$REPO_ROOT/scripts/lib/common.sh"
-WORK="$REPO_ROOT/tmp/comparison-stamps-test"
+WORK="$REPO_ROOT/tmp/comparison-stamps-test.$$"
 
 rm -rf "$WORK"
 mkdir -p "$WORK"

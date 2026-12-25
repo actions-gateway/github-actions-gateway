@@ -14,10 +14,10 @@ REPO_ROOT="$(git rev-parse --show-toplevel)"
 source "$REPO_ROOT/scripts/lib/common.sh"
 CHECK="$REPO_ROOT/scripts/ci/check-script-modes.sh"
 
-# A fixed path under the repo's gitignored tmp/, per the repo temp-file
+# A per-PID path under the repo's gitignored tmp/, per the repo temp-file
 # convention: the throwaway repos below must be invisible to the real tree's own
 # file selection, which the final assertion exercises.
-WORKDIR="$REPO_ROOT/tmp/check-script-modes-test"
+WORKDIR="$REPO_ROOT/tmp/check-script-modes-test.$$"
 rm -rf "$WORKDIR"
 mkdir -p "$WORKDIR"
 trap 'rm -rf "$WORKDIR"' EXIT
