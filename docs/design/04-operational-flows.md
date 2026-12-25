@@ -650,11 +650,14 @@ One AGC's own claims are serialised behind a mutex before that write, so the com
 The mutex also turns one replica's claims into a back-to-back burst, so a replica claiming during a rolling update can lose a round to each of the other's writes; the retry is therefore not counted (Q1197).
 Every conflict is another claim landing, so the loop runs only as long as the other replica keeps writing, and the watch path's 30-second recovery budget cuts it shorter; the reconcile scan's context carries no deadline.
 Entries are swept on write, past a TTL that has to outlive every possible rival claimant: a stale informer copy, the watch handler's own 30-second budget, and the once-per-process orphan scan a restart runs.
-The set is additionally capped, so the object cannot grow without bound on a `RunnerSet` under sustained preemption.
+That is an hour, and 24 for a claim whose recovery [has not ended](#a-recovery-its-process-did-not-finish).
+The set is additionally capped, claims whose recovery has ended going first, so the object cannot grow without bound on a `RunnerSet` under sustained preemption.
 Overflowing the cap can cost at-most-once for the oldest claim it drops, which is a strictly better failure than the manual re-run it replaces.
 
-**A tenant can write in its own namespace, so the ledger is tenant-reachable.** That was already true of the pod annotation it replaces, and the exposure is the same shape: forging a claim *suppresses* a re-run, it does not fabricate one.
-Deleting the ConfigMap re-opens the window for whatever is in flight and nothing else, because the entries are claims rather than work.
+**A tenant can write in its own namespace, so the ledger is tenant-reachable.** That was already true of the pod annotation it replaces.
+Forging a claim for a worker suppresses its re-run, and forging an open one makes the AGC re-run the run it names, which a writer of the failure ledger's parked re-runs could already do ([05-security.md](05-security.md#recovery-state-in-the-tenant-namespace-is-trusted-on-read)).
+An open claim never makes the AGC force-cancel a run it names: that arm reads the run off the worker's pod.
+Deleting the ConfigMap re-opens the at-most-once window for whatever is in flight, and loses a recovery the AGC stopped in the middle of.
 
 **How often this fires in production is not measured.** The three sightings are `e2e-calico` runs of a probe container that traps `TERM` and exits at once; a real runner takes its grace period to report.
 So the window is established and its production frequency is not.
@@ -668,6 +671,37 @@ It logs the terminating workers it did judge and decline, at `Debug`, so an unre
 
 **What is still reported as unrecoverable**, under the same `actions_gateway_eviction_recovery_evidence_lost_total` counter and `EvictionRecoveryEvidenceLost` Warning Event the lost pod used to produce, is a claim the AGC could not durably record at all: the ConfigMap write failing for any reason but a conflict, or conflicting until the watch path's recovery budget runs out.
 The metric's meaning is unchanged where an operator acts on it ("this disruption was detected and its run will not be re-run automatically"); what narrowed is the set of ways to reach it.
+
+##### A recovery its process did not finish
+
+The claim is written first and the outcome last, and what is between them can be long: the recovery reads the run from GitHub before it parks the re-run, and retries an unreadable answer for up to 15 minutes.
+An AGC that stopped in between left a claim with nothing behind it, and the claim then turned every later detection away.
+The job was never re-run, whether its pod was still listed or gone.
+
+So the claim is also the record of unfinished work.
+It carries what recovery read off the pod (run identity, job, runner, assignment time, and the kubelet's own-limit message), and drops it when the recovery ends: parked, withheld, refused or failed with its Event.
+A claim still carrying it is *open*, and an AGC that is not itself recovering that worker finishes it:
+
+| The open claim | What the AGC does |
+|---|---|
+| Made less than a minute ago | Leaves it: the process that made it is probably still working |
+| Its disruption is waiting for its runner's start | Leaves it: the [wait](#a-disruption-before-its-workers-start-q1398) is in the failure ledger, and its end closes the claim |
+| Its disruption already holds a slot, a parked re-run or a capacity wait in the failure ledger | Closes the claim: only that last write was lost |
+| Any other disruption | Recovers it from the claim, under its own cause, with or without the pod |
+| An out-of-memory kill, or a worker that never started, whose pod is still listed | Recovers it from the pod |
+| The same two with the pod gone | Recovers it under `cause="vanished"`, as the [orphaned-worker scan](#why-preemption-deletes-rather-than-evicts-and-what-that-costs-us) does: the claim does not hold the killed limit or the pod's size, and a force-cancel is not taken from it |
+
+**It watches for ten minutes, not once at startup.** The AGC's Deployment rolls with surge, so the new process reconciles a set while the old one still runs, and the old one can claim a disruption after that.
+The abandoned-run sweeper reads each set's claims on its 30-second tick for ten minutes from the set's first reconcile, and for as long after as an open claim is left, so a set whose template does not resolve is retried.
+After that a set costs nothing.
+
+**Two processes finishing one recovery share its slot.** The reservation is keyed by the worker pod's name, so the second resumes the first's and parks nothing new; what can repeat is a withheld re-run's Event and count.
+The minute's grace is there to make that rare.
+
+**A shutdown drain would not do instead.** The run read can outlast the 30 seconds the manager gives its Runnables, and SIGKILL, an out-of-memory kill of the AGC and a lost node never reach a drain at all.
+
+Not covered: a worker the reaper deletes at `pendingPodDeadline` takes no claim, so an AGC that stops during its force-cancel leaves it to the orphaned-worker scan.
+How often an AGC stops inside the window has not been measured.
 
 Note that the `DisruptionTarget` **condition type** alone is not the discriminator for either deleted-pod row: the eviction API stamps it too, with reason `EvictionByEvictionAPI`, and a bare `kubectl delete pod` stamps nothing.
 Preemption detection matches the full type/status/reason triple; drain detection keys on the deletion mark at terminal publish, ordered on both tiers against the container's recorded `finishedAt` — as the deletion *request* time, `deletionTimestamp` minus the grace period the apiserver folds into it.

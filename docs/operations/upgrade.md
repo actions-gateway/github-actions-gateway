@@ -33,6 +33,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Non-breaking: a pool with failure attribution reissues its attribution certificates once](#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once)
   - [Non-breaking: a direct-egress gateway's GitHub rule moves to its own NetworkPolicy](#non-breaking-a-direct-egress-gateways-github-rule-moves-to-its-own-networkpolicy)
   - [Non-breaking: what a deleted EgressProxy left in consumer namespaces is removed](#non-breaking-what-a-deleted-egressproxy-left-in-consumer-namespaces-is-removed)
+  - [Non-breaking: a recovery the AGC stopped in the middle of is finished by the next AGC](#non-breaking-a-recovery-the-agc-stopped-in-the-middle-of-is-finished-by-the-next-agc)
   - [Non-breaking: an abandoned run's capacity wait survives an AGC restart](#non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart)
   - [Non-breaking: a worker preempted or evicted before it started has its run cancelled, then re-run](#non-breaking-a-worker-preempted-or-evicted-before-it-started-has-its-run-cancelled-then-re-run)
   - [Non-breaking: a worker that never started no longer force-cancels a run the AGC could not read](#non-breaking-a-worker-that-never-started-no-longer-force-cancels-a-run-the-agc-could-not-read)
@@ -538,6 +539,15 @@ Each line gives the Secret's namespace and name.
 In the second case it can be a Secret a tenant created under that name, so look before deleting: one the GMC wrote carries the label `actions-gateway.com/proxy-attribution: "true"`, though a tenant can set that too.
 Delete the ones that are the GMC's by hand.
 Nothing else needs doing.
+
+### Non-breaking: a recovery the AGC stopped in the middle of is finished by the next AGC
+
+From the release after `v2.2.0`, an AGC that stops between claiming a disrupted worker and parking its re-run no longer costs the job its automatic re-run.
+The claim in `scaleset-recovery-claims-<set>` keeps a `worker` entry, the run and job it was recovering, until the recovery ends, and the next AGC finishes any it finds left behind.
+Nothing needs doing.
+
+The upgrade itself is not covered: an older AGC writes no `worker` entry, so a recovery it was in the middle of is lost as before.
+**Rolling back** drops the entries the first time the older AGC writes the ConfigMap, and ignores them until then.
 
 ### Non-breaking: an abandoned run's capacity wait survives an AGC restart
 

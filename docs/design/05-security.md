@@ -289,7 +289,7 @@ That write access is therefore trusted at the level of administering the GMC, no
 
 ### Recovery state in the tenant namespace is trusted on read
 
-The re-run and force-cancel calls take their target from state the AGC wrote earlier: the run ID and repository annotations on a worker pod, and the parked re-runs, budgets and claims in the set's `scaleset-failures-<set>`, `scaleset-guards-<set>` and `scaleset-recovery-claims-<set>` ConfigMaps.
+The re-run and force-cancel calls take their target from state the AGC wrote earlier: the run ID and repository annotations on a worker pod, and the parked re-runs, budgets and [unfinished claims](04-operational-flows.md#a-recovery-its-process-did-not-finish) in the set's `scaleset-failures-<set>`, `scaleset-guards-<set>` and `scaleset-recovery-claims-<set>` ConfigMaps.
 Validation is syntactic only, and nothing ties a stored identity to an assignment the scale-set session delivered, so the AGC acts on whatever a writer of that state names.
 Measured (Q1327, `TestPendingRerun_ActsOnTheRunTheLedgerNames`): a parked entry naming a run in another repository was re-run there, past a budget stored beside it as spent.
 
