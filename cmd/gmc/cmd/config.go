@@ -10,7 +10,6 @@ import (
 	"k8s.io/apimachinery/pkg/fields"
 	"k8s.io/apimachinery/pkg/util/validation"
 	"sigs.k8s.io/controller-runtime/pkg/cache"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/metrics/filters"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
@@ -113,11 +112,6 @@ func resolveConfig(cfg *gmcFlags, getenv func(string) string) (*resolvedConfig, 
 
 	podNamespace := getenv("POD_NAMESPACE")
 
-	cacheOptions, err := buildCacheOptions(cfg, podNamespace)
-	if err != nil {
-		return nil, err
-	}
-
 	return &resolvedConfig{
 		priorityClassAllowlist:      priorityClassAllowlist,
 		infraPriorityClassAllowlist: infraPriorityClassAllowlist,
@@ -128,31 +122,27 @@ func resolveConfig(cfg *gmcFlags, getenv func(string) string) (*resolvedConfig, 
 		podNamespace:                podNamespace,
 		podServiceAccount:           getenv("POD_SERVICE_ACCOUNT"),
 		deploymentName:              getenv("DEPLOYMENT_NAME"),
-		cacheOptions:                cacheOptions,
+		cacheOptions:                buildCacheOptions(cfg),
 
 		allowUncheckedRunnerTemplatePodShape: cfg.allowUncheckedRunnerTemplatePodShape,
 	}, nil
 }
 
-// buildCacheOptions narrows the informer the watched PriorityClass allowlist needs
-// to the single object it reads, so the GMC needs no broad read grant for it. The
-// allowlist is a cluster-scoped PriorityClassAllowlist CR (a VAP paramKind must be
-// a CRD, not a ConfigMap), so it needs no namespace, only a name-pinned field
-// selector. With no allowlist name configured this returns empty options (a no-op).
-func buildCacheOptions(cfg *gmcFlags, podNamespace string) (cache.Options, error) {
-	cacheOptions := cache.Options{}
-	byObject := map[client.Object]cache.ByObject{}
-
+// buildCacheOptions limits the manager's informers to the objects the GMC reads: its
+// own children by label, and the PriorityClassAllowlist by the one name it is
+// configured with. managedFields are dropped from every cached object, since no
+// reconciler reads them.
+func buildCacheOptions(cfg *gmcFlags) cache.Options {
+	byObject := controller.ManagedChildCacheByObject()
 	if cfg.priorityClassAllowlistName != "" {
 		byObject[&v2.PriorityClassAllowlist{}] = cache.ByObject{
 			Field: fields.OneTermEqualSelector("metadata.name", cfg.priorityClassAllowlistName),
 		}
 	}
-
-	if len(byObject) > 0 {
-		cacheOptions.ByObject = byObject
+	return cache.Options{
+		ByObject:         byObject,
+		DefaultTransform: cache.TransformStripManagedFields(),
 	}
-	return cacheOptions, nil
 }
 
 // gmcImages holds the container-image configuration the GMC injects into the

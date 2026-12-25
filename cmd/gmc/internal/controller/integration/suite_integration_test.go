@@ -391,6 +391,16 @@ func startEgressProxyReconcilerFull(t *testing.T, ipCache *controller.IPRangeCac
 	return startEgressProxyReconcilerAllowlisted(t, ipCache, backend, syncPeriod, enableServiceMonitor, egressTestAllowlist)
 }
 
+// gmcCacheOptions is the production cache scoping of the GMC's child kinds. Pair it
+// with controller.NewManagedChildClient.
+func gmcCacheOptions(syncPeriod *time.Duration) cache.Options {
+	return cache.Options{
+		SyncPeriod:       syncPeriod,
+		ByObject:         controller.ManagedChildCacheByObject(),
+		DefaultTransform: cache.TransformStripManagedFields(),
+	}
+}
+
 // startEgressProxyReconcilerAllowlisted takes the platform egress allowlist;
 // every other constructor passes the suite's static list.
 func startEgressProxyReconcilerAllowlisted(t *testing.T, ipCache *controller.IPRangeCache, backend controller.FQDNBackend, syncPeriod *time.Duration, enableServiceMonitor bool, egressAllowlist *allowlist.EgressDestinationAllowlist) *reconcileCounter {
@@ -405,7 +415,8 @@ func startEgressProxyReconcilerAllowlisted(t *testing.T, ipCache *controller.IPR
 		HealthProbeBindAddress: "0",
 		LeaderElection:         false,
 		Controller:             config.Controller{SkipNameValidation: &skipNameValidation},
-		Cache:                  cache.Options{SyncPeriod: syncPeriod},
+		Cache:                  gmcCacheOptions(syncPeriod),
+		NewClient:              controller.NewManagedChildClient,
 	})
 	require.NoError(t, err)
 

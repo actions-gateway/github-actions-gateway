@@ -272,12 +272,36 @@ The knobs an operator is most likely to override:
 | `metrics.serviceMonitor.enabled` | `false` | Set `true` if you run Prometheus Operator and want a `ServiceMonitor`. |
 | `metrics.tls.certManager.enabled` | `true` | Leave on for a cert-manager-issued metrics cert that the `ServiceMonitor` verifies. Set `false` (or `certManager.enabled=false`) to scrape the self-signed metrics cert with `insecureSkipVerify` — a documented MITM trade-off, see [observability.md](observability-metrics-access.md#verifying-the-metrics-scrape-tls-gmc-manager). |
 | `networkPolicy.enabled` | `true` | Leave on; needs an enforcing CNI (see prerequisites). |
+| `resources` | `64Mi` request, `128Mi` limit | Raise the memory limit when the GMC serves many tenants, or on `v2.2.0` and earlier in a cluster of a few hundred namespaces ([sizing](#size-the-gmcs-memory)). |
 | `vpa.enabled` | `false` | Set `true` to let a Vertical Pod Autoscaler right-size the GMC instead of tuning `resources` by hand. Requires the Kubernetes vertical-pod-autoscaler installed (the `autoscaling.k8s.io` CRDs) — enabling it without them fails `helm install`, same as `metrics.serviceMonitor.enabled`. `vpa.updateMode` defaults to `Off` (recommendation only); it moves requests only, so `resources.limits` stays your hard ceiling. The per-tenant equivalent is `ActionsGateway.spec.agcAutoscaling` ([tenant-onboarding](tenant-onboarding.md#letting-an-autoscaler-size-the-agc-agcautoscaling)). |
 | `systemCriticalPriorityQuota.enabled` | `true` | Leave on; ships the scoped `ResourceQuota` that lets the GMC's `system-cluster-critical` pods schedule under GKE's restricted PriorityClass admission (see [GKE and other restricted-PriorityClass clusters](#gke-and-other-restricted-priorityclass-clusters)). Set `false` only if you provision that quota out-of-band. |
 | `admissionPolicy.enabled` | `true` | Leave it on. It ships the `priorityclass-allowlist-guard` `ValidatingAdmissionPolicy`, the backstop that holds `runnersets` and `runnertemplates` writes to the PriorityClass allowlist if the GMC webhook is bypassed or down. The managed-control-plane caveat that used to sit here is [resolved](#the-policy-parameter-is-a-crd-not-a-configmap-q492). Set `false` to rely on the GMC webhook allowlist alone. |
 
 A `values.schema.json` validates these at install/lint time (digest format, enum values, etc.).
 The **full reference** — every value with its default and description — lives in the [chart README](../../charts/actions-gateway/README.md#values); this table is only the common subset, not a duplicate.
+
+### Size the GMC's memory
+
+The GMC keeps an in-memory copy of the objects it manages, so its memory follows the number of tenants it serves.
+The rest of the cluster adds almost nothing: of the objects the GMC did not create, it holds each `Namespace` and `ResourceQuota`, at about 3 KB per quota, plus the cluster's few `PriorityClass` and `ValidatingAdmissionPolicy` objects.
+
+**`v2.2.0` and earlier held every tenant's and every other team's objects.** Those releases cached all Deployments, Services, ServiceAccounts, RoleBindings, ClusterRoleBindings, NetworkPolicies, HorizontalPodAutoscalers and PodDisruptionBudgets in the cluster, so a large shared cluster could exceed the `128Mi` limit with one tenant installed.
+The replica that becomes leader then stalls or is killed as it fills the cache, and `kubectl describe pod` shows failed probes, or `OOMKilled` with exit code 137.
+
+Measured with one gateway, one `EgressProxy` and 29 unrelated objects per namespace:
+
+| Unrelated namespaces | `v2.2.0` and earlier | The same at the default `128Mi` limit | Later releases |
+|---|---|---|---|
+| 0 | 49 MiB | runs | 39 MiB |
+| 300 | 104 MiB | runs, with the limit nearly reached | 49 MiB |
+| 500 | 149 MiB | killed in one run, stalled for minutes in the other | 53 MiB |
+| 1000 | 250 MiB | killed | 45 MiB |
+
+The MiB figures are memory the kernel cannot reclaim, read about 15 seconds after start with a 1 GiB limit, and vary by about 10 MiB between runs.
+Before upgrading such a cluster, raise `resources.limits.memory` to `512Mi`; after the upgrade the default fits again.
+
+The measurement used one tenant.
+For a GMC serving many, set `vpa.enabled` to get a recommendation for the request, and watch the container's memory against its limit.
 
 ### The policy parameter is a CRD, not a ConfigMap (Q492)
 
