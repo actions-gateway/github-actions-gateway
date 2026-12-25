@@ -4458,6 +4458,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#the-actions-cache-budget" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The Actions cache budget
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#pinned-tool-installs-always-via-download-verifiedsh" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5057,7 +5068,7 @@ Measured (2026-07): <strong><code>GOCACHE</code> is machine-shared and path-inde
   <strong>Per worktree on local runs</strong> — <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/go/go-lint.sh"><code>scripts/go/go-lint.sh</code></a> points it at the worktree's gitignored <code>tmp/golangci-lint</code> (an explicit <code>GOLANGCI_LINT_CACHE</code> still wins).
   The user-level default (<code>~/Library/Caches/golangci-lint</code> / <code>~/.cache/golangci-lint</code>) is shared and path-independent for the expensive analysis, but a cached entry keeps the absolute path of the worktree that produced it, and worktrees get deleted: the post-processors then cannot read the source they are reporting on and emit <code>failed to parse file … no such file or directory</code> warnings followed by <em>contradictory</em> findings — observed 2026-07 (Q516) as a simultaneous <code>G204: Subprocess launched with variable</code> <strong>and</strong> <code>directive //nolint:gosec … is unused for linter "gosec"</code> on the same two lines, in a file whose directive was present and correct.
   Scoping trades away little: <code>GOCACHE</code> (still shared) holds the load-bearing artifacts, and off a warm build cache the analysis re-runs in ~1 s per module (see the <a href="#resource-auto-throttle-on-gui-dev-machines">throttle measurements</a>) — the shared-cache hit saved ~7 s per worktree per content change, not the ~2 min cold cost.
-  CI keeps the default path: runners are fresh, so the failure mode cannot occur, and <code>unit-test.yml</code>'s <code>actions/cache</code> of <code>~/.cache/golangci-lint</code> stays keyed to it.
+  CI keeps the default path: runners are fresh, so the failure mode cannot occur, and the <code>lint</code> job's <a href="#the-actions-cache-budget">restored cache</a> names that path.
   A <em>direct</em> linter invocation outside <code>go-lint.sh</code> still uses the shared default — if it reports findings citing a <code>.claude/worktrees/*</code> path that no longer exists, do not chase the code: run <code>.build/golangci-lint cache clean</code> and re-lint.</li>
 </ul>
 <p>The <strong>test-result</strong> cache is the third one, and it is path-keyed <em>at the default flags</em> — a result cached in one worktree does not hit from another even at an identical commit.
@@ -8369,6 +8380,83 @@ Short spells at 25 to 28 running jobs are unexplained.
 So before adding a job, prefer a step in an existing one, since a 20-second check in its own job also pays a runner wait and a checkout.</p>
 <p><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/dev/ci-wait-report.sh"><code>scripts/dev/ci-wait-report.sh</code></a> takes that reading for any window (<code>--since</code>, <code>--until</code>), and <code>--from &lt;dir&gt;</code> re-reports a fetched one offline.
 Read a CI speed change against it before and after.</p>
+<h3 id="the-actions-cache-budget">The Actions cache budget<a class="headerlink" href="#the-actions-cache-budget" title="Permanent link">&para;</a></h3>
+<p>GitHub gives this repository 10 GB of Actions cache and evicts the least recently used entry past it.
+The pool holds the e2e bake's layers, the pre-pulled e2e images whose job is keeping the lanes off rate-limited registries, and the Go build caches, so a wasted entry costs a registry pull somewhere else.</p>
+<p><strong>Write a cache on <code>main</code> only, and restore it everywhere.</strong> A run can restore an entry from its own ref and from <code>main</code>, and a merge-queue ref is used once, so an entry a queue run writes has no later reader.
+Measured 2026-12-24: 11.1 GB was stored, and 3.8 GB of it, 235 of 468 entries, belonged to queue refs.
+3.7 GB of that was the e2e bake, which now exports only when <code>GHA_CACHE_WRITE</code> is set, on <code>main</code>.
+The steps that still use the combined <code>actions/cache</code> have a fixed key that <code>main</code> already holds, so they write from another ref only when a pull request changes that key.</p>
+<p><strong>Each heavy Go job restores the Go build cache by hand, and sets <code>cache: false</code> on <code>actions/setup-go</code>.</strong> Left to itself, <code>setup-go</code> looks for a <code>go.sum</code> at the repository root, finds none in this workspace, logs <code>Restore cache failed</code> and compiles everything cold.
+Pointing it at the module <code>go.sum</code> files instead would save from every ref, and under one key for jobs whose builds share almost nothing.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Job</th>
+<th>Entry</th>
+<th>Job time, cold</th>
+<th>Restored</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>go-build-lint</code></td>
+<td><code>lint</code>, with the golangci-lint analyzer cache</td>
+<td>509 MB</td>
+<td>328 s</td>
+<td>58 s</td>
+</tr>
+<tr>
+<td><code>go-build-race</code></td>
+<td><code>unit-test</code></td>
+<td>378 MB</td>
+<td>279 s</td>
+<td>160 s</td>
+</tr>
+<tr>
+<td><code>go-build-cover</code></td>
+<td><code>coverage</code></td>
+<td>363 MB</td>
+<td>206 s</td>
+<td>125 s</td>
+</tr>
+<tr>
+<td><code>go-build-envtest-agc</code></td>
+<td><code>integration-test (agc)</code></td>
+<td>306 MB</td>
+<td>552 s</td>
+<td>406 s</td>
+</tr>
+<tr>
+<td><code>go-build-envtest-gmc</code></td>
+<td><code>integration-test (gmc)</code></td>
+<td>293 MB</td>
+<td>453 s</td>
+<td>302 s</td>
+</tr>
+<tr>
+<td><code>go-build-envtest-oomreporter</code></td>
+<td><code>integration-test (oomreporter)</code></td>
+<td>284 MB</td>
+<td>147 s</td>
+<td>54 s</td>
+</tr>
+</tbody>
+</table>
+<p>One generation is 2.1 GB.
+The times are one cold and one restored run each, 2026-12-24, over the same Go source, so they show the best case: a pull request also recompiles what it changed.</p>
+<p>Three details keep those caches honest:</p>
+<ul>
+<li><strong>Every test still runs.</strong> <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/go/prepare-restored-cache.sh"><code>prepare-restored-cache.sh</code></a> expires the cached test results after each restore, so the cache saves compilation only.
+  A replayed pass would hide a flake, and CI is the cold run that catches an input <a href="#the-out-of-module-test-read-gate">Go's cache key misses</a>.</li>
+<li><strong>The restored entries survive.</strong> The same script resets Go's trim clock.
+  An entry is written once per dependency change and a restore keeps its timestamps, so past five days the first <code>go</code> command would otherwise delete all of it that the command did not use.</li>
+<li><strong>An entry cannot grow.</strong> The key hashes <code>go.work</code> and the vendored module lists, and a pull request that changes one falls back to the newest older entry.
+  <code>main</code> has no fallback, so it writes a new key from a cold build that holds nothing left over.</li>
+</ul>
+<p><code>publish.yml</code> restores none of this: <a href="../../operations/release/">a release builds every layer from source</a>.</p>
+<p>Read the total with <code>gh api repos/{owner}/{repo}/actions/cache/usage</code>, and list entries with <code>gh cache list --limit 1000</code>, because its default of 30 truncates silently.</p>
 <h3 id="pinned-tool-installs-always-via-download-verifiedsh">Pinned tool installs: always via <code>download-verified.sh</code><a class="headerlink" href="#pinned-tool-installs-always-via-download-verifiedsh" title="Permanent link">&para;</a></h3>
 <p>Every CI step that installs a pinned third-party binary — kind (<code>e2e-reusable.yml</code>, <code>autoscaler-drift.yml</code>), shellcheck (<code>unit-test.yml</code>), kubeconform (<code>manifest-validate.yml</code>), polaris and syft (<code>security-scan.yml</code>, <code>publish.yml</code>) — and the local <code>$(COSIGN)</code> rule fetch it through <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/fetch/download-verified.sh"><code>scripts/fetch/download-verified.sh</code></a> (<code>&lt;url&gt; &lt;sha256&gt; &lt;output-path&gt;</code>).
 Do not hand-roll <code>curl</code> + <code>sha256sum -c</code> in a new step; use the script, and keep the version and its digest pinned side by side in the workflow <code>env:</code> block.</p>
@@ -8604,10 +8692,9 @@ Actions caches are scoped to the writing <strong>ref</strong>, and a run may rea
 That is narrower than "branch-scoped" in the way that matters here: a <code>pull_request</code> run's ref is <code>refs/pull/&lt;n&gt;/merge</code>, so it cannot read a scope written by a <code>workflow_dispatch</code> on the same PR's branch ref, and neither can a sibling branch.
 Measured 2026-08-25 on both sides: a shard on a sibling branch missed 48 s after the index landed with byte-identical <code>deps</code> inputs, and PR 1697's own shards still compiled <code>deps</code> in 81.5 s while 65 buildx entries sat on its branch ref.
 So the shards go warm only once a <code>push</code> to main has written the scope, which <code>e2e-test.yml</code> does, since its <code>e2e</code> job runs on <code>push</code> to <code>main</code> as well as in the merge queue.
-<strong>Watch the size.</strong> The exported scope was 1.40 GiB across 80 entries on 2026-08-25, lifting the repo total to 4.44 GiB against GitHub's 10 GiB per-repo limit, and every push to main, merge-queue candidate and dispatch writes it again.
-Take that total with <code>--limit 200</code> or higher: <code>gh cache list</code> defaults to 30 and silently truncates, and a capped sum reads as a repo total while omitting exactly the entries this paragraph is about.
-That pool is shared with the <code>actions/cache</code> pre-pulls above, whose whole job is keeping this lane off registry.k8s.io and quay.io under rate limits, and evicting one of those surfaces as a registry-pull flake attributed to the registry rather than as a cache miss.
-Re-check with <code>gh cache list</code> if e2e pull flakes rise.</p>
+<strong>Watch the size.</strong> The exported scope was 1.40 GiB across 80 entries on 2026-08-25 and 5.3 GB across 168 on 2026-12-24, because every code merge writes its own first-party layers beside the ones before.
+Only <code>main</code> writes it, for the reason <a href="#the-actions-cache-budget">the cache budget</a> gives, and an eviction there surfaces as a registry-pull flake attributed to the registry rather than as a cache miss.
+Re-check the total if e2e pull flakes rise.</p>
 <p>All of this runner-side caching is <strong>hosted-lane-only</strong>: on a self-hosted runner the <code>actions/cache</code> steps, the bake's <code>GHA_CACHE</code>, and <code>azure/setup-helm</code> are skipped (<code>runner.environment</code> gates in <code>e2e-reusable.yml</code>), because Q408's egress inventory counted the Actions cache data plane and <code>get.helm.sh</code> as job-time egress outside GitHub.
 <code>get.helm.sh</code> is outside the managed rule; the cache's Azure blob storage is inside GitHub's published ranges, and a Kata worker reached it (Q1253 owns what that admits).
 The pull steps fall back to retried upstream pulls there (helm is baked into the e2e runner image), and the in-cluster registry mirror is what will serve those pulls warm.</p>

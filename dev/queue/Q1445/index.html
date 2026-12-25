@@ -2787,7 +2787,7 @@ The workflows carrying a <code>push: branches: [main]</code> leg are <code>confl
 <p><strong>What the push leg still buys, and where each piece goes instead:</strong></p>
 <ul>
 <li><strong><code>main</code>'s caches.</strong> A PR run restores only from its own branch and from <code>main</code>, so <code>main</code>'s push runs are what keep PR caches warm.
-  Keep one push job per cache family instead of every job; <a href="../Q1446/">Q1446</a> changes which caches exist.</li>
+  Keep one push job per cache family instead of every job; <code>docs/development/testing.md</code> § The Actions cache budget lists them.</li>
 <li><strong>New advisories.</strong> <code>security-scan.yml</code> already runs on a daily <code>schedule</code>, so its push leg adds nothing for an advisory published between merges.</li>
 <li><strong>Pages and release work.</strong> <code>pages.yml</code>, <code>release-freeze-watch.yml</code> and <code>dependabot-rebase-stale.yml</code> keep their push triggers.</li>
 <li><strong>A tree that bypassed the queue.</strong> A direct push to <code>main</code> would no longer be tested after the fact; confirm the ruleset prevents one before dropping the leg.</li>

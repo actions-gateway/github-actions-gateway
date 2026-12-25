@@ -3396,14 +3396,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>Every merge re-runs the full suite on <code>main</code> against the exact commit the merge queue validated minutes earlier, and those runs compete for …</td>
 </tr>
 <tr>
-<td><a href="Q1446/">Q1446</a></td>
-<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/unit-test.yml">setup-go never caches Go builds, and queue refs fill the cache budget</a></td>
-<td><code>speed</code> <code>ci</code> <code>bug</code></td>
-<td>🔲</td>
-<td>S</td>
-<td>Every Go job in CI compiles from a cold build cache, because <code>actions/setup-go</code> finds no <code>go.sum</code> at the repository root and silently skips …</td>
-</tr>
-<tr>
 <td><a href="Q1447/">Q1447</a></td>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/docs/check-render-overflow.py">render-overflow-check measures 540 pages one at a time</a></td>
 <td><code>speed</code> <code>ci</code> <code>docs</code></td>
