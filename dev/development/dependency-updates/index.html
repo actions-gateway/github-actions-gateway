@@ -2989,6 +2989,10 @@ This doc is the map of those channels: what is automated, by what, and where the
 </tbody>
 </table>
 <p>Dependabot config: <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/dependabot.yml"><code>.github/dependabot.yml</code></a>.</p>
+<p><strong>A new Kubernetes minor waits for controller-runtime.</strong> The Go libraries <code>k8s.io/*</code> and <code>sigs.k8s.io/controller-runtime</code> only build together at matching minors, and controller-runtime releases later: 0.25.0 came 8 days after Kubernetes 0.37.0.
+They have their own Dependabot group, <code>kubernetes</code>, so that wait holds back no other Go update.
+Leave the PR open while its <code>unit-test</code> job fails to compile: Dependabot adds the matching controller-runtime once it is released.
+The pairing is the table in <a href="https://github.com/kubernetes-sigs/controller-runtime#compatibility">controller-runtime's README</a>.</p>
 <h3 id="why-cis-tool-pins-live-in-pinsenv">Why CI's tool pins live in <code>pins.env</code><a class="headerlink" href="#why-cis-tool-pins-live-in-pinsenv" title="Permanent link">&para;</a></h3>
 <p>No updatecli manifest writes under <code>.github/workflows/</code>. updatecli pushes with the workflow's <code>GITHUB_TOKEN</code>, and GitHub refuses that token any write to a workflow file: the <code>workflows</code> permission is not one a job's <code>permissions:</code> block can grant it.
 Until Q1166 every manifest that rewrote a workflow failed at push, so kind, Calico, shellcheck, cosign, syft, buildkit, polaris and envtest went unbumped from June to October 2026.</p>
