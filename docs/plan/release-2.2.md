@@ -51,7 +51,7 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 | Q1373 | GMC may run a Deployment as any ServiceAccount in a tenant namespace | `2.2-gate` | ✅ landed: the guard admits only the AGC's own ServiceAccount or a tokenless pod, and the proxy pod no longer mounts a token |
 | Q1483 | The GMC reaches tenant ServiceAccounts through the AGC's token | rides | ✅ landed: an AGC may create pods only as its gateway's worker ServiceAccount and, unless a meshed install opts out, with no projected token, may not change a pod's spec, and may not write a token Secret |
 | Q1334 | Warn at admission when a gateway's GitHub host is not allowlisted | `2.2-gate` | ✅ landed: both webhooks warn by the reconciler's own verdict, never reject |
-| - | RC validated on dogfood | gates | 🔲 `v2.2.0-rc.1` tagged 2026-12-22 at `ca9faf014`; its validation run has not reported |
+| - | RC validated on dogfood | gates | ✅ `v2.2.0-rc.1`, tagged 2026-12-22 at `ca9faf014`, passed all six legs on 2026-12-23 (run 51185623209) |
 
 ## Pre-flight
 
@@ -72,6 +72,11 @@ Every verdict below was measured at `ca9faf014`, `main`'s tip after #2629 merged
 | Marketing | `features.md` said a disrupted job has its run re-run; it now says the job is re-run alone. `scripts/docs/check-comparison-stamps.sh --report`: 26 stamped verdicts, none unverified. |
 | Roadmap | `make roadmap-check` passes. |
 | Announce bar | The highlight names `v2.2.0`. |
+
+**The candidate's dogfood run passed.** Run 51185623209 finished on 2026-12-23 at 10:23 UTC, and its evidence artifact names `ca9faf0147a8567f56350e7774e6c7e77f77f60b` and the legs kata, crd-smoke, soak, storage, dind and dragonfly.
+Its three end-to-end runs, 51291674569, 51297640800 and 51301692842, ran on that commit and report no failed test.
+The storage leg found every CRD already at `v2`, so it shows no migration.
+Each Dragonfly network reading came back as expected, and the cluster was at rest when read on 2026-12-25 at 00:05 UTC.
 
 **What this candidate's dogfood run cannot show.** Dogfood's oom-reporter is pinned to a released chart, so the run does not exercise the new `system-node-critical` default, which has run on kind alone.
 GKE refuses that class in a namespace without a quota for it, and the chart makes one.
