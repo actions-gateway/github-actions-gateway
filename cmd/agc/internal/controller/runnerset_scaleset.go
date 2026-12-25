@@ -434,7 +434,8 @@ func (r *RunnerSetReconciler) ensureScaleSetListener(ctx context.Context, log *s
 		ClaimedRunnerNames: func(ctx context.Context) (map[string]struct{}, error) {
 			return r.claimedRunnerNames(ctx, key)
 		},
-		Log: log,
+		Liveness: r.Liveness,
+		Log:      log,
 	})
 	if err != nil {
 		return nil, err

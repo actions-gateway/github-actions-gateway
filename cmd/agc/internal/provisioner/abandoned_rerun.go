@@ -11,6 +11,8 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	"github.com/actions-gateway/github-actions-gateway/githubapp/heartbeat"
 )
 
 const (
@@ -240,6 +242,7 @@ func (p *Provisioner) pendingAbandonedRerunKeys() []abandonedRerunKey {
 func (p *Provisioner) sweepAbandonedReruns(ctx context.Context) []<-chan struct{} {
 	var armed []<-chan struct{}
 	for _, key := range p.pendingAbandonedRerunKeys() {
+		heartbeat.Stamp(ctx)
 		e, ok := p.peekAbandonedRerun(key)
 		if !ok {
 			continue
@@ -474,6 +477,9 @@ func PodScheduledAt(pod *corev1.Pod) (time.Time, bool) {
 // manager.Runnable; wire it with mgr.Add. It runs on every replica (NeedLeaderElection
 // is false): each sweeps the waits it registered or adopted.
 type AbandonedRerunSweeper struct {
+	// Liveness tracks the sweep loop. Nil disables it.
+	Liveness *heartbeat.Monitor
+
 	p        *Provisioner
 	interval time.Duration
 }
@@ -492,7 +498,11 @@ func (s *AbandonedRerunSweeper) Start(ctx context.Context) error {
 	log := s.p.logFor()
 	log.Info("abandoned-run re-run sweeper started",
 		"interval", s.interval, "waitWindow", s.p.abandonedRerunWaitWindow())
+	beat := s.Liveness.Register("abandoned-run re-run sweeper", heartbeat.DefaultBound)
+	defer beat.Stop()
+	ctx = heartbeat.WithBeat(ctx, beat)
 	for {
+		beat.Expect(s.interval)
 		select {
 		case <-ctx.Done():
 			return nil

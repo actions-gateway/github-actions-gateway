@@ -11,6 +11,8 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	"github.com/actions-gateway/github-actions-gateway/githubapp/heartbeat"
 )
 
 // createPodWithQuotaRetry attempts to create pod, retrying up to maxRetries times
@@ -57,6 +59,8 @@ func (p *Provisioner) createPodWithQuotaRetry(ctx context.Context, target Target
 		if p.Metrics != nil {
 			p.Metrics.QuotaRetries.WithLabelValues(key.Namespace, key.Name).Inc()
 		}
+		// retryDelay is the operator's and has no maximum, so it can outlast the bound.
+		heartbeat.Expect(ctx, retryDelay)
 		select {
 		case <-ctx.Done():
 			return ctx.Err()

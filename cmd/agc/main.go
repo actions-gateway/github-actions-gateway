@@ -47,6 +47,7 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/agc/internal/usage"
 	agcv2 "github.com/actions-gateway/github-actions-gateway/api/v2"
 	"github.com/actions-gateway/github-actions-gateway/githubapp"
+	"github.com/actions-gateway/github-actions-gateway/githubapp/heartbeat"
 	"github.com/actions-gateway/github-actions-gateway/githubapp/httpx"
 	"github.com/go-logr/logr"
 	uberzap "go.uber.org/zap"
@@ -116,7 +117,8 @@ const (
 	// (healthMetricsPort in cmd/gmc/internal/controller/builder.go), so the
 	// listener and the probes must agree by construction. Unlike the metrics
 	// port, this listener is plaintext and certless so the kubelet can reach it
-	// without a client cert, and carries no sensitive data (healthz.Ping only).
+	// without a client cert, and carries no sensitive data: a failing check's
+	// reason goes to the log, not the response.
 	// The AGC NetworkPolicy needs no ingress rule for it — kubelet probes
 	// originate from the node, which CNIs admit to local pods regardless of
 	// policy (the same reason the GMC and proxy health ports carry no NP rule).
@@ -312,9 +314,8 @@ func run() error {
 		Scheme:  scheme,
 		Cache:   cacheOpts,
 		Metrics: metricsOpts,
-		// Expose /healthz and /readyz so the kubelet can detect a wedged AGC and
-		// restart it. The bind address must match the probe port the GMC stamps
-		// on the AGC Deployment (see healthProbeBindAddress).
+		// Must match the probe port the GMC stamps on the AGC Deployment (see
+		// healthProbeBindAddress).
 		HealthProbeBindAddress: healthProbeBindAddress,
 		// Three-part Secret isolation (see plan/security.md §H-2):
 		// 1. DisableFor here — all r.Get() and r.List() calls on Secrets bypass
@@ -335,17 +336,9 @@ func run() error {
 		return fmt.Errorf("create manager: %w", err)
 	}
 
-	// Register the health/ready checks the kubelet probes hit. healthz.Ping
-	// returns ok once the manager's health server is listening (bound early in
-	// mgr.Start, independently of the initial-token Runnable below), so a wedged
-	// AGC is restarted rather than running invisibly. The AGC Deployment's
-	// startupProbe gives cache-sync grace before liveness takes over — see the
-	// probe comment in builder.go.
-	if err := mgr.AddHealthzCheck("healthz", healthz.Ping); err != nil {
-		return fmt.Errorf("add healthz check: %w", err)
-	}
-	if err := mgr.AddReadyzCheck("readyz", healthz.Ping); err != nil {
-		return fmt.Errorf("add readyz check: %w", err)
+	live := &heartbeat.Monitor{}
+	if err := setupHealthChecks(mgr, live); err != nil {
+		return err
 	}
 
 	// ── 6. Start token manager ───────────────────────────────────────────────
@@ -353,6 +346,7 @@ func run() error {
 	tokenMgr.Namespace = namespace
 	tokenMgr.Metrics = m
 	tokenMgr.Logger = ctrl.Log.WithName("token")
+	tokenMgr.Liveness = live
 	tokenMgr.Start(ctx)
 
 	// Acquire the first token as a manager Runnable rather than a blocking
@@ -394,7 +388,7 @@ func run() error {
 	}
 
 	// ── 7. Register reconciler ───────────────────────────────────────────────
-	prov, err := setupProvisioner(mgr, cfg, m, tokenMgr)
+	prov, err := setupProvisioner(mgr, cfg, m, tokenMgr, live)
 	if err != nil {
 		return err
 	}
@@ -420,6 +414,7 @@ func run() error {
 		metrics:         m,
 		scaleSet:        sm,
 		prov:            prov,
+		live:            live,
 		usageSampler:    usageSampler,
 		imageResolver:   imageResolver,
 		scaleSetStubURL: scaleSetStubBaseURL(cfg),
@@ -431,6 +426,21 @@ func run() error {
 	return mgr.Start(ctx)
 }
 
+// setupHealthChecks registers the /healthz and /readyz checks the kubelet probes.
+//
+// Liveness fails only when a loop registered with live stops making progress, never on
+// what GitHub or the apiserver answers. Readiness is a ping: its readers are the
+// Deployment's rollout and the metrics Service, and neither may wait on GitHub.
+func setupHealthChecks(mgr ctrl.Manager, live *heartbeat.Monitor) error {
+	if err := mgr.AddHealthzCheck("loops", live.Check); err != nil {
+		return fmt.Errorf("add healthz check: %w", err)
+	}
+	if err := mgr.AddReadyzCheck("readyz", healthz.Ping); err != nil {
+		return fmt.Errorf("add readyz check: %w", err)
+	}
+	return nil
+}
+
 // reconcilerDeps is the process-wide machinery the reconcilers share. The
 // TokenManager, Metrics and Provisioner are single instances per
 // process (the provisioner Target seam own-refs whichever CR is being served).
@@ -440,6 +450,7 @@ type reconcilerDeps struct {
 	metrics      *runnercore.Metrics
 	scaleSet     *scalesetlistener.Metrics
 	prov         *provisioner.Provisioner
+	live         *heartbeat.Monitor
 	usageSampler *usage.Sampler
 	// imageResolver reads the worker image's runner version from its registry.
 	imageResolver *runnerimage.Resolver
@@ -483,6 +494,7 @@ func registerReconcilers(mgr ctrl.Manager, deps reconcilerDeps) error {
 		Metrics:         deps.metrics,
 		ScaleSetMetrics: deps.scaleSet,
 		Provisioner:     deps.prov,
+		Liveness:        deps.live,
 		ImageResolver:   deps.imageResolver,
 		GatewayName:     deps.gatewayName,
 		Recorder:        mgr.GetEventRecorder("runnerset-controller"),
@@ -573,7 +585,7 @@ func configureTrustPool(proxyDir, githubDir string, log logr.Logger) error {
 // to consume. The wrapper-delivery detection makes a live apiserver-version
 // discovery call, so this must run after the manager is constructed.
 func setupProvisioner(mgr ctrl.Manager, cfg agcConfig, m *runnercore.Metrics,
-	tokenMgr *token.Manager) (*provisioner.Provisioner, error) {
+	tokenMgr *token.Manager, live *heartbeat.Monitor) (*provisioner.Provisioner, error) {
 	// Bounded client for the provisioner's GitHub REST calls: an overall
 	// 60s deadline plus a transport ResponseHeaderTimeout, so a slow GitHub API
 	// cannot wedge a reconcile.
@@ -666,7 +678,9 @@ func setupProvisioner(mgr ctrl.Manager, cfg agcConfig, m *runnercore.Metrics,
 	// owner can place a worker pod again. Deferred rather than immediate
 	// because such a job was abandoned for want of capacity, and bounded by the same
 	// per-run retry budget as every other disruption recovery.
-	if err := mgr.Add(provisioner.NewAbandonedRerunSweeper(prov)); err != nil {
+	sweeper := provisioner.NewAbandonedRerunSweeper(prov)
+	sweeper.Liveness = live
+	if err := mgr.Add(sweeper); err != nil {
 		return nil, fmt.Errorf("add abandoned-run re-run sweeper: %w", err)
 	}
 	return prov, nil

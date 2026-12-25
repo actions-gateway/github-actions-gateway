@@ -47,12 +47,15 @@ const longPollHold = 50 * time.Second
 // broker long-poll client).
 const longPollResponseHeaderSlack = 5 * time.Second
 
+// longPollTimeout bounds a whole GetMessage, response body included: the header deadline
+// alone leaves a peer that stalls mid-body able to hold the caller forever.
+const longPollTimeout = longPollHold + longPollResponseHeaderSlack + httpx.DefaultTimeout
+
 // NewPollHTTPClient returns an *http.Client tuned for the queue long-poll. Like
 // broker.NewHTTPClient it clones http.DefaultTransport (preserving the per-tenant
 // egress proxy's patched transport and CA) and sets ResponseHeaderTimeout
-// just above longPollHold, deliberately setting no overall Timeout, because such a
-// deadline would sever a healthy long-poll. Short control-plane calls use
-// githubapp/httpx.NewClient instead (bounded by their per-call context).
+// just above longPollHold. It sets no overall Timeout; GetMessage bounds the whole
+// request itself. Short control-plane calls use githubapp/httpx.NewClient instead.
 func NewPollHTTPClient() *http.Client {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.ResponseHeaderTimeout = longPollHold + longPollResponseHeaderSlack
@@ -112,6 +115,7 @@ type Client struct {
 	metrics          MetricsRecorder
 	observer         ResponseObserver
 	adminRefreshLead time.Duration
+	pollTimeout      time.Duration // longPollTimeout, except in tests
 
 	mu   sync.Mutex
 	conn *AdminConnection
@@ -135,6 +139,7 @@ func New(cfg Config) (*Client, error) {
 		metrics:          cfg.Metrics,
 		observer:         cfg.Observer,
 		adminRefreshLead: cfg.AdminRefreshLead,
+		pollTimeout:      longPollTimeout,
 	}
 	if c.apiBase == "" {
 		c.apiBase = defaultAPIBase
@@ -846,6 +851,8 @@ func (c *Client) DeleteSession(ctx context.Context, scaleSetID int, sessionID st
 // *UnauthorizedError signals exactly this). A 404/410 surfaces as *NotFoundError
 // (session gone — re-create it); a 429 as *RateLimitError.
 func (c *Client) GetMessage(ctx context.Context, sess *RunnerScaleSetSession, capacity int, lastMessageID int64) (*RunnerScaleSetMessage, error) {
+	ctx, cancel := context.WithTimeout(ctx, c.pollTimeout)
+	defer cancel()
 	u := appendQuery(sess.MessageQueueURL, "lastMessageId="+strconv.FormatInt(lastMessageID, 10))
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
@@ -862,7 +869,7 @@ func (c *Client) GetMessage(ctx context.Context, sess *RunnerScaleSetSession, ca
 		return nil, fmt.Errorf("scaleset: GetMessage: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	body, _ := io.ReadAll(resp.Body)
+	body, readErr := io.ReadAll(resp.Body)
 	c.observe("GetMessage", req, resp, start, len(body))
 
 	switch {
@@ -883,6 +890,10 @@ func (c *Client) GetMessage(ctx context.Context, sess *RunnerScaleSetSession, ca
 	case resp.StatusCode != http.StatusOK:
 		return nil, fmt.Errorf("scaleset: GetMessage: unexpected status %d: %s",
 			resp.StatusCode, githubapp.SanitizeBody(body, 256))
+	}
+	if readErr != nil {
+		c.recordPollError(pollErrorReason(readErr))
+		return nil, fmt.Errorf("scaleset: GetMessage: read response: %w", readErr)
 	}
 	if len(body) == 0 {
 		return nil, nil

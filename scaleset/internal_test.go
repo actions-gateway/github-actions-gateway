@@ -6,10 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
+	"github.com/actions-gateway/github-actions-gateway/githubapp/heartbeat"
 	"github.com/actions-gateway/github-actions-gateway/githubapp/httpx"
 )
 
@@ -202,3 +205,28 @@ func TestNew_Validation(t *testing.T) {
 type staticProvider string
 
 func (s staticProvider) Token(context.Context) (string, error) { return string(s), nil }
+
+func TestGetMessage_StalledBodyTimesOut(t *testing.T) {
+	stall := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"messageId":`))
+		w.(http.Flusher).Flush()
+		<-stall
+	}))
+	defer srv.Close()
+	defer close(stall)
+	c := &Client{pollClient: srv.Client(), pollTimeout: 100 * time.Millisecond}
+
+	_, err := c.GetMessage(context.Background(), &RunnerScaleSetSession{MessageQueueURL: srv.URL}, 1, 0)
+	var netErr net.Error
+	if !errors.As(err, &netErr) || !netErr.Timeout() {
+		t.Fatalf("err = %v, want a timeout", err)
+	}
+}
+
+// A step of the poll loop is several calls, so one call must be a small part of the bound.
+func TestLongPollTimeout_SitsWellInsideTheLivenessBound(t *testing.T) {
+	if longPollTimeout <= longPollHold || 5*longPollTimeout > heartbeat.DefaultBound {
+		t.Errorf("longPollTimeout = %s, want above the %s hold and at most a fifth of %s", longPollTimeout, longPollHold, heartbeat.DefaultBound)
+	}
+}

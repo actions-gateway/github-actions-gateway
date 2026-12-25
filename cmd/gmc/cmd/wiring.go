@@ -18,6 +18,7 @@ import (
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 
+	"github.com/actions-gateway/github-actions-gateway/githubapp/heartbeat"
 	"github.com/actions-gateway/github-actions-gateway/githubapp/httpx"
 	"github.com/actions-gateway/github-actions-gateway/gmc/internal/controller"
 	webhookv2 "github.com/actions-gateway/github-actions-gateway/gmc/internal/webhook/v2"
@@ -72,7 +73,7 @@ func newManager(cfg *gmcFlags, rc *resolvedConfig, metricsOpts metricsserver.Opt
 // test-reachable and main owns the single exit. V2Installed must run before
 // NewMetrics, so the scrape-time collectors do not spin a failed informer on a
 // cluster without the v2 CRDs.
-func registerControllers(mgr ctrl.Manager, cfg *gmcFlags, rc *resolvedConfig, img gmcImages) error {
+func registerControllers(mgr ctrl.Manager, cfg *gmcFlags, rc *resolvedConfig, img gmcImages, live *heartbeat.Monitor) error {
 	// Bounded client for the GitHub meta IP-range fetch: an overall 60s
 	// deadline plus a transport ResponseHeaderTimeout, so a slow api.github.com
 	// cannot wedge the reconcile.
@@ -245,6 +246,7 @@ func registerControllers(mgr ctrl.Manager, cfg *gmcFlags, rc *resolvedConfig, im
 		Log:            slog.New(logr.ToSlogHandler(ctrl.Log.WithName("ipranges"))),
 		Metrics:        gmcMetrics,
 		Store:          ipStore,
+		Liveness:       live,
 		APIServerCIDRs: parsedAPIServerCIDRs,
 		// Without the v2 CRDs the EgressProxy / ActionsGateway refresh passes
 		// are disabled to avoid a "no matches for kind" error on every tick.
@@ -322,13 +324,13 @@ func registerWebhooks(mgr ctrl.Manager, rc *resolvedConfig, server *lingeringWeb
 	return nil
 }
 
-// setupHealthChecks registers the /healthz and /readyz probes. When webhooks are
-// enabled it also gates readiness on the webhook server actually listening, so a
-// fresh GMC pod is not added to the webhook Service endpoints before the admission
-// port is bound (which would make every dependent kubectl apply time out for ~1s
-// during a rollout).
-func setupHealthChecks(mgr ctrl.Manager, enableWebhooks bool) error {
-	if err := mgr.AddHealthzCheck("healthz", healthz.Ping); err != nil {
+// setupHealthChecks registers the /healthz and /readyz probes. /healthz fails when a
+// loop registered with live stops making progress; a standby replica runs none, so its
+// check passes. When webhooks are enabled, readiness also waits for the webhook server
+// to listen, so a fresh pod does not join the webhook Service's endpoints before the
+// admission port is bound.
+func setupHealthChecks(mgr ctrl.Manager, enableWebhooks bool, live *heartbeat.Monitor) error {
+	if err := mgr.AddHealthzCheck("loops", live.Check); err != nil {
 		return fmt.Errorf("set up health check: %w", err)
 	}
 	if err := mgr.AddReadyzCheck("readyz", healthz.Ping); err != nil {

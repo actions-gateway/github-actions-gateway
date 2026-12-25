@@ -47,6 +47,7 @@ The recommended `app.kubernetes.io/name` label is `actions-gateway-controller` o
 - [AGC Exits at Startup: GATEWAY_NAME Set but the v2 RunnerSet CRD Is Missing](#agc-exits-at-startup-gateway_name-set-but-the-v2-runnerset-crd-is-missing)
 - [AGC Exits at Startup: Proxy CA Cert Present but Unreadable](#agc-exits-at-startup-proxy-ca-cert-present-but-unreadable)
 - [Long Polls Time Out on a Black-Holed Message-Queue Connection](#long-polls-time-out-on-a-black-holed-message-queue-connection)
+- [AGC or GMC Restarted by Its Liveness Probe](#agc-or-gmc-restarted-by-its-liveness-probe)
 - [Reconcile or Token Mint Hangs on a Slow GitHub Endpoint](#reconcile-or-token-mint-hangs-on-a-slow-github-endpoint)
 - [Proxy NetworkPolicy Has an Empty GitHub Allowlist](#proxy-networkpolicy-has-an-empty-github-allowlist)
 - ["Runner Lost Communication" and No Worker Pod Was Ever Created](#runner-lost-communication-and-no-worker-pod-was-ever-created)
@@ -1420,12 +1421,52 @@ The set receives no jobs while a poll is stalled.
 
 **What happened.** The listener's `GetMessage` long poll holds the connection open for ~50s waiting for a message.
 The poll client sets a `ResponseHeaderTimeout` of 55s: a healthy long poll is never cut short, and a black-holed connection is torn down a few seconds past the hold rather than at the operating system's TCP timeout.
+A response that starts and then stalls is cut off at 85s from the start of the poll.
 The listener counts the timeout, backs off, and opens a fresh long poll.
 No configuration is required; the bound is built in.
 
 **Resolution.** A steady stream of `actions_gateway_message_poll_errors_total{reason="timeout"}` means the network is repeatedly black-holing queue connections.
 Investigate the egress path: proxy or NAT idle timeouts shorter than the 50s long-poll hold are the usual cause.
 Raise the idle timeout above ~60s so healthy long polls are not severed mid-hold.
+
+---
+
+## AGC or GMC Restarted by Its Liveness Probe
+
+**Symptoms.** An AGC or GMC pod's restart count rises, and its events show `Liveness probe failed: HTTP probe failed with statuscode: 500`.
+The log of the container that was restarted carries `liveness check failed: a long-lived loop has stopped making progress`, with the loop and how long it is overdue in the `loops` field.
+
+**What happened.** One of the process's loops went 15 minutes past the time it was next due to move, so `/healthz` failed and the kubelet restarted the container.
+The 15 minutes is not configurable.
+
+| Loop named in the log | Binary | What stopped while it was stuck |
+|---|---|---|
+| `scale-set listener <namespace>/<runnerset>` | AGC | That `RunnerSet` received no jobs |
+| `installation token refresh` | AGC | Every set loses GitHub access when the current token expires |
+| `abandoned-run re-run sweeper` | AGC | Runs waiting for an automatic re-run were not re-run |
+| `GitHub IP-range refresh` | GMC (the leader only) | GitHub egress allowlists stopped following GitHub's published ranges |
+
+One stuck listener restarts the whole AGC, so its gateway's other sets stop acquiring for the length of a restart.
+Worker pods already running keep running.
+
+**What does not restart the pod.** A GitHub outage, a rejected or expired credential, a rate limit and a long `quotaRetryDelay` all leave the loop moving or waiting on purpose, so the check passes.
+So do a `RunnerSet` with nothing to do, an AGC with no `RunnerSet`, and a GMC standby replica.
+Look for those faults in the `RunnerSet` conditions instead ([AGC CrashLoopBackOff or Not Acquiring Jobs](#agc-crashloopbackoff-or-not-acquiring-jobs)).
+
+**What the check does not see.** A reconcile that never returns is not covered, because how long a healthy one takes depends on how many workers it cleans up and how fast GitHub answers.
+The metric `workqueue_longest_running_processor_seconds` shows it: a value that keeps climbing for one controller is a stuck reconcile, and restarting the Deployment clears it.
+
+**Diagnostics.**
+
+```sh
+kubectl describe pod -n <namespace> -l app.kubernetes.io/name=actions-gateway-controller
+
+# The restarted container's log, not the new one's.
+kubectl logs -n <namespace> deploy/<gateway>-agc --previous | grep 'liveness check failed'
+```
+
+**Resolution.** The restart is the remedy, and the loop starts again with the new container.
+A loop that sticks again is a bug: report it with the `--previous` log and the loop's name.
 
 ---
 

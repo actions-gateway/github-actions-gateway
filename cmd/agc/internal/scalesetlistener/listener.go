@@ -54,6 +54,7 @@ import (
 	"time"
 
 	"github.com/actions-gateway/github-actions-gateway/api/v2"
+	"github.com/actions-gateway/github-actions-gateway/githubapp/heartbeat"
 	"github.com/actions-gateway/github-actions-gateway/scaleset"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -530,6 +531,9 @@ type Config struct {
 	// An error aborts the sweep — an unreadable claim set is not evidence that nothing
 	// is claimed. Nil disables the sweep entirely.
 	ClaimedRunnerNames func(ctx context.Context) (map[string]struct{}, error)
+	// Liveness is stamped by the poll loop at each step, so a wedged loop fails the
+	// process's liveness check. Nil disables it.
+	Liveness *heartbeat.Monitor
 	// Log is the structured logger. Nil selects slog.Default().
 	Log *slog.Logger
 	// PollBackoff paces the transient-error retry path. Non-positive selects
@@ -849,9 +853,12 @@ func (l *Listener) start(ctx context.Context) (<-chan struct{}, error) {
 		v2.ReasonJobsProvisioning, "no assigned job is waiting on a runner name, a terminating worker, a source check, or worker capacity")
 
 	done := make(chan struct{})
+	beat := l.cfg.Liveness.Register("scale-set listener "+l.cfg.OwnerName, heartbeat.DefaultBound)
 	go func() {
 		defer close(done)
-		l.run(ctx, ssID, sess)
+		// After run's exit teardown, so a teardown that hangs is caught too.
+		defer beat.Stop()
+		l.run(heartbeat.WithBeat(ctx, beat), ssID, sess)
 	}()
 	return done, nil
 }
@@ -1061,6 +1068,7 @@ func (l *Listener) run(ctx context.Context, ssID int, sess *scaleset.RunnerScale
 		if ctx.Err() != nil {
 			return
 		}
+		heartbeat.Stamp(ctx)
 		// Drop what GitHub no longer holds before re-offering the rest, so a
 		// dangling assignment is never handed to the provisioner again.
 		l.reconcileDeferred(ctx, ssID, sess)
@@ -1081,6 +1089,7 @@ func (l *Listener) run(ctx context.Context, ssID int, sess *scaleset.RunnerScale
 		cursor := l.lastMessageID
 		l.mu.Unlock()
 
+		heartbeat.Stamp(ctx)
 		polledAt := time.Now()
 		msg, err := l.cfg.Client.GetMessage(ctx, sess, capacity, cursor)
 		if err != nil {
@@ -1265,6 +1274,7 @@ func (l *Listener) backoff(ctx context.Context) bool {
 // backoffFor waits d or until ctx is cancelled, returning true to continue and false
 // if ctx was cancelled.
 func (l *Listener) backoffFor(ctx context.Context, d time.Duration) bool {
+	heartbeat.Expect(ctx, d)
 	t := time.NewTimer(d)
 	defer t.Stop()
 	select {
@@ -1370,18 +1380,21 @@ func (l *Listener) handleMessage(ctx context.Context, ssID int, sess *scaleset.R
 	// keeps another job's runnerless completion off the busy worker.
 	ackable := true
 	for _, sj := range startedJobs(jobs) {
+		heartbeat.Stamp(ctx)
 		if !l.startJob(ctx, sj) {
 			ackable = false
 		}
 	}
 	cleaned := make(map[string]bool)
 	for _, cj := range completedJobs(jobs) {
+		heartbeat.Stamp(ctx)
 		if l.completeJob(ctx, cj) {
 			cleaned[cj.JobID] = true
 		}
 	}
 
 	for _, aj := range scaleset.AssignedJobs(jobs) {
+		heartbeat.Stamp(ctx)
 		l.metricsIncAssigned()
 		_, _, runID, _ := aj.RunIdentity()
 		l.log.Info("scaleset: job assigned", "scaleSet", l.cfg.ScaleSetName, "jobID", aj.JobID,
@@ -1478,6 +1491,7 @@ func (l *Listener) retryDeferred(ctx context.Context, ssID int) {
 		if ctx.Err() != nil {
 			return
 		}
+		heartbeat.Stamp(ctx)
 		outcome := l.provisionAssigned(ctx, ssID, d.job)
 		if outcome == provisionAcked {
 			l.log.Info("scaleset: deferred job provisioned or refused on re-offer",
@@ -2197,6 +2211,7 @@ func (l *Listener) flushDeletes(ctx context.Context, sess *scaleset.RunnerScaleS
 		if ctx.Err() != nil {
 			return
 		}
+		heartbeat.Stamp(ctx)
 		deleted, err := l.cfg.Client.DeleteMessage(ctx, sess, messageID)
 		if err != nil {
 			l.log.Warn("scaleset: delete acked message; it will replay to the next session until this succeeds",

@@ -10,6 +10,8 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/types"
+
+	"github.com/actions-gateway/github-actions-gateway/githubapp/heartbeat"
 )
 
 // Disruptions of a worker whose runner has no job start recorded. Until its JobStarted is
@@ -268,6 +270,7 @@ func (p *Provisioner) sweepUnstarted(ctx context.Context, target Target, l *reru
 	now := p.nowFn()
 	set := target.Key().String()
 	for runner, u := range l.Unstarted {
+		heartbeat.Stamp(ctx)
 		from, scanned := p.startWaits.since(set, u.DisruptedAt)
 		if scanned && !now.Before(from.Add(unstartedWait)) || !now.Before(u.DisruptedAt.Add(unstartedWaitCap)) {
 			done = append(done, p.expireUnstarted(ctx, target, runner))

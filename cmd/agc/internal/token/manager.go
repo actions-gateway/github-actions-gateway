@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/actions-gateway/github-actions-gateway/githubapp"
+	"github.com/actions-gateway/github-actions-gateway/githubapp/heartbeat"
 	"github.com/go-logr/logr"
 )
 
@@ -59,6 +60,8 @@ type Manager struct {
 	Namespace string
 	Metrics   MetricsRecorder
 	Logger    logr.Logger
+	// Liveness tracks the refresh loop. Nil disables it.
+	Liveness *heartbeat.Monitor
 }
 
 // NewManager creates a Token Manager backed by the given ExpiringTokenProvider.
@@ -127,9 +130,12 @@ func (m *Manager) loop(ctx context.Context) {
 	const maxBackoff = 60 * time.Second
 	backoff := baseBackoff
 	attempt := 0
+	beat := m.Liveness.Register("installation token refresh", heartbeat.DefaultBound)
+	defer beat.Stop()
 
 	for {
 		attempt++
+		beat.Stamp()
 		m.Logger.Info("fetching installation token", "attempt", attempt)
 
 		// Attempt to fetch a new token (HTTP call outside the lock).
@@ -144,6 +150,7 @@ func (m *Manager) loop(ctx context.Context) {
 			m.Logger.Error(err, "token fetch failed; retrying after backoff",
 				"attempt", attempt, "backoff", backoff)
 			// Retry with exponential backoff; do not update ready or current.
+			beat.Expect(backoff)
 			select {
 			case <-ctx.Done():
 				return
@@ -182,6 +189,7 @@ func (m *Manager) loop(ctx context.Context) {
 		if wait < minRefreshInterval {
 			wait = minRefreshInterval
 		}
+		beat.Expect(wait)
 		select {
 		case <-ctx.Done():
 			return

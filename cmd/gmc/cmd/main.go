@@ -21,6 +21,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 
 	v2 "github.com/actions-gateway/github-actions-gateway/api/v2"
+	"github.com/actions-gateway/github-actions-gateway/githubapp/heartbeat"
 	"github.com/go-logr/logr"
 	// +kubebuilder:scaffold:imports
 )
@@ -107,7 +108,8 @@ func main() {
 		os.Exit(1)
 	}
 
-	if err := registerControllers(mgr, cfg, resolved, images); err != nil {
+	live := &heartbeat.Monitor{}
+	if err := registerControllers(mgr, cfg, resolved, images, live); err != nil {
 		setupLog.Error(err, "Failed to register controllers")
 		os.Exit(1)
 	}
@@ -121,7 +123,7 @@ func main() {
 	}
 	// +kubebuilder:scaffold:builder
 
-	if err := setupHealthChecks(mgr, enableWebhooks); err != nil {
+	if err := setupHealthChecks(mgr, enableWebhooks, live); err != nil {
 		setupLog.Error(err, "Failed to set up health checks")
 		os.Exit(1)
 	}

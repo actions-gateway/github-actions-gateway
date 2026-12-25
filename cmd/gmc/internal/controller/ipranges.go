@@ -15,6 +15,7 @@ import (
 	"time"
 
 	gmcv2 "github.com/actions-gateway/github-actions-gateway/api/v2"
+	"github.com/actions-gateway/github-actions-gateway/githubapp/heartbeat"
 	"github.com/actions-gateway/github-actions-gateway/githubapp/httpx"
 	appsv1 "k8s.io/api/apps/v1"
 	networkingv1 "k8s.io/api/networking/v1"
@@ -311,6 +312,8 @@ type IPRangeReconciler struct {
 	// Store, when non-nil, persists each successful fetch so a restart can seed the
 	// cache before its first fetch.
 	Store *IPRangeStore
+	// Liveness tracks the refresh loop while this replica runs it. Nil disables it.
+	Liveness *heartbeat.Monitor
 
 	// APIServerCIDRs scopes the rebuilt direct-egress AGC NetworkPolicy's apiserver
 	// rule, so a refresh preserves the operator's apiserver scoping rather than
@@ -346,6 +349,10 @@ func (r *IPRangeReconciler) Start(ctx context.Context) error {
 		log = slog.Default()
 	}
 
+	beat := r.Liveness.Register("GitHub IP-range refresh", heartbeat.DefaultBound)
+	defer beat.Stop()
+	ctx = heartbeat.WithBeat(ctx, beat)
+
 	// Run an initial reconcile immediately, retrying with backoff until the
 	// first fetch succeeds, then refresh on each tick.
 	r.reconcileInitial(ctx, log)
@@ -353,6 +360,7 @@ func (r *IPRangeReconciler) Start(ctx context.Context) error {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	for {
+		heartbeat.Expect(ctx, interval)
 		select {
 		case <-ctx.Done():
 			return nil
@@ -407,6 +415,7 @@ func (r *IPRangeReconciler) reconcileInitial(ctx context.Context, log *slog.Logg
 				backoff = min(2*backoff, maxBackoff)
 			}
 		}
+		heartbeat.Expect(ctx, wait)
 		select {
 		case <-ctx.Done():
 			return
@@ -438,6 +447,7 @@ func (r *IPRangeReconciler) ReconcileNow(ctx context.Context) {
 // not returned: the next tick and the per-CR reconcile recover individual CRs,
 // and one bad CR must not block the retry loop from completing.
 func (r *IPRangeReconciler) reconcileAll(ctx context.Context, log *slog.Logger) error {
+	heartbeat.Stamp(ctx)
 	cidrs, err := r.Fetcher.FetchIPRanges(ctx)
 	if err == nil && len(cidrs) == 0 {
 		// Treated as a bad response (/meta published 8,418 api/actions/web ranges when
@@ -483,6 +493,7 @@ func (r *IPRangeReconciler) reconcileAll(ctx context.Context, log *slog.Logger) 
 		return nil
 	}
 	for i := range epList.Items {
+		heartbeat.Stamp(ctx)
 		ep := &epList.Items[i]
 		if !ep.DeletionTimestamp.IsZero() {
 			continue
@@ -507,6 +518,7 @@ func (r *IPRangeReconciler) reconcileAll(ctx context.Context, log *slog.Logger) 
 		return nil
 	}
 	for i := range v2agList.Items {
+		heartbeat.Stamp(ctx)
 		v2ag := &v2agList.Items[i]
 		if !v2ag.DeletionTimestamp.IsZero() {
 			continue

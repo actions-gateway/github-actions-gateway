@@ -10,10 +10,14 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/actions-gateway/github-actions-gateway/githubapp/heartbeat"
 	"github.com/go-logr/logr"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/healthz"
 	crzap "sigs.k8s.io/controller-runtime/pkg/log/zap"
 )
 
@@ -336,4 +340,41 @@ func TestConfigureTrustPool_GitHubCA(t *testing.T) {
 			t.Error("default transport must not be replaced when nothing is mounted")
 		}
 	})
+}
+
+// probeManager records the checks setupHealthChecks registers.
+type probeManager struct {
+	ctrl.Manager
+	healthz, readyz map[string]healthz.Checker
+}
+
+func (m *probeManager) AddHealthzCheck(name string, c healthz.Checker) error {
+	m.healthz[name] = c
+	return nil
+}
+
+func (m *probeManager) AddReadyzCheck(name string, c healthz.Checker) error {
+	m.readyz[name] = c
+	return nil
+}
+
+func TestSetupHealthChecks_OnlyLivenessFollowsTheLoops(t *testing.T) {
+	now := time.Unix(1_000_000, 0)
+	live := &heartbeat.Monitor{Now: func() time.Time { return now }}
+	m := &probeManager{healthz: map[string]healthz.Checker{}, readyz: map[string]healthz.Checker{}}
+	if err := setupHealthChecks(m, live); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.healthz["loops"](nil); err != nil {
+		t.Errorf("a replica running no loop must pass liveness: %v", err)
+	}
+
+	live.Register("loop", time.Minute)
+	now = now.Add(2 * time.Minute)
+	if m.healthz["loops"](nil) == nil {
+		t.Error("liveness passed with a wedged loop")
+	}
+	if err := m.readyz["readyz"](nil); err != nil {
+		t.Errorf("readiness must not follow the loops: %v", err)
+	}
 }
