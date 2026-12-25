@@ -149,8 +149,9 @@ main() {
 	# not work in a workspace, but explicit per-module patterns do, and a single
 	# invocation lets Go schedule the whole workspace as one build graph (the
 	# same trick scripts/go/go-test.sh uses).
-	local patterns=() dir
-	for dir in $(workspace_modules); do
+	local patterns=() dir modules=()
+	capture_modules modules workspace_modules
+	for dir in "${modules[@]}"; do
 		patterns+=("$dir/...")
 	done
 

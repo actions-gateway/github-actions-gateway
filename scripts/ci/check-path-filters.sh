@@ -526,11 +526,12 @@ assert_symlink_inputs_covered() {
 main() {
 	ensure_pathfilters
 
-	local modules=() found=() workflow filter module_dir
-	while IFS= read -r module_dir; do
+	local modules=() found=() listed=() workflow filter module_dir
+	capture_modules listed workspace_modules
+	for module_dir in "${listed[@]}"; do
 		# go.work reports './api'; the filters are repo-relative without the './'.
 		modules+=("${module_dir#./}")
-	done < <(workspace_modules)
+	done
 
 	for workflow in "$WORKFLOW_DIR"/*.yml; do
 		while IFS=$'\t' read -r filter _; do

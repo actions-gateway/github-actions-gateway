@@ -154,8 +154,9 @@ run_uncached_pass() {
 # invocation, writing the merged coverage profile to PROFILE.
 run_coverage() {
 	local profile="$1" dir
-	local patterns=()
-	for dir in $(workspace_modules); do
+	local patterns=() modules=()
+	capture_modules modules workspace_modules
+	for dir in "${modules[@]}"; do
 		patterns+=("$dir/...")
 	done
 
@@ -195,7 +196,8 @@ run_coverage() {
 	# root fails to resolve the import at all (the root is a workspace with a
 	# vendor tree), so the total has to be taken from inside the module, with
 	# GOWORK=off, which is what measure_all does.
-	for dir in $(firstparty_nonworkspace_modules); do
+	capture_modules modules firstparty_nonworkspace_modules
+	for dir in "${modules[@]}"; do
 		local nwprofile="$RUN_TMP/nonworkspace-${dir//\//_}.out"
 		echo "==> go test -coverprofile ./$dir/... (GOWORK=off)" >&2
 		(
@@ -222,8 +224,9 @@ measure_all() {
 	local profile="$RUN_TMP/merged.out"
 	run_coverage "$profile"
 
-	local dir modpath filtered
-	for dir in $(workspace_modules); do
+	local dir modpath filtered modules=()
+	capture_modules modules workspace_modules
+	for dir in "${modules[@]}"; do
 		if [[ ! -s "$profile" ]]; then
 			printf '%s\t%s\t%s\n' "$dir" "n/a" 0
 			continue
@@ -235,7 +238,8 @@ measure_all() {
 	done
 
 	# Same reporting, one directory in, because the total compiles the packages.
-	for dir in $(firstparty_nonworkspace_modules); do
+	capture_modules modules firstparty_nonworkspace_modules
+	for dir in "${modules[@]}"; do
 		modpath="$(module_import_path "$dir")"
 		filtered="$RUN_TMP/$(tr '/.' '__' <<<"$dir").filtered"
 		module_profile "$modpath" "$RUN_TMP/nonworkspace-${dir//\//_}.out" >"$filtered"

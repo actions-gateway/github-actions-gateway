@@ -146,10 +146,11 @@ lint_scope() {
 # module_dirs — workspace module dirs, newline-separated, repo-relative
 # without the ./ prefix go.work uses.
 module_dirs() {
-	local m
-	while IFS= read -r m; do
+	local m listed=()
+	capture_modules listed workspace_modules
+	for m in "${listed[@]}"; do
 		printf '%s\n' "${m#./}"
-	done < <(workspace_modules)
+	done
 }
 
 # scoped_module_dirs — every first-party module dir change-scoping must be able
@@ -162,8 +163,10 @@ module_dirs() {
 # halves are discovered (go.work, then every other tracked go.mod), so a module
 # added later is scoped without editing this script.
 scoped_module_dirs() {
+	local outside=()
 	module_dirs
-	firstparty_nonworkspace_modules
+	capture_modules outside firstparty_nonworkspace_modules
+	printf '%s\n' "${outside[@]}"
 }
 
 # module_edges MODULES — print one "dependent dependency" line per
@@ -228,13 +231,15 @@ lint_module() {
 }
 
 main() {
-	local unformatted gofmt_dirs dir
-	gofmt_dirs="$(workspace_modules)"
+	local unformatted gofmt_dirs dir workspace=() outside=()
+	capture_modules workspace workspace_modules
+	capture_modules outside firstparty_nonworkspace_modules
+	gofmt_dirs="${workspace[*]}"
 	# A non-workspace module vendors inside its own tree, and vendored
 	# third-party source is not gofmt-clean. `go list` yields the module's own
 	# package dirs and nothing under vendor/. Workspace modules need no such
 	# filter: their vendor tree is the shared one at the repo root.
-	for dir in $(firstparty_nonworkspace_modules); do
+	for dir in "${outside[@]}"; do
 		gofmt_dirs+=" $(cd "$dir" && GOWORK=off go list -f '{{.Dir}}' ./...)"
 	done
 	# shellcheck disable=SC2086  # module paths word-split intentionally (no spaces in go.work paths)
@@ -247,7 +252,7 @@ main() {
 	fi
 
 	local scope kind lint_dirs nonworkspace
-	nonworkspace="$(firstparty_nonworkspace_modules)"
+	nonworkspace="${outside[*]}"
 	scope="$(compute_scope)"
 	kind="${scope%% *}"
 	if [[ "$kind" == full ]]; then

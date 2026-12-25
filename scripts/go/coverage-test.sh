@@ -206,7 +206,9 @@ fi
 
 # Every go.work module must actually declare a module path, or the split would
 # silently attribute its packages to nothing and report a false "n/a".
-while read -r dir; do
+modules=()
+capture_modules modules workspace_modules
+for dir in "${modules[@]}"; do
 	path="$(module_import_path "$dir")"
 	if [[ -n "$path" ]]; then
 		printf 'ok   workspace-module       %-20s -> %s\n' "$dir" "$path"
@@ -214,21 +216,22 @@ while read -r dir; do
 		printf 'FAIL workspace-module       %s declares no module path\n' "$dir" >&2
 		fails=$((fails + 1))
 	fi
-done < <(workspace_modules)
+done
 
 # A module outside go.work is measured and ratcheted like any other, so every one
 # must carry a baseline row. Without this assertion, adding a non-workspace
 # module leaves its packages unratcheted and nothing says so: the tests still
 # run, so a failing one is still caught, and only a deletion or a slide goes
 # unseen.
-while read -r dir; do
+capture_modules modules firstparty_nonworkspace_modules
+for dir in "${modules[@]}"; do
 	if grep -qE "^\./${dir}[[:space:]]" coverage-baseline.txt; then
 		printf 'ok   nonworkspace-module    %-20s has a baseline row\n' "./$dir"
 	else
 		printf 'FAIL nonworkspace-module    %s has no row in coverage-baseline.txt\n' "./$dir" >&2
 		fails=$((fails + 1))
 	fi
-done < <(firstparty_nonworkspace_modules)
+done
 
 # report_module must report n/a rather than a number it cannot defend: a
 # header-only profile and a missing one both mean nothing was measured, and a

@@ -66,8 +66,9 @@ source "$REPO_ROOT/scripts/lib/common.sh"
 # In go.work order; nothing sorts them by dependency.
 log_info "Tidying workspace modules:"
 
-while IFS= read -r mod; do
-    [[ -z "$mod" ]] && continue
+workspace=()
+capture_modules workspace workspace_modules
+for mod in "${workspace[@]}"; do
     if [[ -d "$mod" ]]; then
         log_info "  -> $mod"
         # Mute stdout of go mod tidy, but allow stderr to pass through if it errors
@@ -75,7 +76,7 @@ while IFS= read -r mod; do
     else
         log_warn "Directory '$mod' listed in go.work does not exist. Skipping."
     fi
-done < <(workspace_modules)
+done
 
 # 2. Tidy the Modules go.work Does Not List
 #
@@ -84,14 +85,15 @@ done < <(workspace_modules)
 # the workspace, so ordering among them does not matter.
 log_info "Tidying modules outside go.work:"
 
-while IFS= read -r nonworkspace_mod; do
-    [[ -z "$nonworkspace_mod" ]] && continue
+nonworkspace=()
+capture_modules nonworkspace nonworkspace_modules
+for nonworkspace_mod in "${nonworkspace[@]}"; do
     if [[ -d "$nonworkspace_mod" ]]; then
         log_info "  -> $nonworkspace_mod (GOWORK=off)"
         (cd "$nonworkspace_mod" && GOWORK=off go mod tidy > /dev/null)
     else
         log_warn "Module directory '$nonworkspace_mod' does not exist. Skipping."
     fi
-done < <(nonworkspace_modules)
+done
 
 log_info "Repo tidy complete!"

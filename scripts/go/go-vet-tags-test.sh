@@ -221,9 +221,11 @@ expect_output empty-build-tags-explains 'BUILD_TAGS is empty'
 # Coverage only: the full workspace vet is `make build-tags-check`, and running
 # it here would make `make scripts-test` a heavy build.
 tree_patterns=()
-while IFS= read -r module_dir; do
+modules=()
+capture_modules modules workspace_modules
+for module_dir in "${modules[@]}"; do
 	tree_patterns+=("$module_dir/...")
-done < <(workspace_modules)
+done
 #
 # Unlike the fixtures above, this reads the live tree, so its failure need not be
 # the condition asserted. Keep the report: "re-run it yourself" is no help in CI,

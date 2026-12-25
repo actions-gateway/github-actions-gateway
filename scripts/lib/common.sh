@@ -163,6 +163,23 @@ workspace_modules() {
 	go work edit -json | jq -r '.Use[].DiskPath'
 }
 
+# capture_modules ARRAY LISTER — read the module list LISTER prints into ARRAY,
+# failing when LISTER fails or lists nothing. Callers go through this:
+# `for x in $(LISTER)` and `< <(LISTER)` both discard LISTER's status.
+capture_modules() {
+	local -n _captured="$1"
+	local _listed
+	_listed="$("$2")" || {
+		echo "ERROR: $2 failed, so there is no module list to work on" >&2
+		return 1
+	}
+	[[ -n "$_listed" ]] || {
+		echo "ERROR: $2 listed no modules" >&2
+		return 1
+	}
+	mapfile -t _captured <<<"$_listed"
+}
+
 # nonworkspace_modules — print the disk path of every tracked Go module kept OUT
 # of go.work, one per line, sorted, vendored trees excluded. Discovered (every
 # tracked go.mod minus the go.work members), so a new module is covered with no
@@ -173,17 +190,20 @@ workspace_modules() {
 # Impure (queries git and go) and cwd-sensitive: call it with the repo root as
 # the working directory. Asserted by scripts/go/go-lint-scope-test.sh.
 nonworkspace_modules() {
-	local workspace=$'\n' m dir
+	local workspace=$'\n' m dir members tracked
+	# `|| return`: errexit is off when the caller tests this function's status.
+	members="$(workspace_modules)" || return
+	tracked="$(git ls-files --cached --others --exclude-standard -- '*go.mod' | sort)" || return
 	while IFS= read -r m; do
 		workspace+="${m#./}"$'\n'
-	done < <(workspace_modules)
+	done <<<"$members"
 	while IFS= read -r m; do
 		[[ "$m" == */go.mod ]] || continue
 		[[ "$m" == */vendor/* ]] && continue
 		dir="${m%/go.mod}"
 		[[ "$workspace" == *$'\n'"$dir"$'\n'* ]] && continue
 		printf '%s\n' "$dir"
-	done < <(git ls-files --cached --others --exclude-standard -- '*go.mod' | sort)
+	done <<<"$tracked"
 }
 
 # firstparty_nonworkspace_modules — nonworkspace_modules minus `tools/`, which
@@ -195,11 +215,12 @@ nonworkspace_modules() {
 # GOWORK=off pass over these, because one workspace-wide invocation cannot reach
 # a module go.work does not list; coverage.sh gives each a baseline row and floor.
 firstparty_nonworkspace_modules() {
-	local dir
+	local dir listed
+	listed="$(nonworkspace_modules)" || return
 	while IFS= read -r dir; do
-		[[ "$dir" == tools ]] && continue
+		[[ -z "$dir" || "$dir" == tools ]] && continue
 		printf '%s\n' "$dir"
-	done < <(nonworkspace_modules)
+	done <<<"$listed"
 }
 
 # init_throttle — populate THROTTLE_JOBS / THROTTLE_PREFIX from

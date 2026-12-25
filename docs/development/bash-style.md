@@ -154,6 +154,7 @@ A production caller that wraps the function later turns the same body into the s
 ## Shared helpers and Makefile wiring
 
 Before writing a new helper function, check [`scripts/lib/common.sh`](../../scripts/lib/common.sh) — `require_cmd`, `workspace_modules`, `die_if_killed`, and the throttle setup already live there.
+Read a module list with `capture_modules`, which fails when the lister fails or lists nothing.
 
 **A test suite that compares a captured exit status guards it with `die_if_killed` first.** A status above 128 is 128+n from a signal: the command was killed before it could answer, so comparing it against a wanted status blames the subject for the kill, and a contended `make check` reports `expected rc=1, got rc=143` as a defect in the gate under test (Q1023).
 The guard exits with that same status instead, which is what lets [`run-parallel.sh`](../../scripts/ci/run-parallel.sh) file the suite under KILLED rather than FAILED, the distinction it already draws and explains.
