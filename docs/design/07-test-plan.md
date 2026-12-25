@@ -247,14 +247,14 @@ HPA scaling is driven by `metrics-server`.
 
 | Tier | What it tests | On the other end | When it runs |
 |---|---|---|---|
-| **cluster-only** | GMC provisioning, proxy scheduling, NetworkPolicy enforcement, HPA, PDB, RBAC, teardown, GMC restart | nothing — no GitHub at all | every merge to `main` |
-| **fake-GitHub** | AGC session polling, job acquisition, pod creation, eviction retry, SIGTERM cleanup | `test/fakegithub` in-cluster | every merge to `main` |
+| **cluster-only** | GMC provisioning, proxy scheduling, NetworkPolicy enforcement, HPA, PDB, RBAC, teardown, GMC restart | nothing — no GitHub at all | in the merge queue, when a change touches an input |
+| **fake-GitHub** | AGC session polling, job acquisition, pod creation, eviction retry, SIGTERM cleanup | `test/fakegithub` in-cluster | in the merge queue, when a change touches an input |
 | **live-GitHub** | Actual workflow dispatch, log streaming, RenewJob across renewal cycles, proxy egress IP routing | real GitHub, real App credentials | nightly + on-demand |
 
 > These were called **Tier A**, **Tier B**, and **Tier C** until 2026-07-29.
 > The letters implied a progression that was never real — they are dependency levels, not depth levels — The docs in this repo were renamed wholesale, so the letters survive only in git history — older commit messages, PR discussions, and Queue-row archaeology — where they map to the rows above in order.
 
-The cluster-only and fake-GitHub tiers run on a local `kind` cluster — fast enough for CI on every merge and for the inner dev loop.
+The cluster-only and fake-GitHub tiers run on a local `kind` cluster — fast enough for the merge queue and for the inner dev loop.
 The live-GitHub tier runs against a real GitHub App and a dedicated test repository; it requires `GITHUB_E2E_APP_ID`, `GITHUB_E2E_INSTALLATION_ID`, `GITHUB_E2E_PRIVATE_KEY`, `GITHUB_E2E_ORG`, and `GITHUB_E2E_REPO` to be set, and is skipped at runtime when any are missing.
 
 **What kind adds over envtest integration tests:**
