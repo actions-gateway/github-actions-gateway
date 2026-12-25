@@ -542,7 +542,7 @@ Nothing else needs doing.
 
 ### Non-breaking: a recovery the AGC stopped in the middle of is finished by the next AGC
 
-From the release after `v2.2.0`, an AGC that stops between claiming a disrupted worker and parking its re-run no longer costs the job its automatic re-run.
+An AGC that stops between claiming a disrupted worker and parking its re-run no longer costs the job its automatic re-run.
 The claim in `scaleset-recovery-claims-<set>` keeps a `worker` entry, the run and job it was recovering, until the recovery ends, and the next AGC finishes any it finds left behind.
 Nothing needs doing.
 
