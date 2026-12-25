@@ -144,6 +144,7 @@ When you change any module's `go.mod` (add, upgrade, or remove a dep):
 
 1. Run `scripts/go/go-work-tidy.sh` to tidy every module.
 2. Run `go work sync` to sync the workspace build list.
+   It can raise a requirement in a module step 1 already tidied, leaving that module's `go.sum` short, so repeat steps 1 and 2 until step 2 changes nothing.
 3. Run `go work vendor` at the repo root to update the shared `vendor/`.
 4. Regenerate everything derived from a dependency: `make generate`, then `make chart-crds`, then `make api-reference`.
 5. Commit the `go.mod`, `go.sum`, `vendor/`, and regenerated files together in the same commit so they stay in sync.
@@ -274,8 +275,10 @@ So prefer "Approve and run" because it releases what is already queued instead o
 
 **The loop safety does not come from the trigger being suppressed, because it is not suppressed.** Approving the withheld runs re-runs `dependabot-go-sync` against its own sync commit: its `if:` gates on the pull request's author, which is still `dependabot[bot]` after a `github-actions[bot]` force-push, so that guard does not stop the re-fire either.
 What bounds the chain is the approval gate itself, one per generation, so it cannot run away unattended.
-`make deps-sync` is idempotent, so a pass over an already-synced tree commits nothing and the chain stops there; a pass that finds fresh drift, because `main` moved under the branch, commits again and the next generation is withheld in its turn.
+A pass over an already-synced tree commits nothing and the chain stops there; a pass that finds fresh drift, because `main` moved under the branch, commits again and the next generation is withheld in its turn.
+`make deps-sync` repeats the tidy and `go work sync` pair until `go work sync` changes nothing, so the first bot commit leaves no shortfall for a second pass to commit.
 Measured 2026-09-04 on [#1821](https://github.com/actions-gateway/github-actions-gateway/pull/1821): the approved sync run `33508119165` ran from 21:15:28Z to 21:16:23Z and pushed a second `chore(deps): sync workspace vendor + THIRD-PARTY-NOTICES` commit, `df7e39c`, authored 21:16:17Z, whose own 16 runs all read `action_required` at attempt 1.
+That commit added 34 `/go.mod` hashes and nothing else: the shortfall a single tidy-and-sync pass left, not `main` moving.
 
 Using a stored Personal Access Token (PAT) instead of `GITHUB_TOKEN` would let the checks run without the hold, but the repo deliberately keeps no such credential, so the approval click is the accepted trade-off.
 (Fork-authored Dependabot PRs are out of scope: `GITHUB_TOKEN` can't push to a fork, and this repo's Dependabot pushes branches to the repo itself, not a fork.)

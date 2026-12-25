@@ -28,7 +28,15 @@ echo "re-vendoring devtools module (cd devtools && go mod vendor)..."
 (cd devtools && GOWORK=off go_retry_transient go mod vendor)
 
 # Any drift means the committed tree does not match what go.mod+go.sum produce.
-if ! git diff --exit-code -- vendor/ tools/vendor/ devtools/vendor/; then
+drift=0
+git diff --exit-code -- vendor/ tools/vendor/ devtools/vendor/ || drift=1
+# `git diff` does not see a file the flow created and nobody has added.
+untracked="$(git ls-files --others --exclude-standard -- vendor/ tools/vendor/ devtools/vendor/)"
+if [[ -n "$untracked" ]]; then
+	printf 'untracked: %s\n' "$untracked"
+	drift=1
+fi
+if ((drift)); then
 	echo "" >&2
 	echo "ERROR: vendor/, tools/vendor/ or devtools/vendor/ is out of sync with go.sum (drift shown above)." >&2
 	echo "A committed vendor tree that doesn't match its go.sum hashes is a supply-chain risk." >&2
