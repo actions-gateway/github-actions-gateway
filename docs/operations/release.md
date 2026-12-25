@@ -327,7 +327,7 @@ Once it is fixed, [re-run only the leg that failed](#re-run-only-the-leg-that-fa
 The [legs it runs](#the-legs-the-gate-runs) are documented at the end of this section, and are the recovery path if one needs re-running by hand.
 
 **If you just merged something, the gate waits before it spends anything.** The gate's dispatched run enters the e2e workflow's per-ref concurrency group, whose single pending slot the next push to main that starts that workflow would cancel it out of.
-A merge starts one only when it changes a dependency or the image build.
+A merge starts one only when it changes a dependency or the image build, and [the daily run](../development/testing.md#what-runs-on-main) starts one each day.
 The gate settles the lane up front — before the node scale-up, the deploy, and the e2e AGC — so a collision costs a wait, not a cluster cycle.
 It polls for up to `E2E_WAIT_TIMEOUT` seconds (default 1800), then fails with the run id; `E2E_WAIT_TIMEOUT=0` fails immediately instead of waiting.
 

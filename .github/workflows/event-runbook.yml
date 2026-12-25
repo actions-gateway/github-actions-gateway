@@ -28,6 +28,10 @@ on:
   # plus one script, and a candidate the gate never sees is the defect this
   # trigger closes.
   merge_group:
+  # Runs every job on main once a day, whatever changed. See
+  # docs/development/testing.md#what-runs-on-main.
+  schedule:
+    - cron: '36 5 * * *'
 
 permissions:
   contents: read

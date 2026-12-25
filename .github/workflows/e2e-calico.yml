@@ -18,6 +18,10 @@ on:
   # the queue. paths-filter diffs merge_group events via git against the
   # event's base/head, so non-matching queue entries stay cheap.
   merge_group:
+  # Runs every job on main once a day, whatever changed. See
+  # docs/development/testing.md#what-runs-on-main.
+  schedule:
+    - cron: '5 5 * * *'
   # Writes the Calico image cache for other refs to restore, so it
   # runs only when an input to a cache key changes. The merge queue already
   # tested the commit. See docs/development/testing.md § What runs on main.
@@ -58,6 +62,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
+        # A scheduled run has no diff to classify. Skipped, every output reads 'true'.
+        if: github.event_name != 'schedule'
         # paths-filter resolves the changed-file list through ONE un-retried
         # GitHub API call (@actions/github Octokit carries no retry plugin), so a
         # single transient 5xx fails this job and, with it, the gate. Survive it:
@@ -104,7 +110,7 @@ jobs:
     # the kindnet lane (see e2e-test.yml). This lane is the longer of the
     # two (870s vs 804s) and runs on ~70% of PR branches, so it set the PR-side
     # critical path that the demotion removes.
-    if: (needs.changes.outputs.calico == 'true' && github.event_name == 'merge_group') || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: (needs.changes.outputs.calico == 'true' && github.event_name == 'merge_group') || github.event_name == 'schedule' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/e2e-reusable.yml
     permissions:
       contents: read

@@ -2,7 +2,7 @@
 #
 # Reconcile the hand-maintained `dorny/paths-filter` lists in .github/workflows/
 # against what the repo actually contains. A filter that omits a directory
-# makes its gate go green by SKIPPING, which is what this guards. Nine
+# makes its gate go green by SKIPPING, which is what this guards. Ten
 # assertions, argued in docs/development/testing.md § "The path-filter gate":
 #
 #   1. Registry completeness: every filter is listed below as workspace-covering
@@ -20,6 +20,8 @@
 #   8. Runs on main: every push leg to main is registered with what only it does.
 #   9. Cache-key coverage: a leg that writes caches for other refs names every
 #      file its cache keys hash.
+#  10. Daily run: every merge-queue workflow runs in full on main each day, and
+#      something reports it when that run fails.
 #
 # Backs `make path-filters-check` (part of `make check`) and the `path-filters`
 # job in .github/workflows/unit-test.yml. Tests: check-path-filters-test.sh.
@@ -118,6 +120,13 @@ MAIN_PUSH=(
 	'dockerfile-lint.yml'         # has no merge_group leg, so nothing else lints the merged tree
 )
 
+# The workflow that reports a failed daily run, and the workflows that report
+# their own instead.
+DAILY_REPORTER='daily-run-report.yml'
+DAILY_SELF_REPORTED=(
+	'security-scan.yml' # its issue explains a new advisory, and a dispatch closes it
+)
+
 # The `filters:` value is a YAML string whose contents are themselves YAML, and
 # `on.push.paths` is an ordinary list. Both are read by devtools/ci/pathfilters
 # rather than by indentation. The awk this replaced matched `filters: |` and
@@ -163,6 +172,13 @@ parse_pr_paths() {
 parse_push_branches() {
 	ensure_pathfilters
 	"$PATHFILTERS_BIN" push-branches "$1"
+}
+
+# parse_events WORKFLOW_PATH KIND — the values of one kind of row that
+# `pathfilters events` prints, one per line.
+parse_events() {
+	ensure_pathfilters
+	"$PATHFILTERS_BIN" events "$1" | awk -F'\t' -v kind="$2" '$1 == kind { print $2 }'
 }
 
 # pattern_covers_dir PATTERN DIR — true when PATTERN matches every file under DIR.
@@ -609,6 +625,55 @@ assert_cache_writers_cover_keys() {
 	done
 }
 
+# assert_daily_run — the daily run is what notices a path filter that misses an
+# input, so it has to run what the filters skip and be seen when it fails.
+assert_daily_run() {
+	local workflow base name condition watched names=() events
+	if ! watched="$(parse_events "$WORKFLOW_DIR/$DAILY_REPORTER" watches)" || [[ -z "$watched" ]]; then
+		fail "could not read on.workflow_run.workflows in $WORKFLOW_DIR/$DAILY_REPORTER."
+		return
+	fi
+	for workflow in "$WORKFLOW_DIR"/*.yml; do
+		base="$(basename "$workflow")"
+		if ! events="$(parse_events "$workflow" event)"; then
+			fail "could not read the triggers in $workflow."
+			continue
+		fi
+		grep -qx merge_group <<<"$events" || continue
+		if ! grep -qx schedule <<<"$events"; then
+			fail "$workflow runs in the merge queue and has no daily run.
+  A path filter that misses an input skips its job in the queue too, so nothing
+  would run it until a later change did. Add an on.schedule entry."
+			continue
+		fi
+		while IFS= read -r condition; do
+			[[ "$condition" == *"github.event_name != 'schedule'"* ]] && continue
+			fail "$workflow classifies its daily run's diff, so the filters still decide which jobs run.
+  Add \"if: github.event_name != 'schedule'\" to its paths-filter step."
+		done < <(parse_events "$workflow" filter-if)
+		while IFS= read -r condition; do
+			[[ "$condition" == *"'merge_group'"* && "$condition" != *"'schedule'"* ]] || continue
+			fail "$workflow has a job its daily run skips: its if: names merge_group and not schedule.
+  The condition is: $condition"
+		done < <(parse_events "$workflow" job-if)
+		contains "$base" "${DAILY_SELF_REPORTED[@]}" && continue
+		name="$(parse_events "$workflow" name)"
+		if [[ -z "$name" ]]; then
+			fail "$workflow has no name:, which is what $DAILY_REPORTER matches a run by."
+			continue
+		fi
+		names+=("$name")
+		grep -qxF -- "$name" <<<"$watched" && continue
+		fail "$WORKFLOW_DIR/$DAILY_REPORTER does not list '$name', so a failed daily run of
+  $base would be a red run that nobody is told about."
+	done
+	while IFS= read -r name; do
+		contains "$name" "${names[@]:-}" && continue
+		fail "$WORKFLOW_DIR/$DAILY_REPORTER lists '$name', which is no merge-queue workflow with a daily run.
+  Drop the stale entry, or fix the name if the workflow was renamed."
+	done <<<"$watched"
+}
+
 main() {
 	ensure_pathfilters
 
@@ -642,6 +707,7 @@ main() {
 	assert_symlink_inputs_covered
 	assert_main_push_registered
 	assert_cache_writers_cover_keys
+	assert_daily_run
 
 	if ((failures > 0)); then
 		echo >&2

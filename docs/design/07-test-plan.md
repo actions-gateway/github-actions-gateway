@@ -247,8 +247,8 @@ HPA scaling is driven by `metrics-server`.
 
 | Tier | What it tests | On the other end | When it runs |
 |---|---|---|---|
-| **cluster-only** | GMC provisioning, proxy scheduling, NetworkPolicy enforcement, HPA, PDB, RBAC, teardown, GMC restart | nothing — no GitHub at all | in the merge queue, when a change touches an input |
-| **fake-GitHub** | AGC session polling, job acquisition, pod creation, eviction retry, SIGTERM cleanup | `test/fakegithub` in-cluster | in the merge queue, when a change touches an input |
+| **cluster-only** | GMC provisioning, proxy scheduling, NetworkPolicy enforcement, HPA, PDB, RBAC, teardown, GMC restart | nothing — no GitHub at all | in the merge queue, when a change touches an input, and daily on `main` |
+| **fake-GitHub** | AGC session polling, job acquisition, pod creation, eviction retry, SIGTERM cleanup | `test/fakegithub` in-cluster | in the merge queue, when a change touches an input, and daily on `main` |
 | **live-GitHub** | Actual workflow dispatch, log streaming, RenewJob across renewal cycles, proxy egress IP routing | real GitHub, real App credentials | nightly + on-demand |
 
 > These were called **Tier A**, **Tier B**, and **Tier C** until 2026-07-29.

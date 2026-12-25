@@ -20,6 +20,10 @@ on:
   # `main`. paths-filter diffs merge_group events via git against the event's
   # base/head, so non-matching queue entries stay cheap.
   merge_group:
+  # Runs every job on main once a day, whatever changed. See
+  # docs/development/testing.md#what-runs-on-main.
+  schedule:
+    - cron: '14 5 * * *'
 
 # Cancel superseded runs on the same PR.
 concurrency:
@@ -67,6 +71,8 @@ jobs:
         timeout-minutes: 2
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
+        # A scheduled run has no diff to classify. Skipped, every output reads 'true'.
+        if: github.event_name != 'schedule'
         # paths-filter resolves the changed-file list through ONE un-retried
         # GitHub API call (@actions/github Octokit carries no retry plugin), so a
         # single transient 5xx fails this job and, with it, the gate. Survive it:

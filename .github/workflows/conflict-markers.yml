@@ -13,6 +13,10 @@ on:
   # Merge queue: also run on the candidate merge commit. A marker can arrive in
   # the merge result itself, which no PR leg ever builds.
   merge_group:
+  # Runs every job on main once a day, whatever changed. See
+  # docs/development/testing.md#what-runs-on-main.
+  schedule:
+    - cron: '28 5 * * *'
 
 # Cancel superseded runs on the same PR.
 concurrency:
