@@ -125,5 +125,44 @@ done
 # UNMEASURED on every release.
 expect real-dockerfile-has-a-pin 1 "$(dockerfile_runner_pin "$SCRIPT_DIR/../../Dockerfile" | grep -cE '^[0-9]+\.[0-9]+\.[0-9]+$' || true)"
 
+# --- failed reads: exit 2, never the FAIL a stale scan gets --------------------
+#
+# The clock is set past every committed ignore entry's expiry, and the releases feed
+# holds only the pinned runner, so the scan is the one check left to decide.
+mkdir "$WORK/bin"
+cat >"$WORK/bin/gh" <<'EOF'
+#!/usr/bin/env bash
+case "$1 $2" in
+"issue list") echo '[]' ;;
+"run list") printf '%s' "$STUB_RUNS"; exit "$STUB_RUNS_RC" ;;
+"run view") echo 'no findings' ;;
+"api repos/actions/runner/releases") printf '%s' "$STUB_RELEASES" ;;
+"api "*/actions/runs/7/jobs*) printf '%s' "$STUB_JOBS"; exit "$STUB_JOBS_RC" ;;
+*) echo "stub gh: unexpected call: $*" >&2; exit 99 ;;
+esac
+EOF
+chmod +x "$WORK/bin/gh"
+LATE=4102444800 # 2100-01-01T00:00:00Z
+FRESH='[{"databaseId":7,"event":"schedule","conclusion":"success","createdAt":"2099-12-31T23:00:00Z"}]'
+STUB_RELEASES="$(jq -n --arg v "v$(dockerfile_runner_pin "$SCRIPT_DIR/../../Dockerfile")" \
+	'[{tag_name: $v, draft: false, prerelease: false, published_at: "2026-01-01T00:00:00Z"}]')"
+export STUB_RELEASES
+
+# verdict NAME WANT_RC WANT_LINE RUNS RUNS_RC JOBS JOBS_RC
+verdict() {
+	local rc=0 out
+	out="$(STUB_RUNS="$4" STUB_RUNS_RC="$5" STUB_JOBS="$6" STUB_JOBS_RC="$7" PATH="$WORK/bin:$PATH" \
+		"$SCRIPT_DIR/check-vuln-policy.sh" --now "$LATE" HEAD 2>&1)" || rc=$?
+	expect "$1-exit" "$2" "$rc"
+	expect "$1-line" "$3" "$(grep '^  fresh scan' <<<"$out" | tr -s ' ' || true)"
+}
+ERROR_BODY='{"message":"API rate limit exceeded","status":"403"}'
+verdict full-scan-passes 0 " fresh scan ok (schedule run 7 at 2099-12-31T23:00:00Z)" "$FRESH" 0 "$FULL" 0
+verdict no-run-fails 1 " fresh scan FAIL — no successful run within 24h" '[]' 0 "" 0
+verdict skipped-scan-fails 1 " fresh scan FAIL — govulncheck: skipped, trivy: skipped" "$FRESH" 0 "$SKIPPED" 0
+verdict unread-run-list-is-unmeasured 2 " fresh scan UNMEASURED — gh run list failed" "" 1 "" 0
+verdict unread-jobs-are-unmeasured 2 " fresh scan UNMEASURED — no job list for schedule run 7" "$FRESH" 0 "" 1
+verdict jobs-error-body-is-unmeasured 2 " fresh scan UNMEASURED — no job list for schedule run 7" "$FRESH" 0 "$ERROR_BODY" 1
+
 printf '[check-vuln-policy-test] %d passed, %d failed\n' "$pass" "$fail"
 ((fail == 0))

@@ -126,5 +126,120 @@ else
 	printf '[check-gates-green-test] SKIP ruleset case (rulesets unreadable — offline or no permission)\n'
 fi
 
+# --- failed reads: never a pass, and never a red gate ------------------------
+#
+# The stub answers each call from $STUB: `<name>` holds the body, `<name>.rc` the
+# status. It prints the body raw when it fails, as `gh api --jq` does.
+STUB="$(mktemp -d)"
+export STUB
+trap 'rm -rf "${STUB:?}"' EXIT
+mkdir "$STUB/bin"
+cat >"$STUB/bin/gh" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+jq_expr="."
+args=("$@")
+for ((i = 0; i < $#; i++)); do
+	[[ "${args[i]}" != --jq ]] || jq_expr="${args[i + 1]}"
+done
+case "$1 $2" in
+"api "*/rulesets) name=rulesets ;;
+"api "*/rulesets/*) name="ruleset-${2##*/}" ;;
+"api "*/jobs?per_page=100) name="${2%/jobs*}" && name="jobs-${name##*/}" ;;
+"run list") name=runs ;;
+*) echo "stub gh: unexpected call: $*" >&2; exit 99 ;;
+esac
+if [[ ! -f "$STUB/$name" ]]; then
+	echo '{"message":"Not Found","status":"404"}'
+	exit 1
+fi
+rc="$(<"$STUB/$name.rc")"
+if ((rc != 0)); then
+	cat "$STUB/$name"
+	exit "$rc"
+fi
+jq -r "$jq_expr" "$STUB/$name"
+EOF
+chmod +x "$STUB/bin/gh"
+
+ERROR_BODY='{"message":"API rate limit exceeded","status":"403"}'
+# answer NAME BODY [RC]
+answer() {
+	printf '%s' "$2" >"$STUB/$1"
+	printf '%s' "${3:-0}" >"$STUB/$1.rc"
+}
+stubbed() { PATH="$STUB/bin:$PATH" "$@"; }
+
+# Two rulesets naming one gate each, and one full push lane answering for both.
+healthy() {
+	answer rulesets '[{"id":1},{"id":2}]'
+	answer ruleset-1 '{"rules":[{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"e2e-gate"}]}}]}'
+	answer ruleset-2 '{"rules":[{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"e2e-calico-gate"}]}}]}'
+	answer runs '[{"event":"push","status":"completed","conclusion":"success","databaseId":9},
+		{"event":"merge_group","status":"completed","conclusion":"success","databaseId":8}]'
+	answer jobs-9 "$run_full"
+	answer jobs-8 "$run_with_skip"
+}
+
+# verdict DESC WANT_RC WANT_TEXT — run the check against the stub's current answers.
+verdict() {
+	local rc=0 out
+	out="$(stubbed "$SUBJECT" HEAD 2>&1)" || rc=$?
+	expect "$1: exit" "$2" "$rc"
+	if [[ "$out" == *"$3"* ]]; then
+		ok "$1: says so"
+	else
+		bad "$1: output lacks '$3'"
+		printf '%s\n' "$out" >&2
+	fi
+}
+
+healthy
+expect "every ruleset's contexts are read" "e2e-calico-gate
+e2e-gate" "$(stubbed required_contexts)"
+verdict "a commit whose gates ran in full passes" 0 "all 2 gate(s) ran and passed"
+
+answer rulesets "$ERROR_BODY" 1
+expect "a ruleset error body is not read as contexts" "" "$(stubbed required_contexts)"
+# Every lane answers in full here, so only the ruleset read can decide the verdict.
+answer jobs-8 "$run_full"
+verdict "an unreadable ruleset list is unmeasured" 2 "UNMEASURED — no required checks"
+answer rulesets '[]'
+verdict "a repository with no ruleset is unmeasured" 2 "UNMEASURED — no required checks"
+
+healthy
+answer ruleset-2 "$ERROR_BODY" 1
+expect "one unread ruleset voids the list" "" "$(stubbed required_contexts)"
+answer ruleset-2 "" 1
+expect "one bodiless ruleset failure voids the list" "" "$(stubbed required_contexts)"
+answer jobs-8 "$run_full"
+verdict "one unread ruleset is unmeasured" 2 "UNMEASURED — no required checks"
+answer ruleset-1 '{"rules":[{"type":"deletion"}]}'
+answer ruleset-2 '{"rules":[{"type":"deletion"}]}'
+verdict "rulesets requiring no check are unmeasured" 2 "UNMEASURED — no required checks"
+
+healthy
+answer runs "" 1
+verdict "a failed run list is unmeasured" 2 "UNMEASURED — gh run list failed"
+
+healthy
+answer runs '[{"event":"push","status":"completed","conclusion":"success","databaseId":9}]'
+answer jobs-9 "" 1
+verdict "a job read with no body is unmeasured" 2 "UNMEASURED — no job list for push run 9"
+answer jobs-9 "$ERROR_BODY" 1
+verdict "a job read with an error body is unmeasured" 2 "UNMEASURED — no job list for push run 9"
+answer jobs-9 '{"total_count":0,"jobs":[]}'
+verdict "a run listing no jobs is unmeasured" 2 "UNMEASURED — no job list for push run 9"
+
+healthy
+answer jobs-9 "" 1
+verdict "an unread lane outranks a skipped one" 2 "UNMEASURED — no job list for push run 9"
+answer jobs-8 "$run_full"
+verdict "a full lane answers despite an unread one" 0 "ok (merge_group)"
+
+healthy
+answer jobs-9 "$run_with_skip"
+verdict "a commit whose lanes all skipped is a finding" 1 "SKIPPED"
+
 printf '[check-gates-green-test] %d passed, %d failed\n' "$pass" "$fail"
 [[ "$fail" -eq 0 ]]

@@ -188,6 +188,12 @@ In 1.5 the answers arrived after `rc.1` had been cut, published and validated, a
 
     A `NOT GREEN` line is the different answer: a lane failed, or none reported at all.
     That one blocks the tag.
+
+    An `UNMEASURED` line is neither: `gh` could not read that gate's runs or jobs, so nothing is known about it.
+    On the `gates:` line it means the branch ruleset gave no list of required checks, so no gate was checked at all.
+    Re-run the check once `gh` can, and do not tag on it.
+    When nothing is red or skipped, the script exits 2 for it rather than 1.
+
     Run `make check` locally as a final gate, from a branch cut from `origin/main` so the tree matches the target.
 
 - **No fixable HIGH or CRITICAL vulnerability ships**: [the vulnerability policy](#the-vulnerability-policy), checked against the commit you are about to tag.
@@ -1599,6 +1605,7 @@ scripts/release/check-vuln-policy.sh origin/main
 ```
 
 It fails on an open `security-scan` issue, on a commit with no successful, complete `security-scan.yml` run in the last 24 hours, on a runner base older than the newest stable release, and on an excused entry with no statement or an expiry more than 60 days out.
+A check it could not read, such as a scan whose job list `gh` failed to fetch, prints `UNMEASURED`, and exits 2 when nothing else failed: re-run it rather than starting another scan.
 **The 24 hours is the point.** `check-gates-green.sh` accepts the scan that ran when the commit merged, and an advisory published since then ships unless something asks again.
 When the scan is stale, re-ask it on `main`'s head and re-run the check once it completes:
 
