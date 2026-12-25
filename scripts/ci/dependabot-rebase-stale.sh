@@ -400,7 +400,7 @@ rebase_pr() {
 	# drops vendor files it created that main does not track. Both are scoped to
 	# generated trees, and the entry point refuses to run on a dirty tree.
 	git checkout --quiet --force -B "$head_ref" "$REMOTE/$BASE_BRANCH"
-	git clean -qfd -- vendor tools/vendor
+	git clean -qfd -- vendor tools/vendor devtools/vendor
 
 	for line in "${bumps[@]}"; do
 		read -r dir module want <<<"$line"

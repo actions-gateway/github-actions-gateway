@@ -27,3 +27,7 @@ require (
 	golang.org/x/text v0.39.0 // indirect
 	google.golang.org/protobuf v1.36.11 // indirect
 )
+
+// Lets Dependabot update this module; the path must not exist. See
+// docs/development/go-workspaces.md § Why tools/go.mod carries a placeholder replace.
+replace dependabot.invalid/skip-vendor => ./skip-vendor

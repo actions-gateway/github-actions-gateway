@@ -188,11 +188,11 @@ A **Dependabot** `go.mod`/`go.sum` bump lands a desynced vendor tree (the bot ca
 ### Dependabot Go bumps are auto-synced
 
 A Dependabot Go-module PR updates one module's `go.mod`/`go.sum` but **cannot** run `go work vendor`, `go work sync`, or regenerate `THIRD-PARTY-NOTICES`.
-So the shared `vendor/`, `tools/vendor/`, `go.work.sum`, and `THIRD-PARTY-NOTICES` all desync and the `vendor-check`, `tidy-check`, and `license-notices` gates fail together — historically (#198) a maintainer had to hand-craft a sync commit.
+So the shared `vendor/`, `tools/vendor/`, `devtools/vendor/`, `go.work.sum`, and `THIRD-PARTY-NOTICES` all desync and the `vendor-check`, `tidy-check`, and `license-notices` gates fail together — historically (#198) a maintainer had to hand-craft a sync commit.
 
 The `dependabot-go-sync` workflow (`.github/workflows/dependabot-go-sync.yml`, Q111) does that for you.
 It triggers on every PR but its job runs only for a same-repo, Dependabot-authored PR whose branch is a Go-module update (`dependabot/go_modules/…` — the branch slug is `go_modules`, not the `gomod` package-ecosystem key in `dependabot.yml`).
-It runs [`dependabot-deps-sync.sh`](../../scripts/ci/dependabot-deps-sync.sh), which is `make deps-sync` for a workspace bump and `make vendor-sync` for one that changes `tools/`, and pushes any resulting diff back onto the Dependabot branch as a `chore(deps): sync …` commit.
+It runs [`dependabot-deps-sync.sh`](../../scripts/ci/dependabot-deps-sync.sh), which is `make deps-sync` for a workspace or `devtools/` bump and `make vendor-sync` for one that changes `tools/`, and pushes any resulting diff back onto the Dependabot branch as a `chore(deps): sync …` commit.
 It no-ops cleanly (no commit) when nothing drifted, so a metadata-only bump costs one fast run.
 
 Run the same remedy locally with `make deps-sync` whenever you change a dependency by hand.
@@ -213,6 +213,7 @@ Upstream declined to set `GOWORK=off` ([dependabot-core#14268](https://github.co
 
 A `replace` to a missing path makes Dependabot skip `go mod tidy` and `go mod vendor` and change only `go.mod` and `go.sum` (read in dependabot-core's `go_mod_updater.rb` and `replace_stubber.rb`, 2026-12-22).
 The sync job runs both commands afterwards.
+`devtools/go.mod` carries the same placeholder, for the same reason.
 [`dependabot-deps-sync-test.sh`](../../scripts/ci/dependabot-deps-sync-test.sh) fails if the placeholder goes missing.
 
 ### A synced branch stops auto-rebasing, and is rebased for you

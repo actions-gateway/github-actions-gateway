@@ -133,3 +133,4 @@ gopkg.in/yaml.v3
 ## explicit; go 1.25.0
 mvdan.cc/sh/v3/fileutil
 mvdan.cc/sh/v3/syntax
+# dependabot.invalid/skip-vendor => ./skip-vendor
