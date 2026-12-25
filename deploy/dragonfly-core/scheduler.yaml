@@ -80,7 +80,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: scheduler
-          image: dragonflyoss/scheduler:v2.5.2@sha256:d5dea9e662cdc0ceb8c7c624e06ab714aa803c90a124a26a75da0551411878d5
+          image: dragonflyoss/scheduler:v2.5.5@sha256:5beee53bcd51b3733a236544deaa9fc6bb9b3618e883198c6691519ed34a4d28
           ports:
             - containerPort: 8002
           securityContext:

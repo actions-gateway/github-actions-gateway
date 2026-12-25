@@ -50,7 +50,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: registry
-          image: registry:3.1.1@sha256:1be55279f18a2fe1a74edf2664cac61c1bea305b7b4642dab412e7affdcb3e33
+          image: registry:3.1.4@sha256:5899cc96578f6bebce9d7cf8a910ced5f15b42ca5914544d2552ba8e89cfb92a
           ports:
             - containerPort: 5002
           env:
@@ -108,7 +108,7 @@ spec:
             initialDelaySeconds: 10
             periodSeconds: 20
         - name: catalog-deny
-          image: haproxy:3.2.23-alpine@sha256:93de1368b406157be4cded231bb34336e8477e8db24e90f5fb830bec99142331
+          image: haproxy:3.5.1-alpine@sha256:41d4b184a81d499ecd2fbb5cd3e268a7c93d7c0a4398c26133e1efada4766cd4
           ports:
             - containerPort: 5000
           securityContext:
@@ -186,7 +186,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: registry
-          image: registry:3.1.1@sha256:1be55279f18a2fe1a74edf2664cac61c1bea305b7b4642dab412e7affdcb3e33
+          image: registry:3.1.4@sha256:5899cc96578f6bebce9d7cf8a910ced5f15b42ca5914544d2552ba8e89cfb92a
           ports:
             - containerPort: 5002
           env:
@@ -240,7 +240,7 @@ spec:
             initialDelaySeconds: 10
             periodSeconds: 20
         - name: catalog-deny
-          image: haproxy:3.2.23-alpine@sha256:93de1368b406157be4cded231bb34336e8477e8db24e90f5fb830bec99142331
+          image: haproxy:3.5.1-alpine@sha256:41d4b184a81d499ecd2fbb5cd3e268a7c93d7c0a4398c26133e1efada4766cd4
           ports:
             - containerPort: 5000
           securityContext:
@@ -318,7 +318,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: registry
-          image: registry:3.1.1@sha256:1be55279f18a2fe1a74edf2664cac61c1bea305b7b4642dab412e7affdcb3e33
+          image: registry:3.1.4@sha256:5899cc96578f6bebce9d7cf8a910ced5f15b42ca5914544d2552ba8e89cfb92a
           ports:
             - containerPort: 5002
           env:
@@ -372,7 +372,7 @@ spec:
             initialDelaySeconds: 10
             periodSeconds: 20
         - name: catalog-deny
-          image: haproxy:3.2.23-alpine@sha256:93de1368b406157be4cded231bb34336e8477e8db24e90f5fb830bec99142331
+          image: haproxy:3.5.1-alpine@sha256:41d4b184a81d499ecd2fbb5cd3e268a7c93d7c0a4398c26133e1efada4766cd4
           ports:
             - containerPort: 5000
           securityContext:
@@ -450,7 +450,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: registry
-          image: registry:3.1.1@sha256:1be55279f18a2fe1a74edf2664cac61c1bea305b7b4642dab412e7affdcb3e33
+          image: registry:3.1.4@sha256:5899cc96578f6bebce9d7cf8a910ced5f15b42ca5914544d2552ba8e89cfb92a
           ports:
             - containerPort: 5002
           env:
@@ -504,7 +504,7 @@ spec:
             initialDelaySeconds: 10
             periodSeconds: 20
         - name: catalog-deny
-          image: haproxy:3.2.23-alpine@sha256:93de1368b406157be4cded231bb34336e8477e8db24e90f5fb830bec99142331
+          image: haproxy:3.5.1-alpine@sha256:41d4b184a81d499ecd2fbb5cd3e268a7c93d7c0a4398c26133e1efada4766cd4
           ports:
             - containerPort: 5000
           securityContext:
@@ -582,7 +582,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: registry
-          image: registry:3.1.1@sha256:1be55279f18a2fe1a74edf2664cac61c1bea305b7b4642dab412e7affdcb3e33
+          image: registry:3.1.4@sha256:5899cc96578f6bebce9d7cf8a910ced5f15b42ca5914544d2552ba8e89cfb92a
           ports:
             - containerPort: 5002
           env:
@@ -636,7 +636,7 @@ spec:
             initialDelaySeconds: 10
             periodSeconds: 20
         - name: catalog-deny
-          image: haproxy:3.2.23-alpine@sha256:93de1368b406157be4cded231bb34336e8477e8db24e90f5fb830bec99142331
+          image: haproxy:3.5.1-alpine@sha256:41d4b184a81d499ecd2fbb5cd3e268a7c93d7c0a4398c26133e1efada4766cd4
           ports:
             - containerPort: 5000
           securityContext:
