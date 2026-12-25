@@ -132,8 +132,8 @@
         <aside class="md-banner">
           <div class="md-banner__inner md-grid md-typeset">
             
-            <strong>v2.1.0 is here.</strong>
-      <a href="https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.1.0">Read the release notes.</a>
+            <strong>v2.2.0 is here.</strong>
+      A job lost to an eviction, preemption or drain is re-run alone, and a job that failed on its own stays failed.
           </div>
           
         </aside>
@@ -8417,16 +8417,16 @@ The chart is the <strong>sole</strong> install/upgrade vehicle — there is no k
 For dev/CI iteration <code>make deploy</code> wraps <code>helm install</code> of the local chart with floating image tags.</p>
 <blockquote>
 <p><strong>Current release — <code>v2.2.0</code></strong> (chart version = release tag without the leading <code>v</code>).
-Pin <code>--version 2.2.0</code>; copy the image digests from the <a href="https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.2.0">release notes</a> and verify the chart/image signatures before installing (see <a href="../release/#3-verify-the-publish">release.md § Verify the publish</a>).</p>
+Pin <code>--version 2.2.0</code> with the image digests below, the ones in the <a href="https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.2.0">release notes</a>, and verify the chart/image signatures before installing (see <a href="../release/#3-verify-the-publish">release.md § Verify the publish</a>).</p>
 </blockquote>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-71-1" name="__codelineno-71-1" href="#__codelineno-71-1"></a><span class="c1"># First install (from the published, signed OCI chart)</span>
 <a id="__codelineno-71-2" name="__codelineno-71-2" href="#__codelineno-71-2"></a>helm<span class="w"> </span>install<span class="w"> </span>gag<span class="w"> </span>oci://ghcr.io/actions-gateway/charts/actions-gateway<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-71-3" name="__codelineno-71-3" href="#__codelineno-71-3"></a><span class="w">  </span>--version<span class="w"> </span><span class="m">2</span>.2.0<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-71-4" name="__codelineno-71-4" href="#__codelineno-71-4"></a><span class="w">  </span>--namespace<span class="w"> </span>gmc-system<span class="w"> </span>--create-namespace<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-71-5" name="__codelineno-71-5" href="#__codelineno-71-5"></a><span class="w">  </span>--set<span class="w"> </span>gmc.image.digest<span class="o">=</span>sha256:&lt;gmc&gt;<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-71-6" name="__codelineno-71-6" href="#__codelineno-71-6"></a><span class="w">  </span>--set<span class="w"> </span>agc.image.digest<span class="o">=</span>sha256:&lt;agc&gt;<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-71-7" name="__codelineno-71-7" href="#__codelineno-71-7"></a><span class="w">  </span>--set<span class="w"> </span>proxy.image.digest<span class="o">=</span>sha256:&lt;proxy&gt;<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-71-8" name="__codelineno-71-8" href="#__codelineno-71-8"></a><span class="w">  </span>--set<span class="w"> </span>wrapper.image.digest<span class="o">=</span>sha256:&lt;wrapper&gt;
+<a id="__codelineno-71-5" name="__codelineno-71-5" href="#__codelineno-71-5"></a><span class="w">  </span>--set<span class="w"> </span>gmc.image.digest<span class="o">=</span>sha256:be8a7d210e4863f0d40e03f7677bb0107aa61c08efd5b4216bec4d38baf6b90c<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-71-6" name="__codelineno-71-6" href="#__codelineno-71-6"></a><span class="w">  </span>--set<span class="w"> </span>agc.image.digest<span class="o">=</span>sha256:af6398422bdcee8393cddfad3125e56e24d4762e1ffb93f59048c3f7b19d5fc7<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-71-7" name="__codelineno-71-7" href="#__codelineno-71-7"></a><span class="w">  </span>--set<span class="w"> </span>proxy.image.digest<span class="o">=</span>sha256:1b3b9edd70634e652493edf89a23b07b29167509682bf9f21d02fc6be1f95bbf<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-71-8" name="__codelineno-71-8" href="#__codelineno-71-8"></a><span class="w">  </span>--set<span class="w"> </span>wrapper.image.digest<span class="o">=</span>sha256:fa326780ef30cafdee2f5c14352ae88e0dfb4b71a126fc0ae413ace7758a34c0
 <a id="__codelineno-71-9" name="__codelineno-71-9" href="#__codelineno-71-9"></a>
 <a id="__codelineno-71-10" name="__codelineno-71-10" href="#__codelineno-71-10"></a><span class="c1"># Apply the chart-root CRDs first — EVERY upgrade, not just some, except 1.x to</span>
 <a id="__codelineno-71-11" name="__codelineno-71-11" href="#__codelineno-71-11"></a><span class="c1"># v2.0.0, where they go after the upgrade (see "apply the CRDs with the upgrade").</span>

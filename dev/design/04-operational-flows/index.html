@@ -132,8 +132,8 @@
         <aside class="md-banner">
           <div class="md-banner__inner md-grid md-typeset">
             
-            <strong>v2.1.0 is here.</strong>
-      <a href="https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.1.0">Read the release notes.</a>
+            <strong>v2.2.0 is here.</strong>
+      A job lost to an eviction, preemption or drain is re-run alone, and a job that failed on its own stays failed.
           </div>
           
         </aside>
@@ -4021,7 +4021,7 @@ A run that cannot be read, or a decision that cannot be written, withholds the r
 The ConfigMap's schema and its rules for being shared by two AGC versions are in <a href="../../plan/q555-automatic-recovery-design/#the-storage-shape">the Q555 recovery design</a>.</p>
 <h4 id="a-disruption-before-its-workers-start-q1398">A disruption before its worker's start (Q1398)<a class="headerlink" href="#a-disruption-before-its-workers-start-q1398" title="Permanent link">&para;</a></h4>
 <p>Until its runner's <code>JobStarted</code> is handled, a scale-set worker's pod names the job it was created for, and GitHub gives a job to whichever runner asks first.
-Of 132 starts on dogfood, 64 took the job their worker was created for, 58 another job of the same run, and 10 a job of another run (<a href="../../plan/release-2.2/#q1398-what-the-start-latency-measurement-found">measured</a>).
+Of 132 starts on dogfood, 64 took the job their worker was created for, 58 another job of the same run, and 10 a job of another run (<a href="../../plan/archive/release-2.2/#q1398-what-the-start-latency-measurement-found">measured</a>).
 So a disruption arm that claims a worker whose container ran but whose pod carries no <code>started-job-id</code> does not recover the job the pod names.
 It records the disruption in the failure ledger's <code>unstarted</code> map, keyed by the runner's name, and waits for that runner's start.</p>
 <p>The start, handled by the listener's <code>Started</code> hook, takes the entry and recovers the disruption on the run it names, as a parked re-run whose release finds the job by the runner's name.

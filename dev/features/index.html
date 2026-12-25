@@ -132,8 +132,8 @@
         <aside class="md-banner">
           <div class="md-banner__inner md-grid md-typeset">
             
-            <strong>v2.1.0 is here.</strong>
-      <a href="https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.1.0">Read the release notes.</a>
+            <strong>v2.2.0 is here.</strong>
+      A job lost to an eviction, preemption or drain is re-run alone, and a job that failed on its own stays failed.
           </div>
           
         </aside>
@@ -2997,7 +2997,7 @@
 <h1 id="features">Features<a class="headerlink" href="#features" title="Permanent link">&para;</a></h1>
 <p>Everything GitHub Actions Gateway (GAG) does today, with a link to the doc that explains each one.
 For the argument against Actions Runner Controller (ARC), see <a href="../why-gag/">Why GAG?</a>; for what is not here yet, see the <a href="../roadmap/">roadmap</a>.</p>
-<p>Two badges appear below. <span class="gag-v2-badge">v2</span> marks a capability available only in the decomposed <code>actions-gateway.com</code> API (<code>v2</code>), and <span class="gag-new-badge">new in 2.0</span> marks one a recent release added.</p>
+<p>The <span class="gag-v2-badge">v2</span> badge marks a capability available only in the decomposed <code>actions-gateway.com</code> API (<code>v2</code>).</p>
 <div class="admonition tip">
 <p class="admonition-title">Check the version you're running</p>
 <p>Use the <strong>version selector</strong> at the top of the page to switch between the latest stable <a href="https://github.com/actions-gateway/github-actions-gateway/releases">release</a> (the default) and <strong><code>dev</code></strong>, the unreleased <code>main</code> branch.
@@ -3009,7 +3009,7 @@ A capability listed under <code>dev</code> but not under a numbered release has 
 <li><strong><a href="../design/04-operational-flows/#42-job-execution-flow-agc">Quota-aware intake</a></strong>: a job the namespace <code>ResourceQuota</code> has no room for is never taken on, so it stays queued at GitHub until there is capacity.</li>
 <li><strong><a href="../operations/troubleshooting/#jobs-targeting-one-of-a-runner-sets-labels-never-start-runnerlabelsincomplete">Multi-label runner sets</a></strong> <span class="gag-v2-badge">v2</span>: every <code>runnerLabel</code> is registered at GitHub, so a job asking for any of them matches and a <code>runs-on</code> array migrates unedited.</li>
 <li><strong><a href="../operations/troubleshooting/#which-disruptions-auto-re-run-a-job-and-which-never-do">Auto re-run for disrupted jobs</a></strong>: a worker lost to preemption, Spot reclamation, a node drain or shutdown, most evictions, or a bare <code>kubectl delete pod</code> has its job re-run automatically, without the jobs that failed on their own, under a per-run budget.</li>
-<li><strong><a href="../operations/worker-rightsizing/#when-a-job-runs-out-of-memory">Out-of-memory re-run under right-sizing</a></strong> <span class="gag-v2-badge">v2</span> <span class="gag-new-badge">new in 2.0</span>: a job killed for memory under a limit the <code>Binpack</code> or <code>Throughput</code> profile chose is re-run once with a higher one, on the same per-run budget, and from 2.1 the killed job is re-run alone.</li>
+<li><strong><a href="../operations/worker-rightsizing/#when-a-job-runs-out-of-memory">Out-of-memory re-run under right-sizing</a></strong> <span class="gag-v2-badge">v2</span>: a job killed for memory under a limit the <code>Binpack</code> or <code>Throughput</code> profile chose is re-run once with a higher one, on the same per-run budget, and from 2.1 the killed job is re-run alone.</li>
 <li><strong><a href="../operations/troubleshooting/#runnerset-reports-workercapacitydeclined-the-gateway-stopped-claiming-jobs">Capacity gate for unplaceable workers</a></strong>: opt-in.
   Stop claiming jobs while the cluster cannot place the worker shape, instead of claiming and cancelling them.
   Off by default.</li>
@@ -3065,8 +3065,8 @@ A capability listed under <code>dev</code> but not under a numbered release has 
 <li><strong><a href="../operations/in-runner-image-builds/">In-runner image builds</a></strong>: a decision table mapping BuildKit rootless, Kaniko, Sysbox, Kata, and privileged Docker-in-Docker to the right security profile and PSA level.</li>
 <li><strong><a href="../operations/release/">Signed images, SBOM, and SLSA provenance</a></strong>: every published image is keyless-signed and carries both a Software Bill of Materials (SBOM) attestation and a Supply-chain Levels for Software Artifacts (SLSA) build-provenance attestation.</li>
 <li><strong><a href="../operations/admission-policies/">Admission policy compatibility</a></strong>: a Kyverno/Gatekeeper matrix covering whether GAG pods comply with common cluster policies, plus sample enforce and exception policies.</li>
-<li><strong><a href="../operations/security-operations/#fork-pull-requests-choose-their-own-runner-label">Fork pull requests refused by default</a></strong> <span class="gag-v2-badge">v2</span> <span class="gag-new-badge">new in 2.0</span>: a fork that edits <code>runs-on</code> to name a runner set gets no runner, unless that set sets <code>spec.forkPullRequests: Accept</code>.</li>
-<li><strong><a href="../operations/security-operations/#keep-gags-control-plane-off-worker-nodes">Controllers kept off worker nodes</a></strong> <span class="gag-new-badge">new in 2.0</span>: the GMC, AGC and egress proxy refuse to share a node with a worker pod and outrank every worker PriorityClass, so a worker that escapes its container finds no controller credentials beside it.</li>
+<li><strong><a href="../operations/security-operations/#fork-pull-requests-choose-their-own-runner-label">Fork pull requests refused by default</a></strong> <span class="gag-v2-badge">v2</span>: a fork that edits <code>runs-on</code> to name a runner set gets no runner, unless that set sets <code>spec.forkPullRequests: Accept</code>.</li>
+<li><strong><a href="../operations/security-operations/#keep-gags-control-plane-off-worker-nodes">Controllers kept off worker nodes</a></strong>: the GMC, AGC and egress proxy refuse to share a node with a worker pod and outrank every worker PriorityClass, so a worker that escapes its container finds no controller credentials beside it.</li>
 <li><strong><a href="../operations/security-operations/">Optional CONNECT destination allow-listing</a></strong>: defense in depth, off by default.
   An opted-in proxy refuses a CONNECT outside the permitted set and counts each refusal as an alertable Server-Side Request Forgery (SSRF) signal.
   The mandatory default-deny NetworkPolicy stays the primary gate.</li>

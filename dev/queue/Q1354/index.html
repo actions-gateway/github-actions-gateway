@@ -23,7 +23,7 @@
     
     
       
-        <title>Put the image digests in the copy-paste helm install commands - GitHub Actions Gateway</title>
+        <title>Stop transcribing image digests into the helm install commands - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#put-the-image-digests-in-the-copy-paste-helm-install-commands" class="md-skip">
+        <a href="#stop-transcribing-image-digests-into-the-helm-install-commands" class="md-skip">
           Skip to content
         </a>
       
@@ -128,8 +128,8 @@
         <aside class="md-banner">
           <div class="md-banner__inner md-grid md-typeset">
             
-            <strong>v2.1.0 is here.</strong>
-      <a href="https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.1.0">Read the release notes.</a>
+            <strong>v2.2.0 is here.</strong>
+      A job lost to an eviction, preemption or drain is re-run alone, and a job that failed on its own stays failed.
           </div>
           
         </aside>
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Put the image digests in the copy-paste helm install commands
+              Stop transcribing image digests into the helm install commands
             
           </span>
         </div>
@@ -2779,22 +2779,22 @@
   
 
 
-<h1 id="put-the-image-digests-in-the-copy-paste-helm-install-commands">Put the image digests in the copy-paste helm install commands<a class="headerlink" href="#put-the-image-digests-in-the-copy-paste-helm-install-commands" title="Permanent link">&para;</a></h1>
-<p><strong>A reader cannot paste the install command as written.</strong> The five pages <code>release-pins-check</code> reads carry 40 <code>sha256:&lt;component&gt;</code> placeholders between them (README.md 4, <code>docs/index.md</code> 4, <code>install.md</code> 12, <code>upgrade.md</code> 12, <code>gitops.md</code> 8, counted 2026-11-17), and each page says to copy the four real digests from the release notes.
-The chart ships no digests on purpose: an empty one fails the render, so nothing installs by a mutable tag (<a href="../../operations/install/#pin-images-by-digest">install.md</a>).</p>
-<p><strong>The digests exist only after the tag.</strong> <code>publish.yml</code>'s <code>publish</code> job builds and pushes the images, and <code>chart-publish</code> runs after it (<code>needs: publish</code>).
-The site builds each version's docs from the tag's own tree, so that tree can only hold placeholders, and the release skill's step 5 republishes the docs from a <code>release-X.Y</code> branch that may carry the pin bump and nothing else.</p>
-<p>Two ways to close it, which this row decides between before any code:</p>
+<h1 id="stop-transcribing-image-digests-into-the-helm-install-commands">Stop transcribing image digests into the helm install commands<a class="headerlink" href="#stop-transcribing-image-digests-into-the-helm-install-commands" title="Permanent link">&para;</a></h1>
+<p><strong>The install commands carry real digests since <code>v2.2.0</code>, written in by hand after the publish, and no gate reads them.</strong> The six pages are <code>README.md</code>, <code>docs/index.md</code>, <code>docs/oom-reporter.md</code>, and <code>install.md</code>, <code>upgrade.md</code> and <code>gitops.md</code> under <code>docs/operations/</code>.
+<code>scripts/release/check-release-digests.sh</code> reads the release note alone, and <code>check-release-pins.sh</code> reads versions alone.</p>
+<p><strong>The failure is silent.</strong> A version bump that leaves the digests behind installs the new chart with the previous release's images; the chart checks only that a digest is set.
+The <a href="../../operations/release/#7-bump-the-pinned-release-in-the-docs">runbook</a> says to reset them at the bump, which is prose.</p>
+<p>Two ways to close it:</p>
 <ul>
-<li><strong>Option A, write the digests into the pages after publish.</strong> Step 5 already resolves the four index digests from the registry for the notes' Container images section.
-  The same step would write them into the five pages on <code>main</code> and on the <code>release-X.Y</code> branch, and <code>scripts/release/check-release-digests.sh</code> would reconcile the pages against the registry as it does the notes.
-  The chart's fail-closed default is unchanged.
-  The cost is a second transcribed set of four values per release, and the runbook's rule that the docs branch carries only the pin bump.</li>
-<li><strong>Option B, bake the digests into the published chart.</strong> <code>chart-publish</code> would set <code>gmc</code>, <code>agc</code>, <code>proxy</code> and <code>wrapper</code> <code>image.digest</code> in the chart before it packages and signs it, so <code>helm install --version X.Y.Z</code> needs no <code>--set</code>, and the pages have nothing to transcribe.
+<li><strong>A gate.</strong> Fail when a command that names version X.Y.Z carries a digest that is not the one <code>docs/releases/vX.Y.Z.md</code> lists for that image, a placeholder being accepted.
+  It needs no registry and leaves the chart alone.</li>
+<li><strong>Bake the digests into the published chart.</strong> <code>chart-publish</code> would set <code>gmc</code>, <code>agc</code>, <code>proxy</code> and <code>wrapper</code> <code>image.digest</code> before it packages and signs the chart, so <code>helm install --version X.Y.Z</code> needs no <code>--set</code> and the pages have nothing to transcribe.
   A local <code>charts/actions-gateway</code> render stays empty and fails closed.
   This changes a documented security default, so it needs <a href="../../design/05-security/#first-party-digests-are-enforced-at-chart-render-time">the render-time enforcement's reasoning</a> revisited and a sign-off, and every published chart then differs from its source tree by those four values.</li>
 </ul>
-<p>Raised during the <code>v2.0.0</code> cut, on 2026-11-17, whose chart was already frozen at <code>v2.0.0-rc.3</code>'s bytes, so neither option can reach <code>2.0.0</code>.</p>
+<p>Recommended: bake them into the chart in 2.3, since it removes the transcription and the gate only polices it.
+If that is declined, build the gate before the next version bump.</p>
+<p><strong>Ask:</strong> the maintainer, whether the published chart may carry its own digests.</p>
 
 
 

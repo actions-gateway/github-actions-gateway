@@ -132,8 +132,8 @@
         <aside class="md-banner">
           <div class="md-banner__inner md-grid md-typeset">
             
-            <strong>v2.1.0 is here.</strong>
-      <a href="https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.1.0">Read the release notes.</a>
+            <strong>v2.2.0 is here.</strong>
+      A job lost to an eviction, preemption or drain is re-run alone, and a job that failed on its own stays failed.
           </div>
           
         </aside>
@@ -3217,11 +3217,11 @@ GKE Autopilot is expected to refuse the agent's host mount.</p>
 </code></pre></div>
 </li>
 <li>
-<p>Install the 2.2.0 chart, listing the namespaces to watch, with the <code>oomreporter</code> image digest from the <a href="https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.2.0">release notes</a>:</p>
+<p>Install the 2.2.0 chart, pinned to its image's digest, listing the namespaces to watch:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>helm<span class="w"> </span>install<span class="w"> </span>oom-reporter<span class="w"> </span>oci://ghcr.io/actions-gateway/charts/oom-reporter<span class="w"> </span>--version<span class="w"> </span><span class="m">2</span>.2.0<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span>--namespace<span class="w"> </span>oom-reporter<span class="w"> </span>--rollback-on-failure<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">  </span>--set<span class="w"> </span><span class="s2">"namespaces={team-a,team-b}"</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span>--set<span class="w"> </span>image.digest<span class="o">=</span>sha256:&lt;oomreporter&gt;
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span>--set<span class="w"> </span>image.digest<span class="o">=</span>sha256:a8cf80b9ffc1b85d77150c47d25340aac8b317564e1d78979bae11f944e18b23
 </code></pre></div>
 <p>On Helm 3, write <code>--atomic</code> for <code>--rollback-on-failure</code>.
 On kind, add <code>--set agent.podsRoot=kubelet.slice/kubelet-kubepods.slice</code>, since kind's kubelet keeps its pods there rather than in <code>kubepods.slice</code>.</p>
