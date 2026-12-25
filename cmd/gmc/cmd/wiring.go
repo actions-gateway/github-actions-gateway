@@ -10,7 +10,6 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/utils/ptr"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/healthz"
@@ -63,7 +62,7 @@ func newManager(cfg *gmcFlags, rc *resolvedConfig, metricsOpts metricsserver.Opt
 		// waiting out LeaseDuration. Safe because main() exits immediately after
 		// mgr.Start returns, with no post-stop cleanup that could race the release.
 		LeaderElectionReleaseOnCancel: cfg.leaderElectReleaseOnCancel,
-		GracefulShutdownTimeout:       ptr.To(gracefulShutdownTimeout),
+		GracefulShutdownTimeout:       new(gracefulShutdownTimeout),
 	})
 }
 
