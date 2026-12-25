@@ -148,10 +148,10 @@ So [`syft.yaml`](../../updatecli.d/syft.yaml) is the only thing that moves the s
 ### Running it locally
 
 `make updatecli-dry-run` resolves every source and prints the edit each target would make to this checkout, unmerged changes included.
-It opens no PR and writes nothing:
+It opens no PR and writes nothing.
+It needs updatecli on `PATH`, at `UPDATECLI_VERSION` or newer; `scripts/ci/check-tools.sh updatecli` checks that and prints the install command:
 
 ```bash
-# Needs updatecli on PATH, at the UPDATECLI_VERSION in scripts/ci/pins.env.
 make cosign
 UPDATECLI_GITHUB_TOKEN="$(gh auth token)" make updatecli-dry-run
 ```
