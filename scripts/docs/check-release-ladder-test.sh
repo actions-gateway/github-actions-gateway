@@ -88,6 +88,14 @@ store="$(write_store evid Q565:deferred Q566:deferred Q765:deferred Q408:ready Q
 expect evidence-id 0 'an item cited as evidence is not counted as revived' \
 	"$page" "$store"
 
+# Only the bold closer marks the revived paragraph; prose saying "is back" does not.
+page="$(write_page plain "$TWO_ROWS" three "$BACK
+
+The [Q725](../queue/Q725.md) demand is back now.")"
+store="$(write_store plain Q565:deferred Q566:deferred Q765:deferred Q408:ready Q564:ready Q725:ready)"
+expect plain-is-back 0 'a plain "is back" line is not the revived paragraph' \
+	"$page" "$store"
+
 # The defect: a trigger fired, the item came back, the table still calls it
 # punted. This is the state that stood for five days.
 page="$(write_page rev "$TWO_ROWS" three "$BACK")"
