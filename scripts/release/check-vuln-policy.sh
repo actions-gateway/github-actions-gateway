@@ -31,6 +31,8 @@ set -euo pipefail
 shopt -s inherit_errexit
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# shellcheck source=scripts/lib/common.sh
+source "$REPO_ROOT/scripts/lib/common.sh"
 
 usage() {
 	sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' >&2
@@ -179,12 +181,19 @@ fi
 # 2. A fresh, complete scan of this exact commit.
 jobs=""
 run_id=""
-runs="$(gh run list --workflow=security-scan.yml --commit "$sha" -L 30 \
-	--json databaseId,event,conclusion,createdAt 2>/dev/null || echo '[]')"
+unread=""
+if ! runs="$(gh run list --workflow=security-scan.yml --commit "$sha" -L 30 \
+	--json databaseId,event,conclusion,createdAt 2>/dev/null)"; then
+	runs='[]'
+	unread="gh run list failed"
+fi
 gaps="no successful run within ${max_age_h}h"
 while IFS=$'\t' read -r id event created; do
 	[[ -n "$id" ]] || continue
-	j="$(gh api "repos/{owner}/{repo}/actions/runs/${id}/jobs?per_page=100" 2>/dev/null || echo '{"jobs":[]}')"
+	if ! j="$(gh_run_jobs "$id")"; then
+		unread="no job list for ${event} run ${id}"
+		continue
+	fi
 	gaps="$(scan_gaps "$j")"
 	if [[ -z "$gaps" ]]; then
 		jobs="$j"
@@ -193,7 +202,10 @@ while IFS=$'\t' read -r id event created; do
 		break
 	fi
 done < <(fresh_runs "$runs" "$now" "$max_age_h")
-if [[ -z "$run_id" ]]; then
+if [[ -z "$run_id" && -n "$unread" ]]; then
+	printf '  fresh scan            UNMEASURED — %s\n' "$unread"
+	unmeasured=$((unmeasured + 1))
+elif [[ -z "$run_id" ]]; then
 	printf '  fresh scan            FAIL — %s\n' "$gaps"
 	failed=$((failed + 1))
 fi

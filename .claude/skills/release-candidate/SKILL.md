@@ -46,6 +46,9 @@ Say which commit you are relying on.
 A `NOT GREEN` line is the different answer: a lane failed, or none reported at all.
 That one blocks the tag.
 
+An `UNMEASURED` line, from this check or the next, means `gh` could not read the answer (exit 2 when nothing is red or skipped).
+Re-run the check; never tag on it.
+
 Then the [vulnerability policy](../../../docs/operations/release.md#the-vulnerability-policy), against the same SHA:
 
 ```bash

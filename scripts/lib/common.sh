@@ -46,6 +46,19 @@ die_if_killed() {
 	exit "$rc"
 }
 
+# gh_run_jobs RUN_ID — print a workflow run's jobs JSON. Returns 1, printing
+# nothing, when `gh` fails or the run lists no job: a caller that took either for an
+# empty list would find no skipped or failed job in it. Output counts only when `gh`
+# succeeds, because a failed `gh api` prints the error body to stdout (gh 2.103.3).
+#
+# per_page rather than --paginate, which emits one JSON document per page.
+gh_run_jobs() {
+	local out
+	out="$(gh api "repos/{owner}/{repo}/actions/runs/$1/jobs?per_page=100" 2>/dev/null)" || return 1
+	jq -e '.jobs | length > 0' <<<"$out" >/dev/null 2>&1 || return 1
+	printf '%s\n' "$out"
+}
+
 # git_candidates PATHSPEC... — emit the git-known paths matching PATHSPEC, one
 # per line: tracked (--cached) PLUS untracked-and-not-gitignored (--others
 # --exclude-standard). With no PATHSPEC, the whole worktree. Why the untracked

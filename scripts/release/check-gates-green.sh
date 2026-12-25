@@ -4,7 +4,8 @@
 #   scripts/release/check-gates-green.sh [ref]        # default: origin/main
 #
 # Exit 0 when every required gate ran in full and succeeded for the commit, 1 when
-# one failed, is missing, or path-skipped its heavy job, 2 on a usage or `gh` error.
+# one failed, is missing, or path-skipped its heavy job, 2 on a usage error or when
+# a gate could not be read. A gate that is not green outranks an unread one.
 #
 # It asks by commit across every lane, never by branch, and reads job
 # conclusions, not the run's: a gate passes when some lane succeeded in full on
@@ -24,6 +25,8 @@ shopt -s inherit_errexit
 FALLBACK_WORKFLOWS=(unit-test.yml integration-test.yml security-scan.yml e2e-test.yml e2e-calico.yml)
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# shellcheck source=scripts/lib/common.sh
+source "$REPO_ROOT/scripts/lib/common.sh"
 
 usage() {
 	cat >&2 <<-EOF
@@ -37,15 +40,20 @@ usage() {
 # required_contexts — the required status check contexts across every ruleset that
 # targets the default branch. Prints one per line; empty output means the rulesets
 # could not be read, which callers treat as "fall back", never as "none required".
+#
+# Output counts only when `gh` succeeds, because a failed `gh api` prints the error
+# body to stdout even under --jq (gh 2.103.3). One unread ruleset voids the list: a
+# partial one would drop gates silently.
 required_contexts() {
-	local ids id
-	ids="$(gh api 'repos/{owner}/{repo}/rulesets' --jq '.[].id' 2>/dev/null || true)"
-	[[ -n "$ids" ]] || return 0
+	local ids id out contexts=""
+	ids="$(gh api 'repos/{owner}/{repo}/rulesets' --jq '.[].id' 2>/dev/null)" || return 0
 	for id in $ids; do
-		gh api "repos/{owner}/{repo}/rulesets/${id}" \
+		out="$(gh api "repos/{owner}/{repo}/rulesets/${id}" \
 			--jq '.rules[]? | select(.type == "required_status_checks")
-			      | .parameters.required_status_checks[].context' 2>/dev/null || true
-	done | sort -u
+			      | .parameters.required_status_checks[].context' 2>/dev/null)" || return 0
+		[[ -z "$out" ]] || contexts+="${out}"$'\n'
+	done
+	printf '%s' "$contexts" | sort -u
 }
 
 # workflow_for CONTEXT — the workflow file defining the job that reports CONTEXT.
@@ -130,9 +138,14 @@ echo "  gates: ${source_note}"
 
 failed=0
 skipped=0
+unmeasured=0
 for wf in "${workflows[@]}"; do
-	runs="$(gh run list --workflow="$wf" --commit "$sha" -L 20 \
-		--json event,status,conclusion,databaseId 2>/dev/null || echo '[]')"
+	if ! runs="$(gh run list --workflow="$wf" --commit "$sha" -L 20 \
+		--json event,status,conclusion,databaseId 2>/dev/null)"; then
+		printf '  %-22s UNMEASURED — gh run list failed\n' "$wf"
+		unmeasured=$((unmeasured + 1))
+		continue
+	fi
 
 	if [[ -z "$(successful_runs "$runs")" ]]; then
 		printf '  %-22s NOT GREEN — %s\n' "$wf" "$(run_state "$runs")"
@@ -145,12 +158,13 @@ for wf in "${workflows[@]}"; do
 	full_event=""
 	skip_event=""
 	skip_names=""
+	unread=""
 	while IFS=$'\t' read -r event run_id; do
 		[[ -n "$run_id" ]] || continue
-		# per_page over --paginate: paginating emits one JSON document per page, and
-		# the jq below would then run once per page and print a line each. 100
-		# comfortably covers the largest gate workflow (unit-test.yml, 13 jobs).
-		jobs="$(gh api "repos/{owner}/{repo}/actions/runs/${run_id}/jobs?per_page=100" 2>/dev/null || echo '{"jobs":[]}')"
+		if ! jobs="$(gh_run_jobs "$run_id")"; then
+			unread="${unread:+${unread}, }${event} run ${run_id}"
+			continue
+		fi
 		names="$(skipped_jobs "$jobs")"
 		if [[ -z "$names" ]]; then
 			full_event="$event"
@@ -164,6 +178,12 @@ for wf in "${workflows[@]}"; do
 		printf '  %-22s ok (%s)\n' "$wf" "$full_event"
 		continue
 	fi
+	# An unread lane may be the one that ran in full, so it outranks a skipped one.
+	if [[ -n "$unread" ]]; then
+		printf '  %-22s UNMEASURED — no job list for %s\n' "$wf" "$unread"
+		unmeasured=$((unmeasured + 1))
+		continue
+	fi
 	printf '  %-22s SKIPPED (%s) — did not run: %s\n' "$wf" "$skip_event" "$skip_names"
 	skipped=$((skipped + 1))
 done
@@ -173,15 +193,18 @@ for ctx in ${unmapped[@]+"${unmapped[@]}"}; do
 	failed=$((failed + 1))
 done
 
-if ((failed == 0 && skipped == 0)); then
+if ((failed == 0 && skipped == 0 && unmeasured == 0)); then
 	echo "check-gates-green: all ${#workflows[@]} gate(s) ran and passed on ${short}"
 	exit 0
 fi
 
 {
 	echo
-	printf 'check-gates-green: %d gate(s) not green, %d path-skipped on %s.\n' \
-		"$failed" "$skipped" "$short"
+	printf 'check-gates-green: %d gate(s) not green, %d path-skipped, %d could not be measured on %s.\n' \
+		"$failed" "$skipped" "$unmeasured" "$short"
+	if ((unmeasured > 0)); then
+		echo "An UNMEASURED gate is not a pass: re-run this once gh can read the runs."
+	fi
 	if ((skipped > 0)); then
 		cat <<-EOF
 
@@ -196,4 +219,5 @@ fi
 		EOF
 	fi
 } >&2
-exit 1
+((failed == 0 && skipped == 0)) || exit 1
+exit 2
