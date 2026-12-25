@@ -145,6 +145,28 @@ No child has dropped one in the project's history, so the merge carries no owned
 **Where SSA remains the right tool:** `applyNamespacePSA` keeps SSA (field manager `actionsgateway-controller-psa`) precisely because PSA labels are a security control — SSA records per-field-manager ownership and surfaces a conflict when a human admin changes a field the controller owns, so an out-of-band edit is detected and reported (a `PSALabelsOverridden` Warning Event) rather than silently re-asserted.
 See [§5.3](05-security.md#53-security-profiles-and-the-privileged-opt-in).
 
+### Design choice: the GMC caches only the objects it creates
+
+A `controller-runtime` manager caches every object in the cluster of any kind it reads.
+For the kinds the GMC creates, that is every team's Deployments, Services, ServiceAccounts, bindings, NetworkPolicies, HPAs and PDBs, and it outgrows the default memory limit in a shared cluster of a few hundred namespaces ([measurements](../operations/troubleshooting.md#gmc-killed-for-memory-on-a-cluster-with-many-namespaces)).
+So the manager's cache selects those eight kinds by `app.kubernetes.io/managed-by: actions-gateway-gmc`, which every builder stamps (`ManagedChildCacheByObject`).
+
+**A selector alone would break reconciles.** A child without the label, because someone removed it, is invisible to a cached read: `CreateOrPatch` would try to create it and fail with `AlreadyExists` on every pass.
+The manager's client therefore repeats a cached NotFound for these kinds against the apiserver (`NewManagedChildClient`).
+The next apply finds the child and patches the label back, so it returns to the cache under the same UID.
+A child that is truly absent costs one extra `get` per read.
+
+**What this asks of new code.**
+
+- A new GMC child of one of these kinds must carry the label, or no watch sees it.
+- A watch that must see an unlabelled object needs a cache of its own.
+  The GMC finds a leftover `gmc-tenant-secret-reader` RoleBinding to revoke this way, through a cache selecting that one name.
+- A cached `List` of these kinds returns labelled objects only, and has no fallback.
+- A new child kind belongs in `ManagedChildCacheByObject`, which also decides what the client re-reads.
+
+Kinds the GMC reads but does not own stay unfiltered, since no label identifies the ones it needs: `Namespace`, `ResourceQuota`, `PriorityClass`, and the `ValidatingAdmissionPolicy` pair.
+Secrets, ConfigMaps and unstructured kinds are read live and never enter this cache.
+
 ---
 
 ## 2.2. Tier 2 — Actions Gateway Controller (AGC)

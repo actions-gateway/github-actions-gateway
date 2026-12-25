@@ -13,6 +13,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/equality"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/fields"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/rest"
@@ -281,23 +282,35 @@ func buildTenantSecretReaderRoleBinding(namespace, saName, saNamespace string) *
 
 // SetupWithManager registers the reconciler on tenant namespaces, including the
 // update that removes a marker, and on its RoleBinding so a deleted binding is
-// restored. Both watches are metadata-light: Namespaces carry no secret material,
-// and the RoleBinding watch is metadata-only.
+// restored.
+//
+// The RoleBinding watch has a cache of its own, selecting the binding by name. The
+// manager's cache omits a RoleBinding without the managed-by label, and in a namespace
+// that is not a tenant this watch is the only thing that finds a binding to revoke.
 func (r *TenantSecretAccessReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	if err := mgr.Add(r.Watches); err != nil {
 		return fmt.Errorf("register tenant Secret watches: %w", err)
 	}
+	bindings, err := cache.New(mgr.GetConfig(), cache.Options{
+		HTTPClient:           mgr.GetHTTPClient(),
+		Scheme:               mgr.GetScheme(),
+		Mapper:               mgr.GetRESTMapper(),
+		DefaultFieldSelector: fields.OneTermEqualSelector("metadata.name", TenantSecretReaderName),
+	})
+	if err != nil {
+		return fmt.Errorf("build %s RoleBinding cache: %w", TenantSecretReaderName, err)
+	}
+	if err := mgr.Add(bindings); err != nil {
+		return fmt.Errorf("register %s RoleBinding cache: %w", TenantSecretReaderName, err)
+	}
+	binding := &metav1.PartialObjectMetadata{}
+	binding.SetGroupVersionKind(rbacv1.SchemeGroupVersion.WithKind("RoleBinding"))
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&corev1.Namespace{}, builder.WithPredicates(tenantMarkerPredicate())).
-		WatchesMetadata(
-			&rbacv1.RoleBinding{},
-			handler.EnqueueRequestsFromMapFunc(func(_ context.Context, obj client.Object) []reconcile.Request {
+		WatchesRawSource(source.Kind(bindings, binding, handler.TypedEnqueueRequestsFromMapFunc(
+			func(_ context.Context, obj *metav1.PartialObjectMetadata) []reconcile.Request {
 				return []reconcile.Request{{NamespacedName: types.NamespacedName{Name: obj.GetNamespace()}}}
-			}),
-			builder.WithPredicates(predicate.NewPredicateFuncs(func(obj client.Object) bool {
-				return obj.GetName() == TenantSecretReaderName
-			})),
-		).
+			}))).
 		Named("tenant-secret-access").
 		Complete(r)
 }

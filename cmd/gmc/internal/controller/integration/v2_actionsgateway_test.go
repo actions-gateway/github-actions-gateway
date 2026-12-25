@@ -24,7 +24,6 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
-	"sigs.k8s.io/controller-runtime/pkg/cache"
 	"sigs.k8s.io/controller-runtime/pkg/config"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 )
@@ -77,7 +76,8 @@ func startActionsGatewayV2ReconcilerSync(t *testing.T, mgrCtx context.Context, a
 		HealthProbeBindAddress: "0",
 		LeaderElection:         false,
 		Controller:             config.Controller{SkipNameValidation: &skipNameValidation},
-		Cache:                  cache.Options{SyncPeriod: syncPeriod},
+		Cache:                  gmcCacheOptions(syncPeriod),
+		NewClient:              controller.NewManagedChildClient,
 	})
 	require.NoError(t, err)
 

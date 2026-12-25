@@ -2,9 +2,13 @@ package main
 
 import (
 	"flag"
+	"fmt"
+	"maps"
 	"slices"
 	"testing"
 	"time"
+
+	"k8s.io/apimachinery/pkg/labels"
 
 	v2 "github.com/actions-gateway/github-actions-gateway/api/v2"
 	"github.com/actions-gateway/github-actions-gateway/gmc/internal/controller"
@@ -135,8 +139,8 @@ func TestResolveConfig(t *testing.T) {
 		if rc.podNamespace != "gmc-system" {
 			t.Errorf("podNamespace = %q, want gmc-system", rc.podNamespace)
 		}
-		if rc.cacheOptions.ByObject != nil {
-			t.Error("no ConfigMap watch configured, so cache ByObject must be nil")
+		if len(rc.cacheOptions.ByObject) == 0 {
+			t.Error("the resolved config must carry the cache scoping")
 		}
 		if rc.allowUncheckedRunnerTemplatePodShape {
 			t.Error("the pod-shape opt-out must stay off when its flag is unset")
@@ -227,25 +231,36 @@ func TestResolveConfig(t *testing.T) {
 	})
 }
 
-// TestBuildCacheOptions verifies that the watched PriorityClass allowlist narrows
-// its informer to the single object it reads: no watch → no ByObject, and the
-// cluster-scoped PriorityClassAllowlist watch is pinned by name with no namespace.
 func TestBuildCacheOptions(t *testing.T) {
-	t.Run("no watch yields empty options", func(t *testing.T) {
-		opts, err := buildCacheOptions(&gmcFlags{}, "gmc-system")
-		if err != nil {
-			t.Fatalf("buildCacheOptions: %v", err)
+	t.Run("GMC child kinds are limited to the managed-by label", func(t *testing.T) {
+		opts := buildCacheOptions(&gmcFlags{})
+		want := map[string]bool{
+			"*v1.Deployment": true, "*v2.HorizontalPodAutoscaler": true, "*v1.Service": true,
+			"*v1.ServiceAccount": true, "*v1.NetworkPolicy": true, "*v1.PodDisruptionBudget": true,
+			"*v1.ClusterRoleBinding": true, "*v1.RoleBinding": true,
 		}
-		if opts.ByObject != nil {
-			t.Error("no watch configured, ByObject must be nil")
+		got := map[string]bool{}
+		for obj, by := range opts.ByObject {
+			kind := fmt.Sprintf("%T", obj)
+			got[kind] = true
+			if by.Label == nil {
+				t.Errorf("%s: no label selector", kind)
+				continue
+			}
+			if !by.Label.Matches(labels.Set{"app.kubernetes.io/managed-by": "actions-gateway-gmc"}) {
+				t.Errorf("%s: selector %q excludes the GMC's own label", kind, by.Label)
+			}
+			if by.Label.Matches(labels.Set{"app.kubernetes.io/managed-by": "Helm"}) || by.Label.Matches(labels.Set{}) {
+				t.Errorf("%s: selector %q admits an object the GMC did not create", kind, by.Label)
+			}
+		}
+		if !maps.Equal(got, want) {
+			t.Errorf("limited kinds = %v, want %v", got, want)
 		}
 	})
 
 	t.Run("PriorityClassAllowlist watch is name-pinned and cluster-scoped", func(t *testing.T) {
-		opts, err := buildCacheOptions(&gmcFlags{priorityClassAllowlistName: "pc"}, "gmc-system")
-		if err != nil {
-			t.Fatalf("buildCacheOptions: %v", err)
-		}
+		opts := buildCacheOptions(&gmcFlags{priorityClassAllowlistName: "pc"})
 		var found bool
 		for k, v := range opts.ByObject {
 			if _, isPCA := k.(*v2.PriorityClassAllowlist); !isPCA {

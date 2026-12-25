@@ -83,6 +83,8 @@ func startGMCAsServiceAccount(t *testing.T, tweaks ...func(*controller.ActionsGa
 		Metrics:                metricsserver.Options{BindAddress: "0"},
 		HealthProbeBindAddress: "0",
 		Controller:             config.Controller{SkipNameValidation: &skipNameValidation},
+		Cache:                  gmcCacheOptions(nil),
+		NewClient:              controller.NewManagedChildClient,
 		Client: client.Options{Cache: &client.CacheOptions{
 			DisableFor: []client.Object{&corev1.Secret{}},
 		}},

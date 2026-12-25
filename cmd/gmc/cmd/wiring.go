@@ -43,6 +43,7 @@ func newManager(cfg *gmcFlags, rc *resolvedConfig, metricsOpts metricsserver.Opt
 		Metrics:                metricsOpts,
 		WebhookServer:          webhookServer,
 		Cache:                  rc.cacheOptions,
+		NewClient:              controller.NewManagedChildClient,
 		HealthProbeBindAddress: cfg.probeAddr,
 		LeaderElection:         cfg.enableLeaderElection,
 		LeaderElectionID:       "actions-gateway-gmc-leader",

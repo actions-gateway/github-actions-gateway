@@ -26,6 +26,7 @@ The recommended `app.kubernetes.io/name` label is `actions-gateway-controller` o
 - [helm upgrade Stops With this upgrade installs the agc-workload-guard admission policy](#helm-upgrade-stops-with-this-upgrade-installs-the-agc-workload-guard-admission-policy)
 - [Pod or Secret Write by an AGC ServiceAccount Denied: a gateway AGC service account may](#pod-or-secret-write-by-an-agc-serviceaccount-denied-a-gateway-agc-service-account-may)
 - [GMC Exits at Startup: an Installed CRD Schema Is Older Than the GMC](#gmc-exits-at-startup-an-installed-crd-schema-is-older-than-the-gmc)
+- [GMC Killed for Memory on a Cluster With Many Namespaces](#gmc-killed-for-memory-on-a-cluster-with-many-namespaces)
 - [GMC Not Provisioning Tenant Resources](#gmc-not-provisioning-tenant-resources)
 - [`kubectl rollout restart` of a Managed Deployment Reports Success but Nothing Restarts](#kubectl-rollout-restart-of-a-managed-deployment-reports-success-but-nothing-restarts)
 - [ActionsGateway Reports RunnerSetsDegraded](#actionsgateway-reports-runnersetsdegraded)
@@ -429,6 +430,33 @@ Then **re-apply any `RunnerSet` that declared `runnerGroup` while the schema was
 The apply above is refused with a conflict on `.spec.conversion.strategy` and changes nothing, so use the forced form in [GMC rollback](upgrade.md#gmc-rollback).
 
 **A `v1.10.0` GMC that logs `failed to determine if *v2beta1.PriorityClassAllowlist is namespaced`** is running with the `v2.0.0` chart-root CRD applied, which at that upgrade [goes after `helm upgrade`, with the recovery there](upgrade.md#action-required-at-v200-apply-the-crds-with-the-upgrade-because-the-agcs-watch-depends-on-them).
+
+---
+
+## GMC Killed for Memory on a Cluster With Many Namespaces
+
+**Symptoms.** On `v2.2.0` and earlier, the GMC replica that becomes leader stalls or restarts, even with one tenant installed.
+`kubectl describe pod` shows failed probes, or `OOMKilled` with exit code 137.
+
+**Cause.** Those releases cached every Deployment, Service, ServiceAccount, RoleBinding, ClusterRoleBinding, NetworkPolicy, HorizontalPodAutoscaler and PodDisruptionBudget in the cluster, whichever team owned it.
+A shared cluster of a few hundred namespaces can therefore exceed the default `128Mi` limit.
+Later releases cache only the ones the GMC created.
+
+Measured with one gateway, one `EgressProxy` and 29 unrelated objects per namespace:
+
+| Unrelated namespaces | `v2.2.0` and earlier, 1 GiB limit | The same at the default `128Mi` limit | Later releases |
+|---|---|---|---|
+| 0 | 49 MiB | runs | 28 to 45 MiB |
+| 300 | 104 MiB | runs, with the limit nearly reached | 25 to 49 MiB |
+| 500 | 149 MiB | killed in one run, stalled for minutes in the other | 27 to 53 MiB |
+| 1000 | 250 MiB | killed | 36 to 52 MiB |
+
+The MiB figures are memory the kernel cannot reclaim, read about 15 seconds after start.
+The older releases' figures are one run each; the later releases' are the range over four or five runs.
+
+**Resolution.** Upgrade to a release after `v2.2.0`.
+Until then, set `resources.limits.memory` to `512Mi` in the chart values; after the upgrade the default fits again.
+A GMC on a later release that still nears its limit is serving many tenants: see [Size the GMC's memory](install.md#size-the-gmcs-memory).
 
 ---
 
