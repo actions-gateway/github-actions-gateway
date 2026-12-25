@@ -505,10 +505,10 @@ jobs:
 
       - name: Cache metrics-server image
         # Keyed on METRICSSERVER_VERSION; the cached dir holds the image tar, the
-        # image list and the manifest the suite applies. The `-m2` generation retires an entry whose tar name
-        # the script's hit predicate rejects: entries are immutable once
-        # written (docs/development/testing.md § The e2e workflows: kindnet and
-        # Calico).
+        # image list and the manifest the suite applies. The `-m2` generation
+        # retires an entry whose tar name the script's hit predicate rejects:
+        # entries are immutable once written (docs/development/testing.md § The
+        # e2e workflows: kindnet and Calico).
         # Hosted-only — see the kind node cache step.
         if: runner.environment == 'github-hosted'
         id: metrics-server-image-cache
