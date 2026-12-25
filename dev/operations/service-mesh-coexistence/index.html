@@ -3592,6 +3592,7 @@ Additive policies only <em>add</em> an allowed path; they do not weaken the deny
 <h3 id="set-allowprojectedtokens-for-an-in-mesh-namespace">Set allowProjectedTokens for an in-mesh namespace<a class="headerlink" href="#set-allowprojectedtokens-for-an-in-mesh-namespace" title="Permanent link">&para;</a></h3>
 <p>A sidecar injector adds a projected ServiceAccount token to every pod it injects, and from <code>v2.2.0</code> the chart's <code>agc-workload-guard</code> policy refuses a worker pod that carries one, so an in-mesh namespace gets no worker pods.
 Set <code>admissionPolicy.agcWorkloadGuard.allowProjectedTokens=true</code> on the chart.
+The <code>helm upgrade</code> that first installs the policy <a href="../upgrade/#what-helm-upgrade-checks-before-installing-the-policy">stops if it finds an injected token</a> and the value is not set.
 It applies to every gateway in the cluster and reopens a route for a compromised GMC to the token of any tenant ServiceAccount whose name ends in <code>-worker</code>; the <a href="../upgrade/#action-required-if-worker-pods-are-meshed-set-allowprojectedtokens">upgrade note</a> has the detail.
 A namespace taken out of the mesh needs no change to the policy.</p>
 <hr />

@@ -2654,6 +2654,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#helm-upgrade-stops-with-this-upgrade-installs-the-agc-workload-guard-admission-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        helm upgrade Stops With this upgrade installs the agc-workload-guard admission policy
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#pod-or-secret-write-by-an-agc-serviceaccount-denied-a-gateway-agc-service-account-may" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4224,6 +4235,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#helm-upgrade-stops-with-this-upgrade-installs-the-agc-workload-guard-admission-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        helm upgrade Stops With this upgrade installs the agc-workload-guard admission policy
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#pod-or-secret-write-by-an-agc-serviceaccount-denied-a-gateway-agc-service-account-may" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5492,6 +5514,7 @@ The recommended <code>app.kubernetes.io/name</code> label is <code>actions-gatew
 <li><a href="#gmc-pods-rejected-insufficient-quota-to-match-these-scopes-priorityclass">GMC Pods Rejected: insufficient quota to match these scopes (PriorityClass)</a></li>
 <li><a href="#helm-upgrade-fails-with-nil-pointer-evaluating-interface-field">helm upgrade Fails With nil pointer evaluating interface {}.FIELD</a></li>
 <li><a href="#every-runnerset--runnertemplate-write-denied-no-params-found-for-policy-binding">Every RunnerSet / RunnerTemplate Write Denied: no params found for policy binding</a></li>
+<li><a href="#helm-upgrade-stops-with-this-upgrade-installs-the-agc-workload-guard-admission-policy">helm upgrade Stops With this upgrade installs the agc-workload-guard admission policy</a></li>
 <li><a href="#pod-or-secret-write-by-an-agc-serviceaccount-denied-a-gateway-agc-service-account-may">Pod or Secret Write by an AGC ServiceAccount Denied: a gateway AGC service account may</a></li>
 <li><a href="#gmc-exits-at-startup-an-installed-crd-schema-is-older-than-the-gmc">GMC Exits at Startup: an Installed CRD Schema Is Older Than the GMC</a></li>
 <li><a href="#gmc-not-provisioning-tenant-resources">GMC Not Provisioning Tenant Resources</a></li>
@@ -5771,6 +5794,12 @@ This also disables the PriorityClass backstop, so treat it as mitigation, not a 
 <code>kubectl delete pod -n kube-system kube-apiserver-…</code> does <strong>not</strong> work — it recreates the static pod's mirror object while the container keeps running.</p>
 </li>
 </ul>
+<hr />
+<h2 id="helm-upgrade-stops-with-this-upgrade-installs-the-agc-workload-guard-admission-policy"><code>helm upgrade</code> Stops With <code>this upgrade installs the agc-workload-guard admission policy</code><a class="headerlink" href="#helm-upgrade-stops-with-this-upgrade-installs-the-agc-workload-guard-admission-policy" title="Permanent link">&para;</a></h2>
+<p><strong>Symptoms.</strong> <code>helm upgrade</code> to <code>v2.2.0</code> or later fails, and the error lists gateway pods, ServiceAccounts, or both.</p>
+<p><strong>Cause.</strong> The new policy would refuse something those objects do.
+Nothing in the cluster has changed.</p>
+<p><strong>Resolution.</strong> Follow the error for what it lists, then run the upgrade again; the <a href="../upgrade/#what-helm-upgrade-checks-before-installing-the-policy">upgrade guide</a> says what the check reads and how to skip it.</p>
 <hr />
 <h2 id="pod-or-secret-write-by-an-agc-serviceaccount-denied-a-gateway-agc-service-account-may">Pod or Secret Write by an AGC ServiceAccount Denied: <code>a gateway AGC service account may</code><a class="headerlink" href="#pod-or-secret-write-by-an-agc-serviceaccount-denied-a-gateway-agc-service-account-may" title="Permanent link">&para;</a></h2>
 <p><strong>Symptoms.</strong> A pod create or update, or a Secret write, by a ServiceAccount whose name ends in <code>-agc</code> is rejected:</p>

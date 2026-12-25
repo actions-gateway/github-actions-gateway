@@ -1896,6 +1896,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Action required if worker pods are meshed: set allowProjectedTokens">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-helm-upgrade-checks-before-installing-the-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What helm upgrade checks before installing the policy
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -4580,6 +4597,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Action required if worker pods are meshed: set allowProjectedTokens">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-helm-upgrade-checks-before-installing-the-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What helm upgrade checks before installing the policy
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -6381,17 +6415,33 @@ Until then those alerts keep missing a first event.
 The AGC never adds one, but a mutating webhook can: a service-mesh sidecar injector (Istio, Linkerd) or a cloud workload-identity webhook adds a projected token to every pod it injects.
 In a tenant namespace where one does, the AGC's worker pods are refused after the upgrade and jobs stop being picked up; the AGC logs the refusal, which begins <code>a gateway AGC service account may not create a pod that projects a ServiceAccount token</code>.</p>
 <p>A namespace opted out of the mesh, as <a href="../service-mesh-coexistence/#the-one-label-answer">Running GAG Alongside a Service Mesh</a> recommends, needs nothing.
-For a meshed tenant namespace, set the value before upgrading:</p>
+For a meshed tenant namespace, set the value in the upgrade:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>helm<span class="w"> </span>upgrade<span class="w"> </span>actions-gateway<span class="w"> </span>&lt;chart&gt;<span class="w"> </span>--reuse-values<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="w">  </span>--set<span class="w"> </span>admissionPolicy.agcWorkloadGuard.allowProjectedTokens<span class="o">=</span><span class="nb">true</span>
 </code></pre></div>
 <p>The setting applies to every gateway in the cluster, and it reopens a route the policy otherwise closes: a compromised GMC can then reach the token of any tenant ServiceAccount whose name ends in <code>-worker</code>.
 Check for those with the command in <a href="#action-required-if-a-serviceaccount-of-your-own-ends-in--agc-its-pod-and-secret-writes-are-now-confined">the next note</a>.</p>
+<h4 id="what-helm-upgrade-checks-before-installing-the-policy">What helm upgrade checks before installing the policy<a class="headerlink" href="#what-helm-upgrade-checks-before-installing-the-policy" title="Permanent link">&para;</a></h4>
+<p>The <code>helm upgrade</code> that first installs <code>agc-workload-guard</code> reads the cluster and stops, changing nothing, if it finds either of these:</p>
+<ul>
+<li><strong>A running gateway pod with a ServiceAccount token that a webhook added.</strong> It looks at each gateway's AGC pod and worker pods.</li>
+<li><strong>A ServiceAccount ending in <code>-agc</code> that the GMC did not create.</strong></li>
+</ul>
+<p>The error names each one.
+To upgrade anyway, set <code>admissionPolicy.agcWorkloadGuard.skipUpgradeCheck=true</code>.
+Set it too if the identity running Helm may not list ServiceAccounts, Pods and ValidatingAdmissionPolicies cluster-wide, since the upgrade then stops with a <code>forbidden</code> error.
+Once the policy is installed, later upgrades skip the check.</p>
+<p><strong>Check by hand if either of these applies</strong>, because <code>helm upgrade</code> cannot stop you:</p>
+<ul>
+<li><strong>You deploy a rendered chart, as Argo CD does.</strong> <code>helm template</code> cannot read the cluster.</li>
+<li><strong>Your webhook adds a token to worker pods and not to the AGC pod.</strong> The check sees that only while a worker is running.</li>
+</ul>
 <h3 id="action-required-if-a-serviceaccount-of-your-own-ends-in--agc-its-pod-and-secret-writes-are-now-confined">Action required if a ServiceAccount of your own ends in <code>-agc</code>: its pod and Secret writes are now confined<a class="headerlink" href="#action-required-if-a-serviceaccount-of-your-own-ends-in--agc-its-pod-and-secret-writes-are-now-confined" title="Permanent link">&para;</a></h3>
 <p>The chart's new <code>agc-workload-guard</code> policy, shipped under <code>admissionPolicy.enabled</code>, treats every ServiceAccount whose name ends in <code>-agc</code> as a gateway's AGC, in every namespace (Q1483).
 Such an account may create pods only as <code>&lt;prefix&gt;-worker</code> with <code>automountServiceAccountToken: false</code>, may not change a pod's spec, and may not write a <code>kubernetes.io/service-account-token</code> Secret.
 The AGCs the GMC provisions already work within those limits, so gateways need nothing.</p>
-<p>Before upgrading, list the ServiceAccounts the rule binds, and the <code>*-worker</code> ones whose pods an <code>*-agc</code> may create:</p>
+<p><a href="#what-helm-upgrade-checks-before-installing-the-policy"><code>helm upgrade</code> stops</a> if it finds such an account, but it does not look for the <code>*-worker</code> ones whose pods an <code>*-agc</code> may create.
+Before upgrading, list both:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>serviceaccounts<span class="w"> </span>--all-namespaces<span class="w"> </span>--no-headers<span class="w"> </span><span class="p">|</span><span class="w"> </span>awk<span class="w"> </span><span class="s1">'$2 ~ /-(agc|worker)$/'</span>
 </code></pre></div>
 <p>A gateway's own is named <code>&lt;ActionsGateway name&gt;-agc</code>, in the gateway's namespace.
