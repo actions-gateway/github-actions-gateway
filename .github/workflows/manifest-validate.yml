@@ -112,6 +112,8 @@ jobs:
               - 'scripts/manifest/**'
               - 'scripts/fetch/**'
               - 'scripts/lib/**'
+              - 'scripts/ci/pins.env'
+              - 'scripts/ci/load-pins.sh'
               - '.github/workflows/manifest-validate.yml'
             # The promql gate parses the shipped PrometheusRule and both Grafana
             # dashboards, and compares the rules against the two docs that
@@ -125,6 +127,8 @@ jobs:
               - 'scripts/manifest/check-promql.sh'
               - 'scripts/manifest/check-promql-rules.sh'
               - 'scripts/fetch/download-verified.sh'
+              - 'scripts/ci/pins.env'
+              - 'scripts/ci/load-pins.sh'
               - 'tools/**'
               - 'Makefile'
               - '.github/workflows/manifest-validate.yml'
@@ -180,20 +184,14 @@ jobs:
     permissions:
       contents: read
     env:
-      # Pinned tool versions. Bump deliberately (a new kubeconform can change
-      # validation behaviour); keep in step with the versions
-      # `make manifest-validate` is documented against in docs/development/testing.md.
-      KUBECONFORM_VERSION: v0.6.7
-      # SHA256 of kubeconform-linux-amd64.tar.gz for KUBECONFORM_VERSION.
-      # Release assets are mutable for an existing tag; verify before trusting.
-      # Bump this digest alongside KUBECONFORM_VERSION.
-      KUBECONFORM_SHA256: 95f14e87aa28c09d5941f11bd024c1d02fdc0303ccaa23f61cef67bc92619d73
-      YAMLLINT_VERSION: 1.37.1
       # Persist kubeconform's downloaded JSON schemas between runs so each run
       # does not re-fetch the schema set from GitHub (a rate-limit flake source).
       KUBECONFORM_CACHE: ${{ github.workspace }}/.kubeconform-cache
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Load tool pins (scripts/ci/pins.env)
+        id: pins
+        run: scripts/ci/load-pins.sh
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
       - name: install yamllint
         run: python3 -m pip install --user "yamllint==${YAMLLINT_VERSION}"
@@ -283,18 +281,17 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-    env:
-      # promtool ships in the Prometheus release tarball. SHA256 of
-      # prometheus-<version>.linux-amd64.tar.gz; bump both together.
-      PROMETHEUS_VERSION: 3.17.0
-      PROMETHEUS_SHA256: 9a73a05033c76ccec9dba2285eabdd897d347186908fa79417356f915fdb9427
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Load tool pins (scripts/ci/pins.env)
+        id: pins
+        run: scripts/ci/load-pins.sh
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.work
       - name: PromQL parses in the rules and the dashboards, and matches its docs (make promql-check)
         run: make promql-check
+      # promtool ships in the Prometheus release tarball.
       - name: install promtool
         run: |
           set -euo pipefail

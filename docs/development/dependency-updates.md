@@ -19,6 +19,10 @@ This doc is the map of those channels: what is automated, by what, and where the
 | polaris version + checksum | `POLARIS_VERSION` / `POLARIS_SHA256` in `pins.env` | **updatecli** ([`updatecli.d/polaris.yaml`](../../updatecli.d/polaris.yaml), weekly) |
 | syft version + checksum | `SYFT_VERSION` / `SYFT_SHA256` in `pins.env`, read by both `publish.yml` and `security-scan.yml` so the release-time and PR-time SBOM generators can't drift apart | **updatecli** ([`updatecli.d/syft.yaml`](../../updatecli.d/syft.yaml), weekly) |
 | cosign version + 4 per-platform digests (3 files) | `COSIGN_VERSION` in the root `Makefile` and in `pins.env` (which both `cosign-release` inputs in [`publish.yml`](../../.github/workflows/publish.yml) read), and the digest table in [`scripts/release/download-cosign.sh`](../../scripts/release/download-cosign.sh) | **updatecli** ([`updatecli.d/cosign.yaml`](../../updatecli.d/cosign.yaml), weekly, rewriting all three, which is what keeps `make cosign-pin-check` green through a bump. The digests come from the release's **signed** checksums file, verified before they are read; see the strategy note below) |
+| kubeconform version + checksum | `KUBECONFORM_VERSION` / `KUBECONFORM_SHA256` in `pins.env`, read by [`manifest-validate.yml`](../../.github/workflows/manifest-validate.yml) | **updatecli** ([`updatecli.d/kubeconform.yaml`](../../updatecli.d/kubeconform.yaml), weekly) |
+| promtool (Prometheus) version + checksum | `PROMETHEUS_VERSION` / `PROMETHEUS_SHA256` in `pins.env`, read by `manifest-validate.yml` | **updatecli** ([`updatecli.d/prometheus.yaml`](../../updatecli.d/prometheus.yaml), weekly) |
+| yamllint version | `YAMLLINT_VERSION` in `pins.env`, read by `manifest-validate.yml` | **updatecli** ([`updatecli.d/yamllint.yaml`](../../updatecli.d/yamllint.yaml), weekly) |
+| updatecli CLI version | `UPDATECLI_VERSION` in `pins.env`, read by [`updatecli.yml`](../../.github/workflows/updatecli.yml) | **updatecli** ([`updatecli.d/updatecli.yaml`](../../updatecli.d/updatecli.yaml), weekly). No PR check runs the new version, so dispatch `updatecli.yml` with `dry_run: true` on the bump branch before merging |
 | buildkit builder image digest | `BUILDKIT_IMAGE` in `pins.env`, read by `e2e-reusable.yml`, `security-scan.yml` **and** `publish.yml` | **updatecli** ([`updatecli.d/buildkit.yaml`](../../updatecli.d/buildkit.yaml), weekly) |
 | envtest Kubernetes version (3 files) | `ENVTEST_K8S_VERSION` in `pins.env` (read by [`integration-test.yml`](../../.github/workflows/integration-test.yml)) **and** `cmd/gmc/Makefile` + `cmd/agc/Makefile` | **updatecli** ([`updatecli.d/envtest.yaml`](../../updatecli.d/envtest.yaml), weekly — rewrites all three, so they can't drift; resolved from controller-tools' `envtest-releases.yaml`, **no auto-merge** since it moves the tested Kubernetes version — keep it on the same minor as `KIND_NODE_IMAGE`. The review-gated PR doubles as a **latest-Kubernetes compatibility canary**: it runs the integration tier against the newest envtest release, so a green PR confirms the project still works on the latest version) |
 | kind node image | `KIND_NODE_IMAGE` in `e2e-reusable.yml` | **manual** (changes the tested Kubernetes version — a deliberate choice; keep the envtest version above on the same Kubernetes minor, and raise the charts' `kubeVersion` floor with it unless another lane tests the old one, which `scripts/e2e/validate-cluster-test.sh` asserts) |
@@ -81,11 +85,11 @@ They share a shape:
      The pinned v3.1.4 verifies the bundle with `--new-bundle-format`, which v3 accepts as deprecated; passing it names the format rather than leaving it to detection.
 3. **File targets** — regex-replace each pin in place and open one PR.
 
-Three exceptions to the `githubrelease` source.
+Not every source is a `githubrelease`: `yamllint.yaml` reads git tags, and three manifests need more explanation.
 [`buildkit.yaml`](../../updatecli.d/buildkit.yaml) pins a Docker image *digest*, not a release tarball, so its source is a `dockerdigest` (resolving the current digest of the floating `buildx-stable-1` tag); it still ends in a file target, rewriting the `@sha256:…` suffix of `BUILDKIT_IMAGE` in `pins.env`.
 [`envtest.yaml`](../../updatecli.d/envtest.yaml) has no GitHub release to track (envtest binaries are an index, not tagged releases), so its source is a `shell` script ([`scripts/updatecli/latest-envtest-version.sh`](../../scripts/updatecli/latest-envtest-version.sh)) that reads controller-tools' `envtest-releases.yaml` and prints the latest stable `1.<minor>.x` — guaranteeing the chosen minor has published binaries — then rewrites `ENVTEST_K8S_VERSION` in `pins.env` and both controller Makefiles.
 
-[`cluster-autoscaler.yaml`](../../updatecli.d/cluster-autoscaler.yaml) is the third, and the only manifest that resolves a version **relative to the pin it is replacing**.
+[`cluster-autoscaler.yaml`](../../updatecli.d/cluster-autoscaler.yaml) is the only manifest that resolves a version **relative to the pin it is replacing**.
 It reads the current `CA_VERSION` out of [`scripts/e2e/autoscaler-cluster.sh`](../../scripts/e2e/autoscaler-cluster.sh) with a `file` source, then hands it to [`scripts/updatecli/latest-cluster-autoscaler-patch.sh`](../../scripts/updatecli/latest-cluster-autoscaler-patch.sh), which returns the newest patch published **inside that same Kubernetes minor** — never a newer minor, never older than the pin.
 The minor belongs to the kind bump (cluster-autoscaler ships one series per Kubernetes minor, and the harness runs kind's default node image), so letting this manifest cross one would manufacture exactly the version skew the drift gate exists to report.
 Both invariants are asserted by `scripts/updatecli/latest-cluster-autoscaler-patch-test.sh` under `make scripts-test`.
@@ -97,6 +101,10 @@ Its source is the registry's own OCI tag list rather than GitHub releases: the h
 | [`calico.yaml`](../../updatecli.d/calico.yaml) | `CALICO_VERSION` in `pins.env` and the root `Makefile` | none (version-only) |
 | [`shellcheck.yaml`](../../updatecli.d/shellcheck.yaml) | `SHELLCHECK_VERSION` + `SHELLCHECK_SHA256` | hash the tarball |
 | [`polaris.yaml`](../../updatecli.d/polaris.yaml) | `POLARIS_VERSION` + `POLARIS_SHA256` | published `checksums.txt` line |
+| [`kubeconform.yaml`](../../updatecli.d/kubeconform.yaml) | `KUBECONFORM_VERSION` + `KUBECONFORM_SHA256` in `pins.env` | published `CHECKSUMS` line |
+| [`prometheus.yaml`](../../updatecli.d/prometheus.yaml) | `PROMETHEUS_VERSION` + `PROMETHEUS_SHA256` in `pins.env` | published `sha256sums.txt` line |
+| [`yamllint.yaml`](../../updatecli.d/yamllint.yaml) | `YAMLLINT_VERSION` in `pins.env` | none (version-only; `gittag`, since yamllint publishes tags and no GitHub releases) |
+| [`updatecli.yaml`](../../updatecli.d/updatecli.yaml) | `UPDATECLI_VERSION` in `pins.env` | none (version-only; updatecli-action downloads the CLI by version) |
 | [`syft.yaml`](../../updatecli.d/syft.yaml) | `SYFT_VERSION` + `SYFT_SHA256` in `pins.env` | published `syft_<version>_checksums.txt` line |
 | [`cosign.yaml`](../../updatecli.d/cosign.yaml) | `COSIGN_VERSION` in the `Makefile` and `pins.env`, and the four per-platform digests in `download-cosign.sh` | signature-verified `cosign_checksums.txt` lines (one shell source per platform) |
 | [`buildkit.yaml`](../../updatecli.d/buildkit.yaml) | `BUILDKIT_IMAGE` digest in `pins.env` | none (`dockerdigest` resolves the digest directly) |
@@ -104,7 +112,7 @@ Its source is the registry's own OCI tag list rather than GitHub releases: the h
 | [`cluster-autoscaler.yaml`](../../updatecli.d/cluster-autoscaler.yaml) | `CA_VERSION` patch in `scripts/e2e/autoscaler-cluster.sh` | none (version-only; `file` source reads the current pin, `shell` source resolves the newest patch in its minor from the registry tag list) |
 | [`karpenter.yaml`](../../updatecli.d/karpenter.yaml) | `KARPENTER_VERSION` in `scripts/e2e/karpenter-cluster.sh` | none (version-only; `githubrelease` — the harness builds from the git tag, so the repo's releases are the datasource) |
 
-**Gate tools open PRs that may go red.** shellcheck and polaris are lint/scan gates: a new release can add findings.
+**Gate tools open PRs that may go red.** shellcheck, polaris, kubeconform and yamllint are lint/scan gates: a new release can add findings.
 The bump PR running CI is exactly the point — a human adopts the new version (fixing or justifying the new findings) or holds it, instead of the pin silently rotting.
 `cluster-autoscaler.yaml` and `karpenter.yaml` are the strongest form of this: the bump is not a refresh with a test attached, it *is* the experiment.
 Their PRs exist so the [live-autoscaler drift gate](testing.md#its-cadence-the-version-bump-not-a-clock) installs the new release and checks whether upstream reworded the event vocabulary the capacity gate matches on.

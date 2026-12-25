@@ -4152,7 +4152,7 @@ In the three months to 2026-12-24 that found one hole, `claude-usage-test`, whic
 ### Pinned tool installs: always via `download-verified.sh`
 
 Every CI step that installs a pinned third-party binary — kind (`e2e-reusable.yml`, `autoscaler-drift.yml`), shellcheck (`unit-test.yml`), kubeconform (`manifest-validate.yml`), polaris and syft (`security-scan.yml`, `publish.yml`) — and the local `$(COSIGN)` rule fetch it through [`scripts/fetch/download-verified.sh`](../../scripts/fetch/download-verified.sh) (`<url> <sha256> <output-path>`).
-Do not hand-roll `curl` + `sha256sum -c` in a new step; use the script, and keep the version and its digest pinned side by side in the workflow `env:` block.
+Do not hand-roll `curl` + `sha256sum -c` in a new step; use the script, and keep the version and its digest side by side in `scripts/ci/pins.env`.
 
 The script exists because both halves of that fetch are easy to get subtly wrong:
 
@@ -4659,7 +4659,7 @@ There is deliberately no matching assertion on the *policies*: retaining the `pa
 
 The [oom-reporter chart](../../charts/oom-reporter) gets the same layers, and checks of its own: it must refuse to render without an image digest, without the namespaces it may write to, with a node label a kubelet may set on its own node, and with tolerations where taints are its placement; and its service accounts, role bindings and admission policies must name the same two accounts under a release name long enough to be cut.
 
-The tool versions are pinned in the workflow (`KUBECONFORM_VERSION`, `YAMLLINT_VERSION`); bump them deliberately, since a new kubeconform can change validation behaviour.
+The tool versions are pinned in `scripts/ci/pins.env` (`KUBECONFORM_VERSION`, `YAMLLINT_VERSION`) and [bumped by updatecli](dependency-updates.md); a bump PR can go red, since a new kubeconform can change validation behaviour.
 CI persists kubeconform's downloaded JSON schemas in an `actions/cache` keyed on the validated Kubernetes version so runs do not re-fetch the schema set from GitHub.
 
 **The `deploy/` trees it lints are the ones an operator applies by hand.** Tabs, a duplicate key or a missing final newline in any of them would reach the operator, so each is yamllinted, and kubeconform adds what it can:

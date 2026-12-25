@@ -1,0 +1,67 @@
+# Keep PROMETHEUS_VERSION and PROMETHEUS_SHA256 in scripts/ci/pins.env current,
+# bumped together from the release's sha256sums.txt. The tarball ships
+# promtool, which runs the alert-rule tests. The pin has no leading "v", as in
+# the asset name: docs/development/dependency-updates.md
+name: 'Bump Prometheus (promtool, CI) version + linux-amd64 checksum'
+
+scms:
+  workflow:
+    kind: github
+    spec:
+      owner: '{{ requiredEnv "UPDATECLI_OWNER" }}'
+      repository: '{{ requiredEnv "UPDATECLI_REPO" }}'
+      branch: main
+      username: '{{ requiredEnv "UPDATECLI_ACTOR" }}'
+      token: '{{ requiredEnv "UPDATECLI_GITHUB_TOKEN" }}'
+      user: 'github-actions[bot]'
+      email: '41898282+github-actions[bot]@users.noreply.github.com'
+
+actions:
+  pr:
+    kind: github/pullrequest
+    scmid: workflow
+    spec:
+      labels:
+        - dependencies
+
+sources:
+  prometheusVersion:
+    name: 'Latest Prometheus release tag'
+    kind: githubrelease
+    transformers:
+      - trimprefix: v
+    spec:
+      owner: prometheus
+      repository: prometheus
+      token: '{{ requiredEnv "UPDATECLI_GITHUB_TOKEN" }}'
+      versionfilter:
+        kind: semver
+  prometheusChecksum:
+    name: 'Published Prometheus linux-amd64 sha256 for the resolved version'
+    kind: shell
+    dependson:
+      - prometheusVersion
+    spec:
+      command: 'scripts/updatecli/sha256-from-checksums.sh https://github.com/prometheus/prometheus/releases/download/v{{ source "prometheusVersion" }}/sha256sums.txt prometheus-{{ source "prometheusVersion" }}.linux-amd64.tar.gz'
+      environments:
+        - name: PATH
+
+targets:
+  version:
+    name: 'PROMETHEUS_VERSION in scripts/ci/pins.env'
+    kind: file
+    disablesourceinput: true
+    scmid: workflow
+    spec:
+      file: scripts/ci/pins.env
+      matchpattern: '(PROMETHEUS_VERSION=)\d+\.\d+\.\d+'
+      replacepattern: '${1}{{ source "prometheusVersion" }}'
+  checksum:
+    name: 'PROMETHEUS_SHA256 in scripts/ci/pins.env'
+    kind: file
+    disablesourceinput: true
+    scmid: workflow
+    spec:
+      file: scripts/ci/pins.env
+      matchpattern: '(PROMETHEUS_SHA256=)[0-9a-f]{64}'
+      replacepattern: '${1}{{ source "prometheusChecksum" }}'

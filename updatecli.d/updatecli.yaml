@@ -1,0 +1,46 @@
+# Keep UPDATECLI_VERSION in scripts/ci/pins.env, the updatecli CLI that applies
+# these manifests, current. updatecli-action downloads it by version, so there
+# is no checksum to move: docs/development/dependency-updates.md
+name: 'Bump the updatecli CLI version'
+
+scms:
+  workflow:
+    kind: github
+    spec:
+      owner: '{{ requiredEnv "UPDATECLI_OWNER" }}'
+      repository: '{{ requiredEnv "UPDATECLI_REPO" }}'
+      branch: main
+      username: '{{ requiredEnv "UPDATECLI_ACTOR" }}'
+      token: '{{ requiredEnv "UPDATECLI_GITHUB_TOKEN" }}'
+      user: 'github-actions[bot]'
+      email: '41898282+github-actions[bot]@users.noreply.github.com'
+
+actions:
+  pr:
+    kind: github/pullrequest
+    scmid: workflow
+    spec:
+      labels:
+        - dependencies
+
+sources:
+  updatecliVersion:
+    name: 'Latest updatecli release tag'
+    kind: githubrelease
+    spec:
+      owner: updatecli
+      repository: updatecli
+      token: '{{ requiredEnv "UPDATECLI_GITHUB_TOKEN" }}'
+      versionfilter:
+        kind: semver
+
+targets:
+  version:
+    name: 'UPDATECLI_VERSION in scripts/ci/pins.env'
+    kind: file
+    disablesourceinput: true
+    scmid: workflow
+    spec:
+      file: scripts/ci/pins.env
+      matchpattern: '(UPDATECLI_VERSION=)v\d+\.\d+\.\d+'
+      replacepattern: '${1}{{ source "updatecliVersion" }}'
