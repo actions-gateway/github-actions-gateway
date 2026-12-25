@@ -18,7 +18,7 @@ source "$REPO_ROOT/scripts/lib/common.sh"
 ADMISSION_SRC="$REPO_ROOT/cmd/agc/internal/provisioner/admission.go"
 FLOWS_DOC="$REPO_ROOT/docs/design/04-operational-flows.md"
 
-WORK="$REPO_ROOT/tmp/check-rung-order-test"
+WORK="$REPO_ROOT/tmp/check-rung-order-test.$$"
 rm -rf "$WORK"
 mkdir -p "$WORK"
 trap 'rm -rf "$WORK"' EXIT

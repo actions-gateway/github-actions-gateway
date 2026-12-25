@@ -185,6 +185,13 @@ Six dogfood entry points had accumulated that way, four of them in the five brin
 It reads the mode from the git index rather than the worktree, which is the reading the machine that introduced the defect cannot take: a local `chmod +x` that never reached the index runs for its author and is broken for every fresh clone.
 Set the bit with `git update-index --chmod=+x <path>` when a `chmod` alone leaves the index behind.
 
+### A suite's fixture path is per run
+
+A `*-test.sh` that keeps fixtures under the gitignored `tmp/` suffixes the path with `.$$`, as in `WORK="$REPO_ROOT/tmp/foo-test.$$"`.
+These suites `rm -rf` the path at startup and on exit, so two runs in one worktree sharing a name delete each other's fixtures, including a killed run's trap firing late.
+[`make errexit-prologue-check`](../../scripts/ci/check-errexit-prologue.sh) fails a `*-test.sh` whose assignment line has a value starting at `tmp/`, or at a variable or `$(...)` followed by a path to `tmp/`, when the line carries none of `$$`, `$BASHPID`, `$RANDOM` or `XXXXXX`.
+It reads assignment lines only: a path written inline in a command, or built from a variable that already ends in `tmp`, is not seen.
+
 ## When not to write the script in shell
 
 A script that sequences `kubectl`/`helm`/`gcloud` calls belongs here however long it gets.

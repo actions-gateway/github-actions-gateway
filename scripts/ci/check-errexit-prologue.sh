@@ -6,6 +6,10 @@
 # a lib/ directory are exempt and must not declare it: they are sourced and run
 # under the caller's options. Why, and the forms it leaves to shellcheck:
 # docs/development/bash-style.md#set--e-stops-at-a-command-substitution.
+#
+# Also fail a `*-test.sh` that assigns a fixture path under tmp/ with no per-run
+# suffix: docs/development/bash-style.md#a-suites-fixture-path-is-per-run.
+#
 # Backs `make errexit-prologue-check`. Takes explicit paths for testing;
 # with no arguments it checks every script shell_candidates selects.
 set -euo pipefail
@@ -28,6 +32,11 @@ SHOPT_LINE='shopt -s inherit_errexit'
 # enforces: a hook must never block a tool call, so it fails open on any bash.
 # Only the registered hooks may swallow the shopt's own failure.
 SHOPT_LINE_FAILOPEN='shopt -s inherit_errexit 2>/dev/null || true'
+
+# An assignment whose value starts at tmp/, or at <variable or $(...)>/.../tmp/.
+# Host /tmp/ and a tmp/ inside a quoted command do not match.
+TMP_ASSIGN_RE='^[[:space:]]*((local|readonly|export|declare)([[:space:]]+-[A-Za-z]+)?[[:space:]]+)?[A-Za-z_][A-Za-z0-9_]*=["'\'']?((\$\{?[A-Za-z_][A-Za-z0-9_]*\}?|\$\(.*\))(/[^[:space:]"'\'']*)?/)?tmp/'
+PER_RUN_RE='\$\$|\$\{?BASHPID|\$\{?RANDOM|XXXXXX'
 
 # --- file selection (asserted by check-errexit-prologue-test.sh) -------------
 
@@ -79,6 +88,12 @@ prologue_verdict() {
 	fi
 }
 
+# fixed_fixture_paths FILE — print FILE:LINE:TEXT for each tmp/ assignment with
+# no per-run suffix.
+fixed_fixture_paths() {
+	grep -HnE -- "$TMP_ASSIGN_RE" "$1" | grep -vE -- "$PER_RUN_RE" || true
+}
+
 main() {
 	cd "$REPO_ROOT"
 
@@ -99,7 +114,7 @@ main() {
 		fi
 	fi
 
-	local file verdict bad=0
+	local file verdict bad=0 found fixed=()
 	for file in "${files[@]}"; do
 		verdict="$(prologue_verdict "$file")"
 		case "$verdict" in
@@ -117,7 +132,21 @@ main() {
 			bad=$((bad + 1))
 			;;
 		esac
+		if [[ "$file" == *-test.sh ]]; then
+			found="$(fixed_fixture_paths "$file")"
+			if [[ -n "$found" ]]; then
+				fixed+=("$found")
+			fi
+		fi
 	done
+
+	if (( ${#fixed[@]} > 0 )); then
+		printf '%s\n' "${fixed[@]}" >&2
+		echo >&2
+		echo "A test suite's tmp/ path needs a per-run suffix such as .\$\$, or a second" >&2
+		echo "run in the same worktree deletes the first one's fixtures." >&2
+		echo "See docs/development/bash-style.md#a-suites-fixture-path-is-per-run" >&2
+	fi
 
 	if (( bad > 0 )); then
 		echo >&2
@@ -125,6 +154,9 @@ main() {
 		echo "    $SET_LINE" >&2
 		echo "    $SHOPT_LINE" >&2
 		echo "See docs/development/bash-style.md#set--e-stops-at-a-command-substitution" >&2
+		return 1
+	fi
+	if (( ${#fixed[@]} > 0 )); then
 		return 1
 	fi
 	echo "==> errexit prologue ok in ${#files[@]} script(s)"

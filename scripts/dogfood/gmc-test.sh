@@ -14,7 +14,7 @@ REPO_ROOT="$(git rev-parse --show-toplevel)"
 # shellcheck source=scripts/dogfood/lib/gmc.sh
 source "${REPO_ROOT}/scripts/dogfood/lib/gmc.sh"
 
-WORKDIR="${REPO_ROOT}/tmp/gmc-test"
+WORKDIR="${REPO_ROOT}/tmp/gmc-test.$$"
 rm -rf "${WORKDIR}"
 mkdir -p "${WORKDIR}"
 trap 'rm -rf "${WORKDIR}"' EXIT

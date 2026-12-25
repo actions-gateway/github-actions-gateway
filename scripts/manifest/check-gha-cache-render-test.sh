@@ -21,7 +21,7 @@ cd "${REPO_ROOT}"
 
 CHECKER=scripts/manifest/check-gha-cache-render.sh
 SRC=deploy/gha-cache
-WORKDIR=tmp/gha-cache-render-test
+WORKDIR=tmp/gha-cache-render-test.$$
 
 rm -rf "${WORKDIR}"
 mkdir -p "${WORKDIR}"

@@ -15,7 +15,7 @@ REPO_ROOT="$(git rev-parse --show-toplevel)"
 # shellcheck source=scripts/lib/common.sh
 source "$REPO_ROOT/scripts/lib/common.sh"
 GATE="$SCRIPT_DIR/check-page-density.sh"
-WORK="$(cd "$SCRIPT_DIR/../.." && pwd)/tmp/page-density-test"
+WORK="$(cd "$SCRIPT_DIR/../.." && pwd)/tmp/page-density-test.$$"
 
 rm -rf "$WORK"
 mkdir -p "$WORK"
