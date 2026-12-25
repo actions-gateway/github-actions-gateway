@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1417/">
+        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1496/">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>The release ladder's revived marker loses its escapes through awk -v - GitHub Actions Gateway</title>
+        <title>The q1344 probe's queued-wait test races a 60 ms timer against setup - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#the-release-ladders-revived-marker-loses-its-escapes-through-awk--v" class="md-skip">
+        <a href="#the-q1344-probes-queued-wait-test-races-a-60-ms-timer-against-setup" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              The release ladder's revived marker loses its escapes through awk -v
+              The q1344 probe's queued-wait test races a 60 ms timer against setup
             
           </span>
         </div>
@@ -2779,18 +2779,14 @@
   
 
 
-<h1 id="the-release-ladders-revived-marker-loses-its-escapes-through-awk--v">The release ladder's revived marker loses its escapes through awk -v<a class="headerlink" href="#the-release-ladders-revived-marker-loses-its-escapes-through-awk--v" title="Permanent link">&para;</a></h1>
-<p><code>check-release-ladder.sh</code> passes <code>REVIVED_MARKER='(is|are) back\.\*\*'</code> to awk with <code>-v</code>, and <code>-v</code> processes escape sequences, so the backslashes are gone before the regex is built.
-The marker awk sees is <code>(is|are) back.**</code>, which matches any line containing "is back" or "are back", not only the bold <code>is back.**</code> closer.</p>
-<p>Measured 2026-11-26 on macOS awk version 20200816: <code>awk -v marker='(is|are) back\.\*\*'</code> prints the marker as <code>(is|are) back.**</code> and matches the line "it is back now", with no warning.
-CI's awk does the same and warns: plan-hygiene's log on main, run 45928941237 (2026-11-27), prints <code>awk: warning: escape sequence `\.' treated as plain `.'</code> and the same for <code>\*</code>.
-That wording is gawk's; which awk binary the runner uses was not checked.
-The same script already says so for its other patterns (the comment above its bracket-expression regexes: BSD awk drops the backslash while parsing the string).</p>
-<p>Nothing misreads today: <code>docs/plan/release-ladder.md</code> has one line with either phrase, line 119, and it is the revived paragraph.
-A second line saying something "is back" would be read as revived too, adding its Q-IDs before the first colon to the revived set.</p>
-<p>The fix is to write the marker the way the script's other patterns are written, with bracket expressions (<code>back[.][*][*]</code>), or to double the backslashes: <code>-v marker='(is|are) back\\.\\*\\*'</code> reaches awk as <code>back\.\*\*</code> and stops matching "it is back now", measured on the same macOS awk.
-A test case should hold a plain "is back" line outside the paragraph.
-This is separate from <a href="../Q1145/">Q1145</a>, which is a fixture builder in the same checker's test.</p>
+<h1 id="the-q1344-probes-queued-wait-test-races-a-60-ms-timer-against-setup">The q1344 probe's queued-wait test races a 60 ms timer against setup<a class="headerlink" href="#the-q1344-probes-queued-wait-test-races-a-60-ms-timer-against-setup" title="Permanent link">&para;</a></h1>
+<p><code>TestSSDelete_QueuedArm_WaitsForQueuedStatus</code> fails with <code>log lacks "fixture job not queued yet"</code> when the probe's setup takes longer than 60 ms. The test starts a goroutine that sleeps 60 ms and then sets the fixture job to <code>queued</code>, so on a slow host the first poll already finds it queued and the wait under test never happens.</p>
+<p>Seen once, in a local <code>make test-race</code> on 2026-12-24 with the host at a load average of about 130 on 18 cores.
+It has not been seen in CI, which is why it is not at the top of the Queue.
+A CI occurrence puts it there under the <a href="../../development/maintaining-backlog/#flake-fixes-go-first">flakes-first rule</a>.
+The unmodified test passed 30 of 30 runs on its own, and shortening the sleep to 1 µs fails it with the same message.</p>
+<p><strong>A fix:</strong> set the job to <code>queued</code> when the fixture answers the first poll of its status, not on a timer.
+Look for the same timer in the file's other tests in the same change.</p>
 
 
 

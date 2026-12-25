@@ -4372,14 +4372,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>A restored cache entry whose contents no longer match what the script expects takes the miss branch silently, so the only symptom is a cold …</td>
 </tr>
 <tr>
-<td><a href="Q1147/">Q1147</a></td>
-<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/go/go-work-tidy.sh">go-work-tidy.sh exits 0 having tidied nothing if workspace_modules fails</a></td>
-<td><code>ci</code> <code>debt</code></td>
-<td>🔲</td>
-<td>S</td>
-<td><code>go-work-tidy.sh</code> reads the go.work members with <code>done &lt; &lt;(workspace_modules)</code>, and a process substitution's exit status is lost under `set …</td>
-</tr>
-<tr>
 <td><a href="Q1148/">Q1148</a></td>
 <td><a href="../development/testing/#a-path-list-written-twice">Share pull_request and push path lists with a YAML anchor</a></td>
 <td><code>ci</code> <code>debt</code></td>
@@ -4394,6 +4386,14 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>🔲</td>
 <td>M</td>
 <td>**Once the tenant-swap hold (Q1362) is gone, the e2e jobs themselves pace the release gate, and running two legs at once is the only change …</td>
+</tr>
+<tr>
+<td><a href="Q1495/">Q1495</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/go/go-test.sh">Process substitutions over other listers still drop their exit status</a></td>
+<td><code>ci</code> <code>debt</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>A loop fed by <code>&lt; &lt;(cmd)</code> runs zero times when <code>cmd</code> fails, and the script carries on.</td>
 </tr>
 <tr>
 <td><a href="Q1161/">Q1161</a></td>
@@ -4788,14 +4788,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>The note "What the current stamps were read against" in <a href="../why-gag/#how-to-read-the-arc-column">why-gag.md</a> says every ARC cell was read …</td>
 </tr>
 <tr>
-<td><a href="Q1417/">Q1417</a></td>
-<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/docs/check-release-ladder.sh">The release ladder's revived marker loses its escapes through awk -v</a></td>
-<td><code>bug</code> <code>tests</code></td>
-<td>🔲</td>
-<td>XS</td>
-<td><code>check-release-ladder.sh</code> passes <code>REVIVED_MARKER='(is|are) back\.\*\*'</code> to awk with <code>-v</code>, and <code>-v</code> processes escape sequences, so the …</td>
-</tr>
-<tr>
 <td><a href="Q1419/">Q1419</a></td>
 <td><a href="../design/appendix-d-alternatives-considered/">Appendix D names EgressProxyPool and RunnerGroup, not the v2 kinds</a></td>
 <td><code>docs</code> <code>debt</code></td>
@@ -5002,6 +4994,14 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>🔲</td>
 <td>S</td>
 <td>An abandoned run whose capacity wait outlives its re-run is reported as expired when a restarted AGC adopts the wait more than 30 minutes …</td>
+</tr>
+<tr>
+<td><a href="Q1496/">Q1496</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/probe/ssdelete_test.go">The q1344 probe's queued-wait test races a 60 ms timer against setup</a></td>
+<td><code>flake</code> <code>tests</code></td>
+<td>🔲</td>
+<td>S</td>
+<td><code>TestSSDelete_QueuedArm_WaitsForQueuedStatus</code> fails with <code>log lacks "fixture job not queued yet"</code> when the probe's setup takes longer than …</td>
 </tr>
 <tr>
 <td><a href="Q1509/">Q1509</a></td>

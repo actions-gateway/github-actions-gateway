@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1147/">
+        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1495/">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>go-work-tidy.sh exits 0 having tidied nothing if workspace_modules fails - GitHub Actions Gateway</title>
+        <title>Process substitutions over other listers still drop their exit status - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#go-work-tidysh-exits-0-having-tidied-nothing-if-workspace_modules-fails" class="md-skip">
+        <a href="#process-substitutions-over-other-listers-still-drop-their-exit-status" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              go-work-tidy.sh exits 0 having tidied nothing if workspace_modules fails
+              Process substitutions over other listers still drop their exit status
             
           </span>
         </div>
@@ -2779,19 +2779,16 @@
   
 
 
-<h1 id="go-work-tidysh-exits-0-having-tidied-nothing-if-workspace_modules-fails">go-work-tidy.sh exits 0 having tidied nothing if workspace_modules fails<a class="headerlink" href="#go-work-tidysh-exits-0-having-tidied-nothing-if-workspace_modules-fails" title="Permanent link">&para;</a></h1>
-<p><code>go-work-tidy.sh</code> reads the go.work members with <code>done &lt; &lt;(workspace_modules)</code>, and a process substitution's exit status is lost under <code>set -euo pipefail</code>.
-So if <code>go work edit -json</code> or <code>jq</code> fails inside the helper, the loop tidies nothing and the script carries on to exit 0.
-<code>tidy-check</code> then diffs an untouched tree and reports it tidy, so the gate goes vacuously green.
-Measured 2026-09-29 on bash 5 with the repo prologue: a helper that runs <code>go work edit -json -nosuchflag | jq ...</code> printed the usage error, the loop ran 0 times, and the script reached its end with <code>rc=0</code>.
-<code>nonworkspace_modules</code> has the same <code>&lt; &lt;(...)</code> shape at the end of the script.
-Q1067 (PR #1996) replaced a go.work parse that had the same shape, so this is not a regression.
-Q1067 was about the dead ordering step and its GNU <code>realpath</code> call; this row is about a lost exit status.
-A reviewer of that PR raised it as a note.
-<code>go-work-tidy-test.sh</code> catches it only on the test's own run, where its count assertion needs every module tidied.
-A production run has no such check.</p>
-<p>Fix: capture each list first (<code>mods=$(workspace_modules)</code>), then fail if the workspace list comes back empty.
-Measured the same day, the capture form stops the script: the same failing helper exited <code>rc=2</code> before the next line ran.</p>
+<h1 id="process-substitutions-over-other-listers-still-drop-their-exit-status">Process substitutions over other listers still drop their exit status<a class="headerlink" href="#process-substitutions-over-other-listers-still-drop-their-exit-status" title="Permanent link">&para;</a></h1>
+<p>A loop fed by <code>&lt; &lt;(cmd)</code> runs zero times when <code>cmd</code> fails, and the script carries on.
+Three loops outside the module-list helpers have that shape:</p>
+<ul>
+<li><code>scripts/go/go-test.sh</code> reads <code>check-test-cache-inputs.sh --uncached-packages</code>, so a failure would skip the forced uncached pass.</li>
+<li><code>scripts/go/coverage.sh</code> reads <code>uncached_packages</code> in <code>run_uncached_pass</code>, the same pass for <code>make check</code>.</li>
+<li><code>scripts/go/go-lint.sh</code> reads <code>go mod edit -json | jq</code> in <code>module_edges</code>, so a failure would drop a module's dependents from the change-scoped lint.</li>
+</ul>
+<p>Read from the source on 2026-12-24; none of the three was run with its command failing.</p>
+<p>Fix: capture each listing on its own line first, then loop over it, and test that each script exits non-zero when the command fails.</p>
 
 
 
