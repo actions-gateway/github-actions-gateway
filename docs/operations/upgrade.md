@@ -393,7 +393,8 @@ A namespace opted out of the mesh, as [Running GAG Alongside a Service Mesh](ser
 For a meshed tenant namespace, set the value in the upgrade:
 
 ```bash
-helm upgrade actions-gateway <chart> --reuse-values \
+helm upgrade actions-gateway <chart> --namespace gmc-system \
+  --reset-then-reuse-values \
   --set admissionPolicy.agcWorkloadGuard.allowProjectedTokens=true
 ```
 
