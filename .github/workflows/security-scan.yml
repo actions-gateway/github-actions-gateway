@@ -320,22 +320,8 @@ jobs:
           name: sbom-${{ matrix.name }}.spdx.json
           path: sbom-${{ matrix.name }}.spdx.json
           if-no-files-found: error
-      # Cache trivy's data dir (vuln DB + scan cache) so each run avoids
-      # re-pulling the ~50 MB DB from the registry — the DB pull is otherwise a
-      # rate-limit flake source. The DB refreshes every few hours; the run_id
-      # key always misses and writes a fresh entry, while restore-keys load the
-      # most recent prior DB so a refresh is incremental, not a cold pull.
-      - name: cache trivy data
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ github.workspace }}/.trivy-cache
-          key: trivy-data-${{ github.run_id }}
-          restore-keys: |
-            trivy-data-
       - name: trivy scan ${{ matrix.name }}
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        env:
-          TRIVY_CACHE_DIR: ${{ github.workspace }}/.trivy-cache
         with:
           image-ref: local/${{ matrix.name }}:scan
           format: table

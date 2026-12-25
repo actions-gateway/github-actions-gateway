@@ -212,6 +212,7 @@ SCRIPTS_TESTS := agent/claude-go-throttle-hook-test agent/local-throttle-test \
                  pages/tag-deploy-inputs-test \
                  go/check-codegen-drift-test go/go-tidy-check-test \
                  go/check-test-cache-inputs-test \
+                 go/prepare-restored-cache-test \
                  go/coverage-test go/go-lint-scope-test go/go-test-run-filter-test \
                  go/go-test-integration-test \
                  go/go-vet-tags-test go/go-work-tidy-test go/vendor-sync-test \

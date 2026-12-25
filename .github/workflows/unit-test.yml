@@ -273,19 +273,26 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # `cache: false`: setup-go looks for a root go.sum, which this workspace
+      # does not have, and it saves on every ref. See docs/development/testing.md
+      # § The Actions cache budget.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.work
-      # setup-go caches $GOCACHE + modules but not the golangci-lint analyzer
-      # cache, so every PR re-analyzes cold. Key invalidates on linter version
-      # (tools/go.sum), config, or any module's deps changing.
-      - name: cache golangci-lint analyzer
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+          cache: false
+      - name: restore Go build and golangci-lint caches
+        id: go-cache
+        if: runner.environment == 'github-hosted'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.cache/golangci-lint
-          key: golangci-lint-${{ runner.os }}-${{ hashFiles('tools/go.sum', '.golangci.yml', '**/go.sum') }}
-          restore-keys: |
-            golangci-lint-${{ runner.os }}-
+          path: |
+            ~/.cache/go-build
+            ~/.cache/golangci-lint
+          key: go-build-lint-${{ runner.os }}-${{ hashFiles('.golangci.yml', 'go.work', 'vendor/modules.txt', 'tools/vendor/modules.txt') }}
+          # Empty on main, so a new key's entry holds one build and cannot grow.
+          restore-keys: ${{ github.ref != 'refs/heads/main' && format('go-build-lint-{0}-', runner.os) || '' }}
+      - name: prepare the restored cache
+        run: scripts/go/prepare-restored-cache.sh
       # `make lint` (scripts/go/go-lint.sh) is the single source of truth for the
       # gofmt check and the per-module golangci-lint loop, so local and CI
       # verdicts match. It builds .build/golangci-lint from the vendored tools/
@@ -347,6 +354,14 @@ jobs:
       # schema, so no manifest lands in the diff to route it elsewhere.
       - name: API reference drift (make api-reference-check)
         run: make api-reference-check
+      - name: save Go build and golangci-lint caches
+        if: github.ref == 'refs/heads/main' && runner.environment == 'github-hosted' && steps.go-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/.cache/golangci-lint
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
   # Shellcheck the standalone scripts under scripts/, isolated from `lint` so a
   # scripts-only change does not trigger the full Go lint. `make shellcheck` is
   # the single source of truth for the file set.
@@ -487,12 +502,30 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.work
+          cache: false
+      - name: restore Go build cache
+        id: go-cache
+        if: runner.environment == 'github-hosted'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/go-build
+          key: go-build-race-${{ runner.os }}-${{ hashFiles('go.work', 'vendor/modules.txt') }}
+          # Empty on main, so a new key's entry holds one build and cannot grow.
+          restore-keys: ${{ github.ref != 'refs/heads/main' && format('go-build-race-{0}-', runner.os) || '' }}
+      - name: prepare the restored cache
+        run: scripts/go/prepare-restored-cache.sh
       # Run the workspace unit tests under the race detector. `make test-race`
       # is the single source of truth for the race flags/timeout; its throttle
       # prefix is a no-op on CI (the CI env var is set), so this runs at full
       # speed here while staying desktop-safe when invoked locally.
       - name: run unit tests (-race)
         run: make test-race
+      - name: save Go build cache
+        if: github.ref == 'refs/heads/main' && runner.environment == 'github-hosted' && steps.go-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/go-build
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
 
   # Coverage no-regression ratchet. Separate from unit-test (which runs -race):
   # this re-runs the unit tests with -cover (no race) and fails only if a
@@ -513,8 +546,26 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.work
+          cache: false
+      - name: restore Go build cache
+        id: go-cache
+        if: runner.environment == 'github-hosted'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/go-build
+          key: go-build-cover-${{ runner.os }}-${{ hashFiles('go.work', 'vendor/modules.txt') }}
+          # Empty on main, so a new key's entry holds one build and cannot grow.
+          restore-keys: ${{ github.ref != 'refs/heads/main' && format('go-build-cover-{0}-', runner.os) || '' }}
+      - name: prepare the restored cache
+        run: scripts/go/prepare-restored-cache.sh
       - name: coverage ratchet (make cover-check)
         run: make cover-check
+      - name: save Go build cache
+        if: github.ref == 'refs/heads/main' && runner.environment == 'github-hosted' && steps.go-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/go-build
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
 
   # Reconcile every workflow's `dorny/paths-filter` lists with `go.work` and with
   # the paths they name. The filters are hand-maintained, and a filter that
