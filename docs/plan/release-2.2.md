@@ -108,6 +108,22 @@ Its three end-to-end runs, 51743070130, 51747133744 and 51751876877, each report
 The first ran the suite from `f16c3aca9` and the other two from `610c8dd9b`, because #2634 merged between them; that merge changed nothing on the released surface.
 Every soak and network reading passed, and the storage leg again found every CRD already at `v2`.
 
+### Re-read for the stable tag
+
+Re-read on 2026-12-25 at `610c8dd9b`, `main` after #2634, for `v2.2.0` from `v2.2.0-rc.2`.
+
+| Check | Verdict |
+|---|---|
+| Freeze | `check-artifact-unchanged.sh v2.2.0-rc.2 origin/main`: 8 files changed since the candidate, none on the released surface. |
+| `main` green | `check-gates-green.sh`: 0 gates not green, 2 skipped by path; the rc.2 re-read above names what covers them. |
+| API surface | `api-surface-since.sh v2.2.0-rc.2`: nothing changed. |
+| Operator caveats | `operator-caveats-since.sh v2.2.0-rc.2`: one new section, the `evictionResponders` limits, which is in the notes. |
+| Marketing | Nothing shipped since the candidate. `check-comparison-stamps.sh --report`: 26 stamped verdicts against ARC 0.15.1, still its newest release, and none unverified. |
+| Roadmap | `make roadmap-check` passes. |
+| Announce bar | The highlight names `v2.2.0`. |
+| Vulnerability policy | `check-vuln-policy.sh origin/main` passes on scan run 51743312168 of 2026-12-25 06:56 UTC, with the same excused CVEs and inherited totals. |
+| Stale wording | Three operator pages described `v2.1.0` as current or the oom-reporter as unreleased; they are corrected with the pin bump. |
+
 ## Why the gating rows gate
 
 ### Q1429 and Q1398

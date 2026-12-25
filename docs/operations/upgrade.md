@@ -464,7 +464,7 @@ A worker lost while the AGC was down names no runner, so its run's failed jobs a
 - Several disrupted jobs beside one that failed on its own are re-run one attempt at a time, a slot of `maxEvictionRetries` each.
 - A worker disrupted before its job's start reached the AGC waits for the start, below.
 
-**Rolling back** to `v2.1.0` returns these causes to re-running every failed job; a re-run this version parked is still released, by job, by that version's sweep.
+**Rolling back** to the 2.1 release returns these causes to re-running every failed job; a re-run this version parked is still released, by job, by that version's sweep.
 
 ### Non-breaking: a disruption before its worker's job start waits for the start
 
@@ -477,7 +477,7 @@ Where the runner held another run's job, that job was not re-run and the created
 - The start re-runs the run it names, parked until that run concludes, so the wait delays no re-run; the run the worker was created for is not charged.
 - With no start, the job the worker was created for is re-run as before, unless another worker runs it: then a **Normal** `EvictionRecoveryNoJobStarted` Event names the worker and its runner, and nothing is re-run.
 
-**Rolling back** to `v2.1.0` leaves any waiting entry unread: that version recovers nothing for it and drops it an hour after its wait would have ended.
+**Rolling back** to the 2.1 release leaves any waiting entry unread: that version recovers nothing for it and drops it an hour after its wait would have ended.
 
 ### Non-breaking: a timed-out job beside a lost one is no longer re-run with it
 
@@ -494,7 +494,7 @@ It now reads each cancelled job's check-run annotations, one GitHub call each, a
 - In a private repository whose GitHub App lacks the optional [`Checks: Read`](tenant-onboarding.md#0a-create-the-app-web-ui), nothing changes, and the AGC logs `GitHub would not say why it cancelled the jobs beside a killed one`.
 - A legs-only matrix with no timeout beside it is re-run as before.
 
-**Rolling back** to `v2.1.0` re-runs such a job with the legs again; a waiting re-run's `ownCancels` is ignored by that version.
+**Rolling back** to the 2.1 release re-runs such a job with the legs again; a waiting re-run's `ownCancels` is ignored by that version.
 
 ### Non-breaking: two fail-fast matrices that each lost a leg behind a reporting job are recovered on a third slot
 
@@ -511,7 +511,7 @@ It now remembers which red jobs were the reporting jobs of a leg it re-ran, so a
 
 A reporting job red for its own reason in both attempts it ran is re-run once more, as a single matrix's already is.
 
-**Rolling back** to `v2.1.0` drops the cancelled legs again; a waiting re-run's `dependents` is ignored by that version.
+**Rolling back** to the 2.1 release drops the cancelled legs again; a waiting re-run's `dependents` is ignored by that version.
 
 ### Non-breaking: a pool with failure attribution reissues its attribution certificates once
 
@@ -1720,7 +1720,7 @@ Installing the chart later re-resolves `Auto` to `UseReportedLimit` in the names
 
 ### Non-breaking: the oom-reporter's agent is `system-node-critical`
 
-**Who is affected:** anyone who installed the [oom-reporter](oom-reporter.md) chart of `v2.1.0`.
+**Who is affected:** anyone who installed the [oom-reporter](oom-reporter.md) chart of the 2.1 release.
 
 **What changed.** `agent.priorityClassName` defaults to `system-node-critical`, where it was empty, and the chart makes a `ResourceQuota` in its namespace, `oom-reporter-critical-pods` for a release named `oom-reporter`, that permits the class (`systemCriticalPriorityQuota`).
 With no class, a node whose pods filled the memory they share killed the agent before the job it would have read, and under `oomRetryPolicy: UseReportedLimit` the AGC then raised that job's limit and re-ran it ([what happened, and how to tell](oom-reporter.md#the-agent-on-a-node-whose-pods-fill-their-memory)).
@@ -2763,13 +2763,13 @@ The shipped install artifact is the **`actions-gateway` Helm chart**, published 
 The chart is the **sole** install/upgrade vehicle — there is no kustomize path.
 For dev/CI iteration `make deploy` wraps `helm install` of the local chart with floating image tags.
 
-> **Current release — `v2.1.0`** (chart version = release tag without the leading `v`).
-> Pin `--version 2.1.0`; copy the image digests from the [release notes](https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.1.0) and verify the chart/image signatures before installing (see [release.md § Verify the publish](release.md#3-verify-the-publish)).
+> **Current release — `v2.2.0`** (chart version = release tag without the leading `v`).
+> Pin `--version 2.2.0`; copy the image digests from the [release notes](https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.2.0) and verify the chart/image signatures before installing (see [release.md § Verify the publish](release.md#3-verify-the-publish)).
 
 ```sh
 # First install (from the published, signed OCI chart)
 helm install gag oci://ghcr.io/actions-gateway/charts/actions-gateway \
-  --version 2.1.0 \
+  --version 2.2.0 \
   --namespace gmc-system --create-namespace \
   --set gmc.image.digest=sha256:<gmc> \
   --set agc.image.digest=sha256:<agc> \

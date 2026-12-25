@@ -107,7 +107,7 @@ When a node's pods fill the memory they share, the kernel kills the process with
 The kubelet sets `oom_score_adj` from a container's memory request, 1000 less a thousand times the request over the node's memory, so the smallest requests score highest.
 A pod of many small processes, as a parallel build is, can fill the node with no process of its own scoring above them.
 
-**The chart after `v2.1.0`** runs the agent's pod as `system-node-critical`.
+**The chart from `v2.2.0` on** runs the agent's pod as `system-node-critical`.
 The kubelet gives the containers of a pod of that class, by that name, −997, where every `Burstable` container is at 3 or above, so the fill kills every other pod's processes before the agent's, and the agent reads the kill.
 No other PriorityClass does this: a class of your own changes which pods the scheduler preempts and the order the kubelet evicts in, and leaves the kernel's order as it was.
 The [chart's README](https://github.com/actions-gateway/github-actions-gateway/blob/main/charts/oom-reporter/README.md#why-the-agent-is-node-critical) has each setting beside what it changes, and what to set where a cluster refuses the class.
@@ -125,7 +125,7 @@ Under `oomRetryPolicy: UseReportedLimit`, none of those ends the AGC's 30-second
 The AGC then does what it does with no reporter: it raises the runner's memory limit and re-runs the job, for a kill that the runner's limit had nothing to do with, which is the action `UseReportedLimit` withholds wherever the reporter answers `PodsLimit`.
 On kind, on 2026-12-13, a fill of 4 MiB processes from a pod requesting 256Mi restarted both containers and its own kill read `LogPodsLimit`; with the class set, neither restarted and it read `PodsLimit`.
 On GKE the same day, three fills of twelve processes each killed both before the job's runner, whose kill read `LogPodsLimit`, and the AGC raised its limit and scheduled a re-run each time ([Q1475's run](../plan/q1475-node-fill-split.md#what-else-died-and-what-the-reporter-lost)); in one of them the kubelet also evicted the agent's pod for the node's memory, which the class prevents too.
-The class has not been run on GKE.
+On GKE, on 2026-12-25, the agent started and sampled at the class; no fill has been run against it there.
 
 Whether the agent's containers have been killed on a node:
 
