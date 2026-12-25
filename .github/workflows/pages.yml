@@ -171,7 +171,7 @@ jobs:
       id-token: write   # OIDC for actions/deploy-pages
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.redeploy.outputs.page_url || steps.final_deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -439,6 +439,29 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         if: steps.resolve.outputs.deploy == 'true'
+        # deploy-pages v5.0.1 looks the artifact up once, and the listing can lag
+        # the upload. Only the last of the three attempts can fail the job. See
+        # docs/development/website.md § The deploy is attempted three times.
+        continue-on-error: true
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      - name: Back off before the second deploy attempt
+        if: steps.deployment.outcome == 'failure'
+        run: |
+          echo "::warning::Pages deploy attempt 1 of 3 failed; retrying in 30s."
+          sleep 30
+      - name: Deploy to GitHub Pages (second attempt)
+        id: redeploy
+        if: steps.deployment.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      - name: Back off before the last deploy attempt
+        if: steps.redeploy.outcome == 'failure'
+        run: |
+          echo "::warning::Pages deploy attempt 2 of 3 failed; retrying in 60s."
+          sleep 60
+      - name: Deploy to GitHub Pages (last attempt)
+        id: final_deploy
+        if: steps.redeploy.outcome == 'failure'
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
       # Every check above reads the tree, and a deploy can report success while

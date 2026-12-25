@@ -193,6 +193,26 @@ Its version id is in `versions.json` before the run starts, so there is no asser
 This is not `make verify-published-docs`, which reads the version *pins inside* the published pages.
 A stable tag's own tree carries the previous release's pins by design, so that gate is expected to fail until the [step 7](../operations/release.md#the-bump-on-main-does-not-reach-the-published-release) republish and cannot run inside the tag's own publish job.
 
+### The deploy is attempted three times
+
+`actions/deploy-pages` finds its artifact by listing the run's artifacts, once, and that listing can lag the upload that just finished.
+The step then fails with `Found 0 artifact(s)` and `No artifacts named "github-pages" were found`, though the artifact is there.
+Between 2026-11-24 and 2026-12-25 that failed 23 of 199 pushes to `main`, and a `Deployment failed, try again later.` error failed three more.
+Nothing re-runs the job, so each one left `dev` stale until the next merge.
+Upstream has it as [deploy-pages#451](https://github.com/actions/deploy-pages/issues/451), with a fix proposed in [#455](https://github.com/actions/deploy-pages/pull/455) and in no release as of v5.0.1.
+
+So `publish` makes up to three attempts, 30 and then 60 seconds apart, and only the last can fail the job.
+A first attempt that works costs no extra time.
+A seeded or tagged release deploys through the same job, so it gets the same retry.
+
+- **A warning annotation on a green run** means an earlier attempt failed and a later one deployed the site.
+- **A red run** means all three failed.
+  Start a new run rather than re-running the failed job: a re-run uploads a second artifact into the same run, and the lookup then fails with `Multiple artifacts named "github-pages"`.
+  For `dev`, that is `gh workflow run pages.yml --ref main`; for a release, dispatch with the failed run's inputs.
+
+Polling the REST artifacts endpoint before deploying would not help, because `deploy-pages` reads a different service, and reporters upstream saw the artifact in one and not the other.
+Drop the extra attempts once a pinned release retries the lookup itself.
+
 ### Seeding already-released versions
 
 `mike` only knows the versions it has deployed, so releases cut **before** this workflow landed aren't in the tree yet, and **the site root has nothing to redirect to until some version claims the default**: the apex domain 404s while every push still reports success.
