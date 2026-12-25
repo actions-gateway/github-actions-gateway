@@ -4286,7 +4286,7 @@ See <a href="../appendix-h-v2-api-decomposition/#h9-cross-namespace-proxy-sharin
 </tbody>
 </table>
 <h3 id="recovery-state-in-the-tenant-namespace-is-trusted-on-read">Recovery state in the tenant namespace is trusted on read<a class="headerlink" href="#recovery-state-in-the-tenant-namespace-is-trusted-on-read" title="Permanent link">&para;</a></h3>
-<p>The re-run and force-cancel calls take their target from state the AGC wrote earlier: the run ID and repository annotations on a worker pod, and the parked re-runs, budgets and claims in the set's <code>scaleset-failures-&lt;set&gt;</code>, <code>scaleset-guards-&lt;set&gt;</code> and <code>scaleset-recovery-claims-&lt;set&gt;</code> ConfigMaps.
+<p>The re-run and force-cancel calls take their target from state the AGC wrote earlier: the run ID and repository annotations on a worker pod, and the parked re-runs, budgets and <a href="../04-operational-flows/#a-recovery-its-process-did-not-finish">unfinished claims</a> in the set's <code>scaleset-failures-&lt;set&gt;</code>, <code>scaleset-guards-&lt;set&gt;</code> and <code>scaleset-recovery-claims-&lt;set&gt;</code> ConfigMaps.
 Validation is syntactic only, and nothing ties a stored identity to an assignment the scale-set session delivered, so the AGC acts on whatever a writer of that state names.
 Measured (Q1327, <code>TestPendingRerun_ActsOnTheRunTheLedgerNames</code>): a parked entry naming a run in another repository was re-run there, past a budget stored beside it as spent.</p>
 <p><strong>Who can write it.</strong> In source, three parties: the AGC's own ServiceAccount; the GMC, whose <code>gmc-tenant-resource-guard</code> admits any ConfigMap write in a marked tenant namespace; and whatever tenant RBAC the operator grants.

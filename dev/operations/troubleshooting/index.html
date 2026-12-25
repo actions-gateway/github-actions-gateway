@@ -8591,6 +8591,9 @@ Consequences an operator should know:</p>
   The kubelet removes a drained worker once the container's exit is published, which used to end the recovery, because the at-most-once claim was an annotation on that pod.
   The claim now lives in a per-<code>RunnerSet</code> <code>scaleset-recovery-claims-&lt;name&gt;</code> ConfigMap the AGC writes before it calls GitHub, so it outlives the pod and the run is re-run normally.
   Nothing is asked of you, and nothing new appears in the metrics for it.</li>
+<li><strong>An AGC that stops in the middle of a recovery leaves it to the next one.</strong> The claim keeps a <code>worker</code> entry until its recovery ends, and an AGC that finds one left behind finishes it, one to two minutes after its first reconcile of the set.
+  The AGC log says <code>resuming a disrupted worker's recovery that another process claimed and did not finish</code>, with the cause and run.
+  Before this change such a run was not re-run and nothing reported it.</li>
 <li>
 <p><strong>What is still reported as unrecoverable is a claim the AGC could not record at all.</strong> If the write to that ConfigMap fails — the tenant <code>Role</code> short the <code>configmaps</code> grant, an apiserver the AGC cannot reach, or a ConfigMap holding unparseable data — <code>actions_gateway_eviction_recovery_evidence_lost_total{cause="deletion"}</code> increments and an <code>EvictionRecoveryEvidenceLost</code> Warning Event is recorded on the <code>RunnerSet</code>.
   Those runs need a manual re-run.
@@ -8599,7 +8602,7 @@ Consequences an operator should know:</p>
 <a id="__codelineno-138-2" name="__codelineno-138-2" href="#__codelineno-138-2"></a>kubectl<span class="w"> </span>auth<span class="w"> </span>can-i<span class="w"> </span>update<span class="w"> </span>configmaps<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-138-3" name="__codelineno-138-3" href="#__codelineno-138-3"></a><span class="w">  </span>--as<span class="o">=</span>system:serviceaccount:&lt;namespace&gt;:&lt;agc-serviceaccount&gt;
 </code></pre></div>
-<p>A ConfigMap the AGC cannot parse is repaired by deleting it — it holds claims, not work, so deleting it re-opens the at-most-once window for whatever is in flight at that instant and nothing else.</p>
+<p>A ConfigMap the AGC cannot parse is repaired by deleting it — deleting it re-opens the at-most-once window for whatever is in flight at that instant, and loses any recovery the AGC had started and not finished.</p>
 </li>
 <li>
 <p><strong>On an AGC before Q1029, a smaller fraction was not reported by any metric.</strong> The recovery scan read the worker pods once per reconcile, so a drained worker was judged only if a reconcile began between the kubelet publishing the terminal phase and removing the object, and a reconcile already in flight held the next one past that window.

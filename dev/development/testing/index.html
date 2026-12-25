@@ -5921,7 +5921,7 @@ Its classification rules are asserted by the package's own tests against a fixtu
 <p><code>make path-filters-check</code> (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/ci/check-path-filters.sh"><code>scripts/ci/check-path-filters.sh</code></a>) reconciles the hand-maintained <code>dorny/paths-filter</code> lists in <code>.github/workflows/</code> with what the repo actually contains.
 It exists because a filter that omits a directory makes its gate report green <strong>by skipping</strong> — the worst kind of false negative, since nothing is red and <code>main</code> ends up green on evidence it never gathered.
 That is not hypothetical: <code>api/</code> and <code>scaleset/</code> were absent from the integration, e2e, and security filters, so changes confined to either module merged without ever meeting envtest, e2e, <code>govulncheck</code>, or trivy (Q400, fixed by hand; this gate is the recurrence guard — Q429).</p>
-<p>Six assertions, cheapest first:</p>
+<p>Seven assertions, cheapest first:</p>
 <ol>
 <li><strong>Registry completeness.</strong> Every filter in every <code>filters:</code> block is listed in the script as either <code>WORKSPACE_FILTERS</code> (must cover the whole workspace) or <code>NARROW_FILTERS</code> (scoped to one gate's inputs, with the reason inline).
    A new workflow, or a new filter in an existing one, fails until someone classifies it — so the hole cannot reopen in a new shape.
@@ -5938,10 +5938,15 @@ That is not hypothetical: <code>api/</code> and <code>scaleset/</code> were abse
 <li><strong>Globstar placement.</strong> Every <code>filters:</code> pattern spells <code>**</code> where picomatch still expands it.
    <code>cmd/**.go</code> reads as every Go file under <code>cmd/</code> and matches nothing, and assertion 3 passes it because the literal prefix <code>cmd</code> exists.
    Scoped to <code>filters:</code> blocks only; see below.</li>
+<li><strong>Symlinked test inputs.</strong> Every committed <code>testdata/</code> symlink's target is matched by the <code>code</code> filter of each tier that runs a test in the link's package: <code>unit-test.yml</code> for untagged tests, <code>integration-test.yml</code> for <code>integration</code>-tagged ones.
+   A module's own <code>&lt;module&gt;/**</code> pattern matches the link and never the file behind it, so an edit confined to the target skips the test that reads it.
+   <a href="#the-out-of-module-test-read-gate">The out-of-module test read gate</a> makes a symlink the only way a cached test reaches such a file, which is what makes the links a complete list.
+   Tests that find the repo root at runtime (that gate's <code>UNCACHED</code> map) are outside it.</li>
 </ol>
 <p><strong>So adding a workspace module now fails the gate instead of slipping through</strong> — but the gate only knows about <em>whole-workspace</em> coverage.
 Judgement is still yours for the narrow filters: when you add a module, ask what each gate actually compiles, scans, or bakes, and remember the same applies to a gate that names files individually (<code>manifest-validate.sh</code>'s <code>standalone_manifests</code> — adding a path there means adding its directory to the filter).
 Wired into <code>make check</code> and CI's <code>path-filters</code> job in <code>unit-test.yml</code>, which is gated on the <code>workflows</code> filter — the one filter watching all of <code>.github/workflows/</code>, so editing any <code>filters:</code> block re-runs the gate that lints it.
+The <code>lint</code> job runs it too, because a new symlink arrives in a Go change that touches no workflow.
 Behaviour, including that each assertion fails when it should, is asserted by <code>scripts/ci/check-path-filters-test.sh</code> under <code>make scripts-test</code>.</p>
 <h4 id="where-a-globstar-works-in-a-filter-glob">Where a globstar works in a filter glob<a class="headerlink" href="#where-a-globstar-works-in-a-filter-glob" title="Permanent link">&para;</a></h4>
 <p><code>dorny/paths-filter</code> matches with <a href="https://github.com/micromatch/picomatch">picomatch</a>; <code>on.push.paths</code> is matched by GitHub's own trigger matcher.

@@ -2015,6 +2015,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#non-breaking-a-recovery-the-agc-stopped-in-the-middle-of-is-finished-by-the-next-agc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: a recovery the AGC stopped in the middle of is finished by the next AGC
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4727,6 +4738,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#non-breaking-a-recovery-the-agc-stopped-in-the-middle-of-is-finished-by-the-next-agc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: a recovery the AGC stopped in the middle of is finished by the next AGC
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -6122,6 +6144,7 @@ For <strong>initial installation</strong> of the GMC, see <a href="../install/">
 <li><a href="#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once">Non-breaking: a pool with failure attribution reissues its attribution certificates once</a></li>
 <li><a href="#non-breaking-a-direct-egress-gateways-github-rule-moves-to-its-own-networkpolicy">Non-breaking: a direct-egress gateway's GitHub rule moves to its own NetworkPolicy</a></li>
 <li><a href="#non-breaking-what-a-deleted-egressproxy-left-in-consumer-namespaces-is-removed">Non-breaking: what a deleted EgressProxy left in consumer namespaces is removed</a></li>
+<li><a href="#non-breaking-a-recovery-the-agc-stopped-in-the-middle-of-is-finished-by-the-next-agc">Non-breaking: a recovery the AGC stopped in the middle of is finished by the next AGC</a></li>
 <li><a href="#non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart">Non-breaking: an abandoned run's capacity wait survives an AGC restart</a></li>
 <li><a href="#non-breaking-a-worker-preempted-or-evicted-before-it-started-has-its-run-cancelled-then-re-run">Non-breaking: a worker preempted or evicted before it started has its run cancelled, then re-run</a></li>
 <li><a href="#non-breaking-a-worker-that-never-started-no-longer-force-cancels-a-run-the-agc-could-not-read">Non-breaking: a worker that never started no longer force-cancels a run the AGC could not read</a></li>
@@ -6564,6 +6587,12 @@ The emptied Secret stays, because the GMC holds no Secret <code>delete</code> in
 In the second case it can be a Secret a tenant created under that name, so look before deleting: one the GMC wrote carries the label <code>actions-gateway.com/proxy-attribution: "true"</code>, though a tenant can set that too.
 Delete the ones that are the GMC's by hand.
 Nothing else needs doing.</p>
+<h3 id="non-breaking-a-recovery-the-agc-stopped-in-the-middle-of-is-finished-by-the-next-agc">Non-breaking: a recovery the AGC stopped in the middle of is finished by the next AGC<a class="headerlink" href="#non-breaking-a-recovery-the-agc-stopped-in-the-middle-of-is-finished-by-the-next-agc" title="Permanent link">&para;</a></h3>
+<p>An AGC that stops between claiming a disrupted worker and parking its re-run no longer costs the job its automatic re-run.
+The claim in <code>scaleset-recovery-claims-&lt;set&gt;</code> keeps a <code>worker</code> entry, the run and job it was recovering, until the recovery ends, and the next AGC finishes any it finds left behind.
+Nothing needs doing.</p>
+<p>The upgrade itself is not covered: an older AGC writes no <code>worker</code> entry, so a recovery it was in the middle of is lost as before.
+<strong>Rolling back</strong> drops the entries the first time the older AGC writes the ConfigMap, and ignores them until then.</p>
 <h3 id="non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart">Non-breaking: an abandoned run's capacity wait survives an AGC restart<a class="headerlink" href="#non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart" title="Permanent link">&para;</a></h3>
 <p>A run the AGC force-cancelled because its worker was never placed waits up to 30 minutes for a worker of the set to be placed before it is re-run.
 That wait is now kept in the set's failure ledger, the <code>scaleset-failures-&lt;set&gt;</code> ConfigMap, under a new <code>abandoned</code> key, so an AGC restarted during the wait still re-runs the run (Q1430).
