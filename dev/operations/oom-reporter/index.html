@@ -3134,7 +3134,7 @@ Without the guard, anyone who can write a pod's status can write the condition, 
 When a node's pods fill the memory they share, the kernel kills the process with the highest score: its resident memory, plus its <code>oom_score_adj</code> thousandths of that limit.
 The kubelet sets <code>oom_score_adj</code> from a container's memory request, 1000 less a thousand times the request over the node's memory, so the smallest requests score highest.
 A pod of many small processes, as a parallel build is, can fill the node with no process of its own scoring above them.</p>
-<p><strong>The chart after <code>v2.1.0</code></strong> runs the agent's pod as <code>system-node-critical</code>.
+<p><strong>The chart from <code>v2.2.0</code> on</strong> runs the agent's pod as <code>system-node-critical</code>.
 The kubelet gives the containers of a pod of that class, by that name, −997, where every <code>Burstable</code> container is at 3 or above, so the fill kills every other pod's processes before the agent's, and the agent reads the kill.
 No other PriorityClass does this: a class of your own changes which pods the scheduler preempts and the order the kubelet evicts in, and leaves the kernel's order as it was.
 The <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/charts/oom-reporter/README.md#why-the-agent-is-node-critical">chart's README</a> has each setting beside what it changes, and what to set where a cluster refuses the class.</p>
@@ -3163,7 +3163,7 @@ The agent restarts, and a kill made while it was down is one the counters cannot
 The AGC then does what it does with no reporter: it raises the runner's memory limit and re-runs the job, for a kill that the runner's limit had nothing to do with, which is the action <code>UseReportedLimit</code> withholds wherever the reporter answers <code>PodsLimit</code>.
 On kind, on 2026-12-13, a fill of 4 MiB processes from a pod requesting 256Mi restarted both containers and its own kill read <code>LogPodsLimit</code>; with the class set, neither restarted and it read <code>PodsLimit</code>.
 On GKE the same day, three fills of twelve processes each killed both before the job's runner, whose kill read <code>LogPodsLimit</code>, and the AGC raised its limit and scheduled a re-run each time (<a href="../../plan/q1475-node-fill-split/#what-else-died-and-what-the-reporter-lost">Q1475's run</a>); in one of them the kubelet also evicted the agent's pod for the node's memory, which the class prevents too.
-The class has not been run on GKE.</p>
+On GKE, on 2026-12-25, the agent started and sampled at the class; no fill has been run against it there.</p>
 <p>Whether the agent's containers have been killed on a node:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>&lt;release-namespace&gt;<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/component<span class="o">=</span>agent<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span>-o<span class="w"> </span>custom-columns<span class="o">=</span><span class="s1">'NODE:.spec.nodeName,RESTARTS:.status.containerStatuses[*].restartCount,LAST:.status.containerStatuses[*].lastState.terminated.reason'</span>

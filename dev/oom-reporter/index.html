@@ -3110,6 +3110,7 @@ The kubelet gives a QoS class a memory limit only with its alpha <code>QOSReserv
 <li><strong>A kill that leaves the container running often reads <code>Unknown</code>.</strong> The kernel can kill one process of a container and leave the rest running.
   In recordings from GKE replayed through the reporter's rule, of eight such kills of a metrics collector, six read <code>Unknown</code>, one <code>PodsLimit</code>, and one got no answer.</li>
 <li><strong>A kill while its own agent is down.</strong> On a node filled by many small processes, the 2.1.0 chart's agent is killed before the job it would report on: in 3 of 3 such fills on GKE, both of its containers died first.
+  The 2.2.0 chart runs the agent at the <code>system-node-critical</code> priority, which kept it alive through such a fill on kind; no fill has been run against it on GKE.
   The job's kill then read <code>LogPodsLimit</code> from the kernel log reader, and with that reader off, the counters cannot place a kill made while the agent was down (<a href="../plan/q1475-node-fill-split/#what-else-died-and-what-the-reporter-lost">the run</a>).</li>
 </ul>
 <h2 id="where-it-has-run">Where it has run<a class="headerlink" href="#where-it-has-run" title="Permanent link">&para;</a></h2>
@@ -3216,11 +3217,11 @@ GKE Autopilot is expected to refuse the agent's host mount.</p>
 </code></pre></div>
 </li>
 <li>
-<p>Install the 2.1.0 chart, pinned to its image's digest, listing the namespaces to watch:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>helm<span class="w"> </span>install<span class="w"> </span>oom-reporter<span class="w"> </span>oci://ghcr.io/actions-gateway/charts/oom-reporter<span class="w"> </span>--version<span class="w"> </span><span class="m">2</span>.1.0<span class="w"> </span><span class="se">\</span>
+<p>Install the 2.2.0 chart, listing the namespaces to watch, with the <code>oomreporter</code> image digest from the <a href="https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.2.0">release notes</a>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>helm<span class="w"> </span>install<span class="w"> </span>oom-reporter<span class="w"> </span>oci://ghcr.io/actions-gateway/charts/oom-reporter<span class="w"> </span>--version<span class="w"> </span><span class="m">2</span>.2.0<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span>--namespace<span class="w"> </span>oom-reporter<span class="w"> </span>--rollback-on-failure<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">  </span>--set<span class="w"> </span><span class="s2">"namespaces={team-a,team-b}"</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span>--set<span class="w"> </span>image.digest<span class="o">=</span>sha256:898ac2ea02a357d5e9e2cc0723ac325a709302e1e01a3bfae139da98d16a6270
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span>--set<span class="w"> </span>image.digest<span class="o">=</span>sha256:&lt;oomreporter&gt;
 </code></pre></div>
 <p>On Helm 3, write <code>--atomic</code> for <code>--rollback-on-failure</code>.
 On kind, add <code>--set agent.podsRoot=kubelet.slice/kubelet-kubepods.slice</code>, since kind's kubelet keeps its pods there rather than in <code>kubepods.slice</code>.</p>

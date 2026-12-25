@@ -8436,7 +8436,7 @@ A job recorded while its worker still ran is logged twice: at its completion, an
 <code>OOMKilled</code> on the runner means it was killed for memory, at its own limit or because memory ran out above it, such as on its node (Q1400).
 At its own limit, the job needs more memory than the worker template gives it.</p>
 <p>Where the Warning goes on <code>(a pod condition says …)</code>, a condition of type <code>oom.actions-gateway.com/runner</code> on the pod named the limit.
-It is the out-of-memory reporter's (Q1403), which is not released yet, and the AGC repeats what it names and checks nothing: whoever can write <code>pods/status</code> in the namespace could have written it.
+It is written by the <a href="../oom-reporter/">oom-reporter</a>, a chart of its own, and the AGC repeats what it names and checks nothing: whoever can write <code>pods/status</code> in the namespace could have written it.
 Under <code>ActionsGateway.spec.oomRetryPolicy: UseReportedLimit</code> the AGC also acts on it, and a limit above the runner's gets no raise and no re-run (<a href="../oom-reporter/#what-the-gateway-does-with-it">what it does</a>).
 Without one, nothing GAG reads separates the two (<a href="../worker-rightsizing/#which-limit-ran-out">how to tell</a>).</p>
 <p>On a sidecar <code>OOMKilled</code> means the sidecar was killed with that reason, usually for its own memory limit.

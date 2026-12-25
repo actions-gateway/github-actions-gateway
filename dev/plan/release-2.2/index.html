@@ -2823,6 +2823,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#re-read-for-the-stable-tag" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Re-read for the stable tag
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3263,6 +3274,54 @@ Creating the same three was refused.</p>
 Its three end-to-end runs, 51743070130, 51747133744 and 51751876877, each report 61 passed, 0 failed and 18 skipped.
 The first ran the suite from <code>f16c3aca9</code> and the other two from <code>610c8dd9b</code>, because #2634 merged between them; that merge changed nothing on the released surface.
 Every soak and network reading passed, and the storage leg again found every CRD already at <code>v2</code>.</p>
+<h3 id="re-read-for-the-stable-tag">Re-read for the stable tag<a class="headerlink" href="#re-read-for-the-stable-tag" title="Permanent link">&para;</a></h3>
+<p>Re-read on 2026-12-25 at <code>610c8dd9b</code>, <code>main</code> after #2634, for <code>v2.2.0</code> from <code>v2.2.0-rc.2</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Freeze</td>
+<td><code>check-artifact-unchanged.sh v2.2.0-rc.2 origin/main</code>: 8 files changed since the candidate, none on the released surface.</td>
+</tr>
+<tr>
+<td><code>main</code> green</td>
+<td><code>check-gates-green.sh</code>: 0 gates not green, 2 skipped by path; the rc.2 re-read above names what covers them.</td>
+</tr>
+<tr>
+<td>API surface</td>
+<td><code>api-surface-since.sh v2.2.0-rc.2</code>: nothing changed.</td>
+</tr>
+<tr>
+<td>Operator caveats</td>
+<td><code>operator-caveats-since.sh v2.2.0-rc.2</code>: one new section, the <code>evictionResponders</code> limits, which is in the notes.</td>
+</tr>
+<tr>
+<td>Marketing</td>
+<td>Nothing shipped since the candidate. <code>check-comparison-stamps.sh --report</code>: 26 stamped verdicts against ARC 0.15.1, still its newest release, and none unverified.</td>
+</tr>
+<tr>
+<td>Roadmap</td>
+<td><code>make roadmap-check</code> passes.</td>
+</tr>
+<tr>
+<td>Announce bar</td>
+<td>The highlight names <code>v2.2.0</code>.</td>
+</tr>
+<tr>
+<td>Vulnerability policy</td>
+<td><code>check-vuln-policy.sh origin/main</code> passes on scan run 51743312168 of 2026-12-25 06:56 UTC, with the same excused CVEs and inherited totals.</td>
+</tr>
+<tr>
+<td>Stale wording</td>
+<td>Three operator pages described <code>v2.1.0</code> as current or the oom-reporter as unreleased; they are corrected with the pin bump.</td>
+</tr>
+</tbody>
+</table>
 <h2 id="why-the-gating-rows-gate">Why the gating rows gate<a class="headerlink" href="#why-the-gating-rows-gate" title="Permanent link">&para;</a></h2>
 <h3 id="q1429-and-q1398">Q1429 and Q1398<a class="headerlink" href="#q1429-and-q1398" title="Permanent link">&para;</a></h3>
 <p>These are the two limits <code>v2.1.0</code> states on the boundary (Q1434, Q1465), and closing them is the headline.

@@ -6494,7 +6494,7 @@ A worker lost while the AGC was down names no runner, so its run's failed jobs a
 <li>Several disrupted jobs beside one that failed on its own are re-run one attempt at a time, a slot of <code>maxEvictionRetries</code> each.</li>
 <li>A worker disrupted before its job's start reached the AGC waits for the start, below.</li>
 </ul>
-<p><strong>Rolling back</strong> to <code>v2.1.0</code> returns these causes to re-running every failed job; a re-run this version parked is still released, by job, by that version's sweep.</p>
+<p><strong>Rolling back</strong> to the 2.1 release returns these causes to re-running every failed job; a re-run this version parked is still released, by job, by that version's sweep.</p>
 <h3 id="non-breaking-a-disruption-before-its-workers-job-start-waits-for-the-start">Non-breaking: a disruption before its worker's job start waits for the start<a class="headerlink" href="#non-breaking-a-disruption-before-its-workers-job-start-waits-for-the-start" title="Permanent link">&para;</a></h3>
 <p>A scale-set worker evicted, preempted, lost with its node or drained after its runner took a job, but before GitHub's message naming that job reached the AGC, was recovered as the job its pod was created for, which is often not the job its runner held (Q1398).
 Where the runner held another run's job, that job was not re-run and the created-for run spent a slot; where another worker ran the created-for job, nothing was re-run and only the AGC log said so.</p>
@@ -6504,7 +6504,7 @@ Where the runner held another run's job, that job was not re-run and the created
 <li>The start re-runs the run it names, parked until that run concludes, so the wait delays no re-run; the run the worker was created for is not charged.</li>
 <li>With no start, the job the worker was created for is re-run as before, unless another worker runs it: then a <strong>Normal</strong> <code>EvictionRecoveryNoJobStarted</code> Event names the worker and its runner, and nothing is re-run.</li>
 </ul>
-<p><strong>Rolling back</strong> to <code>v2.1.0</code> leaves any waiting entry unread: that version recovers nothing for it and drops it an hour after its wait would have ended.</p>
+<p><strong>Rolling back</strong> to the 2.1 release leaves any waiting entry unread: that version recovers nothing for it and drops it an hour after its wait would have ended.</p>
 <h3 id="non-breaking-a-timed-out-job-beside-a-lost-one-is-no-longer-re-run-with-it">Non-breaking: a timed-out job beside a lost one is no longer re-run with it<a class="headerlink" href="#non-breaking-a-timed-out-job-beside-a-lost-one-is-no-longer-re-run-with-it" title="Permanent link">&para;</a></h3>
 <p><strong>Who is affected:</strong> a tenant whose scale-set <code>RunnerSet</code> re-runs a job lost to memory or a disruption, in a run where another job was cancelled past its <code>timeout-minutes</code> or by a concurrency group, and no job failed on its own.
 Nothing to do.</p>
@@ -6517,7 +6517,7 @@ It now reads each cancelled job's check-run annotations, one GitHub call each, a
 <li>In a private repository whose GitHub App lacks the optional <a href="../tenant-onboarding/#0a-create-the-app-web-ui"><code>Checks: Read</code></a>, nothing changes, and the AGC logs <code>GitHub would not say why it cancelled the jobs beside a killed one</code>.</li>
 <li>A legs-only matrix with no timeout beside it is re-run as before.</li>
 </ul>
-<p><strong>Rolling back</strong> to <code>v2.1.0</code> re-runs such a job with the legs again; a waiting re-run's <code>ownCancels</code> is ignored by that version.</p>
+<p><strong>Rolling back</strong> to the 2.1 release re-runs such a job with the legs again; a waiting re-run's <code>ownCancels</code> is ignored by that version.</p>
 <h3 id="non-breaking-two-fail-fast-matrices-that-each-lost-a-leg-behind-a-reporting-job-are-recovered-on-a-third-slot">Non-breaking: two fail-fast matrices that each lost a leg behind a reporting job are recovered on a third slot<a class="headerlink" href="#non-breaking-two-fail-fast-matrices-that-each-lost-a-leg-behind-a-reporting-job-are-recovered-on-a-third-slot" title="Permanent link">&para;</a></h3>
 <p><strong>Who is affected:</strong> a tenant whose run holds two matrices under GitHub's default <code>fail-fast: true</code>, each with a job that reports on it (<code>if: always()</code>, red when one it needs is), where each matrix lost a leg to memory or a disruption.</p>
 <p><strong>What changed.</strong> The AGC re-ran each lost leg alone and then dropped the matrices' cancelled legs with only a log line, because the second leg's attempt still carried the first reporting job red (Q1404).
@@ -6529,7 +6529,7 @@ It now remembers which red jobs were the reporting jobs of a leg it re-ran, so a
 <li><strong>At 3 or more:</strong> the third attempt re-runs the cancelled legs and both reporting jobs, and the run can end green.</li>
 </ul>
 <p>A reporting job red for its own reason in both attempts it ran is re-run once more, as a single matrix's already is.</p>
-<p><strong>Rolling back</strong> to <code>v2.1.0</code> drops the cancelled legs again; a waiting re-run's <code>dependents</code> is ignored by that version.</p>
+<p><strong>Rolling back</strong> to the 2.1 release drops the cancelled legs again; a waiting re-run's <code>dependents</code> is ignored by that version.</p>
 <h3 id="non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once">Non-breaking: a pool with failure attribution reissues its attribution certificates once<a class="headerlink" href="#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once" title="Permanent link">&para;</a></h3>
 <p>The <code>&lt;proxy&gt;-attribution-clients</code> Secret now keeps each namespace's client certificate under <code>client.&lt;namespace&gt;.crt</code> and <code>client.&lt;namespace&gt;.key</code>, because a consumer namespace named <code>ca</code> used to overwrite the Secret's own <code>ca.crt</code> and reissue the bundle on every reconcile (Q1323).
 On the first reconcile after the upgrade, the GMC reads no namespaces from the old keys, reissues the bundle, and emits one <code>AttributionCertificateIssued</code> Event whose message ends <code>(namespaces changed)</code>.
@@ -7435,7 +7435,7 @@ Installing the chart later re-resolves <code>Auto</code> to <code>UseReportedLim
 <p><strong>What you will see</strong>, where the value in effect is <code>UseReportedLimit</code> only: a Normal <code>EvictionRerunWithheld</code> Event and <code>actions_gateway_eviction_rerun_withheld_total{cause="oom", reason="above_container"}</code> where a raise and a re-run used to be, and Event text that names the limit for a kill at the container's own.</p>
 <p><strong>Rolling back</strong> either the GMC or the AGC leaves the AGC acting as under <code>AssumeContainerLimit</code>: an older GMC sets no <code>AGC_OOM_RETRY_POLICY</code>, and an older AGC reads none.</p>
 <h3 id="non-breaking-the-oom-reporters-agent-is-system-node-critical">Non-breaking: the oom-reporter's agent is <code>system-node-critical</code><a class="headerlink" href="#non-breaking-the-oom-reporters-agent-is-system-node-critical" title="Permanent link">&para;</a></h3>
-<p><strong>Who is affected:</strong> anyone who installed the <a href="../oom-reporter/">oom-reporter</a> chart of <code>v2.1.0</code>.</p>
+<p><strong>Who is affected:</strong> anyone who installed the <a href="../oom-reporter/">oom-reporter</a> chart of the 2.1 release.</p>
 <p><strong>What changed.</strong> <code>agent.priorityClassName</code> defaults to <code>system-node-critical</code>, where it was empty, and the chart makes a <code>ResourceQuota</code> in its namespace, <code>oom-reporter-critical-pods</code> for a release named <code>oom-reporter</code>, that permits the class (<code>systemCriticalPriorityQuota</code>).
 With no class, a node whose pods filled the memory they share killed the agent before the job it would have read, and under <code>oomRetryPolicy: UseReportedLimit</code> the AGC then raised that job's limit and re-ran it (<a href="../oom-reporter/#the-agent-on-a-node-whose-pods-fill-their-memory">what happened, and how to tell</a>).
 The agent's requests and limits are unchanged.</p>
@@ -8416,12 +8416,12 @@ Schedule a GMC upgrade in the low-traffic window you would give an AGC upgrade, 
 The chart is the <strong>sole</strong> install/upgrade vehicle — there is no kustomize path.
 For dev/CI iteration <code>make deploy</code> wraps <code>helm install</code> of the local chart with floating image tags.</p>
 <blockquote>
-<p><strong>Current release — <code>v2.1.0</code></strong> (chart version = release tag without the leading <code>v</code>).
-Pin <code>--version 2.1.0</code>; copy the image digests from the <a href="https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.1.0">release notes</a> and verify the chart/image signatures before installing (see <a href="../release/#3-verify-the-publish">release.md § Verify the publish</a>).</p>
+<p><strong>Current release — <code>v2.2.0</code></strong> (chart version = release tag without the leading <code>v</code>).
+Pin <code>--version 2.2.0</code>; copy the image digests from the <a href="https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.2.0">release notes</a> and verify the chart/image signatures before installing (see <a href="../release/#3-verify-the-publish">release.md § Verify the publish</a>).</p>
 </blockquote>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-71-1" name="__codelineno-71-1" href="#__codelineno-71-1"></a><span class="c1"># First install (from the published, signed OCI chart)</span>
 <a id="__codelineno-71-2" name="__codelineno-71-2" href="#__codelineno-71-2"></a>helm<span class="w"> </span>install<span class="w"> </span>gag<span class="w"> </span>oci://ghcr.io/actions-gateway/charts/actions-gateway<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-71-3" name="__codelineno-71-3" href="#__codelineno-71-3"></a><span class="w">  </span>--version<span class="w"> </span><span class="m">2</span>.1.0<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-71-3" name="__codelineno-71-3" href="#__codelineno-71-3"></a><span class="w">  </span>--version<span class="w"> </span><span class="m">2</span>.2.0<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-71-4" name="__codelineno-71-4" href="#__codelineno-71-4"></a><span class="w">  </span>--namespace<span class="w"> </span>gmc-system<span class="w"> </span>--create-namespace<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-71-5" name="__codelineno-71-5" href="#__codelineno-71-5"></a><span class="w">  </span>--set<span class="w"> </span>gmc.image.digest<span class="o">=</span>sha256:&lt;gmc&gt;<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-71-6" name="__codelineno-71-6" href="#__codelineno-71-6"></a><span class="w">  </span>--set<span class="w"> </span>agc.image.digest<span class="o">=</span>sha256:&lt;agc&gt;<span class="w"> </span><span class="se">\</span>
