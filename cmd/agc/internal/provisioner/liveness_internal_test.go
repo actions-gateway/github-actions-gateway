@@ -3,6 +3,7 @@ package provisioner
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"sync"
 	"sync/atomic"
@@ -93,4 +94,60 @@ func TestCreatePodWithQuotaRetry_DeclaresTheOperatorsDelay(t *testing.T) {
 	}, 20*time.Second, time.Millisecond)
 	cancel()
 	assert.ErrorIs(t, <-done, context.Canceled)
+}
+
+// slowResolveTarget takes a while to fail each Resolve.
+type slowResolveTarget struct {
+	*stubTarget
+	resolving func()
+}
+
+func (s slowResolveTarget) Resolve(context.Context) (*ResolvedSpec, error) {
+	s.resolving()
+	return nil, errors.New("template not found")
+}
+
+func TestSweepInterruptedRecoveries_StampsEachSetAndClaim(t *testing.T) {
+	const items, each = 4, heartbeat.DefaultBound / 2
+	run := func(t *testing.T, sweep func(ctx context.Context, slow func())) {
+		m, offset := newLiveness()
+		ctx := heartbeat.WithBeat(context.Background(), m.Register("sweeper", heartbeat.DefaultBound))
+		calls := 0
+		sweep(ctx, func() {
+			calls++
+			offset.Add(int64(each))
+			assert.NoError(t, m.Check(nil), "slow call %d of a pass that keeps moving", calls)
+		})
+		assert.Equal(t, items, calls)
+	}
+
+	t.Run("sets", func(t *testing.T) {
+		run(t, func(ctx context.Context, slow func()) {
+			c := fake.NewClientBuilder().WithScheme(waiterScheme()).WithInterceptorFuncs(interceptor.Funcs{
+				Get: func(context.Context, client.WithWatch, client.ObjectKey, client.Object, ...client.GetOption) error {
+					slow()
+					return errors.New("apiserver timeout")
+				},
+			}).Build()
+			p := NewProvisioner(c, nil, slog.New(slog.DiscardHandler))
+			for i := range items {
+				p.watchInterrupted(&stubTarget{key: client.ObjectKey{Namespace: "ns", Name: fmt.Sprintf("set-%d", i)}})
+			}
+			p.sweepInterruptedRecoveries(ctx)
+		})
+	})
+
+	t.Run("claims of one set", func(t *testing.T) {
+		run(t, func(ctx context.Context, slow func()) {
+			p := NewProvisioner(fake.NewClientBuilder().WithScheme(waiterScheme()).Build(), nil, slog.New(slog.DiscardHandler))
+			target := slowResolveTarget{&stubTarget{key: client.ObjectKey{Namespace: "ns", Name: "set"}}, slow}
+			claims := &recoveryClaimLedger{Claims: map[string]recoveryClaim{}}
+			for i := range items {
+				claims.Claims[fmt.Sprintf("pod-%d", i)] = recoveryClaim{Cause: recoveryCauseEviction, Worker: &claimedWorker{}}
+			}
+			_, remaining, err := p.resumeClaims(ctx, target, claims, nil, slog.New(slog.DiscardHandler))
+			assert.NoError(t, err)
+			assert.True(t, remaining)
+		})
+	})
 }

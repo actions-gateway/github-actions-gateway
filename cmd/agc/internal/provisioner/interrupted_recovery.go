@@ -12,6 +12,8 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+
+	"github.com/actions-gateway/github-actions-gateway/githubapp/heartbeat"
 )
 
 // Finishing a recovery whose process stopped between claiming the disruption and
@@ -187,6 +189,7 @@ func (p *Provisioner) sweepInterruptedRecoveries(ctx context.Context) []<-chan s
 	// Taken ahead of the claims, so one that ends in between is not read as abandoned.
 	sets, running := p.interrupted.snapshot()
 	for _, set := range sets {
+		heartbeat.Stamp(ctx)
 		key := set.target.Key()
 		log := p.logForKey(key)
 		claims, err := p.readRecoveryClaims(ctx, set.target)
@@ -212,6 +215,7 @@ func (p *Provisioner) sweepInterruptedRecoveries(ctx context.Context) []<-chan s
 func (p *Provisioner) resumeClaims(ctx context.Context, target Target, claims *recoveryClaimLedger, running map[string]bool, log *slog.Logger) (resumed []<-chan struct{}, remaining bool, err error) {
 	var l *rerunLedger
 	for podName, c := range claims.Claims {
+		heartbeat.Stamp(ctx)
 		key := claimKey(target.Key(), podName)
 		if c.Worker == nil || running[key] || p.interrupted.isRunning(key) {
 			continue
