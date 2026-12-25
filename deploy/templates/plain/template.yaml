@@ -26,6 +26,7 @@ spec:
   # template needs nothing the stock image lacks.
   podTemplate:
     spec:
+      hostNetwork: true
       containers:
         - name: runner
           # image omitted on purpose — the AGC gap-fills the resolved worker
