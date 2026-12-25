@@ -423,6 +423,136 @@ else
     bad "lint: a non-citation colon-number warned or failed the store"
 fi
 
+# --- lint: citations -------------------------------------------------------
+# The rules docs/development/maintaining-backlog.md teaches row authors. They
+# are notes at exit 0, so each case reads the note rather than the status.
+
+lint_note() {  # lint_note <noted|quiet> <message> <name> <store> [lint args...]
+    local want="$1" message="$2" name="$3" store="$4" rc=0 got=quiet
+    shift 4
+    python3 "$Q" --store "$store" lint "$@" >"$TMP/o" 2>"$TMP/e" || rc=$?
+    die_if_killed "$name" "$rc"
+    if grep -q "$message" "$TMP/e"; then got=noted; fi
+    if [[ $rc -eq 0 && "$got" == "$want" ]]; then
+        ok "$name"
+    else
+        bad "$name (rc=$rc, $got, want $want)"
+    fi
+}
+
+# A store beside a 60-line file whose line 50 is the only one holding `anchor`.
+cite() {  # cite <case> <notes> -> prints the store
+    local root="$TMP/cite-$1" n
+    mkdir -p "$root"
+    for ((n = 1; n <= 60; n++)); do
+        if ((n == 50)); then echo "anchor"; else echo "filler $n"; fi
+    done > "$root/code.py"
+    item "$root/q" Q1 a0 ready "$2"
+    printf '%s\n' "$root/q"
+}
+
+drifted="which is now at line 50"
+
+# shellcheck disable=SC2016  # the backticks are the code span under test
+S="$(cite exact 'At `code.py:50:anchor`.')"
+lint_note quiet "stale\|now at line" "citation: the named line is quiet at window 0" \
+    "$S" --citation-window 0
+
+# shellcheck disable=SC2016  # the backticks are the code span under test
+S="$(cite drift5 'At `code.py:45:anchor`.')"
+lint_note quiet "$drifted" "citation: 5 lines of drift is quiet by default" "$S"
+lint_note noted "$drifted" "citation: --citation-window 0 reports 5 lines" \
+    "$S" --citation-window 0
+expect_rc 0 "citation: --strict cannot reach drift inside the window" \
+    python3 "$Q" --store "$S" lint --strict stale-citation
+
+# shellcheck disable=SC2016  # the backticks are the code span under test
+S="$(cite drift10 'At `code.py:40:anchor`.')"
+lint_note quiet "$drifted" "citation: 10 lines of drift is inside the window" "$S"
+
+# shellcheck disable=SC2016  # the backticks are the code span under test
+S="$(cite drift11 'At `code.py:39:anchor`.')"
+lint_note noted "$drifted" "citation: 11 lines of drift is reported" "$S"
+
+# shellcheck disable=SC2016  # the backticks are the code span under test
+S="$(cite drift40 'At `code.py:10:anchor`.')"
+lint_note noted "$drifted" "citation: 40 lines of drift is reported" "$S"
+lint_note noted "$drifted" "citation: 40 lines is reported at window 0 too" \
+    "$S" --citation-window 0
+expect_rc 1 "citation: --strict stale-citation fails on drift" \
+    python3 "$Q" --store "$S" lint --strict stale-citation
+
+# shellcheck disable=SC2016  # the backticks are the code span under test
+S="$(cite exhibit 'The old pointer `exhibit:code.py:10:anchor` had rotted.')"
+lint_note quiet "$drifted" "citation: exhibit: suppresses the drift check" \
+    "$S" --citation-window 0
+expect_rc 0 "citation: exhibit: passes --strict stale-citation" \
+    python3 "$Q" --store "$S" lint --strict stale-citation
+
+# shellcheck disable=SC2016  # the backticks are the code span under test
+S="$(cite gone 'At `code.py:50:removed text`.')"
+lint_note noted "no longer carries" "citation: a fragment the file lost is reported" "$S"
+
+# shellcheck disable=SC2016  # the backticks are the code span under test
+S="$(cite lastline 'At `code.py:60`.')"
+lint_note quiet "past the end" "citation: the last line is inside the file" "$S"
+
+# shellcheck disable=SC2016  # the backticks are the code span under test
+S="$(cite pastend 'At `code.py:61`.')"
+lint_note noted "past the end of a 60-line file" \
+    "citation: one past the last line is reported" "$S"
+
+# --- lint: open-question routes --------------------------------------------
+
+asked() {  # asked <case> <notes> -> prints a store whose row is open-question
+    local store="$TMP/route-$1"
+    item "$store" Q1 a0 ready "$2"
+    sed -i.bak 's/^status: ready$/&\nlabels:\n    - open-question/' "$store/Q1.md" &&
+        rm -f "$store/Q1.md.bak"
+    printf '%s\n' "$store"
+}
+
+i=0
+for marker in Settles Measure Ask; do
+    S="$(asked "$marker" "**$marker:** by reading the code.")"
+    lint_note quiet "names no route" "question-route: $marker: is a route" "$S"
+    i=$((i + 1))
+    S="$TMP/orphan-$i"
+    item "$S" Q1 a0 ready "**$marker:** by reading the code."
+    lint_note noted "names a live route" \
+        "orphan-route: $marker: without the label is reported" "$S"
+done
+
+S="$(asked none 'Nobody has said how this gets answered.')"
+lint_note noted "names no route" "question-route: no route is reported" "$S"
+
+S="$(asked measured '**Measured 2026-01-01:** it happens.')"
+lint_note noted "names no route" "question-route: Measured is not Measure:" "$S"
+
+S="$TMP/answered"
+item "$S" Q1 a0 ready '**Ask (answered):** the maintainer chose.'
+lint_note quiet "names a live route" "orphan-route: an answered marker is quiet" "$S"
+
+S="$TMP/retired"
+# shellcheck disable=SC2016  # the backticks are the code span under test
+item "$S" Q1 a0 ready 'Routed as `**Ask:**` once, wrongly.'
+lint_note quiet "names a live route" "orphan-route: a spanned marker is quiet" "$S"
+
+# --- lint: the disk against the index --------------------------------------
+
+S="$TMP/index/q"
+item "$S" Q1 a0 ready
+item "$S" Q2 a1 ready
+git -C "$TMP/index" init -q
+git -C "$TMP/index" add q
+lint_note quiet "tracked but not on disk\|git does not list it" \
+    "index: a store matching its index is quiet" "$S"
+item "$S" Q3 a2 ready
+echo 'Q3.md' > "$TMP/index/.gitignore"
+lint_note noted "git does not list it" "index: an ignored row is reported" "$S"
+rm "$S/Q3.md" "$S/Q2.md"
+expect_rc 1 "index: an unstaged deletion fails" python3 "$Q" --store "$S" lint
+
 # --- metrics --------------------------------------------------------------
 # Needs real history, since it reads git rather than the files on disk.
 
