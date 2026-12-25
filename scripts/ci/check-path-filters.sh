@@ -2,7 +2,7 @@
 #
 # Reconcile the hand-maintained `dorny/paths-filter` lists in .github/workflows/
 # against what the repo actually contains. A filter that omits a directory
-# makes its gate go green by SKIPPING, which is what this guards. Six
+# makes its gate go green by SKIPPING, which is what this guards. Seven
 # assertions, argued in docs/development/testing.md § "The path-filter gate":
 #
 #   1. Registry completeness: every filter is listed below as workspace-covering
@@ -15,6 +15,8 @@
 #      is registered in TWICE_WRITTEN.
 #   6. Globstar placement: every `filters:` pattern spells `**` where picomatch
 #      still reads it as recursive.
+#   7. Symlinked test inputs: a testdata/ symlink's target is matched by the
+#      filter of each tier whose tests share its package.
 #
 # Backs `make path-filters-check` (part of `make check`) and the `path-filters`
 # job in .github/workflows/unit-test.yml. Tests: check-path-filters-test.sh.
@@ -441,6 +443,86 @@ assert_globstar_placement() {
 	done
 }
 
+# testdata_links — one "<link>\t<repo-relative target>" row per committed symlink
+# under a testdata/ directory outside vendor/.
+testdata_links() {
+	local mode link
+	while IFS=$'\t' read -r mode link; do
+		[[ "$mode" == 120000* ]] || continue
+		[[ "$link" == */testdata/* && "/$link" != */vendor/* ]] || continue
+		printf '%s\t%s\n' "$link" "$(link_target "$link")"
+	done < <(git ls-files -s)
+}
+
+# link_target LINK — the path LINK points at, relative to the repo root, resolved
+# textually so a dangling link still names what it wants.
+link_target() {
+	local link="$1" raw segment segments out=()
+	raw="$(readlink "$link")"
+	IFS='/' read -r -a segments <<<"${link%/*}/$raw"
+	for segment in "${segments[@]}"; do
+		case "$segment" in
+		'' | .) ;;
+		..) unset 'out[-1]' ;;
+		*) out+=("$segment") ;;
+		esac
+	done
+	local IFS='/'
+	printf '%s' "${out[*]}"
+}
+
+# link_filters LINK — the "<workflow>:<filter>" of every CI tier that runs a test
+# in LINK's package, one per line. Untagged tests run in the unit tier and
+# `integration`-tagged ones in the envtest tier.
+link_filters() {
+	local package="${1%%/testdata/*}" test_file unit=0 integration=0
+	for test_file in "$package"/*_test.go; do
+		[[ -e "$test_file" ]] || continue
+		if grep -qE '^//go:build .*\bintegration\b' "$test_file"; then
+			integration=1
+		elif ! grep -q '^//go:build ' "$test_file"; then
+			unit=1
+		fi
+	done
+	((unit)) && printf 'unit-test.yml:code\n'
+	((integration)) && printf 'integration-test.yml:code\n'
+	return 0
+}
+
+# filter_covers KEY TARGET — true when filter KEY names TARGET, or a tree that
+# holds it, whole.
+filter_covers() {
+	local key="$1" target="$2" name pattern
+	while IFS=$'\t' read -r name pattern; do
+		[[ "$name" == "${key#*:}" ]] || continue
+		[[ "$pattern" == "$target" ]] && [[ ! -d "$target" ]] && return 0
+		pattern_covers_dir "$pattern" "$target" && return 0
+	done < <(parse_filters "$WORKFLOW_DIR/${key%%:*}")
+	return 1
+}
+
+# assert_symlink_inputs_covered — go-test's out-of-module read gate makes a
+# testdata/ symlink the only way a cached test reads a file outside its module,
+# so the links are the list of inputs `<module>/**` cannot match.
+assert_symlink_inputs_covered() {
+	local link target key pattern seen=0
+	while IFS=$'\t' read -r link target; do
+		seen=1
+		while IFS= read -r key; do
+			filter_covers "$key" "$target" && continue
+			pattern="$target"
+			[[ -d "$target" ]] && pattern="$target/**"
+			fail "$WORKFLOW_DIR/${key%%:*} filter '${key#*:}' does not cover '$target',
+  which tests in ${link%%/testdata/*} read through the symlink $link.
+  A change confined to '$target' would skip those tests and the gate would report
+  green. Add \"- '$pattern'\" to the '${key#*:}' filter."
+		done < <(link_filters "$link")
+	done < <(testdata_links)
+	((seen)) || fail "no committed testdata/ symlink found, so symlinked test inputs went unchecked.
+  Either the last one is gone and this assertion can go too, or testdata_links in
+  scripts/ci/check-path-filters.sh stopped matching them."
+}
+
 main() {
 	ensure_pathfilters
 
@@ -470,6 +552,7 @@ main() {
 	assert_twice_written_agree
 	assert_twice_written_registered
 	assert_globstar_placement "${found[@]}"
+	assert_symlink_inputs_covered
 
 	if ((failures > 0)); then
 		echo >&2
