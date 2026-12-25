@@ -3,7 +3,7 @@
 Everything GitHub Actions Gateway (GAG) does today, with a link to the doc that explains each one.
 For the argument against Actions Runner Controller (ARC), see [Why GAG?](why-gag.md); for what is not here yet, see the [roadmap](roadmap.md).
 
-Two badges appear below. <span class="gag-v2-badge">v2</span> marks a capability available only in the decomposed `actions-gateway.com` API (`v2`), and <span class="gag-new-badge">new in 2.0</span> marks one a recent release added.
+The <span class="gag-v2-badge">v2</span> badge marks a capability available only in the decomposed `actions-gateway.com` API (`v2`).
 
 !!! tip "Check the version you're running"
 
@@ -16,7 +16,7 @@ Two badges appear below. <span class="gag-v2-badge">v2</span> marks a capability
 - **[Quota-aware intake](design/04-operational-flows.md#42-job-execution-flow-agc)**: a job the namespace `ResourceQuota` has no room for is never taken on, so it stays queued at GitHub until there is capacity.
 - **[Multi-label runner sets](operations/troubleshooting.md#jobs-targeting-one-of-a-runner-sets-labels-never-start-runnerlabelsincomplete)** <span class="gag-v2-badge">v2</span>: every `runnerLabel` is registered at GitHub, so a job asking for any of them matches and a `runs-on` array migrates unedited.
 - **[Auto re-run for disrupted jobs](operations/troubleshooting.md#which-disruptions-auto-re-run-a-job-and-which-never-do)**: a worker lost to preemption, Spot reclamation, a node drain or shutdown, most evictions, or a bare `kubectl delete pod` has its job re-run automatically, without the jobs that failed on their own, under a per-run budget.
-- **[Out-of-memory re-run under right-sizing](operations/worker-rightsizing.md#when-a-job-runs-out-of-memory)** <span class="gag-v2-badge">v2</span> <span class="gag-new-badge">new in 2.0</span>: a job killed for memory under a limit the `Binpack` or `Throughput` profile chose is re-run once with a higher one, on the same per-run budget, and from 2.1 the killed job is re-run alone.
+- **[Out-of-memory re-run under right-sizing](operations/worker-rightsizing.md#when-a-job-runs-out-of-memory)** <span class="gag-v2-badge">v2</span>: a job killed for memory under a limit the `Binpack` or `Throughput` profile chose is re-run once with a higher one, on the same per-run budget, and from 2.1 the killed job is re-run alone.
 - **[Capacity gate for unplaceable workers](operations/troubleshooting.md#runnerset-reports-workercapacitydeclined-the-gateway-stopped-claiming-jobs)**: opt-in.
   Stop claiming jobs while the cluster cannot place the worker shape, instead of claiming and cancelling them.
   Off by default.
@@ -72,8 +72,8 @@ Two badges appear below. <span class="gag-v2-badge">v2</span> marks a capability
 - **[In-runner image builds](operations/in-runner-image-builds.md)**: a decision table mapping BuildKit rootless, Kaniko, Sysbox, Kata, and privileged Docker-in-Docker to the right security profile and PSA level.
 - **[Signed images, SBOM, and SLSA provenance](operations/release.md)**: every published image is keyless-signed and carries both a Software Bill of Materials (SBOM) attestation and a Supply-chain Levels for Software Artifacts (SLSA) build-provenance attestation.
 - **[Admission policy compatibility](operations/admission-policies.md)**: a Kyverno/Gatekeeper matrix covering whether GAG pods comply with common cluster policies, plus sample enforce and exception policies.
-- **[Fork pull requests refused by default](operations/security-operations.md#fork-pull-requests-choose-their-own-runner-label)** <span class="gag-v2-badge">v2</span> <span class="gag-new-badge">new in 2.0</span>: a fork that edits `runs-on` to name a runner set gets no runner, unless that set sets `spec.forkPullRequests: Accept`.
-- **[Controllers kept off worker nodes](operations/security-operations.md#keep-gags-control-plane-off-worker-nodes)** <span class="gag-new-badge">new in 2.0</span>: the GMC, AGC and egress proxy refuse to share a node with a worker pod and outrank every worker PriorityClass, so a worker that escapes its container finds no controller credentials beside it.
+- **[Fork pull requests refused by default](operations/security-operations.md#fork-pull-requests-choose-their-own-runner-label)** <span class="gag-v2-badge">v2</span>: a fork that edits `runs-on` to name a runner set gets no runner, unless that set sets `spec.forkPullRequests: Accept`.
+- **[Controllers kept off worker nodes](operations/security-operations.md#keep-gags-control-plane-off-worker-nodes)**: the GMC, AGC and egress proxy refuse to share a node with a worker pod and outrank every worker PriorityClass, so a worker that escapes its container finds no controller credentials beside it.
 - **[Optional CONNECT destination allow-listing](operations/security-operations.md)**: defense in depth, off by default.
   An opted-in proxy refuses a CONNECT outside the permitted set and counts each refusal as an alertable Server-Side Request Forgery (SSRF) signal.
   The mandatory default-deny NetworkPolicy stays the primary gate.

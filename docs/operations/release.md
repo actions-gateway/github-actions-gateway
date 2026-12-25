@@ -825,6 +825,14 @@ It accepts the *current* release too, so a green gate is not on its own evidence
 
 The pin bump is a documentation change, so it does not disturb the freeze check above.
 
+**Run the two gates the tag arms as if it existed**, since both read the current release from the newest stable tag and pass until then:
+
+```bash
+GAG_RELEASE_TAG=vX.Y.Z make release-pins-check roadmap-check
+```
+
+A failure here fails every pull request once the tag is pushed: `v2.2.0` left three `new in 2.0` badges in `features.md` that way.
+
 ```bash
 git switch main && git pull --ff-only
 git tag -a vX.Y.Z -m "Release vX.Y.Z"
@@ -1374,6 +1382,17 @@ make release-pins-check
 It resolves the newest stable `vX.Y.Z` tag and fails with the file and line of every pin that still names an older one, across the five pages that tell a reader which version to install — `README.md`, `docs/index.md`, and `docs/operations/`'s `install.md`, `upgrade.md`, and `gitops.md`.
 Bump each site it reports (charts drop the leading `v`; `gitops.md` carries the Argo `targetRevision` and both Flux forms) and re-run until it is green.
 
+**Reset the image digests in the same change.** The install commands on those pages, and on `docs/oom-reporter.md`, carry the current release's digests, and no gate reads them ([Q1354](../queue/Q1354.md)).
+A bumped version beside the old digests installs the new chart with the previous release's images, and nothing fails.
+Put each back to its placeholder, `sha256:<gmc>` and so on, and list what is left, which must be nothing:
+
+```bash
+git grep -nE 'sha256:[0-9a-f]{64}' -- README.md docs/index.md docs/oom-reporter.md docs/operations/install.md docs/operations/upgrade.md docs/operations/gitops.md
+```
+
+Once the release has published and [step 4](#4-record-the-published-digests) has its digests, write them into the same commands on `main`.
+The tag's own tree holds the placeholders, so carry that one commit to `release-X.Y` and republish the site from it, as [below](#the-bump-on-main-does-not-reach-the-published-release).
+
 Two things it deliberately leaves alone, both documented alongside the extractor it shares with the published-site check in [`scripts/lib/common.sh`](../../scripts/lib/common.sh): a line beginning `Measured on kind`, whose version records what was actually installed for a measurement — bumping it would falsify the record — and `v2.0.0`, the announced `v1alpha1`/`v2alpha1` removal release.
 A page that yields *no* pin at all is a failure rather than a pass, so a pin that moves out of the scan's reach is reported instead of silently going unchecked.
 
@@ -1430,7 +1449,7 @@ gh workflow run pages --ref main \
   -f version=X.Y.Z -f alias=stable -f set_default=true -f docs_ref=release-X.Y
 ```
 
-`release-X.Y` is the tag plus the pin bump and nothing else — verify with `git diff --stat vX.Y.Z..release-X.Y` before pushing, because anything else on it publishes as documentation of a release that never shipped it.
+`release-X.Y` is the tag plus the pin bump and the image digests, and nothing else — verify with `git diff --stat vX.Y.Z..release-X.Y` before pushing, because anything else on it publishes as documentation of a release that never shipped it.
 Keep the branch: it is the backport line [patch releases](#patch-releases-and-backports) already want, and `GAG_DOCS_SOURCE_REF` points the published version's source links at it.
 A release that bumped early still wants that branch for the backport line, cut from the tag with nothing cherry-picked onto it.
 

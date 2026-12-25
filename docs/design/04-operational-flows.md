@@ -477,7 +477,7 @@ The ConfigMap's schema and its rules for being shared by two AGC versions are in
 #### A disruption before its worker's start (Q1398)
 
 Until its runner's `JobStarted` is handled, a scale-set worker's pod names the job it was created for, and GitHub gives a job to whichever runner asks first.
-Of 132 starts on dogfood, 64 took the job their worker was created for, 58 another job of the same run, and 10 a job of another run ([measured](../plan/release-2.2.md#q1398-what-the-start-latency-measurement-found)).
+Of 132 starts on dogfood, 64 took the job their worker was created for, 58 another job of the same run, and 10 a job of another run ([measured](../plan/archive/release-2.2.md#q1398-what-the-start-latency-measurement-found)).
 So a disruption arm that claims a worker whose container ran but whose pod carries no `started-job-id` does not recover the job the pod names.
 It records the disruption in the failure ledger's `unstarted` map, keyed by the runner's name, and waits for that runner's start.
 
