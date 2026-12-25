@@ -21,7 +21,7 @@ spec:
         - name: athens
           # v0.18.0 bundles Go 1.26.2; older tags shipped EOL Go (v0.15.1 had
           # 1.20.14) that Athens uses to rebuild module zips on direct fetches.
-          image: gomods/athens:v0.18.0
+          image: gomods/athens:v0.20.0
           ports:
             - containerPort: 3000
           env:

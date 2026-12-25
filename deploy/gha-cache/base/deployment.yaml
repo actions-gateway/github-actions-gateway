@@ -35,7 +35,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: server
-          image: ghcr.io/falcondev-oss/github-actions-cache-server:10.0.0@sha256:05c4d9e7169f525f2b74d412c4a081aeec5446a017ec88bae668e63ebfb16aa9
+          image: ghcr.io/falcondev-oss/github-actions-cache-server:10.1.0@sha256:253dcbca38217f6948d1ec2493e8ad8a1744255a7770e54fc896a2aeb3bf4077
           ports:
             - name: http
               containerPort: 3000
