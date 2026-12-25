@@ -80,7 +80,7 @@ func completeJob(ctx context.Context, t *testing.T, p *Provisioner, target Targe
 // claimDisruption records a recovery claim for jobID, as a disruption arm does.
 func claimDisruption(t *testing.T, p *Provisioner, target Target, jobID, cause string) {
 	t.Helper()
-	require.NoError(t, p.claimDisruptionRecovery(context.Background(), target, "pod-"+jobID, jobID, cause))
+	require.NoError(t, p.claimDisruptionRecovery(context.Background(), target, "pod-"+jobID, jobID, cause, nil))
 }
 
 func rerunCount(p *Provisioner, trigger string) float64 {

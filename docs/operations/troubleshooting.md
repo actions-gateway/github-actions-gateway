@@ -3464,6 +3464,9 @@ Consequences an operator should know:
   The kubelet removes a drained worker once the container's exit is published, which used to end the recovery, because the at-most-once claim was an annotation on that pod.
   The claim now lives in a per-`RunnerSet` `scaleset-recovery-claims-<name>` ConfigMap the AGC writes before it calls GitHub, so it outlives the pod and the run is re-run normally.
   Nothing is asked of you, and nothing new appears in the metrics for it.
+- **An AGC that stops in the middle of a recovery leaves it to the next one.** The claim keeps a `worker` entry until its recovery ends, and an AGC that finds one left behind finishes it, one to two minutes after its first reconcile of the set.
+  The AGC log says `resuming a disrupted worker's recovery that another process claimed and did not finish`, with the cause and run.
+  Before this change such a run was not re-run and nothing reported it.
 - **What is still reported as unrecoverable is a claim the AGC could not record at all.** If the write to that ConfigMap fails — the tenant `Role` short the `configmaps` grant, an apiserver the AGC cannot reach, or a ConfigMap holding unparseable data — `actions_gateway_eviction_recovery_evidence_lost_total{cause="deletion"}` increments and an `EvictionRecoveryEvidenceLost` Warning Event is recorded on the `RunnerSet`.
   Those runs need a manual re-run.
   The metric is the same one a lost pod used to produce and it still means the same thing to act on; what changed is the cause behind it, so check the AGC's permissions and the ConfigMap rather than its responsiveness:
@@ -3474,7 +3477,7 @@ Consequences an operator should know:
       --as=system:serviceaccount:<namespace>:<agc-serviceaccount>
     ```
 
-    A ConfigMap the AGC cannot parse is repaired by deleting it — it holds claims, not work, so deleting it re-opens the at-most-once window for whatever is in flight at that instant and nothing else.
+    A ConfigMap the AGC cannot parse is repaired by deleting it — deleting it re-opens the at-most-once window for whatever is in flight at that instant, and loses any recovery the AGC had started and not finished.
 
 - **On an AGC before Q1029, a smaller fraction was not reported by any metric.** The recovery scan read the worker pods once per reconcile, so a drained worker was judged only if a reconcile began between the kubelet publishing the terminal phase and removing the object, and a reconcile already in flight held the next one past that window.
   If none did, the pod was never seen: no claim, no metric, no Event, and no log line naming it.

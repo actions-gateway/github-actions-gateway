@@ -508,6 +508,11 @@ func (s *AbandonedRerunSweeper) Start(ctx context.Context) error {
 			if n := len(s.p.sweepStrandedRechecks(ctx)); n > 0 {
 				log.Info("force-cancelled jobs left without a runner, found on re-check", "count", n)
 			}
+			// And finishes recoveries another process claimed and did not, ahead of the
+			// parked re-runs they become.
+			if n := len(s.p.sweepInterruptedRecoveries(ctx)); n > 0 {
+				log.Info("resumed recoveries another process left unfinished", "count", n)
+			}
 			// And releases parked retry-class re-runs whose run has concluded;
 			// its 30-second cadence is the fastest those are polled at.
 			if n := len(s.p.sweepPendingReruns(ctx)); n > 0 {

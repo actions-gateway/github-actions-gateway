@@ -226,8 +226,8 @@ func TestRecoverOrphanedScaleSetWorkers_AnExitedWorkerTakesNoJob(t *testing.T) {
 func TestRecoverOrphanedScaleSetWorkers_ReadsTheClaimByTheJobItsWorkerServed(t *testing.T) {
 	ctx := context.Background()
 	p, target, _, _, paths := recoveryFixture(t)
-	require.NoError(t, p.claimDisruptionRecovery(ctx, target, scaleSetPodName("gpu", "job-a"), "job-b", recoveryCauseDeletion))
-	require.NoError(t, p.claimDisruptionRecovery(ctx, target, scaleSetPodName("gpu", "job-c"), "job-d", recoveryCauseDeletion))
+	require.NoError(t, p.claimDisruptionRecovery(ctx, target, scaleSetPodName("gpu", "job-a"), "job-b", recoveryCauseDeletion, nil))
+	require.NoError(t, p.claimDisruptionRecovery(ctx, target, scaleSetPodName("gpu", "job-c"), "job-d", recoveryCauseDeletion, nil))
 
 	done, err := p.RecoverOrphanedScaleSetWorkers(ctx, target, []OrphanedWorker{
 		{JobID: "job-b", Owner: "myorg", Repository: "repo-b", RunID: "222"},

@@ -5,6 +5,7 @@ package integration_test
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync/atomic"
@@ -132,6 +133,25 @@ func (f *orphanFixture) recoveryClaimed(t *testing.T, podName string) bool {
 	return held
 }
 
+// ageRecoveryClaims moves every recovery claim back by age, past the time an AGC leaves a
+// claim to the process that made it.
+func (f *orphanFixture) ageRecoveryClaims(t *testing.T, age time.Duration) {
+	t.Helper()
+	var cm corev1.ConfigMap
+	require.NoError(t, k8sClient.Get(ctx, types.NamespacedName{Namespace: f.ns, Name: "scaleset-recovery-claims-" + f.setName}, &cm))
+	var ledger struct {
+		Claims map[string]map[string]any `json:"claims"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(cm.Data["recovery-claims.json"]), &ledger))
+	for _, c := range ledger.Claims {
+		c["claimedAt"] = time.Now().Add(-age).UTC().Format(time.RFC3339Nano)
+	}
+	b, err := json.Marshal(ledger)
+	require.NoError(t, err)
+	cm.Data["recovery-claims.json"] = string(b)
+	require.NoError(t, k8sClient.Update(ctx, &cm))
+}
+
 // worker blocks until the set has a worker pod and returns it.
 func (f *orphanFixture) worker(t *testing.T) corev1.Pod {
 	t.Helper()
@@ -226,6 +246,43 @@ func TestAGC_ScaleSet_RecoveredDrainIsNotReRunAfterARestart(t *testing.T) {
 
 	assert.Never(t, func() bool { return f.reruns.Load() > 1 }, 15*time.Second, 200*time.Millisecond,
 		"a disruption already recovered must not be re-run again by the restarted AGC's orphan scan")
+}
+
+// TestAGC_ScaleSet_InterruptedRecoveryIsFinishedAfterARestart: an AGC claims a drained
+// worker and stops while GitHub is not answering, before its re-run is parked. The pod is
+// gone and the claim is held, so only the claim can tell the next AGC what to finish.
+func TestAGC_ScaleSet_InterruptedRecoveryIsFinishedAfterARestart(t *testing.T) {
+	f := newOrphanFixture(t, "v2-rs-ss-interrupted", "ss-interrupted", "linux-interrupted")
+
+	var reads atomic.Int64
+	outage := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		reads.Add(1)
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	t.Cleanup(outage.Close)
+	gitHub := f.gitHub
+	f.gitHub = outage
+	stopFirst := f.startAGC(t)
+	job := f.srv.Enqueue(f.ssID)
+	pod := f.worker(t)
+	startJobOnWorker(t, f.srv, f.ssID, job.JobID, &pod)
+
+	holdWithFinalizer(t, f.ns, pod.Name)
+	evictPod(t, &pod)
+	publishTerminalFailure(t, f.ns, pod.Name)
+	require.Eventually(t, func() bool { return f.recoveryClaimed(t, pod.Name) && reads.Load() > 0 }, 30*time.Second,
+		100*time.Millisecond, "the first AGC must claim the drained worker and get no answer from GitHub")
+	stopFirst()
+	releaseFinalizer(t, f.ns, pod.Name)
+	requirePodGone(t, f.ns, pod.Name)
+	f.ageRecoveryClaims(t, 2*time.Minute)
+
+	f.gitHub = gitHub
+	f.startAGC(t)
+
+	require.Eventually(t, func() bool { return f.reruns.Load() == 1 }, 30*time.Second, 100*time.Millisecond,
+		"the restarted AGC must finish the recovery the first one claimed")
+	assert.Never(t, func() bool { return f.reruns.Load() > 1 }, 3*time.Second, 200*time.Millisecond)
 }
 
 // TestAGC_ScaleSet_LiveWorkerSurvivesARestart is the control, and the one that makes the

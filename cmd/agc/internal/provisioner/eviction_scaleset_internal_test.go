@@ -525,16 +525,16 @@ func TestClaimDisruptionRecovery_LedgerRejectsTheSecondClaimant(t *testing.T) {
 	ctx := context.Background()
 	p, target, _, _, _ := recoveryFixture(t)
 
-	require.NoError(t, p.claimDisruptionRecovery(ctx, target, "runner-gpu-race", "", recoveryCauseDeletion),
+	require.NoError(t, p.claimDisruptionRecovery(ctx, target, "runner-gpu-race", "", recoveryCauseDeletion, nil),
 		"the first claim must win")
 
-	err := p.claimDisruptionRecovery(ctx, target, "runner-gpu-race", "", recoveryCauseDeletion)
+	err := p.claimDisruptionRecovery(ctx, target, "runner-gpu-race", "", recoveryCauseDeletion, nil)
 	require.Error(t, err, "the second claim must be rejected, not silently applied")
 	assert.ErrorIs(t, err, errRecoveryClaimHeld,
 		"a lost claim must be errRecoveryClaimHeld so the caller recognises it and skips: got %v", err)
 
 	// A different pod of the same owner is a different disruption and must still claim.
-	require.NoError(t, p.claimDisruptionRecovery(ctx, target, "runner-gpu-other", "", recoveryCauseDeletion))
+	require.NoError(t, p.claimDisruptionRecovery(ctx, target, "runner-gpu-other", "", recoveryCauseDeletion, nil))
 }
 
 // TestClaimDisruptionRecovery_SurvivesAConcurrentLedgerWrite pins the retry the ledger
@@ -554,8 +554,8 @@ func TestClaimDisruptionRecovery_SurvivesAConcurrentLedgerWrite(t *testing.T) {
 			return c.Update(ctx, obj, opts...)
 		},
 	})
-	require.NoError(t, p.claimDisruptionRecovery(ctx, target, "runner-gpu-first", "", recoveryCauseDeletion))
-	require.NoError(t, p.claimDisruptionRecovery(ctx, target, "runner-gpu-second", "", recoveryCauseDeletion),
+	require.NoError(t, p.claimDisruptionRecovery(ctx, target, "runner-gpu-first", "", recoveryCauseDeletion, nil))
+	require.NoError(t, p.claimDisruptionRecovery(ctx, target, "runner-gpu-second", "", recoveryCauseDeletion, nil),
 		"a conflict from another claim must be retried, not read as this pod being claimed")
 	assert.Greater(t, updates.Load(), int64(1), "the conflicting update must actually have been retried")
 }
@@ -580,7 +580,7 @@ func TestClaimDisruptionRecovery_ConcurrentClaimsAllLand(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			errs[i] = p.claimDisruptionRecovery(ctx, target, fmt.Sprintf("runner-gpu-%d", i), "", recoveryCauseDeletion)
+			errs[i] = p.claimDisruptionRecovery(ctx, target, fmt.Sprintf("runner-gpu-%d", i), "", recoveryCauseDeletion, nil)
 		}()
 	}
 	wg.Wait()
@@ -607,7 +607,7 @@ func TestClaimDisruptionRecovery_OutlastsAnotherReplicasBurst(t *testing.T) {
 	ctx := context.Background()
 	const burst = 12
 	rival, target, _, _, _ := recoveryFixture(t)
-	require.NoError(t, rival.claimDisruptionRecovery(ctx, target, "runner-gpu-rival-seed", "", recoveryCauseDeletion))
+	require.NoError(t, rival.claimDisruptionRecovery(ctx, target, "runner-gpu-rival-seed", "", recoveryCauseDeletion, nil))
 
 	var updates, landed atomic.Int64
 	shared, ok := rival.Client.(client.WithWatch)
@@ -619,7 +619,7 @@ func TestClaimDisruptionRecovery_OutlastsAnotherReplicasBurst(t *testing.T) {
 				// The rival's next claim lands between this replica's read and its
 				// write, so the apiserver's own resourceVersion check refuses it.
 				if n := landed.Add(1); n <= burst {
-					if err := rival.claimDisruptionRecovery(ctx, target, fmt.Sprintf("runner-gpu-rival-%d", n), "", recoveryCauseDeletion); err != nil {
+					if err := rival.claimDisruptionRecovery(ctx, target, fmt.Sprintf("runner-gpu-rival-%d", n), "", recoveryCauseDeletion, nil); err != nil {
 						return err
 					}
 				}
@@ -628,7 +628,7 @@ func TestClaimDisruptionRecovery_OutlastsAnotherReplicasBurst(t *testing.T) {
 		},
 	}), evictionRecoveryMetrics(), nil)
 
-	require.NoError(t, p.claimDisruptionRecovery(ctx, target, "runner-gpu-mine", "", recoveryCauseDeletion),
+	require.NoError(t, p.claimDisruptionRecovery(ctx, target, "runner-gpu-mine", "", recoveryCauseDeletion, nil),
 		"every conflict was another replica's progress, so the claim must keep retrying")
 	assert.Equal(t, int64(burst+1), updates.Load(), "each rival claim must have cost this replica one lost round")
 
@@ -665,9 +665,9 @@ func TestClaimDisruptionRecovery_ConflictsEndWithTheContext(t *testing.T) {
 			return apierrors.NewConflict(corev1.Resource("configmaps"), cm.Name, errors.New("the object has been modified"))
 		},
 	})
-	require.NoError(t, p.claimDisruptionRecovery(context.Background(), target, "runner-gpu-seed", "", recoveryCauseDeletion))
+	require.NoError(t, p.claimDisruptionRecovery(context.Background(), target, "runner-gpu-seed", "", recoveryCauseDeletion, nil))
 
-	err := p.claimDisruptionRecovery(ctx, target, "runner-gpu-contended", "", recoveryCauseDeletion)
+	err := p.claimDisruptionRecovery(ctx, target, "runner-gpu-contended", "", recoveryCauseDeletion, nil)
 	require.ErrorIs(t, err, context.Canceled)
 	assert.Equal(t, int64(cancelAt), updates.Load(), "the claim must stop at the first round after its context ends")
 }
@@ -777,7 +777,7 @@ func TestRecoverEvictedScaleSetWorkers_ClaimHeldElsewhereStillSkips(t *testing.T
 	p, target, _, rerunCount, _ := recoveryFixture(t, drainedWorker("runner-gpu-raced"))
 
 	// The other replica's claim, landed before this scan reaches the pod.
-	require.NoError(t, p.claimDisruptionRecovery(ctx, target, "runner-gpu-raced", "", recoveryCauseDeletion))
+	require.NoError(t, p.claimDisruptionRecovery(ctx, target, "runner-gpu-raced", "", recoveryCauseDeletion, nil))
 
 	done, err := p.RecoverEvictedScaleSetWorkers(ctx, target)
 	require.NoError(t, err)

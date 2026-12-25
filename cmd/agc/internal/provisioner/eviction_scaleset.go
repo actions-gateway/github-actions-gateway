@@ -9,6 +9,7 @@ import (
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -190,20 +191,17 @@ func (p *Provisioner) recoverDisruptedScaleSetWorker(ctx context.Context, target
 		podLog.Debug("runner was killed for memory and no reporter's reason for it has come yet; waiting for one")
 		return closedChan()
 	}
-	// A disruption with no start recorded waits for one (unstarted_worker.go), unless this
-	// process has handled it already.
-	waits := cause != recoveryCauseOOM && !d.abandoned && pod.Annotations[AnnotationStartedJobID] == "" &&
-		pod.Annotations[AnnotationRunnerName] != ""
 	// The stamp's patch overwrites what it is given with the server's copy.
 	stamped := pod
-	if job, ok := p.recentStarts.lookup(key, pod.Annotations[AnnotationRunnerName]); waits && ok {
-		pod, waits = withStart(key.Name, pod, job), false
+	waits := false
+	if cause != recoveryCauseOOM && !d.abandoned {
+		pod, waits = p.resolveStart(key, pod)
 	}
 
 	// Claim before calling GitHub, and off the pod: the claim outlives the pod the
 	// evidence was read from, so a drain that removes the object seconds after the
 	// container exits no longer costs the run its recovery.
-	if err := p.claimDisruptionRecovery(ctx, target, pod.Name, pod.Annotations[AnnotationStartedJobID], cause); err != nil {
+	if err := p.claimDisruptionRecovery(ctx, target, pod.Name, pod.Annotations[AnnotationStartedJobID], cause, claimedWorkerOf(pod)); err != nil {
 		switch {
 		case errors.Is(err, errRecoveryClaimHeld):
 			// The other detection path, another reconcile, or another replica owns this
@@ -234,17 +232,37 @@ func (p *Provisioner) recoverDisruptedScaleSetWorker(ctx context.Context, target
 			"cause", cause, "error", err)
 	}
 
-	// A never-started worker has no failed job for rerun-failed-jobs to act on, so it
-	// takes the force-cancel-then-defer path rather than handleEviction — which also
-	// owns its own identity read and its own identity-unknown reporting.
-	if d.abandoned {
-		return p.recoverAbandoned(ctx, target, pod, abandonedDetectionOf(pod))
-	}
+	d.pod = pod
+	return p.recoverHeld(ctx, target, spec, podLog, d, waits, ownLimitEviction(pod))
+}
 
-	if waits {
-		return p.awaitUnstarted(ctx, target, spec, podLog, pod, cause)
+// resolveStart returns pod carrying its runner's job start where this process has handled
+// one, and reports whether its disruption has to wait for one (unstarted_worker.go).
+func (p *Provisioner) resolveStart(set types.NamespacedName, pod *corev1.Pod) (_ *corev1.Pod, waits bool) {
+	runner := pod.Annotations[AnnotationRunnerName]
+	if pod.Annotations[AnnotationStartedJobID] != "" || runner == "" {
+		return pod, false
 	}
-	return p.recoverAsCreated(ctx, target, spec, podLog, pod, cause, ownLimitEviction(pod))
+	if job, ok := p.recentStarts.lookup(set, runner); ok {
+		return withStart(set.Name, pod, job), false
+	}
+	return pod, true
+}
+
+// recoverHeld recovers d, whose claim is held, and ends the claim with the recovery. One
+// that waits for its runner's start keeps the claim open until the wait's own recovery ends.
+func (p *Provisioner) recoverHeld(ctx context.Context, target Target, spec *ResolvedSpec, podLog *slog.Logger, d disruptedScaleSetWorker, waits bool, ownLimit string) <-chan struct{} {
+	if waits {
+		return p.awaitUnstarted(ctx, target, spec, podLog, d.pod, d.cause, ownLimit)
+	}
+	return p.endingClaim(ctx, target, d.pod.Name, podLog, func(ctx context.Context) <-chan struct{} {
+		// A never-started worker has no failed job for rerun-failed-jobs to act on, so it
+		// takes the force-cancel-then-defer path, which reads its own identity.
+		if d.abandoned {
+			return p.recoverAbandoned(ctx, target, d.pod, abandonedDetectionOf(d.pod))
+		}
+		return p.recoverAsCreated(ctx, target, spec, podLog, d.pod, d.cause, ownLimit)
+	})
 }
 
 // recoverAsCreated is recoverClaimed for a worker that may have no start recorded, which

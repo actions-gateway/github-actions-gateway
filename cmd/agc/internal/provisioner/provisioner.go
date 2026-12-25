@@ -420,6 +420,10 @@ type Provisioner struct {
 	// one parked (pending_rerun.go). Their zero values are ready to use.
 	pendingSets      pendingSets
 	pendingAdoptions orphanScanState
+
+	// interrupted is the recoveries this process is running, and the sets whose claims it
+	// checks for one another process left unfinished.
+	interrupted interruptedRecoveries
 	// recentStarts is the job starts handled lately, for a disruption whose recovery began
 	// before its start was (unstarted_worker.go). Its zero value is ready to use.
 	recentStarts recentStarts
@@ -1072,7 +1076,7 @@ func (p *Provisioner) markScaleSetJobStarted(ctx context.Context, target Target,
 // startDisrupted records job on podName's recovery claim and recovers the disruption
 // waiting for job's runner, where either exists.
 func (p *Provisioner) startDisrupted(ctx context.Context, target Target, podName string, job ScaleSetJob) <-chan struct{} {
-	if err := p.retargetRecoveryClaim(ctx, target, podName, job.JobID); err != nil {
+	if err := p.retargetRecoveryClaim(ctx, target, podName, job); err != nil {
 		p.logFor().Debug("could not record the started job on a disrupted worker's recovery claim",
 			"pod", podName, "jobID", job.JobID, "error", err)
 	}
