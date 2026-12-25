@@ -124,6 +124,8 @@ var _ = SynchronizedBeforeSuite(
 		setupV2CRDs()
 		setupFakegithub()
 		setupGMC()
+		// Last, so metrics-server starts up while the steps above run.
+		requireMetricsAPI()
 
 		data, err := json.Marshal(suiteData{
 			GMCImage:        gmcImg,
@@ -455,39 +457,31 @@ func teardownFakegithub() {
 	_, _ = utils.Run(cmd)
 }
 
-// setupMetricsServer installs the Kubernetes metrics-server (required for HPA).
+// metricsServerVersion must match METRICSSERVER_VERSION in
+// .github/workflows/e2e-reusable.yml, which preloads that version's image onto the nodes.
+const metricsServerVersion = "v0.8.1"
+
+// setupMetricsServer installs the Kubernetes metrics-server (required for HPA)
+// from $E2E_METRICS_SERVER_MANIFEST, or from the pinned release URL when it is unset.
 func setupMetricsServer() {
 	if os.Getenv("METRICS_SERVER_INSTALL_SKIP") == "true" {
 		_, _ = fmt.Fprintf(GinkgoWriter, "Skipping metrics-server install (METRICS_SERVER_INSTALL_SKIP=true)\n")
 		return
 	}
-	By("installing metrics-server")
-	// Use the official release with --kubelet-insecure-tls for kind.
-	//
-	// Pinned (not /latest/) for reproducibility and so the CI e2e workflow can
-	// pre-pull + kind-load the exact metrics-server image onto the nodes,
-	// keeping kubelet off registry.k8s.io at test time. Bump deliberately
-	// and keep in sync with METRICSSERVER_VERSION in
-	// .github/workflows/e2e-reusable.yml.
-	const metricsServerVersion = "v0.8.1"
-	const msURL = "https://github.com/kubernetes-sigs/metrics-server/releases/download/" +
-		metricsServerVersion + "/components.yaml"
-	cmd := exec.Command("kubectl", "apply", "-f", msURL)
-	if _, err := utils.Run(cmd); err != nil {
-		_, _ = fmt.Fprintf(GinkgoWriter, "warning: metrics-server install: %v\n", err)
-		return
-	}
-	// Patch for kind (kubelet TLS is self-signed). Do NOT add --metric-resolution:
-	// docs/development/testing.md § End-to-end tests, "Do not add
-	// --metric-resolution".
-	cmd = exec.Command("kubectl", "patch", "deployment", "metrics-server",
-		"-n", "kube-system",
-		"--type=json",
-		`-p=[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]`,
-	)
-	if _, err := utils.Run(cmd); err != nil {
-		_, _ = fmt.Fprintf(GinkgoWriter, "warning: metrics-server patch: %v\n", err)
-	}
+	manifest := envOrDefault("E2E_METRICS_SERVER_MANIFEST",
+		"https://github.com/kubernetes-sigs/metrics-server/releases/download/"+
+			metricsServerVersion+"/components.yaml")
+	By("installing metrics-server from " + manifest)
+	Expect(utils.InstallMetricsServer(manifest)).To(Succeed(), "install metrics-server")
+}
+
+// requireMetricsAPI fails the suite unless the cluster serves metrics.k8s.io.
+// It applies under METRICS_SERVER_INSTALL_SKIP too: the HPA specs need the API
+// whoever installed it.
+func requireMetricsAPI() {
+	By("waiting for the metrics API to be served")
+	Expect(utils.WaitForMetricsAPI(5*time.Minute)).To(Succeed(),
+		"the metrics API is not served, so every HPA spec would time out")
 }
 
 // requireKindContext fails the current node unless kubectl resolves the current

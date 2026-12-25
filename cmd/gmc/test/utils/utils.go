@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2" //nolint:revive,staticcheck
 )
@@ -63,6 +64,37 @@ func UninstallCertManager() {
 func InstallCertManager() error {
 	_, err := Run(exec.Command("make", "install-cert-manager"))
 	return err
+}
+
+// InstallMetricsServer applies the metrics-server manifest, a path or a URL, and
+// patches it to accept a kind kubelet's self-signed certificate. It does not wait
+// for the metrics API; see WaitForMetricsAPI.
+func InstallMetricsServer(manifest string) error {
+	if _, err := Run(exec.Command("kubectl", "apply", "-f", manifest)); err != nil {
+		return err
+	}
+	// Do NOT add --metric-resolution: docs/development/testing.md § End-to-end
+	// tests, "Do not add --metric-resolution".
+	_, err := Run(exec.Command("kubectl", "patch", "deployment", "metrics-server",
+		"-n", "kube-system",
+		"--type=json",
+		`-p=[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]`,
+	))
+	return err
+}
+
+// WaitForMetricsAPI blocks until the API server reports the metrics.k8s.io
+// APIService Available. An unregistered APIService fails at once, without
+// spending the timeout. The error carries the APIService's description.
+func WaitForMetricsAPI(timeout time.Duration) error {
+	const apiService = "apiservice/v1beta1.metrics.k8s.io"
+	_, err := Run(exec.Command("kubectl", "wait", apiService,
+		"--for=condition=Available", "--timeout="+timeout.String()))
+	if err == nil {
+		return nil
+	}
+	state, _ := Run(exec.Command("kubectl", "describe", apiService))
+	return fmt.Errorf("%w\n%s", err, state)
 }
 
 // IsCertManagerCRDsInstalled checks if any Cert Manager CRDs are installed

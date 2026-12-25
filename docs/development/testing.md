@@ -3691,6 +3691,10 @@ To narrow further, `RUN='<regex>'` adds a `--focus` over the spec text within wh
 Both filters are covered by `--fail-on-empty`, so a `SUITE` or `RUN` that selects no spec fails the run instead of reporting a green e2e.
 The HPA scale-up spec (`E2E_GMC_HPADrivesScaleUp`) is unlabelled and CI-safe: it raises the `EgressProxy`'s `spec.minReplicas`, which the GMC carries into the HPA it owns, to drive the HPA→Deployment control path deterministically rather than burning CPU to trigger autoscaling, so it runs everywhere.
 
+**The suite fails at setup when the metrics API is not served.** `setupMetricsServer` fails the suite if the install fails, and the last setup step waits up to five minutes for the `v1beta1.metrics.k8s.io` APIService to be `Available`.
+Without that check a failed install surfaces only as an HPA spec timing out on `HPA not yet scaling-active`, with the install error discarded because Ginkgo does not print a passing `BeforeSuite`'s output.
+`METRICS_SERVER_INSTALL_SKIP=true` skips the install and not the check, so it suits a cluster that already runs metrics-server.
+
 **Do not add `--metric-resolution` to metrics-server to settle the HPA specs sooner.** The suite patches metrics-server only with `--kubelet-insecure-tls`, because a kind kubelet's TLS certificate is self-signed.
 10s is the minimum resolution metrics-server accepts, but the value must also exceed the kubelet's housekeeping interval (10s by default), or metrics-server discards every cAdvisor sample as a duplicate timestamp and serves no usage at all, and both specs that gate on `ScalingActive=True` then time out.
 
@@ -4431,11 +4435,12 @@ Two callers drive it so a kind bump, image-tag change, or flake mitigation is ma
   Iterating locally is unchanged: `make e2e` with `SUITE`/`RUN` is still the way to exercise a spec before pushing, and `workflow_dispatch` still runs the full lane on demand.
 
 **Infrastructure image caching.** External images that the kind *nodes* would otherwise pull on every run — a recurring flake source under registry rate limits and a latency cost on the critical path — are pre-pulled on the runner (cached via `actions/cache`, retried) and seeded onto the nodes so the in-cluster pull is a local hit.
-This covers, on **both** legs, the `curlimages/curl` test image (mirrored into the local registry), the **cert-manager** controller/webhook/cainjector images (pre-pulled + `kind load`ed before `make apply-cert-manager`, whose rollout is then waited on), and the **metrics-server** image (pre-pulled + `kind load`ed before the suite runs, since the suite applies the pinned `components.yaml` itself in `setupMetricsServer` — Q150); and on the **Calico** lane, the Calico CNI images (see below).
+This covers, on **both** legs, the `curlimages/curl` test image (mirrored into the local registry), the **cert-manager** controller/webhook/cainjector images (pre-pulled + `kind load`ed before `make apply-cert-manager`, whose rollout is then waited on), and the **metrics-server** image (pre-pulled + `kind load`ed before the suite runs, since the suite applies the manifest itself in `setupMetricsServer` — Q150); and on the **Calico** lane, the Calico CNI images (see below).
 **The cert-manager manifest is cached too, not just its images.** `prepull-manifest-images.sh` persists the manifest it fetched beside the image tar, and the cluster step applies from that copy (`make apply-cert-manager CERTMANAGER_MANIFEST=…`), so the apply is no longer a second fetch of the same URL with no retry, which is the shape that killed run 34856925669 on a 504 from the release CDN (Q1125).
 Its cache key carries an `-m2` generation because an `actions/cache` entry is immutable once written, so a key change is the only way a contents change takes effect before the next version bump.
-Calico applies from its own retried temp-file fetch (`install_calico`) and metrics-server still applies live from `setupMetricsServer`, so neither reads the persisted manifest yet.
-The metrics-server key carries an `-m2` generation anyway, for a different reason: its entry predated the tar's rename to `images.tar`, so it restored, failed the script's hit predicate and re-pulled on every run (Q1138).
+The suite applies metrics-server from its persisted copy the same way, through `E2E_METRICS_SERVER_MANIFEST`; with the variable unset, as in a local run, it applies the pinned release URL live.
+Calico applies from its own retried temp-file fetch (`install_calico`), so it does not read the persisted manifest yet.
+The metrics-server key carries an `-m2` generation for a different reason: its entry predated the tar's rename to `images.tar`, so it restored, failed the script's hit predicate and re-pulled on every run (Q1138).
 Calico keeps its original key, because its skewed entry was evicted and rewritten by the current script.
 
 The pinned versions live in the workflow env (`E2E_CURL_UPSTREAM`, `CERTMANAGER_VERSION`, `METRICSSERVER_VERSION`) and in `scripts/ci/pins.env` (`CALICO_VERSION`), and must be kept in sync with their source of truth (`CERTMANAGER_VERSION` in `cmd/gmc/Makefile`, `metricsServerVersion` in `cmd/gmc/test/e2e/e2e_suite_test.go`, `CALICO_VERSION` in the root `Makefile`) — bump together.
