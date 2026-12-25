@@ -1,0 +1,40 @@
+name: updatecli-dry-run
+
+# Run the updatecli manifests a PR changes, against that PR's own files, with a
+# token that can write nothing. A pins.env change runs it too, so a bump of the
+# updatecli CLI is tested by the CLI it brings in. Not a required check: it
+# fails when any upstream it queries is down.
+# docs/development/dependency-updates.md § Running it locally
+on:
+  pull_request:
+    paths:
+      - 'updatecli.d/**'
+      - 'scripts/updatecli/**'
+      - 'scripts/ci/pins.env'
+      - '.github/workflows/updatecli-dry-run.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: updatecli-dry-run-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dry-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Load tool pins (scripts/ci/pins.env)
+        id: pins
+        run: scripts/ci/load-pins.sh
+      - uses: updatecli/updatecli-action@46914499113c0dc093e64a1b77dd6b6b6141dedc # v3.14.0
+        with:
+          version: ${{ steps.pins.outputs.UPDATECLI_VERSION }}
+      - name: Bootstrap the pinned cosign (updatecli.d/cosign.yaml verifies with it)
+        run: make cosign
+      - name: updatecli diff against this checkout (make updatecli-dry-run)
+        run: make updatecli-dry-run
+        env:
+          UPDATECLI_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

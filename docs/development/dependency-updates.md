@@ -3,6 +3,7 @@
 Everything this repo builds on is pinned for reproducibility — Go modules, Docker base images, GitHub Actions, and a handful of tool versions.
 Pinning trades automatic freshness for determinism, so each pinned surface needs a channel that bumps it on a schedule.
 This doc is the map of those channels: what is automated, by what, and where the manual edges are.
+`make pin-updaters-check` holds a pin to it: see [Adding a pin](#adding-a-pin).
 
 ## What updates each surface
 
@@ -26,7 +27,8 @@ This doc is the map of those channels: what is automated, by what, and where the
 | kubeconform version + checksum | `KUBECONFORM_VERSION` / `KUBECONFORM_SHA256` in `pins.env`, read by [`manifest-validate.yml`](../../.github/workflows/manifest-validate.yml) | **updatecli** ([`updatecli.d/kubeconform.yaml`](../../updatecli.d/kubeconform.yaml), weekly) |
 | promtool (Prometheus) version + checksum | `PROMETHEUS_VERSION` / `PROMETHEUS_SHA256` in `pins.env`, read by `manifest-validate.yml` | **updatecli** ([`updatecli.d/prometheus.yaml`](../../updatecli.d/prometheus.yaml), weekly) |
 | yamllint version | `YAMLLINT_VERSION` in `pins.env`, read by `manifest-validate.yml` | **updatecli** ([`updatecli.d/yamllint.yaml`](../../updatecli.d/yamllint.yaml), weekly) |
-| updatecli CLI version | `UPDATECLI_VERSION` in `pins.env`, read by [`updatecli.yml`](../../.github/workflows/updatecli.yml) | **updatecli** ([`updatecli.d/updatecli.yaml`](../../updatecli.d/updatecli.yaml), weekly). No PR check runs the new version, so dispatch `updatecli.yml` with `dry_run: true` on the bump branch before merging |
+| updatecli CLI version | `UPDATECLI_VERSION` in `pins.env`, read by [`updatecli.yml`](../../.github/workflows/updatecli.yml) | **updatecli** ([`updatecli.d/updatecli.yaml`](../../updatecli.d/updatecli.yaml), weekly). The bump PR runs [`updatecli-dry-run.yml`](../../.github/workflows/updatecli-dry-run.yml) with the new version |
+| BuildKit Dockerfile frontend (2 files) | the `# syntax=docker/dockerfile:…` line of the root `Dockerfile` and `scripts/dogfood/runner/Dockerfile` | **updatecli** ([`updatecli.d/dockerfile-frontend.yaml`](../../updatecli.d/dockerfile-frontend.yaml), weekly) |
 | buildkit builder image digest | `BUILDKIT_IMAGE` in `pins.env`, read by `e2e-reusable.yml`, `security-scan.yml` **and** `publish.yml` | **updatecli** ([`updatecli.d/buildkit.yaml`](../../updatecli.d/buildkit.yaml), weekly) |
 | envtest Kubernetes version (3 files) | `ENVTEST_K8S_VERSION` in `pins.env` (read by [`integration-test.yml`](../../.github/workflows/integration-test.yml)) **and** `cmd/gmc/Makefile` + `cmd/agc/Makefile` | **updatecli** ([`updatecli.d/envtest.yaml`](../../updatecli.d/envtest.yaml), weekly — rewrites all three, so they can't drift; resolved from controller-tools' `envtest-releases.yaml`, **no auto-merge** since it moves the tested Kubernetes version — keep it on the same minor as `KIND_NODE_IMAGE`. The review-gated PR doubles as a **latest-Kubernetes compatibility canary**: it runs the integration tier against the newest envtest release, so a green PR confirms the project still works on the latest version) |
 | kind node image | `KIND_NODE_IMAGE` in `e2e-reusable.yml` | **manual** (changes the tested Kubernetes version — a deliberate choice; keep the envtest version above on the same Kubernetes minor, and raise the charts' `kubeVersion` floor with it unless another lane tests the old one, which `scripts/e2e/validate-cluster-test.sh` asserts) |
@@ -115,6 +117,7 @@ Its source is the registry's own OCI tag list rather than GitHub releases: the h
 | [`updatecli.yaml`](../../updatecli.d/updatecli.yaml) | `UPDATECLI_VERSION` in `pins.env` | none (version-only; updatecli-action downloads the CLI by version) |
 | [`syft.yaml`](../../updatecli.d/syft.yaml) | `SYFT_VERSION` + `SYFT_SHA256` in `pins.env` | published `syft_<version>_checksums.txt` line |
 | [`cosign.yaml`](../../updatecli.d/cosign.yaml) | `COSIGN_VERSION` in the `Makefile` and `pins.env`, and the four per-platform digests in `download-cosign.sh` | signature-verified `cosign_checksums.txt` lines (one shell source per platform) |
+| [`dockerfile-frontend.yaml`](../../updatecli.d/dockerfile-frontend.yaml) | the `docker/dockerfile` tag and digest in two Dockerfiles | none (`dockerimage` picks the tag, then `dockerdigest` resolves its digest) |
 | [`buildkit.yaml`](../../updatecli.d/buildkit.yaml) | `BUILDKIT_IMAGE` digest in `pins.env` | none (`dockerdigest` resolves the digest directly) |
 | [`envtest.yaml`](../../updatecli.d/envtest.yaml) | `ENVTEST_K8S_VERSION` in `pins.env` and both controller Makefiles | none (version-only; `shell` source from the envtest-releases index) |
 | [`cluster-autoscaler.yaml`](../../updatecli.d/cluster-autoscaler.yaml) | `CA_VERSION` patch in `scripts/e2e/autoscaler-cluster.sh` | none (version-only; `file` source reads the current pin, `shell` source resolves the newest patch in its minor from the registry tag list) |
@@ -144,18 +147,37 @@ So [`syft.yaml`](../../updatecli.d/syft.yaml) is the only thing that moves the s
 
 ### Running it locally
 
-`updatecli diff` is a read-only dry run — it prints the changes and opens no PR:
+`make updatecli-dry-run` resolves every source and prints the edit each target would make to this checkout, unmerged changes included.
+It opens no PR and writes nothing:
 
 ```bash
-# Download the binary once (e.g. into the gitignored tmp/), then from the repo root:
-export UPDATECLI_OWNER="$(gh repo view --json owner -q .owner.login)"
-export UPDATECLI_REPO="$(gh repo view --json name -q .name)"
-export UPDATECLI_ACTOR='github-actions[bot]'
-export UPDATECLI_GITHUB_TOKEN="$(gh auth token)"
-updatecli diff --config updatecli.d/
+# Needs updatecli on PATH, at the UPDATECLI_VERSION in scripts/ci/pins.env.
+make cosign
+UPDATECLI_GITHUB_TOKEN="$(gh auth token)" make updatecli-dry-run
 ```
 
-The scheduled [`updatecli.yml`](../../.github/workflows/updatecli.yml) workflow runs `apply` weekly (Mondays, after the Dependabot wave); `workflow_dispatch` with `dry_run: true` runs `diff`.
+To run one manifest, call [`scripts/updatecli/dry-run.sh`](../../scripts/updatecli/dry-run.sh) with its path.
+A plain `updatecli diff` is not a substitute: it reads the target files from a fresh clone of `main`, so it cannot test a branch.
+
+Without updatecli installed, open the PR: [`updatecli-dry-run.yml`](../../.github/workflows/updatecli-dry-run.yml) does the same on any PR that changes a manifest, a `scripts/updatecli/` script or `pins.env`.
+It is not a required check, because it fails when an upstream it queries is down.
+
+The scheduled [`updatecli.yml`](../../.github/workflows/updatecli.yml) workflow runs `apply` weekly (Mondays, after the Dependabot wave); `workflow_dispatch` with `dry_run: true` runs `diff` against `main`.
+
+## Adding a pin
+
+`make pin-updaters-check` fails on a pinned version nothing moves.
+Give the pin one of these:
+
+- an `updatecli.d/` file target whose `matchpattern` matches the pin's line, in every file that repeats it
+- a directory in the matching [`.github/dependabot.yml`](../../.github/dependabot.yml) entry
+- a name in backticks under [Deliberately manual pins](#deliberately-manual-pins), with the reason
+
+It also fails when a `matchpattern` stops matching its file.
+
+It finds a pin by its shape, so give a new one a name it reads.
+It reads `*_VERSION`, `*_SHA256`, `*_IMAGE` and `*_UPSTREAM` assignments in shell scripts, Makefiles, Dockerfiles, `pins.env` and workflow `env:` blocks, plus `go.mod` files, requirements files, Dockerfile `FROM` and `# syntax=` lines, and `image:` in Kubernetes manifests.
+It does not see a version held in a Go constant, a workflow `with:` input, a `*_DIGEST` variable, or a command quoted in a doc.
 
 ## Operating notes
 
@@ -193,3 +215,9 @@ These are pinned but **not** on the updatecli cadence, for a concrete reason rat
   Deliberately off the cadence rather than pending automation: unlike the autoscaler harnesses, this one detects nothing about upstream.
   It answers whether GAG's worker pod shape mounts an RWX volume, and the driver is scaffolding for that question rather than its subject.
   A bump is worth taking when the worker pod's volume or security handling changes, and only alongside a `make test-rwx-storage` run in the same PR.
+- **`COSIGN_COMPAT_VERSION`** and its four digests (`COSIGN_COMPAT_DARWIN_AMD64_SHA256`, `COSIGN_COMPAT_DARWIN_ARM64_SHA256`, `COSIGN_COMPAT_LINUX_AMD64_SHA256`, `COSIGN_COMPAT_LINUX_ARM64_SHA256`) in `pins.env`: the old cosign that a release is checked against, because operators still run it.
+  Moving it forward would drop the version it exists to test.
+- **`scripts/dogfood/e2e-runner/Dockerfile`**, every pin in it: the image is built and pushed by hand, so a bump PR would change nothing until someone rebuilds it.
+  Its kubectl follows `KIND_NODE_IMAGE`'s Kubernetes minor.
+- **`OOM_REPORTER_VERSION`** in [`scripts/dogfood/lib/oom-reporter.sh`](../../scripts/dogfood/lib/oom-reporter.sh): this project's own release, moved after the release it names is published.
+- **`MANIFEST_K8S_VERSION`** in [`scripts/manifest/manifest-validate.sh`](../../scripts/manifest/manifest-validate.sh): the oldest Kubernetes version the charts support, so it moves with their `kubeVersion` floor.

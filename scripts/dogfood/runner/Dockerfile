@@ -1,7 +1,6 @@
 # syntax=docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
-# ^ BuildKit frontend pinned by digest. Dependabot's docker ecosystem does not
-#   bump syntax directives, so re-pin manually when bumping the 1.7 tag:
-#     docker buildx imagetools inspect docker/dockerfile:1.7
+# ^ BuildKit frontend pinned by digest; updatecli.d/dockerfile-frontend.yaml
+#   bumps it, because Dependabot does not read syntax directives.
 #
 # Build-capable dogfood runner image (Q239). This is NOT a released, signed
 # artifact — it is a dev convenience that lets the GKE dogfood run THIS repo's
