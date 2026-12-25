@@ -133,7 +133,7 @@
           <div class="md-banner__inner md-grid md-typeset">
             
             <strong>v2.1.0 is here.</strong>
-      A new oom-reporter chart names the memory limit that killed a runner, and an out-of-memory retry re-runs the killed job alone.
+      <a href="https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.1.0">Read the release notes.</a>
           </div>
           
         </aside>
@@ -6416,8 +6416,9 @@ The AGC never adds one, but a mutating webhook can: a service-mesh sidecar injec
 In a tenant namespace where one does, the AGC's worker pods are refused after the upgrade and jobs stop being picked up; the AGC logs the refusal, which begins <code>a gateway AGC service account may not create a pod that projects a ServiceAccount token</code>.</p>
 <p>A namespace opted out of the mesh, as <a href="../service-mesh-coexistence/#the-one-label-answer">Running GAG Alongside a Service Mesh</a> recommends, needs nothing.
 For a meshed tenant namespace, set the value in the upgrade:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>helm<span class="w"> </span>upgrade<span class="w"> </span>actions-gateway<span class="w"> </span>&lt;chart&gt;<span class="w"> </span>--reuse-values<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="w">  </span>--set<span class="w"> </span>admissionPolicy.agcWorkloadGuard.allowProjectedTokens<span class="o">=</span><span class="nb">true</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>helm<span class="w"> </span>upgrade<span class="w"> </span>actions-gateway<span class="w"> </span>&lt;chart&gt;<span class="w"> </span>--namespace<span class="w"> </span>gmc-system<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="w">  </span>--reset-then-reuse-values<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="w">  </span>--set<span class="w"> </span>admissionPolicy.agcWorkloadGuard.allowProjectedTokens<span class="o">=</span><span class="nb">true</span>
 </code></pre></div>
 <p>The setting applies to every gateway in the cluster, and it reopens a route the policy otherwise closes: a compromised GMC can then reach the token of any tenant ServiceAccount whose name ends in <code>-worker</code>.
 Check for those with the command in <a href="#action-required-if-a-serviceaccount-of-your-own-ends-in--agc-its-pod-and-secret-writes-are-now-confined">the next note</a>.</p>

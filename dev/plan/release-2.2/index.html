@@ -129,7 +129,7 @@
           <div class="md-banner__inner md-grid md-typeset">
             
             <strong>v2.1.0 is here.</strong>
-      A new oom-reporter chart names the memory limit that killed a runner, and an out-of-memory retry re-runs the killed job alone.
+      <a href="https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.1.0">Read the release notes.</a>
           </div>
           
         </aside>
@@ -2801,6 +2801,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#pre-flight" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pre-flight
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#why-the-gating-rows-gate" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3107,10 +3118,83 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 <td>-</td>
 <td>RC validated on dogfood</td>
 <td>gates</td>
-<td>🔲 no candidate cut</td>
+<td>✅ <code>v2.2.0-rc.1</code>, tagged 2026-12-22 at <code>ca9faf014</code>, passed all six legs on 2026-12-23 (run 51185623209)</td>
 </tr>
 </tbody>
 </table>
+<h2 id="pre-flight">Pre-flight<a class="headerlink" href="#pre-flight" title="Permanent link">&para;</a></h2>
+<p>Every verdict below was measured at <code>ca9faf014</code>, <code>main</code>'s tip after #2629 merged, on 2026-12-22, for <code>v2.2.0-rc.1</code>, except where a row names another commit.</p>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Version</td>
+<td><code>scripts/release/semver-floor.sh v2.1.0</code> at <code>401a7513c</code>: floor <code>MINOR</code>; 21 commits touch the released surface. The two commits after it, #2627 and #2629, touch none of it.</td>
+</tr>
+<tr>
+<td><code>main</code> green</td>
+<td><code>scripts/release/check-gates-green.sh</code>: 0 gates not green. <code>unit-test</code>, <code>license-notices</code> and <code>manifest-validate</code> ran on <code>ca9faf014</code>, and so did the scan the next row names. The other released-surface lanes ran in full on <code>401a7513c</code>, except <code>e2e-calico</code>, on <code>fcb7c9d7a</code>; <code>check-artifact-unchanged.sh</code> finds nothing on the released surface changed since the first, and its lane-scoped form nothing in the Calico lane's filter since the second.</td>
+</tr>
+<tr>
+<td>Vulnerability policy</td>
+<td><code>scripts/release/check-vuln-policy.sh</code> passes on scan run 51181230359 of 2026-12-22 22:01 UTC. Eight CVEs in the Docker plugins of <code>build-runner</code> and <code>cache-runner</code> are excused until 2027-01-03, and the <code>worker</code>, <code>build-runner</code> and <code>cache-runner</code> images carry 44, 51 and 51 inherited findings.</td>
+</tr>
+<tr>
+<td>Local gate</td>
+<td><code>make check</code> exit 0 on <code>ca9faf014</code>, with no failure line in its output.</td>
+</tr>
+<tr>
+<td>Gating rows</td>
+<td>No open row carries <code>2.2-gate</code>.</td>
+</tr>
+<tr>
+<td>Gate premises</td>
+<td><code>scripts/release/semver-floor.sh v2.1.0</code> at <code>401a7513c</code> on 2026-12-22. No gating row is left open, so no row's reason can be falsified by the window.</td>
+</tr>
+<tr>
+<td>API surface</td>
+<td><code>scripts/release/api-surface-since.sh v2.1.0</code> at <code>401a7513c</code>: no field, enum or default changed; three Event reasons, one metric, the reporter's flag aliases and five chart values are new. No rename was called for.</td>
+</tr>
+<tr>
+<td>Chart READMEs</td>
+<td>Every top-level key of the three <code>values.yaml</code> files is documented in its chart's README.</td>
+</tr>
+<tr>
+<td>Notes</td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/docs/releases/v2.2.0.md">Drafted</a> and interrogated: no defect in the product or the charts. The upgrade guide's command for meshed clusters used <code>--reuse-values</code>, which that page says not to use, and is corrected.</td>
+</tr>
+<tr>
+<td>Operator caveats</td>
+<td><code>scripts/release/operator-caveats-since.sh v2.1.0</code>: each new section of <code>upgrade.md</code> was read into the notes.</td>
+</tr>
+<tr>
+<td>Marketing</td>
+<td><code>features.md</code> said a disrupted job has its run re-run; it now says the job is re-run alone. <code>scripts/docs/check-comparison-stamps.sh --report</code>: 26 stamped verdicts, none unverified.</td>
+</tr>
+<tr>
+<td>Roadmap</td>
+<td><code>make roadmap-check</code> passes.</td>
+</tr>
+<tr>
+<td>Announce bar</td>
+<td>The highlight names <code>v2.2.0</code>.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The candidate's dogfood run passed.</strong> Run 51185623209 finished on 2026-12-23 at 10:23 UTC, and its evidence artifact names <code>ca9faf0147a8567f56350e7774e6c7e77f77f60b</code> and the legs kata, crd-smoke, soak, storage, dind and dragonfly.
+Its three end-to-end runs, 51291674569, 51297640800 and 51301692842, ran on that commit and report no failed test.
+The storage leg found every CRD already at <code>v2</code>, so it shows no migration.
+Each Dragonfly network reading came back as expected, and the cluster was at rest when read on 2026-12-25 at 00:05 UTC.</p>
+<p><strong>The oom-reporter's new default was checked apart from the gate.</strong> Dogfood's oom-reporter is pinned to a released chart, so the gate does not exercise the <code>system-node-critical</code> default, and GKE refuses that class in a namespace without a quota for it.
+On 2026-12-25 at 00:13 UTC, <code>ops.sh oom-reporter-install</code> upgraded dogfood from chart 2.1.0 to 2.2.0-rc.1 with one <code>default-pool</code> node up.
+The agent pod ran both containers at <code>system-node-critical</code> (priority 2000001000) and began sampling, and the chart's quota counted it.
+Chart 2.1.0 was then put back and the pool returned to zero.
+Neither preemption on a full node nor GKE's refusal without the quota was tested.</p>
 <h2 id="why-the-gating-rows-gate">Why the gating rows gate<a class="headerlink" href="#why-the-gating-rows-gate" title="Permanent link">&para;</a></h2>
 <h3 id="q1429-and-q1398">Q1429 and Q1398<a class="headerlink" href="#q1429-and-q1398" title="Permanent link">&para;</a></h3>
 <p>These are the two limits <code>v2.1.0</code> states on the boundary (Q1434, Q1465), and closing them is the headline.
