@@ -33,7 +33,17 @@ wait
 STUB
 chmod +x "$WORK/hang"
 
-alive() { if kill -0 "$1" 2>/dev/null; then echo yes; else echo no; fi; }
+# SIGKILL lands after kill(2) returns, and a zombie still answers kill -0.
+alive() {
+	for _ in {1..50}; do
+		[[ "$(ps -o stat= -p "$1" || true)" =~ ^[^Z] ]] || {
+			echo no
+			return
+		}
+		sleep 0.1
+	done
+	echo yes
+}
 
 rc=0
 run_bounded 30 bash -c 'exit 7' || rc=$?
