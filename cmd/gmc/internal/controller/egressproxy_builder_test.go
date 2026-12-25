@@ -199,7 +199,7 @@ func TestBuildEgressProxyServiceHPAPDB(t *testing.T) {
 	require.NotNil(t, hpa.Spec.Metrics[0].Resource.Target.AverageUtilization)
 	assert.Equal(t, int32(55), *hpa.Spec.Metrics[0].Resource.Target.AverageUtilization)
 
-	pdb := buildEgressProxyPDB(ep)
+	pdb := buildEgressProxyPDB(ep, 3)
 	assert.Equal(t, "shared-proxy", pdb.Name)
 	require.NotNil(t, pdb.Spec.MinAvailable)
 	assert.Equal(t, int32(1), pdb.Spec.MinAvailable.IntVal)

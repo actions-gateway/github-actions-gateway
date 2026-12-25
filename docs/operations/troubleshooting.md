@@ -123,6 +123,7 @@ The recommended `app.kubernetes.io/name` label is `actions-gateway-controller` o
 - [Worker HTTPS_PROXY Returns connection refused During Proxy Rollout](#worker-https_proxy-returns-connection-refused-during-proxy-rollout)
 - [Prometheus Not Scraping Proxy or AGC Metrics](#prometheus-not-scraping-proxy-or-agc-metrics)
 - [Proxy Replica Stuck Pending After Enabling HA Defaults](#proxy-replica-stuck-pending-after-enabling-ha-defaults)
+- [Node Drain and a One-Replica Proxy Pool](#node-drain-and-a-one-replica-proxy-pool)
 - [Proxy Pool Never Scales Out](#proxy-pool-never-scales-out)
 
 ## How to Validate a Fresh Deployment
@@ -5089,6 +5090,30 @@ On a single-node dev/kind cluster (e.g.
 
 - Production: ensure the cluster has at least `spec.minReplicas` schedulable nodes for the proxy pods (the default kind config ships two workers).
 - Single-node dev clusters: set `spec.minReplicas: 1` on the `EgressProxy` to run a single proxy replica.
+  Its egress then stops whenever [that replica's node is drained](#node-drain-and-a-one-replica-proxy-pool).
+
+---
+
+## Node Drain and a One-Replica Proxy Pool
+
+**Symptom, through `v2.2.0`.** `kubectl drain` or a managed node upgrade never finishes, repeating `Cannot evict pod as it would violate the pod's disruption budget` for a `<proxy>-proxy` pod.
+`kubectl get pdb -n <namespace> <proxy>-proxy` shows `ALLOWED DISRUPTIONS` at `0`.
+
+**Symptom, on later releases.** The drain finishes, and the tenant's GitHub traffic through that pool fails until the replacement pod is ready.
+Tunnels open on the evicted pod get up to 45 seconds to finish.
+
+**Cause.** The pool is running one replica, because `spec.minReplicas` is `1` or your own autoscaler scaled it there.
+Its PodDisruptionBudget used to require one available pod at every size, which leaves nothing to evict from a pool of one.
+It now requires that only while the pool has two or more replicas, and allows a lone replica to go (`maxUnavailable: 1`).
+
+**Resolution.**
+
+- To drain without losing egress, run two replicas on two nodes: set `spec.minReplicas: 2`, wait for both to be ready, then drain.
+- On `v2.2.0` and earlier, if an egress gap is acceptable, delete the pod the drain is waiting on: `kubectl delete pod -n <namespace> <pod>`.
+  A plain delete does not consult the budget.
+
+A pool of two or more still blocks a drain while only one of its replicas is ready, which is the budget doing its job.
+If that lasts, a replica is probably stuck [`Pending`](#proxy-replica-stuck-pending-after-enabling-ha-defaults).
 
 ---
 

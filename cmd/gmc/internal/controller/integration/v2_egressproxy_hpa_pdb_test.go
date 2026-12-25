@@ -9,8 +9,10 @@ import (
 
 	v2 "github.com/actions-gateway/github-actions-gateway/api/v2"
 	"github.com/stretchr/testify/require"
+	appsv1 "k8s.io/api/apps/v1"
 	autoscalingv2 "k8s.io/api/autoscaling/v2"
 	policyv1 "k8s.io/api/policy/v1"
+	"k8s.io/apimachinery/pkg/api/equality"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/intstr"
 )
@@ -79,4 +81,45 @@ func TestV2_EgressProxy_PDBDriftIsPatchedBack(t *testing.T) {
 		return k8sClient.Update(ctx, &pdb) == nil
 	}, 5*time.Second, 50*time.Millisecond, "drift the PDB out of band")
 	require.Eventually(t, minAvailable(1), 15*time.Second, 100*time.Millisecond, "the reconciler should patch the PDB back")
+}
+
+// TestV2_EgressProxy_PDBFollowsThePoolSize: minAvailable 1 on a pool of one allows no
+// eviction, which hangs a node drain, so the budget changes shape with the live size.
+func TestV2_EgressProxy_PDBFollowsThePoolSize(t *testing.T) {
+	const ns = "v2-ep-pdb-size"
+	createNamespace(t, ns)
+	ep := newV2EgressProxyObject(egressProxyName, ns)
+	ep.Spec.MinReplicas = ptr32(1)
+	require.NoError(t, k8sClient.Create(ctx, ep))
+	t.Cleanup(func() { _ = k8sClient.Delete(context.Background(), ep) })
+	startEgressProxyReconciler(t, nil)
+
+	key := types.NamespacedName{Namespace: ns, Name: proxyChildName(egressProxyName)}
+	one := intstr.FromInt32(1)
+	requireBudget := func(minAvailable, maxUnavailable *intstr.IntOrString, msg string) {
+		t.Helper()
+		require.Eventually(t, func() bool {
+			var pdb policyv1.PodDisruptionBudget
+			return k8sClient.Get(ctx, key, &pdb) == nil &&
+				equality.Semantic.DeepEqual(pdb.Spec.MinAvailable, minAvailable) &&
+				equality.Semantic.DeepEqual(pdb.Spec.MaxUnavailable, maxUnavailable)
+		}, 15*time.Second, 100*time.Millisecond, msg)
+	}
+	scale := func(n int32) {
+		t.Helper()
+		require.Eventually(t, func() bool {
+			var dep appsv1.Deployment
+			if k8sClient.Get(ctx, key, &dep) != nil {
+				return false
+			}
+			dep.Spec.Replicas = &n
+			return k8sClient.Update(ctx, &dep) == nil
+		}, 5*time.Second, 50*time.Millisecond, "scale the pool to %d", n)
+	}
+
+	requireBudget(nil, &one, "a lone proxy should be evictable")
+	scale(3)
+	requireBudget(&one, nil, "a pool of three should keep one available")
+	scale(1)
+	requireBudget(nil, &one, "a pool scaled back to one should be evictable again")
 }

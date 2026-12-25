@@ -208,7 +208,11 @@ func (r *EgressProxyReconciler) reconcileResources(ctx context.Context, ep *gmcv
 	if err := r.reconcileHPA(ctx, ep); err != nil {
 		return &provisioningError{step: "reconcile proxy HPA", err: err}
 	}
-	if err := r.applyPDB(ctx, ep, buildEgressProxyPDB(ep)); err != nil {
+	replicas, err := r.poolReplicas(ctx, ep)
+	if err != nil {
+		return &provisioningError{step: "read proxy pool size", err: err}
+	}
+	if err := r.applyPDB(ctx, ep, buildEgressProxyPDB(ep, replicas)); err != nil {
 		return &provisioningError{step: "apply proxy PDB", err: err}
 	}
 	if err := r.reconcileFQDNPolicy(ctx, ep, gitHubHosts); err != nil {
@@ -541,6 +545,21 @@ func (r *EgressProxyReconciler) applyHPA(ctx context.Context, ep *gmcv2.EgressPr
 		obj.Spec = desired.Spec
 		return nil
 	})
+}
+
+// poolReplicas returns the replica count the pool's autoscaler last set, or the floor
+// while the Deployment is not in the cache yet. A stale count is corrected by the
+// reconcile the Deployment watch queues.
+func (r *EgressProxyReconciler) poolReplicas(ctx context.Context, ep *gmcv2.EgressProxy) (int32, error) {
+	var dep appsv1.Deployment
+	err := r.Get(ctx, types.NamespacedName{Namespace: ep.Namespace, Name: proxyResourceName(ep)}, &dep)
+	if client.IgnoreNotFound(err) != nil {
+		return 0, err
+	}
+	if err != nil || dep.Spec.Replicas == nil {
+		return egressProxyMinReplicas(ep), nil
+	}
+	return *dep.Spec.Replicas, nil
 }
 
 func (r *EgressProxyReconciler) applyPDB(ctx context.Context, ep *gmcv2.EgressProxy, desired *policyv1.PodDisruptionBudget) error {

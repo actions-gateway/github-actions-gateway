@@ -18,6 +18,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Before upgrading to v2.0.0: no v1alpha1 object is left](#before-upgrading-to-v200-no-v1alpha1-object-is-left)
   - [Before upgrading to v2.0.0: every tenant namespace carries the actions-gateway.com labels](#before-upgrading-to-v200-every-tenant-namespace-carries-the-actions-gatewaycom-labels)
 - [Migration Notes](#migration-notes)
+  - [Non-breaking: a one-replica egress proxy no longer blocks a node drain](#non-breaking-a-one-replica-egress-proxy-no-longer-blocks-a-node-drain)
   - [Action required if an action or script needs Node 20: the default worker image no longer bundles it](#action-required-if-an-action-or-script-needs-node-20-the-default-worker-image-no-longer-bundles-it)
   - [Action required if a stored gateway sets `insecure: true` with an `https://` tracing endpoint: it now exports over TLS](#action-required-if-a-stored-gateway-sets-insecure-true-with-an-https-tracing-endpoint-it-now-exports-over-tls)
   - [Non-breaking: `maxEvictionRetries: 0` no longer force-cancels the run of a worker that never started](#non-breaking-maxevictionretries-0-no-longer-force-cancels-the-run-of-a-worker-that-never-started)
@@ -310,6 +311,17 @@ Also check the release notes for the new version before upgrading, particularly:
 ## Migration Notes
 
 Each note is written as of its release, so one older than `v2.0.0` can name a version or a kind that has since been removed.
+
+### Non-breaking: a one-replica egress proxy no longer blocks a node drain
+
+**Who is affected:** tenants whose `EgressProxy` runs one replica, by `spec.minReplicas: 1` or through their own autoscaler.
+
+**What changed.** The pool's PodDisruptionBudget required one available pod at every size, so a node holding the only proxy could never be drained.
+A pool of one now gets `maxUnavailable: 1` instead, and the drain evicts it.
+A pool of two or more keeps `minAvailable: 1`.
+
+**What you see.** Node drains and upgrades finish, and the tenant has no egress through that pool until the replacement pod is ready.
+If that gap matters, set `spec.minReplicas: 2`.
 
 ### Action required if an action or script needs Node 20: the default worker image no longer bundles it
 
