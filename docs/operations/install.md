@@ -292,12 +292,13 @@ Measured with one gateway, one `EgressProxy` and 29 unrelated objects per namesp
 
 | Unrelated namespaces | `v2.2.0` and earlier | The same at the default `128Mi` limit | Later releases |
 |---|---|---|---|
-| 0 | 49 MiB | runs | 39 MiB |
-| 300 | 104 MiB | runs, with the limit nearly reached | 49 MiB |
-| 500 | 149 MiB | killed in one run, stalled for minutes in the other | 53 MiB |
-| 1000 | 250 MiB | killed | 45 MiB |
+| 0 | 49 MiB | runs | 28 to 45 MiB |
+| 300 | 104 MiB | runs, with the limit nearly reached | 25 to 49 MiB |
+| 500 | 149 MiB | killed in one run, stalled for minutes in the other | 27 to 53 MiB |
+| 1000 | 250 MiB | killed | 36 to 52 MiB |
 
-The MiB figures are memory the kernel cannot reclaim, read about 15 seconds after start with a 1 GiB limit, and vary by about 10 MiB between runs.
+The MiB figures are memory the kernel cannot reclaim, read about 15 seconds after start.
+The `v2.2.0` MiB figures are one run with a 1 GiB limit; the later releases' are the range over four or five runs.
 Before upgrading such a cluster, raise `resources.limits.memory` to `512Mi`; after the upgrade the default fits again.
 
 The measurement used one tenant.
