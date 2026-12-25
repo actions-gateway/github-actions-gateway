@@ -3248,10 +3248,23 @@ A conflict outranks it, since the rebase a <code>conflict</code> asks for moves 
 A head that is not a whole object name is a reading not taken, so it arms nothing and fires nothing rather than being compared.
 The wake prints both object names in full, because <code>gh run list --commit</code> matches the whole name and returns an empty list at exit 0 for a prefix, which reads as a commit nothing has run on.
 Treat the exit as a re-arm rather than as the end of the coverage.</p>
+<p><strong>Re-arm in the turn that reads the exit, then reconcile the live watches against the handed-off PRs.</strong> Every exit but <code>closed</code> leaves an open PR unwatched, and the watch says nothing after the one report.
+Measured on the 2026-11-01 run: about 15 re-arms across 11 PRs with one missed, so #2199 sat unwatched for about an hour, through #2196's merge.
+The process table holds the live set:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>pgrep<span class="w"> </span>-fl<span class="w"> </span><span class="s1">'^[^ ]+ [^ ]*pr-mergeability-watch\.py '</span>
+</code></pre></div>
+<p>Every handed-off PR that is still open needs a line naming its number; arm one where it is missing.
+The list is host-wide, so match the path as well as the number: another repository's watch for the same number covers nothing here.</p>
 <p><strong><code>dequeued</code> is the fifth, for the eviction that changes none of those fields.</strong> A PR the merge queue removes stays <code>OPEN</code> and <code>CLEAN</code>, so the watch reads the queue itself and exits when a removal newer than its first reading appears, or when a PR it saw queued has left the queue on two readings in a row.
 A removal whose reason is <code>merged</code> is the merge, and the next poll reports it as <code>closed</code>.
 The wake names GitHub's reason and the merge-group commit the PR was removed at, and suggests a re-enqueue where the cause was not the PR's own change; here that suggestion is bound by <a href="#the-merge-model">the merge model</a>, so a re-enqueue still goes through <code>pr-requeue-eligible.sh</code>.
+On the wake the dispatcher reads the merge-group run the report names, wakes the owning worker to heal and re-enqueue under that carve-out where one applies, hands the PR to the maintainer otherwise, and re-arms the watch.
 Every report now opens with a <code>head:</code> line naming the whole object name the verdict was taken at.</p>
+<p><strong>Choose <code>--timeout</code> by what the PR is waiting on.</strong> The default, 21600 s, fits a PR whose CI or queue run is still going.
+A PR handed to the maintainer waits on a person, and the default expires under it with nothing wrong: on the 2026-10-27 run eight such watches timed out over two days and were re-armed by hand about ten times.
+Arm those with <code>--interval 300 --timeout 86400</code>, and re-arm on <code>timeout</code> while the PR is open:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>scripts/agent/pr-mergeability-watch.sh<span class="w"> </span>&lt;pr&gt;<span class="w"> </span>--interval<span class="w"> </span><span class="m">300</span><span class="w"> </span>--timeout<span class="w"> </span><span class="m">86400</span>
+</code></pre></div>
 <p><strong>A <code>ready</code> names a pull request, never a revision.</strong> pr-sentinel reports the PR number and its state, so a push during the watcher's sleep redirects what the verdict is about while the event still reads correct, green and unambiguous.
 Measured 2026-08-18: a watcher launched on head <code>0d458d95</code> fired <code>ready</code> after the branch had moved to <code>2c2d14b4</code>, and nothing in the event named either SHA.
 That is <a href="../testing/#path-gated-workflows-verify-the-heavy-gates-actually-ran">the <code>--branch</code> filter's defect</a> one door over, and worse, because no flag makes it right.
@@ -3285,10 +3298,10 @@ Three of those land differently:</p>
 </ul>
 <p><strong>Keep the slash invocation</strong>, and read the <code>&lt;command-name&gt;</code> marker it records as a set — <code>{"/dispatch-worker", "/session-worker"}</code> — because sessions dispatched before the skill was renamed carry the old spelling and stay valid.</p>
 <blockquote>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>/session-worker Q664 — Opus 5. Verified 2026-08-04: the reap wait at
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>worker_lifecycle_test.go:187 times out with two pods still listed. Do NOT
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>raise the timeout; decide test-bug vs reaper-bug on evidence. Q666 is in
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>flight adding the failure dumps this needs.
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>/session-worker Q664 — Opus 5. Verified 2026-08-04: the reap wait at
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>worker_lifecycle_test.go:187 times out with two pods still listed. Do NOT
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>raise the timeout; decide test-bug vs reaper-bug on evidence. Q666 is in
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>flight adding the failure dumps this needs.
 </code></pre></div>
 </blockquote>
 <h2 id="what-selection-costs-measured-here">What selection costs, measured here<a class="headerlink" href="#what-selection-costs-measured-here" title="Permanent link">&para;</a></h2>
@@ -3349,9 +3362,9 @@ The mechanics here:</p>
 <p><strong><code>gh pr list</code> cannot see a branch pushed before its pull request exists</strong>, so a contention brief built from it reads as a closed list and is not one.
 Measured across the 2026-08-18 batch: three separate briefs cleared a file an unmerged branch was already editing, and a worker's own sweep caught each one rather than the dispatcher.
 Derive contention from the remote refs and keep the PR list as the weaker second opinion:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">for</span><span class="w"> </span>b<span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="k">$(</span>git<span class="w"> </span>branch<span class="w"> </span>-r<span class="w"> </span>--format<span class="o">=</span><span class="s1">'%(refname:short)'</span><span class="k">)</span><span class="p">;</span><span class="w"> </span><span class="k">do</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span>git<span class="w"> </span>diff<span class="w"> </span>--quiet<span class="w"> </span><span class="s2">"origin/main...</span><span class="nv">$b</span><span class="s2">"</span><span class="w"> </span>--<span class="w"> </span>&lt;path&gt;<span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">printf</span><span class="w"> </span><span class="s1">'%s\n'</span><span class="w"> </span><span class="s2">"</span><span class="nv">$b</span><span class="s2">"</span>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="k">done</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">for</span><span class="w"> </span>b<span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="k">$(</span>git<span class="w"> </span>branch<span class="w"> </span>-r<span class="w"> </span>--format<span class="o">=</span><span class="s1">'%(refname:short)'</span><span class="k">)</span><span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">    </span>git<span class="w"> </span>diff<span class="w"> </span>--quiet<span class="w"> </span><span class="s2">"origin/main...</span><span class="nv">$b</span><span class="s2">"</span><span class="w"> </span>--<span class="w"> </span>&lt;path&gt;<span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">printf</span><span class="w"> </span><span class="s1">'%s\n'</span><span class="w"> </span><span class="s2">"</span><span class="nv">$b</span><span class="s2">"</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="k">done</span>
 </code></pre></div>
 <p>Fire it at a known-contended path first: a sweep that never matched and a sweep that found nothing print the same thing.
 A branch with no merge base exits non-zero and reads as a false hit, which is what <code>origin/gh-pages</code> does here (Q934).</p>
@@ -3361,9 +3374,9 @@ Measured 2026-08-18 on this page: the sweep returned eight branches where <code>
 <p><strong>Both instruments are blind from a worker's first commit to its first push</strong>, which for a wave dispatched together is most of the run.
 The remote refs the sweep reads do not exist yet and the PR does not either, so a brief built at dispatch time clears a path a sibling is already editing and nothing reports it until the push.
 Sessions on this machine share one clone, and <code>refs/heads/</code> is shared across every worktree of it, so the local branch list sees a sibling from its first commit with no push and no network:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>git<span class="w"> </span>for-each-ref<span class="w"> </span>--sort<span class="o">=</span>-committerdate<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">    </span>--format<span class="o">=</span><span class="s1">'%(committerdate:relative)%09%(refname:short)'</span><span class="w"> </span><span class="s1">'refs/heads/claude/*'</span><span class="w"> </span><span class="p">|</span>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">  </span>head<span class="w"> </span>-20
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>git<span class="w"> </span>for-each-ref<span class="w"> </span>--sort<span class="o">=</span>-committerdate<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">    </span>--format<span class="o">=</span><span class="s1">'%(committerdate:relative)%09%(refname:short)'</span><span class="w"> </span><span class="s1">'refs/heads/claude/*'</span><span class="w"> </span><span class="p">|</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">  </span>head<span class="w"> </span>-20
 </code></pre></div>
 <p>Read each candidate's files with <code>git diff --name-only origin/main...&lt;branch&gt;</code>, and settle whether it is live with <code>gh pr list --head &lt;branch&gt; --state all</code>, one call per branch.</p>
 <p><strong>Do not drop the merged ones with <code>git merge-base --is-ancestor</code>.</strong> This repo's ruleset merges with <code>SQUASH</code>, so a merged branch's commits are orphaned and it is never an ancestor of <code>main</code>: measured 2026-09-04, 990 of 1,153 local <code>claude/*</code> branches fail that test and most of them are merged.
@@ -3380,7 +3393,7 @@ The push question is answerable only alongside the PR state, never from the ref 
 Measured 2026-09-04: <code>--state all --limit 500</code> returns exactly 500 rows reaching back to #1348 against a repository at #1848, so any branch whose PR is numbered below that reads as PR-less.
 The discriminator is per-branch, <code>gh pr list --head &lt;branch&gt; --state all</code>, which is bounded by the branch rather than by the window.</p>
 <p><strong>Take the concurrency cap from the machine</strong>, not from a constant:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>scripts/agent/local-throttle.sh<span class="w"> </span>workers
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>scripts/agent/local-throttle.sh<span class="w"> </span>workers
 </code></pre></div>
 <p>It returns the smaller of what RAM and physical cores allow, under a ceiling of 12.
 A worker costs one Claude Code session (measured 0.43 GB mean / 0.60 GB peak resident) plus a share of the gate — and the gate share is already bounded by the <a href="../testing/#resource-auto-throttle-on-gui-dev-machines">2-slot semaphore</a> however many workers exist, so each extra worker costs the session alone.
@@ -3494,9 +3507,9 @@ The local probe now runs first and the paginated timeline read stays behind the 
   When you need the <em>paths</em> rather than the verdict, take them where no driver is configured:</p>
 </li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>git<span class="w"> </span>clone<span class="w"> </span>--quiet<span class="w"> </span>--bare<span class="w"> </span>.<span class="w"> </span>/tmp/nodrv<span class="w">        </span><span class="c1"># or any clone that never ran make merge-driver</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>git<span class="w"> </span>--git-dir<span class="o">=</span>/tmp/nodrv<span class="w"> </span>fetch<span class="w"> </span>--quiet<span class="w"> </span><span class="s2">"</span><span class="k">$(</span><span class="nb">pwd</span><span class="k">)</span><span class="s2">"</span><span class="w"> </span>&lt;base_oid&gt;<span class="w"> </span>&lt;head_oid&gt;
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>git<span class="w"> </span>--git-dir<span class="o">=</span>/tmp/nodrv<span class="w"> </span>merge-tree<span class="w"> </span>--write-tree<span class="w"> </span>&lt;base_oid&gt;<span class="w"> </span>&lt;head_oid&gt;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>git<span class="w"> </span>clone<span class="w"> </span>--quiet<span class="w"> </span>--bare<span class="w"> </span>.<span class="w"> </span>/tmp/nodrv<span class="w">        </span><span class="c1"># or any clone that never ran make merge-driver</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>git<span class="w"> </span>--git-dir<span class="o">=</span>/tmp/nodrv<span class="w"> </span>fetch<span class="w"> </span>--quiet<span class="w"> </span><span class="s2">"</span><span class="k">$(</span><span class="nb">pwd</span><span class="k">)</span><span class="s2">"</span><span class="w"> </span>&lt;base_oid&gt;<span class="w"> </span>&lt;head_oid&gt;
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>git<span class="w"> </span>--git-dir<span class="o">=</span>/tmp/nodrv<span class="w"> </span>merge-tree<span class="w"> </span>--write-tree<span class="w"> </span>&lt;base_oid&gt;<span class="w"> </span>&lt;head_oid&gt;
 </code></pre></div>
 <p><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/agent/pr-requeue-eligible.py"><code>pr-requeue-eligible</code></a> used the <code>driver=false</code> form under a comment claiming to measure "what the merge queue will see".
   It did not; it measured which driver-owned files both sides touched, a superset, which is conservative for its own <code>ELIGIBLE</code> rule but a false positive every time a branch and <code>main</code> both touch <code>docs/STATUS.md</code> if read as "does this branch need a heal".
@@ -3578,9 +3591,9 @@ Two additions come from what broke here:</p>
 <p><strong>Do not arm a watch during a known-dirty window.</strong> <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/agent/pr-mergeability-watch.sh"><code>pr-mergeability-watch.sh</code></a> polls before its first sleep, so a watch armed against a PR that is already <code>DIRTY</code> fires <code>conflict</code> and exits within one <code>gh</code> call, spending the watch on a state you already knew.
 Arm it after the heal reports <code>CLEAN</code>.
 The inverse is not a symptom: an instant fire <em>after</em> a clean read means the PR went dirty in between, which is the watch working.</p>
-<p><strong>Disarm the watch once the PR is enqueued.</strong> It is correct between <code>ready</code> and the enqueue and wrong after it: it wakes on a <code>mergeStateStatus</code> transition and asks for a rebase and force-push, which a queued PR rejects (<code>GH006</code>), while dequeuing to act on the wake would revoke a merge decision.
-The watch cannot tell which side of that boundary it sits on, because the enqueue is a decision it never observes, so a wake whose only correct response is inaction invites the wrong action instead.
-Arming is a step; disarming is one too.</p>
+<p><strong>Leave the watch armed once the PR is enqueued, and do not push on its wakes.</strong> The <code>dequeued</code> exit is how an eviction is noticed.
+A <code>conflict</code> wake on a PR still in the queue asks for a push the queue rejects (<code>GH006</code>), and dequeuing to act on it would revoke a merge decision.
+A fresh watch on that PR would fire <code>conflict</code> again at once, so read <code>isInMergeQueue</code> at the next reconcile instead, and arm one when the queue has removed the PR.</p>
 <h2 id="the-no-secrets-rule">The no-secrets rule<a class="headerlink" href="#the-no-secrets-rule" title="Permanent link">&para;</a></h2>
 <p>Workers must never read, print, log, or pass any secret to a model, and the campaign must not introduce stored credentials.
 Where a task seems to need a secret (e.g. image signing), prefer the keyless/OIDC path; if that is genuinely infeasible, the worker <strong>flags it</strong> rather than introducing a key.
