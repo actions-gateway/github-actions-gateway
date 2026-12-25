@@ -4,9 +4,14 @@
 #   scripts/release/check-release-digests.sh vX.Y.Z [note.md]
 #
 # Exit 0 when every digest in the note matches the registry and is an index
-# carrying both architectures, 1 on a mismatch, 2 on a usage or registry error.
+# carrying both architectures, 1 on a mismatch, 2 on a usage error or a registry
+# read that timed out.
 # Why both are checked: docs/operations/release.md § 4. Record the published
 # digests.
+#
+# Env:
+#   REGISTRY_READ_TIMEOUT  Seconds one registry read may take (default 180). The
+#                          first timeout ends the run.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -28,6 +33,9 @@ usage() {
 VERSION="$1"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 NOTE="${2:-${REPO_ROOT}/docs/releases/${VERSION}.md}"
+# shellcheck source=scripts/lib/bounded.sh
+source "${REPO_ROOT}/scripts/lib/bounded.sh"
+REGISTRY_READ_TIMEOUT="${REGISTRY_READ_TIMEOUT:-180}"
 
 [[ -f "$NOTE" ]] || {
 	echo "check-release-digests: no release note at docs/releases/${VERSION}.md" >&2
@@ -50,18 +58,38 @@ fi
 
 echo "check-release-digests: ${VERSION} ($(printf '%s\n' "$pairs" | grep -c .) image(s) pinned in the note)"
 
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+# inspect ARGS... — `docker buildx imagetools inspect` into $work/out, bounded.
+# Returns its status, and ends the run on a timeout.
+inspect() {
+	local status=0
+	run_bounded "$REGISTRY_READ_TIMEOUT" docker buildx imagetools inspect "$@" \
+		>"$work/out" 2>"$work/err" || status=$?
+	if ((status == 124)); then
+		echo "check-release-digests: a registry read exceeded ${REGISTRY_READ_TIMEOUT}s; a hung Docker credential helper does this. Re-run after: $(docker_config_hint)" >&2
+		exit 2
+	fi
+	return "$status"
+}
+
 bad=0
 while IFS=$'\t' read -r image noted; do
 	[[ -n "$image" ]] || continue
 	ref="ghcr.io/actions-gateway/${image}:${VERSION}"
 
-	if ! raw="$(docker buildx imagetools inspect "$ref" --raw 2>/dev/null)"; then
+	if ! inspect "$ref" --raw; then
 		printf '  %-9s ERROR — cannot inspect %s\n' "$image" "$ref" >&2
 		bad=$((bad + 1))
 		continue
 	fi
 
-	live="$(docker buildx imagetools inspect "$ref" --format '{{.Manifest.Digest}}' 2>/dev/null || true)"
+	raw="$(<"$work/out")"
+	live=""
+	if inspect "$ref" --format '{{.Manifest.Digest}}'; then
+		live="$(<"$work/out")"
+	fi
 	media="$(printf '%s' "$raw" | jq -r '.mediaType // ""')"
 	arches="$(printf '%s' "$raw" |
 		jq -r '[.manifests[]? | select(.platform.os == "linux") | .platform.architecture] | sort | join(",")')"

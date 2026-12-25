@@ -63,6 +63,10 @@ while (($#)); do
 	fi
 	shift
 done
+# A stalled transfer: the first CURL_HANG_CALLS calls never return.
+if ((n <= ${CURL_HANG_CALLS:-0})); then
+	command -p sleep 120
+fi
 if ((${CURL_SUCCEED_ON:-0} > 0 && n >= CURL_SUCCEED_ON)); then
 	cp "$STUB_DIR/manifest.yaml" "$out"
 	exit 0
@@ -147,6 +151,18 @@ assert_eq 'the backfill runs before the cache is saved' 'save -o' \
 assert_eq 'image list is extracted from the fetched manifest' \
 	'quay.io/example/controller:v1.0.0 quay.io/example/webhook:v1.0.0' \
 	"$(tr '\n' ' ' < "$cold/images.txt" | sed 's/ $//')"
+
+# --- a fetch that never returns is cut off and retried -----------------------
+
+started=$SECONDS
+CURL_HANG_CALLS=1 CURL_SUCCEED_ON=2 MANIFEST_FETCH_TIMEOUT=1 run_prepull "$FIXTURE_DIR/hung"
+assert_eq 'a hung manifest fetch is retried and the retry succeeds' 0 "$run_rc"
+assert_eq 'a hung manifest fetch reaches the second attempt' 2 "$curl_calls"
+if ((SECONDS - started < 60)); then
+	pass "a hung manifest fetch is cut off at MANIFEST_FETCH_TIMEOUT ($((SECONDS - started))s)"
+else
+	fail 'a hung manifest fetch is cut off at MANIFEST_FETCH_TIMEOUT' "took $((SECONDS - started))s"
+fi
 
 # --- the schedule is exponential, jittered, and capped ----------------------
 

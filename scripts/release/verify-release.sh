@@ -28,6 +28,8 @@ REPO_ROOT="$(git rev-parse --show-toplevel)"
 cd "$REPO_ROOT"
 # shellcheck source=scripts/lib/common.sh
 source "$REPO_ROOT/scripts/lib/common.sh"
+# shellcheck source=scripts/lib/bounded.sh
+source "$REPO_ROOT/scripts/lib/bounded.sh"
 
 VERSION="${1:-}"
 if [[ -z "$VERSION" ]]; then
@@ -52,54 +54,10 @@ chart_ver="${VERSION#v}"
 COSIGN_TIMEOUT="${COSIGN_TIMEOUT:-180}"
 timed_out=0
 
-# kill_tree PID — SIGKILL PID and every process descended from it. The docker
-# CLI forwards SIGTERM to its buildx plugin and waits on it, so a TERM leaves
-# both blocked on a hung credential helper; KILL cannot be caught. The tree is
-# read before any kill, while the descendants still have PID as an ancestor.
-kill_tree() {
-	local pids
-	pids="$(ps -A -o pid= -o ppid= | awk -v root="$1" '
-		{ parent[$1] = $2 }
-		END {
-			for (p in parent) {
-				q = p
-				while (q != root && q in parent && q > 1) q = parent[q]
-				if (q == root) print p
-			}
-		}')"
-	# shellcheck disable=SC2086 # one PID per word
-	kill -KILL $pids 2>/dev/null || true
-}
-
-# bounded OUT ERR CMD... — run CMD with stdout to OUT and stderr to ERR, killing
-# its process tree after COSIGN_TIMEOUT seconds; returns CMD's status, or 124 if
-# it was killed. Files rather than $(...): a killed process's pipe would hold
-# a command substitution open until every holder exits.
-bounded() {
-	local out="$1" err="$2" pid waited=0
-	shift 2
-	"$@" >"$out" 2>"$err" &
-	pid=$!
-	# Polled in tenths of a second, so a fast check is not billed a whole one.
-	while kill -0 "$pid" 2>/dev/null; do
-		if ((waited >= COSIGN_TIMEOUT * 10)); then
-			kill_tree "$pid"
-			wait "$pid" 2>/dev/null || true
-			timed_out=1
-			return 124
-		fi
-		sleep 0.1
-		waited=$((waited + 1))
-	done
-	wait "$pid"
-}
-
 # fail_verification — print the operator's next step and exit 1.
 fail_verification() {
-	# A fresh DOCKER_CONFIG drops the credential helper, and the plugin link keeps
-	# buildx, which Docker Desktop installs only under ~/.docker/cli-plugins.
-	# shellcheck disable=SC2016 # printed for the operator to run
-	local retry='export DOCKER_CONFIG=$(mktemp -d); ln -s ~/.docker/cli-plugins "$DOCKER_CONFIG/cli-plugins"'
+	local retry
+	retry="$(docker_config_hint)"
 	if ((timed_out)); then
 		echo "a registry lookup or signature check exceeded ${COSIGN_TIMEOUT}s; a hung Docker credential helper does this, so the remaining checks were skipped" >&2
 	fi
@@ -116,11 +74,11 @@ check() {
 	# Images are signed in the v2 format. Without the flag, cosign v3 verifies the
 	# provenance referrer instead, which v3.1.6 rejects as not a signature.
 	if [[ "$sub" != verify-blob ]]; then format=(--new-bundle-format=false); fi
-	bounded /dev/null /dev/null "$COSIGN" "$sub" "${format[@]}" --certificate-identity-regexp "$id_re" \
-		--certificate-oidc-issuer "$issuer" "$@" || status=$?
+	run_bounded "$COSIGN_TIMEOUT" "$COSIGN" "$sub" "${format[@]}" --certificate-identity-regexp "$id_re" \
+		--certificate-oidc-issuer "$issuer" "$@" >/dev/null 2>&1 || status=$?
 	case "$status" in
 		0) echo OK ;;
-		124) echo TIMEOUT; fail_verification ;;
+		124) echo TIMEOUT; timed_out=1; fail_verification ;;
 		*) echo FAIL; return 1 ;;
 	esac
 }
@@ -136,9 +94,11 @@ for img in gmc agc proxy worker wrapper build-runner cache-runner oomreporter; d
 	# index lookup calls the same credential helper cosign does, so it gets the
 	# same deadline. Unknown-platform entries are attestation manifests.
 	lookup=0
-	bounded "$work/index.json" "$work/index.err" docker buildx imagetools inspect "$repo/$img:$VERSION" --raw || lookup=$?
+	run_bounded "$COSIGN_TIMEOUT" docker buildx imagetools inspect "$repo/$img:$VERSION" --raw \
+		>"$work/index.json" 2>"$work/index.err" || lookup=$?
 	if ((lookup == 124)); then
 		printf '==> %-28s %s ... TIMEOUT (resolving per-arch manifests)\n' "$img sbom" "$VERSION"
+		timed_out=1
 		fail_verification
 	fi
 	arches=""

@@ -31,6 +31,8 @@
 #   MANIFEST_FETCH_DELAY     — base seconds, doubled after each sleep (default: 5)
 #   MANIFEST_FETCH_MAX_DELAY — cap on the doubled delay, before jitter
 #                                                                   (default: 60)
+#   MANIFEST_FETCH_TIMEOUT   — seconds one fetch may take; the manifests are
+#                              well under 1 MB                      (default: 60)
 
 set -euo pipefail
 shopt -s inherit_errexit
@@ -46,6 +48,8 @@ fi
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/lib/retry.sh
 source "${script_dir}/../lib/retry.sh"
+# shellcheck source=scripts/lib/bounded.sh
+source "${script_dir}/../lib/bounded.sh"
 tar="${dir}/images.tar"
 list="${dir}/images.txt"
 saved_manifest="${dir}/manifest.yaml"
@@ -72,7 +76,7 @@ delay="${MANIFEST_FETCH_DELAY:-5}"
 max_delay="${MANIFEST_FETCH_MAX_DELAY:-60}"
 rc=0
 retry_backoff "${attempts}" "${delay}" "${max_delay}" "fetch of ${name} manifest" -- \
-  curl -fsSL -o "${manifest}" "${url}" || rc=$?
+  run_bounded "${MANIFEST_FETCH_TIMEOUT:-60}" curl -fsSL -o "${manifest}" "${url}" || rc=$?
 if (( rc != 0 )); then
   echo "failed to fetch ${name} manifest from ${url} after ${attempts} attempts" >&2
   exit "${rc}"

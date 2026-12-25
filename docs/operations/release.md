@@ -964,6 +964,12 @@ gh attestation verify oci://ghcr.io/actions-gateway/gmc:vX.Y.Z \
 The equivalent cosign command and the predicate-inspection one-liner are in [security-operations.md § Verify build provenance](security-operations.md#verify-build-provenance).
 A provenance verification failure is the same **stop-ship** signal as a `cosign verify` failure.
 
+If `gh attestation verify` prints nothing for more than two minutes, stop it and re-run under a clean Docker config, as a hung Docker credential helper has stalled it (the link keeps the `buildx` plugin):
+
+```bash
+export DOCKER_CONFIG=$(mktemp -d); ln -s ~/.docker/cli-plugins "$DOCKER_CONFIG/cli-plugins"
+```
+
 ### 4. Record the published digests
 
 `publish.yml` writes each image's immutable `ghcr.io/.../<name>@sha256:…` ref to the **run summary** (the "Record published digest" step) **and into the GitHub Release notes** (step 5).

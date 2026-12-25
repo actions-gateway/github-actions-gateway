@@ -40,7 +40,8 @@
 #   ASSUME_YES=1     Skip the wrapper's one interactive confirmation (automation).
 #   GH_RETRIES       Retries after the first attempt on every `gh` READ the gate
 #                    makes (default 5), on the jittered schedule GH_RETRY_DELAY
-#                    (5) doubles and GH_RETRY_MAX_DELAY (60) clamps.
+#                    (5) doubles and GH_RETRY_MAX_DELAY (60) clamps. One
+#                    attempt may take GH_ATTEMPT_TIMEOUT (180) seconds.
 #   GATE_EVIDENCE_FILE  Where to write the candidate's commit and each passed
 #                    leg, for validate-candidate.yml to upload. Unset locally,
 #                    so a local run writes no evidence.
@@ -55,6 +56,8 @@ REPO_ROOT="$(git rev-parse --show-toplevel)"
 source "${REPO_ROOT}/scripts/lib/common.sh"
 # shellcheck source=scripts/lib/retry.sh
 source "${REPO_ROOT}/scripts/lib/retry.sh"
+# shellcheck source=scripts/lib/bounded.sh
+source "${REPO_ROOT}/scripts/lib/bounded.sh"
 # shellcheck source=scripts/dogfood/lib/progress.sh
 source "${REPO_ROOT}/scripts/dogfood/lib/progress.sh"
 # shellcheck source=scripts/dogfood/lib/lease.sh
@@ -190,6 +193,8 @@ GATE_LEGS=()
 GH_RETRIES="${GH_RETRIES:-5}"
 GH_RETRY_DELAY="${GH_RETRY_DELAY:-5}"
 GH_RETRY_MAX_DELAY="${GH_RETRY_MAX_DELAY:-60}"
+# One attempt's bound. The calls are small reads and release assets.
+GH_ATTEMPT_TIMEOUT="${GH_ATTEMPT_TIMEOUT:-180}"
 
 # The gate's phase event stream and its rendered status object default in
 # lib/progress.sh (empty either to opt out). Exported so the e2e relay, which
@@ -228,7 +233,7 @@ USAGE
 # concurrency group, which is the collision settle_e2e_lane exists to avoid.
 gh_retry() {
 	local rc=0
-	retry_backoff "$((GH_RETRIES + 1))" "${GH_RETRY_DELAY}" "${GH_RETRY_MAX_DELAY}" "gh $*" -- gh "$@" || rc=$?
+	retry_backoff "$((GH_RETRIES + 1))" "${GH_RETRY_DELAY}" "${GH_RETRY_MAX_DELAY}" "gh $*" -- run_bounded "${GH_ATTEMPT_TIMEOUT}" gh "$@" || rc=$?
 	if ((rc != 0)); then
 		echo "error: gh $* failed after $((GH_RETRIES + 1)) attempts." >&2
 	fi

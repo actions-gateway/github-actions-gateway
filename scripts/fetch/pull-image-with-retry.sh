@@ -17,6 +17,9 @@
 #   PULL_RETRY_ATTEMPTS   — max pull attempts                       (default: 6)
 #   PULL_RETRY_DELAY      — base seconds, doubled after each sleep  (default: 5)
 #   PULL_RETRY_MAX_DELAY  — cap on the doubled delay, before jitter (default: 60)
+#   PULL_ATTEMPT_TIMEOUT  — seconds one pull may take; 600 pulls the largest
+#                           image the lanes use (the kind node, 375 MB
+#                           compressed) at 0.6 MB/s                 (default: 600)
 #   REGISTRY_MIRRORS      — <upstream>=<mirror> map; unset means pull direct
 
 set -euo pipefail
@@ -33,6 +36,8 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "${REPO_ROOT}/scripts/lib/registry-mirror.sh"
 # shellcheck source=scripts/lib/retry.sh
 source "${REPO_ROOT}/scripts/lib/retry.sh"
+# shellcheck source=scripts/lib/bounded.sh
+source "${REPO_ROOT}/scripts/lib/bounded.sh"
 
 # What is actually pulled. Identical to ${image} unless a mirror applies.
 pull_ref="$(mirror_rewrite "${image}")"
@@ -46,7 +51,7 @@ max_delay="${PULL_RETRY_MAX_DELAY:-60}"
 
 # The schedule with the defaults is 5, 10, 20, 40, 60 seconds before jitter.
 if retry_backoff "${attempts}" "${delay}" "${max_delay}" "pull of ${pull_ref}" -- \
-  docker pull "${pull_ref}"; then
+  run_bounded "${PULL_ATTEMPT_TIMEOUT:-600}" docker pull "${pull_ref}"; then
   if [[ "${pull_ref}" != "${image}" ]]; then
     # Restore the caller's own reference and remove the mirror's, so nothing
     # downstream has to know a mirror was involved.

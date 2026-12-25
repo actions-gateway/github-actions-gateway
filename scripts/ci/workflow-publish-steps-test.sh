@@ -150,6 +150,8 @@ new_sandbox() {
 	# sleeping through four backoffs.
 	cp "$REPO_ROOT/scripts/fetch/retry.sh" "$dir/scripts/fetch/retry.sh"
 	chmod +x "$dir/scripts/fetch/retry.sh"
+	mkdir -p "$dir/scripts/lib"
+	cp "$REPO_ROOT/scripts/lib/bounded.sh" "$dir/scripts/lib/bounded.sh"
 	printf '%s\n' "$dir"
 }
 

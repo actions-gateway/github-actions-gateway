@@ -27,7 +27,7 @@ main() {
 	# its exit status and trips `set -e` instead of being masked by `local`'s.
 	# --retry tolerates a transient registry.k8s.io redirector error.
 	local tags
-	tags="$(curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 "${CA_TAGS_URL}" | jq -r '.tags[]')"
+	tags="$(curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 --max-time 60 "${CA_TAGS_URL}" | jq -r '.tags[]')"
 
 	# grep -x anchors to a bare vX.Y.Z, which drops both the other minors and any
 	# pre-release or suffixed tag (v1.36.3-beta.0). An empty result is a real

@@ -158,6 +158,7 @@ jq -r '.[0].verificationResult.signature.certificate
 `gh attestation verify` **prints nothing when redirected**, so exit 0 and a silent no-op are indistinguishable.
 Read the JSON.
 The URI must end `publish.yml@refs/tags/<this tag>` and the digest must equal the target SHA.
+If it prints nothing for more than two minutes, stop it and re-run after `export DOCKER_CONFIG=$(mktemp -d); ln -s ~/.docker/cli-plugins "$DOCKER_CONFIG/cli-plugins"`: a hung Docker credential helper has stalled it.
 
 Optional and worth it: re-run one `cosign verify` against a deliberately wrong identity and require failure; a check that cannot fail proves nothing.
 

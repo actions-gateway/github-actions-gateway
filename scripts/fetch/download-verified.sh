@@ -18,6 +18,9 @@
 #                                                                   (default: 5)
 #   DOWNLOAD_RETRY_MAX_DELAY  — cap on the doubled delay, before jitter
 #                                                                  (default: 60)
+#   DOWNLOAD_ATTEMPT_TIMEOUT  — seconds one attempt may take; 180 fetches the
+#                               largest pinned asset (cosign, 148 MB) at
+#                               0.8 MB/s                           (default: 180)
 
 set -euo pipefail
 shopt -s inherit_errexit
@@ -41,6 +44,8 @@ fi
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # shellcheck source=scripts/lib/retry.sh
 source "${REPO_ROOT}/scripts/lib/retry.sh"
+# shellcheck source=scripts/lib/bounded.sh
+source "${REPO_ROOT}/scripts/lib/bounded.sh"
 
 retries="${DOWNLOAD_RETRIES:-5}"
 attempts=$((retries + 1))
@@ -67,7 +72,7 @@ echo "downloading $url"
 # The schedule with the defaults is 5, 10, 20, 40, 60 seconds before jitter.
 rc=0
 retry_backoff "$attempts" "$delay" "$max_delay" "download of $url" -- \
-	curl -fsSL -o "$tmp" "$url" || rc=$?
+	run_bounded "${DOWNLOAD_ATTEMPT_TIMEOUT:-180}" curl -fsSL -o "$tmp" "$url" || rc=$?
 if ((rc != 0)); then
 	echo "failed to download $url after $attempts attempts" >&2
 	exit "$rc"

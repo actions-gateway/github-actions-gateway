@@ -20,7 +20,7 @@ main() {
   # colon) are excluded. sort -V picks the highest; awk renders "1.<minor>.x".
   # --retry tolerates a transient raw.githubusercontent CDN error.
   local latest
-  latest="$(curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 "${url}" \
+  latest="$(curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 --max-time 60 "${url}" \
     | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+:' \
     | tr -d 'v:' \
     | sort -V \

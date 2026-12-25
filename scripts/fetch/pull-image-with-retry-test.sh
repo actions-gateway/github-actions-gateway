@@ -37,6 +37,10 @@ set -euo pipefail
 calls="$STUB_DIR/docker.calls"
 printf '%s\n' "$*" >> "$calls"
 n=$(wc -l < "$calls")
+# A hung credential helper: the first DOCKER_HANG_CALLS calls never return.
+if ((n <= ${DOCKER_HANG_CALLS:-0})); then
+	command -p sleep 120
+fi
 if (( ${DOCKER_SUCCEED_ON:-0} > 0 && n >= DOCKER_SUCCEED_ON )); then
 	exit 0
 fi
@@ -98,6 +102,18 @@ DOCKER_SUCCEED_ON=3 PULL_RETRY_ATTEMPTS=6 run_pull example.invalid/img:tag
 assert_eq 'recovery on attempt 3 exits 0' 0 "$run_rc"
 assert_eq 'recovery on attempt 3 stops pulling' 3 "$docker_calls"
 assert_eq 'recovery on attempt 3 sleeps twice' 2 "${#sleeps[@]}"
+
+# --- a pull that never returns is cut off and retried -----------------------
+
+started=$SECONDS
+DOCKER_HANG_CALLS=1 DOCKER_SUCCEED_ON=2 PULL_ATTEMPT_TIMEOUT=1 run_pull example.invalid/img:tag
+assert_eq 'a hung pull is retried and the retry succeeds' 0 "$run_rc"
+assert_eq 'a hung pull reaches the second attempt' 2 "$docker_calls"
+if ((SECONDS - started < 60)); then
+	pass "a hung pull is cut off at PULL_ATTEMPT_TIMEOUT ($((SECONDS - started))s)"
+else
+	fail 'a hung pull is cut off at PULL_ATTEMPT_TIMEOUT' "took $((SECONDS - started))s"
+fi
 
 # --- an unreachable registry fails clearly, on a bounded schedule -----------
 

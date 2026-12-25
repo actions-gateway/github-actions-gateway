@@ -93,6 +93,7 @@ Want `draft: false`, `prerelease: false`, and the full asset count.
 
 **The provenance digest is the check that discriminates.** Signatures prove who built it; only the digest proves *what* was built, and it is the one check that would have caught the stale-commit candidate while all seven signatures passed.
 `gh attestation verify` prints nothing when redirected, so read `--format json` and compare `sourceRepositoryDigest` against the tagged commit.
+If it prints nothing for more than two minutes, stop it and re-run after `export DOCKER_CONFIG=$(mktemp -d); ln -s ~/.docker/cli-plugins "$DOCKER_CONFIG/cli-plugins"`: a hung Docker credential helper has stalled it.
 
 `make_latest` is a write parameter GitHub does not echo back, so a `null` there proves nothing.
 Ask `/releases/latest` which tag it names.

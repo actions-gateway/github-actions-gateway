@@ -19,7 +19,7 @@ main() {
   # checksums.txt is one "<sha256>  <asset>" line per asset. Emit only the hash
   # field for our asset, with no trailing newline, so updatecli uses it verbatim
   # as the source value. --retry tolerates a transient releases-CDN gateway error.
-  curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 "${url}" \
+  curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 --max-time 180 "${url}" \
     | awk -v asset="${asset}" '$2 == asset { printf "%s", $1 }'
 }
 
