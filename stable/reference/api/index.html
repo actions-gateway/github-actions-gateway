@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/2.1.0/reference/api/">
+        <link rel="canonical" href="https://actions-gateway.com/2.2.0/reference/api/">
       
       
         <link rel="prev" href="../">
@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -47,7 +47,7 @@
     
       <link rel="stylesheet" href="../../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
   
@@ -61,15 +61,15 @@
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/IBMPlexSans-Bold.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/MonaspaceNeon-Medium.woff2">
   
-  <meta property="og:image" content="https://actions-gateway.com/2.1.0assets/social-preview.png">
+  <meta property="og:image" content="https://actions-gateway.com/2.2.0assets/social-preview.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://actions-gateway.com/2.1.0assets/social-preview.png">
+  <meta name="twitter:image" content="https://actions-gateway.com/2.2.0assets/social-preview.png">
   
-  <link rel="apple-touch-icon" href="https://actions-gateway.com/2.1.0assets/apple-touch-icon.png">
-  <link rel="alternate icon" href="https://actions-gateway.com/2.1.0assets/favicon.ico">
-  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/2.1.0assets/icon-512.png">
+  <link rel="apple-touch-icon" href="https://actions-gateway.com/2.2.0assets/apple-touch-icon.png">
+  <link rel="alternate icon" href="https://actions-gateway.com/2.2.0assets/favicon.ico">
+  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/2.2.0assets/icon-512.png">
   
   <script type="application/ld+json">
   {
@@ -77,14 +77,14 @@
     "@type": "SoftwareSourceCode",
     "name": "GitHub Actions Gateway",
     "description": "An Actions Runner Controller (ARC) alternative for self-hosted GitHub Actions runners on multi-tenant Kubernetes \u2014 oversubscribe a shared quota, recover evicted jobs automatically, and isolate every tenant\u0027s GitHub egress.",
-    "url": "https://actions-gateway.com/2.1.0",
+    "url": "https://actions-gateway.com/2.2.0",
     "codeRepository": "https://github.com/actions-gateway/github-actions-gateway",
     "programmingLanguage": "Go",
     "license": "https://www.apache.org/licenses/LICENSE-2.0",
     "author": {
       "@type": "Organization",
       "name": "GitHub Actions Gateway",
-      "url": "https://actions-gateway.com/2.1.0"
+      "url": "https://actions-gateway.com/2.2.0"
     }
   }
   </script>
@@ -93,8 +93,8 @@
     "@context": "https://schema.org",
     "@type": "Organization",
     "name": "GitHub Actions Gateway",
-    "url": "https://actions-gateway.com/2.1.0",
-    "logo": "https://actions-gateway.com/2.1.0assets/icon-512.png",
+    "url": "https://actions-gateway.com/2.2.0",
+    "logo": "https://actions-gateway.com/2.2.0assets/icon-512.png",
     "sameAs": ["https://github.com/actions-gateway/github-actions-gateway"]
   }
   </script>
@@ -130,8 +130,8 @@
         <aside class="md-banner">
           <div class="md-banner__inner md-grid md-typeset">
             
-            <strong>v2.1.0 is here.</strong>
-      A new oom-reporter chart names the memory limit that killed a runner, and an out-of-memory retry re-runs the killed job alone.
+            <strong>v2.2.0 is here.</strong>
+      A job lost to an eviction, preemption or drain is re-run alone, and a job that failed on its own stays failed.
           </div>
           
         </aside>
@@ -143,7 +143,7 @@
           <aside class="md-banner md-banner--warning">
             <div class="md-banner__inner md-grid md-typeset">
               You're not viewing the latest release.
-  <a href="https://actions-gateway.com/2.1.0"><strong>Go to the current docs.</strong></a>
+  <a href="https://actions-gateway.com/2.2.0"><strong>Go to the current docs.</strong></a>
 
             </div>
             <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
@@ -5206,7 +5206,7 @@ reused across many sets (docs/design/appendix-h-v2-api-decomposition.md §H.5).<
 </tr>
 <tr>
 <td><code>maxEvictionRetries</code> <em>integer</em></td>
-<td>MaxEvictionRetries controls how many times the AGC automatically re-queues a job whose worker pod was evicted. Set to 0 to disable auto-retry entirely. Defaults to 2 when omitted.<br />Honored on both acquisition tiers. On ScaleSet — the only tier this API version offers — the worker is provisioned fire-and-forget, so the eviction is detected by the owning reconciler from the worker pod rather than by a goroutine watching it. The cap counts the AGC's own re-runs of each workflow run, across every disruption cause, and is kept per RunnerSet in a ConfigMap that an AGC restart does not reset. Disruptions of one run attempt share one re-run.</td>
+<td>MaxEvictionRetries controls how many times the AGC automatically re-queues a job whose worker pod was evicted. Defaults to 2 when omitted.<br />Set to 0 to turn automatic recovery off. A disrupted job is then not re-run, and the run of a job whose worker was removed before it ran is not force-cancelled, because that would end the run's other unfinished jobs with nothing to re-run them; the job stays queued at GitHub. Each such disruption counts on actions_gateway_eviction_rerun_withheld_total with reason retries_disabled, and none counts as an exhausted budget.<br />Honored on both acquisition tiers. On ScaleSet — the only tier this API version offers — the worker is provisioned fire-and-forget, so the eviction is detected by the owning reconciler from the worker pod rather than by a goroutine watching it. The cap counts the AGC's own re-runs of each workflow run, across every disruption cause, and is kept per RunnerSet in a ConfigMap that an AGC restart does not reset. Disruptions of one run attempt share one re-run.</td>
 <td></td>
 <td>Maximum: 10<br />Minimum: 0<br />Optional: {}</td>
 </tr>
@@ -5559,13 +5559,13 @@ the collector at the network layer instead. See docs/operations/observability.md
 <tbody>
 <tr>
 <td><code>endpoint</code> <em>string</em></td>
-<td>Endpoint is the OTLP/gRPC collector address. Setting it enables tracing on the AGC; leaving it empty keeps tracing off. Maps to OTEL_EXPORTER_OTLP_TRACES_ENDPOINT.<br />A value the exporter cannot parse as a URL is rejected, because the exporter ignores it and sends spans to 127.0.0.1:4317 with no error (otlptracegrpc v1.47.0). A bare IP with a port is the common case, so write https://10.0.0.5:4317. A name with a port parses and needs no scheme, and the exporter trims surrounding whitespace. A value already stored is not re-checked until it changes.</td>
+<td>Endpoint is the OTLP/gRPC collector address. Setting it enables tracing on the AGC; leaving it empty keeps tracing off. Maps to OTEL_EXPORTER_OTLP_TRACES_ENDPOINT.<br />A value the exporter cannot parse as a URL is rejected, because the exporter ignores it and sends spans to 127.0.0.1:4317 with no error (otlptracegrpc v1.48.0). A bare IP with a port is the common case, so write https://10.0.0.5:4317. A name with a port parses and needs no scheme, and the exporter trims surrounding whitespace. A value already stored is not re-checked until it changes.</td>
 <td></td>
 <td>Optional: {}</td>
 </tr>
 <tr>
 <td><code>insecure</code> <em>boolean</em></td>
-<td>Insecure disables TLS for the OTLP/gRPC connection. Defaults to false (TLS required). Maps to OTEL_EXPORTER_OTLP_TRACES_INSECURE.<br />It cannot be true with an https:// endpoint: the exporter applies it after the scheme, so the pair exports in plaintext (otlptracegrpc v1.47.0). A stored pair is not re-checked until the endpoint or this field changes.</td>
+<td>Insecure disables TLS for the OTLP/gRPC connection. Defaults to false (TLS required). Maps to OTEL_EXPORTER_OTLP_TRACES_INSECURE.<br />It cannot be true with an https:// endpoint: the pair contradicts itself, and the exporter follows the scheme and uses TLS (otlptracegrpc v1.48.0). A stored pair is not re-checked until the endpoint or this field changes.</td>
 <td></td>
 <td>Optional: {}</td>
 </tr>

@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/2.1.0/operations/observability-dashboards/">
+        <link rel="canonical" href="https://actions-gateway.com/2.2.0/operations/observability-dashboards/">
       
       
         <link rel="prev" href="../observability-alerting/">
@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -49,7 +49,7 @@
     
       <link rel="stylesheet" href="../../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
   
@@ -63,15 +63,15 @@
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/IBMPlexSans-Bold.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/MonaspaceNeon-Medium.woff2">
   
-  <meta property="og:image" content="https://actions-gateway.com/2.1.0assets/social-preview.png">
+  <meta property="og:image" content="https://actions-gateway.com/2.2.0assets/social-preview.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://actions-gateway.com/2.1.0assets/social-preview.png">
+  <meta name="twitter:image" content="https://actions-gateway.com/2.2.0assets/social-preview.png">
   
-  <link rel="apple-touch-icon" href="https://actions-gateway.com/2.1.0assets/apple-touch-icon.png">
-  <link rel="alternate icon" href="https://actions-gateway.com/2.1.0assets/favicon.ico">
-  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/2.1.0assets/icon-512.png">
+  <link rel="apple-touch-icon" href="https://actions-gateway.com/2.2.0assets/apple-touch-icon.png">
+  <link rel="alternate icon" href="https://actions-gateway.com/2.2.0assets/favicon.ico">
+  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/2.2.0assets/icon-512.png">
   
   <script type="application/ld+json">
   {
@@ -79,14 +79,14 @@
     "@type": "SoftwareSourceCode",
     "name": "GitHub Actions Gateway",
     "description": "An Actions Runner Controller (ARC) alternative for self-hosted GitHub Actions runners on multi-tenant Kubernetes \u2014 oversubscribe a shared quota, recover evicted jobs automatically, and isolate every tenant\u0027s GitHub egress.",
-    "url": "https://actions-gateway.com/2.1.0",
+    "url": "https://actions-gateway.com/2.2.0",
     "codeRepository": "https://github.com/actions-gateway/github-actions-gateway",
     "programmingLanguage": "Go",
     "license": "https://www.apache.org/licenses/LICENSE-2.0",
     "author": {
       "@type": "Organization",
       "name": "GitHub Actions Gateway",
-      "url": "https://actions-gateway.com/2.1.0"
+      "url": "https://actions-gateway.com/2.2.0"
     }
   }
   </script>
@@ -95,8 +95,8 @@
     "@context": "https://schema.org",
     "@type": "Organization",
     "name": "GitHub Actions Gateway",
-    "url": "https://actions-gateway.com/2.1.0",
-    "logo": "https://actions-gateway.com/2.1.0assets/icon-512.png",
+    "url": "https://actions-gateway.com/2.2.0",
+    "logo": "https://actions-gateway.com/2.2.0assets/icon-512.png",
     "sameAs": ["https://github.com/actions-gateway/github-actions-gateway"]
   }
   </script>
@@ -132,8 +132,8 @@
         <aside class="md-banner">
           <div class="md-banner__inner md-grid md-typeset">
             
-            <strong>v2.1.0 is here.</strong>
-      A new oom-reporter chart names the memory limit that killed a runner, and an out-of-memory retry re-runs the killed job alone.
+            <strong>v2.2.0 is here.</strong>
+      A job lost to an eviction, preemption or drain is re-run alone, and a job that failed on its own stays failed.
           </div>
           
         </aside>
@@ -145,7 +145,7 @@
           <aside class="md-banner md-banner--warning">
             <div class="md-banner__inner md-grid md-typeset">
               You're not viewing the latest release.
-  <a href="https://actions-gateway.com/2.1.0"><strong>Go to the current docs.</strong></a>
+  <a href="https://actions-gateway.com/2.2.0"><strong>Go to the current docs.</strong></a>
 
             </div>
             <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
@@ -2966,7 +2966,7 @@
 <p>Part of the <a href="../observability/">Observability</a> guide.
 The panels below query the <a href="../observability-metrics/">Metrics reference</a> and the <a href="../observability-alerting/#slo-recording-rules">SLO recording rules</a>; the scrape wiring they depend on is in <a href="../observability-metrics-access/">Accessing metrics</a>.</p>
 <blockquote>
-<p><strong>Import as code.</strong> Four reference dashboards ship under <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/deploy/monitoring/README.md"><code>deploy/monitoring/</code></a>: import them into Grafana (<strong>Dashboards → New → Import</strong>) or provision them, rather than rebuilding the panels by hand.
+<p><strong>Import as code.</strong> Four reference dashboards ship under <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/deploy/monitoring/README.md"><code>deploy/monitoring/</code></a>: import them into Grafana (<strong>Dashboards → New → Import</strong>) or provision them, rather than rebuilding the panels by hand.
 The layouts below document what each contains.</p>
 </blockquote>
 <table>
@@ -2979,22 +2979,22 @@ The layouts below document what each contains.</p>
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/deploy/monitoring/grafana-dashboard-tenant.json"><code>grafana-dashboard-tenant.json</code></a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/deploy/monitoring/grafana-dashboard-tenant.json"><code>grafana-dashboard-tenant.json</code></a></td>
 <td>a tenant's AGC + egress proxy (per-tenant mTLS)</td>
 <td>operator of one tenant's runners</td>
 </tr>
 <tr>
-<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/deploy/monitoring/grafana-dashboard-platform.json"><code>grafana-dashboard-platform.json</code></a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/deploy/monitoring/grafana-dashboard-platform.json"><code>grafana-dashboard-platform.json</code></a></td>
 <td>the GMC manager (one cluster-wide TLS scrape)</td>
 <td>Platform engineer running the GMC / the fleet</td>
 </tr>
 <tr>
-<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/deploy/monitoring/grafana-dashboard-budget.json"><code>grafana-dashboard-budget.json</code></a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/deploy/monitoring/grafana-dashboard-budget.json"><code>grafana-dashboard-budget.json</code></a></td>
 <td>a tenant's AGC (per-tenant mTLS)</td>
 <td>Budget owner paying for the fleet</td>
 </tr>
 <tr>
-<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/deploy/monitoring/grafana-dashboard-security.json"><code>grafana-dashboard-security.json</code></a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/deploy/monitoring/grafana-dashboard-security.json"><code>grafana-dashboard-security.json</code></a></td>
 <td>the per-tenant proxy and AGC scrapes, the GMC scrape, and the apiserver scrape</td>
 <td>Security / compliance reviewer asking for evidence</td>
 </tr>
@@ -3005,7 +3005,7 @@ The layouts below document what each contains.</p>
 A budget owner is asking what each tenant consumed and what it cost, which is one metric read across every namespace at once, not the health of any one of them.</p>
 <p>The <strong>security</strong> dashboard splits the same way and reads all three scrapes, because the evidence a reviewer asks for is spread across them: egress is on the proxy scrape, the condition gauges and webhook counters on the GMC's, and the admission-policy verdicts on the apiserver's.</p>
 <blockquote>
-<p>The screenshots below are rendered against a real Prometheus with synthetic data by the reproducible harness in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/deploy/monitoring/preview/README.md"><code>deploy/monitoring/preview/</code></a>; regenerate them there whenever a dashboard changes.</p>
+<p>The screenshots below are rendered against a real Prometheus with synthetic data by the reproducible harness in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/deploy/monitoring/preview/README.md"><code>deploy/monitoring/preview/</code></a>; regenerate them there whenever a dashboard changes.</p>
 </blockquote>
 <h2 id="tenant-dashboard">Tenant dashboard<a class="headerlink" href="#tenant-dashboard" title="Permanent link">&para;</a></h2>
 <p><img alt="The per-tenant Grafana dashboard rendered against a live Prometheus: gateway-health, pod-creation-latency SLO, job-throughput, job-acquisition, tenant-health-conditions, egress-proxy, kube-state-metrics proxy/quota, and reliability-signal rows." src="../../assets/grafana-dashboard-tenant.png" /></p>
@@ -3583,8 +3583,8 @@ Filtered by <code>$namespace</code>.
 It reads three scrapes, and each row says which: egress and the abuse counters come from the per-tenant proxy and AGC scrapes, the condition gauges and webhook counters from the GMC scrape, and the admission-policy verdicts from the apiserver scrape, which <code>kube-prometheus-stack</code> collects by default and a hand-built Prometheus may not.</p>
 <p><strong>It is keyed on the pool, not the consumer, and says so on the page.</strong> <code>namespace</code> on every proxy series is the namespace the pool runs in, stamped by the scrape target.
 On a pool no other namespace references that is the tenant; on a pool shared via <code>spec.sharing.allowedNamespaces</code> it is the pool, and no metric says which consumer opened a tunnel.
-Attributing a connection to a tenant and a job is the <a href="../observability-logging/#attributing-a-record-to-a-tenant-and-a-job">audit-record join</a> of two log streams, and no panel here reads them, so the dashboard never presents a pool's traffic as a consumer's.
-Whether that join is missing is a gauge per <code>RunnerSet</code>, <code>actions_gateway_runnerset_egress_audit_unattributed</code>, <code>1</code> while either half of the pair is off for that set's workers (Q1069), and that is the series a consumer-keyed panel would have to gate on.
+Attributing a connection to a tenant and a job is the <a href="../observability-logging/#attributing-a-record-to-a-tenant-and-a-job">audit-record join</a> of two log streams, and no panel here reads them, so the dashboard never presents a pool's traffic as a consumer's.</p>
+<p>Whether that join is missing is a gauge per <code>RunnerSet</code>, <code>actions_gateway_runnerset_egress_audit_unattributed</code>, <code>1</code> while either half of the pair is off for that set's workers (Q1069), and that is the series a consumer-keyed panel would have to gate on.
 It is read off the pool the set's workers actually use, its own <code>spec.proxyRef</code> before the gateway's <code>defaultProxyRef</code>, and its <code>reason</code> label names the missing half.
 The gateway-level <code>actions_gateway_egress_audit_unattributed</code> (Q1062) reads only <code>defaultProxyRef</code>, the AGC's own pool, so it is not the one to gate worker traffic on.
 The egress-posture timeline below plots the per-set gauge; no panel reads the gateway-level one.</p>
@@ -3625,9 +3625,9 @@ A gateway can be proxied and still unattributed by job, and that is the common s
 <strong>They plot only tenants that turned on at least one half.</strong> <code>EgressAuditDisabled</code> and <code>DirectEgress</code> are the only reasons for a set whose tenant turned neither half on, and the query drops them, so a red band is a tenant that turned on one half and is missing the other, and the series' <code>reason</code> label, or the set's <code>EgressAuditUnattributed</code> condition, names the half to fix (<a href="../tenant-onboarding/#per-pool-egress-audit-record">what to set for each</a>).
 The legend leaves the reason out: a label that long clips in the state timeline's label column.
 A tenant that never opted in has no row rather than a permanently red one, which would otherwise light most of a fleet and teach the eye to discount the three neighbours where a <code>1</code> is a fault.
-How many tenants have opted in is not on this dashboard.
-A green row says the pair is configured, not that a pipeline runs the join, and a set whose references have not resolved has no row at all.
-It can also outlive its pool: a set whose <code>EgressProxy</code> is deleted keeps its last reading rather than turning red (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/queue/Q1079.md">Q1079</a>).</p>
+How many tenants have opted in is not on this dashboard.</p>
+<p>A green row says the pair is configured, not that a pipeline runs the join, and a set whose references have not resolved has no row at all.
+It can also outlive its pool: a set whose <code>EgressProxy</code> is deleted keeps its last reading rather than turning red (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/queue/Q1079.md">Q1079</a>).</p>
 <p><strong>Row 2: Admission Decisions</strong></p>
 <table>
 <thead>
@@ -3640,7 +3640,7 @@ It can also outlive its pool: a set whose <code>EgressProxy</code> is deleted ke
 <tbody>
 <tr>
 <td>Admission-policy verdicts/s by policy</td>
-<td><code>sum by (policy, enforcement_action) (rate(apiserver_validating_admission_policy_check_total{policy=~".*-(namespace-psa-guard|namespace-security-profile-guard|priorityclass-allowlist-guard|tenant-resource-guard)"}[5m]))</code></td>
+<td><code>sum by (policy, enforcement_action) (rate(apiserver_validating_admission_policy_check_total{policy=~".*-(namespace-psa-guard|namespace-security-profile-guard|priorityclass-allowlist-guard|tenant-resource-guard|agc-workload-guard)"}[5m]))</code></td>
 <td>Time series, split by the action the binding took: <code>deny</code> rejected the write, <code>audit</code> and <code>warn</code> let a failed validation through, and <code>allow</code> is an evaluation error (<code>error_type</code> of <code>compile_error</code>, <code>invalid_error</code>, or <code>out_of_budget</code>) admitted under <code>failurePolicy: Ignore</code>. The apiserver never increments the counter for a validation that simply passed, so the series is what the policies refused or could not evaluate, not a request count. Values read from <code>kubernetes/kubernetes</code> at <code>release-1.36</code> on 2026-09-07. The policy name is matched on its suffix because the chart prefixes it with the release's <code>namePrefix</code>. Apiserver scrape</td>
 </tr>
 <tr>

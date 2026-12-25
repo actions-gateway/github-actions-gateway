@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/2.1.0/operations/cost-attribution/">
+        <link rel="canonical" href="https://actions-gateway.com/2.2.0/operations/cost-attribution/">
       
       
         <link rel="prev" href="../observability-logging/">
@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -49,7 +49,7 @@
     
       <link rel="stylesheet" href="../../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
   
@@ -63,15 +63,15 @@
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/IBMPlexSans-Bold.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/MonaspaceNeon-Medium.woff2">
   
-  <meta property="og:image" content="https://actions-gateway.com/2.1.0assets/social-preview.png">
+  <meta property="og:image" content="https://actions-gateway.com/2.2.0assets/social-preview.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://actions-gateway.com/2.1.0assets/social-preview.png">
+  <meta name="twitter:image" content="https://actions-gateway.com/2.2.0assets/social-preview.png">
   
-  <link rel="apple-touch-icon" href="https://actions-gateway.com/2.1.0assets/apple-touch-icon.png">
-  <link rel="alternate icon" href="https://actions-gateway.com/2.1.0assets/favicon.ico">
-  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/2.1.0assets/icon-512.png">
+  <link rel="apple-touch-icon" href="https://actions-gateway.com/2.2.0assets/apple-touch-icon.png">
+  <link rel="alternate icon" href="https://actions-gateway.com/2.2.0assets/favicon.ico">
+  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/2.2.0assets/icon-512.png">
   
   <script type="application/ld+json">
   {
@@ -79,14 +79,14 @@
     "@type": "SoftwareSourceCode",
     "name": "GitHub Actions Gateway",
     "description": "An Actions Runner Controller (ARC) alternative for self-hosted GitHub Actions runners on multi-tenant Kubernetes \u2014 oversubscribe a shared quota, recover evicted jobs automatically, and isolate every tenant\u0027s GitHub egress.",
-    "url": "https://actions-gateway.com/2.1.0",
+    "url": "https://actions-gateway.com/2.2.0",
     "codeRepository": "https://github.com/actions-gateway/github-actions-gateway",
     "programmingLanguage": "Go",
     "license": "https://www.apache.org/licenses/LICENSE-2.0",
     "author": {
       "@type": "Organization",
       "name": "GitHub Actions Gateway",
-      "url": "https://actions-gateway.com/2.1.0"
+      "url": "https://actions-gateway.com/2.2.0"
     }
   }
   </script>
@@ -95,8 +95,8 @@
     "@context": "https://schema.org",
     "@type": "Organization",
     "name": "GitHub Actions Gateway",
-    "url": "https://actions-gateway.com/2.1.0",
-    "logo": "https://actions-gateway.com/2.1.0assets/icon-512.png",
+    "url": "https://actions-gateway.com/2.2.0",
+    "logo": "https://actions-gateway.com/2.2.0assets/icon-512.png",
     "sameAs": ["https://github.com/actions-gateway/github-actions-gateway"]
   }
   </script>
@@ -132,8 +132,8 @@
         <aside class="md-banner">
           <div class="md-banner__inner md-grid md-typeset">
             
-            <strong>v2.1.0 is here.</strong>
-      A new oom-reporter chart names the memory limit that killed a runner, and an out-of-memory retry re-runs the killed job alone.
+            <strong>v2.2.0 is here.</strong>
+      A job lost to an eviction, preemption or drain is re-run alone, and a job that failed on its own stays failed.
           </div>
           
         </aside>
@@ -145,7 +145,7 @@
           <aside class="md-banner md-banner--warning">
             <div class="md-banner__inner md-grid md-typeset">
               You're not viewing the latest release.
-  <a href="https://actions-gateway.com/2.1.0"><strong>Go to the current docs.</strong></a>
+  <a href="https://actions-gateway.com/2.2.0"><strong>Go to the current docs.</strong></a>
 
             </div>
             <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
@@ -3062,7 +3062,7 @@ That is the live, measured version of the idle-floor saving the calculator estim
 <a href="#how-zero-idle-compute-shows-up-in-the-reports">How zero-idle shows up</a> below shows what to look for.</p>
 <hr />
 <h2 id="the-labels-and-namespaces-to-query">The labels and namespaces to query<a class="headerlink" href="#the-labels-and-namespaces-to-query" title="Permanent link">&para;</a></h2>
-<p>These are the labels GAG actually stamps (verified against the code in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/api/apilabels/labels.go"><code>api/apilabels/labels.go</code></a> and the AGC/GMC builders).
+<p>These are the labels GAG actually stamps (verified against the code in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/api/apilabels/labels.go"><code>api/apilabels/labels.go</code></a> and the AGC/GMC builders).
 They are <strong>additive metadata</strong> — never build an allocation <em>filter you depend on for billing</em> around the controllers' functional selectors (<code>app:</code>, <code>actions-gateway/component: workload</code>); those exist for NetworkPolicy/Service wiring and may change.
 Use the <code>app.kubernetes.io/*</code> set below, which is the stable contract for tooling.</p>
 <table>
@@ -3120,8 +3120,8 @@ There is no separate proxy or worker namespace to reconcile.</p>
 <code>gpu-a100</code> vs <code>cpu-standard</code>), aggregate by <code>app.kubernetes.io/instance</code>, which carries the owning RunnerSet name.
 (GAG also sets the project-specific <code>actions-gateway.com/runner-set</code> label for <code>kubectl</code> selection — see <a href="../observability-metrics/#drilling-down-to-individual-runner-pods">observability.md</a> — but for cost queries prefer the recommended <code>instance</code> label.)</p>
 <p><strong>Re-run compute by cause.</strong> A scale-set worker built for a run GAG has re-run carries the annotation <code>actions-gateway.com/rerun-cause</code>, valued with the cause of GAG's latest re-run of that run: <code>eviction</code>, <code>preemption</code>, <code>node_shutdown</code>, <code>deletion</code>, <code>abandoned</code>, <code>vanished</code> or <code>oom</code> (Q1245).
-Its values are few, so aggregating worker cost by it is safe where your cost tool reads pod annotations; a worker with no such annotation is not part of a GAG re-run.
-The AGC records re-runs by run and not by attempt, so a worker the original attempt builds after GAG has reserved the run's re-run carries it too: a long matrix still scheduling jobs when one of them is disrupted over-counts by those jobs.
+Its values are few, so aggregating worker cost by it is safe where your cost tool reads pod annotations; a worker with no such annotation is not part of a GAG re-run.</p>
+<p>The AGC records re-runs by run and not by attempt, so a worker the original attempt builds after GAG has reserved the run's re-run carries it too: a long matrix still scheduling jobs when one of them is disrupted over-counts by those jobs.
 An <code>oom</code> re-run reserves its slot when the job is killed and then waits, up to 24 hours, for the run to conclude, so every sibling scheduled in that wait is stamped <code>oom</code>, even when the wait expires and no re-run happens.</p>
 <blockquote>
 <p><strong>Cardinality caution.</strong> Do not aggregate cost by a label whose value is per-job or per-run (there is none in the recommended set, but worker pods <em>also</em> carry per-job annotations like <code>actions-gateway.com/run-id</code>).

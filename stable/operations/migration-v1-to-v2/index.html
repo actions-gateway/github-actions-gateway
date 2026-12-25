@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/2.1.0/operations/migration-v1-to-v2/">
+        <link rel="canonical" href="https://actions-gateway.com/2.2.0/operations/migration-v1-to-v2/">
       
       
         <link rel="prev" href="../migration-from-arc/">
@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -49,7 +49,7 @@
     
       <link rel="stylesheet" href="../../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
   
@@ -63,15 +63,15 @@
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/IBMPlexSans-Bold.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/MonaspaceNeon-Medium.woff2">
   
-  <meta property="og:image" content="https://actions-gateway.com/2.1.0assets/social-preview.png">
+  <meta property="og:image" content="https://actions-gateway.com/2.2.0assets/social-preview.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://actions-gateway.com/2.1.0assets/social-preview.png">
+  <meta name="twitter:image" content="https://actions-gateway.com/2.2.0assets/social-preview.png">
   
-  <link rel="apple-touch-icon" href="https://actions-gateway.com/2.1.0assets/apple-touch-icon.png">
-  <link rel="alternate icon" href="https://actions-gateway.com/2.1.0assets/favicon.ico">
-  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/2.1.0assets/icon-512.png">
+  <link rel="apple-touch-icon" href="https://actions-gateway.com/2.2.0assets/apple-touch-icon.png">
+  <link rel="alternate icon" href="https://actions-gateway.com/2.2.0assets/favicon.ico">
+  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/2.2.0assets/icon-512.png">
   
   <script type="application/ld+json">
   {
@@ -79,14 +79,14 @@
     "@type": "SoftwareSourceCode",
     "name": "GitHub Actions Gateway",
     "description": "An Actions Runner Controller (ARC) alternative for self-hosted GitHub Actions runners on multi-tenant Kubernetes \u2014 oversubscribe a shared quota, recover evicted jobs automatically, and isolate every tenant\u0027s GitHub egress.",
-    "url": "https://actions-gateway.com/2.1.0",
+    "url": "https://actions-gateway.com/2.2.0",
     "codeRepository": "https://github.com/actions-gateway/github-actions-gateway",
     "programmingLanguage": "Go",
     "license": "https://www.apache.org/licenses/LICENSE-2.0",
     "author": {
       "@type": "Organization",
       "name": "GitHub Actions Gateway",
-      "url": "https://actions-gateway.com/2.1.0"
+      "url": "https://actions-gateway.com/2.2.0"
     }
   }
   </script>
@@ -95,8 +95,8 @@
     "@context": "https://schema.org",
     "@type": "Organization",
     "name": "GitHub Actions Gateway",
-    "url": "https://actions-gateway.com/2.1.0",
-    "logo": "https://actions-gateway.com/2.1.0assets/icon-512.png",
+    "url": "https://actions-gateway.com/2.2.0",
+    "logo": "https://actions-gateway.com/2.2.0assets/icon-512.png",
     "sameAs": ["https://github.com/actions-gateway/github-actions-gateway"]
   }
   </script>
@@ -132,8 +132,8 @@
         <aside class="md-banner">
           <div class="md-banner__inner md-grid md-typeset">
             
-            <strong>v2.1.0 is here.</strong>
-      A new oom-reporter chart names the memory limit that killed a runner, and an out-of-memory retry re-runs the killed job alone.
+            <strong>v2.2.0 is here.</strong>
+      A job lost to an eviction, preemption or drain is re-run alone, and a job that failed on its own stays failed.
           </div>
           
         </aside>
@@ -145,7 +145,7 @@
           <aside class="md-banner md-banner--warning">
             <div class="md-banner__inner md-grid md-typeset">
               You're not viewing the latest release.
-  <a href="https://actions-gateway.com/2.1.0"><strong>Go to the current docs.</strong></a>
+  <a href="https://actions-gateway.com/2.2.0"><strong>Go to the current docs.</strong></a>
 
             </div>
             <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
@@ -3373,14 +3373,16 @@ Non-privileged groups are unaffected.
 <strong>This changes what a migration touches</strong>, so it is called out in the dry-run with a warning, and there are three things to know:</p>
 <ul>
 <li><strong>It needs cluster-scoped create permission.</strong> <code>--apply</code> already requires permission to patch the tenant namespace; this adds <code>create</code> on <code>clusterrunnertemplates.actions-gateway.com</code>.</li>
-<li><strong>Deleting the tenant namespace does not reclaim it.</strong> Cluster-scoped objects have no owning namespace.
-  Every emitted template is labelled with the namespace it came from, so you can always find them again:</li>
-</ul>
+<li>
+<p><strong>Deleting the tenant namespace does not reclaim it.</strong> Cluster-scoped objects have no owning namespace.
+  Every emitted template is labelled with the namespace it came from, so you can always find them again:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>clusterrunnertemplates<span class="w"> </span>-l<span class="w"> </span>actions-gateway.com/migrated-from-namespace<span class="o">=</span>team-a
 </code></pre></div>
-<ul>
-<li><strong>Templates are not shared between tenants.</strong> The emitted name is namespace-qualified (<code>crt-&lt;namespace&gt;-&lt;hash&gt;</code>), so two tenants with a byte-identical DinD worker shape still get their own object — editing one never changes the other's worker pods.
-  Within one namespace, identical groups still collapse to a single template as usual.</li>
+</li>
+<li>
+<p><strong>Templates are not shared between tenants.</strong> The emitted name is namespace-qualified (<code>crt-&lt;namespace&gt;-&lt;hash&gt;</code>), so two tenants with a byte-identical DinD worker shape still get their own object — editing one never changes the other's worker pods.
+  Within one namespace, identical groups still collapse to a single template as usual.</p>
+</li>
 </ul>
 <p>Pod Security Admission remains the runtime enforcement backstop, exactly as it is for the namespaced kind: a privileged worker pod is only admitted in a namespace whose <code>actions-gateway.com/security-profile</code> is <code>privileged</code>, which in turn requires the platform <code>privileged-profile=allowed</code> grant the migration carries forward and never invents — held on either label domain.
 A privileged tenant therefore migrates under exactly the grant it already had.</p>
@@ -3402,15 +3404,17 @@ But the policy cannot see that, and it must not — it is the control that stops
 <li>The <strong>v2 CRDs are installed</strong> and the GMC is serving the v2 reconcilers — install the opt-in <code>actions-gateway-crds-v2</code> chart and restart the GMC if it was already running (see <a href="../../getting-started/#1-deploy-the-gmc">Getting Started — the v2 CRDs</a>).</li>
 <li><code>kubectl</code> access to the cluster with permission to read the tenant's v1 objects and (for <code>--apply</code>) create v2 objects and patch the namespace.
   A tenant with a privileged (DinD/sysbox) worker shape additionally needs <code>create</code> on cluster-scoped <code>clusterrunnertemplates.actions-gateway.com</code> — see <a href="#privileged-worker-shapes-dind-become-cluster-scoped-templates">privileged worker shapes</a>.</li>
-<li>Get the tool.
+<li>
+<p>Get the tool.
   Either <strong>download the signed release binary</strong> for your platform from the <a href="https://github.com/actions-gateway/github-actions-gateway/releases">GitHub Release</a> (<code>gag-migrate-&lt;version&gt;-&lt;os&gt;-&lt;arch&gt;</code>), or <strong>build from source</strong>: from <code>cmd/gmc</code>, <code>make build-migrate</code> (or <code>make build-migrate</code> at the repo root) — both produce <code>.build/gag-migrate</code>.
-  To verify a downloaded binary (keyless signature over the checksum manifest):</li>
-</ul>
+  To verify a downloaded binary (keyless signature over the checksum manifest):</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>cosign<span class="w"> </span>verify-blob<span class="w"> </span>--bundle<span class="w"> </span>SHA256SUMS.cosign.bundle<span class="w"> </span>SHA256SUMS<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span>--certificate-identity-regexp<span class="w"> </span><span class="s1">'https://github.com/actions-gateway/github-actions-gateway/.*'</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span>--certificate-oidc-issuer<span class="w"> </span>https://token.actions.githubusercontent.com
 <a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>sha256sum<span class="w"> </span>-c<span class="w"> </span>SHA256SUMS<span class="w">   </span><span class="c1"># then confirm your binary's checksum matches</span>
 </code></pre></div>
+</li>
+</ul>
 <h3 id="pin-the-target-cluster">Pin the target cluster<a class="headerlink" href="#pin-the-target-cluster" title="Permanent link">&para;</a></h3>
 <p><code>gag-migrate</code> talks to whatever your kubeconfig resolves to.
 <strong>Pass <code>--context</code> to pin the cluster explicitly</strong> rather than relying on the ambient current-context (a parallel session can silently repoint it):</p>
@@ -3625,13 +3629,17 @@ Before upgrading, while the 1.x controllers still run, finish the <a href="../v1
 <li><strong><code>--apply</code> fails with <code>failed calling webhook … context deadline exceeded</code>.</strong> The apiserver could not reach the GMC validating webhook.
   <code>--apply</code> already retries this for 90 seconds, so reaching this error means the webhook was down for longer than that — check the GMC deployment is <code>Running</code> with programmed endpoints (<code>kubectl -n gag-system get deploy,endpoints</code>) before re-running.
   Re-running is safe: apply is idempotent and skips whatever the aborted run already created.</li>
-<li><strong>The dry-run warns the namespace "holds no privileged-eligibility grant on either label domain".</strong> The tenant migrates to <code>securityProfile: privileged</code> but carries the grant label on neither domain, or carries it with a value other than <code>allowed</code> (the match is exact — the legacy <code>"true"</code> is <em>not</em> a grant here).
-  Apply the v2 label the warning names, as a platform administrator:</li>
-</ul>
+<li>
+<p><strong>The dry-run warns the namespace "holds no privileged-eligibility grant on either label domain".</strong> The tenant migrates to <code>securityProfile: privileged</code> but carries the grant label on neither domain, or carries it with a value other than <code>allowed</code> (the match is exact — the legacy <code>"true"</code> is <em>not</em> a grant here).
+  Apply the v2 label the warning names, as a platform administrator:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>kubectl<span class="w"> </span>label<span class="w"> </span>namespace<span class="w"> </span>team-a<span class="w"> </span>actions-gateway.com/privileged-profile<span class="o">=</span>allowed
 </code></pre></div>
-<p>The warning fires only when the grant is genuinely absent from both domains: a namespace holding it on either one is recognized, and the tool carries it forward onto the v2 domain without complaint.
-- <strong><code>gag-migrate</code> reports no namespaces.</strong> With <code>--all-namespaces</code> it only targets namespaces holding a v1 <code>ActionsGateway</code>; pass <code>--namespace</code> explicitly otherwise.</p>
+<p>The warning fires only when the grant is genuinely absent from both domains: a namespace holding it on either one is recognized, and the tool carries it forward onto the v2 domain without complaint.</p>
+</li>
+<li>
+<p><strong><code>gag-migrate</code> reports no namespaces.</strong> With <code>--all-namespaces</code> it only targets namespaces holding a v1 <code>ActionsGateway</code>; pass <code>--namespace</code> explicitly otherwise.</p>
+</li>
+</ul>
 
 
 

@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/2.1.0/why-gag/">
+        <link rel="canonical" href="https://actions-gateway.com/2.2.0/why-gag/">
       
       
         <link rel="prev" href="..">
@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/favicon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -49,7 +49,7 @@
     
       <link rel="stylesheet" href="../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
   
@@ -63,15 +63,15 @@
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../assets/fonts/IBMPlexSans-Bold.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../assets/fonts/MonaspaceNeon-Medium.woff2">
   
-  <meta property="og:image" content="https://actions-gateway.com/2.1.0assets/social-preview.png">
+  <meta property="og:image" content="https://actions-gateway.com/2.2.0assets/social-preview.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://actions-gateway.com/2.1.0assets/social-preview.png">
+  <meta name="twitter:image" content="https://actions-gateway.com/2.2.0assets/social-preview.png">
   
-  <link rel="apple-touch-icon" href="https://actions-gateway.com/2.1.0assets/apple-touch-icon.png">
-  <link rel="alternate icon" href="https://actions-gateway.com/2.1.0assets/favicon.ico">
-  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/2.1.0assets/icon-512.png">
+  <link rel="apple-touch-icon" href="https://actions-gateway.com/2.2.0assets/apple-touch-icon.png">
+  <link rel="alternate icon" href="https://actions-gateway.com/2.2.0assets/favicon.ico">
+  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/2.2.0assets/icon-512.png">
   
   <script type="application/ld+json">
   {
@@ -79,14 +79,14 @@
     "@type": "SoftwareSourceCode",
     "name": "GitHub Actions Gateway",
     "description": "An Actions Runner Controller (ARC) alternative for self-hosted GitHub Actions runners on multi-tenant Kubernetes \u2014 oversubscribe a shared quota, recover evicted jobs automatically, and isolate every tenant\u0027s GitHub egress.",
-    "url": "https://actions-gateway.com/2.1.0",
+    "url": "https://actions-gateway.com/2.2.0",
     "codeRepository": "https://github.com/actions-gateway/github-actions-gateway",
     "programmingLanguage": "Go",
     "license": "https://www.apache.org/licenses/LICENSE-2.0",
     "author": {
       "@type": "Organization",
       "name": "GitHub Actions Gateway",
-      "url": "https://actions-gateway.com/2.1.0"
+      "url": "https://actions-gateway.com/2.2.0"
     }
   }
   </script>
@@ -95,8 +95,8 @@
     "@context": "https://schema.org",
     "@type": "Organization",
     "name": "GitHub Actions Gateway",
-    "url": "https://actions-gateway.com/2.1.0",
-    "logo": "https://actions-gateway.com/2.1.0assets/icon-512.png",
+    "url": "https://actions-gateway.com/2.2.0",
+    "logo": "https://actions-gateway.com/2.2.0assets/icon-512.png",
     "sameAs": ["https://github.com/actions-gateway/github-actions-gateway"]
   }
   </script>
@@ -132,8 +132,8 @@
         <aside class="md-banner">
           <div class="md-banner__inner md-grid md-typeset">
             
-            <strong>v2.1.0 is here.</strong>
-      A new oom-reporter chart names the memory limit that killed a runner, and an out-of-memory retry re-runs the killed job alone.
+            <strong>v2.2.0 is here.</strong>
+      A job lost to an eviction, preemption or drain is re-run alone, and a job that failed on its own stays failed.
           </div>
           
         </aside>
@@ -145,7 +145,7 @@
           <aside class="md-banner md-banner--warning">
             <div class="md-banner__inner md-grid md-typeset">
               You're not viewing the latest release.
-  <a href="https://actions-gateway.com/2.1.0"><strong>Go to the current docs.</strong></a>
+  <a href="https://actions-gateway.com/2.2.0"><strong>Go to the current docs.</strong></a>
 
             </div>
             <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL(".."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
@@ -3327,8 +3327,8 @@ controller source and chart values, not the documentation. No verdict
 changed from the 0.15.0 reading. The tag is what the stamp names; the
 commit is what makes it re-checkable, since a link to a branch drifts out
 from under the claim it was cited for. Per-cell evidence, file by file, is
-in the <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/competitive-analysis-2026-08.md#per-cell-evidence-for-the-arc-column-2026-08-12">competitive analysis</a>,
-with what moved since in its <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/competitive-analysis-2026-08.md#re-check-2026-12-06-arc-0151">December re-check</a>.</p>
+in the <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/competitive-analysis-2026-08.md#per-cell-evidence-for-the-arc-column-2026-08-12">competitive analysis</a>,
+with what moved since in its <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/competitive-analysis-2026-08.md#re-check-2026-12-06-arc-0151">December re-check</a>.</p>
 <p>If you are evaluating on a later ARC than a cell names, re-check that cell
 rather than trusting it, and
 <a href="https://github.com/actions-gateway/github-actions-gateway/issues">tell us what changed</a>.</p>
@@ -3339,7 +3339,7 @@ rather than trusting it, and
      When a case is added or removed there, update this paragraph too. -->
 <p><strong>Auto-re-run fires on disruption, never on a failure alone.</strong> Eviction, preemption, a Spot node reclaimed, a drain, a node shutdown and a stray <code>kubectl delete pod</code> all come back, and so does a dead node once an admin taints it <code>out-of-service</code>.
 A job that <em>failed</em> in a run nothing disrupted and a run you <em>cancelled</em> never do, and neither does a worker evicted for exceeding its own storage limit, since a re-run gets the same limit.
-A job that failed on its own beside a disrupted one runs again with it, because GitHub re-runs a run's failed jobs together.
+A job that failed on its own beside a disrupted one stays failed: the re-run takes the disrupted job alone, unless the worker was lost while the controller was down and names no job.
 Nor do workers the reaper took, with one exception: a worker reaped while still <code>Pending</code> is re-run once capacity returns.
 <a href="../operations/troubleshooting/#which-disruptions-auto-re-run-a-job-and-which-never-do">The full boundary</a>.</p>
 <p><strong>Right-sizing is structural, not a feature race.</strong> An ephemeral pod runs one job and lives minutes, so stock Vertical Pod Autoscaler cannot size it.

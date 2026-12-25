@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/2.1.0/oom-reporter/">
+        <link rel="canonical" href="https://actions-gateway.com/2.2.0/oom-reporter/">
       
       
         <link rel="prev" href="../worker-isolation/">
@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/favicon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -49,7 +49,7 @@
     
       <link rel="stylesheet" href="../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
   
@@ -63,15 +63,15 @@
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../assets/fonts/IBMPlexSans-Bold.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../assets/fonts/MonaspaceNeon-Medium.woff2">
   
-  <meta property="og:image" content="https://actions-gateway.com/2.1.0assets/social-preview.png">
+  <meta property="og:image" content="https://actions-gateway.com/2.2.0assets/social-preview.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://actions-gateway.com/2.1.0assets/social-preview.png">
+  <meta name="twitter:image" content="https://actions-gateway.com/2.2.0assets/social-preview.png">
   
-  <link rel="apple-touch-icon" href="https://actions-gateway.com/2.1.0assets/apple-touch-icon.png">
-  <link rel="alternate icon" href="https://actions-gateway.com/2.1.0assets/favicon.ico">
-  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/2.1.0assets/icon-512.png">
+  <link rel="apple-touch-icon" href="https://actions-gateway.com/2.2.0assets/apple-touch-icon.png">
+  <link rel="alternate icon" href="https://actions-gateway.com/2.2.0assets/favicon.ico">
+  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/2.2.0assets/icon-512.png">
   
   <script type="application/ld+json">
   {
@@ -79,14 +79,14 @@
     "@type": "SoftwareSourceCode",
     "name": "GitHub Actions Gateway",
     "description": "An Actions Runner Controller (ARC) alternative for self-hosted GitHub Actions runners on multi-tenant Kubernetes \u2014 oversubscribe a shared quota, recover evicted jobs automatically, and isolate every tenant\u0027s GitHub egress.",
-    "url": "https://actions-gateway.com/2.1.0",
+    "url": "https://actions-gateway.com/2.2.0",
     "codeRepository": "https://github.com/actions-gateway/github-actions-gateway",
     "programmingLanguage": "Go",
     "license": "https://www.apache.org/licenses/LICENSE-2.0",
     "author": {
       "@type": "Organization",
       "name": "GitHub Actions Gateway",
-      "url": "https://actions-gateway.com/2.1.0"
+      "url": "https://actions-gateway.com/2.2.0"
     }
   }
   </script>
@@ -95,8 +95,8 @@
     "@context": "https://schema.org",
     "@type": "Organization",
     "name": "GitHub Actions Gateway",
-    "url": "https://actions-gateway.com/2.1.0",
-    "logo": "https://actions-gateway.com/2.1.0assets/icon-512.png",
+    "url": "https://actions-gateway.com/2.2.0",
+    "logo": "https://actions-gateway.com/2.2.0assets/icon-512.png",
     "sameAs": ["https://github.com/actions-gateway/github-actions-gateway"]
   }
   </script>
@@ -132,8 +132,8 @@
         <aside class="md-banner">
           <div class="md-banner__inner md-grid md-typeset">
             
-            <strong>v2.1.0 is here.</strong>
-      A new oom-reporter chart names the memory limit that killed a runner, and an out-of-memory retry re-runs the killed job alone.
+            <strong>v2.2.0 is here.</strong>
+      A job lost to an eviction, preemption or drain is re-run alone, and a job that failed on its own stays failed.
           </div>
           
         </aside>
@@ -145,7 +145,7 @@
           <aside class="md-banner md-banner--warning">
             <div class="md-banner__inner md-grid md-typeset">
               You're not viewing the latest release.
-  <a href="https://actions-gateway.com/2.1.0"><strong>Go to the current docs.</strong></a>
+  <a href="https://actions-gateway.com/2.2.0"><strong>Go to the current docs.</strong></a>
 
             </div>
             <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL(".."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
@@ -3079,7 +3079,7 @@ Where the kubelet's alpha <code>QOSReserved</code> feature gate gives the pod's 
 <p>With the kernel log reader on, a kill the counters missed can also read <code>LogContainerLimit</code>, <code>LogPodsLimit</code> and so on: the limit as the kernel's own log line names it.
 A kill that ended no container, such as a build's child process, gets an <code>OOMProcessKilled</code> Event and no condition.</p>
 <h2 id="what-it-writes-on-a-pod">What it writes on a pod<a class="headerlink" href="#what-it-writes-on-a-pod" title="Permanent link">&para;</a></h2>
-<p>For example, a container that filled the memory its node's pods share got this condition (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q1475-node-fill-split.md#each-run">recorded on GKE</a>):</p>
+<p>For example, a container that filled the memory its node's pods share got this condition (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q1475-node-fill-split.md#each-run">recorded on GKE</a>):</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">v1</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Pod</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="c1"># metadata and spec left out</span>
@@ -3109,7 +3109,8 @@ The kubelet gives a QoS class a memory limit only with its alpha <code>QOSReserv
 <li><strong>A kill that leaves the container running often reads <code>Unknown</code>.</strong> The kernel can kill one process of a container and leave the rest running.
   In recordings from GKE replayed through the reporter's rule, of eight such kills of a metrics collector, six read <code>Unknown</code>, one <code>PodsLimit</code>, and one got no answer.</li>
 <li><strong>A kill while its own agent is down.</strong> On a node filled by many small processes, the 2.1.0 chart's agent is killed before the job it would report on: in 3 of 3 such fills on GKE, both of its containers died first.
-  The job's kill then read <code>LogPodsLimit</code> from the kernel log reader, and with that reader off, the counters cannot place a kill made while the agent was down (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q1475-node-fill-split.md#what-else-died-and-what-the-reporter-lost">the run</a>).</li>
+  The 2.2.0 chart runs the agent at the <code>system-node-critical</code> priority, which kept it alive through such a fill on kind; no fill has been run against it on GKE.
+  The job's kill then read <code>LogPodsLimit</code> from the kernel log reader, and with that reader off, the counters cannot place a kill made while the agent was down (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q1475-node-fill-split.md#what-else-died-and-what-the-reporter-lost">the run</a>).</li>
 </ul>
 <h2 id="where-it-has-run">Where it has run<a class="headerlink" href="#where-it-has-run" title="Permanent link">&para;</a></h2>
 <p>Every kill it has read so far was made on purpose to test it.
@@ -3215,11 +3216,11 @@ GKE Autopilot is expected to refuse the agent's host mount.</p>
 </code></pre></div>
 </li>
 <li>
-<p>Install the 2.1.0 chart, pinned to its image's digest, listing the namespaces to watch:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>helm<span class="w"> </span>install<span class="w"> </span>oom-reporter<span class="w"> </span>oci://ghcr.io/actions-gateway/charts/oom-reporter<span class="w"> </span>--version<span class="w"> </span><span class="m">2</span>.1.0<span class="w"> </span><span class="se">\</span>
+<p>Install the 2.2.0 chart, listing the namespaces to watch, with the <code>oomreporter</code> image digest from the <a href="https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.2.0">release notes</a>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>helm<span class="w"> </span>install<span class="w"> </span>oom-reporter<span class="w"> </span>oci://ghcr.io/actions-gateway/charts/oom-reporter<span class="w"> </span>--version<span class="w"> </span><span class="m">2</span>.2.0<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span>--namespace<span class="w"> </span>oom-reporter<span class="w"> </span>--rollback-on-failure<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">  </span>--set<span class="w"> </span><span class="s2">"namespaces={team-a,team-b}"</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span>--set<span class="w"> </span>image.digest<span class="o">=</span>sha256:898ac2ea02a357d5e9e2cc0723ac325a709302e1e01a3bfae139da98d16a6270
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span>--set<span class="w"> </span>image.digest<span class="o">=</span>sha256:&lt;oomreporter&gt;
 </code></pre></div>
 <p>On Helm 3, write <code>--atomic</code> for <code>--rollback-on-failure</code>.
 On kind, add <code>--set agent.podsRoot=kubelet.slice/kubelet-kubepods.slice</code>, since kind's kubelet keeps its pods there rather than in <code>kubepods.slice</code>.</p>
@@ -3231,12 +3232,12 @@ On kind, add <code>--set agent.podsRoot=kubelet.slice/kubelet-kubepods.slice</co
 </code></pre></div>
 </li>
 </ol>
-<p>The <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/charts/oom-reporter/README.md">chart's README</a> covers what these steps leave out: node pools that cannot carry the controller's label, the values, and what an install that fails partway leaves behind.</p>
+<p>The <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/charts/oom-reporter/README.md">chart's README</a> covers what these steps leave out: node pools that cannot carry the controller's label, the values, and what an install that fails partway leaves behind.</p>
 <h2 id="where-to-read-more">Where to read more<a class="headerlink" href="#where-to-read-more" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../operations/oom-reporter/">Which memory limit killed a container</a> is the reference for running it: every reason in full, the kernel log option, and what GitHub Actions Gateway does with the answer.</li>
-<li><a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q1403-oom-kill-reporter.md">The design</a> records what it reads, who holds which grant, and each reading on kind and GKE.</li>
-<li><a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q1475-node-fill-split.md">The node-fill run</a> records the GKE fills of 2026-12-13 that the page cites.</li>
+<li><a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q1403-oom-kill-reporter.md">The design</a> records what it reads, who holds which grant, and each reading on kind and GKE.</li>
+<li><a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q1475-node-fill-split.md">The node-fill run</a> records the GKE fills of 2026-12-13 that the page cites.</li>
 </ul>
 
 

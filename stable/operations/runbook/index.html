@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/2.1.0/operations/runbook/">
+        <link rel="canonical" href="https://actions-gateway.com/2.2.0/operations/runbook/">
       
       
         <link rel="prev" href="../node-shutdown-budgets/">
@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -49,7 +49,7 @@
     
       <link rel="stylesheet" href="../../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
   
@@ -63,15 +63,15 @@
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/IBMPlexSans-Bold.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/MonaspaceNeon-Medium.woff2">
   
-  <meta property="og:image" content="https://actions-gateway.com/2.1.0assets/social-preview.png">
+  <meta property="og:image" content="https://actions-gateway.com/2.2.0assets/social-preview.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://actions-gateway.com/2.1.0assets/social-preview.png">
+  <meta name="twitter:image" content="https://actions-gateway.com/2.2.0assets/social-preview.png">
   
-  <link rel="apple-touch-icon" href="https://actions-gateway.com/2.1.0assets/apple-touch-icon.png">
-  <link rel="alternate icon" href="https://actions-gateway.com/2.1.0assets/favicon.ico">
-  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/2.1.0assets/icon-512.png">
+  <link rel="apple-touch-icon" href="https://actions-gateway.com/2.2.0assets/apple-touch-icon.png">
+  <link rel="alternate icon" href="https://actions-gateway.com/2.2.0assets/favicon.ico">
+  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/2.2.0assets/icon-512.png">
   
   <script type="application/ld+json">
   {
@@ -79,14 +79,14 @@
     "@type": "SoftwareSourceCode",
     "name": "GitHub Actions Gateway",
     "description": "An Actions Runner Controller (ARC) alternative for self-hosted GitHub Actions runners on multi-tenant Kubernetes \u2014 oversubscribe a shared quota, recover evicted jobs automatically, and isolate every tenant\u0027s GitHub egress.",
-    "url": "https://actions-gateway.com/2.1.0",
+    "url": "https://actions-gateway.com/2.2.0",
     "codeRepository": "https://github.com/actions-gateway/github-actions-gateway",
     "programmingLanguage": "Go",
     "license": "https://www.apache.org/licenses/LICENSE-2.0",
     "author": {
       "@type": "Organization",
       "name": "GitHub Actions Gateway",
-      "url": "https://actions-gateway.com/2.1.0"
+      "url": "https://actions-gateway.com/2.2.0"
     }
   }
   </script>
@@ -95,8 +95,8 @@
     "@context": "https://schema.org",
     "@type": "Organization",
     "name": "GitHub Actions Gateway",
-    "url": "https://actions-gateway.com/2.1.0",
-    "logo": "https://actions-gateway.com/2.1.0assets/icon-512.png",
+    "url": "https://actions-gateway.com/2.2.0",
+    "logo": "https://actions-gateway.com/2.2.0assets/icon-512.png",
     "sameAs": ["https://github.com/actions-gateway/github-actions-gateway"]
   }
   </script>
@@ -132,8 +132,8 @@
         <aside class="md-banner">
           <div class="md-banner__inner md-grid md-typeset">
             
-            <strong>v2.1.0 is here.</strong>
-      A new oom-reporter chart names the memory limit that killed a runner, and an out-of-memory retry re-runs the killed job alone.
+            <strong>v2.2.0 is here.</strong>
+      A job lost to an eviction, preemption or drain is re-run alone, and a job that failed on its own stays failed.
           </div>
           
         </aside>
@@ -145,7 +145,7 @@
           <aside class="md-banner md-banner--warning">
             <div class="md-banner__inner md-grid md-typeset">
               You're not viewing the latest release.
-  <a href="https://actions-gateway.com/2.1.0"><strong>Go to the current docs.</strong></a>
+  <a href="https://actions-gateway.com/2.2.0"><strong>Go to the current docs.</strong></a>
 
             </div>
             <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
@@ -3947,20 +3947,24 @@ For <strong>abuse and compromise</strong> detection (eviction-retry loops, proxy
 </tbody>
 </table>
 <h3 id="page-worthy-vs-ticket-worthy">Page-Worthy vs. Ticket-Worthy<a class="headerlink" href="#page-worthy-vs-ticket-worthy" title="Permanent link">&para;</a></h3>
-<p><strong>Page</strong> (requires immediate response, typically &lt; 15 minutes):
-- <code>scaleset_session_open = 0</code> for 10 minutes — the listener holds no session, so no jobs can be acquired until fixed.
-- <code>token_refresh_errors_total</code> spiking — token will expire within ~1 hour.
-- <code>pod_creation_latency p99 &gt; 60s</code> — scheduling is stalled.
-- <code>RateLimited</code> condition &gt; 10 minutes — installation is over budget.
-- AGC pod in <code>OOMKilled</code> / <code>CrashLoopBackOff</code>.</p>
-<p><strong>Ticket</strong> (respond within next business day):
-- <code>pod_creation_latency p95 &gt; 15s</code> — degraded but jobs are completing.
-- <code>eviction_retries_exhausted_total</code> incrementing — jobs require manual re-run.
-- <code>reconcile_errors_total</code> non-zero — investigate before it becomes a page.
-- HPA metric unknown — autoscaling broken; proxy may not handle burst load.</p>
+<p><strong>Page</strong> (requires immediate response, typically &lt; 15 minutes):</p>
+<ul>
+<li><code>scaleset_session_open = 0</code> for 10 minutes — the listener holds no session, so no jobs can be acquired until fixed.</li>
+<li><code>token_refresh_errors_total</code> spiking — token will expire within ~1 hour.</li>
+<li><code>pod_creation_latency p99 &gt; 60s</code> — scheduling is stalled.</li>
+<li><code>RateLimited</code> condition &gt; 10 minutes — installation is over budget.</li>
+<li>AGC pod in <code>OOMKilled</code> / <code>CrashLoopBackOff</code>.</li>
+</ul>
+<p><strong>Ticket</strong> (respond within next business day):</p>
+<ul>
+<li><code>pod_creation_latency p95 &gt; 15s</code> — degraded but jobs are completing.</li>
+<li><code>eviction_retries_exhausted_total</code> incrementing — jobs require manual re-run.</li>
+<li><code>reconcile_errors_total</code> non-zero — investigate before it becomes a page.</li>
+<li>HPA metric unknown — autoscaling broken; proxy may not handle burst load.</li>
+</ul>
 <hr />
 <h2 id="alert-rule-reference">Alert Rule Reference<a class="headerlink" href="#alert-rule-reference" title="Permanent link">&para;</a></h2>
-<p>Every alert shipped in the reference <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/deploy/monitoring/prometheusrule.yaml"><code>PrometheusRule</code></a> (reproduced in <a href="../observability-alerting/#recommended-alert-rules">Recommended Alert Rules</a>) carries a <code>runbook_url</code> annotation that resolves to the matching entry below, so on-call lands on a response procedure rather than just the alert's <code>summary</code>/<code>description</code>.
+<p>Every alert shipped in the reference <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/deploy/monitoring/prometheusrule.yaml"><code>PrometheusRule</code></a> (reproduced in <a href="../observability-alerting/#recommended-alert-rules">Recommended Alert Rules</a>) carries a <code>runbook_url</code> annotation that resolves to the matching entry below, so on-call lands on a response procedure rather than just the alert's <code>summary</code>/<code>description</code>.
 Severity classes follow <a href="#page-worthy-vs-ticket-worthy">Page-Worthy vs. Ticket-Worthy</a>.</p>
 <h3 id="actionsgatewaytokenrefresherrors">ActionsGatewayTokenRefreshErrors<a class="headerlink" href="#actionsgatewaytokenrefresherrors" title="Permanent link">&para;</a></h3>
 <p><strong>Page.</strong> GitHub App token refresh has been failing; sessions will fail once the current token expires (~1 hour).
@@ -3973,6 +3977,7 @@ Triage with <a href="#pod_creation_latency_seconds-p95--15s"><code>pod_creation_
 Triage with <a href="#pod_creation_latency_seconds-p95--15s"><code>pod_creation_latency_seconds p95 &gt; 15s</code></a>.</p>
 <h3 id="actionsgatewayevictionretriesexhausted">ActionsGatewayEvictionRetriesExhausted<a class="headerlink" href="#actionsgatewayevictionretriesexhausted" title="Permanent link">&para;</a></h3>
 <p><strong>Ticket.</strong> A job's eviction-retry budget is exhausted and the job requires a manual re-run.
+A set with <code>maxEvictionRetries: 0</code> does not fire it; its disruptions count as <code>eviction_rerun_withheld_total{reason="retries_disabled"}</code>.
 See <a href="../troubleshooting/#evicted-worker-pods-exhausting-retry-budget">Evicted Worker Pods Exhausting Retry Budget</a>.</p>
 <h3 id="actionsgatewayretrycausemisclassified">ActionsGatewayRetryCauseMisclassified<a class="headerlink" href="#actionsgatewayretrycausemisclassified" title="Permanent link">&para;</a></h3>
 <p><strong>Ticket.</strong> More than half of GAG's re-runs for one cause on a set failed again over 7 days, counting at least 5, so re-running is not clearing what the cause names (Q1245).
@@ -4012,7 +4017,7 @@ See <a href="../troubleshooting/#the-reason-is-podsnotstarting-the-image-will-no
 With reason <code>RefreshNeverSucceeded</code> it is worse: the GMC holds no ranges at all, so GitHub egress is already denied and jobs stay queued.
 See <a href="../troubleshooting/#actionsgateway-reports-egressrulesstale">ActionsGateway Reports EgressRulesStale</a>.</p>
 <h3 id="actionsgatewaydirectegressrulesstale">ActionsGatewayDirectEgressRulesStale<a class="headerlink" href="#actionsgatewaydirectegressrulesstale" title="Permanent link">&para;</a></h3>
-<p><strong>Page.</strong> A v2 <code>ActionsGateway</code> with no <code>defaultProxyRef</code> reaches GitHub through the allowlist on its own AGC and workload <code>NetworkPolicies</code>, and that allowlist has not refreshed within the staleness window.
+<p><strong>Page.</strong> A v2 <code>ActionsGateway</code> with no <code>defaultProxyRef</code> reaches GitHub through the allowlist on its own AGC and direct-egress <code>NetworkPolicies</code>, and that allowlist has not refreshed within the staleness window.
 With reason <code>RefreshNeverSucceeded</code>, or a message saying the GMC serves no ranges, read the message before acting: a policy that keeps the rules it was last programmed with still reaches GitHub, and one named as carrying no GitHub rule denies it now.
 See <a href="../troubleshooting/#actionsgateway-reports-egressrulesstale">ActionsGateway Reports EgressRulesStale</a>.</p>
 <h3 id="actionsgatewaygithubegressincomplete">ActionsGatewayGitHubEgressIncomplete<a class="headerlink" href="#actionsgatewaygithubegressincomplete" title="Permanent link">&para;</a></h3>
@@ -4110,13 +4115,15 @@ Under a real withhold the per-window probe job is still assigned, so a set with 
 <p>A wedge shows up as <code>scaleset_jobs_assigned_total</code> climbing while <code>scaleset_jobs_provisioned_total</code> stays flat.</p>
 <ol>
 <li>Confirm the wedge: <code>scaleset_jobs_assigned_total</code> is rising but <code>scaleset_jobs_provisioned_total</code> is not, for the affected <code>namespace</code>/<code>runner_set</code>.</li>
-<li>Check the provision-error rate: <code>rate(actions_gateway_scaleset_provision_errors_total[5m])</code>.
-   A non-zero rate points at JIT-config mint or pod-create failures — inspect the AGC logs for <code>generate-jitconfig</code> errors and worker-pod create rejections.</li>
-</ol>
+<li>
+<p>Check the provision-error rate: <code>rate(actions_gateway_scaleset_provision_errors_total[5m])</code>.
+   A non-zero rate points at JIT-config mint or pod-create failures — inspect the AGC logs for <code>generate-jitconfig</code> errors and worker-pod create rejections.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>kubectl<span class="w"> </span>logs<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>deploy/&lt;gateway&gt;-agc<span class="w"> </span>--tail<span class="o">=</span><span class="m">100</span>
 </code></pre></div>
-<ol>
-<li>Check the worker-pod <code>ResourceQuota</code> (see <a href="#adjusting-tenant-quota">Adjusting Tenant Quota</a>) and the <code>WorkerQuotaExceeded</code> / <code>WorkersUnschedulable</code> conditions — a full quota or an unschedulable pod stalls provisioning with no provision <em>error</em>.</li>
+</li>
+<li>
+<p>Check the worker-pod <code>ResourceQuota</code> (see <a href="#adjusting-tenant-quota">Adjusting Tenant Quota</a>) and the <code>WorkerQuotaExceeded</code> / <code>WorkersUnschedulable</code> conditions — a full quota or an unschedulable pod stalls provisioning with no provision <em>error</em>.</p>
+</li>
 <li>If provision errors are zero and quota is healthy, check the listener session itself: the RunnerSet's <code>Ready</code>/<code>RateLimited</code>/<code>Degraded</code> conditions (<code>kubectl get runnerset -n &lt;namespace&gt; -o yaml</code>) surface a rate-limited or unauthorized scale-set session (Q325).
    The conditions are a <em>state</em> signal that only trips once an episode persists (<code>RateLimited</code> after ten minutes), so pair them with the <em>rate</em> signal <code>rate(actions_gateway_message_poll_errors_total[5m])</code> for the same namespace — a stream of brief 429 or transport episodes throttles polling without ever setting a condition (Q446).</li>
 <li>If the queue is genuinely empty, <code>scaleset_jobs_assigned_total</code> will also be flat — the alert only fires when assignment is <em>active</em>, so a flat-both state is benign.</li>
@@ -4165,12 +4172,14 @@ Check GitHub's audit log for unusual API activity from the App installation: Set
    Worker pods that finish during the outage stay in place until the AGC returns, because it is their only reaper.</li>
 <li><strong>Queued jobs</strong> stay queued at GitHub until the AGC returns, re-creates its listener sessions, and advertises capacity again.
    It also replays any unacknowledged messages; a replayed job that already has a worker pod adopts that pod.</li>
-<li><strong>To force restart:</strong></li>
-</ol>
+<li>
+<p><strong>To force restart:</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>kubectl<span class="w"> </span>rollout<span class="w"> </span>restart<span class="w"> </span>deploy/&lt;gateway&gt;-agc<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;
 </code></pre></div>
-<ol>
-<li>Monitor <code>actions_gateway_scaleset_session_open</code> — it should read <code>1</code> for every <code>runner_set</code> within a few seconds of the pod starting.</li>
+</li>
+<li>
+<p>Monitor <code>actions_gateway_scaleset_session_open</code> — it should read <code>1</code> for every <code>runner_set</code> within a few seconds of the pod starting.</p>
+</li>
 </ol>
 <p><strong>State that persists:</strong> All <code>RunnerSet</code> CRs, Secrets, and Kubernetes resources are durable.
 Each worker pod is the restart-safe record of its job, carrying the run identity and reap deadline as annotations, so a restart does not lose which run to recover.</p>

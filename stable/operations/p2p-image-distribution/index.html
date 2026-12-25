@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/2.1.0/operations/p2p-image-distribution/">
+        <link rel="canonical" href="https://actions-gateway.com/2.2.0/operations/p2p-image-distribution/">
       
       
         <link rel="prev" href="../kata-dind-workloads/">
@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -49,7 +49,7 @@
     
       <link rel="stylesheet" href="../../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
   
@@ -63,15 +63,15 @@
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/IBMPlexSans-Bold.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/MonaspaceNeon-Medium.woff2">
   
-  <meta property="og:image" content="https://actions-gateway.com/2.1.0assets/social-preview.png">
+  <meta property="og:image" content="https://actions-gateway.com/2.2.0assets/social-preview.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://actions-gateway.com/2.1.0assets/social-preview.png">
+  <meta name="twitter:image" content="https://actions-gateway.com/2.2.0assets/social-preview.png">
   
-  <link rel="apple-touch-icon" href="https://actions-gateway.com/2.1.0assets/apple-touch-icon.png">
-  <link rel="alternate icon" href="https://actions-gateway.com/2.1.0assets/favicon.ico">
-  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/2.1.0assets/icon-512.png">
+  <link rel="apple-touch-icon" href="https://actions-gateway.com/2.2.0assets/apple-touch-icon.png">
+  <link rel="alternate icon" href="https://actions-gateway.com/2.2.0assets/favicon.ico">
+  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/2.2.0assets/icon-512.png">
   
   <script type="application/ld+json">
   {
@@ -79,14 +79,14 @@
     "@type": "SoftwareSourceCode",
     "name": "GitHub Actions Gateway",
     "description": "An Actions Runner Controller (ARC) alternative for self-hosted GitHub Actions runners on multi-tenant Kubernetes \u2014 oversubscribe a shared quota, recover evicted jobs automatically, and isolate every tenant\u0027s GitHub egress.",
-    "url": "https://actions-gateway.com/2.1.0",
+    "url": "https://actions-gateway.com/2.2.0",
     "codeRepository": "https://github.com/actions-gateway/github-actions-gateway",
     "programmingLanguage": "Go",
     "license": "https://www.apache.org/licenses/LICENSE-2.0",
     "author": {
       "@type": "Organization",
       "name": "GitHub Actions Gateway",
-      "url": "https://actions-gateway.com/2.1.0"
+      "url": "https://actions-gateway.com/2.2.0"
     }
   }
   </script>
@@ -95,8 +95,8 @@
     "@context": "https://schema.org",
     "@type": "Organization",
     "name": "GitHub Actions Gateway",
-    "url": "https://actions-gateway.com/2.1.0",
-    "logo": "https://actions-gateway.com/2.1.0assets/icon-512.png",
+    "url": "https://actions-gateway.com/2.2.0",
+    "logo": "https://actions-gateway.com/2.2.0assets/icon-512.png",
     "sameAs": ["https://github.com/actions-gateway/github-actions-gateway"]
   }
   </script>
@@ -132,8 +132,8 @@
         <aside class="md-banner">
           <div class="md-banner__inner md-grid md-typeset">
             
-            <strong>v2.1.0 is here.</strong>
-      A new oom-reporter chart names the memory limit that killed a runner, and an out-of-memory retry re-runs the killed job alone.
+            <strong>v2.2.0 is here.</strong>
+      A job lost to an eviction, preemption or drain is re-run alone, and a job that failed on its own stays failed.
           </div>
           
         </aside>
@@ -145,7 +145,7 @@
           <aside class="md-banner md-banner--warning">
             <div class="md-banner__inner md-grid md-typeset">
               You're not viewing the latest release.
-  <a href="https://actions-gateway.com/2.1.0"><strong>Go to the current docs.</strong></a>
+  <a href="https://actions-gateway.com/2.2.0"><strong>Go to the current docs.</strong></a>
 
             </div>
             <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
@@ -3295,8 +3295,8 @@ That:</p>
 </ul>
 <p>This composes with an <a href="../air-gapped-install/">air-gapped install</a>: the private mirror remains the back-to-source registry, and P2P keeps load off it the same way it keeps load off GHCR.</p>
 <h2 id="gags-dragonfly-node-client-recipe">GAG's Dragonfly node-client recipe<a class="headerlink" href="#gags-dragonfly-node-client-recipe" title="Permanent link">&para;</a></h2>
-<p><a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/deploy/dragonfly-node/README.md"><code>deploy/dragonfly-node/</code></a> puts a Dragonfly <code>dfdaemon</code> on each Kata node, and containerd pulls worker images through it.
-It shares the scheduler in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/deploy/dragonfly-core/README.md"><code>deploy/dragonfly-core/</code></a> with the registry mirrors' seed peer, so it needs that applied first.
+<p><a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/deploy/dragonfly-node/README.md"><code>deploy/dragonfly-node/</code></a> puts a Dragonfly <code>dfdaemon</code> on each Kata node, and containerd pulls worker images through it.
+It shares the scheduler in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/deploy/dragonfly-core/README.md"><code>deploy/dragonfly-core/</code></a> with the registry mirrors' seed peer, so it needs that applied first.
 It is validated on GKE with containerd 2.2.7 and Kata from <code>kata-deploy</code>, and the release gate's Dragonfly leg runs the e2e matrix with it installed.</p>
 <p><strong>What changes on the node:</strong></p>
 <ul>
@@ -3330,7 +3330,7 @@ It was validated once rather than on every release: one dogfood e2e run on 2026-
 <p>So DinD with this recipe gives every job a path to an unauthenticated gRPC port on its node.
 That fits the trusted-CI use DinD is already limited to, and it is one more reason never to run untrusted code there.</p>
 <h3 id="the-registry-mirrors-seed-peer">The registry mirrors' seed peer<a class="headerlink" href="#the-registry-mirrors-seed-peer" title="Permanent link">&para;</a></h3>
-<p>The <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/deploy/registry-mirror/README.md#dragonfly-back-end">registry mirrors</a> can fetch through a Dragonfly seed peer in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/deploy/dragonfly-core/README.md"><code>deploy/dragonfly-core/</code></a>, and the dogfood e2e start script brings it up under <code>E2E_MIRROR_BACKEND=dragonfly</code>.
+<p>The <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/deploy/registry-mirror/README.md#dragonfly-back-end">registry mirrors</a> can fetch through a Dragonfly seed peer in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/deploy/dragonfly-core/README.md"><code>deploy/dragonfly-core/</code></a>, and the dogfood e2e start script brings it up under <code>E2E_MIRROR_BACKEND=dragonfly</code>.
 It applies the seed peer before the mirrors, because a registry container pings its upstream through the seed peer while starting and exits if it cannot.</p>
 <p><strong>A seed peer that cannot load its upstream certificate bundle forwards unverified.</strong> When dfdaemon cannot load <code>proxy.registryMirror.cert</code>, it logs an error and forwards to any upstream without verifying it; a self-signed host answered 200 through it (measured on client v1.5.7).
 Its log is the only signal, so the start script applies the mirrors only once some seed pod has logged <code>load registry cert success</code> and none has logged <code>load registry cert failed</code>.

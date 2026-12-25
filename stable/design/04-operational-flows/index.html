@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/2.1.0/design/04-operational-flows/">
+        <link rel="canonical" href="https://actions-gateway.com/2.2.0/design/04-operational-flows/">
       
       
         <link rel="prev" href="../03-api-contracts/">
@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -49,7 +49,7 @@
     
       <link rel="stylesheet" href="../../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
   
@@ -63,15 +63,15 @@
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/IBMPlexSans-Bold.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/MonaspaceNeon-Medium.woff2">
   
-  <meta property="og:image" content="https://actions-gateway.com/2.1.0assets/social-preview.png">
+  <meta property="og:image" content="https://actions-gateway.com/2.2.0assets/social-preview.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://actions-gateway.com/2.1.0assets/social-preview.png">
+  <meta name="twitter:image" content="https://actions-gateway.com/2.2.0assets/social-preview.png">
   
-  <link rel="apple-touch-icon" href="https://actions-gateway.com/2.1.0assets/apple-touch-icon.png">
-  <link rel="alternate icon" href="https://actions-gateway.com/2.1.0assets/favicon.ico">
-  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/2.1.0assets/icon-512.png">
+  <link rel="apple-touch-icon" href="https://actions-gateway.com/2.2.0assets/apple-touch-icon.png">
+  <link rel="alternate icon" href="https://actions-gateway.com/2.2.0assets/favicon.ico">
+  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/2.2.0assets/icon-512.png">
   
   <script type="application/ld+json">
   {
@@ -79,14 +79,14 @@
     "@type": "SoftwareSourceCode",
     "name": "GitHub Actions Gateway",
     "description": "An Actions Runner Controller (ARC) alternative for self-hosted GitHub Actions runners on multi-tenant Kubernetes \u2014 oversubscribe a shared quota, recover evicted jobs automatically, and isolate every tenant\u0027s GitHub egress.",
-    "url": "https://actions-gateway.com/2.1.0",
+    "url": "https://actions-gateway.com/2.2.0",
     "codeRepository": "https://github.com/actions-gateway/github-actions-gateway",
     "programmingLanguage": "Go",
     "license": "https://www.apache.org/licenses/LICENSE-2.0",
     "author": {
       "@type": "Organization",
       "name": "GitHub Actions Gateway",
-      "url": "https://actions-gateway.com/2.1.0"
+      "url": "https://actions-gateway.com/2.2.0"
     }
   }
   </script>
@@ -95,8 +95,8 @@
     "@context": "https://schema.org",
     "@type": "Organization",
     "name": "GitHub Actions Gateway",
-    "url": "https://actions-gateway.com/2.1.0",
-    "logo": "https://actions-gateway.com/2.1.0assets/icon-512.png",
+    "url": "https://actions-gateway.com/2.2.0",
+    "logo": "https://actions-gateway.com/2.2.0assets/icon-512.png",
     "sameAs": ["https://github.com/actions-gateway/github-actions-gateway"]
   }
   </script>
@@ -132,8 +132,8 @@
         <aside class="md-banner">
           <div class="md-banner__inner md-grid md-typeset">
             
-            <strong>v2.1.0 is here.</strong>
-      A new oom-reporter chart names the memory limit that killed a runner, and an out-of-memory retry re-runs the killed job alone.
+            <strong>v2.2.0 is here.</strong>
+      A job lost to an eviction, preemption or drain is re-run alone, and a job that failed on its own stays failed.
           </div>
           
         </aside>
@@ -145,7 +145,7 @@
           <aside class="md-banner md-banner--warning">
             <div class="md-banner__inner md-grid md-typeset">
               You're not viewing the latest release.
-  <a href="https://actions-gateway.com/2.1.0"><strong>Go to the current docs.</strong></a>
+  <a href="https://actions-gateway.com/2.2.0"><strong>Go to the current docs.</strong></a>
 
             </div>
             <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
@@ -1221,6 +1221,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#a-disruption-before-its-workers-start-q1398" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A disruption before its worker's start (Q1398)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#which-disruptions-are-recovered-and-which-are-not" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1315,6 +1326,17 @@
     <span class="md-ellipsis">
       
         The jobs a killed job took with it (Q1401)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-cancel-of-its-own-q1399" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A cancel of its own (Q1399)
       
     </span>
   </a>
@@ -3294,6 +3316,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#a-disruption-before-its-workers-start-q1398" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A disruption before its worker's start (Q1398)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#which-disruptions-are-recovered-and-which-are-not" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3388,6 +3421,17 @@
     <span class="md-ellipsis">
       
         The jobs a killed job took with it (Q1401)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-cancel-of-its-own-q1399" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A cancel of its own (Q1399)
       
     </span>
   </a>
@@ -3729,7 +3773,7 @@ All three were classic-only, which the <code>v2.0.0</code> removal of classic ac
    The probe's pod is the fresh evidence, in whichever direction it lands: one of its containers runs and the gate clears completely, or it sticks and the live verdict returns.
    Running rather than merely being scheduled is the release condition (Q714), because a probe binds within a second and only reveals that it cannot start seconds later, so releasing on the binding would restore the full advertisement inside that gap.
    A burst of <em>N</em> jobs that would each have been claimed and cancelled becomes roughly one wasted claim per deadline window — a bound on the rate, not an elimination.
-   The latch is what makes that rate hold on the scale-set tier too, where capacity is an integer per poll rather than a decision per job: clearing on the reap would restore the whole advertisement each window (measured as a no-op — <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/capacity-aware-intake.md#9e-what-the-dogfood-run-measured-q469">plan §9e</a>).
+   The latch is what makes that rate hold on the scale-set tier too, where capacity is an integer per poll rather than a decision per job: clearing on the reap would restore the whole advertisement each window (measured as a no-op — <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/capacity-aware-intake.md#9e-what-the-dogfood-run-measured-q469">plan §9e</a>).
    Nothing here removes the need for <code>pendingPodDeadline</code> and the reaper.
 3. <strong>Lock:</strong> The AGC immediately calls <code>POST {run_service_url}/acquirejob</code> via the proxy — before creating any Kubernetes resources — to claim the job within the 2-minute delivery window.
 4. <strong>Payload:</strong> <code>acquirejob</code> returns the full job instructions and <code>planId</code>.
@@ -3742,10 +3786,10 @@ All three were classic-only, which the <code>v2.0.0</code> removal of classic ac
    The wrapper stays resident as PID 1 and relays SIGTERM/SIGINT down to the engine, so a pod termination (eviction, node drain) reaches the process that can actually abort the job and report it (Q385).
    Note the precondition: the relay carries a <em>pod</em> termination.
    A run <strong>cancelled at GitHub</strong> does not terminate the pod — the cancellation arrives on the AGC's broker session and nothing forwards it to the worker, so the runner executes its remaining steps while GitHub concludes the job at its own ~5-minute cancellation grace (measured 2026-07-29: a <code>sleep 600</code> job ran the full 600s after its run was cancelled).
-   <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/queue/Q501.md">Q501</a> carries that gap; what it has closed so far is the <em>actuator</em> — when the AGC does give up on a job (step 5's lock loss), the worker pod is now deleted rather than left running to the <code>maxWorkerLifetime</code> cap.
+   <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/queue/Q501.md">Q501</a> carries that gap; what it has closed so far is the <em>actuator</em> — when the AGC does give up on a job (step 5's lock loss), the worker pod is now deleted rather than left running to the <code>maxWorkerLifetime</code> cap.
    <strong>The gap is specific to this tier.</strong> On <strong>ScaleSet</strong> the listener holds a message queue for the whole job, and a cancelled run puts a terminal <code>JobCompleted</code> on it — measured live at ~0.2 s for a job with no runner attached (Q468) — which stamps <code>actions-gateway.com/job-completed-at</code> on the worker and hands it to the reaper's five-minute <code>Running</code> grace (step 11, Q420).
    So the ScaleSet worst case is GitHub's cancellation grace plus the reap grace, against classic's <em>whole remaining job</em> bounded only by <code>maxWorkerLifetime</code>.
-   Detail: <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q501-cancel-relay.md">q501-cancel-relay.md</a>.
+   Detail: <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q501-cancel-relay.md">q501-cancel-relay.md</a>.
 8. <strong>Stream:</strong> The worker pod streams live execution logs to GitHub's Twirp Results Service via the proxy pool.
 9. <strong>Complete:</strong> The worker container exits with code <code>0</code> on success (non-zero on workflow failure).
    A single event handler on the AGC's shared Pod informer observes the terminal pod phase and wakes the waiting session goroutine — detection is event-driven, not polled, so completion is noticed near-immediately regardless of how many sessions are in flight.
@@ -3871,7 +3915,7 @@ A replacement listener goroutine is not spawned (no job was acquired to spawn it
     A-&gt;&gt;GH: 9. CreateSession
     GH--&gt;&gt;A: 10. New session, polling resumes</code></pre>
 <p>GitHub deletes a JIT runner record once it acquires a job, so a session can go stale outside the normal post-job recycle — most commonly when the AGC restarts between a job's acquisition and its recycle.
-The poll loop classifies the two live-observed stale signatures (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/archive/milestone-4.md#12-live-multi-tenant-validation-evidence-2026-06-1112">M4 §12</a>): a <code>401/403</code> triggers a heal immediately (steps 3–4 also fix plain broker-token expiry, in which case the flow stops at step 4 with no recycle); three consecutive <code>200</code>-with-empty-body responses trigger the same ladder.
+The poll loop classifies the two live-observed stale signatures (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/archive/milestone-4.md#12-live-multi-tenant-validation-evidence-2026-06-1112">M4 §12</a>): a <code>401/403</code> triggers a heal immediately (steps 3–4 also fix plain broker-token expiry, in which case the flow stops at step 4 with no recycle); three consecutive <code>200</code>-with-empty-body responses trigger the same ladder.
 Only when <em>fresh</em> credentials are still rejected (step 5) is the agent re-registered (steps 6–8, <code>actions_gateway_agent_recycles_total{trigger="stale_session"}</code>).</p>
 <p>If the heal itself fails — e.g. GitHub is down — the goroutine exits with a retriable error and the multiplexer's restart backoff paces further attempts; an agent marked consumed is parked in the pool and repaired by the next reconcile rather than being handed to another listener.</p>
 <p>If instead the baseline exits <em>non-retriably</em> (version-too-old, or a credential GitHub treats as permanently dead), the multiplexer deliberately does not restart it — but the RunnerGroup reconciler requeues itself on a bounded interval while the live listener count is below the desired ceiling, so its zero-listener recovery revives the baseline within seconds rather than leaving <code>status.activeSessions</code>/<code>Ready</code> stale until the next watch event or the 10-hour resync (Q137).</p>
@@ -3925,7 +3969,7 @@ What holds is that how long GitHub takes depends on whether the runner's report 
 Quote the ~10-minute figure for the case where nothing is reported; do not quote a scale-set-specific number.</p>
 <p>The AGC originally fired the re-run exactly once, 5 seconds after the eviction — squarely inside the window GitHub refuses — so the budget was spent, <code>actions_gateway_eviction_retries_total</code> incremented, and the job was never re-run (the Q503 defect).
 Treating the still-running refusal as "not yet" rather than a spent attempt is what closed it, and the retry loop is measured absorbing that window: <strong>20 paced calls before GitHub accepted</strong> on the classic tier and on the scale-set run whose report did not escape, and <strong>21</strong> on the Q657 re-measurement.
-See <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/eviction-oversubscription-validation.md#result-measured-2026-07-29">eviction-oversubscription-validation.md § Result</a> and <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/eviction-oversubscription-validation.md#scale-set-result-measured-2026-08-03">§ Scale-set result</a>.</p>
+See <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/eviction-oversubscription-validation.md#result-measured-2026-07-29">eviction-oversubscription-validation.md § Result</a> and <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/eviction-oversubscription-validation.md#scale-set-result-measured-2026-08-03">§ Scale-set result</a>.</p>
 <p>Contrast the <em>graceful</em> removal path, where the worker gets the full 30-second grace period and the runner does report: GitHub concludes in 15–26 seconds, and <code>rerun-failed-jobs</code> is accepted (Q459).
 The two paths differ by whether the report escapes, and that is what sets both the latency and whether recovery is even possible.</p>
 <p><strong>A preemption is on the graceful side of that line, so the refusal window barely arises there.</strong> kube-scheduler deletes its victim rather than SIGKILLing it, the SIGTERM relay gets the runner its grace period, and the job concludes in seconds rather than waiting out the lock — so the first or second re-run call is already past the refusal that an eviction's recovery must out-wait for ~10 minutes.
@@ -3952,7 +3996,8 @@ Both are relocated onto the worker pod, which makes the mechanism restart-safe r
     R-&gt;&gt;C: claim the pod's recovery (optimistic lock) — outlives the pod (Q1108)
     alt claim won and identity present
         R-&gt;&gt;P: stamp eviction-handled-at (best-effort cache filter)
-        R-&gt;&gt;GH: POST .../runs/{run_id}/rerun-failed-jobs (retried until the run concludes — the classic loop above)
+        R-&gt;&gt;GH: read the run, then reserve a slot and park the re-run in the failure ledger
+        Note over R,GH: the pending sweep releases it once GitHub concludes the run: the disrupted job alone beside a genuine failure, otherwise rerun-failed-jobs (Q1429)
     else identity absent
         Note over R: eviction_recovery_identity_unknown_total++, Warning Event (manual re-run)
     else claim held elsewhere
@@ -3966,15 +4011,60 @@ The recovery scan runs <strong>before</strong> the worker-pod reaper in the same
 And the budget survives a restart, which the classic tier's in-memory one does not (Q1182).
 It lives in the set's <code>scaleset-failures-&lt;set&gt;</code> ConfigMap as a count of GAG's own re-runs per run plus a record, per run attempt GAG re-ran from, of the disruptions that re-run covered, written with the same read, modify, compare-and-swap loop as the claim.
 A reservation is taken once per disruption, after a run read that names the attempt the job failed in, and does one of four things: it <strong>resumes</strong> a reservation the same worker already holds, <strong>merges</strong> into a re-run already reserved for that attempt (rerun-failed-jobs re-runs every failed job of an attempt, so a second disruption of the same attempt is covered and spends nothing), <strong>refuses</strong> at <code>maxEvictionRetries</code>, or <strong>reserves</strong> a slot.
-Every outcome but a refusal then enters the re-run loop, which reads the run before each call and stands down once its attempt is past the one the job failed in, unless that attempt's jobs show the job was not re-run in it.
-That is what stops two disruptions in one run from each landing a re-run (before it, the second retried against <code>403 This workflow is already running</code> until GAG's first re-run concluded, then re-ran the run again), and what keeps a merge safe: a merged disruption re-runs the attempt itself if the reservation it joined never lands, because that recovery failed or the AGC restarted before it.
+Every outcome but a refusal then parks the re-run in the same ledger, as the <a href="#out-of-memory-under-right-sizing-the-first-retry-class-scale-set-q1183">out-of-memory class does</a>, and the pending sweep releases it once GitHub has concluded the run, which is what lets it <a href="#the-re-run-takes-only-the-killed-jobs-q1319">re-run the disrupted job alone</a> beside a job that failed on its own (Q1429).
+The release waits out whatever is left of <code>evictionRetryDelay</code>, counted from the disruption, then enters the re-run loop, which reads the run before each call and stands down once its attempt is past the one the job failed in, unless that attempt's jobs show the job was not re-run in it.
+That is what stops two disruptions in one run from each landing a re-run (before it, the second retried against <code>403 This workflow is already running</code> until GAG's first re-run concluded, then re-ran the run again), and what keeps a merge safe: a merged disruption joins the attempt's parked entry, whose release takes its job too.
 A disruption detected late (the vanished arm, or a scan after a restart) can read an attempt another re-run already started; the <a href="#futile-re-runs-are-withheld-before-a-slot-is-spent-scale-set"><code>already_rerun</code> check</a> tells that from when the worker was provisioned, and judges the job rather than the attempt (Q1320).
 The cap covers every disruption cause, so the <code>cause</code> label splits the reporting but not the cap; it is per set, so a run whose jobs span two sets, or a set and a classic group, has a budget in each.
 A run that cannot be read, or a decision that cannot be written, withholds the re-run, counted as <code>eviction_rerun_failures_total{reason="conclusion_unknown"|"api_error"|"budget_unrecorded"}</code>.
-The ConfigMap's schema and its rules for being shared by two AGC versions are in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q555-automatic-recovery-design.md#the-storage-shape">the Q555 recovery design</a>.</p>
+The ConfigMap's schema and its rules for being shared by two AGC versions are in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q555-automatic-recovery-design.md#the-storage-shape">the Q555 recovery design</a>.</p>
+<h4 id="a-disruption-before-its-workers-start-q1398">A disruption before its worker's start (Q1398)<a class="headerlink" href="#a-disruption-before-its-workers-start-q1398" title="Permanent link">&para;</a></h4>
+<p>Until its runner's <code>JobStarted</code> is handled, a scale-set worker's pod names the job it was created for, and GitHub gives a job to whichever runner asks first.
+Of 132 starts on dogfood, 64 took the job their worker was created for, 58 another job of the same run, and 10 a job of another run (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/release-2.2.md#q1398-what-the-start-latency-measurement-found">measured</a>).
+So a disruption arm that claims a worker whose container ran but whose pod carries no <code>started-job-id</code> does not recover the job the pod names.
+It records the disruption in the failure ledger's <code>unstarted</code> map, keyed by the runner's name, and waits for that runner's start.</p>
+<p>The start, handled by the listener's <code>Started</code> hook, takes the entry and recovers the disruption on the run it names, as a parked re-run whose release finds the job by the runner's name.
+A drained pod is usually gone by then, so the match is by runner, never by pod.
+The recovery claim records the started job, so the orphaned-worker scan and flaky-job detection stop treating the job the worker was created for as recovered.
+A start handled before the disruption was recorded is kept in memory for 10 minutes and applied at once; each side checks for the other after its own write, and deleting the entry decides which of them recovers it.</p>
+<p>The wait is 5 minutes from the disruption, or from this process's first scan of the set where that is later, because a restarted AGC scans before its listener has polled the start.
+It ends 35 minutes after the disruption whatever the scan, inside the hour the ledger keeps the entry, so it never ends in a silent prune.
+Five minutes is about six times the slowest start measured, 46 seconds after its job started (41 starts, 2026-11-18 to 2026-12-13), which leaves room for a listener reconnecting or a backlog in its queue that the quiet month never produced.
+It is also under the 10 minutes GitHub took to conclude a job whose runner it lost, so neither the start's re-run nor the fallback's is delayed: either is parked until its run concludes, and a run that concludes during the wait is released on the sweep after the start.
+A longer wait would delay only the fallback, and a shorter one would turn a late start into the old created-for recovery.</p>
+<table>
+<thead>
+<tr>
+<th>After the wait</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The start arrived</td>
+<td>A parked re-run of the run the start names, one slot of that run's budget; nothing is charged to the run the worker was created for</td>
+</tr>
+<tr>
+<td>No start, and the job the worker was created for runs on another worker</td>
+<td>A <strong>Normal</strong> <code>EvictionRecoveryNoJobStarted</code> Event; nothing is re-run</td>
+</tr>
+<tr>
+<td>No start otherwise</td>
+<td>Recovered as the job the worker was created for, as before</td>
+</tr>
+<tr>
+<td>The wait could not be recorded in the ledger</td>
+<td>Recovered as the job the worker was created for, at once</td>
+</tr>
+</tbody>
+</table>
+<p>The out-of-memory class keeps <a href="#out-of-memory-under-right-sizing-the-first-retry-class-scale-set-q1183">its own wait</a>, which holds the pod rather than the ledger because it raises the job's limit before it parks.
+A worker whose pod names no runner, and a worker whose container never ran, are recovered at once as before.
+An AGC that restarts during the wait keeps the entry and resolves it on the start or the wait's end; a start it never reads, because it arrived while no AGC was polling and was not redelivered, ends as if none came.
+An AGC from before this change keeps the entry it does not know and drops it an hour after the wait would have ended, with no Event.</p>
 <h4 id="which-disruptions-are-recovered-and-which-are-not">Which disruptions are recovered, and which are not<a class="headerlink" href="#which-disruptions-are-recovered-and-which-are-not" title="Permanent link">&para;</a></h4>
 <p>Five causes reach the recovery above, and the boundary between them and everything else is the whole safety argument.
-Four of them re-run at once; the fifth, an abandoned never-started worker, re-runs only once capacity returns, because it was the absence of capacity that abandoned it (Q691):</p>
+Four of them re-run once GitHub has concluded the run; the fifth, an abandoned never-started worker, re-runs only once capacity returns, because it was the absence of capacity that abandoned it (Q691):</p>
 <table>
 <thead>
 <tr>
@@ -3989,7 +4079,7 @@ Four of them re-run at once; the fifth, an abandoned never-started worker, re-ru
 <td>Kubelet node-pressure eviction</td>
 <td><code>PodFailed</code> + <code>Status.Reason: Evicted</code>, with <code>DisruptionTarget=True</code> / <code>TerminationByKubelet</code></td>
 <td>✅</td>
-<td>SIGKILL — nothing inside the pod reported, so the job hangs until its lock lapses</td>
+<td>SIGKILL — nothing inside the pod reported, so the job hangs until its lock lapses. A worker none of whose containers started takes the never-started row below (Q1230)</td>
 </tr>
 <tr>
 <td>Kubelet eviction for the pod's own limit: its total <code>ephemeral-storage</code>, one container's, or an <code>emptyDir</code> <code>sizeLimit</code></td>
@@ -4001,7 +4091,7 @@ Four of them re-run at once; the fifth, an abandoned never-started worker, re-ru
 <td>kube-scheduler preemption (<code>priorityTiers</code>)</td>
 <td>Deleted, with <code>DisruptionTarget=True</code> / <code>PreemptionByScheduler</code></td>
 <td>✅ (Q497)</td>
-<td>The scheduler is the condition's only writer, so the signal is unambiguous</td>
+<td>The scheduler is the condition's only writer, so the signal is unambiguous. A victim none of whose containers started, such as one still pulling its image, takes the never-started row below (Q1230)</td>
 </tr>
 <tr>
 <td>Node shutdown: a Spot or preemptible reclamation the kubelet shuts down gracefully, a Node object deleted under the worker, or a dead node an admin taints <code>node.kubernetes.io/out-of-service</code></td>
@@ -4023,7 +4113,7 @@ Four of them re-run at once; the fifth, an abandoned never-started worker, re-ru
 </tr>
 <tr>
 <td>Deleted before its container ever ran, or lost with its node before it did</td>
-<td>Vanishes, or publishes a transient <code>Failed</code> + mark with <strong>no container start record</strong> (a drained or reaped <em>Pending</em> worker, whose waiting container the kubelet rewrites as <code>Terminated</code>/<code>ContainerStatusUnknown</code> with no start, exit or container ID; measured on kind v1.36.1, Q1231), or <code>PodFailed</code> with one of the node-shutdown row's <code>DisruptionTarget</code> reasons and no container start record (Q1198)</td>
+<td>Vanishes, or publishes a transient <code>Failed</code> + mark with <strong>no container start record</strong> (a drained or reaped <em>Pending</em> worker, whose waiting container the kubelet rewrites as <code>Terminated</code>/<code>ContainerStatusUnknown</code> with no start, exit or container ID; measured on kind v1.36.1, Q1231), or <code>PodFailed</code> with one of the node-shutdown row's <code>DisruptionTarget</code> reasons and no container start record (Q1198), or the eviction or preemption row's shape with no container start record (Q1230)</td>
 <td>✅ (Q691, both tiers since Q766; the transient <code>Failed</code> since Q1231)</td>
 <td>The job never ran to a reportable end, so nothing is reported for the assignment; the run is force-cancelled instead, concluding run and job <code>cancelled</code> in ~1s (GitHub's ~15-minute unstarted-job timeout is the backstop). The cancelled run then <strong>does</strong> accept <code>rerun-failed-jobs</code>, so it is re-run automatically once the owner places a worker pod again, on the shared retry budget. This row is the one cause that does <strong>not</strong> enter <code>disruptionAwaitingRecovery</code>, on either tier: a job that never ran has no failed job for <code>rerun-failed-jobs</code> to act on, so the run has to be concluded first. See <a href="#stuck-pending-worker-pod">Stuck-Pending Worker Pod</a> (Q628/Q676/Q683/Q691/Q766)</td>
 </tr>
@@ -4049,9 +4139,9 @@ The row also requires <code>PodFailed</code>, because the kubelet leaves an alre
 Preemption could close first because <code>PreemptionByScheduler</code> has exactly one writer — never a human, never a failing job — so it needs no further measurement to be safe.
 The drain row keys on <code>deletionTimestamp</code> instead, which a human cancelling a run might plausibly also have produced; that had to be measured before it could be trusted.
 It was (2026-07-29): a cancelled run's worker publishes the same phase and empty reason with <strong>no</strong> deletion mark — nothing in the gateway deletes a cancelled run's pod — so the mark does separate a disruption from a cancel.
-The residual ambiguity is deliberate: an operator's bare <code>kubectl delete pod</code> of a running worker re-runs the job it interrupted, which is the drain behaviour, not a defect (see <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/archive/q459-drained-worker-recovery.md">q459-drained-worker-recovery.md</a>).
+The residual ambiguity is deliberate: an operator's bare <code>kubectl delete pod</code> of a running worker re-runs the job it interrupted, which is the drain behaviour, not a defect (see <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/archive/q459-drained-worker-recovery.md">q459-drained-worker-recovery.md</a>).
 Its sharpest edge is a run the operator <em>cancelled</em>, because the cancel runbook's own remedy for a worker that will not stop is to delete the pod, which supplies by hand the mark the measurement above found absent.
-A <code>cancelled</code> conclusion then accepts <code>rerun-failed-jobs</code> rather than refusing it the way a <code>success</code> conclusion does (measured 2026-08-05, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q645-abandoned-completion.md#q683--the-fast-ending-measurement-2026-08-05">the Q683 measurement</a>), so the job used to be re-queued and the cancel undone.</p>
+A <code>cancelled</code> conclusion then accepts <code>rerun-failed-jobs</code> rather than refusing it the way a <code>success</code> conclusion does (measured 2026-08-05, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q645-abandoned-completion.md#q683--the-fast-ending-measurement-2026-08-05">the Q683 measurement</a>), so the job used to be re-queued and the cancel undone.</p>
 <p><strong>This arm therefore reads the run's conclusion before it re-runs</strong> (Q811).
 The check runs before every attempt of the re-run loop rather than once, because at detection the run has not concluded and its conclusion is null; GitHub concludes it minutes later, which is the wait that loop already exists to sit through.
 A run GitHub concluded <code>cancelled</code> stands the recovery down: no <code>rerun-failed-jobs</code> call is made, <code>actions_gateway_eviction_rerun_withheld_total{reason="run_cancelled"}</code> increments, and a <strong>Normal</strong> <code>EvictionRerunWithheld</code> Event names the run.
@@ -4066,7 +4156,7 @@ The residual there is a cancelled run whose worker is <em>also</em> evicted or p
 On the scale-set tier every arm takes it (Q1181), because that tier already reads the run on every pass, so the check costs no call, and the failure ledger's <code>selfCancelledAttempt</code> tells the abandoned arm's own force-cancel from anyone else's: a user's cancel, or a concurrency group's, is honoured whichever arm the worker was lost to, and GAG's own cancel is re-run with no exemption for any arm.</p>
 <h5 id="futile-re-runs-are-withheld-before-a-slot-is-spent-scale-set">Futile re-runs are withheld before a slot is spent (scale-set)<a class="headerlink" href="#futile-re-runs-are-withheld-before-a-slot-is-spent-scale-set" title="Permanent link">&para;</a></h5>
 <p>Some re-runs cannot help, and before Q1181 each one spent a budget slot, a node and queue time, then ended in an Event asking for a manual re-run that would not help either.
-The scale-set tier now judges the run read it takes before reserving a slot (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/cmd/agc/internal/provisioner/rerun_futility.go"><code>rerun_futility.go</code></a>) and withholds a futile re-run there, so it spends nothing, except where the table says the re-run loop found it: <code>actions_gateway_eviction_rerun_withheld_total</code> counts the <code>reason</code>, and a <strong>Normal</strong> <code>EvictionRerunWithheld</code> Event names the run, the reason and what would fix it.</p>
+The scale-set tier now judges the run read it takes before reserving a slot (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/cmd/agc/internal/provisioner/rerun_futility.go"><code>rerun_futility.go</code></a>) and withholds a futile re-run there, so it spends nothing, except where the table says the re-run loop found it: <code>actions_gateway_eviction_rerun_withheld_total</code> counts the <code>reason</code>, and a <strong>Normal</strong> <code>EvictionRerunWithheld</code> Event names the run, the reason and what would fix it.</p>
 <table>
 <thead>
 <tr>
@@ -4119,7 +4209,7 @@ Three checks cost a call.
 The other two do not withhold on an answer they cannot read, because each only ever withholds: <code>superseded</code> lists the workflow's runs, newest first, filtered to the event and to the branch, or for a <code>merge_group</code> run to those created since it (at most 3 pages of 30); <code>already_rerun</code> lists a moved attempt's jobs.</p>
 <p><code>already_rerun</code> makes its call only when the attempt has moved, which for a disruption detected live it has not (Q1320).
 An arm that knows its attempt compares it; every other arm compares the run's <code>run_started_at</code> against when the job's worker was provisioned, allowing a minute of clock skew, and a worker with no such time is taken as unmoved.
-A moved attempt is then read from its jobs, because a single-job re-run moves <code>run_attempt</code> and leaves the failed siblings standing (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q555-automatic-recovery-design.md#readings-from-githubs-api-2026-11-23">measured</a>).
+A moved attempt is then read from its jobs, because a single-job re-run moves <code>run_attempt</code> and leaves the failed siblings standing (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q555-automatic-recovery-design.md#readings-from-githubs-api-2026-11-23">measured</a>).
 GitHub lists every job of the run under each attempt, and one the attempt did not run keeps the runner and the <code>completed_at</code> of the attempt it ran in.
 It fills a new attempt's list over its first seconds, so a job missing from the list counts only once the attempt has concluded or is 2 minutes old; until then the read is retried, before the reservation as in the loop, and a parked re-run is kept.
 So the worker's runner name still on the list means the job was not re-run, and its absence means it was; with no recorded start the answer comes from whether any carried job is a failure, then from the job's display name.
@@ -4128,8 +4218,8 @@ Where the jobs do not say, the pre-reservation check lets the re-run through.
 The re-run loop and the parked re-runs then stand down on the attempt alone where the attempt the job failed in is known, since a second re-run of one attempt is the worse mistake; an arm that does not know it takes the moved attempt as its own, so one list it cannot read can end in a second re-run of a job already re-run and failed.
 The vanished arm knows neither the runner nor the job's name, so it withholds only where no failure was carried; with another job's failure carried, it re-runs even a job that was already re-run.</p>
 <h6 id="who-cancelled-an-attempt-q1401">Who cancelled an attempt (Q1401)<a class="headerlink" href="#who-cancelled-an-attempt-q1401" title="Permanent link">&para;</a></h6>
-<p>GitHub concludes an attempt <code>cancelled</code> with nobody having cancelled it, where a single-job re-run carries cancelled jobs from the attempt before (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q555-automatic-recovery-design.md#readings-for-a-cancelled-sibling-2026-11-24">measured</a>).
-So the scale-set tier's check before the reservation and the one in the re-run loop ask who cancelled, an attempt at a time from the newest (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/cmd/agc/internal/provisioner/rerun_futility.go"><code>cancelledByOther</code></a>):</p>
+<p>GitHub concludes an attempt <code>cancelled</code> with nobody having cancelled it, where a single-job re-run carries cancelled jobs from the attempt before (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q555-automatic-recovery-design.md#readings-for-a-cancelled-sibling-2026-11-24">measured</a>).
+So the scale-set tier's check before the reservation and the one in the re-run loop ask who cancelled, an attempt at a time from the newest (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/cmd/agc/internal/provisioner/rerun_futility.go"><code>cancelledByOther</code></a>):</p>
 <table>
 <thead>
 <tr>
@@ -4164,22 +4254,22 @@ A started worker counts only until it is deleted (<code>completedPodTTL</code>, 
 Every scale-set arm asks it, and it matters most to the abandoned arm, which is released by any pod of the set binding, one stuck pulling an image included; that release still counts <code>capacity_returned</code>.
 The gate's placeability verdicts are not consulted: a cluster that is merely full reads as unschedulable, and withholding is final where a re-run's job would only have waited.
 The reaped worker itself is not evidence, because it is being deleted, so a set whose only failing worker was the reaped one re-runs.</p>
-<p>Comparing the head repository keeps a fork's branch from matching upstream's of the same name; GitHub's <code>branch</code> filter does match a fork pull request's head branch, but the newest run it returns can be another fork's, which hides this fork's own newer commit (M5, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q555-automatic-recovery-design.md#readings-from-githubs-api-2026-11-22">measured from the API</a>), and a miss there re-runs, the safe direction.</p>
+<p>Comparing the head repository keeps a fork's branch from matching upstream's of the same name; GitHub's <code>branch</code> filter does match a fork pull request's head branch, but the newest run it returns can be another fork's, which hides this fork's own newer commit (M5, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q555-automatic-recovery-design.md#readings-from-githubs-api-2026-11-22">measured from the API</a>), and a miss there re-runs, the safe direction.</p>
 <p>A merge queue that drops a group builds another for the same pull request, at a new commit: at once when a group ahead failed, or when the pull request is queued again.
-GitHub leaves the old group's runs going (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q555-automatic-recovery-design.md#readings-from-githubs-api-2026-11-22">measured</a>).
+GitHub leaves the old group's runs going (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q555-automatic-recovery-design.md#readings-from-githubs-api-2026-11-22">measured</a>).
 A pull request holds one place in a queue, so a newer group for it means no queue entry reads the old group's result.
 The check matches the two on the branch name, <code>gh-readonly-queue/&lt;base&gt;/pr-&lt;number&gt;-&lt;sha&gt;</code>, up to the commit at its end.
 It does not ask whether the group's branch still exists: that needs <code>Contents: read</code>, which the tenant's App <a href="../../operations/tenant-onboarding/#0a-create-the-app-web-ui">does not have</a>, and a merged group's branch is deleted too.
 It asks a second time just before the re-run call, because a disrupted required job is itself what makes the queue drop the group, as the run concludes.
 So for a group still queued when its job is lost, only that second ask can find a newer group, and the slot is already spent.
-It usually finds none, because somebody has to queue the pull request again first: of 106 failed runs measured, 5 had a newer group as they concluded (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q555-automatic-recovery-design.md#readings-for-the-merge-group-check-2026-11-23">readings</a>).
-A pull request removed from the queue and not yet queued again has no newer group, so its re-run goes ahead (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/queue/Q1391.md">Q1391</a>, with the figures).</p>
+It usually finds none, because somebody has to queue the pull request again first: of 106 failed runs measured, 5 had a newer group as they concluded (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q555-automatic-recovery-design.md#readings-for-the-merge-group-check-2026-11-23">readings</a>).
+A pull request removed from the queue and not yet queued again has no newer group, so its re-run goes ahead (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/queue/Q1391.md">Q1391</a>, with the figures).</p>
 <p>A support ticket can raise GitHub's re-run cap for an organisation, and the check does not know that; such an organisation sees <code>attempt_limit</code> where GitHub would have accepted the re-run.
 The classic tier reserves from process memory with no run read first and takes none of these checks.</p>
 <h5 id="detecting-a-disruption-is-not-the-same-as-claiming-it">Detecting a disruption is not the same as claiming it<a class="headerlink" href="#detecting-a-disruption-is-not-the-same-as-claiming-it" title="Permanent link">&para;</a></h5>
 <p>The two deleted-pod rows above are readable only until the kubelet finishes tearing the object down, and recovery reads the pod off the informer (the watch event, or the scan's cached List) while it claims through the live API.
 So a pod can pass the discriminator and still be gone before a claim written <em>on that pod</em> could land.
-Measured on three <code>e2e-calico</code> runs on 2026-08-12, where a drained worker was removed within about two seconds of the delete request, well inside its 30-second grace period, because the container exits as soon as it is signalled (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q549-scaleset-rerun-flake.md#mode-b-attributed-2026-08-12-the-claim-was-made-and-lost">Q809</a>).</p>
+Measured on three <code>e2e-calico</code> runs on 2026-08-12, where a drained worker was removed within about two seconds of the delete request, well inside its 30-second grace period, because the container exits as soon as it is signalled (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q549-scaleset-rerun-flake.md#mode-b-attributed-2026-08-12-the-claim-was-made-and-lost">Q809</a>).</p>
 <p><strong>The pod is doing two jobs, and only one of them has to survive the delete.</strong> It is the <em>evidence</em>, meaning the cause and the run identity, which recovery has already read off the informer before it claims.
 And it is the <em>substrate</em> the at-most-once claim is written on.
 Losing the evidence would be fatal; losing the substrate is not, because the substrate can live somewhere the delete does not reach.</p>
@@ -4275,7 +4365,7 @@ The threshold has to be computed rather than fixed because a kind node's capacit
 Prototyped on kind v1.35.5: evicted 17 seconds after the fill began, exit 137, <code>DisruptionTarget=True</code> / <code>TerminationByKubelet</code>.</p>
 <h4 id="out-of-memory-under-right-sizing-the-first-retry-class-scale-set-q1183">Out of memory under right-sizing: the first retry class (scale-set, Q1183)<a class="headerlink" href="#out-of-memory-under-right-sizing-the-first-retry-class-scale-set-q1183" title="Permanent link">&para;</a></h4>
 <p>A retry class is a failure GAG recognises as platform-caused from objects it owns, and re-runs on the disruption arms' path: the same recovery claim, the futility checks above, and the run's <code>maxEvictionRetries</code> budget in the failure ledger, so a run cannot collect one budget per class.
-Each class declares how its cause clears (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q555-flaky-job-retry.md#classified-platform-retry-phase-2">R11</a>).
+Each class declares how its cause clears (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q555-flaky-job-retry.md#classified-platform-retry-phase-2">R11</a>).
 This one clears by a value GAG computes: the next attempt's memory limit.</p>
 <p>A runner killed at its own memory limit is the tenant's job outgrowing its pod, which a re-run at the same limit repeats.
 Under the <code>Binpack</code> and <code>Throughput</code> <a href="../../operations/worker-rightsizing/">sizing profiles</a> GAG chose that limit from history, so it can choose a higher one.
@@ -4293,10 +4383,10 @@ It is read from the template rather than the killed pod, whose pod request the A
 A raise <code>room</code> cut says so in its <code>MemoryLimitRaisedForRetry</code> Event.
 The profiles' derived limits are capped at the pod's limit the same way.</p>
 <p>It fires on a worker whose pod reached <code>PodFailed</code> with the <strong>runner</strong> container terminated <code>OOMKilled</code>, and which carries the <code>actions-gateway.com/sizing-profile</code> annotation, meaning the profile derived its limits when it was built.
-That is the shape a memory kill leaves on cgroup v2, which kills the whole container: reproduced on dogfood under <code>Throughput</code> on 2026-11-22 and under <code>Binpack</code> on 2026-11-24 (R12), GitHub concluded the job <code>failure</code> 9 min 43 s to 9 min 48 s after the kill, and the re-run at the raised limit succeeded (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q555-automatic-recovery-design.md#readings-from-the-dogfood-turn-up-2026-11-22">the first readings</a>, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q555-automatic-recovery-design.md#readings-from-the-binpack-turn-up-2026-11-24">the second</a>).
+That is the shape a memory kill leaves on cgroup v2, which kills the whole container: reproduced on dogfood under <code>Throughput</code> on 2026-11-22 and under <code>Binpack</code> on 2026-11-24 (R12), GitHub concluded the job <code>failure</code> 9 min 43 s to 9 min 48 s after the kill, and the re-run at the raised limit succeeded (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q555-automatic-recovery-design.md#readings-from-the-dogfood-turn-up-2026-11-22">the first readings</a>, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q555-automatic-recovery-design.md#readings-from-the-binpack-turn-up-2026-11-24">the second</a>).
 A sidecar killed for memory is not covered: the runner survives it to report the job's own result, so the pod's terminal transition says nothing about whether the job failed.</p>
 <p><strong>It does not know which limit ran out</strong> (Q1400).
-A kill made above the container leaves the same status: at <code>kubepods</code>' limit that is measured, four kills of a runner on GKE (kubelet v1.35.8-gke.1796000, kernel 6.8.0-1064-gke, 2026-11-25, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q1316-dogfood-reproduction.md#the-second-run">the readings</a>); by the node running out, or by a limit on the pod, it is read from source.
+A kill made above the container leaves the same status: at <code>kubepods</code>' limit that is measured, four kills of a runner on GKE (kubelet v1.35.8-gke.1796000, kernel 6.8.0-1064-gke, 2026-11-25, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q1316-dogfood-reproduction.md#the-second-run">the readings</a>); by the node running out, or by a limit on the pod, it is read from source.
 Nothing the AGC reads tells them apart:</p>
 <table>
 <thead>
@@ -4394,7 +4484,7 @@ The stamp reaches recovery through the worker-pod watch, whose predicate admits 
 <p>The wait is 15 minutes from the pod's end, or from this process's first scan of the set where that is later, because a restarted AGC scans before its listener has polled the message queue.
 It is capped at an hour after the pod's end, so restarts cannot hold a pod for good.
 The price is an AGC down for longer than that: its first scan gives up before its listener's first poll, with the start unread in the queue, and one down for 45 to 60 minutes waits only what is left of the hour.
-GitHub concluded a killed job 10 minutes after it started (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q555-automatic-recovery-design.md#readings-from-the-binpack-turn-up-2026-11-24">measured</a> on three kills in the job's first 17 seconds), so 15 minutes outlasts the job.
+GitHub concluded a killed job 10 minutes after it started (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q555-automatic-recovery-design.md#readings-from-the-binpack-turn-up-2026-11-24">measured</a> on three kills in the job's first 17 seconds), so 15 minutes outlasts the job.
 It delays no re-run, since the re-run waits for the run to conclude, which needs the killed job to.</p>
 <table>
 <thead>
@@ -4425,44 +4515,46 @@ Since that claim covers no job, detection records the killed job's failure with 
 That arm re-runs nothing for a job whose own worker is still listed, with no start recorded or with an idle worker beside it, because such a job may still be queued.</p>
 <p>The reaper keeps an unclaimed kill past <code>completedPodTTL</code>, to 5 minutes after the wait ends.
 Only a kill the class could retry waits: a runner with its own memory limit and a name, on a pod a sizing profile built, that no disruption arm takes.
-The disruption arms do not wait, and read the created-for identity as before (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/queue/Q1398.md">Q1398</a>).</p>
+The disruption arms wait for the start in the ledger instead, since a drained pod cannot be held (<a href="#a-disruption-before-its-workers-start-q1398">A disruption before its worker's start</a>).</p>
 <p><strong>The raised limit is a per-job floor in the failure ledger</strong>, under <code>memoryFloors["&lt;runID&gt;/&lt;job name&gt;"]</code> for 7 days.
 Provisioning a scale-set worker looks it up by the assignment's run ID and job display name and raises the runner's memory limit to it, held to <code>room</code> for a template lowered since the kill, where the resolved limit is lower; under <code>Binpack</code> the memory request rises with it, since that profile sets the two equal.
-Nothing checks that a node can hold the raised request: one no node can hold leaves the re-run <code>Pending</code>, and <code>maxRequests.memory</code> is what caps it (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q555-automatic-recovery-design.md#readings-from-the-binpack-turn-up-2026-11-24">measured</a>).
+Nothing checks that a node can hold the raised request: one no node can hold leaves the re-run <code>Pending</code>, and <code>maxRequests.memory</code> is what caps it (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q555-automatic-recovery-design.md#readings-from-the-binpack-turn-up-2026-11-24">measured</a>).
+The AGC reads no nodes, and an autoscaled pool at zero nodes or a full cluster reads as unschedulable too, so the class does not withhold the raise.
+It reports it instead: where the reaper removes a worker at <code>pendingPodDeadline</code> whose <code>PodScheduled</code> condition says <code>Unschedulable</code> and whose runner requests more than the killed limit under a floor that raised the request, a Warning <code>RaisedMemoryUnplaced</code> Event names the raise, the scheduler's message and <code>maxRequests.memory</code> (Q1388).
+The run then waits for a worker at least as large, as <a href="#on-the-scale-set-tier-q766">the scale-set tier's wait</a> describes.
 It applies to the job's next attempt whoever starts it, so a manual re-run after the budget is spent gets the memory too.
 The lookup reads the in-memory index of the ledger, so a job with no floor costs no API call once the process has read that set's ledger, and one read before that; a floor another replica wrote since that read is missed, and the attempt then runs at the resolved limit.
 That window is a rolling update in which the new process read the ledger before the old one wrote the floor: the re-run spends a slot at the killed limit, and its kill is then withheld as <code>same_class_again</code> though no raise ever applied.
 Closing it means an uncached ledger read for every worker a right-sized set builds, since the assignment carries no run attempt to confine the read to re-runs, so it stays open.
 Unlike failure records, floors are never evicted for size.</p>
 <p><strong>What it masks.</strong> A change that doubles a job's memory use gets the memory on its retry, once.
-The <code>MemoryLimitRaisedForRetry</code> Event and <code>cause="oom"</code> count make each raise visible, <code>eviction_rerun_outcomes_total{cause="oom"}</code> gives the class's success rate (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q555-flaky-job-retry.md#classified-platform-retry-phase-2">R14</a>), and <code>SizingDrift</code> still reports a template below observed peaks.</p>
+The <code>MemoryLimitRaisedForRetry</code> Event and <code>cause="oom"</code> count make each raise visible, <code>eviction_rerun_outcomes_total{cause="oom"}</code> gives the class's success rate (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q555-flaky-job-retry.md#classified-platform-retry-phase-2">R14</a>), and <code>SizingDrift</code> still reports a template below observed peaks.</p>
 <p><strong>The breaker is in memory, one per set and class cause</strong>, so a restart closes it and the per-run budget still bounds what that costs.
 While it is open <code>actions_gateway_auto_retry_paused{cause="oom"}</code> reads 1, and the pending sweep's 30-second tick closes it when the cooldown ends, so the gauge drops then rather than at the next kill (Q1245).
 <strong>Misclassification is an alert</strong> (Q1245): <code>ActionsGatewayRetryCauseMisclassified</code> fires when more than half of a cause's re-runs on a set failed again over 7 days, counting at least 5, the cross-job reading the per-job <code>same_class_again</code> check cannot take.
 <strong>A re-run's worker pods carry <code>actions-gateway.com/rerun-cause</code></strong>, the cause of GAG's latest re-run of the run, read from the in-memory ledger index the floor lookup loads, so cost attribution can split re-run compute by cause; the ledger records re-runs by run and not by attempt, so a pod the original attempt builds after the reservation carries it too, which for an out-of-memory re-run spans the whole parked wait, including one that expires without a re-run.
 The disruption arms are outside it: a mass Spot preemption is exactly when their recovery is wanted.</p>
-<p><strong>The re-run waits for the run to conclude</strong> (Q1244), the design's <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q555-automatic-recovery-design.md#how-it-waits">deferred wait</a>.
-The disruption arms' 15-minute window covers GitHub concluding a runner it lost, about 10 minutes, and not a sibling job that runs longer, and a job that outgrows its memory is often one of a long matrix.
-So the class takes its slot when it fires, with the run read and the futility checks the arms take, and parks the re-run in the failure ledger under <code>pending["&lt;runID&gt;/&lt;job name&gt;"]</code> in the same write, recording the attempt the job failed in.
-A sweep on the abandoned-run sweeper's 30-second tick reads each parked run every 30 seconds for its first 5 minutes, every 2 minutes to its first hour, then every 10, about 175 reads in a day.
+<p><strong>The re-run waits for the run to conclude</strong> (Q1244), the design's <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q555-automatic-recovery-design.md#how-it-waits">deferred wait</a>.
+GitHub refuses a re-run until every job of the run has concluded, and a job that outgrows its memory is often one of a long matrix.
+So the class takes its slot when it fires, as every disruption arm does, with the run read and the futility checks the arms take, and parks the re-run in the failure ledger under <code>pending["&lt;runID&gt;/&lt;job name&gt;"]</code> in the same write, recording the attempt the job failed in.
+A sweep on the abandoned-run sweeper's 30-second tick reads each parked run every 30 seconds for its first 15 minutes, which covers GitHub concluding a runner it lost, every 2 minutes to its first hour, then every 10, about 190 reads in a day.
 A run past the recorded attempt whose latest attempt re-ran every job the entry is for has been re-run by someone, and the entry is dropped.
 A read that fails retries at the next poll, whatever the failure, since over a day of polling a rate limit or a token that would not mint is expected; only a 404 or 410 ends the wait early, as <code>eviction_rerun_failures_total{reason="api_error"}</code>.
-A concluded run is released into the arms' path with no delay: it reads the run and takes the futility checks again, its reservation resumes the slot already held, and the entry leaves the ledger once the re-run has finished.
+A concluded run is released into the arms' path once what is left of <code>evictionRetryDelay</code> has passed: it reads the run and takes the futility checks again, its reservation resumes the slot already held, and the entry leaves the ledger once the re-run has finished.
 The release re-runs the killed jobs and no other where it can tell them apart (<a href="#the-re-run-takes-only-the-killed-jobs-q1319">below</a>).
 At 24 hours the entry gets one last read, whatever the cadence, so a run that concluded while no process swept, or since the last due read, is still released, and one already re-run is still dropped.
 A run still in progress at that read ends the wait as <code>eviction_rerun_failures_total{reason="run_never_concluded"}</code> with an <code>EvictionRerunFailed</code> Event; a read that fails is retried at the 10-minute cadence for half an hour, about four reads, before ending the wait the same way, so one bad answer costs a poll rather than the re-run (Q1254); the entry is kept an hour past the 24 hours so a prune on another write does not drop it unreported.
 <strong>A restart loses no parked re-run.</strong> The entries are in the ledger; what a new process lacks is which sets to sweep, since the AGC runs no ConfigMap informer and a ledger does not hold the owner the release needs.
 The <code>RunnerSet</code> reconciler hands every scale-set set to the sweep once per process, ahead of resolving its references so a set whose template or proxy is missing is found too, which reads that set's ledger and adds the set where it holds entries; the reconciler's initial list reaches every set at startup.
-Two replicas can both release one entry: the second reservation resumes the same slot and its re-run loop stands down once the first re-run moves the run past the recorded attempt, as for any resumed disruption.
-The disruption arms keep their 15-minute window.</p>
-<p><strong>The shape is the cgroup v2 one, measured on dogfood</strong> (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q555-flaky-job-retry.md#classified-platform-retry-phase-2">R12</a>).
+Two replicas can both release one entry: the second reservation resumes the same slot and its re-run loop stands down once the first re-run moves the run past the recorded attempt, as for any resumed disruption.</p>
+<p><strong>The shape is the cgroup v2 one, measured on dogfood</strong> (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q555-flaky-job-retry.md#classified-platform-retry-phase-2">R12</a>).
 On cgroup v2 with <code>memory.oom.group</code> at 1, as on its worker nodes (kubelet <code>v1.35.8-gke.1796000</code>, <code>singleProcessOOMKill</code> unset), an out-of-memory kill takes the whole container, so it ends the runner along with the step that used the memory.
 On cgroup v1, or with the kubelet's <code>singleProcessOOMKill</code>, only the largest process dies, the runner can survive to report the step's failure, and that pod is not recognised; this half is from recall of the kubelet, not measured here.</p>
 <h4 id="the-re-run-takes-only-the-killed-jobs-q1319">The re-run takes only the killed jobs (Q1319)<a class="headerlink" href="#the-re-run-takes-only-the-killed-jobs-q1319" title="Permanent link">&para;</a></h4>
 <p><code>rerun-failed-jobs</code> would re-run every failed job of the run, a sibling's genuine failure included, and hide it if it passed.
-So the parked entry lists each worker killed in the attempt with its runner's name, up to 16, and the release reads the latest attempt's jobs list, which is complete once the run has concluded (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/cmd/agc/internal/provisioner/job_rerun.go"><code>job_rerun.go</code></a>).
+So the parked entry lists each worker killed or disrupted in the attempt with its runner's name, up to 16, and the release reads the latest attempt's jobs list, which is complete once the run has concluded (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/cmd/agc/internal/provisioner/job_rerun.go"><code>job_rerun.go</code></a>).
 A listed job whose <code>runner_name</code> is a killed worker's, and which failed, is one to re-run.
-Two jobs of a run can share a display name, and a worker often runs a job other than the one its pod was built for, so the runner's name is what identifies the job (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q555-automatic-recovery-design.md#m6-readings-from-the-job-granular-probe-2026-11-24">measured</a>); the display name is used only where the pod carries no runner name.</p>
+Two jobs of a run can share a display name, and a worker often runs a job other than the one its pod was built for, so the runner's name is what identifies the job (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q555-automatic-recovery-design.md#m6-readings-from-the-job-granular-probe-2026-11-24">measured</a>); the display name is used only where the pod carries no runner name.</p>
 <table>
 <thead>
 <tr>
@@ -4498,7 +4590,7 @@ Two jobs of a run can share a display name, and a worker often runs a job other 
 <td>The one taken when the class fired</td>
 </tr>
 <tr>
-<td>The list is refused or empty, a display name does not name exactly one job, 16 workers are listed, or an older AGC wrote the entry</td>
+<td>The list is refused or empty, a display name does not name exactly one job or names one that did not fail, because another runner took it, a worker's runner is not listed beside a failed job that names no runner, 16 workers are listed, or an older AGC wrote the entry</td>
 <td><code>rerun-failed-jobs</code>, as before Q1319</td>
 <td>One</td>
 </tr>
@@ -4509,11 +4601,11 @@ Taking turns is GitHub's limit as much as the budget's: it refuses a single-job 
 The list carries no <code>needs:</code>, so in the attempt of the kill a dependent that failed because a killed job did, such as an <code>if: always()</code> aggregate, counts as another failure; the killed job's re-run takes it along.
 A job GitHub cancelled is not another failure here, so a killed leg of a fail-fast matrix and the siblings GitHub cancelled with it are re-run together, as they were before Q1319.
 Beside another failure the leg is re-run alone, and the siblings are re-run only where that failure turns out to be its <a href="#the-jobs-a-killed-job-took-with-it-q1401">dependent</a>.
-The list says <code>cancelled</code> for a fail-fast matrix's sibling, a job past its <code>timeout-minutes</code> and a job a concurrency group cancelled alike (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q555-automatic-recovery-design.md#readings-for-a-cancelled-sibling-2026-11-24">measured</a>), so the last two are re-run with the siblings.
+A job past its <code>timeout-minutes</code> and one a concurrency group cancelled are listed <code>cancelled</code> too, and are told from the siblings by their annotations (<a href="#a-cancel-of-its-own-q1399">a cancel of its own</a>).
 A run GitHub itself concludes <code>cancelled</code>, as it can one holding a timeout, is not re-run at all (<code>run_cancelled</code>), unless the attempt only <a href="#who-cancelled-an-attempt-q1401">carries its cancelled jobs</a>.</p>
 <p><strong>The reservation follows the call.</strong> A kill reserves its attempt's one slot when it fires, with scope <code>FailedJobs</code>, and later kills of the attempt merge into it.
 A release that re-runs one job narrows that record to the job, scope <code>Job</code>, in the write before the call, so each job that waits reserves a slot of its own at its turn, and a release that crashes before the call resumes the same job on the same slot.
-The record is not narrowed where a disruption arm holds the attempt too, since its own loop calls <code>rerun-failed-jobs</code>, and the release then makes that call.
+The record is not narrowed where a re-run that was not parked holds the attempt too, one an older AGC reserved, since its own loop calls <code>rerun-failed-jobs</code>, and the release then makes that call.
 An arm's disruption that finds a single-job re-run recorded for the attempt reserves beside it rather than merging, because that re-run does not cover its job.
 A resumed single-job re-run whose run has since moved on is recorded under the attempt it now re-runs from, so detection pairs the job with it.
 A release that re-runs every failed job instead, because the other failure is gone, widens the record to the killed jobs it takes.</p>
@@ -4522,10 +4614,12 @@ Past the 24 hours a refused release waits out the 15-minute window instead and t
 <p>Runs whose jobs span two sets are judged by each set's own ledger, so a job another set's class killed is a failure this one did not classify.
 Each set re-runs its own jobs alone, one set after the other, since GitHub refuses the second call until the first's attempt concludes.</p>
 <h5 id="the-jobs-a-killed-job-took-with-it-q1401">The jobs a killed job took with it (Q1401)<a class="headerlink" href="#the-jobs-a-killed-job-took-with-it-q1401" title="Permanent link">&para;</a></h5>
-<p>A single-job re-run tells what the list does not: GitHub runs the job, its <code>needs:</code> dependents and nothing else (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q555-automatic-recovery-design.md#m6-readings-from-the-job-granular-probe-2026-11-24">M6</a>).
+<p>A single-job re-run tells what the list does not: GitHub runs the job, its <code>needs:</code> dependents and nothing else (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q555-automatic-recovery-design.md#m6-readings-from-the-job-granular-probe-2026-11-24">M6</a>).
 So the entry records the attempt its accepted call started and the display name of the job it re-ran (<code>startedAttempt</code>, <code>startedJob</code>), and a release whose latest attempt is that one also lists the attempt before.
 A job is a <strong>red dependent</strong> where that attempt ran it, it is not the job called, it ended <code>failure</code> there and in the attempt before, and its name is one row of each list.
-It is not another failure, so a run whose only other failure is an aggregate is recovered in two attempts: the killed job and the aggregate, then every other killed job and every cancelled one with the aggregate again.</p>
+It is not another failure, so a run whose only other failure is an aggregate is recovered in two attempts: the killed job and the aggregate, then every other killed job and every cancelled one with the aggregate again.
+The entry keeps the names of the red dependents its release found (<code>dependents</code>), and the next release counts a job of one of those names as a dependent too while its attempt carries it red under a name of one row (Q1404).
+A release in an attempt somebody else started computes no dependents, so the names are dropped there and a red job that attempt carried is another failure again.</p>
 <table>
 <thead>
 <tr>
@@ -4562,24 +4656,37 @@ It is not another failure, so a run whose only other failure is an aggregate is 
 </tr>
 </tbody>
 </table>
+<p>Two fail-fast matrices that each lost a leg behind an aggregate of their own take a third attempt and a third slot: <code>a</code> and <code>gate</code>, then <code>x</code> and <code>gatex</code> while <code>gate</code> is carried red, then every cancelled leg with both aggregates.
+At the default <code>maxEvictionRetries</code> of 2 the third attempt is refused, and the run ends as <code>EvictionRetriesExhausted</code> naming the siblings; raise it to 3 to recover it.</p>
 <p><strong>Red in both attempts is what keeps a genuine failure out.</strong> A <code>deploy</code> that needs the killed <code>build</code> is skipped in attempt 1, and red in attempt 2 for its own reason; it is a dependent and it is not re-run.
 One red in both, such as a cleanup job with a bug, is re-run once more; nothing in the list says why a job failed.</p>
 <p><strong>The siblings' turn</strong> is the release with no killed job left, and the entry stays parked for it only where the list the last call was made from held a cancelled job that was not killed.
 It holds a slot of its own, under the last killed worker's key with <code>/siblings</code> appended, so it needs <code>maxEvictionRetries</code> of at least 2; on a spent budget it ends as <code>EvictionRetriesExhausted</code>, whose message names the siblings, as the Events that end its wait do.
 A killed job that needs the one the call named was re-run with it, so it is no longer waiting.
-The turn is dropped where the run succeeded, another job failed on its own, no cancelled job is left, or somebody re-ran the run since.</p>
+The turn is dropped where the run succeeded, another job failed on its own or was <a href="#a-cancel-of-its-own-q1399">cancelled on its own</a>, no cancelled job is left, or somebody re-ran the run since.</p>
 <p>What loses that turn, where a killed job still parked goes one at a time instead:</p>
 <ul>
 <li>A restart between GitHub accepting the call and the record of it, or a call whose response is lost.
   The ledger holds what GAG meant to call, not that the attempt was its own, and after a person's <code>rerun-failed-jobs</code> every red job would read as a dependent.</li>
-<li>A red job that reports on another matrix.
-  Of two fail-fast matrices with a killed leg and an aggregate each, the second leg's attempt carries the first aggregate, which is then another failure, so the siblings of both stay cancelled (Q1404).</li>
 <li>A killed job no red job needs, handled before the leg whose aggregate is red.
   It takes a slot and shows no dependent, so the leg and the siblings then need two more; the other order recovers all three on two.</li>
 <li>A list GitHub refuses, or two jobs of the called job's name, since the dependents are then unknown.</li>
 <li>Another set's re-run of the same run in between, whose own last release takes the cancelled jobs where that set's ledger allows it.</li>
 </ul>
 <p>Only the spent budget, a run gone at GitHub and the end of the 24 hours are reported in an Event; a dropped turn is a log line.</p>
+<h5 id="a-cancel-of-its-own-q1399">A cancel of its own (Q1399)<a class="headerlink" href="#a-cancel-of-its-own-q1399" title="Permanent link">&para;</a></h5>
+<p>The list says <code>cancelled</code> for a fail-fast matrix's sibling, a job past its <code>timeout-minutes</code> and a job a concurrency group cancelled alike, and only the annotations on the job's check run tell them apart (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q555-automatic-recovery-design.md#readings-for-a-cancelled-sibling-2026-11-24">measured</a>).
+So a release reads the annotations of each cancelled job the attempt ran, one call each, and a job annotated <code>The job has exceeded the maximum execution time of …</code> or <code>Canceling since a higher priority waiting request for … exists</code> is another failure: the killed leg is re-run alone, and its siblings stay cancelled with it, since <code>rerun-failed-jobs</code> would take the timeout too.
+A later attempt lists a cancelled job it did not re-run under a check run with no annotations (measured 2026-12-15), so the parked entry keeps the names of the jobs read that way (<code>ownCancels</code>), and a later release counts a carried job of one of those names as another failure.
+An entry a second kill parks in place of the siblings' takes the names of its run's other entries.</p>
+<p>A cancel is a sibling, as before Q1399, wherever the reading cannot say otherwise:</p>
+<ul>
+<li>GitHub refuses the read: the GitHub App lacks the optional <code>Checks: Read</code> in a private repository, or the read is rate-limited.
+  The release stops reading and logs <code>GitHub would not say why it cancelled the jobs beside a killed one</code>.</li>
+<li>A read fails otherwise, or the release runs out of its 60-second budget for GitHub calls.</li>
+<li>The annotations name neither cause, including a wording GitHub changes.</li>
+<li>A job the entry never read in the attempt it ran, such as one an earlier, unrelated re-run of the run had already carried when the kill came.</li>
+</ul>
 <h4 id="flaky-jobs-pairing-a-failure-with-its-later-attempt-scale-set-q555">Flaky jobs: pairing a failure with its later attempt (scale-set, Q555)<a class="headerlink" href="#flaky-jobs-pairing-a-failure-with-its-later-attempt-scale-set-q555" title="Permanent link">&para;</a></h4>
 <p>Detection records what each recovery did, and changes nothing it does.
 The listener reports every terminal <code>JobCompleted</code> once per process, with its result, run identity, triggering event and workflow ref.
@@ -4588,7 +4695,7 @@ The record carries the worker's state at its terminal transition, which the pod 
 <ul>
 <li><strong>The worker finishes first</strong> when something kills its runner: GitHub completes the job when its lock lapses, about 10 minutes later, by when the pod may be reaped.
   The snapshot waits in a bounded in-memory map (1,024 workers) and the completion takes it.</li>
-<li><strong>The completion arrives first</strong> when the job ends on a step's result, and finds the pod still <code>Running</code> (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q555-automatic-recovery-design.md#readings-from-the-dogfood-turn-up-2026-11-22">measured</a>, Q1376).
+<li><strong>The completion arrives first</strong> when the job ends on a step's result, and finds the pod still <code>Running</code> (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q555-automatic-recovery-design.md#readings-from-the-dogfood-turn-up-2026-11-22">measured</a>, Q1376).
   The failure is recorded at once from the running pod, so a restart cannot lose its pairing, and the pod watch rewrites the record's context when the worker finishes, one more ledger write per such failure.
   A restarted sidecar's crash is in no finished pod's status, since the kubelet drops it (measured on v1.35.5), so the watch also passes a container's restart, and the write keeps every container's crash from the reads before it.
   That write keeps the proxy readiness the completion read, the nearer reading to the job's end, and a fault it adds is reported only where it is dated before the completion, since what happens to a worker after its job has a result did not cause it.
@@ -4598,12 +4705,12 @@ The record carries the worker's state at its terminal transition, which the pod 
 A restart loses the snapshots waiting for a completion and the failures waiting for a worker, and the latter keep the running pod's context.
 The snapshot also carries the set's egress proxy pool as <code>proxy</code>, read from the AGC's cache: a colocated pool's <code>Ready</code> condition and <code>readyReplicas</code>, or <code>mode: shared</code> alone for a pool in another namespace, which that cache cannot see (Q1237).
 It is read once: a <code>Failed</code> worker snapshotted again as its job's start is recorded keeps the readiness read as it failed.
-The cause a recovery claim names for the job is recorded with it, so a disrupted job is not read as flaky, with two exceptions: a runner killed for memory whose <a href="#out-of-memory-under-right-sizing-the-first-retry-class-scale-set-q1183">start never came</a>, and any other worker claimed before its start was recorded, where it ran a job other than the one it was created for (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/queue/Q1398.md">Q1398</a>).</p>
+The cause a recovery claim names for the job is recorded with it, so a disrupted job is not read as flaky, with two exceptions: a runner killed for memory whose <a href="#out-of-memory-under-right-sizing-the-first-retry-class-scale-set-q1183">start never came</a>, and any other worker claimed before its start was recorded whose start never came, where it ran a job other than the one it was created for (<a href="#a-disruption-before-its-workers-start-q1398">Q1398</a>).</p>
 <p>A later completion of the same key with a new job ID is the job's next attempt or another job with its <code>name:</code>, which GitHub allows in one run, and the completion carries no attempt number to tell them apart.
 So the AGC reads the run's jobs in every attempt (<code>GET …/actions/runs/{id}/jobs?filter=all</code>) and finds the completed job by its runner's name (Q1375).
 It is the failed job's re-run when the jobs of its name differ between its attempt and the one before by those two alone, the failed job's runner gone and the completed job's added; anything else changes no record.
 A job with no runner, a skipped one included, matches nothing in the other attempt, so a name that any job was skipped under never pairs: a job skipped beside its failing twin can run in the re-run.
-The rule rests on the earlier attempt, which has finished and lists every job, because the later one does not list a job whose <code>needs</code> are still running (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q555-automatic-recovery-design.md#readings-for-pairing-jobs-that-share-a-name-2026-11-23">measured</a>).
+The rule rests on the earlier attempt, which has finished and lists every job, because the later one does not list a job whose <code>needs</code> are still running (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q555-automatic-recovery-design.md#readings-for-pairing-jobs-that-share-a-name-2026-11-23">measured</a>).
 The read happens only for a completion that matches a record, never for an ordinary one, and off the listener's goroutine, so nothing behind the completion waits for it.
 A run's matches gather for 30 seconds and share one list and one ledger write, so a run costs a set at most one list in that time, of one request per 100 jobs over its attempts; past 1,000 jobs it costs one request and pairs nothing.
 Re-running 100 of a run's 200 legs, finished together, costs 4 requests and one write.
@@ -4649,7 +4756,7 @@ The annotations are the job's own output too, so an answered body is never logge
 Reading them needs the App's <code>Checks</code> permission on a private repository, which stays optional: a refusal raises a Normal <code>CancelledJobUnread</code> Event.</p>
 <p>Failure records are evicted oldest first once the ledger passes half its 512 KiB cap, and budget records never are: <code>v1.10.0</code> writes the same object, keeps failure records it does not know, cannot evict them, and refuses a write past the cap, so records allowed to fill it would withhold that version's every reservation during a rollout or after a rollback.</p>
 <h4 id="the-limit-a-pod-condition-names-q1403">The limit a pod condition names (Q1403)<a class="headerlink" href="#the-limit-a-pod-condition-names-q1403" title="Permanent link">&para;</a></h4>
-<p>An <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q1403-oom-kill-reporter.md">out-of-memory reporter</a> says which limit ran out in a pod condition of type <code>oom.actions-gateway.com/&lt;container&gt;</code>.
+<p>An <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q1403-oom-kill-reporter.md">out-of-memory reporter</a> says which limit ran out in a pod condition of type <code>oom.actions-gateway.com/&lt;container&gt;</code>.
 The condition follows the worker's failure, and the pod is usually gone before its job is red, so the pod watch passes a condition that appears on a <code>Failed</code> worker and adds its reason to the snapshot that waits for the completion.
 That event starts no recovery and queues no reconcile, and the snapshot's other readings stay those of the failure.
 A condition the pod already has when it fails, or when a completion reads it, is in the snapshot.</p>
@@ -4676,8 +4783,9 @@ A gateway the reporter does not cover never waits for a reason, and a covered ki
 <p>Under <code>UseReportedLimit</code>, a runner's kill waits until its condition names a limit (<code>ContainerLimit</code>, <code>PodLimit</code>, <code>PodsLimit</code>, <code>SliceLimit</code>, <code>NodeLimit</code> or <code>AbovePodsLimit</code>) or 30 seconds have passed since the pod ended, whichever comes first.
 The wait runs from the pod's end, beside the start wait where both apply, so an AGC restart does not extend it.
 The reaper keeps the pod for it whether or not the class would retry the kill, the condition's update starts the recovery, and a pod deleted while it waits is recovered at once with no reason.
-The 30 seconds is a guess at several times the reporter's delay, 10 of which are its hold of an answer that rests on a container's end time (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q1403-oom-kill-reporter.md#timing">the design</a>).
-On GKE dogfood the condition came 0 to 6 seconds after the container's end on each of five kills (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q1403-oom-kill-reporter.md#what-to-measure-first">the reading</a>).</p>
+The 30 seconds is a guess at several times the reporter's delay, 10 of which are its hold of an answer that rests on a container's end time (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q1403-oom-kill-reporter.md#timing">the design</a>).
+On GKE dogfood the condition came 0 to 6 seconds after the container's end on each of five kills (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q1403-oom-kill-reporter.md#what-to-measure-first">the reading</a>).
+Each wait counts once in <code>actions_gateway_oom_reason_waits_total</code>, by how it ended, and one that ran out logs the pod's name, so a cluster whose conditions come late shows as a share of <code>expired</code>, apart from an on-time <code>Unknown</code> (<code>no_limit</code>), rather than as <code>AssumeContainerLimit</code> with no sign of it (Q1468).</p>
 <table>
 <thead>
 <tr>
@@ -4753,7 +4861,7 @@ And the shape is discriminable: a disrupted worker lands in <code>PodFailed</cod
 Recovery therefore keys on the deletion mark at terminal publish, ordered against the container's recorded exit — as the request time, the mark less its grace period (Q519) — on both tiers, with the reaper's own deletions excluded by the stamp it writes before deleting.
 What remains deliberately unrecovered is a worker deleted before its container ever ran — the drained <em>Pending</em> worker, which publishes at most a transient <code>Failed</code>-with-mark carrying no exit record — because a job that never ran to a reportable end leaves no failed job to re-run; <code>TestAGC_Drain_ScaleSetWorkerEviction_DoesNotRecover</code> and the fake-GitHub <code>E2E_AGC_WorkerNodeDrain</code> pin that side, and <code>TestAGC_Drain_ScaleSetWorkerTerminalWithMark_Recovers</code> pins the recovered side, with <code>TestAGC_Drain_ScaleSetWorkerRecovers_WhileTheReconcileQueueIsHeld</code> pinning that the scale-set half no longer waits on a reconcile (Q1029).
 The worker pod's <code>safe-to-evict: false</code> / <code>do-not-disrupt</code> annotations still do not deflect a drain, being advisory to autoscalers and deschedulers only.
-The full reasoning and constraints are in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/archive/q459-drained-worker-recovery.md">q459-drained-worker-recovery.md</a>; operator-facing guidance is in <a href="../../operations/troubleshooting/#draining-a-worker-auto-re-runs-the-jobs-it-interrupts">troubleshooting.md</a>; the measured result is in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/eviction-oversubscription-validation.md#result-measured-2026-07-27">the experiment</a>.</p>
+The full reasoning and constraints are in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/archive/q459-drained-worker-recovery.md">q459-drained-worker-recovery.md</a>; operator-facing guidance is in <a href="../../operations/troubleshooting/#draining-a-worker-auto-re-runs-the-jobs-it-interrupts">troubleshooting.md</a>; the measured result is in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/eviction-oversubscription-validation.md#result-measured-2026-07-27">the experiment</a>.</p>
 <p><strong>Q423 measured <code>PriorityClass</code> preemption on 2026-07-29 and found the same gap; Q497 closed it.</strong> Preemption is kube-scheduler's, not the kubelet's: the scheduler <strong>deletes</strong> the victim, so a preempted worker never carries <code>Evicted</code>, and before Q497 no re-run fired.
 The measurement, on a real cluster: the victim went <code>Running</code> → <code>Running</code> + <code>deletionTimestamp</code> → a terminal phase, carrying a <code>DisruptionTarget</code> condition with reason <code>PreemptionByScheduler</code> throughout; its <code>safe-to-evict: false</code> / <code>do-not-disrupt</code> annotations deflected nothing.</p>
 <p>Two findings came out of it, and both shape the fix.
@@ -4761,8 +4869,8 @@ First, the terminal phase on this path is the interrupted container's own exit s
 Second, <code>PreemptionByScheduler</code> is written only by the scheduler, never by a human cancel or a job failing on its own.
 So <strong>detection keys on the condition, never the phase</strong>, and the preemption slice closed on its own — ahead of the drain slice, which needed the cancel-path measurement Q459 took the same day and closed once that measurement landed (Q502).</p>
 <p>The consequence for the published claim is that <code>priorityTiers</code> now buys both halves: the <em>packing</em> guarantee (a guaranteed tier preempts its way in, so reserved idle headroom is unnecessary) and the <em>recovery</em> guarantee for the work it displaces.
-Pinned at three tiers — unit (<code>TestProvisioner_PreemptionAutoRetry</code> on classic, the <code>preemption_internal_test.go</code> set on scale-set), envtest (<code>TestAGC_Preemption_ScaleSetWorker_IsRecovered</code>, whose deliberate twin <code>TestAGC_Drain_ScaleSetWorkerEviction_DoesNotRecover</code> differs only in the condition's <code>reason</code>), and fake-GitHub (<code>E2E_AGC_PreemptedWorkerIsRecovered</code>, plus <code>E2E_AGC_PreemptedRunningPodPhaseFollowsItsExitCode</code> for the phase finding).
-Full result: <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/eviction-oversubscription-validation.md#result-measured-2026-07-29-preemption-is-not-eviction">the experiment</a>.</p>
+Pinned at three tiers — unit (<code>TestProvisioner_PreemptionAutoRetry</code> on classic, the <code>preemption_internal_test.go</code> set on scale-set), envtest (<code>TestAGC_Preemption_ScaleSetWorker_IsRecovered</code>, whose deliberate twin <code>TestAGC_Drain_ScaleSetWorkerEviction_DoesNotRecover</code> differs in the condition's <code>reason</code>, and <code>TestAGC_Preemption_ScaleSetWorkerNeverStarted_IsCancelledNotReRun</code> for a victim with no container start), and fake-GitHub (<code>E2E_AGC_PreemptedWorkerIsRecovered</code>, whose victim never started and so is force-cancelled; its re-run once capacity returns is pinned by unit tests, plus <code>E2E_AGC_PreemptedRunningPodPhaseFollowsItsExitCode</code> for the phase finding).
+Full result: <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/eviction-oversubscription-validation.md#result-measured-2026-07-29-preemption-is-not-eviction">the experiment</a>.</p>
 <p>The window this leaves, and how Q844 closed it: on the scale-set tier a preempted or drained pod is being deleted and is readable only until the kubelet finishes tearing it down: the whole termination grace period for a preemption victim (the condition is stamped before the delete), only the tail of it for a drain (the terminal phase publishes as the container exits, shortly before the object goes away).
 An AGC down for that window sees no pod at all, where an evicted one would still be sitting in <code>PodFailed</code> for a late scan to find.</p>
 <p><strong>What is lost is the discriminator, not the run.</strong> GitHub still holds the run, concluded <code>failure</code> by the Q385 relay within the measured 15–26s, and <code>rerun-failed-jobs</code> still accepts it.
@@ -4820,17 +4928,18 @@ Operators on clusters with slow legitimate scheduling (e.g. autoscaled GPU node 
 See the <a href="../../operations/troubleshooting/#worker-pod-reaped-while-pending-workerpodstuckpending">troubleshooting runbook</a> for diagnosis.</p>
 <p><strong>The job assignment is deliberately NOT completed (Q628 → Q676), and the run is force-cancelled instead (Q683).</strong> "Deletion is treated as completion" is a statement about the <em>pod</em>, and for a worker that never ran it used to be reported to the session as a <strong>succeeded job</strong>, indistinguishable from a clean run.
 A pod removed before any container started now resolves with <code>DeletedBeforeStart</code> and the session reports the job as <code>abandoned</code> internally, but the listener sends <strong>no</strong> <code>completejob</code> for its own delivery.
-Measured live (the Q645/Q676 probe runs, 2026-08-04, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q645-abandoned-completion.md">q645-abandoned-completion.md</a>): completing the winner's own sole delivery concludes the whole run immediately as <strong><code>success</code></strong>, a false green, for <code>abandoned</code> and <code>canceled</code> alike, while <code>failed</code> is refused with a 401.
+Measured live (the Q645/Q676 probe runs, 2026-08-04, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q645-abandoned-completion.md">q645-abandoned-completion.md</a>): completing the winner's own sole delivery concludes the whole run immediately as <strong><code>success</code></strong>, a false green, for <code>abandoned</code> and <code>canceled</code> alike, while <code>failed</code> is refused with a 401.
 Told nothing, GitHub concludes the run <em>and</em> job as <strong><code>cancelled</code></strong> at its ~15-minute unstarted-job timeout — honest but slow.
-The provisioner therefore issues a standalone REST <code>force-cancel</code> of the run (identity from the acquire payload's <code>github</code> context) before reporting <code>abandoned</code>: measured live (2026-08-05, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q645-abandoned-completion.md#q683--the-fast-ending-measurement-2026-08-05">the Q683 measurement</a>), the call is accepted in the told-nothing state with no prior plain cancel, run <em>and</em> job conclude <strong><code>cancelled</code></strong> about one second later with no orphaned <code>in_progress</code> record, the cancelled conclusion unpins the consumed runner record for the recycle, and — unlike the false green, which <code>rerun-failed-jobs</code> refuses with a 403 — the cancelled run accepts a re-run.
+The provisioner therefore issues a standalone REST <code>force-cancel</code> of the run (identity from the acquire payload's <code>github</code> context) before reporting <code>abandoned</code>: measured live (2026-08-05, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q645-abandoned-completion.md#q683--the-fast-ending-measurement-2026-08-05">the Q683 measurement</a>), the call is accepted in the told-nothing state with no prior plain cancel, run <em>and</em> job conclude <strong><code>cancelled</code></strong> about one second later with no orphaned <code>in_progress</code> record, the cancelled conclusion unpins the consumed runner record for the recycle, and — unlike the false green, which <code>rerun-failed-jobs</code> refuses with a 403 — the cancelled run accepts a re-run.
 It goes straight to <code>force-cancel</code> because a plain cancel is sluggish against an orphaned acquire.
 The unstarted-job timeout remains the backstop when the call cannot act (<code>actions_gateway_abandoned_run_force_cancels_total</code> counts outcomes).
 This is unlike the Q260 fan-out's sibling completions, which conclude nothing because the winner's own delivery stays open.</p>
 <p><strong>The cancelled run is then re-run automatically, but only once capacity returns (Q691).</strong> A cancelled conclusion accepts <code>rerun-failed-jobs</code>, so the recovery the false green made impossible is available; what makes it safe is <em>when</em> it fires.
 The job was abandoned because its worker could not be placed, so an immediate re-run re-queues it into the pool that was starved and a shortage compounds into a re-run storm.
-The provisioner registers the run instead and re-runs it when a worker pod of the same owner binds to a node (<code>PodScheduled=True</code>) after the abandonment, which is the same evidence-of-capacity test the Q512 capacity-gate latch uses, and for the same reason: binding rather than phase, because a bound pod still pulling images proves the pool has room just as well as a running one.
+The provisioner registers the run instead and releases its re-run when a worker pod of the same owner binds to a node (<code>PodScheduled=True</code>) after the abandonment, which is the same evidence-of-capacity test the Q512 capacity-gate latch uses, and for the same reason: binding rather than phase, because a bound pod still pulling images proves the pool has room just as well as a running one.
 Two bounds keep the loop finite.
-The re-run goes through the tier's per-run retry budget as <code>cause="abandoned"</code>, so a run abandoned again after its re-run is capped at <code>maxEvictionRetries</code> re-runs across all disruption causes together, with exhaustion surfaced as <code>eviction_retries_exhausted_total{cause="abandoned"}</code> and an <code>EvictionRetriesExhausted</code> Event; and a wait that never sees a placement is dropped after 30 minutes, counted as <code>actions_gateway_abandoned_run_rerun_waits_total{outcome="expired"}</code>.</p>
+The re-run goes through the tier's per-run retry budget as <code>cause="abandoned"</code>, so a run abandoned again after its re-run is capped at <code>maxEvictionRetries</code> re-runs across all disruption causes together, with exhaustion surfaced as <code>eviction_retries_exhausted_total{cause="abandoned"}</code> and an <code>EvictionRetriesExhausted</code> Event; and a wait that never sees a placement is dropped after 30 minutes, counted as <code>actions_gateway_abandoned_run_rerun_waits_total{outcome="expired"}</code> with an <code>AbandonedRunRerunExpired</code> Warning Event naming the run (Q1430).
+The release parks like the other arms', so <a href="#the-re-run-takes-only-the-killed-jobs-q1319">beside a job that failed on its own</a> only the abandoned job and its <code>needs:</code> dependents are re-run, and the other jobs the force-cancel ended stay cancelled (Q1478, Q1429).</p>
 <h4 id="on-the-scale-set-tier-q766">On the scale-set tier (Q766)<a class="headerlink" href="#on-the-scale-set-tier-q766" title="Permanent link">&para;</a></h4>
 <p>Both recoveries above are the <strong>classic</strong> flow, where one goroutine holds the acquired payload's run identity and is woken by the informer's delete event for the pod it created.
 A scale-set worker has neither, and the reap <em>removes</em> the evidence rather than leaving a <code>PodFailed</code> pod behind the way an eviction does.
@@ -4856,19 +4965,26 @@ It follows the runners: the worker that took the reaped worker's job was created
 A force-cancel ends the whole run, so a job it names whose run has a job a live worker has started, such as another leg of one matrix, is not recovered: cancelling it would end that running job (Q1235).
 The lost worker's own run takes the same check, and a second one the set's workers cannot answer: before recording the cancel, the AGC lists the run's jobs for the current attempt and stands down where one is <code>in_progress</code> on a runner, which covers a job on another <code>RunnerSet</code> or a GitHub-hosted runner (Q1426).
 Either withholds as <code>reason="job_running"</code> under <code>cause="abandoned"</code>, with no cancel, no re-run and no slot spent, and the lost job stays queued at GitHub.
-A jobs list GitHub refuses does not withhold, so the cancel goes ahead as before.
+Where the run or its jobs list cannot be read, the AGC cannot rule such a job out, so it withholds too, as <code>reason="run_unread"</code>, and the lost job stays queued at GitHub with nothing in the AGC to end the wait (Q1481).
+A set whose <code>maxEvictionRetries</code> is 0 is withheld before either read, as <code>reason="retries_disabled"</code> under <code>cause="abandoned"</code>: a force-cancel there ends the run's unfinished jobs and nothing re-runs them, so the lost job stays queued at GitHub (Q1428).
 A worker's name is a hash of the job it was created for and the started stamp has replaced its run identity (Q1152), so that job and its run come from the listener's in-flight record (Q844).
 The recovery names no job while any worker is <code>Running</code> with no start recorded, because that runner may hold the job already with its <code>JobStarted</code> still in flight.
 It walks once more after that start lands instead, from the abandoned-run sweeper's 30-second tick: at most once per lost worker, and for at most ten minutes after the loss (Q1235).
 GitHub's ~15-minute unstarted-job timeout runs from the stranded job's queueing, which is earlier than the loss, so it can end the job inside that window: at the default <code>pendingPodDeadline</code> of ten minutes, a job queued alongside the reaped worker times out about five minutes after the reap.
 The window therefore bounds how long a walk waits, not whether the recovery beats GitHub's timeout.
-The waiting walks are in process memory like the sweeper's other set, so a restart drops them and the job then waits out that timeout.
+The waiting walks are in process memory, so a restart drops them and the job then waits out that timeout.
 An idle worker beside it does not count here: it is most often waiting on the same capacity the reaped worker never got.
 A finished job leaves the record only in a later save, so its worker pod can be gone first, at once under <code>completedPodTTL: 0s</code>.
 The listener therefore marks a job's record started when its <code>JobStarted</code> arrives, and the walk names no job whose record is marked.
 Two windows stay open: a start not yet saved, either because the guard save keeps failing or because the job started and its pod went within one poll; and the marks a restart drops, since the next listener rebuilds the record from the jobs still assigned.
 The <strong>budget</strong> is the scale-set tier's ledger budget (Q1182), and the force-cancel is recorded in it: before cancelling, the AGC reads the run's attempt and stores it as <code>selfCancelledAttempt</code>, so the graceful-deletion arm's <code>cancelled</code> check reads a cancel of that attempt as GAG's own rather than a user's, and the abandoned run's later re-run merges into one another disruption of the same attempt already reserved.
-And the <strong>wait</strong> is the identical capacity test: a worker pod of the same owner binding after the abandonment.</p>
+And the <strong>wait</strong> is the same capacity test with a size added: a worker pod of the same owner binding after the abandonment, whose CPU and memory requests, pod-level ones where those are larger, are each at least the abandoned worker's (Q1388).
+A smaller worker binding proves the pool holds that worker, not this one: a job whose raised floor fits no node was re-run each time a smaller job's worker placed, into the same <code>Pending</code> wait, until its budget was spent.
+So a wait on a set whose workers differ in size now waits for a large-enough placement or the 30-minute expiry, including on a cluster that is only full, where the old test would have re-run it on the first placement of any size.
+The abandoned worker's requests are parked with the wait as <code>requests</code>; a wait an older AGC parked has none, and any placement releases it, as before.
+A job left without a runner by another worker taking its job (Q1195) is recovered with no size, since the reaped worker was not built for it.
+It is parked in the same ledger under <code>abandoned["&lt;runID&gt;"]</code>, so an AGC restarted while the pool is starved adopts it at its first reconcile of the set, alongside the <code>pending</code> map, and still tells GAG's cancel from a user's by <code>selfCancelledAttempt</code> (Q1430).
+A wait leaves the ledger once its re-run has parked there, and a replica still holding it in memory fires only a wait the ledger still holds, so an AGC that dies between those two writes fires it again on the slot it already reserved (Q1429); a ledger write that fails keeps the wait in process memory, where it fires as before but a restart drops it.</p>
 <p>A second, narrower seam covers an <em>external</em> delete of a still-<code>Pending</code> worker, a drain catching one before it starts.
 That shape does publish the transient <code>Failed</code> + mark with no exit record, so the recovery scan can see it; it takes the same claim as a disrupted pod (an entry in the recovery-claim ledger, under an optimistic lock) but the force-cancel path rather than <code>rerun-failed-jobs</code>.
 The two seams cannot both fire for one pod: the reaper stamps <code>deletion-reason</code> before it deletes, and the scan's arm requires that stamp to be absent.</p>
@@ -4923,8 +5039,8 @@ Where no worker takes that surplus, the re-issue's worker is idle with no stamp,
 The idle-runner deadline below collects both.
 The listener records each <code>JobStarted</code> on its runner's pod as <code>actions-gateway.com/started-job-id</code>, handling a batch's starts before its completions.
 The same start replaces the pod's <code>run-id</code> and <code>repository</code> with the started job's run, which is what eviction recovery re-runs (Q1152).
-A worker disrupted before its runner started anything still carries the identity of the job it was created for, so eviction recovery re-runs nothing for it while another worker has started that job (Q1169).
-Where its container never ran, the same holds while another worker that can still be given a job has started nothing, since that worker may take it.
+A worker disrupted before its runner's start was handled still carries the identity of the job it was created for, so eviction recovery waits for the start and re-runs the job it names (<a href="#a-disruption-before-its-workers-start-q1398">Q1398</a>); one whose start never comes re-runs nothing while another worker has started that job (Q1169).
+Where its container never ran, it takes the abandoned arm whatever lost it, a preemption, an eviction or its node, and the same holds while another worker that can still be given a job has started nothing, since that worker may take it (Q1198, Q1230).
 Where no such idle worker exists, a worker whose container never ran and whose job another worker started still leaves the set one runner short, so recovery names the job left without one and force-cancels its run, as for a reaped worker (Q1195, Q1235).
 The idle check comes first because the disrupted worker was placed, so an idle worker beside it is not waiting on capacity and can take a job.
 If the AGC cannot list the set's workers, it recovers the disrupted worker's own run: the check only ever withholds an action, so a check that could not be made withholds nothing.
@@ -4956,7 +5072,7 @@ The <code>Pending</code> grace is far shorter than the <code>Running</code> one 
 <p><strong>A withdrawal reads like a cancellation unless the reaper looks for the re-issue</strong> (Q1361).
 GitHub's withdrawal of an assignment no runner took is the same <code>JobCompleted</code> naming no runner, so a worker that cannot start, on a node that accepts pods and cannot run them, is stamped and reaped as <code>completed_pending</code> every five minutes while each re-issue's worker sticks the same way.
 While that repeats, the default ten-minute <code>pendingPodDeadline</code> does not fire, because the withdrawal comes first, so neither does the abandoned-run recovery it starts (Q766), which is correct then: GitHub still holds the job.
-GitHub does not withdraw every assignment: on 2026-11-24 a job whose workers could not be scheduled had two withdrawn and the third left, so the deadline reaped the third and Q766 cancelled the run (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.1/docs/plan/q555-automatic-recovery-design.md#readings-from-the-binpack-turn-up-2026-11-24">the reading</a>).
+GitHub does not withdraw every assignment: on 2026-11-24 a job whose workers could not be scheduled had two withdrawn and the third left, so the deadline reaped the third and Q766 cancelled the run (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q555-automatic-recovery-design.md#readings-from-the-binpack-turn-up-2026-11-24">the reading</a>).
 A deadline under about five and a half minutes, the withdrawal plus the 30-second grace, reaps first under <code>pending_deadline</code>, and Q766 then cancels the run, which ends the loop.
 The check also matches a re-run of a cancelled run whose new worker exists when the 30-second grace ends: a re-run keeps the run ID and job name, and the job message carries no run attempt to tell them apart, so that cancellation is named <code>WorkerReplacedBeforeStart</code>; the reap is the same either way.
 The reaper therefore checks a <code>completed_pending</code> worker that never started for a newer worker of the set with the same <code>run-id</code> and <code>job-name</code> annotations, which is the re-issue's, and records <code>WorkerReplacedBeforeStart</code> naming the stuck worker's node and its replacement in place of <code>WorkerPodCompletedPending</code>.
