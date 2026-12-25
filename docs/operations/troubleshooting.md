@@ -3276,7 +3276,7 @@ kubectl get configmap -n <namespace> scaleset-failures-<runnerset> -o jsonpath='
 At its own limit, the job needs more memory than the worker template gives it.
 
 Where the Warning goes on `(a pod condition says …)`, a condition of type `oom.actions-gateway.com/runner` on the pod named the limit.
-It is the out-of-memory reporter's (Q1403), which is not released yet, and the AGC repeats what it names and checks nothing: whoever can write `pods/status` in the namespace could have written it.
+It is written by the [oom-reporter](oom-reporter.md), a chart of its own, and the AGC repeats what it names and checks nothing: whoever can write `pods/status` in the namespace could have written it.
 Under `ActionsGateway.spec.oomRetryPolicy: UseReportedLimit` the AGC also acts on it, and a limit above the runner's gets no raise and no re-run ([what it does](oom-reporter.md#what-the-gateway-does-with-it)).
 Without one, nothing GAG reads separates the two ([how to tell](worker-rightsizing.md#which-limit-ran-out)).
 

@@ -76,6 +76,7 @@ The kubelet gives a QoS class a memory limit only with its alpha `QOSReserved` f
 - **A kill that leaves the container running often reads `Unknown`.** The kernel can kill one process of a container and leave the rest running.
   In recordings from GKE replayed through the reporter's rule, of eight such kills of a metrics collector, six read `Unknown`, one `PodsLimit`, and one got no answer.
 - **A kill while its own agent is down.** On a node filled by many small processes, the 2.1.0 chart's agent is killed before the job it would report on: in 3 of 3 such fills on GKE, both of its containers died first.
+  The 2.2.0 chart runs the agent at the `system-node-critical` priority, which kept it alive through such a fill on kind; no fill has been run against it on GKE.
   The job's kill then read `LogPodsLimit` from the kernel log reader, and with that reader off, the counters cannot place a kill made while the agent was down ([the run](plan/q1475-node-fill-split.md#what-else-died-and-what-the-reporter-lost)).
 
 ## Where it has run
@@ -132,13 +133,13 @@ Pick the namespaces whose pods it should watch, then:
     kubectl label node <node> node-restriction.kubernetes.io/oom-reporter=controller
     ```
 
-3. Install the 2.1.0 chart, pinned to its image's digest, listing the namespaces to watch:
+3. Install the 2.2.0 chart, listing the namespaces to watch, with the `oomreporter` image digest from the [release notes](https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.2.0):
 
     ```bash
-    helm install oom-reporter oci://ghcr.io/actions-gateway/charts/oom-reporter --version 2.1.0 \
+    helm install oom-reporter oci://ghcr.io/actions-gateway/charts/oom-reporter --version 2.2.0 \
       --namespace oom-reporter --rollback-on-failure \
       --set "namespaces={team-a,team-b}" \
-      --set image.digest=sha256:898ac2ea02a357d5e9e2cc0723ac325a709302e1e01a3bfae139da98d16a6270
+      --set image.digest=sha256:<oomreporter>
     ```
 
     On Helm 3, write `--atomic` for `--rollback-on-failure`.
