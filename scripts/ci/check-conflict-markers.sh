@@ -8,6 +8,7 @@
 #   With no args, scans every present file (tracked, or untracked and not
 #   gitignored) except the vendored trees, whose third-party files may hold
 #   marker-shaped fixture lines. Explicit file args override the file set.
+# Exits 1 on a marker, 2 when the file list or a file in it could not be read.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -28,18 +29,27 @@ cd "$REPO_ROOT"
 # common-ancestor divider.
 readonly MARKER_RE='^([<]{7}|[>]{7}|[|]{7})( |$)|^[=]{7}$'
 
-matches=""
+unread() {
+	echo "conflict-markers: could not read $1, so the scan is incomplete" >&2
+	exit 2
+}
+
+# scan_files — print the marker lines in the NUL-delimited files on stdin. grep exits
+# 1 for no match and above 1 for a file it could not open; only the second fails.
+scan_files() {
+	# shellcheck disable=SC2016  # expanded by the inner bash, once per xargs batch
+	xargs -0 bash -c 'grep -HInE "$0" -- "$@" || (($? == 1))' "$MARKER_RE"
+}
+
 if (( $# > 0 )); then
-	matches="$(grep -HInE "$MARKER_RE" -- "$@" || true)"
+	matches="$(printf '%s\0' "$@" | scan_files)" || unread "every named file"
 else
-	# The candidate list goes through select_present_files before xargs: a
-	# deleted-but-tracked path is still listed by `--cached`, and grep failing to
-	# open it would be swallowed by the trailing `|| true` — a partial scan
-	# reported as a clean one. NUL-delimited into xargs, since the tracked tree
-	# is far past ARG_MAX.
-	matches="$(git_candidates . ':(exclude)vendor' ':(exclude)tools/vendor' |
-		select_present_files | tr '\n' '\0' |
-		xargs -0 grep -HInE "$MARKER_RE" -- || true)"
+	# Selection drops a deleted-but-tracked path, which `--cached` still lists and
+	# grep could not open. NUL-delimited into xargs, since the tracked tree is far
+	# past ARG_MAX.
+	files="$(git_candidates . ':(exclude)vendor' ':(exclude)tools/vendor' |
+		select_present_files)" || unread "the file list"
+	matches="$(tr '\n' '\0' <<<"$files" | scan_files)" || unread "every listed file"
 fi
 
 if [[ -n "$matches" ]]; then

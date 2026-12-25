@@ -124,12 +124,30 @@ selection_case fixture-repo-clean 0
 selection_case untracked-scanned 1 untracked.txt "$gt7 theirs"
 # Gitignoring is the documented opt-out, and it must still work.
 selection_case gitignored-skipped 0 ignored.txt "$gt7 theirs"
-# A deleted-but-tracked path is still listed by `--cached`; grep failing to open
-# it would be swallowed by the gate's `|| true` and report a partial scan clean.
+# A deleted-but-tracked path is still listed by `--cached`, and grep cannot open it.
 # The scan must survive it and still see a marker in a file that IS present.
 rm "$SELECT_REPO/doomed.txt"
 selection_case deleted-tracked-ok 0
 selection_case deleted-tracked-still-scans 1 untracked.txt "$lt7 HEAD"
+
+# unread_case NAME WANT_TEXT COMMAND... — a scan that could not read is exit 2, which
+# neither a clean tree nor a found marker returns.
+unread_case() {
+	local name="$1" want="$2" out got_rc=0
+	shift 2
+	out="$(cd "$SELECT_REPO" && "$@" 2>&1)" || got_rc=$?
+	die_if_killed "$name" "$got_rc" 2
+	if [[ "$got_rc" == 2 && "$out" == *"$want"* ]]; then
+		printf 'ok   %-24s rc=2\n' "$name"
+	else
+		printf 'FAIL %-24s want rc=2 and "%s", got rc=%s:\n%s\n' "$name" "$want" "$got_rc" "$out" >&2
+		fails=$((fails + 1))
+	fi
+}
+unread_case missing-arg-refused "could not read every named file" "$CHECKER" tracked.txt no-such-file.txt
+printf 'not an index\n' >"$FIXTURE_DIR/broken-index"
+unread_case broken-index-refused "could not read the file list" \
+	env GIT_INDEX_FILE="$FIXTURE_DIR/broken-index" "$CHECKER"
 
 # The current tree must itself be clean (the no-args default mode).
 if "$CHECKER" >/dev/null; then
