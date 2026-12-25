@@ -84,6 +84,25 @@ The agent pod ran both containers at `system-node-critical` (priority 2000001000
 Chart 2.1.0 was then put back and the pool returned to zero.
 Neither preemption on a full node nor GKE's refusal without the quota was tested.
 
+### Re-read for `v2.2.0-rc.2`
+
+The second candidate exists to carry dependency updates and the chart's upgrade check (#2636) into the release.
+It was tagged at `f16c3aca9` on 2026-12-25 UTC, ten commits after `v2.2.0-rc.1`, and each verdict above was re-read over those ten.
+
+| Check | Verdict at `f16c3aca9` |
+|---|---|
+| Version | `semver-floor.sh v2.1.0`: the floor is still `MINOR`. |
+| `main` green | `check-gates-green.sh`: 0 gates not green, 2 skipped by path. Polaris ran at `d90963967`, and the chart has not changed since; the backlog lint ran in `make check`. |
+| Vulnerability policy | `check-vuln-policy.sh` passes on scan run 51727240074 of 2026-12-25 04:49 UTC, with the same eight excused CVEs and the same 44, 51 and 51 inherited findings. |
+| Local gate | `make check` exit 0, with no failure line in its output. |
+| Gating rows | No open row carries `2.2-gate`. |
+| API surface | One chart value is new, `admissionPolicy.agcWorkloadGuard.skipUpgradeCheck`. controller-gen v0.23.0 (#2632) adds limits to `evictionResponders` in the two template CRDs, which `api-surface-since.sh` does not report, because it reads no limit but an enum. |
+| Chart READMEs | The new value has its row. |
+| Artifacts | The Release has its 9 assets. `make verify-release` and `make verify-release-compat` pass, and the provenance of all eight images names `f16c3aca9`. |
+
+**The new limits do not break a stored template.** Against a Kubernetes 1.35 API server, templates stored under `v2.1.0`'s CRD with 11 responders, a priority of 200000 or an empty name took a label edit and an image change after the new CRD was applied.
+Creating the same three was refused.
+
 ## Why the gating rows gate
 
 ### Q1429 and Q1398
