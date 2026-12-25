@@ -11,15 +11,17 @@ on:
   # the queue. paths-filter diffs merge_group events via git against the
   # event's base/head, so non-matching queue entries stay cheap.
   merge_group:
+  # Writes the Go build caches for other refs to restore, so it
+  # runs only when an input to a cache key changes. The merge queue already
+  # tested the commit. See docs/development/testing.md § What runs on main.
   push:
     branches: [main]
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
-      # Generated from api/v2 and gated by the `lint` job's
-      # api-reference-check, so a hand-edit landing on main must still
-      # reach that gate — a docs path that is code output, not prose.
-      - '!docs/reference/api.md'
+    paths:
+      - 'go.work'
+      - 'vendor/modules.txt'
+      - 'tools/vendor/modules.txt'
+      - '.golangci.yml'
+      - '.github/workflows/unit-test.yml'
   # Manual opt-in dispatch for GAG dogfood validation turn-ups. When
   # target_gag=true the migrated jobs route to the self-hosted GAG runner
   # (vars.GAG_RUNNER); on every other trigger — and on a dispatch with the input
@@ -37,8 +39,8 @@ on:
         type: string
         default: ''
 
-# Cancel superseded runs of this workflow on the same PR; pushes to main are
-# never cancelled (each is a distinct post-merge gate). Keyed on github.ref —
+# Cancel superseded runs of this workflow on the same PR, and only there.
+# Keyed on github.ref —
 # for a PR that is the unique refs/pull/<n>/merge. A workflow_dispatch run gets
 # its own group (run id appended) so a validation turn-up never queues behind an
 # in-flight push run on the same ref.
@@ -51,10 +53,8 @@ concurrency:
 # cannot drift to different versions and disagree about the same script.
 
 jobs:
-  # Fine-grained path gate. The coarse paths-ignore above still lets non-code,
-  # non-docs files (e.g. .gitignore, LICENSE) trigger this workflow, so classify
-  # the diff and skip the jobs when nothing they cover changed. Mirrors
-  # e2e-test.yml. On push to main the jobs always run, so outputs only matter on PRs.
+  # Fine-grained path gate: classify the diff and skip the jobs when nothing they
+  # cover changed. Mirrors e2e-test.yml.
   changes:
     runs-on: ubuntu-latest
     permissions:
@@ -66,7 +66,6 @@ jobs:
       vendor: ${{ steps.filter.outcome == 'success' && steps.filter.outputs.vendor || 'true' }}
       modules: ${{ steps.filter.outcome == 'success' && steps.filter.outputs.modules || 'true' }}
       workflows: ${{ steps.filter.outcome == 'success' && steps.filter.outputs.workflows || 'true' }}
-      claude_usage: ${{ steps.filter.outcome == 'success' && steps.filter.outputs.claude_usage || 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -245,15 +244,6 @@ jobs:
               - 'devtools/**'
               - 'tools/**'
               - 'Makefile'
-            # The claude-usage/ Python module. It matched no filter in this
-            # repo — it is neither Go code nor a shell script — so its unittest
-            # suite ran only when someone remembered to run it by hand, and a
-            # model-mapping fix shipped that no gate would have caught.
-            claude_usage:
-              - 'claude-usage/**'
-              - 'scripts/agent/claude-usage-test.sh'
-              - 'Makefile'
-              - '.github/workflows/unit-test.yml'
       # A JS action reports failure only as an ::error:: annotation, so a rerun
       # that replaces the check run erases it — leaving a log that simply stops
       # after `Invoking listFiles` with no error anywhere. Say it plainly.
@@ -268,7 +258,7 @@ jobs:
     # which covers every path that can change its verdict, so a second copy here
     # would charge a backlog-only PR ~170s of Go linting for a check already
     # running beside it.
-    if: needs.changes.outputs.code == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.code == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.target_gag) && fromJSON(inputs.runner || vars.GAG_RUNNER || '"ubuntu-latest"') || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
@@ -373,7 +363,7 @@ jobs:
   # docs/development/testing.md § Driving a workflow `run:` body.
   shellcheck:
     needs: [changes]
-    if: needs.changes.outputs.scripts == 'true' || needs.changes.outputs.workflows == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.scripts == 'true' || needs.changes.outputs.workflows == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.target_gag) && fromJSON(inputs.runner || vars.GAG_RUNNER || '"ubuntu-latest"') || 'ubuntu-latest' }}
     # 5 minutes, since scripts-test has its own job below: what is left is 86s
     # of work (16s setup, 64s shellcheck, 6s across the four named checks), so 5
@@ -451,7 +441,7 @@ jobs:
   # vendor sync lands — that's the intended signal (see scripts/go/vendor-check.sh).
   vendor-check:
     needs: [changes]
-    if: needs.changes.outputs.vendor == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.vendor == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.target_gag) && fromJSON(inputs.runner || vars.GAG_RUNNER || '"ubuntu-latest"') || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
@@ -473,7 +463,7 @@ jobs:
   # tidiness is gated in CI.
   tidy-check:
     needs: [changes]
-    if: needs.changes.outputs.modules == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.modules == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.target_gag) && fromJSON(inputs.runner || vars.GAG_RUNNER || '"ubuntu-latest"') || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
@@ -491,7 +481,7 @@ jobs:
 
   unit-test:
     needs: [changes]
-    if: needs.changes.outputs.code == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.code == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.target_gag) && fromJSON(inputs.runner || vars.GAG_RUNNER || '"ubuntu-latest"') || 'ubuntu-latest' }}
     # -race roughly doubles unit runtime vs. plain `go test`, so allow more
     # headroom than the lint job. The race detector needs cgo, which the
@@ -538,7 +528,7 @@ jobs:
   # (uninstrumented) test run.
   coverage:
     needs: [changes]
-    if: needs.changes.outputs.code == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.code == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.target_gag) && fromJSON(inputs.runner || vars.GAG_RUNNER || '"ubuntu-latest"') || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
@@ -577,7 +567,7 @@ jobs:
   # build and finishes in seconds.
   path-filters:
     needs: [changes]
-    if: needs.changes.outputs.workflows == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.workflows == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.target_gag) && fromJSON(inputs.runner || vars.GAG_RUNNER || '"ubuntu-latest"') || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
@@ -599,7 +589,7 @@ jobs:
   # same devtools/ YAML extractor path-filters uses.
   gate-needs:
     needs: [changes]
-    if: needs.changes.outputs.workflows == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.workflows == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -665,7 +655,7 @@ jobs:
   # runs a real `go vet`) and the GAG dogfood runner image omits go.
   scripts-test:
     needs: [changes]
-    if: needs.changes.outputs.scripts == 'true' || needs.changes.outputs.workflows == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.scripts == 'true' || needs.changes.outputs.workflows == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.target_gag) && fromJSON(inputs.runner || vars.GAG_RUNNER || '"ubuntu-latest"') || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
@@ -698,7 +688,7 @@ jobs:
   # absent. See docs/development/testing.md § The actionlint gate.
   actionlint:
     needs: [changes]
-    if: needs.changes.outputs.workflows == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.workflows == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.target_gag) && fromJSON(inputs.runner || vars.GAG_RUNNER || '"ubuntu-latest"') || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
@@ -730,7 +720,7 @@ jobs:
   # § Actions are pinned to full commit SHAs.
   uses-pinned:
     needs: [changes]
-    if: needs.changes.outputs.workflows == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.workflows == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.target_gag) && fromJSON(inputs.runner || vars.GAG_RUNNER || '"ubuntu-latest"') || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
@@ -749,7 +739,7 @@ jobs:
   # artifact must not report as "actionlint failed".
   semver-floor-sources:
     needs: [changes]
-    if: needs.changes.outputs.workflows == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.workflows == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.target_gag) && fromJSON(inputs.runner || vars.GAG_RUNNER || '"ubuntu-latest"') || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
@@ -767,7 +757,7 @@ jobs:
   # workflow linters failing. Pure shell over two files: no toolchain, seconds.
   cosign-pin:
     needs: [changes]
-    if: needs.changes.outputs.workflows == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.workflows == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.target_gag) && fromJSON(inputs.runner || vars.GAG_RUNNER || '"ubuntu-latest"') || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
@@ -782,7 +772,7 @@ jobs:
   # docs/development/testing.md#image-builds-retry-the-transport-never-the-pin
   publish-digest:
     needs: [changes]
-    if: needs.changes.outputs.workflows == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.workflows == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.target_gag) && fromJSON(inputs.runner || vars.GAG_RUNNER || '"ubuntu-latest"') || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
@@ -791,15 +781,13 @@ jobs:
         run: make publish-digest-check
 
   # Run the claude-usage/ Python suite (docs/development/testing.md § The
-  # claude-usage snapshot gate). Its own job because its trigger set and its
-  # toolchain differ: Python, no Go, no build.
+  # claude-usage snapshot gate). Unfiltered, because the suite classifies every
+  # tracked file, so a new file anywhere can fail it.
   #
   # Stays on ubuntu-latest even under a target_gag dispatch: the dogfood runner
   # image is provisioned for the Go/e2e jobs, and this gate has no reason to take
   # cluster capacity.
   claude-usage-test:
-    needs: [changes]
-    if: needs.changes.outputs.claude_usage == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

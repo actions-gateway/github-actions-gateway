@@ -13,10 +13,8 @@ on:
   # Merge queue: also run on the candidate merge commit. A marker can arrive in
   # the merge result itself, which no PR leg ever builds.
   merge_group:
-  push:
-    branches: [main]
 
-# Cancel superseded runs on the same PR; pushes to main are never cancelled.
+# Cancel superseded runs on the same PR.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

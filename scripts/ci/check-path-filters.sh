@@ -2,7 +2,7 @@
 #
 # Reconcile the hand-maintained `dorny/paths-filter` lists in .github/workflows/
 # against what the repo actually contains. A filter that omits a directory
-# makes its gate go green by SKIPPING, which is what this guards. Seven
+# makes its gate go green by SKIPPING, which is what this guards. Nine
 # assertions, argued in docs/development/testing.md § "The path-filter gate":
 #
 #   1. Registry completeness: every filter is listed below as workspace-covering
@@ -17,6 +17,9 @@
 #      still reads it as recursive.
 #   7. Symlinked test inputs: a testdata/ symlink's target is matched by the
 #      filter of each tier whose tests share its package.
+#   8. Runs on main: every push leg to main is registered with what only it does.
+#   9. Cache-key coverage: a leg that writes caches for other refs names every
+#      file its cache keys hash.
 #
 # Backs `make path-filters-check` (part of `make check`) and the `path-filters`
 # job in .github/workflows/unit-test.yml. Tests: check-path-filters-test.sh.
@@ -61,7 +64,6 @@ NARROW_FILTERS=(
 	'unit-test.yml:vendor'            # only what determines committed vendor/ contents
 	'unit-test.yml:modules'           # the module files, the import graph, and the tidy scripts
 	'unit-test.yml:workflows'         # the workflow filters this gate itself lints
-	'unit-test.yml:claude_usage'      # the claude-usage/ Python module and its stdlib-only suite
 	'security-scan.yml:chart'         # the Helm chart the Polaris posture scan renders
 	'e2e-calico.yml:calico'           # NetworkPolicy/proxy code only; other PRs stay on the kindnet leg
 	'e2e-test.yml:oomreporter'        # the oom-reporter's module, chart, image stage and lane script; it imports no other module
@@ -91,17 +93,29 @@ TWICE_WRITTEN=(
 	# Two lanes over e2e-reusable.yml must run on the same scripts/ groups; the
 	# rest of each filter is what makes the calico lane narrower.
 	'filter:e2e-test.yml:e2e|filter:e2e-calico.yml:calico|scripts/'
-	# PR leg on the `changes` filter, post-merge leg on on.push.paths.
-	'push:doc-links.yml|filter:doc-links.yml:docs'
-	'push:e2e-calico.yml|filter:e2e-calico.yml:calico'
-	'push:plan-hygiene.yml|filter:plan-hygiene.yml:plan'
-	'push:status-lint.yml|filter:status-lint.yml:status'
 	# Both legs scoped by their own trigger list.
 	'pr:dockerfile-lint.yml|push:dockerfile-lint.yml'
-	'pr:endpoint-parity.yml|push:endpoint-parity.yml'
-	'pr:metric-reference.yml|push:metric-reference.yml'
-	'pr:event-runbook.yml|push:event-runbook.yml'
-	'pr:rung-order.yml|push:rung-order.yml'
+)
+
+# Workflows whose push to main writes the caches other refs restore, as
+# "<workflow>[|<file holding the cache keys>]". The key file defaults to the
+# workflow. Their on.push.paths is a list of cache inputs, not a second copy of
+# the workflow's filter, so assertion 5 leaves it alone and assertion 9 holds it.
+CACHE_WRITERS=(
+	'unit-test.yml'
+	'integration-test.yml'
+	'e2e-test.yml|e2e-reusable.yml'
+	'e2e-calico.yml'
+	'manifest-validate.yml'
+)
+
+# The other workflows that may run on a push to main. The merge queue has already
+# tested that commit, so each needs something only a push can do.
+MAIN_PUSH=(
+	'pages.yml'                   # publishes the dev docs, and re-checks the merged tree
+	'release-freeze-watch.yml'    # asks whether main moved past the release candidate
+	'dependabot-rebase-stale.yml' # main moving is what makes a Dependabot PR stale
+	'dockerfile-lint.yml'         # has no merge_group leg, so nothing else lints the merged tree
 )
 
 # The `filters:` value is a YAML string whose contents are themselves YAML, and
@@ -142,6 +156,13 @@ parse_push_paths() {
 parse_pr_paths() {
 	ensure_pathfilters
 	"$PATHFILTERS_BIN" pr-paths "$1"
+}
+
+# parse_push_branches WORKFLOW_PATH — the branch patterns a push must match to
+# start the workflow, one per line. Empty when no branch push starts it.
+parse_push_branches() {
+	ensure_pathfilters
+	"$PATHFILTERS_BIN" push-branches "$1"
 }
 
 # pattern_covers_dir PATTERN DIR — true when PATTERN matches every file under DIR.
@@ -413,6 +434,7 @@ assert_twice_written_registered() {
 			[[ "$side" == pr:* && -z "$pr" ]] && continue
 			[[ "$side" == push:* && -z "$push" ]] && continue
 			contains "$side" "${registered[@]}" && continue
+			[[ "$side" == push:* ]] && is_cache_writer "$base" && continue
 			fail "$(side_label "$side") duplicates a path list the same workflow
   writes elsewhere, and nothing checks that the two agree. Add a pair naming it to
   TWICE_WRITTEN in scripts/ci/check-path-filters.sh (Q574)."
@@ -523,6 +545,70 @@ assert_symlink_inputs_covered() {
   scripts/ci/check-path-filters.sh stopped matching them."
 }
 
+# is_cache_writer WORKFLOW — true when WORKFLOW is in CACHE_WRITERS.
+is_cache_writer() {
+	local entry
+	for entry in "${CACHE_WRITERS[@]}"; do
+		[[ "${entry%%|*}" == "$1" ]] && return 0
+	done
+	return 1
+}
+
+# assert_main_push_registered — the workflows that run on a push to main are
+# exactly CACHE_WRITERS plus MAIN_PUSH.
+assert_main_push_registered() {
+	local workflow base branches found=() entry
+	for workflow in "$WORKFLOW_DIR"/*.yml; do
+		base="$(basename "$workflow")"
+		if ! branches="$(parse_push_branches "$workflow")"; then
+			fail "could not read on.push.branches in $workflow."
+			continue
+		fi
+		grep -qxE 'main|\*\*?' <<<"$branches" || continue
+		found+=("$base")
+		is_cache_writer "$base" && continue
+		contains "$base" "${MAIN_PUSH[@]}" && continue
+		fail "$workflow runs on a push to main and is not registered.
+  The merge queue tested that commit already, so the run repeats it on runners that
+  open pull requests are waiting for. Drop the push leg, or add '$base' to MAIN_PUSH
+  or CACHE_WRITERS in scripts/ci/check-path-filters.sh with what only a push can do."
+	done
+	for entry in "${CACHE_WRITERS[@]%%|*}" "${MAIN_PUSH[@]}"; do
+		contains "$entry" "${found[@]:-}" && continue
+		fail "scripts/ci/check-path-filters.sh registers '$entry' as running on a push to main,
+  but it does not. Drop the stale entry, or restore the leg."
+	done
+}
+
+# hashed_files FILE — the patterns every hashFiles() call in FILE names.
+hashed_files() {
+	awk '/hashFiles\(/ {
+		sub(/.*hashFiles\(/, ""); sub(/\).*/, "")
+		n = split($0, part, "\047")
+		for (i = 2; i <= n; i += 2) print part[i]
+	}' "$1" | LC_ALL=C sort -u
+}
+
+# assert_cache_writers_cover_keys — a changed key has no entry until main writes
+# one, so a hashed file missing from the push list leaves every ref cold.
+assert_cache_writers_cover_keys() {
+	local entry workflow keyfile paths input
+	for entry in "${CACHE_WRITERS[@]}"; do
+		workflow="${entry%%|*}"
+		keyfile="${entry#*|}"
+		paths="$(parse_push_paths "$WORKFLOW_DIR/$workflow")"
+		while IFS= read -r input; do
+			grep -qxF -- "$input" <<<"$paths" && continue
+			fail "$WORKFLOW_DIR/$workflow on.push.paths does not list '$input',
+  which decides a cache key in $keyfile. After a change to it nothing on main would
+  write the new entry, and every other ref would run cold."
+		done < <(
+			printf '.github/workflows/%s\n' "$workflow" "$keyfile" | LC_ALL=C sort -u
+			hashed_files "$WORKFLOW_DIR/$keyfile"
+		)
+	done
+}
+
 main() {
 	ensure_pathfilters
 
@@ -554,6 +640,8 @@ main() {
 	assert_twice_written_registered
 	assert_globstar_placement "${found[@]}"
 	assert_symlink_inputs_covered
+	assert_main_push_registered
+	assert_cache_writers_cover_keys
 
 	if ((failures > 0)); then
 		echo >&2

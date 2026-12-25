@@ -10,20 +10,16 @@ on:
   # the queue. paths-filter diffs merge_group events via git against the
   # event's base/head, so non-matching queue entries stay cheap.
   merge_group:
+  # Writes the envtest and Go build caches for other refs to restore, so it
+  # runs only when an input to a cache key changes. The merge queue already
+  # tested the commit. See docs/development/testing.md § What runs on main.
   push:
     branches: [main]
-    # This list is deliberately coarser than the `code` filter below, and that
-    # costs one thing worth naming: docs/getting-started.md IS an input
-    # to this tier (TestGettingStarted_Executable executes its blocks), but a
-    # docs-only merge matches `**.md` here and never triggers this workflow, so
-    # the post-merge leg does not re-run the walk. Accepted rather than fixed:
-    # `paths-ignore` has no negation, an allowlist rewrite would risk dropping
-    # coverage elsewhere, and the queue already ran the walk on the candidate
-    # merge — the commit that carries the merge result, and this repo's
-    # authority on it. The PR and merge_group legs both cover the doc.
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
+    paths:
+      - 'go.work'
+      - 'vendor/modules.txt'
+      - 'scripts/ci/pins.env'
+      - '.github/workflows/integration-test.yml'
   # Manual opt-in dispatch for GAG dogfood validation turn-ups. When
   # target_gag=true the integration-test job routes to the self-hosted GAG runner
   # (vars.GAG_RUNNER); on every other trigger — and on a dispatch with the input
@@ -41,8 +37,8 @@ on:
         type: string
         default: ''
 
-# Cancel superseded runs of this workflow on the same PR; pushes to main are
-# never cancelled (each is a distinct post-merge gate). Keyed on github.ref —
+# Cancel superseded runs of this workflow on the same PR, and only there.
+# Keyed on github.ref —
 # for a PR that is the unique refs/pull/<n>/merge. A workflow_dispatch run gets
 # its own group (run id appended) so a validation turn-up never queues behind an
 # in-flight push run on the same ref.
@@ -51,10 +47,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Fine-grained path gate. The coarse paths-ignore above still lets non-code,
-  # non-docs files (e.g. .gitignore, LICENSE) trigger this workflow, so classify
-  # the diff and skip the test job when no code changed. Mirrors e2e-test.yml.
-  # On push to main the job always runs, so the output only matters on PRs.
+  # Fine-grained path gate: classify the diff and skip the test job when no code
+  # changed. Mirrors e2e-test.yml.
   changes:
     runs-on: ubuntu-latest
     permissions:
@@ -130,7 +124,7 @@ jobs:
 
   integration-test:
     needs: [changes]
-    if: needs.changes.outputs.code == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.code == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.target_gag) && fromJSON(inputs.runner || vars.GAG_RUNNER || '"ubuntu-latest"') || 'ubuntu-latest' }}
     # One job per module. The suites are separate go.work modules with separate
     # envtest clusters and no shared state, so running them in one job only

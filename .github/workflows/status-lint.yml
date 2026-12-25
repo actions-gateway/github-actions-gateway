@@ -17,35 +17,9 @@ on:
   # the queue. paths-filter diffs merge_group events via git against the
   # event's base/head, so non-matching queue entries stay cheap.
   merge_group:
-  push:
-    branches: [main]
-    paths:
-      - 'docs/roadmap.md'
-      - 'docs/features.md'
-      - 'scripts/docs/check-roadmap.sh'
-      # Both halves of each store gate: the job `run:`s the wrapper, so naming
-      # only the backend skips this workflow on a wrapper-only change.
-      - 'scripts/docs/check-queue-rules.sh'
-      - 'scripts/docs/check-queue-rules.py'
-      - 'scripts/docs/check-queue-claims.sh'
-      - 'scripts/docs/lint-queue.sh'
-      - 'scripts/docs/queue.py'
-      # Rule 13 shells out: check-queue-rules.py execs find-duplicate-rows.sh
-      # for every titled row and parses its stdout, raising Unreadable if it
-      # cannot run. A backend's own subprocess is an input too.
-      - 'scripts/docs/find-duplicate-rows.sh'
-      - 'docs/queue/**'
-      # check-roadmap.sh sources scripts/lib/common.sh for resolve_release_tag,
-      # without which rule 9 cannot say what a `new in X.Y` chip is behind, so a
-      # common.sh change changes this gate's verdict.
-      - 'scripts/lib/**'
-      # The roadmap gate reads its rows through the shared parse layer in
-      # devtools/, so a change there changes this gate's verdict.
-      - 'devtools/**'
-      - '.github/workflows/status-lint.yml'
 
-# Cancel superseded runs of this workflow on the same PR; pushes to main are
-# never cancelled (each is a distinct post-merge gate). Keyed on github.ref —
+# Cancel superseded runs of this workflow on the same PR, and only there.
+# Keyed on github.ref —
 # for a PR that is the unique refs/pull/<n>/merge.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -54,7 +28,7 @@ concurrency:
 jobs:
   # Fine-grained path gate. The workflow now triggers on every PR (so `gate` can
   # be a required check), so classify the diff here and skip lint-status when
-  # nothing it covers changed. On push to main the job always runs.
+  # nothing it covers changed.
   changes:
     runs-on: ubuntu-latest
     permissions:
@@ -97,7 +71,7 @@ jobs:
 
   lint-status:
     needs: [changes]
-    if: needs.changes.outputs.status == 'true' || github.event_name == 'push'
+    if: needs.changes.outputs.status == 'true'
     runs-on: ubuntu-latest
     # 5, not 2: the roadmap gate builds devtools/docs/roadmapcheck, and a cold
     # module build has to fit inside the budget alongside the store checks.

@@ -10,11 +10,22 @@ on:
   # the queue. paths-filter diffs merge_group events via git against the
   # event's base/head, so non-matching queue entries stay cheap.
   merge_group:
+  # Writes the image-layer and pre-pulled image caches for other refs to restore, so it
+  # runs only when an input to a cache key changes. The merge queue already
+  # tested the commit. See docs/development/testing.md § What runs on main.
   push:
     branches: [main]
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
+    paths:
+      - 'go.work'
+      - 'go.work.sum'
+      - '**/go.mod'
+      - 'vendor/modules.txt'
+      - 'Dockerfile'
+      - 'docker-bake.hcl'
+      - 'deploy/registry-mirror/base/deployment.yaml'
+      - 'scripts/ci/pins.env'
+      - '.github/workflows/e2e-reusable.yml'
+      - '.github/workflows/e2e-test.yml'
   # The release gate's entry point: dispatch one run routed to the dogfood GAG
   # scale set via `runner`, scoped to that run alone. Replaces flipping the
   # repo-wide vars.GAG_E2E_RUNNER, which routed every concurrent PR/merge onto
@@ -28,8 +39,8 @@ on:
 
 # Cancel an in-progress e2e run when a newer commit is pushed to the same PR —
 # the old run's result is moot and finishing it just burns ~35 min of runner
-# time. cancel-in-progress is gated to pull_request events so pushes to main
-# (each a distinct ref, and a post-merge gate worth keeping) are never cancelled.
+# time. cancel-in-progress is gated to pull_request events so a run on
+# main, which writes its caches, is never cancelled.
 # Keyed on github.ref (not head_ref): for a PR this is the unique
 # refs/pull/<n>/merge, so an attacker cannot pick a colliding branch name to
 # cancel another PR's runs the way a head_ref (source branch name) key allows.
@@ -39,8 +50,7 @@ concurrency:
 
 jobs:
   # Detect which files changed so the e2e job can be skipped on PRs that
-  # touch only CI configs for other suites, .claude/, etc.  Pushes to main
-  # always run regardless of this filter.
+  # touch only CI configs for other suites, .claude/, etc.
   changes:
     runs-on: ubuntu-latest
     permissions:
@@ -155,7 +165,7 @@ jobs:
   # worker's limits, which a shared self-hosted node should not have done to it.
   oomreporter:
     needs: [changes]
-    if: (needs.changes.outputs.oomreporter == 'true' && github.event_name == 'merge_group') || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: (needs.changes.outputs.oomreporter == 'true' && github.event_name == 'merge_group') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:

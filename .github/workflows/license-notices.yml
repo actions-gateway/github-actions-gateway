@@ -20,22 +20,15 @@ on:
   # the queue. paths-filter diffs merge_group events via git against the
   # event's base/head, so non-matching queue entries stay cheap.
   merge_group:
-  push:
-    branches: [main]
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
 
-# Cancel superseded runs of this workflow on the same PR; pushes to main are
-# never cancelled (each is a distinct post-merge gate). Mirrors unit-test.yml.
+# Cancel superseded runs of this workflow on the same PR, and only there.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Fine-grained path gate. The coarse paths-ignore above still lets unrelated
-  # files trigger this workflow, so classify the diff and skip the check job when
-  # nothing it covers changed. On push to main the job always runs.
+  # Fine-grained path gate: classify the diff and skip the check job when nothing
+  # it covers changed.
   changes:
     runs-on: ubuntu-latest
     permissions:
@@ -70,7 +63,7 @@ jobs:
 
   check:
     needs: [changes]
-    if: needs.changes.outputs.notices == 'true' || github.event_name == 'push'
+    if: needs.changes.outputs.notices == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

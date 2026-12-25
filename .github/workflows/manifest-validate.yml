@@ -16,23 +16,22 @@ on:
   # the queue. paths-filter diffs merge_group events via git against the
   # event's base/head, so non-matching queue entries stay cheap.
   merge_group:
+  # Writes the kubeconform schema cache for other refs to restore, so it
+  # runs only when an input to a cache key changes. The merge queue already
+  # tested the commit. See docs/development/testing.md § What runs on main.
   push:
     branches: [main]
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
+    paths:
+      - '.github/workflows/manifest-validate.yml'
 
-# Cancel superseded runs of this workflow on the same PR; pushes to main are
-# never cancelled (each is a distinct post-merge gate). Mirrors unit-test.yml.
+# Cancel superseded runs of this workflow on the same PR, and only there.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Fine-grained path gate. The coarse paths-ignore above still lets non-manifest
-  # files (e.g. .gitignore) trigger this workflow, so classify the diff and skip
-  # the validate job when nothing it covers changed. Mirrors security-scan.yml.
-  # On push to main the job always runs.
+  # Fine-grained path gate: classify the diff and skip the validate job when
+  # nothing it covers changed. Mirrors security-scan.yml.
   changes:
     runs-on: ubuntu-latest
     permissions:
@@ -117,10 +116,7 @@ jobs:
             # The promql gate parses the shipped PrometheusRule and both Grafana
             # dashboards, and compares the rules against the two docs that
             # describe its alerts, so its trigger set spans both — the
-            # `manifests` filter above deliberately covers neither doc. The
-            # workflow's push-to-main trigger path-ignores docs/**, so a
-            # docs-only edit reaches this gate on the PR rather than after the
-            # merge; every change lands through one.
+            # `manifests` filter above deliberately covers neither doc.
             promql:
               - 'deploy/monitoring/**'
               - 'docs/operations/observability-alerting.md'
@@ -178,7 +174,7 @@ jobs:
 
   validate:
     needs: [changes]
-    if: needs.changes.outputs.manifests == 'true' || github.event_name == 'push'
+    if: needs.changes.outputs.manifests == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -282,7 +278,7 @@ jobs:
   # failure it catches is silent, so the verdict has to be readable on its own.
   promql:
     needs: [changes]
-    if: needs.changes.outputs.promql == 'true' || github.event_name == 'push'
+    if: needs.changes.outputs.promql == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -320,7 +316,7 @@ jobs:
   # backlog store rules in status-lint.yml.
   dashboard-render:
     needs: [changes]
-    if: needs.changes.outputs.dashboards == 'true' || github.event_name == 'push'
+    if: needs.changes.outputs.dashboards == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -339,7 +335,7 @@ jobs:
   # drifted table and a missing screenshot are different verdicts on the PR.
   dashboard-tables:
     needs: [changes]
-    if: needs.changes.outputs.dashboard_tables == 'true' || github.event_name == 'push'
+    if: needs.changes.outputs.dashboard_tables == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -355,7 +351,7 @@ jobs:
   # this reads both in python3 alone.
   webhook-selectors:
     needs: [changes]
-    if: needs.changes.outputs.webhook_selectors == 'true' || github.event_name == 'push'
+    if: needs.changes.outputs.webhook_selectors == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

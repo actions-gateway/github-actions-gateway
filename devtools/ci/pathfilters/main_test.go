@@ -39,8 +39,8 @@ func triggerPaths(t *testing.T, src, event string) string {
 	t.Helper()
 	var sb strings.Builder
 	w := bufio.NewWriter(&sb)
-	if err := writeTriggerPaths(w, rootOf(t, src), event); err != nil {
-		t.Fatalf("writeTriggerPaths: %v", err)
+	if err := writeTrigger(w, rootOf(t, src), event, "paths"); err != nil {
+		t.Fatalf("writeTrigger: %v", err)
 	}
 	if err := w.Flush(); err != nil {
 		t.Fatalf("flush: %v", err)
@@ -335,5 +335,33 @@ jobs:
 func TestJobsIsEmptyWithoutAJobsBlock(t *testing.T) {
 	if got := jobs(t, "name: t\non: [push]\n"); got != "" {
 		t.Errorf("got %q, want empty", got)
+	}
+}
+
+func TestPushBranches(t *testing.T) {
+	for name, tc := range map[string]struct{ src, want string }{
+		"flow":            {"on:\n  push:\n    branches: [main, dev]\n    paths: ['a']\n", "main\ndev\n"},
+		"block":           {"on:\n  push:\n    branches:\n      - main\n      - dev\n", "main\ndev\n"},
+		"no filter":       {"on:\n  push:\n  pull_request:\n", "**\n"},
+		"paths only":      {"on:\n  push:\n    paths: ['a']\n", "**\n"},
+		"event list":      {"on: [push, pull_request]\n", "**\n"},
+		"lone event":      {"on: push\n", "**\n"},
+		"branches-ignore": {"on:\n  push:\n    branches-ignore: [dev]\n", "**\n"},
+		"tags only":       {"on:\n  push:\n    tags: ['v*']\n", ""},
+		"no push":         {"on:\n  merge_group:\n", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var b strings.Builder
+			w := bufio.NewWriter(&b)
+			if err := writePushBranches(w, rootOf(t, tc.src)); err != nil {
+				t.Fatal(err)
+			}
+			if err := w.Flush(); err != nil {
+				t.Fatal(err)
+			}
+			if got := b.String(); got != tc.want {
+				t.Errorf("got %q, want %q", got, tc.want)
+			}
+		})
 	}
 }

@@ -326,7 +326,8 @@ On failure it first dumps a cluster snapshot (nodes, pods, unhealthy-pod detail,
 Once it is fixed, [re-run only the leg that failed](#re-run-only-the-leg-that-failed).
 The [legs it runs](#the-legs-the-gate-runs) are documented at the end of this section, and are the recovery path if one needs re-running by hand.
 
-**If you just merged something, the gate waits before it spends anything.** The gate's dispatched run enters the e2e workflow's per-ref concurrency group, whose single pending slot the next push to main would cancel it out of — and the latest `e2e-test.yml` run is usually the still-running push-run of the merge you just made.
+**If you just merged something, the gate waits before it spends anything.** The gate's dispatched run enters the e2e workflow's per-ref concurrency group, whose single pending slot the next push to main that starts that workflow would cancel it out of.
+A merge starts one only when it changes a dependency or the image build.
 The gate settles the lane up front — before the node scale-up, the deploy, and the e2e AGC — so a collision costs a wait, not a cluster cycle.
 It polls for up to `E2E_WAIT_TIMEOUT` seconds (default 1800), then fails with the run id; `E2E_WAIT_TIMEOUT=0` fails immediately instead of waiting.
 
@@ -1537,7 +1538,7 @@ The leg does two jobs, and they want different trees:
 The dispatch also runs `oomreporter`, the oom-reporter's kind lane, on a hosted runner whichever runner the gate names, so the leg fails when that lane does even with `e2e / e2e` green.
 A failed limit shows in its log as `--- FAIL: TestE2E_SaysWhichLimitRanOut/<limit>`; a cluster or install that failed first shows no such line, and the log ends at the step that failed.
 
-That second half leaves a gap: the e2e job runs only on a push to `main`, the merge queue (which only `main` has) and a dispatch, so a patch line's own source goes through e2e nowhere.
+That second half leaves a gap: the e2e job runs only on `main`, in the merge queue (which only `main` has) and on a dispatch, so a patch line's own source goes through e2e nowhere.
 Dispatching the gate at the tag instead is not the fix: besides losing the probes above, the released-chart check upgrades from the highest stable tag, which on a patch below the newest minor is a downgrade.
 Closing the gap is [Q1143](../queue/Q1143.md), a separate e2e run on the patch's source; until it lands, a patch's e2e evidence is about its runners, not its code.
 This dispatched workflow is a third tree, neither your checkout nor the tag, so the harness-against-artifact split below does not cover it.
