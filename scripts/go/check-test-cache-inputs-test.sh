@@ -213,6 +213,20 @@ func root() string {
 GO
 assert_gate "$d" 0 "an //go:build e2e derivation is skipped"
 
+# --- green: a tracked test deleted but not yet staged is skipped --------------
+d="$(fixture deleted)"
+printf 'package pkg\n' >"$d/mod/pkg/x_test.go"
+(cd "$d" && git add -A)
+rm "$d/mod/pkg/x_test.go"
+rc=0
+out="$(cd "$d" && "$GATE" 2>&1)" || rc=$?
+die_if_killed "an unstaged delete is skipped" "$rc"
+if [[ "$rc" != 0 ]]; then
+	echo "FAIL: an unstaged delete is skipped — want exit 0, got $rc" >&2
+	printf '%s\n' "$out" >&2
+	fails=$((fails + 1))
+fi
+
 # --- this tree stays green, and its allowlist stays specific ------------------
 rc=0
 "$GATE" >/dev/null 2>&1 || rc=$?
