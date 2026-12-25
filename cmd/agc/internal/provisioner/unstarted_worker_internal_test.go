@@ -351,7 +351,7 @@ func TestUnstartedWorker_AStartRetargetsATerminalWorkersClaim(t *testing.T) {
 	ctx := context.Background()
 	victim := evicted(mintedWorker("job-a", "myorg/repo-a", "111"))
 	p, target, _, _, _ := recoveryFixture(t, victim)
-	require.NoError(t, p.claimDisruptionRecovery(ctx, target, victim.Name, "", recoveryCauseOOM))
+	require.NoError(t, p.claimDisruptionRecovery(ctx, target, victim.Name, "", recoveryCauseOOM, nil))
 
 	started, err := p.markScaleSetJobStarted(ctx, target, startOfJobX())
 	require.NoError(t, err)
@@ -366,9 +366,9 @@ func TestUnstartedWorker_TheCreatedForJobLeavesTheClaimAlone(t *testing.T) {
 	ctx := context.Background()
 	victim := evicted(mintedWorker("job-a", "myorg/repo-a", "111"))
 	p, target, _, _, _ := recoveryFixture(t, victim)
-	require.NoError(t, p.claimDisruptionRecovery(ctx, target, victim.Name, "", recoveryCauseOOM))
+	require.NoError(t, p.claimDisruptionRecovery(ctx, target, victim.Name, "", recoveryCauseOOM, nil))
 
-	require.NoError(t, p.retargetRecoveryClaim(ctx, target, victim.Name, "job-a"))
+	require.NoError(t, p.retargetRecoveryClaim(ctx, target, victim.Name, ScaleSetJob{JobID: "job-a"}))
 	assert.Empty(t, claimedJobID(t, ctx, p, target, victim.Name))
 }
 

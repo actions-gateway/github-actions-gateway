@@ -180,11 +180,12 @@ func (p *Provisioner) watchPendingReruns(target Target) {
 }
 
 // AdoptPendingReruns adds target's set to the pending sweep where its ledger holds
-// parked re-runs, and the abandoned runs its ledger holds waiting for capacity to the
-// abandoned sweep, once per process per set: entries this process parks are added as
-// they are parked, so the question is only what a previous process left. The owning
-// reconciler calls it for every scale-set RunnerSet. A returned error means the ledger
-// could not be read; the claim is released so the next reconcile asks again.
+// parked re-runs, the abandoned runs its ledger holds waiting for capacity to the
+// abandoned sweep, and the set itself to the interrupted-recovery sweep. It acts once per
+// process per set: entries this process parks are added as they are parked, so the
+// question is only what a previous process left. The owning reconciler calls it for every
+// scale-set RunnerSet. A returned error means the ledger could not be read; the claim is
+// released so the next reconcile asks again.
 func (p *Provisioner) AdoptPendingReruns(ctx context.Context, target Target) error {
 	key := target.Key().String()
 	if !p.pendingAdoptions.claim(key) {
@@ -199,6 +200,7 @@ func (p *Provisioner) AdoptPendingReruns(ctx context.Context, target Target) err
 		p.watchPendingReruns(target)
 	}
 	p.adoptAbandonedWaits(target, l)
+	p.watchInterrupted(target)
 	return nil
 }
 

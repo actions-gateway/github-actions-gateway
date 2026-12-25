@@ -9,7 +9,6 @@ import (
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 )
 
@@ -53,14 +52,8 @@ type unstartedWorker struct {
 
 // pod rebuilds the worker pod as recovery reads it, for runner.
 func (u *unstartedWorker) pod(namespace, runner string) *corev1.Pod {
-	annotations := map[string]string{AnnotationRunnerName: runner}
-	setIdentity(annotations, map[string]string{
-		AnnotationRunID: u.RunID, AnnotationRepository: u.Repository, annotationJobName: u.Job,
-	})
-	return &corev1.Pod{ObjectMeta: metav1.ObjectMeta{
-		Name: u.Disruption, Namespace: namespace, Annotations: annotations,
-		CreationTimestamp: metav1.NewTime(u.AssignedAt),
-	}}
+	w := claimedWorker{Repository: u.Repository, RunID: u.RunID, Job: u.Job, Runner: runner, AssignedAt: u.AssignedAt}
+	return w.pod(namespace, u.Disruption, "")
 }
 
 // recentStarts is every job start this process handled in the last two unstartedWaits, by
@@ -132,13 +125,13 @@ func setIdentity(annotations, identity map[string]string) {
 // awaitUnstarted records pod's claimed disruption to wait for its runner's start, and
 // recovers it at once where the start was handled while it was being recorded. One the
 // ledger cannot record is recovered as the job its worker was created for.
-func (p *Provisioner) awaitUnstarted(ctx context.Context, target Target, spec *ResolvedSpec, log *slog.Logger, pod *corev1.Pod, cause string) <-chan struct{} {
+func (p *Provisioner) awaitUnstarted(ctx context.Context, target Target, spec *ResolvedSpec, log *slog.Logger, pod *corev1.Pod, cause, ownLimit string) <-chan struct{} {
 	runner := pod.Annotations[AnnotationRunnerName]
 	now := p.nowFn().UTC()
 	u := unstartedWorker{
 		ExpiresAt: now.Add(unstartedWait + pendingRerunExpiryGrace), DisruptedAt: now, Cause: cause,
 		Disruption: pod.Name, Repository: pod.Annotations[AnnotationRepository], RunID: pod.Annotations[AnnotationRunID],
-		Job: pod.Annotations[annotationJobName], AssignedAt: pod.CreationTimestamp.UTC(), OwnLimit: ownLimitEviction(pod),
+		Job: pod.Annotations[annotationJobName], AssignedAt: pod.CreationTimestamp.UTC(), OwnLimit: ownLimit,
 	}
 	err := p.updateRerunLedger(ctx, target, func(l *rerunLedger, _ time.Time) bool {
 		if e := l.Unstarted[runner]; e != nil && e.Disruption == pod.Name {
@@ -150,7 +143,9 @@ func (p *Provisioner) awaitUnstarted(ctx context.Context, target Target, spec *R
 	if err != nil {
 		log.Warn("could not record a disrupted worker to wait for its runner's job start; recovering it as the job it was created for",
 			"cause", cause, "runner", runner, "error", err)
-		return p.recoverAsCreated(ctx, target, spec, log, pod, cause, u.OwnLimit)
+		return p.endingClaim(ctx, target, pod.Name, log, func() <-chan struct{} {
+			return p.recoverAsCreated(ctx, target, spec, log, pod, cause, ownLimit)
+		})
 	}
 	p.watchPendingReruns(target)
 	log.Info("scale-set worker was disrupted before its runner's job start was handled; waiting for the start to learn which job it held",
@@ -193,8 +188,15 @@ func (p *Provisioner) startUnstarted(ctx context.Context, target Target, job Sca
 		return closedChan()
 	}
 	podLog := log.With("podName", u.Disruption)
+	return p.endingClaim(ctx, target, u.Disruption, podLog, func() <-chan struct{} {
+		return p.recoverStarted(ctx, target, podLog, u, job)
+	})
+}
+
+// recoverStarted recovers u, taken from its wait, on the run job names.
+func (p *Provisioner) recoverStarted(ctx context.Context, target Target, podLog *slog.Logger, u unstartedWorker, job ScaleSetJob) <-chan struct{} {
 	pod := withStart(target.Key().Name, u.pod(target.Key().Namespace, job.RunnerName), job)
-	if err := p.retargetRecoveryClaim(ctx, target, u.Disruption, job.JobID); err != nil {
+	if err := p.retargetRecoveryClaim(ctx, target, u.Disruption, job); err != nil {
 		podLog.Debug("could not record the started job on a disrupted worker's recovery claim", "jobID", job.JobID, "error", err)
 	}
 	spec, err := target.Resolve(ctx)
@@ -225,6 +227,14 @@ func (p *Provisioner) expireUnstarted(ctx context.Context, target Target, runner
 		return closedChan()
 	}
 	podLog := log.With("podName", u.Disruption)
+	return p.endingClaim(ctx, target, u.Disruption, podLog, func() <-chan struct{} {
+		return p.recoverNeverStarted(ctx, target, podLog, u, runner)
+	})
+}
+
+// recoverNeverStarted recovers u, taken from a wait no start of runner's ended.
+func (p *Provisioner) recoverNeverStarted(ctx context.Context, target Target, podLog *slog.Logger, u unstartedWorker, runner string) <-chan struct{} {
+	key := target.Key()
 	workers, err := p.liveScaleSetWorkers(ctx, target)
 	switch {
 	case err != nil:

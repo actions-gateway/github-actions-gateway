@@ -177,7 +177,7 @@ func (p *Provisioner) SettleDeletedKill(ctx context.Context, target Target, pod 
 // is unknown, reporting whether the claim was this call's.
 func (p *Provisioner) reportUnstartedKill(ctx context.Context, target Target, pod *corev1.Pod, log *slog.Logger) bool {
 	key := target.Key()
-	switch err := p.claimDisruptionRecovery(ctx, target, pod.Name, claimCoversNoJob, recoveryCauseOOM); {
+	switch err := p.claimDisruptionRecovery(ctx, target, pod.Name, claimCoversNoJob, recoveryCauseOOM, nil); {
 	case errors.Is(err, errRecoveryClaimHeld):
 		return false
 	case err != nil:

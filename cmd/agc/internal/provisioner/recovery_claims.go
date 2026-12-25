@@ -36,11 +36,15 @@ const recoveryClaimDataKey = "recovery-claims.json"
 // second history of the set's jobs.
 const recoveryClaimTTL = time.Hour
 
+// openRecoveryClaimTTL is recoveryClaimTTL for a claim whose recovery has not ended,
+// which has to outlast an AGC outage for the next process to finish it.
+const openRecoveryClaimTTL = 24 * time.Hour
+
 // maxRecoveryClaims caps the ledger independently of the TTL, so a RunnerSet under
-// sustained preemption cannot grow the object toward the 1 MiB ConfigMap ceiling. The
-// oldest claims are dropped first; dropping one can cost at-most-once for that pod,
-// which is a strictly better failure than the manual re-run this whole mechanism
-// replaces.
+// sustained preemption cannot grow the object toward the 1 MiB ConfigMap ceiling. Claims
+// whose recovery has ended are dropped first, then the oldest; dropping one can cost
+// at-most-once for that pod, which is a strictly better failure than the manual re-run
+// this whole mechanism replaces.
 const maxRecoveryClaims = 256
 
 // errRecoveryClaimHeld reports that the pod's recovery is already someone else's — the
@@ -57,6 +61,10 @@ type recoveryClaim struct {
 	// where none was recorded. It is what lets the orphaned-worker scan find a recovery
 	// taken for a job off a worker created for a different one.
 	JobID string `json:"jobID,omitempty"`
+	// Worker is what recovering the claim needs, held until the recovery has ended or is
+	// recorded in the failure ledger. A process that finds one another process left
+	// finishes it (interrupted_recovery.go).
+	Worker *claimedWorker `json:"worker,omitempty"`
 }
 
 // recoveryClaimLedger is the persisted set, keyed by worker pod name — the one
@@ -84,21 +92,25 @@ func OwnedConfigMapNames(ownerName string) []string {
 // pod. It returns errRecoveryClaimHeld when the claim is already there, and any other
 // error when no claim could be recorded at all — which is the one remaining way a
 // detected disruption goes unrecovered.
-func (p *Provisioner) claimDisruptionRecovery(ctx context.Context, target Target, podName, jobID, cause string) error {
+//
+// worker is what the next process needs to finish the recovery should this one stop
+// before it ends, nil for a claim that recovers nothing.
+func (p *Provisioner) claimDisruptionRecovery(ctx context.Context, target Target, podName, jobID, cause string, worker *claimedWorker) error {
 	return p.updateRecoveryClaims(ctx, target, func(ledger *recoveryClaimLedger, now time.Time) (bool, error) {
 		if _, held := ledger.Claims[podName]; held {
 			return false, errRecoveryClaimHeld
 		}
-		ledger.Claims[podName] = recoveryClaim{ClaimedAt: now, Cause: cause, JobID: jobID}
+		ledger.Claims[podName] = recoveryClaim{ClaimedAt: now, Cause: cause, JobID: jobID, Worker: worker}
 		return true, nil
 	})
 }
 
-// retargetRecoveryClaim records jobID, the job podName's runner was seen starting after its
-// claim, on a claim that recorded none. A jobID the worker was created for is left
+// retargetRecoveryClaim records job, which podName's runner was seen starting after its
+// claim, on a claim that recorded none. A job the worker was created for is left
 // unrecorded, since a claim recording none covers that job already.
-func (p *Provisioner) retargetRecoveryClaim(ctx context.Context, target Target, podName, jobID string) error {
-	if jobID == "" || scaleSetPodName(target.Key().Name, jobID) == podName {
+func (p *Provisioner) retargetRecoveryClaim(ctx context.Context, target Target, podName string, job ScaleSetJob) error {
+	key := target.Key()
+	if job.JobID == "" || scaleSetPodName(key.Name, job.JobID) == podName {
 		return nil
 	}
 	return p.updateRecoveryClaims(ctx, target, func(ledger *recoveryClaimLedger, _ time.Time) (bool, error) {
@@ -106,7 +118,12 @@ func (p *Provisioner) retargetRecoveryClaim(ctx context.Context, target Target, 
 		if !held || c.JobID != "" {
 			return false, nil
 		}
-		c.JobID = jobID
+		if c.Worker != nil {
+			started := claimedWorkerOf(withStart(key.Name, c.Worker.pod(key.Namespace, podName, ""), job))
+			started.OwnLimit = c.Worker.OwnLimit
+			c.Worker = started
+		}
+		c.JobID = job.JobID
 		ledger.Claims[podName] = c
 		return true, nil
 	})
@@ -211,16 +228,7 @@ func (p *Provisioner) updateRecoveryClaims(ctx context.Context, target Target, m
 // leaving a lost worker un-re-run is the worse of the two failures there.
 func (p *Provisioner) recoveryAlreadyClaimed(ctx context.Context, target Target, jobIDs map[string]bool) map[string]bool {
 	key := target.Key()
-	reader := client.Reader(p.Client)
-	if p.APIReader != nil {
-		reader = p.APIReader
-	}
-	var cm corev1.ConfigMap
-	cmKey := types.NamespacedName{Namespace: key.Namespace, Name: scaleSetRecoveryClaimsConfigMapName(key.Name)}
-	if err := reader.Get(ctx, cmKey, &cm); err != nil {
-		return nil
-	}
-	ledger, err := decodeRecoveryClaims(cm.Data[recoveryClaimDataKey])
+	ledger, err := p.readRecoveryClaims(ctx, target)
 	if err != nil {
 		return nil
 	}
@@ -236,6 +244,18 @@ func (p *Provisioner) recoveryAlreadyClaimed(ctx context.Context, target Target,
 		}
 	}
 	return claimed
+}
+
+// readRecoveryClaims reads target's recovery-claim ledger live. A missing ConfigMap reads
+// as an empty one.
+func (p *Provisioner) readRecoveryClaims(ctx context.Context, target Target) (*recoveryClaimLedger, error) {
+	key := target.Key()
+	cmKey := types.NamespacedName{Namespace: key.Namespace, Name: scaleSetRecoveryClaimsConfigMapName(key.Name)}
+	var cm corev1.ConfigMap
+	if err := p.liveReader().Get(ctx, cmKey, &cm); err != nil && !apierrors.IsNotFound(err) {
+		return nil, fmt.Errorf("provisioner: get recovery-claim ConfigMap %s: %w", cmKey.Name, err)
+	}
+	return decodeRecoveryClaims(cm.Data[recoveryClaimDataKey])
 }
 
 // decodeRecoveryClaims parses the persisted ledger, returning an initialised empty one
@@ -255,14 +275,16 @@ func decodeRecoveryClaims(raw string) (*recoveryClaimLedger, error) {
 	return ledger, nil
 }
 
-// pruneRecoveryClaims drops claims past recoveryClaimTTL and then, if the set is still
-// over maxRecoveryClaims, the oldest of what is left. Called on every write, which is
-// the only cadence available: nothing else reads this object often enough to sweep it,
-// and a claim is entered exactly when a sweep is cheap.
+// pruneRecoveryClaims drops claims past their TTL and then, if the set is still over
+// maxRecoveryClaims, those whose recovery has ended and then the oldest of what is left.
+// Called on every write, since nothing else reads the object for as long as it lives.
 func pruneRecoveryClaims(ledger *recoveryClaimLedger, now time.Time) {
-	cutoff := now.Add(-recoveryClaimTTL)
 	for name, c := range ledger.Claims {
-		if c.ClaimedAt.Before(cutoff) {
+		ttl := recoveryClaimTTL
+		if c.Worker != nil {
+			ttl = openRecoveryClaimTTL
+		}
+		if c.ClaimedAt.Before(now.Add(-ttl)) {
 			delete(ledger.Claims, name)
 		}
 	}
@@ -273,13 +295,16 @@ func pruneRecoveryClaims(ledger *recoveryClaimLedger, now time.Time) {
 	for name := range ledger.Claims {
 		names = append(names, name)
 	}
-	// Oldest first, with the name breaking a tie so the prune is deterministic.
+	// The name breaks a tie so the prune is deterministic.
 	sort.Slice(names, func(i, j int) bool {
-		a, b := ledger.Claims[names[i]].ClaimedAt, ledger.Claims[names[j]].ClaimedAt
-		if a.Equal(b) {
+		a, b := ledger.Claims[names[i]], ledger.Claims[names[j]]
+		if ended := a.Worker == nil; ended != (b.Worker == nil) {
+			return ended
+		}
+		if a.ClaimedAt.Equal(b.ClaimedAt) {
 			return names[i] < names[j]
 		}
-		return a.Before(b)
+		return a.ClaimedAt.Before(b.ClaimedAt)
 	})
 	for _, name := range names[:len(ledger.Claims)-maxRecoveryClaims] {
 		delete(ledger.Claims, name)
