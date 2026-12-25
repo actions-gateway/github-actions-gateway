@@ -2780,10 +2780,10 @@
 
 
 <h1 id="stop-transcribing-image-digests-into-the-helm-install-commands">Stop transcribing image digests into the helm install commands<a class="headerlink" href="#stop-transcribing-image-digests-into-the-helm-install-commands" title="Permanent link">&para;</a></h1>
-<p><strong>The install commands carry real digests since <code>v2.2.0</code>, written in by hand after the publish, and no gate reads them.</strong> The six pages are <code>README.md</code>, <code>docs/index.md</code>, <code>docs/oom-reporter.md</code>, and <code>install.md</code>, <code>upgrade.md</code> and <code>gitops.md</code> under <code>docs/operations/</code>.
+<p><strong>The install commands carry real digests since <code>v2.2.0</code>, written in by hand after the publish, and no per-PR gate reads them.</strong> The six pages are <code>README.md</code>, <code>docs/index.md</code>, <code>docs/oom-reporter.md</code>, and <code>install.md</code>, <code>upgrade.md</code> and <code>gitops.md</code> under <code>docs/operations/</code>.
 <code>scripts/release/check-release-digests.sh</code> reads the release note alone, and <code>check-release-pins.sh</code> reads versions alone.</p>
 <p><strong>The failure is silent.</strong> A version bump that leaves the digests behind installs the new chart with the previous release's images; the chart checks only that a digest is set.
-The <a href="../../operations/release/#7-bump-the-pinned-release-in-the-docs">runbook</a> says to reset them at the bump, which is prose.</p>
+The <a href="../../operations/release/#7-bump-the-pinned-release-in-the-docs">runbook</a> says to reset them at the bump, and <code>make pre-tag-check</code> fails if one is left, but only when somebody runs it before a stable tag; <code>main</code> can carry the mismatch until then.</p>
 <p>Two ways to close it:</p>
 <ul>
 <li><strong>A gate.</strong> Fail when a command that names version X.Y.Z carries a digest that is not the one <code>docs/releases/vX.Y.Z.md</code> lists for that image, a placeholder being accepted.

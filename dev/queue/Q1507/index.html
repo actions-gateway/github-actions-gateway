@@ -2780,10 +2780,11 @@
 
 
 <h1 id="setup-helm-times-out-fetching-gethelmsh-on-the-dogfood-runner">setup-helm times out fetching get.helm.sh on the dogfood runner<a class="headerlink" href="#setup-helm-times-out-fetching-gethelmsh-on-the-dogfood-runner" title="Permanent link">&para;</a></h1>
-<p><code>azure/setup-helm</code> failed with <code>connect ETIMEDOUT</code> to <code>get.helm.sh</code> in all three <code>integration-test (oomreporter)</code> jobs dispatched on <code>main</code> to the self-hosted dogfood runner between 2026-12-07 and 2026-12-23.
-The jobs are 146736115022 (run 47850022641), 157897339229 (run 51129709412) and 158443948676 (run 51291511719), each failing to download <code>helm-v4.3.1-linux-amd64.tar.gz</code>.
-The same job passes on GitHub-hosted runners in merge-group runs, per the 2026-12-24 CI audit; that comparison was the audit's and was not re-read.</p>
-<p><strong>Cause unestablished.</strong> Three of three points at the runner's egress policy and away from a transient, and nothing has tested it.
+<p><code>azure/setup-helm</code> failed with <code>connect ETIMEDOUT</code> to <code>get.helm.sh</code> in all five jobs that ran it on the self-hosted dogfood runner between 2026-12-07 and 2026-12-25, so none of them reached a test.
+Four are <code>integration-test (oomreporter)</code>: 146736115022 (run 47850022641), 157897339229 (run 51129709412), 158443948676 (run 51291511719) and 159958039771 (run 51742946380).
+The fifth is <code>integration-test (gmc)</code>, 159958039593 in that last run, the first there in which <code>gmc</code> asked for Helm: until this is fixed the dogfood runner covers neither module.
+The <code>oomreporter</code> job passed on GitHub-hosted runners in both runs dispatched there on 2026-12-25 (51701952500 and 51703503701).</p>
+<p><strong>Cause unestablished.</strong> Five of five points at the runner's egress policy and away from a transient, and nothing has tested it.
 One <code>curl</code> to <code>get.helm.sh</code> from a dogfood runner job separates the two.
 If the proxy's allowlist is the cause, the fix is either the allowlist or fetching Helm from a host the runner already reaches.</p>
 <p>Separate from <a href="../Q1306/">Q1306</a>, which ties the Helm version to the Kubernetes floor and says nothing about where the binary is fetched from.</p>

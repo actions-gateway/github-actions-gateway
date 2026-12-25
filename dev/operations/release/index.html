@@ -4588,12 +4588,15 @@ Three of the four releases cut since <code>1.0.0</code> shipped the previous ver
 <p>Bumping early is possible because a tagged candidate makes it so: <code>check-release-pins.sh</code> accepts a pin naming a release that has a candidate and no stable tag yet.
 It accepts the <em>current</em> release too, so a green gate is not on its own evidence the bump has landed: read the version it prints.</p>
 <p>The pin bump is a documentation change, so it does not disturb the freeze check above.</p>
-<p><strong>Run the two gates the tag arms as if it existed</strong>, since both read the current release from the newest stable tag and pass until then:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a><span class="nv">GAG_RELEASE_TAG</span><span class="o">=</span>vX.Y.Z<span class="w"> </span>make<span class="w"> </span>release-pins-check<span class="w"> </span>roadmap-check
+<p><strong>Then run the pre-tag check, from a checkout of the commit to be tagged:</strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a>git<span class="w"> </span>switch<span class="w"> </span>main<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>git<span class="w"> </span>pull<span class="w"> </span>--ff-only
+<a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a>make<span class="w"> </span>pre-tag-check<span class="w"> </span><span class="nv">VERSION</span><span class="o">=</span>vX.Y.Z
 </code></pre></div>
-<p>A failure here fails every pull request once the tag is pushed: <code>v2.2.0</code> left three <code>new in 2.0</code> badges in <code>features.md</code> that way.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a>git<span class="w"> </span>switch<span class="w"> </span>main<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>git<span class="w"> </span>pull<span class="w"> </span>--ff-only
-<a id="__codelineno-31-2" name="__codelineno-31-2" href="#__codelineno-31-2"></a>git<span class="w"> </span>tag<span class="w"> </span>-a<span class="w"> </span>vX.Y.Z<span class="w"> </span>-m<span class="w"> </span><span class="s2">"Release vX.Y.Z"</span>
+<p>It covers the freeze, the vulnerability policy, the pins, the roadmap and <code>features.md</code>, and image digests left in the install commands.
+The pins and the roadmap are checked with the tag simulated, since those gates read the current release from the newest stable tag and pass until it exists.
+A failure there fails every pull request once the tag is pushed: <code>v2.2.0</code> left three <code>new in 2.0</code> badges in <code>features.md</code> that way.
+<code>check-gates-green.sh</code> is not part of it, because it exits 1 on the path-skipped gates a docs-only tip always has; read it separately.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a>git<span class="w"> </span>tag<span class="w"> </span>-a<span class="w"> </span>vX.Y.Z<span class="w"> </span>-m<span class="w"> </span><span class="s2">"Release vX.Y.Z"</span>
 </code></pre></div>
 <p><strong>Check what the tag actually points at before pushing it.</strong> These two must print the same commit:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a>git<span class="w"> </span>rev-parse<span class="w"> </span><span class="s2">"vX.Y.Z^{commit}"</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>git<span class="w"> </span>rev-parse<span class="w"> </span>origin/main
@@ -5091,7 +5094,7 @@ A gate runs the bump instead of remembering it:</p>
 </code></pre></div>
 <p>It resolves the newest stable <code>vX.Y.Z</code> tag and fails with the file and line of every pin that still names an older one, across the five pages that tell a reader which version to install — <code>README.md</code>, <code>docs/index.md</code>, and <code>docs/operations/</code>'s <code>install.md</code>, <code>upgrade.md</code>, and <code>gitops.md</code>.
 Bump each site it reports (charts drop the leading <code>v</code>; <code>gitops.md</code> carries the Argo <code>targetRevision</code> and both Flux forms) and re-run until it is green.</p>
-<p><strong>Reset the image digests in the same change.</strong> The install commands on those pages, and on <code>docs/oom-reporter.md</code>, carry the current release's digests, and no gate reads them (<a href="../../queue/Q1354/">Q1354</a>).
+<p><strong>Reset the image digests in the same change.</strong> The install commands on those pages, and on <code>docs/oom-reporter.md</code>, carry the current release's digests, and nothing checks them before <code>make pre-tag-check</code> does (<a href="../../queue/Q1354/">Q1354</a>).
 A bumped version beside the old digests installs the new chart with the previous release's images, and nothing fails.
 Put each back to its placeholder, <code>sha256:&lt;gmc&gt;</code> and so on, and list what is left, which must be nothing:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-56-1" name="__codelineno-56-1" href="#__codelineno-56-1"></a>git<span class="w"> </span>grep<span class="w"> </span>-nE<span class="w"> </span><span class="s1">'sha256:[0-9a-f]{64}'</span><span class="w"> </span>--<span class="w"> </span>README.md<span class="w"> </span>docs/index.md<span class="w"> </span>docs/oom-reporter.md<span class="w"> </span>docs/operations/install.md<span class="w"> </span>docs/operations/upgrade.md<span class="w"> </span>docs/operations/gitops.md

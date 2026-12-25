@@ -6258,6 +6258,8 @@ In a two-week sample this pattern alone produced ~130 blocked poll attempts.</p>
 <ul>
 <li><strong>PRs and CI</strong> — the Auto-fix/PR-monitor path watches CI and pushes fixes on its own (see <a href="../parallel-dispatch/#the-worker-contract-self-healing">parallel-dispatch.md § The worker contract (self-healing)</a>); let it.
   If you need the current state right now, take <strong>one</strong> non-blocking snapshot (<code>gh pr checks &lt;n&gt;</code> without <code>--watch</code>, <code>gh run view &lt;id&gt;</code>) and move on — schedule a later re-check, don't spin.</li>
+<li><strong>One workflow run you must wait out</strong>, such as a publish, a scan you dispatched or a release gate: launch <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/agent/wait-for-run.sh"><code>scripts/agent/wait-for-run.sh &lt;run-id&gt;</code></a> as a background task and let its exit wake you.
+  Don't write the loop by hand: an <code>until</code> loop reads a command that fails every time as "not finished yet", and on <code>v2.2.0</code> a quoting mistake in one hid a scan that had passed four minutes in until the wait timed out an hour later.</li>
 <li><strong>Long-running local work</strong> — launch it as a background task (a background Bash run, or a background agent) and let the completion notification wake you, rather than blocking the foreground on it.</li>
 </ul>
 <p>The rule: a single point-in-time check is fine; a loop or a <code>--watch</code>/<code>-f</code> that blocks the main thread waiting for change is not.</p>

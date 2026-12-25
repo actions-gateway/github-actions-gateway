@@ -23,7 +23,7 @@
     
     
       
-        <title>Teach api-surface-since about cmd/oomreporter and metric label values - GitHub Actions Gateway</title>
+        <title>Teach api-surface-since about oomreporter, label values and CRD limits - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#teach-api-surface-since-about-cmdoomreporter-and-metric-label-values" class="md-skip">
+        <a href="#teach-api-surface-since-about-oomreporter-label-values-and-crd-limits" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Teach api-surface-since about cmd/oomreporter and metric label values
+              Teach api-surface-since about oomreporter, label values and CRD limits
             
           </span>
         </div>
@@ -2779,11 +2779,15 @@
   
 
 
-<h1 id="teach-api-surface-since-about-cmdoomreporter-and-metric-label-values">Teach api-surface-since about cmd/oomreporter and metric label values<a class="headerlink" href="#teach-api-surface-since-about-cmdoomreporter-and-metric-label-values" title="Permanent link">&para;</a></h1>
+<h1 id="teach-api-surface-since-about-oomreporter-label-values-and-crd-limits">Teach api-surface-since about oomreporter, label values and CRD limits<a class="headerlink" href="#teach-api-surface-since-about-oomreporter-label-values-and-crd-limits" title="Permanent link">&para;</a></h1>
 <p><code>scripts/release/api-surface-since.sh v2.0.1</code> reported no new condition types, condition reasons or Event reasons for the v2.1.0 window, and the window added all three.
 Its <code>REASON_TREES</code> names <code>cmd/agc</code> and <code>cmd/gmc</code> alone, so the oom-reporter's pod condition <code>oom.actions-gateway.com/&lt;container&gt;</code>, its nine reasons and their <code>OOM</code> Events were never scanned, and its condition and annotation sections read only <code>API_PATHS</code>, which missed the AGC's new <code>actions-gateway.com/runner-busy-at</code> annotation.
 No section lists new metric label values, and the window added six <code>reason</code> values to <code>actions_gateway_eviction_rerun_withheld_total</code> and <code>idle_runner</code> to <code>actions_gateway_worker_pods_reaped_total</code>.
 A reviewer found each by hand on 2026-12-01; a review that trusted the "(none)" lines would have published all of them unread.</p>
+<p><strong>It reads no CRD limit but an enum.</strong> <code>api-surface-since.sh v2.1.0</code> did not mention the limits controller-gen v0.23.0 gave a runner template's <code>evictionResponders</code> (#2632), an item count, a priority range and a name length that refuse a template <code>v2.1.0</code> accepted.
+They come from the embedded Kubernetes pod type, so no marker in this repository changed and only the generated CRDs show them.
+They were found by hand while the <code>v2.2.0</code> notes were re-read, and are now in the upgrade guide.
+Compare the validation keys of the generated CRDs at both ends: <code>maxItems</code>, <code>minItems</code>, <code>maxLength</code>, <code>minLength</code>, <code>maximum</code>, <code>minimum</code>, <code>pattern</code>, <code>required</code> and <code>x-kubernetes-validations</code>.</p>
 <p>Derive the scanned binaries the way <code>semver-floor.sh</code> derives the released surface, from publish.yml's images, rather than listing them, so the next new binary is covered without an edit; and add a section for label values new since the base ref.
 <code>api-surface-since-test.sh</code> should hold a fixture for each, so a scope that shrinks fails.</p>
 
