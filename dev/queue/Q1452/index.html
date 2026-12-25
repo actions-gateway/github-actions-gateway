@@ -2780,29 +2780,23 @@
 
 
 <h1 id="oomreporter-testagent_reportsakillagain-times-out-with-no-report">oomreporter: TestAgent_ReportsAKillAgain times out with no report<a class="headerlink" href="#oomreporter-testagent_reportsakillagain-times-out-with-no-report" title="Permanent link">&para;</a></h1>
-<p><strong>Top of queue per the <a href="../../development/maintaining-backlog/#flake-fixes-go-first">flakes-first rule</a>.</strong></p>
-<p><code>TestAgent_ReportsAKillAgainUntilTheReportIsThere</code> in <code>cmd/oomreporter/agent_test.go</code> failed once under <code>make test-race</code> in a merge-group run.
-Observed 2026-12-01 in a run that began 16:41 UTC, <a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/46694188956">run 46694188956</a>, job <code>unit-test</code>, on merge-group candidate <code>7f630fecae61642859efa695c7085e1242a0f31a</code> for <a href="https://github.com/actions-gateway/github-actions-gateway/pull/2528">#2528</a>, whose diff touches no file under <code>cmd/oomreporter/</code>.
-The queue evicted the pull request with <code>failed_checks</code>.</p>
-<p>What the log shows:</p>
+<p><strong>Event:</strong> <code>TestAgent_ReportsAKillAgainUntilTheReportIsThere</code> fails on <code>main</code>, or in a merge-group run, with <code>no report</code> or <code>the agent stopped</code>.
+On recurrence the row returns to the top of the Queue, escalated.</p>
+<p>Sighted five times, each <code>no report</code> from the test's 20-second wait:</p>
 <ul>
-<li><code>agent_test.go:112: no report</code>, the test failing after 22.25 seconds.
-  Line 112 is the <code>t.Fatal</code> inside the <code>reported</code> helper, which waits 20 seconds for the fake API server to receive a <code>PUT</code> of the report ConfigMap.</li>
-<li>Every other package in the run passed, the seven <code>oomreporter/internal/</code> packages among them.</li>
-<li>Of the 40 most recent <code>unit-test.yml</code> runs read on 2026-12-01, this is the only failure.</li>
+<li><a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/46694188956">run 46694188956</a>, 2026-12-01, job <code>unit-test</code>, merge-group run for #2528, <code>7f630feca</code>: 22.25 seconds.</li>
+<li><a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/47559101811">run 47559101811</a>, 2026-12-05, job <code>unit-test</code>, merge-group run for #2540, <code>b987bbc31</code>: 22.26 seconds.</li>
+<li><a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/49183979095">run 49183979095</a>, 2026-12-14, job <code>unit-test</code>, merge-group run for #2578, <code>7d1a8d2ab</code>: 22.41 seconds.</li>
+<li><a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/49210384255">run 49210384255</a>, 2026-12-14, job <code>integration-test (oomreporter)</code>, merge-group run for #2594, <code>b772469dd</code>: 22.25 seconds.</li>
+<li><a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/50710741116">run 50710741116</a>, 2026-12-21, job <code>coverage</code>, push to <code>main</code>, <code>6b766b223</code>: 22.43 seconds.</li>
 </ul>
-<p>Sighted again 2026-12-05 in <a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/47559101811">run 47559101811</a>, job <code>unit-test</code>, a merge-group run for #2540, which does not change <code>agent_test.go</code> or the agent: <code>agent_test.go:112: no report</code> after 22.26 seconds, the same wait as the first.
-Those two are the only failures of this test among the 40 most recent failed <code>unit-test.yml</code> runs read on 2026-12-05.</p>
-<p>Sighted a third time 2026-12-14 in <a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/49210384255">run 49210384255</a>, job <code>integration-test (oomreporter)</code>, a merge-group run for #2594, which changes only docs and the chart's README: <code>agent_test.go:112: no report</code> after 22.25 seconds.
-This job runs the package under <code>go test -race -tags integration</code>, so the flake is not confined to <code>unit-test</code>.</p>
-<p>The timing says which wait expired.
-<code>Writer.Run</code> (<code>cmd/oomreporter/internal/agent/writer.go</code>) spaces writes by a gap that starts at one second and doubles to eight; the 10-millisecond poll does not set it.
-The fake server fails the first write, so the first <code>reported</code> returns at once and the second after the two-second retry.
-22.25 seconds less the 20-second wait leaves 2.25, so it is the third <code>reported</code>, the one after the test raises the counts to a second kill, and the write it waited for was due about four seconds after the second: a margin of about five, where nothing arrived in twenty.</p>
-<p>The mechanism is unverified, but the test's own server is ruled out: its channel is buffered sixteen deep for three requests, and the handler sends before it returns.
-What remains is that no third <code>PUT</code> was made.
-Three routes fit and none is measured: the agent never recorded the second kill (the test's <code>counts</code> rewrites two files with two <code>os.WriteFile</code> calls, so a sample can land between them or on a truncated file), <code>run</code> returned early, or the writer was signalled and never put.</p>
-<p>The first measurement is the agent's own account: the test passes <code>noLog</code>, which discards the warnings <code>run</code> and the writer print, so give it a logger that writes to <code>t.Log</code> and loop the test under <code>-race -count</code>.</p>
+<p>The test raised a pod's kill counts with <code>os.WriteFile</code> while an agent polled the files every 10 milliseconds.
+<code>os.WriteFile</code> truncates before it writes, and on a disk with a deep write queue the file stays empty between the two for longer than 200 milliseconds.
+Twenty samples in a row then fail with <code>no field oom</code>, the agent returns that error as designed, and the test waited 20 seconds on an agent that had stopped.</p>
+<p>Measured 2026-12-24 in a Linux container, on an ext4 volume throttled to 4 MB/s with 16 writers: 32 of 40 runs failed, each after exactly 20 <code>cannot sample</code> warnings.
+The five CI runs discarded the agent's log, so they match this by symptom and timing alone.</p>
+<p>The fix overwrites the counts in place, here and in the integration test <code>TestReporter_SaysOnThePodWhichLimitRanOut</code>: 60 of 60 runs passed on the same volume, and putting only the truncating write back failed 15 of 20.
+A failure now names the error the agent stopped with and carries its log, so read that first on a recurrence: <code>no report</code> with no <code>cannot sample</code> lines is a different mechanism.</p>
 
 
 

@@ -2874,6 +2874,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#the-deploy-is-attempted-three-times" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The deploy is attempted three times
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#seeding-already-released-versions" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3480,6 +3491,23 @@ Each poll uses a fresh query string, because Pages caches on the full URL and re
 Its version id is in <code>versions.json</code> before the run starts, so there is no assertion there that could go red, and a check that cannot fail on every push to <code>main</code> is worse than no check.</p>
 <p>This is not <code>make verify-published-docs</code>, which reads the version <em>pins inside</em> the published pages.
 A stable tag's own tree carries the previous release's pins by design, so that gate is expected to fail until the <a href="../../operations/release/#the-bump-on-main-does-not-reach-the-published-release">step 7</a> republish and cannot run inside the tag's own publish job.</p>
+<h3 id="the-deploy-is-attempted-three-times">The deploy is attempted three times<a class="headerlink" href="#the-deploy-is-attempted-three-times" title="Permanent link">&para;</a></h3>
+<p><code>actions/deploy-pages</code> finds its artifact by listing the run's artifacts, once, and that listing can lag the upload that just finished.
+The step then fails with <code>Found 0 artifact(s)</code> and <code>No artifacts named "github-pages" were found</code>, though the artifact is there.
+Between 2026-11-24 and 2026-12-25 that failed 23 of 199 pushes to <code>main</code>, and a <code>Deployment failed, try again later.</code> error failed three more.
+Nothing re-runs the job, so each one left <code>dev</code> stale until the next merge.
+Upstream has it as <a href="https://github.com/actions/deploy-pages/issues/451">deploy-pages#451</a>, with a fix proposed in <a href="https://github.com/actions/deploy-pages/pull/455">#455</a> and in no release as of v5.0.1.</p>
+<p>So <code>publish</code> makes up to three attempts, 30 and then 60 seconds apart, and only the last can fail the job.
+A first attempt that works costs no extra time.
+A seeded or tagged release deploys through the same job, so it gets the same retry.</p>
+<ul>
+<li><strong>A warning annotation on a green run</strong> means an earlier attempt failed and a later one deployed the site.</li>
+<li><strong>A red run</strong> means all three failed.
+  Start a new run rather than re-running the failed job: a re-run uploads a second artifact into the same run, and the lookup then fails with <code>Multiple artifacts named "github-pages"</code>.
+  For <code>dev</code>, that is <code>gh workflow run pages.yml --ref main</code>; for a release, dispatch with the failed run's inputs.</li>
+</ul>
+<p>Polling the REST artifacts endpoint before deploying would not help, because <code>deploy-pages</code> reads a different service, and reporters upstream saw the artifact in one and not the other.
+Drop the extra attempts once a pinned release retries the lookup itself.</p>
 <h3 id="seeding-already-released-versions">Seeding already-released versions<a class="headerlink" href="#seeding-already-released-versions" title="Permanent link">&para;</a></h3>
 <p><code>mike</code> only knows the versions it has deployed, so releases cut <strong>before</strong> this workflow landed aren't in the tree yet, and <strong>the site root has nothing to redirect to until some version claims the default</strong>: the apex domain 404s while every push still reports success.
 That was the state from the Q238 cutover until the first seed, because <code>mike set-default</code> runs only for a stable tag push or an explicit dispatch, and the last release predated the cutover by four days.
