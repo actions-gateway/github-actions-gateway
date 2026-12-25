@@ -1,7 +1,7 @@
 # Release 2.2 Milestone Definition
 
-> **Status: scoped 2026-12-06; the [scope ledger](#scope-ledger) says what has landed and what still gates the tag.** The maintainer made recovery an operator can scope, switch off and follow the `v2.2.0` headline on 2026-12-06, and gated four rows of the November security audit's tail beside it the same day.
-> Nothing here is a commitment to a date.
+> **Status: shipped as `v2.2.0` on 2026-12-25**, tagged at `5ca37a201` from the tree `v2.2.0-rc.2` validated at `f16c3aca9` ([gate run 51730122813](https://github.com/actions-gateway/github-actions-gateway/actions/runs/51730122813)); every gate in the [scope ledger](#scope-ledger) closed.
+> The maintainer made recovery an operator can scope, switch off and follow the `v2.2.0` headline on 2026-12-06, and gated four rows of the November security audit's tail beside it the same day.
 
 ## Why this release exists
 
@@ -17,15 +17,15 @@ The November security audit's open tail was the other candidate; four of its row
 ## What this release must NOT do
 
 **It must not re-run a genuine failure, or widen what it re-runs.** `v2.1.0`'s boundary stands: every arm acts only on a cause GAG observes on facts it owns.
-A change that narrows a re-run to the disrupted job is in scope; one that adds a class is not, unless its own dogfood reproduction lands first (R12 in [the recovery design](q555-automatic-recovery-design.md)).
+A change that narrows a re-run to the disrupted job is in scope; one that adds a class is not, unless its own dogfood reproduction lands first (R12 in [the recovery design](../q555-automatic-recovery-design.md)).
 
 **It must not trade an alert for silence.** Fixing the `maxEvictionRetries: 0` alert storm cannot stop `ActionsGatewayEvictionRetriesExhausted` firing for a set whose budget is genuinely spent.
 
-**It must not ship a blanket opt-in retry**, for the reason `v2.1.0` gave: `spec.flakyRetry` ([appendix G.17](../design/appendix-g-future-enhancements.md#g17-opt-in-auto-retry-for-flaky-jobs-beyond-disruptions)) stays unscheduled.
+**It must not ship a blanket opt-in retry**, for the reason `v2.1.0` gave: `spec.flakyRetry` ([appendix G.17](../../design/appendix-g-future-enhancements.md#g17-opt-in-auto-retry-for-flaky-jobs-beyond-disruptions)) stays unscheduled.
 
 ## Scope ledger
 
-What the `v2.2.0` tag waits for, per the [scope-ledger convention](../development/maintaining-backlog.md#cutting-a-release-the-scope-ledger).
+What the `v2.2.0` tag waits for, per the [scope-ledger convention](../../development/maintaining-backlog.md#cutting-a-release-the-scope-ledger).
 Sizes are the rows' own, and most of the mechanisms are read from source and not run, which each row says.
 
 | Q-ID | Item | Gates? | Status |
@@ -34,7 +34,7 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 | Q1398 | A disruption before its worker's start is judged against the wrong run | `2.2-gate` | ✅ landed: a disruption with no start recorded waits up to 5 minutes for it and is recovered on the run it names ([measured](#q1398-what-the-start-latency-measurement-found)) |
 | Q1427 | `maxEvictionRetries: 0` reports every disruption as budget exhausted | `2.2-gate` | ✅ landed: a budget of 0 counts as `retries_disabled` on the withheld counter, and the exhausted counter keeps a spent budget |
 | Q1428 | `maxEvictionRetries: 0` does not stop the abandoned force-cancel | `2.2-gate` | ✅ landed: at 0 the abandoned run is withheld as `retries_disabled` and not force-cancelled |
-| Q1485 | Run probe E3: does a GAG force-cancel free the scale-set slot | `2.2-gate` | ✅ landed: it does, within a third of a second in two live runs ([measured](q645-abandoned-completion.md#q1485--does-a-force-cancel-free-the-scale-set-slot-2026-12-22)) |
+| Q1485 | Run probe E3: does a GAG force-cancel free the scale-set slot | `2.2-gate` | ✅ landed: it does, within a third of a second in two live runs ([measured](../q645-abandoned-completion.md#q1485--does-a-force-cancel-free-the-scale-set-slot-2026-12-22)) |
 | Q1430 | An abandoned run's re-run wait is lost on an AGC restart | `2.2-gate` | ✅ landed: the wait is parked in the failure ledger, and its expiry is an Event |
 | Q1230 | Never-started preemption and eviction victims re-run instead of cancel | `2.2-gate` | ✅ landed: scale-set victims with no container start take the abandoned arm; the classic half was unreachable |
 | Q1255 | Make `increase()`-based alerts see a lazily created counter's first count | `2.2-gate` | ✅ landed: measured on promtool 3.17.0, six rules missed a new series' first count; promtool cases in `deploy/monitoring/tests/` now pin each one |
@@ -45,7 +45,7 @@ Sizes are the rows' own, and most of the mechanisms are read from source and not
 | Q1388 | An out-of-memory raise no node can hold spends the run's whole budget | rides | ✅ landed: an abandoned run waits for a worker at least as large, and an unplaced raise is a `RaisedMemoryUnplaced` Event naming `maxRequests.memory` |
 | Q1468 | Count an out-of-memory kill whose reason wait expires | rides | ✅ landed: `actions_gateway_oom_reason_waits_total{outcome="expired"}`, and a log line naming the pod |
 | Q1457 | Fail a reason the oom-reporter writes that the AGC does not know | rides | ✅ landed: `make oomreporter-reasons-check` compares the two sets |
-| Q1459 | Name the oom-reporter's socket, interval and namespace flags alike | rides | ✅ landed: `-log-socket`, `-every` and `-report-namespace`, the old names kept as aliases until [Q1472](../queue/Q1472.md) |
+| Q1459 | Name the oom-reporter's socket, interval and namespace flags alike | rides | ✅ landed: `-log-socket`, `-every` and `-report-namespace`, the old names kept as aliases until [Q1472](../../queue/Q1472.md) |
 | Q1378 | Direct-egress gateway's workload policy opens GitHub to proxied workers | `2.2-gate` | ✅ landed: the GitHub rule moved to a policy selecting only workers not labelled `Proxied` |
 | Q1437 | Unmeasured: deleting an EgressProxy may leave its projections behind | `2.2-gate` | ✅ landed: the envtest found both projections and the client key left behind; a deleted pool now withdraws them, including one deleted while the GMC was down |
 | Q1373 | GMC may run a Deployment as any ServiceAccount in a tenant namespace | `2.2-gate` | ✅ landed: the guard admits only the AGC's own ServiceAccount or a tokenless pod, and the proxy pod no longer mounts a token |
@@ -67,7 +67,7 @@ Every verdict below was measured at `ca9faf014`, `main`'s tip after #2629 merged
 | Gate premises | `scripts/release/semver-floor.sh v2.1.0` at `401a7513c` on 2026-12-22. No gating row is left open, so no row's reason can be falsified by the window. |
 | API surface | `scripts/release/api-surface-since.sh v2.1.0` at `401a7513c`: no field, enum or default changed; three Event reasons, one metric, the reporter's flag aliases and five chart values are new. No rename was called for. |
 | Chart READMEs | Every top-level key of the three `values.yaml` files is documented in its chart's README. |
-| Notes | [Drafted](../releases/v2.2.0.md) and interrogated: no defect in the product or the charts. The upgrade guide's command for meshed clusters used `--reuse-values`, which that page says not to use, and is corrected. |
+| Notes | [Drafted](../../releases/v2.2.0.md) and interrogated: no defect in the product or the charts. The upgrade guide's command for meshed clusters used `--reuse-values`, which that page says not to use, and is corrected. |
 | Operator caveats | `scripts/release/operator-caveats-since.sh v2.1.0`: each new section of `upgrade.md` was read into the notes. |
 | Marketing | `features.md` said a disrupted job has its run re-run; it now says the job is re-run alone. `scripts/docs/check-comparison-stamps.sh --report`: 26 stamped verdicts, none unverified. |
 | Roadmap | `make roadmap-check` passes. |
@@ -124,6 +124,20 @@ Re-read on 2026-12-25 at `610c8dd9b`, `main` after #2634, for `v2.2.0` from `v2.
 | Vulnerability policy | `check-vuln-policy.sh origin/main` passes on scan run 51743312168 of 2026-12-25 06:56 UTC, with the same excused CVEs and inherited totals. |
 | Stale wording | Three operator pages described `v2.1.0` as current or the oom-reporter as unreleased; they are corrected with the pin bump. |
 
+### At the tag
+
+`v2.2.0` was tagged on 2026-12-25 at `5ca37a201`, `main` after #2671, and published by run 51805526101.
+
+| Check | Verdict |
+|---|---|
+| Freeze | `check-artifact-unchanged.sh v2.2.0-rc.2 origin/main`: 15 files changed since the candidate, none on the released surface. |
+| Vulnerability policy | `check-vuln-policy.sh origin/main` passes on dispatched scan run 51767734103 of 2026-12-25 10:05 UTC, with the same excused CVEs and inherited totals. |
+| Publish | The Release is not a draft or a prerelease, holds 9 assets, and is the one `/releases/latest` names. |
+| Signatures | `make verify-release` and `make verify-release-compat` pass. |
+| Provenance | All eight images' attestations name `publish.yml@refs/tags/v2.2.0` and source digest `5ca37a201`. |
+| Image digests | `check-release-digests.sh v2.2.0` passes. Both charts, pulled from the registry, render with the digests the install pages now carry. |
+| Published docs | `make verify-published-docs VERSION=v2.2.0` passes on the tag's own deploy. |
+
 ## Why the gating rows gate
 
 ### Q1429 and Q1398
@@ -145,7 +159,7 @@ Read from dogfood's Cloud Logging on 2026-12-14, read-only, over the 30 days fro
 Q1429's release finds a job by its runner's name, which covers the same-run case once a re-run is parked on the right run; the other-run case, and a worker whose created-for job runs on another worker, needed the start.
 A move of the parked re-run and its budget slot when the start arrived was the first design, and was not built: it refunds one run and charges another across two ledger writes, racing the first run's release.
 The wait is 5 minutes, about six times the slowest start measured, leaving room for a listener reconnecting or a queue backlog the quiet month never produced, and under the 10 minutes a lost job takes to conclude, so it delays only the fallback for a start that never comes.
-Waiting for the start charges one run once, and delays nothing, because the re-run is parked until its run concludes, and GitHub concluded a killed job about 10 minutes after it started ([measured](q555-automatic-recovery-design.md#readings-from-the-binpack-turn-up-2026-11-24) on three kills).
+Waiting for the start charges one run once, and delays nothing, because the re-run is parked until its run concludes, and GitHub concluded a killed job about 10 minutes after it started ([measured](../q555-automatic-recovery-design.md#readings-from-the-binpack-turn-up-2026-11-24) on three kills).
 
 ### Q1427 and Q1428
 
@@ -170,22 +184,22 @@ Q1378 misreports an isolation property, the security form of what the headline c
 
 | Q-ID | Item | Why it is out |
 |---|---|---|
-| [Q1432](../queue/Q1432.md) | Let a workflow or job opt out of the automatic re-run | Filed from an audit, with no request on record; Q1429 removes one case it protects against, a deploy that failed on its own being re-run beside a disrupted sibling, and leaves the deploy that was itself disrupted. |
-| [Q1391](../queue/Q1391.md) | A removed pull request's merge-group run is still re-run | Closing it needs a wider GitHub App permission than onboarding grants, and the row's open question is whether the saving is worth that; it costs one slot per disrupted job. |
-| [Q1315](../queue/Q1315.md), [Q1316](../queue/Q1316.md) | The two retry classes `v2.1.0` punted | Unchanged from [`v2.1.0`'s reasons](release-2.1.md#explicitly-out-of-scope): no discriminator separates either from a tenant's own failure. |
-| [Q1408](../queue/Q1408.md) | Re-run a job killed at the limit all pods share, with no tenant cause | Its reproduction is [partly run](q1408-pods-limit-reproduction.md): the first reading did not rule it out, but the kill readings have not run on dogfood, and a build needs cluster-wide reads and a peak-memory reading that nothing has today. |
+| [Q1432](../../queue/Q1432.md) | Let a workflow or job opt out of the automatic re-run | Filed from an audit, with no request on record; Q1429 removes one case it protects against, a deploy that failed on its own being re-run beside a disrupted sibling, and leaves the deploy that was itself disrupted. |
+| [Q1391](../../queue/Q1391.md) | A removed pull request's merge-group run is still re-run | Closing it needs a wider GitHub App permission than onboarding grants, and the row's open question is whether the saving is worth that; it costs one slot per disrupted job. |
+| [Q1315](../../queue/Q1315.md), [Q1316](../../queue/Q1316.md) | The two retry classes `v2.1.0` punted | Unchanged from [`v2.1.0`'s reasons](../release-2.1.md#explicitly-out-of-scope): no discriminator separates either from a tenant's own failure. |
+| [Q1408](../../queue/Q1408.md) | Re-run a job killed at the limit all pods share, with no tenant cause | Its reproduction is [partly run](../q1408-pods-limit-reproduction.md): the first reading did not rule it out, but the kill readings have not run on dogfood, and a build needs cluster-wide reads and a peak-memory reading that nothing has today. |
 
 ## The security audit's tail: four rows gate
 
-The [November audit](security-audit-2026-11.md)'s open rows were weighed as the headline.
+The [November audit](../security-audit-2026-11.md)'s open rows were weighed as the headline.
 Q1378, Q1437, Q1373 and Q1334 gate [for the reasons above](#q1378-q1437-q1373-and-q1334); the rest keep their place in the queue and ride if they land first:
 
 - Q1378: a direct-egress gateway's workload policy opens GitHub to a proxied gateway's workers in the same namespace, while their status reads `Proxied`.
-- [Q1379](../queue/Q1379.md): a tenant can pre-claim scale-set names in an org it cannot reach; the fix is a design choice between two directions.
-- [Q1384](../queue/Q1384.md): make projection names injective; the cost is renaming objects operators may already see.
-- [Q1344](../queue/Q1344.md): drain-then-delete for a renamed set, or the documented residual; an open choice.
+- [Q1379](../../queue/Q1379.md): a tenant can pre-claim scale-set names in an org it cannot reach; the fix is a design choice between two directions.
+- [Q1384](../../queue/Q1384.md): make projection names injective; the cost is renaming objects operators may already see.
+- [Q1344](../../queue/Q1344.md): drain-then-delete for a renamed set, or the documented residual; an open choice.
 - Q1373 and Q1437: a GMC Deployment's ServiceAccount, and the projections an EgressProxy delete left behind (both have landed).
-- Q1334, [Q1350](../queue/Q1350.md), [Q1396](../queue/Q1396.md): an admission warning for an unlisted GHES host, narrower FQDN blob egress, and the `privileged-dind` memory limit that does not bound a job's containers.
+- Q1334, [Q1350](../../queue/Q1350.md), [Q1396](../../queue/Q1396.md): an admission warning for an unlisted GHES host, narrower FQDN blob egress, and the `privileged-dind` memory limit that does not bound a job's containers.
 
 Every confirmed finding is low severity.
 Q1379 and Q1344 cannot be built until their design choice is made, Q1384's fix renames objects operators may see, and Q1350 and Q1396 start with a measurement, so none of them gates.
@@ -198,8 +212,8 @@ Q1468 is the "follow" half of the headline for the out-of-memory class: an expir
 
 ## Release-note items with no upgrade note
 
-These need no migration note, so the [upgrade guide](../operations/upgrade.md#migration-notes) does not carry them, and the curated notes have to name them:
+These need no migration note, so the [upgrade guide](../../operations/upgrade.md#migration-notes) does not carry them, and the curated notes have to name them:
 
-- **Excused findings in `build-runner` and `cache-runner`.** Eight HIGH CVEs in the `docker-buildx` and `docker-compose` plugins have no Docker release carrying their fix, and CI excuses them until 2027-01-03 ([the entries](../../scripts/security/trivyignore-docker-tools.yaml)).
+- **Excused findings in `build-runner` and `cache-runner`.** Eight HIGH CVEs in the `docker-buildx` and `docker-compose` plugins have no Docker release carrying their fix, and CI excuses them until 2027-01-03 ([the entries](../../../scripts/security/trivyignore-docker-tools.yaml)).
   Re-read that file when the notes are drafted: after that date the scan blocks again, and with it every pull request that triggers it.
 - **Go 1.27.5 and `golang.org/x/net` v0.65.0** in the gateway's own binaries, which clears GO-2026-7038, GO-2026-7051 and GO-2026-7052.

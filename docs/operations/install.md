@@ -92,13 +92,13 @@ Install the published, signed chart straight from the registry — no source che
 helm install gag oci://ghcr.io/actions-gateway/charts/actions-gateway \
   --version 2.2.0 \
   --namespace gmc-system --create-namespace \
-  --set gmc.image.digest=sha256:<gmc> \
-  --set agc.image.digest=sha256:<agc> \
-  --set proxy.image.digest=sha256:<proxy> \
-  --set wrapper.image.digest=sha256:<wrapper>
+  --set gmc.image.digest=sha256:be8a7d210e4863f0d40e03f7677bb0107aa61c08efd5b4216bec4d38baf6b90c \
+  --set agc.image.digest=sha256:af6398422bdcee8393cddfad3125e56e24d4762e1ffb93f59048c3f7b19d5fc7 \
+  --set proxy.image.digest=sha256:1b3b9edd70634e652493edf89a23b07b29167509682bf9f21d02fc6be1f95bbf \
+  --set wrapper.image.digest=sha256:fa326780ef30cafdee2f5c14352ae88e0dfb4b71a126fc0ae413ace7758a34c0
 ```
 
-Copy the four image digests from the [release notes](https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.2.0) (the chart ships **no** baked-in digests — empty digests are the fail-closed secure default, so an unconfigured render is rejected).
+The four digests are the ones in the [release notes](https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.2.0) (the chart ships **no** baked-in digests — empty digests are the fail-closed secure default, so an unconfigured render is rejected).
 Verify the chart and image signatures before installing — see [release.md § Verify the publish](release.md#3-verify-the-publish) and [security-operations.md § Image provenance](security-operations.md#image-provenance-signature--sbom-verification).
 
 > **Installing from a source checkout** (dev/CI, or to install an unreleased chart) still works — substitute the local `charts/actions-gateway` path for the `oci://…` ref in any command on this page:
@@ -152,10 +152,10 @@ helm install gag oci://ghcr.io/actions-gateway/charts/actions-gateway \
   --version 2.2.0 \
   --namespace gmc-system --create-namespace \
   --set certManager.enabled=false \
-  --set gmc.image.digest=sha256:<gmc> \
-  --set agc.image.digest=sha256:<agc> \
-  --set proxy.image.digest=sha256:<proxy> \
-  --set wrapper.image.digest=sha256:<wrapper>
+  --set gmc.image.digest=sha256:be8a7d210e4863f0d40e03f7677bb0107aa61c08efd5b4216bec4d38baf6b90c \
+  --set agc.image.digest=sha256:af6398422bdcee8393cddfad3125e56e24d4762e1ffb93f59048c3f7b19d5fc7 \
+  --set proxy.image.digest=sha256:1b3b9edd70634e652493edf89a23b07b29167509682bf9f21d02fc6be1f95bbf \
+  --set wrapper.image.digest=sha256:fa326780ef30cafdee2f5c14352ae88e0dfb4b71a126fc0ae413ace7758a34c0
 ```
 
 The chart generates a self-signed webhook serving cert and wires the `caBundle` itself.

@@ -39,7 +39,7 @@ The examples below add the controller-native guardrails anyway (`Prune=false`, `
 ## Argo CD
 
 The chart is an OCI artifact, so the Argo CD `Application` points its Helm source at the GHCR registry path.
-Copy the four image digests from the [release notes](https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.2.0) — the chart ships **no** baked-in digests (an unconfigured render is rejected, fail-closed).
+The four image digests in them are the ones in the [release notes](https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.2.0) — the chart ships **no** baked-in digests (an unconfigured render is rejected, fail-closed).
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -61,13 +61,13 @@ spec:
     helm:
       parameters:
         - name: gmc.image.digest
-          value: sha256:<gmc>
+          value: sha256:be8a7d210e4863f0d40e03f7677bb0107aa61c08efd5b4216bec4d38baf6b90c
         - name: agc.image.digest
-          value: sha256:<agc>
+          value: sha256:af6398422bdcee8393cddfad3125e56e24d4762e1ffb93f59048c3f7b19d5fc7
         - name: proxy.image.digest
-          value: sha256:<proxy>
+          value: sha256:1b3b9edd70634e652493edf89a23b07b29167509682bf9f21d02fc6be1f95bbf
         - name: wrapper.image.digest
-          value: sha256:<wrapper>
+          value: sha256:fa326780ef30cafdee2f5c14352ae88e0dfb4b71a126fc0ae413ace7758a34c0
   destination:
     server: https://kubernetes.default.svc
     namespace: gmc-system
@@ -139,16 +139,16 @@ spec:
   values:
     gmc:
       image:
-        digest: sha256:<gmc>
+        digest: sha256:be8a7d210e4863f0d40e03f7677bb0107aa61c08efd5b4216bec4d38baf6b90c
     agc:
       image:
-        digest: sha256:<agc>
+        digest: sha256:af6398422bdcee8393cddfad3125e56e24d4762e1ffb93f59048c3f7b19d5fc7
     proxy:
       image:
-        digest: sha256:<proxy>
+        digest: sha256:1b3b9edd70634e652493edf89a23b07b29167509682bf9f21d02fc6be1f95bbf
     wrapper:
       image:
-        digest: sha256:<wrapper>
+        digest: sha256:fa326780ef30cafdee2f5c14352ae88e0dfb4b71a126fc0ae413ace7758a34c0
 ```
 
 ### HelmRepository (type: oci) alternative
