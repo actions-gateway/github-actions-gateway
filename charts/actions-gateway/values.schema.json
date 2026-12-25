@@ -83,7 +83,10 @@
         "enabled": { "type": "boolean" },
         "agcWorkloadGuard": {
           "type": "object",
-          "properties": { "allowProjectedTokens": { "type": "boolean" } }
+          "properties": {
+            "allowProjectedTokens": { "type": "boolean" },
+            "skipUpgradeCheck": { "type": "boolean" }
+          }
         }
       }
     },

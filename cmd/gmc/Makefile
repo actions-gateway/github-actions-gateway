@@ -60,7 +60,7 @@ test: deepcopy ## Run unit tests (no envtest required)
 # -race, the `integration` tag, the -timeout budget and the RUN contract: -v
 # -count=1 under a filter, and a failure when the filter selects nothing.
 .PHONY: test-integration
-test-integration: generate $(SETUP_ENVTEST) ## Run envtest-backed integration tests; RUN='TestName' narrows to matching tests
+test-integration: generate $(SETUP_ENVTEST) ## Run envtest-backed integration tests (needs helm); RUN='TestName' narrows to matching tests
 	KUBEBUILDER_ASSETS="$(shell "$(SETUP_ENVTEST)" use $(ENVTEST_K8S_VERSION) --bin-dir "$(LOCALBIN)" -p path)" \
 		$(REPO_ROOT)/scripts/go/go-test-integration.sh cmd/gmc $(if $(RUN),-run '$(RUN)') ./...
 

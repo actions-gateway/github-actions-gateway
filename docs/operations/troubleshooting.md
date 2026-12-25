@@ -23,6 +23,7 @@ The recommended `app.kubernetes.io/name` label is `actions-gateway-controller` o
 - [GMC Pods Rejected: insufficient quota to match these scopes (PriorityClass)](#gmc-pods-rejected-insufficient-quota-to-match-these-scopes-priorityclass)
 - [helm upgrade Fails With nil pointer evaluating interface {}.FIELD](#helm-upgrade-fails-with-nil-pointer-evaluating-interface-field)
 - [Every RunnerSet / RunnerTemplate Write Denied: no params found for policy binding](#every-runnerset--runnertemplate-write-denied-no-params-found-for-policy-binding)
+- [helm upgrade Stops With this upgrade installs the agc-workload-guard admission policy](#helm-upgrade-stops-with-this-upgrade-installs-the-agc-workload-guard-admission-policy)
 - [Pod or Secret Write by an AGC ServiceAccount Denied: a gateway AGC service account may](#pod-or-secret-write-by-an-agc-serviceaccount-denied-a-gateway-agc-service-account-may)
 - [GMC Exits at Startup: an Installed CRD Schema Is Older Than the GMC](#gmc-exits-at-startup-an-installed-crd-schema-is-older-than-the-gmc)
 - [GMC Not Provisioning Tenant Resources](#gmc-not-provisioning-tenant-resources)
@@ -341,6 +342,17 @@ Full mechanism and the reproducer: [`q444-vap-param-resolution.md`](../plan/arch
 
     Restart the container itself (`crictl stop` on the apiserver container, then confirm its `createdAt` changed).
     `kubectl delete pod -n kube-system kube-apiserver-…` does **not** work — it recreates the static pod's mirror object while the container keeps running.
+
+---
+
+## `helm upgrade` Stops With `this upgrade installs the agc-workload-guard admission policy`
+
+**Symptoms.** `helm upgrade` to `v2.2.0` or later fails, and the error lists gateway pods, ServiceAccounts, or both.
+
+**Cause.** The new policy would refuse something those objects do.
+Nothing in the cluster has changed.
+
+**Resolution.** Follow the error for what it lists, then run the upgrade again; the [upgrade guide](upgrade.md#what-helm-upgrade-checks-before-installing-the-policy) says what the check reads and how to skip it.
 
 ---
 

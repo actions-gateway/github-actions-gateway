@@ -104,6 +104,8 @@ jobs:
               # The oomreporter entry tests this chart's grants and admission
               # policies, as helm renders them.
               - 'charts/oom-reporter/**'
+              # TestChart_UpgradeCheck runs `helm upgrade` of this chart.
+              - 'charts/actions-gateway/**'
               - 'vendor/**'
               - 'go.work'
               - 'go.work.sum'
@@ -165,7 +167,7 @@ jobs:
         with:
           go-version-file: go.work
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
-        if: matrix.module == 'oomreporter'
+        if: matrix.module != 'agc'
       - name: Build setup-envtest
         run: make setup-envtest
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
