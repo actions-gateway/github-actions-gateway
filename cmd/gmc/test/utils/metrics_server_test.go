@@ -27,7 +27,7 @@ func recordingKubectl(t *testing.T, failing ...string) string {
 
 func readCalls(t *testing.T, log string) string {
 	t.Helper()
-	b, err := os.ReadFile(log) //nolint:gosec // G304: path is this test's own temp dir.
+	b, err := os.ReadFile(log)
 	if err != nil {
 		t.Fatalf("read kubectl calls: %v", err)
 	}
