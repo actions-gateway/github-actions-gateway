@@ -112,6 +112,62 @@ ev, _ = w.watch(1, replies({**OPEN_CLEAN, "headRefOid": A},
                 lambda s: None, interval=1, budget=10)
 check("a conflict outranks a simultaneous head move", ev, "conflict")
 
+# --- merge queue eviction -------------------------------------------------
+
+# An evicted PR stays OPEN and CLEAN, so only the queue reading shows it. These
+# payloads are the `pullRequest` object gh_queue returns.
+C = "c" * 40
+
+
+def queue_read(queued=False, state="OPEN", removed=None, reason="failed_checks"):
+    nodes = []
+    if removed:
+        nodes = [{"createdAt": removed, "reason": reason,
+                  "beforeCommit": {"oid": C}}]
+    return {"state": state, "isInMergeQueue": queued,
+            "timelineItems": {"nodes": nodes}}
+
+
+def queue_watch(*readings):
+    return w.watch(1, replies(OPEN_CLEAN), lambda s: None, interval=60,
+                   budget=240, queue=replies(*readings))
+
+
+T1 = "2026-01-01T00:00:00Z"
+T2 = "2026-01-02T00:00:00Z"
+
+ev, detail = queue_watch(queue_read(queued=True), queue_read(removed=T2))
+check("a new removal wakes as dequeued", ev, "dequeued")
+check("dequeued names the reason and the commit",
+      "failed_checks" in detail and C in detail, True)
+
+# Re-enqueued within one interval, so only the removal event shows it.
+ev, _ = queue_watch(queue_read(queued=True),
+                    queue_read(queued=True, removed=T2))
+check("a removal under a still-queued PR wakes as dequeued", ev, "dequeued")
+
+# The event can trail the state, so leaving the queue is read on its own.
+ev, _ = queue_watch(queue_read(queued=True), queue_read())
+check("leaving the queue with no event wakes as dequeued", ev, "dequeued")
+
+ev, _ = queue_watch(queue_read(queued=True), queue_read(),
+                    queue_read(queued=True))
+check("one reading out of the queue is not an eviction", ev, "timeout")
+
+ev, _ = queue_watch(queue_read(queued=True),
+                    queue_read(removed=T2, reason="merged"))
+check("a removal for reason merged is not an eviction", ev, "timeout")
+
+ev, _ = queue_watch(queue_read(queued=True),
+                    queue_read(state="MERGED", removed=T2))
+check("a queue reading already MERGED is not an eviction", ev, "timeout")
+
+ev, _ = queue_watch(queue_read(removed=T1))
+check("a removal from before the watch is history", ev, "timeout")
+
+ev, _ = queue_watch(queue_read(removed=T1), queue_read(removed=T2))
+check("a later removal than the armed one wakes", ev, "dequeued")
+
 # --- the budget is counted in slept time, not wall clock ------------------
 
 slept, sleeper = counting_sleeper()

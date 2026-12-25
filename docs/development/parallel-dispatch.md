@@ -154,10 +154,30 @@ A head that is not a whole object name is a reading not taken, so it arms nothin
 The wake prints both object names in full, because `gh run list --commit` matches the whole name and returns an empty list at exit 0 for a prefix, which reads as a commit nothing has run on.
 Treat the exit as a re-arm rather than as the end of the coverage.
 
+**Re-arm in the turn that reads the exit, then reconcile the live watches against the handed-off PRs.** Every exit but `closed` leaves an open PR unwatched, and the watch says nothing after the one report.
+Measured on the 2026-11-01 run: about 15 re-arms across 11 PRs with one missed, so #2199 sat unwatched for about an hour, through #2196's merge.
+The process table holds the live set:
+
+```bash
+pgrep -fl '^[^ ]+ [^ ]*pr-mergeability-watch\.py '
+```
+
+Every handed-off PR that is still open needs a line naming its number; arm one where it is missing.
+The list is host-wide, so match the path as well as the number: another repository's watch for the same number covers nothing here.
+
 **`dequeued` is the fifth, for the eviction that changes none of those fields.** A PR the merge queue removes stays `OPEN` and `CLEAN`, so the watch reads the queue itself and exits when a removal newer than its first reading appears, or when a PR it saw queued has left the queue on two readings in a row.
 A removal whose reason is `merged` is the merge, and the next poll reports it as `closed`.
 The wake names GitHub's reason and the merge-group commit the PR was removed at, and suggests a re-enqueue where the cause was not the PR's own change; here that suggestion is bound by [the merge model](#the-merge-model), so a re-enqueue still goes through `pr-requeue-eligible.sh`.
+On the wake the dispatcher reads the merge-group run the report names, wakes the owning worker to heal and re-enqueue under that carve-out where one applies, hands the PR to the maintainer otherwise, and re-arms the watch.
 Every report now opens with a `head:` line naming the whole object name the verdict was taken at.
+
+**Choose `--timeout` by what the PR is waiting on.** The default, 21600 s, fits a PR whose CI or queue run is still going.
+A PR handed to the maintainer waits on a person, and the default expires under it with nothing wrong: on the 2026-10-27 run eight such watches timed out over two days and were re-armed by hand about ten times.
+Arm those with `--interval 300 --timeout 86400`, and re-arm on `timeout` while the PR is open:
+
+```bash
+scripts/agent/pr-mergeability-watch.sh <pr> --interval 300 --timeout 86400
+```
 
 **A `ready` names a pull request, never a revision.** pr-sentinel reports the PR number and its state, so a push during the watcher's sleep redirects what the verdict is about while the event still reads correct, green and unambiguous.
 Measured 2026-08-18: a watcher launched on head `0d458d95` fired `ready` after the branch had moved to `2c2d14b4`, and nothing in the event named either SHA.
@@ -531,9 +551,9 @@ Two additions come from what broke here:
 Arm it after the heal reports `CLEAN`.
 The inverse is not a symptom: an instant fire *after* a clean read means the PR went dirty in between, which is the watch working.
 
-**Disarm the watch once the PR is enqueued.** It is correct between `ready` and the enqueue and wrong after it: it wakes on a `mergeStateStatus` transition and asks for a rebase and force-push, which a queued PR rejects (`GH006`), while dequeuing to act on the wake would revoke a merge decision.
-The watch cannot tell which side of that boundary it sits on, because the enqueue is a decision it never observes, so a wake whose only correct response is inaction invites the wrong action instead.
-Arming is a step; disarming is one too.
+**Leave the watch armed once the PR is enqueued, and do not push on its wakes.** The `dequeued` exit is how an eviction is noticed.
+A `conflict` wake on a PR still in the queue asks for a push the queue rejects (`GH006`), and dequeuing to act on it would revoke a merge decision.
+A fresh watch on that PR would fire `conflict` again at once, so read `isInMergeQueue` at the next reconcile instead, and arm one when the queue has removed the PR.
 
 ## The no-secrets rule
 
