@@ -231,6 +231,7 @@ SCRIPTS_TESTS := agent/claude-go-throttle-hook-test agent/local-throttle-test \
                  ci/check-tool-pins-test \
                  updatecli/cosign-release-sha256-test \
                  updatecli/manifests-test \
+                 updatecli/sha256-from-checksums-test \
                  docs/check-release-ladder-test \
                  ci/check-vendored-skills-test \
                  docs/doc-blocks-test \

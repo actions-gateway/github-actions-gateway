@@ -1,0 +1,65 @@
+# Keep KUBECONFORM_VERSION and KUBECONFORM_SHA256 in scripts/ci/pins.env
+# current, bumped together from the release's CHECKSUMS file. A new kubeconform
+# can change validation behaviour, so a bump PR may go red:
+# docs/development/dependency-updates.md
+name: 'Bump kubeconform (CI) version + linux-amd64 checksum'
+
+scms:
+  workflow:
+    kind: github
+    spec:
+      owner: '{{ requiredEnv "UPDATECLI_OWNER" }}'
+      repository: '{{ requiredEnv "UPDATECLI_REPO" }}'
+      branch: main
+      username: '{{ requiredEnv "UPDATECLI_ACTOR" }}'
+      token: '{{ requiredEnv "UPDATECLI_GITHUB_TOKEN" }}'
+      user: 'github-actions[bot]'
+      email: '41898282+github-actions[bot]@users.noreply.github.com'
+
+actions:
+  pr:
+    kind: github/pullrequest
+    scmid: workflow
+    spec:
+      labels:
+        - dependencies
+
+sources:
+  kubeconformVersion:
+    name: 'Latest kubeconform release tag'
+    kind: githubrelease
+    spec:
+      owner: yannh
+      repository: kubeconform
+      token: '{{ requiredEnv "UPDATECLI_GITHUB_TOKEN" }}'
+      versionfilter:
+        kind: semver
+  kubeconformChecksum:
+    name: 'Published kubeconform linux-amd64 sha256 for the resolved version'
+    kind: shell
+    dependson:
+      - kubeconformVersion
+    spec:
+      command: 'scripts/updatecli/sha256-from-checksums.sh https://github.com/yannh/kubeconform/releases/download/{{ source "kubeconformVersion" }}/CHECKSUMS kubeconform-linux-amd64.tar.gz'
+      environments:
+        - name: PATH
+
+targets:
+  version:
+    name: 'KUBECONFORM_VERSION in scripts/ci/pins.env'
+    kind: file
+    disablesourceinput: true
+    scmid: workflow
+    spec:
+      file: scripts/ci/pins.env
+      matchpattern: '(KUBECONFORM_VERSION=)v\d+\.\d+\.\d+'
+      replacepattern: '${1}{{ source "kubeconformVersion" }}'
+  checksum:
+    name: 'KUBECONFORM_SHA256 in scripts/ci/pins.env'
+    kind: file
+    disablesourceinput: true
+    scmid: workflow
+    spec:
+      file: scripts/ci/pins.env
+      matchpattern: '(KUBECONFORM_SHA256=)[0-9a-f]{64}'
+      replacepattern: '${1}{{ source "kubeconformChecksum" }}'
