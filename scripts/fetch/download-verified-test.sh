@@ -145,6 +145,10 @@ while (($#)); do
 	fi
 	shift
 done
+# A stalled transfer: the first CURL_HANG_CALLS calls never return.
+if ((n <= ${CURL_HANG_CALLS:-0})); then
+	command -p sleep 120
+fi
 if ((${CURL_SUCCEED_ON:-0} > 0 && n >= CURL_SUCCEED_ON)); then
 	cp "$STUB_DIR/asset.bin" "$out"
 	exit 0
@@ -211,6 +215,17 @@ if cmp -s "$src" "$out_recovered"; then
 	pass 'recovered download is still digest-verified'
 else
 	fail 'recovered download is still digest-verified' "content differs or missing: $out_recovered"
+fi
+
+started=$SECONDS
+CURL_HANG_CALLS=1 CURL_SUCCEED_ON=2 DOWNLOAD_ATTEMPT_TIMEOUT=1 \
+	run_download "$stub_url" "$src_sha" "$FIXTURE_DIR/out-hung.bin"
+assert_eq 'a hung download is retried and the retry succeeds' 0 "$run_rc"
+assert_eq 'a hung download reaches the second attempt' 2 "$curl_calls"
+if ((SECONDS - started < 60)); then
+	pass "a hung download is cut off at DOWNLOAD_ATTEMPT_TIMEOUT ($((SECONDS - started))s)"
+else
+	fail 'a hung download is cut off at DOWNLOAD_ATTEMPT_TIMEOUT' "took $((SECONDS - started))s"
 fi
 
 # A mismatch is not transient, so it must fail on the spot rather than spend the

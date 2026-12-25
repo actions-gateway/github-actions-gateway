@@ -262,6 +262,17 @@ for i in 0 1; do
 done
 check "GH_RETRIES, GH_RETRY_DELAY and GH_RETRY_MAX_DELAY reach the schedule" "1" "${gh_wired}"
 
+# A gh that never returns is cut off and counted as a failed attempt. A subshell
+# keeps this stub out of the cases below.
+hung_rc=0
+# shellcheck disable=SC2329  # reached through retry_backoff in gh_retry
+hung_err="$(
+	gh() { command -p sleep 30; }
+	GH_ATTEMPT_TIMEOUT=1 GH_RETRIES=1 GH_RETRY_DELAY=0 gh_retry run view 999 2>&1
+)" || hung_rc=$?
+check "a hung gh call is cut off with 124" "124" "${hung_rc}"
+check "a hung gh call reaches the retry" "2" "$(grep -c 'timed out after 1s' <<<"${hung_err}" || true)"
+
 # Through the real caller, which is what the 401 actually killed. The assertion
 # is on the answer, not on the exit status: a denied read leaves run_id empty,
 # and an empty run_id reads as a lane with no prior run — settling clean while

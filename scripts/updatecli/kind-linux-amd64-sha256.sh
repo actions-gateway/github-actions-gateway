@@ -17,7 +17,7 @@ main() {
   # The asset is a single line: "<sha256>  kind-linux-amd64". Emit only the hash
   # field, with no trailing newline, so updatecli uses it verbatim as the source
   # value. --retry tolerates a transient releases-CDN gateway error.
-  curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 "${url}" \
+  curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 --max-time 180 "${url}" \
     | awk '{ printf "%s", $1 }'
 }
 

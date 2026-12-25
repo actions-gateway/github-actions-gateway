@@ -254,4 +254,5 @@ SCRIPTS_TESTS := agent/claude-go-throttle-hook-test agent/local-throttle-test \
                  go/check-oomreporter-reasons-test \
                  ci/check-comment-provenance-test \
                  ci/check-comment-header-test \
-                 ci/check-comment-body-test
+                 ci/check-comment-body-test \
+                 lib/bounded-test

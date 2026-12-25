@@ -85,6 +85,29 @@ rc=0
 "$SUBJECT" v1.5.0 "$WORK/tagonly.md" >/dev/null 2>&1 || rc=$?
 expect "a note with no pinned images fails rather than passing" 1 "$rc"
 
+# --- a registry read that never returns --------------------------------------
+#
+# TERM is ignored, as the docker CLI does while its plugin waits on a hung
+# credential helper.
+mkdir -p "$WORK/bin"
+cat >"$WORK/bin/docker" <<'STUB'
+#!/usr/bin/env bash
+trap '' TERM
+printf '%s\n' "$*" >>"$STUB_LOG"
+sleep 120
+STUB
+chmod +x "$WORK/bin/docker"
+rc=0
+started=$SECONDS
+out="$(PATH="$WORK/bin:$PATH" STUB_LOG="$WORK/docker.calls" REGISTRY_READ_TIMEOUT=1 \
+	"$SUBJECT" v1.5.0 "$WORK/note.md" 2>&1)" || rc=$?
+elapsed=$((SECONDS - started))
+expect "a hung registry read exits 2" 2 "$rc"
+expect "a hung registry read is cut off at its bound" yes "$( ((elapsed < 60)) && echo yes || echo "no, ${elapsed}s")"
+expect "the first timeout ends the run" 1 "$(wc -l <"$WORK/docker.calls" | tr -d ' ')"
+expect "a hung registry read names the DOCKER_CONFIG workaround" yes \
+	"$([[ "$out" == *'credential helper'*'export DOCKER_CONFIG='* ]] && echo yes || echo "$out")"
+
 # --- usage -------------------------------------------------------------------
 rc=0
 "$SUBJECT" >/dev/null 2>&1 || rc=$?

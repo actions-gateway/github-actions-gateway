@@ -11,6 +11,8 @@
 # Environment:
 #   RETRY_ATTEMPTS  — max attempts                            (default: 5)
 #   RETRY_DELAY     — base seconds, scaled by attempt number  (default: 5)
+#   RETRY_ATTEMPT_TIMEOUT — seconds one attempt may take; above any one push,
+#                           signature or layer fetch a caller makes (default: 600)
 
 set -euo pipefail
 shopt -s inherit_errexit
@@ -22,9 +24,12 @@ fi
 
 attempts="${RETRY_ATTEMPTS:-5}"
 delay="${RETRY_DELAY:-5}"
+limit="${RETRY_ATTEMPT_TIMEOUT:-600}"
+# shellcheck source=scripts/lib/bounded.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/bounded.sh"
 
 for (( attempt = 1; attempt <= attempts; attempt++ )); do
-  if "$@"; then
+  if run_bounded "$limit" "$@"; then
     exit 0
   fi
   if (( attempt < attempts )); then

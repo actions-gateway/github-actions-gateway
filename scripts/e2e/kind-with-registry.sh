@@ -79,7 +79,8 @@ install_calico() {
   manifest="$(mktemp)"
   # shellcheck disable=SC2064  # intentional: capture this call's manifest path now
   trap "rm -f '${manifest}'" RETURN
-  curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 -o "${manifest}" \
+  curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 \
+    --connect-timeout 30 --max-time 60 -o "${manifest}" \
     "https://raw.githubusercontent.com/projectcalico/calico/${CALICO_VERSION}/manifests/calico.yaml"
 
   # Pin Calico's node-IP autodetection to the node's Kubernetes InternalIP: the

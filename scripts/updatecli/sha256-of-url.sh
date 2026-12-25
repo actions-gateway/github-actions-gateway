@@ -23,7 +23,7 @@ main() {
   tmp="$(mktemp)"
   # --retry tolerates a transient releases-CDN gateway error; the hash is the
   # integrity check, so a corrupt download surfaces as a changed value.
-  curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 -o "${tmp}" "${url}"
+  curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 --max-time 180 -o "${tmp}" "${url}"
   # Prefer sha256sum (Linux/CI); fall back to shasum -a 256 (macOS/local diff).
   if command -v sha256sum >/dev/null 2>&1; then
     sha256sum "${tmp}" | awk '{ printf "%s", $1 }'

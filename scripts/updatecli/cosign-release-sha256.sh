@@ -42,7 +42,7 @@ main() {
 	# plain --retry does not (the reason scripts/fetch/download-verified.sh exists).
 	local asset
 	for asset in cosign_checksums.txt{,.sigstore.json}; do
-		curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 \
+		curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 --max-time 180 \
 			-o "${work}/${asset}" "${base}/${asset}"
 	done
 
