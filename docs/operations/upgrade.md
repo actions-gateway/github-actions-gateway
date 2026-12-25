@@ -3103,6 +3103,8 @@ A field that only the `v2.0.0` schema declares is expected to be pruned from an 
 ## AGC Upgrade
 
 The AGC runs `replicas: 1`.
+Two AGC pods run side by side during a rollout, or when a node drain moves the AGC, and that is safe: only the one holding a `RunnerSet`'s session acquires jobs, and a disrupted job is still re-run once ([why](../design/02-architecture.md#22-tier-2--actions-gateway-controller-agc)).
+An Event about a worker pod can appear twice while both run.
 **Every AGC upgrade incurs a brief drain window** — the period between the old pod terminating and the new pod opening its sessions.
 During this window:
 

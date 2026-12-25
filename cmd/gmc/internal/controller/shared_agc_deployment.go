@@ -238,6 +238,8 @@ func buildAGCDeploymentFrom(namespace string, names agcWorkloadNames, metaLabels
 	return &appsv1.Deployment{
 		ObjectMeta: metav1.ObjectMeta{Name: names.app, Namespace: namespace, Labels: metaLabels},
 		Spec: appsv1.DeploymentSpec{
+			// Strategy stays the default RollingUpdate, whose two-pod overlap the AGC is
+			// built for. See docs/design/02-architecture.md § 2.2, "Two AGCs overlap".
 			Replicas: ptr(int32(1)),
 			Selector: &metav1.LabelSelector{MatchLabels: map[string]string{"app": names.app}},
 			Template: corev1.PodTemplateSpec{

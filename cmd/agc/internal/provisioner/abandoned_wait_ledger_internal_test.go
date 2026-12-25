@@ -26,11 +26,13 @@ import (
 
 // abandonedRunAPI fakes one run the way GitHub answers the abandoned arm: in progress with
 // its abandoned job queued until a force-cancel concludes it cancelled, and a re-run of
-// the cancelled run starting the next attempt.
+// the cancelled run starting the next attempt. A run in progress refuses a re-run, and a
+// later attempt then concludes failed, so a caller that retries past the refusal is
+// accepted. reruns counts the accepted ones.
 type abandonedRunAPI struct {
 	mu           sync.Mutex
 	attempt      int
-	cancelled    bool
+	conclusion   string // empty while the run is in progress
 	forceCancels int
 	reruns       int
 }
@@ -42,25 +44,32 @@ func (a *abandonedRunAPI) handle(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case r.Method == http.MethodPost && strings.HasSuffix(path, "/force-cancel"):
 		a.forceCancels++
-		a.cancelled = true
+		a.conclusion = runConclusionCancelled
 		w.WriteHeader(http.StatusAccepted)
 	case r.Method == http.MethodPost && strings.HasSuffix(path, "/rerun-failed-jobs"):
+		if a.conclusion == "" {
+			if a.attempt > 1 {
+				a.conclusion = "failure"
+			}
+			http.Error(w, `{"message":"This workflow is already running"}`, http.StatusForbidden)
+			return
+		}
 		a.reruns++
 		a.attempt++
-		a.cancelled = false
+		a.conclusion = ""
 		w.WriteHeader(http.StatusCreated)
 	case r.Method == http.MethodGet && strings.HasSuffix(path, "/jobs"):
 		status, conclusion := "queued", ""
-		if a.cancelled {
-			status, conclusion = "completed", runConclusionCancelled
+		if a.conclusion != "" {
+			status, conclusion = "completed", a.conclusion
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = fmt.Fprintf(w, `{"total_count":1,"jobs":[{"id":1,"name":"build","status":%q,"conclusion":%q,"run_attempt":%d}]}`,
 			status, conclusion, a.attempt)
 	case r.Method == http.MethodGet && strings.HasSuffix(path, "/runs/4242"):
 		status, conclusion := "in_progress", ""
-		if a.cancelled {
-			status, conclusion = "completed", runConclusionCancelled
+		if a.conclusion != "" {
+			status, conclusion = "completed", a.conclusion
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = fmt.Fprintf(w, `{"status":%q,"conclusion":%q,"run_attempt":%d}`, status, conclusion, a.attempt)
@@ -179,6 +188,52 @@ func TestAbandonedWait_SurvivesARestart(t *testing.T) {
 	assert.Equal(t, 1, reruns, "a wait is fired by one process")
 }
 
+// TestAbandonedWait_TwoReplicasReRunOnce: during a rollout both AGCs can reap one stuck
+// worker and force-cancel its run, and both sweep the wait that follows.
+func TestAbandonedWait_TwoReplicasReRunOnce(t *testing.T) {
+	ctx := context.Background()
+	f := newAbandonedWaitFixture(t)
+	replicas := []*Provisioner{f.newP(), f.newP()}
+	var wg sync.WaitGroup
+	for _, p := range replicas {
+		wg.Go(func() { f.abandon(p) })
+	}
+	wg.Wait()
+	cancels, _ := f.api.counts()
+	require.Equal(t, 2, cancels, "both replicas must reach GitHub, or this is not the overlap")
+
+	f.clock.advance(time.Minute)
+	f.placeWorker(t, "bound")
+	f.clock.advance(time.Minute)
+	for _, p := range replicas {
+		wg.Go(func() {
+			for _, done := range p.sweepAbandonedReruns(ctx) {
+				<-done
+			}
+			for _, done := range p.sweepPendingReruns(ctx) {
+				<-done
+			}
+		})
+	}
+	wg.Wait()
+	for range 3 {
+		f.clock.advance(10 * time.Minute)
+		for _, p := range replicas {
+			for _, done := range p.sweepPendingReruns(ctx) {
+				<-done
+			}
+		}
+	}
+
+	_, reruns := f.api.counts()
+	assert.Equal(t, 1, reruns, "one abandoned run is re-run once, whichever replica fires it")
+	for _, p := range replicas {
+		assert.Zero(t, testutil.CollectAndCount(p.Metrics.EvictionRerunFailures),
+			"the replica GitHub refused must not report a failed recovery")
+	}
+	assert.Empty(t, f.parked(t, replicas[0]), "a fired wait leaves the ledger")
+}
+
 // TestAbandonedWait_AUsersCancelWhileParkedStands: a user who re-runs the run and cancels
 // that attempt while the wait is parked is not undone by the AGC that adopts it.
 func TestAbandonedWait_AUsersCancelWhileParkedStands(t *testing.T) {
@@ -187,7 +242,7 @@ func TestAbandonedWait_AUsersCancelWhileParkedStands(t *testing.T) {
 	f.abandon(f.newP())
 
 	f.api.mu.Lock()
-	f.api.attempt, f.api.cancelled = 2, true
+	f.api.attempt, f.api.conclusion = 2, runConclusionCancelled
 	f.api.mu.Unlock()
 
 	after := f.newP()
