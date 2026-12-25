@@ -383,3 +383,81 @@ func TestApplySizingProfileCapsAtThePodLimit(t *testing.T) {
 		t.Fatalf("throughput memory limit = %s, want the pod's 1536Mi over the derived 2304Mi", q.String())
 	}
 }
+
+// podLevel returns pod-level resources of one CPU and memory pair each; "" sets neither.
+func podLevel(reqCPU, reqMem, limCPU, limMem string) *corev1.ResourceRequirements {
+	list := func(cpu, mem string) corev1.ResourceList {
+		if cpu == "" {
+			return nil
+		}
+		return corev1.ResourceList{corev1.ResourceCPU: resource.MustParse(cpu), corev1.ResourceMemory: resource.MustParse(mem)}
+	}
+	return &corev1.ResourceRequirements{Requests: list(reqCPU, reqMem), Limits: list(limCPU, limMem)}
+}
+
+func TestApplySizingProfileHoldsRequestsToPodLevel(t *testing.T) {
+	always := corev1.ContainerRestartPolicyAlways
+	small := confidentRec("dind") // a quarter of the runner's request
+	small.Requests = corev1.ResourceList{
+		corev1.ResourceCPU:    resource.MustParse("125m"),
+		corev1.ResourceMemory: resource.MustParse("256Mi"),
+	}
+	recs := []v2.ContainerSizingRecommendation{confidentRec("runner"), small}
+	nodeShare := &v2.WorkerSizing{Profile: v2.SizingProfileNodeShare, NodeShare: &v2.NodeShareSizing{
+		Allocatable:    corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("16"), corev1.ResourceMemory: resource.MustParse("64Gi")},
+		WorkersPerNode: 4,
+	}}
+	throughput := &v2.WorkerSizing{Profile: v2.SizingProfileThroughput}
+	cases := []struct {
+		name         string
+		sizing       *v2.WorkerSizing
+		podLevel     *corev1.ResourceRequirements
+		sidecar      string // a native sidecar's CPU and memory request, "" for none
+		runner, dind [2]string
+		runnerLimit  string // memory
+	}{
+		{"fits exactly", throughput, podLevel("625m", "1280Mi", "4", "8Gi"), "", [2]string{"500m", "1Gi"}, [2]string{"125m", "256Mi"}, "2304Mi"},
+		{"cut in proportion", throughput, podLevel("500m", "1Gi", "4", "8Gi"), "", [2]string{"400m", "819Mi"}, [2]string{"100m", "204Mi"}, "2304Mi"},
+		{"the pod limit stands in for no pod request", throughput, podLevel("", "", "500m", "1Gi"), "", [2]string{"400m", "819Mi"}, [2]string{"100m", "204Mi"}, "1Gi"},
+		{"a request alone above the pod limit", throughput, podLevel("", "", "500m", "768Mi"), "", [2]string{"400m", "576Mi"}, [2]string{"100m", "192Mi"}, "768Mi"},
+		{"less a native sidecar's", throughput, podLevel("750m", "1536Mi", "4", "8Gi"), "512Mi", [2]string{"200m", "819Mi"}, [2]string{"50m", "204Mi"}, "2304Mi"},
+		{"below minRequests", &v2.WorkerSizing{Profile: v2.SizingProfileThroughput, MinRequests: corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("1")}},
+			podLevel("1", "8Gi", "4", "8Gi"), "", [2]string{"500m", "1Gi"}, [2]string{"500m", "256Mi"}, "2304Mi"},
+		{"Binpack keeps its limits", &v2.WorkerSizing{Profile: v2.SizingProfileBinpack}, podLevel("500m", "2Gi", "4", "8Gi"), "", [2]string{"400m", "1Gi"}, [2]string{"100m", "1Gi"}, "2Gi"},
+		{"NodeShare cuts the runner alone", nodeShare, podLevel("", "", "2", "10Gi"), "", [2]string{"1500m", "9Gi"}, [2]string{"500m", "1Gi"}, "9Gi"},
+		{"NodeShare with nothing left", nodeShare, podLevel("250m", "512Mi", "4", "16Gi"), "", [2]string{"0", "0"}, [2]string{"500m", "1Gi"}, "8Gi"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tmpl := profileTemplate(true)
+			spec := &tmpl.PodTemplate.Spec
+			spec.Resources = tc.podLevel
+			if tc.sidecar != "" {
+				spec.InitContainers = []corev1.Container{{Name: "cache", RestartPolicy: &always, Resources: corev1.ResourceRequirements{
+					Requests: corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("500m"), corev1.ResourceMemory: resource.MustParse(tc.sidecar)}}}}
+			}
+			out := applySizingProfile(tmpl.PodTemplate, tc.sizing, tmpl, recs)
+			// The provisioner fills an undeclared container with its defaults.
+			dind := effectiveAsk(out.Spec.Containers[1].Resources)
+			for i, res := range []corev1.ResourceName{corev1.ResourceCPU, corev1.ResourceMemory} {
+				if q := out.Spec.Containers[0].Resources.Requests[res]; q.String() != tc.runner[i] {
+					t.Errorf("runner %s request = %s, want %s", res, q.String(), tc.runner[i])
+				}
+				if q := dind.Requests[res]; q.String() != tc.dind[i] {
+					t.Errorf("dind %s request = %s, want %s", res, q.String(), tc.dind[i])
+				}
+			}
+			if q := out.Spec.Containers[0].Resources.Limits[corev1.ResourceMemory]; q.String() != tc.runnerLimit {
+				t.Errorf("runner memory limit = %s, want %s", q.String(), tc.runnerLimit)
+			}
+		})
+	}
+}
+
+// The product of two memory sizes overflows an int64 from about 3Gi.
+func TestShareOfLargeMemory(t *testing.T) {
+	q := shareOf(corev1.ResourceMemory, resource.MustParse("6Ti"), resource.MustParse("4Ti"), resource.MustParse("8Ti"))
+	if q.String() != "3Ti" {
+		t.Fatalf("share = %s, want 3Ti", q.String())
+	}
+}

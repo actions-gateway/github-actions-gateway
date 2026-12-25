@@ -353,7 +353,9 @@ const (
 	// (CPU: p95 of per-job peaks; memory: observed max + OOM headroom) →
 	// Guaranteed QoS, predictable packing, maximum workers per expensive node.
 	// The CPU limit this implies deliberately trades burst headroom for
-	// predictability — that is the bin-packing contract.
+	// predictability — that is the bin-packing contract. Where the template sets
+	// pod-level resources, those decide the QoS class, and a request held to them
+	// can be below its limit.
 	SizingProfileBinpack = "Binpack"
 	// SizingProfileThroughput sets requests from the observed history (p95 of
 	// per-job peaks), removes any CPU limit so jobs burst into idle node
@@ -387,6 +389,9 @@ const (
 // +kubebuilder:validation:XValidation:rule="!has(self.limitHeadroomPercent) || self.profile == 'Throughput'",message="sizing.limitHeadroomPercent is only meaningful with profile Throughput"
 type WorkerSizing struct {
 	// Profile selects the sizing behavior; see the SizingProfile* constants.
+	// Where the template sets pod-level resources, every profile's derived values
+	// are held to them, below minRequests if need be: the containers' requests
+	// together must fit within the pod's.
 	//
 	// +kubebuilder:default=Static
 	// +kubebuilder:validation:Enum=Static;Binpack;Throughput;NodeShare

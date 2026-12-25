@@ -499,8 +499,11 @@ spec:
                     type: object
                   profile:
                     default: Static
-                    description: Profile selects the sizing behavior; see the SizingProfile*
-                      constants.
+                    description: |-
+                      Profile selects the sizing behavior; see the SizingProfile* constants.
+                      Where the template sets pod-level resources, every profile's derived values
+                      are held to them, below minRequests if need be: the containers' requests
+                      together must fit within the pod's.
                     enum:
                     - Static
                     - Binpack

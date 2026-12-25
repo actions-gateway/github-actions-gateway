@@ -555,6 +555,11 @@ That rule is a **within-object** invariant, which is why it belongs at admission
 Quota/LimitRange conflicts are deliberately a **runtime** signal, not an admission gate — cross-object admission validation is exactly what this appendix's §H.7 philosophy avoids, and both objects are platform-owned and can change after the `RunnerSet` is written.
 A quota conflict surfaces through the existing `WorkerQuota*` conditions and quota retries.
 
+**The template's own pod-level resources are held to, not reported.** The API server refuses a pod whose containers together request more than the pod does, so derived requests past that room are cut, each by the same factor.
+In proportion, because the result then does not depend on container order, and an explicit pod request is what the scheduler places, which leaves the containers' requests as shares of it.
+Falling back to the template's values was the alternative, and lost on two counts: a derived limit is already capped with the profile `Active`, as `maxRequests` caps it, and a new `sizingProfileState` value is refused by the enum of a CRD the operator has not yet upgraded, which would fail the whole status write.
+`Binpack` holds only its requests: its limit stays at the derived value, since a memory limit below the observed peak kills the job, and with pod-level resources set the QoS class comes from those (measured on Kubernetes 1.35.0, `TestV2_RunnerSet_ProfileRequestsFitPodLevelResources`).
+
 One conflict rejects *nothing* and so needed its own signal (Q489): `Throughput`'s mechanism is the ABSENCE of a CPU limit, and any admission mutation that supplies one — a `LimitRange` `Container` cpu default, a mutating webhook, a policy engine — cancels the profile while the pod is admitted, `sizingProfileState` still reads `Active`, and bursting is gone.
 The AGC reports it as the advisory `SizingProfileOverridden` condition, Throughput-only and removed under every other profile (they all set a CPU limit, leaving nothing to inject).
 
