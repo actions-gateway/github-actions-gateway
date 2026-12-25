@@ -664,8 +664,8 @@ func TestReporter_SaysOnThePodWhichLimitRanOut(t *testing.T) {
 		return err == nil && strings.Contains(cm.Data[report.Key], podUID)
 	}, apiTimeout, 50*time.Millisecond, "another pod's, of before the agent")
 	cg := filepath.Join(dir, "kubepods/burstable/pod"+string(p.UID))
-	require.NoError(t, os.WriteFile(filepath.Join(cg, runnerID, "memory.events.local"), []byte(killed), 0o600))
-	require.NoError(t, os.WriteFile(filepath.Join(cg, "memory.events"), []byte(killed), 0o600))
+	overwrite(t, filepath.Join(cg, runnerID, "memory.events.local"), killed)
+	overwrite(t, filepath.Join(cg, "memory.events"), killed)
 	c.ended(t, p)
 
 	require.Eventually(t, func() bool {

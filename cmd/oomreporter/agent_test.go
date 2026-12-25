@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -47,9 +48,34 @@ func mount(t *testing.T) (dir string, counts func(pod, own string)) {
 	write(pod+"/"+runnerID+"/memory.oom.group", "1\n")
 	write(pod+"/"+runnerID+"/cgroup.stat", "nr_descendants 0\nnr_dying_descendants 0\n")
 	return dir, func(podCounts, own string) {
-		write(pod+"/"+runnerID+"/memory.events.local", own)
-		write(pod+"/memory.events", podCounts)
+		overwrite(t, filepath.Join(dir, pod, runnerID, "memory.events.local"), own)
+		overwrite(t, filepath.Join(dir, pod, "memory.events"), podCounts)
 	}
+}
+
+// overwrite puts data in the place of as many bytes in path. os.WriteFile truncates first, and on a
+// slow disk an agent that polls can read the file empty until it gives up.
+func overwrite(t *testing.T, path, data string) {
+	t.Helper()
+	f, err := os.OpenFile(path, os.O_WRONLY, 0)
+	require.NoError(t, err)
+	defer func() { require.NoError(t, f.Close()) }()
+	was, err := f.Stat()
+	require.NoError(t, err)
+	require.EqualValues(t, was.Size(), len(data), "it would leave some of what was there")
+	_, err = f.WriteString(data)
+	require.NoError(t, err)
+}
+
+// start runs o's agent until stop or the test's end, logging to t. done has what it returned.
+func start(t *testing.T, o agentOptions, kube kubernetes.Interface) (stop func(), done <-chan error) {
+	t.Helper()
+	ctx, stop := context.WithCancel(t.Context())
+	log := slog.New(slog.NewTextHandler(t.Output(), nil))
+	result, ended := make(chan error, 1), make(chan struct{})
+	go func() { defer close(ended); result <- o.run(ctx, kube, log) }()
+	t.Cleanup(func() { stop(); <-ended })
+	return stop, result
 }
 
 func info(t *testing.T, options string) string {
@@ -95,9 +121,7 @@ func TestAgent_ReportsAKillAgainUntilTheReportIsThere(t *testing.T) {
 	counts("oom 1\noom_kill 1\noom_group_kill 1\n", "oom 1\noom_kill 1\noom_group_kill 1\n")
 	kube, got := server(t, 1)
 	o := agentOptions{node: "node-a", namespace: "oom", mount: dir, poll: 10 * time.Millisecond, mountinfo: info(t, "rw,nsdelegate")}
-	ctx, stop := context.WithCancel(t.Context())
-	done := make(chan error)
-	go func() { done <- o.run(ctx, kube, noLog) }()
+	stop, done := start(t, o, kube)
 	reported := func() []report.Kill {
 		select {
 		case req := <-got:
@@ -108,6 +132,8 @@ func TestAgent_ReportsAKillAgainUntilTheReportIsThere(t *testing.T) {
 			kills, _, _, err := report.Decode(req.body.Data[report.Key])
 			require.NoError(t, err)
 			return kills
+		case err := <-done:
+			t.Fatalf("the agent stopped: %v", err)
 		case <-time.After(20 * time.Second):
 			t.Fatal("no report")
 		}
@@ -139,9 +165,7 @@ func TestAgent_ReportsTheLinesTheLogReaderSends(t *testing.T) {
 	t.Cleanup(func() { _ = os.RemoveAll(sock) })
 	sock = filepath.Join(sock, "s")
 	o := agentOptions{node: "node-a", namespace: "oom", mount: dir, poll: 10 * time.Millisecond, mountinfo: info(t, "rw,nsdelegate"), socket: sock}
-	ctx, stop := context.WithCancel(t.Context())
-	done := make(chan error)
-	go func() { done <- o.run(ctx, kube, noLog) }()
+	stop, done := start(t, o, kube)
 	line := report.Line{Pod: podUID, Container: runnerID, Level: cgroup.InPod, At: 1}
 	s := &logreader.Sender{Path: sock}
 	require.Eventually(t, func() bool { return s.Send(line) == nil }, 20*time.Second, 10*time.Millisecond)
@@ -158,6 +182,8 @@ func TestAgent_ReportsTheLinesTheLogReaderSends(t *testing.T) {
 			stop()
 			require.NoError(t, <-done)
 			return
+		case err := <-done:
+			t.Fatalf("the agent stopped: %v", err)
 		case <-timeout:
 			t.Fatal("no report of the line")
 		}
