@@ -70,11 +70,9 @@ workflow_for() {
 # successful_runs RUNS_JSON — every successful run, newest first, as "event<TAB>id"
 # lines. Empty when no lane succeeded.
 #
-# All of them, not just the newest: the lanes disagree about what they execute. A
-# `merge_group` run path-gates its heavy job, while the `push` lane for the same
-# commit runs unconditionally, so one lane can skip what another ran in full. The
-# caller prefers a lane that ran in full instead of trusting list order — today the
-# push run happens to sort first, which would make the right answer an accident.
+# All of them, not just the newest: a `merge_group` run path-gates its heavy job,
+# while a `push` or dispatched run on the same commit may not, so one lane can skip
+# what another ran in full. The caller prefers a lane that ran in full.
 successful_runs() {
 	printf '%s' "$1" | jq -r '.[] | select(.conclusion == "success") | "\(.event)\t\(.databaseId)"'
 }

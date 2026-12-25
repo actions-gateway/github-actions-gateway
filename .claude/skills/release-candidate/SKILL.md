@@ -28,7 +28,7 @@ git fetch origin main && git rev-parse origin/main
 scripts/release/check-gates-green.sh origin/main
 ```
 
-**It asks by commit, not by branch, and that is the point.** `gh run list --branch main` excludes merge-queue runs, and the queue is where a commit is validated before it lands, while the `push`-lane run for the same commit sits behind the previous push's concurrency group reading `pending`.
+**It asks by commit, not by branch, and that is the point.** `gh run list --branch main` excludes merge-queue runs, and the queue is where a commit is validated before it lands, while most merges start no run on `main` at all.
 Querying the branch says "not validated" about a commit that is.
 The script passes a gate when *some* lane ran it in full on the SHA, and names the lane that answered.
 

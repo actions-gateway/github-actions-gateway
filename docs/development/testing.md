@@ -1286,7 +1286,7 @@ Its classification rules are asserted by the package's own tests against a fixtu
 It exists because a filter that omits a directory makes its gate report green **by skipping** — the worst kind of false negative, since nothing is red and `main` ends up green on evidence it never gathered.
 That is not hypothetical: `api/` and `scaleset/` were absent from the integration, e2e, and security filters, so changes confined to either module merged without ever meeting envtest, e2e, `govulncheck`, or trivy (Q400, fixed by hand; this gate is the recurrence guard — Q429).
 
-Seven assertions, cheapest first:
+Nine assertions, cheapest first:
 
 1. **Registry completeness.** Every filter in every `filters:` block is listed in the script as either `WORKSPACE_FILTERS` (must cover the whole workspace) or `NARROW_FILTERS` (scoped to one gate's inputs, with the reason inline).
    A new workflow, or a new filter in an existing one, fails until someone classifies it — so the hole cannot reopen in a new shape.
@@ -1307,6 +1307,9 @@ Seven assertions, cheapest first:
    A module's own `<module>/**` pattern matches the link and never the file behind it, so an edit confined to the target skips the test that reads it.
    [The out-of-module test read gate](#the-out-of-module-test-read-gate) makes a symlink the only way a cached test reaches such a file, which is what makes the links a complete list.
    Tests that find the repo root at runtime (that gate's `UNCACHED` map) are outside it.
+8. **Runs on main.** Every workflow with a push leg to `main` is in `CACHE_WRITERS` or `MAIN_PUSH`, the second with what only that leg does, so a new one cannot quietly re-run what the merge queue just tested.
+9. **Cache-key coverage.** Each `CACHE_WRITERS` push list names every file its `hashFiles` calls read, plus the workflow itself, or a new key would never get an entry on `main`.
+   It reads `hashFiles` only: a key built from a version in `env:` is covered by the workflow file, and one built from `scripts/ci/pins.env` needs that file listed by hand.
 
 **So adding a workspace module now fails the gate instead of slipping through** — but the gate only knows about *whole-workspace* coverage.
 Judgement is still yours for the narrow filters: when you add a module, ask what each gate actually compiles, scans, or bakes, and remember the same applies to a gate that names files individually (`manifest-validate.sh`'s `standalone_manifests` — adding a path there means adding its directory to the filter).
@@ -1350,14 +1353,9 @@ The assertion was verified by injecting `'cmd/**.go'` into a real filter and req
 Some workflows express one scoping decision **twice**, in two places that do not share one list today.
 **Drift between the two is invisible on a PR**: one side keeps classifying correctly, the other silently stops running its leg, and a leg that does not run leaves nothing red to notice.
 Every pair lives in one registry, `TWICE_WRITTEN` in `check-path-filters.sh`, and assertion 4 compares each as sorted sets.
-Three shapes are registered today:
+Two shapes are registered today:
 
-- **A push trigger and a `changes` filter** — `doc-links.yml`, `e2e-calico.yml`, `plan-hygiene.yml`, `status-lint.yml`.
-  The PR leg triggers on every `pull_request` with no path filter, so its `gate` job always reports its required check, and is scoped by the `changes` filter; the post-merge leg is scoped by `on.push.paths`.
-  Q571 shipped this regression and merged green: it rewrote `e2e-calico.yml`'s filter to `scripts/{e2e,fetch,lib}/**` and left the push list naming the two now-moved files it had always enumerated.
-- **A `pull_request` trigger and a push trigger** — `dockerfile-lint.yml`, `endpoint-parity.yml`, `metric-reference.yml`, `event-runbook.yml`, `rung-order.yml`.
-  Both legs are scoped by their own `paths:` list.
-  Ungated until Q574, by which time the shape had grown from one workflow to five; all five pairs agreed when the gate landed.
+- **A `pull_request` trigger and a push trigger** — `dockerfile-lint.yml`, whose legs are each scoped by their own `paths:` list.
 - **Two lanes over one reusable workflow** — `e2e-test.yml`'s `e2e` filter and `e2e-calico.yml`'s `calico`, compared only under `scripts/`, since the rest of each filter is what makes the Calico lane narrower.
   Both call `e2e-reusable.yml`, yet they disagreed by roughly 60× about which scripts it runs: the Calico lane named two of the six the reusable workflow invokes directly, so a `free-runner-disk.sh` change skipped the lane that exercises it (Q571).
   This is the one pair assertion 5 cannot discover, because it spans two workflows, so it is registered by hand.
@@ -1368,9 +1366,9 @@ The anchor removes the duplicate rather than gating it, which is why that workfl
 The key it adds is itself a filter, registered in `NARROW_FILTERS`, and no job reads its output.
 `devtools/ci/pathfilters` resolves the alias the same way, so every assertion sees each arm's full list.
 
-The trigger-and-filter shape cannot use one, because the filter is a string inside the workflow and the trigger list is not, and two workflows share nothing.
+Two workflows share nothing, so that pair cannot use one.
 A `pull_request` and a push list are both workflow YAML, so an anchor there turns on GitHub's own workflow parser accepting one.
-GitHub's changelog says it does from 2025-09-18, but no run here has exercised it, so those pairs stay duplicated and gated until [Q1148](../queue/Q1148.md) measures it.
+GitHub's changelog says it does from 2025-09-18, but no run here has exercised it, so that pair stays duplicated and gated until [Q1148](../queue/Q1148.md) measures it.
 
 #### `scripts/` is grouped by blast radius
 
@@ -1628,7 +1626,7 @@ Q953 is the detector.
 That module is the committed record of the project's Claude Code usage, and for days whose session transcripts have since been archived its CSVs are the **only** surviving copy, so `compute_metrics.py`'s merge rule (never revise a recorded day downward, never collapse two machines' shares of one day) is load-bearing.
 `test_compute_metrics.py` pins it, but the module matched no `dorny/paths-filter` list — it is neither Go code nor a shell script — so the suite ran only when someone remembered to run it by hand, and PR #841 shipped a model-mapping fix that no gate would have caught (Q437).
 
-Wired into `make check` and the `claude-usage-test` job in [`unit-test.yml`](../../.github/workflows/unit-test.yml), gated on a `claude_usage` filter (`claude-usage/**`, the gate script, the `Makefile`, the workflow).
+Wired into `make check` and the `claude-usage-test` job in [`unit-test.yml`](../../.github/workflows/unit-test.yml), with no path filter, because the suite also classifies every tracked file and a new page anywhere can fail it.
 The suite is stdlib-only — no venv, no `pip install`; that is only needed for `make_charts.py`'s matplotlib/numpy — so the job is a checkout, `setup-python`, and one `make` target, in seconds.
 
 It **byte-compiles the module first** (`python3 -m compileall`, venvs and stale caches excluded).
@@ -4074,7 +4072,7 @@ CI must use the same commands as [Running tests](#running-tests) above — per-m
 
 ### A new job costs a runner, not only its run time
 
-The organisation is on GitHub's free plan, so every PR, merge-queue entry and push to `main` shares one pool of hosted runners, and on busy days CI time goes mostly to waiting for one.
+The organisation is on GitHub's free plan, so every PR, merge-queue entry and run on `main` shares one pool of hosted runners, and on busy days CI time goes mostly to waiting for one.
 Measured 2026-11-29 between 19:04Z and 22:00Z: 20 jobs were running for 33% of the time anything was, jobs waited 4.0 to 4.8 times longer than they ran in PR and merge-queue runs, and each commit started 66 to 70 jobs, 77% of them under a minute.
 Short spells at 25 to 28 running jobs are unexplained.
 So before adding a job, prefer a step in an existing one, since a 20-second check in its own job also pays a runner wait and a checkout.
@@ -4119,6 +4117,36 @@ Three details keep those caches honest:
 `publish.yml` restores none of this: [a release builds every layer from source](../operations/release.md).
 
 Read the total with `gh api repos/{owner}/{repo}/actions/cache/usage`, and list entries with `gh cache list --limit 1000`, because its default of 30 truncates silently.
+
+### What runs on main
+
+**A merge does not re-run the suite.** The merge queue tests the exact commit that lands, so a second run on `main` would repeat it on the same 20 runners the next pull request is waiting for.
+Measured 2026-11-29: 11 of 12 commits pushed to `main` had the SHA of a merge-queue run, and their push runs took 961 runner-minutes.
+Nothing reaches `main` around the queue: both rulesets on it have no bypass actors, and one requires the merge queue (read 2026-12-24).
+
+A push to `main` still starts these:
+
+| Workflow | Why the queue cannot do it |
+|---|---|
+| `unit-test`, `integration-test`, `e2e-test`, `e2e-calico`, `manifest-validate` | Write [the caches](#the-actions-cache-budget) other refs restore, so they start only when a cache key's input changes |
+| `pages` | Publishes the `dev` docs |
+| `release-freeze-watch` | Asks whether `main` moved past the release candidate |
+| `dependabot-rebase-stale` | `main` moving is what makes a Dependabot pull request stale |
+| `dockerfile-lint` | Has no merge-queue leg |
+
+[Assertions 8 and 9 of the path-filter gate](#the-path-filter-gate) hold that list: a new push leg fails until it is registered.
+`security-scan` also runs daily on a schedule, which is how an advisory published between merges is caught.
+
+Three habits change with it:
+
+- **Look for a commit's verdict by SHA, not on the `main` branch.** The queue's checks stay attached to the commit after it lands; [`check-gates-green.sh`](../../scripts/release/check-gates-green.sh) reads them that way.
+- **Look for flakes in the queue's runs**, with [the soak count](maintaining-backlog.md#retiring-a-flake-watch-row) taken there too.
+- **An evicted cache is refilled by a dispatch**: `gh workflow run <workflow>.yml --ref main`.
+  `manifest-validate` takes no dispatch, so its schema cache comes back when that workflow file next changes, and until then each ref downloads its own.
+
+**A path filter that misses an input has no backstop on `main` any more.** The push runs ignored the filters, so a wrongly skipped test used to surface there after the merge.
+In the three months to 2026-12-24 that found one hole, `claude-usage-test`, which has run unfiltered since.
+[Assertion 7](#the-path-filter-gate) covers inputs behind a symlink, and [Q948](../queue/Q948.md) tracks the rest.
 
 ### Pinned tool installs: always via `download-verified.sh`
 
@@ -4415,8 +4443,8 @@ That scope has one writer and seven readers: the bake itself on the next run, an
 Actions caches are scoped to the writing **ref**, and a run may read only its own scope, its base branch's when it is a pull request, and the default branch's.
 That is narrower than "branch-scoped" in the way that matters here: a `pull_request` run's ref is `refs/pull/<n>/merge`, so it cannot read a scope written by a `workflow_dispatch` on the same PR's branch ref, and neither can a sibling branch.
 Measured 2026-08-25 on both sides: a shard on a sibling branch missed 48 s after the index landed with byte-identical `deps` inputs, and PR 1697's own shards still compiled `deps` in 81.5 s while 65 buildx entries sat on its branch ref.
-So the shards go warm only once a `push` to main has written the scope, which `e2e-test.yml` does, since its `e2e` job runs on `push` to `main` as well as in the merge queue.
-**Watch the size.** The exported scope was 1.40 GiB across 80 entries on 2026-08-25 and 5.3 GB across 168 on 2026-12-24, because every code merge writes its own first-party layers beside the ones before.
+So the shards go warm only once a run on `main` has written the scope, which `e2e-test.yml` does [when a dependency or the bake changes](#what-runs-on-main).
+**Watch the size.** The exported scope was 1.40 GiB across 80 entries on 2026-08-25 and 5.3 GB across 168 on 2026-12-24, because every code merge wrote its own first-party layers beside the ones before.
 Only `main` writes it, for the reason [the cache budget](#the-actions-cache-budget) gives, and an eviction there surfaces as a registry-pull flake attributed to the registry rather than as a cache miss.
 Re-check the total if e2e pull flakes rise.
 
@@ -4514,7 +4542,7 @@ The check passes if either adoption or a successful fetch's save supplies the ow
   `egressEnforcingCNI()`'s call sites are the authoritative list; grep them rather than trusting this sentence.
   No per-lane spec selection is needed — the suite's runtime `egressEnforcingCNI()` self-skip does the routing.
 
-  **When it runs:** **at merge-queue time (and on push to main) only when the diff touches NetworkPolicy/proxy code** — the GMC (`cmd/gmc/**`, which generates the tenant + manager policies and the proxy), the egress proxy (`cmd/proxy/**`), the chart's policy templates (`charts/actions-gateway/**`), or the CNI/cluster plumbing (`scripts/e2e/**`, `scripts/fetch/**`, `scripts/lib/**`, `Makefile`, the two e2e workflows — the script groups held identical to `e2e-test.yml`'s by [assertion 4](#the-path-filter-gate) of the path-filter gate).
+  **When it runs:** **at merge-queue time, only when the diff touches NetworkPolicy/proxy code** — the GMC (`cmd/gmc/**`, which generates the tenant + manager policies and the proxy), the egress proxy (`cmd/proxy/**`), the chart's policy templates (`charts/actions-gateway/**`), or the CNI/cluster plumbing (`scripts/e2e/**`, `scripts/fetch/**`, `scripts/lib/**`, `Makefile`, the two e2e workflows — the script groups held identical to `e2e-test.yml`'s by [assertion 4](#the-path-filter-gate) of the path-filter gate).
   Queue entries that cannot regress enforcement skip this lane entirely and pay no Calico cost.
   The path filter is the *sole* automatic gate (there is no nightly catch-all), so it deliberately errs toward the components that produce or police the enforced traffic.
   **Trigger it manually** any time from the Actions tab → *e2e (calico)* → *Run workflow* (`workflow_dispatch`).
@@ -4539,7 +4567,7 @@ The check passes if either adoption or a successful fetch's save supplies the ow
   One more fill of the pods' limit comes from a pod with a 256Mi request whose hog holds nothing itself and starts a child for each 4 MiB (`HOG_SPLIT_MIB`), so that no process of it outscores a container with a smaller request; the test requires neither of the agent's containers to have restarted and the fill's kill to read `PodsLimit`.
   It fails with `agent.priorityClassName=""`: both containers restart and the kill reads `LogPodsLimit`.
 
-  **When it runs:** at merge-queue time, on push to main, and on dispatch, when the diff touches the reporter's module, chart, image stage or the script; `e2e-gate` requires it, so a skip passes and a failure blocks.
+  **When it runs:** on dispatch, and at merge-queue time when the diff touches the reporter's module, chart, image stage or the script; `e2e-gate` requires it, so a skip passes and a failure blocks.
   It is hosted only, since it fills a worker's memory limits.
   Locally it took 2 minutes with Docker's build cache warm (2026-11-26), and it deletes its cluster however it ends; `OOM_E2E_KEEP=1` keeps it.
 
@@ -4552,7 +4580,7 @@ There is no local `make` target; reproduce a run with `docker run --rm -i hadoli
 
 ## Security scanning
 
-The `security-scan.yml` workflow runs three gates on every PR (and on push to `main`), independent of the unit/integration/e2e suites — two supply-chain scans plus a Kubernetes posture scan.
+The `security-scan.yml` workflow runs three gates on every PR, in the merge queue and daily on `main`, independent of the unit/integration/e2e suites — two supply-chain scans plus a Kubernetes posture scan.
 All three have local equivalents so you can reproduce a CI verdict before pushing.
 
 It also runs daily against `main` (05:31 UTC, or on demand with `workflow_dispatch`), because govulncheck and trivy read advisory databases that change without a commit.

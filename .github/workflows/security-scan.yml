@@ -19,11 +19,6 @@ on:
   # the queue. paths-filter diffs merge_group events via git against the
   # event's base/head, so non-matching queue entries stay cheap.
   merge_group:
-  push:
-    branches: [main]
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
   # An advisory published between merges reddens `main` with no commit to trip
   # it, so otherwise the first PR to run this workflow is what finds it. The
   # daily run finds it first and files an issue (the `report` job below).
@@ -32,18 +27,15 @@ on:
   # Re-asks on demand, and closes the issue once main scans clean again.
   workflow_dispatch:
 
-# Cancel superseded runs of this workflow on the same PR; pushes to main are
-# never cancelled (each is a distinct post-merge gate). Mirrors unit-test.yml.
+# Cancel superseded runs of this workflow on the same PR, and only there.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Fine-grained path gate. The coarse paths-ignore above still lets non-code
-  # files (e.g. .gitignore, LICENSE) trigger this workflow, so classify the diff
-  # and skip the scan jobs when nothing they cover changed. Mirrors
-  # unit-test.yml. On push to main the jobs always run, and on a scheduled or
-  # dispatched run the filter is skipped, so every output reads 'true'.
+  # Fine-grained path gate: classify the diff and skip the scan jobs when nothing
+  # they cover changed. Mirrors unit-test.yml. On a scheduled or dispatched run
+  # the filter is skipped, so every output reads 'true'.
   changes:
     runs-on: ubuntu-latest
     permissions:
@@ -112,7 +104,7 @@ jobs:
   # workspace module (it is module-scoped) mirroring the lint job's loop.
   govulncheck:
     needs: [changes]
-    if: needs.changes.outputs.code == 'true' || github.event_name == 'push'
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -137,7 +129,7 @@ jobs:
   # TODO(Q70): make the worker leg blocking once its upstream base scans clean.
   trivy:
     needs: [changes]
-    if: needs.changes.outputs.code == 'true' || github.event_name == 'push'
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -342,7 +334,7 @@ jobs:
   # locally. See docs/development/testing.md § Security scanning.
   polaris:
     needs: [changes]
-    if: needs.changes.outputs.chart == 'true' || github.event_name == 'push'
+    if: needs.changes.outputs.chart == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

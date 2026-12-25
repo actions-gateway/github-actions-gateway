@@ -11,34 +11,21 @@ name: e2e (calico)
 
 on:
   # No pull_request path filter: trigger on EVERY PR so `gate` always reports its
-  # required-status check. Fine-grained skipping is the `changes` job below. The
-  # push filter keeps the expensive post-merge leg scoped to the same paths (the
-  # push and changes-filter lists must be kept identical; GitHub Actions does not
-  # reliably support YAML anchors, so the list is duplicated rather than shared).
-  # That duplication is now asserted — scripts/ci/check-path-filters.sh compares
-  # the two sets — because a rewrite of the filter's scripts/ patterns once
-  # left this list naming two moved files, unnoticed for a merge.
+  # required-status check. Fine-grained skipping is the `changes` job below.
   pull_request:
   # Merge queue: also run on the queue's candidate merge commit so the gate
   # reports its required check there — an unreporting required check wedges
   # the queue. paths-filter diffs merge_group events via git against the
   # event's base/head, so non-matching queue entries stay cheap.
   merge_group:
+  # Writes the Calico image cache for other refs to restore, so it
+  # runs only when an input to a cache key changes. The merge queue already
+  # tested the commit. See docs/development/testing.md § What runs on main.
   push:
     branches: [main]
     paths:
-      - 'cmd/gmc/**'
-      - 'cmd/proxy/**'
-      - 'Dockerfile'
-      - 'charts/actions-gateway/templates/**'
-      - 'deploy/registry-mirror/**'
-      - 'scripts/e2e/**'
-      - 'scripts/fetch/**'
-      - 'scripts/lib/**'
-      - 'Makefile'
-      - '.github/workflows/e2e-calico.yml'
-      - '.github/workflows/e2e-reusable.yml'
       - 'scripts/ci/pins.env'
+      - '.github/workflows/e2e-calico.yml'
   workflow_dispatch:
     inputs:
       # Run-scoped routing for the release gate (E2E_WORKFLOW=e2e-calico.yml):
@@ -58,9 +45,8 @@ concurrency:
 jobs:
   # Fine-grained path gate. The workflow triggers on every PR (so `gate` can be a
   # required check), so classify the diff here and skip the expensive Calico leg
-  # unless it touches NetworkPolicy-affecting code. On push to main / dispatch the
-  # leg runs regardless. The `calico` filter list must stay identical to the
-  # `push.paths` list above.
+  # unless it touches NetworkPolicy-affecting code. On a push or a
+  # dispatch the leg runs regardless.
   changes:
     runs-on: ubuntu-latest
     permissions:

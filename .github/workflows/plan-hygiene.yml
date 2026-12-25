@@ -11,19 +11,8 @@ on:
   # the queue. paths-filter diffs merge_group events via git against the
   # event's base/head, so non-matching queue entries stay cheap.
   merge_group:
-  push:
-    branches: [main]
-    paths:
-      - 'docs/plan/**'
-      - 'docs/queue/**'
-      - '**.go'
-      - 'scripts/docs/check-plan-index.sh'
-      - 'scripts/docs/check-no-plan-refs-in-code.sh'
-      - 'scripts/docs/check-release-ladder.sh'
-      - 'scripts/lib/**'
-      - '.github/workflows/plan-hygiene.yml'
 
-# Cancel superseded runs on the same PR; pushes to main are never cancelled.
+# Cancel superseded runs on the same PR.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -31,7 +20,7 @@ concurrency:
 jobs:
   # Fine-grained path gate. The workflow now triggers on every PR (so `gate` can
   # be a required check), so classify the diff here and skip plan-hygiene when
-  # nothing it covers changed. On push to main the job always runs.
+  # nothing it covers changed.
   changes:
     runs-on: ubuntu-latest
     permissions:
@@ -69,7 +58,7 @@ jobs:
 
   plan-hygiene:
     needs: [changes]
-    if: needs.changes.outputs.plan == 'true' || github.event_name == 'push'
+    if: needs.changes.outputs.plan == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

@@ -12,6 +12,7 @@
 //	pathfilters filters <workflow.yml>     # one "<filter>\t<pattern>" per line
 //	pathfilters push-paths <workflow.yml>  # one path per line
 //	pathfilters pr-paths <workflow.yml>    # one path per line
+//	pathfilters push-branches <workflow.yml> # one branch pattern per line, `**` for every branch
 //	pathfilters jobs <workflow.yml>        # one "<job id>\t<needs entry>" per line
 //	pathfilters match <workflow.yml>       # the stdin paths any `filters:` pattern matches
 //
@@ -23,13 +24,14 @@ import (
 	"bufio"
 	"fmt"
 	"os"
+	"slices"
 
 	"gopkg.in/yaml.v3"
 )
 
 func main() {
 	if len(os.Args) != 3 {
-		fmt.Fprintf(os.Stderr, "usage: %s filters|push-paths|pr-paths|jobs|match <workflow.yml>\n", os.Args[0])
+		fmt.Fprintf(os.Stderr, "usage: %s filters|push-paths|pr-paths|push-branches|jobs|match <workflow.yml>\n", os.Args[0])
 		os.Exit(2)
 	}
 	mode, path := os.Args[1], os.Args[2]
@@ -45,9 +47,11 @@ func main() {
 	case "filters":
 		err = writeFilters(out, root)
 	case "push-paths":
-		err = writeTriggerPaths(out, root, "push")
+		err = writeTrigger(out, root, "push", "paths")
 	case "pr-paths":
-		err = writeTriggerPaths(out, root, "pull_request")
+		err = writeTrigger(out, root, "pull_request", "paths")
+	case "push-branches":
+		err = writePushBranches(out, root)
 	case "jobs":
 		err = writeJobs(out, root)
 	case "match":
@@ -208,13 +212,31 @@ func writeFilters(out *bufio.Writer, root *yaml.Node) error {
 	return nil
 }
 
-// writeTriggerPaths prints the `on.<event>.paths` entries, one per line.
+// writePushBranches prints the branch patterns a push must match to start the
+// workflow. It prints `**` when nothing narrows the trigger to some branches or
+// to tags, and for `branches-ignore`, which can still let any branch through.
+func writePushBranches(out *bufio.Writer, root *yaml.Node) error {
+	on := mapValue(root, "on")
+	push := mapValue(on, "push")
+	switch {
+	case mapValue(push, "branches") != nil:
+		return writeTrigger(out, root, "push", "branches")
+	case push == nil && !slices.Contains(scalars(on), "push"):
+		return nil
+	case mapValue(push, "tags") != nil && mapValue(push, "branches-ignore") == nil:
+		return nil
+	}
+	_, err := fmt.Fprintln(out, "**")
+	return err
+}
+
+// writeTrigger prints the `on.<event>.<key>` entries, one per line.
 //
 // The `on` key stays a string: gopkg.in/yaml.v3 resolves only true/True/TRUE
 // as booleans, not the YAML 1.1 `on`/`yes` spellings that would turn this
 // lookup into a miss.
-func writeTriggerPaths(out *bufio.Writer, root *yaml.Node, event string) error {
-	for _, p := range scalars(mapValue(mapValue(mapValue(root, "on"), event), "paths")) {
+func writeTrigger(out *bufio.Writer, root *yaml.Node, event, key string) error {
+	for _, p := range scalars(mapValue(mapValue(mapValue(root, "on"), event), key)) {
 		if _, err := fmt.Fprintln(out, p); err != nil {
 			return err
 		}

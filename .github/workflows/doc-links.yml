@@ -4,9 +4,6 @@
 # testing.md) are both covered by this workflow's triggers. Its own workflow
 # because unit-test.yml path-ignores docs.
 #
-# The `push` paths and the `docs` filter in `changes` are one list written
-# twice, so every edit belongs in both: see docs/development/testing.md § A
-# path list written twice.
 name: doc-links
 
 on:
@@ -23,26 +20,8 @@ on:
   # `main`. paths-filter diffs merge_group events via git against the event's
   # base/head, so non-matching queue entries stay cheap.
   merge_group:
-  push:
-    branches: [main]
-    paths:
-      - '**.md'
-      - 'scripts/**'
-      - 'devtools/docs/**'
-      - 'mkdocs.yml'
-      - 'overrides/**'
-      - 'hooks/**'
-      - 'docs/stylesheets/**'
-      - 'docs/javascripts/**'
-      - 'requirements-docs.txt'
-      - 'requirements-docs-check.txt'
-      - '.mdreflow.yaml'
-      - 'tools/go.mod'
-      - 'cmd/gmc/internal/controller/actionsgateway_v2_builder.go'
-      - 'Makefile'
-      - '.github/workflows/doc-links.yml'
 
-# Cancel superseded runs on the same PR; pushes to main are never cancelled.
+# Cancel superseded runs on the same PR.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -58,7 +37,7 @@ permissions:
 # an announced retry.
 jobs:
   # Classify the diff and skip the content gates when nothing they read
-  # changed; on push to main they always run.
+  # changed.
   #
   # One filter for all the gates: each reads the same Markdown walk plus the
   # tooling behind it. `scripts/**` is the whole tree because script-docs-check
@@ -126,7 +105,7 @@ jobs:
   # a checkout so `git ls-files` sees the tracked tree.
   doc-links:
     needs: [changes]
-    if: needs.changes.outputs.docs == 'true' || github.event_name == 'push'
+    if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -155,7 +134,7 @@ jobs:
   # history does not bring refs/heads/main.
   em-dash:
     needs: [changes]
-    if: needs.changes.outputs.docs == 'true' || github.event_name == 'push'
+    if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -191,7 +170,7 @@ jobs:
   # pure shell.
   page-density:
     needs: [changes]
-    if: needs.changes.outputs.docs == 'true' || github.event_name == 'push'
+    if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -218,7 +197,7 @@ jobs:
   # image's toolchain builds devtools/.
   doc-toc:
     needs: [changes]
-    if: needs.changes.outputs.docs == 'true' || github.event_name == 'push'
+    if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -243,7 +222,7 @@ jobs:
   # gate is python3 over `make -qp`, both of which the runner image carries.
   make-targets:
     needs: [changes]
-    if: needs.changes.outputs.docs == 'true' || github.event_name == 'push'
+    if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -272,7 +251,7 @@ jobs:
   # verdict off whatever the runner image happens to default to.
   card-bullets:
     needs: [changes]
-    if: needs.changes.outputs.docs == 'true' || github.event_name == 'push'
+    if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -300,7 +279,7 @@ jobs:
   # § The AGC Deployment-name gate.
   agc-names:
     needs: [changes]
-    if: needs.changes.outputs.docs == 'true' || github.event_name == 'push'
+    if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -323,7 +302,7 @@ jobs:
   # the checker is Python over two Markdown files.
   tier-claims:
     needs: [changes]
-    if: needs.changes.outputs.docs == 'true' || github.event_name == 'push'
+    if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -350,7 +329,7 @@ jobs:
   # base.
   design-scope:
     needs: [changes]
-    if: needs.changes.outputs.docs == 'true' || github.event_name == 'push'
+    if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -385,7 +364,7 @@ jobs:
   # mean the job passed by checking nothing.
   row-commits:
     needs: [changes]
-    if: needs.changes.outputs.docs == 'true' || github.event_name == 'push'
+    if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -422,7 +401,7 @@ jobs:
   # happens to default to.
   md-reflow:
     needs: [changes]
-    if: needs.changes.outputs.docs == 'true' || github.event_name == 'push'
+    if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -450,7 +429,7 @@ jobs:
   # so an unstamped verdict and a dead link are separate verdicts on the PR.
   comparison-stamps:
     needs: [changes]
-    if: needs.changes.outputs.docs == 'true' || github.event_name == 'push'
+    if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -475,7 +454,7 @@ jobs:
   # gate there.
   script-docs:
     needs: [changes]
-    if: needs.changes.outputs.docs == 'true' || github.event_name == 'push'
+    if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -503,7 +482,7 @@ jobs:
   # unlisted-suite case, and it reaches no other entry here.
   gate-lists:
     needs: [changes]
-    if: needs.changes.outputs.docs == 'true' || github.event_name == 'push'
+    if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -531,7 +510,7 @@ jobs:
   # docs/getting-started.md is in that workflow's `code` filter too.
   getting-started:
     needs: [changes]
-    if: needs.changes.outputs.docs == 'true' || github.event_name == 'push'
+    if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -554,7 +533,7 @@ jobs:
   # shallow checkout has none — it would fall back to the remote, or skip.
   release-pins:
     needs: [changes]
-    if: needs.changes.outputs.docs == 'true' || github.event_name == 'push'
+    if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -586,7 +565,7 @@ jobs:
   # no count. The gate says how many it checked.
   release-notes:
     needs: [changes]
-    if: needs.changes.outputs.docs == 'true' || github.event_name == 'push'
+    if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -617,7 +596,7 @@ jobs:
   # § The release-link gate.
   release-links:
     needs: [changes]
-    if: needs.changes.outputs.docs == 'true' || github.event_name == 'push'
+    if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -668,7 +647,7 @@ jobs:
   # docs/development/testing.md § The render-overflow gate.
   render-overflow:
     needs: [changes]
-    if: needs.changes.outputs.docs == 'true' || github.event_name == 'push'
+    if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

@@ -4,10 +4,10 @@
 # and asserts the gate catches it; fixtures rather than the tracked workflows,
 # because the tracked ones are (and must stay) correct.
 #
-# Eight groups: parse_filters, pattern_covers_dir, literal_prefix, the module,
+# Nine groups: parse_filters, pattern_covers_dir, literal_prefix, the module,
 # registry and live-path assertions, the TWICE_WRITTEN pairs in each of their
-# three shapes, the trigger-list parsers, globstar placement, and symlinked test
-# inputs. The cases
+# three shapes, the trigger-list parsers, globstar placement, symlinked test
+# inputs, and what runs on main. The cases
 # that matter most are the partial covers in group 2 (a false positive there
 # leaves a module ungated) and the sound `**` shapes in group 7 (a false
 # positive there fails the tracked tree, which carries '**.go').
@@ -552,7 +552,56 @@ expect_assertion links-fail-on-bare-dir-pattern 2 '' in_link_repo assert_symlink
 git -C "$LINK_ROOT" rm -rq --cached mod
 expect_assertion links-fail-when-none-found 1 'no committed testdata/ symlink' in_link_repo assert_symlink_inputs_covered
 
-# --- 9. the tracked workflows pass -------------------------------------------
+# --- 9. what runs on main -----------------------------------------------------
+
+mkdir -p "$FIXTURE_ROOT/main-push"
+WORKFLOW_DIR="$FIXTURE_ROOT/main-push"
+cat >"$WORKFLOW_DIR/writer.yml" <<'YAML'
+on:
+  merge_group:
+  push:
+    branches: [main]
+    paths:
+      - 'go.work'
+      - '.github/workflows/writer.yml'
+jobs:
+  a:
+    steps:
+      - with:
+          key: go-${{ runner.os }}-${{ hashFiles('go.work', 'vendor/modules.txt') }}
+YAML
+printf 'on:\n  push:\n    branches: [main]\n' >"$WORKFLOW_DIR/pages.yml"
+printf "on:\n  push:\n    tags: ['v*']\n" >"$WORKFLOW_DIR/tagged.yml"
+printf 'on:\n  merge_group:\n' >"$WORKFLOW_DIR/queued.yml"
+
+CACHE_WRITERS=('writer.yml') MAIN_PUSH=('pages.yml')
+expect_assertion main-push-passes-when-registered 0 '' assert_main_push_registered
+MAIN_PUSH=()
+expect_assertion main-push-fails-on-unregistered 1 'pages.yml runs on a push to main' assert_main_push_registered
+MAIN_PUSH=('pages.yml' 'queued.yml')
+expect_assertion main-push-fails-on-stale-entry 1 "registers 'queued.yml'" assert_main_push_registered
+MAIN_PUSH=('pages.yml')
+printf 'on:\n  push:\n' >"$WORKFLOW_DIR/unfiltered.yml"
+expect_assertion main-push-fails-on-a-push-to-any-branch 1 'unfiltered.yml runs on a push to main' assert_main_push_registered
+rm "$WORKFLOW_DIR/unfiltered.yml"
+
+expect_eq hashed-files-lists-every-argument "go.work vendor/modules.txt" \
+	"$(hashed_files "$WORKFLOW_DIR/writer.yml" | tr '\n' ' ' | sed 's/ $//')"
+expect_assertion cache-writer-fails-on-unlisted-key-input 1 "does not list 'vendor/modules.txt'" \
+	assert_cache_writers_cover_keys
+# The keys can sit in a reusable workflow, which is then an input itself.
+CACHE_WRITERS=('pages.yml|writer.yml')
+expect_assertion cache-writer-reads-the-key-file 4 "writer.yml'" assert_cache_writers_cover_keys
+printf "      - 'vendor/modules.txt'\n" >"$FIXTURE_ROOT/extra-path"
+sed -i.bak "/^      - 'go.work'/r $FIXTURE_ROOT/extra-path" "$WORKFLOW_DIR/writer.yml"
+CACHE_WRITERS=('writer.yml')
+expect_assertion cache-writer-passes-when-covered 0 '' assert_cache_writers_cover_keys
+# A cache writer's push list is not a second copy of a filter.
+TWICE_WRITTEN=()
+cp "$FIXTURE_ROOT/reg-pair/push.yml" "$WORKFLOW_DIR/writer.yml"
+expect_assertion cache-writer-needs-no-twice-written-entry 0 '' assert_twice_written_registered
+
+# --- 10. the tracked workflows pass -------------------------------------------
 
 # End-to-end against the real tree, in a subshell so the fixture globals above
 # cannot leak into it. This is the same verdict `make path-filters-check` gives;

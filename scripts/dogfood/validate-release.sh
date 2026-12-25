@@ -419,9 +419,7 @@ run_status() {
 # collision is cheap to hit and expensive to discover late: the workflow
 # serializes per-ref through a concurrency group with ONE pending slot, so a
 # run dispatched into a busy group parks there — where the next push to main
-# cancels it, aborting the gate after the scale-up + deploy + e2e AGC. The
-# latest run very often *is* in flight: the gate is typically run minutes after
-# a merge, whose push-run of e2e-test.yml is still going.
+# cancels it, aborting the gate after the scale-up + deploy + e2e AGC.
 settle_e2e_lane() {
 	local workflow="${E2E_WORKFLOW:-e2e-test.yml}"
 	local timeout="${E2E_WAIT_TIMEOUT:-1800}"
