@@ -2059,6 +2059,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#non-breaking-a-runner-templates-evictionresponders-now-has-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: a runner template's evictionResponders now has limits
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#action-required-before-v200-v2-is-the-storage-version-and-stored-objects-need-rewriting" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4760,6 +4771,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#non-breaking-a-runner-templates-evictionresponders-now-has-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: a runner template's evictionResponders now has limits
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#action-required-before-v200-v2-is-the-storage-version-and-stored-objects-need-rewriting" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -6104,6 +6126,7 @@ For <strong>initial installation</strong> of the GMC, see <a href="../install/">
 <li><a href="#non-breaking-a-worker-preempted-or-evicted-before-it-started-has-its-run-cancelled-then-re-run">Non-breaking: a worker preempted or evicted before it started has its run cancelled, then re-run</a></li>
 <li><a href="#non-breaking-a-worker-that-never-started-no-longer-force-cancels-a-run-the-agc-could-not-read">Non-breaking: a worker that never started no longer force-cancels a run the AGC could not read</a></li>
 <li><a href="#non-breaking-an-abandoned-run-waits-for-a-worker-at-least-as-large-as-its-own">Non-breaking: an abandoned run waits for a worker at least as large as its own</a></li>
+<li><a href="#non-breaking-a-runner-templates-evictionresponders-now-has-limits">Non-breaking: a runner template's evictionResponders now has limits</a></li>
 <li><a href="#action-required-before-v200-v2-is-the-storage-version-and-stored-objects-need-rewriting">Action required before v2.0.0: v2 is the storage version, and stored objects need rewriting</a></li>
 <li><a href="#action-required-before-v200-a-classic-runnerset-now-runs-on-the-scale-set-protocol">Action required before v2.0.0: a Classic RunnerSet now runs on the scale-set protocol</a></li>
 <li><a href="#action-required-at-v200-remove-the-crds-conversion-webhook-before-applying-them">Action required at v2.0.0: remove the CRDs' conversion webhook before applying them</a></li>
@@ -6578,6 +6601,13 @@ On one whose workers differ, a run whose worker was the largest waits for a work
 A worker removed unschedulable while requesting the memory an out-of-memory retry raised also emits a Warning <code>RaisedMemoryUnplaced</code> Event naming the raise and <code>spec.sizing.maxRequests.memory</code>.
 A wait an older AGC parked carries no requests and is released by any placement, as before.</p>
 <p><strong>Rolling back</strong> keeps the recorded requests in the ledger and ignores them, so waits return to any-placement release.</p>
+<h3 id="non-breaking-a-runner-templates-evictionresponders-now-has-limits">Non-breaking: a runner template's evictionResponders now has limits<a class="headerlink" href="#non-breaking-a-runner-templates-evictionresponders-now-has-limits" title="Permanent link">&para;</a></h3>
+<p><strong>Who is affected:</strong> a <code>RunnerTemplate</code> or <code>ClusterRunnerTemplate</code> whose pod template sets <code>evictionResponders</code>, a Kubernetes pod field.
+Nothing to do at upgrade time.</p>
+<p><strong>What changed.</strong> The CRDs now enforce the limits Kubernetes documents for that field: at most 10 responders, each with a non-empty <code>name</code> and a <code>priority</code> from 0 to 100000.</p>
+<p><strong>What you will see.</strong> Creating a template outside those limits is refused, and the error names the field.
+A stored template outside them stays, and its other fields can still be edited.</p>
+<p><strong>Rolling back</strong> the CRDs removes the limits.</p>
 <h3 id="action-required-before-v200-v2-is-the-storage-version-and-stored-objects-need-rewriting">Action required before <code>v2.0.0</code>: <code>v2</code> is the storage version, and stored objects need rewriting<a class="headerlink" href="#action-required-before-v200-v2-is-the-storage-version-and-stored-objects-need-rewriting" title="Permanent link">&para;</a></h3>
 <p><strong>Who is affected:</strong> every cluster with the v2 CRDs installed.</p>
 <p><strong>What changed.</strong> Every <code>actions-gateway.com</code> kind now stores <code>v2</code>, the six in both charts alike.
