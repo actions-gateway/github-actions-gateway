@@ -1386,6 +1386,10 @@ verify-release: $(COSIGN) ## Verify cosign signatures for a published release: m
 verify-release-compat: $(COSIGN_COMPAT) ## Verify a published release with the cosign v2 compat verifier: make verify-release-compat VERSION=vX.Y.Z
 	@COSIGN=$(COSIGN_COMPAT) scripts/release/verify-release.sh $(VERSION)
 
+.PHONY: pre-tag-check
+pre-tag-check: ## Run the checks that bind at a stable tag, with the tag simulated: make pre-tag-check VERSION=vX.Y.Z
+	@scripts/release/check-pre-tag.sh $(VERSION)
+
 # Reads the live site, so it belongs to a release cut rather than to `make check`,
 # and it runs at step 7 after the docs republish, not at step 3 with the signature
 # check. Add ARGS=--no-stable for a backport to an older line.
