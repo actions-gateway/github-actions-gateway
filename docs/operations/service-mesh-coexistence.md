@@ -159,6 +159,7 @@ spec:
 
 A sidecar injector adds a projected ServiceAccount token to every pod it injects, and from `v2.2.0` the chart's `agc-workload-guard` policy refuses a worker pod that carries one, so an in-mesh namespace gets no worker pods.
 Set `admissionPolicy.agcWorkloadGuard.allowProjectedTokens=true` on the chart.
+The `helm upgrade` that first installs the policy [stops if it finds an injected token](upgrade.md#what-helm-upgrade-checks-before-installing-the-policy) and the value is not set.
 It applies to every gateway in the cluster and reopens a route for a compromised GMC to the token of any tenant ServiceAccount whose name ends in `-worker`; the [upgrade note](upgrade.md#action-required-if-worker-pods-are-meshed-set-allowprojectedtokens) has the detail.
 A namespace taken out of the mesh needs no change to the policy.
 

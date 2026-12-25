@@ -390,7 +390,7 @@ The AGC never adds one, but a mutating webhook can: a service-mesh sidecar injec
 In a tenant namespace where one does, the AGC's worker pods are refused after the upgrade and jobs stop being picked up; the AGC logs the refusal, which begins `a gateway AGC service account may not create a pod that projects a ServiceAccount token`.
 
 A namespace opted out of the mesh, as [Running GAG Alongside a Service Mesh](service-mesh-coexistence.md#the-one-label-answer) recommends, needs nothing.
-For a meshed tenant namespace, set the value before upgrading:
+For a meshed tenant namespace, set the value in the upgrade:
 
 ```bash
 helm upgrade actions-gateway <chart> --reuse-values \
@@ -400,13 +400,31 @@ helm upgrade actions-gateway <chart> --reuse-values \
 The setting applies to every gateway in the cluster, and it reopens a route the policy otherwise closes: a compromised GMC can then reach the token of any tenant ServiceAccount whose name ends in `-worker`.
 Check for those with the command in [the next note](#action-required-if-a-serviceaccount-of-your-own-ends-in--agc-its-pod-and-secret-writes-are-now-confined).
 
+#### What helm upgrade checks before installing the policy
+
+The `helm upgrade` that first installs `agc-workload-guard` reads the cluster and stops, changing nothing, if it finds either of these:
+
+- **A running gateway pod with a ServiceAccount token that a webhook added.** It looks at each gateway's AGC pod and worker pods.
+- **A ServiceAccount ending in `-agc` that the GMC did not create.**
+
+The error names each one.
+To upgrade anyway, set `admissionPolicy.agcWorkloadGuard.skipUpgradeCheck=true`.
+Set it too if the identity running Helm may not list ServiceAccounts, Pods and ValidatingAdmissionPolicies cluster-wide, since the upgrade then stops with a `forbidden` error.
+Once the policy is installed, later upgrades skip the check.
+
+**Check by hand if either of these applies**, because `helm upgrade` cannot stop you:
+
+- **You deploy a rendered chart, as Argo CD does.** `helm template` cannot read the cluster.
+- **Your webhook adds a token to worker pods and not to the AGC pod.** The check sees that only while a worker is running.
+
 ### Action required if a ServiceAccount of your own ends in `-agc`: its pod and Secret writes are now confined
 
 The chart's new `agc-workload-guard` policy, shipped under `admissionPolicy.enabled`, treats every ServiceAccount whose name ends in `-agc` as a gateway's AGC, in every namespace (Q1483).
 Such an account may create pods only as `<prefix>-worker` with `automountServiceAccountToken: false`, may not change a pod's spec, and may not write a `kubernetes.io/service-account-token` Secret.
 The AGCs the GMC provisions already work within those limits, so gateways need nothing.
 
-Before upgrading, list the ServiceAccounts the rule binds, and the `*-worker` ones whose pods an `*-agc` may create:
+[`helm upgrade` stops](#what-helm-upgrade-checks-before-installing-the-policy) if it finds such an account, but it does not look for the `*-worker` ones whose pods an `*-agc` may create.
+Before upgrading, list both:
 
 ```bash
 kubectl get serviceaccounts --all-namespaces --no-headers | awk '$2 ~ /-(agc|worker)$/'

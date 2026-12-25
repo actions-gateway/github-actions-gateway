@@ -263,6 +263,11 @@ admissionPolicy:
     # compromised GMC reach the token of any tenant ServiceAccount named *-worker:
     # docs/operations/service-mesh-coexistence.md.
     allowProjectedTokens: false
+    # The upgrade that first installs agc-workload-guard stops if the policy would
+    # break worker pods or a ServiceAccount already in the cluster. Set true to go
+    # ahead anyway, or if the installing identity may not list ServiceAccounts, Pods
+    # and ValidatingAdmissionPolicies cluster-wide.
+    skipUpgradeCheck: false
 
 # resources for the GMC controller-manager container. Defaults match the
 # kustbase; tune for large clusters.

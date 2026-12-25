@@ -1,0 +1,52 @@
+{{- /*
+Refuse the upgrade that first installs agc-workload-guard when the cluster already holds
+something that policy would break. Skipped once the policy exists, so it can never
+block a later upgrade. lookup reads nothing under `helm template` or a client-side
+dry run, so a rendered (Argo CD) install gets no check.
+docs/operations/upgrade.md, "What helm upgrade checks before installing the policy".
+*/ -}}
+{{- $guard := .Values.admissionPolicy.agcWorkloadGuard }}
+{{- $policyName := printf "%s-agc-workload-guard" (include "actions-gateway.namePrefix" .) }}
+{{- if and .Values.admissionPolicy.enabled .Release.IsUpgrade (not $guard.skipUpgradeCheck) (not (lookup "admissionregistration.k8s.io/v1" "ValidatingAdmissionPolicy" "" $policyName)) }}
+{{- $foreign := list }}
+{{- $gatewayNamespaces := list }}
+{{- range $sa := (lookup "v1" "ServiceAccount" "" "").items }}
+{{- if hasSuffix "-agc" $sa.metadata.name }}
+{{- if eq (dig "labels" "app.kubernetes.io/managed-by" "" $sa.metadata) "actions-gateway-gmc" }}
+{{- $gatewayNamespaces = append $gatewayNamespaces $sa.metadata.namespace }}
+{{- else }}
+{{- $foreign = append $foreign (printf "%s/%s" $sa.metadata.namespace $sa.metadata.name) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $injected := list }}
+{{- if not $guard.allowProjectedTokens }}
+{{- range $ns := uniq $gatewayNamespaces }}
+{{- range $pod := (lookup "v1" "Pod" $ns "").items }}
+{{- $live := not (has (dig "status" "phase" "" $pod) (list "Succeeded" "Failed")) }}
+{{- if and $live (eq (dig "labels" "actions-gateway/component" "" $pod.metadata) "workload") }}
+{{- range $vol := $pod.spec.volumes }}
+{{- /* The API server adds kube-api-access-*, and the GMC adds vault-token to an AGC. */ -}}
+{{- if not (or (hasPrefix "kube-api-access-" $vol.name) (eq "vault-token" $vol.name)) }}
+{{- range $src := (dig "projected" "sources" list $vol) }}
+{{- if hasKey $src "serviceAccountToken" }}
+{{- $injected = append $injected (printf "%s/%s (volume %s)" $ns $pod.metadata.name $vol.name) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $problems := list }}
+{{- if $injected }}
+{{- $problems = append $problems (printf "A webhook adds a ServiceAccount token to these gateway pods, so the policy would refuse the worker pods it adds one to, and their jobs would not start:\n\n    %s\n\nTake the namespace out of the service mesh and restart its AGC, or set admissionPolicy.agcWorkloadGuard.allowProjectedTokens=true. See docs/operations/upgrade.md, \"Action required if worker pods are meshed\", for what that setting costs." (join "\n    " (uniq $injected))) }}
+{{- end }}
+{{- if $foreign }}
+{{- $problems = append $problems (printf "These ServiceAccounts end in -agc and are not a gateway's, so the policy would refuse most pods and every token Secret they create:\n\n    %s\n\nRename each one that creates pods or token Secrets. See docs/operations/upgrade.md, \"Action required if a ServiceAccount of your own ends in -agc\"." (join "\n    " $foreign)) }}
+{{- end }}
+{{- if $problems }}
+{{- fail (printf "this upgrade installs the agc-workload-guard admission policy, which would break something in this cluster. Nothing has been changed.\n\n%s\n\nIf none of these matters, set admissionPolicy.agcWorkloadGuard.skipUpgradeCheck=true." (join "\n\n" $problems)) }}
+{{- end }}
+{{- end }}
