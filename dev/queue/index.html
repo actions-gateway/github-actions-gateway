@@ -5027,6 +5027,118 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>S</td>
 <td>An abandoned run whose capacity wait outlives its re-run is reported as expired when a restarted AGC adopts the wait more than 30 minutes …</td>
 </tr>
+<tr>
+<td><a href="Q1509/">Q1509</a></td>
+<td>EgressProxy admits a targetCPUUtilizationPercentage of 0</td>
+<td><code>bug</code></td>
+<td>🔲</td>
+<td>S</td>
+<td><code>spec.autoscaling.targetCPUUtilizationPercentage</code> on an <code>EgressProxy</code> carries a default of 60 and no bounds, so the API server admits <code>0</code> …</td>
+</tr>
+<tr>
+<td><a href="Q1512/">Q1512</a></td>
+<td>upgrade.md says kubectl delete pod skips the grace period</td>
+<td><code>docs</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>The AGC rollout guidance in <a href="../operations/upgrade/">upgrade.md</a> tells an operator not to use <code>kubectl delete pod</code> because "it sends …</td>
+</tr>
+<tr>
+<td><a href="Q1507/">Q1507</a></td>
+<td>setup-helm times out fetching get.helm.sh on the dogfood runner</td>
+<td><code>ci</code> <code>dogfood</code></td>
+<td>🔲</td>
+<td>S</td>
+<td><code>azure/setup-helm</code> failed with <code>connect ETIMEDOUT</code> to <code>get.helm.sh</code> in all three <code>integration-test (oomreporter)</code> jobs dispatched on <code>main</code> …</td>
+</tr>
+<tr>
+<td><a href="Q1504/">Q1504</a></td>
+<td>gag-migrate cross-compile first runs when a tag is pushed</td>
+<td><code>ci</code></td>
+<td>🔲</td>
+<td>S</td>
+<td><code>scripts/release/build-migrate-binaries.sh</code> builds the <code>gag-migrate</code> upgrade tool for several <code>GOOS</code>/<code>GOARCH</code> pairs, and its only caller is …</td>
+</tr>
+<tr>
+<td><a href="Q1505/">Q1505</a></td>
+<td>plan-hygiene checks out no tags, so a failed read skips a check</td>
+<td><code>ci</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>The <code>plan-hygiene</code> workflow's checkout fetches no tags, so <code>check-plan-index.sh</code> resolves the current release by asking the remote, and …</td>
+</tr>
+<tr>
+<td><a href="Q1506/">Q1506</a></td>
+<td>updatecli digest resolvers can print an empty digest at exit 0</td>
+<td><code>ci</code> <code>tests</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>Two of the scripts updatecli runs to resolve a release checksum print nothing and exit 0 when the upstream asset is renamed.</td>
+</tr>
+<tr>
+<td><a href="Q1502/">Q1502</a></td>
+<td>Token() returns a token up to the instant it expires</td>
+<td><code>bug</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>The AGC's token manager hands out its cached GitHub token until the exact expiry instant, with no margin.</td>
+</tr>
+<tr>
+<td><a href="Q1500/">Q1500</a></td>
+<td>Reconcile-path ledger writes hold a shared mutex with no deadline</td>
+<td><code>bug</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>An AGC serialises every recovery-claim write behind one mutex and every failure-ledger write behind another, across all its <code>RunnerSet</code>s …</td>
+</tr>
+<tr>
+<td><a href="Q1508/">Q1508</a></td>
+<td>oom-reporter pods have no probes and serve no metrics</td>
+<td><code>feature</code></td>
+<td>🔲</td>
+<td>M</td>
+<td>Neither oom-reporter workload has a liveness or readiness probe, and the controller serves no metrics.</td>
+</tr>
+<tr>
+<td><a href="Q1499/">Q1499</a></td>
+<td>Scale-set recovery arms each re-derive the job a lost worker held</td>
+<td><code>debt</code></td>
+<td>🔲</td>
+<td>M</td>
+<td>Each scale-set recovery arm (evicted, abandoned, orphaned, stranded, out-of-memory, unstarted) works out for itself which job a lost worker …</td>
+</tr>
+<tr>
+<td><a href="Q1503/">Q1503</a></td>
+<td>Pinned tool installs are repeated per workflow job</td>
+<td><code>ci</code> <code>debt</code></td>
+<td>🔲</td>
+<td>M</td>
+<td>Each workflow job that needs a pinned tool carries its own install step, so a new job gets the tool only if someone copies the step.</td>
+</tr>
+<tr>
+<td><a href="Q1501/">Q1501</a></td>
+<td>Coverage floors are per module, so one package can regress unseen</td>
+<td><code>tests</code></td>
+<td>🔲</td>
+<td>S</td>
+<td><code>coverage-baseline.txt</code> holds one floor per Go module, so a critical package inside a large module can lose coverage while the module's …</td>
+</tr>
+<tr>
+<td><a href="Q1510/">Q1510</a></td>
+<td>RunnerSet and EgressProxy spec lists carry no listType</td>
+<td><code>debt</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>Five list fields in the v2 API specs declare no <code>listType</code>, and one of them has no <code>MaxItems</code>.</td>
+</tr>
+<tr>
+<td><a href="Q1511/">Q1511</a></td>
+<td>GMC-managed labels are matched on the string "true"</td>
+<td><code>debt</code></td>
+<td>🔲</td>
+<td>M</td>
+<td>Three labels the project writes and selects on use the value <code>"true"</code>, which …</td>
+</tr>
 </tbody>
 </table>
 
