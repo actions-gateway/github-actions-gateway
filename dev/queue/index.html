@@ -2884,14 +2884,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 </thead>
 <tbody>
 <tr>
-<td><a href="Q1513/">Q1513</a></td>
-<td>kubeconform fails manifest-validate when a schema fetch gives up</td>
-<td><code>flake</code> <code>ci</code></td>
-<td>🔲</td>
-<td>S</td>
-<td><code>manifest-validate</code> first failed in the merge queue on 2026-12-25 because kubeconform could not download a schema for one of this repo's …</td>
-</tr>
-<tr>
 <td><a href="Q1489/">Q1489</a></td>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/dogfood/e2e-runner/Dockerfile">Move the dogfood e2e runner images to actions/runner 2.339.1</a></td>
 <td><code>dogfood</code></td>
@@ -5098,6 +5090,22 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>🔲</td>
 <td>M</td>
 <td>Three labels the project writes and selects on use the value <code>"true"</code>, which …</td>
+</tr>
+<tr>
+<td><a href="Q1515/">Q1515</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/manifest/manifest-validate.sh">manifest-validate never schema-validates the CRDs it lists</a></td>
+<td><code>ci</code> <code>tests</code></td>
+<td>🔲</td>
+<td>M</td>
+<td><code>make manifest-validate</code> passes every <code>CustomResourceDefinition</code> to kubeconform and kubeconform validates none of them.</td>
+</tr>
+<tr>
+<td><a href="Q1513/">Q1513</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/manifest/manifest-validate.sh">kubeconform fails manifest-validate when a schema fetch gives up</a></td>
+<td><code>flake</code> <code>ci</code></td>
+<td>💤</td>
+<td>S</td>
+<td><strong>Event:</strong> the <code>validate</code> job of <code>manifest-validate</code> fails on <code>main</code> with <code>failed downloading schema</code>.</td>
 </tr>
 </tbody>
 </table>

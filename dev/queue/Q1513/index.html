@@ -2780,29 +2780,30 @@
 
 
 <h1 id="kubeconform-fails-manifest-validate-when-a-schema-fetch-gives-up">kubeconform fails manifest-validate when a schema fetch gives up<a class="headerlink" href="#kubeconform-fails-manifest-validate-when-a-schema-fetch-gives-up" title="Permanent link">&para;</a></h1>
-<p><code>manifest-validate</code> first failed in the merge queue on 2026-12-25 because kubeconform could not download a schema for one of this repo's own custom resources, and the queue evicted pull request #2644 for it.
-The run is 51814597640, on merge-group candidate <code>30294b40683e819214e720b1b9cd08d9cea319c4</code>.</p>
+<p><strong>Event:</strong> the <code>validate</code> job of <code>manifest-validate</code> fails on <code>main</code> with <code>failed downloading schema</code>.
+Record which kind failed: a kind on the validator's skip list means the fix did not hold, and a native kind is the mode below that the fix leaves open.</p>
+<p><code>manifest-validate</code> failed in the merge queue on 2026-12-25 because kubeconform could not download a schema, and the queue evicted pull request #2644 for it twice (runs 51814597640 and 51822747955).
+A Dependabot pull request sharing none of that change failed the same way (run 51813533458), and so did pull request #2660 (run 51830341702).
+Of the 14 runs between 16:13 and 17:35 UTC in which the <code>validate</code> job ran at all, 3 failed and 11 passed.
+The kind that failed differs each time: <code>PriorityClassAllowlist</code>, then that and <code>PodMonitoring</code>, then cert-manager's <code>Issuer</code> twice.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>cmd/gmc/config/admission-policy/priorityclass-allowlist-guard.yaml - PriorityClassAllowlist gag-priorityclass-allowlist failed validation: failed downloading schema at https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.35.0-standalone-strict/priorityclassallowlist-actions-gateway-v2.json: ... giving up after 3 attempt(s)
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>Summary: 64 resources found in 32 files - Valid: 57, Invalid: 0, Errors: 1, Skipped: 6
 </code></pre></div>
-<p>It recurs.
-Of the 14 <code>manifest-validate</code> runs between 16:13 and 17:35 UTC that day in which the <code>validate</code> job ran at all, 3 failed this way and 11 passed.
-Pull request #2644 was evicted a second time for it (run 51822747955, candidate <code>7ba63b4d35fd591d1dbec60947b9eff4eefce4b9</code>), and a Dependabot pull request that shares none of #2644's change failed the same way (run 51813533458).
-The kind that failed differs each time: <code>PriorityClassAllowlist</code>, then that and <code>PodMonitoring</code>, then cert-manager's <code>Issuer</code>.
-Most merge-group runs skip <code>validate</code> on its path filter, so a green <code>manifest-validate</code> on another candidate is not a pass of this job.</p>
-<p>Nothing in #2644 touches the fetch.
-It leaves kubeconform at v0.6.7 and moves the pin to <code>scripts/ci/pins.env</code>, and its two failed runs restored the same schema cache (<code>kubeconform-schemas-1.35.0</code>, 106882 bytes) as a passing run on another candidate.
-Two of the three failures being #2644's is unexplained, and with 14 runs it is not evidence either way.</p>
-<p><strong>Cause unestablished.</strong> The log does not print the HTTP status of the failed download, so a rate limit, a server error and a connection failure are all open.
-Each failure is reported within a second of kubeconform starting, so its three attempts carry no backoff worth the name.
-What the log does show is the exposure: <code>scripts/manifest/manifest-validate.sh</code> passes <code>-ignore-missing-schemas</code>, so a kind with no upstream schema is skipped only when the fetch answers "not found".
-Any other answer is an error, and the gate fails.
-The upstream schema set holds no custom resources, this repo's or a third party's, so each kind of them costs one fetch whose only useful answer is a miss.
-The workflow caches downloaded schemas in <code>KUBECONFORM_CACHE</code>; whether kubeconform also caches a miss was not checked, and if it does not, these fetches repeat on every run.</p>
-<p>Two directions, neither measured.
-Skip the custom kinds by name with kubeconform's <code>-skip</code>, so no fetch is made for a schema that cannot exist.
-Or point <code>-schema-location</code> at schemas generated from the CRDs in the tree, which validates those resources where today they are skipped.
-The second is the larger change and also closes a coverage gap, so it may deserve its own row.</p>
+<p><strong>Cause, measured 2026-12-25 at 21:15 UTC with <code>curl</code> against the schema host.</strong> <code>raw.githubusercontent.com</code> answered <code>503 Backend.max_conn reached</code> for any path its edge cache did not hold, and answered from the cache for any path it did.
+A schema file that exists returned 200 once cached and 503 before.
+A file that does not exist returned 404 once the miss was cached, and 503 before: a path never requested before returned 503 eight times in eight.
+The cached answers expire in about five minutes by the response's <code>expires</code> header.</p>
+<p>That is why only kinds outside the upstream schema set failed in CI.
+The workflow restores the native schemas from an <code>actions/cache</code>, so it never asks the host for them.
+The restored cache held no answer for the other kinds, since each failed run had restored it and still made the request, and the validator passed <code>-ignore-missing-schemas</code>, which skips a kind only when the answer is 404.
+A 503 is retried three times within a second and then fails the gate.</p>
+<p><strong>Mitigation.</strong> The validator now names those kinds in <code>-skip</code> and no longer passes <code>-ignore-missing-schemas</code>, so kubeconform makes no request for them.
+A kubeconform run pointed at a schema host that refuses connections skips a listed kind and exits 0, and fails without the flag.
+A kind that is neither native nor listed now fails every time with <code>could not find schema</code>, where it used to be skipped in silence.</p>
+<p><strong>The mode this leaves open.</strong> A native schema is still fetched from the same host whenever the cache is cold: after the cache entry is evicted, after <code>MANIFEST_K8S_VERSION</code> or the cache key changes, and on any developer machine.
+During the same window a cold local run failed on <code>RuntimeClass</code>, <code>PodDisruptionBudget</code> and <code>PriorityClass</code> in turn, and passed once each had been cached.
+Vendoring the schema set, or serving it from a second host, would close that; neither has been measured.</p>
+<p>The skipped kinds are not schema-validated anywhere in this gate, <code>CustomResourceDefinition</code> included, which is <a href="../Q1515/">Q1515</a>.</p>
 
 
 
