@@ -448,11 +448,29 @@ It runs with RBAC permissions limited to its own namespace and manages the lifec
 `workflow_job` webhooks signal that work has queued, but they do not deliver the job payload or the broker session — only the broker's `GetMessage` long-poll returns a `RunnerJobRequest` that can be acquired.
 Webhooks are useful as a scaling signal (and could pre-warm goroutines in a future revision), but they cannot replace the polling loop.
 
-**Single replica, job-level HA.** The AGC runs at `replicas: 1` because the session registry and per-job RenewJob goroutines are in-memory state; two replicas would race on session creation and produce duplicate acquires.
-HA is provided by GitHub's redelivery contract: any job not acquired within the 2-minute delivery window is redelivered to another session.
-An AGC restart drops all in-flight long polls (which GitHub redelivers) and abandons all per-job RenewJob loops — any job whose renewal window lapses before the AGC recovers will be cancelled by GitHub.
-The practical blackout budget is therefore `(remaining_lock_time on each in-flight job)`, where each renewal grants ~10 minutes.
+**Single replica, job-level HA.** The AGC runs at `replicas: 1` because the listeners' state is in memory and one scale set admits one session, so a second replica would only wait.
+HA is provided by GitHub's queue: while no AGC holds the session, jobs wait in it, and the next session receives every assignment the previous one had not acknowledged.
+Running workers are separate pods and keep their jobs through an AGC restart.
 See [Appendix A](appendix-a-capacity-slos.md) for the target recovery SLO.
+
+**Two AGCs overlap on every rollout, and the code is written for it.** The Deployment uses the default `RollingUpdate` strategy, so the new pod starts while the old one still runs, and the two overlap until the old one has drained.
+No Deployment strategy rules the overlap out: `Recreate` applies to a template change only, and a drained or evicted AGC pod is replaced while it is still terminating.
+What each loop does while two processes run it:
+
+| Loop | What stops a second action |
+|---|---|
+| Job acquisition and worker provisioning | The scale set's one session. The new AGC's `CreateSession` answers 409, and it retries every 2 seconds until the old one releases the session (Q689) |
+| Eviction, preemption and drain recovery | Both AGCs see the disruption. The [recovery claim](04-operational-flows.md#detecting-a-disruption-is-not-the-same-as-claiming-it) is a compare-and-swap on a ConfigMap, so one of them re-runs the job |
+| Re-runs waiting for a run to conclude or for capacity | The failure ledger holds each wait and its budget slot; if both fire, GitHub refuses the second re-run while the first is in progress, and it stands down |
+| Worker pod reaper | A pod can only be deleted once. A pod that takes time to terminate can be deleted by both, which repeats an Event and a force-cancel but not the re-run |
+| `RunnerSet` status | The AGC waiting for the session writes none, so `Ready` does not change |
+
+`TestV2_RunnerSet_ScaleSet_RolloutOverlapActsOnce` runs two AGCs on one `RunnerSet` and holds the first, second and last rows; `TestAbandonedWait_TwoReplicasReRunOnce` holds the third.
+The 409 itself is the fake scale-set service's answer, and no run here has recorded github.com's (see [the shared scale-set name threat](05-security.md#cross-tenant-job-acquisition-via-a-shared-scale-set-name)).
+
+`Recreate` was considered and not taken.
+It would replace the overlap with a gap: no AGC from the old pod's SIGTERM until the new one has synced, up to the 60-second grace period plus a start, and no AGC at all if the new pod cannot start.
+Under `RollingUpdate` a new pod that never becomes ready leaves the old one acquiring.
 
 **Graceful shutdown.** The AGC's SIGTERM handler iterates the session registry and issues `DELETE /sessions/{id}` for each open session before exiting, so GitHub can re-queue any unacquired work immediately rather than waiting for session TTL.
 Hard crashes (SIGKILL, OOM, node failure) fall back to GitHub's natural session expiry.
@@ -659,10 +677,9 @@ Each upgrades on its own cadence.
   Idempotent is not the same as inert, though: the AGC image and the runner version are GMC-side inputs to the AGC pod template, so an upgrade that changes either re-renders every tenant's AGC and incurs the AGC blackout below fleet-wide and concurrently.
   Only a *restart* of an unchanged GMC is free — it re-renders each template identically and rolls nothing.
 * **AGC upgrade:** Rolling update of the per-tenant AGC Deployment.
-  Because the AGC is `replicas: 1`, every upgrade incurs the same blackout window described in [§2.2](#22-tier-2--actions-gateway-controller-agc) — in-flight long polls drop and GitHub redelivers within ~2 minutes, while per-job RenewJob loops resume after the new pod starts.
-  Jobs whose lock expires during the window are cancelled by GitHub.
-  Operators should schedule upgrades during low-traffic periods or accept the blackout as a known cost.
-  The SIGTERM session cleanup hook keeps the blackout bounded by the new pod's startup time rather than the full session TTL.
+  Every upgrade has a window, from the old pod releasing its sessions to the new pod opening its own, in which no job is acquired; jobs wait in GitHub's queue and running workers are unaffected.
+  The two pods [overlap](#22-tier-2--actions-gateway-controller-agc) and the new one retries every 2 seconds, so the window is that retry rather than a pod start, unless the old pod could not delete its session.
+  Operators should schedule upgrades during low-traffic periods, when the fewest jobs are waiting to start.
 * **Worker image upgrade:** Workers are versioned per `RunnerGroup` via `spec.workerImage`.
   Bumping the field rolls forward all *future* worker pods on the next job; pods already running on the old image complete their current job and exit normally.
   Roll-back is symmetrical — revert the field.
