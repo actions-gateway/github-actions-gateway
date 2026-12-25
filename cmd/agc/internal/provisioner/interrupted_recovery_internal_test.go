@@ -13,6 +13,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 )
 
 // killAtFirstGitHubCall makes p a process that dies at its first GitHub call: the call
@@ -295,6 +297,115 @@ func TestInterruptedRecovery_ItsOwnIsLeftRunning(t *testing.T) {
 	clock.advance(interruptedGrace)
 	require.Len(t, openClaims(t, p, target), 1)
 	assert.Empty(t, p.sweepInterruptedRecoveries(ctx))
+}
+
+// stopAfter is c for a process told to stop once a write to the ConfigMap named after has
+// landed: stop runs, and every later call on a cancelled context fails as a real one does.
+func stopAfter(c client.Client, after string, stop func()) client.Client {
+	landed := func(ctx context.Context, o client.Object, write func() error) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		err := write()
+		if _, ok := o.(*corev1.ConfigMap); ok && err == nil && o.GetName() == after {
+			stop()
+		}
+		return err
+	}
+	return interceptor.NewClient(c.(client.WithWatch), interceptor.Funcs{
+		Get: func(ctx context.Context, c client.WithWatch, key client.ObjectKey, o client.Object, opts ...client.GetOption) error {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			return c.Get(ctx, key, o, opts...)
+		},
+		List: func(ctx context.Context, c client.WithWatch, l client.ObjectList, opts ...client.ListOption) error {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			return c.List(ctx, l, opts...)
+		},
+		Create: func(ctx context.Context, c client.WithWatch, o client.Object, opts ...client.CreateOption) error {
+			return landed(ctx, o, func() error { return c.Create(ctx, o, opts...) })
+		},
+		Update: func(ctx context.Context, c client.WithWatch, o client.Object, opts ...client.UpdateOption) error {
+			return landed(ctx, o, func() error { return c.Update(ctx, o, opts...) })
+		},
+	})
+}
+
+// stoppableTarget resolves only on a live context, as the reconciler's target does.
+type stoppableTarget struct{ *stubTarget }
+
+func (s stoppableTarget) Resolve(ctx context.Context) (*ResolvedSpec, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return s.stubTarget.Resolve(ctx)
+}
+
+// TestInterruptedRecovery_AStopAfterTheClaimLosesNothing: the context a recovery starts on
+// is cancelled as the AGC is told to stop, which must neither fail the recovery nor end its
+// claim with nothing re-run.
+func TestInterruptedRecovery_AStopAfterTheClaimLosesNothing(t *testing.T) {
+	oom := oomKilled(scaleSetWorkerPod(scaleSetPodName("gpu", "job1"), rightSizedAnnotations("4242")), "2Gi")
+	oom.Annotations[AnnotationRunnerName], oom.Annotations[AnnotationStartedJobID] = "gpu-1", "job1"
+	waits := func() *corev1.Pod { return evicted(mintedWorker("job-a", "myorg/repo-a", "111")) }
+	claims, ledger := scaleSetRecoveryClaimsConfigMapName("gpu"), scaleSetRerunLedgerConfigMapName("gpu")
+	for _, tc := range []struct {
+		name string
+		pod  *corev1.Pod
+		// after is the ConfigMap whose write the stop follows.
+		after string
+		// started: the recovery stopped is the one its runner's start begins.
+		started bool
+		// want is the run re-run, "" where the disruption must still wait for a start.
+		want string
+	}{
+		{"killed for memory", oom, claims, false, "4242"},
+		{"about to wait for its runner's start", waits(), claims, false, ""},
+		{"its runner's start came", waits(), ledger, true, "999"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, stop := context.WithCancel(context.Background())
+			defer stop()
+			c, _, srv, target := ledgerFixture(t)
+			target.spec.MemoryRetry = throughputRetry()
+			require.NoError(t, c.Create(ctx, tc.pod))
+			clock := newTestClock()
+
+			first := ledgerProvisioner(c, srv)
+			first.now = clock.now
+			if tc.started {
+				waiting, err := first.RecoverEvictedScaleSetWorkers(ctx, target)
+				require.NoError(t, err)
+				<-waiting
+			}
+			first.Client = stopAfter(c, tc.after, stop)
+			recovered, err := first.RecoverEvictedScaleSetWorkers(ctx, stoppableTarget{target})
+			require.NoError(t, err)
+			<-recovered
+			if tc.started {
+				started, err := first.markScaleSetJobStarted(ctx, stoppableTarget{target}, startOfJobX())
+				require.NoError(t, err)
+				<-started
+			}
+			require.Error(t, ctx.Err(), "the stop must land inside the recovery")
+
+			next := ledgerProvisioner(c, srv)
+			next.now = clock.now
+			firstReconcile(t, next, target, nil)
+			clock.advance(interruptedGrace)
+			resumeAndRelease(t, next)
+			live := context.Background()
+			if tc.want == "" {
+				assert.Equal(t, []string{"gpu-job-a"}, unstartedRunners(t, live, next, target))
+				assert.Empty(t, rerunCounts(t, live, next, target))
+				return
+			}
+			assert.Equal(t, map[string]int{tc.want: 1}, rerunCounts(t, live, next, target))
+		})
+	}
 }
 
 // unresolvedTarget fails to resolve while err is set.

@@ -126,6 +126,9 @@ func setIdentity(annotations, identity map[string]string) {
 // recovers it at once where the start was handled while it was being recorded. One the
 // ledger cannot record is recovered as the job its worker was created for.
 func (p *Provisioner) awaitUnstarted(ctx context.Context, target Target, spec *ResolvedSpec, log *slog.Logger, pod *corev1.Pod, cause, ownLimit string) <-chan struct{} {
+	// The claim is held, so a stop that failed this write would skip the wait.
+	ctx, cancel := uncancelled(ctx)
+	defer cancel()
 	runner := pod.Annotations[AnnotationRunnerName]
 	now := p.nowFn().UTC()
 	u := unstartedWorker{
@@ -143,7 +146,7 @@ func (p *Provisioner) awaitUnstarted(ctx context.Context, target Target, spec *R
 	if err != nil {
 		log.Warn("could not record a disrupted worker to wait for its runner's job start; recovering it as the job it was created for",
 			"cause", cause, "runner", runner, "error", err)
-		return p.endingClaim(ctx, target, pod.Name, log, func() <-chan struct{} {
+		return p.endingClaim(ctx, target, pod.Name, log, func(ctx context.Context) <-chan struct{} {
 			return p.recoverAsCreated(ctx, target, spec, log, pod, cause, ownLimit)
 		})
 	}
@@ -188,7 +191,7 @@ func (p *Provisioner) startUnstarted(ctx context.Context, target Target, job Sca
 		return closedChan()
 	}
 	podLog := log.With("podName", u.Disruption)
-	return p.endingClaim(ctx, target, u.Disruption, podLog, func() <-chan struct{} {
+	return p.endingClaim(ctx, target, u.Disruption, podLog, func(ctx context.Context) <-chan struct{} {
 		return p.recoverStarted(ctx, target, podLog, u, job)
 	})
 }
@@ -227,7 +230,7 @@ func (p *Provisioner) expireUnstarted(ctx context.Context, target Target, runner
 		return closedChan()
 	}
 	podLog := log.With("podName", u.Disruption)
-	return p.endingClaim(ctx, target, u.Disruption, podLog, func() <-chan struct{} {
+	return p.endingClaim(ctx, target, u.Disruption, podLog, func(ctx context.Context) <-chan struct{} {
 		return p.recoverNeverStarted(ctx, target, podLog, u, runner)
 	})
 }

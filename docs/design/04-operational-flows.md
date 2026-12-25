@@ -699,6 +699,7 @@ After that a set costs nothing.
 The minute's grace is there to make that rare.
 
 **A shutdown drain would not do instead.** The run read can outlast the 30 seconds the manager gives its Runnables, and SIGKILL, an out-of-memory kill of the AGC and a lost node never reach a drain at all.
+What a graceful stop does change is that it no longer cancels a claimed recovery: the recovery runs on until the process exits, since its reads would otherwise fail and it would give the job up with the claim ended.
 
 Not covered: a worker the reaper deletes at `pendingPodDeadline` takes no claim, so an AGC that stops during its force-cancel leaves it to the orphaned-worker scan.
 How often an AGC stops inside the window has not been measured.

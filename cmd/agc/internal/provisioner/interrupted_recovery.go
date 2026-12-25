@@ -138,10 +138,14 @@ func (r *interruptedRecoveries) unwatch(set types.NamespacedName) {
 
 // endingClaim runs start, the recovery of the claimed worker podName, and drops what the
 // claim held for another process to finish it once the returned channel's recovery ends.
-func (p *Provisioner) endingClaim(ctx context.Context, target Target, podName string, log *slog.Logger, start func() <-chan struct{}) <-chan struct{} {
+// start's context is uncancelled, or an AGC told to stop would give the recovery up and end
+// the claim.
+func (p *Provisioner) endingClaim(ctx context.Context, target Target, podName string, log *slog.Logger, start func(context.Context) <-chan struct{}) <-chan struct{} {
 	key := claimKey(target.Key(), podName)
 	p.interrupted.begin(key)
-	recovered := start()
+	sctx, cancel := uncancelled(ctx)
+	defer cancel()
+	recovered := start(sctx)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -154,6 +158,14 @@ func (p *Provisioner) endingClaim(ctx context.Context, target Target, podName st
 		}
 	}()
 	return done
+}
+
+// uncancelled is ctx with its deadline and without its cancellation.
+func uncancelled(ctx context.Context) (context.Context, context.CancelFunc) {
+	if deadline, ok := ctx.Deadline(); ok {
+		return context.WithDeadline(context.WithoutCancel(ctx), deadline)
+	}
+	return context.WithCancel(context.WithoutCancel(ctx))
 }
 
 func (p *Provisioner) endRecoveryClaim(ctx context.Context, target Target, podName string) error {

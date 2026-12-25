@@ -255,7 +255,7 @@ func (p *Provisioner) recoverHeld(ctx context.Context, target Target, spec *Reso
 	if waits {
 		return p.awaitUnstarted(ctx, target, spec, podLog, d.pod, d.cause, ownLimit)
 	}
-	return p.endingClaim(ctx, target, d.pod.Name, podLog, func() <-chan struct{} {
+	return p.endingClaim(ctx, target, d.pod.Name, podLog, func(ctx context.Context) <-chan struct{} {
 		// A never-started worker has no failed job for rerun-failed-jobs to act on, so it
 		// takes the force-cancel-then-defer path, which reads its own identity.
 		if d.abandoned {
