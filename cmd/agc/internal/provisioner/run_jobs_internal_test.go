@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -20,7 +21,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
+	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 )
 
 // Two jobs of one run can share a display name, and the run's job list tells a
@@ -436,6 +440,62 @@ func TestPairing_ABatchPairsInArrivalOrder(t *testing.T) {
 		assert.Equal(t, "job-4", f["900/build"].JobID, "a failure after the one that passed is a first one")
 		assert.Equal(t, "job-2-901", f["901/build"].JobID)
 	})
+}
+
+// TestFlushPairings_HoldsTheExitForItsBudgetAtMost: a batch that is already being paired
+// is waited for, one that never ends is left behind and said so, and neither cuts short the
+// wait for the listeners.
+func TestFlushPairings_HoldsTheExitForItsBudgetAtMost(t *testing.T) {
+	for name, tc := range map[string]struct {
+		// write is how long the ledger write takes, and listeners how long they do.
+		write, listeners, want time.Duration
+		left                   bool
+	}{
+		"nothing is slow":              {},
+		"a slow write":                 {write: 5 * time.Second, want: 5 * time.Second},
+		"a write that never ends":      {write: time.Hour, want: pairingFlushBudget, left: true},
+		"listeners that outlast it":    {listeners: 40 * time.Second, want: 40 * time.Second},
+		"both, and neither waits more": {write: time.Hour, listeners: 28 * time.Second, want: 28 * time.Second, left: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				ctx := context.Background()
+				var write atomic.Int64
+				c := fake.NewClientBuilder().WithScheme(clientgoscheme.Scheme).WithInterceptorFuncs(interceptor.Funcs{
+					Update: func(ctx context.Context, c client.WithWatch, o client.Object, opts ...client.UpdateOption) error {
+						select {
+						case <-ctx.Done():
+							return ctx.Err()
+						case <-time.After(time.Duration(write.Load())):
+							return c.Update(ctx, o, opts...)
+						}
+					},
+				}).Build()
+				p, target := flakyProvisioner(c), &stubTarget{key: client.ObjectKey{Namespace: "team-a", Name: "gpu"}}
+				p.pairingDelay = defaultPairingDelay
+				var log bytes.Buffer
+				p.Log = slog.New(slog.NewTextHandler(&log, nil))
+				completeJob(ctx, t, p, target, buildJob(1), "failed")
+				_, err := p.RecordScaleSetJobCompleted(ctx, target, buildJob(2), jobResultSucceeded)
+				require.NoError(t, err)
+
+				write.Store(int64(tc.write))
+				listeners := make(chan struct{})
+				start := time.Now()
+				time.AfterFunc(tc.listeners, func() { close(listeners) })
+				<-p.FlushPairings(listeners)
+				assert.Equal(t, tc.want, time.Since(start))
+
+				// A second flush outlasts the write the first left, so nothing still logs.
+				<-p.FlushPairings(closedChan())
+				assert.Equal(t, tc.left, strings.Contains(log.String(), "exiting before every re-run's completion was paired"))
+				if !tc.left {
+					assert.Equal(t, 1.0, flaky(p, rerunTriggerOther))
+				}
+				assert.Empty(t, p.pairings.unfinished)
+			})
+		})
+	}
 }
 
 // TestAttemptJobs_WhatALaterReadCouldAnswer: GitHub unreachable or failing is worth a

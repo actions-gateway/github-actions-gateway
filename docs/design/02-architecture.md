@@ -465,6 +465,7 @@ Without the barrier the process exited out from under goroutines mid-DELETE and 
 The barrier covers both acquisition tiers, which it did not originally: scale-set listeners are held in their own map and were never in the drain, so SIGTERM cancelled their poll loops and the process exited without waiting for them.
 That tier's exit path carries more than a session DELETE: it reads the conclusions the queue is still holding (Q689) and deletes the messages those conclusions release (Q603), so skipping it left a concluded job's assignment in the queue for the next AGC to build a worker for.
 The two tiers drain concurrently, so the wait is the slower tier's rather than their sum (Q689).
+The exit then waits for the re-run pairings those conclusions started, [up to 25 seconds from the signal](04-operational-flows.md#flaky-jobs-pairing-a-failure-with-its-later-attempt-scale-set-q555); the sessions are gone by then, so the next AGC does not wait for it.
 
 **The drain is one-way, because a barrier alone is not enough (Q968).** The reconciler keeps serving queued reconciles while the manager shuts down, and every listener start path is reached from one.
 So a reconcile landing after the drain used to start a fresh listener and open a session behind it, which the drain had already finished deleting and nothing else ever would.

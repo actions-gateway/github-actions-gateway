@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	neturl "net/url"
 	"slices"
@@ -28,6 +29,9 @@ const (
 	maxPendingPairings = 1024
 	// pairingWriteBudget bounds one batch's ledger write.
 	pairingWriteBudget = 30 * time.Second
+	// pairingFlushBudget bounds how long FlushPairings holds an exit for unfinished
+	// batches. It fits in controller-runtime's 30-second graceful shutdown.
+	pairingFlushBudget = 25 * time.Second
 )
 
 // reranIn returns the attempt in which the job that ran on runner re-ran the one that
@@ -122,12 +126,18 @@ type pairingQueue struct {
 	mu      sync.Mutex
 	byRun   map[string]*pairingBatch
 	waiting int
+	// unfinished holds every batch from its first completion until its done closes.
+	unfinished map[*pairingBatch]struct{}
+	// flushing: a new batch gathers for no time.
+	flushing bool
 }
 
 // pairingBatch is the completions one job list pairs.
 type pairingBatch struct {
 	completions []*jobCompletion
-	done        chan struct{}
+	// gathered fires when the batch's wait for more completions ends.
+	gathered *time.Timer
+	done     chan struct{}
 }
 
 // queuePairing pairs c once its run's jobs are read, which it does off the caller's
@@ -146,11 +156,15 @@ func (p *Provisioner) queuePairing(ctx context.Context, c *jobCompletion) <-chan
 	run := strings.Join([]string{c.target.Key().String(), c.job.Owner, c.job.Repository, c.runID}, "/")
 	b := q.byRun[run]
 	if b == nil {
-		b = &pairingBatch{done: make(chan struct{})}
-		if q.byRun == nil {
-			q.byRun = map[string]*pairingBatch{}
+		delay := p.pairingDelay
+		if q.flushing {
+			delay = 0
 		}
-		q.byRun[run] = b
+		b = &pairingBatch{gathered: time.NewTimer(delay), done: make(chan struct{})}
+		if q.byRun == nil {
+			q.byRun, q.unfinished = map[string]*pairingBatch{}, map[*pairingBatch]struct{}{}
+		}
+		q.byRun[run], q.unfinished[b] = b, struct{}{}
 		// A listener restart must not lose the batch.
 		go p.pairBatch(context.WithoutCancel(ctx), run, b)
 	}
@@ -158,11 +172,47 @@ func (p *Provisioner) queuePairing(ctx context.Context, c *jobCompletion) <-chan
 	return b.done
 }
 
-// pairBatch pairs b's completions, in the order they arrived, after pairingDelay.
-func (p *Provisioner) pairBatch(ctx context.Context, run string, b *pairingBatch) {
-	defer close(b.done)
-	time.Sleep(p.pairingDelay)
+// FlushPairings pairs the gathering completions now, and any that still arrive as they do,
+// for a process that is exiting. completing closes once no more can arrive. The channel
+// closes after that, when every batch is paired or pairingFlushBudget has passed.
+func (p *Provisioner) FlushPairings(completing <-chan struct{}) <-chan struct{} {
 	q := &p.pairings
+	q.mu.Lock()
+	q.flushing = true
+	for _, b := range q.byRun {
+		b.gathered.Reset(0)
+	}
+	q.mu.Unlock()
+
+	done, budget := make(chan struct{}), time.After(pairingFlushBudget)
+	go func() {
+		defer close(done)
+		<-completing
+		q.mu.Lock()
+		unfinished := slices.Collect(maps.Keys(q.unfinished))
+		q.mu.Unlock()
+		for i, b := range unfinished {
+			select {
+			case <-b.done:
+			case <-budget:
+				p.logFor().Warn("exiting before every re-run's completion was paired; those left go uncounted", "runs", len(unfinished)-i)
+				return
+			}
+		}
+	}()
+	return done
+}
+
+// pairBatch pairs b's completions, in the order they arrived, once they have gathered.
+func (p *Provisioner) pairBatch(ctx context.Context, run string, b *pairingBatch) {
+	q := &p.pairings
+	defer func() {
+		q.mu.Lock()
+		delete(q.unfinished, b)
+		q.mu.Unlock()
+		close(b.done)
+	}()
+	<-b.gathered.C
 	q.mu.Lock()
 	delete(q.byRun, run)
 	q.waiting -= len(b.completions)

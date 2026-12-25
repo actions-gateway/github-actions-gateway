@@ -57,10 +57,15 @@ func (s *listenerShutdown) NeedLeaderElection() bool { return false }
 // queue is still holding, delete the messages those conclusions release,
 // and only then delete the session. A process that exits out from under them
 // strands a concluded job's assignment in the queue, and the next AGC provisions a
-// worker for a job that is over.
+// worker for a job that is over. Those conclusions can also start pairings, so the
+// channel closes once the provisioner has flushed them.
 func (r *RunnerSetReconciler) stopListeners() <-chan struct{} {
 	r.stopped.Store(true)
-	return stopScaleSetHandles(snapshotScaleSetListeners(&r.scaleSetListenersMu, r.scaleSetListeners))
+	drained := stopScaleSetHandles(snapshotScaleSetListeners(&r.scaleSetListenersMu, r.scaleSetListeners))
+	if r.Provisioner == nil {
+		return drained
+	}
+	return r.Provisioner.FlushPairings(drained)
 }
 
 // stopScaleSetHandles cancels every scale-set listener in handles concurrently and
