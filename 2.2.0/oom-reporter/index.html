@@ -3079,7 +3079,7 @@ Where the kubelet's alpha <code>QOSReserved</code> feature gate gives the pod's 
 <p>With the kernel log reader on, a kill the counters missed can also read <code>LogContainerLimit</code>, <code>LogPodsLimit</code> and so on: the limit as the kernel's own log line names it.
 A kill that ended no container, such as a build's child process, gets an <code>OOMProcessKilled</code> Event and no condition.</p>
 <h2 id="what-it-writes-on-a-pod">What it writes on a pod<a class="headerlink" href="#what-it-writes-on-a-pod" title="Permanent link">&para;</a></h2>
-<p>For example, a container that filled the memory its node's pods share got this condition (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q1475-node-fill-split.md#each-run">recorded on GKE</a>):</p>
+<p>For example, a container that filled the memory its node's pods share got this condition (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.2/docs/plan/q1475-node-fill-split.md#each-run">recorded on GKE</a>):</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">v1</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Pod</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="c1"># metadata and spec left out</span>
@@ -3110,7 +3110,7 @@ The kubelet gives a QoS class a memory limit only with its alpha <code>QOSReserv
   In recordings from GKE replayed through the reporter's rule, of eight such kills of a metrics collector, six read <code>Unknown</code>, one <code>PodsLimit</code>, and one got no answer.</li>
 <li><strong>A kill while its own agent is down.</strong> On a node filled by many small processes, the 2.1.0 chart's agent is killed before the job it would report on: in 3 of 3 such fills on GKE, both of its containers died first.
   The 2.2.0 chart runs the agent at the <code>system-node-critical</code> priority, which kept it alive through such a fill on kind; no fill has been run against it on GKE.
-  The job's kill then read <code>LogPodsLimit</code> from the kernel log reader, and with that reader off, the counters cannot place a kill made while the agent was down (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q1475-node-fill-split.md#what-else-died-and-what-the-reporter-lost">the run</a>).</li>
+  The job's kill then read <code>LogPodsLimit</code> from the kernel log reader, and with that reader off, the counters cannot place a kill made while the agent was down (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.2/docs/plan/q1475-node-fill-split.md#what-else-died-and-what-the-reporter-lost">the run</a>).</li>
 </ul>
 <h2 id="where-it-has-run">Where it has run<a class="headerlink" href="#where-it-has-run" title="Permanent link">&para;</a></h2>
 <p>Every kill it has read so far was made on purpose to test it.
@@ -3216,11 +3216,11 @@ GKE Autopilot is expected to refuse the agent's host mount.</p>
 </code></pre></div>
 </li>
 <li>
-<p>Install the 2.2.0 chart, listing the namespaces to watch, with the <code>oomreporter</code> image digest from the <a href="https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.2.0">release notes</a>:</p>
+<p>Install the 2.2.0 chart, pinned to its image's digest, listing the namespaces to watch:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>helm<span class="w"> </span>install<span class="w"> </span>oom-reporter<span class="w"> </span>oci://ghcr.io/actions-gateway/charts/oom-reporter<span class="w"> </span>--version<span class="w"> </span><span class="m">2</span>.2.0<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span>--namespace<span class="w"> </span>oom-reporter<span class="w"> </span>--rollback-on-failure<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">  </span>--set<span class="w"> </span><span class="s2">"namespaces={team-a,team-b}"</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span>--set<span class="w"> </span>image.digest<span class="o">=</span>sha256:&lt;oomreporter&gt;
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span>--set<span class="w"> </span>image.digest<span class="o">=</span>sha256:a8cf80b9ffc1b85d77150c47d25340aac8b317564e1d78979bae11f944e18b23
 </code></pre></div>
 <p>On Helm 3, write <code>--atomic</code> for <code>--rollback-on-failure</code>.
 On kind, add <code>--set agent.podsRoot=kubelet.slice/kubelet-kubepods.slice</code>, since kind's kubelet keeps its pods there rather than in <code>kubepods.slice</code>.</p>
@@ -3232,12 +3232,12 @@ On kind, add <code>--set agent.podsRoot=kubelet.slice/kubelet-kubepods.slice</co
 </code></pre></div>
 </li>
 </ol>
-<p>The <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/charts/oom-reporter/README.md">chart's README</a> covers what these steps leave out: node pools that cannot carry the controller's label, the values, and what an install that fails partway leaves behind.</p>
+<p>The <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.2/charts/oom-reporter/README.md">chart's README</a> covers what these steps leave out: node pools that cannot carry the controller's label, the values, and what an install that fails partway leaves behind.</p>
 <h2 id="where-to-read-more">Where to read more<a class="headerlink" href="#where-to-read-more" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../operations/oom-reporter/">Which memory limit killed a container</a> is the reference for running it: every reason in full, the kernel log option, and what GitHub Actions Gateway does with the answer.</li>
-<li><a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q1403-oom-kill-reporter.md">The design</a> records what it reads, who holds which grant, and each reading on kind and GKE.</li>
-<li><a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/docs/plan/q1475-node-fill-split.md">The node-fill run</a> records the GKE fills of 2026-12-13 that the page cites.</li>
+<li><a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.2/docs/plan/q1403-oom-kill-reporter.md">The design</a> records what it reads, who holds which grant, and each reading on kind and GKE.</li>
+<li><a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.2/docs/plan/q1475-node-fill-split.md">The node-fill run</a> records the GKE fills of 2026-12-13 that the page cites.</li>
 </ul>
 
 

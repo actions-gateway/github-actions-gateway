@@ -3295,8 +3295,8 @@ That:</p>
 </ul>
 <p>This composes with an <a href="../air-gapped-install/">air-gapped install</a>: the private mirror remains the back-to-source registry, and P2P keeps load off it the same way it keeps load off GHCR.</p>
 <h2 id="gags-dragonfly-node-client-recipe">GAG's Dragonfly node-client recipe<a class="headerlink" href="#gags-dragonfly-node-client-recipe" title="Permanent link">&para;</a></h2>
-<p><a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/deploy/dragonfly-node/README.md"><code>deploy/dragonfly-node/</code></a> puts a Dragonfly <code>dfdaemon</code> on each Kata node, and containerd pulls worker images through it.
-It shares the scheduler in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/deploy/dragonfly-core/README.md"><code>deploy/dragonfly-core/</code></a> with the registry mirrors' seed peer, so it needs that applied first.
+<p><a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.2/deploy/dragonfly-node/README.md"><code>deploy/dragonfly-node/</code></a> puts a Dragonfly <code>dfdaemon</code> on each Kata node, and containerd pulls worker images through it.
+It shares the scheduler in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.2/deploy/dragonfly-core/README.md"><code>deploy/dragonfly-core/</code></a> with the registry mirrors' seed peer, so it needs that applied first.
 It is validated on GKE with containerd 2.2.7 and Kata from <code>kata-deploy</code>, and the release gate's Dragonfly leg runs the e2e matrix with it installed.</p>
 <p><strong>What changes on the node:</strong></p>
 <ul>
@@ -3330,7 +3330,7 @@ It was validated once rather than on every release: one dogfood e2e run on 2026-
 <p>So DinD with this recipe gives every job a path to an unauthenticated gRPC port on its node.
 That fits the trusted-CI use DinD is already limited to, and it is one more reason never to run untrusted code there.</p>
 <h3 id="the-registry-mirrors-seed-peer">The registry mirrors' seed peer<a class="headerlink" href="#the-registry-mirrors-seed-peer" title="Permanent link">&para;</a></h3>
-<p>The <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/deploy/registry-mirror/README.md#dragonfly-back-end">registry mirrors</a> can fetch through a Dragonfly seed peer in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/v2.2.0/deploy/dragonfly-core/README.md"><code>deploy/dragonfly-core/</code></a>, and the dogfood e2e start script brings it up under <code>E2E_MIRROR_BACKEND=dragonfly</code>.
+<p>The <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.2/deploy/registry-mirror/README.md#dragonfly-back-end">registry mirrors</a> can fetch through a Dragonfly seed peer in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/release-2.2/deploy/dragonfly-core/README.md"><code>deploy/dragonfly-core/</code></a>, and the dogfood e2e start script brings it up under <code>E2E_MIRROR_BACKEND=dragonfly</code>.
 It applies the seed peer before the mirrors, because a registry container pings its upstream through the seed peer while starting and exits if it cannot.</p>
 <p><strong>A seed peer that cannot load its upstream certificate bundle forwards unverified.</strong> When dfdaemon cannot load <code>proxy.registryMirror.cert</code>, it logs an error and forwards to any upstream without verifying it; a self-signed host answered 200 through it (measured on client v1.5.7).
 Its log is the only signal, so the start script applies the mirrors only once some seed pod has logged <code>load registry cert success</code> and none has logged <code>load registry cert failed</code>.
