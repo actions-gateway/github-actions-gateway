@@ -112,6 +112,7 @@ The module is deliberately outside `go.work`; the reasoning and the wiring a new
 | [go-tidy-check.sh](go/go-tidy-check.sh) | Fail if any module's `go.mod`/`go.sum` differs from its tidy-canonical shape. Backs `make tidy-check`. A module-proxy stream error is retried, not reported as drift (Q1314). |
 | [go-tidy-check-test.sh](go/go-tidy-check-test.sh) | Unit tests for `go-tidy-check.sh`'s retry on a module-proxy stream error, against a `go` shim replaying a CI sighting (Q1314). Runs under `make scripts-test`. |
 | [go-work-tidy.sh](go/go-work-tidy.sh) | Run `go mod tidy` across every module the repo tracks: the workspace members in `go.work` order, then the modules outside `go.work` with `GOWORK=off` (Q667 — deriving the list from `go.work` alone left `tidy-check` diffing files nothing rewrote; coverage asserted by `go-work-tidy-test.sh` under `make scripts-test`). See [docs/development/go-workspaces.md](../docs/development/go-workspaces.md). |
+| [prepare-restored-cache.sh](go/prepare-restored-cache.sh) | Make a Go build cache that `actions/cache` restored safe for a CI gate: expire its test results, so every test runs, and reset Go's trim clock, so entries older than five days survive the first `go` command. Run by the Go jobs in `unit-test.yml` and `integration-test.yml`; both properties are asserted against a real aged cache by `prepare-restored-cache-test.sh` under `make scripts-test`. See [testing.md](../docs/development/testing.md#the-actions-cache-budget). |
 
 ## `e2e/` — live-cluster tiers
 

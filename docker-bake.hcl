@@ -35,7 +35,7 @@ variable "VERSION" {
   default = ""
 }
 
-// GHA_CACHE controls GitHub Actions cache export/import. Empty by default. The
+// GHA_CACHE turns on the GitHub Actions cache import. Empty by default. The
 // type=gha backend needs ACTIONS_RUNTIME_TOKEN and ACTIONS_RESULTS_URL, which
 // the runner injects into action processes only: docker/setup-buildx-action
 // v4.2.0 exports no environment of its own (measured 2026-08-18 on a hosted
@@ -46,6 +46,13 @@ variable "VERSION" {
 // v0.30.0: exit 0, no import or export vertex, no warning), so set this only
 // where the runtime is exposed.
 variable "GHA_CACHE" {
+  default = ""
+}
+
+// GHA_CACHE_WRITE adds the export to GHA_CACHE's import. CI sets it on main
+// only: an entry is readable from its own ref and from main's, so one written by
+// a merge-queue ref has no later reader and only uses up the repo's budget.
+variable "GHA_CACHE_WRITE" {
   default = ""
 }
 
@@ -74,7 +81,7 @@ target "_common" {
     VERSION  = VERSION != "" ? VERSION : GIT_SHA
   }
   cache-from = GHA_CACHE != "" ? ["type=gha,scope=images"] : []
-  cache-to   = GHA_CACHE != "" ? ["type=gha,mode=max,scope=images"] : []
+  cache-to   = GHA_CACHE != "" && GHA_CACHE_WRITE != "" ? ["type=gha,mode=max,scope=images"] : []
 }
 
 target "gmc" {

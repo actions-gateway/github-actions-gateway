@@ -115,6 +115,7 @@ jobs:
               # scripts/lib/. A change to either decides how this tier runs, so
               # it has to be able to trigger the tier that would catch it.
               - 'scripts/go/go-test-integration.sh'
+              - 'scripts/go/prepare-restored-cache.sh'
               - 'scripts/lib/**'
               - '.github/workflows/integration-test.yml'
               - 'scripts/ci/pins.env'
@@ -167,6 +168,18 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.work
+          cache: false
+      - name: restore Go build cache
+        id: go-cache
+        if: runner.environment == 'github-hosted'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/go-build
+          key: go-build-envtest-${{ matrix.module }}-${{ runner.os }}-${{ hashFiles('go.work', 'vendor/modules.txt') }}
+          # Empty on main, so a new key's entry holds one build and cannot grow.
+          restore-keys: ${{ github.ref != 'refs/heads/main' && format('go-build-envtest-{0}-{1}-', matrix.module, runner.os) || '' }}
+      - name: prepare the restored cache
+        run: scripts/go/prepare-restored-cache.sh
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         if: matrix.module == 'oomreporter'
       - name: Build setup-envtest
@@ -185,6 +198,12 @@ jobs:
       # the panic to blame whichever test held the wall.
       - name: Run ${{ matrix.module }} integration tests
         run: scripts/go/go-test-integration.sh "cmd/${MODULE}" -v -count=1 "$PACKAGES"
+      - name: save Go build cache
+        if: github.ref == 'refs/heads/main' && runner.environment == 'github-hosted' && steps.go-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/go-build
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
 
   # Aggregate required-status gate. Mark THIS job's check context
   # (`integration-test-gate`) required in the branch ruleset — never the

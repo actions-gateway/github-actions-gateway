@@ -580,6 +580,8 @@ jobs:
           # Hosted-only (empty disables): buildx's type=gha cache rides the same
           # Actions cache data plane as the actions/cache steps.
           GHA_CACHE: ${{ runner.environment == 'github-hosted' && 'true' || '' }}
+          # Main only: a queue ref's entries have no later reader.
+          GHA_CACHE_WRITE: ${{ github.ref == 'refs/heads/main' && 'true' || '' }}
         run: |
           bake_log="$(mktemp)"
           # bake-with-retry.sh wraps `docker buildx bake` in a bounded retry so a
