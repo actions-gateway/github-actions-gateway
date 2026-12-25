@@ -2798,7 +2798,7 @@ A recurrence therefore names its cause instead of reading as a wrong verdict.</p
 </ul>
 <p><strong>Not measured:</strong> what killed the builder, if that is what happened.
 The Q737 session ran one <code>make check</code> and stopped nothing; its only concurrent work in that worktree was a dogfood <code>e2e-start</code> against GKE.
-No sibling in <code>make scripts-test</code> kills a stale pid: the two <code>kill -KILL "$PPID"</code> sites (<code>release-sentinel-test.sh</code>, <code>progress-watch-test.sh</code>) fire while that parent is blocked in the stub <code>sleep</code>. Nor is it <a href="../Q991/">Q991</a>'s mechanism, suites sharing a fixed fixture path: this suite's path carries <code>$$</code>.</p>
+No sibling in <code>make scripts-test</code> kills a stale pid: the two <code>kill -KILL "$PPID"</code> sites (<code>release-sentinel-test.sh</code>, <code>progress-watch-test.sh</code>) fire while that parent is blocked in the stub <code>sleep</code>. Nor is it Q991's mechanism, suites sharing a fixed fixture path: this suite's path carries <code>$$</code>.</p>
 
 
 

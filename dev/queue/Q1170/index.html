@@ -2794,7 +2794,7 @@ Counted 2026-10-09 on <code>02fb0338b</code>, every <code>"$(builder</code> in a
 <p>Bash drops a substitution's exit status when it is an argument, so a builder that fails or is killed hands the helper an empty path, and the suite reports the checker's answer to that empty path as a wrong verdict.
 Measured 2026-10-09 on <code>02fb0338b</code> against the release-ladder suite: a SIGTERM injected into its page builder produced a FAIL blaming the checker, with no shell error line; the same injection after hoisting the builder into an assignment exited 143, which <code>run-parallel.sh</code> reports as KILLED.
 None of these six has been sighted failing this way, so this is a reporting defect rather than a flake.
-Separate from <a href="../Q991/">Q991</a>, which is suites sharing a fixed fixture path so that one run deletes another's: that fix changes where fixtures live, this one how a builder's failure is reported, and neither closes the other.</p>
+Separate from Q991, which is suites sharing a fixed fixture path so that one run deletes another's: that fix changes where fixtures live, this one how a builder's failure is reported, and neither closes the other.</p>
 <p><strong>The census is scoped to fixture builders.</strong> It matched the six helpers above by name.
 Counting any local function substituted into a continuation-line argument reaches 17 suites, but most of those helpers return a value (a field, a rendered line) rather than a fixture path, so whether an empty result there can pass as a verdict is unassessed.
 An earlier census of this row, matching only continuation lines that open with a builder-style name, found 4 suites and 35 sites; it missed every builder on the helper's own line.</p>

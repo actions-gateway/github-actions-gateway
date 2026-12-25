@@ -2859,6 +2859,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Shared helpers and Makefile wiring">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-suites-fixture-path-is-per-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A suite's fixture path is per run
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3127,6 +3144,14 @@ Six dogfood entry points had accumulated that way, four of them in the five brin
 <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/ci/check-script-modes.sh"><code>make script-modes-check</code></a> enforces both directions.
 It reads the mode from the git index rather than the worktree, which is the reading the machine that introduced the defect cannot take: a local <code>chmod +x</code> that never reached the index runs for its author and is broken for every fresh clone.
 Set the bit with <code>git update-index --chmod=+x &lt;path&gt;</code> when a <code>chmod</code> alone leaves the index behind.</p>
+<h3 id="a-suites-fixture-path-is-per-run">A suite's fixture path is per run<a class="headerlink" href="#a-suites-fixture-path-is-per-run" title="Permanent link">&para;</a></h3>
+<p>A <code>*-test.sh</code> that keeps fixtures under the gitignored <code>tmp/</code> suffixes the path with the shell's process ID:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nv">WORK</span><span class="o">=</span><span class="s2">"</span><span class="nv">$REPO_ROOT</span><span class="s2">/tmp/foo-test.</span><span class="nv">$$</span><span class="s2">"</span>
+</code></pre></div>
+<p>These suites <code>rm -rf</code> the path at startup and on exit, so two runs in one worktree sharing a name delete each other's fixtures, including a killed run's trap firing late.
+<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/ci/check-errexit-prologue.sh"><code>make errexit-prologue-check</code></a> reads each assignment line whose value starts at <code>tmp/</code>, or at a variable or command substitution followed by a path to <code>tmp/</code>.
+It fails the suite when such a line carries no PID, <code>BASHPID</code>, <code>RANDOM</code> or <code>XXXXXX</code>.
+It reads assignment lines only: a path written inline in a command, or built from a variable that already ends in <code>tmp</code>, is not seen.</p>
 <h2 id="when-not-to-write-the-script-in-shell">When not to write the script in shell<a class="headerlink" href="#when-not-to-write-the-script-in-shell" title="Permanent link">&para;</a></h2>
 <p>A script that sequences <code>kubectl</code>/<code>helm</code>/<code>gcloud</code> calls belongs here however long it gets.
 A script that parses a structured format into fields and reasons over them wants a real parser and a test suite, and belongs in <code>devtools/</code> as a Go program with a thin <code>scripts/</code> entry point.
@@ -3141,12 +3166,12 @@ Everything else is fixed to match the rules above.</p>
 The same script ending in an ordinary command is clean, and a conditional <code>exit</code> inside an <code>if</code> does not trigger it either — so most scripts here never see it, and the ones that do look identical to the ones that do not.</p>
 <p>It is a false positive: the function <em>is</em> invoked, by the <code>EXIT</code> trap.
 Keep the <code>exit</code> if the script needs a meaningful status, and disable the check where the function is defined:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1"># shellcheck disable=SC2329 # invoked by `trap cleanup EXIT`; shellcheck 0.11 misses</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="c1"># that whenever the script ends in an explicit `exit`.</span>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>cleanup<span class="o">()</span><span class="w"> </span><span class="o">{</span>
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">    </span>rm<span class="w"> </span>-rf<span class="w"> </span><span class="s2">"</span><span class="si">${</span><span class="nv">work_dir</span><span class="si">}</span><span class="s2">"</span>
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="o">}</span>
-<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="nb">trap</span><span class="w"> </span>cleanup<span class="w"> </span>EXIT
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="c1"># shellcheck disable=SC2329 # invoked by `trap cleanup EXIT`; shellcheck 0.11 misses</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="c1"># that whenever the script ends in an explicit `exit`.</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>cleanup<span class="o">()</span><span class="w"> </span><span class="o">{</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">    </span>rm<span class="w"> </span>-rf<span class="w"> </span><span class="s2">"</span><span class="si">${</span><span class="nv">work_dir</span><span class="si">}</span><span class="s2">"</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="o">}</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="nb">trap</span><span class="w"> </span>cleanup<span class="w"> </span>EXIT
 </code></pre></div>
 <p>Do not delete the trailing <code>exit</code> or restructure the cleanup to silence it — the exit status is the useful thing and the warning is the wrong one.
 Live example: <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/e2e/vap-param-informer-check.sh"><code>scripts/e2e/vap-param-informer-check.sh</code></a>.</p>

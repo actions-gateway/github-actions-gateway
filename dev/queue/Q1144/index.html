@@ -2790,7 +2790,7 @@ On macOS the kernel caches an executable's code signature per vnode, and an in-p
 Thirty rebuild-then-exec cycles in a row did not reproduce it, so that remains a hypothesis rather than the cause.</p>
 <p>Mitigation, shipped with Q574: the suite builds the parser once before its first case, so no call rewrites the binary.
 Separately, <code>assert_twice_written_agree</code> now reports a failed read as <code>could not read</code> rather than as an empty list, so a recurrence names itself instead of posing as a stale registry entry — the test harness calls assertions under <code>|| true</code>, where errexit is off and a failed parse would otherwise read as empty.</p>
-<p>Not <a href="../Q991/">Q991</a>'s mechanism as it stands: that row is suites whose <code>tmp/</code> fixture path carries no uniquifier, and this suite's fixture carries <code>.$$</code>.
+<p>Not Q991's mechanism as it stands: that row is suites whose <code>tmp/</code> fixture path carries no uniquifier, and this suite's fixture carries <code>.$$</code>.
 The adjacent hazard is real, though: <code>.build/pathfilters</code> is one fixed path every run in a worktree shares, and before the mitigation each run rewrote it.
 The failing run was the only one in the worktree at the time, so a second run rewriting the binary under it does not explain this sighting; it is recorded because a recurrence under concurrent runs would read the same way.</p>
 <p><strong>A second mode, seen once on 2026-12-13 in a pull request's local gate, which the mitigation does not reach.</strong> The <code>prpush-fails-on-pr-only</code> case failed with <code>diff: /dev/fd/63: Bad file descriptor</code>, at load averages between 70 and 97, and passed when the suite was rerun alone.
