@@ -1046,7 +1046,7 @@ It is ordered by what a reader needs first, not by what took the most work:
 |---|---|---|
 | *(one-line tagline)* | what this project is | for the reader who arrived from a search result |
 | *(danger banner)* | is anything here going to hurt me | a GFM alert, above the fold; see below |
-| **Highlights** | why upgrade | opens with the release's theme in a sentence or two, taken from the plan doc's headline; then 3–5, each linked from its bold lead |
+| **Feature highlights** | why upgrade | opens with the release's theme in a sentence or two, taken from the plan doc's headline; then 3–5 new capabilities, each linked from its bold lead. A bug fix goes in the Fixes list instead |
 | **Upgrading** | what must I do | numbered steps; say which are guarded |
 | **Deprecations** | what is going away | see below |
 | **Everything since `<prev>`** | did my bug get fixed | folded lists with counts |
