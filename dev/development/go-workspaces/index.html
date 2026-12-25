@@ -3146,7 +3146,8 @@ Scope rule and the source-tree/SBOM distinctions: <a href="../building/#what-it-
 <p>When you change any module's <code>go.mod</code> (add, upgrade, or remove a dep):</p>
 <ol>
 <li>Run <code>scripts/go/go-work-tidy.sh</code> to tidy every module.</li>
-<li>Run <code>go work sync</code> to sync the workspace build list.</li>
+<li>Run <code>go work sync</code> to sync the workspace build list.
+   It can raise a requirement in a module step 1 already tidied, leaving that module's <code>go.sum</code> short, so repeat steps 1 and 2 until step 2 changes nothing.</li>
 <li>Run <code>go work vendor</code> at the repo root to update the shared <code>vendor/</code>.</li>
 <li>Regenerate everything derived from a dependency: <code>make generate</code>, then <code>make chart-crds</code>, then <code>make api-reference</code>.</li>
 <li>Commit the <code>go.mod</code>, <code>go.sum</code>, <code>vendor/</code>, and regenerated files together in the same commit so they stay in sync.</li>
@@ -3245,8 +3246,10 @@ On <a href="https://github.com/actions-gateway/github-actions-gateway/pull/1695"
 So prefer "Approve and run" because it releases what is already queued instead of re-running the whole matrix, not because reopening fails.</p>
 <p><strong>The loop safety does not come from the trigger being suppressed, because it is not suppressed.</strong> Approving the withheld runs re-runs <code>dependabot-go-sync</code> against its own sync commit: its <code>if:</code> gates on the pull request's author, which is still <code>dependabot[bot]</code> after a <code>github-actions[bot]</code> force-push, so that guard does not stop the re-fire either.
 What bounds the chain is the approval gate itself, one per generation, so it cannot run away unattended.
-<code>make deps-sync</code> is idempotent, so a pass over an already-synced tree commits nothing and the chain stops there; a pass that finds fresh drift, because <code>main</code> moved under the branch, commits again and the next generation is withheld in its turn.
-Measured 2026-09-04 on <a href="https://github.com/actions-gateway/github-actions-gateway/pull/1821">#1821</a>: the approved sync run <code>33508119165</code> ran from 21:15:28Z to 21:16:23Z and pushed a second <code>chore(deps): sync workspace vendor + THIRD-PARTY-NOTICES</code> commit, <code>df7e39c</code>, authored 21:16:17Z, whose own 16 runs all read <code>action_required</code> at attempt 1.</p>
+A pass over an already-synced tree commits nothing and the chain stops there; a pass that finds fresh drift, because <code>main</code> moved under the branch, commits again and the next generation is withheld in its turn.
+<code>make deps-sync</code> repeats the tidy and <code>go work sync</code> pair until <code>go work sync</code> changes nothing, so the first bot commit leaves no shortfall for a second pass to commit.
+Measured 2026-09-04 on <a href="https://github.com/actions-gateway/github-actions-gateway/pull/1821">#1821</a>: the approved sync run <code>33508119165</code> ran from 21:15:28Z to 21:16:23Z and pushed a second <code>chore(deps): sync workspace vendor + THIRD-PARTY-NOTICES</code> commit, <code>df7e39c</code>, authored 21:16:17Z, whose own 16 runs all read <code>action_required</code> at attempt 1.
+That commit added 34 <code>/go.mod</code> hashes and nothing else: the shortfall a single tidy-and-sync pass left, not <code>main</code> moving.</p>
 <p>Using a stored Personal Access Token (PAT) instead of <code>GITHUB_TOKEN</code> would let the checks run without the hold, but the repo deliberately keeps no such credential, so the approval click is the accepted trade-off.
 (Fork-authored Dependabot PRs are out of scope: <code>GITHUB_TOKEN</code> can't push to a fork, and this repo's Dependabot pushes branches to the repo itself, not a fork.)</p>
 <h2 id="worktrees">Worktrees<a class="headerlink" href="#worktrees" title="Permanent link">&para;</a></h2>
