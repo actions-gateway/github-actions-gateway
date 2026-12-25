@@ -52,7 +52,7 @@ spec:
   - name: runner
     # Replace with GAG's e2e runner image (bundling dockerd, kind and the test
     # toolchain); pin by digest. `docker:28-dind` is what the spike validated.
-    image: docker:28-dind
+    image: docker:29-dind
     imagePullPolicy: IfNotPresent
     command: ["/bin/sh", "-c"]
     args:
