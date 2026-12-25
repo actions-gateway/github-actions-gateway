@@ -2903,8 +2903,8 @@ This doc is the map of those channels: what is automated, by what, and where the
 <tbody>
 <tr>
 <td>Go module deps</td>
-<td><code>*/go.mod</code>, vendored in <code>vendor/</code> + <code>tools/vendor/</code></td>
-<td><strong>Dependabot</strong> (<code>gomod</code>, weekly: one group across the workspace modules, so a shared bump opens one PR rather than one per module, and a second for <code>tools/</code>, which <a href="../go-workspaces/#why-toolsgomod-carries-a-placeholder-replace">needs a workaround</a>) → auto-repaired by <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/dependabot-go-sync.yml"><code>dependabot-go-sync.yml</code></a>, and auto-rebased when stale by <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/dependabot-rebase-stale.yml"><code>dependabot-rebase-stale.yml</code></a></td>
+<td><code>*/go.mod</code>, vendored in <code>vendor/</code>, <code>tools/vendor/</code> and <code>devtools/vendor/</code></td>
+<td><strong>Dependabot</strong> (<code>gomod</code>, weekly: one group across the workspace modules, so a shared bump opens one PR rather than one per module, and one each for <code>tools/</code> and <code>devtools/</code>, which <a href="../go-workspaces/#why-toolsgomod-carries-a-placeholder-replace">need a workaround</a>) → auto-repaired by <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/dependabot-go-sync.yml"><code>dependabot-go-sync.yml</code></a>, and auto-rebased when stale by <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/dependabot-rebase-stale.yml"><code>dependabot-rebase-stale.yml</code></a></td>
 </tr>
 <tr>
 <td>GitHub Actions (<code>uses:</code> SHAs)</td>
@@ -2915,6 +2915,11 @@ This doc is the map of those channels: what is automated, by what, and where the
 <td>Docker base images (<code>FROM</code> digests)</td>
 <td><code>Dockerfile</code> (all image stages), <code>scripts/dogfood/*/Dockerfile</code></td>
 <td><strong>Dependabot</strong> (<code>docker</code>, weekly, grouped)</td>
+</tr>
+<tr>
+<td>Manifest images under <code>deploy/</code></td>
+<td><code>image:</code> in the registry mirror, Dragonfly, Athens, actions cache, Kata runner pod, monitoring preview and dind template manifests</td>
+<td><strong>Dependabot</strong> (<code>docker</code>, weekly, one group for the dind daemon and one for the rest). It moves a <code>tag@sha256</code> pin's tag and digest together. It reads only the directories the entry lists, not their subdirectories or a kustomization's <code>resources:</code>, so a new manifest directory needs its own line. CI runs only the registry mirror's images, in the Calico e2e lane; elsewhere a green bump says at most that the YAML is valid, not that the image works</td>
 </tr>
 <tr>
 <td>Python packages (3 files)</td>
