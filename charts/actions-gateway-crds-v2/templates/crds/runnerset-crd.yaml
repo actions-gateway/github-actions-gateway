@@ -3,7 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: v0.21.0
+    controller-gen.kubebuilder.io/version: v0.23.0
     # Sourced from the controller-gen output under cmd/*/config/crd (do not
     # hand-edit). Shipped under templates/crds/ with resource-policy: keep so
     # day-2 `helm upgrade` carries CRD field changes and `helm uninstall`

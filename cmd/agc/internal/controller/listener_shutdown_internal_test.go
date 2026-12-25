@@ -57,8 +57,8 @@ func TestListenerShutdown_BlocksUntilDrainCompletes(t *testing.T) {
 
 	// The drain is in flight: Start must still be blocked.
 	select {
-	case <-startReturned:
-		t.Fatal("Start returned before the drain completed")
+	case err := <-startReturned:
+		t.Fatalf("Start returned before the drain completed (err: %v)", err)
 	case <-time.After(50 * time.Millisecond):
 	}
 

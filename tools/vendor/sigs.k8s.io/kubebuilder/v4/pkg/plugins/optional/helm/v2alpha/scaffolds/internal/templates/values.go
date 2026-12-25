@@ -114,7 +114,7 @@ manager:
 ##
 crd:
   # Install CRDs with the chart
-  enable: true
+  enabled: true
   # Keep CRDs when uninstalling
   keep: true
 
@@ -133,7 +133,7 @@ crd:
 ## Required for webhook certificates and metrics endpoint certificates.
 ##
 certManager:
-  enable: true
+  enabled: true
 
 `)
 	} else {
@@ -141,24 +141,42 @@ certManager:
 ## Required for webhook certificates and metrics endpoint certificates.
 ##
 certManager:
-  enable: false
+  enabled: false
 
 `)
 	}
 
-	// Webhook configuration
-	if f.Extraction != nil && f.Extraction.Features.HasWebhooks {
-		f.addWebhookSection(&buf)
-	}
+	// Webhook configuration (always present so templates can reference webhook.enabled)
+	f.addWebhookSection(&buf)
 
-	// Prometheus configuration (always present)
+	// Prometheus configuration (always present, enabled when the kustomize output provides a ServiceMonitor)
+	prometheusEnabled := f.Extraction != nil && f.Extraction.Features.HasPrometheus
+
 	buf.WriteString(`## Prometheus ServiceMonitor for metrics scraping.
 ## Requires prometheus-operator to be installed in the cluster.
 ##
 prometheus:
-  enable: false
+`)
+	fmt.Fprintf(&buf, "  enabled: %t\n\n", prometheusEnabled)
+	buf.WriteString(`  ## Custom ServiceMonitor labels
+  ##
+  # labels: {}
+
+  ## Custom ServiceMonitor annotations
+  ##
+  # annotations: {}
 
 `)
+
+	// NetworkPolicy configuration (always present, enabled when the kustomize output provides a NetworkPolicy)
+	networkPolicyEnabled := f.Extraction != nil && f.Extraction.Features.HasNetworkPolicy
+
+	buf.WriteString(`## Network policies for controlling traffic flow.
+## Enable to restrict ingress to the controller manager.
+##
+networkPolicy:
+`)
+	fmt.Fprintf(&buf, "  enabled: %t\n\n", networkPolicyEnabled)
 
 	return buf.String()
 }
@@ -197,6 +215,9 @@ func (f *HelmValues) addImageSection(buf *bytes.Buffer) {
 func (f *HelmValues) addDeploymentConfig(buf *bytes.Buffer) {
 	// Args
 	f.addArgsSection(buf)
+
+	// Health probe (always present; every manager exposes liveness/readiness probes)
+	f.addHealthProbeSection(buf)
 
 	// Environment variables
 	f.addEnvSection(buf)
@@ -514,7 +535,7 @@ rbac:
   helpers:
     ## Install convenience admin/editor/viewer roles for CRDs
     ##
-    enable: false
+    enabled: false
 
 `)
 }
@@ -525,10 +546,11 @@ func (f *HelmValues) addServiceAccountSection(buf *bytes.Buffer) {
 ##
 serviceAccount:
   # Install default ServiceAccount provided
-  enable: true
+  enabled: true
 
-  ## Existing ServiceAccount name (only when enable=false)
-  ## Note: When enable=true, respects nameOverride/fullnameOverride
+  ## Existing ServiceAccount name (required when enabled=false)
+  ## Set to "default" to use the namespace default ServiceAccount
+  ## Note: When enabled=true, respects nameOverride/fullnameOverride
   ##
   # name: ""
 
@@ -547,11 +569,15 @@ serviceAccount:
 func (f *HelmValues) addMetricsSection(buf *bytes.Buffer) {
 	port := 8443
 	enableMetrics := false
+	secure := true
 
 	if f.Extraction != nil {
 		enableMetrics = f.Extraction.Features.HasMetrics
 		if f.Extraction.Features.MetricsPort > 0 {
 			port = f.Extraction.Features.MetricsPort
+		}
+		if f.Extraction.Features.MetricsSecure != nil {
+			secure = *f.Extraction.Features.MetricsSecure
 		}
 	}
 
@@ -560,30 +586,49 @@ func (f *HelmValues) addMetricsSection(buf *bytes.Buffer) {
 ##
 metrics:
 `)
-	fmt.Fprintf(buf, "  enable: %t\n", enableMetrics)
+	fmt.Fprintf(buf, "  enabled: %t\n", enableMetrics)
 	buf.WriteString(`  # Metrics server port
 `)
 	fmt.Fprintf(buf, "  port: %d\n", port)
 	buf.WriteString(`  # Enable secure metrics: HTTPS with certs/auth (true) or HTTP (false).
   # Note: Metrics authn/authz needs ClusterRole access.
-  secure: true
-
 `)
+	fmt.Fprintf(buf, "  secure: %t\n\n", secure)
+}
+
+// addHealthProbeSection adds health probe configuration under the manager section
+func (f *HelmValues) addHealthProbeSection(buf *bytes.Buffer) {
+	port := 8081
+	if f.Extraction != nil && f.Extraction.Features.HealthProbePort > 0 {
+		port = f.Extraction.Features.HealthProbePort
+	}
+
+	buf.WriteString(`  ## Health probes.
+  ## The manager serves the liveness (/healthz) and readiness (/readyz) endpoints on this port.
+  ##
+  healthProbe:
+`)
+	buf.WriteString("    # Health probe server port\n")
+	fmt.Fprintf(buf, "    port: %d\n\n", port)
 }
 
 // addWebhookSection adds webhook configuration
 func (f *HelmValues) addWebhookSection(buf *bytes.Buffer) {
 	port := 9443
-	if f.Extraction != nil && f.Extraction.Features.WebhookPort > 0 {
-		port = f.Extraction.Features.WebhookPort
+	enabled := false
+	if f.Extraction != nil {
+		enabled = f.Extraction.Features.HasWebhooks
+		if f.Extraction.Features.WebhookPort > 0 {
+			port = f.Extraction.Features.WebhookPort
+		}
 	}
 
 	buf.WriteString(`## Webhook server configuration
 ##
 webhook:
-  enable: true
-  # Webhook server port
 `)
+	fmt.Fprintf(buf, "  enabled: %t\n", enabled)
+	buf.WriteString("  # Webhook server port\n")
 	fmt.Fprintf(buf, "  port: %d\n\n", port)
 }
 
