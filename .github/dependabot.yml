@@ -1,9 +1,13 @@
 version: 2
 updates:
-  # Every workspace Go module in one entry and one group, so a bump that moves a shared
+  # Every workspace Go module in one entry, so a bump that moves a shared
   # dependency opens one PR. dependabot-go-sync.yml re-syncs the whole workspace
   # on each Go PR, so per-module entries produced PRs that each rewrote every
   # module's files and stranded each other on merge.
+  #
+  # Kubernetes has its own group because k8s.io/* and controller-runtime only
+  # build together at matching minors, and controller-runtime releases later. A
+  # dependency joins the first group it matches, so `kubernetes` stays first.
   - package-ecosystem: "gomod"
     directories:
       - "/api"
@@ -19,6 +23,8 @@ updates:
     schedule:
       interval: "weekly"
     groups:
+      kubernetes:
+        patterns: ["k8s.io/*", "sigs.k8s.io/*"]
       go-deps:
         patterns: ["*"]
 
