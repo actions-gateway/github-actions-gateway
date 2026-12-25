@@ -1654,6 +1654,8 @@ Use the asynchronous mechanisms instead:
 
 - **PRs and CI** — the Auto-fix/PR-monitor path watches CI and pushes fixes on its own (see [parallel-dispatch.md § The worker contract (self-healing)](parallel-dispatch.md#the-worker-contract-self-healing)); let it.
   If you need the current state right now, take **one** non-blocking snapshot (`gh pr checks <n>` without `--watch`, `gh run view <id>`) and move on — schedule a later re-check, don't spin.
+- **One workflow run you must wait out**, such as a publish, a scan you dispatched or a release gate: launch [`scripts/agent/wait-for-run.sh <run-id>`](../../scripts/agent/wait-for-run.sh) as a background task and let its exit wake you.
+  Don't write the loop by hand: an `until` loop reads a command that fails every time as "not finished yet", and on `v2.2.0` a quoting mistake in one hid a scan that had passed four minutes in until the wait timed out an hour later.
 - **Long-running local work** — launch it as a background task (a background Bash run, or a background agent) and let the completion notification wake you, rather than blocking the foreground on it.
 
 The rule: a single point-in-time check is fine; a loop or a `--watch`/`-f` that blocks the main thread waiting for change is not.
