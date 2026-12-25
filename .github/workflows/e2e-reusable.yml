@@ -59,11 +59,9 @@ jobs:
       CERTMANAGER_VERSION: v1.20.2
       # metrics-server release applied on every e2e run (both CNIs) to back the
       # HPA specs. Keep in sync with metricsServerVersion in
-      # cmd/gmc/test/e2e/e2e_suite_test.go (the suite applies the pinned
-      # components.yaml from this tag). Used to key the image cache and pin the
-      # manifest the pre-pull step reads, so the metrics-server image kind-loaded
-      # onto the nodes matches what the suite applies — kubelet never pulls it
-      # from registry.k8s.io at test time.
+      # cmd/gmc/test/e2e/e2e_suite_test.go, which local runs install. Used to key
+      # the image cache and pin the manifest the pre-pull step fetches; the suite
+      # applies that same manifest, so its image is already on the nodes.
       METRICSSERVER_VERSION: v0.8.1
       # KIND_NODE_IMAGE is digest-pinned to the node image kind v0.32.0 ships
       # for K8s v1.35.5 so the cluster's K8s version is deterministic and the
@@ -506,8 +504,8 @@ jobs:
             /tmp/cert-manager-images
 
       - name: Cache metrics-server image
-        # Keyed on METRICSSERVER_VERSION; the cached dir holds the image tar and
-        # the image list. The `-m2` generation retires an entry whose tar name
+        # Keyed on METRICSSERVER_VERSION; the cached dir holds the image tar, the
+        # image list and the manifest the suite applies. The `-m2` generation retires an entry whose tar name
         # the script's hit predicate rejects: entries are immutable once
         # written (docs/development/testing.md § The e2e workflows: kindnet and
         # Calico).
@@ -520,11 +518,9 @@ jobs:
           key: metrics-server-images-m2-${{ env.METRICSSERVER_VERSION }}
 
       - name: Pre-pull metrics-server image
-        # The suite applies the pinned components.yaml itself
-        # (setupMetricsServer); pre-pull its image so the preload step below can
-        # kind-load it and kubelet never pulls from registry.k8s.io. Keep
-        # METRICSSERVER_VERSION in sync with metricsServerVersion in
-        # cmd/gmc/test/e2e/e2e_suite_test.go.
+        # Pre-pull the image so the preload step below can kind-load it and
+        # kubelet never pulls from registry.k8s.io, and keep the manifest for the
+        # suite to apply (E2E_METRICS_SERVER_MANIFEST).
         run: |
           scripts/fetch/prepull-manifest-images.sh metrics-server \
             "https://github.com/kubernetes-sigs/metrics-server/releases/download/${METRICSSERVER_VERSION}/components.yaml" \
@@ -678,6 +674,9 @@ jobs:
         # self-skip on kindnet, so no per-lane spec selection is needed here.
         env:
           E2E_SKIP_TEARDOWN: "true"
+          # The copy the pre-pull step fetched with retry, so the suite does not
+          # fetch it from github.com again.
+          E2E_METRICS_SERVER_MANIFEST: /tmp/metrics-server-images/manifest.yaml
         run: make e2e KIND_CLUSTER=actions-gateway-e2e
 
       - name: Mirror cache hit/miss timing, from inside the guest (Q1020)
