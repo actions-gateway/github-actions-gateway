@@ -159,6 +159,8 @@ A child that is truly absent costs one extra `get` per read.
 **What this asks of new code.**
 
 - A new GMC child of one of these kinds must carry the label, or no watch sees it.
+- A watch that must see an unlabelled object needs a cache of its own.
+  The GMC finds a leftover `gmc-tenant-secret-reader` RoleBinding to revoke this way, through a cache selecting that one name.
 - A cached `List` of these kinds returns labelled objects only, and has no fallback.
 - A new child kind belongs in `ManagedChildCacheByObject`, which also decides what the client re-reads.
 
