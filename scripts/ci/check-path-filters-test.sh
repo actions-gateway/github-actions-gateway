@@ -4,9 +4,10 @@
 # and asserts the gate catches it; fixtures rather than the tracked workflows,
 # because the tracked ones are (and must stay) correct.
 #
-# Seven groups: parse_filters, pattern_covers_dir, literal_prefix, the module,
+# Eight groups: parse_filters, pattern_covers_dir, literal_prefix, the module,
 # registry and live-path assertions, the TWICE_WRITTEN pairs in each of their
-# three shapes, the trigger-list parsers, and globstar placement. The cases
+# three shapes, the trigger-list parsers, globstar placement, and symlinked test
+# inputs. The cases
 # that matter most are the partial covers in group 2 (a false positive there
 # leaves a module ungated) and the sound `**` shapes in group 7 (a false
 # positive there fails the tracked tree, which carries '**.go').
@@ -500,7 +501,58 @@ expect_assertion globstar-fails-on-degraded 1 'does not globstar' \
 expect_assertion globstar-names-the-fix 1 "cmd/\*\*/\*\.go" \
 	assert_globstar_placement 'globstar.yml:degraded'
 
-# --- 8. the tracked workflows pass -------------------------------------------
+# --- 8. symlinked test inputs reach the filter of the tier that reads them -----
+
+# A repository of its own, since the assertion lists links with `git ls-files`.
+# `mod/both` holds a test of each tier; the vendored link must be ignored.
+LINK_ROOT="$FIXTURE_ROOT/links"
+mkdir -p "$LINK_ROOT"/{data/tree,mod/unit/testdata,mod/envtest/testdata,mod/both/testdata,vendor/dep/testdata,workflows}
+touch "$LINK_ROOT/data/tree/a.yaml" "$LINK_ROOT/data/one.json"
+printf 'package unit\n' >"$LINK_ROOT/mod/unit/a_test.go"
+printf '//go:build integration\n\npackage envtest\n' >"$LINK_ROOT/mod/envtest/a_test.go"
+cp "$LINK_ROOT/mod/unit/a_test.go" "$LINK_ROOT/mod/both/a_test.go"
+cp "$LINK_ROOT/mod/envtest/a_test.go" "$LINK_ROOT/mod/both/b_test.go"
+ln -s ../../../data/one.json "$LINK_ROOT/mod/unit/testdata/one.json"
+ln -s ../../../data/tree "$LINK_ROOT/mod/envtest/testdata/tree"
+ln -s ../../../data/tree "$LINK_ROOT/mod/both/testdata/tree"
+ln -s ../../../data/uncovered "$LINK_ROOT/vendor/dep/testdata/x"
+git -C "$LINK_ROOT" init -q
+git -C "$LINK_ROOT" add mod vendor
+
+# write_link_filters UNIT_PATTERN INTEGRATION_PATTERN — the two tiers' filters.
+write_link_filters() {
+	local tier pattern="$1"
+	for tier in unit-test integration-test; do
+		printf "jobs:\n  c:\n    steps:\n      - with:\n          filters: |\n            code:\n              - '%s'\n            other:\n              - 'data/**'\n" \
+			"$pattern" >"$LINK_ROOT/workflows/$tier.yml"
+		pattern="$2"
+	done
+}
+in_link_repo() {
+	(cd "$LINK_ROOT" && "$@")
+}
+WORKFLOW_DIR=workflows
+
+expect_eq links-list-targets "mod/both/testdata/tree=data/tree mod/envtest/testdata/tree=data/tree mod/unit/testdata/one.json=data/one.json" \
+	"$(in_link_repo testdata_links | tr '\t\n' '= ' | sed 's/ $//')"
+write_link_filters 'data/**' 'data/tree/**'
+expect_assertion links-pass-when-covered 0 '' in_link_repo assert_symlink_inputs_covered
+# `other` lists data/** in every case below, so a pattern under the wrong filter
+# must not count.
+write_link_filters 'data/tree/**' 'data/**'
+expect_assertion links-fail-on-uncovered-file 1 "- 'data/one.json'" in_link_repo assert_symlink_inputs_covered
+write_link_filters 'data/one.json' 'data/**'
+expect_assertion links-fail-on-uncovered-tree 1 "- 'data/tree/\*\*'" in_link_repo assert_symlink_inputs_covered
+# Both packages holding an integration test, and neither tier's unit filter.
+write_link_filters 'data/**' 'go.work'
+expect_assertion links-fail-per-integration-package 2 'integration-test.yml filter' in_link_repo assert_symlink_inputs_covered
+# A bare directory pattern matches none of the files under it.
+write_link_filters 'data/**' 'data/tree'
+expect_assertion links-fail-on-bare-dir-pattern 2 '' in_link_repo assert_symlink_inputs_covered
+git -C "$LINK_ROOT" rm -rq --cached mod
+expect_assertion links-fail-when-none-found 1 'no committed testdata/ symlink' in_link_repo assert_symlink_inputs_covered
+
+# --- 9. the tracked workflows pass -------------------------------------------
 
 # End-to-end against the real tree, in a subshell so the fixture globals above
 # cannot leak into it. This is the same verdict `make path-filters-check` gives;

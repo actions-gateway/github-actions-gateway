@@ -92,6 +92,9 @@ jobs:
               # dogfood overlay exercises. Without this pattern a
               # library-only change skips its own gate and reports green.
               - 'deploy/templates/**'
+              # Both suites load the chart's role-rule files through a testdata/
+              # symlink.
+              - 'charts/actions-gateway/files/**'
               # The install doc is INPUT to this tier for the same reason, one
               # page over: TestGettingStarted_Executable applies its annotated
               # blocks to a real apiserver. Absent this pattern a doc-only

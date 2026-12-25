@@ -1286,7 +1286,7 @@ Its classification rules are asserted by the package's own tests against a fixtu
 It exists because a filter that omits a directory makes its gate report green **by skipping** — the worst kind of false negative, since nothing is red and `main` ends up green on evidence it never gathered.
 That is not hypothetical: `api/` and `scaleset/` were absent from the integration, e2e, and security filters, so changes confined to either module merged without ever meeting envtest, e2e, `govulncheck`, or trivy (Q400, fixed by hand; this gate is the recurrence guard — Q429).
 
-Six assertions, cheapest first:
+Seven assertions, cheapest first:
 
 1. **Registry completeness.** Every filter in every `filters:` block is listed in the script as either `WORKSPACE_FILTERS` (must cover the whole workspace) or `NARROW_FILTERS` (scoped to one gate's inputs, with the reason inline).
    A new workflow, or a new filter in an existing one, fails until someone classifies it — so the hole cannot reopen in a new shape.
@@ -1303,10 +1303,15 @@ Six assertions, cheapest first:
 6. **Globstar placement.** Every `filters:` pattern spells `**` where picomatch still expands it.
    `cmd/**.go` reads as every Go file under `cmd/` and matches nothing, and assertion 3 passes it because the literal prefix `cmd` exists.
    Scoped to `filters:` blocks only; see below.
+7. **Symlinked test inputs.** Every committed `testdata/` symlink's target is matched by the `code` filter of each tier that runs a test in the link's package: `unit-test.yml` for untagged tests, `integration-test.yml` for `integration`-tagged ones.
+   A module's own `<module>/**` pattern matches the link and never the file behind it, so an edit confined to the target skips the test that reads it.
+   [The out-of-module test read gate](#the-out-of-module-test-read-gate) makes a symlink the only way a cached test reaches such a file, which is what makes the links a complete list.
+   Tests that find the repo root at runtime (that gate's `UNCACHED` map) are outside it.
 
 **So adding a workspace module now fails the gate instead of slipping through** — but the gate only knows about *whole-workspace* coverage.
 Judgement is still yours for the narrow filters: when you add a module, ask what each gate actually compiles, scans, or bakes, and remember the same applies to a gate that names files individually (`manifest-validate.sh`'s `standalone_manifests` — adding a path there means adding its directory to the filter).
 Wired into `make check` and CI's `path-filters` job in `unit-test.yml`, which is gated on the `workflows` filter — the one filter watching all of `.github/workflows/`, so editing any `filters:` block re-runs the gate that lints it.
+The `lint` job runs it too, because a new symlink arrives in a Go change that touches no workflow.
 Behaviour, including that each assertion fails when it should, is asserted by `scripts/ci/check-path-filters-test.sh` under `make scripts-test`.
 
 #### Where a globstar works in a filter glob
