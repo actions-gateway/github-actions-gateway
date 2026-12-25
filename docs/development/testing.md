@@ -1228,6 +1228,7 @@ The one gap it cannot close: deleting the Queue row *and* the annotation togethe
 It exists because an edit-based conflict resolution can miss a marker sitting just outside the text it replaced, and format-aware linters skip lines they don't parse; exactly that combination let a stray marker merge to `main` via PR #724 (Q379; fixed same day in PR #730).
 Wired into `make check`; CI runs the same target from its own lightweight workflow, [`.github/workflows/conflict-markers.yml`](../../.github/workflows/conflict-markers.yml), on **every** PR with no path filter — a marker can be left in any file type.
 Only exact seven-character marker lines are flagged, so Markdown setext underlines of any other length stay legal, as do mid-line mentions like the backticked examples in this paragraph; the vendored trees are excluded.
+A file list or a file the gate could not read exits 2 rather than passing as clean.
 The pattern logic and the file selection are asserted by `scripts/ci/check-conflict-markers-test.sh` under `make scripts-test`.
 When resolving conflicts by hand, `git diff --check` gives the same signal per-file before you stage.
 That signal is narrow: it proves the resolution is well-formed, not that it kept everything both sides had.
