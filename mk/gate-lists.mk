@@ -225,6 +225,7 @@ SCRIPTS_TESTS := agent/claude-go-throttle-hook-test agent/local-throttle-test \
                  release/fetch-gate-evidence-test \
                  release/render-release-body-test release/check-release-notes-test \
                  release/check-release-digests-test \
+                 release/check-pre-tag-test \
                  updatecli/latest-cluster-autoscaler-patch-test \
                  docs/check-metric-reference-test docs/check-event-runbook-test \
                  docs/check-rung-order-test \

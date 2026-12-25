@@ -825,16 +825,19 @@ It accepts the *current* release too, so a green gate is not on its own evidence
 
 The pin bump is a documentation change, so it does not disturb the freeze check above.
 
-**Run the two gates the tag arms as if it existed**, since both read the current release from the newest stable tag and pass until then:
-
-```bash
-GAG_RELEASE_TAG=vX.Y.Z make release-pins-check roadmap-check
-```
-
-A failure here fails every pull request once the tag is pushed: `v2.2.0` left three `new in 2.0` badges in `features.md` that way.
+**Then run the pre-tag check, from a checkout of the commit to be tagged:**
 
 ```bash
 git switch main && git pull --ff-only
+make pre-tag-check VERSION=vX.Y.Z
+```
+
+It covers the freeze, the vulnerability policy, the pins, the roadmap and `features.md`, and image digests left in the install commands.
+The pins and the roadmap are checked with the tag simulated, since those gates read the current release from the newest stable tag and pass until it exists.
+A failure there fails every pull request once the tag is pushed: `v2.2.0` left three `new in 2.0` badges in `features.md` that way.
+`check-gates-green.sh` is not part of it, because it exits 1 on the path-skipped gates a docs-only tip always has; read it separately.
+
+```bash
 git tag -a vX.Y.Z -m "Release vX.Y.Z"
 ```
 
@@ -1382,7 +1385,7 @@ make release-pins-check
 It resolves the newest stable `vX.Y.Z` tag and fails with the file and line of every pin that still names an older one, across the five pages that tell a reader which version to install — `README.md`, `docs/index.md`, and `docs/operations/`'s `install.md`, `upgrade.md`, and `gitops.md`.
 Bump each site it reports (charts drop the leading `v`; `gitops.md` carries the Argo `targetRevision` and both Flux forms) and re-run until it is green.
 
-**Reset the image digests in the same change.** The install commands on those pages, and on `docs/oom-reporter.md`, carry the current release's digests, and no gate reads them ([Q1354](../queue/Q1354.md)).
+**Reset the image digests in the same change.** The install commands on those pages, and on `docs/oom-reporter.md`, carry the current release's digests, and nothing checks them before `make pre-tag-check` does ([Q1354](../queue/Q1354.md)).
 A bumped version beside the old digests installs the new chart with the previous release's images, and nothing fails.
 Put each back to its placeholder, `sha256:<gmc>` and so on, and list what is left, which must be nothing:
 

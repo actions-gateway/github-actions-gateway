@@ -55,6 +55,16 @@ make release-pins-check
 
 It accepts the *current* release too, so green is not evidence the bump landed.
 Read the version it prints.
+Reset the image digests in the install commands to placeholders in the same change ([release.md § 7](../../../docs/operations/release.md#7-bump-the-pinned-release-in-the-docs)).
+
+**Then run the checks the tag binds, with the tag simulated**, from a branch at `origin/main`:
+
+```bash
+make pre-tag-check VERSION=vX.Y.Z
+```
+
+It must pass.
+The pin and roadmap gates read the newest stable tag, so on their own they pass until the tag exists and then fail every PR.
 
 Then tag, and check where the tag points before pushing:
 
@@ -138,17 +148,13 @@ make verify-published-docs VERSION=vX.Y.Z
 This reads the **live site**, which `release-pins-check` cannot: that one reads the working tree.
 Three of the four releases before 1.5.0 published the previous version's install command as their landing page, and no working-tree gate saw it.
 
-## 6. Expect `main` to go red, and clear it
+## 6. Mark the plan shipped, first thing
 
-Tagging arms two gates immediately, and they fail every PR in the repo until fixed:
+Tagging arms `plan-index-check`, which fails every PR in the repo until the release's plan row reads shipped.
+It is not a missed step: the tag is the fact and the cell is the claim, so the row cannot say so earlier.
+Any other gate that goes red on the tag is one `make pre-tag-check` should have caught, so add it there.
 
-- `release-pins-check`, unless step 3's bump already landed
-- `plan-index-check`, because the release's plan row still reads open while the tag says shipped
-
-Neither is a missed step.
-The pin gate compares against the newest stable tag, so it cannot be satisfied before that tag exists; the plan index states the rule outright, that the tag is the fact and the cell is the claim.
-
-Mark the release row shipped, naming the tag and the candidate that validated it.
+Mark the row shipped, naming the tag and the candidate that validated it, and archive the plan if no Queue row still links to it.
 
 ## 7. Hand off, and close the loop
 
