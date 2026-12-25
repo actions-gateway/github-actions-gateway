@@ -187,9 +187,15 @@ Set the bit with `git update-index --chmod=+x <path>` when a `chmod` alone leave
 
 ### A suite's fixture path is per run
 
-A `*-test.sh` that keeps fixtures under the gitignored `tmp/` suffixes the path with `.$$`, as in `WORK="$REPO_ROOT/tmp/foo-test.$$"`.
+A `*-test.sh` that keeps fixtures under the gitignored `tmp/` suffixes the path with the shell's process ID:
+
+```bash
+WORK="$REPO_ROOT/tmp/foo-test.$$"
+```
+
 These suites `rm -rf` the path at startup and on exit, so two runs in one worktree sharing a name delete each other's fixtures, including a killed run's trap firing late.
-[`make errexit-prologue-check`](../../scripts/ci/check-errexit-prologue.sh) fails a `*-test.sh` whose assignment line has a value starting at `tmp/`, or at a variable or `$(...)` followed by a path to `tmp/`, when the line carries none of `$$`, `$BASHPID`, `$RANDOM` or `XXXXXX`.
+[`make errexit-prologue-check`](../../scripts/ci/check-errexit-prologue.sh) reads each assignment line whose value starts at `tmp/`, or at a variable or command substitution followed by a path to `tmp/`.
+It fails the suite when such a line carries no PID, `BASHPID`, `RANDOM` or `XXXXXX`.
 It reads assignment lines only: a path written inline in a command, or built from a variable that already ends in `tmp`, is not seen.
 
 ## When not to write the script in shell
