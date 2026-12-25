@@ -133,13 +133,13 @@ Pick the namespaces whose pods it should watch, then:
     kubectl label node <node> node-restriction.kubernetes.io/oom-reporter=controller
     ```
 
-3. Install the 2.2.0 chart, listing the namespaces to watch, with the `oomreporter` image digest from the [release notes](https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.2.0):
+3. Install the 2.2.0 chart, pinned to its image's digest, listing the namespaces to watch:
 
     ```bash
     helm install oom-reporter oci://ghcr.io/actions-gateway/charts/oom-reporter --version 2.2.0 \
       --namespace oom-reporter --rollback-on-failure \
       --set "namespaces={team-a,team-b}" \
-      --set image.digest=sha256:<oomreporter>
+      --set image.digest=sha256:a8cf80b9ffc1b85d77150c47d25340aac8b317564e1d78979bae11f944e18b23
     ```
 
     On Helm 3, write `--atomic` for `--rollback-on-failure`.

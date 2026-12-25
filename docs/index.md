@@ -37,10 +37,10 @@ helm install gag \
   oci://ghcr.io/actions-gateway/charts/actions-gateway \
   --version 2.2.0 \
   --namespace gmc-system --create-namespace \
-  --set gmc.image.digest=sha256:<gmc> \
-  --set agc.image.digest=sha256:<agc> \
-  --set proxy.image.digest=sha256:<proxy> \
-  --set wrapper.image.digest=sha256:<wrapper>
+  --set gmc.image.digest=sha256:be8a7d210e4863f0d40e03f7677bb0107aa61c08efd5b4216bec4d38baf6b90c \
+  --set agc.image.digest=sha256:af6398422bdcee8393cddfad3125e56e24d4762e1ffb93f59048c3f7b19d5fc7 \
+  --set proxy.image.digest=sha256:1b3b9edd70634e652493edf89a23b07b29167509682bf9f21d02fc6be1f95bbf \
+  --set wrapper.image.digest=sha256:fa326780ef30cafdee2f5c14352ae88e0dfb4b71a126fc0ae413ace7758a34c0
 
 # Apply the signed, pre-rendered v2 CRDs
 kubectl apply --server-side -f \
