@@ -461,6 +461,14 @@ Cap it, because a quiet interval is evidence and not proof.
 The egress proxy is the worked example (Q386): `lingerForEndpointRemoval` in [cmd/proxy/proxy.go](../../cmd/proxy/proxy.go), ceiling `PROXY_SHUTDOWN_LINGER` (negative disables, for exactly the truncated-window case above), spent inside `PROXY_SHUTDOWN_DRAIN_TIMEOUT`.
 Worst case is `max(linger, drain)` rather than their sum, so `terminationGracePeriodSeconds` did not have to grow to accommodate it.
 
+**Arrivals only measure convergence when clients dial per request.** The apiserver pools its connections to an admission webhook, so new ones are rare however busy the webhook is, and an arrival-based linger would always exit at its floor.
+The GMC therefore lingers for a fixed 5 seconds (`webhookLinger` in [cmd/gmc/cmd/shutdown.go](../../cmd/gmc/cmd/shutdown.go)); its shutdown is otherwise idle, so the wait takes budget from nothing.
+It is a manager `Runnable` outside leader election, the group controller-runtime stops first, so reconcilers and caches keep running while it waits.
+
+**A linger must also retire pooled connections.** One still open when the listener closes fails the request sent on it, with `EOF` rather than a refusal.
+Answer with `Connection: close` while lingering, so the client redials through the Service.
+Measured on kind (Kubernetes 1.37) with 12 clients writing through GMC rollouts: no linger failed 14 of 12,923 writes over three rollouts (12 refused, 2 `EOF`), the linger alone failed 4 of 30,403 over six (all `EOF`), and the two together failed none of 45,048 over nine.
+
 **Use the native `sleep` handler if you do need `preStop`.** Our images are distroless: there is no shell and no `sleep` binary, so `exec: ["sleep", …]` fails at runtime and the pod proceeds straight to SIGTERM — reintroducing the race, but silently.
 The native handler (KEP-3960) is beta and on by default from Kubernetes 1.30, older than the project's blocking install floor.
 

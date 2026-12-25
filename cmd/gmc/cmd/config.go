@@ -257,7 +257,7 @@ func disableHTTP2(c *tls.Config) {
 
 // newWebhookServer builds the admission webhook server, wiring the
 // operator-provided certificate directory when --webhook-cert-path is set.
-func newWebhookServer(cfg *gmcFlags, tlsOpts []func(*tls.Config)) webhook.Server {
+func newWebhookServer(cfg *gmcFlags, tlsOpts []func(*tls.Config)) *lingeringWebhookServer {
 	webhookServerOptions := webhook.Options{TLSOpts: tlsOpts}
 	if len(cfg.webhookCertPath) > 0 {
 		setupLog.Info("Initializing webhook certificate watcher using provided certificates",
@@ -267,7 +267,7 @@ func newWebhookServer(cfg *gmcFlags, tlsOpts []func(*tls.Config)) webhook.Server
 		webhookServerOptions.CertName = cfg.webhookCertName
 		webhookServerOptions.KeyName = cfg.webhookCertKey
 	}
-	return webhook.NewServer(webhookServerOptions)
+	return &lingeringWebhookServer{Server: webhook.NewServer(webhookServerOptions)}
 }
 
 // newMetricsServerOptions configures the controller-runtime metrics server. When

@@ -23,6 +23,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Non-breaking: `maxEvictionRetries: 0` no longer force-cancels the run of a worker that never started](#non-breaking-maxevictionretries-0-no-longer-force-cancels-the-run-of-a-worker-that-never-started)
   - [Action required if you alert on or count exhausted retries for a set at `maxEvictionRetries: 0`: those disruptions move to the withheld counter](#action-required-if-you-alert-on-or-count-exhausted-retries-for-a-set-at-maxevictionretries-0-those-disruptions-move-to-the-withheld-counter)
   - [Action required if you run a copy of the reference PrometheusRule: re-apply it](#action-required-if-you-run-a-copy-of-the-reference-prometheusrule-re-apply-it)
+  - [Non-breaking: a GMC rollout no longer refuses admission requests](#non-breaking-a-gmc-rollout-no-longer-refuses-admission-requests)
   - [Action required if worker pods are meshed: set allowProjectedTokens](#action-required-if-worker-pods-are-meshed-set-allowprojectedtokens)
   - [Action required if a ServiceAccount of your own ends in -agc: its pod and Secret writes are now confined](#action-required-if-a-serviceaccount-of-your-own-ends-in--agc-its-pod-and-secret-writes-are-now-confined)
   - [Non-breaking: egress proxy pods no longer hold a ServiceAccount token, so every pool rolls once](#non-breaking-egress-proxy-pods-no-longer-hold-a-serviceaccount-token-so-every-pool-rolls-once)
@@ -382,6 +383,17 @@ The others are `ActionsGatewayRetryCauseMisclassified`, `ActionsGatewayScaleSetP
 **What to do.** Re-apply the file, or carry the new expressions into your copy.
 Until then those alerts keep missing a first event.
 [Alerting](observability-alerting.md) explains the longer expression, when it can fire once after a scrape gap of more than an hour, and the 7d1h of retention `ActionsGatewayRetryCauseMisclassified` needs.
+
+### Non-breaking: a GMC rollout no longer refuses admission requests
+
+**Who is affected:** every install, during a GMC rollout or a drain of a node that runs a GMC pod.
+
+**What changed.** A terminating GMC pod used to stop serving admission within milliseconds, while the cluster could still send requests to it.
+A create or update of an `actions-gateway.com` object could then fail with `failed calling webhook` and `connection refused` or `EOF`.
+The pod now keeps serving for 5 seconds after it is told to stop, and its `terminationGracePeriodSeconds` goes from 10 to 20 to make room.
+
+**What you will see.** Each GMC pod takes about 5 seconds longer to terminate.
+The upgrade that brings this change still terminates pods of the old version, so a write during that one rollout can still fail; retry it.
 
 ### Action required if worker pods are meshed: set allowProjectedTokens
 
@@ -2692,7 +2704,8 @@ The outgoing leader releases its lease on shutdown, so leadership transfers in s
 In-flight reconciliations are idempotent — the new leader re-derives state and converges without producing duplicate resources.
 
 The active replica releases its leader lease on graceful shutdown (`--leader-elect-release-on-cancel`, on by default), so during a rollout the standby takes over within one retry period (~2s) instead of waiting out the full lease (~15s).
-This is why the Deployment's short `terminationGracePeriodSeconds: 10` introduces no reconcile gap.
+A terminating replica first keeps serving admission requests for 5 seconds, and a terminating leader keeps reconciling for the same 5 seconds, so neither gap widens.
+The GMC bounds its whole shutdown at 15 seconds, inside the Deployment's `terminationGracePeriodSeconds: 20`.
 If you run on a slow or heavily loaded API server and see spurious leader-lease losses (the GMC restarting with "failed to renew lease"), widen the timing with the tunables below rather than disabling leader election:
 
 | Flag | Default | Purpose |

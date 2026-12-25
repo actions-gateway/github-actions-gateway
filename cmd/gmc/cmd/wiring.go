@@ -10,6 +10,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/utils/ptr"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/healthz"
@@ -62,6 +63,7 @@ func newManager(cfg *gmcFlags, rc *resolvedConfig, metricsOpts metricsserver.Opt
 		// waiting out LeaseDuration. Safe because main() exits immediately after
 		// mgr.Start returns, with no post-stop cleanup that could race the release.
 		LeaderElectionReleaseOnCancel: cfg.leaderElectReleaseOnCancel,
+		GracefulShutdownTimeout:       ptr.To(gracefulShutdownTimeout),
 	})
 }
 
@@ -282,10 +284,10 @@ func runnerTemplateValidator(rc *resolvedConfig) *webhookv2.RunnerTemplateCustom
 	}
 }
 
-// registerWebhooks registers the GMC's admission webhooks. The
-// caller gates this on ENABLE_WEBHOOKS != "false". It returns an error instead of
+// registerWebhooks registers the GMC's admission webhooks and their shutdown linger.
+// The caller gates this on ENABLE_WEBHOOKS != "false". It returns an error instead of
 // exiting so the flow stays test-reachable and main owns the single exit.
-func registerWebhooks(mgr ctrl.Manager, rc *resolvedConfig) error {
+func registerWebhooks(mgr ctrl.Manager, rc *resolvedConfig, server *lingeringWebhookServer) error {
 	// v2 M2: reserved-pod-field validating webhooks for the RunnerTemplate data
 	// kinds. The namespaced kind's podTemplate.spec.priorityClassName is gated
 	// against the same platform PriorityClass allowlist as priorityTiers.
@@ -314,6 +316,9 @@ func registerWebhooks(mgr ctrl.Manager, rc *resolvedConfig) error {
 	// PriorityClass allowlist.
 	if err := webhookv2.SetupRunnerSetWebhookWithManager(mgr, rc.priorityClassAllowlist, rc.egressDestinationAllowlist); err != nil {
 		return fmt.Errorf("create RunnerSet webhook: %w", err)
+	}
+	if err := mgr.Add(newWebhookLinger(server)); err != nil {
+		return fmt.Errorf("add webhook shutdown linger: %w", err)
 	}
 	return nil
 }
