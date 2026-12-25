@@ -229,7 +229,7 @@ func (r *ActionsGatewayV2Reconciler) applyOrPruneAGCAutoscaler(ctx context.Conte
 		if err := unstructured.SetNestedMap(obj.Object, spec, "spec"); err != nil {
 			return err
 		}
-		return controllerutil.SetControllerReference(ag, obj, r.Scheme)
+		return setControllerOwner(ag, obj, r.Scheme)
 	})
 	if err != nil {
 		if meta.IsNoMatchError(err) {

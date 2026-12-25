@@ -68,8 +68,8 @@ func gmcServiceAccountConfig() *rest.Config {
 	return cfg
 }
 
-// startGMCAsServiceAccount runs the gateway reconciler and the tenant Secret
-// access reconciler as the GMC ServiceAccount, with the production Secret
+// startGMCAsServiceAccount runs the gateway, EgressProxy and tenant Secret
+// access reconcilers as the GMC ServiceAccount, with the production Secret
 // cache bypass and the default 10h resync, so a gateway reacts to a Secret change
 // within a test's window only through the per-namespace Secret watch.
 func startGMCAsServiceAccount(t *testing.T, tweaks ...func(*controller.ActionsGatewayV2Reconciler)) {
@@ -114,6 +114,15 @@ func startGMCAsServiceAccount(t *testing.T, tweaks ...func(*controller.ActionsGa
 		tweak(ag)
 	}
 	require.NoError(t, ag.SetupWithManager(mgr))
+	require.NoError(t, (&controller.EgressProxyReconciler{
+		Client:          mgr.GetClient(),
+		APIReader:       mgr.GetAPIReader(),
+		Scheme:          mgr.GetScheme(),
+		IPCache:         &controller.IPRangeCache{},
+		ProxyImage:      "proxy:test",
+		EgressAllowlist: egressTestAllowlist,
+		Recorder:        mgr.GetEventRecorder("egressproxy-controller"),
+	}).SetupWithManager(mgr))
 
 	go func() { _ = mgr.Start(mgrCtx) }()
 }

@@ -43,6 +43,8 @@ func assertOwnerRefContract(t *testing.T, c client.Client, cases []ownerRefCase)
 			if tc.expectOwner {
 				require.Len(t, tc.into.GetOwnerReferences(), 1, "%s must stamp a controller owner reference", tc.name)
 				assert.True(t, *tc.into.GetOwnerReferences()[0].Controller)
+				assert.False(t, *tc.into.GetOwnerReferences()[0].BlockOwnerDeletion,
+					"%s must not block owner deletion: OwnerReferencesPermissionEnforcement refuses it", tc.name)
 			} else {
 				assert.Empty(t, tc.into.GetOwnerReferences(),
 					"%s must stay un-owned: a namespaced ActionsGateway cannot own a cluster-scoped child, so reconcileDelete reclaims it (Q394)", tc.name)
