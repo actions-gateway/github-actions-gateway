@@ -44,7 +44,9 @@ for name in $TRIVY_IMAGES; do
 	# completed, so a retry is cheap. The CI trivy matrix this script mirrors
 	# gets the same second attempt, spelled as a step because a `uses:` step
 	# cannot be wrapped in a shell loop.
-	RETRY_ATTEMPTS=3 "$REPO_ROOT/scripts/fetch/retry.sh" \
+	# This attempt is a whole image build, Go compile included, so it gets far
+	# longer than retry.sh's default: a killed compile layer is not cached.
+	RETRY_ATTEMPT_TIMEOUT="${RETRY_ATTEMPT_TIMEOUT:-3600}" RETRY_ATTEMPTS=3 "$REPO_ROOT/scripts/fetch/retry.sh" \
 		docker buildx build --load -t "local/$name:trivy" --target "$name" -f Dockerfile .
 	echo "==> trivy image local/$name:trivy (exit-code $code)"
 	ignore=()

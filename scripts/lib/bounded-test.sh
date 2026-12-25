@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/lib/bounded.sh, and for scripts/fetch/retry.sh applying
-# it to each attempt. Runs under `make check` (via `make scripts-test`).
+# Unit tests for scripts/lib/bounded.sh, for scripts/fetch/retry.sh applying it
+# to each attempt, and for the one caller that raises that bound. Runs under `make check` (via `make scripts-test`).
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -58,6 +58,7 @@ mkdir "$WORK/bin"
 printf '#!/usr/bin/env bash\necho stubbed >>"%s"\n' "$WORK/sleeps" >"$WORK/bin/sleep"
 chmod +x "$WORK/bin/sleep"
 (
+	# shellcheck disable=SC2030 # the stub is meant to end with the subshell
 	PATH="$WORK/bin:$PATH"
 	hash -r
 	run_bounded 30 bash -c 'command -p sleep 1'
@@ -94,6 +95,19 @@ RETRY_ATTEMPTS=2 RETRY_DELAY=0 RETRY_ATTEMPT_TIMEOUT=1 \
 	"$REPO_ROOT/scripts/fetch/retry.sh" "$WORK/hang" "$WORK/child" >"$WORK/retry.log" 2>&1 || rc=$?
 expect 'retry.sh exits 1 when every attempt hangs' 1 "$rc"
 expect 'retry.sh bounds each attempt and reaches the retry' 2 "$(grep -c 'timed out after 1s' "$WORK/retry.log" || true)"
+
+# --- security/trivy-scan.sh --------------------------------------------------
+#
+# Its retried command is an image build, which retry.sh's default would kill.
+mkdir "$WORK/scan"
+# shellcheck disable=SC2016 # expanded by the stub, not here
+printf '#!/usr/bin/env bash\necho "${RETRY_ATTEMPT_TIMEOUT:-unset}" >>"%s"\n' "$WORK/limits" >"$WORK/scan/docker"
+printf '#!/usr/bin/env bash\n' >"$WORK/scan/trivy"
+chmod +x "$WORK/scan/docker" "$WORK/scan/trivy"
+# shellcheck disable=SC2031 # the outer PATH is the one wanted
+env -u RETRY_ATTEMPT_TIMEOUT PATH="$WORK/scan:$PATH" TRIVY_IMAGES=gmc \
+	"$REPO_ROOT/scripts/security/trivy-scan.sh" >"$WORK/scan.log" 2>&1
+expect "trivy-scan.sh gives its image build an hour" 3600 "$(cat "$WORK/limits" 2>/dev/null || echo none)"
 
 if ((fails > 0)); then
 	echo "bounded-test: ${fails} assertion(s) failed" >&2
