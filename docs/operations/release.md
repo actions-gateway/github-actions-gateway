@@ -825,6 +825,14 @@ It accepts the *current* release too, so a green gate is not on its own evidence
 
 The pin bump is a documentation change, so it does not disturb the freeze check above.
 
+**Run the two gates the tag arms as if it existed**, since both read the current release from the newest stable tag and pass until then:
+
+```bash
+GAG_RELEASE_TAG=vX.Y.Z make release-pins-check roadmap-check
+```
+
+A failure here fails every pull request once the tag is pushed: `v2.2.0` left three `new in 2.0` badges in `features.md` that way.
+
 ```bash
 git switch main && git pull --ff-only
 git tag -a vX.Y.Z -m "Release vX.Y.Z"
