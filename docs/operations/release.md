@@ -190,6 +190,7 @@ In 1.5 the answers arrived after `rc.1` had been cut, published and validated, a
     That one blocks the tag.
 
     An `UNMEASURED` line is neither: `gh` could not read that gate's runs or jobs, so nothing is known about it.
+    On the `gates:` line it means the branch ruleset gave no list of required checks, so no gate was checked at all.
     Re-run the check once `gh` can, and do not tag on it.
     When nothing is red or skipped, the script exits 2 for it rather than 1.
 

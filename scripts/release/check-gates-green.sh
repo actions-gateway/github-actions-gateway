@@ -5,7 +5,8 @@
 #
 # Exit 0 when every required gate ran in full and succeeded for the commit, 1 when
 # one failed, is missing, or path-skipped its heavy job, 2 on a usage error or when
-# a gate could not be read. A gate that is not green outranks an unread one.
+# the ruleset or a gate could not be read. A gate that is not green outranks an
+# unread one.
 #
 # It asks by commit across every lane, never by branch, and reads job
 # conclusions, not the run's: a gate passes when some lane succeeded in full on
@@ -18,11 +19,6 @@
 # the run, never dropped.
 set -euo pipefail
 shopt -s inherit_errexit
-
-# Used only when the ruleset cannot be read (no permission, or offline). Kept
-# deliberately short: it is a degraded mode that says so, not a second source of
-# truth to maintain alongside the ruleset.
-FALLBACK_WORKFLOWS=(unit-test.yml integration-test.yml security-scan.yml e2e-test.yml e2e-calico.yml)
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # shellcheck source=scripts/lib/common.sh
@@ -38,21 +34,22 @@ usage() {
 }
 
 # required_contexts — the required status check contexts across every ruleset that
-# targets the default branch. Prints one per line; empty output means the rulesets
-# could not be read, which callers treat as "fall back", never as "none required".
+# targets the default branch, one per line. Returns 1, printing nothing, when a
+# ruleset could not be read or none names a check: with no list there is no verdict.
 #
 # Output counts only when `gh` succeeds, because a failed `gh api` prints the error
 # body to stdout even under --jq (gh 2.103.3). One unread ruleset voids the list: a
 # partial one would drop gates silently.
 required_contexts() {
 	local ids id out contexts=""
-	ids="$(gh api 'repos/{owner}/{repo}/rulesets' --jq '.[].id' 2>/dev/null)" || return 0
+	ids="$(gh api 'repos/{owner}/{repo}/rulesets' --jq '.[].id' 2>/dev/null)" || return 1
 	for id in $ids; do
 		out="$(gh api "repos/{owner}/{repo}/rulesets/${id}" \
 			--jq '.rules[]? | select(.type == "required_status_checks")
-			      | .parameters.required_status_checks[].context' 2>/dev/null)" || return 0
+			      | .parameters.required_status_checks[].context' 2>/dev/null)" || return 1
 		[[ -z "$out" ]] || contexts+="${out}"$'\n'
 	done
+	[[ -n "$contexts" ]] || return 1
 	printf '%s' "$contexts" | sort -u
 }
 
@@ -114,32 +111,30 @@ if ! sha="$(git rev-parse --verify --quiet "${ref}^{commit}")"; then
 fi
 short="${sha:0:9}"
 
-contexts="$(required_contexts)"
-workflows=()
-unmapped=()
-if [[ -n "$contexts" ]]; then
-	while IFS= read -r ctx; do
-		[[ -n "$ctx" ]] || continue
-		wf="$(workflow_for "$ctx")"
-		if [[ -n "$wf" ]]; then
-			workflows+=("$wf")
-		else
-			unmapped+=("$ctx")
-		fi
-	done <<<"$contexts"
-	source_note="${#workflows[@]} required check(s) from the branch ruleset"
-else
-	workflows=("${FALLBACK_WORKFLOWS[@]}")
-	source_note="${#workflows[@]} fallback workflow(s) — the ruleset could not be read, so this list may under-cover"
+echo "check-gates-green: ${short} (${ref})"
+
+if ! contexts="$(required_contexts)"; then
+	echo "  gates: UNMEASURED — no required checks could be read from the branch ruleset"
+	echo "check-gates-green: no gate was checked on ${short}. Re-run this once gh can read the ruleset." >&2
+	exit 2
 fi
 
-echo "check-gates-green: ${short} (${ref})"
-echo "  gates: ${source_note}"
+workflows=()
+unmapped=()
+while IFS= read -r ctx; do
+	wf="$(workflow_for "$ctx")"
+	if [[ -n "$wf" ]]; then
+		workflows+=("$wf")
+	else
+		unmapped+=("$ctx")
+	fi
+done <<<"$contexts"
+echo "  gates: ${#workflows[@]} required check(s) from the branch ruleset"
 
 failed=0
 skipped=0
 unmeasured=0
-for wf in "${workflows[@]}"; do
+for wf in ${workflows[@]+"${workflows[@]}"}; do
 	if ! runs="$(gh run list --workflow="$wf" --commit "$sha" -L 20 \
 		--json event,status,conclusion,databaseId 2>/dev/null)"; then
 		printf '  %-22s UNMEASURED — gh run list failed\n' "$wf"

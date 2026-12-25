@@ -201,14 +201,22 @@ verdict "a commit whose gates ran in full passes" 0 "all 2 gate(s) ran and passe
 
 answer rulesets "$ERROR_BODY" 1
 expect "a ruleset error body is not read as contexts" "" "$(stubbed required_contexts)"
+# Every lane answers in full here, so only the ruleset read can decide the verdict.
 answer jobs-8 "$run_full"
-verdict "an unreadable ruleset list falls back" 0 "the ruleset could not be read"
+verdict "an unreadable ruleset list is unmeasured" 2 "UNMEASURED — no required checks"
+answer rulesets '[]'
+verdict "a repository with no ruleset is unmeasured" 2 "UNMEASURED — no required checks"
 
 healthy
 answer ruleset-2 "$ERROR_BODY" 1
 expect "one unread ruleset voids the list" "" "$(stubbed required_contexts)"
 answer ruleset-2 "" 1
 expect "one bodiless ruleset failure voids the list" "" "$(stubbed required_contexts)"
+answer jobs-8 "$run_full"
+verdict "one unread ruleset is unmeasured" 2 "UNMEASURED — no required checks"
+answer ruleset-1 '{"rules":[{"type":"deletion"}]}'
+answer ruleset-2 '{"rules":[{"type":"deletion"}]}'
+verdict "rulesets requiring no check are unmeasured" 2 "UNMEASURED — no required checks"
 
 healthy
 answer runs "" 1

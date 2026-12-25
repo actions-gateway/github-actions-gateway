@@ -47,6 +47,7 @@ A `NOT GREEN` line is the different answer: a lane failed, or none reported at a
 That one blocks the tag.
 
 An `UNMEASURED` line, from this check or the next, means `gh` could not read the answer (exit 2 when nothing is red or skipped).
+On the `gates:` line it means the ruleset gave no list of required checks, so no gate was checked.
 Re-run the check; never tag on it.
 
 Then the [vulnerability policy](../../../docs/operations/release.md#the-vulnerability-policy), against the same SHA:
