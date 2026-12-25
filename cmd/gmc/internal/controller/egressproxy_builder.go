@@ -477,17 +477,24 @@ func buildEgressProxyHPA(ep *gmcv2.EgressProxy) *autoscalingv2.HorizontalPodAuto
 	}
 }
 
-// buildEgressProxyPDB builds the PodDisruptionBudget that keeps at least one proxy
-// replica available across voluntary disruptions. Mirrors v1's buildPDB, keyed on
-// the EgressProxy identity selector.
-func buildEgressProxyPDB(ep *gmcv2.EgressProxy) *policyv1.PodDisruptionBudget {
-	return &policyv1.PodDisruptionBudget{
+// buildEgressProxyPDB builds the PodDisruptionBudget for a pool of replicas pods. Two or
+// more keep one available. A lone replica may be evicted, since minAvailable 1 would
+// allow it no disruption and hang every drain of its node. maxUnavailable does not suit
+// the larger pool: it counts Pending replicas as unavailable, so a pool scaled past its
+// nodes would refuse every eviction.
+func buildEgressProxyPDB(ep *gmcv2.EgressProxy, replicas int32) *policyv1.PodDisruptionBudget {
+	pdb := &policyv1.PodDisruptionBudget{
 		ObjectMeta: metav1.ObjectMeta{Name: proxyResourceName(ep), Namespace: ep.Namespace, Labels: egressProxyLabels(ep)},
 		Spec: policyv1.PodDisruptionBudgetSpec{
-			MinAvailable: ptr(intstr.FromInt32(1)),
-			Selector:     &metav1.LabelSelector{MatchLabels: egressProxyPodSelector(ep)},
+			Selector: &metav1.LabelSelector{MatchLabels: egressProxyPodSelector(ep)},
 		},
 	}
+	if replicas > 1 {
+		pdb.Spec.MinAvailable = ptr(intstr.FromInt32(1))
+	} else {
+		pdb.Spec.MaxUnavailable = ptr(intstr.FromInt32(1))
+	}
+	return pdb
 }
 
 // buildEgressProxyNetworkPolicy builds the egress-lockdown NetworkPolicy for an

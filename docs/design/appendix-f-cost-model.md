@@ -219,7 +219,7 @@ They are small relative to worker pod costs for active tenants.
 The proxy pool's `minReplicas` is the primary fixed overhead.
 Set it as low as your availability requirements permit:
 
-- `minReplicas: 1` — single point of failure during updates, but minimizes idle cost.
+- `minReplicas: 1` — single point of failure: egress stops while its node is drained, but minimizes idle cost.
 - `minReplicas: 2` — survives one proxy pod restart without dropped connections (recommended default).
 - Higher values — warranted only for tenants with very high sustained job concurrency (hundreds of simultaneous connections).
 

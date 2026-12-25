@@ -40,6 +40,35 @@ var _ = Describe("E2E_GMC_HPA_PDB", Ordered, Serial, func() {
 	SetDefaultEventuallyTimeout(5 * time.Minute)
 	SetDefaultEventuallyPollingInterval(2 * time.Second)
 
+	setFloor := func(n int) {
+		GinkgoHelper()
+		_, err := utils.Run(exec.Command("kubectl", "patch", "egressproxies.actions-gateway.com", tenant.EgressProxyName(),
+			"-n", tenantNS, "--type=merge", "-p", fmt.Sprintf(`{"spec":{"minReplicas":%d}}`, n)))
+		Expect(err).NotTo(HaveOccurred())
+	}
+	waitForPDB := func(jsonpath, want string) {
+		GinkgoHelper()
+		Eventually(func(g Gomega) {
+			out, err := utils.Run(exec.Command("kubectl", "get", "pdb", proxyName, "-n", tenantNS, "-o", "jsonpath="+jsonpath))
+			g.Expect(err).NotTo(HaveOccurred())
+			g.Expect(out).To(Equal(want), "PDB %s", jsonpath)
+		}, 5*time.Minute, 2*time.Second).Should(Succeed())
+	}
+	proxyPodNames := func() string {
+		GinkgoHelper()
+		out, err := utils.Run(exec.Command("kubectl", "get", "pods", "-n", tenantNS, "-l", tenant.ProxyPodSelector(),
+			"--field-selector=status.phase=Running", "-o", "jsonpath={.items[*].metadata.name}"))
+		Expect(err).NotTo(HaveOccurred())
+		return out
+	}
+	evict := func(pod string) (string, error) {
+		cmd := exec.Command("kubectl", "create", "--raw",
+			fmt.Sprintf("/api/v1/namespaces/%s/pods/%s/eviction", tenantNS, pod), "-f", "-")
+		cmd.Stdin = strings.NewReader(fmt.Sprintf(
+			`{"apiVersion":"policy/v1","kind":"Eviction","metadata":{"name":"%s","namespace":"%s"}}`, pod, tenantNS))
+		return utils.Run(cmd)
+	}
+
 	It("E2E_GMC_HPAExists: HPA is present and references the proxy deployment", func() {
 		By("checking HPA target reference")
 		cmd := exec.Command("kubectl", "get", "hpa", proxyName,
@@ -49,6 +78,14 @@ var _ = Describe("E2E_GMC_HPA_PDB", Ordered, Serial, func() {
 		out, err := utils.Run(cmd)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(out).To(Equal(proxyName))
+	})
+
+	// Runs while the pool still has its one-replica floor.
+	It("E2E_GMC_PDBAdmitsEvictionOfALoneProxy: a one-replica pool does not block a drain", func() {
+		waitForPDB("{.spec.maxUnavailable}/{.status.currentHealthy}/{.status.disruptionsAllowed}", "1/1/1")
+		out, err := evict(strings.TrimSpace(proxyPodNames()))
+		Expect(err).NotTo(HaveOccurred(), "evicting the only proxy should be admitted: %s", out)
+		utils.WaitForDeploymentReady(tenantNS, proxyName, 3*time.Minute)
 	})
 
 	// The floor is driven through the EgressProxy CR, never by patching the HPA's
@@ -127,49 +164,23 @@ var _ = Describe("E2E_GMC_HPA_PDB", Ordered, Serial, func() {
 		}, 15*time.Second, 2*time.Second).Should(Succeed())
 	})
 
-	It("E2E_GMC_PDBPreventsEvictionBelowMinAvailable: PDB blocks eviction when at minimum",
+	It("E2E_GMC_PDBPreventsEvictionBelowMinAvailable: PDB refuses to evict the last ready proxy of a pool of two",
 		Label("multi-node"), func() {
-			By("waiting for proxy deployment to stabilize before eviction")
-			utils.WaitForDeploymentReady(tenantNS, proxyName, 2*time.Minute)
+			By("holding the pool at two ready proxies")
+			setFloor(2)
+			DeferCleanup(setFloor, 1)
+			waitForPDB("{.spec.minAvailable}/{.status.currentHealthy}/{.status.disruptionsAllowed}", "1/2/1")
 
-			// The preceding spec's DeferCleanup patches the EgressProxy's minReplicas back to
-			// 1, and the HPA's scale-down from 2 runs asynchronously. Between reading a pod
-			// name and evicting it the ReplicaSet controller may terminate that pod, which
-			// surfaces as NotFound instead of the PDB's 429. WaitForDeploymentReady does not
-			// close the race (it checks readyReplicas != 0 only), so the {fetch pod name,
-			// attempt eviction} pair is retried until it lands on the PDB rejection or a
-			// successful eviction.
-			By("evicting a proxy pod and asserting PDB outcome (retries on transient NotFound)")
-			var evictionSucceeded bool
-			Eventually(func(g Gomega) {
-				podName := getPodName(tenantNS, tenant.ProxyPodSelector())
-				g.Expect(podName).NotTo(BeEmpty(), "no proxy pod found yet")
+			// The API server spends the budget as it admits the first eviction, so the
+			// second is refused whether or not a replacement pod is already starting.
+			pods := strings.Fields(proxyPodNames())
+			Expect(len(pods)).To(BeNumerically(">=", 2))
+			out, err := evict(pods[0])
+			Expect(err).NotTo(HaveOccurred(), "the first eviction should be admitted: %s", out)
+			out, err = evict(pods[1])
+			Expect(err).To(HaveOccurred(), "the second eviction should be refused")
+			Expect(out).To(ContainSubstring("TooManyRequests"))
 
-				evictJSON := fmt.Sprintf(`{"apiVersion":"policy/v1","kind":"Eviction","metadata":{"name":"%s","namespace":"%s"}}`,
-					podName, tenantNS)
-				cmd := exec.Command("kubectl", "create", "--raw",
-					fmt.Sprintf("/api/v1/namespaces/%s/pods/%s/eviction", tenantNS, podName),
-					"-f", "-",
-				)
-				cmd.Stdin = strings.NewReader(evictJSON)
-				out, err := utils.Run(cmd)
-				if err == nil {
-					// Eviction succeeded — acceptable when an extra replica
-					// still satisfied minAvailable=1. Recovery is verified
-					// after the Eventually loop exits.
-					evictionSucceeded = true
-					return
-				}
-				// Anything other than TooManyRequests is treated as transient
-				// (NotFound from a Terminating pod, occasional 5xx, etc.) and
-				// retried until the deployment settles.
-				g.Expect(out).To(ContainSubstring("TooManyRequests"),
-					"expected PDB to reject eviction with 429 TooManyRequests, got transient error: %s", out)
-			}, 2*time.Minute, 1*time.Second).Should(Succeed())
-
-			if evictionSucceeded {
-				By("eviction succeeded — verify deployment recovered")
-				utils.WaitForDeploymentReady(tenantNS, proxyName, 3*time.Minute)
-			}
+			utils.WaitForDeploymentReady(tenantNS, proxyName, 3*time.Minute)
 		})
 })

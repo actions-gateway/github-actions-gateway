@@ -88,7 +88,7 @@ It does **not** hold `resourcequotas`/`limitranges` write verbs: the namespace `
   The stamping mechanism described here is unchanged.)
 * **Proxy Deployer:** Creates and manages a proxy `Deployment` and `ClusterIP` `Service` within the tenant namespace, along with a `HorizontalPodAutoscaler` that scales the proxy pool based on CPU utilization.
   Proxy pods are given explicit `resources.requests` and `resources.limits` so the HPA can compute CPU utilization percentages.
-  `podAntiAffinity` rules spread replicas across nodes and a `PodDisruptionBudget` ensures at least one proxy pod survives node drains.
+  `podAntiAffinity` rules spread replicas across nodes and a `PodDisruptionBudget` ensures at least one proxy pod of a pool of two or more survives node drains.
   The AGC Deployment and all worker pod templates are injected with `HTTP_PROXY`, `HTTPS_PROXY`, and `NO_PROXY` environment variables — `NO_PROXY` includes `svc.cluster.local`, `localhost`, and `127.0.0.1`, and — on the AGC, which dials the API server by ClusterIP — `kubernetes.default.svc` plus this cluster's API server ClusterIP, read from `KUBERNETES_SERVICE_HOST` rather than assumed from a Service CIDR (Q465), so that Kubernetes API calls are never routed through the egress proxy.
   The proxy's TLS cert is a GMC-issued self-signed leaf stored in the `<proxy>-proxy-tls` Secret; the Proxy Deployer projects the cert into the AGC pod (cert only, via `Items: [tls.crt]`) and, via the `PROXY_TLS_SECRET_NAME` env on the AGC, instructs the AGC's pod provisioner to project the same cert into every worker pod at `/etc/actions-gateway/proxy-ca/tls.crt`.
   The private key (`tls.key`) is never projected outside the proxy pod itself.
@@ -508,6 +508,8 @@ All outbound GitHub traffic from both the AGC and worker pods routes through thi
   The v2 upgrade path is a custom `active_connections` metric exposed via prometheus-adapter; CPU is chosen for v1 because it requires no metrics-server extension.
   On the v2 API the managed HPA is also replaceable outright: `EgressProxy.spec.managedAutoscaling: false` makes the GMC provision no HPA at all, so an operator can attach KEDA, VPA, or a custom HPA to the proxy Deployment instead (Q173; see [Appendix H §H.4](appendix-h-v2-api-decomposition.md#h4-spec-sketches)).
 * **Fault tolerance:** `podAntiAffinity` rules distribute replicas across nodes, and a `PodDisruptionBudget` with `minAvailable: 1` ensures at least one proxy pod remains healthy during node drains or rolling updates.
+  A pool running one replica gets `maxUnavailable: 1` instead, because `minAvailable: 1` would allow it no eviction and hang every drain of its node.
+  Larger pools do not use `maxUnavailable`: it counts `Pending` replicas as unavailable, so a pool scaled past its node count would refuse every eviction.
 * **Graceful shutdown:** SIGTERM is not a signal that traffic has stopped arriving — marking the pod terminating, removing it from EndpointSlices, and each kube-proxy applying that removal are independent control loops.
   Shutdown therefore clears two distinct hazards, both inside one budget.
   First it fails `/readyz`, then deliberately holds the `CONNECT` listener **open** for a bounded *linger*, so connections still being steered here by an unconverged dataplane are served rather than refused (Q386).

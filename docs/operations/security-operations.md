@@ -552,6 +552,7 @@ Run GAG on three node pools, so a worker never shares a node with anything in th
 The controllers are the pods a tenant can least afford to lose.
 Each tenant runs one AGC pod: the GMC builds its Deployment with `replicas: 1` and no PodDisruptionBudget, so while it is evicted, no new job starts for that tenant.
 The egress proxy defaults to `minReplicas: 2` behind a PodDisruptionBudget of `minAvailable: 1`, and every replica it loses narrows the tenant's only path to GitHub.
+A pool running one replica has no such protection: its budget lets that replica be evicted, so [draining its node cuts the tenant's egress](troubleshooting.md#node-drain-and-a-one-replica-proxy-pool) until a replacement is ready.
 
 Separate pools also take worker preemption off the table.
 The scheduler preempts only on a node where the pending pod could run once its victims are gone ([Kubernetes: preemption](https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/#preemption)).
