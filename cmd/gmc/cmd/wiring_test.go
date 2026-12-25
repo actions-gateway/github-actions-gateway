@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"flag"
 	"testing"
 	"time"
 
@@ -144,5 +145,43 @@ func TestSetupHealthChecks_OnlyLivenessFollowsTheLoops(t *testing.T) {
 	}
 	if err := m.readyz["readyz"](nil); err != nil {
 		t.Errorf("readiness must not follow the loops: %v", err)
+	}
+}
+
+func TestLoopLivenessCheck_OffOnlyOnFalse(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		args     []string
+		wantFail bool
+	}{
+		{name: "default", wantFail: true},
+		{name: "true", args: []string{"--loop-liveness-check=true"}, wantFail: true},
+		{name: "false", args: []string{"--loop-liveness-check=false"}, wantFail: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fs := flag.NewFlagSet("gmc", flag.ContinueOnError)
+			cfg := addFlags(fs)
+			if err := fs.Parse(tc.args); err != nil {
+				t.Fatal(err)
+			}
+			live := newLivenessMonitor(cfg.loopLivenessCheck)
+			now := time.Unix(1_000_000, 0)
+			if live != nil {
+				live.Now = func() time.Time { return now }
+			}
+			m := &probeManager{healthz: map[string]healthz.Checker{}, readyz: map[string]healthz.Checker{}}
+			if err := setupHealthChecks(m, false, live); err != nil {
+				t.Fatal(err)
+			}
+
+			beat := live.Register("loop", heartbeat.DefaultBound)
+			now = now.Add(2 * heartbeat.DefaultBound)
+			if registered := beat != nil; registered != tc.wantFail {
+				t.Errorf("loop registered = %v, want %v", registered, tc.wantFail)
+			}
+			if failed := m.healthz["loops"](nil) != nil; failed != tc.wantFail {
+				t.Errorf("liveness failed on an overdue loop = %v, want %v", failed, tc.wantFail)
+			}
+		})
 	}
 }

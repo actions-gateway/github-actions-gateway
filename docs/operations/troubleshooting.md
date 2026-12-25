@@ -1437,7 +1437,7 @@ Raise the idle timeout above ~60s so healthy long polls are not severed mid-hold
 The log of the container that was restarted carries `liveness check failed: a long-lived loop has stopped making progress`, with the loop and how long it is overdue in the `loops` field.
 
 **What happened.** One of the process's loops went 15 minutes past the time it was next due to move, so `/healthz` failed and the kubelet restarted the container.
-The 15 minutes is not configurable.
+The 15 minutes is not configurable; the check itself [can be turned off](#turn-the-liveness-check-off).
 
 | Loop named in the log | Binary | What stopped while it was stuck |
 |---|---|---|
@@ -1467,6 +1467,23 @@ kubectl logs -n <namespace> deploy/<gateway>-agc --previous | grep 'liveness che
 
 **Resolution.** The restart is the remedy, and the loop starts again with the new container.
 A loop that sticks again is a bug: report it with the `--previous` log and the loop's name.
+
+### Turn the liveness check off
+
+Do this only if the check restarts a controller that was working: the restarts repeat, and before each one the loop named in the log was still doing its job.
+
+```sh
+helm upgrade gag oci://ghcr.io/actions-gateway/charts/actions-gateway \
+  --version <installed-chart-version> --namespace gmc-system --reset-then-reuse-values \
+  --set loopLivenessCheck=false
+```
+
+One value covers the GMC and every AGC it manages.
+Changing it rolls the GMC and then every AGC, so each gateway stops acquiring jobs for the length of its AGC's restart; worker pods keep running.
+Each process logs `loop liveness check is off` when it starts.
+
+With the check off, `/healthz` passes for as long as the process answers HTTP, so a loop that does stick stays stuck until you restart the pod.
+Report the misfire, and set the value back to `true` once you run a release that fixes it.
 
 ---
 

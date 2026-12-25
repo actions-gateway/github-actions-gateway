@@ -47,6 +47,10 @@ type agcConfig struct {
 	// gate's namespace-ResourceQuota rung. On by default.
 	QuotaAdmission string
 
+	// LoopLivenessCheck (AGC_LOOP_LIVENESS_CHECK, "false" opts out) controls whether
+	// /healthz follows the AGC's long-lived loops. On by default.
+	LoopLivenessCheck string
+
 	// Fake-GitHub stub selection (scaleSetStubBaseURL). Testing only.
 	StubAuthURL   string // STUB_AUTH_URL
 	StubBrokerURL string // STUB_BROKER_URL
@@ -75,6 +79,7 @@ func loadConfig(getenv func(string) string) agcConfig {
 		WrapperDelivery:           getenv("WRAPPER_DELIVERY"),
 		WorkerUsageSampleInterval: getenv("WORKER_USAGE_SAMPLE_INTERVAL"),
 		QuotaAdmission:            getenv("AGC_QUOTA_ADMISSION"),
+		LoopLivenessCheck:         getenv("AGC_LOOP_LIVENESS_CHECK"),
 		StubAuthURL:               getenv("STUB_AUTH_URL"),
 		StubBrokerURL:             getenv("STUB_BROKER_URL"),
 	}

@@ -19,9 +19,9 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Before upgrading to v2.0.0: every tenant namespace carries the actions-gateway.com labels](#before-upgrading-to-v200-every-tenant-namespace-carries-the-actions-gatewaycom-labels)
 - [Migration Notes](#migration-notes)
   - [Non-breaking: a one-replica egress proxy no longer blocks a node drain](#non-breaking-a-one-replica-egress-proxy-no-longer-blocks-a-node-drain)
+  - [Non-breaking: the kubelet restarts an AGC or GMC whose loop has stopped](#non-breaking-the-kubelet-restarts-an-agc-or-gmc-whose-loop-has-stopped)
   - [Action required if an action or script needs Node 20: the default worker image no longer bundles it](#action-required-if-an-action-or-script-needs-node-20-the-default-worker-image-no-longer-bundles-it)
   - [Action required if a stored gateway sets `insecure: true` with an `https://` tracing endpoint: it now exports over TLS](#action-required-if-a-stored-gateway-sets-insecure-true-with-an-https-tracing-endpoint-it-now-exports-over-tls)
-  - [Non-breaking: the kubelet restarts an AGC or GMC whose loop has stopped](#non-breaking-the-kubelet-restarts-an-agc-or-gmc-whose-loop-has-stopped)
   - [Non-breaking: `maxEvictionRetries: 0` no longer force-cancels the run of a worker that never started](#non-breaking-maxevictionretries-0-no-longer-force-cancels-the-run-of-a-worker-that-never-started)
   - [Action required if you alert on or count exhausted retries for a set at `maxEvictionRetries: 0`: those disruptions move to the withheld counter](#action-required-if-you-alert-on-or-count-exhausted-retries-for-a-set-at-maxevictionretries-0-those-disruptions-move-to-the-withheld-counter)
   - [Action required if you run a copy of the reference PrometheusRule: re-apply it](#action-required-if-you-run-a-copy-of-the-reference-prometheusrule-re-apply-it)
@@ -327,6 +327,20 @@ A pool of two or more keeps `minAvailable: 1`.
 **What you see.** Node drains and upgrades finish, and the tenant has no egress through that pool until the replacement pod is ready.
 If that gap matters, set `spec.minReplicas: 2`.
 
+### Non-breaking: the kubelet restarts an AGC or GMC whose loop has stopped
+
+**Who is affected:** every install, and only when an AGC or GMC loop gets stuck.
+
+**What changed.** `/healthz` used to pass for as long as the process answered HTTP, so an AGC with a stuck listener stayed Ready while its jobs queued.
+It now fails once a listener, the token refresh, the abandoned-run re-run sweeper or the GMC's IP-range refresh is 15 minutes overdue.
+A GitHub outage or a bad credential does not fail it.
+The probe settings and `/readyz` are unchanged.
+
+**What you will see.** Nothing on a healthy install.
+A restart from this check names the stuck loop in the previous container's log; see [AGC or GMC Restarted by Its Liveness Probe](troubleshooting.md#agc-or-gmc-restarted-by-its-liveness-probe).
+
+**If it restarts a controller that was working,** set the chart value `loopLivenessCheck: false`, which [turns the check off](troubleshooting.md#turn-the-liveness-check-off) in the GMC and every AGC without a downgrade.
+
 ### Action required if an action or script needs Node 20: the default worker image no longer bundles it
 
 **Who is affected:** tenants whose workers use the default image, `worker`, `build-runner` or `cache-runner`, and whose workflows use an action that declares `using: node20` or run Node from the runner's own directory.
@@ -358,18 +372,6 @@ kubectl get actionsgateways.actions-gateway.com -A -o json \
 ```
 
 Remove `insecure` if the collector serves TLS, or change the scheme to `http://` if it does not.
-
-### Non-breaking: the kubelet restarts an AGC or GMC whose loop has stopped
-
-**Who is affected:** every install, and only when an AGC or GMC loop gets stuck.
-
-**What changed.** `/healthz` used to pass for as long as the process answered HTTP, so an AGC with a stuck listener stayed Ready while its jobs queued.
-It now fails once a listener, the token refresh, the abandoned-run re-run sweeper or the GMC's IP-range refresh is 15 minutes overdue.
-A GitHub outage or a bad credential does not fail it.
-The probe settings and `/readyz` are unchanged.
-
-**What you will see.** Nothing on a healthy install.
-A restart from this check names the stuck loop in the previous container's log; see [AGC or GMC Restarted by Its Liveness Probe](troubleshooting.md#agc-or-gmc-restarted-by-its-liveness-probe).
 
 ### Non-breaking: `maxEvictionRetries: 0` no longer force-cancels the run of a worker that never started
 

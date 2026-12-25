@@ -49,6 +49,8 @@ type gmcFlags struct {
 
 	controllerWorkerSeparation string
 	controlPlanePriorityClass  string
+
+	loopLivenessCheck bool
 }
 
 // addFlags declares the GMC's flags into fs and returns the struct they bind to.
@@ -190,5 +192,11 @@ func addFlags(fs *flag.FlagSet) *gmcFlags {
 			"below every --allowed-infra-priority-classes entry, or the GMC refuses to start. "+
 			"It joins the infra allowlist, so it can never be on the worker allowlist. The chart "+
 			"creates and sets one with preemptionPolicy: Never. Empty leaves those pods unprioritized.")
+	fs.BoolVar(&f.loopLivenessCheck, "loop-liveness-check", true,
+		"Fail /healthz, so the kubelet restarts the pod, when a long-lived loop of the GMC or of "+
+			"an AGC it builds stops making progress. Set false only if the check restarts a "+
+			"controller that was working: /healthz then passes for as long as the process answers "+
+			"HTTP, and a stuck loop stays stuck. Changing it rolls every AGC. The chart sets this "+
+			"from loopLivenessCheck.")
 	return f
 }

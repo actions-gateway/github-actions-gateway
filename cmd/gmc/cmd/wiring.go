@@ -197,6 +197,7 @@ func registerControllers(mgr ctrl.Manager, cfg *gmcFlags, rc *resolvedConfig, im
 			APIServerCIDRs:            parsedAPIServerCIDRs,
 			WorkerSeparation:          rc.workerSeparation,
 			ControlPlanePriorityClass: rc.controlPlanePriorityClass,
+			DisableLoopLivenessCheck:  !cfg.loopLivenessCheck,
 			IPCache:                   ipCache,
 			EgressStaleThreshold:      egressStaleThreshold,
 			EnableServiceMonitor:      cfg.enableTenantServiceMonitors,
@@ -322,6 +323,16 @@ func registerWebhooks(mgr ctrl.Manager, rc *resolvedConfig, server *lingeringWeb
 		return fmt.Errorf("add webhook shutdown linger: %w", err)
 	}
 	return nil
+}
+
+// newLivenessMonitor returns the monitor the GMC's loops register with, or nil when the
+// check is off: a nil Monitor registers nothing and its Check passes.
+func newLivenessMonitor(enabled bool) *heartbeat.Monitor {
+	if !enabled {
+		setupLog.Info("loop liveness check is off (--loop-liveness-check=false); a stuck loop will not restart the GMC or any AGC")
+		return nil
+	}
+	return &heartbeat.Monitor{}
 }
 
 // setupHealthChecks registers the /healthz and /readyz probes. /healthz fails when a

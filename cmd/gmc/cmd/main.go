@@ -21,7 +21,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 
 	v2 "github.com/actions-gateway/github-actions-gateway/api/v2"
-	"github.com/actions-gateway/github-actions-gateway/githubapp/heartbeat"
 	"github.com/go-logr/logr"
 	// +kubebuilder:scaffold:imports
 )
@@ -108,7 +107,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	live := &heartbeat.Monitor{}
+	live := newLivenessMonitor(cfg.loopLivenessCheck)
 	if err := registerControllers(mgr, cfg, resolved, images, live); err != nil {
 		setupLog.Error(err, "Failed to register controllers")
 		os.Exit(1)

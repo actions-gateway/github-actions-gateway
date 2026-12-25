@@ -378,3 +378,37 @@ func TestSetupHealthChecks_OnlyLivenessFollowsTheLoops(t *testing.T) {
 		t.Errorf("readiness must not follow the loops: %v", err)
 	}
 }
+
+func TestLoopLivenessCheck_OffOnlyOnFalse(t *testing.T) {
+	for _, tc := range []struct {
+		env      string
+		wantFail bool
+	}{
+		{env: "", wantFail: true},
+		{env: "true", wantFail: true},
+		{env: "unrecognized", wantFail: true},
+		{env: "false", wantFail: false},
+	} {
+		t.Run("env="+tc.env, func(t *testing.T) {
+			cfg := loadConfig(fakeGetenv(map[string]string{"AGC_LOOP_LIVENESS_CHECK": tc.env}))
+			live := newLivenessMonitor(cfg)
+			now := time.Unix(1_000_000, 0)
+			if live != nil {
+				live.Now = func() time.Time { return now }
+			}
+			m := &probeManager{healthz: map[string]healthz.Checker{}, readyz: map[string]healthz.Checker{}}
+			if err := setupHealthChecks(m, live); err != nil {
+				t.Fatal(err)
+			}
+
+			beat := live.Register("loop", heartbeat.DefaultBound)
+			now = now.Add(2 * heartbeat.DefaultBound)
+			if registered := beat != nil; registered != tc.wantFail {
+				t.Errorf("loop registered = %v, want %v", registered, tc.wantFail)
+			}
+			if failed := m.healthz["loops"](nil) != nil; failed != tc.wantFail {
+				t.Errorf("liveness failed on an overdue loop = %v, want %v", failed, tc.wantFail)
+			}
+		})
+	}
+}

@@ -35,6 +35,7 @@ func TestLoadConfig(t *testing.T) {
 		"STUB_AUTH_URL":                "http://stub/auth",
 		"STUB_BROKER_URL":              "http://stub/broker",
 		"AGC_OOM_RETRY_POLICY":         "UseReportedLimit",
+		"AGC_LOOP_LIVENESS_CHECK":      "false",
 	}
 	cfg := loadConfig(fakeGetenv(env))
 
@@ -55,6 +56,7 @@ func TestLoadConfig(t *testing.T) {
 		"StubAuthURL":               {cfg.StubAuthURL, "http://stub/auth"},
 		"StubBrokerURL":             {cfg.StubBrokerURL, "http://stub/broker"},
 		"OOMRetryPolicy":            {cfg.OOMRetryPolicy, "UseReportedLimit"},
+		"LoopLivenessCheck":         {cfg.LoopLivenessCheck, "false"},
 	}
 	for field, c := range checks {
 		if c.got != c.want {

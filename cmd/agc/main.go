@@ -336,7 +336,7 @@ func run() error {
 		return fmt.Errorf("create manager: %w", err)
 	}
 
-	live := &heartbeat.Monitor{}
+	live := newLivenessMonitor(cfg)
 	if err := setupHealthChecks(mgr, live); err != nil {
 		return err
 	}
@@ -424,6 +424,16 @@ func run() error {
 
 	ctrl.Log.Info("starting AGC manager")
 	return mgr.Start(ctx)
+}
+
+// newLivenessMonitor returns the monitor the AGC's loops register with, or nil when the
+// check is off: a nil Monitor registers nothing and its Check passes.
+func newLivenessMonitor(cfg agcConfig) *heartbeat.Monitor {
+	if cfg.LoopLivenessCheck == "false" {
+		ctrl.Log.Info("loop liveness check is off (AGC_LOOP_LIVENESS_CHECK=false); a stuck loop will not restart this AGC")
+		return nil
+	}
+	return &heartbeat.Monitor{}
 }
 
 // setupHealthChecks registers the /healthz and /readyz checks the kubelet probes.
