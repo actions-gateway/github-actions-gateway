@@ -242,6 +242,7 @@ spec:
       # workloads and protect from preemption under node pressure.
       priorityClassName: {{ .Values.priorityClassName }}
       {{- end }}
-      # 10s < the 15s leader lease; --leader-elect-release-on-cancel (default on)
-      # releases the lease on SIGTERM so the standby takes over in ~RetryPeriod.
-      terminationGracePeriodSeconds: 10
+      # Above the GMC's own 15s shutdown bound: a 5s linger that keeps serving
+      # admission while endpoint removal propagates, then up to 10s for in-flight
+      # admission requests. The leader lease is released when that finishes.
+      terminationGracePeriodSeconds: 20

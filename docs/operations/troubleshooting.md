@@ -4902,6 +4902,7 @@ Post "https://gmc-webhook-service.gmc-system.svc:443/...?timeout=10s":
 context deadline exceeded
 ```
 
+The error can instead end in `connect: connection refused` or `EOF`.
 The webhook recovers seconds later; the same `kubectl apply` succeeds on retry.
 Common pattern in CI / e2e suites that change GMC env vars then immediately apply a CR.
 
@@ -4911,6 +4912,9 @@ Common pattern in CI / e2e suites that change GMC env vars then immediately appl
   The default Kubebuilder scaffold registers `mgr.AddReadyzCheck("readyz", healthz.Ping)`, which returns OK as soon as the manager process is up — *before* the webhook listener on port 9443 is bound.
   The new pod is briefly added to the `gmc-webhook-service` endpoints in a not-yet-serving state.
 - A custom probe override that replaces `/readyz` with a cheap liveness check.
+- `connection refused` or `EOF`: the request reached a GMC pod that was shutting down.
+  A GMC from before the shutdown linger closes its webhook port at once on termination, while the cluster can still route to it ([what changed](upgrade.md#non-breaking-a-gmc-rollout-no-longer-refuses-admission-requests)).
+  Later versions keep serving for 5 seconds, so this error there means endpoint removal took longer than that, or the node granted the pod less than its grace period.
 
 **Diagnostics.**
 
@@ -4929,6 +4933,7 @@ kubectl rollout status deployment/gmc-controller-manager -n gmc-system --timeout
 **Resolution.**
 
 - Upgrade the GMC image to one built from commit `0eaa30e` or later — the readyz check now waits for the webhook server's `StartedChecker()`.
+- For `connection refused` or `EOF`, upgrade to a GMC that has the shutdown linger.
 - Until the upgrade is in place, retry the failing `kubectl apply` after 5–10 seconds.
 
 ---

@@ -114,7 +114,7 @@ func main() {
 
 	enableWebhooks := os.Getenv("ENABLE_WEBHOOKS") != "false"
 	if enableWebhooks {
-		if err := registerWebhooks(mgr, resolved); err != nil {
+		if err := registerWebhooks(mgr, resolved, webhookServer); err != nil {
 			setupLog.Error(err, "Failed to register webhooks")
 			os.Exit(1)
 		}

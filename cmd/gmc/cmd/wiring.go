@@ -62,6 +62,7 @@ func newManager(cfg *gmcFlags, rc *resolvedConfig, metricsOpts metricsserver.Opt
 		// waiting out LeaseDuration. Safe because main() exits immediately after
 		// mgr.Start returns, with no post-stop cleanup that could race the release.
 		LeaderElectionReleaseOnCancel: cfg.leaderElectReleaseOnCancel,
+		GracefulShutdownTimeout:       new(gracefulShutdownTimeout),
 	})
 }
 
@@ -282,10 +283,10 @@ func runnerTemplateValidator(rc *resolvedConfig) *webhookv2.RunnerTemplateCustom
 	}
 }
 
-// registerWebhooks registers the GMC's admission webhooks. The
-// caller gates this on ENABLE_WEBHOOKS != "false". It returns an error instead of
+// registerWebhooks registers the GMC's admission webhooks and their shutdown linger.
+// The caller gates this on ENABLE_WEBHOOKS != "false". It returns an error instead of
 // exiting so the flow stays test-reachable and main owns the single exit.
-func registerWebhooks(mgr ctrl.Manager, rc *resolvedConfig) error {
+func registerWebhooks(mgr ctrl.Manager, rc *resolvedConfig, server *lingeringWebhookServer) error {
 	// v2 M2: reserved-pod-field validating webhooks for the RunnerTemplate data
 	// kinds. The namespaced kind's podTemplate.spec.priorityClassName is gated
 	// against the same platform PriorityClass allowlist as priorityTiers.
@@ -314,6 +315,9 @@ func registerWebhooks(mgr ctrl.Manager, rc *resolvedConfig) error {
 	// PriorityClass allowlist.
 	if err := webhookv2.SetupRunnerSetWebhookWithManager(mgr, rc.priorityClassAllowlist, rc.egressDestinationAllowlist); err != nil {
 		return fmt.Errorf("create RunnerSet webhook: %w", err)
+	}
+	if err := mgr.Add(newWebhookLinger(server)); err != nil {
+		return fmt.Errorf("add webhook shutdown linger: %w", err)
 	}
 	return nil
 }
