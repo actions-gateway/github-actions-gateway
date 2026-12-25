@@ -257,6 +257,28 @@ func (t *runnerSetTarget) ScaleUpLimit(ctx context.Context) *provisioner.ScaleUp
 	return scaleUpConfigFromV2(rs.Spec.ScaleUp)
 }
 
+// EvictionRetries reads the retry budget and delay from the fresh RunnerSet spec.
+func (t *runnerSetTarget) EvictionRetries(ctx context.Context) (int, time.Duration, bool) {
+	rs := &v2.RunnerSet{}
+	if err := t.client.Get(ctx, t.key, rs); err != nil {
+		return 0, 0, false
+	}
+	retries, delay := t.evictionRetriesOf(rs)
+	return retries, delay, true
+}
+
+// evictionRetriesOf is rs's retry budget and delay, each the AGC-wide default where unset.
+func (t *runnerSetTarget) evictionRetriesOf(rs *v2.RunnerSet) (int, time.Duration) {
+	retries, delay := t.prov.MaxEvictionRetries, t.prov.EvictionRetryDelay
+	if rs.Spec.MaxEvictionRetries != nil {
+		retries = int(*rs.Spec.MaxEvictionRetries)
+	}
+	if rs.Spec.EvictionRetryDelay != nil && rs.Spec.EvictionRetryDelay.Duration > 0 {
+		delay = rs.Spec.EvictionRetryDelay.Duration
+	}
+	return retries, delay
+}
+
 // capacityGateCondition returns the set's WorkerCapacityDeclined condition when the
 // gate is enabled and currently True, else nil. The shared read for both forms of
 // the placeability rung, folding in every fail-open step they have in common: an
@@ -402,6 +424,7 @@ func (t *runnerSetTarget) Resolve(ctx context.Context) (*provisioner.ResolvedSpe
 		return nil, fmt.Errorf("%s: %s", res.reason, res.message)
 	}
 
+	retries, retryDelay := t.evictionRetriesOf(rs)
 	spec := &provisioner.ResolvedSpec{
 		// The opt-in sizing profile derives worker cpu/memory from
 		// the persisted usage history (status.sizingRecommendation) at pod-build
@@ -412,8 +435,8 @@ func (t *runnerSetTarget) Resolve(ctx context.Context) (*provisioner.ResolvedSpe
 		WorkerImage:        refs.template.WorkerImage,
 		MaxWorkers:         rs.Spec.MaxWorkers,
 		PriorityTiers:      runnerSetTierThresholds(rs.Spec.PriorityTiers),
-		MaxEvictionRetries: t.prov.MaxEvictionRetries,
-		EvictionRetryDelay: t.prov.EvictionRetryDelay,
+		MaxEvictionRetries: retries,
+		EvictionRetryDelay: retryDelay,
 		MaxQuotaRetries:    t.prov.MaxQuotaRetries,
 		QuotaRetryDelay:    t.prov.QuotaRetryDelay,
 		CompletedPodTTL:    provisioner.CompletedPodTTLOrDefault(rs.Spec.CompletedPodTTL),
@@ -439,12 +462,6 @@ func (t *runnerSetTarget) Resolve(ctx context.Context) (*provisioner.ResolvedSpe
 		spec.NoProxy = noProxy
 		spec.ProxyTLSSecretName = refs.proxy.tlsSecretName
 		spec.ProxyCAConfigMapName = refs.proxy.caConfigMapName
-	}
-	if rs.Spec.MaxEvictionRetries != nil {
-		spec.MaxEvictionRetries = int(*rs.Spec.MaxEvictionRetries)
-	}
-	if rs.Spec.EvictionRetryDelay != nil && rs.Spec.EvictionRetryDelay.Duration > 0 {
-		spec.EvictionRetryDelay = rs.Spec.EvictionRetryDelay.Duration
 	}
 	if rs.Spec.MaxQuotaRetries != nil {
 		spec.MaxQuotaRetries = int(*rs.Spec.MaxQuotaRetries)

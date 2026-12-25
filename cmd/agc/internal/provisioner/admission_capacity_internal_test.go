@@ -5,6 +5,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/actions-gateway/github-actions-gateway/agc/internal/runnercore"
 	"github.com/stretchr/testify/assert"
@@ -49,7 +50,10 @@ func (s *rungTarget) ScaleUpLimit(context.Context) *ScaleUpConfig {
 	s.scaleUpCalls++
 	return s.scaleUp
 }
-func (s *rungTarget) RecordEvent(_, _, _, _ string)                  {}
+func (s *rungTarget) RecordEvent(_, _, _, _ string) {}
+func (s *rungTarget) EvictionRetries(context.Context) (int, time.Duration, bool) {
+	return 0, 0, true
+}
 func (s *rungTarget) Resolve(context.Context) (*ResolvedSpec, error) { return &ResolvedSpec{}, nil }
 
 // TestAdmit_CapacityRung pins the capacity rung's placement in the ladder and its
@@ -332,6 +336,9 @@ func (c *concurrentTarget) DeclinedCapacity(context.Context, int32) (int32, bool
 }
 func (c *concurrentTarget) ScaleUpLimit(context.Context) *ScaleUpConfig { return c.scaleUp }
 func (c *concurrentTarget) RecordEvent(_, _, _, _ string)               {}
+func (c *concurrentTarget) EvictionRetries(context.Context) (int, time.Duration, bool) {
+	return 0, 0, true
+}
 func (c *concurrentTarget) Resolve(context.Context) (*ResolvedSpec, error) {
 	return &ResolvedSpec{}, nil
 }

@@ -71,6 +71,12 @@ func (s *stubTarget) ScaleUpLimit(context.Context) *ScaleUpConfig {
 func (s *stubTarget) RecordEvent(_, reason, _, message string) {
 	s.events, s.messages = append(s.events, reason), append(s.messages, message)
 }
+func (s *stubTarget) EvictionRetries(context.Context) (int, time.Duration, bool) {
+	if s.spec == nil {
+		return 0, 0, false
+	}
+	return s.spec.MaxEvictionRetries, s.spec.EvictionRetryDelay, true
+}
 func (s *stubTarget) Resolve(context.Context) (*ResolvedSpec, error) {
 	return s.spec, nil
 }

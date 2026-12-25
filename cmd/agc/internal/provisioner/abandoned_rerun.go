@@ -360,11 +360,11 @@ func (p *Provisioner) claimAbandonedRerun(ctx context.Context, key abandonedReru
 
 // ownerMaxEvictionRetries reads the owner's retry budget from its live spec, for a
 // recovery released after the reconcile that detected it, falling back to the
-// provisioner-level default when the owner no longer resolves. A budget we cannot read
+// provisioner-level default when the owner cannot be read. A budget we cannot read
 // must not become an unbounded one.
 func (p *Provisioner) ownerMaxEvictionRetries(ctx context.Context, target Target) int {
-	if spec, err := target.Resolve(ctx); err == nil {
-		return spec.MaxEvictionRetries
+	if retries, _, ok := target.EvictionRetries(ctx); ok {
+		return retries
 	}
 	return p.MaxEvictionRetries
 }

@@ -199,6 +199,10 @@ func (t *testGroupTarget) DeclinedCapacity(context.Context, int32) (int32, bool)
 	return 0, false
 }
 func (t *testGroupTarget) ScaleUpLimit(context.Context) *provisioner.ScaleUpConfig { return nil }
+func (t *testGroupTarget) EvictionRetries(ctx context.Context) (int, time.Duration, bool) {
+	spec, err := t.Resolve(ctx)
+	return spec.MaxEvictionRetries, spec.EvictionRetryDelay, err == nil
+}
 func (t *testGroupTarget) Resolve(context.Context) (*provisioner.ResolvedSpec, error) {
 	g, p := t.g, t.p
 	spec := &provisioner.ResolvedSpec{
@@ -337,6 +341,9 @@ func (f *fakeTarget) DeclinedCapacity(context.Context, int32) (int32, bool) {
 	return 0, false
 }
 func (f *fakeTarget) RecordEvent(_, _, _, _ string) {}
+func (f *fakeTarget) EvictionRetries(context.Context) (int, time.Duration, bool) {
+	return f.spec.MaxEvictionRetries, f.spec.EvictionRetryDelay, true
+}
 func (f *fakeTarget) Resolve(context.Context) (*provisioner.ResolvedSpec, error) {
 	return f.spec, nil
 }
