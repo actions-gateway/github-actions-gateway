@@ -690,7 +690,7 @@ func (r *ActionsGatewayV2Reconciler) applyRoleBinding(ctx context.Context, ag *g
 		if delErr := r.Delete(ctx, obj); delErr != nil && !apierrors.IsNotFound(delErr) {
 			return delErr
 		}
-		if refErr := controllerutil.SetControllerReference(ag, desired, r.Scheme); refErr != nil {
+		if refErr := setControllerOwner(ag, desired, r.Scheme); refErr != nil {
 			return refErr
 		}
 		return r.Create(ctx, desired)

@@ -149,7 +149,10 @@ Two properties come from that:
 - **Cleanup survives a dead controller.** The finalizer path is the primary cleanup; the owner reference is the backstop when the AGC crashed or the namespace went away first.
 
 Refresh the reference on **every reconcile**, not once when the cached pool or helper is built: an owner deleted and recreated under the same name has a new UID, and an object written with a UID that no longer exists is garbage-collected the instant it lands.
-Leave `BlockOwnerDeletion` unset — setting it would require `update` on the owner's finalizers under the `OwnerReferencesPermissionEnforcement` admission plugin.
+Never set `BlockOwnerDeletion` to true: the `OwnerReferencesPermissionEnforcement` admission plugin then requires `update` on the owner's finalizers.
+`controllerutil.SetControllerReference` sets it by default, so GMC code calls `setControllerOwner` (`cmd/gmc/internal/controller/apply_helpers.go`) instead.
+That helper keeps the field on a child that already carries it, because the same plugin requires `delete` on a child whose owner references change, and the GMC holds no `delete` on Secrets.
+The GMC envtest suite runs its API server with the plugin on.
 
 One further v2 label is set by the **migration tool**, not by a controller:
 

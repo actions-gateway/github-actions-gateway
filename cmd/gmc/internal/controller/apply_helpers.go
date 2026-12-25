@@ -4,6 +4,7 @@ import (
 	"context"
 
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
@@ -47,7 +48,7 @@ func applyManagedChild[T client.Object](
 			}
 		}
 		if owner != nil {
-			return controllerutil.SetControllerReference(owner, obj, scheme)
+			return setControllerOwner(owner, obj, scheme)
 		}
 		return nil
 	})
@@ -68,9 +69,22 @@ func applyManagedSecret(ctx context.Context, c client.Client, scheme *runtime.Sc
 		mergeLabels(obj, desired.Labels)
 		obj.Type = desired.Type
 		obj.Data = desired.Data
-		return controllerutil.SetControllerReference(owner, obj, scheme)
+		return setControllerOwner(owner, obj, scheme)
 	})
 	return err
+}
+
+// setControllerOwner makes owner the controller of child without blockOwnerDeletion,
+// which the OwnerReferencesPermissionEnforcement admission plugin refuses from a writer
+// lacking update on the owner's finalizers. A child already carrying the field keeps
+// it: that plugin also requires delete on a child whose owner references change, and
+// the GMC holds none on Secrets.
+func setControllerOwner(owner, child client.Object, scheme *runtime.Scheme) error {
+	blocking := false
+	if ref := metav1.GetControllerOf(child); ref != nil && ref.UID == owner.GetUID() && ref.BlockOwnerDeletion != nil {
+		blocking = *ref.BlockOwnerDeletion
+	}
+	return controllerutil.SetControllerReference(owner, child, scheme, controllerutil.WithBlockOwnerDeletion(blocking))
 }
 
 // mergeLabels writes desired over obj's live labels, leaving every key the GMC does

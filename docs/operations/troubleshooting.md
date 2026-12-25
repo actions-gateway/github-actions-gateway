@@ -106,6 +106,7 @@ The recommended `app.kubernetes.io/name` label is `actions-gateway-controller` o
 - [`RunnerSet` Rejected: `nodeShare.allocatable` Declares Neither cpu Nor memory](#runnerset-rejected-nodeshareallocatable-declares-neither-cpu-nor-memory)
 - [`RunnerSet` Stuck `Ready=False` With a `NotFound` Reason](#runnerset-stuck-readyfalse-with-a-notfound-reason)
 - [`RunnerSet` Stuck `Ready=False` With `RunnerGroupNotFound`](#runnerset-stuck-readyfalse-with-runnergroupnotfound)
+- [EgressProxy Never Provisions: `cannot set blockOwnerDeletion`](#egressproxy-never-provisions-cannot-set-blockownerdeletion)
 - [v2 `ActionsGateway` Stuck `Ready=False` (`CredentialUnavailable` / `ProxyNotFound`)](#v2-actionsgateway-stuck-readyfalse-credentialunavailable--proxynotfound)
 - [RunnerSet or gateway reports EgressUnattributed (direct egress)](#runnerset-or-gateway-reports-egressunattributed-direct-egress)
 - [`AGCAutoscalingUnavailable` — the VPA CRDs are not installed](#agcautoscalingunavailable--the-vpa-crds-are-not-installed)
@@ -4505,6 +4506,43 @@ That is an outage, not a misconfiguration; the set retries with backoff and reco
 **A group change on a live set is a listener restart.** Editing `runnerGroup` (or the gateway's `defaultRunnerGroup`) re-registers the scale set into the new group and restarts the set's listener, so the set stops acquiring for a moment while it re-opens its session.
 Worker pods already running their jobs are untouched.
 Clearing the field does **not** move the scale set back to the default group: widening the boundary stays an explicit act at GitHub.
+
+---
+
+## EgressProxy Never Provisions: `cannot set blockOwnerDeletion`
+
+**Symptom.** A new `EgressProxy` stays `Degraded` with no Deployment, Service or Secret, and its `ProvisioningFailed` Event contains `cannot set blockOwnerDeletion if an ownerReference refers to a resource you can't set finalizers on`.
+
+**Cause.** The cluster's API server runs the `OwnerReferencesPermissionEnforcement` admission plugin, which Kubernetes leaves off by default.
+Releases through `v2.2.0` mark every child as blocking its owner's deletion, and the plugin allows that only to a writer holding `update` on `egressproxies/finalizers`, which the chart does not grant the GMC.
+An `ActionsGateway` is unaffected, because the chart does grant `actionsgateways/finalizers`.
+
+**Resolution.** Upgrade past `v2.2.0`.
+Until then, grant the GMC's ServiceAccount the missing verb, and delete both objects after the upgrade:
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: gmc-egressproxy-finalizers
+rules:
+  - apiGroups: [actions-gateway.com]
+    resources: [egressproxies/finalizers]
+    verbs: [update]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: gmc-egressproxy-finalizers
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: gmc-egressproxy-finalizers
+subjects:
+  - kind: ServiceAccount
+    name: gmc-controller-manager
+    namespace: gmc-system
+```
 
 ---
 

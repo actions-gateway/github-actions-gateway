@@ -137,6 +137,11 @@ func TestMain(m *testing.M) {
 		},
 	}
 
+	// Off by default upstream, on in hardened clusters: it refuses owner-reference
+	// writes the GMC's shipped RBAC does not cover.
+	testEnv.ControlPlane.GetAPIServer().Configure().
+		Append("enable-admission-plugins", "OwnerReferencesPermissionEnforcement")
+
 	cfg, err := testEnv.Start()
 	if err != nil {
 		panic(err)
