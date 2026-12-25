@@ -37,6 +37,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Non-breaking: a worker preempted or evicted before it started has its run cancelled, then re-run](#non-breaking-a-worker-preempted-or-evicted-before-it-started-has-its-run-cancelled-then-re-run)
   - [Non-breaking: a worker that never started no longer force-cancels a run the AGC could not read](#non-breaking-a-worker-that-never-started-no-longer-force-cancels-a-run-the-agc-could-not-read)
   - [Non-breaking: an abandoned run waits for a worker at least as large as its own](#non-breaking-an-abandoned-run-waits-for-a-worker-at-least-as-large-as-its-own)
+  - [Non-breaking: a runner template's evictionResponders now has limits](#non-breaking-a-runner-templates-evictionresponders-now-has-limits)
   - [Action required before v2.0.0: v2 is the storage version, and stored objects need rewriting](#action-required-before-v200-v2-is-the-storage-version-and-stored-objects-need-rewriting)
   - [Action required before v2.0.0: a Classic RunnerSet now runs on the scale-set protocol](#action-required-before-v200-a-classic-runnerset-now-runs-on-the-scale-set-protocol)
   - [Action required at v2.0.0: remove the CRDs' conversion webhook before applying them](#action-required-at-v200-remove-the-crds-conversion-webhook-before-applying-them)
@@ -611,6 +612,18 @@ A worker removed unschedulable while requesting the memory an out-of-memory retr
 A wait an older AGC parked carries no requests and is released by any placement, as before.
 
 **Rolling back** keeps the recorded requests in the ledger and ignores them, so waits return to any-placement release.
+
+### Non-breaking: a runner template's evictionResponders now has limits
+
+**Who is affected:** a `RunnerTemplate` or `ClusterRunnerTemplate` whose pod template sets `evictionResponders`, a Kubernetes pod field.
+Nothing to do at upgrade time.
+
+**What changed.** The CRDs now enforce the limits Kubernetes documents for that field: at most 10 responders, each with a non-empty `name` and a `priority` from 0 to 100000.
+
+**What you will see.** Creating a template outside those limits is refused, and the error names the field.
+A stored template outside them stays, and its other fields can still be edited.
+
+**Rolling back** the CRDs removes the limits.
 
 ### Action required before `v2.0.0`: `v2` is the storage version, and stored objects need rewriting
 
