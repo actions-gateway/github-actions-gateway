@@ -45,13 +45,17 @@ crds_v2_chart="$REPO_ROOT/charts/actions-gateway-crds-v2"
 # The node reporter for out-of-memory kills, which stands alone.
 oom_chart="$REPO_ROOT/charts/oom-reporter"
 
-# kubeconform flags: -strict rejects unknown fields; -ignore-missing-schemas
-# skips resources whose schema is not in the upstream Kubernetes set —
-# cert-manager (Certificate/Issuer), the Prometheus Operator (ServiceMonitor)
-# and our own CRs (ActionsGateway, RunnerSet, ...). Those are third-party/custom
-# kinds; the CRDs that define them ARE validated (CustomResourceDefinition is
-# a native apiextensions kind).
-kubeconform_flags="-strict -summary -kubernetes-version $MANIFEST_K8S_VERSION -ignore-missing-schemas"
+# Kinds the upstream Kubernetes schema set does not carry, skipped by name so
+# kubeconform never asks the schema host for them. A kind missing from this
+# list fails with "could not find schema": add it here.
+kubeconform_skip="apiextensions.k8s.io/v1/CustomResourceDefinition"
+kubeconform_skip+=",actions-gateway.com/v2/PriorityClassAllowlist"
+kubeconform_skip+=",cert-manager.io/v1/Certificate,cert-manager.io/v1/Issuer"
+kubeconform_skip+=",monitoring.coreos.com/v1/ServiceMonitor"
+kubeconform_skip+=",monitoring.googleapis.com/v1/PodMonitoring"
+
+# kubeconform flags: -strict rejects unknown fields.
+kubeconform_flags="-strict -summary -kubernetes-version $MANIFEST_K8S_VERSION -skip $kubeconform_skip"
 [[ -n "$KUBECONFORM_CACHE" ]] && kubeconform_flags+=" -cache $KUBECONFORM_CACHE"
 
 # The deploy/ trees are the ones an operator applies by hand. Which are

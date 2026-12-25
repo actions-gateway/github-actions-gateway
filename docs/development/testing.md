@@ -4647,7 +4647,10 @@ It first runs the chart CRD/RBAC drift gates (`make chart-crds-check` + `make ch
   The config targets real defects (tabs, trailing whitespace, duplicate keys, a missing final newline, truthy typos) and relaxes the purely cosmetic rules that would only ever fire on machine-generated style — `line-length` (CRD `description` lines are verbatim Go doc comments well over 200 chars) and `indentation` (the generated YAML mixes block-sequence indent styles).
   Helm templates are excluded — they embed `{{ ... }}` and are not parseable YAML; their rendered output is validated below instead.
 - **kubeconform** schema-validates against the cluster API at the chart's `kubeVersion` floor (1.35.0 — validating the oldest supported version catches a field that does not exist there): the controller-gen manifests + the two ValidatingAdmissionPolicies under `cmd/*/config/` (the codegen + envtest substrate; there is no longer a kustomize overlay to render), and `helm template` output in digest-pinned, dev/test opt-out (`allowFloatingImageTags=true`), and all-optional-features form, plus `helm lint` on the chart and a fail-closed check that a render with any of the four image digests (`gmc`/`agc`/`proxy`/`wrapper`) empty is **rejected** — each image is tested independently with the other three pinned (all four required — Q96/Q307 secure-by-default; the check fails if any rejection ever stops happening).
-  `-ignore-missing-schemas` skips only third-party/custom kinds whose schema is not in the upstream Kubernetes set (cert-manager `Certificate`/`Issuer`, the Prometheus Operator `ServiceMonitor`, and our own `ActionsGateway`/`RunnerGroup` CRs); the `CustomResourceDefinition`s that define them **are** validated, since that is a native `apiextensions` kind.
+  Kinds the upstream Kubernetes schema set does not carry are skipped by name, in the script's `kubeconform_skip` list: `CustomResourceDefinition`, `PriorityClassAllowlist`, cert-manager's `Certificate` and `Issuer`, the Prometheus Operator's `ServiceMonitor` and Google Managed Prometheus's `PodMonitoring`.
+  Naming them keeps kubeconform from asking the schema host for a file that does not exist, a request that fails the gate whenever the host answers anything but "not found".
+  A kind that is neither native nor listed fails with `could not find schema`; add it to the list.
+  None of the listed kinds is schema-validated by this gate, the CRDs included.
 
 It also asserts that **no `ValidatingAdmissionPolicyBinding` carries `helm.sh/resource-policy: keep`**.
 A binding is what makes a policy enforce, so retaining one across `helm uninstall` would leave the guard active after the release is gone and make `admissionPolicy.enabled=false` a silent no-op.
@@ -4661,7 +4664,7 @@ CI persists kubeconform's downloaded JSON schemas in an `actions/cache` keyed on
 **The `deploy/` trees it lints are the ones an operator applies by hand.** Tabs, a duplicate key or a missing final newline in any of them would reach the operator, so each is yamllinted, and kubeconform adds what it can:
 
 - **`deploy/templates`** is the shipped runner template library.
-  It gets nothing from kubeconform, because `ClusterRunnerTemplate` is one of this repo's own CRDs and `-ignore-missing-schemas` skips it.
+  It gets nothing from kubeconform, because `ClusterRunnerTemplate` is one of this repo's own kinds and kubeconform has no schema for it, so the tree is not passed to it.
   The schema and CEL half is covered where a real apiserver is available (`TestTemplateLibrary_Admitted` in the AGC integration suite), and the shipped-versus-exercised half by [the template-library gate](#the-runner-template-library-gate).
 - **`deploy/monitoring/prometheusrule.yaml`** is the reference PrometheusRule its README tells an operator to `kubectl apply`.
   The kubeconform layer skips it too, since PrometheusRule is a Prometheus Operator kind, and its PromQL and its agreement with the docs are [the PromQL gate](#the-promql-gate)'s, which needs no host tool.
