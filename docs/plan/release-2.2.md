@@ -78,8 +78,11 @@ Its three end-to-end runs, 51291674569, 51297640800 and 51301692842, ran on that
 The storage leg found every CRD already at `v2`, so it shows no migration.
 Each Dragonfly network reading came back as expected, and the cluster was at rest when read on 2026-12-25 at 00:05 UTC.
 
-**What this candidate's dogfood run cannot show.** Dogfood's oom-reporter is pinned to a released chart, so the run does not exercise the new `system-node-critical` default, which has run on kind alone.
-GKE refuses that class in a namespace without a quota for it, and the chart makes one.
+**The oom-reporter's new default was checked apart from the gate.** Dogfood's oom-reporter is pinned to a released chart, so the gate does not exercise the `system-node-critical` default, and GKE refuses that class in a namespace without a quota for it.
+On 2026-12-25 at 00:13 UTC, `ops.sh oom-reporter-install` upgraded dogfood from chart 2.1.0 to 2.2.0-rc.1 with one `default-pool` node up.
+The agent pod ran both containers at `system-node-critical` (priority 2000001000) and began sampling, and the chart's quota counted it.
+Chart 2.1.0 was then put back and the pool returned to zero.
+Neither preemption on a full node nor GKE's refusal without the quota was tested.
 
 ## Why the gating rows gate
 
