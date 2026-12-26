@@ -105,6 +105,12 @@ type EgressProxyReconciler struct {
 	// is treated as FQDNBackendNone: FQDN intent emits no CNI-native policy (and is
 	// rejected at admission).
 	FQDNBackend FQDNBackend
+	// GitHubBlobEgress selects the storage accounts every hostname allowlist admits
+	// (--github-blob-egress). The zero value is Published.
+	GitHubBlobEgress GitHubBlobEgress
+	// AdditionalGitHubBlobHosts joins GitHub's published storage accounts
+	// (--additional-github-blob-hosts).
+	AdditionalGitHubBlobHosts []string
 	// EgressAllowlist is the platform egress allowlist a referrer's GitHub host must be
 	// on to reach the emitted FQDN policy or the CONNECT allowlist. nil covers
 	// nothing, so only the built-in public GitHub hosts are emitted.
@@ -150,7 +156,10 @@ func (r *EgressProxyReconciler) Reconcile(ctx context.Context, req ctrl.Request)
 		return r.setDegraded(ctx, &ep, &provisioningError{step: "resolve referrer GitHub hosts", err: err})
 	}
 
-	if err := r.reconcileResources(ctx, &ep, githubCIDRs, gitHubHosts.allowed); err != nil {
+	// One list for both hostname layers, the FQDN policy and the CONNECT allowlist, so
+	// they cannot disagree.
+	allowedHosts := append(r.gitHubBlobHosts(), gitHubHosts.allowed...)
+	if err := r.reconcileResources(ctx, &ep, githubCIDRs, allowedHosts); err != nil {
 		return r.setDegraded(ctx, &ep, err)
 	}
 
@@ -777,6 +786,7 @@ func (r *EgressProxyReconciler) SetupWithManager(mgr ctrl.Manager) error {
 			builder.WithPredicates(predicate.GenerationChangedPredicate{}),
 		).
 		WatchesRawSource(source.Func(r.requeueProjectedPools)).
+		WatchesRawSource(source.Func(r.requeueOnBlobHostChange)).
 		Named("egressproxy")
 	return b.Complete(r)
 }

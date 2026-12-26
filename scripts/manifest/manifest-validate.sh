@@ -429,4 +429,32 @@ if grep -q -- '--control-plane-priority-class' <<<"$cp_off" || grep -q '^kind: P
 fi
 echo "OK: the control-plane PriorityClass renders by default, yields to a platform class, and turns off"
 
+echo "==> helm template: hostname allowlists admit GitHub's published storage accounts unless the wildcard is asked for"
+blob_render() {
+	helm template ag "$chart" "${RENDER_DIGEST_ARGS[@]}" -s templates/deployment.yaml "$@"
+}
+blob_args() {
+	grep -oE -- '--(github-blob-egress|additional-github-blob-hosts)=.*' <<<"$1" || true
+}
+blob_host=productionresultssa999.blob.core.windows.net
+blob_default="$(blob_args "$(blob_render)")"
+blob_wildcard="$(blob_args "$(blob_render --set githubBlobEgress=Wildcard)")"
+blob_extra="$(blob_args "$(blob_render --set "additionalGithubBlobHosts={$blob_host}")")"
+if [[ "$blob_default" != "--github-blob-egress=Published" ]] ||
+	[[ "$blob_wildcard" != "--github-blob-egress=Wildcard" ]] ||
+	[[ "$blob_extra" != "--github-blob-egress=Published"$'\n'"--additional-github-blob-hosts=$blob_host" ]]; then
+	echo "ERROR: the storage account flags rendered as:" >&2
+	printf '  default: %s\n  Wildcard: %s\n  additional host: %s\n' "$blob_default" "$blob_wildcard" "$blob_extra" >&2
+	exit 1
+fi
+# Each refusal must come from the values schema naming the key, not from an unrelated render failure.
+for blob_bad in 'githubBlobEgress=wildcard' 'additionalGithubBlobHosts={*.blob.core.windows.net}'; do
+	if blob_err="$(blob_render --set "$blob_bad" 2>&1)" || ! grep -q "${blob_bad%%=*}" <<<"$blob_err"; then
+		echo "ERROR: --set '$blob_bad' was not refused by the values schema:" >&2
+		tail -n 5 <<<"$blob_err" >&2
+		exit 1
+	fi
+done
+echo "OK: the storage wildcard renders only when asked for by name"
+
 echo "OK: install artifact validates"

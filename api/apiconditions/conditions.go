@@ -531,12 +531,12 @@ const (
 
 	// ReasonRefreshStalled is the EgressRulesStale=True reason (the last successful
 	// GitHub IP-range refresh is older than the staleness window).
-	// ReasonRefreshNeverSucceeded is the True reason while the GMC holds no ranges at
-	// all, from neither a fetch nor its persisted copy, so a CIDR-mode policy carries
-	// no GitHub rule and GitHub egress is denied. ReasonRefreshCurrent clears
+	// ReasonRefreshNeverSucceeded is the True reason while the GMC holds none of what
+	// the allowlist needs, from neither a fetch nor its persisted copy: no ranges, so a
+	// CIDR-mode policy denies GitHub egress, or no storage account names, so a hostname
+	// allowlist denies uploads. ReasonRefreshCurrent clears
 	// it (EgressRulesStale=False after a fresh refresh); ReasonRefreshPending is the
-	// False reason where the policy is not CIDR-refreshed (unmanaged/FQDN) or no
-	// refresh loop is wired.
+	// False reason where the allowlist carries neither or no refresh loop is wired.
 	ReasonRefreshStalled        = "RefreshStalled"
 	ReasonRefreshNeverSucceeded = "RefreshNeverSucceeded"
 	ReasonRefreshCurrent        = "RefreshCurrent"

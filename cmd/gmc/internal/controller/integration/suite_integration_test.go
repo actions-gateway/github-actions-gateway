@@ -448,14 +448,21 @@ func startEgressProxyReconcilerAllowlisted(t *testing.T, ipCache *controller.IPR
 }
 
 type stubIPFetcher struct {
-	mu    sync.Mutex
-	cidrs []net.IPNet
+	mu        sync.Mutex
+	cidrs     []net.IPNet
+	blobHosts []string
 }
 
-func (f *stubIPFetcher) FetchIPRanges(_ context.Context) ([]net.IPNet, error) {
+func (f *stubIPFetcher) FetchIPRanges(_ context.Context) (controller.GitHubMeta, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.cidrs, nil
+	return controller.GitHubMeta{CIDRs: f.cidrs, BlobHosts: f.blobHosts}, nil
+}
+
+func (f *stubIPFetcher) SetBlobHosts(hosts []string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.blobHosts = hosts
 }
 
 func (f *stubIPFetcher) SetCIDRs(cidrs []net.IPNet) {

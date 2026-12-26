@@ -31,6 +31,8 @@ type resolvedConfig struct {
 	infraPriorityClassAllowlist *allowlist.PriorityClassAllowlist
 	egressDestinationAllowlist  *allowlist.EgressDestinationAllowlist
 	fqdnBackend                 controller.FQDNBackend
+	githubBlobEgress            controller.GitHubBlobEgress
+	additionalGitHubBlobHosts   []string
 	workerSeparation            controller.WorkerSeparation
 	controlPlanePriorityClass   string
 	podNamespace                string
@@ -105,6 +107,15 @@ func resolveConfig(cfg *gmcFlags, getenv func(string) string) (*resolvedConfig, 
 		return nil, fmt.Errorf("invalid --fqdn-policy-backend: %w", err)
 	}
 
+	githubBlobEgress, err := controller.ParseGitHubBlobEgress(cfg.githubBlobEgress)
+	if err != nil {
+		return nil, err
+	}
+	additionalGitHubBlobHosts, err := controller.ParseGitHubBlobHosts(cfg.additionalGitHubBlobHosts)
+	if err != nil {
+		return nil, err
+	}
+
 	workerSeparation, err := controller.ParseWorkerSeparation(cfg.controllerWorkerSeparation)
 	if err != nil {
 		return nil, err
@@ -117,6 +128,8 @@ func resolveConfig(cfg *gmcFlags, getenv func(string) string) (*resolvedConfig, 
 		infraPriorityClassAllowlist: infraPriorityClassAllowlist,
 		egressDestinationAllowlist:  egressDestinationAllowlist,
 		fqdnBackend:                 fqdnBackend,
+		githubBlobEgress:            githubBlobEgress,
+		additionalGitHubBlobHosts:   additionalGitHubBlobHosts,
 		workerSeparation:            workerSeparation,
 		controlPlanePriorityClass:   controlPlanePriorityClass,
 		podNamespace:                podNamespace,

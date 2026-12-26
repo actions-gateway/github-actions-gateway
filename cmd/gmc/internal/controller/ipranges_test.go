@@ -39,8 +39,8 @@ type stubFetcher struct {
 	err   error
 }
 
-func (s *stubFetcher) FetchIPRanges(_ context.Context) ([]net.IPNet, error) {
-	return s.cidrs, s.err
+func (s *stubFetcher) FetchIPRanges(_ context.Context) (GitHubMeta, error) {
+	return GitHubMeta{CIDRs: s.cidrs}, s.err
 }
 
 func parseCIDR(t *testing.T, s string) net.IPNet {
@@ -60,9 +60,9 @@ func TestHTTPFetcher_ParsesCIDRs(t *testing.T) {
 	defer ts.Close()
 
 	f := &HTTPGitHubIPRangeFetcher{APIURL: ts.URL}
-	cidrs, err := f.FetchIPRanges(context.Background())
+	meta, err := f.FetchIPRanges(context.Background())
 	require.NoError(t, err)
-	assert.Len(t, cidrs, 2)
+	assert.Len(t, meta.CIDRs, 2)
 }
 
 func TestHTTPFetcher_Non200Response(t *testing.T) {
@@ -191,9 +191,9 @@ func TestHTTPFetcher_MalformedCIDRSkipped(t *testing.T) {
 	defer ts.Close()
 
 	f := &HTTPGitHubIPRangeFetcher{APIURL: ts.URL}
-	cidrs, err := f.FetchIPRanges(context.Background())
+	meta, err := f.FetchIPRanges(context.Background())
 	require.NoError(t, err)
-	assert.Len(t, cidrs, 1)
+	assert.Len(t, meta.CIDRs, 1)
 }
 
 func TestHTTPFetcher_ContextCancelled(t *testing.T) {
@@ -269,9 +269,9 @@ func TestHTTPFetcher_RetriesProceedAfterStall(t *testing.T) {
 	require.Error(t, err, "first (stalled) attempt should fail")
 
 	// Second attempt: healthy server responds, fetch succeeds.
-	cidrs, err := f.FetchIPRanges(context.Background())
+	meta, err := f.FetchIPRanges(context.Background())
 	require.NoError(t, err, "retry after a stalled attempt should succeed")
-	assert.Len(t, cidrs, 1)
+	assert.Len(t, meta.CIDRs, 1)
 }
 
 func TestHTTPFetcher_EmptyActions(t *testing.T) {
@@ -281,9 +281,9 @@ func TestHTTPFetcher_EmptyActions(t *testing.T) {
 	defer ts.Close()
 
 	f := &HTTPGitHubIPRangeFetcher{APIURL: ts.URL}
-	cidrs, err := f.FetchIPRanges(context.Background())
+	meta, err := f.FetchIPRanges(context.Background())
 	require.NoError(t, err)
-	assert.Empty(t, cidrs)
+	assert.Empty(t, meta.CIDRs)
 }
 
 // TestHTTPFetcher_MergesAllRanges pins that the fetcher merges the api,
@@ -315,11 +315,11 @@ func TestHTTPFetcher_MergesAllRanges(t *testing.T) {
 	defer ts.Close()
 
 	f := &HTTPGitHubIPRangeFetcher{APIURL: ts.URL}
-	cidrs, err := f.FetchIPRanges(context.Background())
+	meta, err := f.FetchIPRanges(context.Background())
 	require.NoError(t, err)
 
-	got := make(map[string]struct{}, len(cidrs))
-	for _, c := range cidrs {
+	got := make(map[string]struct{}, len(meta.CIDRs))
+	for _, c := range meta.CIDRs {
 		got[c.String()] = struct{}{}
 	}
 	assert.Contains(t, got, apiCIDR, "api range must be merged (AGC → api.github.com)")
@@ -337,11 +337,11 @@ type countingFetcher struct {
 	cidrs []net.IPNet
 }
 
-func (f *countingFetcher) FetchIPRanges(_ context.Context) ([]net.IPNet, error) {
+func (f *countingFetcher) FetchIPRanges(_ context.Context) (GitHubMeta, error) {
 	f.mu.Lock()
 	f.n++
 	f.mu.Unlock()
-	return f.cidrs, nil
+	return GitHubMeta{CIDRs: f.cidrs}, nil
 }
 
 func (f *countingFetcher) count() int {
@@ -402,14 +402,14 @@ type flakyFetcher struct {
 	cidrs     []net.IPNet
 }
 
-func (f *flakyFetcher) FetchIPRanges(_ context.Context) ([]net.IPNet, error) {
+func (f *flakyFetcher) FetchIPRanges(_ context.Context) (GitHubMeta, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls++
 	if f.calls <= f.failCount {
-		return nil, errors.New("transient fetch failure")
+		return GitHubMeta{}, errors.New("transient fetch failure")
 	}
-	return f.cidrs, nil
+	return GitHubMeta{CIDRs: f.cidrs}, nil
 }
 
 func (f *flakyFetcher) count() int {
@@ -480,15 +480,15 @@ type scriptedFetcher struct {
 	cidrs []net.IPNet
 }
 
-func (f *scriptedFetcher) FetchIPRanges(_ context.Context) ([]net.IPNet, error) {
+func (f *scriptedFetcher) FetchIPRanges(_ context.Context) (GitHubMeta, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if len(f.errs) == 0 {
-		return f.cidrs, nil
+		return GitHubMeta{CIDRs: f.cidrs}, nil
 	}
 	err := f.errs[0]
 	f.errs = f.errs[1:]
-	return nil, err
+	return GitHubMeta{}, err
 }
 
 // TestIPRangeReconciler_RateLimitedInitialFetchWaits is the regression test for

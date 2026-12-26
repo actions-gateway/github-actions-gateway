@@ -162,20 +162,22 @@ func egressProxyResources(ep *gmcv2.EgressProxy) corev1.ResourceRequirements {
 // pod template is unchanged, and the NetworkPolicy alone gates egress.
 //
 // When set, the proxy must permit the FULL set the egress policy allows:
-//   - PROXY_ALLOWED_HOST_SUFFIXES carries the implicit GitHub hostnames, the GitHub
-//     Enterprise Server hosts this proxy's referrers bind to it, and the
-//     operator's destinationFQDNs. The GitHub CIDRs are NOT injected: no worker
+//   - PROXY_ALLOWED_HOST_SUFFIXES carries the implicit GitHub hostnames, gitHubHosts
+//     (GitHub's storage accounts and the GitHub Enterprise Server hosts this proxy's
+//     referrers bind to it), and the operator's destinationFQDNs. The GitHub CIDRs are NOT injected: no worker
 //     CONNECTs to GitHub by literal IP.
 //   - PROXY_ALLOWED_CIDRS carries the operator's destinationCIDRs only.
 func proxyAllowlistEnv(ep *gmcv2.EgressProxy, gitHubHosts []string) []corev1.EnvVar {
-	if len(ep.Spec.DestinationFQDNs) == 0 && len(ep.Spec.DestinationCIDRs) == 0 {
+	if !hasConnectAllowlist(ep) {
 		return nil
 	}
 	suffixes := make([]string, 0, len(githubEgressFQDNs)+len(gitHubHosts)+len(ep.Spec.DestinationFQDNs))
 	for _, f := range githubEgressFQDNs {
 		suffixes = append(suffixes, proxyHostSuffix(f))
 	}
-	suffixes = append(suffixes, gitHubHosts...)
+	for _, h := range gitHubHosts {
+		suffixes = append(suffixes, proxyHostSuffix(h))
+	}
 	suffixes = append(suffixes, ep.Spec.DestinationFQDNs...)
 
 	env := []corev1.EnvVar{{Name: "PROXY_ALLOWED_HOST_SUFFIXES", Value: strings.Join(suffixes, ",")}}
@@ -183,6 +185,12 @@ func proxyAllowlistEnv(ep *gmcv2.EgressProxy, gitHubHosts []string) []corev1.Env
 		env = append(env, corev1.EnvVar{Name: "PROXY_ALLOWED_CIDRS", Value: strings.Join(ep.Spec.DestinationCIDRs, ",")})
 	}
 	return env
+}
+
+// hasConnectAllowlist reports whether the pool's proxies carry a CONNECT destination
+// allowlist.
+func hasConnectAllowlist(ep *gmcv2.EgressProxy) bool {
+	return len(ep.Spec.DestinationFQDNs) > 0 || len(ep.Spec.DestinationCIDRs) > 0
 }
 
 // proxyAuditEnv returns the per-connection egress audit env for the proxy

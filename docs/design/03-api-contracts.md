@@ -383,10 +383,10 @@ type ActionsGatewayStatus struct {
 //                        stalled refresh loop may have let the proxy NetworkPolicy
 //                        drift from GitHub's published ranges (reason
 //                        RefreshStalled; RefreshNeverSucceeded while no ranges have
-//                        loaded at all, so the NP carries no GitHub rule (Q1228);
-//                        RefreshCurrent clears it, RefreshPending for an unmanaged
-//                        NP). Does NOT
-//                        gate Ready. Only evaluated for managed proxy NetworkPolicy.
+//                        loaded at all, so the NP carries no GitHub rule (Q1228),
+//                        or no storage account names have, so a hostname allowlist
+//                        denies uploads; RefreshCurrent clears it, RefreshPending
+//                        where the allowlist carries neither). Does NOT gate Ready.
 //                        Exported as the gauge actions_gateway_egress_rules_stale.
 // ProxyQuota{Pressure,Exceeded} are mutually exclusive and do NOT gate Ready —
 // the pool keeps serving at its current scale. See the two-tier convention in

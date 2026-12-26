@@ -36,8 +36,7 @@ func (r *EgressProxyReconciler) evalEgressProxyQuota(ctx context.Context, ep *gm
 
 // egressUsesCIDRMode reports whether the EgressProxy's egress allowlist is expressed
 // as GitHub CIDRs refreshed by the shared IP-range loop (the default mode) rather
-// than a CNI-native FQDN policy. Only CIDR mode can go "stale" — the FQDN modes carry
-// no refreshed CIDR rule. It also requires a managed NetworkPolicy: an unmanaged one
+// than a CNI-native FQDN policy. It also requires a managed NetworkPolicy: an unmanaged one
 // is operator-maintained, not refreshed by this loop.
 func egressUsesCIDRMode(ep *gmcv2.EgressProxy) bool {
 	if ep.Spec.ManagedNetworkPolicy != nil && !*ep.Spec.ManagedNetworkPolicy {
@@ -49,28 +48,45 @@ func egressUsesCIDRMode(ep *gmcv2.EgressProxy) bool {
 // evalEgressProxyEgressRulesStale computes the EgressRulesStale condition for a v2
 // EgressProxy (ported from the v1 ActionsGateway): True when the shared GitHub
 // IP-range refresh loop's last success is older than the staleness threshold, so the
-// proxy NetworkPolicy CIDR allowlist may have drifted from GitHub's published ranges.
+// CIDRs or storage account names the pool carries may have drifted from GitHub's.
 //
-// It is also True, with its own reason, while no IP-range refresh has ever succeeded:
-// the proxy NetworkPolicy then carries no GitHub rule. It is False for an
-// unmanaged or non-CIDR (FQDN) egress mode, neither of which is CIDR-refreshed by this
-// loop, and when no cache is wired.
+// It is also True, with its own reason, while the GMC holds none of what the pool
+// carries: no ranges, or no storage account names. It is False for a pool that carries
+// neither (an unmanaged policy with no CONNECT allowlist, or FQDN mode under
+// --github-blob-egress=Wildcard) and when no cache is wired.
 func (r *EgressProxyReconciler) evalEgressProxyEgressRulesStale(ep *gmcv2.EgressProxy, now time.Time) egressStale {
-	if !egressUsesCIDRMode(ep) {
+	cidrs, blobHosts := egressUsesCIDRMode(ep), r.usesPublishedBlobHosts(ep)
+	if !cidrs && !blobHosts {
 		return egressStale{reason: gmcv2.ReasonRefreshPending,
-			message: "egress NetworkPolicy is not CIDR-refreshed (unmanaged or FQDN egress mode)"}
+			message: "the egress allowlist carries nothing refreshed from GitHub's published data (unmanaged, or FQDN mode with the storage wildcard)"}
 	}
 	if r.IPCache == nil {
 		return egressStale{reason: gmcv2.ReasonRefreshPending,
 			message: "GitHub IP-range refresh has not run yet"}
 	}
+	noBlobHosts := egressStale{stale: true, reason: gmcv2.ReasonRefreshNeverSucceeded,
+		message: "no GitHub storage account names have loaded, so the hostname allowlist carries only the additional ones configured on the GMC, and uploads of job logs, results, caches and artifacts to any other are denied"}
 	last, ok := r.IPCache.LastRefresh()
+	if !ok && !cidrs {
+		return noBlobHosts
+	}
 	if !ok {
 		return egressStale{stale: true, reason: gmcv2.ReasonRefreshNeverSucceeded,
 			message: "no GitHub IP-range refresh has succeeded, so the egress allowlist carries no GitHub ranges and GitHub egress is denied"}
 	}
 	threshold := r.egressStaleThreshold()
 	age := now.Sub(last)
+	if blobHosts && len(r.IPCache.BlobHosts()) == 0 && (age <= threshold || !cidrs) {
+		return noBlobHosts
+	}
+	if age > threshold && !cidrs {
+		return egressStale{
+			stale:  true,
+			reason: gmcv2.ReasonRefreshStalled,
+			message: fmt.Sprintf("GitHub's storage account names last refreshed %s ago, exceeding the %s staleness window; uploads to an account GitHub has added since are denied",
+				age.Round(time.Minute), threshold),
+		}
+	}
 	if age > threshold {
 		return egressStale{
 			stale:   true,
@@ -79,7 +95,7 @@ func (r *EgressProxyReconciler) evalEgressProxyEgressRulesStale(ep *gmcv2.Egress
 		}
 	}
 	return egressStale{reason: gmcv2.ReasonRefreshCurrent,
-		message: fmt.Sprintf("GitHub egress IP-range allowlist refreshed %s ago", age.Round(time.Minute))}
+		message: fmt.Sprintf("GitHub egress allowlist refreshed %s ago", age.Round(time.Minute))}
 }
 
 // egressStaleThreshold returns the configured EgressRulesStale threshold, defaulting
@@ -93,18 +109,20 @@ func (r *EgressProxyReconciler) egressStaleThreshold() time.Duration {
 
 // egressProxyEgressRecheckRequeue returns the cadence at which a Ready EgressProxy
 // should be re-reconciled to keep its egress posture fresh, or 0 when there is
-// nothing to re-check (an unmanaged NetworkPolicy, or CIDR mode without an IP cache).
+// nothing to re-check (a pool carrying nothing of ours, or CIDR mode without an IP
+// cache).
 // A fraction of the staleness window bounds detection and recovery
 // latency.
 //
-// In CIDR mode the recheck keeps EgressRulesStale fresh: a stalled IP-range refresh
-// loop produces no event for this controller, so without a periodic requeue the
-// condition would never flip. In the FQDN modes it re-checks the CNI-native FQDN
+// The recheck keeps EgressRulesStale fresh: a stalled refresh loop produces no event
+// for this controller, so without a periodic requeue the condition would never flip.
+// In the FQDN modes it also re-checks the CNI-native FQDN
 // policy for out-of-band drift: the unstructured Cilium/Calico/GKE policy has no
 // Owns() watch, so once Ready a deleted or edited policy would otherwise never be
 // restored.
 func (r *EgressProxyReconciler) egressProxyEgressRecheckRequeue(ep *gmcv2.EgressProxy) time.Duration {
-	if ep.Spec.ManagedNetworkPolicy != nil && !*ep.Spec.ManagedNetworkPolicy {
+	blobHosts := r.IPCache != nil && r.usesPublishedBlobHosts(ep)
+	if ep.Spec.ManagedNetworkPolicy != nil && !*ep.Spec.ManagedNetworkPolicy && !blobHosts {
 		return 0 // operator-maintained egress policy: nothing of ours to re-check
 	}
 	if egressUsesCIDR(ep.Spec) && r.IPCache == nil {
@@ -112,7 +130,7 @@ func (r *EgressProxyReconciler) egressProxyEgressRecheckRequeue(ep *gmcv2.Egress
 	}
 	// Until the first fetch lands, poll briefly so RefreshNeverSucceeded clears with
 	// it even if the refresh pass's NetworkPolicy patch, the usual wake, fails.
-	if egressUsesCIDR(ep.Spec) {
+	if egressUsesCIDR(ep.Spec) || blobHosts {
 		if _, ok := r.IPCache.LastRefresh(); !ok {
 			return time.Minute
 		}

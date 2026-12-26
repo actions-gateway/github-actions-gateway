@@ -111,22 +111,21 @@ func resolveFQDNEmitter(mode gmcv2.EgressPolicyMode, backend FQDNBackend) fqdnEm
 // runner control-plane and workload must reach: token exchange / registration
 // (api.github.com), git + releases (github.com), source archive download for checkout
 // (codeload.github.com), release / LFS / object blobs (objects.githubusercontent.com),
-// the Actions broker and job logs (*.actions.githubusercontent.com), and the Azure-blob
-// backed Actions results / cache / artifact store (*.blob.core.windows.net). A "*."
-// prefix is a wildcard subdomain match.
+// and the Actions broker and job logs (*.actions.githubusercontent.com). A "*." prefix is
+// a wildcard subdomain match. The Azure storage accounts behind Actions results, caches
+// and artifacts are added per reconcile (gitHubBlobHosts).
 var githubEgressFQDNs = []string{
 	"api.github.com",
 	"github.com",
 	"codeload.github.com",
 	"objects.githubusercontent.com",
 	"*.actions.githubusercontent.com",
-	"*.blob.core.windows.net",
 }
 
 // egressFQDNs returns the full FQDN allowlist an FQDN-mode CNI policy must permit:
-// the implicit GitHub hostnames (always allowed), the GitHub Enterprise Server hosts
-// this proxy's referrers bind to it (resolveReferrerGitHubHosts), plus the
-// operator's extra destinationFQDNs (design G.1). The extras are valid only in an FQDN
+// the implicit GitHub hostnames (always allowed), gitHubHosts (GitHub's storage
+// accounts and the GitHub Enterprise Server hosts this proxy's referrers bind to it),
+// plus the operator's extra destinationFQDNs (design G.1). The extras are valid only in an FQDN
 // mode (the CRD's CEL rule rejects destinationFQDNs without an FQDN-family
 // egressPolicyMode), so they only ever reach the CNI-native policy. A fresh slice is
 // returned so callers never mutate the shared githubEgressFQDNs backing array.

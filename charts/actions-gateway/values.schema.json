@@ -114,6 +114,11 @@
     "tolerations": { "type": "array" },
     "affinity": { "type": "object" },
     "loopLivenessCheck": { "type": "boolean" },
+    "githubBlobEgress": { "type": "string", "enum": ["Published", "Wildcard"] },
+    "additionalGithubBlobHosts": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[a-z0-9]{3,24}\\.blob\\.core\\.windows\\.net$" }
+    },
     "controllerWorkerSeparation": { "type": "string", "enum": ["required", "none"] },
     "topologySpreadConstraints": {
       "type": "object",
