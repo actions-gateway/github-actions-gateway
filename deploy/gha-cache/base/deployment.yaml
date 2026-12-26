@@ -25,6 +25,16 @@ spec:
       labels:
         app.kubernetes.io/name: gha-cache
     spec:
+      # Keeps this pod and worker pods off each other's nodes. One node: see ../README.md.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  actions-gateway/component: workload
+                  app.kubernetes.io/component: runner
+              namespaceSelector: {}
+              topologyKey: kubernetes.io/hostname
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true

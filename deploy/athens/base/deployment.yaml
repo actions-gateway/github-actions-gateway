@@ -15,6 +15,16 @@ spec:
       labels:
         app: athens
     spec:
+      # Keeps this pod and worker pods off each other's nodes. One node: see ../README.md.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  actions-gateway/component: workload
+                  app.kubernetes.io/component: runner
+              namespaceSelector: {}
+              topologyKey: kubernetes.io/hostname
       # No toleration for dedicated=workers, so this lands on the system node pool
       # and stays up when spot workers are scaled to zero.
       containers:

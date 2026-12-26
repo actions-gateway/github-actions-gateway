@@ -111,6 +111,12 @@ jobs:
               - 'charts/actions-gateway/templates/**'
               - 'charts/oom-reporter/**'
               - 'deploy/templates/**'
+              # cmd/gmc's worker_separation_test.go reads these manifests.
+              - 'deploy/athens/base/**'
+              - 'deploy/dragonfly-core/scheduler.yaml'
+              - 'deploy/dragonfly-core/seed-client.yaml'
+              - 'deploy/gha-cache/base/**'
+              - 'deploy/registry-mirror/base/**'
               - 'docs/development/broker-compatibility.md'
               - 'testdata/**'
               - '.golangci.yml'

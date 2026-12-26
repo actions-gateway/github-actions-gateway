@@ -607,7 +607,7 @@ That node choice is what makes the IP controllable, and [Pinning a tenant's prox
 In direct-egress mode, with no proxy, the worker's own node picks the IP instead, so pin those workers to a per-tenant worker pool.
 
 Do not add the worker toleration to `ActionsGateway.spec.scheduling`, `EgressProxy.spec.scheduling`, the chart's `tolerations` value, or any cache or mirror, except a node-layer image client ([below](#the-exception-node-layer-image-clients)).
-The cache and registry mirrors you install from `deploy/` have no anti-affinity term of their own, so on separate pools the taint and the worker pin are what keep them apart from workers.
+The cache and registry mirrors you install from `deploy/` also carry their own anti-affinity term against workers ([below](#fallback-for-a-shared-pool-anti-affinity-and-priority)).
 
 A tenant can set `spec.scheduling` on its own `ActionsGateway` and `EgressProxy` ([why it is tenant-settable](#pinning-a-tenants-proxy-pool-to-its-egress-ip-specscheduling)), so a tenant can move its own AGC onto the worker pool or off the system pool.
 If tenants author those objects, enforce the placement at admission rather than trusting it.
@@ -647,6 +647,9 @@ The scheduler enforces it from both sides: a controller is not placed on a node 
 `ActionsGateway.spec.scheduling`, `EgressProxy.spec.scheduling` and the chart's `affinity` value cannot remove it, because the term is appended after them.
 The chart value `controllerWorkerSeparation: none` turns it off, for a cluster with one schedulable node; it then gives up this protection ([upgrade notes](upgrade.md#action-required-if-controllers-and-workers-share-nodes-the-controllers-now-keep-off-worker-nodes)).
 
+**So do the cache and registry mirrors.** The Deployments under `deploy/` for the `actions/cache` server, the registry mirrors, Athens and the Dragonfly scheduler and seed peer carry the same term in their manifests.
+The GMC flag does not reach them: on a cluster with one schedulable node, remove the term with a [kustomize patch](https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/registry-mirror/README.md#keeping-off-worker-nodes).
+
 A worker template that sets `nodeName`, or a `schedulerName` other than `default-scheduler`, would skip the scheduler that enforces the term.
 A namespaced `RunnerTemplate` may set neither: admission refuses both, and the AGC clears both from a worker built from a template stored earlier.
 A `ClusterRunnerTemplate` keeps both, so a platform that sets one there places those workers itself.
@@ -656,8 +659,7 @@ GAG keeps every AGC and egress proxy above every class a worker can reach, and r
 
 A shared pool still leaves two gaps that separate pools close:
 
-- **The cache and registry mirrors carry no anti-affinity term.** You install them from `deploy/`, not through the GMC, so a worker can land on their nodes.
-- **Controllers and workers compete for whole nodes.** A node running any worker is closed to every controller, and the reverse, so a busy pool can leave a controller rollout `Pending`.
+- **Controllers, caches and workers compete for whole nodes.** A node running any worker is closed to every controller, cache and mirror, and the reverse, so a busy pool can leave a rollout or a job `Pending`.
 
 ### Check the separation on a live cluster
 

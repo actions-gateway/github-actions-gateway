@@ -18,6 +18,24 @@ The dogfood cluster idles its system node pool to zero, so with the **ephemeral*
 Choose **persistent** when you dogfood daily and the warm cache is worth the standing disk — persistence is also what enables the "pre-populated / air-gapped / survives-upstream-outages" properties the caching-mirror pattern advertises in [`docs/operations/security-operations.md`](../../docs/operations/security-operations.md).
 `scripts/dogfood/setup.sh` selects it via `ATHENS_PERSISTENT=1`.
 
+## Keeping off worker nodes
+
+Athens carries a required pod anti-affinity against worker pods in every namespace, so a worker that escapes its container cannot rewrite the artifacts other jobs pull ([why](../../docs/operations/security-operations.md#keep-gags-control-plane-off-worker-nodes)).
+The scheduler enforces it from both sides: the pod is not placed on a node running a worker, and a new worker is not placed on the pod's node.
+
+On a cluster with one schedulable node, one side would stay `Pending`.
+There, and only there, drop the term: apply your own kustomization that names `deploy/athens` or its persistent overlay as its `resources` entry and adds this.
+This gives up the protection.
+
+```yaml
+patches:
+  - target:
+      kind: Deployment
+    patch: |-
+      - op: remove
+        path: /spec/template/spec/affinity
+```
+
 ## Reclaiming the disk during long idle stretches
 
 The disk bills continuously while the PVC exists — deleting the pod or scaling the cluster to zero does **not** stop it.
