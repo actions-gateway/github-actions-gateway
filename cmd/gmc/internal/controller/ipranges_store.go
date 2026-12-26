@@ -22,10 +22,12 @@ import (
 // successfully fetched GitHub IP-range set.
 const IPRangeStoreName = "actions-gateway-gmc-ip-ranges"
 
-// ConfigMap data keys of the persisted set: newline-separated CIDRs, and the
-// RFC 3339 time of the fetch that returned them.
+// ConfigMap data keys of the persisted set: newline-separated CIDRs and storage
+// account hostnames, and the RFC 3339 time of the fetch that returned the CIDRs. The
+// hostnames can be older: a fetch that names none re-saves the last known list.
 const (
 	ipRangeStoreCIDRsKey     = "cidrs"
+	ipRangeStoreBlobHostsKey = "blobHosts"
 	ipRangeStoreFetchedAtKey = "fetchedAt"
 )
 
@@ -61,21 +63,22 @@ type IPRangeStore struct {
 // IPRangeStoreData is the ConfigMap data of a persisted set: what Save writes
 // and Load reads. The e2e suite builds the same data to seed a GMC that cannot
 // fetch its own.
-func IPRangeStoreData(cidrs []net.IPNet, fetchedAt time.Time) map[string]string {
-	lines := make([]string, len(cidrs))
-	for i := range cidrs {
-		lines[i] = cidrs[i].String()
+func IPRangeStoreData(meta GitHubMeta, fetchedAt time.Time) map[string]string {
+	lines := make([]string, len(meta.CIDRs))
+	for i := range meta.CIDRs {
+		lines[i] = meta.CIDRs[i].String()
 	}
 	return map[string]string{
 		ipRangeStoreCIDRsKey:     strings.Join(lines, "\n"),
+		ipRangeStoreBlobHostsKey: strings.Join(meta.BlobHosts, "\n"),
 		ipRangeStoreFetchedAtKey: fetchedAt.UTC().Format(time.RFC3339Nano),
 	}
 }
 
-// Save writes cidrs and the time of the fetch that returned them, creating the
+// Save writes meta and the time of the fetch that returned it, creating the
 // ConfigMap on first use.
-func (s *IPRangeStore) Save(ctx context.Context, cidrs []net.IPNet, fetchedAt time.Time) error {
-	data := IPRangeStoreData(cidrs, fetchedAt)
+func (s *IPRangeStore) Save(ctx context.Context, meta GitHubMeta, fetchedAt time.Time) error {
+	data := IPRangeStoreData(meta, fetchedAt)
 
 	var cm corev1.ConfigMap
 	err := s.Reader.Get(ctx, types.NamespacedName{Namespace: s.Namespace, Name: s.Name}, &cm)
@@ -137,48 +140,56 @@ func (s *IPRangeStore) AdoptOwner(ctx context.Context) error {
 }
 
 // Load returns the persisted set and its fetch time. No ConfigMap yields an empty
-// set and no error; any reason to distrust the copy yields an error and no CIDRs.
-func (s *IPRangeStore) Load(ctx context.Context, now time.Time) ([]net.IPNet, time.Time, error) {
+// set and no error; any reason to distrust the copy yields an error and nothing from
+// it. A copy with no storage accounts is not one: earlier GMC versions wrote none.
+func (s *IPRangeStore) Load(ctx context.Context, now time.Time) (GitHubMeta, time.Time, error) {
 	if s.MaxAge <= 0 {
-		return nil, time.Time{}, errors.New("no maximum age configured")
+		return GitHubMeta{}, time.Time{}, errors.New("no maximum age configured")
 	}
 	var cm corev1.ConfigMap
 	if err := s.Reader.Get(ctx, types.NamespacedName{Namespace: s.Namespace, Name: s.Name}, &cm); err != nil {
-		return nil, time.Time{}, client.IgnoreNotFound(err)
+		return GitHubMeta{}, time.Time{}, client.IgnoreNotFound(err)
 	}
 
 	fetchedAt, err := time.Parse(time.RFC3339Nano, cm.Data[ipRangeStoreFetchedAtKey])
 	if err != nil {
-		return nil, time.Time{}, fmt.Errorf("read %s: %w", ipRangeStoreFetchedAtKey, err)
+		return GitHubMeta{}, time.Time{}, fmt.Errorf("read %s: %w", ipRangeStoreFetchedAtKey, err)
 	}
 	if fetchedAt.After(now) {
-		return nil, time.Time{}, fmt.Errorf("persisted ranges are stamped %s, in the future", fetchedAt.Format(time.RFC3339))
+		return GitHubMeta{}, time.Time{}, fmt.Errorf("persisted ranges are stamped %s, in the future", fetchedAt.Format(time.RFC3339))
 	}
 	// At MaxAge the cache would already refuse to serve the seed.
 	if age := now.Sub(fetchedAt); age >= s.MaxAge {
-		return nil, time.Time{}, fmt.Errorf("persisted ranges are %s old, past the %s limit", age.Round(time.Minute), s.MaxAge)
+		return GitHubMeta{}, time.Time{}, fmt.Errorf("persisted ranges are %s old, past the %s limit", age.Round(time.Minute), s.MaxAge)
 	}
 
 	var cidrs []net.IPNet
 	for line := range strings.SplitSeq(strings.TrimSpace(cm.Data[ipRangeStoreCIDRsKey]), "\n") {
 		_, cidr, err := net.ParseCIDR(line)
 		if err != nil {
-			return nil, time.Time{}, fmt.Errorf("read %s: %w", ipRangeStoreCIDRsKey, err)
+			return GitHubMeta{}, time.Time{}, fmt.Errorf("read %s: %w", ipRangeStoreCIDRsKey, err)
 		}
 		cidrs = append(cidrs, *cidr)
 	}
-	return cidrs, fetchedAt, nil
+	blobHosts := strings.Fields(cm.Data[ipRangeStoreBlobHostsKey])
+	for _, h := range blobHosts {
+		if !gitHubBlobHostPattern.MatchString(h) {
+			return GitHubMeta{}, time.Time{}, fmt.Errorf("read %s: %q is not a storage account hostname", ipRangeStoreBlobHostsKey, h)
+		}
+	}
+	return GitHubMeta{CIDRs: cidrs, BlobHosts: blobHosts}, fetchedAt, nil
 }
 
 // SeedCache loads the persisted set into cache, returning how many CIDRs it seeded.
 // It seeds nothing on error, and nothing into a cache a fetch has already filled.
 func (s *IPRangeStore) SeedCache(ctx context.Context, cache *IPRangeCache, now time.Time) (int, error) {
-	cidrs, fetchedAt, err := s.Load(ctx, now)
-	if err != nil || len(cidrs) == 0 {
+	meta, fetchedAt, err := s.Load(ctx, now)
+	if err != nil || len(meta.CIDRs) == 0 {
 		return 0, err
 	}
-	if !cache.Seed(cidrs, fetchedAt, fetchedAt.Add(s.MaxAge)) {
+	if !cache.Seed(meta.CIDRs, fetchedAt, fetchedAt.Add(s.MaxAge)) {
 		return 0, nil
 	}
-	return len(cidrs), nil
+	cache.SetBlobHosts(meta.BlobHosts)
+	return len(meta.CIDRs), nil
 }

@@ -43,18 +43,18 @@ func TestIPRangeStore_SaveThenLoad(t *testing.T) {
 	fetchedAt := time.Date(2026, 10, 24, 9, 30, 0, 123, time.UTC)
 	cidrs := []net.IPNet{parseCIDR(t, "140.82.112.0/20"), parseCIDR(t, "2a0a:a440::/29")}
 
-	require.NoError(t, store.Save(ctx, cidrs, fetchedAt))
+	require.NoError(t, store.Save(ctx, GitHubMeta{CIDRs: cidrs}, fetchedAt))
 	got, gotAt, err := store.Load(ctx, fetchedAt.Add(time.Hour))
 	require.NoError(t, err)
-	assert.Equal(t, cidrs, got)
+	assert.Equal(t, cidrs, got.CIDRs)
 	assert.True(t, gotAt.Equal(fetchedAt), "fetch time must round-trip, got %s", gotAt)
 
 	// A second save overwrites the first rather than failing on AlreadyExists.
 	newer := []net.IPNet{parseCIDR(t, "192.30.252.0/22")}
-	require.NoError(t, store.Save(ctx, newer, fetchedAt.Add(24*time.Hour)))
+	require.NoError(t, store.Save(ctx, GitHubMeta{CIDRs: newer}, fetchedAt.Add(24*time.Hour)))
 	got, _, err = store.Load(ctx, fetchedAt.Add(25*time.Hour))
 	require.NoError(t, err)
-	assert.Equal(t, newer, got)
+	assert.Equal(t, newer, got.CIDRs)
 }
 
 func TestIPRangeStore_LoadMissingSeedsNothing(t *testing.T) {
@@ -114,7 +114,7 @@ func TestIPRangeStore_LoadToleratesTrailingNewline(t *testing.T) {
 	}))
 	got, _, err := store.Load(context.Background(), now)
 	require.NoError(t, err)
-	assert.Equal(t, []net.IPNet{parseCIDR(t, "140.82.112.0/20"), parseCIDR(t, "192.30.252.0/22")}, got)
+	assert.Equal(t, []net.IPNet{parseCIDR(t, "140.82.112.0/20"), parseCIDR(t, "192.30.252.0/22")}, got.CIDRs)
 }
 
 func TestIPRangeStore_SeedCacheServesUntilExpiry(t *testing.T) {
@@ -173,7 +173,7 @@ func TestIPRangeReconciler_PersistsSuccessfulFetch(t *testing.T) {
 	require.NoError(t, r.reconcileAll(ctx, slog.Default()))
 	got, fetchedAt, err := store.Load(ctx, time.Now())
 	require.NoError(t, err)
-	assert.Equal(t, cidrs, got)
+	assert.Equal(t, cidrs, got.CIDRs)
 	assert.False(t, fetchedAt.Before(before))
 }
 
@@ -205,19 +205,19 @@ func TestIPRangeStore_SaveWritesOwner(t *testing.T) {
 	t.Run("on create", func(t *testing.T) {
 		store, fc := newTestIPRangeStore(t)
 		store.Owner = &owner
-		require.NoError(t, store.Save(ctx, cidrs, time.Now()))
+		require.NoError(t, store.Save(ctx, GitHubMeta{CIDRs: cidrs}, time.Now()))
 		assert.Equal(t, []metav1.OwnerReference{owner}, read(t, fc))
 	})
 	t.Run("added on update, never duplicated", func(t *testing.T) {
 		store, fc := newTestIPRangeStore(t, storeConfigMap(nil))
 		store.Owner = &owner
-		require.NoError(t, store.Save(ctx, cidrs, time.Now()))
-		require.NoError(t, store.Save(ctx, cidrs, time.Now()))
+		require.NoError(t, store.Save(ctx, GitHubMeta{CIDRs: cidrs}, time.Now()))
+		require.NoError(t, store.Save(ctx, GitHubMeta{CIDRs: cidrs}, time.Now()))
 		assert.Equal(t, []metav1.OwnerReference{owner}, read(t, fc))
 	})
 	t.Run("none without an owner", func(t *testing.T) {
 		store, fc := newTestIPRangeStore(t)
-		require.NoError(t, store.Save(ctx, cidrs, time.Now()))
+		require.NoError(t, store.Save(ctx, GitHubMeta{CIDRs: cidrs}, time.Now()))
 		assert.Empty(t, read(t, fc))
 	})
 }
@@ -316,18 +316,19 @@ func TestIPRangeReconciler_EmptyFetchKeepsSeed(t *testing.T) {
 // from a /meta body fetched by the CI job's own token. That data must
 // load exactly as a Save'd copy does, or the GMC would start with no ranges.
 func TestIPRangeStore_SeededFromMetaBodyLoads(t *testing.T) {
-	body := `{"api":["192.30.252.0/22"],"actions":["4.148.0.0/16"],"web":["140.82.112.0/20","not-a-cidr"]}`
-	cidrs, err := ParseGitHubMeta(strings.NewReader(body))
+	body := `{"api":["192.30.252.0/22"],"actions":["4.148.0.0/16"],"web":["140.82.112.0/20","not-a-cidr"],"domains":{"actions":["github.com","productionresultssa0.blob.core.windows.net"]}}`
+	meta, err := ParseGitHubMeta(strings.NewReader(body))
 	require.NoError(t, err)
-	require.Len(t, cidrs, 3, "the malformed entry is skipped")
+	require.Len(t, meta.CIDRs, 3, "the malformed entry is skipped")
 
 	fetchedAt := time.Now().Add(-time.Minute)
-	store, _ := newTestIPRangeStore(t, storeConfigMap(IPRangeStoreData(cidrs, fetchedAt)))
+	store, _ := newTestIPRangeStore(t, storeConfigMap(IPRangeStoreData(meta, fetchedAt)))
 	cache := &IPRangeCache{}
 	n, err := store.SeedCache(context.Background(), cache, time.Now())
 	require.NoError(t, err)
 	assert.Equal(t, 3, n)
-	assert.Equal(t, cidrs, cache.Snapshot())
+	assert.Equal(t, meta.CIDRs, cache.Snapshot())
+	assert.Equal(t, []string{"productionresultssa0.blob.core.windows.net"}, cache.BlobHosts())
 }
 
 // A GMC whose own /meta fetch is rate limited keeps serving the seeded set for as
@@ -340,7 +341,7 @@ func TestIPRangeReconciler_RateLimitedFetchKeepsSeed(t *testing.T) {
 	store, fc := newTestIPRangeStore(t)
 	seeded := []net.IPNet{parseCIDR(t, "140.82.112.0/20")}
 	fetchedAt := time.Now().Add(-time.Minute)
-	require.NoError(t, store.Save(ctx, seeded, fetchedAt))
+	require.NoError(t, store.Save(ctx, GitHubMeta{CIDRs: seeded}, fetchedAt))
 	cache := &IPRangeCache{}
 	n, err := store.SeedCache(ctx, cache, time.Now())
 	require.NoError(t, err)

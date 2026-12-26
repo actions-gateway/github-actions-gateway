@@ -221,6 +221,8 @@ func registerControllers(mgr ctrl.Manager, cfg *gmcFlags, rc *resolvedConfig, im
 			IPCache:                   ipCache,
 			ProxyImage:                img.proxyImage,
 			FQDNBackend:               rc.fqdnBackend,
+			GitHubBlobEgress:          rc.githubBlobEgress,
+			AdditionalGitHubBlobHosts: rc.additionalGitHubBlobHosts,
 			WorkerSeparation:          rc.workerSeparation,
 			ControlPlanePriorityClass: rc.controlPlanePriorityClass,
 			EnableServiceMonitor:      cfg.enableTenantServiceMonitors,
