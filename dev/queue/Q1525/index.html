@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1477/">
+        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1525/">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>Count a counter reset that lands between the alert window and an hour - GitHub Actions Gateway</title>
+        <title>A restart that brings a counter back to its old value goes uncounted - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#count-a-counter-reset-that-lands-between-the-alert-window-and-an-hour" class="md-skip">
+        <a href="#a-restart-that-brings-a-counter-back-to-its-old-value-goes-uncounted" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Count a counter reset that lands between the alert window and an hour
+              A restart that brings a counter back to its old value goes uncounted
             
           </span>
         </div>
@@ -2779,13 +2779,14 @@
   
 
 
-<h1 id="count-a-counter-reset-that-lands-between-the-alert-window-and-an-hour">Count a counter reset that lands between the alert window and an hour<a class="headerlink" href="#count-a-counter-reset-that-lands-between-the-alert-window-and-an-hour" title="Permanent link">&para;</a></h1>
-<p>An AGC container restart in place keeps the series' labels and resets the counter, so its next increment arrives as 1 below an older value.
-Where the old samples sit more than the rule's window <code>W</code> but under an hour before that, the rules Q1255 rewrote still miss it: <code>increase(X[W])</code> holds only the new samples, and <code>X unless last_over_time(X[1h] offset W)</code> sees the old ones and drops the series.
-That was true before Q1255 too.
-The reviewer of #2572 measured on promtool 3.17.0 that adding <code>or (X &lt; last_over_time(X[1h] offset W))</code> makes <code>ActionsGatewayEvictionRetriesExhausted</code> fire on this case with the existing <code>deploy/monitoring/tests/</code> suite still green; the other five rules are unmeasured.
-The added branch does not lengthen firing: <code>last_over_time</code> takes the latest sample, so once post-reset samples enter the offset range it goes false, about <code>W</code> after the reset (promtool 3.17.0, input <code>3x30 _x20 1x90</code> at <code>W=5m</code>: fires at 53m, silent at 58m and 80m).
-Add a promtool case for the reset beside the fix, and measure how often an AGC container restarts in place on dogfood, since that says how often a first exhaustion goes unpaged today.</p>
+<h1 id="a-restart-that-brings-a-counter-back-to-its-old-value-goes-uncounted">A restart that brings a counter back to its old value goes uncounted<a class="headerlink" href="#a-restart-that-brings-a-counter-back-to-its-old-value-goes-uncounted" title="Permanent link">&para;</a></h1>
+<p>An AGC container restarted in place resets its counters, and the shipped rules notice only when the counter comes back lower than before.
+A set that exhausted one retry budget before the restart and one after it reads 1, a gap, then 1: <code>ActionsGatewayEvictionRetriesExhausted</code> and its quota twin page for the first and not the second.
+Measured on promtool 3.17.0 with <code>3x30 _x25 3x5</code>, which records 0: Prometheus cannot tell that input from missed scrapes, and the rules treat it as missed scrapes on purpose.</p>
+<p>A second signal has to say the process restarted.
+<code>process_start_time_seconds</code>, which controller-runtime's metrics registry exports, is the candidate: a value inside the window means the counters were reset in it.
+It carries no <code>namespace</code> or <code>runner_set</code> label from the AGC, so the join is on the scrape's own target labels, which differ between operators' setups; that is unmeasured and may rule it out for a rule file operators apply unchanged.</p>
+<p>First measure how often an AGC container restarts in place on dogfood, which nobody has: if it is rare, state the limit in the alerting doc (it is there now) and decline this.</p>
 
 
 

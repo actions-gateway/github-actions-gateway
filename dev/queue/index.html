@@ -4900,14 +4900,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td><strong>Event:</strong> an upgrade that starts from a release before <code>v2.2.0</code> is no longer supported, so no GMC can find an unlabelled worker still …</td>
 </tr>
 <tr>
-<td><a href="Q1477/">Q1477</a></td>
-<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/monitoring/prometheusrule.yaml">Count a counter reset that lands between the alert window and an hour</a></td>
-<td><code>debt</code> <code>bug</code></td>
-<td>🔲</td>
-<td>S</td>
-<td>An AGC container restart in place keeps the series' labels and resets the counter, so its next increment arrives as 1 below an older value.</td>
-</tr>
-<tr>
 <td><a href="Q1482/">Q1482</a></td>
 <td>Pass the oom-reporter log reader -log-socket from the 2.3 chart</td>
 <td><code>debt</code></td>
@@ -4922,6 +4914,14 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>💤</td>
 <td>M</td>
 <td><strong>Event:</strong> the kubelet's <code>QOSReserved</code> feature gate reaches beta, or is enabled by default, in a Kubernetes release the reporter supports.</td>
+</tr>
+<tr>
+<td><a href="Q1525/">Q1525</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/monitoring/prometheusrule.yaml">A restart that brings a counter back to its old value goes uncounted</a></td>
+<td><code>debt</code> <code>bug</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>An AGC container restarted in place resets its counters, and the shipped rules notice only when the counter comes back lower than before.</td>
 </tr>
 <tr>
 <td><a href="Q1492/">Q1492</a></td>
