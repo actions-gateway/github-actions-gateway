@@ -29,6 +29,10 @@ var RealClock Clock = realClock{}
 
 const refreshLeadTime = 5 * time.Minute
 
+// expiryMargin is how close to expiry Token stops serving the cached token. It must
+// stay well inside refreshLeadTime, or a refresh still in flight reads as a failure.
+const expiryMargin = 30 * time.Second
+
 // minRefreshInterval floors the wait between successful token fetches, so a token
 // already inside refreshLeadTime cannot spin the fetch loop. Failed fetches use the
 // exponential backoff instead. Why 30s: docs/design/02-architecture.md § 2.2.
@@ -80,8 +84,8 @@ func NewManager(provider githubapp.ExpiringTokenProvider, clock Clock) *Manager 
 
 // Token returns the current valid token. Blocks only until the initial fetch
 // completes (first call after Start). Subsequent calls take the read lock and
-// return immediately. Returns an error if the token has expired and refresh has
-// not succeeded.
+// return immediately. Returns an error if the token is within expiryMargin of
+// expiring, or has expired, and refresh has not succeeded.
 func (m *Manager) Token(ctx context.Context) (string, error) {
 	select {
 	case <-m.ready:
@@ -93,8 +97,8 @@ func (m *Manager) Token(ctx context.Context) (string, error) {
 	current := m.current
 	m.mu.RUnlock()
 
-	if m.clock.Now().After(current.ExpiresAt) {
-		return "", fmt.Errorf("token manager: token expired at %s and refresh has not succeeded", current.ExpiresAt)
+	if !m.clock.Now().Before(current.ExpiresAt.Add(-expiryMargin)) {
+		return "", fmt.Errorf("token manager: token expired or expiring at %s and refresh has not succeeded", current.ExpiresAt)
 	}
 	return current.Token, nil
 }
