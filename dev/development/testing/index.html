@@ -3964,6 +3964,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#rolling-the-gmc-in-e2e" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rolling the GMC in e2e
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#script-tests-neutralize-the-clock-never-measure-it" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -7355,6 +7366,11 @@ The re-run is neither durable nor replayable.
 On run 30658951388 the GMC rolled the tenant's AGC Deployment mid-window: the outgoing pod won the claim at 20:00:19Z, the incoming pod's only claim attempt lost the optimistic lock a second later and skipped, and the e2e re-run wait spent its 90 s on an outcome already decided.
 What rules out the alternative reading — a re-run attempted and refused — is the absence of any <code>EvictionRerunFailed</code> event, which <code>rerunUntilAccepted</code> records on every terminal failure.</p>
 <p><code>agcPodIdentity</code> (the AGC Deployment's sorted pod UIDs) is the pin the scale-set recovery spec uses: an unchanged pin turns "no re-run" into a real failure worth reporting, and a changed one says the attempt measured nothing, so the spec re-stages rather than asserting on it.</p>
+<h3 id="rolling-the-gmc-in-e2e">Rolling the GMC in e2e<a class="headerlink" href="#rolling-the-gmc-in-e2e" title="Permanent link">&para;</a></h3>
+<p><strong>After any change that rolls the Gateway Manager Controller (GMC), call <code>waitForGMCRollout</code> before anything creates a tenant.</strong> <code>kubectl rollout status</code> ignores terminating pods, and a terminating GMC leader keeps reconciling for 5 seconds with the environment it started with.
+A gateway created in that window is built by the outgoing GMC, so the spec tests a control plane configured the old way (Q1519).</p>
+<p>The helper, in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/test/e2e/e2e_suite_test.go"><code>e2e_suite_test.go</code></a>, also waits for every replaced pod to be gone and for a current pod to hold the leader lease.
+It needs both: the lease alone says nothing about a replaced standby that is still answering admission requests, and the pods alone can be gone before a new leader exists.</p>
 <h3 id="script-tests-neutralize-the-clock-never-measure-it">Script tests: neutralize the clock, never measure it<a class="headerlink" href="#script-tests-neutralize-the-clock-never-measure-it" title="Permanent link">&para;</a></h3>
 <p>The <code>scripts/</code> tier is the <strong>most load-contended in the repo</strong>: <code>make scripts-test</code> runs every <code>scripts/</code> suite concurrently through <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/ci/run-parallel.sh"><code>scripts/ci/run-parallel.sh</code></a> (<code>make list-script-tests</code> names them), inside a <code>make check</code> that is already saturating the machine with the Go tests.</p>
 <p><strong>So a script test must never assert on wall-clock time it actually spent.</strong> Stub <code>sleep</code> — it is a plain command, so a shell function shadows it — and assert on what the stub recorded.

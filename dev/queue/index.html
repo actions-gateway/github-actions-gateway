@@ -2884,6 +2884,14 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 </thead>
 <tbody>
 <tr>
+<td><a href="Q1519/">Q1519</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/test/e2e/e2e_suite_test.go">e2e runs specs while the replaced GMC leader still reconciles</a></td>
+<td><code>flake</code> <code>tests</code></td>
+<td>💤</td>
+<td>S</td>
+<td><strong>Event:</strong> on <code>main</code> or in the merge queue, a gateway spec fails because its Actions Gateway Controller (AGC) was built without the …</td>
+</tr>
+<tr>
 <td><a href="Q1489/">Q1489</a></td>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/dogfood/e2e-runner/Dockerfile">Move the dogfood e2e runner images to actions/runner 2.339.1</a></td>
 <td><code>dogfood</code></td>
