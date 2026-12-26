@@ -24,6 +24,9 @@ The **security** dashboard splits the same way and reads all three scrapes, beca
 
 > The screenshots below are rendered against a real Prometheus with synthetic data by the reproducible harness in [`deploy/monitoring/preview/`](../../deploy/monitoring/preview/README.md); regenerate them there whenever a dashboard changes.
 
+**Counts are shortened in the tables below.** A panel listed as `increase(X[W])` ships the longer form the [alert rules](observability-alerting.md#recommended-alert-rules) use, which also counts a series' first event: a bare `increase()` shows a set's first exhausted retry budget as 0.
+The long-lived-tunnel panel is the exception, because it plots exactly what its alert reads.
+
 ## Tenant dashboard
 
 ![The per-tenant Grafana dashboard rendered against a live Prometheus: gateway-health, pod-creation-latency SLO, job-throughput, job-acquisition, tenant-health-conditions, egress-proxy, kube-state-metrics proxy/quota, and reliability-signal rows.](../assets/grafana-dashboard-tenant.png)
@@ -175,6 +178,8 @@ It ships with auto-refresh **off**, where the other two use `30s`: the default w
 Every spend panel reads one metric: `actions_gateway_job_duration_seconds`.
 That series is worker pod wall time (creation to the last container finishing), which is the span [Appendix F §F.1](../design/appendix-f-cost-model.md#worker-pod-dominant-cost) bills against.
 A pod that never started a container is not observed, because it occupied no node time.
+The range panels count a series' first job only if Prometheus was already scraping some gateway component when the range began (`actions_gateway_build_info`).
+Without that evidence they fall back to `increase()`, so a range reaching back past your retention, or past the day you started scraping, is not billed for jobs that ran before it.
 Row 5 is the exception, and reads the admission ladder instead: spend a throttle is holding down leaves no duration to bill, so the metric that answers what was spent cannot answer what was suppressed.
 
 **The rate is the operator's, not ours.** Appendix F's formula is `(job_duration_seconds / 3600) × hourly_node_rate × resource_fraction`, and `$rate` is that trailing pair collapsed into one number: the effective hourly cost of **one worker slot**. The shipped default, `0.096`, is §F.1's own CPU example: an `m6i.4xlarge` at $0.768/hr with the pod requesting an eighth of it.

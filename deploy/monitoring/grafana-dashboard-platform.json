@@ -216,7 +216,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "${datasource}" },
-          "expr": "sum(increase(actions_gateway_ip_range_updates_total[24h]))",
+          "expr": "sum(((actions_gateway_ip_range_updates_total unless (last_over_time(actions_gateway_ip_range_updates_total[1h] offset 24h) <= actions_gateway_ip_range_updates_total or resets(actions_gateway_ip_range_updates_total[24h]) > 0)) or increase(actions_gateway_ip_range_updates_total[24h])))",
           "legendFormat": "refreshes",
           "refId": "A"
         }
