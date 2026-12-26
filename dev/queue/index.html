@@ -4949,11 +4949,11 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 </tr>
 <tr>
 <td><a href="Q1496/">Q1496</a></td>
-<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/probe/ssdelete_test.go">The q1344 probe's queued-wait test races a 60 ms timer against setup</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/probe/ssdelete_test.go">The q1344 probe's queued-wait test raced a 60 ms timer against setup</a></td>
 <td><code>flake</code> <code>tests</code></td>
-<td>🔲</td>
+<td>💤</td>
 <td>S</td>
-<td><code>TestSSDelete_QueuedArm_WaitsForQueuedStatus</code> fails with <code>log lacks "fixture job not queued yet"</code> when the probe's setup takes longer than …</td>
+<td><strong>Event:</strong> <code>TestSSDelete_QueuedArm_WaitsForQueuedStatus</code> fails on <code>main</code> with <code>log lacks "fixture job not queued yet"</code>, or another …</td>
 </tr>
 <tr>
 <td><a href="Q1497/">Q1497</a></td>

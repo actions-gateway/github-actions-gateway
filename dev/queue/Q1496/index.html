@@ -23,7 +23,7 @@
     
     
       
-        <title>The q1344 probe's queued-wait test races a 60 ms timer against setup - GitHub Actions Gateway</title>
+        <title>The q1344 probe's queued-wait test raced a 60 ms timer against setup - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#the-q1344-probes-queued-wait-test-races-a-60-ms-timer-against-setup" class="md-skip">
+        <a href="#the-q1344-probes-queued-wait-test-raced-a-60-ms-timer-against-setup" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              The q1344 probe's queued-wait test races a 60 ms timer against setup
+              The q1344 probe's queued-wait test raced a 60 ms timer against setup
             
           </span>
         </div>
@@ -2779,14 +2779,12 @@
   
 
 
-<h1 id="the-q1344-probes-queued-wait-test-races-a-60-ms-timer-against-setup">The q1344 probe's queued-wait test races a 60 ms timer against setup<a class="headerlink" href="#the-q1344-probes-queued-wait-test-races-a-60-ms-timer-against-setup" title="Permanent link">&para;</a></h1>
-<p><code>TestSSDelete_QueuedArm_WaitsForQueuedStatus</code> fails with <code>log lacks "fixture job not queued yet"</code> when the probe's setup takes longer than 60 ms. The test starts a goroutine that sleeps 60 ms and then sets the fixture job to <code>queued</code>, so on a slow host the first poll already finds it queued and the wait under test never happens.</p>
+<h1 id="the-q1344-probes-queued-wait-test-raced-a-60-ms-timer-against-setup">The q1344 probe's queued-wait test raced a 60 ms timer against setup<a class="headerlink" href="#the-q1344-probes-queued-wait-test-raced-a-60-ms-timer-against-setup" title="Permanent link">&para;</a></h1>
+<p><strong>Event:</strong> <code>TestSSDelete_QueuedArm_WaitsForQueuedStatus</code> fails on <code>main</code> with <code>log lacks "fixture job not queued yet"</code>, or another <code>TestSSDelete_*</code> test fails there with no job assigned or queued.</p>
 <p>Seen once, in a local <code>make test-race</code> on 2026-12-24 with the host at a load average of about 130 on 18 cores.
-It has not been seen in CI, which is why it is not at the top of the Queue.
-A CI occurrence puts it there under the <a href="../../development/maintaining-backlog/#flake-fixes-go-first">flakes-first rule</a>.
-The unmodified test passed 30 of 30 runs on its own, and shortening the sleep to 1 µs fails it with the same message.</p>
-<p><strong>A fix:</strong> set the job to <code>queued</code> when the fixture answers the first poll of its status, not on a timer.
-Look for the same timer in the file's other tests in the same change.</p>
+The test set the fixture job to <code>queued</code> from a goroutine after 60 ms, so setup slower than that let the first poll find it already queued.</p>
+<p>The fixture now moves the job to <code>queued</code> after answering the first read of its status, and queues the assigned-arm job as the scale set is created, so neither depends on a timer.
+With the probe's wait for <code>queued</code> removed, the rewritten test failed 10 of 10 runs; with it, the <code>SSDelete</code> tests passed 20 runs under <code>-race</code>.</p>
 
 
 
