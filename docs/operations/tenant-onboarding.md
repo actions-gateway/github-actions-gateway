@@ -302,7 +302,7 @@ Read it before setting the numbers for a real tenant — the three things it exi
 Apply these four objects in the tenant's namespace, adjusting the `EgressProxy` and the `RunnerSet` for the tenant's workload.
 The namespace quota is set separately on the namespace (Step 1b), not on any of them.
 
-**Keep unrelated Secrets out of the gateway's namespace.** The AGC can read every Secret in it, since it manages its runners' credential Secrets and creates pods that could mount any of them, so the namespace is the boundary that keeps it from the rest.
+**Keep unrelated Secrets out of the gateway's namespace.** The AGC can read any Secret in it by name, since it manages its runners' credential Secrets, and creates pods that could mount any of them, so the namespace is the boundary that keeps it from the rest.
 
 ```yaml
 apiVersion: actions-gateway.com/v2

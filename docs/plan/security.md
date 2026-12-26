@@ -45,7 +45,7 @@ Status legend: ✅ done, ⚠️ partial (residual accepted), ❌ open, ⓘ infor
 |---|---|---|---|---|---|
 | **C-1** | RunnerGroup PodTemplate not validated | Critical | W2 | ✅ Done 2026-05-23 | PSA labels + CEL `XValidation` rejecting `privileged: true` |
 | **H-1** | GitHub App key in env var | High | W3 | ✅ Done 2026-05-23 | File mount at `/etc/actions-gateway/github-app/` mode `0o400` |
-| **H-2** | AGC Role grants broad Secret access | High | W4 | ⚠️ Partial | `list` retained (needed by agentpool) but now metadata-only at the app level (Q57); `watch` removed (Q26 — no informer registered); Secret cache disabled; residual RBAC `list` capability accepted per D-3. See §GMC-1 for GMC's separate credential watch design. |
+| **H-2** | AGC Role grants broad Secret access | High | W4 | ⚠️ Partial | `list` and `update` removed (Q1294, once the agent pool was gone); `watch` removed (Q26: no informer registered); Secret cache disabled; residual `get` on any Secret by name accepted per D-3. See §GMC-1 for GMC's separate credential watch design. |
 | **M-1** | Workers can bypass proxy to GitHub | Medium | W1 | ✅ Done 2026-05-23 | Three split NetworkPolicies (`buildProxyNetworkPolicy`, `buildWorkloadNetworkPolicy`, `buildAGCNetworkPolicy`) |
 | **M-2** | Proxy has no destination allowlist | Informational | — | ⓘ By design | Appendix G §G.1 records revisit conditions |
 | **M-3** | AES-CBC padding-oracle-shaped errors | Medium | W6 | ✅ Done 2026-05-23 | Single `errInvalidPadding` sentinel + `crypto/subtle` constant-time |
@@ -222,7 +222,11 @@ Status legend: ✅ done, ⚠️ partial (residual accepted), ❌ open, ⓘ infor
      The metadata list's GVK resolves to Secret, which matches the DisableFor set above, so it also bypasses the cache and starts no informer.
      Asserted by `TestPool_EnumeratesSecretsAsMetadataOnly`.
 
-- **Residual risk (accepted):** The AGC Role still grants the `list` *verb* on all Secrets in the tenant namespace, so a compromised AGC binary could issue a full-body `list` out-of-band to enumerate user-managed Secrets (e.g.
+- **Update (Q1294): `list` and `update` are gone.** The agent pool that needed them left with the classic acquisition tier (Q264), so controls 1 and 4 and the `list` decision below describe a code path that no longer exists.
+  `agc-tenant-role` now grants Secrets `get`, `create`, `patch` and `delete`, and `TestV2_AGCRole_ScopedToItsOwnNamespace` asserts that `list` and `update` are refused.
+  What remains is `get` on any Secret in the namespace whose name is known, and `patch`, which can change one.
+
+- **Residual risk (accepted before Q1294):** The AGC Role still grants the `list` *verb* on all Secrets in the tenant namespace, so a compromised AGC binary could issue a full-body `list` out-of-band to enumerate user-managed Secrets (e.g.
   `ghcr-pull-token`, `slack-webhook`) — RBAC cannot scope `list` by name or label (see below).
   The legitimate code path no longer does this (control 4), and any such read still hits the API server in the audit log.
   The `watch` verb was removed from the AGC Role (Q26), so only `list` remains as residual.
@@ -795,7 +799,7 @@ See [docs/plan/worker-egress-proxy.md](archive/worker-egress-proxy.md) for the f
   - **Permission set documented** (`cmd/gmc/config/agc-tenant-role/agc_tenant_role.yaml`): the shipped ClusterRole that per-tenant RoleBindings reference.
     Its header comment explains why `list`/`watch` on `secrets` are required and points to the cache-disable as the substitute control.
 
-  `list`/`watch` on all Secrets in the tenant namespace remain in the ClusterRole.
+  `list`/`watch` on all Secrets in the tenant namespace remained in the ClusterRole; both are now gone (`watch` in Q26, `list` in Q1294).
   `resourceNames` restriction is not viable (dynamic names, no glob support).
   KEP-4601 (GA in k8s 1.34) does not extend `rbacv1.PolicyRule` — it helps webhook authorizers, not standard RBAC.
   Split-SA was evaluated and declined (D-3 reasoning: AGC compromise already implies access to credentials it minted).
@@ -941,7 +945,7 @@ Status reflects whether the *implementation* is in place; live validation is the
 3. **W3, H-1** — The AGC pod has no `GITHUB_APP_*` env vars; credentials are mounted at `/etc/actions-gateway/github-app/` mode `0o400`.
    Code: ✅ volume mount in `buildAGCDeployment`; AGC reads from files.
 4. **W4, H-2** — A pod running with the AGC's SA cannot list or get an unrelated Secret in the tenant namespace.
-   Code: ⚠ partial; broad `list`/`watch` retained with Secret cache disabled as compensating control.
+   Code: ⚠ partial; `list` and `watch` are no longer granted (Q1294, Q26), and `get` by name is.
    Residual risk accepted per D-3.
 5. **W5, M-14** — The `AGC_EXTRA_*` mechanism is flag-gated and off in production.
    Code: ✅ `--allow-agc-extra-env`, default `false`.
@@ -969,7 +973,7 @@ No cluster required.
 | W1 — NP shapes | `cmd/gmc/internal/controller/builder_test.go` | `buildProxyNetworkPolicy`, `buildWorkloadNetworkPolicy`, `buildAGCNetworkPolicy`: correct `PodSelector`, PolicyTypes, and egress ports (proxy: DNS+8080; workload: DNS+proxy; AGC: DNS+443). DNS egress present in all three. | ✓ done |
 | W2 — PSA labels | `cmd/gmc/internal/controller/builder_test.go` | Tenant namespace gets `pod-security.kubernetes.io/enforce: <profile>` + companion labels; `privileged` profile produces `privileged` label. | ✓ done |
 | W3 — creds as files | `cmd/gmc/internal/controller/builder_test.go` | AGC Deployment has no `GITHUB_APP_*` env entries; Secret volume mount at `/etc/actions-gateway/github-app/` with `defaultMode: 0o400`. | ✓ done |
-| W4 — RBAC verbs | `cmd/gmc/internal/controller/rbac_test.go` | GMC ClusterRole has no wildcard verbs and no wildcard on sensitive resources. AGC Role includes `list`/`watch` on secrets (required by agent pool; see H-2 residual risk note). | ✓ done |
+| W4 — RBAC verbs | `cmd/gmc/internal/controller/rbac_test.go` | GMC ClusterRole has no wildcard verbs and no wildcard on sensitive resources. The AGC Role's Secret `list` and `update` denials are asserted in `integration/v2_agc_rbac_scope_test.go` (Q1294). | ✓ done |
 | W5 — extra env | `cmd/gmc/internal/controller/builder_test.go` | `buildAGCDeployment` with nil `extraEnv` produces no `AGC_EXTRA_*` env entries. | ✓ done |
 | W7 — cert mount | `cmd/gmc/internal/controller/builder_test.go` | Self-signed cert has proxy DNS SAN and 1-year validity; AGC Deployment mounts only the cert; proxy Deployment mounts cert + key. | ✓ done |
 | W8 — SecurityContext | `cmd/gmc/internal/controller/builder_test.go` | AGC and proxy containers have `RunAsNonRoot`, `ReadOnlyRootFilesystem`, `AllowPrivilegeEscalation: false`, `Capabilities.Drop: [ALL]`, `SeccompProfile: RuntimeDefault`. | ✓ done |
@@ -980,10 +984,10 @@ No cluster required.
 | L-1 — jti | existing JWT tests | `jti` claim is unique per-request and included in the signed assertion. | ✓ done |
 | L-4 — typed errors | `broker/client_test.go`, `cmd/agc/internal/listener/goroutine_test.go` | `CreateSession` returns `*UnauthorizedError` for 401/403; `isUnauthorized`/`isSessionExpired` use `errors.As` only (no substring fallback). | ✓ done |
 
-**W4 residual risk (H-2 accepted):** The AGC Role grants `get`, `list`, `watch`, `create`, and `delete` on all Secrets in the tenant namespace.
-`list` is required by the agent pool's Secret enumeration (`agentpool.Pool.listSecretMeta`); narrowing it by label is not possible through standard `rbacv1.PolicyRule` (no `LabelSelector` field even in k8s.io/api v0.35 / KEP-4601 GA).
-The substitute controls are `Client.Cache.DisableFor[*corev1.Secret]` in the AGC manager (Secret bodies are never held in-process) and the metadata-only bulk list (Q57) so the legitimate `list` path returns no bodies; bodies are read per-name via `get`.
-Do not write a test asserting that `list` or `get` on an unrelated Secret is denied; both are currently allowed and the design knowingly accepts this.
+**W4 residual risk (H-2 accepted):** The AGC Role grants `get`, `create`, `patch` and `delete` on all Secrets in the tenant namespace; `watch` went in Q26, and `list` and `update` in Q1294.
+Narrowing `get` by label is not possible through standard `rbacv1.PolicyRule` (no `LabelSelector` field even in k8s.io/api v0.35 / KEP-4601 GA).
+The substitute control is `Client.Cache.DisableFor[*corev1.Secret]` in the AGC manager, so Secret bodies are never held in-process.
+Do not write a test asserting that `get` on an unrelated Secret is denied; it is allowed and the design knowingly accepts this.
 See H-2 for full rationale.
 
 #### Integration tests

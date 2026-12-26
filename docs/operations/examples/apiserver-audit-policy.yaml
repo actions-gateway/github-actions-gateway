@@ -98,11 +98,12 @@ rules:
       - group: "policy"
         resources: ["poddisruptionbudgets"]
 
-  # 3. AGC Secret reads. The legit AGC path lists Secret *metadata* only (H-2)
-  #    and gets only its worker JIT-config and credential Secrets. A body list, or a get on
-  #    a user-managed Secret (e.g. ghcr-pull-token, slack-webhook), is
-  #    out-of-band enumeration. List one entry per gateway (see the
-  #    identity note above for the coarser namespace-scoped alternative).
+  # 3. AGC Secret reads. The AGC never lists or watches Secrets and its Role
+  #    grants neither, so either verb is a refused attempt at enumeration. It
+  #    gets only job-ss-* and proxy-attribution* Secrets and the worker image's
+  #    pull secrets; a get on any other Secret is out of pattern. List one
+  #    entry per gateway (see the identity note above for the coarser
+  #    namespace-scoped alternative).
   - level: Metadata
     users:
       - system:serviceaccount:tenant-acme:acme-agc    # <-- one per gateway: <tenant-namespace>:<gateway>-agc

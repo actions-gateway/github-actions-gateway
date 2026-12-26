@@ -42,12 +42,12 @@
 # released, and replaces one left by a worker that is gone (delete, create).
 # patch hands the staged Secret to its worker pod by owner reference; as a merge
 # patch it carries only that reference, never the credential body. get also serves
-# the worker-image pull-secret read and the proxy client-certificate read. watch is
-# deliberately omitted (no Secret informer). list and update have no caller in the
-# AGC.
+# the worker-image pull-secret read and the proxy client-certificate read. No list,
+# update or watch: every read is one named object, uncached. Why:
+# docs/design/05-security.md § What the AGC's namespaced grants are for.
 - apiGroups: [""]
   resources: ["secrets"]
-  verbs: ["get", "list", "create", "update", "patch", "delete"]
+  verbs: ["get", "create", "patch", "delete"]
 # serviceaccounts get-only: the worker-image registry read behind
 # RunnerVersionTooOld presents the imagePullSecrets named on the worker
 # ServiceAccount when the pod template names none, which is what admission puts
