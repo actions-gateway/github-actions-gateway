@@ -468,6 +468,9 @@ Worst case is `max(linger, drain)` rather than their sum, so `terminationGracePe
 The GMC therefore lingers for a fixed 5 seconds (`webhookLinger` in [cmd/gmc/cmd/shutdown.go](../../cmd/gmc/cmd/shutdown.go)); its shutdown is otherwise idle, so the wait takes budget from nothing.
 It is a manager `Runnable` outside leader election, the group controller-runtime stops first, so reconcilers and caches keep running while it waits.
 
+**A linger must keep the server's inputs current, not only its listener open.** Being in the group stopped first, any other non-leader-election `Runnable` stops at SIGTERM, and in-memory state it maintains freezes while the pod still answers from it.
+The GMC adds the one its webhooks depend on, the PriorityClass allowlist watch, through `servingManager` in the same file, which keeps it running until the webhook server stops.
+
 **A linger must also retire pooled connections.** One still open when the listener closes fails the request sent on it, with `EOF` rather than a refusal.
 Answer with `Connection: close` while lingering, so the client redials through the Service.
 Measured on kind (Kubernetes 1.37) with 12 clients writing through GMC rollouts: no linger failed 14 of 12,923 writes over three rollouts (12 refused, 2 `EOF`), the linger alone failed 4 of 30,403 over six (all `EOF`), and the two together failed none of 45,048 over nine.
