@@ -1296,6 +1296,7 @@ It is parked in the same ledger under `abandoned["<runID>"]`, so an AGC restarte
 A wait leaves the ledger once its re-run has parked there, and a replica still holding it in memory fires only a wait the ledger still holds, so an AGC that dies between those two writes fires it again on the slot it already reserved (Q1429); a ledger write that fails keeps the wait in process memory, where it fires as before but a restart drops it.
 A wait can also be left behind after its re-run was made, where the write that removes it fails.
 So a wait whose window closes ends without an Event or an `expired` count where the ledger holds that worker's re-run, parked or already made, and a run abandoned again replaces such a wait with one of its own.
+A wait is told by its worker, so a process still holding the old one, adopted at a restart or in another replica, takes up the new one or leaves it alone, and never ends it.
 A re-run held for another worker does not silence it, since that one may not take the abandoned job.
 
 A second, narrower seam covers an *external* delete of a still-`Pending` worker, a drain catching one before it starts.

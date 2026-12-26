@@ -489,6 +489,127 @@ func TestAbandonedWait_ALeftoverWaitYieldsToALaterAbandonment(t *testing.T) {
 	assert.Equal(t, 2, reruns, "the second abandonment is re-run too")
 }
 
+// abandonAgain has p force-cancel the run for pod-b, in the attempt pod-a's re-run started.
+func (f *abandonedWaitFixture) abandonAgain(t *testing.T, p *Provisioner) {
+	t.Helper()
+	// The pod that released the first re-run is gone, or it would release this one too.
+	bound := workerPod("bound", "gpu", f.clock.now())
+	bound.Namespace = "team-a"
+	require.NoError(t, f.c.Delete(context.Background(), bound))
+	p.forceCancelAbandonedRun(context.Background(), f.target, "myorg", "myrepo", "4242", evictionTierScaleSet,
+		discardLog, rerunDisruption{key: "pod-b", job: "build"})
+	w := f.parked(t, p)["4242"]
+	require.NotNil(t, w)
+	require.Equal(t, "pod-b", w.Disruption)
+}
+
+// TestAbandonedWait_AnAdoptedLeftoverYieldsToALaterAbandonment: an AGC restarted inside a
+// leftover wait's window holds it in memory when the run is abandoned again. The second
+// abandonment is still re-run once capacity returns, and reported where it never does.
+func TestAbandonedWait_AnAdoptedLeftoverYieldsToALaterAbandonment(t *testing.T) {
+	for _, capacity := range []bool{true, false} {
+		t.Run(fmt.Sprintf("capacity=%t", capacity), func(t *testing.T) {
+			ctx := context.Background()
+			f := newAbandonedWaitFixture(t)
+			f.fireAndKeepWait(t, true)
+			p := f.newP()
+			require.NoError(t, p.AdoptPendingReruns(ctx, f.target))
+			f.clock.advance(5 * time.Minute)
+			f.abandonAgain(t, p)
+
+			if !capacity {
+				f.clock.advance(defaultAbandonedRerunWaitWindow)
+				sweepAndWait(t, p, ctx, 0)
+				assert.Contains(t, f.target.events, "AbandonedRunRerunExpired")
+				return
+			}
+			f.clock.advance(time.Minute)
+			f.placeWorker(t, "bound-again")
+			sweepAndWait(t, p, ctx, 1)
+			sweepPendingAndWait(t, p, ctx, 1)
+			_, reruns := f.api.counts()
+			assert.Equal(t, 2, reruns, "each abandonment is re-run")
+			assert.Empty(t, f.parked(t, p))
+		})
+	}
+}
+
+// TestAbandonedWait_AReplicaHoldingALeftoverLeavesTheLaterWait: a replica that adopted the
+// leftover before the run was abandoned again ends its own copy, by expiry or by firing,
+// and not the later wait the ledger now holds.
+func TestAbandonedWait_AReplicaHoldingALeftoverLeavesTheLaterWait(t *testing.T) {
+	for _, capacity := range []bool{true, false} {
+		t.Run(fmt.Sprintf("capacity=%t", capacity), func(t *testing.T) {
+			ctx := context.Background()
+			f := newAbandonedWaitFixture(t)
+			p := f.fireAndKeepWait(t, true)
+			rival := f.newP()
+			require.NoError(t, rival.AdoptPendingReruns(ctx, f.target))
+			f.clock.advance(20 * time.Minute)
+			f.abandonAgain(t, p)
+			f.clock.advance(time.Minute)
+			if capacity {
+				f.placeWorker(t, "bound-again")
+			} else {
+				f.clock.advance(15 * time.Minute)
+			}
+			sweepAndWait(t, rival, ctx, 0)
+			assert.NotContains(t, f.target.events, "AbandonedRunRerunExpired")
+			require.NotNil(t, f.parked(t, p)["4242"], "the later wait is not the rival's to end")
+
+			if !capacity {
+				f.placeWorker(t, "bound-again")
+			}
+			sweepAndWait(t, p, ctx, 1)
+			sweepPendingAndWait(t, p, ctx, 1)
+			_, reruns := f.api.counts()
+			assert.Equal(t, 2, reruns)
+		})
+	}
+}
+
+// TestAbandonedWait_AnotherReplicasLiveWaitIsShared: a replica that abandons a second job
+// of the run while the ledger holds a live wait of another's waits on that one, so the run
+// is re-run though the replica that parked it is gone.
+func TestAbandonedWait_AnotherReplicasLiveWaitIsShared(t *testing.T) {
+	ctx := context.Background()
+	f := newAbandonedWaitFixture(t)
+	f.abandon(f.newP())
+	f.clock.advance(time.Minute)
+	p := f.newP()
+	p.forceCancelAbandonedRun(ctx, f.target, "myorg", "myrepo", "4242", evictionTierScaleSet,
+		discardLog, rerunDisruption{key: "pod-b", job: "build"})
+	require.Equal(t, "pod-a", f.parked(t, p)["4242"].Disruption)
+
+	f.placeWorker(t, "bound")
+	sweepAndWait(t, p, ctx, 1)
+	sweepPendingAndWait(t, p, ctx, 1)
+	_, reruns := f.api.counts()
+	assert.Equal(t, 1, reruns)
+	assert.Empty(t, f.parked(t, p))
+}
+
+// TestAbandonedWait_AFiredWaitEndsOnlyItself: the write that ends a fired wait leaves one a
+// later abandonment parked before it.
+func TestAbandonedWait_AFiredWaitEndsOnlyItself(t *testing.T) {
+	ctx := context.Background()
+	f := newAbandonedWaitFixture(t)
+	p := f.newP()
+	f.abandon(p)
+	key := abandonedRerunKey{owner: f.target.Key(), runID: "4242"}
+	later, ok := p.peekAbandonedRerun(key)
+	require.True(t, ok)
+	fired := later
+	fired.disruption.key = "pod-earlier"
+	recovered := make(chan struct{})
+	close(recovered)
+
+	<-p.endAbandonedWait(ctx, key, fired, recovered, discardLog)
+	require.NotNil(t, f.parked(t, p)["4242"])
+	<-p.endAbandonedWait(ctx, key, later, recovered, discardLog)
+	assert.Empty(t, f.parked(t, p))
+}
+
 // freezeLedger raises target's ledger's minWriterVersion past this AGC's, so every write
 // is refused while reads still parse.
 func freezeLedger(t *testing.T, c client.Client, target *stubTarget) {

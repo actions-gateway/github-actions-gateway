@@ -106,7 +106,8 @@ type abandonedWait struct {
 // refuses is kept in this process alone.
 func (p *Provisioner) registerAbandonedRerun(ctx context.Context, target Target, owner, repo, runID, tier string, d rerunDisruption, log *slog.Logger) {
 	key := abandonedRerunKey{owner: target.Key(), runID: runID}
-	if _, waiting := p.peekAbandonedRerun(key); waiting {
+	// A parked entry may be one left behind after its re-run, which only the ledger tells.
+	if cur, waiting := p.peekAbandonedRerun(key); waiting && !cur.parked {
 		return
 	}
 	e := pendingAbandonedRerun{
@@ -120,13 +121,16 @@ func (p *Provisioner) registerAbandonedRerun(ctx context.Context, target Target,
 	}
 	if tier == evictionTierScaleSet {
 		lctx, cancel := context.WithTimeout(ctx, abandonedWaitLedgerBudget)
-		at, err := p.parkAbandonedWait(lctx, target, e)
+		held, err := p.parkAbandonedWait(lctx, target, e)
 		cancel()
 		if err != nil {
 			log.Warn("could not park the abandoned run's re-run wait in the failure ledger; an AGC restart before capacity returns leaves the run cancelled",
 				"runID", runID, "error", err)
 		} else {
-			e.abandonedAt, e.parked = at, true
+			p.abandonedRerunsMu.Lock()
+			delete(p.abandonedReruns, key)
+			p.abandonedRerunsMu.Unlock()
+			e = held
 		}
 	}
 	p.adoptAbandonedRerun(key, e)
@@ -144,16 +148,16 @@ func (p *Provisioner) adoptAbandonedRerun(key abandonedRerunKey, e pendingAbando
 	}
 }
 
-// parkAbandonedWait records e in target's ledger, returning the abandonment time the
-// ledger holds: e's own, or an earlier one already parked for the run and still waiting.
-func (p *Provisioner) parkAbandonedWait(ctx context.Context, target Target, e pendingAbandonedRerun) (time.Time, error) {
-	var at time.Time
+// parkAbandonedWait records e in target's ledger, returning the entry of the wait the
+// ledger then holds for the run: e, or an earlier one already parked and still waiting.
+func (p *Provisioner) parkAbandonedWait(ctx context.Context, target Target, e pendingAbandonedRerun) (pendingAbandonedRerun, error) {
+	held := e
+	held.parked = true
 	err := p.updateRerunLedger(ctx, target, func(l *rerunLedger, _ time.Time) bool {
 		if w := l.Abandoned[e.runID]; w != nil && !l.reservedDisruption(w.Disruption) {
-			at = w.AbandonedAt
+			held = w.entry(target, e.runID)
 			return false
 		}
-		at = e.abandonedAt
 		l.Abandoned[e.runID] = &abandonedWait{
 			ExpiresAt:     e.abandonedAt.Add(p.abandonedRerunWaitWindow() + abandonedWaitExpiryGrace),
 			AbandonedAt:   e.abandonedAt,
@@ -165,24 +169,35 @@ func (p *Provisioner) parkAbandonedWait(ctx context.Context, target Target, e pe
 		}
 		return true
 	})
-	return at, err
+	return held, err
+}
+
+// entry returns the in-memory form of a, runID's wait in target's ledger.
+func (a *abandonedWait) entry(target Target, runID string) pendingAbandonedRerun {
+	owner, repo, _ := strings.Cut(a.Repository, "/")
+	return pendingAbandonedRerun{
+		target:      target,
+		owner:       owner,
+		repo:        repo,
+		runID:       runID,
+		abandonedAt: a.AbandonedAt,
+		tier:        evictionTierScaleSet,
+		disruption:  rerunDisruption{key: a.Disruption, job: a.Job, failedAttempt: a.FailedAttempt, needs: a.Requests},
+		parked:      true,
+	}
+}
+
+// holdsWait reports whether l's wait for e's run is e's, and not a later abandonment's.
+func (l *rerunLedger) holdsWait(e pendingAbandonedRerun) bool {
+	w := l.Abandoned[e.runID]
+	return w != nil && w.Disruption == e.disruption.key
 }
 
 // adoptAbandonedWaits adds every wait parked in l, target's ledger, to this process's
 // waiting set.
 func (p *Provisioner) adoptAbandonedWaits(target Target, l *rerunLedger) {
 	for runID, w := range l.Abandoned {
-		owner, repo, _ := strings.Cut(w.Repository, "/")
-		p.adoptAbandonedRerun(abandonedRerunKey{owner: target.Key(), runID: runID}, pendingAbandonedRerun{
-			target:      target,
-			owner:       owner,
-			repo:        repo,
-			runID:       runID,
-			abandonedAt: w.AbandonedAt,
-			tier:        evictionTierScaleSet,
-			disruption:  rerunDisruption{key: w.Disruption, job: w.Job, failedAttempt: w.FailedAttempt, needs: w.Requests},
-			parked:      true,
-		})
+		p.adoptAbandonedRerun(abandonedRerunKey{owner: target.Key(), runID: runID}, w.entry(target, runID))
 	}
 }
 
@@ -213,10 +228,12 @@ func (p *Provisioner) takeAbandonedRerun(ctx context.Context, key abandonedRerun
 	defer cancel()
 	held, reserved := false, false
 	err := p.updateRerunLedger(lctx, e.target, func(l *rerunLedger, _ time.Time) bool {
-		_, held = l.Abandoned[key.runID]
 		reserved = l.reservedDisruption(e.disruption.key)
+		if held = l.holdsWait(e); !held {
+			return false
+		}
 		delete(l.Abandoned, key.runID)
-		return held
+		return true
 	})
 	if err != nil {
 		e.removalTimedOut = e.removalTimedOut || errors.Is(err, errLedgerTimedOut)
@@ -328,8 +345,7 @@ func (p *Provisioner) holdAbandonedRerun(ctx context.Context, key abandonedRerun
 			"runID", key.runID, "error", err)
 		return e, false
 	}
-	_, held := l.Abandoned[key.runID]
-	return e, held
+	return e, l.holdsWait(e)
 }
 
 // endAbandonedWait removes e's wait from the ledger once done, its recovery, has closed,
@@ -345,9 +361,11 @@ func (p *Provisioner) endAbandonedWait(ctx context.Context, key abandonedRerunKe
 		lctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), abandonedWaitLedgerBudget)
 		defer cancel()
 		if err := p.updateRerunLedger(lctx, e.target, func(l *rerunLedger, _ time.Time) bool {
-			_, held := l.Abandoned[key.runID]
+			if !l.holdsWait(e) {
+				return false
+			}
 			delete(l.Abandoned, key.runID)
-			return held
+			return true
 		}); err != nil {
 			log.Warn("could not remove the fired abandoned run's wait from the failure ledger; an AGC restart fires it again, resuming its re-run",
 				"runID", key.runID, "error", err)
