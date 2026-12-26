@@ -80,7 +80,7 @@ The class stays defined for the graduation of a later API version, which would b
 
 ### The release chip
 
-A roadmap bullet's release commitment is **derived, never typed**.
+The release a roadmap bullet names is **derived, never typed**.
 [`hooks/release_gates.py`](../../hooks/release_gates.py) reads the `X.Y-gate` labels out of each item's frontmatter in `docs/queue/`, follows each bullet's existing `<!-- q:QN -->` annotation, and injects the pill:
 
 ```markdown
@@ -89,7 +89,7 @@ A roadmap bullet's release commitment is **derived, never typed**.
 
 renders with a `1.5` pill beside the title, and loses it the day the label comes off.
 The page states no version anywhere, so no version on it can be stale.
-That was the failure of the prose form, where three of twenty-three bullets said *"Gating the 1.5 release"* and a punt that dropped the label left the promise standing (Q770).
+That was the failure of the prose form, where three of twenty-three bullets said *"Gating the 1.5 release"* and a punt that dropped the label left the page naming that release (Q770).
 
 To see what the chips will read without building the site:
 
