@@ -45,7 +45,7 @@ Status legend: ✅ done, ⚠️ partial (residual accepted), ❌ open, ⓘ infor
 |---|---|---|---|---|---|
 | **C-1** | RunnerGroup PodTemplate not validated | Critical | W2 | ✅ Done 2026-05-23 | PSA labels + CEL `XValidation` rejecting `privileged: true` |
 | **H-1** | GitHub App key in env var | High | W3 | ✅ Done 2026-05-23 | File mount at `/etc/actions-gateway/github-app/` mode `0o400` |
-| **H-2** | AGC Role grants broad Secret access | High | W4 | ⚠️ Partial | `list` and `update` removed (Q1294, once the agent pool was gone); `watch` removed (Q26: no informer registered); Secret cache disabled; residual `get` on any Secret by name accepted per D-3. See §GMC-1 for GMC's separate credential watch design. |
+| **H-2** | AGC Role grants broad Secret access | High | W4 | ⚠️ Partial | `list` and `update` removed (Q1294, once the agent pool was gone); `watch` removed (Q26: no informer registered); Secret cache disabled; residual `get` and `patch` on any Secret by name accepted per D-3. See §GMC-1 for GMC's separate credential watch design. |
 | **M-1** | Workers can bypass proxy to GitHub | Medium | W1 | ✅ Done 2026-05-23 | Three split NetworkPolicies (`buildProxyNetworkPolicy`, `buildWorkloadNetworkPolicy`, `buildAGCNetworkPolicy`) |
 | **M-2** | Proxy has no destination allowlist | Informational | — | ⓘ By design | Appendix G §G.1 records revisit conditions |
 | **M-3** | AES-CBC padding-oracle-shaped errors | Medium | W6 | ✅ Done 2026-05-23 | Single `errInvalidPadding` sentinel + `crypto/subtle` constant-time |
@@ -224,7 +224,7 @@ Status legend: ✅ done, ⚠️ partial (residual accepted), ❌ open, ⓘ infor
 
 - **Update (Q1294): `list` and `update` are gone.** The agent pool that needed them left with the classic acquisition tier (Q264), so controls 1 and 4 and the `list` decision below describe a code path that no longer exists.
   `agc-tenant-role` now grants Secrets `get`, `create`, `patch` and `delete`, and `TestV2_AGCRole_ScopedToItsOwnNamespace` asserts that `list` and `update` are refused.
-  What remains is `get` on any Secret in the namespace whose name is known, and `patch`, which can change one.
+  What remains is `get` and `patch` on any Secret in the namespace whose name is known: `patch` can change one, and its response also returns it, so an empty patch reads without a `get`.
 
 - **Residual risk (accepted before Q1294):** The AGC Role still grants the `list` *verb* on all Secrets in the tenant namespace, so a compromised AGC binary could issue a full-body `list` out-of-band to enumerate user-managed Secrets (e.g.
   `ghcr-pull-token`, `slack-webhook`) — RBAC cannot scope `list` by name or label (see below).
@@ -945,7 +945,7 @@ Status reflects whether the *implementation* is in place; live validation is the
 3. **W3, H-1** — The AGC pod has no `GITHUB_APP_*` env vars; credentials are mounted at `/etc/actions-gateway/github-app/` mode `0o400`.
    Code: ✅ volume mount in `buildAGCDeployment`; AGC reads from files.
 4. **W4, H-2** — A pod running with the AGC's SA cannot list or get an unrelated Secret in the tenant namespace.
-   Code: ⚠ partial; `list` and `watch` are no longer granted (Q1294, Q26), and `get` by name is.
+   Code: ⚠ partial; `list` and `watch` are no longer granted (Q1294, Q26), and `get` and `patch` by name are.
    Residual risk accepted per D-3.
 5. **W5, M-14** — The `AGC_EXTRA_*` mechanism is flag-gated and off in production.
    Code: ✅ `--allow-agc-extra-env`, default `false`.
