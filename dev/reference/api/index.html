@@ -5767,7 +5767,7 @@ spec edit takes effect on the next job without a restart.</p>
 <tbody>
 <tr>
 <td><code>profile</code> <em>string</em></td>
-<td>Profile selects the sizing behavior; see the SizingProfile* constants.</td>
+<td>Profile selects the sizing behavior; see the SizingProfile* constants. Where the template sets pod-level resources, every profile's derived values are held to them, below minRequests if need be: the containers' requests together must fit within the pod's.</td>
 <td>Static</td>
 <td>Enum: [Static Binpack Throughput NodeShare]<br />Optional: {}</td>
 </tr>

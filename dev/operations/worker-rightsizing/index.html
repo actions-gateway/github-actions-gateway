@@ -3290,7 +3290,6 @@ The template stays authoritative unless you opt in.</p>
 <li>
 <p><strong>Clamps</strong> — <code>minRequests</code>/<code>maxRequests</code> bound every derived request, and <code>Throughput</code>'s derived memory limit, so a skewed history (one pathological job) cannot push pods beyond an operator-set envelope.
   The limit needs the bound most: it follows a peak the jobs control, so without <code>maxRequests.memory</code> a job held near its limit raises the next one by the headroom factor each generation (Q1327).
-  A derived limit is also held to the template's pod-level <code>spec.resources.limits</code>, which the API server requires every container's limit to be at or below (Q1402).
   Size the ceiling against the namespace <code>ResourceQuota</code> and any <code>LimitRange</code>: derived values are still subject to both at admission, and the existing <code>WorkerQuota*</code> conditions and quota retries surface a conflict at runtime.
   An admission mutation that cancels <code>Throughput</code> rejects nothing, so it gets its own condition — <a href="#when-something-re-injects-the-cpu-limit-throughput-removes"><code>SizingProfileOverridden</code></a>.</p>
 <blockquote>
@@ -3300,6 +3299,18 @@ This is not hypothetical — on the project's own dogfood tenant a measured CPU 
 The failure is silent until pods stop scheduling, so clamp first, then enable.
 <code>WorkersUnschedulable</code> is the condition that fires if you get it wrong.</p>
 </blockquote>
+</li>
+<li>
+<p><strong>Pod-level resources win.</strong> Where the template sets pod-level <code>spec.resources</code>, derived values are held to them, because the API server refuses a pod past either rule:</p>
+<ul>
+<li>Each derived limit is at most the pod's limit.</li>
+<li>The containers' requests together are at most the pod's request, or the pod's limit where the template sets no pod request.
+  If the derived requests come to more, each is cut by the same factor, below <code>minRequests</code> if need be.
+  <code>NodeShare</code> cuts the runner's alone, to what the other containers leave.</li>
+</ul>
+<p><code>sizingProfileState</code> still reads <code>Active</code>.
+<code>Binpack</code> keeps its derived limits when its requests are cut, so a job is not killed at a limit below its measured peak; the pod's QoS class then follows the pod-level resources, not the containers'.
+To give the profile its full derived requests, raise the pod-level request or limit, or remove the pod-level resources.</p>
 </li>
 <li>
 <p><strong>Drift reporting steps aside</strong> — while a profile is <code>Active</code>, the <code>SizingDrift</code> condition reports <code>False/SizingProfileActive</code> (pods no longer run the template ask, so judging it would mislead).</p>
