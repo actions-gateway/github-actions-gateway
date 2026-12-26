@@ -37,6 +37,9 @@ The ledger takes a row for each other item that merges onto the released surface
 | [Q1134](../queue/Q1134.md) | Keep GitHub's `latest` on the highest stable version | rides | 🔲 open |
 | [Q1439](../queue/Q1439.md) | Deprecate the four condition reasons nothing sets | rides | 🔲 open |
 | [Q1493](../queue/Q1493.md) | Take deleted backlog IDs out of the operator docs | rides | 🔲 open |
+| Q1424 | Hold a sizing profile's requests to the template's pod-level resources | rides | ✅ landed (#2683) |
+| Q1479 | Honour `maxEvictionRetries: 0` while a set's references do not resolve | rides | ✅ landed (#2682) |
+| Q1520 | Keep the PriorityClass allowlist current while a terminating GMC pod serves | rides | ✅ landed (#2685) |
 | - | RC validated on dogfood | gates | 🔲 no candidate cut |
 
 ## Why the gating rows gate
@@ -44,8 +47,8 @@ The ledger takes a row for each other item that merges onto the released surface
 ### Q1354
 
 The failure it removes is silent: the chart checks that a digest is set, and not that it belongs to the chart's version.
-Nothing is left to measure.
-`publish.yml` already runs `chart-publish` only after every image leg succeeds, and each leg resolves the index digest it pushed.
+`publish.yml` already runs `chart-publish` only after every image leg succeeds, and each leg resolves the index digest it pushed; handing those digests to the chart job is still to be built.
+The first upgrade is the part to get right: the documented `--reset-then-reuse-values` replays an operator's stored digests over the baked ones, which is the same silent mismatch, so the upgrade note has to clear them ([measured](../queue/Q1354.md)).
 
 ### Q1344
 
