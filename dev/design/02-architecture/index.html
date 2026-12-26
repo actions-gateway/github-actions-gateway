@@ -1036,6 +1036,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#design-choice-the-gmc-caches-only-the-objects-it-creates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Design choice: the GMC caches only the objects it creates
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2976,6 +2987,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#design-choice-the-gmc-caches-only-the-objects-it-creates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Design choice: the GMC caches only the objects it creates
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3229,6 +3251,24 @@ The cost is that a key the GMC stops setting is never removed.
 No child has dropped one in the project's history, so the merge carries no owned-key record; the first change that retires a label has to add one, or delete the key itself.</p>
 <p><strong>Where SSA remains the right tool:</strong> <code>applyNamespacePSA</code> keeps SSA (field manager <code>actionsgateway-controller-psa</code>) precisely because PSA labels are a security control — SSA records per-field-manager ownership and surfaces a conflict when a human admin changes a field the controller owns, so an out-of-band edit is detected and reported (a <code>PSALabelsOverridden</code> Warning Event) rather than silently re-asserted.
 See <a href="../05-security/#53-security-profiles-and-the-privileged-opt-in">§5.3</a>.</p>
+<h3 id="design-choice-the-gmc-caches-only-the-objects-it-creates">Design choice: the GMC caches only the objects it creates<a class="headerlink" href="#design-choice-the-gmc-caches-only-the-objects-it-creates" title="Permanent link">&para;</a></h3>
+<p>A <code>controller-runtime</code> manager caches every object in the cluster of any kind it reads.
+For the kinds the GMC creates, that is every team's Deployments, Services, ServiceAccounts, bindings, NetworkPolicies, HPAs and PDBs, and it outgrows the default memory limit in a shared cluster of a few hundred namespaces (<a href="../../operations/troubleshooting/#gmc-killed-for-memory-on-a-cluster-with-many-namespaces">measurements</a>).
+So the manager's cache selects those eight kinds by <code>app.kubernetes.io/managed-by: actions-gateway-gmc</code>, which every builder stamps (<code>ManagedChildCacheByObject</code>).</p>
+<p><strong>A selector alone would break reconciles.</strong> A child without the label, because someone removed it, is invisible to a cached read: <code>CreateOrPatch</code> would try to create it and fail with <code>AlreadyExists</code> on every pass.
+The manager's client therefore repeats a cached NotFound for these kinds against the apiserver (<code>NewManagedChildClient</code>).
+The next apply finds the child and patches the label back, so it returns to the cache under the same UID.
+A child that is truly absent costs one extra <code>get</code> per read.</p>
+<p><strong>What this asks of new code.</strong></p>
+<ul>
+<li>A new GMC child of one of these kinds must carry the label, or no watch sees it.</li>
+<li>A watch that must see an unlabelled object needs a cache of its own.
+  The GMC finds a leftover <code>gmc-tenant-secret-reader</code> RoleBinding to revoke this way, through a cache selecting that one name.</li>
+<li>A cached <code>List</code> of these kinds returns labelled objects only, and has no fallback.</li>
+<li>A new child kind belongs in <code>ManagedChildCacheByObject</code>, which also decides what the client re-reads.</li>
+</ul>
+<p>Kinds the GMC reads but does not own stay unfiltered, since no label identifies the ones it needs: <code>Namespace</code>, <code>ResourceQuota</code>, <code>PriorityClass</code>, and the <code>ValidatingAdmissionPolicy</code> pair.
+Secrets, ConfigMaps and unstructured kinds are read live and never enter this cache.</p>
 <hr />
 <h2 id="22-tier-2--actions-gateway-controller-agc">2.2. Tier 2 — Actions Gateway Controller (AGC)<a class="headerlink" href="#22-tier-2--actions-gateway-controller-agc" title="Permanent link">&para;</a></h2>
 <p>A namespace-scoped operator deployed and managed by the GMC, one instance per tenant.

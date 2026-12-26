@@ -2687,6 +2687,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#gmc-killed-for-memory-on-a-cluster-with-many-namespaces" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GMC Killed for Memory on a Cluster With Many Namespaces
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#gmc-not-provisioning-tenant-resources" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4279,6 +4290,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#gmc-killed-for-memory-on-a-cluster-with-many-namespaces" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GMC Killed for Memory on a Cluster With Many Namespaces
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#gmc-not-provisioning-tenant-resources" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5539,6 +5561,7 @@ The recommended <code>app.kubernetes.io/name</code> label is <code>actions-gatew
 <li><a href="#helm-upgrade-stops-with-this-upgrade-installs-the-agc-workload-guard-admission-policy">helm upgrade Stops With this upgrade installs the agc-workload-guard admission policy</a></li>
 <li><a href="#pod-or-secret-write-by-an-agc-serviceaccount-denied-a-gateway-agc-service-account-may">Pod or Secret Write by an AGC ServiceAccount Denied: a gateway AGC service account may</a></li>
 <li><a href="#gmc-exits-at-startup-an-installed-crd-schema-is-older-than-the-gmc">GMC Exits at Startup: an Installed CRD Schema Is Older Than the GMC</a></li>
+<li><a href="#gmc-killed-for-memory-on-a-cluster-with-many-namespaces">GMC Killed for Memory on a Cluster With Many Namespaces</a></li>
 <li><a href="#gmc-not-provisioning-tenant-resources">GMC Not Provisioning Tenant Resources</a></li>
 <li><a href="#kubectl-rollout-restart-of-a-managed-deployment-reports-success-but-nothing-restarts"><code>kubectl rollout restart</code> of a Managed Deployment Reports Success but Nothing Restarts</a></li>
 <li><a href="#actionsgateway-reports-runnersetsdegraded">ActionsGateway Reports RunnerSetsDegraded</a></li>
@@ -5875,6 +5898,55 @@ Confirm the schema landed before waiting on the rollout:</p>
 <p><strong>After rolling back from <code>v2.0.0</code> to 1.x</strong> the log lists <code>v2alpha1</code> and <code>v2beta1</code>, and "older" is backwards: the CRDs are newer than the GMC.
 The apply above is refused with a conflict on <code>.spec.conversion.strategy</code> and changes nothing, so use the forced form in <a href="../upgrade/#gmc-rollback">GMC rollback</a>.</p>
 <p><strong>A <code>v1.10.0</code> GMC that logs <code>failed to determine if *v2beta1.PriorityClassAllowlist is namespaced</code></strong> is running with the <code>v2.0.0</code> chart-root CRD applied, which at that upgrade <a href="../upgrade/#action-required-at-v200-apply-the-crds-with-the-upgrade-because-the-agcs-watch-depends-on-them">goes after <code>helm upgrade</code>, with the recovery there</a>.</p>
+<hr />
+<h2 id="gmc-killed-for-memory-on-a-cluster-with-many-namespaces">GMC Killed for Memory on a Cluster With Many Namespaces<a class="headerlink" href="#gmc-killed-for-memory-on-a-cluster-with-many-namespaces" title="Permanent link">&para;</a></h2>
+<p><strong>Symptoms.</strong> On <code>v2.2.0</code> and earlier, the GMC replica that becomes leader stalls or restarts, even with one tenant installed.
+<code>kubectl describe pod</code> shows failed probes, or <code>OOMKilled</code> with exit code 137.</p>
+<p><strong>Cause.</strong> Those releases cached every Deployment, Service, ServiceAccount, RoleBinding, ClusterRoleBinding, NetworkPolicy, HorizontalPodAutoscaler and PodDisruptionBudget in the cluster, whichever team owned it.
+A shared cluster of a few hundred namespaces can therefore exceed the default <code>128Mi</code> limit.
+Later releases cache only the ones the GMC created.</p>
+<p>Measured with one gateway, one <code>EgressProxy</code> and 29 unrelated objects per namespace:</p>
+<table>
+<thead>
+<tr>
+<th>Unrelated namespaces</th>
+<th><code>v2.2.0</code> and earlier, 1 GiB limit</th>
+<th>The same at the default <code>128Mi</code> limit</th>
+<th>Later releases</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>49 MiB</td>
+<td>runs</td>
+<td>28 to 45 MiB</td>
+</tr>
+<tr>
+<td>300</td>
+<td>104 MiB</td>
+<td>runs, with the limit nearly reached</td>
+<td>25 to 49 MiB</td>
+</tr>
+<tr>
+<td>500</td>
+<td>149 MiB</td>
+<td>killed in one run, stalled for minutes in the other</td>
+<td>27 to 53 MiB</td>
+</tr>
+<tr>
+<td>1000</td>
+<td>250 MiB</td>
+<td>killed</td>
+<td>36 to 52 MiB</td>
+</tr>
+</tbody>
+</table>
+<p>The MiB figures are memory the kernel cannot reclaim, read about 15 seconds after start.
+The older releases' figures are one run each; the later releases' are the range over four or five runs.</p>
+<p><strong>Resolution.</strong> Upgrade to a release after <code>v2.2.0</code>.
+Until then, set <code>resources.limits.memory</code> to <code>512Mi</code> in the chart values; after the upgrade the default fits again.
+A GMC on a later release that still nears its limit is serving many tenants: see <a href="../install/#size-the-gmcs-memory">Size the GMC's memory</a>.</p>
 <hr />
 <h2 id="gmc-not-provisioning-tenant-resources">GMC Not Provisioning Tenant Resources<a class="headerlink" href="#gmc-not-provisioning-tenant-resources" title="Permanent link">&para;</a></h2>
 <p><strong>Symptoms.</strong> An <code>ActionsGateway</code> CR was applied but nothing has been created in the tenant namespace: no AGC Deployment and no proxy Deployment.</p>

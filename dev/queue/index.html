@@ -4972,6 +4972,14 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td><code>TestSSDelete_QueuedArm_WaitsForQueuedStatus</code> fails with <code>log lacks "fixture job not queued yet"</code> when the probe's setup takes longer than …</td>
 </tr>
 <tr>
+<td><a href="Q1497/">Q1497</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/internal/controller/integration/namespace_psa_guard_test.go">PSA guard stamp test passes only after its neighbour runs first</a></td>
+<td><code>tests</code></td>
+<td>🔲</td>
+<td>S</td>
+<td><code>TestGMC_NamespacePSAGuard_PinsStampToDerivedProfile</code> fails whenever it is the first test in the process to install the policy, so <code>RUN=</code> …</td>
+</tr>
+<tr>
 <td><a href="Q1509/">Q1509</a></td>
 <td>EgressProxy admits a targetCPUUtilizationPercentage of 0</td>
 <td><code>bug</code></td>

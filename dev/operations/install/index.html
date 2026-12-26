@@ -1788,6 +1788,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#size-the-gmcs-memory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Size the GMC's memory
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-policy-parameter-is-a-crd-not-a-configmap-q492" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3146,6 +3157,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#size-the-gmcs-memory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Size the GMC's memory
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-policy-parameter-is-a-crd-not-a-configmap-q492" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3496,6 +3518,11 @@ The knobs an operator is most likely to override:</p>
 <td>Leave on; needs an enforcing CNI (see prerequisites).</td>
 </tr>
 <tr>
+<td><code>resources</code></td>
+<td><code>64Mi</code> request, <code>128Mi</code> limit</td>
+<td>Raise the memory limit when the GMC serves many tenants (<a href="#size-the-gmcs-memory">sizing</a>).</td>
+</tr>
+<tr>
 <td><code>vpa.enabled</code></td>
 <td><code>false</code></td>
 <td>Set <code>true</code> to let a Vertical Pod Autoscaler right-size the GMC instead of tuning <code>resources</code> by hand. Requires the Kubernetes vertical-pod-autoscaler installed (the <code>autoscaling.k8s.io</code> CRDs) — enabling it without them fails <code>helm install</code>, same as <code>metrics.serviceMonitor.enabled</code>. <code>vpa.updateMode</code> defaults to <code>Off</code> (recommendation only); it moves requests only, so <code>resources.limits</code> stays your hard ceiling. The per-tenant equivalent is <code>ActionsGateway.spec.agcAutoscaling</code> (<a href="../tenant-onboarding/#letting-an-autoscaler-size-the-agc-agcautoscaling">tenant-onboarding</a>).</td>
@@ -3514,6 +3541,13 @@ The knobs an operator is most likely to override:</p>
 </table>
 <p>A <code>values.schema.json</code> validates these at install/lint time (digest format, enum values, etc.).
 The <strong>full reference</strong> — every value with its default and description — lives in the <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/charts/actions-gateway/README.md#values">chart README</a>; this table is only the common subset, not a duplicate.</p>
+<h3 id="size-the-gmcs-memory">Size the GMC's memory<a class="headerlink" href="#size-the-gmcs-memory" title="Permanent link">&para;</a></h3>
+<p>The GMC keeps an in-memory copy of the objects it manages, so its memory follows the number of tenants it serves.
+The rest of the cluster adds almost nothing: of the objects the GMC did not create, it holds each <code>Namespace</code> and <code>ResourceQuota</code>, at about 3 KB per quota, plus the cluster's few <code>PriorityClass</code> and <code>ValidatingAdmissionPolicy</code> objects.</p>
+<p>With one gateway and one <code>EgressProxy</code> it used 25 to 53 MiB, at every size from no unrelated namespaces to 1,000 with 29 objects each.
+Older releases cached far more, and could exceed the default limit on a large shared cluster: see <a href="../troubleshooting/#gmc-killed-for-memory-on-a-cluster-with-many-namespaces">GMC killed for memory on a cluster with many namespaces</a>.</p>
+<p>The measurement used one tenant.
+For a GMC serving many, set <code>vpa.enabled</code> to get a recommendation for the request, and watch the container's memory against its limit.</p>
 <h3 id="the-policy-parameter-is-a-crd-not-a-configmap-q492">The policy parameter is a CRD, not a ConfigMap (Q492)<a class="headerlink" href="#the-policy-parameter-is-a-crd-not-a-configmap-q492" title="Permanent link">&para;</a></h3>
 <p>The guard reads its allowlist from a cluster-scoped <code>PriorityClassAllowlist</code> CR (<code>&lt;release&gt;-priorityclass-allowlist</code>), which the chart renders from <code>allowedPriorityClasses</code> and the GMC also watches.
 One object, two consumers, so the webhook and the policy cannot disagree.</p>
