@@ -521,6 +521,14 @@
          <lastmod>2026-12-26</lastmod>
     </url>
     <url>
+         <loc>https://actions-gateway.com/dev/plan/release-2.3/</loc>
+         <lastmod>2026-12-26</lastmod>
+    </url>
+    <url>
+         <loc>https://actions-gateway.com/dev/plan/release-2.4/</loc>
+         <lastmod>2026-12-26</lastmod>
+    </url>
+    <url>
          <loc>https://actions-gateway.com/dev/plan/release-gate-speed/</loc>
          <lastmod>2026-12-26</lastmod>
     </url>
@@ -1934,10 +1942,6 @@
     </url>
     <url>
          <loc>https://actions-gateway.com/dev/queue/Q1501/</loc>
-         <lastmod>2026-12-26</lastmod>
-    </url>
-    <url>
-         <loc>https://actions-gateway.com/dev/queue/Q1502/</loc>
          <lastmod>2026-12-26</lastmod>
     </url>
     <url>

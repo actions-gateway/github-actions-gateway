@@ -23,7 +23,7 @@
     
     
       
-        <title>Decide whether operator docs keep citing deleted backlog rows - GitHub Actions Gateway</title>
+        <title>Take deleted backlog IDs out of the operator docs - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#decide-whether-operator-docs-keep-citing-deleted-backlog-rows" class="md-skip">
+        <a href="#take-deleted-backlog-ids-out-of-the-operator-docs" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Decide whether operator docs keep citing deleted backlog rows
+              Take deleted backlog IDs out of the operator docs
             
           </span>
         </div>
@@ -2779,7 +2779,7 @@
   
 
 
-<h1 id="decide-whether-operator-docs-keep-citing-deleted-backlog-rows">Decide whether operator docs keep citing deleted backlog rows<a class="headerlink" href="#decide-whether-operator-docs-keep-citing-deleted-backlog-rows" title="Permanent link">&para;</a></h1>
+<h1 id="take-deleted-backlog-ids-out-of-the-operator-docs">Take deleted backlog IDs out of the operator docs<a class="headerlink" href="#take-deleted-backlog-ids-out-of-the-operator-docs" title="Permanent link">&para;</a></h1>
 <p><code>docs/operations/</code> cites backlog IDs inline, and almost none of them resolve: a done row is deleted, so the ID an operator reads names nothing they can open.</p>
 <p><strong>Measured 2026-12-20</strong> with <code>\bQ\d{2,4}\b</code> over the 37 pages: 625 cites of 250 distinct IDs, and all but 26 of the cites name a row the store no longer holds.
 <code>troubleshooting.md</code> carries 169, <code>observability-metrics.md</code> 152 (13 per 1,000 words), <code>upgrade.md</code> 82, <code>release.md</code> 58 and <code>security-operations.md</code> 44.</p>
@@ -2794,9 +2794,16 @@
 </ul>
 <p>A few headings carry an ID too, and so do their anchors (<code>#breaking-observability-changes-q417</code>), which other pages link.
 Any change keeps those anchors.</p>
-<p><strong>The decision</strong> is which of three to do: keep them as they are, strip the parentheticals, or also replace the version markers with releases.
-Code comments already settled the same question for source: a finished ID goes in the commit and the PR, never the comment (<a href="../../development/code-comments/">code-comments.md</a>).
-Nothing says the same for a published operator page, and the trade differs there, since the page is where a maintainer greps from as well as where an operator reads.</p>
+<p><strong>Decided 2026-12-26: do both, in this order.</strong></p>
+<ol>
+<li>Strip the parenthetical cites.</li>
+<li>Replace each version marker with the release it shipped in.</li>
+</ol>
+<p>The second needs a lookup per ID, so it can land as its own PR.
+An ID whose row is still open stays, since it resolves.
+What this costs is a maintainer's <code>grep</code> from the page to the history, for which <code>git log -S</code> on the sentence is the substitute.
+Code comments already follow this rule: a finished ID goes in the commit and the PR (<a href="../../development/code-comments/">code-comments.md</a>).</p>
+<p><strong>Done when</strong> no page under <code>docs/operations/</code> cites a row the store no longer holds, outside a heading whose anchor is linked, and the rule is in <a href="../../development/documentation-standards/">documentation-standards.md</a>.</p>
 
 
 

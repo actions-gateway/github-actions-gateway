@@ -2804,21 +2804,16 @@ That test reads the tag alone: it makes no comparison against the versions alrea
 So a stable backport cut after a newer minor (<code>v1.5.1</code> published once <code>v1.6.0</code> exists) claims <code>latest</code> on the repository's releases page and demotes <code>v1.6.0</code>, which is the ref a reader arriving at <code>/releases/latest</code> gets.</p>
 <p>Measured 2026-09-21 by driving the extracted body with a <code>gh</code> stub: <code>TAG=v1.5.1 PRERELEASE=false</code> produces <code>gh release edit v1.5.1 … --draft=false --latest</code>, recorded as the <code>publish-backport-claims-latest</code> case in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/ci/workflow-publish-steps-test.sh"><code>workflow-publish-steps-test.sh</code></a>.
 That case asserts what the step does today; it is not an assertion that the behaviour is right.</p>
-<p><strong>Two other gates in the same tag push already make the opposite call</strong>, which is what makes this worth asking rather than simply fixing.
+<p><strong>Two other gates in the same tag push already make the opposite call</strong>, which is the precedent the fix follows.
 <code>pages.yml</code>'s <code>mike</code> step moves the <code>stable</code> alias and the default root redirect only to the highest released version, so the docs site is not demoted by a backport.
 <code>publish.yml</code>'s own announce-bar gate exempts a backport for the same reason, and <a href="../../operations/release/">release.md</a> states the rule in prose for both.
 Three mechanisms in one pipeline, and the one that sets the GitHub <code>latest</code> pointer is the odd one out.</p>
-<p><strong>It is an open question rather than a defect because the documented behaviour is the current one.</strong> release.md says a stable <code>≥1.0.0</code> tag means latest, and the step's comment explains <code>--latest</code> as restoring what <code>gh release create</code> would have picked had the release not been created as a draft, which is accurate about <code>gh</code>, and is a claim about a mechanism rather than about what the release should advertise.
-Settle which the project wants before writing code:</p>
-<ul>
-<li><strong>Leave it.</strong> <code>latest</code> then means most-recently-published, which is defensible and is what the prose says.</li>
-<li><strong>Guard it</strong>, mirroring <code>pages.yml</code>: pass <code>--latest</code> only when this tag is the highest stable release, resolved from <code>gh release list</code> or <code>git tag</code>.
-  That needs a read the step does not make today, and it needs deciding what happens when the read fails; claiming nothing is the safe answer and leaves <code>latest</code> on whatever held it.</li>
-</ul>
-<p>Whichever way it goes, the <code>publish-backport-claims-latest</code> case and the paragraph in <a href="../../development/testing/#publishyml-has-its-own-suite">testing.md</a> that names the asymmetry are updated with it.</p>
+<p><strong>Decided 2026-12-26: <code>latest</code> goes to the highest stable version.</strong> Pass <code>--latest</code> only when this tag is the highest stable release, mirroring <code>pages.yml</code>, resolved from <code>gh release list</code> or <code>git tag</code>.
+When that read fails, claim nothing, which leaves <code>latest</code> on whatever held it.
+Check first whether publishing a stable draft with no <code>--latest</code> claims it anyway; if so, pass <code>--latest=false</code>.
+The alternative, <code>latest</code> as most recently published, is what release.md says today, so that prose and the step's comment change with it.</p>
+<p>The <code>publish-backport-claims-latest</code> case and the paragraph in <a href="../../development/testing/#publishyml-has-its-own-suite">testing.md</a> that names the asymmetry are updated with it.</p>
 <h2 id="notes">Notes<a class="headerlink" href="#notes" title="Permanent link">&para;</a></h2>
-<p><strong>Ask:</strong> which of the two <code>latest</code> should mean here.
-The measurement is taken and the alternatives are costed above; what is left is the maintainer's call about what the releases page should advertise, and no amount of reading the repo settles it, because the repo currently says both things in different places.</p>
 <p>Found while writing the driver that Q1056 asked for, which named this as one of three decisions nothing exercised.
 No backport has been cut since the repository reached 1.0, so nothing has been demoted yet.</p>
 

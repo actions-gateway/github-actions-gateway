@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1502/">
+        <link rel="canonical" href="https://actions-gateway.com/dev/plan/release-2.3/">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>Token() returns a token up to the instant it expires - GitHub Actions Gateway</title>
+        <title>Release 2.3 Milestone Definition - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#token-returns-a-token-up-to-the-instant-it-expires" class="md-skip">
+        <a href="#release-23-milestone-definition" class="md-skip">
           Skip to content
         </a>
       
@@ -142,7 +142,7 @@
             <div class="md-banner__inner md-grid md-typeset">
               You're not viewing the latest release.
   <a href="https://actions-gateway.com/dev"><strong>Go to the current docs.</strong></a>
-    <a href="../">See the working backlog.</a>
+    <a href="../../queue/">See the working backlog.</a>
 
             </div>
             <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Token() returns a token up to the instant it expires
+              Release 2.3 Milestone Definition
             
           </span>
         </div>
@@ -2761,6 +2761,97 @@
     
   
   
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#why-this-release-exists" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why this release exists
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-this-release-must-not-do" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What this release must NOT do
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scope-ledger" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scope ledger
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-the-gating-rows-gate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why the gating rows gate
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Why the gating rows gate">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#q1354" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Q1354
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#q1344" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Q1344
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#q1369-and-q1370-ride" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Q1369 and Q1370 ride
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
 </nav>
                   </div>
                 </div>
@@ -2779,22 +2870,129 @@
   
 
 
-<h1 id="token-returns-a-token-up-to-the-instant-it-expires">Token() returns a token up to the instant it expires<a class="headerlink" href="#token-returns-a-token-up-to-the-instant-it-expires" title="Permanent link">&para;</a></h1>
-<p>The AGC's token manager hands out its cached GitHub token until the exact expiry instant, with no margin.
-Read 2026-12-25 at <code>610c8dd9b</code>: <code>Token</code> in <code>cmd/agc/internal/token/manager.go</code> returns <code>current.Token</code> unless <code>m.clock.Now().After(current.ExpiresAt)</code>.
-So when refresh has been failing, a caller in the last seconds of the token's life gets a token that expires mid-request and sees a GitHub 401 instead of the manager's own "refresh has not succeeded" error.</p>
-<p><strong>Read from the code, not reproduced.</strong> It needs refresh to have failed for the whole refresh lead time first, so it is rare, and the harm is a misleading error on a call that was going to fail anyway.</p>
-<p>Return the local error once the token is inside a small margin of expiry, and test it with the fake clock the package already uses.
-Found by the 2026-12-24 reliability audit.</p>
+<h1 id="release-23-milestone-definition">Release 2.3 Milestone Definition<a class="headerlink" href="#release-23-milestone-definition" title="Permanent link">&para;</a></h1>
+<blockquote>
+<p><strong>Status: scoped 2026-12-26; the <a href="#scope-ledger">scope ledger</a> says what has landed and what still gates the tag.</strong> The theme is bugs and security.
+This is intent, and it sets no date.</p>
+</blockquote>
+<h2 id="why-this-release-exists">Why this release exists<a class="headerlink" href="#why-this-release-exists" title="Permanent link">&para;</a></h2>
+<p><code>scripts/release/semver-floor.sh v2.2.0</code> read <code>FLOOR: MINOR</code> on 2026-12-26: 11 commits since the tag touch the released surface, and #2654 adds a feature to it.
+So the next release from <code>main</code> is a minor whatever else lands, and most of what is waiting to ship is fixes.</p>
+<p>Two changes give an operator a reason to upgrade beyond those fixes:</p>
+<ul>
+<li><strong>The published chart carries its own image digests.</strong> Today an operator copies four digests from the docs into the install command, and a version bump that misses them installs the new chart with the previous release's images.</li>
+<li><strong>The Actions Gateway Controller (AGC) retires a scale set nobody serves any more.</strong> Today a renamed or deleted <code>RunnerSet</code> leaves its scale set at GitHub, and the next tenant to claim the name receives the jobs still queued on it.</li>
+</ul>
+<p>Two hardened worker templates are named beside them and do not hold the tag, for <a href="#q1369-and-q1370-ride">the reason below</a>.</p>
+<h2 id="what-this-release-must-not-do">What this release must NOT do<a class="headerlink" href="#what-this-release-must-not-do" title="Permanent link">&para;</a></h2>
+<p><strong>It must not break an upgrade.</strong> A minor removes no field, value or exported Go name, so what Q1439 deprecates here stays until <code>v3.0.0</code>.</p>
+<p><strong>It must not let an unpinned image render.</strong> Baking digests into the published chart leaves <a href="../../design/05-security/#first-party-digests-are-enforced-at-chart-render-time">render-time enforcement</a> as it is: a chart rendered from a checkout still fails while any of the four is empty.</p>
+<p><strong>It must not ship a template nothing runs.</strong> The <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/templates/README.md#what-may-ship-here">library's membership rule</a> holds for both new entries: each needs a dogfood job that runs on every candidate.</p>
+<h2 id="scope-ledger">Scope ledger<a class="headerlink" href="#scope-ledger" title="Permanent link">&para;</a></h2>
+<p>What the <code>v2.3.0</code> tag waits for, per the <a href="../../development/maintaining-backlog/#cutting-a-release-the-scope-ledger">scope-ledger convention</a>.
+The ledger takes a row for each other item that merges onto the released surface before the tag.</p>
+<table>
+<thead>
+<tr>
+<th>Q-ID</th>
+<th>Item</th>
+<th>Gates?</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="../../queue/Q1354/">Q1354</a></td>
+<td>Bake the image digests into the published chart</td>
+<td><code>2.3-gate</code></td>
+<td>🔲 open</td>
+</tr>
+<tr>
+<td><a href="../../queue/Q1344/">Q1344</a></td>
+<td>Drain, then delete, the scale set a rename or a delete leaves behind</td>
+<td><code>2.3-gate</code></td>
+<td>🔲 open; a design doc comes before code</td>
+</tr>
+<tr>
+<td><a href="../../queue/Q1369/">Q1369</a></td>
+<td>Ship a CI-validated <code>kata-plain</code> template</td>
+<td>rides</td>
+<td>🔲 open; whether the runner starts under it is unmeasured</td>
+</tr>
+<tr>
+<td><a href="../../queue/Q1370/">Q1370</a></td>
+<td>Ship a CI-validated rootless BuildKit template</td>
+<td>rides</td>
+<td>🔲 open; the seccomp profile it needs is unmeasured</td>
+</tr>
+<tr>
+<td><a href="../../queue/Q1134/">Q1134</a></td>
+<td>Keep GitHub's <code>latest</code> on the highest stable version</td>
+<td>rides</td>
+<td>🔲 open</td>
+</tr>
+<tr>
+<td><a href="../../queue/Q1439/">Q1439</a></td>
+<td>Deprecate the four condition reasons nothing sets</td>
+<td>rides</td>
+<td>🔲 open</td>
+</tr>
+<tr>
+<td><a href="../../queue/Q1493/">Q1493</a></td>
+<td>Take deleted backlog IDs out of the operator docs</td>
+<td>rides</td>
+<td>🔲 open</td>
+</tr>
+<tr>
+<td>Q1424</td>
+<td>Hold a sizing profile's requests to the template's pod-level resources</td>
+<td>rides</td>
+<td>✅ landed (#2683)</td>
+</tr>
+<tr>
+<td>Q1479</td>
+<td>Honour <code>maxEvictionRetries: 0</code> while a set's references do not resolve</td>
+<td>rides</td>
+<td>✅ landed (#2682)</td>
+</tr>
+<tr>
+<td>Q1520</td>
+<td>Keep the PriorityClass allowlist current while a terminating GMC pod serves</td>
+<td>rides</td>
+<td>✅ landed (#2685)</td>
+</tr>
+<tr>
+<td>-</td>
+<td>RC validated on dogfood</td>
+<td>gates</td>
+<td>🔲 no candidate cut</td>
+</tr>
+</tbody>
+</table>
+<h2 id="why-the-gating-rows-gate">Why the gating rows gate<a class="headerlink" href="#why-the-gating-rows-gate" title="Permanent link">&para;</a></h2>
+<h3 id="q1354">Q1354<a class="headerlink" href="#q1354" title="Permanent link">&para;</a></h3>
+<p>The failure it removes is silent: the chart checks that a digest is set, and not that it belongs to the chart's version.
+<code>publish.yml</code> already runs <code>chart-publish</code> only after every image leg succeeds, and each leg resolves the index digest it pushed; handing those digests to the chart job is still to be built.
+The first upgrade is the part to get right: the documented <code>--reset-then-reuse-values</code> replays an operator's stored digests over the baked ones, which is the same silent mismatch, so the upgrade note has to clear them (<a href="../../queue/Q1354/">measured</a>).</p>
+<h3 id="q1344">Q1344<a class="headerlink" href="#q1344" title="Permanent link">&para;</a></h3>
+<p>It closes an open residual in <a href="../../design/05-security/#cross-tenant-job-acquisition-via-a-shared-scale-set-name">the threat model</a> that today depends on an operator remembering a manual step.
+GitHub's half is <a href="../q1344-scaleset-delete/#the-readings-2026-11-22">measured</a>: it accepts the delete, and a queued job survives it, so only draining protects the queue.
+What is left is GAG's own design, which makes this the row most likely to hold the tag.</p>
+<h2 id="q1369-and-q1370-ride">Q1369 and Q1370 ride<a class="headerlink" href="#q1369-and-q1370-ride" title="Permanent link">&para;</a></h2>
+<p>Each starts with a measurement that can come back negative, and a tag cannot wait on an answer nobody controls, the rule <a href="../release-ladder/#why-18-exists-rather-than-cutting-20-next">1.8 set</a> for its soak readings.</p>
+<ul>
+<li><strong>Q1369:</strong> nobody has run the stock runner image under Kata without the Docker sidecar, nor checked that the pod shape is admitted under Pod Security Admission (PSA) <code>baseline</code>.</li>
+<li><strong>Q1370:</strong> nobody has run rootless BuildKit on GAG's nodes under the <code>RuntimeDefault</code> seccomp profile.
+  If it needs <code>Unconfined</code>, the template loses most of the reason to ship it over <code>kata-dind</code>.</li>
+</ul>
+<p>Either ships in <code>v2.3.0</code> if its reading is positive and its dogfood job lands before the candidate.
+If not, it moves to a later release and the tag does not wait.</p>
 
 
 
 
 
 
-
-  
-  
 
 
 

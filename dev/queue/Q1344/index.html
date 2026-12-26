@@ -23,7 +23,7 @@
     
     
       
-        <title>Choose drain-then-delete or the documented residual for a renamed set - GitHub Actions Gateway</title>
+        <title>Drain, then delete, the scale set a rename or delete leaves behind - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#choose-drain-then-delete-or-the-documented-residual-for-a-renamed-set" class="md-skip">
+        <a href="#drain-then-delete-the-scale-set-a-rename-or-delete-leaves-behind" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Choose drain-then-delete or the documented residual for a renamed set
+              Drain, then delete, the scale set a rename or delete leaves behind
             
           </span>
         </div>
@@ -2779,26 +2779,26 @@
   
 
 
-<h1 id="choose-drain-then-delete-or-the-documented-residual-for-a-renamed-set">Choose drain-then-delete or the documented residual for a renamed set<a class="headerlink" href="#choose-drain-then-delete-or-the-documented-residual-for-a-renamed-set" title="Permanent link">&para;</a></h1>
+<h1 id="drain-then-delete-the-scale-set-a-rename-or-delete-leaves-behind">Drain, then delete, the scale set a rename or delete leaves behind<a class="headerlink" href="#drain-then-delete-the-scale-set-a-rename-or-delete-leaves-behind" title="Permanent link">&para;</a></h1>
 <p>When a set's first label is renamed, or a <code>RunnerSet</code> is deleted, the old scale set stays registered at GitHub, and the next tenant admitted onto that name adopts it by exact name, with the jobs still queued on it and, unless the adopting set declares <code>runnerGroup</code>, the first tenant's runner group.
 <a href="../../design/05-security/#cross-tenant-job-acquisition-via-a-shared-scale-set-name">05-security.md</a> states it as an open residual, and <a href="../../operations/security-operations/#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted">security-operations.md</a> gives the operator step that closes it by hand: drain, then delete the old scale set with the probe's cleanup mode.</p>
 <p><strong>Measured 2026-11-22, Investigation J on github.com</strong> (<a href="../../plan/q1344-scaleset-delete/#the-readings-2026-11-22">readings</a>): GitHub accepts the delete with a job queued and a runner record live, and removes the record, but the job stays queued, and a scale set re-created under the same name received it on both arms (runs <code>45054082229</code> and <code>45056284852</code>).
 So a delete alone does not protect the queued jobs; only draining does.
 A delete after the drain still stops the successor inheriting the runner group and retires the runner records a rename leaves behind.</p>
-<p><strong>The open question is which of two fixes, and it is a security call</strong> (<a href="../../plan/q1344-scaleset-delete/#what-the-readings-leave-to-decide">both laid out</a>):</p>
+<p><strong>Decided 2026-12-26: drain, then delete, in the AGC</strong> (<a href="../../plan/q1344-scaleset-delete/#what-the-readings-leave-to-decide">both routes laid out</a>).
+The old name's listener serves until no job is queued, then deletes the scale set, and admission keeps the name claimed until the delete lands.
+The other route kept the operator step and wrote no code; it left one tenant's queued jobs depending on an operator remembering it.</p>
+<p><strong>Write the design doc before any code.</strong> It has to settle:</p>
 <ul>
-<li><strong>Drain, then delete, in the AGC.</strong> The old name's listener serves until no job is queued, then deletes the scale set.
-  Admission has to keep the old name claimed until the delete lands, because <code>scalesetscope.Of</code> builds the inventory from stored <code>RunnerSet</code>s and releases a renamed name at once (<code>cmd/gmc/internal/scalesetscope/scalesetscope.go:173:func Of(</code>); the listener needs a drain signal and has to outlive a deleted spec.</li>
-<li><strong>Keep the residual and close the group half by declaration.</strong> The operator step stays, now with the measured reason, and every set binds a runner group through <code>runnerGroup</code> or <code>defaultRunnerGroup</code> (Q712, shipped).
-  No code.</li>
+<li><strong>Where the claim lives.</strong> <code>scalesetscope.Of</code> builds the inventory from stored <code>RunnerSet</code>s and releases a renamed name at once (<code>cmd/gmc/internal/scalesetscope/scalesetscope.go:173:func Of(</code>), so a draining name needs a record that survives a GMC or AGC restart.</li>
+<li><strong>What says the queue is empty.</strong> The listener has no drain signal today.</li>
+<li><strong>What ends a drain that cannot finish.</strong> A queued job nothing can run would hold the name, and a deleted <code>RunnerSet</code>, for as long as it stays queued.</li>
+<li><strong>A delete GitHub never answers</strong>, when the gateway or its credentials go first: a finalizer must not block the namespace forever.</li>
+<li><strong>A set renamed back to the old name mid-drain</strong>, and an upgrade or rollback that lands in one.</li>
 </ul>
-<p><strong>Ask:</strong> which of the two Karl wants, put to Karl when this row is picked up and before any code.
-No choice has been made, and the answer turns on whether the AGC itself has to protect the queued jobs or an operator step is enough.
-The AGC route needs no operator step; it costs a drain signal the listener lacks, a listener that outlives its spec, and a name that admission keeps claimed with no stored <code>RunnerSet</code> behind it for as long as jobs stay queued.
-The operator route needs no code; it costs a runner group bound on every set, and a queue that goes to whoever claims the name when the step is skipped.
-Under either, a job queued after the delete goes to whoever claims the label next.</p>
+<p>A job queued after the delete still goes to whoever claims the label next.</p>
 <p><strong>Not the fix: moving an unpinned adoption into the default group.</strong> <code>resolveRunnerGroup</code> deliberately leaves an existing scale set where it is, because an operator may have moved it into a narrower group at GitHub, and dragging it into the default group by omission widens that boundary.</p>
-<p><strong>Done when</strong> the choice is made and either the AGC drains and deletes on rename and on <code>RunnerSet</code> delete, holding the name at admission until it has, with 05-security.md and the operator step reduced to match, or 05-security.md records the residual as final and the onboarding docs require a runner group for every set.</p>
+<p><strong>Done when</strong> the AGC drains and deletes on rename and on <code>RunnerSet</code> delete, holding the name at admission until it has, and 05-security.md and the operator step are reduced to match.</p>
 
 
 

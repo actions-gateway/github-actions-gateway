@@ -3451,6 +3451,7 @@ No warm standby pool is needed.
   Installation tokens expire after one hour; the Token Manager proactively refreshes at T-5 minutes before expiry.
   The wait between successful fetches is floored at 30 seconds: a token that arrives already inside that 5-minute window (a TTL under 5 minutes, or clock skew against GitHub) would otherwise compute a wait of zero and spin fetch after fetch against the token endpoint, and 30 seconds still renews a short-lived token well ahead of a one-minute expiry.
   In-flight long-poll connections are unaffected — the token is only consulted when initiating new connections, not mid-connection.
+  From 30 seconds before expiry, a token that no refresh has replaced is no longer handed out: callers get the manager's own error rather than a GitHub 401.
   On refresh failure, the manager retries with exponential backoff (5s → 60s cap) and emits <code>actions_gateway_token_refresh_errors_total</code>; if the old token expires before refresh succeeds, in-flight session goroutines will start failing on next reconnection and re-register as the new token becomes available.</li>
 <li>
 <p><strong>Job Lock Renewer:</strong> After a job is acquired, a per-job background goroutine calls <code>renewjob</code> on the run service every 60 seconds to keep the job lock alive (GitHub grants a 10-minute window per renewal).

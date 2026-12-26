@@ -2910,6 +2910,16 @@ A plan with only deferred residuals is ✅, not ⚠️ — see <a href="../devel
 <td>✅ Shipped as <code>v2.1.0</code> on 2026-12-08, validated on <code>rc.1</code> in CI (gate run 47847776549); every gate in the <a href="release-2.1/#scope-ledger">scope ledger</a> closed. Kept active while <a href="../queue/Q1315/">Q1315</a>, <a href="../queue/Q1316/">Q1316</a> and <a href="../queue/Q1435/">Q1435</a> still link to it</td>
 </tr>
 <tr>
+<td><a href="release-2.3/">release-2.3.md</a></td>
+<td>The <code>v2.3.0</code> release: bugs and security, with image digests baked into the published chart and scale sets the AGC drains and deletes itself; two hardened worker templates ride</td>
+<td>❌ Scoped 2026-12-26; the <a href="release-2.3/#scope-ledger">scope ledger</a> says what still gates the tag</td>
+</tr>
+<tr>
+<td><a href="release-2.4/">release-2.4.md</a></td>
+<td>The <code>v2.4.0</code> release, a placeholder: tenant visibility, meaning cost attribution and per-tenant observability</td>
+<td>❌ Not scoped; the <a href="release-2.4/#scope-ledger">scope ledger</a> holds what is named so far</td>
+</tr>
+<tr>
 <td><a href="v2beta1-retirement/">v2beta1-retirement.md</a></td>
 <td>Whether <code>v2.0.0</code> retires <code>v2beta1</code> or keeps serving it, which decides whether GA <code>v2</code> defines the deprecated FQDN aliases: the doc conflict, what upstream requires, and the two paths costed against each other</td>
 <td>ⓘ Decision record, kept because the path it chose is only two thirds executed: the notice shipped in 1.8 and the reject and pre-upgrade check in 1.9, and Release C is <code>v2.0.0</code>. Decided 2026-09-08 (Q1082): <code>v2beta1</code> is not served past <code>v2.0.0</code>, because a major release may break. Q452 flips to <em><code>v2</code> omits the aliases</em>, and the aliases move off their own clock onto <code>v2.0.0</code>, walking the published <code>v3.0.0</code> floor back across the operator docs, the enum godoc and the admission warning. Rule #4b still forces an overlap release, so the notice, the admission reject and the pre-upgrade check are Q1085. Sibling Q1083 proposed a wall-clock floor beside the release count and was declined 2026-09-09; the policy stays release-count only</td>
@@ -3206,7 +3216,7 @@ Each has inline ✓ markers per item.</p>
 <tr>
 <td><a href="q1344-scaleset-delete/">q1344-scaleset-delete.md</a></td>
 <td>Investigation J (Q1344): whether deleting a scale set at GitHub concludes or keeps its queued job, removes its runner records, and stops a same-name successor taking the job, which decides drain-then-delete on rename versus an accepted residual</td>
-<td>ⓘ Measured 2026-11-22 on github.com: the delete is accepted and removes the runner record, but the queued job stays queued and a same-name successor receives it; drain-then-delete versus the documented residual is open in <a href="../queue/Q1344/">Q1344</a></td>
+<td>ⓘ Measured 2026-11-22 on github.com: the delete is accepted and removes the runner record, but the queued job stays queued and a same-name successor receives it; the AGC will drain and then delete, which <a href="../queue/Q1344/">Q1344</a> builds</td>
 </tr>
 <tr>
 <td><a href="q710-overlong-paragraphs/">q710-overlong-paragraphs.md</a></td>
