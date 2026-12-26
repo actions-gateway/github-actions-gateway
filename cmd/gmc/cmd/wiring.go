@@ -18,6 +18,7 @@ import (
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 
+	"github.com/actions-gateway/github-actions-gateway/api/eventnote"
 	"github.com/actions-gateway/github-actions-gateway/githubapp/heartbeat"
 	"github.com/actions-gateway/github-actions-gateway/githubapp/httpx"
 	"github.com/actions-gateway/github-actions-gateway/gmc/internal/controller"
@@ -202,7 +203,7 @@ func registerControllers(mgr ctrl.Manager, cfg *gmcFlags, rc *resolvedConfig, im
 			IPCache:                   ipCache,
 			EgressStaleThreshold:      egressStaleThreshold,
 			EnableServiceMonitor:      cfg.enableTenantServiceMonitors,
-			Recorder:                  mgr.GetEventRecorder("actionsgateway-v2-controller"),
+			Recorder:                  eventnote.Wrap(mgr.GetEventRecorder("actionsgateway-v2-controller")),
 			Reader:                    mgr.GetAPIReader(),
 			SecretWatches:             secretWatches,
 		}).SetupWithManager(mgr); err != nil {
@@ -225,7 +226,7 @@ func registerControllers(mgr ctrl.Manager, cfg *gmcFlags, rc *resolvedConfig, im
 			ControlPlanePriorityClass: rc.controlPlanePriorityClass,
 			EnableServiceMonitor:      cfg.enableTenantServiceMonitors,
 			EgressStaleThreshold:      egressStaleThreshold,
-			Recorder:                  mgr.GetEventRecorder("egressproxy-controller"),
+			Recorder:                  eventnote.Wrap(mgr.GetEventRecorder("egressproxy-controller")),
 		}).SetupWithManager(mgr); err != nil {
 			return fmt.Errorf("create egressproxy controller: %w", err)
 		}
@@ -234,7 +235,7 @@ func registerControllers(mgr ctrl.Manager, cfg *gmcFlags, rc *resolvedConfig, im
 		// Admission labels from its actions-gateway.com/security-profile label.
 		if err := (&controller.NamespacePSAReconciler{
 			Client:   mgr.GetClient(),
-			Recorder: mgr.GetEventRecorder("namespace-psa-controller"),
+			Recorder: eventnote.Wrap(mgr.GetEventRecorder("namespace-psa-controller")),
 		}).SetupWithManager(mgr); err != nil {
 			return fmt.Errorf("create namespace-psa controller: %w", err)
 		}
